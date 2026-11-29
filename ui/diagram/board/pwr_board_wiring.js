@@ -1806,7 +1806,16 @@
         boil: Math.min(100, Math.max(voidFrac * 400, (sub != null && sub < 0) ? -sub * 3 : 0)),
         // coolant water color = live leg temperatures (fuel/glow stay power-driven)
         tcold: IN(s).tcold, thot: IN(s).thot,
-        glow: true, showFlow: IN(s).rcp_running
+        glow: true, showFlow: IN(s).rcp_running,
+        /* CORE DAMAGE (OWNER, 2026-11-12): the four things the plant publishes about its fuel, passed
+         * straight through. True state, like the level above -- there is no instrument inside the
+         * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
+        cladC: t.clad_temp_c, oxFrac: t.oxidation_frac, damaged: t.fuel_damaged === true, melted: t.melted === true,
+        /* WHAT FILLS THE VESSEL (owner 2026-11-13: "the reactor vessel does not show steam inside it"). Existing true_state only.
+         * froth = the pumps are turning (or the rotor is still coasting) over a mostly-void core: a two-phase mixture, not water.
+         * steamHead = the hot-leg void latch the pipes use, so the plenum and the pipe it feeds cannot disagree. */
+        froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5,
+        steamHead: hotLegPhase(s) === 'steam'
       };
     },
     steamGenerator: function (s) {
@@ -1818,7 +1827,12 @@
         boil: Math.min(100, (IN(s).steam_flow || 0) * 85),
         temp: satTempC(IN(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: IN(s).thot, tcold: IN(s).tcold, showFlow: true, glow: true };
+        thot: IN(s).thot, tcold: IN(s).tcold, showFlow: true, glow: true,
+        // Hot-side / cold-side tube void: the same two true_state fields the leg pipes read.
+        // A side drawn as steam takes the steam styling, not the temperature ramp.
+        simTime: (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null,
+        hotVoid: (s && s.true_state || {}).primary_void_fraction,
+        coldVoid: (s && s.true_state || {}).cold_leg_void_fraction };
     },
     pressurizer: function (s) {
       var c = CS(s);
@@ -1935,7 +1949,16 @@
      * rotor's own speed (`speed_pct`, omega/rated, the inertia coastdown) and stays turning while that is above 2 %. NOT flow_pct:
      * that is total loop flow and sits at ~4 % on natural circulation with the pump off, which spun a stopped pump. */
     var sp = p && p.speed_pct != null ? p.speed_pct : (p ? p.flow_pct : 100);
-    return pumpProps(!!IN(s).rcp_running || sp > 2, sp / 100, IN(s).tcold);
+    var turning = !!IN(s).rcp_running || sp > 2;
+    var pr = pumpProps(turning, sp / 100, IN(s).tcold);
+    /* CAVITATION (owner 2026-11-13: "a vibration effect or maybe like a cartoon indication around the RCP"). The plant's own flag,
+     * and only while the pump is actually turning -- a stopped pump cannot gulp steam, and the flag can outlive the rotor by a tick. */
+    pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;
+    /* WHAT THE PUMP IS PUMPING (owner 2026-11-13: "the RCP does not show steam"). The cold-leg pipes' own latch (coldLegPhase), so the
+     * casing and the run it sits in can never disagree; steam takes the steam colour, not the temperature ramp (STEAM_PIPE_C). */
+    pr.contents = coldLegPhase(s);
+    if (pr.contents === 'steam') pr.temp = STEAM_PIPE_C;
+    return pr;
   },  // rcp (cold-leg coolant — live)
     // Charging: the pump runs at a steady speed and the FLOW is set by the charging valve, so
     // the impeller keys on running-and-powered rather than on flow magnitude. `charging_flow`
@@ -1956,6 +1979,9 @@
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
     imrpp99kx2y: function (s) { return valveProps(IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), (IN(s).sg_steam_flow || 0) > 0.01, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
+    // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (true porv_open AND an open block valve);
+    // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
+    imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },
     // Flow gates on the PORV actually relieving — same true-state open×blockOpen the porv
     // comp uses for its plume. The block valve is normally open, but a dead-ended relief
     // line has no flow while the PORV is seated: without the gate the pressurizer→block
@@ -2044,7 +2070,7 @@
     // always open — it is how the pressurizer stays connected to the RCS.
     ims2kt7fu64: function (s) {
       return { temp: IN(s).thot,
-               contents: legContents((s && s.true_state || {}).primary_void_fraction),
+               contents: hotLegPhase(s),
                flowing: LF(s).primary > 0,
         speed: sysSpeed(s, 'primary') };
     },
@@ -2115,10 +2141,45 @@
    * run is mostly vapour and paints as steam, which `std_pipe` already has a colour ramp for.
    * Absent a void field it stays 'water', so the retired engine and any partial mount are
    * unchanged. */
-  function legContents(v) { return (v != null && isFinite(v) && v > 0.5) ? 'steam' : 'water'; }
+  // HYSTERESIS (2026-11-13, owner playtest 14): the void sits near its threshold for minutes
+  // while the heat-up oscillates, and a bare `> 0.5` strobes the pipe. Steam is entered above
+  // 0.55 and left below 0.45; between the two the leg keeps whatever it showed. One latch per
+  // leg ('hot' | 'cold'), shared by the fittings and the pipe runs (the SG tube halves keep a
+  // copy of the same two thresholds), so they cannot disagree about a leg.
+  var LEG_STEAM_ON = 0.55, LEG_STEAM_OFF = 0.45;
+  var _legSteam = { hot: false, cold: false };
+  function legContents(v, leg) {
+    leg = leg || 'hot';
+    if (v == null || !isFinite(v)) { _legSteam[leg] = false; return 'water'; }
+    if (v > LEG_STEAM_ON) _legSteam[leg] = true;
+    else if (v < LEG_STEAM_OFF) _legSteam[leg] = false;
+    return _legSteam[leg] ? 'steam' : 'water';
+  }
+  // A leg rendered as steam takes the steam styling's OWN colour, not the temperature ramp
+  // (owner playtest 14: the hot-leg node swings 494 -> 826 degF with void 1.00 throughout, and
+  // a steam pipe on the ramp flickers cold/hot with it). One fixed point on the steam ramp.
+  var STEAM_PIPE_C = 300;
+  // The latches are history, so they must not outlive the history they were built from (critic L-5): a rewind (sim_time goes
+  // backwards) or a load (it jumps more than a day) drops them, and the first snapshot after decides from its own void on the
+  // plain 0.5 threshold. Both legs reset together, on the first call of the new snapshot.
+  var _legT = null, LEG_JUMP_S = 86400;
+  function legSync(s) {
+    var t = (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null;
+    if (t != null) {
+      if (_legT != null && (t < _legT || t - _legT > LEG_JUMP_S)) {
+        _legSteam.hot = _legSteam.cold = false;
+        var h = ((s && s.true_state) || {}).primary_void_fraction, c = ((s && s.true_state) || {}).cold_leg_void_fraction;
+        _legSteam.hot = typeof h === 'number' && h > 0.5; _legSteam.cold = typeof c === 'number' && c > 0.5;
+      }
+      _legT = t;
+    }
+  }
+  function hotLegPhase(s)  { legSync(s); return legContents((s && s.true_state || {}).primary_void_fraction, 'hot'); }
+  function coldLegPhase(s) { legSync(s); return legContents((s && s.true_state || {}).cold_leg_void_fraction, 'cold'); }
+  function legPipeTemp(phaseFn, tempFn) { return function (s) { return phaseFn(s) === 'steam' ? STEAM_PIPE_C : tempFn(s); }; }
   function coldLeg(s, legs) {
     var p = { temp: IN(s).tcold,
-              contents: legContents((s && s.true_state || {}).cold_leg_void_fraction),
+              contents: coldLegPhase(s),
               flowing: LF(s).primary > 0,
               speed: sysSpeed(s, 'primary') };
     if (legs) for (var k in legs) if (Object.prototype.hasOwnProperty.call(legs, k)) p[k] = legs[k];
@@ -2831,16 +2892,16 @@
   // exists, so the next re-export fails loudly instead of quietly going stale.
   var PIPE_TEMP = {
     // --- RCS hot leg (RV hot-out → tee → SG hot-in), and the surge line off it
-    pms2ktktnan: function (s) { return IN(s).thot; },                     // RV hot-out → surge tee
-    pms2ktjq4ma: function (s) { return IN(s).thot; },                     // surge tee → SG hot-in
-    pms2kupl3b2: function (s) { return IN(s).thot; },                     // pressurizer surge (ties to the hot leg)
+    pms2ktktnan: legPipeTemp(hotLegPhase, function (s) { return IN(s).thot; }),                     // RV hot-out → surge tee
+    pms2ktjq4ma: legPipeTemp(hotLegPhase, function (s) { return IN(s).thot; }),                     // surge tee → SG hot-in
+    pms2kupl3b2: legPipeTemp(hotLegPhase, function (s) { return IN(s).thot; }),                     // pressurizer surge (ties to the hot leg)
     // --- RCS cold leg (SG cold-out → tee → RCP → tee → cross → tee → RV cold-in)
-    pms2kovvgnh: function (s) { return IN(s).tcold; },                    // SG cold-out → tee
-    pms2kozvu94: function (s) { return IN(s).tcold; },                    // tee → RCP discharge
-    pms2kp1148p: function (s) { return IN(s).tcold; },                    // RCP suction → tee
-    pms3yu50gqp: function (s) { return IN(s).tcold; },                    // tee → cold-leg cross
-    pms3yu3x86i: function (s) { return IN(s).tcold; },                    // cold-leg cross → tee
-    pms3x37ze9p: function (s) { return IN(s).tcold; },                    // tee → RV cold-in
+    pms2kovvgnh: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // SG cold-out → tee
+    pms2kozvu94: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // tee → RCP discharge
+    pms2kp1148p: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // RCP suction → tee
+    pms3yu50gqp: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // tee → cold-leg cross
+    pms3yu3x86i: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // cold-leg cross → tee
+    pms3x37ze9p: legPipeTemp(coldLegPhase, function (s) { return IN(s).tcold; }),                    // tee → RV cold-in
     // Pressurizer spray is taken off the COLD leg (at the cross), which is why spraying
     // condenses steam in the pressurizer: it is the coldest water in the primary.
     pms3ytzwwqw: function (s) { return IN(s).tcold; },                    // cold-leg cross → pressurizer spray
@@ -2934,6 +2995,10 @@
   var CHG_RATED = 30 / 450000;
   var DUMP_CAP = 0.40;      // steam dump capacity, fraction of rated steam (the #220 40 %)
   var ADV_CAP = (_SG.adv_max != null ? _SG.adv_max : 0.10);   // #371, from engine config
+  function reliefFlowing(s) {
+    var t = (s && s.true_state) || {};
+    return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;
+  }
   function lineFrac(s) {
     var i = IN(s), c = CS(s), t = s.true_state || {};
     var porvFlowing = (t.porv_open != null ? !!t.porv_open : (i.porv_indicator === 'open'))
@@ -3119,7 +3184,12 @@
   var PIPE_PHASE = {
     pms3tda86bw: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
     pms3tcop5ni: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
-    pms3tdwi5n9: function (s) { return pzrSolid(s) ? 'water' : 'steam'; }
+    pms3tdwi5n9: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
+    // RCS runs: steam once the leg is voided past the hysteresis band (owner playtest 13).
+    // Hot leg + surge read the hot-leg node's void, the cold-leg runs the cold-leg void.
+    pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,
+    pms2kovvgnh: coldLegPhase, pms2kozvu94: coldLegPhase, pms2kp1148p: coldLegPhase,
+    pms3yu50gqp: coldLegPhase, pms3yu3x86i: coldLegPhase, pms3x37ze9p: coldLegPhase
   };
   // Live direction overrides (+1 as drawn, −1 reversed).
   var PIPE_DIR = { pms2kupl3b2: surgeDir };
@@ -3829,6 +3899,9 @@
     'Pressurizer Level': 'ims2immon9z', 'Subcooling Margin': 'ims2immxl2s',
     'Steam Flow': 'ims3wm0d0bu', 'Feed Flow': 'imrsgkz4lq0',
     'Polisher Status': 'imrqrouhrdr',   // the TMI-2 initiator's step (owner ruling 2026-10-10)
+    /* THE VESSEL DRAWING, as a WATCH target (OWNER, 2026-11-12: "highlight the important sections of
+     * the diagram"): `pwr_tmi2_meltdown` 8 and 10 point at the water dropping out of the core. */
+    'Reactor Vessel': 'reactorVessel', 'Pressurizer': 'pressurizer', 'Steam Generator': 'steamGenerator',
     /* TWO LABELS THE CHECKLISTS HAVE ALWAYS USED AND THIS MAP NEVER CARRIED (#598 item 14).
      * `revealControl` returns null for an unknown label and the step then glows NOTHING —
      * silently, because a null highlight looks exactly like a step that asked for none. Twelve
@@ -4449,6 +4522,8 @@
       // overpower the backwards port semantics — with them corrected it is dropped and
       // the direction comes from the ports, like every other pipe.
       pms2kozvu94: { props: { to: 'imrobpq4a70/suction' } },
+      // the PORV tailpipe lands on the relief tank's own port now that the tank is a component (the box port was '~ptmrsi3kjfr5')
+      pms3tdwi5n9: { props: { to: 'imrsi2svtgn/in' } },
       pms2kp1148p: { props: { from: 'imrobpq4a70/discharge', flowDir: null } },
       // SG outlet → upstream steam tee, authored `phase: 'water'` in the 2026-08-05 re-export
       // *(OWNER, 2026-08-05: "the pipe coming off the SG is water green, it should be steam")*.
@@ -4466,7 +4541,7 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { ports: { ptmrsi3kjfr5: { off: 17 } } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, ports: [] } },
       // STEAM DUMP readout (#235): authored left 1410 / width 65 — 4 px under the dump
       // valve tile (ends 1414) and too narrow for its own label. 1416/72 clears the valve
       // and, with the .bd-ro-label letter-spacing fix, fits "STEAM DUMP" with room.

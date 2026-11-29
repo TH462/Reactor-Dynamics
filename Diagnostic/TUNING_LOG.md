@@ -29,6 +29,112 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-11-18-develop-b (#768: Doppler goes logarithmic; seven runners settled against it)
+
+Owner ruling 2026-11-18 "Do 1." after the evidence pass (PC session; ADAMS ML20339A101 Table 15.0-5, ML20339A022 Table 4.2-4). **The trap:** the shipped linear Doppler term matched the sourced DEFECT (981 vs ~1000 pcm) and the sourced coefficient RANGE (-1.39 inside -0.91..-2.90 pcm/°F), and still had the power coefficient's SLOPE backwards — a defect anchored at two points says nothing about the shape between them. The fuel model's rise per % power grows with power (3.7 -> 4.5 °C/%), so a constant coefficient strengthened with power; Ginna's weakens.
+
+| power coefficient, pcm/% | 0-10 % | 10-50 % | 50-100 % |
+|---|---|---|---|
+| Ginna BOC (sourced) | -11.78 | -10.65 | -8.63 |
+| linear (shipped before) | -8.62 | -9.21 | -10.53 |
+| 1/sqrt(T) (the issue's candidate) | flat ~ -10.4 | | |
+| 1/T, ln form (shipped now) | -11.02 | -10.23 | -9.24 |
+
+Seven runners went red; each adjudicated (none a defect): RIL chase check was passing on a one-step integer cliff (re-pointed to the whole ride); loadfollow floor +5 -> +3 °F (6.04 -> 4.99, plant still moves); manuals re-measured (cold IC 918 -> 938 ppm; the old "~88 min" dilution was already stale at 124 min before #768); opener 84 -> 82 %, SCRAM delay 40 -> 80 s (two browser fixtures faked the old 40 s); startup overpull routes had always stranded or tripped — step 13 now has a branch; 1/M floor re-pointed (the panel prints 205 against a real crossing of 206.33). **Declared:** the cold (+435 pcm at 122 °F) and hot (-2170 vs -5290 pcm at 5072 °F) extrapolations are the law's, not sourced. Critic: round 1 one MEDIUM (stale BASELINES) + three LOW, fixed.
+
+## Session log — 2026-11-18-develop-a (#803: the dry generator's last kilogram; an untracked TMI-2 red on develop)
+
+**#803 fixed** (`pwr2_sg.js` stepSG, `wet = 0` at the mass floor). The filed ride (large break + blackout + auxiliary-feed failure) no longer reaches dryout since the 2026-11-12 heat-up physics: the generator holds mass fraction 1.06 at 701 psi (4.83 MPa) and the model holds at ~1h15m. The defect was still live on **blackout + auxiliary-feed failure, no break** (full stack, seed 4660, 1×):
+
+| after dryout (1h15m–5h) | pre-fix | fixed |
+|---|---|---|
+| steam pressure | 2,135 → 2,466 psia (14.7 → 17.0 MPa) | 1,027 psia (7.08 MPa) flat |
+| `sg_safety_open` | true | false |
+| `sg_safety_kgs` / `adv_flow_kgs` | 765 / 43.6 lb/s (347 / 19.8 kg/s) (demand; 0 delivered) | 0 / 0 |
+| `fuel_damaged` | by 2h00m | by 2h00m |
+| clad at model hold (3h30m) | 5,824 °F (3,218 °C) | 5,813 °F (3,212 °C) |
+
+**The trap:** a shape declared "linearly to zero" never reached zero, because the mass floor stopped it at wet = 2.0e-4, and at the floor the export is capped at the inflow, so every joule went into one kilogram. The check that guarded #510 ("the dry secondary equilibrates toward the primary") was asserting the climb; re-stated, both forms validated against both lines.
+
+**Still declared, now narrower:** `pwr2_engine.js` stepSG call — relief/dump flows are reported at DEMAND, not prorated to `steam_delivered_kgs` ("one-step overstatement"). Pre-fix it was 347 kg/s for hours; post-fix the dry generator holds below the ADV setpoint so demand is 0. Any other permanent starvation (a dry generator with the ADV opened by hand) would still report demanded flow. Not fixed.
+
+**Core damage with no break reaches the latch by 2h00m** on this ride — the leg `run_pwr2_coredamage_stack`'s header lists as "owed its own ride". Measured, not gated.
+
+**`run_checklist_pwr2` TMI-2 step 9 (297/299 here) — CORRECTION: it WAS tracked**, in the BASELINES note as a Node-22-only bifurcation (this container is Node 22.23; CI's Node 24 reads 299/0), "NOT RESOLVED … the row wants a form that does not depend on it". I first logged it as untracked; wrong. **Resolved below** — the replay's grading, not the walkthrough or the plant:
+
+| replay, step 9, Node 22 | value |
+|---|---|
+| SUBCOOLING MARGIN live latch (5 broadcasts ≤ −50 °F) | **t = 4,367 s** |
+| extreme reached inside the hold | −290 °F (−161 °C) |
+| at the end of the 3,900 s hold | −21.5 °F (−11.9 °C) in TRUE STATE — the accumulators refilled the loop. The board's instrument (floor −50.4 °F (−28 °C), just past the −50 °F line) never crossed back: still past the line for the hold's last 353 broadcasts (critic L-1). The replay reads truth; live reads the instrument. |
+
+**The trap:** `procedures_harness.js` graded a plain `<`/`>`/`<=`/`>=` row on an unordered step at the END of the hold, while live `_gradeAccs` latches it after `ACC_STABLE_N` broadcasts and never un-ticks. A row the player sees tick and keep failed in the replay whenever the plant crossed back before the hold ran out; the two Node versions only disagreed on whether the accumulators' recovery lands inside the hold. Fix: the replay passes such a row if it latched, printing the end value and latch time beside it. Injection: threshold moved to −200 °C (−360 °F) → both rows red ("live latch never, extreme −161.11"); the pre-fix end-of-hold form reds on Node 22 as before. **Critic round 1 MEDIUM, fixed:** on an ORDERED step the latch ignored blocking (live: `streak >= ACC_STABLE_N && !blocked`) — `pwr_cooldown` 11 with row 0 made unreachable passed row 1 "by latch"; now red ("live latch never, extreme 16.70"). No ordered row was exposed before the fix. **Critic round 2: PASS.** Open, pre-existing, not fixed (L-3): the replay's `ordMet` is looser than live on ordered steps — a plain row sets it on ONE tick (live: 5) and it never clears (live: a met `~` band or `stopped` row can release and re-block). Ordered steps with a hold row ahead of a threshold row: heatup 12, startup 10, raise_power 7, lower_power 1–4, cooldown 5. No current content shows it; fix = debounce `ordMet` and mirror the hold-row release, then gate the "latched in order" pass on `latAt`.
+
+**Open, found by the critic, not fixed:** the `h_hi` clip still binds on ONE dry path — a tube leak into a dry generator with donor enthalpy above h_g (2,900 kJ/kg at 7.17 MPa, 752 °F (400 °C) primary): 29,980/30,000 steps, 2,466 psia (17.0 MPa), identical pre/post fix. The leak's energy, not the bundle's, carries it. Needs SGTR + dry generator + superheated core exit. Declared at `pwr2_sg.js` backstop comment.
+
+**Critic loop:** 1 round, VERDICT PASS, three LOW — mutation entry for the floor zero added (36/36 caught), the superheated-leak path recorded above, this entry's units put US-first.
+
+## Session log — 2026-11-13-develop-a (why the accumulators fired on the TMI ride: the steam dump, not the leak; the stuck fraction wired)
+
+Owner question: *"Why does the pressure drop low enough to fire the accumulators in ours? I didn't think the real incident got low enough to fire them."* Three hypotheses, two refuted by measurement (full stack, the crew's actions, seed 42):
+
+| Hypothesis | Test | Result |
+|---|---|---|
+| Auxiliary feed over-cools the generator | secure it at the pump stop | REFUTED: same fall, 1011 → 666 psi (6.97 → 4.59 MPa) in 9 min |
+| Both relief valves stick | read `pwr2_pressurizer.js` | REFUTED: one valve was always the stick (two only while the controller demands) |
+| The steam dump blows the generator down | dump to pressure mode | CONFIRMED: secondary holds 1020 psi (7.03 MPa); in TAVG it falls 901 → 397 psi (6.21 → 2.74 MPa) in 5 min when the hot leg superheats, afw 0.16 → 1.00 |
+
+**The trap:** a post-trip dump in TAVG mode is a controller reading a temperature that stops meaning anything once the loop is steam. It opens fully on superheat and depressurises the primary through the generator. Every "the accumulators rescued it" ride before today had this in it.
+
+**Stuck fraction sweep** (dump in pressure mode, accumulators in service, injection stopped at 260 s):
+
+| Stuck | Stuck-valve rating | Outcome in 3–3.5 h |
+|---|---|---|
+| 36 % (TMI-2's proportion) | 3.6 lb/s (1.62 kg/s) | 1015–1190 psi (7.0–8.2 MPa) plateau, accumulators 100 %, cladding stalls 1450–1620 °F (790–880 °C), no damage |
+| 50 % | 4.9 lb/s (2.2 kg/s) | peak 1845 °F (1007 °C), accumulators 93 %, no damage |
+| 62 % | 6.1 lb/s (2.8 kg/s) | peak 1906 °F (1041 °C), accumulators 86 %, no damage |
+| 75 % | 7.4 lb/s (3.3 kg/s) | damage at 95.7 min (scripted pump stop 60 min), accumulators 82 % |
+| 100 % | 9.8 lb/s (4.45 kg/s) | damage at 75.3 min, accumulators 76 % |
+
+**Open, not fixed:** the stall below ~70 %. At the prototypical leak the real plant damaged its core; ours sits just under the oxidation on-ramp. The uncovered region's floor (`h_stagnant`) and the boil-off steam credit are the two [open] terms that set the stall temperature; neither was moved. `node tools/perturb_sweep.js` first.
+
+**Sources:** TMI-2 valve capacity (118,909 lb/h, Dresser letter ML19322C478), flood-tank injection (about 100 ft³ at 8.5 h, EGG-TMI-6859 §5.1.6) and the 615 psia threshold are INHERITED — quoted by the owner's research assistant, not opened from this tree (network allowlist). TMI-2's 2772 MWt is recalled, unsourced. No plant constant was changed on them; the 75 % is chosen on our own measurements.
+
+### 2026-11-13-develop-a, continued — the owner's playtest of `pwr_tmi2_meltdown`
+
+Fifteen playtest items, then four more in conversation. What is worth keeping:
+
+- **The entries below that say "eleven steps", "Next line" and "stops at core damage" are superseded**: the leg is thirteen steps around five ideas and plays the recovery.
+- **A beat is wall time, the plant is not.** Events 0.1 to 13 s apart in the opening are separated by 4 wall-second holds with the board lit on one event (`beat_s`); sub-1x speed was measured and rejected (0.5x runs 0.6x, no rung lights).
+- **Feed flow is slow to fall**: half at 6.7 s after the pump trip, 5 % at 25 s, both after the relief valve opens at 5.1 s. A row graded on "feed flow at zero" fires last.
+- **Froth drew, in steam's grey.** The first froth layer (0.55 pale wash, hollow rings) was indistinguishable from the steam space on a live capture; forced-state screenshots had passed it.
+- **A harness that restarts the clock can hide a stuck clock.** The routes harness pressed on a held clock and restarted the service; with the release in `handleCommand` deleted it stayed green until it read the state the press left (proven: 65/69 with the release removed).
+- **Background stays open** (owner, 2026-10-02, #819): `why_fold` is built and unauthored. Six of thirteen cards overflowed at 1600x1000 before the text cuts.
+- **Valve shut during the heat-up, no injection** (shut at 78 plant-min): cladding 1,118 °F (603 °C) at 80, 1,912 °F (1,044 °C) at 90, 1,224 °F (662 °C) at 95, no damage latch, core covered again at 135 on the water left in the plant.
+- **Container note:** processes started with `nohup` die when the session's container restarts between turns; only tracked background tasks survive. Three browser rides and two gate loops were lost to this before it was understood.
+- **Wall time:** 519 s end to end for a scripted player pressing at once.
+
+## Session log — 2026-11-12-develop-a (a second TMI-2 walkthrough to core damage; the core heat-up physics; the vessel draws the melt)
+
+Cloud session on branch `claude/inspiring-dijkstra-hmtne5` (= main 9c052b8, Alpha 1.8.4); `develop` is the nearest lane this log's labels allow. Owner's words, 2026-11-12, verbatim: "design and implement a three mile island incident walkthrough… It should explain events before they happen (generally) and highlight the important sections of the diagram… up to the point of the meltdown"; then "Once you are done with the walkthrough I want you to add a proper meltdown ability to the physics."; then "Can you also add a core melting animation to the diagram?". All numbers MEASURED 2026-11-12, full stack, seed 42 unless named. Engineering record: `Blueprint/PWR2_VALIDATION.md` §135.
+
+- **The trap: a tripped pump that never stops.** The coastdown was hydraulic only, so in steam the rotor fell 124 → 107 rad/s in forty plant-minutes and kept 33–60 kg/s (73–132 lb/s) of steam going round a fed steam generator. Six plant-hours of the TMI-2 sequence left the core 93–96 % uncovered at 626 °F (330 °C). Three documents said "the homogeneous core credits residual steam flow"; none had measured where the flow came from. Read `sys.omega` before believing a "pumps off".
+- **Four terms and a split fuel** (`pwr2_sources.js` `ROTOR_FRICTION` / `SIPHON` / `VESSEL`, `pwr2_fuel.js` `h_wet` / `uncoveredFrac`): each exactly neutral at power; with nothing uncovered the fuel step is bit-identical. Result, accumulators isolated: cladding 1,200 °F (649 °C) 15 min after the pumps stop, damage latch at 84 min (34 min after), peak 3,363 °F (1,851 °C).
+- **This plant's accumulators stop the 1979 outcome.** In service they dump each time pressure dips under 665 psi (4.59 MPa) and the cladding cycles 900–1,700 °F (482–927 °C) for eight plant-hours with no latch. The walkthrough isolates them as a declared set-up step. UNVERIFIED and flagged on the step: that TMI-2's flood tanks did not inject — not in `Manuals/08`, and the corpus is not in a cloud tree.
+- **Two artifacts found by measuring, both in my own first cut.** (1) A lumped hot region plus a fluttering void is a heat pump across the split: 250 °F in 100 min where the heat balance gives that in five; the level the rods see is now settled over 120 s. (2) A trickle of water into the bottom of a 90 %-uncovered core was credited as 250 W/m²K of steam cooling on the rods above; uncovered rods now see only the boil-off steam.
+- **The sweep** (minutes to the latch; shipped 84.0, seed 7 81.1): rotor friction 0.01 / 0.04 → 78.3 / 87.9; siphon band 0.20–0.50 / 0.50–0.80 → 80.2 / 84.0; wet floor 1,500 / 6,000 → 82.9 / 79.2; level settling 60 / 240 s → 72.8 / 98.5; flow lag 30 / 120 s → 80.6 / 97.6; swell offset 0.3 / 0.7 → 84.5 / 88.0; **separation band 0.5–1.5 % → never (peak 2,047 °F, 1,119 °C), 2–6 % → 70.7.** That band is the number an evidence pass should replace first.
+- **`run_pwr2_coredamage_stack` re-stated, not re-banded** (HR10). Both old legs latch at 676 s with the generator's bundle fully wetted: "auxiliary feed is the entire difference" on a large break with no alternating current was the steam thermosiphon. New chain: empty 90.8 s → stall 219.4 s → on-ramp 595.1 / ignition 570.3 s → latch 676.2 s; contrast is the same break with the buses live (peak 801 °F, 427 °C). No longer asserted anywhere: that losing the heat sink alone, with no break, reaches damage.
+- **The walkthrough, `pwr_tmi2_meltdown`** (preview): eleven steps, right column, a "Next" forecast on every card (`ahead`, a new step field), clock held whenever Continue lights on a fast beat. Typical route 87.1 plant-min: PORV opens 5.2 s, lamp reads CLOSED from 21 s (native — no lamp failure injected), trip 52 s, injection 63 s, level above 65 % at 166 s, pegged 200 s, RCS inventory under 50 % at 31.6 min, RCP FLOW tile under 25 % at 50 min, pumps off, 1,200 °F at +14.7 min, 2,200 °F at +34.4 min. `run_walkthrough_routes --leg` 27/27 (typical, three late presses, three recoveries, rewind).
+- **The older leg followed the plant** (HR9): `pwr_tmi2_incident` completes in 106.8 plant-min (was ~250), cladding peaks 927 °F (497 °C), no latch; recap and step 12 no longer say damage is not modelled; step 11 states no time (38 vs 96 plant-min by route). Two injection proofs retired with their measurements. Its REPLAY reads step 9 at the end of a 65-minute hold the accumulators now inject into — tracked in `BASELINES`.
+- **The vessel draws damage** from four published fields (`clad_temp_c`, `oxidation_frac`, `fuel_damaged`, `melted`) and keeps no state: heat colour above 752 °F (400 °C), rods shorten as oxidation nears the 0.17 criterion, a pool on the melt latch. The TMI-2 ride never reaches the melt latch, so that stage has been seen only on a test page.
+- **Critic round 1** (walkthrough, before the physics): H1 two recovery strands (150 plant-min each) → `overtaken` on the drain and heat-up steps, keyed on injection FLOW (a manual START delivers 0.13 with `hpi_active` false); M1 the crew throttled, not stopped; M3 per-field injections for `ahead`. M2 (the published uncovered fraction reads 89 % with the pumps running) is NOT fixed: the proxy is unchanged and the fuel uses the separated fraction.
+- **Critic round 2** (physics, animation, the new ending): no HIGH, four MEDIUM, all applied. M1 both level-move mixes could be deleted with every gate green (the ledger check rode a constant level) → three moving-level checks and three mutations, `run_pwr2_fuel` 87/87, 49/49. M2 step 11 said the climb speeds up above 1,200 °F; measured it slows (about 100 °F a plant-minute just below, 1,000 °F in the 20 minutes above) → line cut. M3 the older leg's recap credited the block valve; with it never closed and the accumulators in service the cladding peaks 1,754 °F (957 °C) and does not latch → the recap names the accumulators. M4a the drawing slumped rods on oxidation alone (7.6 % on a ride that never latches) → shape changes only after the damage latch. M4b my stated rotor-friction effect was backwards: loop flow −0.7 % at 5 s but −18 % at 60 s and −30 % at 90 s → comment and §135.2 restated. One declined: L1 (a behavioural clear test for the vessel component) — the runner has no DOM; the source check stays and is named for what it is. **L3 NOT FIXED, a player meets it:** `pump_running` is `mdot_loop > 1`, so during the heat-up the Physics tab can read FORCED or NATURAL CIRC on a stalled loop moving 1.6–27 kg/s.
+- **Manual:** chapter 08 §1.0 and §6.0 corrected. **I first extended Rev 25, which had SHIPPED** — its row still reads "pending" — and `run_released_frozen` caught it (the one red of the aggregate). Rev 25 restored byte-for-byte; the change is Rev 26 item (a), a new pending row. Read `test/released_seals.json` `manual_sealed_rev`, not the row's own word "pending". **Chapter 12 still describes the retired fuel model.**
+- **The aggregate gate, 2026-11-13, tree at 159dd83, 3-way:** 139 runners; 138 at baseline, 1 red (`run_released_frozen`, above), fixed and the 15 manual/document runners re-run at baseline. Taken in two halves (74 + 65) because the container restarted between them; no commit landed between the halves.
+- **NOT DONE / NOT VERIFIED:** no layman pass on either TMI leg; the fuel-melt latch was never reached on a full-stack ride after the split (the large-break ride went to hold first), so the molten-pool stage is drawn only on a test page; the animation was not viewed in the running app after M4a; the aggregate gate has not been run; no version bump.
+
+---
+
 ## Session log — 2026-11-06-develop-a (owner in-sim reports 2026-11-05: startup 11b inserts to the 1/M critical point, 12a "holds above +0.15")
 
 Built on scratch branch `exp/rpt1105wt` (= develop 3334b8d6). All numbers MEASURED on `run_walkthrough_routes` jobs (live checklist runtime, full stack, seed 42 unless named), every `pwr_startup` route, 2026-11-06. Owner's words verbatim in `Blueprint/TASTE_LOG.md` (reports mw3hghrs / mw3hnwr6 / mw3hpst7).

@@ -2614,6 +2614,7 @@
     var _cklWt = s && s.instructor && s.instructor.checklist;
     if (_cklWt && _cklWt.paused) { if (!pausedFor('walkthrough')) pauseSim('walkthrough'); }
     else if (pausedFor('walkthrough')) releaseHold('walkthrough');
+    cklBeatSync(s);   // `beat_s`: before the auto-speed and the `running` restamp, like the hold above
     /* THE WALKTHROUGH'S OWN PACING (#796) — here, in the broadcast path, NOT in the rAF paint.
      * `renderNow` is one frame late and can be skipped entirely when paints coalesce (#432's
      * recorder: 1475 rows in, 35 out), and a speed change that lands a frame late at 600× is 600
@@ -3495,7 +3496,7 @@
      * stopped — a `!service.running` test here would suppress exactly that and break the resume
      * half of the same issue. A speed picked while paused is discarded by `resumeSim`'s own
      * drop to 1x anyway, so lighting it would be a lie in the other direction. */
-    var held = Object.keys(pauseWhy).length > 0;
+    var held = Object.keys(pauseWhy).some(function (k) { return k !== 'beat'; });   // a beat (`beat_s`) is not the player pausing: the rung stays lit
     if (seg) seg.querySelectorAll('[data-speed]').forEach(function (b) { b.classList.toggle('on', !held && +b.getAttribute('data-speed') === v); });
     var fb = $('ffBadge');
     if (fb) { var fast = v >= 600; fb.style.display = fast ? 'block' : 'none'; if (fast) fb.textContent = '⚡ ' + v + '×'; }
@@ -3588,7 +3589,10 @@
       var chat = s.instructor && s.instructor.chat;
       var granted = !!(tagId && chat && chat.interactions && chat.interactions[tagId] &&
                        chat.interactions[tagId].granted);
-      pwrDisp.setTag(tagId || null, !!tagId && !granted);
+      /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
+      var cklTagA = tagId ? null : cklActiveStep(s);
+      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }
   }
 
@@ -5160,6 +5164,178 @@
   }
   /* The active walkthrough step, or null — the same lookup `syncWarpInfo` does, named once so the
    * clock and the words cannot read different steps. */
+  /* ===================== WALKTHROUGH PRESENTATION FIELDS (owner playtest of pwr_tmi2_meltdown, 2026-11-13)
+   * Read here and in layers/instructor_layer.js (`_stepChecklist`); all OPT-IN, and a leg that
+   * authors none of them draws and times exactly as before.
+   *
+   *   step  scope: [names]       While the step is active the board is DIMMED except (i) the step's `hl` /
+   *                              `hl_watch` targets, which keep their glow, and the card each lit control
+   *                              sits on; and (ii) the `scope` names, un-dimmed with no glow: board regions
+   *                              (primary, pressurizer, rods, nis, secondary, feed, cvcs, eccs), component
+   *                              names (Reactor Vessel, Pressurizer, Steam Generator, ...) or any highlight
+   *                              label. `scope: []` dims everything but (i). An instructor beat's own
+   *                              scope wins while a scenario runs. Lifted when the walkthrough ends.
+   *   leg   scope: [names]       The default for every step of the leg; a step's own `scope` replaces it,
+   *                              `scope: false` on a step turns dimming off for that step.
+   *   step  tag: true            The small CAUTION tag hangs on the AFW block valve while the step is active.
+   *   leg   step_kinds: true     Every card of the leg wears its kind: WATCH (the plant does it) or YOUR
+   *                              ACTION (the step asks for a press: `cmd`, or an `accs` row with a `cmd`).
+   *   step  ahead_label: '...'   Replaces the forecast block's heading ("What happens next").
+   *   leg   ideas: ['title', …]  The leg's few key ideas, as short titles. On the finished leg's card they
+   *                              are listed, numbered, under "The N key ideas", above `outcome`.
+   *   step  idea: n              (1-based index into the leg's `ideas`) the card draws a KEY IDEA block
+   *                              directly under the instruction line: "Key idea n of N", the title, then
+   *         idea_text: '...'     one or two sentences tying the idea to what the board shows on this
+   *                              step. An `idea` outside 1..N draws nothing. Steps without one are
+   *                              unchanged, which is what makes the key ones stand out.
+   *   step  inject_delay_s: N    (instructor) `inject` / `clear` fire N sim-seconds after step entry.
+   *   step / accs row
+   *         act_pause_s: N       (instructor) the clock is held if the asked-for press has not landed N
+   *                              sim-seconds after it became the current ask; the card says so (`act_hold`).
+   *
+   *   leg   why_fold: true       On a step that carries `idea`, Background (`why`) is drawn folded behind a
+   *                              one-line "Background" disclosure (a button: click, Enter or Space; closed
+   *                              again on every new step). A step's own `why_fold: true / false` overrides.
+   *                              ⚠ OPT-IN BECAUSE IT CROSSES A STANDING RULING (owner, 2026-10-02, #819: asked
+   *                              "(a) keep the fold / (b) revert to Background always open", replied "B").
+   *                              Nothing folds until content authors this field; authoring it is the owner's call.
+   *   step / accs row
+   *         beat_s: N            (UI, WALL seconds) when an `accs` row of the active step ticks, the clock is
+   *                              held N wall-seconds and then released by itself, no Continue: the row is
+   *                              marked "now" on the card and its own `hl_watch` / `hl` is what the board
+   *                              rings. Rows that tick on one broadcast take their beats in row order. The
+   *                              row that completes a `pause_on_met` step takes none. See `cklBeatSync`.
+   *                              THE BOARD SPOTLIGHTS IT: for those N seconds everything is dimmed except
+   *                              that row's own targets (tighter than the step's `scope`, and on a step
+   *                              with no `scope` at all); the step's own dimming returns on release. A
+   *                              row with no targets of its own keeps the step's scope during its beat.
+   *   accs row  say: '...'       One short sentence shown as the row's text while its beat holds ("The
+   *                              relief valve opens."); without it the row's usual text stands.
+   *   inject / clear entry
+   *         delay_s: N           (instructor) that entry fires N sim-seconds after the step's injection time
+   *                              (step entry, plus `inject_delay_s`).
+   *
+   * NOT A FIELD: the glow on component art (a vessel, a pump, a valve named in `hl` / `hl_watch`) is
+   * drawn on the object's outline for every walkthrough (`cklSyncSil`). */
+  /* `beat_s` — EVENTS THAT LAND TOGETHER ARE SHOWN ONE AT A TIME (OWNER, 2026-11-13: "the events that
+   * happened within seconds of each other can you somehow delay them so that they happen a few
+   * seconds after each other instead of all at once not an actual slow motion").
+   *
+   * A UI HOLD ON A WALL TIMER, under its own name ('beat') in `pauseWhy`, so it stacks with the
+   * player's pause and the walkthrough's holds instead of replacing them: the timer only ever lets
+   * go of ITS reason, and the clock restarts when no reason is left. It is a `setTimeout`, which a
+   * hidden tab throttles but still fires, so a beat cannot hold the clock for good. Detected in
+   * the broadcast path (render), by comparing the active step's row ticks with the last broadcast's:
+   * a step seen for the first time beats nothing (rows already met at entry, or after a load), and
+   * a tick taken BACK (a Rewind, a restore) cancels whatever was queued, as does any step change. */
+  var cklBeat = { key: null, prev: null, queue: [], row: -1, timer: null };
+  function cklBeatRow(ck) {
+    return (ck && cklBeat.row >= 0 && cklBeat.key === ck.procedure_id + '#' + ck.step_index) ? cklBeat.row : -1;
+  }
+  function cklBeatCancel() {
+    if (cklBeat.timer != null) { clearTimeout(cklBeat.timer); cklBeat.timer = null; }
+    cklBeat.queue = []; cklBeat.row = -1;
+    if (pausedFor('beat')) releaseHold('beat');
+  }
+  function cklBeatStart() {
+    var nx = cklBeat.queue.shift();
+    if (!nx) { cklBeat.row = -1; if (pausedFor('beat')) releaseHold('beat'); return; }
+    cklBeat.row = nx.row;
+    if (!pausedFor('beat')) pauseSim('beat');
+    cklBeat.timer = setTimeout(function () {
+      cklBeat.timer = null;
+      cklBeatStart();
+      if (latest) render(latest);          // the clock may still be stopped for another reason: redraw the mark ourselves
+    }, nx.s * 1000);
+  }
+  function cklBeatSync(s) {
+    var a = cklActiveStep(s);
+    var key = a ? a.ck.procedure_id + '#' + a.ck.step_index : null;
+    var flags = (a && a.st.accs && a.ck.accs) ? a.ck.accs.map(function (x) { return !!(x && x.met); }) : null;
+    if (key !== cklBeat.key || !flags) { cklBeatCancel(); cklBeat.key = key; cklBeat.prev = flags; return; }
+    var prev = cklBeat.prev || [], fresh = [], undone = false, allMet = true;
+    for (var i = 0; i < flags.length; i++) {
+      var en = a.st.accs[i];
+      if (!en || en.hidden) continue;
+      if (flags[i] && !prev[i]) fresh.push(i);
+      if (!flags[i] && prev[i]) undone = true;
+      if (!flags[i]) allMet = false;
+    }
+    cklBeat.prev = flags;
+    if (undone) { cklBeatCancel(); return; }
+    if (!fresh.length) return;
+    if (allMet && a.st.pause_on_met) fresh.pop();   // the row that completes the step: `pause_on_met` already holds for Continue
+    fresh.forEach(function (r) {
+      var n = +a.st.accs[r].beat_s > 0 ? +a.st.accs[r].beat_s : (+a.st.beat_s > 0 ? +a.st.beat_s : 0);
+      if (n > 0) cklBeat.queue.push({ row: r, s: n });
+    });
+    if (cklBeat.queue.length && cklBeat.timer == null) cklBeatStart();
+  }
+  /* The row a beat is spotlighting, or null: the beat's row, when it authors targets of its own. */
+  function cklBeatSpot(s) {
+    var a = cklActiveStep(s), r = a ? cklBeatRow(a.ck) : -1, en = (r >= 0 && a.st.accs) ? a.st.accs[r] : null;
+    return (en && ((en.hl && en.hl.length) || (en.hl_watch && en.hl_watch.length))) ? en : null;
+  }
+  /* `why_fold` — is this step's Background folded, and has the player opened it. The open state is
+   * keyed by leg + step, so it is closed again on every step entered (and after a Rewind). */
+  var cklWhyOpenKey = null, cklWhyFocus = false;
+  function cklWhyFolded(pr, st) {
+    if (!st || !st.why) return false;
+    if (st.why_fold != null) return !!st.why_fold;
+    return !!(pr && pr.why_fold && st.idea);
+  }
+  /* THE ALARM PANEL DIMS WITH THE BOARD (coordinator finding from live screenshots, 2026-11-13: 11-15
+   * full-strength alarms beside a dimmed board compete with the one thing spotlit). Only the STACK
+   * dims; the header and its count stay at full strength, so a new alarm's arrival is never hidden,
+   * and the stack comes back under the pointer or keyboard focus. Only ever under a walkthrough
+   * step's scope or a beat's spotlight. */
+  function cklDimAlarms(on) {
+    var ap = document.querySelector('.alarm-panel');
+    if (ap && ap.classList.contains('ckl-dimmed') !== !!on) ap.classList.toggle('ckl-dimmed', !!on);
+  }
+  function cklStepScope(s) {
+    var a = cklActiveStep(s);
+    if (!a) return null;
+    var sc = a.st.scope != null ? a.st.scope : a.pr.scope;
+    return Array.isArray(sc) ? sc : null;
+  }
+  function cklStepIsAction(st) {
+    if (!st) return false;
+    if (st.cmd) return true;
+    for (var i = 0; st.accs && i < st.accs.length; i++) if (st.accs[i] && st.accs[i].cmd) return true;
+    return false;
+  }
+  /* What the walkthrough has lit on the BOARD right now, as item ids, read off the glow classes
+   * themselves so the dimming and the outlines can never disagree with the rings. `press` is what
+   * still pulses; everything else lit (a pressed control, a watched indication, a checked control)
+   * is `steady`; `panel` is the card a lit control sits on. */
+  function cklLitItems() {
+    var B = scopeBoard(), out = { press: [], steady: [], panel: [] };
+    if (!B || !B.itemIdFor) return out;
+    function add(list, el) { var id = B.itemIdFor(el); if (id && list.indexOf(id) === -1) list.push(id); }
+    document.querySelectorAll('#viewArea .bd-halo.ckl-step-glow').forEach(function (el) {
+      add(el.classList.contains('ckl-step-done') ? out.steady : out.press, el);
+    });
+    document.querySelectorAll('#viewArea .bd-halo.ckl-watch-glow, #viewArea .bd-halo.ckl-check-glow').forEach(function (el) { add(out.steady, el); });
+    document.querySelectorAll('#viewArea .bd-halo.ckl-panel-glow').forEach(function (el) { add(out.panel, el); });
+    return out;
+  }
+  /* The standing silhouettes follow the glow classes. Coalesced to a microtask because one glow
+   * pass is a clear followed by an apply: syncing on each would tear every outline down and
+   * rebuild it (a re-raster of its filter) on every press and every card redraw. */
+  var cklSilQueued = false;
+  function cklSyncSil() {
+    if (cklSilQueued) return;
+    cklSilQueued = true;
+    Promise.resolve().then(function () {
+      cklSilQueued = false;
+      var B = scopeBoard();
+      if (!B || !B.setStepOutlines) return;
+      var lit = cklLitItems();
+      B.setStepOutlines((lit.press.length || lit.steady.length) ? { press: lit.press, watch: lit.steady } : null);
+      if (latest) renderScope(latest);   // the dimming keeps the same things lit
+    });
+  }
   function cklActiveStep(s) {
     var ck = s && s.instructor && s.instructor.checklist;
     if (!ck || ck.complete) return null;
@@ -5370,6 +5546,10 @@
     if (busy && btn.classList.contains('on')) selectTab('instructor');
   }
   function syncCklAutoSpeed(s) {
+    /* A BEAT (`beat_s`) IS NOT A PAUSE AND NOT A STEP CHANGE: nothing here moves while one holds the
+     * clock. Without this the stopped clock dropped the latch below (`idle`), and the first broadcast
+     * after the beat re-applied the step's rung over a speed the player had since chosen. */
+    if (pausedFor('beat')) return;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
@@ -5702,6 +5882,12 @@
      * names; with `op:'<'` it renders "the pump cavitation alarm is not standing". */
     porv_tailpipe_temp_c:   { label: 'PORV tailpipe temperature', dim: 'temp' },
     rcp_cavitating:         { bool: 'the pump cavitation alarm is standing' },
+    fw_flow_normalized:     { label: 'FEED FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
+    hpi_flow_normalized:    { label: 'INJ FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
+    clad_temp_c:            { label: 'Peak Clad Temp', dim: 'temp' },   // pwr_tmi2_meltdown 11 (true state: no instrument inside the cladding)
+    fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F)' },   // pwr_tmi2_meltdown 11
+    afw_blocked:            { bool: 'the AFW block valves are shut' },   // pwr_tmi2_meltdown 7 (position half of the press row)
+    core_uncovered_frac:    { label: 'Core Uncovered', u: '%', scale: 100 },   // pwr_tmi2_meltdown 10 (a fraction on the wire)
     block_valve_open:       { bool: 'the PORV block valve is open' },   // TMI 9 overtake / TMI 10 position row (quality pass 2026-10-14)
   };
   var MODE_NAMES = { 1: 'Mode 1, At Power', 2: 'Mode 2, Startup', 3: 'Mode 3, Hot Standby',
@@ -6002,7 +6188,8 @@
      * nothing the build renders, because the banner is latched at open. What replaces it is the
      * one bit that still changes the output: whether the checklist is underway. */
     var pcKey = (ck.step_index > 0 || (ck.steps_done || []).some(Boolean)) ? 'go' : 'entry';
-    var key = [ck.procedure_id, (ck.steps_done || []).map(function (d) { return d ? 1 : 0; }).join(''),
+    var key = [ck.procedure_id, 'wf' + (cklWhyOpenKey === ck.procedure_id + '#' + ck.step_index ? 1 : 0), 'bt' + cklBeatRow(ck), (ck.act_hold ? 'ah' + ck.act_hold_row : ''),   // `act_pause_s`: the held line
+      (ck.steps_done || []).map(function (d) { return d ? 1 : 0; }).join(''),
       (ck.done_by || []).join(','),   // route-true text (#670) reads how each step was done
 
       ck.step_index, ck.acc_met ? 1 : 0, ck.graded_by || '', ck.complete ? 1 : 0, pcKey, ui.register,
@@ -6262,7 +6449,11 @@
        * at the top of every step. */
       var waitLineShown = false;
       var ackRow = '';   /* same reason — #687 item 3 builds it above and emits it below the why */
-      h += '<div class="ckl-step ' + cls + hoverable + (lastShown ? ' ckl-last-kept' : '') + '" data-ckl-step="' + i + '"><div class="ckl-ico">' + (done ? '✓' : active ? '▸' : '○') + '</div><div class="ckl-body">';
+      /* `step_kinds` (leg) -- EVENT OR ACTION, SAID THREE WAYS (owner, 2026-11-13, item 9: "events and
+       * player actions need a better visual differentiator"): the chip's words, its mark (a hollow ring
+       * against a solid arrowhead) and the card's left rule (dashed against solid). Colour is the fourth. */
+      var kindCls = pr.step_kinds ? (cklStepIsAction(st) ? ' ckl-k-action' : ' ckl-k-event') : '';
+      h += '<div class="ckl-step ' + cls + hoverable + kindCls + (lastShown ? ' ckl-last-kept' : '') + '" data-ckl-step="' + i + '"><div class="ckl-ico">' + (done ? '✓' : active ? '▸' : '○') + '</div><div class="ckl-body">';
       /* THE NUMBERED INSTRUCTION IS THE HEAD OF THE STACK, ON EVERY STEP *(OWNER, 2026-09-04,
        * #628: "move the numbered step to always be the first part of the stack. then the rest of
        * the step that appears when its active goes below it.")*.
@@ -6297,14 +6488,29 @@
         if (sy.saw)   syH += '<div class="ckl-story-l"><span>The crew saw</span>' + mesc(sy.saw) + '</div>';
         if (sy.knew)  syH += '<div class="ckl-story-l"><span>They knew</span>' + mesc(sy.knew) + '</div>';
         if (sy.did)   syH += '<div class="ckl-story-l"><span>They did</span>' + mesc(sy.did) + '</div>';
-        if (syH) h += '<div class="ckl-story">' + syH + '</div>';
+        /* a step that authors only the 1979 clock (`pwr_tmi2_meltdown`) draws no block: the card's head already carries it */
+        if (syH && (sy.saw || sy.knew || sy.did)) h += '<div class="ckl-story">' + syH + '</div>';
       }
       /* `crew: true` — THE STEP IS HISTORY, NOT ADVICE. It is what lets a walkthrough tell the
        * player to stop the safety injection pumps, as the TMI-2 crew did, without the sim
        * appearing to recommend it. Never suppressed by register: the disclaimer is the same
        * sentence to a student and to an operator. */
+      if (kindCls) h += cklStepIsAction(st)
+        ? '<div class="ckl-kind ckl-kind-action"><i aria-hidden="true"></i>Your action</div>'
+        : '<div class="ckl-kind ckl-kind-event"><i aria-hidden="true"></i>Watch</div>';
       h += '<div class="ckl-txt">' + (i + 1) + '. ' + mesc(st.text) +
         (st.crew ? ' <span class="ckl-crew">the crew\'s action, as taken — not a recommendation</span>' : '') + '</div>';
+      /* `idea` — WHAT TO UNDERSTAND, GIVEN MORE WEIGHT THAN WHAT TO DO NEXT *(OWNER RULING, 2026-11-13:
+       * "I agree with adjusting the steps and giving more weight to the important parts to help people
+       * understand")*. Three blocks, three jobs, three looks: the chip says what KIND of step this is,
+       * this says what to UNDERSTAND (a ruled panel, the card's largest type, no accent colour), the
+       * forecast says what comes NEXT (the blue-ruled box above Continue). Read off the pool. */
+      var ideaN = +st.idea, ideaAll = pr.ideas || [];
+      if (ideaN >= 1 && ideaN <= ideaAll.length) {
+        h += '<div class="ckl-idea" data-idea="' + ideaN + '"><div class="ckl-idea-h">Key idea ' + ideaN + ' of ' + ideaAll.length + '</div>' +
+          '<div class="ckl-idea-t">' + mesc(ideaAll[ideaN - 1]) + '</div>' +
+          (st.idea_text ? '<div class="ckl-idea-x">' + mesc(st.idea_text) + '</div>' : '') + '</div>';
+      }
       /* THE ONE-LINE WHY, DIRECTLY UNDER THE STEP'S FIRST LINE *(OWNER RULING, 2026-09-24: "I like
        * putting the why where you put it. i choose a.")* — the what / why / how format
        * (`Blueprint/CHECKLIST_WRITING_GUIDE.md` §16): line one says WHAT, this italic line says WHY,
@@ -6424,13 +6630,15 @@
                 (subNote ? '<div class="ckl-crit-note">' + subNote + '</div>' : '') +
                 '</div>';
             }
+            var beatNow = active && cklBeatRow(ck) === ai;   // `beat_s`: this row is the event on screen
             h += '<div class="ckl-crit' + (av.met ? ' ckl-crit-met' : '') +
-              (ordWait ? ' ckl-crit-wait' : '') + '">' +
+              (ordWait ? ' ckl-crit-wait' : '') + (beatNow ? ' ckl-crit-now' : '') + '">' +
+              (beatNow ? '<span class="ckl-now">now</span>' : '') +
               (tag ? '<span class="ckl-crit-n">' + tag + '</span>' : '') +
               /* mesc UNCONDITIONALLY (#670 operator pass, S-5): since OPSYM prints a strict
                * '<' / '>' rather than ≤ / ≥, fmtPredicate's output carries MARKUP characters
                * and an unescaped insert would swallow the rest of the line as a tag. */
-              (av.met ? (av.overtaken ? '↳ ' : '✓ ') : ordWait ? '· ' : '○ ') + mesc(cklAskText(en, av) || enTxt) +   /* overtaken: never a plain tick */
+              (av.met ? (av.overtaken ? '↳ ' : '✓ ') : ordWait ? '· ' : '○ ') + mesc((beatNow && en.say) || cklAskText(en, av) || enTxt) +   /* overtaken: never a plain tick; `say` is the row's caption while its beat holds */
               /* BOTH THE ASK AND THE DONE-WHEN, when the entry carries an instruction: the
                * player needs to know what to do AND what the sim is waiting for. Quieter, on
                * its own line, so the imperative is what the eye lands on. Not on a row that is
@@ -6718,7 +6926,14 @@
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
        * subtext is SHORTER subtext (#819), not hidden subtext. Do not re-fold it. */
-      if (st.why) {
+      if (st.why && cklWhyFolded(pr, st)) {
+        /* `why_fold` (opt-in, see the field block): the ruling above stands for every step that does not author it */
+        var whyOpen = cklWhyOpenKey === pr.id + '#' + i;
+        det += '<div class="ckl-why ckl-why-fold' + (whyOpen ? ' ckl-why-open' : '') + '">' +
+          '<button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i + '" aria-expanded="' + (whyOpen ? 'true' : 'false') + '">' +
+          '<i aria-hidden="true"></i>Background</button>' +
+          (whyOpen ? '<div class="ckl-why-body">' + mesc(st.why) + '</div>' : '') + '</div>';
+      } else if (st.why) {
         det += '<div class="ckl-why"><span class="ckl-why-lbl">Background</span>' +
           mesc(st.why) + '</div>';
       }
@@ -6735,6 +6950,17 @@
       /* #687 item 3: Rewind step + Continue, LAST — under the instruction, the criteria and the
        * labelled `why`, which is where the owner asked for them. Built in the active block above
        * (it reads `awaiting_ack` / `rewind_ready` beside the lamps those flags light). */
+      /* `ahead` — WHAT THE NEXT CONTINUE LETS HAPPEN *(OWNER, 2026-11-12: "It should explain events before
+       * they happen")*. The last thing above the Continue row, so it is read with the button; not drawn
+       * on a finished leg's kept last step, which has nothing ahead of it. */
+      if (active && st.ahead && !lastShown) h += '<div class="ckl-ahead"><span>' + mesc(st.ahead_label || 'What happens next') + '</span>' + mesc(st.ahead) + '</div>';
+      /* `act_pause_s` -- THE CLOCK IS HELD FOR A PRESS (owner, 2026-11-13, item 10). One line, directly
+       * above the Continue row: what stopped, and the press that starts it again (the row's own `ask`). */
+      if (active && ck.act_hold && !ck.complete) {
+        var ahRow = (st.accs && ck.act_hold_row >= 0) ? st.accs[ck.act_hold_row] : null;
+        h += '<div class="ckl-held" role="status"><i aria-hidden="true"></i><span>The clock is stopped until you ' +
+          (ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
+      }
       h += ackRow;
       h += '</div></div>';
     }
@@ -6747,6 +6973,13 @@
        * `false` only when a guard is authored AND fails; `null`/`true` draw the claim as
        * before, so every leg without one is unaffected. */
       var outcomeOk = ck.outcome_verified !== false;
+      /* `ideas` — the leg's key ideas, numbered, above the recap that expands them. Titles, not a
+       * plant-state claim, so they are drawn whether or not the outcome guard holds. */
+      if (pr.ideas && pr.ideas.length) {
+        var NWORD = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+        h += '<div class="ckl-ideas"><div class="ckl-ideas-h">The ' + (NWORD[pr.ideas.length] || pr.ideas.length) + ' key ideas</div><ol>' +
+          pr.ideas.map(function (t) { return '<li>' + mesc(t) + '</li>'; }).join('') + '</ol></div>';
+      }
       var outTxt = cklRouteField(pr, ck, 'outcome');   // the recap of the route this run took (#670)
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
@@ -6789,6 +7022,9 @@
     var prevLog = cklScroller();
     var prevTop = prevLog ? prevLog.scrollTop : 0;
     cur.innerHTML = h;
+    /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
+     * (here, not in the click handler: the card is rebuilt on the paint after it) */
+    if (cklWhyFocus) { cklWhyFocus = false; var wfB = cur.querySelector('[data-ckl-whyfold]'); if (wfB) wfB.focus(); }
     cur.classList.toggle('ckl-co', coOn);
     cklPairPanel(s, ck, pr);
     // Persistent highlight for the up-next step (#244 item 5) — applied on every key
@@ -7032,6 +7268,10 @@
    * already at +0.38 of a 1.0 limit. Every row met = nothing to press, whatever authored the list. */
   function cklSubstepHl(st, ck) {
     if (!ck || !st || !st.accs || !st.accs.length) return null;
+    /* DURING A BEAT (`beat_s`) THE ROW THAT JUST TICKED OWNS THE RINGS, if it authors any: both its
+     * lists drawn as WATCH (steady) — the row is already met, so nothing on it is still a press. */
+    var bRow = cklBeatRow(ck), bEn = bRow >= 0 ? st.accs[bRow] : null;
+    if (bEn && (bEn.hl || bEn.hl_watch)) return { head: 'b' + bRow, hl: [], hl_watch: (bEn.hl_watch || []).concat(bEn.hl || []) };
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
@@ -7294,8 +7534,10 @@
      * window shut again) pulses rather than sitting steady on a window that is closed */
     openers.forEach(function (op) { op.classList.add('ckl-step-glow'); op.classList.remove('ckl-step-done'); });
     cklLightOpenerPanels();
+    cklSyncSil();
   }
   function clearCklStepGlow() {
+    cklSyncSil();
     document.querySelectorAll('.ckl-step-glow').forEach(function (el) {
       el.classList.remove('ckl-step-glow'); el.classList.remove('ckl-step-done');
       el.removeAttribute('data-ckl-hl');
@@ -7348,8 +7590,10 @@
       if (el && !cklHasGlow(el)) el.classList.add('ckl-panel-glow');
     });
     cklLightOpenerPanels();
+    cklSyncSil();
   }
   function clearCklWatchGlow() {
+    cklSyncSil();
     CKL_WATCH_CLASSES.forEach(function (c) {
       document.querySelectorAll('.' + c).forEach(function (el) { el.classList.remove(c); el.removeAttribute('data-ckl-w'); el.removeAttribute('data-ckl-op'); });
     });
@@ -7588,7 +7832,26 @@
     var live = !!(ins && ins.scenario_id && !ins.level_complete);
     if (!live) B.clearPointers();
     var f = live ? ins.scope : null;
-    if (!f) { B.setScope(null); return; }
+    cklDimAlarms(!f && (!!cklBeatSpot(s) || !!cklStepScope(s)));
+    if (!f) {
+      /* A WALKTHROUGH STEP'S `scope` (see the field block above `cklStepScope`). Only when no beat
+       * owns the dimming. The lit set is what the glow pass has ringed, by item id. */
+      var cs = cklStepScope(s);
+      /* A BEAT'S SPOTLIGHT (OWNER, 2026-11-13: "Should we consider dimming the board for a few seconds
+       * to show the important parts of what's happening in the moment?"). The glow pass has ringed
+       * only the beat row's targets (`cklSubstepHl`), so lighting what is ringed and nothing else IS
+       * the spotlight: no `scope` context, no tag, and it applies on a step that authors no scope. */
+      if (cklBeatSpot(s)) {
+        var spot = cklLitItems();
+        B.setScope({ names: [], lit: [], ids: spot.press.concat(spot.steady, spot.panel), spot: 1 });
+        return;
+      }
+      if (!cs) { B.setScope(null); return; }
+      var litNow = cklLitItems();
+      var csA = cklActiveStep(s);
+      B.setScope({ names: cs, lit: [], ids: litNow.press.concat(litNow.steady, litNow.panel), tag: !!(csA && csA.st.tag) });
+      return;
+    }
     var hl = ins.highlight && ins.highlight.control_label;
     B.setScope({ names: f.names || [], lit: hl ? [hl] : [] });
   }
@@ -8242,7 +8505,7 @@
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',
-        ids: ['pwr_tmi2_incident'] }
+        ids: ['pwr_tmi2_incident', 'pwr_tmi2_meltdown'] }
     ] : [];
     function row(x) {
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
@@ -9911,8 +10174,11 @@
   function syncPlayBtn() {
     var b = $('playBtn'); if (!b) return;
     var run = !!service.running;
-    b.textContent = run ? '⏸' : '▶';
-    b.classList.toggle('paused', !run);
+    /* a beat (`beat_s`) alone is the walkthrough holding a moment, not a pause to resume from: the
+     * button keeps its running face (the board still freezes, below, on the real `run`) */
+    var pk = Object.keys(pauseWhy), beatOnly = !run && pk.length > 0 && pk.every(function (k) { return k === 'beat'; });
+    b.textContent = (run || beatOnly) ? '⏸' : '▶';
+    b.classList.toggle('paused', !run && !beatOnly);
     if (run) b.classList.remove('attention');
     /* THE BOARD HAS TO BE TOLD, because pausing is exactly the moment it stops being
      * told anything *(OWNER DIRECTIVE, 2026-08-11: "All animations should stop when the
@@ -9940,7 +10206,7 @@
      * NEXT real snapshot always repaints — even if it lands back on the same number (a
      * pause/resume that never touched the speed dropdown at all, e.g. the chart-settings
      * modal), which the `v === lastSpeedSync` guard would otherwise skip silently. */
-    if (!run) {
+    if (!run && !beatOnly) {   // a beat keeps its rung lit (MEASURED: 1 of 88 samples 40 ms apart caught it dark before this)
       var speedSeg = $('speed');
       if (speedSeg) speedSeg.querySelectorAll('[data-speed].on').forEach(function (x) { x.classList.remove('on'); });
       lastSpeedSync = null;
@@ -11148,7 +11414,13 @@
        * plant-s in 10 s at 1x on step 2, `paused` true throughout). Playing a held step now does what its
        * lit Continue does, so the card moves on with the clock. */
       var heldCont = !service.running && pausedFor('walkthrough') && document.querySelector('#cklRun [data-ckl-check]');
-      if (service.running) pauseSim('user');
+      /* A BEAT IS NOT A PAUSE, SO PAUSE DURING ONE PAUSES (critic M-1, 2026-11-13). The button wears its running
+       * face through a beat (`syncPlayBtn`), and this handler read the stopped clock as "paused, so play":
+       * resumeSim() emptied every hold and ran the plant under a player who had pressed to stop and read.
+       * A clock held by beats alone is treated as running. The beat's timer then lets go of its own reason
+       * only (`releaseHold('beat')`), so the player's pause stands when it ends. Space comes through here. */
+      var pkNow = Object.keys(pauseWhy), beatOnlyNow = !service.running && pkNow.length > 0 && pkNow.every(function (k) { return k === 'beat'; });
+      if (service.running || beatOnlyNow) pauseSim('user');
       else if (heldCont && !heldCont.disabled) { clearPause('user'); heldCont.click(); }
       else if (pausedFor('walkthrough')) { /* held, and nothing to continue: stay held */ }
       else resumeSim();
@@ -11498,6 +11770,15 @@
         return;
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }
+      var wf = e.target.closest('[data-ckl-whyfold]');
+      if (wf) {   // `why_fold`: a real <button>, so Enter and Space arrive here as this click
+        var wfCk = latest && latest.instructor && latest.instructor.checklist;
+        var wfKey = wfCk ? wfCk.procedure_id + '#' + wf.getAttribute('data-ckl-whyfold') : null;
+        cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
+        cklWhyFocus = true;   // renderChecklist puts focus back on the rebuilt line
+        if (latest) render(latest);
+        return;
+      }
       /* ⚰ THE `[data-ckl-why-all]` TOGGLE AND THE `.ckl-step` CLICK-TO-EXPAND WERE HERE and are
        * deleted (#737, owner-ruled 2026-09-13). See the cklState declaration for what they did,
        * why they were inert under the one-step card, and the measurement. The card click called
@@ -13597,6 +13878,7 @@
       // a new cause and the test does not.
       RD.__dev = {
         service: function () { return service; },
+        holds: function () { return Object.keys(pauseWhy); },   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,
         tripCauses: function () { return TRIP_CAUSE; },
         /* The finished card's chain handoff, as the renderer calls it — see nextLegFor.

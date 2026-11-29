@@ -154,7 +154,7 @@ function stepFields(s, fields) {
      * not an imperative. */
     if (f === 'accs') {
       (s.step.accs || []).forEach(function (a) {
-        ['ask', 'ask_1m', 'label', 'note', 'speed_text'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
+        ['ask', 'ask_1m', 'label', 'say', 'note', 'speed_text'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
       });
       return;
     }
@@ -181,13 +181,14 @@ var CHECKS = [
   {
     id: 'checklist_vague',
     rule: 'W12 — no vague quantifier in a checklist step',
-    run: function (d) { return scanSteps(d, ['text', 'aim', 'target', 'control', 'note', 'story', 'accs'], VAGUE); },
+    run: function (d) { return scanSteps(d, ['text', 'aim', 'ahead', 'ahead_label', 'idea_text', 'target', 'control', 'note', 'story', 'accs'], VAGUE); },
     /* `aim` (the step's one-line WHY, 2026-09-25) gets its OWN injection — a per-field harvest
      * needs a per-field proof, the #741 lesson on `checklist_no_si` below. So does each of the
      * four `accs` strings (workbench-f): delete any one from the harvest and its injection
      * alone reports CAN'T FAIL. */
     inject: [function (d) { d.steps[0].step.text = 'Raise pressure slowly to the program point.'; },
              function (d) { d.steps[0].step.aim = 'Pressure comes up slowly here.'; },
+             function (d) { d.steps[0].step.ahead = 'Pressure comes up slowly next.'; },   // `ahead` (2026-11-12): its own injection in each check that harvests it
              function (d) { d.steps[0].step.accs = [{ label: 'Pressure steady', note: 'Wait a few plant-minutes.' }]; },
              function (d) { d.steps[0].step.accs = [{ label: 'Pressure steady', ask: 'Raise it slowly.' }]; },
              function (d) { d.steps[0].step.accs = [{ label: 'Adequate pressure' }]; },
@@ -196,9 +197,10 @@ var CHECKS = [
   {
     id: 'checklist_modal',
     rule: 'W16 — no shall/should/must in a checklist step (the step is an imperative)',
-    run: function (d) { return scanSteps(d, ['text', 'aim'], MODAL); },
+    run: function (d) { return scanSteps(d, ['text', 'aim', 'ahead', 'ahead_label'], MODAL); },
     inject: [function (d) { d.steps[0].step.text = 'The operator must open the valve.'; },
-             function (d) { d.steps[0].step.aim = 'The valve should be open before heat is added.'; }],
+             function (d) { d.steps[0].step.aim = 'The valve should be open before heat is added.'; },
+             function (d) { d.steps[0].step.ahead = 'The valve should open next.'; }],
   },
   {
     id: 'checklist_reversal',
@@ -209,9 +211,10 @@ var CHECKS = [
   {
     id: 'checklist_percent',
     rule: 'N4 — a space before the percent sign (house style is 629 spaced to 12)',
-    run: function (d) { return scanSteps(d, ['text', 'aim', 'target', 'note', 'story'], TIGHT_PCT); },
+    run: function (d) { return scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'story'], TIGHT_PCT); },
     inject: [function (d) { d.steps[0].step.target = 'level 40%'; },
-             function (d) { d.steps[0].step.aim = 'Mode 1 begins at 5%.'; }],
+             function (d) { d.steps[0].step.aim = 'Mode 1 begins at 5%.'; },
+             function (d) { d.steps[0].step.ahead = 'Level falls to 5% next.'; }],
   },
   {
     id: 'bare_megawatt',
@@ -230,7 +233,7 @@ var CHECKS = [
     exempt: ['OUTPUT near 10 MW'],
     run: function (d) {
       var self = this;
-      var hits = scanSteps(d, ['text', 'aim', 'target', 'note', 'why', 'story'], BARE_MW)
+      var hits = scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'why', 'story'], BARE_MW)
         /* THE WHOLE FIELD MUST BE THE PHRASE (quality pass, 2026-09-24): a substring test let
          * any field whose first 90 chars merely CONTAINED it -- "OUTPUT near 10 MW, 30 MW
          * thermal" -- drop its other bare MW too. A hit ends `in: <field text sliced to 90>`, so
@@ -244,7 +247,8 @@ var CHECKS = [
       return hits;
     },
     inject: [function (d) { d.manual[0].lines.push('The plant is rated 100 MW gross.'); },
-             function (d) { d.steps[0].step.aim = 'The generator carries 10 MW from here.'; }],
+             function (d) { d.steps[0].step.aim = 'The generator carries 10 MW from here.'; },
+             function (d) { d.steps[0].step.ahead = 'The generator picks up 10 MW next.'; }],
   },
   /* THE DETAILS PARAGRAPH IS SUPPLEMENTAL CONTEXT, NOT A CHAPTER *(OWNER, 2026-09-03, #619
    * item 12: "the click to expand description is way to verbose. nobody is going to read all
@@ -354,11 +358,12 @@ var CHECKS = [
         ['title', 'purpose', 'outcome'].forEach(function (k) { chk(p.id + '.' + k, p[k]); });
         (p.route_alt || []).forEach(function (a, i) { chk(p.id + '.route_alt' + i + '.outcome', a.outcome); });
         (p.prereq || []).forEach(function (s, i) { chk(p.id + '.prereq' + i, s); });
+        (p.ideas || []).forEach(function (s, i) { chk(p.id + '.ideas' + i, s); });
         (p.cautions || []).forEach(function (s, i) { chk(p.id + '.caution' + i, s); });
         (p.precond || []).forEach(function (c, i) { chk(p.id + '.precond' + i, c.text); });
       });
       d.steps.forEach(function (s) {
-        ['text', 'aim', 'note', 'why', 'target', 'wait_hint', 'speed_text'].forEach(function (k) { chk(s.proc + ' step ' + s.n + '.' + k, s.step[k]); });
+        ['text', 'aim', 'ahead', 'ahead_label', 'idea_text', 'note', 'why', 'target', 'wait_hint', 'speed_text'].forEach(function (k) { chk(s.proc + ' step ' + s.n + '.' + k, s.step[k]); });
         // the incident walkthrough's narrative block (#670) — four strings on the card, bound by
         // the ruling exactly as `why` is. It is prose ABOUT a plant, which is where an "(11 MPa)"
         // is most likely to be written without thinking.
@@ -375,6 +380,7 @@ var CHECKS = [
         (s.step.accs || []).forEach(function (a, j) {
           chk(s.proc + ' step ' + s.n + '.accs' + j, a.label);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask', a.ask);
+          chk(s.proc + ' step ' + s.n + '.accs' + j + '.say', a.say);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask_1m', a.ask_1m);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.note', a.note);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.speed_text', a.speed_text);
@@ -392,7 +398,8 @@ var CHECKS = [
     inject: [function (d) {
       d.steps[0].step.accs = [{ label: 'Load target set to 50 MWe',
                                 ask: 'Set LOAD to 50 MWe at 11.14 MPa.' }];
-    }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; }],
+    }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; },
+       function (d) { d.steps[0].step.ahead = 'Steam pressure falls to 7.03 MPa next.'; }],
   },
   /* THE NARRATIVE BLOCK IS FOUR LINES, NOT FOUR PARAGRAPHS (#670 Phase 1).
    *
