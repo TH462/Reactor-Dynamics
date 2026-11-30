@@ -92,4 +92,7 @@ console.log('\n' + hits + ' hit(s) across ' + scanned + ' document(s) in '
   + (LANES.length - lanesMissing.length) + ' lane(s).');
 if (lanesMissing.length) console.log('NOT SCANNED (lane absent): ' + lanesMissing.join(', ')
   + ' — a missing lane is not an empty one; say so if you report a zero.');
-process.exit(hits ? 0 : 1);
+// A zero with a lane unscanned is NOT the verdict (exit 2): the corpus it would need may be there.
+if (!hits && lanesMissing.length) console.log('EXIT 2 — NOT A VERDICT: zero hits, but ' + lanesMissing.length
+  + ' lane corpus(es) were not scanned.');
+process.exit(hits ? 0 : (lanesMissing.length ? 2 : 1));

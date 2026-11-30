@@ -86,11 +86,14 @@ lines.push('');
 // ---- the file sweep -------------------------------------------------------------
 LANES.forEach(function (L) {
   var gitdir = L.git || L.tree;
-  var st = run('git -C ' + gitdir + ' status --short', 5000);
+  // A lane whose directory does not exist on this box is NOT SET UP, which is not occupancy and
+  // not "could not check" either (the Mac has no RD_Audit yet, 2026-11-29).
+  if (!fs.existsSync(L.tree)) { lines.push('  ' + pad(L.lane) + 'not set up on this box (' + L.tree + ')'); return; }
+  var st = run('git -C "' + gitdir + '" status --short', 5000);
   // The format string MUST be quoted. Unquoted, a `|` separator is read by the shell as a
   // pipe and the whole command fails — caught by pipe-testing this hook rather than by
   // reading it, which is the only reason it is not silently printing "(log failed)" forever.
-  var lg = run('git -C ' + gitdir + ' log ' + L.branch + ' -1 --format="%h %cr"', 5000);
+  var lg = run('git -C "' + gitdir + '" log ' + L.branch + ' -1 --format="%h %cr"', 5000);
   if (!st.ok) { lines.push('  ' + pad(L.lane) + 'COULD NOT CHECK (git status ' + st.why + ')'); return; }
   var dirty = st.out ? st.out.split('\n').filter(function (s) { return s.trim(); }).length : 0;
   var commit = lg.ok ? lg.out : '(log ' + (lg.why || 'failed') + ')';

@@ -50,7 +50,7 @@ the safe state is the one that needs no action.
 
 ```bash
 env -u CLOUDFLARE_API_TOKEN npx wrangler deploy \
-  --config C:/grok_build/Reactor_Dynamics/worker/wrangler.toml
+  --config ~/dev/Reactor_Dynamics/worker/wrangler.toml
 node tools/verify_worker_deploy.js             # exit 0 = live is at or ahead of worker/src
 ```
 

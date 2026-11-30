@@ -52,7 +52,7 @@ The six legs, in chain order — each one's `from` is the previous leg's end sta
 |---|---|
 | Edge | `C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe` (override with `RD_EDGE`) |
 | Playwright | the repo's own `node_modules/playwright-core` — there is no `package.json` to install from |
-| URL | `file:///C:/grok_build/Reactor_Dynamics/ui/shell.html?engine=pwr2` |
+| URL | `file:///Users/development/dev/Reactor_Dynamics/ui/shell.html?engine=pwr2` |
 | Viewport | 1600 × 1000, `deviceScaleFactor: 1` — the reports are written against this size |
 
 **`&dev=1` is the COORDINATOR's hook and never the reviewer's.** It hands a harness the live
@@ -72,7 +72,7 @@ until [ -f "$S/driver_ready.txt" ]; do sleep 1; done
 
 The driver creates `cmd/`, `out/` and `shots/` under the scratch dir, and appends any page
 error to `pageerrors.log`. **Kill it when the pass ends** — it is an endless loop with a
-browser attached (`taskkill //PID <node pid> //F //T`, then check no `msedge.exe` survives).
+browser attached (`kill <node pid>` on the Mac, `taskkill //PID <node pid> //F //T` on Windows; then check no browser process survives).
 
 ## 4. The command-file protocol
 
@@ -163,7 +163,7 @@ board puts anything or what it calls it.">
 
 ## Hard rules
 - You may ONLY learn from what the running page shows: the walkthrough panel text and the
-  board's visible labels and values. Do NOT read any file under C:\grok_build\Reactor_Dynamics
+  board's visible labels and values. Do NOT read any file under ~/dev/Reactor_Dynamics
   (no ui/, engines/, layers/, test/, Blueprint/, Manuals/, Diagnostic/). Do not grep the repo.
   If you cannot work something out from the screen, that IS the finding — record it, then do
   what a player would do.
@@ -183,7 +183,7 @@ The file's body is an async function with `page` (Playwright), `shot(name)`, `ck
 Facts about the page you are allowed to know:
 <paste section 5 of this skill, verbatim>
 
-The page starts at file:///C:/grok_build/Reactor_Dynamics/ui/shell.html?engine=pwr2 . Press
+The page starts at file:///Users/development/dev/Reactor_Dynamics/ui/shell.html?engine=pwr2 . Press
 the play button (#playBtn) if the clock is stopped. Give the plant time: waits of plant-hours
 are expected and the step's ⏩ line tells you when to use the speed buttons. Poll the panel
 every few seconds of wall time rather than sleeping blind.

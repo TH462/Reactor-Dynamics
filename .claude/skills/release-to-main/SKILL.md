@@ -400,8 +400,8 @@ which CI does not have — so nothing else will ever tell you.
 ## 6. Leave every lane on the released commit
 
 ```bash
-git -C C:/grok_build/RD_workbench merge --ff-only develop
-git -C C:/grok_build/RD_backshop  merge --ff-only develop
+git -C ~/dev/RD_workbench merge --ff-only develop
+git -C ~/dev/RD_backshop  merge --ff-only develop
 ```
 
 ## Checklist — all of it, or it is not a release
