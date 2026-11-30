@@ -33,7 +33,8 @@
  *   node tools/find_source.js "hotwell|hot well"
  *   node tools/find_source.js --list               # what IS in the corpus, by lane
  *
- * Exit 1 if a term matched nothing — so "not in the corpus" is a command's verdict rather
+ * Exit 3 if nothing matched but a lane's corpus was absent (NOT a verdict; 2 = usage/regex error).
+ * Exit 1 if a term matched nothing in every lane — so "not in the corpus" is a command's verdict rather
  * than a claim. BEFORE you declare anything unsourced, run this and paste the zero.
  */
 'use strict';
@@ -92,7 +93,7 @@ console.log('\n' + hits + ' hit(s) across ' + scanned + ' document(s) in '
   + (LANES.length - lanesMissing.length) + ' lane(s).');
 if (lanesMissing.length) console.log('NOT SCANNED (lane absent): ' + lanesMissing.join(', ')
   + ' — a missing lane is not an empty one; say so if you report a zero.');
-// A zero with a lane unscanned is NOT the verdict (exit 2): the corpus it would need may be there.
-if (!hits && lanesMissing.length) console.log('EXIT 2 — NOT A VERDICT: zero hits, but ' + lanesMissing.length
+// A zero with a lane unscanned is NOT the verdict (exit 3; 2 is a usage/regex error): the corpus it would need may be there.
+if (!hits && lanesMissing.length) console.log('EXIT 3 — NOT A VERDICT: zero hits, but ' + lanesMissing.length
   + ' lane corpus(es) were not scanned.');
-process.exit(hits ? 0 : (lanesMissing.length ? 2 : 1));
+process.exit(hits ? 0 : (lanesMissing.length ? 3 : 1));

@@ -14,8 +14,8 @@
  *   node driver.js <scratch-dir> [repo-dir]
  *
  * Defaults: scratch-dir = this file's directory (or $RD_SCRATCH), repo-dir =
- * C:/grok_build/Reactor_Dynamics (or $RD_REPO). Edge comes from $RD_EDGE, else the usual
- * per-machine install path below. Playwright is the repo's own `node_modules/playwright-core`
+ * <lane root>/Reactor_Dynamics (or $RD_REPO; root as tools/lane_root.js). Browser: $RD_EDGE, else
+ * Edge on Windows, Playwright's bundled chromium elsewhere. Playwright is the repo's own `node_modules/playwright-core`
  * — this repo has no package.json of its own to install from.
  *
  * Creates cmd/, out/ and shots/ under the scratch dir, writes `driver_ready.txt` when the
