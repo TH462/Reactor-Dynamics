@@ -23,10 +23,15 @@ directory does, which is why the lanes are worktrees and not branches.
 
 | Working tree | Branch | |
 |---|---|---|
-| `C:\grok_build\Reactor_Dynamics` | `develop` | the main working branch |
-| `C:\grok_build\RD_workbench` | `workbench` | overflow lane 1 |
-| `C:\grok_build\RD_backshop` | `backshop` | overflow lane 2 |
-| `C:\grok_build\RD_Audit` | *(none — detached)* | the AUDIT LANE, not a work lane |
+| `~/dev/Reactor_Dynamics` | `develop` | the main working branch |
+| `~/dev/RD_workbench` | `workbench` | overflow lane 1 |
+| `~/dev/RD_backshop` | `backshop` | overflow lane 2 |
+| `~/dev/RD_Audit` | *(none — detached)* | the AUDIT LANE, not a work lane |
+
+**On the Mac since 2026-11-29** (`RULINGS.md`, Lanes). Paths come from `tools/lane_root.js`
+(`~/dev`; `C:/grok_build` on Windows; `RD_LANE_ROOT` overrides). A standing lane's `node_modules`
+is a symlink to the primary's, excluded via `.git/info/exclude` (`.gitignore`'s `node_modules/`
+matches directories only). Older `C:\grok_build` paths below are the Windows record.
 
 A new STANDING lane comes from `git worktree add <path> <branch>`, and needs `node_modules`
 junctioned from the primary tree (it is gitignored, and the Playwright gates need it) plus an
@@ -37,9 +42,9 @@ A standing lane carries the repo's `.claude/settings.json` hooks only as of the 
 
 ```
 git worktree list
-git -C C:/grok_build/Reactor_Dynamics status --short && git log develop   -1 --format='%h %cr'
-git -C C:/grok_build/RD_workbench   status --short && git log workbench -1 --format='%h %cr'
-git -C C:/grok_build/RD_backshop    status --short && git log backshop  -1 --format='%h %cr'
+git -C ~/dev/Reactor_Dynamics status --short && git log develop   -1 --format='%h %cr'
+git -C ~/dev/RD_workbench   status --short && git log workbench -1 --format='%h %cr'
+git -C ~/dev/RD_backshop    status --short && git log backshop  -1 --format='%h %cr'
 gh issue list --repo TH462/Reactor-Dynamics --search 'label:status-wip-develop,status-wip-workbench,status-wip-backshop'
 ```
 
@@ -249,8 +254,8 @@ measured `#720` fix — which survived only because that agent still held a copy
 **Setup** (from the primary tree; the branch name is throwaway):
 
 ```
-git worktree add -b exp/<task> C:/grok_build/RD_<task> develop
-mkdir C:/grok_build/RD_<task>/inbox
+git worktree add -b exp/<task> ~/dev/RD_<task> develop
+mkdir ~/dev/RD_<task>/inbox
 ```
 
 **NO `node_modules` JUNCTION IN A SCRATCH TREE — point Node at the primary's copy instead**
@@ -258,7 +263,7 @@ mkdir C:/grok_build/RD_<task>/inbox
 with the environment variable set, and `run_all` hands its environment to every child:
 
 ```
-NODE_PATH='C:\grok_build\Reactor_Dynamics\node_modules' node test/run_all.js --only verify_board_check
+NODE_PATH=~/dev/Reactor_Dynamics/node_modules node test/run_all.js --only verify_board_check
 ```
 
 A subagent's brief carries that prefix on every gate command. **Measured 2026-09-21:** a detached
@@ -270,7 +275,7 @@ junctions: they are never force-removed.
 **Teardown**, once the work is merged — nothing to sequence, because there is nothing to follow:
 
 ```
-git worktree remove --force C:/grok_build/RD_<task>
+git worktree remove --force ~/dev/RD_<task>
 git branch -D exp/<task>
 ```
 

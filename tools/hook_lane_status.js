@@ -37,12 +37,14 @@ var fs = require('fs');
 // only: C:/grok_build/RD_Audit is a plain directory (auditor's CLAUDE.md + findings/) with the
 // checkout one level down at tree/, so a sweep of the lane directory itself would report
 // "COULD NOT CHECK" forever. Its checkout is DETACHED — no branch — hence branch: 'HEAD'.
+// Paths come from tools/lane_root.js (C:/grok_build on Windows, ~/dev on the Mac).
+var LR = require('./lane_root');
 var LANES = [
-  { lane: 'develop',   tree: 'C:/grok_build/Reactor_Dynamics', branch: 'develop' },
-  { lane: 'workbench', tree: 'C:/grok_build/RD_workbench',     branch: 'workbench' },
-  { lane: 'backshop',  tree: 'C:/grok_build/RD_backshop',      branch: 'backshop' },
-  { lane: 'audit',     tree: 'C:/grok_build/RD_Audit',         branch: 'HEAD',
-    git: 'C:/grok_build/RD_Audit/tree', detached: true },
+  { lane: 'develop',   tree: LR.DEVELOP,   branch: 'develop' },
+  { lane: 'workbench', tree: LR.WORKBENCH, branch: 'workbench' },
+  { lane: 'backshop',  tree: LR.BACKSHOP,  branch: 'backshop' },
+  { lane: 'audit',     tree: LR.AUDIT,     branch: 'HEAD',
+    git: LR.AUDIT + '/tree', detached: true },
 ];
 var REPO = 'TH462/Reactor-Dynamics';
 // gh is installed per-user; a shell that predates the PATH edit will not have it (CLAUDE.md).
@@ -143,7 +145,7 @@ if (audit === 'on' && mine && mine.lane === 'audit') {
   lines.push('AUDIT MODE IS ARMED IN THIS WORK LANE — CLAUDE.md exclusion IS in force');
   lines.push('  (.claude/settings*.json). Ordinary work here runs WITHOUT the orientation document,');
   lines.push('  and nothing is loaded in its place — open Blueprint/AUDITOR_ORIENTATION.md by hand');
-  lines.push('  before auditing. The dedicated lane (C:/grok_build/RD_Audit) has neither problem.');
+  lines.push('  before auditing. The dedicated lane (' + LR.AUDIT + ') has neither problem.');
   lines.push('  Issue titles are suppressed below so this hook cannot prime a slice.');
 } else if (audit === 'unknown') {
   lines.push('AUDIT LANE: COULD NOT CHECK — .claude/settings*.json unreadable. NOT the same as "off".');

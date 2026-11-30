@@ -7,9 +7,11 @@
  * not say WHERE the sources are, and the answer is: in three different gitignored
  * directories that cannot see each other —
  *
- *   C:/grok_build/Reactor_Dynamics/inbox/sources   (develop)
- *   C:/grok_build/RD_workbench/inbox/sources       (workbench)
- *   C:/grok_build/RD_backshop/inbox/sources        (backshop)
+ *   <root>/Reactor_Dynamics/inbox/sources   (develop)
+ *   <root>/RD_workbench/inbox/sources       (workbench)
+ *   <root>/RD_backshop/inbox/sources        (backshop)
+ *
+ * <root> is tools/lane_root.js: C:/grok_build on Windows, ~/dev on the Mac.
  *
  * An agent standing in one lane greps its own and concludes the corpus does not have the
  * document. That has now cost two evidence passes:
@@ -38,10 +40,11 @@
 var fs = require('fs');
 var path = require('path');
 
+var LR = require('./lane_root');   // C:/grok_build on Windows, ~/dev on the Mac
 var LANES = [
-  ['develop  ', 'C:/grok_build/Reactor_Dynamics/inbox/sources'],
-  ['workbench', 'C:/grok_build/RD_workbench/inbox/sources'],
-  ['backshop ', 'C:/grok_build/RD_backshop/inbox/sources'],
+  ['develop  ', LR.DEVELOP + '/inbox/sources'],
+  ['workbench', LR.WORKBENCH + '/inbox/sources'],
+  ['backshop ', LR.BACKSHOP + '/inbox/sources'],
 ];
 var CTX = 1;   // lines of context either side
 

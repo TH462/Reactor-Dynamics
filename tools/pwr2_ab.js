@@ -56,7 +56,7 @@ var path = require('path');
 var fs = require('fs');
 var cp = require('child_process');
 
-var REF_TREE = process.env.PWR2_AB_REF || 'C:/grok_build/RD_workbench';
+var REF_TREE = process.env.PWR2_AB_REF || require('./lane_root').WORKBENCH;
 var GREEN = '\x1b[32m', RED = '\x1b[31m', YEL = '\x1b[33m', DIM = '\x1b[2m',
     RST = '\x1b[0m', BOLD = '\x1b[1m';
 

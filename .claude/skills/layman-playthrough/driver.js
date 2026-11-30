@@ -28,7 +28,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(process.argv[2] || process.env.RD_SCRATCH || __dirname);
-const REPO = (process.argv[3] || process.env.RD_REPO || 'C:/grok_build/Reactor_Dynamics').replace(/\\/g, '/');
+const REPO = (process.argv[3] || process.env.RD_REPO || require('../../../tools/lane_root.js').DEVELOP).replace(/\\/g, '/');
 const EDGE = process.env.RD_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 
 const { chromium } = require(REPO + '/node_modules/playwright-core');
