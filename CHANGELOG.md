@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Atomic Sandbox interim build ib-9 (site)
+
+- `lab/` replaced with the Project_Gadget interim build ib-9 (tag `ib-9`, 071f08d2, TH462/RD-Atomic-Sandbox; `npm run build`), copied as built: 6 assets, 2.2 MB. Old hashed assets removed. No network calls in the bundle. Still behind the preview-stage `lab` flag; not in the offline download. Website-only: no version bump.
+
 ## [Alpha 1.9.0] — 2026-11-28
 
 ### Changed — Atomic Sandbox latest develop build (site)

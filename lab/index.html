@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reactor Dynamics: Atomic Sandbox</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./assets/main-INEO67KC.css">
+<link rel="stylesheet" href="./assets/main-TP4VQYIC.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -104,10 +104,19 @@
       <div class="b-row b-read" id="ro-power-wrap"><span class="b-row-label">Power</span><span class="b-value" id="ro-power"></span></div>
       <div class="b-row b-read" id="ro-energy-wrap"><span class="b-row-label">Energy</span><span class="b-value" id="ro-energy"></span></div>
       <div class="b-row"><label class="b-toggle" id="b-show-heat-wrap"><input type="checkbox" id="b-show-heat">Show heat</label></div>
+      <div class="b-row" id="b-maps-wrap"><span class="b-row-label">Map</span><span id="b-maps"></span></div>
+      <div id="b-map-legend" hidden><div class="b-map-line"><span id="b-map-title"></span><span id="b-map-unit"></span></div><div class="b-map-line"><span id="b-map-min">0</span><span id="b-map-bar"></span><span id="b-map-max"></span></div><div class="b-map-line" id="b-map-here"></div></div>
       <div class="b-row b-read" id="ro-heat-wrap"><span class="b-row-label">Heat</span><span class="b-value" id="ro-heat"></span></div>
       <div class="b-row b-read" id="ro-hottest-wrap"><span class="b-row-label">Hottest</span><span class="b-value" id="ro-hottest"></span></div>
       <div class="b-row"><label class="b-toggle" id="b-heat-expands-wrap"><input type="checkbox" id="b-heat-expands">Heat expands</label></div>
       <div class="b-row b-read" id="ro-density-wrap"><span class="b-row-label">Density</span><span class="b-value" id="ro-density"></span></div>
+      <div class="b-row"><label class="b-toggle" id="b-comes-apart-wrap"><input type="checkbox" id="b-comes-apart">Comes apart</label></div>
+      <div class="b-row"><label class="b-toggle" id="b-fuel-burns-wrap"><input type="checkbox" id="b-fuel-burns">Fuel burns</label></div>
+      <div class="b-row" id="b-burn-rate-wrap"><span class="b-row-label">Burn rate</span><input type="range" id="b-burn-rate"><span class="b-value" id="b-burn-rate-value"></span></div>
+      <div class="b-row"><label class="b-toggle" id="b-products-decay-wrap"><input type="checkbox" id="b-products-decay">Products decay</label></div>
+      <div class="b-row"><label class="b-toggle" id="b-xenon-builds-wrap"><input type="checkbox" id="b-xenon-builds">Xenon builds</label></div>
+      <div class="b-row"><label class="b-toggle" id="b-fuel-breeds-wrap"><input type="checkbox" id="b-fuel-breeds">Fuel breeds</label></div>
+      <div class="b-row" id="b-speed-up-wrap"><span class="b-row-label">Speed-up</span><input type="range" id="b-speed-up"><span class="b-value" id="b-speed-up-value"></span></div>
     </div></details>
     <details class="b-section" open><summary>Groups</summary><div id="c-groups"></div></details>
     <details class="b-section" open><summary>Selected</summary><div id="b-selected"></div></details>
@@ -127,10 +136,15 @@
     <span><span class="label">generation</span><span id="ro-generation"></span></span>
     <span title="Neutrons flying now, one dot each. The chart's neutron trace is the same count."><span class="label">neutrons</span><span id="ro-neutrons"></span></span>
     <span title="Delayed neutrons waiting in the atoms that made them. Each flies, as a dot, when its wait ends."><span class="label">held</span><span id="ro-held"></span></span>
+    <span id="ro-burnup-wrap" hidden><span class="label">burnup</span><span id="ro-burnup"></span></span>
+    <span id="ro-xenon-wrap" hidden><span class="label">xenon</span><span id="ro-xenon"></span></span>
+    <span id="ro-slow-wrap" hidden><span class="label">slow time</span><span id="ro-slow"></span></span>
     <span><span class="label">time</span><span id="ro-time"></span></span>
     <span title="Fissions per tick-window."><span class="label">fission rate</span><span id="ro-fission"></span></span>
     <span><span class="label">atoms</span><span id="ro-atoms"></span></span>
+    <span id="ro-fps-wrap" title="Frames this page draws each second, to compare machines. A low number means choppy motion."><span class="label">fps</span><span id="ro-fps"></span></span>
   </div>
+  <div id="b-gpu-note" hidden>This browser is drawing without the graphics card, so motion will be choppy. Check that hardware acceleration is on in the browser's settings.</div>
   <input type="file" id="b-file" accept=".json,application/json,text/plain" hidden>
 </template>
 <template id="flux-chrome">
@@ -188,11 +202,13 @@
     <div id="b-dialog-body"></div>
   </div>
   <aside id="b-side">
-    <details class="b-section" open><summary>Scenario</summary><div><div id="f-scenario-title" class="b-lesson-title"></div><div id="f-scenario-text" class="b-prose"></div><div id="f-sliders"></div></div></details>
+    <details class="b-section" open><summary>Scenario</summary><div><div id="f-scenario-title" class="b-lesson-title"></div><div id="f-scenario-text" class="b-prose"></div><div id="f-card"></div><div id="f-sliders"></div></div></details>
     <details class="b-section" open><summary>Panel</summary><div id="c-panel"></div></details>
     <details class="b-section" open><summary>Rods</summary><div id="f-rods"></div></details>
-    <details class="b-section" open><summary>Groups</summary><div id="c-groups"></div></details>
+    <details class="b-section" open><summary>Groups</summary><div><div id="c-groups"></div><div class="b-row" id="f-hold-row"><label class="b-toggle" id="f-power-hold-wrap"><input type="checkbox" id="f-power-hold">Power hold</label><span class="f-rod-value" id="f-power-hold-state" role="status"></span></div></div></details>
     <details class="b-section" open><summary>Power</summary><div><canvas id="f-power-chart"></canvas></div></details>
+    <details class="b-section" open><summary>Fuel</summary><div id="f-fuel"><div class="b-row"><label class="b-toggle" id="f-fuel-breeds-wrap"><input type="checkbox" id="f-fuel-breeds">Fuel breeds</label></div><div class="b-row"><label class="b-toggle" id="f-fuel-melts-wrap"><input type="checkbox" id="f-fuel-melts">Fuel melts</label></div></div></details>
+    <details class="b-section" open><summary>Water</summary><div><div id="f-water"></div><div class="b-row"><label class="b-toggle" id="f-coolant-boils-wrap"><input type="checkbox" id="f-coolant-boils">Coolant boils</label></div></div></details>
     <details class="b-section" open><summary>Source and detectors</summary><div id="f-place"></div></details>
     <details class="b-section" open><summary>Approach to critical</summary><div id="f-approach"></div></details>
     <details class="b-section" open><summary>World edges</summary><div><div id="f-edges"></div><div id="f-edge-cutoff" class="b-prose" data-kind="caution" role="status" hidden></div><div id="f-mirror-open" class="b-prose" data-kind="caution" role="status" hidden></div></div></details>
@@ -205,6 +221,7 @@
     <span id="f-legend-bar"><span id="f-legend-ticks"></span><span id="f-legend-now" hidden></span></span>
     <span id="f-legend-max"></span>
     <span id="f-legend-unit"></span>
+    <span id="f-legend-melt" hidden><span class="f-melt-swatch" style="background: var(--melt-molten)"></span>molten <span class="f-melt-swatch" style="background: var(--melt-broken)"></span>broken up</span>
     <span id="f-legend-here"></span>
   </div>
   <div id="b-readouts">
@@ -214,8 +231,9 @@
     <span id="fr-power-wrap"><span class="label">power</span><span id="fr-power"></span></span>
     <span id="fr-warp-wrap"><span class="label">warp</span><span id="fr-warp"></span></span>
     <span><span class="label">time</span><span id="fr-time"></span></span>
+    <span id="f-jump-group"><input class="b-num b-jump" id="f-jump-ticks" type="text" list="f-jump-picks" autocomplete="off" aria-label="Jump forward by this many ticks"><datalist id="f-jump-picks"></datalist><button class="b-btn" id="f-jump">Jump</button></span>
   </div>
 </template>
-<script type="module" src="./assets/main-SWDPG2IC.js"></script>
+<script type="module" src="./assets/main-ILQL2YGZ.js"></script>
 </body>
 </html>
