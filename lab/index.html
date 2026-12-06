@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reactor Dynamics: Atomic Sandbox</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./assets/main-TP4VQYIC.css">
+<link rel="stylesheet" href="./assets/main-CEQFL3PT.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -103,7 +103,6 @@
     <details class="b-section" open><summary>Energy</summary><div id="b-energy">
       <div class="b-row b-read" id="ro-power-wrap"><span class="b-row-label">Power</span><span class="b-value" id="ro-power"></span></div>
       <div class="b-row b-read" id="ro-energy-wrap"><span class="b-row-label">Energy</span><span class="b-value" id="ro-energy"></span></div>
-      <div class="b-row"><label class="b-toggle" id="b-show-heat-wrap"><input type="checkbox" id="b-show-heat">Show heat</label></div>
       <div class="b-row" id="b-maps-wrap"><span class="b-row-label">Map</span><span id="b-maps"></span></div>
       <div id="b-map-legend" hidden><div class="b-map-line"><span id="b-map-title"></span><span id="b-map-unit"></span></div><div class="b-map-line"><span id="b-map-min">0</span><span id="b-map-bar"></span><span id="b-map-max"></span></div><div class="b-map-line" id="b-map-here"></div></div>
       <div class="b-row b-read" id="ro-heat-wrap"><span class="b-row-label">Heat</span><span class="b-value" id="ro-heat"></span></div>
@@ -209,6 +208,7 @@
     <details class="b-section" open><summary>Power</summary><div><canvas id="f-power-chart"></canvas></div></details>
     <details class="b-section" open><summary>Fuel</summary><div id="f-fuel"><div class="b-row"><label class="b-toggle" id="f-fuel-breeds-wrap"><input type="checkbox" id="f-fuel-breeds">Fuel breeds</label></div><div class="b-row"><label class="b-toggle" id="f-fuel-melts-wrap"><input type="checkbox" id="f-fuel-melts">Fuel melts</label></div></div></details>
     <details class="b-section" open><summary>Water</summary><div><div id="f-water"></div><div class="b-row"><label class="b-toggle" id="f-coolant-boils-wrap"><input type="checkbox" id="f-coolant-boils">Coolant boils</label></div></div></details>
+    <details class="b-section" open><summary>Gas</summary><div><div class="b-row"><label class="b-toggle" id="f-gas-density-wrap"><input type="checkbox" id="f-gas-density">Gas thins when hot</label></div></div></details>
     <details class="b-section" open><summary>Source and detectors</summary><div id="f-place"></div></details>
     <details class="b-section" open><summary>Approach to critical</summary><div id="f-approach"></div></details>
     <details class="b-section" open><summary>World edges</summary><div><div id="f-edges"></div><div id="f-edge-cutoff" class="b-prose" data-kind="caution" role="status" hidden></div><div id="f-mirror-open" class="b-prose" data-kind="caution" role="status" hidden></div></div></details>
@@ -234,6 +234,6 @@
     <span id="f-jump-group"><input class="b-num b-jump" id="f-jump-ticks" type="text" list="f-jump-picks" autocomplete="off" aria-label="Jump forward by this many ticks"><datalist id="f-jump-picks"></datalist><button class="b-btn" id="f-jump">Jump</button></span>
   </div>
 </template>
-<script type="module" src="./assets/main-ILQL2YGZ.js"></script>
+<script type="module" src="./assets/main-HSULDCBL.js"></script>
 </body>
 </html>
