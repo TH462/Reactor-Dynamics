@@ -695,7 +695,7 @@ var MUTATIONS = [
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 18 (was 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
     /* #870: 18c now starts the climb's dilution, which lifts power past 10.05 % by itself -- the mutant drops it, so the claim stays LOAD 10 MWe alone */
-    mutate: function (P) { P.steps[17].accs = P.steps[17].accs.filter(function (e) { return e.p !== 'boron_target_ppm'; }); P.steps[17].accs[0].v = 10.05; } },
+    mutate: function (P) { P.steps[17].accs = P.steps[17].accs.filter(function (e) { return e.p !== 'boron_target_ppm'; }); delete P.steps[17].cmd; P.steps[17].accs[0].v = 10.05; } },
   { id: 'step12_rate_row', route: 'typical_pass3', expect: 'hollow',
     why: "step 12's steady row replaced by a rate-only row (RECONSTRUCTED: SUR < 0.1 — the old row ticked on entry)",
     /* RE-AIMED 2026-09-26 (#807): 9b now hands step 12 a plant at STARTUP RATE 0.12-0.14 (the +0.15
