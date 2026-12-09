@@ -2084,6 +2084,14 @@
     boron_target_ppm: function (s) {
       var c = boronChan(s);
       return c && c.setpoint != null && isFinite(c.setpoint) ? +c.setpoint : undefined;
+    },
+    /* #870: the target box ABOVE the channel's own reading, ppm — "you have asked for boration". One row
+     * for a card whose target differs by route (lower power: 719 from the full-power preset, 920 from
+     * the climb); a box left at the reading, or set below it, reads <= 0. */
+    boron_target_above_ppm: function (s) {
+      var c = boronChan(s);
+      if (!c || c.setpoint == null || !isFinite(c.setpoint) || c.pv == null || !isFinite(c.pv)) return undefined;
+      return +c.setpoint - +c.pv;
     }
   };
   function rodParam(snapshot, p) {

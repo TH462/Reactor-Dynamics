@@ -329,7 +329,7 @@
      * same place: 589.7 degF, bank 318 (preset 35.5 plant-min, chain 36.8). Decay heat is still
      * seeded at the 10 % equilibrium (0.60 %); the handover carries 0.29 % — left, unmeasured
      * in effect beyond that convergence. */
-    low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 222, xenon_free: true },
+    low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed
      * hold's own level, not main feed's 65 % program: mass fraction 0.7338 reads 36.7 % narrow

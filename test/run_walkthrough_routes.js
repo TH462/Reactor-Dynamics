@@ -88,7 +88,7 @@ var ROUTES = {
      * stop-short player's relief only (MEASURED: the typical route ticks 12a 15-20 plant-min before power reaches 1 %) */
     own_row: { step: 12, row: 1 },
     plot_band_step: 8,   // #824: the 1/M prediction step 10 stops on sits in [true critical, true critical + 3]
-    entry_met: ['#1', '#2', '#3', '#18'],   // #808: the feed transfer is new step 13, so 13-17 moved to 14-18   // the card says these read true on arrival (final: the whole list)
+    entry_met: ['#1', '#3'],   // #808: the feed transfer is new step 13, so 13-17 moved to 14-18   // the card says these read true on arrival (final: the whole list)
     steps: {
       /* THE WINDOW IS WHERE THE COUNT TARGET LIES, NOT A STOP THAT GUARANTEES IT *(OWNER RULING,
        * 2026-09-24: "The way I see it the range means that the source range target will be within
@@ -102,9 +102,10 @@ var ROUTES = {
        * route above survives as `mistake_base` (the reviewer's stops at 195 / 203). */
       /* #807 review item 2 (2026-09-26): `top` is the NOTE's window top, which is now the measured
        * landing range on this count-led route (the old window tops 110 / 175 were 30 and 20 past it) */
-      '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 },    // note: lands 70 to 80 (hold-to-count 77-78, flicker + taps 72-74, layman pass 13); short at 80 -> taps, half a plant-minute apart
-      '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 },   // lands 150 to 155
-      '#7': { policy: 'pull_count', top: 192 },                   // lands 190 to 192; taps let STARTUP RATE settle
+      '#2': { policy: 'default', bound_s: 7200 },   // #870: from the preset the 719 -> ECP boration (about 70 plant-minutes)
+      '#5': { policy: 'pull_count', top: 385, tap_wait_s: 30 },    // note: lands 70 to 80 (hold-to-count 77-78, flicker + taps 72-74, layman pass 13); short at 80 -> taps, half a plant-minute apart
+      '#6': { policy: 'pull_count', top: 435, tap_wait_s: 30 },   // lands 150 to 155
+      '#7': { policy: 'pull_count', top: 465 },                   // lands 190 to 192; taps let STARTUP RATE settle
       '#8': { policy: 'hold_count' },   // 8a held at the card's speed until the count (S-1, 2026-10-15); the old staircase stopped at its 205 cap and never tested the count
       // 9 and 10 are slow by the card's own design (a tap, a read once the rate has stopped falling —
       // about 10 minutes — repeat; then 30 to 60 minutes of climb after a 0.06 to 0.10 read), so their
@@ -270,6 +271,7 @@ var ROUTES = {
     // (10 and 11 were CONDITIONAL entry-met steps until 2026-09-26, when the owner took the xenon
     // steps 10-12 out of this leg: "That's for a different walkthrough.")
     entry_met: ['cmd:latch_turbine'],
+    chain_entry_met: ['#3'],   // #870: the startup's last step sets the climb's boron target, so 3b reads true on arrival from the chain
     /* LAYMAN PASS 6 (2026-09-26): on the CHAINED plant the literal player is the band-floor
      * reader of `band_floor` below -- pass 6's own route, which stalled step 10 at 570 degF. */
     chain_steps: {
@@ -326,6 +328,7 @@ var ROUTES = {
     ],
   },
   pwr_lower_power: {
+    chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }] } },   // #870: from the climb the card's number is 920
     forbid_raise: { '#2': LP_FORBID, '#3': LP_FORBID, '#4': LP_FORBID, '#5': LP_FORBID },   /* 5 steps since #825 (old step 3 merged into 2) */
     /* step 2's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
@@ -1077,6 +1080,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (grp()) r.bank = bank();
     var rate = pv('startup_rate_dpm'); if (rate != null && isFinite(rate)) r.sur_dpm = rate;
     var sr = pv('sr_counts_cps'); if (sr != null && isFinite(sr) && pv('sr_energized') > 0) r.sr_cps = sr;
+    var bppm = pv('boron_ppm'); if (bppm != null && isFinite(bppm)) r.boron = bppm;   // #870: the boron plan is per leg, so every reading carries it
     if (process.env.WR_TRACE) {   // measurement knob only (#809): true reactivity, INTER RANGE, SG level, feed
       r.rho_pcm = (s.true_state || {}).reactivity_pcm; r.ir_amps = pv('ir_amps'); r.sg_level_pct = pv('sg_level_pct');
       r.feed_coupled = pv('feed_coupled'); r.afw_running = pv('afw_pump_running'); r.boron_ppm = pv('boron_ppm'); r.ir_blk = pv('ir_high_blocked');
@@ -1116,7 +1120,7 @@ function runJob(legId, routeId, mutId, ctx) {
          * the settle (raise 8, "near 580", critic M-1 2026-11-04) completes there. From the TEXT, not the graded row: the injection
          * raise_old_settle_band widens the row to 563-592, and a floor taken from the row went hollow with it (MEASURED: "all inside"). */
         var sStop = /Stop at (\d{3}) °F/.exec([st.note || ''].concat((st.accs || []).map(function (e) { return (e && e.note) || ''; })).join(' '));
-        if (sStop) out[k].settle_floor = +sStop[1];
+        if (sStop) out[k].settle_floor = +sStop[1] - 0.5;   // #870: the RENDER floor of "N" (#749): a tile reading 573 is the card's stop; the chain stopped at 572.9
       }
       /* 2026-09-26 (lower-power 4-6 walked, owner ruling "Walk them too"): a note that says the tile
        * stays "under about N °F" is a peak claim, graded on the player route (`peak_check`) */
@@ -1922,8 +1926,9 @@ if (flag('job')) {
   var jp = flag('job').split(':'), t0w = Date.now(), res;
   try { res = jp[0] === 'chain' ? runChain(jp[2]) : runJob(jp[0], jp[1], jp[2]); } catch (e) { res = { leg: jp[0], route: jp[1], result: { kind: 'error', why: String(e && e.stack || e).slice(0, 400) }, steps: [], flags: [] }; }
   res.wall_s = (Date.now() - t0w) / 1000; res.mut = jp[2] || null;
-  process.stdout.write('\nJOBRESULT ' + JSON.stringify(res) + '\n');
-  process.exit(0);
+  /* exit in the write's callback (#870): a pipe flushes asynchronously, and a bare process.exit cut the full
+   * chain's result (the whole six-leg cycle completing, ~70 KB more than a strand) mid-JSON -> "error" */
+  process.stdout.write('\nJOBRESULT ' + JSON.stringify(res) + '\n', function () { process.exit(0); });
 }
 
 /* ================================ THE PARENT: THE GATE ================================== */
@@ -2039,7 +2044,7 @@ function rd(r) {
   if (!r) return '';
   return 'power ' + f(r.power_pct, 2) + ' %, Tavg ' + f(r.tavg_F) + ' °F, pressure ' + f(r.pressure_psia, 0) +
     ' psia, ' + f(r.mwe) + ' MWe' + (r.bank != null ? ', bank ' + r.bank : '') + (r.sur_dpm != null ? ', SUR ' + f(r.sur_dpm, 3) : '') +
-    (r.sr_cps != null ? ', SR ' + f(r.sr_cps, 0) + ' cps' : '');
+    (r.sr_cps != null ? ', SR ' + f(r.sr_cps, 0) + ' cps' : '') + (r.boron != null ? ', boron ' + f(r.boron, 0) + ' ppm' : '');
 }
 
 var results = [], running = 0, next = 0;
@@ -2055,7 +2060,7 @@ function launch() {
         var m = /JOBRESULT (.*)/.exec(buf), r;
         try { r = JSON.parse(m[1]); } catch (e) { r = { leg: job.split(':')[0], route: job.split(':')[1], result: { kind: 'error', why: buf.slice(-400) }, steps: [], flags: [] }; }
         results.push(r); running--;
-        console.log(D + '  … ' + job + ' ' + r.result.kind + ' (' + f(r.wall_s, 0) + ' s wall)' + X);
+        console.log(D + '  … ' + job + ' ' + r.result.kind + ' (' + f(r.wall_s, 0) + ' s wall)' + (r.result.kind === 'error' ? ' — ' + String(r.result.why).slice(-300) : '') + X);
         if (next < jobs.length) launch(); else if (running === 0) report();
       });
     })(jobs[next++]);

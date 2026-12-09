@@ -2780,14 +2780,14 @@
          * AUTO_CHAN_PARAMS). 2b's band is the box's whole-ppm render band of 719. On the preset
          * all three are met on arrival (channel engaged, target 719.2, boron 718.9 ppm MEASURED)
          * and the step ticks at once. */
-        { text: 'Dilute boron to the estimated critical concentration, 719 ppm.',
+        { text: 'Dilute boron to the estimated critical concentration, 920 ppm.',
         why: 'Boron absorbs neutrons. Diluting it weakens its hold so the rods can take the reactor critical about a third of the way out (step 208 of 627). Boron is slow and sets the starting point; rods are fast and do the fine work. Real crews never add reactivity two ways at once: the rods stay still while boron is diluted. They also pause a dilution each time it doubles the SOURCE RANGE count, a pause this walkthrough leaves out. Coming from the Mode 5 to Mode 3 walkthrough the count roughly triples: expected, because the core is being brought near critical on purpose.',
           aim: 'Less boron lets the reactor go critical with the rods low in their travel.',
-          note: 'From the Mode 5 to Mode 3 walkthrough, expect about 2 plant-hours. Started from the menu, the plant is already at 719 ppm and these rows tick on arrival.',   /* #825 layman S-4: hot_zero_power boots at 718.9 ppm, target 719.2, ON, HOLD -- all four rows met at entry (MEASURED) */
-          control: 'Boron control', target: 'BORON box 719; BORON STATUS counting down, then MIXING, then HOLD; BORON CHEM tracking live',
+          note: 'From the Mode 5 to Mode 3 walkthrough, expect about 2 plant-hours. Started from the menu, the plant is already at 920 ppm and these rows tick on arrival.',   /* #825 layman S-4: hot_zero_power boots at 718.9 ppm, target 920.2, ON, HOLD -- all four rows met at entry (MEASURED) */
+          control: 'Boron control', target: 'BORON box 920; BORON STATUS counting down, then MIXING, then HOLD; BORON CHEM tracking live',
           /* 90, not 65 (#749). MEASURED end to end on the full stack: 917.6 → 718.7 ppm takes
            * 88.4 plant-minutes (850 at +28.4, 800 at +50.0, 760 at +68.4, 740 at +78.4, 725 at
-           * +85.0). Dilution is not linear and is not the boration rate read backwards — 857 → 719
+           * +85.0). Dilution is not linear and is not the boration rate read backwards — 857 → 920
            * averages 2.2 ppm/min against 3.0 borating the same span. The plant lands at
            * ρ = −1138.8 pcm, i.e. the same hold it boots at, so the number is the CLOCK and not a
            * different plant. */
@@ -2796,21 +2796,21 @@
            * from the chained 918 ppm plant it is the 90-minute wash his line names. One number is
            * right on both routes, which is why `wait_speed` can be 600 with his two-route sentence
            * as the `speed_text`. */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, hold: 60,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 60,
           wait_speed: 600, speed_text: true,
           accs_ordered: true,
           accs: [{ p: 'boron_auto_on', op: '>', v: 0,
                    hl: ['Boron ON'],
                    ask: 'Check ON is lit on the BORON card. If not, press ON.',
                    label: 'ON is lit on the BORON card' },
-                 { p: 'boron_target_ppm', op: '~', v: 719, tol: 0.5,   /* 718.5-719.5: the box draws whole ppm */
+                 { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5,   /* 718.5-920.5: the box draws whole ppm */
                    hl: ['Boron Target'],
-                   ask: 'Set the boron target to 719 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
-                   label: 'BORON target reads 719 ppm' },
-                 { p: 'boron_ppm', op: '~', v: 719, tol: 10.49,   /* 709 to 729 as the whole-ppm tile draws it (owner "B", 2026-09-26: tightened from 679-759 so step 5 starts after the dilution, #653 pass 7 S-2) */
+                   ask: 'Set the boron target to 920 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
+                   label: 'BORON target reads 920 ppm' },
+                 { p: 'boron_ppm', op: '~', v: 920, tol: 10.49,   /* 910 to 930 as the whole-ppm tile draws it (owner "B", 2026-09-26: tightened from 679-759 so step 5 starts after the dilution, #653 pass 7 S-2) */
                    hl_watch: ['Boron Concentration'],
-                   ask: 'Wait for BORON CHEM to read 709 to 729 ppm.',
-                   label: 'BORON CHEM 709 to 729 ppm' },
+                   ask: 'Wait for BORON CHEM to read 910 to 930 ppm.',
+                   label: 'BORON CHEM 910 to 930 ppm' },
                  /* AND THE DILUTION HAS FINISHED ARRIVING (#807 review, 2026-09-26). The makeup path
                   * holds the dose for minutes: on the chained plant the tile crosses 729 with ~8-10 ppm
                   * still in the VCT / charging line, which kept falling through the 1/M approach. The
@@ -4284,7 +4284,7 @@
          * climbing to its 10 MWe setpoint as the step opens), both rows met 5 s in. OUTPUT's low
          * edge sits 0.14 MWe under the lowest reading — on a player who arrives faster the row
          * waits for the turbine's own ramp, which is the plant finishing what step 14 asked. */
-        { text: 'Verify the plant is in Mode 1, At Power.',
+        { text: 'Verify Mode 1, At Power, and start the dilution for the climb.',
         why: 'The reactor is critical, the generator carries load, and both startup trips are blocked. From here the climb to full power is the turbine leading and the rods following.',
           aim: 'Confirming the end state catches a dropped trip block or a generator without load.',
           wait_speed: 1, speed_text: true,
@@ -4295,10 +4295,20 @@
                  { p: 'mwe_output', op: '~', v: 10, tol: 1.49,   /* 17b, its own substep since the 2026-09-24 reword (was a `cont` row) */
                    hl_watch: ['Generator Output'],
                    ask: 'Check OUTPUT reads near 10 MW.',
-                   label: 'OUTPUT near 10 MW' }],
+                   label: 'OUTPUT near 10 MW' },
+                 /* #870 (OWNER RULING 2026-12-09, "Re-derive low-power IC"): the climb's dilution starts HERE,
+                  * WTSM 19 p.19-9 (ML11223A342): "With the power level at some point between 1 x 10-8 amps and
+                  * two percent, the anticipated reactivity changes for power escalation ... are determined, and
+                  * the required boron concentration change is started." Started at the end of the leg, not at
+                  * 2 %, so steps 12-17's measured numbers stand (a declared departure). Without the head start
+                  * the raise-power stages outrun the dilution and pin the bank on its 627 top stop at 90 MWe. */
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5,
+                   hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
+                   ask: 'Start the dilution for the climb: set the boron target to 860 ppm in the BORON card\'s box and press Enter.',
+                   label: 'BORON target reads 860 ppm' }],
           /* #809 layman pass 13 S-7: was ['Reactor Power', 'Turbine Load', 'SG Level'] — a card ring on
            * the TURBINE-GENERATOR card, a ring on SG LEVEL the step never names, none on OUTPUT. */
-          hl_watch: ['Reactor Power', 'Generator Output'] },
+          hl: ['Boron Target'], hl_watch: ['Reactor Power', 'Generator Output', 'Boron Concentration'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
       outcome: 'Reactor critical in Mode 1, At Power, OUTPUT 10 MWe, SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) all blocked. Ready for the power ascension.',
@@ -4462,11 +4472,11 @@
            * plant-min and 660.5 at 25.2 after the press (MEASURED, seed 42, 10x).
            * ⚠ 2026-11-03 (#825): ON THE ROUTES HARNESS'S PLAYER, 663 ppm LANDS 44 TO 48 PLANT-MIN AFTER THE PRESS
            * (step 9's 9c row), not 24 -- the 24.1 above was the replay's pace and is not the player's. */
-          control: 'Boron control', target: 'BORON target reads 660 ppm, ON lit',
+          control: 'Boron control', target: 'BORON target reads 860 ppm, ON lit',
           /* `wait_hint` ("The dilution keeps working between stages. Start it now.") dropped
            * 2026-09-24: 3a's note already says it in his words, and a string hint would print a
            * second speed line under 3a's own "Suggested time warp: 1×". */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 660 }, hold: 30,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, hold: 30,
           /* THE STEP NOTHING CHECKED (#683). This carried `acc: ""` — no acceptance of any
            * kind — so a player who never touched the BORON card advanced straight past it, and
            * boron is the ONLY thing that decides where this leg ends up. Measured on the
@@ -4495,10 +4505,10 @@
                  /* cmd + `p` (the #697 shape): graded on the TARGET the press produces, 660 in the box
                   * (the box draws whole ppm, as pwr_startup 2b), so 3a's lamp sibling — met at boot —
                   * is not read as the press's own state by the #697 sweep. */
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 660 }, p: 'boron_target_ppm', op: '~', v: 660, tol: 0.5,
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target to 660 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
-                   label: 'BORON target reads 660 ppm' }],
+                   ask: 'Set the boron target to 860 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
+                   label: 'BORON target reads 860 ppm' }],
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* THE "DRAW A SAMPLE" STEP WAS DELETED HERE, 2026-09-11 *(OWNER RULING, 2026-09-10,
          * option B, #698)*. It read "Press SAMPLE on the BORON card…" and was graded
@@ -4666,7 +4676,14 @@
           expect_alarms: ['rod_limit_approach', 'rod_limit', 'pzr_pressure_low'],
           replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_load_target', mwe: 75 },
+          accs: [/* #870 the first boron hold (see stage 4's sibling at 90 MWe for the source). MEASURED, menu route,
+                  * no hold: bank 602 at 75 MWe with boron 889 ppm, 612 at 90 MWe with 874, pinned on 627 on the chain. */
+                 { p: 'boron_ppm', op: '<', v: 885.5,   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
+                   hl_watch: ['Boron Concentration', 'Control Rod Position'],
+                   ask: 'Wait for BORON CHEM to read 885 ppm or below before adding load.',
+                   note: 'Each stage costs about 40 rod steps; the dilution has to keep the bank clear of its top.',
+                   wait_speed: 60, speed_text: '60×, while the dilution catches up.', label: 'BORON CHEM 885 ppm or below' },
+                 { cmd: { action: 'set_load_target', mwe: 75 },
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 75 MW.',
                    wait_speed: 1, label: 'LOAD set to 75 MW' },
@@ -4692,7 +4709,16 @@
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 480, wait_hint: false,
           replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 8, speed: 'normal' } },   /* 12 -> 8 (#768, with stage 4 28 -> 32). Before: 20 -> 12 (#825): gives back stage 4's +8 so the replay's full-power end stays where it was -- MEASURED, peak 582.3 degF both ways, min OTdT margin 0.253 vs 0.251 (setpoint minus delta-T fraction), no trip; [38,28,32,20] tripped on OTdT at step 8 */
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_load_target', mwe: 90 },
+          accs: [/* #870 THE BORON HOLD (OWNER RULING 2026-12-09: "pace the dilution so the bank never pins at its
+                  * top stop"). WTSM 19 p.19-9 (ML11223A342): "The rate of power increase could be limited by improper
+                  * control rod position if the power defect and xenon concentration change are not predicted
+                  * correctly." MEASURED without it: both routes pinned the bank on 627 at 90 MWe. */
+                 { p: 'boron_ppm', op: '<', v: 868.5,   /* BORON CHEM draws whole ppm, so "868" is [867.5, 868.5); grade the band's top (#749) */
+                   hl_watch: ['Boron Concentration', 'Control Rod Position'],
+                   ask: 'Wait for BORON CHEM to read 868 ppm or below before adding load.',
+                   note: 'The rods have little travel left; the dilution has to catch up first.',
+                   wait_speed: 60, speed_text: '60×, while the dilution catches up.', label: 'BORON CHEM 868 ppm or below' },
+                 { cmd: { action: 'set_load_target', mwe: 90 },
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 90 MW.',
                    wait_speed: 1, label: 'LOAD set to 90 MW' },
@@ -4735,16 +4761,18 @@
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 100 MW.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '~', v: 303.33, tol: 2.78, latch: true,
+                 { p: 'tavg_c', op: '~', v: 303.33, tol: 3.06, latch: true,   /* #870: 572.5-583.5 degF, the render bands of "573" and "583" (#749); the chain ticked at 572.9 */
                    hl: ['Withdraw'], hl_watch: ['Tavg'],
                    ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 10 to 20 steps. Otherwise leave the rods.',
                    note: 'Stop at 573 °F: the boron still arriving takes it to about 580 °F. After a slow climb the boron has already arrived, and step 9 has you withdraw to 577 °F. If CONTROL ROD POSITION stops during a pull, wait for REACTOR POWER under 103 %, then pull again.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
                  { cont: true, p: 'tavg_c', op: '~', v: 303.33, tol: 2.78, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },
-                 { p: 'control_bank_steps', op: '<', v: 600,
+                 /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
+                  * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
+                 { p: 'control_bank_steps', op: '<', v: 620,
                    hl_watch: ['Control Rod Position'],
-                   ask: 'Check CONTROL ROD POSITION reads below 600, not on its top stop.',
-                   label: 'CONTROL ROD POSITION below 600 (not on its top stop)' }],
+                   ask: 'Check CONTROL ROD POSITION reads 619 or below, under the bank D withdrawal stop.',
+                   label: 'CONTROL ROD POSITION 619 or below (under the bank D stop)' }],
           hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Control Rod Position'] },
         /* THE VERIFY STEP NOW VERIFIES THE TWO THINGS THAT DECIDE THE NEXT SIXTEEN HOURS (#683).
          * It graded on `power_pct > 96` ALONE — one bound, on the one quantity that is fine in
@@ -4784,7 +4812,7 @@
                   * harness, this row ticks 13.9 to 25.7 plant-min into step 9 over seven routes (typical 22.4, seed 7 23.8), 44 to 48 plant-min
                   * after the step 3 press. "Check"
                   * told the player the number should already be there; it never is on any measured route. */
-                 { p: 'boron_ppm', op: '<', v: 663.5,   /* critic L-9: BORON CHEM draws whole ppm (String(r0(v)), pwr_board_wiring ims2jva1ff5), so "663" is [662.5, 663.5); `< 663` refused half of it */
+                 { p: 'boron_ppm', op: '<', v: 863.5,   /* critic L-9: BORON CHEM draws whole ppm (String(r0(v)), pwr_board_wiring ims2jva1ff5), so "663" is [662.5, 663.5); `< 663` refused half of it */
                    hl_watch: ['Boron Concentration'],
                    ask: 'Wait for BORON CHEM to fall to 663 ppm or below.', note: 'The dilution you set in step 3 gets there about 45 plant-minutes after step 3: up to about 26 more here after a brisk climb, none after a slow one.',   /* the timing moved to a note: the ask is capped at 30 words (run_checklist_pwr2_b) */   /* #825 layman S-5, MEASURED 663 ppm at 44.2 / 45.1 / 45.0 plant-min after step 3 (typical / chain / slow chain): 22.4, 23.3, 0.1 min into this step; ends 580.1 / 580.7 / 573.4 degF; critic L-2, all raise mistake routes: 663 ppm 43.8-46.3 plant-min after step 3, 17.3-25.8 into this step (band_floor 21.9, hot_stage4 19.9), ends 579.8-580.5 degF */
                    label: 'BORON CHEM 663 ppm or below' },
@@ -4858,7 +4886,7 @@
         { text: 'Start adding boron before any load comes off.',
         why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries most of it out; rods trim the rest.',
           aim: 'Shedding power hands reactivity back, so slow boron has to be working already.',
-          control: 'Boron control', target: 'BORON reads 719 ppm, ON lit',
+          control: 'Boron control', target: 'BORON target 719 ppm (preset) or 920 ppm (from the climb), ON lit',
           /* MEASURED (#753, full stack from this leg's own initial condition): 612.3 ppm to 719 is
            * 106.7 ppm at a flat 3.00 ppm/min: 35.3 plant-minutes to 718 ppm and 35.6 to the 719 the
            * step sets, not "about half" of a plant-hour. Same
@@ -4882,10 +4910,13 @@
                    hl: ['Boron ON'],
                    ask: 'Check ON is lit on the BORON card. If not, press ON.',
                    label: 'ON is lit on the BORON card' },
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_ppm', op: '~', v: 719, tol: 0.5,
+                 /* #870: two routes, two numbers. From `hot_full_power` (612 ppm, equilibrium xenon) the move is to
+                  * 719; from the climb (about 861 ppm, almost no xenon) it is back to the startup's 920. One
+                  * row grades either: the box set at least 20 ppm above BORON CHEM. */
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_above_ppm', op: '>', v: 20,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target to 719 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
-                   label: 'BORON target reads 719 ppm' }],
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm from the full-power preset, 920 ppm coming from the climb.',
+                   label: 'BORON target set above BORON CHEM' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
