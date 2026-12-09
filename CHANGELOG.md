@@ -42,6 +42,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Removed — the PERIOD readout (owner, 2026-12-09: "Remove PERIOD (Recommended)")
 
 - A tester: "I also see reactor period on there, that's more of a BWR thing, PWRs use the flip side, Startup Rate, or SUR." The PERIOD card, caption and value are deleted from the PWR board (`DOC_REMOVE`); STARTUP RATE (DPM) is the only rate indication. `true_state.reactor_period_s` and the contract are unchanged (board-only). Manuals Rev 27 (02, 03, 04, 09, 12) and the startup walkthrough text (`ui/manual_procedures.js`, `ui/app.js`) drop the 30 s period target; `board_check` now asserts the card, caption and value are ABSENT and STARTUP RATE present (replaces the two #591.3 PERIOD layout checks, which asserted tiles that no longer exist). `highlight_bus` loses its `period` channel and `CONTROL_LABEL_MAP` its `Reactor Period` label.
+- The startup procedure, the rod-withdrawal casualty caution and five hover entries (rod position, WITHDRAW, FAST, Startup Rate, Startup Rate indication) no longer promise a 1.5 DPM rod-withdrawal block that this plant does not have (#572: interlocks are intermediate-range flux, OTΔT, OPΔT only). `run_inspect` gains a check that no copy states the 1.5 / 0.8 DPM block.
 
 ### Fixed — the AFW panel's lamps and status (owner playtest, 2026-12-09)
 
