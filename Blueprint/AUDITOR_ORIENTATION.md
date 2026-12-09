@@ -71,8 +71,15 @@ other half, and it is not optional.
 | `findings/` | yours. Drafts, measurement logs, scratch. Outside the repo, so git never sees it. |
 | `CLAUDE.md` | this file |
 
-Your working directory is `C:\grok_build\RD_Audit`, the parent — not `tree/`. Every runner resolves
-its own paths from `__dirname`, so `node tree/test/run_all.js` works from where you are.
+Your working directory is the audit lane — `~/dev/RD_Audit` on the Mac, `C:\grok_build\RD_Audit` on
+the Windows box — the parent, not `tree/`. Every runner resolves its own paths from `__dirname`, so
+`node tree/test/run_all.js` works from where you are.
+
+**Which PWR ships.** The PWR a player runs is **PWR2**: `tree/engines/pwr2/*.js`, reached through the
+adapter `pwr2_shell.js`. `tree/engines/pwr/` is the **retired** engine; it still loads on dev and
+preview builds and many Node runners still drive it, but the public site and the offline download
+carry PWR2 only. RBMK and BWR are out of scope. Which engine a given runner steps is something to
+check in that runner, not assume from its name.
 
 **`tree/` is a snapshot, not a lane.** It is detached on purpose: nothing you do there can advance a
 branch, and no other agent is working in it. Three other working trees hold live sessions
@@ -127,9 +134,12 @@ at a plant with no ESF arms at all.
 **To take a number, use `node tree/test/measure_stack.js`** — full stack, any IC / duration /
 scheduled commands, US-first units, and it stamps the LAYER into its own output.
 
+**It defaults to the retired engine (`--plant=pwr`). Pass `--plant=pwr2` to measure the plant that
+ships** — a number taken without it describes a plant no player can run.
+
 ```
-node tree/test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa
-node tree/test/measure_stack.js --list            # field names, by source
+node tree/test/measure_stack.js --plant=pwr2 --for=12h --every=1h --watch=tavg_c,pressure_mpa
+node tree/test/measure_stack.js --plant=pwr2 --list            # field names, by source
 ```
 
 Four harness behaviours that each cost a wasted run if you meet them the hard way:
