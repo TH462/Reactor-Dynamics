@@ -378,6 +378,25 @@ function runSuite(quietRec) {
   w.cmd({ action: 'set_auto_channel', channel_id: 'afw_level', engaged: true });
   w.tick(5);
 
+  if (!rec) head('AFW PANEL LAMPS + STATUS  [owner playtest 2026-12-09: AUTO "running but its not", STOP "says it\'s in auto"]');
+  /* Pressed through the BOARD's own handlers at hot full power. The arm is 'auto' throughout on
+   * PWR2 (the AFAS is in the engine), so the lamps must read the PUMP; and with SG level far
+   * above the 33 % hold the controller keeps the valve shut, which the status must name. */
+  D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
+  var afA = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
+              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
+              thr: w.snap().control_state.afw_throttle_pct, run: w.snap().instruments.afw_pump_running };
+  q('AFW AUTO at power: the pump runs, the level hold keeps the valve shut, and the status says HOLDING with AUTO lit and STOP dark',
+    afA.run === true && afA.thr === 0 && afA.st === 'HOLDING' && afA.auto === true && afA.stop === false,
+    JSON.stringify(afA));
+  D.onButton({ id: 'imrmssoa137' }, {}); w.tick(20);
+  var afS = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
+              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
+              run: w.snap().instruments.afw_pump_running, arm: (w.snap().automation.esf || {}).afw };
+  q('AFW STOP: the pump stops, STOP lights and AUTO goes dark, and the status reads STANDBY (auto-start still armed in the engine)',
+    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'STANDBY' && afS.arm === 'auto',
+    JSON.stringify(afS));
+
   if (!rec) head('PZR LEVEL TILE  [the trip line is THIS plant\'s, #556]');
   /* AT POWER the at-power permissive P-7 is met, so the 87 % high-level scram is armed and the
    * tile must draw its red edge there — not at the retired table's 100, which put the measured

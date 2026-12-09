@@ -666,7 +666,15 @@
      * the same hygiene as `afw-flow-set` in ui/app.js, which #562 had to BUILD a tile for
      * because it had been sitting here emitting into nothing. `set_afw {active:true}` is
      * still a live command for scenarios and the instructor. */
-    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !esfAuto(s, 'afw') && !(IN(s).afw_active || IN(s).afw_pump_running); } },
+    /* THE LAMPS READ THE PUMP, NOT THE ARM (owner playtest, 2026-12-09: "When I click AUTO, the
+     * status says it's running but its not. When I click off or close or whatever it is, it says
+     * it's in auto."). PWR2's AFW auto-start lives in the engine and cannot be disarmed from this
+     * card (pwr2_shell esf_systems: commands []), so `automation.esf.afw` is 'auto' FOREVER there:
+     * the STOP lamp (which required the arm OFF) could never light, and the AUTO lamp stayed lit
+     * after STOP. Measured full stack, hot full power: esf.afw 'auto' at boot, after AUTO and
+     * after STOP. STOP now lights whenever no AFW pump runs; AUTO while one runs under the arm.
+     * The status word still says STANDBY after STOP — stopped, auto-start armed — which is true. */
+    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !(IN(s).afw_active || IN(s).afw_pump_running); } },
     /* AUTO PUTS AUX FEED IN SERVICE (#808 item A, 2026-09-27). Mode 3 now runs on the motor-
      * driven pump (GIN-10 §10.5.3.1.2, the startup lineup) and the heatup has to start it — but
      * #591 item 2 left this card only STOP and AUTO *(OWNER, 2026-08-30: "leave just STOP and
@@ -677,7 +685,7 @@
      * press there runs a pump into a shut valve and changes no flow. DECLARED DEPARTURE: a real
      * AFW control switch starts the pump from START, not AUTO. The turbine-driven pump is not
      * started here — it stays the casualty backup its own AFAS starts. */
-    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); cmd({ action: 'set_esf_auto', system: 'afw', auto: true }); }, active: function (s) { return esfAuto(s, 'afw'); } },
+    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); cmd({ action: 'set_esf_auto', system: 'afw', auto: true }); }, active: function (s) { return esfAuto(s, 'afw') && !!(IN(s).afw_active || IN(s).afw_pump_running); } },
     // --- Charging panel: AUTO / MAN / OFF (this panel is the charging pump's control;
     //     OFF stops the charging pump, AUTO/MANUAL run it in auto make-up / manual charging) ---
     imrmtg3r8ez: { press: function () { cmd({ action: 'set_charging_pump', running: true }); cmd({ action: 'set_cvcs_auto', active: true }); }, active: function (s) { return CS(s).charging_pump_running && CS(s).cvcs_auto; } },
@@ -1360,7 +1368,15 @@
     // 1500 psi shutoff head. That divergence is the TMI-2 lesson and HR1 forbids softening
     // it, so the word stays "RUNNING". STANDBY vs SECURED separates "armed, waiting on a
     // low-level signal" from "the operator stopped it and disarmed the auto-start".
+    /* HOLDING (owner playtest, 2026-12-09 — "the status says it's running but its not"): at power
+     * the AUTO level hold keeps the valve SHUT, because SG level (65 %) is far above its 33 %
+     * band. Measured full stack: pump running, afw_throttle_pct 0, flow 0. That is the
+     * CONTROLLER's demand, a control-state fact, so naming it does not soften HR1: a pump
+     * running into a shut BLOCK valve (throttle > 0, flow 0) still reads RUNNING, as above.
+     * HOLDING is the word the SG FEED panel already uses for its own hold. */
     ims3xw3vue6: function (s) {
+      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&
+          CS(s).afw_throttle_pct <= 0) return 'HOLDING';
       if (IN(s).afw_pump_running) return 'RUNNING';
       return esfAuto(s, 'afw') ? 'STANDBY' : 'SECURED';
     },
