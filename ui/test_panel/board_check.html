@@ -451,7 +451,15 @@
       ck('board: all 5 pumps art-only', ['imrobpq4a70','imrobnzlha1','imrobph7xrq','imrqp87ueqb','imrqvzbd9hd'].every(function (id) {
         return RD.PwrBoardDriver.suppressBuiltInControls(id);
       }));
-      clickBtn('imrppquqg16'); ck('func: steam dump OPEN -> not auto', cs().steam_dump_auto === false);
+      /* OPEN -> MAN (2026-12-09). The press now sends the PRESENT position as a manual demand (0 %
+       * here), where OPEN used to leave the retired engine's dump overridden FULL open for the rest
+       * of this page — which is what the post-scram "dump line RUNNING" pipe check further down was
+       * actually seeing. AUTO is pressed back so that check sees the trip-open controller it names. */
+      /* ...and since critic round 1 (2026-12-09) MAN is DARK on this page's retired engine, which
+       * publishes no `steam_dump_mode` (absent = no machinery). Pin the darkening instead. */
+      ck('func: steam dump MAN dark on an engine with no dump mode',
+         RD.PwrBoardDriver.buttonDisabled({ id: 'imrppquqg16' }, svc.assembleSnapshot()) === true &&
+         RD.PwrBoardDriver.buttonDisabled({ id: 'bdAdvMan' }, svc.assembleSnapshot()) === true);
       setNum('imrsg8b7b9o', 2100); ck('func: pressure setpoint 2100 psi -> ~14.48 MPa', Math.abs(cs().pressure_setpoint - 2100 / 145.038) < 0.05);
 
       /* A CLAMPED ENTRY FLASHES THE BOX (#755 item 11, 2026-09-15). `boundsFor` has refused
@@ -1687,29 +1695,19 @@
         ck('item 5: the REACTIVITY readout is removed from the board',
            !document.querySelector('[data-item="imro6rdwwdn"]') &&
            !document.querySelector('[data-item="imrshokxy4u"]'));
-        // RE-POINTED at #591 item 3, and it now asserts the thing that actually went wrong.
-        // #350 item 5 pinned PERIOD's caption at "top ~455": a POSITION, not a claim, and a
-        // position moves the next time the owner asks it to — which he did on 2026-08-30
-        // ("The period card looks terrible. Move the text up and shrink the card. make sure
-        // the text doesnt sit ontop of eachother"). The defect he was reporting is measurable
-        // and permanent: rendered, the caption occupied x 650..703 y 424..441 and the value
-        // x 676..707 y 429..448 — 27x12 px of the value drawn ON TOP of the caption. So the
-        // check is now NO OVERLAP plus INSIDE THE CARD, which cannot be satisfied by a layout
-        // that merely moved, and cannot go stale the next time the pair is nudged.
-        var pl = tileRect('ims89mc0hl3'), pv = tileRect('ims89mkaj2r'), pc = tileRect('bdReactivityCard');
-        function box(r) {
-          return r ? (r.l.toFixed(0) + '..' + r.r.toFixed(0) + ' x ' +
-                      r.t.toFixed(0) + '..' + r.b.toFixed(0)) : 'missing';
-        }
-        ck('item 5 / #591.3: PERIOD and its value do not overlap',
-           !!pl && !!pv && !overlaps(pl, pv),
-           'caption ' + box(pl) + '  value ' + box(pv));
-        ck('#591.3: both sit INSIDE the period card, which hugs them',
-           !!pc && !!pl && !!pv &&
-           pl.t >= pc.t - 1 && pv.b <= pc.b + 1 &&
-           pl.l >= pc.l - 1 && pv.r <= pc.r + 1 &&
-           (pc.b - pc.t) < 60,
-           'card ' + box(pc));
+        // 2026-12-09 (OWNER RULING, "Remove PERIOD (Recommended)"): the PERIOD card, caption and
+        // value are gone; STARTUP RATE (DPM) is the one rate indication. This REPLACES the two
+        // #591.3 checks (PERIOD caption/value do not overlap; both sit inside the period card),
+        // which asserted the layout of tiles that no longer exist - they would now fail on
+        // `missing`, and a check that can only fail is not a check of the new truth. The pair
+        // below asserts presence of the survivor and ABSENCE of all three removed items.
+        // Injection: remove the three ids from DOC_REMOVE / restore bdReactivityCard -> red.
+        ck('2026-12-09: no PERIOD card, caption or value on the board (owner: Remove PERIOD)',
+           !document.querySelector('[data-item="bdReactivityCard"]') &&
+           !document.querySelector('[data-item="ims89mc0hl3"]') &&
+           !document.querySelector('[data-item="ims89mkaj2r"]'));
+        ck('2026-12-09: STARTUP RATE (DPM) is still on the board as the rate indication',
+           !!document.querySelector('[data-item="imro6qsncb9"]'));
       })();
 
       // ---- #350 items 14 + 18: the flow states the port gate could never express --------
@@ -1955,7 +1953,7 @@
           var fT = titleEl ? titleEl.style.fontFamily : '', fW = wEl ? wEl.style.fontFamily : '';
           if (ci && titleEl && wEl) { titleEl.style.fontFamily = dejavu(titleEl); wEl.style.fontFamily = dejavu(wEl); }
           title = textRect(titleEl);
-          ['STM PRESS', 'RAMPING', 'TAVG', 'MANUAL', 'NORMAL', 'DUMPING'].forEach(function (wd) {
+          ['STM PRESS', 'RAMPING', 'TAVG', 'MANUAL', 'CLOSED', 'MAN 100%', 'NO VACUUM', 'NORMAL', 'DUMPING'].forEach(function (wd) {
             if (!wEl || !wEl.firstChild) { bad.push(wd + ' (no tile)'); return; }
             wEl.firstChild.nodeValue = wd;
             var r = textRect(wEl);

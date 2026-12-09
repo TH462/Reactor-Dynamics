@@ -167,6 +167,23 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>Manual steam dump and atmospheric dump control; ECCS STOP fixed</h2>
+      <span class="log-ver mono">Alpha 1.9.1</span>
+      <time class="log-date mono" datetime="2026-12-09">9 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag added">Added</span><strong>Steam dump MAN.</strong> The greyed OPEN button is now MAN: the Dump Setpoint box becomes the valve position, 0–100 %. The condenser vacuum interlock still applies.</li>
+      <li><span class="log-tag added">Added</span><strong>Atmospheric dump MAN.</strong> A new MAN button turns the ADV setpoint box into the valve position, 0–100 %. AUTO and CLOSE return it to the fixed 1040 psig setpoint.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The Dump Setpoint box goes dark in Tavg mode,</strong> where the dump never reads it. Hover it to see when it is used.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>ECCS STOP left the low-pressure pump running.</strong> It kept injecting below 215 psi (1.48 MPa) with the OFF lamp lit. START and STOP now drive both pumps.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The PERIOD readout is gone.</strong> Startup rate (DPM) is the reactor rate indication, as on a Westinghouse board.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The Reactor Dynamics logo goes to the home page</strong> on the first click, including while the Main Menu is open.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>AFW panel lamps.</strong> STOP lights when the pump is stopped, AUTO while it runs, and the status reads HOLDING when the level control is keeping the valve shut.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry">
+    <summary class="log-head">
       <h2>The core can melt</h2>
       <span class="log-ver mono">Alpha 1.9.0</span>
       <time class="log-date mono" datetime="2026-11-28">28 November 2026</time>

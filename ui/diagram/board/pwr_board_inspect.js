@@ -89,14 +89,14 @@
       '96.7 % withdrawn — at hot full power (#704: the sourced full-power position, and it is ' +
       'deliberately NOT the stop, so you have 21 steps of withdrawal left as well as the whole ' +
       'bank below you). A quick click steps one step (about 9 pcm near the startup band); holding ' +
-      'drives continuously at the selected speed until you let go. Withdrawal is interlocked out ' +
-      'when startup rate reaches 1.5 decades per minute (DPM) and stays blocked until it falls below 0.8 DPM — insertion ' +
+      'drives continuously at the selected speed until you let go. No startup-rate interlock ' +
+      'stops withdrawal; the rod stops are intermediate-range flux, overtemperature ΔT and overpower ΔT. Insertion ' +
       'is never blocked.', CI, '3.1'),
     imrpk6qzjq8: e('WITHDRAW (control bank)',
       'Drives the control bank out — adds reactivity. Tap for one step, hold to drive.',
       'Tap-or-hold: a click is a single step, a press-and-hold runs the bank at the selected rod ' +
       'speed until release. This is the control you raise power with below rated load, and the one ' +
-      'the startup-rate interlock blocks at 1.5 decades per minute (DPM). On approach to criticality use single taps at ' +
+      'to ease off as startup rate (decades per minute, DPM) rises: no startup-rate interlock blocks it. On approach to criticality use single taps at ' +
       'SLOW — held withdrawals are what push the rate past 1 DPM.', CI, '3.1'),
     imrpk79mwng: e('INSERT (control bank)',
       'Drives the control bank in — removes reactivity. Tap for one step, hold to drive.',
@@ -107,7 +107,7 @@
       'Slowest rod drive speed — the approach-to-criticality and fine-trim setting.',
       'Rod speed applies to a HELD control-bank drive; a single tap is one step whatever the speed. ' +
       'SLOW is the setting for the final approach to criticality and for fine power trim, where the ' +
-      'target is startup rate at or below 1 decade per minute (DPM) and reactor period no shorter than 30 s.', CI, '3.2'),
+      'target is startup rate at or below 1 decade per minute (DPM).', CI, '3.2'),
     imrpk8grvcz: e('MED (rod speed)',
       'Middle rod drive speed — routine power manoeuvring.',
       'The everyday setting for load changes at power, where you are moving the bank tens of steps ' +
@@ -115,8 +115,8 @@
     imrpk8kjsjs: e('FAST (rod speed)',
       'Fastest rod drive speed — large deliberate moves. Watch startup rate.',
       'Reserved for intentional large moves. At low power a fast held withdrawal will run the ' +
-      'startup rate into the 1.5 decades per minute (DPM) withdrawal block, which stops the drive and leaves you waiting ' +
-      'for the rate to decay below 0.8 DPM.', CI, '3.2'),
+      'startup rate past 1 decade per minute (DPM); no startup-rate interlock stops the drive, so the rate keeps ' +
+      'climbing until you let go and insert.', CI, '3.2'),
     imrpk4pjcpd: e('Control Rod Position',
       'Control bank position in steps — 0 fully inserted, 627 fully withdrawn.',
       'Reads the rod group position from the control state, in drive steps rather than percent, ' +
@@ -185,16 +185,6 @@
       'instrument can. Startup is a handoff up that chain — source range to intermediate range to ' +
       'power range — and this card is where you watch it happen. Everything here reads an ' +
       'instrument, so a failed detector lies here first.', CI, '4.0'),
-    /* The REACTIVITY / PERIOD card, added at #516 item 4 — see EXTRA_ITEMS in
-     * pwr_board_wiring.js for the geometry and why it is a `box`. It needs an entry because
-     * verify_board_check asserts every board item inspects to something. */
-    bdReactivityCard: e('Reactivity & Period',
-      'The two numbers that say which way the core is going, and how fast.',
-      'REACTIVITY is the net imbalance driving the core, in pcm; PERIOD is how long the power ' +
-      'takes to change by a factor of e at the present rate — the shorter it is, the faster ' +
-      'power is moving. A steady core reads zero reactivity and an infinite period. These are ' +
-      'the teaching pair for rod, boron and temperature effects: move any of the three and ' +
-      'watch reactivity step, then watch period answer it.', CI, '4.0'),
     ims176nions: e('Source Range',
       'The lowest flux range — counts per second, the only instrument that reads a shutdown core.',
       'A proportional counter reading 1 to 1e6 cps. It is the instrument for approach to criticality ' +
@@ -231,14 +221,14 @@
     ims175yp3k8: e('Startup Rate',
       'How fast power is changing, in decades per minute — the rate instrument for a startup.',
       'Startup rate is the operator\'s real-time reactivity feedback. Target 1 DPM or less on ' +
-      'approach to criticality (reactor period 30 s or longer); the rod withdrawal interlock comes ' +
-      'in at 1.5 DPM and releases below 0.8 DPM.', CI, '4.0'),
+      'approach to criticality; the SUR HI alarm comes in at 1 DPM. No interlock stops the rods on ' +
+      'startup rate.', CI, '4.0'),
     imro6qsncb9: e('Startup Rate indication',
       'Startup rate in decades per minute — positive is rising power, negative falling.',
       'A 2-second lag sits between the core and this number, which is why a big held withdrawal is ' +
       'already too much by the time the meter shows it. Watch the trend, not the instant value. ' +
-      'Amber at 1.0 DPM is the SUR HI alarm; red at 1.5 DPM means the rod WITHDRAWAL BLOCK is on — ' +
-      'not a trip, a command block, and it releases below 0.8 DPM. Insertion is never blocked.', CI, '4.0'),
+      'Amber at 1.0 DPM is the SUR HI alarm. There is no startup-rate rod block on this plant, ' +
+      'so no band means the rods are stopped.', CI, '4.0'),
     ims175ay22g: e('ΔT Average',
       'Core temperature rise: hot leg minus cold leg. A direct read on thermal power.',
       'With flow constant, ΔT is proportional to core power — and unlike the flux instruments it ' +
@@ -248,14 +238,8 @@
       'Thot − Tcold across the core — the rise the coolant picks up on its way through.',
       'Runs 59.4 °F (33.0 °C) at full power on this plant, near zero when the reactor is shut down and the ' +
       'pumps are running. Both legs carry a 4-second instrument lag, so ΔT lags a load change.', CI, '4.1'),
-    // (The REACTIVITY readout was here until 2026-08-04; #350 item 5 removed it from the
-    // board as a second copy of what PERIOD already says, so its entry went with it.)
-    ims89mkaj2r: e('Reactor period',
-      'Reactor period in seconds — the time for reactor power to change by a factor of e.',
-      'A teaching readout from true state, not a field instrument. It is the operator-facing form ' +
-      'of core reactivity: a short period means reactivity is positive and power is running away ' +
-      'from you, a long one (tens of seconds or more) means you are in control, and ∞ means the ' +
-      'reactor is critical and steady. Near criticality this is the number to watch.', CI, '4.1'),
+    // (The REACTIVITY readout went 2026-08-04 and the PERIOD readout 2026-12-09, owner ruling "Remove
+    // PERIOD (Recommended)": startup rate is the PWR's one rate indication; their entries went with them.)
     imsgteavgid: e('Reactor Coolant Flow (RCP FLOW)',
       'Reactor Coolant System (RCS) loop flow, as a percentage of rated flow.',
       'Measured at an elbow tap in the loop, and it is the same channel the low-flow reactor trip ' +
@@ -900,7 +884,9 @@
       'with zero flow is the signature of a shut block valve, and it is also the ordinary ' +
       'post-trip picture once the level controller throttles the valve shut.', CI, '10.0'),
     ims3xw3vue6: e('Auxiliary Feedwater (AFW) Status',
-      'RUNNING, STANDBY or SECURED.',
+      'RUNNING, HOLDING, STANDBY or SECURED.',
+      'HOLDING means a pump is running and the AUTO level hold is keeping its valve shut (level above ' +
+      'the hold band), so FLOW reads 0 on purpose. With the level hold out of service it reads RUNNING instead. ' +
       'RUNNING reads pump demand, not delivery — deliberately, because that is the divergence the ' +
       'Three Mile Island Unit 2 (TMI-2) lesson turns on. STANDBY means armed and waiting for a low-level signal; SECURED means ' +
       'stopped and disarmed.', TMI, '4.0'),
@@ -970,21 +956,28 @@
       'sit upstream of the isolation valve, and work whether the condenser is there or not. They ship ' +
       'in AUTO, which holds a bottled generator at the ADV setpoint instead of parking it on the code ' +
       'safeties — but that caps pressure, it does not cool the plant. After a loss of vacuum or a ' +
-      'blackout, lowering the setpoint or opening the valves is what starts a cooldown.', CI, '12.3'),
+      'blackout, opening the valves with MAN is what starts a cooldown.', CI, '12.3'),
     bdAdvAuto: e('AUTO (atmospheric dump)',
-      'ADV follows Steam Generator (SG) pressure toward the ADV setpoint.',
-      'Holds the generator at the ADV setpoint the way the turbine bypass holds it at the dump ' +
-      'setpoint — lower the setpoint and the valve opens to chase it, which is how you walk a ' +
-      'cooldown down without a condenser.', CI, '12.3'),
+      'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.17 MPa) setpoint.',
+      'Relief only: it caps a bottled generator below the code safeties, it does not cool the plant. ' +
+      'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
+      'set a position.', CI, '12.3'),
     bdAdvClose: e('CLOSE (atmospheric dump)',
       'Shuts the atmospheric dump valves. Takes them out of the shipped AUTO lineup.',
       'With the valves shut the plant behaves exactly as it did before they existed — the code ' +
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', CI, '12.3'),
-    bdAdvSp: e('ADV Set Point',
-      'Steam pressure the automatic atmospheric dump holds, in the pressure unit shown.',
-      'Same idiom as the Dump SP box and the same limits: it clamps to the code-safety band, and ' +
-      'lowering it walks the secondary — and the primary with it — down the saturation curve.', CI, '12.3'),
+    bdAdvSp: e('ADV Set Point / Position',
+      'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
+      'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
+      'takes a position (the caption reads POS 0-100 %). The automatic relief stays in parallel: if ' +
+      'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
+      'Opening it cools the plant through the steam generator; watch the cooldown rate.', CI, '12.3'),
+    bdAdvMan: e('MAN (atmospheric dump)',
+      'Manual position control: the box above becomes the valve position, 0-100 %.',
+      'Remote-manual ADV operation is how a cooldown is paced without a condenser (Ginna Tech Spec ' +
+      'Bases B 3.7.4). Pressing MAN starts from where the valve already is. AUTO or CLOSE returns ' +
+      'the manual demand to zero.', CI, '12.3'),
     bdAdvPct: e('ADV Position',
       'How far the atmospheric dump valves are open, in per cent.',
       'Reads the valve position, not the demand. At zero the valves are seated and nothing is venting ' +
@@ -1003,26 +996,34 @@
       'opens. A lowered setpoint is a target: the dump walks the pressure it holds down to it at ' +
       'about 60 °F/hr (33.3 °C/hr) of cooling, never in one jump; the status reads RAMPING until it ' +
       'arrives.', CI, '12.3'),
-    imrppquqg16: e('OPEN (steam dump)',
-      'Manual full-open. This plant has no manual lever: the button stays dark.',
-      'The dump runs in AUTO or CLOSE. To cool the primary through the dump, lower the dump ' +
-      'setpoint with the dump in AUTO — watch Tavg and the cooldown rate.', CI, '12.3'),
+    imrppquqg16: e('MAN (steam dump)',
+      'Manual position: the DUMP SETPOINT box becomes the dump valve position, 0-100 %.',
+      'The steam-pressure controller\'s manual station: you set the opening, nothing paces it. A ' +
+      'small opening cools fast — 20 % at hot standby measured about 110 °F (61.1 °C) in 10 minutes, ' +
+      'far past the 100 °F/hr limit, and the boiling-off level tripped the reactor on low-low steam ' +
+      'generator level after about 6 minutes; at full power the same 20 % pulls reactor power up about ' +
+      '5 %. It needs condenser vacuum (C-9): without it the valves stay shut and the status reads ' +
+      'NO VACUUM. Pressing MAN starts from the present position; AUTO or CLOSE zeroes the demand.', CI, '12.3'),
     imrppqxggbj: e('CLOSE (steam dump)',
       'Shuts the dump manually.',
       'Stops secondary heat removal through the bypass path. On a plant with the turbine offline, ' +
       'closing the dump with no other sink is how Steam Generator (SG) pressure climbs to the safeties.', CI, '12.3'),
     ims31tq7mgc: e('Dump Setpoint',
-      'The Steam Generator (SG) pressure the AUTO dump holds.',
+      'Steam pressure AUTO holds (ramps ~60 °F/hr); valve % in MAN; dark in TAVG.',
+      'In steam-pressure mode this is the steam pressure the AUTO dump holds. In MAN it is the dump ' +
+      'valve position, 0-100 %. In TAVG mode the box is dark: that controller never reads it. ' +
       'The cooldown handle: lower it and the dump vents the generator, pulling primary temperature ' +
       'down through the tubes; raise it back toward the no-load point on a heatup. A lowered value ' +
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
-      'effect at once. The engine clamps the entry into the SG safety band.', MT, 'PWR-T21'),
+      'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG or MANUAL.',
+      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
-      'is following coolant temperature (turbine on line). MANUAL means CLOSE is pressed and the dump ' +
+      'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
+      'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
+      'condenser has no vacuum (C-9). CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
       'The bypass valve itself — steam from the main line to the condenser.',
@@ -1182,7 +1183,6 @@
     ims5gpdv96m: 'ims5gprvl7n',         // "HTR PWR" caption beside the pressurizer
     // Captions and their surrounds from the 2026-08-05 diagram — each inspects as the
     // reading it labels, so hovering the word explains the number (#371).
-    ims89mc0hl3: 'ims89mkaj2r',         // "PERIOD"
     imsgt6tl11c: 'imsgt6qmdgx',         // "PZR SPRAY"
     imsgt8z606k: 'imsgt98wjjc',         // "SG TEMP"
     imsgus30fl2: 'imsgt98wjjc',         // the SG TEMP readout's surround

@@ -219,6 +219,7 @@
   // The active display spec for an editable box: its family's mode entry, with any
   // per-box override applied. null for a unit-neutral box (%, ppm, MW).
   function numFam(item) {
+    if (numPct(item)) return null;                 /* a position box in MANUAL is unit-neutral % */
     var n = NUM_UNIT[item && item.id];
     if (!n) return null;
     var base = UNIT_FAMILIES[n.fam][U()];
@@ -243,6 +244,23 @@
 
   function cmd(c) { if (ctxRef && ctxRef.cmd) ctxRef.cmd(c); }
   function CS(s) { return s.control_state || {}; }
+  /* A SETPOINT BOX THAT BECOMES A POSITION BOX (OWNER, 2026-12-09: "When selecting manual, it
+   * could change the pressure setpoint box to whatever setting input it needs"; and for the
+   * steam dump, "Can we make the steam dump Manual button work? Also, if the user has an input
+   * box available they expect it to work"). In MANUAL the DUMP SETPOINT and ADV SP boxes are the
+   * valve's 0-100 % position demand: unit, hint, bounds, step and the command all switch. Keyed
+   * off the PUBLISHED mode, so the retired engine (which publishes neither field) keeps its
+   * setpoint boxes exactly as they were — the board's absent = no-machinery convention.
+   * State-free callers (boundsFor, numberUnit ...) read the last snapshot, the idiom boundsFor
+   * already uses for the charging ceiling. */
+  function snapNow() { return (RD.PwrBoard && RD.PwrBoard.lastSnapshot) ? RD.PwrBoard.lastSnapshot() : null; }
+  function numPct(item, s) {
+    if (!item) return false;
+    var c = (s || snapNow() || {}).control_state || {};
+    if (item.id === 'ims31tq7mgc') return c.steam_dump_mode === 'manual';
+    if (item.id === 'bdAdvSp') return c.adv_mode === 'manual';
+    return false;
+  }
   /* a metered boron dose still in the makeup path (#807 review): |transit| >= 1 ppm. The SAME
    * threshold as instructor_layer DERIVED_CTL_PARAMS.boron_status_hold — change both. */
   function boronMixing(s) {
@@ -377,6 +395,8 @@
   // reads AUTO on the lamp and is the most dangerous of the lot, because the lamp says
   // the controller has it and the controller does not.
   var BD_OK = '#5aad7c', BD_WARN = '#d8a657';
+  /* OWNER RULING 2026-12-09, "Grey the box in Tavg (Recommended)" — the option text, verbatim. */
+  var DUMP_SP_TAVG_NOTE = 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)';
   // #358: TRUE when the feed DEMAND cannot be delivered — commanded pump speed is real
   // (> 10 %) while measured MAIN-FEED flow is ~zero. Reads `condensate_flow` (main feed
   // only, CONTEXT §6.3), NOT `fw_flow`, which is main + AFW — an AFW start would mask a
@@ -666,7 +686,15 @@
      * the same hygiene as `afw-flow-set` in ui/app.js, which #562 had to BUILD a tile for
      * because it had been sitting here emitting into nothing. `set_afw {active:true}` is
      * still a live command for scenarios and the instructor. */
-    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !esfAuto(s, 'afw') && !(IN(s).afw_active || IN(s).afw_pump_running); } },
+    /* THE LAMPS READ THE PUMP, NOT THE ARM (owner playtest, 2026-12-09: "When I click AUTO, the
+     * status says it's running but its not. When I click off or close or whatever it is, it says
+     * it's in auto."). PWR2's AFW auto-start lives in the engine and cannot be disarmed from this
+     * card (pwr2_shell esf_systems: commands []), so `automation.esf.afw` is 'auto' FOREVER there:
+     * the STOP lamp (which required the arm OFF) could never light, and the AUTO lamp stayed lit
+     * after STOP. Measured full stack, hot full power: esf.afw 'auto' at boot, after AUTO and
+     * after STOP. STOP now lights whenever no AFW pump runs; AUTO while one runs under the arm.
+     * The status word still says STANDBY after STOP — stopped, auto-start armed — which is true. */
+    imrmssoa137: { press: function () { cmd({ action: 'set_afw', active: false }); }, active: function (s) { return !(IN(s).afw_active || IN(s).afw_pump_running); } },
     /* AUTO PUTS AUX FEED IN SERVICE (#808 item A, 2026-09-27). Mode 3 now runs on the motor-
      * driven pump (GIN-10 §10.5.3.1.2, the startup lineup) and the heatup has to start it — but
      * #591 item 2 left this card only STOP and AUTO *(OWNER, 2026-08-30: "leave just STOP and
@@ -677,7 +705,7 @@
      * press there runs a pump into a shut valve and changes no flow. DECLARED DEPARTURE: a real
      * AFW control switch starts the pump from START, not AUTO. The turbine-driven pump is not
      * started here — it stays the casualty backup its own AFAS starts. */
-    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); cmd({ action: 'set_esf_auto', system: 'afw', auto: true }); }, active: function (s) { return esfAuto(s, 'afw'); } },
+    imrmssr9ihq: { press: function () { cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); cmd({ action: 'set_esf_auto', system: 'afw', auto: true }); }, active: function (s) { return esfAuto(s, 'afw') && !!(IN(s).afw_active || IN(s).afw_pump_running); } },
     // --- Charging panel: AUTO / MAN / OFF (this panel is the charging pump's control;
     //     OFF stops the charging pump, AUTO/MANUAL run it in auto make-up / manual charging) ---
     imrmtg3r8ez: { press: function () { cmd({ action: 'set_charging_pump', running: true }); cmd({ action: 'set_cvcs_auto', active: true }); }, active: function (s) { return CS(s).charging_pump_running && CS(s).cvcs_auto; } },
@@ -764,14 +792,24 @@
     imrpnyf37ju: { press: function () { toggleLatchRod('shutdown_rods', -1); }, warn: function () { return latchActive('shutdown_rods', -1); } },
     // --- Steam dump: AUTO / OPEN / CLOSE ---
     imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); }, active: function (s) { return CS(s).steam_dump_auto; } },
-    imrppquqg16: { press: function () { cmd({ action: 'set_steam_dump', mode: 'open' }); }, active: function (s) { return !CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) > 50; } },
-    imrppqxggbj: { press: function () { cmd({ action: 'set_steam_dump', mode: 'closed' }); }, active: function (s) { return !CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) <= 50; } },
+    /* MAN (was OPEN, the #570 button that could only throw — OWNER, 2026-12-09: "Can we make the
+     * steam dump Manual button work?"). Sends the PRESENT valve position as the manual demand, so
+     * the transfer is bumpless; the DUMP SETPOINT box then takes the position (numPct). The
+     * retired engine has no `manual` mode but takes the same `pct` as its old override. */
+    imrppquqg16: { press: function () { var sn = snapNow(); cmd({ action: 'set_steam_dump', mode: 'manual', pct: Math.round(sn ? (CS(sn).steam_dump_pct || 0) : 0) }); },
+                   active: function (s) { var m = CS(s).steam_dump_mode; return m !== undefined ? m === 'manual' : (!CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) > 50); } },
+    imrppqxggbj: { press: function () { cmd({ action: 'set_steam_dump', mode: 'closed' }); }, active: function (s) { var m = CS(s).steam_dump_mode; return m !== undefined ? m === 'off' : (!CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) <= 50); } },
     // --- ADV: AUTO / OPEN / CLOSE (#371). Same verbs as the dump above, because it
     // is the same kind of valve doing the same job to a different sink — one idiom
     // for both steam paths. Ships in AUTO, so AUTO is lit on a fresh plant — same as
     // the dump above (2026-08-06; it shipped SHUT, with CLOSE lit, until then).
-    bdAdvAuto:  { press: function () { cmd({ action: 'set_adv', mode: 'auto' }); },   active: function (s) { return CS(s).adv_auto; } },
-    bdAdvClose: { press: function () { cmd({ action: 'set_adv', mode: 'closed' }); }, active: function (s) { return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },
+    /* THREE LAMPS, ONE SELECTION (2026-12-09): read the published `adv_mode` where the plant has
+     * one, so a manual % lights MAN and not CLOSE (the old CLOSE lamp was "not auto and under
+     * 50 %", which a 30 % manual demand lit). The fallbacks are the retired engine's. */
+    bdAdvAuto:  { press: function () { cmd({ action: 'set_adv', mode: 'auto' }); },   active: function (s) { var m = CS(s).adv_mode; return m !== undefined ? m === 'auto' : CS(s).adv_auto; } },
+    bdAdvMan:   { press: function () { var sn = snapNow(); cmd({ action: 'set_adv', mode: 'manual', pct: Math.round(sn ? (CS(sn).adv_pct || 0) : 0) }); },
+                  active: function (s) { return CS(s).adv_mode === 'manual'; } },
+    bdAdvClose: { press: function () { cmd({ action: 'set_adv', mode: 'closed' }); }, active: function (s) { var m = CS(s).adv_mode; return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },
     // --- Generator load mode: FOLLOW / MAN / OFF ---
     // FOLLOW and MAN bring the turbine ONLINE — connect_grid clears a prior trip/
     // disconnect (if condenser vacuum permits) and closes the breaker; set_load_mode
@@ -1009,41 +1047,27 @@
     // left is AUTO / SHUT, the setpoint box, and position.
     // AUTO must be #5aad7c — selfTest asserts every button captioned AUTO carries the
     // standard green, so one colour keeps one meaning across the board.
-    /* THE PERIOD CARD (#516 item 4, then RESIZED at #591 item 3, owner playtest 2026-08-30:
-     * "The period card looks terrible. Move the text up and shrink the card. make sure the
-     * text doesnt sit ontop of eachother").
-     *
-     * IT WAS SIZED FOR READOUTS THAT NO LONGER EXIST. #516 item 4 authored it 660,412 120x72
-     * to cover FOUR things — REACTIVITY (675,415), the reactivity value, PERIOD (690,450) and
-     * the period value — and the first two are both in DOC_REMOVE, deleted by owner directive
-     * on 2026-08-04. So 36 of its 72 px covered nothing, which is the "looks terrible": a card
-     * with its whole content jammed into the bottom corner.
-     *
-     * AND THE TWO SURVIVORS GENUINELY OVERLAPPED, which is the owner's second sentence and is
-     * a MEASUREMENT, not an impression. In board coordinates, read off the rendered page: the
-     * PERIOD caption occupied 690..746 x 450..468 and the value 726..750 x 455..475 — 20 x 13 px
-     * of the value drawn ON TOP of the caption's last characters. The cause was #516 item 4's
-     * own right-alignment: the value is `rAnchor`, so moving its right edge to 750 to line it up
-     * with the reactivity value ABOVE it pushed its left edge back into a caption that runs to
-     * 746. Aligning with a tile that was already deleted.
-     *
-     * NOW A TWO-ROW STACK, which is what the neighbouring inner boxes do (SHUTDOWN ROD /
-     * POSITION / value, 660,345). Rows cannot overlap horizontally however long the number
-     * gets, so a four-digit period cannot re-create the defect. Caption 419..437, value
-     * 439..459, card 415..465. `board_check` asserts the OVERLAP and the containment rather
-     * than a position, so this cannot go stale the next time the pair is nudged — and both new
-     * checks were injection-verified by restoring the old geometry, which reds both.
-     *
-     * IT MUST BE A `box`: pwr_board.js lifts value/text/number/button to z-index 1 and leaves
-     * boxes at 0, so an appended box lands BEHIND the readouts. Any lifted kind here would
-     * cover them. */
-    { id: 'bdReactivityCard', kind: 'box', name: '',
-      left: 660, top: 415, width: 120, height: 50,
-      bg: '#0b1119', border: '#25333e', radius: 8, title: '', fontSize: 10, ports: [], stick: false },
+    /* THE PERIOD CARD IS REMOVED *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)"; the
+     * option read: "Delete the PERIOD card; STARTUP RATE (DPM) stays as the only rate indication,
+     * as on a Westinghouse board." A tester: "I also see reactor period on there, that's more of
+     * a BWR thing, PWRs use the flip side, Startup Rate, or SUR.")*. The caption and value
+     * (`ims89mc0hl3`, `ims89mkaj2r`) are in DOC_REMOVE; the card box `bdReactivityCard` was
+     * deleted from EXTRA_ITEMS. The engine
+     * still publishes `true_state.reactor_period_s` (contract unchanged); only the board stopped
+     * drawing it. The NIS card's own row layout is unchanged. */
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
       left: 1394, top: 458, label: 'CLOSE', width: 48, height: 22, color: '#ffd166', fontSize: 11 },
+    /* MAN (OWNER RULINGS 2026-12-09, "Add manual % control" then "When selecting manual, it
+     * could change the pressure setpoint box to whatever setting input it needs"). Sourced: Ginna
+     * TS Bases B 3.7.4 (ML20339A221) — the ARVs "can also be remote manually operated".
+     * GEOMETRY, MEASURED at the pinned 1400x900 harness viewport: the card is 100 authored px
+     * wide and AUTO+CLOSE already fill the top row (40 + 48), so a third button there would need
+     * a 9 px caption. The bottom row held only the right-anchored position readout (~1418-1440),
+     * leaving 1351-1415 empty; MAN sits there, beside the position it sets, at AUTO's size. */
+    { id: 'bdAdvMan', kind: 'button', name: 'ADV manual  ·  sim: set_adv mode:manual pct',
+      left: 1351, top: 540, label: 'MAN', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvSp', kind: 'number', name: 'ADV SET POINT  ·  sim: set_adv_setpoint',
       // No `unit` on the tile: the derived range hint above the box already names it
       // ("29-1350 psi" / "0.2-9.31 MPa"), and in 90 px of card the suffix cost the
@@ -1277,8 +1301,11 @@
     // Steam dump setpoint — the secondary-cooldown handle. Sits directly under the
     // STEAM PRESS indication on the card so the gap between the two is legible: at power
     // the SG runs ~819 psi against a 1194 psi setpoint, which is WHY the dump is shut.
-    ims31tq7mgc: { set: function (v) { cmd({ action: 'set_steam_dump_setpoint', mpa: v }); }, get: function (s) { return CS(s).steam_dump_setpoint || 0; } },
-    bdAdvSp:     { set: function (v) { cmd({ action: 'set_adv_setpoint', mpa: v }); },        get: function (s) { return CS(s).adv_setpoint || 0; } },
+    /* In MANUAL both boxes are the valve's position demand, 0-100 % (numPct, 2026-12-09). */
+    ims31tq7mgc: { set: function (v) { if (numPct({ id: 'ims31tq7mgc' })) cmd({ action: 'set_steam_dump', mode: 'manual', pct: v }); else cmd({ action: 'set_steam_dump_setpoint', mpa: v }); },
+                   get: function (s) { return numPct({ id: 'ims31tq7mgc' }, s) ? (CS(s).steam_dump_manual_pct || 0) : (CS(s).steam_dump_setpoint || 0); } },
+    bdAdvSp:     { set: function (v) { if (numPct({ id: 'bdAdvSp' })) cmd({ action: 'set_adv', mode: 'manual', pct: v }); else cmd({ action: 'set_adv_setpoint', mpa: v }); },
+                   get: function (s) { return numPct({ id: 'bdAdvSp' }, s) ? (CS(s).adv_manual_pct || 0) : (CS(s).adv_setpoint || 0); } },
     // AUX FEED THROTTLE (#562). `pct` is the field control_kernel declares for this action,
     /* the AUX FEED THROTTLE setter went with its tile (#591 item 2) — see EXTRA_ITEMS */
     /* the PZR AUX SPRAY setter went with its tile (owner direction 2026-08-31) — the
@@ -1360,7 +1387,20 @@
     // 1500 psi shutoff head. That divergence is the TMI-2 lesson and HR1 forbids softening
     // it, so the word stays "RUNNING". STANDBY vs SECURED separates "armed, waiting on a
     // low-level signal" from "the operator stopped it and disarmed the auto-start".
+    /* HOLDING (owner playtest, 2026-12-09 — "the status says it's running but its not"): at power
+     * the AUTO level hold keeps the valve SHUT, because SG level (65 %) is far above its 33 %
+     * band. Measured full stack: pump running, afw_throttle_pct 0, flow 0. That is the
+     * CONTROLLER's demand, a control-state fact, so naming it does not soften HR1: a pump
+     * running into a shut BLOCK valve (throttle > 0, flow 0) still reads RUNNING, as above.
+     * HOLDING is the word the SG FEED panel already uses for its own hold. */
+    /* ...ONLY WHILE THE LEVEL CHANNEL IS ENGAGED (critic round 1, 2026-12-09). HOLDING names the
+     * controller's choice; with `afw_level` disengaged nothing is holding anything, and a shut
+     * throttle with SG level falling toward dryout must not read as a controller at work. Then
+     * the pump is simply RUNNING, and FLOW 0 beside it says the rest. */
     ims3xw3vue6: function (s) {
+      var lvl = chan(s, 'afw_level');
+      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&
+          CS(s).afw_throttle_pct <= 0) return 'HOLDING';
       if (IN(s).afw_pump_running) return 'RUNNING';
       return esfAuto(s, 'afw') ? 'STANDBY' : 'SECURED';
     },
@@ -1476,13 +1516,6 @@
       }
       return { text: fmtExp(ir), color: nisInUse(ir, band) ? SR_NORMAL_COLOR : NIS_IDLE_COLOR };
     },
-    // Reactor period (s) — teaching readout under REACTIVITY. ∞ when steady.
-    ims89mkaj2r: function (s) {
-      var per = s.true_state && s.true_state.reactor_period_s;
-      if (per == null) return { text: '—', unit: 's' };
-      if (!isFinite(per) || Math.abs(per) > 9999) return { text: '∞', unit: 's' };
-      return { text: String(Math.round(per)), unit: 's' };
-    },
     /* Rod steps. The unit comes from the group's OWN max_steps rather than the authored "/912":
      * the scale is the engine's declaration, so printing a bank's steps under a label from a
      * different engine would claim a rod position that does not exist.
@@ -1522,8 +1555,18 @@
     // The retired engine publishes no `steam_dump_mode`, so it keeps the old word.
     imrppq5r7kw: function (s) {
       var m = CS(s).steam_dump_mode;
+      /* MANUAL (2026-12-09): the demand, or why it moves nothing — C-9 (condenser vacuum)
+       * gates the dumps in every mode, and a manual demand held shut by it must say so. */
+      if (m === 'manual') {
+        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
+        return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
+      }
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
+      /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
+       * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the
+       * retired engine keeps its old words below. */
+      if (m === 'off') return 'CLOSED';
       if (CS(s).steam_dump_auto) return 'NORMAL';
       return (CS(s).steam_dump_pct || 0) > 0 ? 'DUMPING' : 'MANUAL';
     },
@@ -3812,7 +3855,7 @@
       'ims2hvv0wgo', 'imrpnzfsfcx', 'ims15i60dd8', 'ims2hnyt0jk' /* shutdown rod position */,
     ],
     nis: [
-      'ims175lciah' /* NIS card */, 'bdReactivityCard', 'ims89mc0hl3', 'ims89mkaj2r' /* period card */,
+      'ims175lciah' /* NIS card */,
       'imro6qsncb9', 'imro6rctcgm' /* startup rate, IR readouts */, 'bdDtMargin' /* core ΔT margin */,
     ],
     secondary: [
@@ -3883,7 +3926,7 @@
     // Indication readouts — highlight vocabulary for checklist-step hover (glowLabels
     // in ui/app.js). Not named by campaign beats, so run_campaign never demands them.
     '1/M Plot Tool': 'bdOneOverM', 'Source Range': 'imro6qutiht', 'Intermediate Range': 'imro6rctcgm',
-    'Reactor Period': 'ims89mkaj2r', 'Startup Rate': 'imro6qsncb9',
+    'Startup Rate': 'imro6qsncb9',
     // Tavg, plant pressure and SG level are no longer standalone readouts on the mimic —
     // V2 promoted all three into the vital-parameter tile strip, so these labels glow the
     // tile. (Highlighting an indication is checklist hover-glow only; campaign beats
@@ -3953,6 +3996,7 @@
     'Turbine — Trip': 'imro8lddxi', 'Turbine — Latch': 'imro8ktzs3u', 'Turbine — Unload': 'imro8len0oi',
     'Generator Output': 'imrppeh5hkb',
     'Steam Dump — Close': 'imrppqxggbj', 'Steam Dump — Auto': 'imrppqg6mcc', 'Steam Dump — Open': 'imrppquqg16',
+    'Steam Dump — Manual': 'imrppquqg16', 'ADV — Manual': 'bdAdvMan',
     'Steam Dump Status': 'imrppq5r7kw', 'Steam Dump Valve': 'imrprmm4u5q', 'Steam Dump Opening': 'imsgunuyvon',
     /* THE LETDOWN FLOW READOUT (#744). `imsgti0gnpf` is the gpm value driven from `letdown_flow`
      * above. Two `pwr_heatup` steps tell the player to read "LETDOWN above 0 gpm" — one of them
@@ -4405,6 +4449,10 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* PERIOD *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)")*: card, caption, value.
+     * STARTUP RATE (DPM) is the one rate indication. See the note in EXTRA_ITEMS. */
+    ims89mc0hl3: 1,    // "PERIOD" caption
+    ims89mkaj2r: 1,    // period value
     // RHR AUTO button (#453). The RHR auto-entry actuation it armed is gone — see the RHR
     // block in CONTROLS above and the sourced note in pwr_control.js — so the button armed
     // nothing. ALIGN and ISOLATE move up into its slot (DOC_PATCHES below) rather than
@@ -4552,20 +4600,6 @@
       /* (The PRESSURIZER card's 235 -> 290 growth patch went with the AUX SPRAY tile it
        * carried — owner direction 2026-08-31; the card is back at its authored height. The
        * geometry measurements are in git at the #563 commit.) */
-      /* PERIOD readout and its caption (#516 item 4, re-laid out at #591 item 3). See the
-       * bdReactivityCard note in EXTRA_ITEMS for the measurement: #516 item 4 right-aligned
-       * this value at 750 to match the REACTIVITY value above it, and that alignment pushed
-       * the value's LEFT edge back into the caption — 27x12 px of measured overlap, aligning
-       * to a tile that DOC_REMOVE had already deleted.
-       *
-       * Two rows now, and the caption moves with the value or the fix is half: the caption is
-       * left-anchored at 690 and the value is `rAnchor` (left IS the right edge), so they grow
-       * TOWARD each other and a long period would have re-created the overlap on one row. The
-       * caption also comes left to 672 so the pair sits inside the card's 8 px margin the way
-       * the SHUTDOWN ROD box above does. Patched here rather than in pwr_board_data.js, which
-       * is GENERATED — a re-export would undo an edit there. */
-      ims89mc0hl3: { props: { top: 419, left: 672 } },
-      ims89mkaj2r: { props: { top: 439, left: 772 } },
       // RHR ALIGN / ISOLATE move up 30 px each into the slot the removed AUTO button
       // vacated (#453) — authored 665/695 under AUTO at 635. The card is 175 tall from
       // top 605; with AUTO gone, leaving them where they were would put a 30 px hole under
@@ -4595,6 +4629,8 @@
        * title by 4.3 px (8.6 px in DejaVu). Smaller, and right-anchored 5 px nearer the card
        * edge (1652), it clears in both — the gap is board_check's "status word clears" line. */
       imrppq5r7kw: { props: { fontSize: 13, left: 1647 } },
+      /* OPEN -> MAN (2026-12-09): the #570 dead button is the manual position station now. */
+      imrppquqg16: { props: { label: 'MAN', color: '#5aad7c' /* the SG FEED MAN lamp's green */, name: 'steam dump manual button  ·  sim: set_steam_dump mode:manual pct' } },
       /* PORV TAILPIPE TEMPERATURE GETS ITS ENGRAVING (#673). The tile rendered a bare number
        * and unit under the PORV status light with nothing saying which pipe it was, and a TMI-2
        * walkthrough step grades on the player reading it — the tailpipe temperature is the only
@@ -4809,7 +4845,7 @@
        * (680,317) — then a 30 px gutter to row 3 (rod positions) at 345..410. With both buttons
        * gone (#598) the gutters read 5 / 30 / 5 and the middle one was the hole.
        *
-       * THE CARD DOES NOT SHRINK: the PERIOD card (bdReactivityCard, EXTRA_ITEMS) sits flush
+       * THE CARD DOES NOT SHRINK: the PERIOD card (bdReactivityCard, removed 2026-12-09) sat flush
        * under its bottom edge at y 415, so taking 25 px off the card moves the hole, not fills
        * it. The three rows redistribute over the SAME 190 px band instead: 55 / 55 / 70 with
        * 5 px gutters (220..275, 280..335, 340..410). Rows 1 and 2 hold the same shape (one
@@ -5274,6 +5310,7 @@
     // silently clamp. (In US this reproduces the old inline arithmetic exactly: the pressure
     // setpoint is still 15..2484 psi and the dump 30..1350.)
     boundsFor: function (item) {
+      if (numPct(item)) return [0, 100];             /* MANUAL position demand, % open */
       var b = NUM_BOUNDS_BASE[item.id];
       if (!b) return null;
       /* The charging box's ceiling is THE RUNNING PLANT'S, not the authored config's (#516
@@ -5311,6 +5348,7 @@
     // ▲/▼ step for an editable number box (null = use the authored it.step). NUM_STEP is an
     // absolute override and outranks the family — both boxes in it are unit-neutral.
     stepFor: function (item) {
+      if (numPct(item)) return 1;
       if (NUM_STEP[item.id] != null) return NUM_STEP[item.id];
       var m = numFam(item);
       return m ? m.step : null;
@@ -5319,11 +5357,13 @@
     // SI, and only where the converted range needs the resolution — a pressure setpoint
     // typed to whole MPa would be a 145 psi granularity on a box the operator trims.
     numberDigits: function (item) {
+      if (numPct(item)) return 0;
       var m = numFam(item);
       return m ? m.d : null;
     },
     // The unit string beside an editable box. Authored in US, converted in SI.
     numberUnit: function (item) {
+      if (numPct(item)) return item.unit == null ? null : '%';   /* the ADV box draws no unit; its hint says % */
       var n = NUM_UNIT[item.id];
       return n ? uStr(n.fam, item.unit) : (item.unit == null ? null : item.unit);
     },
@@ -5334,6 +5374,7 @@
     // would look for it. In SI the hint is DERIVED from boundsFor(), so it cannot drift from
     // the bounds it describes. A box with no authored hint stays without one in both modes.
     numberHint: function (item) {
+      if (numPct(item)) return item.id === 'bdAdvSp' ? 'POS 0-100 %' : '0-100 %';
       var lab = item.label == null ? '' : item.label;
       var n = NUM_UNIT[item.id];
       /* THE CHARGING CAPTION IS DERIVED IN BOTH MODES (#516 item 11). Its authored label is
@@ -5568,10 +5609,14 @@
       // (SR DET's disable branch retired with the button itself — #598 item 7 DELETES it
       //  rather than drawing a control that can never be pressed. The plant's
       //  `sr_detector_fixed` flag is still published and still right; nothing reads it here.)
-      // STEAM DUMP OPEN: no manual full-open lever on this plant (#570). Its refusal came from
-      // INSIDE the MAPPED handler, not the REFUSED registry, which is why the #567 sweep missed
-      // it — a live button that could only throw. AUTO and CLOSED beside it stay live.
-      if (item.id === 'imrppquqg16') return CS(s).steam_dump_open_fixed === true;
+      // (STEAM DUMP OPEN's #570 darkening retired 2026-12-09: the button is MAN now, a working
+      //  manual position station, and the plant no longer publishes steam_dump_open_fixed.)
+      /* THE TWO MAN STATIONS need the plant to publish the selection they light (critic round 1,
+       * 2026-12-09). The retired engine publishes neither `steam_dump_mode` nor `adv_mode`: its MAN
+       * would send the present position (usually 0, a hidden CLOSE), never light, and leave the box
+       * a pressure setpoint. Absent = no machinery, as everywhere else on this board. */
+      if (item.id === 'imrppquqg16') return CS(s).steam_dump_mode === undefined;
+      if (item.id === 'bdAdvMan') return CS(s).adv_mode === undefined;
       return false;
     },
     // The number-box mirror of buttonDisabled (#506): a setpoint box whose machinery the
@@ -5579,12 +5624,37 @@
     numberDisabled: function (item, s) {
       if (item.id === 'imrpq29jo7t') return !chan(s, 'boron_conc');          /* boron ppm */
       if (item.id === 'ims3xu86zm5') return CS(s).rhr_hx_fraction === undefined; /* RHR HX % */
-      if (item.id === 'bdAdvSp') return CS(s).adv_setpoint_fixed === true;   /* sourced constant */
+      if (item.id === 'bdAdvSp') return CS(s).adv_setpoint_fixed === true && !numPct(item, s);   /* sourced constant; live as a position in MAN */
+      /* DUMP SETPOINT IN TAVG MODE (OWNER RULING 2026-12-09, "Grey the box in Tavg"): the Tavg
+       * controllers never read it (pwr2_dumpctl.js header, WTSM 11.2), so a live box there is a
+       * control that silently does nothing. Live in 'pressure', 'off' (a value typed there is the
+       * one AUTO walks to once the turbine is off line — the heatup walkthrough types it cold)
+       * and 'manual' (the position). An absent mode (retired engine) leaves it live. */
+      if (item.id === 'ims31tq7mgc') return CS(s).steam_dump_mode === 'tavg';
       /* CW INLET TEMP: dark on a plant that does not publish the sink (#591 item 1 replaced
        * the #567 `condenser_cw_temp_fixed` flag, which was true only because the action was
        * refused for the RETIRED plant's reason). PWR2 publishes it and the box is live. */
       if (item.id === 'ims3v42jghn') return CS(s).cw_inlet_temp_c === undefined;
       return false;
+    },
+    /* WHY A BOX IS DARK, OR WHAT IT DOES, ON HOVER (2026-12-09). The renderer puts this in the
+     * box's `title` (on the input AND its tile, because a disabled input swallows the hover in
+     * some browsers), after the span it already shows. null = the span alone. */
+    numberNote: function (item, s) {
+      var c = CS(s || {});
+      if (item.id === 'ims31tq7mgc') {
+        var m = c.steam_dump_mode;
+        if (m === 'tavg') return DUMP_SP_TAVG_NOTE;
+        if (m === 'manual') return 'Manual dump position, 0-100 % open. Needs condenser vacuum (C-9) or the valves stay shut.';
+        if (m === 'pressure') return 'Steam pressure the dump holds. Lower it and the plant walks steam pressure down to it at about 60 °F/hr (33.3 °C/hr) of cooling, never in one jump; the status reads RAMPING until it gets there. A raised value takes effect at once.';
+        if (m === 'off') return 'Steam pressure AUTO will hold once the turbine is off line (steam-pressure mode).';
+        return null;
+      }
+      if (item.id === 'bdAdvSp') {
+        if (c.adv_mode === 'manual') return 'Manual ADV position, 0-100 % open. Auto relief at 1040 psig (7.17 MPa) still opens it further if steam pressure climbs.';
+        if (c.adv_setpoint_fixed === true) return 'Auto setpoint, 1040 psig (7.17 MPa), fixed. Press MAN to set a position instead.';
+      }
+      return null;
     },
     // Control tiles to append to the board that aren't in the generated board_data.js.
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for

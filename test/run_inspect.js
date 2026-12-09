@@ -282,6 +282,29 @@ test('copy never names the display unit on its own (#238)', function (ck) {
 
 // ============================================================== the citations
 var MD = (RD.MANUAL_MD && RD.MANUAL_MD.pwr) || null;
+/* NO COPY PROMISES A STARTUP-RATE ROD BLOCK (#572, 2026-12-09 follow-up). PWR2 has none: the
+ * shell hands the kernel `interlocks: []` and the corpus has no such stop (the real rod stops are
+ * intermediate-range flux, OTdT and OPdT). The retired engine's 1.5 DPM / 0.8 DPM band survived in
+ * the inspect copy and the procedure text, which promised a block that never fired. Scans every
+ * inspect entry and ui/manual_procedures.js for a block/interlock/stop claim within 120 chars of
+ * "1.5" or "0.8" next to DPM/decades; no exemption for denials: the corrected copy states no 1.5 / 0.8 figure at all.
+ * Injection: restore the old WITHDRAW or SUR sentence -> red. */
+test('no copy promises a startup-rate rod block (#572)', function (ck) {
+  var off = [];
+  var claim = /(1\.5|0\.8)\s*(DPM|decades?)[^.]{0,120}|(block|interlock|stop)[^.]{0,120}(1\.5|0\.8)\s*(DPM|decades?)/gi;
+  function scan(where, text) {
+    (text.match(claim) || []).forEach(function (m) {
+      off.push(where + ': "' + m.replace(/\s+/g, ' ').slice(0, 90) + '"');
+    });
+  }
+  I.ids().forEach(function (id) {
+    var e = I.own(id); if (typeof e === 'string') return;
+    ['title', 'brief', 'detail'].forEach(function (f) { scan(id + '.' + f, e[f] || ''); });
+  });
+  scan('ui/manual_procedures.js', read('ui/manual_procedures.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, ''));
+  ck('no inspect entry or procedure text promises a 1.5 / 0.8 DPM rod block', off.length === 0, off.join(' | '));
+});
+
 /* THE INSPECT PANEL'S PLANT NUMBERS ARE NOT GATED — this pins the pair that was wrong (#701).
  *
  * WHAT THE DEFECT WAS. The RHR ALIGN entry told the player the valve is "Refused above the

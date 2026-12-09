@@ -189,7 +189,7 @@
   function createDumpCtl(opts) {
     opts = opts || {};
     return {
-      mode: opts.mode === undefined ? 'tavg' : opts.mode,   /* 'tavg' | 'pressure' | 'off' */
+      mode: opts.mode === undefined ? 'tavg' : opts.mode,   /* 'tavg' | 'pressure' | 'off' | 'manual' */
       pressure_setpoint_mpa: opts.pressure_setpoint_mpa === undefined
         ? 7.03 : opts.pressure_setpoint_mpa,   /* Ginna 1005 psig no-load — the plant's anchor;
                                                 * the WORKING setpoint the PI controls to (RAMP) */
@@ -210,6 +210,7 @@
    *   condenser_available   C-9 (reported; pwr2_relief enforces it on the flow)
    *   steam_pressure_mpa    REQUIRED in pressure mode
    *   mode / pressure_setpoint_mpa   operator actions
+   *   manual_frac           the operator's position demand, 0..1 — read ONLY in 'manual' mode
    */
   function stepDumpCtl(dc, dt, drivers) {
     drivers = drivers || {};
@@ -305,6 +306,18 @@
         else if (demand <= 0) dc.c7Armed = false;
         armed = dc.c7Armed;
       }
+    } else if (dc.mode === 'manual') {
+      /* MANUAL POSITION (OWNER RULING 2026-12-09: "Can we make the steam dump Manual button
+       * work?"). SOURCED as the steam-pressure controller's manual station — WTSM 11.2.2.1
+       * (ML11223A294): "With the controller in manual, the operator inputs a signal to modulate
+       * the steam dump valves open to maintain the desired cooldown rate." Ginna UFSAR 10.4
+       * (ML20339A040) lists Manual as one of the system's three modes. Selecting it is the
+       * arming, as in pressure mode; C-9 still gates ACTUATION below (dump_demand), so a demand
+       * with no condenser moves nothing and `c9` says why. */
+      controller = 'manual';
+      armed = true;
+      demand = clip(drivers.manual_frac === undefined ? 0 : +drivers.manual_frac || 0, 0, 1);
+      dc.c7Armed = false;
     } else {
       dc.c7Armed = false;                                  /* mode 'off': disarmed, no demand */
     }

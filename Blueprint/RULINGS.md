@@ -112,6 +112,13 @@ and a quote.
   NOT INSTRUMENT VS TRUTH THE PREMIS IS TO TEACH PLANT DYNAMICS!!! We must purge the idea of the
   instruments vs truth premise from all documents.")*
 
+- **A live input box must do something.** *(OWNER DIRECTIVE, 2026-12-09: "Can we make the steam
+  dump Manual button work? Also, if the user has an input box available they expect it to work.")*
+  Given on his playtest of the board at full power, after finding the DUMP SETPOINT box ignored in
+  Tavg mode and the atmospheric dump setpoint unchangeable. A box the running plant does not read
+  is darkened with a hover note saying when it is used, or made to work; it is not left live.
+  Design question 4 (`DESIGN_CRITERIA.md`, orphan control) as a standing rule.
+
 ## The plant is the ground truth; evidence; testing order
 
 - **Content follows the physics; churn is never an input.** *(OWNER DIRECTIVE, 2026-08-07:

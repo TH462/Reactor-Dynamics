@@ -2,7 +2,7 @@
 
 **Document:** PWR-SIM-01  
 **Title:** Reactor⚛️Dynamics — PWR Trainer Operation  
-**Revision:** 26  
+**Revision:** 27  
 
 ---
 
@@ -85,7 +85,7 @@ visible at once, which is the point of a single-stage board.
 |------|------------------|
 | **REACTOR / ROD CONTROL** | Control bank Raise/Lower, rod speed, nudge, SCRAM (+ RPS reset) |
 | **CONTROL** / **SHUTDOWN** | Control-bank and shutdown-bank position, insertion limit |
-| **NUCLEAR INSTRUMENTATION (NIS)** | Source/intermediate range, SUR, reactivity, period, SR detector, trip blocks, 1/M plot |
+| **NUCLEAR INSTRUMENTATION (NIS)** | Source/intermediate range, SUR, SR detector, trip blocks, 1/M plot |
 | **PRESSURIZER** (+ **HEATER**, **SPRAY**) | Pressure, Pressure SP, heaters, spray, level |
 | **CHARGING** / **LETDOWN** / **BORON** | Charging pump and flow, CVCS Inventory Control AUTO, letdown orifices, borate/dilute and boron target |
 | **ECCS** (×2) / **RHR** / **AFW** / **AUX FEED WATER** | HPI/LPI, RHR alignment and HX flow split, AFW pump and throttle, ESF AUTO re-arm |
@@ -264,7 +264,7 @@ The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, o
 |------|----------------|
 | **Learning** | Full teaching visuals, SUR, deception duals (Indicated vs Actual on the PORV when relevant), contextual xenon/fuel chips. The strip chart traces the **true physics** |
 | **Realistic** | Quiet board — indications and status only, no teaching overlays. The strip chart traces the **instruments**, so a failed sensor lies on the trend exactly as it does on the gauge |
-| **Physics Overlay** | Learning only — reactivity (pcm), period, inventory, void, etc., drawn **on the board**. Not the same thing as the **Physics tab** (§7.5), which is always available and is a panel of its own |
+| **Physics Overlay** | Learning only — reactivity (pcm), inventory, void, etc., drawn **on the board**. Not the same thing as the **Physics tab** (§7.5), which is always available and is a panel of its own |
 
 **These are set by the CONTENT, not by you.** There is no display-mode selector: the Settings
 tab holds units, fast-forward dropout and About, and nothing else. A scenario declares the mode

@@ -127,7 +127,17 @@
     if (e.dcDrivers && e.dcDrivers.mode !== undefined) return e.dcDrivers.mode;
     return e.dc ? e.dc.mode : 'tavg';
   }
-  function eccsStop(e, pump, c) {
+  /* THE ECCS PUMP SWITCH DRIVES BOTH TRAINS (2026-12-09, owner: "One button, both pumps").
+   * `set_hpi` is the shared vocabulary's MERGED HPI/LPI system — pwr_control.js lists it as
+   * "HPI/LPI emergency injection" with `set_lpi` as its alias, and the board draws ONE ECCS pump
+   * whose readout sums both trains. This plant has two trains (pwr2_eccs: HHSI + LHSI), and the
+   * door used to move only the high-head one. MEASURED before the fix (large LOCA + failure to
+   * scram, accumulator isolated, charging off, STOP at 100 s once the reset permissive was met):
+   * high-head secured, the low-head pump kept running, and below its 214.7 psia shutoff head it
+   * injected 4.5-5.8 kg/s (71-92 gpm) for the rest of the run with the board's OFF lamp lit and
+   * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
+   * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
+  function eccsStop(e, c) {
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
       var left = resetDelayS() - e.pt.si_t;
@@ -142,7 +152,8 @@
       }
       EN.command(e, 'reset_si', true);   /* permissive met: reset + secure, one click */
     }
-    EN.command(e, pump, on);
+    EN.command(e, 'hhsi', on);
+    EN.command(e, 'lhsi', on);
   }
   /* AUXILIARY FEEDWATER LEVEL HOLD — PWR2's SECOND automation channel (#562, 2026-08-27).
    *
@@ -715,8 +726,8 @@
      * and the operator "can ... start or stop equipment as needed". That window is what
      * makes a deliberate TMI-style termination REACHABLE (owner requirement, 2026-08-25)
      * while the first minute of a valid actuation stays protected. Starts always pass. */
-    set_hpi:           function (e, c) { eccsStop(e, 'hhsi', c); },
-    set_lpi:           function (e, c) { eccsStop(e, 'lhsi', c); },
+    set_hpi:           function (e, c) { eccsStop(e, c); },
+    set_lpi:           function (e, c) { eccsStop(e, c); },   /* the alias (pwr_control.js), same switch */
     /* THE PUMP SWITCHES ARE PER PUMP [sourced] — Ginna TS Bases B 3.3.2 (a), "one switch for
      * each pump", which pwr2_afw.js has cited since it was written and which the ENGINE has
      * always honoured with two doors (`afw`, `afw_tdafw`). THE SHELL WIRED ONLY THE FIRST
@@ -838,9 +849,23 @@
      * auto setpoint logic lives in the engine) — the shell latches WHICH was chosen so the
      * AUTO and SHUT lamps can disagree (they read the same demand otherwise) */
     set_adv:           function (e, c) {
+      /* MANUAL (OWNER RULINGS 2026-12-09: "Add manual % control", then "When selecting manual,
+       * it could change the pressure setpoint box to whatever setting input it needs"). Ginna TS
+       * Bases B 3.7.4 (ML20339A221): the ARVs "can also be remote manually operated". `{mode:
+       * 'manual'}` latches the selection (with `pct`, that position; without, the demand stands);
+       * a bare `{pct}` is manual too. AUTO and CLOSED zero the manual demand. The auto relief
+       * path (1040 psig) stays in parallel in every selection — adv_demand is max(auto, manual)
+       * in pwr2_relief — so MANUAL can open the valve further, never hold it below relief. */
+      if (c.mode === 'manual' || (c.mode === undefined && c.pct !== undefined)) {
+        e._advMode = 'manual';
+        if (c.pct !== undefined) {
+          var ap = +c.pct;
+          if (!isFinite(ap)) throw new Error('pwr2_shell: set_adv pct must be a number, got ' + JSON.stringify(c.pct));
+          EN.command(e, 'adv_demand', ap / 100);
+        }
+        return;
+      }
       if (c.mode !== undefined) { e._advMode = c.mode; EN.command(e, 'adv_demand', 0); return; }
-      e._advMode = null;                                     /* an explicit % is manual demand */
-      EN.command(e, 'adv_demand', (c.pct !== undefined ? c.pct : 0) / 100);
     },
     /* the dump-mode door existed in the engine all along (dump_mode: tavg/pressure/off) —
      * the refusal predated it (#506.1). 'open' stays refused: the dump is controller-driven
@@ -890,23 +915,39 @@
      * AUTO button and it now selects the mode the plant conditions call for, which is the Q4
      * user-complexity veto answered rather than argued. */
     set_steam_dump:    function (e, c) {
+      /* MANUAL (OWNER RULING 2026-12-09: "Can we make the steam dump Manual button work?") —
+       * the steam-pressure controller's manual station, WTSM 11.2.2.1 (ML11223A294): "With the
+       * controller in manual, the operator inputs a signal to modulate the steam dump valves
+       * open to maintain the desired cooldown rate." `{mode:'manual'}` selects it, `{pct:N}`
+       * (with or without the mode) sets the position demand and selects it. The board's MAN
+       * press sends the PRESENT valve position as `pct`, so the transfer is bumpless — my call,
+       * not a sourced one. AUTO and CLOSED leave manual with the manual demand zeroed, so a
+       * later MANUAL never inherits a stale position. C-9 still gates actuation (pwr2_dumpctl). */
+      if (c.mode === 'manual' || (c.mode === undefined && c.pct !== undefined)) {
+        var pc = c.pct !== undefined ? +c.pct : (e.dcDrivers.manual_frac || 0) * 100;
+        if (!isFinite(pc)) throw new Error('pwr2_shell: set_steam_dump pct must be a number, got ' + JSON.stringify(c.pct));
+        EN.command(e, 'dump_manual_frac', pc / 100);
+        EN.command(e, 'dump_mode', 'manual');
+        return;
+      }
+      if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
+        EN.command(e, 'dump_manual_frac', 0);
+      }
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
       else if (c.mode === 'pressure' || c.mode === 'tavg') EN.command(e, 'dump_mode', c.mode);
       else if (c.mode === 'closed') EN.command(e, 'dump_mode', 'off');
       else if (c.mode === 'open') {
-        throw new Error('pwr2_shell: set_steam_dump "open" REFUSED — the dump is controller-driven ' +
-          '(tavg/pressure modes); no manual full-open lever is modeled. AUTO or CLOSED.');
+        throw new Error('pwr2_shell: set_steam_dump "open" REFUSED — there is no full-open lever. ' +
+          'Select MANUAL and set the position (0-100 %) in the DUMP SETPOINT box, or AUTO / CLOSED.');
       }
-      /* ...AND EVERYTHING ELSE USED TO FALL OFF THE END, silently accepted (#570). `{mode:
-       * 'manual'}` and `{pct: N}` both returned ok and did nothing — the #506 dead-command class,
-       * latent because the board sends only the three modes above, and documented in Manuals/03
-       * §18 as `{mode | pct}`, which is how a latent one becomes a live one. Refuse by name. */
-      else if (c.pct !== undefined || c.mode !== undefined) {
-        throw new Error('pwr2_shell: set_steam_dump ' + JSON.stringify(c.mode || c.pct) +
-          ' REFUSED — this dump has no manual position lever. The modes are AUTO (controller) ' +
-          'and CLOSED; the setpoint it controls to is set_steam_dump_setpoint.');
+      /* ...AND EVERYTHING ELSE USED TO FALL OFF THE END, silently accepted (#570) — the #506
+       * dead-command class. Refuse by name. */
+      else if (c.mode !== undefined) {
+        throw new Error('pwr2_shell: set_steam_dump ' + JSON.stringify(c.mode) +
+          ' REFUSED — the modes are auto, manual (with pct) and closed; the setpoint AUTO ' +
+          'controls to in steam-pressure mode is set_steam_dump_setpoint.');
       }
     },
     set_instrument_failure: function (e, c) {
@@ -2198,7 +2239,7 @@
       /* real since #506: the dump-mode door is commanded from the board — the DRIVER is the
        * commanded selection (dcDrivers.mode, forwarded each step); the controller default
        * is tavg = auto */
-      steam_dump_auto: dumpMode(e) !== 'off',
+      steam_dump_auto: dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure',   /* not 'off', not 'manual' (2026-12-09) */
       /* THE MODE ITSELF (#629): 'tavg' | 'pressure' | 'off'. `steam_dump_auto` is a boolean
        * over three states, and the two it collapses are the two that behave differently —
        * pressure mode holds the secondary at the DUMP SETPOINT, tavg mode ignores that box
@@ -2219,6 +2260,11 @@
        * demand clears the latch */
       adv_auto: e._advMode !== undefined && e._advMode !== null ? e._advMode === 'auto'
                 : e.advDemand === 0,
+      /* THE SELECTION ITSELF (2026-12-09): 'auto' | 'closed' | 'manual'. A save from before the
+       * latch carried `null` (a bare % demand) and reads back as manual when a demand stands. */
+      adv_mode: e._advMode === 'auto' || e._advMode === 'closed' || e._advMode === 'manual' ? e._advMode
+                : (e.advDemand > 0 ? 'manual' : 'auto'),
+      adv_manual_pct: (e.advDemand || 0) * 100,
       adv_setpoint: 1040 / 145.03774,
       adv_setpoint_fixed: true,        /* a sourced constant (§48) — the board darkens its box */
       /* TWO MORE CAPABILITY FLAGS (#567, 2026-08-27), same law as the one above: the board
@@ -2242,12 +2288,14 @@
        * charging ceiling (#516 item 11) and the pressure band (#576c). Derived from
        * pwr2_condenser's own constants, never retyped. */
       cw_inlet_range_c: [(CD.COND.cw_min_f - 32) * 5 / 9, (CD.COND.cw_max_f - 32) * 5 / 9],
-      /* #570: the STEAM DUMP OPEN button could ONLY throw. Its refusal is raised INSIDE the
-       * MAPPED `set_steam_dump` handler rather than from the REFUSED registry, so neither
-       * run_pwr2_kernel band 4 nor run_pwr2_board's registry sweep could see it — the hole the
-       * round-trip prototype found. The dump is controller-driven (tavg/pressure modes) and has
-       * no manual full-open lever, so the button darkens; AUTO and CLOSED stay live. */
-      steam_dump_open_fixed: true,
+      /* `steam_dump_open_fixed` RETIRED 2026-12-09 (owner ruling: "Can we make the steam dump
+       * Manual button work?"). The #570 OPEN button that could only throw is now MAN, a working
+       * manual position station (set_steam_dump {mode:'manual', pct}); the flag that darkened it
+       * is no longer published. The manual demand, in per cent: */
+      steam_dump_manual_pct: (e.dcDrivers.manual_frac || 0) * 100,
+      /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
+       * manual demand that moves nothing says why on the card instead of reading as a dead box. */
+      steam_dump_c9: ts.dump_c9 !== false,
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */

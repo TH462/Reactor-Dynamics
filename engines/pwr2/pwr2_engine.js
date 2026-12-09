@@ -1057,8 +1057,9 @@
                              break;
       case 'porv_manual':    eng.pzDrivers.porv_manual = !!value; break;  /* the operator's lift */
       case 'block_valve':    eng.pzDrivers.block_valve = !!value; break;
-      case 'dump_mode':      eng.dcDrivers.mode = value; break;    /* 'tavg'|'pressure'|'off' */
+      case 'dump_mode':      eng.dcDrivers.mode = value; break;    /* 'tavg'|'pressure'|'off'|'manual' */
       case 'dump_pressure_setpoint_mpa': eng.dcDrivers.pressure_setpoint_mpa = +value; break;
+      case 'dump_manual_frac': eng.dcDrivers.manual_frac = Math.max(0, Math.min(1, +value || 0)); break;
       case 'adv_demand':     eng.advDemand = Math.max(0, Math.min(1, +value)); break;
       case 'adv_block':      eng.advBlock = !!value; break;
       case 'hhsi':           eng.ec.hhsiRunning = !!value; break;
@@ -2141,6 +2142,7 @@
     ts.runback_signal = !!eng._runbackSig;
     ts.dump_armed = dcr.armed;
     ts.dump_c7 = dcr.c7;
+    ts.dump_c9 = dcr.c9;   /* C-9 condenser available — the board's manual-dump status says when it blocks (2026-12-09) */
     ts.tref_c = dcr.tref_c;
     ts.adv_flow_kgs = rr.adv_kgs;
     ts.sg_safety_kgs = rr.safety_kgs;

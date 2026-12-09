@@ -90,6 +90,8 @@ function ck(name, cond, note) {
   return ok;
 }
 function head(s) { console.log('\n' + BOLD + s + RST); }
+function CS0(sn) { return (sn && sn.control_state) || {}; }
+function IN0(sn) { return (sn && sn.instruments) || {}; }
 
 /* ---- the live plant + the app-shaped cmd path -------------------------------------------- */
 function mkWorld(ic) {
@@ -377,6 +379,25 @@ function runSuite(quietRec) {
   w.cmd({ action: 'set_afw', active: false });
   w.cmd({ action: 'set_auto_channel', channel_id: 'afw_level', engaged: true });
   w.tick(5);
+
+  if (!rec) head('AFW PANEL LAMPS + STATUS  [owner playtest 2026-12-09: AUTO "running but its not", STOP "says it\'s in auto"]');
+  /* Pressed through the BOARD's own handlers at hot full power. The arm is 'auto' throughout on
+   * PWR2 (the AFAS is in the engine), so the lamps must read the PUMP; and with SG level far
+   * above the 33 % hold the controller keeps the valve shut, which the status must name. */
+  D.onButton({ id: 'imrmssr9ihq' }, {}); w.tick(20);
+  var afA = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
+              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
+              thr: w.snap().control_state.afw_throttle_pct, run: w.snap().instruments.afw_pump_running };
+  q('AFW AUTO at power: the pump runs, the level hold keeps the valve shut, and the status says HOLDING with AUTO lit and STOP dark',
+    afA.run === true && afA.thr === 0 && afA.st === 'HOLDING' && afA.auto === true && afA.stop === false,
+    JSON.stringify(afA));
+  D.onButton({ id: 'imrmssoa137' }, {}); w.tick(20);
+  var afS = { st: (D.valueFor({ id: 'ims3xw3vue6' }, w.snap()) || {}).text,
+              auto: D.buttonActive({ id: 'imrmssr9ihq' }, w.snap()), stop: D.buttonActive({ id: 'imrmssoa137' }, w.snap()),
+              run: w.snap().instruments.afw_pump_running, arm: (w.snap().automation.esf || {}).afw };
+  q('AFW STOP: the pump stops, STOP lights and AUTO goes dark, and the status reads STANDBY (auto-start still armed in the engine)',
+    afS.run === false && afS.stop === true && afS.auto === false && afS.st === 'STANDBY' && afS.arm === 'auto',
+    JSON.stringify(afS));
 
   if (!rec) head('PZR LEVEL TILE  [the trip line is THIS plant\'s, #556]');
   /* AT POWER the at-power permissive P-7 is met, so the 87 % high-level scram is armed and the
@@ -1160,10 +1181,12 @@ function runSuite(quietRec) {
    * move, and only the engine carries it */
   w.cmd({ action: 'set_hpi', active: true }); w.tick(1);
   var hpiOn = w.svc.engine.eng.ec.hhsiRunning === true;
+  var lpiOn = w.svc.engine.eng.ec.lhsiRunning === true;   /* #829: one switch, both trains */
   w.cmd({ action: 'set_hpi', active: false }); w.tick(1);
   q('HPI START starts the pump and STOP secures it (STOP used to START it)',
-    hpiOn && w.svc.engine.eng.ec.hhsiRunning === false,
-    'hhsiRunning ' + hpiOn + ' -> ' + w.svc.engine.eng.ec.hhsiRunning);
+    hpiOn && lpiOn && w.svc.engine.eng.ec.hhsiRunning === false && w.svc.engine.eng.ec.lhsiRunning === false,
+    'hhsiRunning ' + hpiOn + ' -> ' + w.svc.engine.eng.ec.hhsiRunning +
+    ', lhsiRunning ' + lpiOn + ' -> ' + w.svc.engine.eng.ec.lhsiRunning);
   w.cmd({ action: 'set_heater', power_pct: 40 }); w.tick(1);
   q('heater MANUAL 40 % lands (used to re-select AUTO)',
     w.snap().control_state.heater_auto === false,
@@ -1253,6 +1276,115 @@ function runSuite(quietRec) {
       w0 === 'STM PRESS' && wMid === 'RAMPING' && flagMid === true && wEnd === 'STM PRESS' && flagEnd === false,
       'hold "' + w0 + '" -> 120 psi typed, +30 s "' + wMid + '" (working ' +
       (work * 145.038).toFixed(0) + ' psia) -> arrived "' + wEnd + '"');
+  })();
+  /* ---- STEAM DUMP + ADV MANUAL, AND THE DARK DUMP SETPOINT IN TAVG (OWNER RULINGS 2026-12-09:
+   * "Grey the box in Tavg (Recommended)"; "Add manual % control (Recommended)"; "When selecting
+   * manual, it could change the pressure setpoint box to whatever setting input it needs"; "Can
+   * we make the steam dump Manual button work?"). Driven through the DRIVER's own press and
+   * number handlers over a full stack, so a dark wire in the board, the shell or the engine reds. */
+  (function () {
+    var DSP = { id: 'ims31tq7mgc' }, ASP = { id: 'bdAdvSp' }, WORD = { id: 'imrppq5r7kw' };
+    var DAUTO = { id: 'imrppqg6mcc' }, DMAN = { id: 'imrppquqg16' }, DCLOSE = { id: 'imrppqxggbj' };
+    var AAUTO = { id: 'bdAdvAuto' }, AMAN = { id: 'bdAdvMan' }, ACLOSE = { id: 'bdAdvClose' };
+    function word(sn) { var r = D.valueFor(WORD, sn); return r && r.text !== undefined ? String(r.text) : String(r); }
+    function lamps(sn, ids) { return ids.map(function (b) { return D.buttonActive(b, sn) ? 1 : 0; }).join(''); }
+    var wH = mkWorld('hot_full_power');
+    var sH = wH.snap(), noteT = D.numberNote(DSP, sH);
+    q('DUMP SETPOINT is dark in TAVG mode at power, and says why on hover (the ruling\'s own words)',
+      CS0(sH).steam_dump_mode === 'tavg' && D.numberDisabled(DSP, sH) === true &&
+      noteT === 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)',
+      'mode ' + CS0(sH).steam_dump_mode + ', disabled ' + D.numberDisabled(DSP, sH) + ', note "' + noteT + '"');
+    /* MAN: bumpless (the present 0 %), then a typed 20 % opens the dumps 20 % */
+    D.onButton(DMAN, {}); wH.tick(2);
+    var sM = wH.snap();
+    var manBox = !D.numberDisabled(DSP, sM) && JSON.stringify(D.boundsFor(DSP)) === '[0,100]' &&
+                 D.numberUnit({ id: 'ims31tq7mgc', unit: 'psi' }) === '%' && D.numberHint(DSP) === '0-100 %';
+    D.onNumber(DSP, 20); wH.tick(20);
+    var sM2 = wH.snap(), cM = CS0(sM2);
+    q('steam dump MAN selects manual (MAN lamp alone), the setpoint box becomes a live 0-100 % ' +
+      'position, and a typed 20 % opens the dumps 20 %',
+      CS0(sM).steam_dump_mode === 'manual' && lamps(sM, [DAUTO, DMAN, DCLOSE]) === '010' && manBox &&
+      Math.abs(cM.steam_dump_manual_pct - 20) < 1e-9 && Math.abs(cM.steam_dump_pct - 20) < 0.5 &&
+      D.numberFor(DSP, sM2) === 20 && word(sM2) === 'MAN 20%',
+      'mode ' + CS0(sM).steam_dump_mode + ', lamps A/M/C ' + lamps(sM, [DAUTO, DMAN, DCLOSE]) + ', box ' + manBox +
+      ', demand ' + cM.steam_dump_manual_pct + ' %, valve ' + (+cM.steam_dump_pct).toFixed(2) + ' %, word "' + word(sM2) + '"');
+    D.onButton(DCLOSE, {}); wH.tick(2);
+    var sC = wH.snap();
+    q('...and CLOSE leaves manual with zero demand: dumps shut, CLOSE lamp alone, box back to the setpoint',
+      CS0(sC).steam_dump_mode === 'off' && CS0(sC).steam_dump_manual_pct === 0 &&
+      lamps(sC, [DAUTO, DMAN, DCLOSE]) === '001' && D.numberHint(DSP) !== '0-100 %' &&
+      !D.numberDisabled(DSP, sC),
+      'mode ' + CS0(sC).steam_dump_mode + ', demand ' + CS0(sC).steam_dump_manual_pct + ', lamps ' +
+      lamps(sC, [DAUTO, DMAN, DCLOSE]) + ', hint "' + D.numberHint(DSP) + '"');
+    /* ADV: three lamps, one selection; the box is a 0-100 % position only in MAN */
+    var aDark = D.numberDisabled(ASP, sC) === true;
+    D.onButton(AMAN, {}); wH.tick(1);
+    var sA = wH.snap();
+    var aLive = !D.numberDisabled(ASP, sA) && JSON.stringify(D.boundsFor(ASP)) === '[0,100]' &&
+                D.numberHint(ASP) === 'POS 0-100 %';
+    D.onNumber(ASP, 30); wH.tick(10);
+    var sA2 = wH.snap(), dem30 = +wH.svc.engine.eng.advDemand;
+    var pctTile = D.valueFor({ id: 'bdAdvPct' }, sA2), pctText = pctTile && pctTile.text !== undefined ? String(pctTile.text) : String(pctTile);
+    var lampsMan = lamps(sA2, [AAUTO, AMAN, ACLOSE]);
+    D.onButton(AAUTO, {}); wH.tick(3);
+    var sA3 = wH.snap();
+    q('ADV MAN: the dark 1040 psig box becomes a live 0-100 % position, 30 % opens the ADV 30 % ' +
+      'with the MAN lamp alone lit, and AUTO zeroes the demand and darkens the box again',
+      aDark && CS0(sA).adv_mode === 'manual' && aLive &&
+      Math.abs(dem30 - 0.30) < 1e-9 && pctText === '30' &&
+      lampsMan === '010' && CS0(sA3).adv_mode === 'auto' && +wH.svc.engine.eng.advDemand === 0 &&
+      lamps(sA3, [AAUTO, AMAN, ACLOSE]) === '100' && D.numberDisabled(ASP, sA3) === true &&
+      D.numberFor(ASP, sA3) > 1000,
+      'dark ' + aDark + ', mode ' + CS0(sA).adv_mode + ', live ' + aLive + ', ADV % tile "' + pctText +
+      '" (demand ' + dem30 + '), lamps A/M/C ' + lampsMan + ' -> ' + lamps(sA3, [AAUTO, AMAN, ACLOSE]) + ', box reads ' +
+      (+D.numberFor(ASP, sA3)).toFixed(0));
+    /* pressure mode: the box is live and its hover says the walk (coordinator addendum, 2026-12-09) */
+    var wP = mkWorld('hot_zero_power');
+    var sP = wP.snap(), noteP = D.numberNote(DSP, sP) || '';
+    q('DUMP SETPOINT is live in steam-pressure mode and its hover says the plant walks down at about ' +
+      '60 °F/hr and reads RAMPING until it arrives',
+      CS0(sP).steam_dump_mode === 'pressure' && D.numberDisabled(DSP, sP) === false &&
+      /RAMPING/.test(noteP) && /60 °F\/hr/.test(noteP),
+      'mode ' + CS0(sP).steam_dump_mode + ', note "' + noteP.slice(0, 60) + '..."');
+    /* C-9: a manual demand with no condenser vacuum moves nothing, and the word says why */
+    wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
+    D.onButton(DMAN, {}); wP.tick(1); D.onNumber(DSP, 20); wP.tick(10);
+    var sV = wP.snap(), wv = D.valueFor(WORD, sV);
+    q('C-9 still gates the manual dump: 20 % demanded on a lost vacuum leaves the valves shut and ' +
+      'the status word reads NO VACUUM in amber',
+      CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
+      (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
+      'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    /* CRITIC ROUND 1 (2026-12-09). (a) The checklist's "CLOSE lit" rows grade the CLOSED mode, not
+     * "not auto": MAN is also not auto. Read through the grader's own resolver. */
+    var IL = RD.InstructorLayer;
+    var offOnMan = IL.paramValue(sV, 'steam_dump_off_mode');
+    wP.cmd({ action: 'set_steam_dump', mode: 'closed' }); wP.tick(1);
+    var offOnClose = IL.paramValue(wP.snap(), 'steam_dump_off_mode');
+    q('the checklist\'s "STEAM DUMP CLOSE lit" parameter is 0 on MAN and 1 on CLOSE (MAN is not "not auto = closed")',
+      offOnMan === 0 && offOnClose === 1 && IL.paramValue({ control_state: {} }, 'steam_dump_off_mode') === undefined,
+      'MAN ' + offOnMan + ', CLOSE ' + offOnClose);
+    /* (b) Both MAN stations read dark on a plant that publishes no mode (the retired engine). */
+    var bare = { control_state: {}, instruments: {}, automation: {} };
+    q('both MAN stations are dark on a plant that publishes no dump/ADV mode, live on PWR2',
+      D.buttonDisabled(DMAN, bare) === true && D.buttonDisabled(AMAN, bare) === true &&
+      D.buttonDisabled(DMAN, sV) === false && D.buttonDisabled(AMAN, sV) === false,
+      'bare ' + D.buttonDisabled(DMAN, bare) + '/' + D.buttonDisabled(AMAN, bare) + ', pwr2 ' +
+      D.buttonDisabled(DMAN, sV) + '/' + D.buttonDisabled(AMAN, sV));
+    /* (c) AFW HOLDING names the level hold, so it needs the hold: engaged + throttle 0 reads
+     * HOLDING, disengaged + throttle 0 reads RUNNING. */
+    var AFW = { id: 'ims3xw3vue6' };
+    function aw(sn) { var r = D.valueFor(AFW, sn); return r && r.text !== undefined ? String(r.text) : String(r); }
+    var wF = mkWorld('cold_shutdown');
+    wF.cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); wF.tick(30);
+    var hEng = aw(wF.snap()), thrEng = CS0(wF.snap()).afw_throttle_pct;
+    wF.cmd({ action: 'set_auto_channel', channel_id: 'afw_level', engaged: false });
+    wF.cmd({ action: 'set_afw_flow', normalized: 0 }); wF.tick(5);
+    var hDis = aw(wF.snap()), thrDis = CS0(wF.snap()).afw_throttle_pct;
+    q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
+      hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
+      'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
+    bindWorld(w);
   })();
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
   q('charging OFF lands and the lamp field follows (was refused; field was a constant)',
@@ -1360,7 +1492,10 @@ function runSuite(quietRec) {
   /* #507 waves 1-2 re-enabled the boron panel (a real channel now) and RHR ALIGN/ISOLATE
    * (a real align command) — the deliberate set is now HPI AUTO, FOLLOW, ROD AUTO */
   q('the disables are the deliberate set, not everything and not nothing',
-    disabled >= 2 && disabled <= 6, disabled + ' disabled buttons');
+    /* 2 -> 1 at the floor (2026-12-09): the steam dump OPEN button, darkened by #570 because it
+     * could only throw, is the working MAN station now (owner ruling). The band still reds on
+     * zero (nothing deliberately dark) and on a mass darkening. */
+    disabled >= 1 && disabled <= 6, disabled + ' disabled buttons');
 
   /* ---- 5. the ENGINE-OWNED block surface, merged through the kernel (#507 wave 7) --------
    * PWR2's RPS lives in the engine; the kernel's snapshot must carry its block state WITH
@@ -1460,10 +1595,14 @@ function runSuite(quietRec) {
    * remaining, and the pump keeps running (precondition asserted — the pump IS on the
    * latch and the relay is still running, #510 lesson). The board lamp flags publish. */
   var pre3 = e3.ec.hhsiRunning === true && e3.pt.si === true && e3.pt.si_t < 60;
-  var rStop = w3.cmd({ action: 'set_hpi', active: false }); w3.tick(1);
+  var rStop = w3.cmd({ action: 'set_hpi', active: false });
+  /* #829: read the low-head train BEFORE the step — the SI latch re-starts both trains every
+   * step, so after tick() a refused STOP that had already written lhsi would look healed */
+  var lowKept = e3.ec.lhsiRunning === true;
+  w3.tick(1);
   q('ECCS STOP inside the reset time-delay window refuses with the time remaining',
     pre3 && rStop && rStop.type === 'error' &&
-    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true,
+    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
     'pre ' + pre3 + ' (si_t ' + e3.pt.si_t.toFixed(1) + ' s), msg ' +
     String(rStop && rStop.message).slice(0, 60));
   var csAct = w3.snap().control_state;
@@ -1573,6 +1712,7 @@ function runSuite(quietRec) {
   /* (RPS RESET's trip-only narrowing is pinned in the standing-LOCA leg above, where
    * e3.pt.si survives the accepted reset.) */
   var preHeld = e4.ec.hhsiRunning === true && e4.pt.reactor_trip === true && e4.pt.si_t >= 60;
+  var preLow = e4.ec.lhsiRunning === true;
   var rOne = w4.cmd({ action: 'set_hpi', active: false });
   var rearmSet = e4.pt.si_rearm_block === true;   /* read before the step — a clear live
                                                    * signal releases the block, correctly */
@@ -1582,6 +1722,13 @@ function runSuite(quietRec) {
     e4.pt.si === false && e4.ec.hhsiRunning === false,
     'held ' + preHeld + ' (si_t ' + e4.pt.si_t.toFixed(0) + ') -> si ' + e4.pt.si +
     ', running ' + e4.ec.hhsiRunning + ', re-arm blocked at reset ' + rearmSet);
+  /* THE BOARD'S ONE ECCS STOP SECURES BOTH TRAINS (2026-12-09, owner: "One button, both pumps").
+   * The board draws one ECCS pump and sends `set_hpi`; it has no low-head control. Before the
+   * fix the click stopped only the high-head pump, and the low-head pump injected 4.5-5.8 kg/s
+   * below its 214.7 psia shutoff head with the OFF lamp lit (owner playtest, 2026-12-09). */
+  q('relay met: the same ECCS STOP also secures the low-head train (no board control left it running)',
+    preLow && e4.ec.lhsiRunning === false,
+    'low-head running before ' + preLow + ' -> after ' + e4.ec.lhsiRunning);
 
   /* ---- 7. THE TRIP-BLOCK MESSAGE (#738 / #716) ---------------------------------------------
    * *(OWNER RULING, 2026-09-13: "flash the permissive button amber when there's a message and put
@@ -2251,6 +2398,36 @@ var MUTS = [
   ['the ramping flag never clears (RAMPING stays up after the walk arrives)', SHPATH, SHSRC,
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > 1e-6,",
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > -1,"],
+  /* 2026-12-09 owner rulings: dark DUMP SETPOINT in TAVG, steam dump + ADV MANUAL */
+  ['the DUMP SETPOINT box stays live in TAVG mode (the control that silently does nothing)', WIRING_PATH, WSRC,
+   "      if (item.id === 'ims31tq7mgc') return CS(s).steam_dump_mode === 'tavg';",
+   "      if (item.id === 'ims31tq7mgc') return false;"],
+  ['the dark DUMP SETPOINT box loses its hover note', WIRING_PATH, WSRC,
+   "        if (m === 'tavg') return DUMP_SP_TAVG_NOTE;", "        if (m === 'tavg') return null;"],
+  ['the pressure-mode hover stops saying the walk', WIRING_PATH, WSRC,
+   "never in one jump; the status reads RAMPING until it gets there.", "never in one jump."],
+  ['the shell never selects the manual dump mode (MAN is a dead button again)', SHPATH, SHSRC,
+   "        EN.command(e, 'dump_mode', 'manual');\n        return;", "        return;"],
+  ['the DUMP SETPOINT box never becomes a position (it stays a psi setpoint in MAN)', WIRING_PATH, WSRC,
+   "    if (item.id === 'ims31tq7mgc') return c.steam_dump_mode === 'manual';",
+   "    if (item.id === 'ims31tq7mgc') return false;"],
+  ['AUTO/CLOSED stop zeroing the manual dump demand (a stale position waits in MAN)', SHPATH, SHSRC,
+   "        EN.command(e, 'dump_manual_frac', 0);\n      }", "      }"],
+  ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
+   "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
+  ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
+   "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
+   "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],
+  ['AFW HOLDING stops asking whether the level hold is engaged (critic round 1)', WIRING_PATH, WSRC,
+   "      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&",
+   "      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&"],
+  ['the MAN stations stay live on a plant with no mode (the retired-engine hidden CLOSE)', WIRING_PATH, WSRC,
+   "      if (item.id === 'imrppquqg16') return CS(s).steam_dump_mode === undefined;\n      if (item.id === 'bdAdvMan') return CS(s).adv_mode === undefined;\n", ""],
+  ['the checklist CLOSE-lit parameter goes back to "not auto" (MAN ticks "CLOSE lit")', IPATH, ISRC,
+   "      return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;",
+   "      return typeof m === 'string' ? (m !== 'tavg' && m !== 'pressure' ? 1 : 0) : undefined;"],
+  ['the ADV MAN press latches no selection (the box stays a dark setpoint)', SHPATH, SHSRC,
+   "        e._advMode = 'manual';\n", "        e._advMode = null;\n"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",

@@ -45,6 +45,15 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-09-workbench-a — manual position on both steam paths; the Dump SP box goes dark in Tavg mode
+
+*(OWNER, 2026-12-09: "Grey the box in Tavg (Recommended)"; "Add manual % control (Recommended)"; "When selecting manual, it could change the pressure setpoint box to whatever setting input it needs"; "Can we make the steam dump Manual button work? Also, if the user has an input box available they expect it to work.")*
+
+1. **The steam dump gets a `manual` mode in `pwr2_dumpctl`**, sourced to WTSM 11.2.2.1's manual station on the steam-pressure controller. Armed on selection; C-9 still gates `dump_demand`. `steam_dump_open_fixed` is retired; `steam_dump_auto` is false in manual. Bumpless entry (the board sends the present position) is my call, not sourced.
+2. **One box, two meanings.** In MAN the Dump SP and ADV SP boxes are a 0–100 % position (driver `numPct`, keyed on the published mode; absent mode = the retired engine = unchanged). A new renderer hook `numberNote` writes the reason/meaning into the box's `title`.
+3. **The ADV's MAN button sits on the card's bottom row** — the 100 px card cannot take a third top-row button at a readable caption size. The 1040 psig auto relief stays in parallel with a manual position (`max`), unchanged.
+4. **Not done, reported:** a 20 % manual dump at hot standby cools about 670 °F/hr (372 °C/hr) — nothing paces a manual opening, as on a real board. PWR2 has no rod AUTO channel, so the "rods in AUTO" half of the requested measurement does not exist on this plant.
+
 ## 2026-11-12-develop-a — the core heat-up physics, a second TMI-2 leg, and two declared departures
 
 *(OWNER, 2026-11-12: "add a proper meltdown ability to the physics."; "add a core melting animation to the diagram.")*
