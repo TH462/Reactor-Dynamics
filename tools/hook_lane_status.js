@@ -37,12 +37,14 @@ var fs = require('fs');
 // only: C:/grok_build/RD_Audit is a plain directory (auditor's CLAUDE.md + findings/) with the
 // checkout one level down at tree/, so a sweep of the lane directory itself would report
 // "COULD NOT CHECK" forever. Its checkout is DETACHED — no branch — hence branch: 'HEAD'.
+// Paths come from tools/lane_root.js (C:/grok_build on Windows, ~/dev on the Mac).
+var LR = require('./lane_root');
 var LANES = [
-  { lane: 'develop',   tree: 'C:/grok_build/Reactor_Dynamics', branch: 'develop' },
-  { lane: 'workbench', tree: 'C:/grok_build/RD_workbench',     branch: 'workbench' },
-  { lane: 'backshop',  tree: 'C:/grok_build/RD_backshop',      branch: 'backshop' },
-  { lane: 'audit',     tree: 'C:/grok_build/RD_Audit',         branch: 'HEAD',
-    git: 'C:/grok_build/RD_Audit/tree', detached: true },
+  { lane: 'develop',   tree: LR.DEVELOP,   branch: 'develop' },
+  { lane: 'workbench', tree: LR.WORKBENCH, branch: 'workbench' },
+  { lane: 'backshop',  tree: LR.BACKSHOP,  branch: 'backshop' },
+  { lane: 'audit',     tree: LR.AUDIT,     branch: 'HEAD',
+    git: LR.AUDIT + '/tree', detached: true },
 ];
 var REPO = 'TH462/Reactor-Dynamics';
 // gh is installed per-user; a shell that predates the PATH edit will not have it (CLAUDE.md).
@@ -84,11 +86,14 @@ lines.push('');
 // ---- the file sweep -------------------------------------------------------------
 LANES.forEach(function (L) {
   var gitdir = L.git || L.tree;
-  var st = run('git -C ' + gitdir + ' status --short', 5000);
+  // A lane whose directory does not exist on this box is NOT SET UP, which is not occupancy and
+  // not "could not check" either (the Mac has no RD_Audit yet, 2026-11-29).
+  if (!fs.existsSync(L.tree)) { lines.push('  ' + pad(L.lane) + 'not set up on this box (' + L.tree + ')'); return; }
+  var st = run('git -C "' + gitdir + '" status --short', 5000);
   // The format string MUST be quoted. Unquoted, a `|` separator is read by the shell as a
   // pipe and the whole command fails — caught by pipe-testing this hook rather than by
   // reading it, which is the only reason it is not silently printing "(log failed)" forever.
-  var lg = run('git -C ' + gitdir + ' log ' + L.branch + ' -1 --format="%h %cr"', 5000);
+  var lg = run('git -C "' + gitdir + '" log ' + L.branch + ' -1 --format="%h %cr"', 5000);
   if (!st.ok) { lines.push('  ' + pad(L.lane) + 'COULD NOT CHECK (git status ' + st.why + ')'); return; }
   var dirty = st.out ? st.out.split('\n').filter(function (s) { return s.trim(); }).length : 0;
   var commit = lg.ok ? lg.out : '(log ' + (lg.why || 'failed') + ')';
@@ -143,7 +148,7 @@ if (audit === 'on' && mine && mine.lane === 'audit') {
   lines.push('AUDIT MODE IS ARMED IN THIS WORK LANE — CLAUDE.md exclusion IS in force');
   lines.push('  (.claude/settings*.json). Ordinary work here runs WITHOUT the orientation document,');
   lines.push('  and nothing is loaded in its place — open Blueprint/AUDITOR_ORIENTATION.md by hand');
-  lines.push('  before auditing. The dedicated lane (C:/grok_build/RD_Audit) has neither problem.');
+  lines.push('  before auditing. The dedicated lane (' + LR.AUDIT + ') has neither problem.');
   lines.push('  Issue titles are suppressed below so this hook cannot prime a slice.');
 } else if (audit === 'unknown') {
   lines.push('AUDIT LANE: COULD NOT CHECK — .claude/settings*.json unreadable. NOT the same as "off".');

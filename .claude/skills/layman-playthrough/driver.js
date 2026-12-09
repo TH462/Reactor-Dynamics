@@ -14,8 +14,8 @@
  *   node driver.js <scratch-dir> [repo-dir]
  *
  * Defaults: scratch-dir = this file's directory (or $RD_SCRATCH), repo-dir =
- * C:/grok_build/Reactor_Dynamics (or $RD_REPO). Edge comes from $RD_EDGE, else the usual
- * per-machine install path below. Playwright is the repo's own `node_modules/playwright-core`
+ * <lane root>/Reactor_Dynamics (or $RD_REPO; root as tools/lane_root.js). Browser: $RD_EDGE, else
+ * Edge on Windows, Playwright's bundled chromium elsewhere. Playwright is the repo's own `node_modules/playwright-core`
  * — this repo has no package.json of its own to install from.
  *
  * Creates cmd/, out/ and shots/ under the scratch dir, writes `driver_ready.txt` when the
@@ -28,8 +28,14 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.resolve(process.argv[2] || process.env.RD_SCRATCH || __dirname);
-const REPO = (process.argv[3] || process.env.RD_REPO || 'C:/grok_build/Reactor_Dynamics').replace(/\\/g, '/');
-const EDGE = process.env.RD_EDGE || 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
+// The skill runs a COPY of this file from a scratch dir, so no repo-relative require here: the
+// default mirrors tools/lane_root.js ($RD_LANE_ROOT, else C:/grok_build on Windows, ~/dev elsewhere).
+const LANE_ROOT = process.env.RD_LANE_ROOT ||
+  (process.platform === 'win32' ? 'C:/grok_build' : path.join(require('os').homedir(), 'dev'));
+const REPO = (process.argv[3] || process.env.RD_REPO || path.join(LANE_ROOT, 'Reactor_Dynamics')).replace(/\\/g, '/');
+// Windows drives the installed Edge; elsewhere Playwright's bundled chromium (no executablePath).
+const EDGE = process.env.RD_EDGE ||
+  (process.platform === 'win32' ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : undefined);
 
 const { chromium } = require(REPO + '/node_modules/playwright-core');
 
@@ -39,7 +45,7 @@ const SHOT = path.join(ROOT, 'shots');
 for (const d of [CMD, OUT, SHOT]) if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 
 (async () => {
-  const browser = await chromium.launch({ executablePath: EDGE, headless: true });
+  const browser = await chromium.launch(EDGE ? { executablePath: EDGE, headless: true } : { headless: true });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1 });
   page.on('pageerror', e => fs.appendFileSync(path.join(ROOT, 'pageerrors.log'), String(e) + '\n'));
   fs.writeFileSync(path.join(ROOT, 'driver_ready.txt'), 'ready ' + new Date().toISOString() + ' repo=' + REPO);

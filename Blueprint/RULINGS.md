@@ -79,6 +79,12 @@ and a quote.
 - **Subagent worktrees reset to the develop tip and are removed on merge; watch every push's CI
   run to the end; walkthrough reviewer before layman.** *(OWNER RULING, 2026-09-29: "Adopt 1,2,4 as
   recommended.")* — one ruling, three adopted recommendations.
+- **Development moves to the Mac; the lanes live under `~/dev`.** *(OWNER DIRECTIVE, 2026-11-29:
+  "i plan to do all development here on this mac from now on. can we set it up with git and github
+  and whever else you need?")*. The repo is not kept in the SynologyDrive folder: measured the same
+  day, git run against it reported 542 of 542 tracked files deleted (cloud placeholders), and the
+  sync drops every dotfile (`.claude/`, `.github/`, `.gitignore`). `tools/lane_root.js` keeps
+  `C:/grok_build` on Windows so the old box still works.
 
 ## Design criteria, curriculum and the premise
 

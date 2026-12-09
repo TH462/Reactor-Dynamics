@@ -37,6 +37,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Atomic Sandbox home-page row says it is very early work (site)
+
+- `index.html`: the Atomic Sandbox row adds "A very early work in progress: expect rough edges and changes." (owner, 2026-12-09, relayed by the lab session: "Leave the lab open with the link at the bottom of the main page but add a short disclaimer that this is a very early work in progress."). The `lab` flag (site/flags.js) goes preview → public, so the row now shows on reactordynamics.com (before this it was hidden on the public channel; /lab/ itself was always served). `verify_flags_ui` now asserts the row paints on public with the disclaimer. Website-only: no version bump.
+
+### Changed — Atomic Sandbox interim build ib-10 (site)
+
+- `lab/` replaced with the Project_Gadget interim build ib-10 (tag `ib-10` = 909ffd48, TH462/RD-Atomic-Sandbox; code identical to 02eac5d0, the commit the lab gated; built here with `npm ci && npm run build`), copied as built: 6 assets, 2.3 MB. Supersedes ib-9. No network calls in the bundle. Still behind the preview-stage `lab` flag; not in the offline download. Website-only: no version bump.
+
+### Changed — Atomic Sandbox interim build ib-9 (site)
+
+- `lab/` replaced with the Project_Gadget interim build ib-9 (tag `ib-9`, 071f08d2, TH462/RD-Atomic-Sandbox; `npm run build`), copied as built: 6 assets, 2.2 MB. Old hashed assets removed. No network calls in the bundle. Still behind the preview-stage `lab` flag; not in the offline download. Website-only: no version bump.
+
 ## [Alpha 1.9.0] — 2026-11-28
 
 ### Changed — Atomic Sandbox latest develop build (site)

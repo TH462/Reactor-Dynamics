@@ -104,10 +104,11 @@
     },
     /* The HOME-PAGE link to lab/ (the Atomic Sandbox, separately built; owner 2026-11-06: on the home page,
      * not in the simulator's Main Menu). Only the link is gated: /lab/ itself is served on every channel.
-     * Preview until the owner has played it. */
+     * PUBLIC since 2026-12-09 (owner: "Leave the lab open with the link at the bottom of the main page but
+     * add a short disclaimer that this is a very early work in progress"; flag flip chosen in session). */
     lab: {
       label: 'Atomic Sandbox',
-      stage: 'preview',
+      stage: 'public',
       desc: 'The home-page link (index.html) to the experimental neutron lab at /lab/.',
       soon: 'The Atomic Sandbox, an experimental neutron lab, is in review and is not yet linked from the home page.',
     },

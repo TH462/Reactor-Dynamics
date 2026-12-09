@@ -65,15 +65,16 @@ bind; it never authorises an action or excuses a gate.
 
 ## Lanes and git — check all trees before you edit
 
-Two sessions in one working directory overwrite each other (it happened 2026-07-29). A branch
+Development is on the Mac, lanes under `~/dev` (owner, 2026-11-29; `tools/lane_root.js`; the
+Synology folder hides files from git). Two sessions in one working directory overwrite each other (it happened 2026-07-29). A branch
 isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`.
 
 | Tree | Branch | |
 |---|---|---|
-| `C:\grok_build\Reactor_Dynamics` | `develop` | main working lane |
-| `C:\grok_build\RD_workbench` | `workbench` | overflow lane 1 — a normal lane, loads this file |
-| `C:\grok_build\RD_backshop` | `backshop` | overflow lane 2 — a normal lane, loads this file |
-| `C:\grok_build\RD_Audit` | detached | audit lane — never commit from it (`LANES.md` §8, `Blueprint/AUDIT_CHARTER.md`) |
+| `~/dev/Reactor_Dynamics` | `develop` | main working lane |
+| `~/dev/RD_workbench` | `workbench` | overflow lane 1 — a normal lane, loads this file |
+| `~/dev/RD_backshop` | `backshop` | overflow lane 2 — a normal lane, loads this file |
+| `~/dev/RD_Audit` | detached | audit lane — never commit from it (`LANES.md` §8, `Blueprint/AUDIT_CHARTER.md`) |
 
 - First thing in a session the `SessionStart` hook (`tools/hook_lane_status.js`) sweeps all trees
   and the `status-wip-*` issue tags; run it by hand if it did not fire. "Could not check" is not
@@ -189,7 +190,7 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 | Play the walkthroughs as a fresh layman / operator | skill `layman-playthrough` |
 | Find a deleted document; a trap evicted from this file | `Blueprint/RETIRED.md`; `Blueprint/TRAPS.md` |
 | Pick a lane or merge one | `Blueprint/LANES.md` |
-| Run an independent audit slice (#221) | `Blueprint/AUDIT_CHARTER.md`; launch in `C:\grok_build\RD_Audit` itself, not its `tree/`; having this file loaded means you are primed and cannot be the auditor |
+| Run an independent audit slice (#221) | `Blueprint/AUDIT_CHARTER.md`; launch in `~/dev/RD_Audit` itself, not its `tree/`; having this file loaded means you are primed and cannot be the auditor |
 | Build or modify a module | `CONTEXT.md` plus that one module's spec (`Blueprint/M1`–`M8`) — nothing else |
 | Know what changed recently | `CHANGELOG.md` → `Blueprint/BUILD_DECISIONS.md` |
 | Operate the plant; look up a setpoint or procedure | `Manuals/README.md` |
@@ -345,8 +346,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
 
 ## Issues, branches, versions
 
-- Open items belong in GitHub issues (`TH462/Reactor-Dynamics`; `gh` authed as `TH462` — on
-  `command not found`, `export PATH="$PATH:/c/Users/Tim H/AppData/Local/Programs/gh/bin"`), but
+- Open items belong in GitHub issues (`TH462/Reactor-Dynamics`; `gh` authed as `TH462`), but
   **the filing bar** (owner, 2026-09-20) is a player consequence or a wrong number on the shipped
   plant; otherwise the finding goes in `TUNING_LOG.md`, and an answer goes in a comment on the
   asking issue. Always add the `Claude` label; one label from each of the four axes
@@ -384,7 +384,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   `Manuals/`, `CHANGELOG.md`. Not: `terminals/`, `inbox/`, `mcps/`, `node_modules/`,
   `Diagnostic/*.json` — all local-only, with `GO_PUBLIC_CHECKLIST.md`; the curated
   `Diagnostic/*.md` ships.
-- Running the live site: `C:\grok_build\RD_Ops\` (owner, 2026-08-08) — `runbook.md`, `cutover.md`,
+- Running the live site: `~/Library/CloudStorage/SynologyDrive-Projects/RD_Ops/` (owner, 2026-08-08) — `runbook.md`, `cutover.md`,
   analytics queries, bug-report bundles (`node tools/fetch_bug_reports.js`, skill
   `read-bug-reports`); read it before touching the site. **No secrets there** — it syncs
   off-site; tokens live in user env vars (`CLOUDFLARE_API_TOKEN`). A credential found there is a

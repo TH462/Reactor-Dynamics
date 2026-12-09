@@ -32,7 +32,7 @@ var path = require('path');
 // the audit root is a sibling of the repo root) and from RD_Audit/tree (where it is the parent),
 // and a rule that resolves differently depending on where it ran is the failure this repo keeps
 // catching. One literal, one meaning.
-var AUDIT_ROOT = 'C:/grok_build/RD_Audit';
+var AUDIT_ROOT = require('./lane_root').AUDIT;   // C:/grok_build/RD_Audit on Windows, ~/dev/RD_Audit on the Mac
 var REPO_ROOT = path.resolve(__dirname, '..');
 var MASTER = path.join(REPO_ROOT, 'Blueprint', 'AUDITOR_ORIENTATION.md');
 var DEPLOYED = path.join(AUDIT_ROOT, 'CLAUDE.md');

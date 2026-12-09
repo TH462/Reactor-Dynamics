@@ -77,7 +77,12 @@ function branchOf(dir) { return git(dir, 'rev-parse --abbrev-ref HEAD'); }
 function isRef(dir, name) { return git(dir, 'rev-parse --verify --quiet "' + name + '"') !== null; }
 
 // Git-Bash spells C:/x as /c/x; the hook's child processes are not Git Bash.
+// `~/dev/RD_workbench` is the canonical lane spelling on the Mac (2026-11-29): expand it, or the
+// lane-push DENY degrades to an ASK (critic, measured: `git -C ~/dev/RD_workbench push` -> ask).
 function normPath(p) {
+  if (p === '~' || /^~[\/]/.test(p) || /^\$HOME([\/]|$)/.test(p) || /^\$\{HOME\}([\/]|$)/.test(p)) {
+    p = require('os').homedir() + p.replace(/^(~|\$HOME|\$\{HOME\})/, '');
+  }
   var m = /^\/([a-zA-Z])(\/.*)?$/.exec(p);
   if (m) return m[1].toUpperCase() + ':' + (m[2] || '/');
   return p;

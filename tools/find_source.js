@@ -7,9 +7,11 @@
  * not say WHERE the sources are, and the answer is: in three different gitignored
  * directories that cannot see each other —
  *
- *   C:/grok_build/Reactor_Dynamics/inbox/sources   (develop)
- *   C:/grok_build/RD_workbench/inbox/sources       (workbench)
- *   C:/grok_build/RD_backshop/inbox/sources        (backshop)
+ *   <root>/Reactor_Dynamics/inbox/sources   (develop)
+ *   <root>/RD_workbench/inbox/sources       (workbench)
+ *   <root>/RD_backshop/inbox/sources        (backshop)
+ *
+ * <root> is tools/lane_root.js: C:/grok_build on Windows, ~/dev on the Mac.
  *
  * An agent standing in one lane greps its own and concludes the corpus does not have the
  * document. That has now cost two evidence passes:
@@ -31,17 +33,19 @@
  *   node tools/find_source.js "hotwell|hot well"
  *   node tools/find_source.js --list               # what IS in the corpus, by lane
  *
- * Exit 1 if a term matched nothing — so "not in the corpus" is a command's verdict rather
+ * Exit 3 if nothing matched but a lane's corpus was absent (NOT a verdict; 2 = usage/regex error).
+ * Exit 1 if a term matched nothing in every lane — so "not in the corpus" is a command's verdict rather
  * than a claim. BEFORE you declare anything unsourced, run this and paste the zero.
  */
 'use strict';
 var fs = require('fs');
 var path = require('path');
 
+var LR = require('./lane_root');   // C:/grok_build on Windows, ~/dev on the Mac
 var LANES = [
-  ['develop  ', 'C:/grok_build/Reactor_Dynamics/inbox/sources'],
-  ['workbench', 'C:/grok_build/RD_workbench/inbox/sources'],
-  ['backshop ', 'C:/grok_build/RD_backshop/inbox/sources'],
+  ['develop  ', LR.DEVELOP + '/inbox/sources'],
+  ['workbench', LR.WORKBENCH + '/inbox/sources'],
+  ['backshop ', LR.BACKSHOP + '/inbox/sources'],
 ];
 var CTX = 1;   // lines of context either side
 
@@ -89,4 +93,7 @@ console.log('\n' + hits + ' hit(s) across ' + scanned + ' document(s) in '
   + (LANES.length - lanesMissing.length) + ' lane(s).');
 if (lanesMissing.length) console.log('NOT SCANNED (lane absent): ' + lanesMissing.join(', ')
   + ' — a missing lane is not an empty one; say so if you report a zero.');
-process.exit(hits ? 0 : 1);
+// A zero with a lane unscanned is NOT the verdict (exit 3; 2 is a usage/regex error): the corpus it would need may be there.
+if (!hits && lanesMissing.length) console.log('EXIT 3 — NOT A VERDICT: zero hits, but ' + lanesMissing.length
+  + ' lane corpus(es) were not scanned.');
+process.exit(hits ? 0 : (lanesMissing.length ? 3 : 1));

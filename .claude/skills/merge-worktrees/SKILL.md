@@ -6,8 +6,8 @@ description: Merge this repo's worktree lanes (workbench, backshop) into develop
 # Merging the worktree lanes
 
 This repo runs up to three agents in three working trees — `develop`
-(`C:\grok_build\Reactor_Dynamics`), `workbench` (`C:\grok_build\RD_workbench`) and
-`backshop` (`C:\grok_build\RD_backshop`). This skill brings them together safely.
+(`~/dev/Reactor_Dynamics`), `workbench` (`~/dev/RD_workbench`) and
+`backshop` (`~/dev/RD_backshop`). This skill brings them together safely.
 
 **The whole point is the order: predict → merge → REVIEW → gate → push.** Skipping the
 review step is how another session's work gets silently mangled or swept; skipping the
@@ -19,7 +19,7 @@ gate is how a red reaches `origin`.
 git fetch --all -q
 for b in develop workbench backshop; do printf "%-10s " $b; git log $b -1 --format='%h %cr %s'; done
 for b in workbench backshop; do printf "%-10s " $b; git rev-list --left-right --count develop...$b; done
-for t in C:/grok_build/Reactor_Dynamics C:/grok_build/RD_workbench C:/grok_build/RD_backshop; do
+for t in ~/dev/Reactor_Dynamics ~/dev/RD_workbench ~/dev/RD_backshop; do
   printf "%-32s %s file(s)\n" $t "$(git -C $t status --short | wc -l)"; done
 ```
 
@@ -97,7 +97,7 @@ If a runner is red, **find out whose it is before fixing it**: run that gate on 
 branch at its own commit.
 
 ```bash
-cd C:/grok_build/RD_<lane> && node test/<runner>.js
+cd ~/dev/RD_<lane> && node test/<runner>.js
 ```
 
 - Red there too → it shipped red; your merge carried it faithfully. Say so.
@@ -110,8 +110,8 @@ intent for another session's incomplete work** — especially UI copy or channel
 ## 6. Sync the lanes and push
 
 ```bash
-git -C C:/grok_build/RD_workbench merge --ff-only develop
-git -C C:/grok_build/RD_backshop  merge --ff-only develop
+git -C ~/dev/RD_workbench merge --ff-only develop
+git -C ~/dev/RD_backshop  merge --ff-only develop
 ```
 
 `--ff-only` refusing means that lane gained a commit while you worked — go back to step 1 for
