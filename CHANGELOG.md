@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — Atomic Sandbox home-page row says it is very early work (site)
 
-- `index.html`: the Atomic Sandbox row adds "A very early work in progress: expect rough edges and changes." (owner, 2026-12-09, relayed by the lab session: "Leave the lab open with the link at the bottom of the main page but add a short disclaimer that this is a very early work in progress."). The row is still behind the preview-stage `lab` flag. Website-only: no version bump.
+- `index.html`: the Atomic Sandbox row adds "A very early work in progress: expect rough edges and changes." (owner, 2026-12-09, relayed by the lab session: "Leave the lab open with the link at the bottom of the main page but add a short disclaimer that this is a very early work in progress."). The `lab` flag (site/flags.js) goes preview → public, so the row now shows on reactordynamics.com (before this it was hidden on the public channel; /lab/ itself was always served). `verify_flags_ui` now asserts the row paints on public with the disclaimer. Website-only: no version bump.
 
 ### Changed — Atomic Sandbox interim build ib-10 (site)
 

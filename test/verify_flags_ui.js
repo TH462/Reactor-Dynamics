@@ -1516,7 +1516,7 @@ function pinChannel(ch) {
     return out;
   });
   /* Only an element WITH a data-flag-off alternate makes a claim the public visitor reads instead; a row hidden
-   * outright (the Atomic Sandbox link, `lab`, preview) promises nothing on public. Its own checks are below. */
+   * outright promises nothing on public. The Atomic Sandbox link (`lab`) is public since 2026-12-09; its checks are below. */
   var offPublic = gated.filter(function (g) { return !g.on && g.alt; });
   ck('landing public: every gated claim rests on a flag the public channel has',
     gated.length > 0 && offPublic.length === 0,
@@ -1529,9 +1529,18 @@ function pinChannel(ch) {
 
   /* HIDDEN MUST MEAN UNPAINTED (critic round 2, 2026-11-06). applyDom hides an element with the `hidden` attribute,
    * and an author display rule beats it (`.lp .row{display:grid}` did, for the Atomic Sandbox row). So EVERY
-   * [data-flag] element with no alternate whose flag is off on public must compute display:none with a zero rect. */
+   * [data-flag] element with no alternate whose flag is off on public must compute display:none with a zero rect.
+   * Since `lab` went public (2026-12-09) the page has no such element of its own, so a PROBE is planted: a clone of
+   * the Atomic Sandbox row (same `.lp .row` styling, the rule that beat [hidden]) under a flag still off on public,
+   * then applyDom runs again. Without it the check had nothing to measure and read 0 hidden elements. */
   var hiddenPaint = await page.evaluate(function () {
     var bad = [], n = 0;
+    var src = document.querySelector('[data-flag="lab"]'), offId = null;
+    Object.keys(RD.FLAG_REGISTRY || {}).forEach(function (id) { if (!offId && !RD.Flags.on(id)) offId = id; });
+    if (src && offId) {
+      var probe = src.cloneNode(true); probe.setAttribute('data-flag', offId); probe.removeAttribute('hidden');
+      src.parentNode.appendChild(probe); RD.Flags.applyDom(document);
+    }
     Array.prototype.forEach.call(document.querySelectorAll('[data-flag]'), function (el) {
       if (el.hasAttribute('data-flag-off') || RD.Flags.on(el.getAttribute('data-flag'))) return;
       n++;
@@ -1859,7 +1868,8 @@ function pinChannel(ch) {
     return cats;
   }
   /* THE ATOMIC SANDBOX LINK (owner 2026-11-06: "The Atomic Sandbox link should be on the home page not in the
-   * simulator selection page."): a `data-flag="lab"` row on index.html, preview stage. Asserted on the PAINTED
+   * simulator selection page."): a `data-flag="lab"` row on index.html, PUBLIC stage since 2026-12-09 (owner: keep
+   * it linked at the bottom of the main page with a very-early-work-in-progress disclaimer). Asserted on the PAINTED
    * row (computed display, rect) and on its href, never the attribute: `.lp .row` sets display:grid, which
    * beats the UA [hidden], so a hidden row that still paints is the failure to catch. */
   async function labRow(channel, q, served) {
@@ -1878,8 +1888,9 @@ function pinChannel(ch) {
     return r;
   }
   var lr1 = await labRow('public', '', true), lr2 = await labRow('preview', '', true), lr3 = await labRow('public', '&flags=lab', true), lr4 = await labRow('preview', '', false);
-  ck('lab link: the home page carries the row, and on the public channel it is not painted',
-    !lr1.missing && lr1.display === 'none' && lr1.h === 0, JSON.stringify(lr1));
+  ck('lab link: the public channel paints the row, with its work-in-progress disclaimer and an href to lab/',
+    !lr1.missing && lr1.display !== 'none' && lr1.h > 0 && /very early work in progress/.test(lr1.text) &&
+    /\/lab\/$/.test(lr1.href || ''), JSON.stringify(lr1));
   ck('lab link: preview channel paints "Atomic Sandbox" with an href that resolves to lab/',
     !lr2.missing && lr2.display !== 'none' && lr2.h > 0 && /Atomic Sandbox/.test(lr2.text) && /\/lab\/$/.test(lr2.href || ''), JSON.stringify(lr2));
   ck('lab link: the Features override (?flags=lab) paints it on the public channel',
