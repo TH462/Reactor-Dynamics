@@ -37,7 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.9.1-rc1] — 2026-12-09
+## [Alpha 1.9.1-rc2] — 2026-12-09
+
+### Fixed — the simulator logo goes home on the first click (owner, 2026-12-09)
+
+- **Owner: "Clicking on the reactor dynamics logo on the top right should bring me to the home page."** The link was there (`ui/shell.html` `.logo` → `../index.html`), but the Main Menu opens on every load and its full-window backdrop (`.mission-overlay`) sat over the logo, so the first click only closed the menu (measured in a browser: `elementFromPoint` at the logo centre = `#missionOverlay`). `ui/app.js`: a capture-phase click that lands on a full-window backdrop itself, at the logo's position, navigates to the logo's href. Raising the logo's z-index was tried and rejected: at 390 px the logo drew over the menu's text. Measured after: 1440×900 menu open/closed → `/index.html`; 390×844 menu closed → `/index.html`; menu open → the menu keeps the click (the logo is under its content). `verify_e2e_ui` gains the check; injection (fix reverted) → FAIL.
 
 ### Fixed — the board's ECCS STOP left the low-head pump injecting (#829)
 

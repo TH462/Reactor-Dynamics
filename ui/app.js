@@ -11970,6 +11970,29 @@
         $('logoVer').title = 'Release version — open the changelog';
         $('logoVer').addEventListener('click', function () { openSiteDoc('changelog'); });
       }
+      /* THE LOGO GOES HOME EVEN UNDER A BACKDROP (owner, 2026-12-09: "Clicking on the reactor
+       * dynamics logo on the top right should bring me to the home page."). The Main Menu opens on
+       * every load and its full-window backdrop (.mission-overlay) sat over the logo, so the first
+       * click only closed the menu. Raising the logo's z-index was tried and rejected: at phone
+       * width the logo then drew over the menu's own text. So the rule is "a click that lands on a
+       * full-window BACKDROP itself, at the logo's position, is a logo click"; where modal CONTENT
+       * covers the logo (phones), the content still gets the click. Capture phase, so it runs
+       * before any backdrop's own close-on-click handler. */
+      document.addEventListener('click', function (e) {
+        var logo = document.querySelector('.brand .logo');
+        var t = e.target;
+        if (!logo || !t || t === logo || logo.contains(t) || t === document.body ||
+            t === document.documentElement) return;
+        var r = logo.getBoundingClientRect();
+        if (!r.width || e.clientX < r.left || e.clientX > r.right ||
+            e.clientY < r.top || e.clientY > r.bottom) return;
+        var cs = getComputedStyle(t), tr = t.getBoundingClientRect();
+        var fullWindow = cs.position === 'fixed' && tr.left <= 0 && tr.top <= 0 &&
+                         tr.right >= window.innerWidth - 1 && tr.bottom >= window.innerHeight - 1;
+        if (!fullWindow) return;
+        e.preventDefault(); e.stopPropagation();
+        window.location.href = logo.href;
+      }, true);
     })();
     // Instructor idle links (Help / Tour) — delegated so re-rendered HTML works.
     $('instructorCard').addEventListener('click', function (e) {
