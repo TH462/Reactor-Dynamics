@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-09-develop-a (steam dump + ADV MAN, critic round 1: P-12 is not modelled and MAN reaches the gap in one click)
+
+- **P-12, the low-low Tavg interlock, is not modelled.** WTSM §11.2 (ML11223A294, ~line 375): *"If Tavg is less than 553°F in two of the four reactor coolant loops, the steam dumps will be interlocked off. To use the steam dumps for a normal cooldown below 553°F, it is necessary to bypass the low-low Tavg interlock"*, and the bypass frees only the first group of cooldown valves. `pwr2_dumpctl` has no P-12 in any mode.
+- **The manual mode makes the gap reachable with one click.** MEASURED, `hot_zero_power`, MAN 20 %: Tavg 547.0 → 435.5 °F (286.1 → 224.2 °C) in 600 s, about 670 °F/hr (372 °C/hr); the reactor tripped on `sg_lolo_level` at 372.5 s (SG level 16.8 %, Tavg 475.5 °F (246.4 °C)). Hot standby already sits below 553 °F, so on a real board the dumps would be shut until the bypass, and then limited to one valve group (a lower capacity than this model's full 28 %).
+- Not fixed here (no owner ruling; the dump's capacity split into four groups is not modelled either). Declared in Manuals 03 §12.3 (MAN row).
+
 ## Session log — 2026-11-18-develop-b (#768: Doppler goes logarithmic; seven runners settled against it)
 
 Owner ruling 2026-11-18 "Do 1." after the evidence pass (PC session; ADAMS ML20339A101 Table 15.0-5, ML20339A022 Table 4.2-4). **The trap:** the shipped linear Doppler term matched the sourced DEFECT (981 vs ~1000 pcm) and the sourced coefficient RANGE (-1.39 inside -0.91..-2.90 pcm/°F), and still had the power coefficient's SLOPE backwards — a defect anchored at two points says nothing about the shape between them. The fuel model's rise per % power grows with power (3.7 -> 4.5 °C/%), so a constant coefficient strengthened with power; Ginna's weakens.

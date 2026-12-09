@@ -1324,18 +1324,19 @@ function runSuite(quietRec) {
                 D.numberHint(ASP) === 'POS 0-100 %';
     D.onNumber(ASP, 30); wH.tick(10);
     var sA2 = wH.snap(), dem30 = +wH.svc.engine.eng.advDemand;
+    var pctTile = D.valueFor({ id: 'bdAdvPct' }, sA2), pctText = pctTile && pctTile.text !== undefined ? String(pctTile.text) : String(pctTile);
     var lampsMan = lamps(sA2, [AAUTO, AMAN, ACLOSE]);
     D.onButton(AAUTO, {}); wH.tick(3);
     var sA3 = wH.snap();
     q('ADV MAN: the dark 1040 psig box becomes a live 0-100 % position, 30 % opens the ADV 30 % ' +
       'with the MAN lamp alone lit, and AUTO zeroes the demand and darkens the box again',
       aDark && CS0(sA).adv_mode === 'manual' && aLive &&
-      Math.abs(dem30 - 0.30) < 1e-9 && Math.abs((+CS0(sA2).adv_pct) - 30) < 1 &&
+      Math.abs(dem30 - 0.30) < 1e-9 && pctText === '30' &&
       lampsMan === '010' && CS0(sA3).adv_mode === 'auto' && +wH.svc.engine.eng.advDemand === 0 &&
       lamps(sA3, [AAUTO, AMAN, ACLOSE]) === '100' && D.numberDisabled(ASP, sA3) === true &&
       D.numberFor(ASP, sA3) > 1000,
-      'dark ' + aDark + ', mode ' + CS0(sA).adv_mode + ', live ' + aLive + ', valve ' + (+IN0(sA2).adv_valve).toFixed(1) +
-      ' % (demand ' + dem30 + ', adv_pct ' + (+CS0(sA2).adv_pct).toFixed(1) + '), lamps A/M/C ' + lampsMan + ' -> ' + lamps(sA3, [AAUTO, AMAN, ACLOSE]) + ', box reads ' +
+      'dark ' + aDark + ', mode ' + CS0(sA).adv_mode + ', live ' + aLive + ', ADV % tile "' + pctText +
+      '" (demand ' + dem30 + '), lamps A/M/C ' + lampsMan + ' -> ' + lamps(sA3, [AAUTO, AMAN, ACLOSE]) + ', box reads ' +
       (+D.numberFor(ASP, sA3)).toFixed(0));
     /* pressure mode: the box is live and its hover says the walk (coordinator addendum, 2026-12-09) */
     var wP = mkWorld('hot_zero_power');
@@ -1354,6 +1355,35 @@ function runSuite(quietRec) {
       CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
       (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
       'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    /* CRITIC ROUND 1 (2026-12-09). (a) The checklist's "CLOSE lit" rows grade the CLOSED mode, not
+     * "not auto": MAN is also not auto. Read through the grader's own resolver. */
+    var IL = RD.InstructorLayer;
+    var offOnMan = IL.paramValue(sV, 'steam_dump_off_mode');
+    wP.cmd({ action: 'set_steam_dump', mode: 'closed' }); wP.tick(1);
+    var offOnClose = IL.paramValue(wP.snap(), 'steam_dump_off_mode');
+    q('the checklist\'s "STEAM DUMP CLOSE lit" parameter is 0 on MAN and 1 on CLOSE (MAN is not "not auto = closed")',
+      offOnMan === 0 && offOnClose === 1 && IL.paramValue({ control_state: {} }, 'steam_dump_off_mode') === undefined,
+      'MAN ' + offOnMan + ', CLOSE ' + offOnClose);
+    /* (b) Both MAN stations read dark on a plant that publishes no mode (the retired engine). */
+    var bare = { control_state: {}, instruments: {}, automation: {} };
+    q('both MAN stations are dark on a plant that publishes no dump/ADV mode, live on PWR2',
+      D.buttonDisabled(DMAN, bare) === true && D.buttonDisabled(AMAN, bare) === true &&
+      D.buttonDisabled(DMAN, sV) === false && D.buttonDisabled(AMAN, sV) === false,
+      'bare ' + D.buttonDisabled(DMAN, bare) + '/' + D.buttonDisabled(AMAN, bare) + ', pwr2 ' +
+      D.buttonDisabled(DMAN, sV) + '/' + D.buttonDisabled(AMAN, sV));
+    /* (c) AFW HOLDING names the level hold, so it needs the hold: engaged + throttle 0 reads
+     * HOLDING, disengaged + throttle 0 reads RUNNING. */
+    var AFW = { id: 'ims3xw3vue6' };
+    function aw(sn) { var r = D.valueFor(AFW, sn); return r && r.text !== undefined ? String(r.text) : String(r); }
+    var wF = mkWorld('cold_shutdown');
+    wF.cmd({ action: 'set_afw', active: true, pump: 'mdafw' }); wF.tick(30);
+    var hEng = aw(wF.snap()), thrEng = CS0(wF.snap()).afw_throttle_pct;
+    wF.cmd({ action: 'set_auto_channel', channel_id: 'afw_level', engaged: false });
+    wF.cmd({ action: 'set_afw_flow', normalized: 0 }); wF.tick(5);
+    var hDis = aw(wF.snap()), thrDis = CS0(wF.snap()).afw_throttle_pct;
+    q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
+      hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
+      'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
     bindWorld(w);
   })();
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
@@ -2388,6 +2418,14 @@ var MUTS = [
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
    "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
    "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],
+  ['AFW HOLDING stops asking whether the level hold is engaged (critic round 1)', WIRING_PATH, WSRC,
+   "      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&",
+   "      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&"],
+  ['the MAN stations stay live on a plant with no mode (the retired-engine hidden CLOSE)', WIRING_PATH, WSRC,
+   "      if (item.id === 'imrppquqg16') return CS(s).steam_dump_mode === undefined;\n      if (item.id === 'bdAdvMan') return CS(s).adv_mode === undefined;\n", ""],
+  ['the checklist CLOSE-lit parameter goes back to "not auto" (MAN ticks "CLOSE lit")', IPATH, ISRC,
+   "      return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;",
+   "      return typeof m === 'string' ? (m !== 'tavg' && m !== 'pressure' ? 1 : 0) : undefined;"],
   ['the ADV MAN press latches no selection (the box stays a dark setpoint)', SHPATH, SHSRC,
    "        e._advMode = 'manual';\n", "        e._advMode = null;\n"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',

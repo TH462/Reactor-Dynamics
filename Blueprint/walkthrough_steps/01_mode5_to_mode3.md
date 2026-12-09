@@ -86,7 +86,7 @@ The cold plant starts with the turbine tripped. A turbine taking any steam on pu
 
 *Once the steam generator boils, its level falls; aux feed has to be holding it already.*
 
-()4a. Press AUTO on the AUX FEED WATER card and check the card reads RUNNING.
+()4a. Press AUTO on the AUX FEED WATER card and check the card reads HOLDING: the pump is running and the level hold keeps its valve shut until level falls.
 
 Suggested time warp: 1×.
 

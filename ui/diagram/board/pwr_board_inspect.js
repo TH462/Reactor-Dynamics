@@ -900,7 +900,9 @@
       'with zero flow is the signature of a shut block valve, and it is also the ordinary ' +
       'post-trip picture once the level controller throttles the valve shut.', CI, '10.0'),
     ims3xw3vue6: e('Auxiliary Feedwater (AFW) Status',
-      'RUNNING, STANDBY or SECURED.',
+      'RUNNING, HOLDING, STANDBY or SECURED.',
+      'HOLDING means a pump is running and the AUTO level hold is keeping its valve shut (level above ' +
+      'the hold band), so FLOW reads 0 on purpose. With the level hold out of service it reads RUNNING instead. ' +
       'RUNNING reads pump demand, not delivery — deliberately, because that is the divergence the ' +
       'Three Mile Island Unit 2 (TMI-2) lesson turns on. STANDBY means armed and waiting for a low-level signal; SECURED means ' +
       'stopped and disarmed.', TMI, '4.0'),
@@ -1014,7 +1016,8 @@
       'Manual position: the DUMP SETPOINT box becomes the dump valve position, 0-100 %.',
       'The steam-pressure controller\'s manual station: you set the opening, nothing paces it. A ' +
       'small opening cools fast — 20 % at hot standby measured about 110 °F (61.1 °C) in 10 minutes, ' +
-      'far past the 100 °F/hr limit; at full power the same 20 % pulls reactor power up about ' +
+      'far past the 100 °F/hr limit, and the boiling-off level tripped the reactor on low-low steam ' +
+      'generator level after about 6 minutes; at full power the same 20 % pulls reactor power up about ' +
       '5 %. It needs condenser vacuum (C-9): without it the valves stay shut and the status reads ' +
       'NO VACUUM. Pressing MAN starts from the present position; AUTO or CLOSE zeroes the demand.', CI, '12.3'),
     imrppqxggbj: e('CLOSE (steam dump)',
@@ -1022,11 +1025,13 @@
       'Stops secondary heat removal through the bypass path. On a plant with the turbine offline, ' +
       'closing the dump with no other sink is how Steam Generator (SG) pressure climbs to the safeties.', CI, '12.3'),
     ims31tq7mgc: e('Dump Setpoint',
-      'The Steam Generator (SG) pressure the AUTO dump holds in steam-pressure mode; the valve position in MAN; dark in TAVG mode, which never reads it.',
+      'Steam pressure AUTO holds (ramps ~60 °F/hr); valve % in MAN; dark in TAVG.',
+      'In steam-pressure mode this is the steam pressure the AUTO dump holds. In MAN it is the dump ' +
+      'valve position, 0-100 %. In TAVG mode the box is dark: that controller never reads it. ' +
       'The cooldown handle: lower it and the dump vents the generator, pulling primary temperature ' +
       'down through the tubes; raise it back toward the no-load point on a heatup. A lowered value ' +
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
-      'effect at once. The engine clamps the entry into the SG safety band.', MT, 'PWR-T21'),
+      'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
       'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or MANUAL.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +

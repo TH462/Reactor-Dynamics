@@ -1416,8 +1416,13 @@
      * CONTROLLER's demand, a control-state fact, so naming it does not soften HR1: a pump
      * running into a shut BLOCK valve (throttle > 0, flow 0) still reads RUNNING, as above.
      * HOLDING is the word the SG FEED panel already uses for its own hold. */
+    /* ...ONLY WHILE THE LEVEL CHANNEL IS ENGAGED (critic round 1, 2026-12-09). HOLDING names the
+     * controller's choice; with `afw_level` disengaged nothing is holding anything, and a shut
+     * throttle with SG level falling toward dryout must not read as a controller at work. Then
+     * the pump is simply RUNNING, and FLOW 0 beside it says the rest. */
     ims3xw3vue6: function (s) {
-      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&
+      var lvl = chan(s, 'afw_level');
+      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&
           CS(s).afw_throttle_pct <= 0) return 'HOLDING';
       if (IN(s).afw_pump_running) return 'RUNNING';
       return esfAuto(s, 'afw') ? 'STANDBY' : 'SECURED';
@@ -5642,6 +5647,12 @@
       //  `sr_detector_fixed` flag is still published and still right; nothing reads it here.)
       // (STEAM DUMP OPEN's #570 darkening retired 2026-12-09: the button is MAN now, a working
       //  manual position station, and the plant no longer publishes steam_dump_open_fixed.)
+      /* THE TWO MAN STATIONS need the plant to publish the selection they light (critic round 1,
+       * 2026-12-09). The retired engine publishes neither `steam_dump_mode` nor `adv_mode`: its MAN
+       * would send the present position (usually 0, a hidden CLOSE), never light, and leave the box
+       * a pressure setpoint. Absent = no machinery, as everywhere else on this board. */
+      if (item.id === 'imrppquqg16') return CS(s).steam_dump_mode === undefined;
+      if (item.id === 'bdAdvMan') return CS(s).adv_mode === undefined;
       return false;
     },
     // The number-box mirror of buttonDisabled (#506): a setpoint box whose machinery the

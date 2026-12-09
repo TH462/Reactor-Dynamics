@@ -5824,6 +5824,7 @@
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
     steam_dump_press_mode:  { bool: 'STEAM DUMP status reads STM PRESS or RAMPING' },
     steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
+    steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },

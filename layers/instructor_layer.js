@@ -2013,6 +2013,15 @@
       var m = cs ? cs.steam_dump_mode : undefined;
       return typeof m === 'string' ? (m === 'tavg' ? 1 : 0) : undefined;
     },
+    /* ...AND CLOSED, the CLOSE lamp (2026-12-09, critic round 1 on the MAN station). The "dump
+     * shut" rows graded `steam_dump_auto < 1`, which MAN now also satisfies (`steam_dump_auto` is
+     * false in manual), so a player on MAN ticked "CLOSE lit" with CLOSE dark and then typed
+     * 1020 into a box that had become a 0-100 % position. Same test as the CLOSE lamp
+     * (pwr_board_wiring `imrppqxggbj`: `m === 'off'`). */
+    steam_dump_off_mode: function (cs) {
+      var m = cs ? cs.steam_dump_mode : undefined;
+      return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;
+    },
     /* BORON STATUS READS HOLD (#807 item 5, `pwr_heatup` 16d) — the card's status word is
      * `boron_adjust > 0 ? BORATING : < 0 ? DILUTING : HOLD` (pwr_board_wiring `ims3wy5oym4`), so
      * this is exactly the tile's own test, 1 when it reads HOLD. It exists because a SOURCE RANGE

@@ -73,7 +73,7 @@ Boron absorbs neutrons. Diluting it weakens its hold so the rods can take the re
 
 *Once the reactor makes power, its heat has to leave through the steam generator.*
 
-()3a. Check the AUX FEED WATER card reads RUNNING. If not, press AUTO on that card.
+()3a. Check the AUX FEED WATER card reads RUNNING (feeding) or HOLDING (pump running, valve shut by the level hold). If not, press AUTO on that card.
 
 ()3b. Check STEAM DUMP AUTO is lit and DUMP SETPOINT reads 1020 psi. If AUTO is not lit, press AUTO.
 

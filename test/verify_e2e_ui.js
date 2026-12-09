@@ -1204,7 +1204,9 @@ async function testEsfArmButtons(page) {
    * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
    * was made to work rather than deleted — the button must be on the board, captioned MAN and
    * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
-  var expect = { pwr: 0, pwr2: 1 };
+  /* pwr 0 -> 2 (critic round 1, 2026-12-09): the retired engine publishes no dump/ADV mode, so
+   * both MAN stations read dark there (absent = no machinery). */
+  var expect = { pwr: 2, pwr2: 1 };
   var mustInclude = ['AUTO'];
   for (var i = 0; i < 2; i++) {
     var eng = ['pwr', 'pwr2'][i];
