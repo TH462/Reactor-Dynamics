@@ -1929,6 +1929,7 @@ if (flag('job')) {
   /* exit in the write's callback (#870): a pipe flushes asynchronously, and a bare process.exit cut the full
    * chain's result (the whole six-leg cycle completing, ~70 KB more than a strand) mid-JSON -> "error" */
   process.stdout.write('\nJOBRESULT ' + JSON.stringify(res) + '\n', function () { process.exit(0); });
+  return;   // NEVER fall through: below is the PARENT, and a child that reaches it launches 8 more (fork bomb, load 1000, 2026-12-09)
 }
 
 /* ================================ THE PARENT: THE GATE ================================== */
