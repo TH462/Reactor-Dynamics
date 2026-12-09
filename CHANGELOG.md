@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.9.1-rc2] — 2026-12-09
+## [Alpha 1.9.1] — 2026-12-09
 
 ### Fixed — critic round 2 on the rc2 board changes (2026-12-09)
 
