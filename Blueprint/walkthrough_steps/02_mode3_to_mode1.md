@@ -247,7 +247,7 @@ Background
 
 Critical means the chain reaction sustains itself; a steady positive STARTUP RATE with the rods still is how a crew declares it. Below about 1 % power nothing takes reactivity back out, so how far past critical the rods stop sets how fast power climbs; crews keep the rate under 1.0, usually near 0.5.
 
-\[HIGHLIGHTED: Withdraw, Rod Speed — Slow (pulsing); Startup Rate, Reactor Period, Source Range, Control Rod Position (steady)]
+\[HIGHLIGHTED: Withdraw, Rod Speed — Slow (pulsing); Startup Rate, Source Range, Control Rod Position (steady)]
 
 
 

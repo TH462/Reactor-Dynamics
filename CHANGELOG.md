@@ -37,7 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.9.1-rc2] — 2026-12-09
+## [Alpha 1.9.1] — 2026-12-09
+
+### Fixed — critic round 2 on the rc2 board changes (2026-12-09)
+
+- The steam dump status word for CLOSE now reads **CLOSED** (it read MANUAL, which appeared exactly when the new MAN button was dark); Manuals 03 §12.3 and 04 PWR-N01 step 5, heatup 6a ask, board_check's fit list (+CLOSED, MAN 100%, NO VACUUM). The SLOW rod-speed help and the startup purpose no longer cite a reactor period (the PERIOD card is gone). FAST help and the startup note say no *startup-rate* interlock stops the drive (the intermediate-range flux rod stop does exist). Walkthrough step files 01 5a, 06 16d and 02's highlight list brought in line.
 
 ### Removed — the PERIOD readout (owner, 2026-12-09: "Remove PERIOD (Recommended)")
 

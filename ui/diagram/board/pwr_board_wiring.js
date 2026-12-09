@@ -1050,8 +1050,9 @@
     /* THE PERIOD CARD IS REMOVED *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)"; the
      * option read: "Delete the PERIOD card; STARTUP RATE (DPM) stays as the only rate indication,
      * as on a Westinghouse board." A tester: "I also see reactor period on there, that's more of
-     * a BWR thing, PWRs use the flip side, Startup Rate, or SUR.")*. `bdReactivityCard` (the card
-     * box) and its caption and value (`ims89mc0hl3`, `ims89mkaj2r`) are in DOC_REMOVE. The engine
+     * a BWR thing, PWRs use the flip side, Startup Rate, or SUR.")*. The caption and value
+     * (`ims89mc0hl3`, `ims89mkaj2r`) are in DOC_REMOVE; the card box `bdReactivityCard` was
+     * deleted from EXTRA_ITEMS. The engine
      * still publishes `true_state.reactor_period_s` (contract unchanged); only the board stopped
      * drawing it. The NIS card's own row layout is unchanged. */
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
@@ -1562,6 +1563,10 @@
       }
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
+      /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
+       * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the
+       * retired engine keeps its old words below. */
+      if (m === 'off') return 'CLOSED';
       if (CS(s).steam_dump_auto) return 'NORMAL';
       return (CS(s).steam_dump_pct || 0) > 0 ? 'DUMPING' : 'MANUAL';
     },

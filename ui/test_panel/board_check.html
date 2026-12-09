@@ -1953,7 +1953,7 @@
           var fT = titleEl ? titleEl.style.fontFamily : '', fW = wEl ? wEl.style.fontFamily : '';
           if (ci && titleEl && wEl) { titleEl.style.fontFamily = dejavu(titleEl); wEl.style.fontFamily = dejavu(wEl); }
           title = textRect(titleEl);
-          ['STM PRESS', 'RAMPING', 'TAVG', 'MANUAL', 'NORMAL', 'DUMPING'].forEach(function (wd) {
+          ['STM PRESS', 'RAMPING', 'TAVG', 'MANUAL', 'CLOSED', 'MAN 100%', 'NO VACUUM', 'NORMAL', 'DUMPING'].forEach(function (wd) {
             if (!wEl || !wEl.firstChild) { bad.push(wd + ' (no tile)'); return; }
             wEl.firstChild.nodeValue = wd;
             var r = textRect(wEl);
