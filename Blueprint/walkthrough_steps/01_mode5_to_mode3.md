@@ -102,7 +102,7 @@ The steam generator is the boiler. Main feed needs a steam load to run, so the s
 
 *Steam the dump lets out is pump heat leaving the plant.*
 
-()5a. Check the STEAM DUMP card reads MANUAL with CLOSE lit. If AUTO is lit, press CLOSE.
+()5a. Check the STEAM DUMP card reads CLOSED with CLOSE lit. If AUTO or MAN is lit, press CLOSE.
 
 ()5b. Check the % beside the STEAM DUMP valve on the diagram reads 0 %.
 

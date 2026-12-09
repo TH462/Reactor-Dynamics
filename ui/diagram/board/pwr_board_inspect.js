@@ -107,7 +107,7 @@
       'Slowest rod drive speed — the approach-to-criticality and fine-trim setting.',
       'Rod speed applies to a HELD control-bank drive; a single tap is one step whatever the speed. ' +
       'SLOW is the setting for the final approach to criticality and for fine power trim, where the ' +
-      'target is startup rate at or below 1 decade per minute (DPM) and reactor period no shorter than 30 s.', CI, '3.2'),
+      'target is startup rate at or below 1 decade per minute (DPM).', CI, '3.2'),
     imrpk8grvcz: e('MED (rod speed)',
       'Middle rod drive speed — routine power manoeuvring.',
       'The everyday setting for load changes at power, where you are moving the bank tens of steps ' +
@@ -115,7 +115,7 @@
     imrpk8kjsjs: e('FAST (rod speed)',
       'Fastest rod drive speed — large deliberate moves. Watch startup rate.',
       'Reserved for intentional large moves. At low power a fast held withdrawal will run the ' +
-      'startup rate past 1 decade per minute (DPM); nothing stops the drive, so the rate keeps ' +
+      'startup rate past 1 decade per minute (DPM); no startup-rate interlock stops the drive, so the rate keeps ' +
       'climbing until you let go and insert.', CI, '3.2'),
     imrpk4pjcpd: e('Control Rod Position',
       'Control bank position in steps — 0 fully inserted, 627 fully withdrawn.',
@@ -1017,13 +1017,13 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or MANUAL.',
+      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
       'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
       'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has no vacuum (C-9). MANUAL means CLOSE is pressed and the dump ' +
+      'condenser has no vacuum (C-9). CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
       'The bypass valve itself — steam from the main line to the condenser.',

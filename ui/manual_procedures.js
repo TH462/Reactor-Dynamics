@@ -557,7 +557,7 @@
     {
       id: 'pwr_startup', category: 'startup', manual_ref: 'PWR-T03',
       title: 'Mode 3, Hot Standby → Mode 1, At Power — startup to power',
-      purpose: 'Take the reactor from Mode 3, Hot Standby (subcritical, hot) through criticality (Mode 2, Startup), across the 5 % boundary into Mode 1, At Power, and put the turbine on line — the full startup. You will use the 1/M (inverse-count) plot to predict criticality, hand indication from the Source Range to the Intermediate Range, and watch the Startup Rate (SUR) and reactor period on the way up.',
+      purpose: 'Take the reactor from Mode 3, Hot Standby (subcritical, hot) through criticality (Mode 2, Startup), across the 5 % boundary into Mode 1, At Power, and put the turbine on line — the full startup. You will use the 1/M (inverse-count) plot to predict criticality, hand indication from the Source Range to the Intermediate Range, and watch the Startup Rate (SUR) on the way up.',
       from: 'hot_zero_power',
       prereq: ['Plant at Mode 3, Hot Standby: subcritical, hot, at operating temperature/pressure.', 'Reactor Coolant Pumps (RCP) running — forced flow established.', 'Control bank inserted; shutdown bank parked withdrawn; boron high (the plant is held subcritical).'],
       // #395/#396 — machine-checkable entry conditions, MEASURED on hot_zero_power
@@ -609,7 +609,7 @@
           hl: ['Control Bank', '1/M Plot Tool', 'Source Range'] },
         { text: 'Third burst: withdraw, settle, plot. Point 4 — the fit is now working on points that sit on the steep part of the curve, and the prediction drops inside about twenty steps of actual. Keep the bursts shrinking as the estimate tightens.',
           control: 'Control Bank', target: 'point 4 — inside ~25 steps',
-          note: 'Keep each burst small enough that the Startup Rate stays under 1 DPM. Bigger bursts raise the rate faster than the count rate settles, and no interlock will stop you: past 1 DPM, stop withdrawing and insert one step if needed.',
+          note: 'Keep each burst small enough that the Startup Rate stays under 1 DPM. Bigger bursts raise the rate faster than the count rate settles, and no startup-rate interlock will stop you: past 1 DPM, stop withdrawing and insert one step if needed.',
           cmd: { action: 'rod_nudge', group_id: 'control', steps: 44, speed: 'normal' }, hold: 60,
           acc: { p: 'sr_counts_cps', op: '>', v: 1400 },
           hl: ['Control Bank', '1/M Plot Tool', 'Source Range', 'Startup Rate'] },
@@ -1841,7 +1841,7 @@
           /* `steam_dump_off_mode`, not `steam_dump_auto < 1` (2026-12-09): MAN is also "not auto". */
           accs: [{ p: 'steam_dump_off_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Close'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Check the STEAM DUMP card reads MANUAL with CLOSE lit. If AUTO or MAN is lit, press CLOSE.',
+                   ask: 'Check the STEAM DUMP card reads CLOSED with CLOSE lit. If AUTO or MAN is lit, press CLOSE.',
                    label: 'STEAM DUMP in MANUAL' },
                  { p: 'steam_dump_valve_pct', op: '<', v: 1,
                    hl_watch: ['Steam Dump Valve', 'Steam Dump Opening'],

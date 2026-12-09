@@ -330,7 +330,7 @@ If RHR's suction valve shut, the decay heat would have nowhere to go.
 
 ()16c. Press CLOSE on the STEAM DUMP card.
 
-()16d. Set DUMP SETPOINT to 1020 psi.
+()16d. With CLOSE lit, set DUMP SETPOINT to 1020 psi.
 
 Suggested time warp: 60×.
 
