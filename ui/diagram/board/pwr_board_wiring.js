@@ -219,6 +219,7 @@
   // The active display spec for an editable box: its family's mode entry, with any
   // per-box override applied. null for a unit-neutral box (%, ppm, MW).
   function numFam(item) {
+    if (numPct(item)) return null;                 /* a position box in MANUAL is unit-neutral % */
     var n = NUM_UNIT[item && item.id];
     if (!n) return null;
     var base = UNIT_FAMILIES[n.fam][U()];
@@ -243,6 +244,23 @@
 
   function cmd(c) { if (ctxRef && ctxRef.cmd) ctxRef.cmd(c); }
   function CS(s) { return s.control_state || {}; }
+  /* A SETPOINT BOX THAT BECOMES A POSITION BOX (OWNER, 2026-12-09: "When selecting manual, it
+   * could change the pressure setpoint box to whatever setting input it needs"; and for the
+   * steam dump, "Can we make the steam dump Manual button work? Also, if the user has an input
+   * box available they expect it to work"). In MANUAL the DUMP SETPOINT and ADV SP boxes are the
+   * valve's 0-100 % position demand: unit, hint, bounds, step and the command all switch. Keyed
+   * off the PUBLISHED mode, so the retired engine (which publishes neither field) keeps its
+   * setpoint boxes exactly as they were — the board's absent = no-machinery convention.
+   * State-free callers (boundsFor, numberUnit ...) read the last snapshot, the idiom boundsFor
+   * already uses for the charging ceiling. */
+  function snapNow() { return (RD.PwrBoard && RD.PwrBoard.lastSnapshot) ? RD.PwrBoard.lastSnapshot() : null; }
+  function numPct(item, s) {
+    if (!item) return false;
+    var c = (s || snapNow() || {}).control_state || {};
+    if (item.id === 'ims31tq7mgc') return c.steam_dump_mode === 'manual';
+    if (item.id === 'bdAdvSp') return c.adv_mode === 'manual';
+    return false;
+  }
   /* a metered boron dose still in the makeup path (#807 review): |transit| >= 1 ppm. The SAME
    * threshold as instructor_layer DERIVED_CTL_PARAMS.boron_status_hold — change both. */
   function boronMixing(s) {
@@ -377,6 +395,8 @@
   // reads AUTO on the lamp and is the most dangerous of the lot, because the lamp says
   // the controller has it and the controller does not.
   var BD_OK = '#5aad7c', BD_WARN = '#d8a657';
+  /* OWNER RULING 2026-12-09, "Grey the box in Tavg (Recommended)" — the option text, verbatim. */
+  var DUMP_SP_TAVG_NOTE = 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)';
   // #358: TRUE when the feed DEMAND cannot be delivered — commanded pump speed is real
   // (> 10 %) while measured MAIN-FEED flow is ~zero. Reads `condensate_flow` (main feed
   // only, CONTEXT §6.3), NOT `fw_flow`, which is main + AFW — an AFW start would mask a
@@ -772,14 +792,24 @@
     imrpnyf37ju: { press: function () { toggleLatchRod('shutdown_rods', -1); }, warn: function () { return latchActive('shutdown_rods', -1); } },
     // --- Steam dump: AUTO / OPEN / CLOSE ---
     imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); }, active: function (s) { return CS(s).steam_dump_auto; } },
-    imrppquqg16: { press: function () { cmd({ action: 'set_steam_dump', mode: 'open' }); }, active: function (s) { return !CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) > 50; } },
-    imrppqxggbj: { press: function () { cmd({ action: 'set_steam_dump', mode: 'closed' }); }, active: function (s) { return !CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) <= 50; } },
+    /* MAN (was OPEN, the #570 button that could only throw — OWNER, 2026-12-09: "Can we make the
+     * steam dump Manual button work?"). Sends the PRESENT valve position as the manual demand, so
+     * the transfer is bumpless; the DUMP SETPOINT box then takes the position (numPct). The
+     * retired engine has no `manual` mode but takes the same `pct` as its old override. */
+    imrppquqg16: { press: function () { var sn = snapNow(); cmd({ action: 'set_steam_dump', mode: 'manual', pct: Math.round(sn ? (CS(sn).steam_dump_pct || 0) : 0) }); },
+                   active: function (s) { var m = CS(s).steam_dump_mode; return m !== undefined ? m === 'manual' : (!CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) > 50); } },
+    imrppqxggbj: { press: function () { cmd({ action: 'set_steam_dump', mode: 'closed' }); }, active: function (s) { var m = CS(s).steam_dump_mode; return m !== undefined ? m === 'off' : (!CS(s).steam_dump_auto && (CS(s).steam_dump_pct || 0) <= 50); } },
     // --- ADV: AUTO / OPEN / CLOSE (#371). Same verbs as the dump above, because it
     // is the same kind of valve doing the same job to a different sink — one idiom
     // for both steam paths. Ships in AUTO, so AUTO is lit on a fresh plant — same as
     // the dump above (2026-08-06; it shipped SHUT, with CLOSE lit, until then).
-    bdAdvAuto:  { press: function () { cmd({ action: 'set_adv', mode: 'auto' }); },   active: function (s) { return CS(s).adv_auto; } },
-    bdAdvClose: { press: function () { cmd({ action: 'set_adv', mode: 'closed' }); }, active: function (s) { return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },
+    /* THREE LAMPS, ONE SELECTION (2026-12-09): read the published `adv_mode` where the plant has
+     * one, so a manual % lights MAN and not CLOSE (the old CLOSE lamp was "not auto and under
+     * 50 %", which a 30 % manual demand lit). The fallbacks are the retired engine's. */
+    bdAdvAuto:  { press: function () { cmd({ action: 'set_adv', mode: 'auto' }); },   active: function (s) { var m = CS(s).adv_mode; return m !== undefined ? m === 'auto' : CS(s).adv_auto; } },
+    bdAdvMan:   { press: function () { var sn = snapNow(); cmd({ action: 'set_adv', mode: 'manual', pct: Math.round(sn ? (CS(sn).adv_pct || 0) : 0) }); },
+                  active: function (s) { return CS(s).adv_mode === 'manual'; } },
+    bdAdvClose: { press: function () { cmd({ action: 'set_adv', mode: 'closed' }); }, active: function (s) { var m = CS(s).adv_mode; return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },
     // --- Generator load mode: FOLLOW / MAN / OFF ---
     // FOLLOW and MAN bring the turbine ONLINE — connect_grid clears a prior trip/
     // disconnect (if condenser vacuum permits) and closes the breaker; set_load_mode
@@ -1052,6 +1082,15 @@
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
       left: 1394, top: 458, label: 'CLOSE', width: 48, height: 22, color: '#ffd166', fontSize: 11 },
+    /* MAN (OWNER RULINGS 2026-12-09, "Add manual % control" then "When selecting manual, it
+     * could change the pressure setpoint box to whatever setting input it needs"). Sourced: Ginna
+     * TS Bases B 3.7.4 (ML20339A221) — the ARVs "can also be remote manually operated".
+     * GEOMETRY, MEASURED at the pinned 1400x900 harness viewport: the card is 100 authored px
+     * wide and AUTO+CLOSE already fill the top row (40 + 48), so a third button there would need
+     * a 9 px caption. The bottom row held only the right-anchored position readout (~1418-1440),
+     * leaving 1351-1415 empty; MAN sits there, beside the position it sets, at AUTO's size. */
+    { id: 'bdAdvMan', kind: 'button', name: 'ADV manual  ·  sim: set_adv mode:manual pct',
+      left: 1351, top: 540, label: 'MAN', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvSp', kind: 'number', name: 'ADV SET POINT  ·  sim: set_adv_setpoint',
       // No `unit` on the tile: the derived range hint above the box already names it
       // ("29-1350 psi" / "0.2-9.31 MPa"), and in 90 px of card the suffix cost the
@@ -1285,8 +1324,11 @@
     // Steam dump setpoint — the secondary-cooldown handle. Sits directly under the
     // STEAM PRESS indication on the card so the gap between the two is legible: at power
     // the SG runs ~819 psi against a 1194 psi setpoint, which is WHY the dump is shut.
-    ims31tq7mgc: { set: function (v) { cmd({ action: 'set_steam_dump_setpoint', mpa: v }); }, get: function (s) { return CS(s).steam_dump_setpoint || 0; } },
-    bdAdvSp:     { set: function (v) { cmd({ action: 'set_adv_setpoint', mpa: v }); },        get: function (s) { return CS(s).adv_setpoint || 0; } },
+    /* In MANUAL both boxes are the valve's position demand, 0-100 % (numPct, 2026-12-09). */
+    ims31tq7mgc: { set: function (v) { if (numPct({ id: 'ims31tq7mgc' })) cmd({ action: 'set_steam_dump', mode: 'manual', pct: v }); else cmd({ action: 'set_steam_dump_setpoint', mpa: v }); },
+                   get: function (s) { return numPct({ id: 'ims31tq7mgc' }, s) ? (CS(s).steam_dump_manual_pct || 0) : (CS(s).steam_dump_setpoint || 0); } },
+    bdAdvSp:     { set: function (v) { if (numPct({ id: 'bdAdvSp' })) cmd({ action: 'set_adv', mode: 'manual', pct: v }); else cmd({ action: 'set_adv_setpoint', mpa: v }); },
+                   get: function (s) { return numPct({ id: 'bdAdvSp' }, s) ? (CS(s).adv_manual_pct || 0) : (CS(s).adv_setpoint || 0); } },
     // AUX FEED THROTTLE (#562). `pct` is the field control_kernel declares for this action,
     /* the AUX FEED THROTTLE setter went with its tile (#591 item 2) — see EXTRA_ITEMS */
     /* the PZR AUX SPRAY setter went with its tile (owner direction 2026-08-31) — the
@@ -1538,6 +1580,12 @@
     // The retired engine publishes no `steam_dump_mode`, so it keeps the old word.
     imrppq5r7kw: function (s) {
       var m = CS(s).steam_dump_mode;
+      /* MANUAL (2026-12-09): the demand, or why it moves nothing — C-9 (condenser vacuum)
+       * gates the dumps in every mode, and a manual demand held shut by it must say so. */
+      if (m === 'manual') {
+        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
+        return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
+      }
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
       if (CS(s).steam_dump_auto) return 'NORMAL';
@@ -3969,6 +4017,7 @@
     'Turbine — Trip': 'imro8lddxi', 'Turbine — Latch': 'imro8ktzs3u', 'Turbine — Unload': 'imro8len0oi',
     'Generator Output': 'imrppeh5hkb',
     'Steam Dump — Close': 'imrppqxggbj', 'Steam Dump — Auto': 'imrppqg6mcc', 'Steam Dump — Open': 'imrppquqg16',
+    'Steam Dump — Manual': 'imrppquqg16', 'ADV — Manual': 'bdAdvMan',
     'Steam Dump Status': 'imrppq5r7kw', 'Steam Dump Valve': 'imrprmm4u5q', 'Steam Dump Opening': 'imsgunuyvon',
     /* THE LETDOWN FLOW READOUT (#744). `imsgti0gnpf` is the gpm value driven from `letdown_flow`
      * above. Two `pwr_heatup` steps tell the player to read "LETDOWN above 0 gpm" — one of them
@@ -4611,6 +4660,8 @@
        * title by 4.3 px (8.6 px in DejaVu). Smaller, and right-anchored 5 px nearer the card
        * edge (1652), it clears in both — the gap is board_check's "status word clears" line. */
       imrppq5r7kw: { props: { fontSize: 13, left: 1647 } },
+      /* OPEN -> MAN (2026-12-09): the #570 dead button is the manual position station now. */
+      imrppquqg16: { props: { label: 'MAN', color: '#5aad7c' /* the SG FEED MAN lamp's green */, name: 'steam dump manual button  ·  sim: set_steam_dump mode:manual pct' } },
       /* PORV TAILPIPE TEMPERATURE GETS ITS ENGRAVING (#673). The tile rendered a bare number
        * and unit under the PORV status light with nothing saying which pipe it was, and a TMI-2
        * walkthrough step grades on the player reading it — the tailpipe temperature is the only
@@ -5290,6 +5341,7 @@
     // silently clamp. (In US this reproduces the old inline arithmetic exactly: the pressure
     // setpoint is still 15..2484 psi and the dump 30..1350.)
     boundsFor: function (item) {
+      if (numPct(item)) return [0, 100];             /* MANUAL position demand, % open */
       var b = NUM_BOUNDS_BASE[item.id];
       if (!b) return null;
       /* The charging box's ceiling is THE RUNNING PLANT'S, not the authored config's (#516
@@ -5327,6 +5379,7 @@
     // ▲/▼ step for an editable number box (null = use the authored it.step). NUM_STEP is an
     // absolute override and outranks the family — both boxes in it are unit-neutral.
     stepFor: function (item) {
+      if (numPct(item)) return 1;
       if (NUM_STEP[item.id] != null) return NUM_STEP[item.id];
       var m = numFam(item);
       return m ? m.step : null;
@@ -5335,11 +5388,13 @@
     // SI, and only where the converted range needs the resolution — a pressure setpoint
     // typed to whole MPa would be a 145 psi granularity on a box the operator trims.
     numberDigits: function (item) {
+      if (numPct(item)) return 0;
       var m = numFam(item);
       return m ? m.d : null;
     },
     // The unit string beside an editable box. Authored in US, converted in SI.
     numberUnit: function (item) {
+      if (numPct(item)) return item.unit == null ? null : '%';   /* the ADV box draws no unit; its hint says % */
       var n = NUM_UNIT[item.id];
       return n ? uStr(n.fam, item.unit) : (item.unit == null ? null : item.unit);
     },
@@ -5350,6 +5405,7 @@
     // would look for it. In SI the hint is DERIVED from boundsFor(), so it cannot drift from
     // the bounds it describes. A box with no authored hint stays without one in both modes.
     numberHint: function (item) {
+      if (numPct(item)) return item.id === 'bdAdvSp' ? 'POS 0-100 %' : '0-100 %';
       var lab = item.label == null ? '' : item.label;
       var n = NUM_UNIT[item.id];
       /* THE CHARGING CAPTION IS DERIVED IN BOTH MODES (#516 item 11). Its authored label is
@@ -5584,10 +5640,8 @@
       // (SR DET's disable branch retired with the button itself — #598 item 7 DELETES it
       //  rather than drawing a control that can never be pressed. The plant's
       //  `sr_detector_fixed` flag is still published and still right; nothing reads it here.)
-      // STEAM DUMP OPEN: no manual full-open lever on this plant (#570). Its refusal came from
-      // INSIDE the MAPPED handler, not the REFUSED registry, which is why the #567 sweep missed
-      // it — a live button that could only throw. AUTO and CLOSED beside it stay live.
-      if (item.id === 'imrppquqg16') return CS(s).steam_dump_open_fixed === true;
+      // (STEAM DUMP OPEN's #570 darkening retired 2026-12-09: the button is MAN now, a working
+      //  manual position station, and the plant no longer publishes steam_dump_open_fixed.)
       return false;
     },
     // The number-box mirror of buttonDisabled (#506): a setpoint box whose machinery the
@@ -5595,12 +5649,37 @@
     numberDisabled: function (item, s) {
       if (item.id === 'imrpq29jo7t') return !chan(s, 'boron_conc');          /* boron ppm */
       if (item.id === 'ims3xu86zm5') return CS(s).rhr_hx_fraction === undefined; /* RHR HX % */
-      if (item.id === 'bdAdvSp') return CS(s).adv_setpoint_fixed === true;   /* sourced constant */
+      if (item.id === 'bdAdvSp') return CS(s).adv_setpoint_fixed === true && !numPct(item, s);   /* sourced constant; live as a position in MAN */
+      /* DUMP SETPOINT IN TAVG MODE (OWNER RULING 2026-12-09, "Grey the box in Tavg"): the Tavg
+       * controllers never read it (pwr2_dumpctl.js header, WTSM 11.2), so a live box there is a
+       * control that silently does nothing. Live in 'pressure', 'off' (a value typed there is the
+       * one AUTO walks to once the turbine is off line — the heatup walkthrough types it cold)
+       * and 'manual' (the position). An absent mode (retired engine) leaves it live. */
+      if (item.id === 'ims31tq7mgc') return CS(s).steam_dump_mode === 'tavg';
       /* CW INLET TEMP: dark on a plant that does not publish the sink (#591 item 1 replaced
        * the #567 `condenser_cw_temp_fixed` flag, which was true only because the action was
        * refused for the RETIRED plant's reason). PWR2 publishes it and the box is live. */
       if (item.id === 'ims3v42jghn') return CS(s).cw_inlet_temp_c === undefined;
       return false;
+    },
+    /* WHY A BOX IS DARK, OR WHAT IT DOES, ON HOVER (2026-12-09). The renderer puts this in the
+     * box's `title` (on the input AND its tile, because a disabled input swallows the hover in
+     * some browsers), after the span it already shows. null = the span alone. */
+    numberNote: function (item, s) {
+      var c = CS(s || {});
+      if (item.id === 'ims31tq7mgc') {
+        var m = c.steam_dump_mode;
+        if (m === 'tavg') return DUMP_SP_TAVG_NOTE;
+        if (m === 'manual') return 'Manual dump position, 0-100 % open. Needs condenser vacuum (C-9) or the valves stay shut.';
+        if (m === 'pressure') return 'Steam pressure the dump holds. Lower it and the plant walks steam pressure down to it at about 60 °F/hr (33.3 °C/hr) of cooling, never in one jump; the status reads RAMPING until it gets there. A raised value takes effect at once.';
+        if (m === 'off') return 'Steam pressure AUTO will hold once the turbine is off line (steam-pressure mode).';
+        return null;
+      }
+      if (item.id === 'bdAdvSp') {
+        if (c.adv_mode === 'manual') return 'Manual ADV position, 0-100 % open. Auto relief at 1040 psig (7.17 MPa) still opens it further if steam pressure climbs.';
+        if (c.adv_setpoint_fixed === true) return 'Auto setpoint, 1040 psig (7.17 MPa), fixed. Press MAN to set a position instead.';
+      }
+      return null;
     },
     // Control tiles to append to the board that aren't in the generated board_data.js.
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for

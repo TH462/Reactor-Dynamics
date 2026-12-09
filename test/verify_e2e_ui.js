@@ -1198,9 +1198,14 @@ async function testEsfArmButtons(page) {
    *
    * ⚠ IF THIS COUNT DROPS AGAIN, ASK WHICH WAY. A disabled button becoming ENABLED is a fix; a
    * disabled button DISAPPEARING is a board change and wants the owner's eye. Both look like
-   * "expected N, found N-1" from here, which is what `mustInclude` is for. */
-  var expect = { pwr: 0, pwr2: 2 };
-  var mustInclude = ['AUTO', 'OPEN'];
+   * "expected N, found N-1" from here, which is what `mustInclude` is for.
+   *
+   * 2 -> 1 ON 2026-12-09, AND IT IS THE FIX DIRECTION: STEAM DUMP OPEN became a working MAN
+   * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
+   * was made to work rather than deleted — the button must be on the board, captioned MAN and
+   * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
+  var expect = { pwr: 0, pwr2: 1 };
+  var mustInclude = ['AUTO'];
   for (var i = 0; i < 2; i++) {
     var eng = ['pwr', 'pwr2'][i];
     await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + eng,
@@ -1218,6 +1223,25 @@ async function testEsfArmButtons(page) {
         st.disabled.length + ' [' + st.disabled.join(',') + ']');
     }
     if (eng === 'pwr2') {
+      /* the two MAN stations: present, live, and the ADV one inside its card clear of its neighbours
+       * (MEASURED by hand at the pinned 1400x900 harness viewport, 2026-12-09: MAN 29.4 px wide on
+       * the card's bottom row, 20 px clear of the position readout, 2.2 px under the ADV SP box). */
+      var mans = await page.evaluate(function () {
+        function q(id) { return document.querySelector('[data-item="' + id + '"]'); }
+        function r(e) { var b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; }
+        var dump = q('imrppquqg16'), adv = q('bdAdvMan'), card = q('imsgt1ebv1d'), sp = q('bdAdvSp'), pct = q('bdAdvPct');
+        if (!dump || !adv || !card || !sp || !pct) return { err: 'missing tile' };
+        var db = dump.querySelector('button'), ab = adv.querySelector('button');
+        var A = r(ab), C = r(card), S = r(sp), P = r(pct);
+        function apart(x, y) { return x.r <= y.l || y.r <= x.l || x.b <= y.t || y.b <= x.t; }
+        return { dump: (db.textContent || '').trim() + (db.disabled ? ':dis' : ':live'),
+                 adv: (ab.textContent || '').trim() + (ab.disabled ? ':dis' : ':live'),
+                 inCard: A.l >= C.l && A.r <= C.r && A.t >= C.t && A.b <= C.b,
+                 clear: apart(A, S) && apart(A, P), fits: ab.scrollWidth <= ab.clientWidth };
+      });
+      if (mans.err || mans.dump !== 'MAN:live' || mans.adv !== 'MAN:live' || !mans.inCard || !mans.clear || !mans.fits) {
+        throw new Error('pwr2: the steam dump / ADV MAN stations are not live and fitted: ' + JSON.stringify(mans));
+      }
       var missing = mustInclude.filter(function (m) { return st.disabled.indexOf(m) === -1; });
       if (missing.length) {
         throw new Error('pwr2: deliberate disables missing [' + missing.join(',') +

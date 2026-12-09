@@ -970,21 +970,28 @@
       'sit upstream of the isolation valve, and work whether the condenser is there or not. They ship ' +
       'in AUTO, which holds a bottled generator at the ADV setpoint instead of parking it on the code ' +
       'safeties — but that caps pressure, it does not cool the plant. After a loss of vacuum or a ' +
-      'blackout, lowering the setpoint or opening the valves is what starts a cooldown.', CI, '12.3'),
+      'blackout, opening the valves with MAN is what starts a cooldown.', CI, '12.3'),
     bdAdvAuto: e('AUTO (atmospheric dump)',
-      'ADV follows Steam Generator (SG) pressure toward the ADV setpoint.',
-      'Holds the generator at the ADV setpoint the way the turbine bypass holds it at the dump ' +
-      'setpoint — lower the setpoint and the valve opens to chase it, which is how you walk a ' +
-      'cooldown down without a condenser.', CI, '12.3'),
+      'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.17 MPa) setpoint.',
+      'Relief only: it caps a bottled generator below the code safeties, it does not cool the plant. ' +
+      'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
+      'set a position.', CI, '12.3'),
     bdAdvClose: e('CLOSE (atmospheric dump)',
       'Shuts the atmospheric dump valves. Takes them out of the shipped AUTO lineup.',
       'With the valves shut the plant behaves exactly as it did before they existed — the code ' +
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', CI, '12.3'),
-    bdAdvSp: e('ADV Set Point',
-      'Steam pressure the automatic atmospheric dump holds, in the pressure unit shown.',
-      'Same idiom as the Dump SP box and the same limits: it clamps to the code-safety band, and ' +
-      'lowering it walks the secondary — and the primary with it — down the saturation curve.', CI, '12.3'),
+    bdAdvSp: e('ADV Set Point / Position',
+      'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
+      'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
+      'takes a position (the caption reads POS 0-100 %). The automatic relief stays in parallel: if ' +
+      'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
+      'Opening it cools the plant through the steam generator; watch the cooldown rate.', CI, '12.3'),
+    bdAdvMan: e('MAN (atmospheric dump)',
+      'Manual position control: the box above becomes the valve position, 0-100 %.',
+      'Remote-manual ADV operation is how a cooldown is paced without a condenser (Ginna Tech Spec ' +
+      'Bases B 3.7.4). Pressing MAN starts from where the valve already is. AUTO or CLOSE returns ' +
+      'the manual demand to zero.', CI, '12.3'),
     bdAdvPct: e('ADV Position',
       'How far the atmospheric dump valves are open, in per cent.',
       'Reads the valve position, not the demand. At zero the valves are seated and nothing is venting ' +
@@ -1003,26 +1010,31 @@
       'opens. A lowered setpoint is a target: the dump walks the pressure it holds down to it at ' +
       'about 60 °F/hr (33.3 °C/hr) of cooling, never in one jump; the status reads RAMPING until it ' +
       'arrives.', CI, '12.3'),
-    imrppquqg16: e('OPEN (steam dump)',
-      'Manual full-open. This plant has no manual lever: the button stays dark.',
-      'The dump runs in AUTO or CLOSE. To cool the primary through the dump, lower the dump ' +
-      'setpoint with the dump in AUTO — watch Tavg and the cooldown rate.', CI, '12.3'),
+    imrppquqg16: e('MAN (steam dump)',
+      'Manual position: the DUMP SETPOINT box becomes the dump valve position, 0-100 %.',
+      'The steam-pressure controller\'s manual station: you set the opening, nothing paces it. A ' +
+      'small opening cools fast — 20 % at hot standby measured about 110 °F (61.1 °C) in 10 minutes, ' +
+      'far past the 100 °F/hr limit; at full power the same 20 % pulls reactor power up about ' +
+      '5 %. It needs condenser vacuum (C-9): without it the valves stay shut and the status reads ' +
+      'NO VACUUM. Pressing MAN starts from the present position; AUTO or CLOSE zeroes the demand.', CI, '12.3'),
     imrppqxggbj: e('CLOSE (steam dump)',
       'Shuts the dump manually.',
       'Stops secondary heat removal through the bypass path. On a plant with the turbine offline, ' +
       'closing the dump with no other sink is how Steam Generator (SG) pressure climbs to the safeties.', CI, '12.3'),
     ims31tq7mgc: e('Dump Setpoint',
-      'The Steam Generator (SG) pressure the AUTO dump holds.',
+      'The Steam Generator (SG) pressure the AUTO dump holds in steam-pressure mode; the valve position in MAN; dark in TAVG mode, which never reads it.',
       'The cooldown handle: lower it and the dump vents the generator, pulling primary temperature ' +
       'down through the tubes; raise it back toward the no-load point on a heatup. A lowered value ' +
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the SG safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG or MANUAL.',
+      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or MANUAL.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
-      'is following coolant temperature (turbine on line). MANUAL means CLOSE is pressed and the dump ' +
+      'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
+      'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
+      'condenser has no vacuum (C-9). MANUAL means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
       'The bypass valve itself — steam from the main line to the condenser.',

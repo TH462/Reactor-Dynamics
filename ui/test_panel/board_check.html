@@ -451,7 +451,12 @@
       ck('board: all 5 pumps art-only', ['imrobpq4a70','imrobnzlha1','imrobph7xrq','imrqp87ueqb','imrqvzbd9hd'].every(function (id) {
         return RD.PwrBoardDriver.suppressBuiltInControls(id);
       }));
-      clickBtn('imrppquqg16'); ck('func: steam dump OPEN -> not auto', cs().steam_dump_auto === false);
+      /* OPEN -> MAN (2026-12-09). The press now sends the PRESENT position as a manual demand (0 %
+       * here), where OPEN used to leave the retired engine's dump overridden FULL open for the rest
+       * of this page — which is what the post-scram "dump line RUNNING" pipe check further down was
+       * actually seeing. AUTO is pressed back so that check sees the trip-open controller it names. */
+      clickBtn('imrppquqg16'); ck('func: steam dump MAN -> not auto', cs().steam_dump_auto === false);
+      clickBtn('imrppqg6mcc');
       setNum('imrsg8b7b9o', 2100); ck('func: pressure setpoint 2100 psi -> ~14.48 MPa', Math.abs(cs().pressure_setpoint - 2100 / 145.038) < 0.05);
 
       /* A CLAMPED ENTRY FLASHES THE BOX (#755 item 11, 2026-09-15). `boundsFor` has refused

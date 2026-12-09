@@ -500,7 +500,7 @@
     input.style.fontSize = (it.fontSize || 10) + 'px';
     if (!editable) { input.readOnly = true; input.style.cursor = 'default'; }
     input.value = (it.value == null ? 0 : it.value).toFixed(digits);
-    var rec = { input: input, item: it, editing: false, digits: digits, labelEl: labEl };
+    var rec = { input: input, item: it, editing: false, digits: digits, labelEl: labEl, tileEl: el };
     numberEls[it.id] = rec;
     // The ▲▼ step is read PER PRESS, not captured here: the display-unit layer (#238) can
     // change it under a mounted board when the operator switches units, and a captured step
@@ -1856,7 +1856,14 @@
           var tb = d.boundsFor(rec.item);
           var tu = (d.numberUnit ? d.numberUnit(rec.item) : rec.item.unit) || '';
           var tt = tb ? (tb[0] + '–' + tb[1] + (tu ? ' ' + tu : '')) : '';
+          /* THE NOTE (2026-12-09, owner ruling "Grey the box in Tavg"): why a box is dark, or
+           * what a live one does — driver.numberNote. A dark box gets the note alone (its span is
+           * not an offer); a live one gets span + note. Written on the TILE too: a disabled
+           * input does not reliably raise its own tooltip, the tile around it does. */
+          var nn = d.numberNote ? d.numberNote(rec.item, s) : null;
+          if (nn) tt = ndis ? nn : (tt ? tt + ' — ' + nn : nn);
           if (tt && rec.input.title !== tt) rec.input.title = tt;
+          if (rec.tileEl && rec.tileEl.title !== (nn ? tt : '')) rec.tileEl.title = nn ? tt : '';
         }
         if (rec.editing) return;
         var v = d.numberFor ? d.numberFor(rec.item, s) : null;
