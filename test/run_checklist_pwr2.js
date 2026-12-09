@@ -875,7 +875,7 @@ if (!only && RUN_LIVE) {
     var t0 = s.metadata.sim_time;
     while (s.metadata.sim_time - t0 < 2.5 * 3600) s = svc.tick();
     var ch = (s.automation && s.automation.channels || []).filter(function (c) { return c.id === 'boron_conc'; })[0];
-    ck('the heatup\'s 938 ppm plant dilutes to the startup step\'s 719 ppm and stops there',
+    ck('a long dose lands whole: the heatup\'s 938 ppm plant dilutes to 719 ppm and stops there (the startup\'s own target until #870; kept for its length)',
        Math.abs(s.true_state.boron_ppm - 719) <= 3,
        b0.toFixed(0) + ' -> ' + s.true_state.boron_ppm.toFixed(1) + ' ppm after 2.5 plant-hours (books-by-command landed ~788)');
     ck('...and the channel still reports the 719 the operator set, not a re-anchored shortfall',

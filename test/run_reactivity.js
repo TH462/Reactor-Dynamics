@@ -336,7 +336,7 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
 
   var B = null, PLOTTED = 0, CREEP = null, nBursts = 0;
   proc.steps.forEach(function (s) {
-    if (s.cmd && s.cmd.action === 'set_auto_setpoint' && s.cmd.channel_id === 'boron_conc') B = s.cmd.value;
+    if (s.cmd && s.cmd.action === 'set_auto_setpoint' && s.cmd.channel_id === 'boron_conc' && B === null) B = s.cmd.value;   // step 2's; step 18 starts the climb's dilution
     if (!s.cmd || s.cmd.action !== 'rod_nudge' || s.cmd.steps <= 0) return;
     if ((s.accs || []).some(function (a) { return a.cmd === 'plot_1m_point'; })) { PLOTTED += s.cmd.steps; nBursts++; }
     else if (CREEP === null && PLOTTED > 0) CREEP = s.cmd.steps;      // the first pull after the last plot
@@ -408,8 +408,8 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
   var crit = null;
   for (var s = 0; s <= R2.max_steps && crit == null; s++) if (rhoAt(s) >= 0) crit = s;
 
-  ck('the live procedure still dilutes to the 719 ppm estimated critical concentration',
-     B === 719, B + ' ppm, read from the checklist\'s own boron command');
+  ck('the live procedure still sets the 920 ppm estimated critical concentration (#870; was 719)',
+     B === 920, B + ' ppm, read from the checklist\'s own boron command');
   /* ⚠ THESE THREE CHECKS WERE THE #749 TRACKED RED, AND #750 IS WHAT CLEARED THEM. They had
    * been green only because the block above evaluated the plant 10 °F hot; at the plant's own
    * no-load point the pre-#750 ladder was not what it was designed to be:
@@ -444,7 +444,8 @@ console.log('\n' + BOLD + 'the derivation behind pwr_startup\'s creep onto criti
   // reason the retired version recorded: at ±0.15 a 3.2 % rod-worth retune slid straight through.
   // 7.76, NOT 8.06 (#749): the rod worths did not move — the temperature this block reads did.
   // 8.06 was the same window measured 10 °F hot at the BEAVRS anchor; see the note above.
-  ck('differential bank worth through the critical band is 7.76 pcm/step', near(dw, 7.76, 0.05),
+  // 5.81, NOT 7.76 (#870): the worths did not move; the startup boron (719 -> 920 ppm) moved the critical position 207 -> 492.
+  ck('differential bank worth through the critical band is 5.81 pcm/step', near(dw, 5.81, 0.05),
      dw.toFixed(2) + ' pcm/step (' + (dw / (K2.DELAYED.beta * 1e5 / 100)).toFixed(2) + ' ¢)');
   // AND THE CONTENT MUST SAY THE SAME NUMBER. This is the check that would have caught #618's
   // headline defect: four documents quoted this worth at three different values (6.5 / 8 / 9

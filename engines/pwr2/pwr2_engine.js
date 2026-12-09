@@ -313,22 +313,23 @@
      * other figure here. `load_mwe` is the authority because the turbine enforces it; `pf`
      * follows the plant's own heat rate at that draw and is re-measured when it moves.
      *
-     * ⚠ XENON-FREE, AND THE BANK AT 222 *(OWNER RULING, 2026-09-24, option selection "Rebuild the
-     * preset"; option text, not verbatim: "Make the low-power starting condition match what the
-     * startup walkthrough actually hands over (no xenon)")*. The createKinetics default seeds
-     * iodine and xenon at the IC's OWN power equilibrium, i.e. a plant that has run at 10 % for
-     * days: 17.2 % of full-power xenon, 684 ppm. The startup hands over a core that went critical
-     * minutes ago. MEASURED, `run_walkthrough_routes --leg=chain` (seed 42), the plant at the
-     * start of `pwr_raise_power` after heatup + startup on one service: xenon 0.008 % of
-     * full-power equilibrium, iodine 0.9 % of its 10 % equilibrium, bank 222, 718.7 ppm, 10.0
-     * MWe, Tavg 547.6 degF and still rising (STARTUP RATE +0.05 DPM — the handover is a
-     * transient, not a settled state). So `xenon_free` seeds I = X = 0 and the bank at 222; the
-     * criticalBoron trim then lands at **718.5 ppm** at the programme Tavg (550.3 degF), 0.2 ppm
-     * from the handover, and the state opens settled (550.5 -> 550.0 degF over its first hour
-     * as xenon starts to build). With it, the raise leg's preset and chained routes end at the
-     * same place: 589.7 degF, bank 318 (preset 35.5 plant-min, chain 36.8). Decay heat is still
-     * seeded at the 10 % equilibrium (0.60 %); the handover carries 0.29 % — left, unmeasured
-     * in effect beyond that convergence. */
+     * ⚠ XENON-FREE *(OWNER RULING, 2026-09-24, option selection "Rebuild the preset"; option text,
+     * not verbatim: "Make the low-power starting condition match what the startup walkthrough
+     * actually hands over (no xenon)")*. The createKinetics default seeds iodine and xenon at the
+     * IC's OWN power equilibrium, i.e. a plant that has run at 10 % for days; the startup hands over
+     * a core that went critical minutes ago (MEASURED then: xenon 0.008 % of the full-power
+     * equilibrium, iodine 0.9 % of its 10 % equilibrium). So `xenon_free` seeds I = X = 0.
+     *
+     * ⚠ THE BANK AT 507 *(OWNER RULING, 2026-12-09, #870, selected "Re-derive low-power IC
+     * (Recommended)"; option text: "Move the low_power starting condition to what the new startup
+     * actually hands over (bank ~507, its boron re-trims itself)")*. Was 222, the 719 ppm startup's.
+     * MEASURED on the 920 ppm startup (run_walkthrough_routes, seed 42): handed over at bank 507 /
+     * 920 ppm / 539.9 degF from the menu, 508 / 920 / 542.3 on the chain, both still warming at
+     * 9.2 %. This state's criticalBoron trim lands at **916.9 ppm** at the programme Tavg (550.4
+     * degF) and opens settled: 9.55-9.60 % power over 90 min hands-off, Tavg 550.4 -> 549.0 as
+     * xenon starts. From it the raise leg ends at bank 602, from the chain at 603 (design 606).
+     * Decay heat is still seeded at the 10 % equilibrium (0.60 %); the handover carried 0.29 % when
+     * last measured (2026-09-24) -- left. */
     low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed

@@ -543,7 +543,7 @@
        * unlabelled pair were not in a mode at all. MEASURED, not assumed — the engine
        * reports plant_mode 1 for both at 100.0 % and 50.0 % power (Mode 1 is At Power,
        * i.e. above the low-power threshold, which is why two different powers share it). */
-      /* `low_power` — the state the startup walkthrough hands over (bank 227/627, ~10 %) and the
+      /* `low_power` — the state the startup walkthrough hands over (bank 507/627, ~10 %) and the
        * one the power ascension is authored from (OWNER, 2026-09-08, #660 item 22: "Add an at
        * power – power ascension starting condition."). */
       initStates: [['hot_full_power', 'Hot Full Power (Mode 1)'], ['50_percent', '50 % Power (Mode 1)'], ['low_power', 'At Power — power ascension (Mode 1)'], ['hot_zero_power', 'Hot Standby (Mode 3)'], ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
@@ -5831,6 +5831,7 @@
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
     boron_auto_on:          { bool: 'ON is lit on the BORON card' },
     boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
+    boron_target_above_ppm: { label: 'BORON target above BORON CHEM', u: 'ppm' },
     adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
     vessel_level_pct:       { label: 'Vessel level', u: '%' },
     drum_level_pct:         { label: 'Drum level', u: '%' },

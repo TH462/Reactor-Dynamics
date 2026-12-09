@@ -2090,8 +2090,9 @@
      * the climb); a box left at the reading, or set below it, reads <= 0. */
     boron_target_above_ppm: function (s) {
       var c = boronChan(s);
-      if (!c || c.setpoint == null || !isFinite(c.setpoint) || c.pv == null || !isFinite(c.pv)) return undefined;
-      return +c.setpoint - +c.pv;
+      var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
+      if (!c || c.setpoint == null || !isFinite(c.setpoint) || b == null || !isFinite(b)) return undefined;
+      return +c.setpoint - +b;
     }
   };
   function rodParam(snapshot, p) {
