@@ -372,21 +372,47 @@
     return clip((meta.default - meta.min) / (meta.max - meta.min), 0, 1);
   }
 
+  // A params_meta row's settings: clamp each to [min, max]; a missing or non-finite key keeps
+  // the previous value, else the row default. Inverted rows (min > max) clamp the same way.
+  function resolveParams(meta, given, prev) {
+    var out = {};
+    for (var i = 0; i < meta.length; i++) {
+      var m = meta[i], lo = Math.min(m.min, m.max), hi = Math.max(m.min, m.max);
+      var v = given && given[m.key] != null && given[m.key] !== '' ? +given[m.key] : NaN;
+      if (!isFinite(v)) v = prev && isFinite(prev[m.key]) ? prev[m.key] : m.default;
+      out[m.key] = clip(v, lo, hi);
+    }
+    return out;
+  }
+
   // ----------------------------------------------------------------- failures (§6)
   ControlLayer.prototype.injectFailure = function (command) {
     var id = command.failure_id, def = this.config.failures[id];
     if (!def) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown failure', received: command };
     var sev = def.severity_scales ? (command.severity != null ? command.severity : severityFromMeta(def.severity_meta)) : null;
+    /* SEVERAL SETTINGS, NOT ONE SLIDER (cold_water_injection, owner request 2026-12-09). A def
+     * with `params_meta` takes `command.params` {key: value}: each key is clamped to its row's
+     * [min, max], a missing key keeps the value already injected (a re-inject that moves ONE
+     * slider must not reset the other two), else the row's default. The layer-held and the
+     * engine-applied settings are the SAME object for the same reason as severity below. */
+    var existing = this._findFailure(id);
+    var params = def.params_meta ? resolveParams(def.params_meta, command.params,
+                                                 existing ? existing.params : null) : null;
     // Forward to the engine so its persistent effect takes hold (see seam note).
     // The layer-held and engine-applied severity must be the SAME number — a
     // defaulted severity used to forward 1.0 while the layer held default/max.
-    this.engine.applyCommand({ action: 'inject_failure', failure_id: id,
-                               severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) });
+    var fwd = { action: 'inject_failure', failure_id: id,
+                severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) };
+    if (params) fwd.params = Object.assign({}, params);
+    this.engine.applyCommand(fwd);
     // LISTED ONLY ONCE THE PLANT TOOK IT (#895): an engine that refuses THROWS, and listing first
     // left a casualty on the Failures tab that the plant never had.
-    var existing = this._findFailure(id);
-    if (existing) { existing.severity = sev; }                      // re-inject = severity update (in place)
-    else { this.activeFailures.push({ id: id, def: def, severity: sev }); }
+    if (existing) { existing.severity = sev; if (params) existing.params = params; }   // re-inject = update (in place)
+    else {
+      var rec = { id: id, def: def, severity: sev };
+      if (params) rec.params = params;
+      this.activeFailures.push(rec);
+    }
     return null;
   };
 
@@ -1234,6 +1260,7 @@
     var arm = (this.engine && this.engine.getFailureArming) ? this.engine.getFailureArming() : null;
     return this.activeFailures.map(function (f) {
       var o = { id: f.id, severity: f.severity };
+      if (f.params) o.params = Object.assign({}, f.params);
       if (arm && typeof arm[f.id] === 'boolean') o.armed = arm[f.id];
       return o;
     });
@@ -1356,6 +1383,7 @@
       if (def.scripted_only) continue;
       var entry = { id: id, display: def.display, category: def.category || 'safety_system' };
       if (def.severity_meta) entry.severity_meta = def.severity_meta;
+      if (def.params_meta) entry.params_meta = def.params_meta;
       /* player-facing copy for the Inject Failure tab (#818): one line on what it does, and
        * the armed/fired wording for a failure that waits for a trigger */
       if (def.blurb) entry.blurb = def.blurb;
@@ -2136,7 +2164,11 @@
     return {
       register: this.register,
       rps: { scrammed: this.rps.scrammed, last_trip_reason: this.rps.last_trip_reason },
-      activeFailures: this.activeFailures.map(function (f) { return { id: f.id, severity: f.severity }; }),
+      activeFailures: this.activeFailures.map(function (f) {
+        var o = { id: f.id, severity: f.severity };
+        if (f.params) o.params = Object.assign({}, f.params);   /* absent in older saves: no params row existed */
+        return o;
+      }),
       alarmStates: Object.assign({}, this.alarmStates),
       alarmAutoAcked: Object.assign({}, this.alarmAutoAcked),
       actuationFired: this.actuationFired.slice(),
@@ -2169,7 +2201,11 @@
     this.activeFailures = [];
     for (var i = 0; i < st.activeFailures.length; i++) {
       var f = st.activeFailures[i], def = this.config.failures[f.id];
-      if (def) this.activeFailures.push({ id: f.id, def: def, severity: f.severity });
+      if (def) {
+        var rf = { id: f.id, def: def, severity: f.severity };
+        if (f.params) rf.params = Object.assign({}, f.params);
+        this.activeFailures.push(rf);
+      }
     }
     this.alarmStates = Object.assign({}, st.alarmStates);
     // Absent in saves made before #240's follow-up: an old save's acknowledgments
