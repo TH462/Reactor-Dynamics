@@ -11977,12 +11977,18 @@
        * width the logo then drew over the menu's own text. So the rule is "a click that lands on a
        * full-window BACKDROP itself, at the logo's position, is a logo click"; where modal CONTENT
        * covers the logo (phones), the content still gets the click. Capture phase, so it runs
-       * before any backdrop's own close-on-click handler. */
+       * before any backdrop's own close-on-click handler. It applies to EVERY full-window backdrop
+       * the logo shows through — the Main Menu, the quick-tour scrim, the manual overlay — not the
+       * menu alone. The press must START on the backdrop too: a drag begun in the menu's content
+       * and released over the logo is targeted at the overlay by the browser, and is not a logo
+       * click (critic LOW, 2026-12-09). */
+      var logoDownOn = null;
+      document.addEventListener('pointerdown', function (e) { logoDownOn = e.target; }, true);
       document.addEventListener('click', function (e) {
         var logo = document.querySelector('.brand .logo');
         var t = e.target;
         if (!logo || !t || t === logo || logo.contains(t) || t === document.body ||
-            t === document.documentElement) return;
+            t === document.documentElement || logoDownOn !== t) return;
         var r = logo.getBoundingClientRect();
         if (!r.width || e.clientX < r.left || e.clientX > r.right ||
             e.clientY < r.top || e.clientY > r.bottom) return;

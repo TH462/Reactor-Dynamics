@@ -548,6 +548,22 @@ async function testLogoGoesHome(page) {
       console.error('FAIL: clicking the logo with the Main Menu open must go to the home page; landed on ' + page.url());
       process.exitCode = 1;
     } else console.log('PASS: the logo goes home on the first click, Main Menu open');
+    /* the other side (critic LOW): a backdrop click AWAY from the logo still only closes the menu */
+    await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2',
+      { waitUntil: 'networkidle', timeout: 90000 });
+    await page.waitForSelector('#missionOverlay:not([hidden])', { timeout: 30000 }).catch(function () {});
+    var before = page.url();
+    var away = await page.evaluate(function () {
+      var top = document.elementFromPoint(10, 450);
+      return { onBackdrop: !!top && top.id === 'missionOverlay' };
+    });
+    await page.mouse.click(10, 450); await page.waitForTimeout(800);
+    var closed = await page.evaluate(function () { var o = document.getElementById('missionOverlay'); return o ? o.hidden : 'left the page'; });
+    out += '  |  backdrop away from logo: ' + JSON.stringify(away) + ' closed ' + closed + ' url ' + page.url();
+    if (!away.onBackdrop || !closed || page.url() !== before) {
+      console.error('FAIL: a backdrop click away from the logo must close the Main Menu and stay on the page ' + out);
+      process.exitCode = 1;
+    } else console.log('PASS: a backdrop click away from the logo still just closes the Main Menu');
   }
   if (vp) await page.setViewportSize(vp);
   return out + String.fromCharCode(10);
