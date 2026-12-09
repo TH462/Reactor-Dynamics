@@ -185,16 +185,6 @@
       'instrument can. Startup is a handoff up that chain — source range to intermediate range to ' +
       'power range — and this card is where you watch it happen. Everything here reads an ' +
       'instrument, so a failed detector lies here first.', CI, '4.0'),
-    /* The REACTIVITY / PERIOD card, added at #516 item 4 — see EXTRA_ITEMS in
-     * pwr_board_wiring.js for the geometry and why it is a `box`. It needs an entry because
-     * verify_board_check asserts every board item inspects to something. */
-    bdReactivityCard: e('Reactivity & Period',
-      'The two numbers that say which way the core is going, and how fast.',
-      'REACTIVITY is the net imbalance driving the core, in pcm; PERIOD is how long the power ' +
-      'takes to change by a factor of e at the present rate — the shorter it is, the faster ' +
-      'power is moving. A steady core reads zero reactivity and an infinite period. These are ' +
-      'the teaching pair for rod, boron and temperature effects: move any of the three and ' +
-      'watch reactivity step, then watch period answer it.', CI, '4.0'),
     ims176nions: e('Source Range',
       'The lowest flux range — counts per second, the only instrument that reads a shutdown core.',
       'A proportional counter reading 1 to 1e6 cps. It is the instrument for approach to criticality ' +
@@ -248,14 +238,8 @@
       'Thot − Tcold across the core — the rise the coolant picks up on its way through.',
       'Runs 59.4 °F (33.0 °C) at full power on this plant, near zero when the reactor is shut down and the ' +
       'pumps are running. Both legs carry a 4-second instrument lag, so ΔT lags a load change.', CI, '4.1'),
-    // (The REACTIVITY readout was here until 2026-08-04; #350 item 5 removed it from the
-    // board as a second copy of what PERIOD already says, so its entry went with it.)
-    ims89mkaj2r: e('Reactor period',
-      'Reactor period in seconds — the time for reactor power to change by a factor of e.',
-      'A teaching readout from true state, not a field instrument. It is the operator-facing form ' +
-      'of core reactivity: a short period means reactivity is positive and power is running away ' +
-      'from you, a long one (tens of seconds or more) means you are in control, and ∞ means the ' +
-      'reactor is critical and steady. Near criticality this is the number to watch.', CI, '4.1'),
+    // (The REACTIVITY readout went 2026-08-04 and the PERIOD readout 2026-12-09, owner ruling "Remove
+    // PERIOD (Recommended)": startup rate is the PWR's one rate indication; their entries went with them.)
     imsgteavgid: e('Reactor Coolant Flow (RCP FLOW)',
       'Reactor Coolant System (RCS) loop flow, as a percentage of rated flow.',
       'Measured at an elbow tap in the loop, and it is the same channel the low-flow reactor trip ' +
@@ -1194,7 +1178,6 @@
     ims5gpdv96m: 'ims5gprvl7n',         // "HTR PWR" caption beside the pressurizer
     // Captions and their surrounds from the 2026-08-05 diagram — each inspects as the
     // reading it labels, so hovering the word explains the number (#371).
-    ims89mc0hl3: 'ims89mkaj2r',         // "PERIOD"
     imsgt6tl11c: 'imsgt6qmdgx',         // "PZR SPRAY"
     imsgt8z606k: 'imsgt98wjjc',         // "SG TEMP"
     imsgus30fl2: 'imsgt98wjjc',         // the SG TEMP readout's surround

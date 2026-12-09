@@ -1047,37 +1047,13 @@
     // left is AUTO / SHUT, the setpoint box, and position.
     // AUTO must be #5aad7c — selfTest asserts every button captioned AUTO carries the
     // standard green, so one colour keeps one meaning across the board.
-    /* THE PERIOD CARD (#516 item 4, then RESIZED at #591 item 3, owner playtest 2026-08-30:
-     * "The period card looks terrible. Move the text up and shrink the card. make sure the
-     * text doesnt sit ontop of eachother").
-     *
-     * IT WAS SIZED FOR READOUTS THAT NO LONGER EXIST. #516 item 4 authored it 660,412 120x72
-     * to cover FOUR things — REACTIVITY (675,415), the reactivity value, PERIOD (690,450) and
-     * the period value — and the first two are both in DOC_REMOVE, deleted by owner directive
-     * on 2026-08-04. So 36 of its 72 px covered nothing, which is the "looks terrible": a card
-     * with its whole content jammed into the bottom corner.
-     *
-     * AND THE TWO SURVIVORS GENUINELY OVERLAPPED, which is the owner's second sentence and is
-     * a MEASUREMENT, not an impression. In board coordinates, read off the rendered page: the
-     * PERIOD caption occupied 690..746 x 450..468 and the value 726..750 x 455..475 — 20 x 13 px
-     * of the value drawn ON TOP of the caption's last characters. The cause was #516 item 4's
-     * own right-alignment: the value is `rAnchor`, so moving its right edge to 750 to line it up
-     * with the reactivity value ABOVE it pushed its left edge back into a caption that runs to
-     * 746. Aligning with a tile that was already deleted.
-     *
-     * NOW A TWO-ROW STACK, which is what the neighbouring inner boxes do (SHUTDOWN ROD /
-     * POSITION / value, 660,345). Rows cannot overlap horizontally however long the number
-     * gets, so a four-digit period cannot re-create the defect. Caption 419..437, value
-     * 439..459, card 415..465. `board_check` asserts the OVERLAP and the containment rather
-     * than a position, so this cannot go stale the next time the pair is nudged — and both new
-     * checks were injection-verified by restoring the old geometry, which reds both.
-     *
-     * IT MUST BE A `box`: pwr_board.js lifts value/text/number/button to z-index 1 and leaves
-     * boxes at 0, so an appended box lands BEHIND the readouts. Any lifted kind here would
-     * cover them. */
-    { id: 'bdReactivityCard', kind: 'box', name: '',
-      left: 660, top: 415, width: 120, height: 50,
-      bg: '#0b1119', border: '#25333e', radius: 8, title: '', fontSize: 10, ports: [], stick: false },
+    /* THE PERIOD CARD IS REMOVED *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)"; the
+     * option read: "Delete the PERIOD card; STARTUP RATE (DPM) stays as the only rate indication,
+     * as on a Westinghouse board." A tester: "I also see reactor period on there, that's more of
+     * a BWR thing, PWRs use the flip side, Startup Rate, or SUR.")*. `bdReactivityCard` (the card
+     * box) and its caption and value (`ims89mc0hl3`, `ims89mkaj2r`) are in DOC_REMOVE. The engine
+     * still publishes `true_state.reactor_period_s` (contract unchanged); only the board stopped
+     * drawing it. The NIS card's own row layout is unchanged. */
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1533,13 +1509,6 @@
         return { text: fmtExp(ir), color: NIS_TRIP_COLOR };
       }
       return { text: fmtExp(ir), color: nisInUse(ir, band) ? SR_NORMAL_COLOR : NIS_IDLE_COLOR };
-    },
-    // Reactor period (s) — teaching readout under REACTIVITY. ∞ when steady.
-    ims89mkaj2r: function (s) {
-      var per = s.true_state && s.true_state.reactor_period_s;
-      if (per == null) return { text: '—', unit: 's' };
-      if (!isFinite(per) || Math.abs(per) > 9999) return { text: '∞', unit: 's' };
-      return { text: String(Math.round(per)), unit: 's' };
     },
     /* Rod steps. The unit comes from the group's OWN max_steps rather than the authored "/912":
      * the scale is the engine's declaration, so printing a bank's steps under a label from a
@@ -3876,7 +3845,7 @@
       'ims2hvv0wgo', 'imrpnzfsfcx', 'ims15i60dd8', 'ims2hnyt0jk' /* shutdown rod position */,
     ],
     nis: [
-      'ims175lciah' /* NIS card */, 'bdReactivityCard', 'ims89mc0hl3', 'ims89mkaj2r' /* period card */,
+      'ims175lciah' /* NIS card */,
       'imro6qsncb9', 'imro6rctcgm' /* startup rate, IR readouts */, 'bdDtMargin' /* core ΔT margin */,
     ],
     secondary: [
@@ -3947,7 +3916,7 @@
     // Indication readouts — highlight vocabulary for checklist-step hover (glowLabels
     // in ui/app.js). Not named by campaign beats, so run_campaign never demands them.
     '1/M Plot Tool': 'bdOneOverM', 'Source Range': 'imro6qutiht', 'Intermediate Range': 'imro6rctcgm',
-    'Reactor Period': 'ims89mkaj2r', 'Startup Rate': 'imro6qsncb9',
+    'Startup Rate': 'imro6qsncb9',
     // Tavg, plant pressure and SG level are no longer standalone readouts on the mimic —
     // V2 promoted all three into the vital-parameter tile strip, so these labels glow the
     // tile. (Highlighting an indication is checklist hover-glow only; campaign beats
@@ -4470,6 +4439,10 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* PERIOD *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)")*: card, caption, value.
+     * STARTUP RATE (DPM) is the one rate indication. See the note in EXTRA_ITEMS. */
+    ims89mc0hl3: 1,    // "PERIOD" caption
+    ims89mkaj2r: 1,    // period value
     // RHR AUTO button (#453). The RHR auto-entry actuation it armed is gone — see the RHR
     // block in CONTROLS above and the sourced note in pwr_control.js — so the button armed
     // nothing. ALIGN and ISOLATE move up into its slot (DOC_PATCHES below) rather than
@@ -4617,20 +4590,6 @@
       /* (The PRESSURIZER card's 235 -> 290 growth patch went with the AUX SPRAY tile it
        * carried — owner direction 2026-08-31; the card is back at its authored height. The
        * geometry measurements are in git at the #563 commit.) */
-      /* PERIOD readout and its caption (#516 item 4, re-laid out at #591 item 3). See the
-       * bdReactivityCard note in EXTRA_ITEMS for the measurement: #516 item 4 right-aligned
-       * this value at 750 to match the REACTIVITY value above it, and that alignment pushed
-       * the value's LEFT edge back into the caption — 27x12 px of measured overlap, aligning
-       * to a tile that DOC_REMOVE had already deleted.
-       *
-       * Two rows now, and the caption moves with the value or the fix is half: the caption is
-       * left-anchored at 690 and the value is `rAnchor` (left IS the right edge), so they grow
-       * TOWARD each other and a long period would have re-created the overlap on one row. The
-       * caption also comes left to 672 so the pair sits inside the card's 8 px margin the way
-       * the SHUTDOWN ROD box above does. Patched here rather than in pwr_board_data.js, which
-       * is GENERATED — a re-export would undo an edit there. */
-      ims89mc0hl3: { props: { top: 419, left: 672 } },
-      ims89mkaj2r: { props: { top: 439, left: 772 } },
       // RHR ALIGN / ISOLATE move up 30 px each into the slot the removed AUTO button
       // vacated (#453) — authored 665/695 under AUTO at 635. The card is 175 tall from
       // top 605; with AUTO gone, leaving them where they were would put a 30 px hole under
@@ -4876,7 +4835,7 @@
        * (680,317) — then a 30 px gutter to row 3 (rod positions) at 345..410. With both buttons
        * gone (#598) the gutters read 5 / 30 / 5 and the middle one was the hole.
        *
-       * THE CARD DOES NOT SHRINK: the PERIOD card (bdReactivityCard, EXTRA_ITEMS) sits flush
+       * THE CARD DOES NOT SHRINK: the PERIOD card (bdReactivityCard, removed 2026-12-09) sat flush
        * under its bottom edge at y 415, so taking 25 px off the card moves the hole, not fills
        * it. The three rows redistribute over the SAME 190 px band instead: 55 / 55 / 70 with
        * 5 px gutters (220..275, 280..335, 340..410). Rows 1 and 2 hold the same shape (one
