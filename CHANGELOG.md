@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Atomic Sandbox home-page row says it is very early work (site)
+
+- `index.html`: the Atomic Sandbox row adds "A very early work in progress: expect rough edges and changes." (owner, 2026-12-09, relayed by the lab session: "Leave the lab open with the link at the bottom of the main page but add a short disclaimer that this is a very early work in progress."). The row is still behind the preview-stage `lab` flag. Website-only: no version bump.
+
 ### Changed — Atomic Sandbox interim build ib-10 (site)
 
 - `lab/` replaced with the Project_Gadget interim build ib-10 (tag `ib-10` = 909ffd48, TH462/RD-Atomic-Sandbox; code identical to 02eac5d0, the commit the lab gated; built here with `npm ci && npm run build`), copied as built: 6 assets, 2.3 MB. Supersedes ib-9. No network calls in the bundle. Still behind the preview-stage `lab` flag; not in the offline download. Website-only: no version bump.
