@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the owner's name comes off the home page (site, 2026-12-09)
+
+- Owner: "Remove my name from the home page." `index.html`: the footer title block's Drawn field reads "Reactor Dynamics, 2026" (was "T. Holt, 2026"), and the JSON-LD `author` is the Organization "Reactor Dynamics" (was the Person "Timothy Holt"). `legal.html`'s copyright and attribution lines are unchanged (the licences name the holder). Website-only: no version bump.
+
 ## [Alpha 1.9.1] — 2026-12-09
 
 ### Fixed — critic round 2 on the rc2 board changes (2026-12-09)
