@@ -67,7 +67,7 @@
     rhr_valve: ['Residual Heat Removal (RHR)'], accum_valve: ['Accumulator valve'],
     accum_disch: ['Accumulator valve'], scrammed: ['SCRAM'], rod_limit: ['Control Bank'],
     rods_in: ['Control Bank'], turb_trip: ['Turbine Load'], demand_lo: ['Steam Dump'],
-    sr: ['Source Range'], ir: ['Intermediate Range'], period: ['Reactor Period'],
+    sr: ['Source Range'], ir: ['Intermediate Range'],
     sur: ['Startup Rate'], sr_on: ['SR detector'],
     spray_flow: ['Pressurizer Spray (PZR)'], htr_pwr: ['Pressurizer Heaters (PZR)'],
     // #447's shed indication, added at the develop x backshop merge: a new channel with a

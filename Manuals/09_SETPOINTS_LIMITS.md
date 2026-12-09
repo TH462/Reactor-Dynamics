@@ -480,7 +480,6 @@ Commercial practice keeps boron sufficient for at least **1 % Δk/k** (WTSM 19.2
 | Parameter | Training target |
 |-----------|-----------------|
 | SUR on approach | ≤ **1 DPM** — the SUR HI alarm sits exactly there, and it is the ONLY rate cue: nothing blocks withdrawal on rate (§2.0) |
-| Reactor period | ≥ **30 s** preferred on startup range |
 | Power ramp ceiling | ~**10 %/min** class where achievable |
 | Load imbalance (SG annunciator) | &gt; ~**4 MWe** mismatch (4 % of rated) → filling/draining cue. Annunciated as **LOAD IMBAL** (Panel B, caution) — see §4. Reducing reactor power without walking the turbine load setpoint down is the usual cause in MANUAL, and it overcools the primary; the annunciator is the only thing that tells you. |
 

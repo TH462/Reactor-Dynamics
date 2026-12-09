@@ -89,14 +89,14 @@
       '96.7 % withdrawn — at hot full power (#704: the sourced full-power position, and it is ' +
       'deliberately NOT the stop, so you have 21 steps of withdrawal left as well as the whole ' +
       'bank below you). A quick click steps one step (about 9 pcm near the startup band); holding ' +
-      'drives continuously at the selected speed until you let go. Withdrawal is interlocked out ' +
-      'when startup rate reaches 1.5 decades per minute (DPM) and stays blocked until it falls below 0.8 DPM — insertion ' +
+      'drives continuously at the selected speed until you let go. No startup-rate interlock ' +
+      'stops withdrawal; the rod stops are intermediate-range flux, overtemperature ΔT and overpower ΔT. Insertion ' +
       'is never blocked.', CI, '3.1'),
     imrpk6qzjq8: e('WITHDRAW (control bank)',
       'Drives the control bank out — adds reactivity. Tap for one step, hold to drive.',
       'Tap-or-hold: a click is a single step, a press-and-hold runs the bank at the selected rod ' +
       'speed until release. This is the control you raise power with below rated load, and the one ' +
-      'the startup-rate interlock blocks at 1.5 decades per minute (DPM). On approach to criticality use single taps at ' +
+      'to ease off as startup rate (decades per minute, DPM) rises: no startup-rate interlock blocks it. On approach to criticality use single taps at ' +
       'SLOW — held withdrawals are what push the rate past 1 DPM.', CI, '3.1'),
     imrpk79mwng: e('INSERT (control bank)',
       'Drives the control bank in — removes reactivity. Tap for one step, hold to drive.',
@@ -115,8 +115,8 @@
     imrpk8kjsjs: e('FAST (rod speed)',
       'Fastest rod drive speed — large deliberate moves. Watch startup rate.',
       'Reserved for intentional large moves. At low power a fast held withdrawal will run the ' +
-      'startup rate into the 1.5 decades per minute (DPM) withdrawal block, which stops the drive and leaves you waiting ' +
-      'for the rate to decay below 0.8 DPM.', CI, '3.2'),
+      'startup rate past 1 decade per minute (DPM); nothing stops the drive, so the rate keeps ' +
+      'climbing until you let go and insert.', CI, '3.2'),
     imrpk4pjcpd: e('Control Rod Position',
       'Control bank position in steps — 0 fully inserted, 627 fully withdrawn.',
       'Reads the rod group position from the control state, in drive steps rather than percent, ' +
@@ -185,16 +185,6 @@
       'instrument can. Startup is a handoff up that chain — source range to intermediate range to ' +
       'power range — and this card is where you watch it happen. Everything here reads an ' +
       'instrument, so a failed detector lies here first.', CI, '4.0'),
-    /* The REACTIVITY / PERIOD card, added at #516 item 4 — see EXTRA_ITEMS in
-     * pwr_board_wiring.js for the geometry and why it is a `box`. It needs an entry because
-     * verify_board_check asserts every board item inspects to something. */
-    bdReactivityCard: e('Reactivity & Period',
-      'The two numbers that say which way the core is going, and how fast.',
-      'REACTIVITY is the net imbalance driving the core, in pcm; PERIOD is how long the power ' +
-      'takes to change by a factor of e at the present rate — the shorter it is, the faster ' +
-      'power is moving. A steady core reads zero reactivity and an infinite period. These are ' +
-      'the teaching pair for rod, boron and temperature effects: move any of the three and ' +
-      'watch reactivity step, then watch period answer it.', CI, '4.0'),
     ims176nions: e('Source Range',
       'The lowest flux range — counts per second, the only instrument that reads a shutdown core.',
       'A proportional counter reading 1 to 1e6 cps. It is the instrument for approach to criticality ' +
@@ -231,14 +221,14 @@
     ims175yp3k8: e('Startup Rate',
       'How fast power is changing, in decades per minute — the rate instrument for a startup.',
       'Startup rate is the operator\'s real-time reactivity feedback. Target 1 DPM or less on ' +
-      'approach to criticality (reactor period 30 s or longer); the rod withdrawal interlock comes ' +
-      'in at 1.5 DPM and releases below 0.8 DPM.', CI, '4.0'),
+      'approach to criticality; the SUR HI alarm comes in at 1 DPM. No interlock stops the rods on ' +
+      'startup rate.', CI, '4.0'),
     imro6qsncb9: e('Startup Rate indication',
       'Startup rate in decades per minute — positive is rising power, negative falling.',
       'A 2-second lag sits between the core and this number, which is why a big held withdrawal is ' +
       'already too much by the time the meter shows it. Watch the trend, not the instant value. ' +
-      'Amber at 1.0 DPM is the SUR HI alarm; red at 1.5 DPM means the rod WITHDRAWAL BLOCK is on — ' +
-      'not a trip, a command block, and it releases below 0.8 DPM. Insertion is never blocked.', CI, '4.0'),
+      'Amber at 1.0 DPM is the SUR HI alarm. There is no startup-rate rod block on this plant, ' +
+      'so no band means the rods are stopped.', CI, '4.0'),
     ims175ay22g: e('ΔT Average',
       'Core temperature rise: hot leg minus cold leg. A direct read on thermal power.',
       'With flow constant, ΔT is proportional to core power — and unlike the flux instruments it ' +
@@ -248,14 +238,8 @@
       'Thot − Tcold across the core — the rise the coolant picks up on its way through.',
       'Runs 59.4 °F (33.0 °C) at full power on this plant, near zero when the reactor is shut down and the ' +
       'pumps are running. Both legs carry a 4-second instrument lag, so ΔT lags a load change.', CI, '4.1'),
-    // (The REACTIVITY readout was here until 2026-08-04; #350 item 5 removed it from the
-    // board as a second copy of what PERIOD already says, so its entry went with it.)
-    ims89mkaj2r: e('Reactor period',
-      'Reactor period in seconds — the time for reactor power to change by a factor of e.',
-      'A teaching readout from true state, not a field instrument. It is the operator-facing form ' +
-      'of core reactivity: a short period means reactivity is positive and power is running away ' +
-      'from you, a long one (tens of seconds or more) means you are in control, and ∞ means the ' +
-      'reactor is critical and steady. Near criticality this is the number to watch.', CI, '4.1'),
+    // (The REACTIVITY readout went 2026-08-04 and the PERIOD readout 2026-12-09, owner ruling "Remove
+    // PERIOD (Recommended)": startup rate is the PWR's one rate indication; their entries went with them.)
     imsgteavgid: e('Reactor Coolant Flow (RCP FLOW)',
       'Reactor Coolant System (RCS) loop flow, as a percentage of rated flow.',
       'Measured at an elbow tap in the loop, and it is the same channel the low-flow reactor trip ' +
@@ -1199,7 +1183,6 @@
     ims5gpdv96m: 'ims5gprvl7n',         // "HTR PWR" caption beside the pressurizer
     // Captions and their surrounds from the 2026-08-05 diagram — each inspects as the
     // reading it labels, so hovering the word explains the number (#371).
-    ims89mc0hl3: 'ims89mkaj2r',         // "PERIOD"
     imsgt6tl11c: 'imsgt6qmdgx',         // "PZR SPRAY"
     imsgt8z606k: 'imsgt98wjjc',         // "SG TEMP"
     imsgus30fl2: 'imsgt98wjjc',         // the SG TEMP readout's surround

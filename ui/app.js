@@ -621,7 +621,7 @@
         { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
-        // quantity beside the period, and this is the same number over time.
+        // quantity, and this is the same number over time.
         { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], fmt: function (v) { return v.toFixed(0) + ' pcm'; } },
         // Xenon has no instrument at all — true state in both modes, which `seriesTruth`
         // already delivers for any series with `tru` and no `get`. It used to declare a `get`
@@ -923,7 +923,7 @@
         { title: 'Reactivity', rows: [
           { k: 'Net reactivity', ser: 'rho',
             hint: 'the net excess reactivity of the core, in per cent mille (pcm) — hundred-thousandths of a reactivity unit.',
-            detail: 'Zero is critical: power is steady. Positive and power is climbing, negative and it is falling, and how FAST depends on how far from zero — which is what the PERIOD readout on the board turns into seconds. This is a computed diagnostic, not a plant instrument; a real plant infers reactivity from rate meters and rod worth curves.',      v: function (t) { return sgnFix(t.reactivity_pcm, 0) + ' pcm'; } },
+            detail: 'Zero is critical: power is steady. Positive and power is climbing, negative and it is falling, and how FAST depends on how far from zero — which is what the Startup Rate readout on the board turns into decades per minute. This is a computed diagnostic, not a plant instrument; a real plant infers reactivity from rate meters and rod worth curves.',      v: function (t) { return sgnFix(t.reactivity_pcm, 0) + ' pcm'; } },
           { k: 'Fuel temp (Doppler)', ser: 'fuel_temp',
             hint: 'average fuel pellet temperature, the input to the Doppler reactivity feedback.',
             detail: 'Fuel runs far hotter than the coolant around it because the heat has to cross the pellet, the gap and the cladding to get out. As it heats, resonance absorption in uranium-238 broadens and swallows more neutrons — the Doppler effect — which is prompt negative feedback and the first thing that arrests a power excursion, acting in milliseconds, long before the moderator or the operator can.', v: function (t) { return dispT(t.fuel_temp_c); } },
@@ -2995,8 +2995,7 @@
     return 'q-normal';
   }
 
-  // Reactivity ρ and reactor period live on the PWR Physics Diagram (under
-  // REACTIVITY), not in the Operate tab.
+  // (Reactivity and reactor period were removed from the board, 2026-08-04 / 2026-12-09.)
 
   // Friendly cause for the Reactor Trip alarm, keyed by rps_state.last_trip_reason
   // ("<instrument> <direction>", set in control_kernel on the first trip to fire).

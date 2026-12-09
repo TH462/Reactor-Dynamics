@@ -327,7 +327,7 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 | 4 | Capture 1/M baseline (plot point 1) **before** any rod motion | 1/M Plot | Baseline logged |
 | 5 | Withdraw Control Bank in **decreasing** bursts; settle; plot after each (points 2–5) | Control Bank + 1/M | Count rate rising; prediction walks down |
 | 6 | When IR ≥ 1e-10 A (P-6): **block SR HIGH FLUX** | Trip Blocks | SR blocked; SOURCE RANGE reads a dash (no reading); IR carries indication |
-| 7 | Creep to critical at **Slow** (single steps); watch SUR and period | Control Bank | Critical; SUR ≤ 1 DPM; period long |
+| 7 | Creep to critical at **Slow** (single steps); watch SUR | Control Bank | Critical; SUR ≤ 1 DPM |
 | 8 | Hold low power (Mode 2 band ≤ 5 %); let Doppler settle; trim | Rods | Stable Mode 2, Startup |
 | 9 | **Feed transfer at the point of adding heat (~1 %), before any climb.** The motor-driven aux feed pump holds SG level only to about **1 %** (measured: 0.9 % held at 33.7 %; a climb past ~3.8 % on aux feed alone lo-lo tripped the reactor near 4.9 %). Type **50 gpm** in SG FEED RATE (main feed pumps start in MAN), wait for SG level **≥ 60 %** (about 7 plant-minutes), press SG FEED **AUTO**, then **STOP** aux feed. **Not AUTO straight from 33 %:** measured, the 31-point error drives feed to 53 % of rated, Tavg falls 547.7 → 538.0 °F (286.5 → 281.1 °C) in a minute and power goes 0.9 → 3.9 % with the rods still. Sourced: WTSM 19 p.19-9, *"The power level is maintained at two percent while a main feedwater pump is started and aligned"* | SG FEED RATE / SG FEED / AUX FEED WATER | SG FEED AUTO; level ~65 %; AUX FEED WATER reads STANDBY |
 
