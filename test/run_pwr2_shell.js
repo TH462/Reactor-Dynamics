@@ -1836,17 +1836,25 @@ function runSuite(SH, rec, quiet, only) {
     eX.applyCommand({ action: 'set_steam_dump', mode: 'pressure' });
     run(eX, 1);
     var explicitPress = eX.getControlState().steam_dump_mode;
-    var refusedOpen = false, refusedPct = false;
+    /* `pct` WAS refused here until 2026-12-09; the owner ruling ("Can we make the steam dump
+     * Manual button work?") made it the manual position door. `open` (no full-open lever) and an
+     * unknown mode still refuse by name — the #570 dead-command class this check was built for. */
+    var refusedOpen = false, refusedBogus = false;
     try { eX.applyCommand({ action: 'set_steam_dump', mode: 'open' }); } catch (e) { refusedOpen = true; }
-    try { eX.applyCommand({ action: 'set_steam_dump', pct: 40 }); } catch (e) { refusedPct = true; }
+    try { eX.applyCommand({ action: 'set_steam_dump', mode: 'bogus' }); } catch (e) { refusedBogus = true; }
+    eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
+    run(eX, 1);
+    var pctMode = eX.getControlState();
     ck('the Hot Standby preset boots in PRESSURE mode, CLOSED still means OFF, the explicit ' +
-       'modes land, and `open`/`pct` stay refused by name',
+       'modes land, `pct` selects MANUAL at that position, and `open`/unknown modes stay refused by name',
        bootHZP === 'pressure' &&
        offMode.steam_dump_mode === 'off' && offMode.steam_dump_auto === false &&
        explicitTavg === 'tavg' && explicitPress === 'pressure' &&
-       refusedOpen && refusedPct,
+       pctMode.steam_dump_mode === 'manual' && pctMode.steam_dump_manual_pct === 40 && pctMode.steam_dump_auto === false &&
+       refusedOpen && refusedBogus,
        'HZP boots "' + bootHZP + '"; closed -> "' + offMode.steam_dump_mode + '"; explicit -> "' +
-       explicitTavg + '"/"' + explicitPress + '"; refusals ' + refusedOpen + '/' + refusedPct);
+       explicitTavg + '"/"' + explicitPress + '"; pct 40 -> "' + pctMode.steam_dump_mode + '" ' +
+       pctMode.steam_dump_manual_pct + ' %; refusals ' + refusedOpen + '/' + refusedBogus);
 
     /* THE PUBLISHED WORD IS THE COMMANDED DRIVER, NOT THE CONTROLLER'S ONE-STEP-OLD COPY.
      * Read WITHOUT stepping, which is the only frame where the two disagree — and it is a frame
