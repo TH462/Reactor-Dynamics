@@ -1160,10 +1160,12 @@ function runSuite(quietRec) {
    * move, and only the engine carries it */
   w.cmd({ action: 'set_hpi', active: true }); w.tick(1);
   var hpiOn = w.svc.engine.eng.ec.hhsiRunning === true;
+  var lpiOn = w.svc.engine.eng.ec.lhsiRunning === true;   /* #829: one switch, both trains */
   w.cmd({ action: 'set_hpi', active: false }); w.tick(1);
   q('HPI START starts the pump and STOP secures it (STOP used to START it)',
-    hpiOn && w.svc.engine.eng.ec.hhsiRunning === false,
-    'hhsiRunning ' + hpiOn + ' -> ' + w.svc.engine.eng.ec.hhsiRunning);
+    hpiOn && lpiOn && w.svc.engine.eng.ec.hhsiRunning === false && w.svc.engine.eng.ec.lhsiRunning === false,
+    'hhsiRunning ' + hpiOn + ' -> ' + w.svc.engine.eng.ec.hhsiRunning +
+    ', lhsiRunning ' + lpiOn + ' -> ' + w.svc.engine.eng.ec.lhsiRunning);
   w.cmd({ action: 'set_heater', power_pct: 40 }); w.tick(1);
   q('heater MANUAL 40 % lands (used to re-select AUTO)',
     w.snap().control_state.heater_auto === false,
@@ -1460,10 +1462,14 @@ function runSuite(quietRec) {
    * remaining, and the pump keeps running (precondition asserted — the pump IS on the
    * latch and the relay is still running, #510 lesson). The board lamp flags publish. */
   var pre3 = e3.ec.hhsiRunning === true && e3.pt.si === true && e3.pt.si_t < 60;
-  var rStop = w3.cmd({ action: 'set_hpi', active: false }); w3.tick(1);
+  var rStop = w3.cmd({ action: 'set_hpi', active: false });
+  /* #829: read the low-head train BEFORE the step — the SI latch re-starts both trains every
+   * step, so after tick() a refused STOP that had already written lhsi would look healed */
+  var lowKept = e3.ec.lhsiRunning === true;
+  w3.tick(1);
   q('ECCS STOP inside the reset time-delay window refuses with the time remaining',
     pre3 && rStop && rStop.type === 'error' &&
-    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true,
+    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
     'pre ' + pre3 + ' (si_t ' + e3.pt.si_t.toFixed(1) + ' s), msg ' +
     String(rStop && rStop.message).slice(0, 60));
   var csAct = w3.snap().control_state;
@@ -1573,6 +1579,7 @@ function runSuite(quietRec) {
   /* (RPS RESET's trip-only narrowing is pinned in the standing-LOCA leg above, where
    * e3.pt.si survives the accepted reset.) */
   var preHeld = e4.ec.hhsiRunning === true && e4.pt.reactor_trip === true && e4.pt.si_t >= 60;
+  var preLow = e4.ec.lhsiRunning === true;
   var rOne = w4.cmd({ action: 'set_hpi', active: false });
   var rearmSet = e4.pt.si_rearm_block === true;   /* read before the step — a clear live
                                                    * signal releases the block, correctly */
@@ -1582,6 +1589,13 @@ function runSuite(quietRec) {
     e4.pt.si === false && e4.ec.hhsiRunning === false,
     'held ' + preHeld + ' (si_t ' + e4.pt.si_t.toFixed(0) + ') -> si ' + e4.pt.si +
     ', running ' + e4.ec.hhsiRunning + ', re-arm blocked at reset ' + rearmSet);
+  /* THE BOARD'S ONE ECCS STOP SECURES BOTH TRAINS (2026-12-09, owner: "One button, both pumps").
+   * The board draws one ECCS pump and sends `set_hpi`; it has no low-head control. Before the
+   * fix the click stopped only the high-head pump, and the low-head pump injected 4.5-5.8 kg/s
+   * below its 214.7 psia shutoff head with the OFF lamp lit (owner playtest, 2026-12-09). */
+  q('relay met: the same ECCS STOP also secures the low-head train (no board control left it running)',
+    preLow && e4.ec.lhsiRunning === false,
+    'low-head running before ' + preLow + ' -> after ' + e4.ec.lhsiRunning);
 
   /* ---- 7. THE TRIP-BLOCK MESSAGE (#738 / #716) ---------------------------------------------
    * *(OWNER RULING, 2026-09-13: "flash the permissive button amber when there's a message and put

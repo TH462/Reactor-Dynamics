@@ -127,7 +127,17 @@
     if (e.dcDrivers && e.dcDrivers.mode !== undefined) return e.dcDrivers.mode;
     return e.dc ? e.dc.mode : 'tavg';
   }
-  function eccsStop(e, pump, c) {
+  /* THE ECCS PUMP SWITCH DRIVES BOTH TRAINS (2026-12-09, owner: "One button, both pumps").
+   * `set_hpi` is the shared vocabulary's MERGED HPI/LPI system — pwr_control.js lists it as
+   * "HPI/LPI emergency injection" with `set_lpi` as its alias, and the board draws ONE ECCS pump
+   * whose readout sums both trains. This plant has two trains (pwr2_eccs: HHSI + LHSI), and the
+   * door used to move only the high-head one. MEASURED before the fix (large LOCA + failure to
+   * scram, accumulator isolated, charging off, STOP at 100 s once the reset permissive was met):
+   * high-head secured, the low-head pump kept running, and below its 214.7 psia shutoff head it
+   * injected 4.5-5.8 kg/s (71-92 gpm) for the rest of the run with the board's OFF lamp lit and
+   * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
+   * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
+  function eccsStop(e, c) {
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
       var left = resetDelayS() - e.pt.si_t;
@@ -142,7 +152,8 @@
       }
       EN.command(e, 'reset_si', true);   /* permissive met: reset + secure, one click */
     }
-    EN.command(e, pump, on);
+    EN.command(e, 'hhsi', on);
+    EN.command(e, 'lhsi', on);
   }
   /* AUXILIARY FEEDWATER LEVEL HOLD — PWR2's SECOND automation channel (#562, 2026-08-27).
    *
@@ -715,8 +726,8 @@
      * and the operator "can ... start or stop equipment as needed". That window is what
      * makes a deliberate TMI-style termination REACHABLE (owner requirement, 2026-08-25)
      * while the first minute of a valid actuation stays protected. Starts always pass. */
-    set_hpi:           function (e, c) { eccsStop(e, 'hhsi', c); },
-    set_lpi:           function (e, c) { eccsStop(e, 'lhsi', c); },
+    set_hpi:           function (e, c) { eccsStop(e, c); },
+    set_lpi:           function (e, c) { eccsStop(e, c); },   /* the alias (pwr_control.js), same switch */
     /* THE PUMP SWITCHES ARE PER PUMP [sourced] — Ginna TS Bases B 3.3.2 (a), "one switch for
      * each pump", which pwr2_afw.js has cited since it was written and which the ENGINE has
      * always honoured with two doors (`afw`, `afw_tdafw`). THE SHELL WIRED ONLY THE FIRST

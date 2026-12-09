@@ -37,6 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.1-rc1] — 2026-12-09
+
+### Fixed — the board's ECCS STOP left the low-head pump injecting (#829)
+
+- **`set_hpi` / `set_lpi` drive BOTH PWR2 injection trains** (owner playtest 2026-12-09; ruling "One button, both pumps"). The shared vocabulary's `set_hpi` is the merged HPI/LPI system (pwr_control.js; Manuals 03 §11.0), but PWR2's shell moved only the high-head train and nothing on the board sent `set_lpi`. Measured, large LOCA + failure to scram, accumulator isolated, charging off, STOP at 100 s: before, the low-head pump ran on and injected 4.5–5.8 kg/s (71–92 gpm) at ~128 psia (0.88 MPa), below its 214.7 psia (1.48 MPa) shutoff head, with the OFF lamp lit; after, 0.00. The SI reset permissive (45–60 s relay + P-4, WTSM §12.3.2.3) is unchanged and refuses before either train moves. Side effect, correct: an RHR align after a secured actuation is no longer refused by a low-head pump the board could not stop.
+- `run_pwr2_board` 146 → 147: the reset-and-secure click secures the low-head train too; the START/STOP and refused-STOP checks now also assert the low-head train. Each proven by injection (146/147).
+- **Open, not in this fix:** failure-to-scram leaves P-4 made, so SI can be reset; a real ATWS with the trip breakers closed would not make P-4. Recorded on #829.
+
 ### Changed — Atomic Sandbox home-page row says it is very early work (site)
 
 - `index.html`: the Atomic Sandbox row adds "A very early work in progress: expect rough edges and changes." (owner, 2026-12-09, relayed by the lab session: "Leave the lab open with the link at the bottom of the main page but add a short disclaimer that this is a very early work in progress."). The `lab` flag (site/flags.js) goes preview → public, so the row now shows on reactordynamics.com (before this it was hidden on the public channel; /lab/ itself was always served). `verify_flags_ui` now asserts the row paints on public with the disclaimer. Website-only: no version bump.
