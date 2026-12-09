@@ -136,13 +136,13 @@ var ROUTES = {
     chain_steps: { '#2': { policy: 'default', bound_s: 10800 } },
     base_route: 'typical_pass3',   // the base itself, unperturbed: a second typical-kind route
     mistakes: [
-      { id: 'overshoot_530', kind: 'overshoot', at: '#10', set: { policy: 'approach', to: 530, speed: 'normal' } },
+      { id: 'overshoot_550', kind: 'overshoot', at: '#10', set: { policy: 'approach', to: 550, speed: 'normal' } },
       { id: 'undershoot_10', kind: 'undershoot', at: '#10', set: { short: 10 } },
       /* 2026-09-27-develop-a: the SR block skipped -- the player goes straight to step 10's pulls with step 9
        * up. The card's warning: "trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving"
        * (`sr_trip_max_min` is that number's gate). */
       { id: 'no_sr_block', kind: 'skip', at: '#9', set: { policy: 'approach', short: 3, hold_to: 0.5, min_rate: 0.3, max_rate: 1.0, dwell: 60, tap: 1, sr_trip_max_min: true } },
-      { id: 'overpull_10', kind: 'overshoot', at: '#10', set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
+      { id: 'overpull_10', kind: 'overshoot', at: '#10', must_complete: true, set: { hold_to: 1.5 } },     // released past 1.0: the card's "if higher, tap INSERT once" (MEASURED: too slow at ~1.3 DPM; step 10 and 11 are overtaken at 0.5 %)
       { id: 'overpull_notrim', kind: 'overshoot', at: '#10', set: { hold_to: 1.5, max_rate: 99 } },   // ...and the INSERT never tapped: nothing may tick step 10 on its band
       /* 2026-11-06-develop-a: 11b inserts to the card's 1/M number, so the undershoot stops 2 short of it (was 10 of 12
        * back) and the overshoot goes 3 past it (subcritical: the WITHDRAW trims finish it); the reads and taps finish both */
@@ -644,8 +644,8 @@ var MUTATIONS = [
    * and expected the typical route to strand on the ~741 psia plateau. MEASURED on the new plant: the plateau is gone
    * (pressure 1064 psia at the leg's end) and the mutated route completes in 114.0 plant-min. The row stays off the card
    * for the reason it left; the injection no longer has a defect to re-open. */
-  { id: 'no_overtaken_10', route: 'overshoot_530', expect: 'invariant',
-    why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman)',
+  { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
+    why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
      * (the aux pump carries ~1 %), and a named trip passes "invariant", so the strand went unseen.
      * (The unmutated route also ends in a named SG lo-lo trip, at step 13, 27-30 plant-min: 8 % on the
@@ -689,12 +689,13 @@ var MUTATIONS = [
   /* #768 (coordinator ruling 2026-11-18): 13a's note without its high-power sentence (the card before it): the overpulled
    * arrival (8.7 % and climbing) types 100 on the 1.5 % rule and settles at ~11 %, level held at 33 %: a SILENT strand
    * (MEASURED, 1/T Doppler plant, 60 plant-min; on the linear term it was an SG LO-LO trip, which the invariant accepts). */
-  { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'invariant',
-    why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %",
+  { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
+    why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
     mutate: function (P) { var e = P.steps[12].accs[0]; e.note = e.note.replace(/If REACTOR POWER reads above[^.]*\. /, ''); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 18 (was 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
-    mutate: function (P) { P.steps[17].accs[0].v = 10.05; } },
+    /* #870: 18c now starts the climb's dilution, which lifts power past 10.05 % by itself -- the mutant drops it, so the claim stays LOAD 10 MWe alone */
+    mutate: function (P) { P.steps[17].accs = P.steps[17].accs.filter(function (e) { return e.p !== 'boron_target_ppm'; }); P.steps[17].accs[0].v = 10.05; } },
   { id: 'step12_rate_row', route: 'typical_pass3', expect: 'hollow',
     why: "step 12's steady row replaced by a rate-only row (RECONSTRUCTED: SUR < 0.1 — the old row ticked on entry)",
     /* RE-AIMED 2026-09-26 (#807): 9b now hands step 12 a plant at STARTUP RATE 0.12-0.14 (the +0.15
@@ -2336,7 +2337,7 @@ function verdicts(r) {
     if (res.end.ril != null && !(eb > res.end.ril)) rb.push('ends at bank ' + eb + ', not above the insertion limit ' + res.end.ril + ' at ' + f(res.end.power_pct) + ' %');
     if (r.leg === 'pwr_startup') {
       cx = (r.steps || []).map(function (st) { return st.crit_x; }).filter(function (x) { return x != null; })[0];
-      if (cx == null) rb.push('no critical rod position seen');
+      if (cx == null) { if (r.typical) rb.push('no critical rod position seen'); }   // a Rewind over step 10 empties the tracker: the end checks still stand
       else if (cx < 396 + 71 || cx > 396 + 120) rb.push('critical at bank ' + f(cx) + ' (bank D ' + f(Math.max(0, cx - 396), 0) + '), outside D 71 to 120');
       if (r.typical && eb > 396 + 120) rb.push('ends at bank ' + eb + ' (bank D ' + (eb - 396) + '), above D 120 near 10 %');
     }
