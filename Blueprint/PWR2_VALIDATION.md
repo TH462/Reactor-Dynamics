@@ -11348,7 +11348,7 @@ A rate, not a proof: these rides are chaotic, and one ulp picks the branch (#588
 - **The primary falls below containment** as the accumulators run down, by up to 68 psi (0.47 MPa) for about ten
   seconds at 1x. Perfectly mixed nodes condense their steam at once. This was called separate and
   harmless; it was the route to the remaining freezes. §140.5 takes 68 psi to 54 (0.37 MPa) and no ride freezes; the dip itself stays.
-- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded below half inventory only.
+- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded by the ceiling, not the fill rate, below half inventory only.
 - A tighter pressure solve alone does not fix it: 12 of 51 rides held.
 
 ### 140.5 The delayed blackout, and a fill rate
@@ -11359,7 +11359,11 @@ the mass, and the one shared pressure runs to 0.3 psia (2 kPa). That is the free
 
 **Built** (`pwr2_core.js`, `fill_kgs` from `pwr2_loop.js`): below half inventory only, a node's density may not
 pass what it holds plus what two pipes of saturated water, 2 A √(2ρP), bring in one step. The cooling not yet
-taken is **owed** (`owed_kJ`) and paid later, so no energy is lost: 38 MJ owed at most on one traced ride, 0 at the end.
+taken is **owed** (`owed_kJ`) and paid later, so no energy is lost: 38 MJ owed at most on one traced ride, 0 at the end;
+an independent review saw 52 MJ on another.
+
+His ruling covers the cap. The fill rate was added afterwards, when a delayed blackout
+still froze the plant; reported to him 2026-12-10, not ruled.
 
 | rides, the same on each | parent | ceiling only | with the fill rate |
 |---|---|---|---|
@@ -11369,9 +11373,10 @@ taken is **owed** (`owed_kJ`) and paid later, so no energy is lost: 38 MJ owed a
 
 Worst solve miss, 48 rides: 1,986 kg with the ceiling only, 101 kg or less with both.
 
-- **Why it is allowed to delay condensation.** WCAP-16009-NP-A (ML050910161 §9-2), the vendor's best-estimate loss-of-coolant
+- **Precedent, not a source for this:** a vendor code also slows condensation, for a different reason (gas in the pipe).
+  Neither the delay nor its rate here is sourced. WCAP-16009-NP-A (ML050910161 §9-2), the vendor's best-estimate loss-of-coolant
   code, models *"the suppression of the condensation rates in the PIPE caused by nitrogen injection from the accumulator
-  or from ingestion of air from the containment"*. The delay is sourced; the rate here is continuity, not that model.
+  or from ingestion of air from the containment"*. The rate here is continuity.
 - **Not the cause.** Accumulator flow, about 220 kg/s, matches Ginna UFSAR §15.6 (about 36 s for a full dump). Steam drawn back
   through a 14–20 cm² break is at most 1.5 kg/s. Nitrogen arrives after the dip.
 - **A rate, not a proof** (#588): 0 of 207. The pressure solve itself (#929) is unchanged.

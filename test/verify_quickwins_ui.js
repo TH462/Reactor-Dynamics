@@ -481,7 +481,7 @@ function ck(name, ok, detail) {
     return (await lpState()).info;
   }
   var lpW = [await lpWarp(0.02), await lpWarp(0.5), await lpWarp(null)];
-  ck('QW9 #warpInfo says why WARP is slow when it is on a 0.02 s step, and only then (#928)', /WARP is slow here/.test(lpW[0]) && !/slow here/.test(lpW[1] + lpW[2]), JSON.stringify(lpW));
+  ck('QW9 #warpInfo says why WARP is slow when it is on a 0.02 s step, and only then (#928)', /WARP is slow here: the plant needs small steps\./.test(lpW[0]) && !/slow here/.test(lpW[1] + lpW[2]), JSON.stringify(lpW));
   /* critic L-1 (e4949322): the hand-back line, and the plain raise line on a step WITHOUT `pair` (the layman's S-2 form). The route
    * is the critic's probe: LOAD 75 in one command and 40 single INSERT taps finish step 2 in about 48 s of wall. */
   await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 75 }); });

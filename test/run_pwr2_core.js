@@ -341,6 +341,20 @@ function runSuite(C, rec, quiet) {
   ckT('...but never below cold water: the rest stays owed',
       fDeep.r.enthalpyClamped === 0 && Math.abs(fDeep.h - 42.5) < 2 && fDeep.owed > 8e5 && fDeep.owed < 1e6, fDeep.r.enthalpyClamped + ' clamped, h ' + fDeep.h.toFixed(1) + '; ' + fDeep.owed.toFixed(0) + ' kJ still owed of 1,000,000');
 
+  /* THE DEBT CLOSES THE ENERGY BALANCE. One sealed node of steam, 40 kJ taken out in one step, then left alone. At every step
+   * what it stores, less what it still owes, must be what it began with less the 40 kJ -- while owed and once paid. */
+  var eS = C.createSystem({ nodes: [{ id: 'n0', V: 0.3, h: 2760 }], P: 0.5 }), eNode = eS.nodes[0];
+  function eU() { return 0.3 * VT.rho_from_h(eNode.h, eS.P) * eNode.h - eS.P * 1000 * 0.3 - (eNode.owed_kJ || 0); }
+  var eU0 = eU(), eWorst = 0, eTop = 0, ePaid = 0;
+  for (var ke = 0; ke < 400; ke++) {
+    C.step(eS, 0.02, { fill_kgs: 1, heats: ke ? {} : { n0: -2000 } });
+    eTop = Math.max(eTop, eNode.owed_kJ || 0);
+    eWorst = Math.max(eWorst, Math.abs(eU0 - 40 - eU()));
+    if (!ePaid && eTop && !eNode.owed_kJ) ePaid = ke;
+  }
+  ckT('...so stored energy less the debt is exactly what went in, while it is owed and after it is paid', eTop > 5 && ePaid > 0 && eWorst < 1,
+      'worst ' + eWorst.toFixed(3) + ' kJ of 40; owed up to ' + eTop.toFixed(1) + ', paid by step ' + ePaid);
+
   /* ---- THE SAME MAXIMUM PRINCIPLE ON HEAT EXCHANGE (#588, second half, 2026-09-21) ----------
    *
    * ⚠⚠ WHAT THESE DELIBERATELY DO NOT ASSERT, for the same reason as the advective half above,
@@ -965,6 +979,7 @@ var MUTATIONS = [
   ['the fill rate ignores the rate it is given', '(m_n[i] + dt * drivers.fill_kgs) / nd.V', '(m_n[i] + dt * 500) / nd.V'],
   ['the fill rate is on when nobody asked', 'if (drivers.fill_kgs > 0 && a[i] < nd.h) {', 'if (a[i] < nd.h) {'],
   ['the held-back cooling is thrown away, not owed', 'nd.owed_kJ = (nd.owed_kJ || 0) + (hB - a[i]) * m_n[i];', ''],
+  ['half the held-back cooling goes unbooked', '+ (hB - a[i]) * m_n[i];', '+ 0.5 * (hB - a[i]) * m_n[i];'],
   ['the owed cooling is never paid', '        a[i] -= paid / m_n[i];', ''],
   ['the owed cooling is paid for ever', '        nd.owed_kJ -= paid;', ''],
   ['the owed cooling is paid past cold water', 'Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]))', 'nd.owed_kJ'],

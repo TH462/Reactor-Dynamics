@@ -770,9 +770,8 @@
        * So the enthalpy falls only as far as the density the delivered water allows. The cooling not yet
        * taken is OWED, not lost (`owed_kJ` on the node, kJ): cold water that has arrived and not mixed,
        * paid back down to 50 degF (10 degC), the coldest water this plant injects.
-       * The delay is real: WCOBRA/TRAC (ML050910161 section 9-2) suppresses condensation "caused by nitrogen
-       * injection from the accumulator or from ingestion of air from the containment". The RATE is continuity,
-       * not a condensation model. */
+       * Precedent, not a source for this: a vendor code (ML050910161 section 9-2) also slows condensation, for a
+       * different reason (gas in the pipe). Neither the delay nor its rate here is sourced. */
       var nd = sys.nodes[i];
       if (nd.owed_kJ > 0) {
         var floorH = W.h_l(10, sys.P), paid = Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]));
