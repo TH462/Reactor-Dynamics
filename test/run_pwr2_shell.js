@@ -2716,6 +2716,37 @@ function runSuite(SH, rec, quiet, only) {
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
 
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 90 s into a large break, past both
+   * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
+   * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
+   * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
+  var cfA = new SH.PWR2Engine({});
+  cfA.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+  run(cfA, 90);
+  var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
+  var cfDiff = null, cfOff = 0;
+  for (var cfi = 0; cfi < 250; cfi++) {
+    cfA.step(DT); cfB.step(DT);
+    if (!(cfB.eng._fanActive && cfB.eng._sprayActive)) cfOff++;
+    if (cfDiff === null && JSON.stringify(cfA.getTrueState()) !== JSON.stringify(cfB.getTrueState())) cfDiff = cfi;
+  }
+  ck('a save inside a large break keeps containment spray and fans running, bit-exact (#910)',
+     cfA.eng._fanActive && cfA.eng._sprayActive && cfOff === 0 && cfDiff === null,
+     'steps with either off: ' + cfOff + ' of 250; first differing step ' + cfDiff + '; live spray ' +
+     cfA.eng._sprayActive + ' (' + (cfA.eng._spray_t || 0).toFixed(1) + ' s), fans ' + cfA.eng._fanActive);
+  cfA.applyCommand({ action: 'set_hpi', active: false });
+  run(cfA, 1);
+  var cfC = new SH.PWR2Engine({}); cfC.loadState(cfA.saveState());
+  run(cfC, 60);
+  ck('...and with SI reset before the save, the fans still run after it (#910)',
+     cfA.eng.pt.si !== true && cfA.eng._fanActive === true && cfC.eng._fanActive === true,
+     'SI ' + cfA.eng.pt.si + ', fans before ' + cfA.eng._fanActive + ', after ' + cfC.eng._fanActive);
+  var cfOld = cfA.saveState(), cfThrew = '';
+  ['_spray_t', '_fan_t', 'ctmtFanDemand'].forEach(function (k) { delete cfOld.state.scalars[k]; });
+  var cfD = new SH.PWR2Engine({});
+  try { cfD.loadState(cfOld); run(cfD, 1); } catch (errCf) { cfThrew = errCf.message; }
+  ck('...and a save without the clocks still loads and steps', !cfThrew, cfThrew || 'ok');
+
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
    * containment temperature on the next step — the migration reconstructs the total at the
@@ -3333,6 +3364,10 @@ var MUTATIONS = [
   ['the LOFW seat is never SAVED (set correctly, but dropped from the scalars blob -- a save/load ' +
    'silently un-files a live casualty, same trap the #671 quality pass found by hand)',
    '        _lofwInjected: e._lofwInjected,', '', { grp: 'S' }],
+  ['the containment ESF clocks fall out of the save (#910)',
+   '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
+  ['the fan realign falls out of the save (#910)',
+   ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
    * LOFW one above: sever the SET and an injected afw_failure goes invisible; revert the
    * detector to `eng.aw.blocked` and the board's own block-valve VALVE_TOGGLE files a casualty

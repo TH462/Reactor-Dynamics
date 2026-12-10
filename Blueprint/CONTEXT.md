@@ -343,7 +343,7 @@ it up.
   1.0 s step trips the quiet plant, which the gate proves). WARP is refused or dropped to 60×
   inside the step loop on a trip, a new failure, a new unacknowledged alarm of **critical or
   warning** priority arriving on a quiet board — quiet meaning no warning or critical already
-  standing; a caution or a status tile neither drops the clock nor makes the board lit (#655,
+  standing (a reactor trip's own two tiles excepted, #911); a caution or a status tile neither drops the clock nor makes the board lit (#655,
   2026-09-08; the PLAY-tier dropout to 1× uses the same rule), a power or
   pressure rate above the transient thresholds, a Courant limit the ring would have to
   sub-step past half its ceiling to meet, or a model hold. Authored beat speeds never warp.

@@ -724,6 +724,10 @@ RD.MANUAL_PROCEDURES.pwr.push({
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
   ],
 });
+RD.MANUAL_PROCEDURES.pwr.push({
+  id: 'zz_debounce_probe', category: 'incident', title: 'acceptance debounce probe', from: 'hot_full_power', prereq: ['test'],
+  steps: [{ text: 'met', acc: { p: 'power_pct', op: '>', v: 1 } }, { text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
+});
 (function () {
   var svc = mkService();
   run(svc, 3);
@@ -852,6 +856,49 @@ RD.MANUAL_PROCEDURES.pwr.push({
     b2.handleCommand = real2;
   })();
   svc.handleCommand({ action: 'stop_checklist' });
+
+  /* ---- THE TWO CLOCKS ARE PLANT TIME AT EVERY SPEED (#912). One broadcast is 6 plant-s at 60x and
+   * 360 at 3600x on WARP; before, a 5 s delay fired at 6 and 360 s and a 3 s ask held at 6 and 360.
+   * 1x to 10x are asserted by value too: their broadcasts must not move. */
+  function clocksAt(speed) {
+    var q = mkService(), fired = null, guard = 0;
+    q.configurePacing({ warp: true });
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    run(q, 3);
+    q.handleCommand({ action: 'set_speed', value: speed });
+    q.handleCommand({ action: 'start_checklist', procedure_id: 'zz_clock_probe' });
+    var a0 = q.simTime, b3 = q.instructor.below, real3 = b3.handleCommand.bind(b3);
+    b3.handleCommand = function (cmd) { if (cmd && cmd.action === 'inject_failure' && fired === null) fired = q.simTime - a0; return real3(cmd); };
+    while (fired === null && guard++ < 200) q.tick();
+    b3.handleCommand = real3;
+    q.handleCommand({ action: 'checklist_check', index: 0 });
+    q.handleCommand({ action: 'checklist_check', index: 1 });
+    q.handleCommand({ action: 'set_speed', value: speed });
+    var a1 = q.simTime; guard = 0;
+    while (q.running && guard++ < 200) q.tick();
+    return { fired: fired, held: q.simTime - a1, stopped: !q.running };
+  }
+  [1, 5, 10, 60, 600, 3600].forEach(function (sp) {
+    var r = clocksAt(sp);
+    ck('12j. at ' + sp + 'x the 5 s delay fires at 5 s and the 3 s ask stops the clock at 3 s (#912)',
+       r.fired !== null && Math.abs(r.fired - 5) <= 0.51 && r.stopped && Math.abs(r.held - 3) <= 0.51,
+       'fired ' + (r.fired === null ? 'never' : r.fired.toFixed(2)) + ' s, held at ' + r.held.toFixed(2) + ' s, stopped ' + r.stopped);
+  });
+
+  /* ---- AND SO IS THE ACCEPTANCE DEBOUNCE (#912 review). Five broadcasts are 5 plant-s at 10x and
+   * 1800 at 3600x: a row met at 3600x lit Continue 28 plant-minutes late. The row is met from entry. */
+  [60, 600, 3600].forEach(function (sp) {
+    var q = mkService(), t0, guard = 0, lit = null;
+    q.configurePacing({ warp: true });
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    run(q, 3);
+    q.handleCommand({ action: 'start_checklist', procedure_id: 'zz_debounce_probe' });
+    q.handleCommand({ action: 'set_speed', value: sp });
+    t0 = q.simTime;
+    while (lit === null && guard++ < 50) { var sn = q.tick(), k = ckl(sn); if (!k || k.awaiting_ack || k.step_index > 0 || k.complete) lit = q.simTime - t0; }
+    ck('12k. at ' + sp + 'x a row met from entry lights Continue inside 6 plant-s (#912)', lit !== null && lit > 3 && lit <= 6,
+       'lit at ' + (lit === null ? 'never' : lit.toFixed(2)) + ' s, 10x takes 5');
+  });
 })();
 
 /* A STEP'S `pair: [a, b]` IS ON THE CHART IT DRAWS (lower power 2 review, 2026-10-15). The trend a step draws is the

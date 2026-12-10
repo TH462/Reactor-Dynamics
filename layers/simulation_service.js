@@ -65,6 +65,7 @@
   // pays +1.4 ms, **+0.4 %**. Evaluating every step would be +42 % and buys nothing —
   // instrument lag is coarser than 0.1 s.
   var PROTECTION_DT = 0.1;
+  var GRADE_S = 1;                 // plant-s between walkthrough gradings inside a longer broadcast (#912)
 
   // ------------------------------------------------- TWO PACING TIERS (#625, 2026-09-04)
   // PLAY (1x..60x) steps the plant at PHYSICS_DT and is bit-identical at every speed
@@ -106,6 +107,21 @@
    * mode reclassification the kernel applies, so the same alarm can be a drop in Mode 1 and
    * a non-event in Mode 5 without a list here to maintain. */
   var ALARM_DROP_PRIORITIES = { critical: true, warning: true };
+  /* A REACTOR TRIP'S OWN TWO TILES DO NOT MAKE THE BOARD LIT (#911). The trip has a drop of its
+   * own, the scram edge; its tiles then stand until the breakers are reset, so counting them
+   * spent the alarm drop for the rest of the session: the #655 defect (status tiles standing all
+   * heatup) in its post-trip form. MEASURED, hot_full_power, scram at 10 s, relief valve opened
+   * at 300 s with ONLY these two warnings-or-above standing: safety injection at +42 s and core
+   * inventory below 50 % at +4029 s, all at 3600x, zero drops. Any other standing warning or
+   * critical still lights the board, so a casualty's cascade still rides; a turbine trip ALONE
+   * (below P-9, the reactor still up) is one of those. */
+  var TRIP_OWN_TILES = { reactor_trip: true, turbine_trip: true };
+  /* SAFETY INJECTION DROPS THE CLOCK ON ANY BOARD (#911), like the scram: a discrete protection
+   * actuation, not a consequence the player is already working. MEASURED: scram, relief valve
+   * opened 50 s later while PRESSURIZER PRESSURE LOW (22-276 s) and COOLDOWN RATE HIGH (25-204 s)
+   * light the board, 3600x: no drop in 4140 plant-s, injection included. Read off the annunciator
+   * (Hard Rule 1); a step's `expect_alarms` and an authored speed silence it as any alarm. */
+  var ANY_BOARD_ALARMS = { hpi_active: true };
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
@@ -407,8 +423,16 @@
     // if it does not. Two clock reads per broadcast — see ui/perf.js on why this has to be
     // cheap enough not to appear in its own measurement.
     var _perfT0 = this._perfNow();
-    var dt = this._dt;                 // the TIER's step (#625): PHYSICS_DT on PLAY, WARP_DT on WARP
-    var steps = this._stepsPerBroadcast();
+    var dt = this._stepDt();           // the TIER's step (#625), finer on WARP while inventory is being lost
+    var steps = this._stepsPerBroadcast(dt);
+    /* A RUNNING WALKTHROUGH IS GRADED ONCE PER PLANT-SECOND (#912). The instructor is stepped once
+     * per broadcast, 6 plant-s at 60x and 360 at 3600x, so its five-in-a-row acceptance debounce
+     * and its step clocks (`inject_delay_s`, `act_pause_s`) ran on broadcasts, not plant time:
+     * Continue lit 28 plant-minutes late. GRADE_S is 10x's own broadcast, so 1x to 10x never enter
+     * this path. The broadcast ends where the grading needs the service, which is why the plant
+     * is the same plant: only the broadcast instant moves. */
+    var gradeEvery = steps * dt > GRADE_S + 1e-9 && this.instructor.gradeWalkthrough ? GRADE_S : 0;
+    var sinceGrade = 0, graded = false;
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
@@ -494,7 +518,13 @@
         if (this._tier === 'warp') {
           var why = this._warpWatch(covered);
           if (why) { this._dropWarp(why); break; }
+          if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
+      }
+      sinceGrade += dt;
+      if (gradeEvery && sinceGrade >= gradeEvery - 1e-9 && i < steps - 1) {
+        sinceGrade = 0;
+        if (this._gradeWalkthrough(this.simTime + stepped * dt)) { graded = true; break; }
       }
       if (budgetMs && (i % BUDGET_CHECK_EVERY) === BUDGET_CHECK_EVERY - 1 && i < steps - 1 &&
           this._perfNow() - _perfT0 > budgetMs) break;
@@ -542,7 +572,7 @@
       this._lastTickWallMs = wallNow;
     }
 
-    var snap = this._assembleWithInstructor();
+    var snap = this._assembleWithInstructor(graded);
     this._broadcast(snap);
     this._updateCadence(snap);
     this._maybeSandboxCheckpoint();
@@ -581,10 +611,25 @@
     this._pushCheckpoint();
   };
 
-  SimulationService.prototype._stepsPerBroadcast = function () {
+  // Grade a running walkthrough at sim time `t`, inside the step loop. True = end the broadcast.
+  SimulationService.prototype._gradeWalkthrough = function (t) {
+    var c = this.instructor.checklist;
+    if (!c || c.complete) return false;
+    var was = this.simTime;
+    this.simTime = t;                  // the snapshot is stamped with the instant it is taken
+    try { return this.instructor.gradeWalkthrough(this._plantSnapshot(), t); }
+    finally { this.simTime = was; }
+  };
+  SimulationService.prototype._stepsPerBroadcast = function (dt) {
     // Acceleration = more fixed-dt steps per broadcast (see deviation note). The dt is the
     // TIER's (#625): PHYSICS_DT on PLAY, WARP_DT on WARP.
-    return Math.max(1, Math.round(this.timeAcceleration * (this.broadcastMs / 1000) / this._dt));
+    return Math.max(1, Math.round(this.timeAcceleration * (this.broadcastMs / 1000) / (dt || this._dt)));
+  };
+  /* THE STEP THIS TICK TAKES. The tier's, except that on WARP the engine may ask for a finer one
+   * (#911): 0.5 s was ruled for quiet regimes and is past the cliff on a leaking plant. */
+  SimulationService.prototype._stepDt = function () {
+    if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;
+    return Math.min(this._dt, this.engine.warpStepLimit() || this._dt);
   };
 
   // ------------------------------------------------------------ pacing (#625)
@@ -703,17 +748,25 @@
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this._dt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
-    if (!prev) return null;              // first evaluation on the tier: establish the baseline
+    /* FIRST EVALUATION ON THE TIER: the baseline is the last BROADCAST, not this reading (#911).
+     * Taking it here swallowed whatever the first half-second brought: a relief valve opened and
+     * then 3600x pressed put `porv_open` (0.1 s) into the baseline, the board then read lit, and
+     * the drop came from the broadcast-end stop, six plant-minutes late. No rate on this one:
+     * the two readings are not `spanS` apart. */
+    if (!prev) {
+      if (!this._prevAlarms) return null;          // nothing broadcast yet on this plant
+      prev = { scrammed: this._prevScrammed, fails: this._prevFailureIds, alarms: this._prevAlarms };
+      spanS = 0;
+    }
     if (scrammed && !prev.scrammed) return 'reactor trip';
     if (this._anyNewFailureIn(fails, prev.fails)) return 'equipment failure';
     // An alarm drops WARP on the same terms it drops fast-forward (`_attentionStop`): a NEW,
     // unacknowledged arrival of critical or warning PRIORITY on a QUIET board (#655). Quiet
-    // means no warning or critical standing: a heatup's expected-cold status tiles do not
-    // make the board lit (before #655 they did, so no alarm ever dropped WARP on a heatup),
-    // while a board already carrying a casualty's warnings stays lit and the consequences
-    // that follow do not drop the tier one by one — the fidelity leg after a scram runs its
-    // decay-heat hour on WARP for exactly that reason (WT-1b).
-    var na = this._boardQuiet(prev.alarms) ? this._newAlarmOfPriority(alarms, prev.alarms) : null;
+    // means no warning or critical standing, a reactor trip's own two tiles excepted (#911): a
+    // heatup's expected-cold status tiles do not light it, and a board already carrying a
+    // casualty's warnings stays lit, so the consequences that follow do not drop the tier one
+    // by one. Safety injection drops it on either board (ANY_BOARD_ALARMS).
+    var na = this._droppingAlarm(alarms, prev.alarms);
     if (na) return 'new alarm: ' + alarmBoardName(na);
     /* SAY WHICH WINDOW THE RATE IS OVER (#670 operator pass 2, S-6). `spanS` is PLANT seconds,
      * not warped ones — but on WARP one evaluation is one WARP_DT step, so this is an
@@ -742,7 +795,7 @@
     var why = this.pacing.warp ? this._warpBlocked() : 'warp not enabled';
     return {
       tier: this._tier,
-      physics_dt: this._dt,
+      physics_dt: this.engine ? this._stepDt() : this._dt,
       achieved: this._achieved == null ? null : Math.round(this._achieved),
       warp_available: !why,
       warp_lock: why,
@@ -766,9 +819,11 @@
 
   // Assemble the snapshot, then let the Instructor evaluate it and fold its
   // message in (its commands, if any, take effect next cycle) — §3.
-  SimulationService.prototype._assembleWithInstructor = function () {
+  // `graded`: the step loop already graded the walkthrough at this very instant (#912); grading
+  // it again would count one reading twice in the acceptance debounce.
+  SimulationService.prototype._assembleWithInstructor = function (graded) {
     var snap = this.assembleSnapshot();
-    if (this.instructor.step) this.instructor.step(snap, this.simTime);
+    if (this.instructor.step && !graded) this.instructor.step(snap, this.simTime);
     // Service the Instructor's consume-flags (no upward callbacks — M5 polls).
     // A beat-driven world rewind rebuilds the plant, so reassemble afterwards.
     if (this._serviceInstructorRequests()) snap = this.assembleSnapshot();
@@ -941,6 +996,12 @@
 
   // ------------------------------------------------------------- snapshot (§4)
   SimulationService.prototype.assembleSnapshot = function () {
+    var snap = this._plantSnapshot();
+    snap.instructor = this._instructorBlock();
+    return snap;
+  };
+  // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
+  SimulationService.prototype._plantSnapshot = function () {
     return {
       type: 'state',
       schema_version: '1.0',
@@ -965,7 +1026,6 @@
       // instead of only the refusal you get by running into one. Not serialized: the kernel
       // owns `interlockActive` and re-latches it from instruments on restore.
       interlocks: this.layer.getInterlockState ? this.layer.getInterlockState() : [],
-      instructor: this._instructorBlock(),
     };
   };
 
@@ -1086,7 +1146,7 @@
     /* …and, since the 2026-09-14 ruling, one the ACTIVE WALKTHROUGH STEP DID NOT DECLARE. The
      * filter lives inside `_newAlarmOfPriority` so the WARP drop inherits it unchanged — see
      * `_stepExpectsAlarm` below for the ruling, the measurement and why it is a declaration. */
-    var newAlarm = this._boardQuiet(this._prevAlarms) ? this._newAlarmOfPriority(snap.alarms, this._prevAlarms) : null;
+    var newAlarm = this._droppingAlarm(snap.alarms, this._prevAlarms);
     if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); return 'alarm'; }
     /* The checklist step index is deliberately NOT consulted here — see the ruling at the top
      * of this function. The reasons above are the plant interrupting you; a step advancing is
@@ -1109,7 +1169,9 @@
   // twelve plant-hours, and counting them meant no new alarm could ever drop the clock there.
   SimulationService.prototype._boardQuiet = function (alarms) {
     if (!alarms) return true;
+    var tripped = alarms.some(function (a) { return a.id === 'reactor_trip' && a.state !== 'clear'; });
     for (var i = 0; i < alarms.length; i++) {
+      if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;      // #911: the scram edge already dropped for these
       if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;
     }
     return true;
@@ -1150,7 +1212,7 @@
   // The first alarm that was clear last broadcast and is now annunciating UNACKNOWLEDGED with a
   // priority in ALARM_DROP_PRIORITIES (#655) — or null. The priority read is the alarm's own
   // as the kernel reports it, after any mode reclassification.
-  SimulationService.prototype._newAlarmOfPriority = function (now, prev) {
+  SimulationService.prototype._newAlarmOfPriority = function (now, prev, anyBoardOnly) {
     if (!prev || !now) return null;
     var prevState = {};
     for (var i = 0; i < prev.length; i++) prevState[prev[i].id] = prev[i].state;
@@ -1159,10 +1221,15 @@
       var wasClear = !prevState[a.id] || prevState[a.id] === 'clear';
       if (!wasClear || a.state !== 'active_unacknowledged') continue;
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
+      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
       return a;
     }
     return null;
+  };
+  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one.
+  SimulationService.prototype._droppingAlarm = function (now, prev) {
+    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev));
   };
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,
@@ -1478,20 +1545,16 @@
 
   SimulationService.prototype.loadState = function (state) {
     if (!state || !state.metadata) return { type: 'error', code: 'COMMAND_ERROR', message: 'bad save state', received: state };
-    this.plantFresh = false;           // a restored plant is somebody's session (#811 follow-up)
     if (!engineCtor(state.metadata.plant_id)) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown plant_id in save', received: state.metadata.plant_id };
-    this.checkpoints = [];             // a user file-load invalidates the rewind ring
-    this._rewindCursor = null;
-    this._lastSandboxCpMs = null;
-    this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
-    return this._restore(state, false);
+    return this._restore(state, false, false, true);
   };
 
   // Shared restore core (file load + rewind). skipInstructor = the 'world'
   // rewind scope: the plant rolls back, the Instructor keeps its progress —
   // its time anchors are rebased so delay/time triggers don't chase a future
   // timestamp.
-  SimulationService.prototype._restore = function (state, skipInstructor, silent) {
+  // `newHistory` (a file load, never a rewind) starts the timeline over: see the install below.
+  SimulationService.prototype._restore = function (state, skipInstructor, silent, newHistory) {
     var m = state.metadata;
     var Ctor = engineCtor(m.plant_id);
     // Reconstruct the right engine + config for this plant, then restore each layer.
@@ -1528,6 +1591,15 @@
       }
       this.activeRegister = m.register || 'learning';
     }
+    /* The old history goes WITH the old plant, not before it (#914): cleared ahead of the loads
+     * above, a file they refused kept the plant and still cost the player every Rewind point. */
+    if (newHistory) {
+      this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
+      this.checkpoints = [];           // a user file-load invalidates the rewind ring
+      this._rewindCursor = null;
+      this._lastSandboxCpMs = null;
+      this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
+    }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
@@ -1539,7 +1611,9 @@
     this.simTime = m.sim_time;
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
-    this.timeAcceleration = m.time_acceleration;
+    // A save with no usable speed loads at real time (#914): undefined made the step count NaN
+    // and the clock stood still with `running` true. The same clamp `_setSpeed` applies.
+    this.timeAcceleration = (m.time_acceleration > 0 && isFinite(m.time_acceleration)) ? +m.time_acceleration : 1;
     this._authoredSpeed = false;
     this._prevTrueState = null;
     this._prevAlarms = null;

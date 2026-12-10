@@ -1704,6 +1704,21 @@
     }
   };
 
+  /* ONE GRADING OF THE RUNNING WALKTHROUGH BETWEEN BROADCASTS (#912) — `step()`'s checklist half,
+   * called by the service inside its step loop. True when the service has to act at this instant:
+   * the step changed or lit, an event fired, or a pause or checkpoint is asked for. */
+  InstructorLayer.prototype.gradeWalkthrough = function (snapshot, simTime) {
+    var c = this.checklist;
+    if (!c || c.complete) return false;
+    var idx = c.idx, lit = c.awaitingAck, n = c.fired.length;
+    this._lastSimTime = simTime;
+    this._lastSnapshot = snapshot;
+    this._oneOverMTick(snapshot);
+    this._stepChecklist(snapshot);
+    return c.idx !== idx || !!c.awaitingAck !== !!lit || c.fired.length !== n ||
+           !!this._pauseRequested || !!this._checkpointRequested;
+  };
+
   /* A STEP MAY FIRE FAILURES BEHIND THE SCENES (#670 Phase 1, incident walkthroughs).
    *
    * *(OWNER, 2026-09-08: "These walkthroughs will include another element the last walkthroughs

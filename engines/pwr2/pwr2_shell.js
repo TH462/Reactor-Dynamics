@@ -1577,6 +1577,18 @@
     if (!pr) return null;
     return { courant_limit_s: pr.courantLimit_s, sub_steps: pr.subSteps, held: pr.held === true };
   };
+  /* THE LONGEST WARP STEP THIS PLANT CAN TAKE RIGHT NOW, s, or null for no limit (#911). The 0.5 s
+   * WARP step was measured on quiet plants. MEASURED against 0.02 s, instrument noise off: an open
+   * relief valve reaches 50 % inventory at 3698.6 s (0.02), 3699 (0.25), 4035 (0.5), so 0.25 s; a
+   * large break is held beyond the model inside the hour at 0.5 and 0.25 s and not at 0.1 or 0.02,
+   * so 0.1 s. Tube rupture and seal leak show no step error and ride the 0.25. Integrator's
+   * business, not an indication (Hard Rule 1 does not apply). */
+  PWR2Engine.prototype.warpStepLimit = function () {
+    var e = this.eng;
+    if (e.brk && e.brk.node !== 'sg_primary' && e.brk.node !== 'rcp') return 0.1;
+    if (e.brk || e._pzRelief > 0 || (e.pt && e.pt.si)) return 0.25;
+    return null;
+  };
   PWR2Engine.prototype.getInstruments = function () { return this.instruments.reading; };
   /* The kernel's engine-owned-RPS mirror (#509 items 1/5) asks the engine WHY it is
    * scrammed so rps_state.last_trip_reason is the plant's own cause, not a placeholder. */
@@ -2546,6 +2558,12 @@
          * undefined and the break rides the sourced 1.0 psig default for ONE step, the
          * pre-fix constant exactly */
         _ctP: e._ctP,
+        /* CONTAINMENT ESF: the spray and fan response clocks and the one-shot fan realign (#910).
+         * Unsaved, a load or Rewind inside a large break re-ran both sourced response times:
+         * the fans off 43.9 s and spray started over; and with SI already reset the realign
+         * never came back at all. An old save carries none of them and restarts the clocks,
+         * its pre-fix behaviour. */
+        _spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand: e.ctmtFanDemand,
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,

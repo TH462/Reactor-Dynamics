@@ -5370,7 +5370,9 @@
           /* cycle layman pass S-3 (2026-10-15): 3b's note calls it expected either way, and the typical route raises it
            * in this step (MEASURED seed 42 standalone, 2064 psia / 559.7 degF; not raised on the chain) -- a consequence of the
            * dump taking the decay heat. */
-          expect_alarms: ['cooldown_rate_high'],
+          /* + pzr_pressure_low (#911): a reactor trip's own tiles no longer light the board, so the dip the trip
+           * itself causes dropped this 10x step at 34.6 s (MEASURED, routes harness, standalone, seed 42). */
+          expect_alarms: ['cooldown_rate_high', 'pzr_pressure_low'],
           predicts_alarms: ['cooldown_rate_high'], aim: 'With the turbine off line, the steam dump is where the decay heat leaves.',
           hold: 120, wait_hint: false,
           wait_speed: 10, speed_text: true,
@@ -6317,6 +6319,7 @@
          * sourced 240 °F alarm point. One label, one element (#684 §D): the valve's halo already
          * encloses the lamp. */
         { text: 'No action. The relief valve lamp (PORV) reads CLOSED; the orange temperature beside it is above 240 °F. Press Continue.',   // layman pass 4 S-5/S-6: PORV expanded on first use; the unlabelled tailpipe readout named by what the player sees
+          expect_alarms: ['hpi_active'],   /* #911: injection is the next beat and can land here, on a player still reading the lamp */
           why: 'The lamp shows the solenoid (the electric opener), not the valve. A hot pipe means steam is still passing.',
           note: 'The orange temperature is the pipe out of the valve. The PORV Open lane on the chart already reads OPEN: the chart shows what the valve is really doing.',   // layman TMI pass 5 S-4 (2026-10-15): the lane read OPEN from step 2 beside the CLOSED lamp, unexplained
           story: { clock: '04:00:40', line: 'The relief valve lifts, is told to shut, and sticks open.',
@@ -6338,6 +6341,7 @@
         /* 4 — 04:02:39. Old step 9. App. II.1 E31. MEASURED: hpi_active at t+63 s; the flow
          * instrument reads exactly 0 until pressure falls below the pump's ~1389 psi head. */
         { text: 'Watch START light on the ECCS (emergency core cooling) card: safety injection starts by itself.',
+          expect_alarms: ['hpi_active'],   /* #911: safety injection drops the clock on any board; here it is what the step waits for */
           why: 'Pressure fell through the injection setpoint: the plant is losing water through the PORV.',
           note: 'INJ FLOW reads 0 GPM until pressure falls below about 1380 psi: the pump cannot push against more.',
           story: { clock: '04:02:39', line: 'Pressure drops and emergency injection starts on its own.',
@@ -6441,7 +6445,7 @@
             knew: 'The auxiliary pumps were running. Nobody had checked whether the water was getting past the valves.',
             did: 'An operator found the two block valves shut and opened them.' },
           cmd: { action: 'set_afw_block', open: true }, hold: 3900,
-          wait_est_s: 600, wait_est_from: 'cmd',   // MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
+          wait_est_s: 400, wait_est_from: 'cmd',   // 600 -> 400 (#912): MEASURED from the click 5.8 plant-min at 10x, 7.7 at 600x, once the debounce ran on plant time at speed. Before: MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
           acc: { p: 'sg_level_pct', op: '>', v: 5 },
           hl: ['AFW — Block Valve'], hl_watch: ['AFW', 'SG Level'] },
         /* 9 — 05:13:37. Old steps 15, 16 and 17. App. II.1 E99 (loop B), E111 (loop A), E119. ONE
@@ -6736,6 +6740,7 @@
          * state already (pwr_instruments `porv_indicator`). MEASURED 2026-11-12, live runtime, seed 42:
          * it reads open at 5.2 s and closed from 21 s on with the valve stuck open; trip at 52 s (RE-MEASURED 2026-11-13 at 75 % stuck: 64 s). */
         { text: 'Watch the reactor trip, then compare the PORV lamp with the temperature readout beside it.',
+          expect_alarms: ['hpi_active'],   /* #911: injection is the next beat and can land here, on a player still reading the lamp */
           why: 'The lamp shows the signal sent to the valve, not the valve. The readout is the pipe leaving it: hot means steam is still passing.',
           ahead: 'Coolant keeps leaving through the stuck valve. Pressure falls until emergency injection starts by itself.',
           story: { clock: '04:00:45' },
@@ -6752,6 +6757,7 @@
           hl_watch: ['PORV Status', 'Relief Valve (PORV)', 'Plant Pressure', 'Reactor Power'] },
         /* 4 — 04:02:39, E31. */
         { text: 'Watch PRIMARY PRESSURE fall until the START light comes on, on the ECCS (emergency core cooling) card.',
+          expect_alarms: ['hpi_active'],   /* #911: safety injection drops the clock on any board; here it is what the step waits for */
           why: 'Injection pumps water in to replace what the stuck valve lets out.',
           note: 'INJ FLOW reads 0 GPM until pressure falls below about 1380 psi: the pump cannot push against more.',
           ahead: 'PRESSURIZER LEVEL starts to rise, while the plant is losing water.',
