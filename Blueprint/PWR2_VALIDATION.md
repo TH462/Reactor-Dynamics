@@ -11314,7 +11314,7 @@ the plant. Before: 4 of 24 rides held at 1x; Alpha 1.9.2, 2 of 3 with WARP and 0
 
 It is a clip. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on the derived
 flows. The owner was told, and ruled: *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3
-later.")* **The cap supersedes #518's choice below half inventory only.** 3, for later, is the cause: the pressure
+later.")* **The cap supersedes #518's choice below half inventory only.** 3, for later (#929), is the cause: the pressure
 solve losing its root when a node flips from steam to water.
 
 ### 140.3 Measured

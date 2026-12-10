@@ -37,12 +37,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — a large break with a blackout no longer freezes the plant (owner, 2026-12-10, #928)
+
+- **The plant no longer freezes about 6 minutes into a large break with station blackout.** Before, 4 rides of 24 froze; now 0 of 115. Below half inventory, internal loop flow is capped at what the pressure could drive. The cause, the pressure solve losing its root, is #929.
+- **Fast-forward slows below half inventory.** WARP takes 0.02 s steps there.
+
 ### Fixed — boron worth on a cold plant, and the xenon transient (2026-12-10)
 
 - **Boron is worth about 13 pcm/ppm on a cold plant, was 21, and no longer halves at 1,061 ppm** (#868). The anchor plant publishes 11.1 (Ginna UFSAR ch. 15). Full power, hot standby and the 920 ppm startup do not move; the Mode 4 preset boots at 891 ppm (was 906), and a cold plant with all rods in is 4,990 pcm shut down (was 5,810).
 - **Xenon runs on the real clock** (#866). After a trip from full power it peaks at 190 % of equilibrium 8.5 hours later (was 114 % at 4.8) and is back at equilibrium after about 26 hours, so restarting near the peak needs dilution as well as rods. The half-power preset boots at 724 ppm (was 762); full power does not move. An old save keeps its xenon percentage.
 
-### Fixed — audit round 2: the plant no longer freezes, and protection answers what it should (2026-12-09)
+### Fixed — the reactor vessel head, injection, and one number for an uncovered core (owner, 2026-12-09, #858, #859, #896)
+
+- **The vessel head trades water with the loop, and the pumps sweep it.** With the pumps off the head can still hold steam, as at TMI-2, and no gauge shows it. The cooldown walkthrough now shuts the spray at 45 °F (25 °C) of margin, before the head boils.
+- **Water injected into a stalled loop reaches the core.** It was carried backward to the steam generator, so whether a late restart saved the fuel depended on a few kilograms in the downcomer.
+- **Core uncovered is the fuel model's own number** on the chart, the vessel drawing and the walkthroughs. Froth moved by the pumps counts as a covered core.
+- **The TMI-2 walkthroughs are re-timed.** The meltdown leg takes about 130 plant-minutes, was 135, and its ending says what carried the heat off.
+
+## [Alpha 1.9.3] — 2026-12-10
+
+### Fixed — audit round 2: two freezes fixed, and protection answers what it should (2026-12-09)
 
 - **Two freezes fixed.** A small-break loss-of-coolant accident from Hot Shutdown held the model 18 s in, and opening an accumulator valve during a heatup held it about four hours later. Both now run on (#890, #888).
 - **An accepted aux feed STOP holds.** A noisy average-temperature reading restarted both pumps 4.6 s after the press. Low-low steam generator level, loss of main feed and loss of offsite power still start them (#906).
@@ -59,12 +73,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A save or Rewind inside a large break keeps containment spray and fans running** (#910); **a refused save file keeps the Rewind points** (#914). Old saves load.
 - **Fast-forward drops for a relief valve opened after a trip, and for safety injection.** WARP takes a finer step while the plant is leaking (#911).
 - **A walkthrough is graded on plant time above 10x.** Continue could light 27 plant-minutes late at 3600x (#912).
-
-### Fixed — the reactor vessel head, and one number for an uncovered core (owner, 2026-12-09, #858, #859, #896)
-
-- **The vessel head trades water with the loop, and the pumps sweep it.** A cooldown on the pumps no longer ends with steam trapped there. With the pumps off the head can still hold steam, as at TMI-2, and no gauge shows it.
-- **Core uncovered is the fuel model's own number** on the chart, the vessel drawing and the walkthroughs. Froth moved by the pumps counts as a covered core.
-- **The TMI-2 walkthroughs are re-timed.** The meltdown leg takes about 110 plant-minutes, was 135, and its ending says whether your recovery saved the fuel.
 
 ### Changed — core inventory reads against one full mass, and oxidation counts as damage (2026-12-09)
 

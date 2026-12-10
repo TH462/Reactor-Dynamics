@@ -114,7 +114,7 @@
    * refuses is `flowCutKg`, and stays in `ringClosure`.
    * A CLIP, AND DECLARED AS ONE. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on
    * the derived flows; *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* takes one
-   * below half inventory, and nowhere else. Later (3) is the cause: the pressure solve losing its root as a node
+   * below half inventory, and nowhere else. Later (3, #929) is the cause: the pressure solve losing its root as a node
    * flips from steam to water.
    * HALF, because a full plant does reach the ceiling: the head's steam collapsing in a cooldown draws
    * 47,000 kg/s for one step. ON below 0.50 of `sys.M_rated`, OFF above 0.55; no M_rated (a Layer 3 fixture), never.
