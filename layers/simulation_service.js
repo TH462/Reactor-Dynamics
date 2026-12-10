@@ -432,7 +432,7 @@
      * this path. The broadcast ends where the grading needs the service, which is why the plant
      * is the same plant: only the broadcast instant moves. */
     var gradeEvery = steps * dt > GRADE_S + 1e-9 && this.instructor.gradeWalkthrough ? GRADE_S : 0;
-    var sinceGrade = 0, graded = false;
+    var sinceGrade = 0, gradedStep = -1;
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
@@ -523,8 +523,8 @@
       }
       sinceGrade += dt;
       if (gradeEvery && sinceGrade >= gradeEvery - 1e-9 && i < steps - 1) {
-        sinceGrade = 0;
-        if (this._gradeWalkthrough(this.simTime + stepped * dt)) { graded = true; break; }
+        sinceGrade = 0; gradedStep = stepped;
+        if (this._gradeWalkthrough(this.simTime + stepped * dt)) break;
       }
       if (budgetMs && (i % BUDGET_CHECK_EVERY) === BUDGET_CHECK_EVERY - 1 && i < steps - 1 &&
           this._perfNow() - _perfT0 > budgetMs) break;
@@ -572,7 +572,7 @@
       this._lastTickWallMs = wallNow;
     }
 
-    var snap = this._assembleWithInstructor(graded);
+    var snap = this._assembleWithInstructor(gradedStep === stepped);
     this._broadcast(snap);
     this._updateCadence(snap);
     this._maybeSandboxCheckpoint();
@@ -819,11 +819,12 @@
 
   // Assemble the snapshot, then let the Instructor evaluate it and fold its
   // message in (its commands, if any, take effect next cycle) — §3.
-  // `graded`: the step loop already graded the walkthrough at this very instant (#912); grading
-  // it again would count one reading twice in the acceptance debounce.
+  // `graded`: the step loop already graded the walkthrough at this very instant (#912), whether
+  // the grading or the wall budget ended the loop there; grading it again would count one reading
+  // twice in the acceptance debounce.
   SimulationService.prototype._assembleWithInstructor = function (graded) {
     var snap = this.assembleSnapshot();
-    if (this.instructor.step && !graded) this.instructor.step(snap, this.simTime);
+    if (this.instructor.step) this.instructor.step(snap, this.simTime, graded);
     // Service the Instructor's consume-flags (no upward callbacks — M5 polls).
     // A beat-driven world rewind rebuilds the plant, so reassemble afterwards.
     if (this._serviceInstructorRequests()) snap = this.assembleSnapshot();

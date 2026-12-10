@@ -725,6 +725,10 @@ RD.MANUAL_PROCEDURES.pwr.push({
   ],
 });
 RD.MANUAL_PROCEDURES.pwr.push({
+  id: 'zz_hold_probe', category: 'incident', title: 'a step that never ticks', from: 'hot_full_power', prereq: ['test'],
+  steps: [{ text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
+});
+RD.MANUAL_PROCEDURES.pwr.push({
   id: 'zz_debounce_probe', category: 'incident', title: 'acceptance debounce probe', from: 'hot_full_power', prereq: ['test'],
   steps: [{ text: 'met', acc: { p: 'power_pct', op: '>', v: 1 } }, { text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
 });
@@ -899,6 +903,31 @@ RD.MANUAL_PROCEDURES.pwr.push({
     ck('12k. at ' + sp + 'x a row met from entry lights Continue inside 6 plant-s (#912)', lit !== null && lit > 3 && lit <= 6,
        'lit at ' + (lit === null ? 'never' : lit.toFixed(2)) + ' s, 10x takes 5');
   });
+
+  /* ---- NO INSTANT IS GRADED TWICE (#912 review). The browser's wall budget can end a broadcast on
+   * the very step the loop just graded; the broadcast then graded it again, so the five-count
+   * debounce counted one reading twice. The clock is faked: 1 ms a read, so every broadcast is cut
+   * on budget, and the budget is swept so some cuts land on a grading. */
+  (function () {
+    var all = 0, dup = 0, cut = 0;
+    for (var budget = 1; budget <= 12; budget++) {
+      var q = mkService(), ms = 0, at = [];
+      q._perfNow = function () { return ms++; };
+      q.configurePacing({ stepBudgetMs: budget });
+      q.handleCommand({ action: 'set_attention_stops', value: false });
+      run(q, 3);
+      q.handleCommand({ action: 'start_checklist', procedure_id: 'zz_hold_probe' });
+      q.handleCommand({ action: 'set_speed', value: 60 });
+      var real = q.instructor._stepChecklist;
+      q.instructor._stepChecklist = function (s) { at.push(s.metadata.sim_time); return real.call(this, s); };
+      q._budgetArmed = true;
+      for (var n = 0; n < 10; n++) { q.tick(); if (q._perfSteps < q._perfStepsRequested) cut++; }
+      all += at.length;
+      dup += at.filter(function (x, i) { return i && Math.abs(x - at[i - 1]) < 1e-6; }).length;
+    }
+    ck('12l. a broadcast the wall budget cuts on a grading is graded once, not twice (#912)',
+       dup === 0 && cut > 0 && all > 60, dup + ' of ' + all + ' gradings at an instant already graded; ' + cut + ' broadcasts cut short');
+  })();
 })();
 
 /* A STEP'S `pair: [a, b]` IS ON THE CHART IT DRAWS (lower power 2 review, 2026-10-15). The trend a step draws is the

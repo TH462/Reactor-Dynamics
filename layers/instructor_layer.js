@@ -700,13 +700,14 @@
   // ================================================================ step (M6 §11)
   // Called by M5 each broadcast with the freshly assembled snapshot. Returns
   // undefined (the placeholder contract). Beats/steps fire here, never in load().
-  InstructorLayer.prototype.step = function (snapshot, simTime) {
+  // `graded`: gradeWalkthrough() already ran the checklist half at this very instant (#912).
+  InstructorLayer.prototype.step = function (snapshot, simTime, graded) {
     this._lastSimTime = simTime;
     this._lastSnapshot = snapshot;    // #715 — outcome_guard re-grades off this, not a latch
-    this._oneOverMTick(snapshot);
+    if (!graded) this._oneOverMTick(snapshot);
     if (this.mode === 'scenario') this._stepScenario(snapshot, simTime);
     else if (this.mode === 'follow') this._stepFollow(snapshot, simTime);
-    if (this.checklist) this._stepChecklist(snapshot);
+    if (this.checklist && !graded) this._stepChecklist(snapshot);
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
     this._heldPass = false;                                   // ...that ran the flow (reading hold, #811)
