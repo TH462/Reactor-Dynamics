@@ -6495,7 +6495,9 @@
             did: 'An operator found the two block valves shut and opened them.' },
           cmd: { action: 'set_afw_block', open: true }, hold: 3900,
           wait_est_s: 450, wait_est_from: 'cmd',   // 400 -> 450 (2026-12-09, #858): MEASURED from the click 6.9 plant-min at 10x, 8.7 at 600x; the head's steam slows the fall of the header. 600 -> 400 (#912): MEASURED from the click 5.8 plant-min at 10x, 7.7 at 600x, once the debounce ran on plant time at speed. Before: MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
-          acc: { p: 'sg_level_pct', op: '>', v: 5 },
+          /* An `accs` row because a row LATCHES and a bare `acc` does not (2026-12-10): the clock can slow just as the level
+           * crosses 5 %, and the gauge's noise then lit Continue and put it out again (1 s and 4 s, routes gate). */
+          accs: [{ p: 'sg_level_pct', op: '>', v: 5, label: 'STEAM GENERATOR LEVEL back above 5 %' }],
           hl: ['AFW — Block Valve'], hl_watch: ['AFW', 'SG Level'] },
         /* 9 — 05:13:37. Old steps 15, 16 and 17. App. II.1 E99 (loop B), E111 (loop A), E119. ONE
          * HANDSWITCH on this board (header trap 4); RCP FLOW does not move at the press (trap 5).
@@ -6997,16 +6999,13 @@
       guard: { never_melted: true },
       outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell to about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full, and they cut injection back, as trained.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, 2 hours 18 minutes in. Injection was restarted an hour later, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nTwo things differ from 1979. This plant\'s turbine trip was kept from tripping the reactor. Its relief valve is stuck three-quarters open: at a smaller leak this model\'s cladding stops heating short of damage, which understates the real plant.',
       route_alt: [{ overtaken: [9], outcome: 'You broke the chain. Closing the PORV block valve stops the leak, and injection puts the water back: either one, taken in time, keeps the core covered. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
-        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak but puts no water back. Only injection does that. On this plant it saves the core when it starts before the cladding passes 800 °F; after that it can come too late.' },
+        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak but puts no water back. Only injection does that. On this plant it saves the core when it starts before the cladding passes 1,800 °F; after that it can come too late.' },
         { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the fuel was not damaged. Injection is what saved it: the water came back before the cladding reached its limit. The block valve alone stops the leak but puts no water back.' }],
       /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
        * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
-       *   932 and 1,022 saved; 1,112 damaged; 1,202 saved on seed 123, damaged on 42 and 7; 1,292 saved; 1,382 / 1,427 / 1,472 damaged;
-       *   1,517 / 1,562 saved; 1,652 and 1,922 damaged (seeds 42, 7, 123; the last two seed 42 only, the review's).
-       * NOT MONOTONIC, and it is a MODEL DEFECT (traced 2026-12-10): injected water cannot reach a dry downcomer, so which side
-       * a press lands on is set by what an accumulator burst left there. Engine-direct 900 is LOST while 932 and 1,022 are saved.
-       * The card quotes the highest press saved by every measurement, 800 (routes gate, seed 42, peak 1,210). Block valve alone: damaged at
-       * every press tried. */
+       *   RE-MEASURED 2026-12-10, after injected water could reach a dry downcomer (PWR2_VALIDATION section 137), seeds 42, 7, 123 each:
+       *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,800.
+       *   Before it the result alternated, lost and saved, from 900 up. */
     },
   ];
 

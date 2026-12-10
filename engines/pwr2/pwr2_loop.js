@@ -13,7 +13,7 @@
  *
  * A ring HAS a topology, so Layer 3 does not have to specify them. D2 §23.2 step 4:
  *
- *     mdot_out,i = mdot_in,i - (V_i*rho_i^{n+1} - m_i^n)/dt
+ *     mdot_out,i = mdot_in,i + SOURCE_i - (V_i*rho_i^{n+1} - m_i^n)/dt
  *
  * ONE driving flow enters the ring — the loop momentum state — and every junction flow after it
  * FOLLOWS from the mass difference, sequentially around the loop. Node mass balance is then
@@ -297,7 +297,7 @@
     var accepted = 0;
 
     var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
-    var r = null, flows = null, headFlowFirst = 0, carry = 0;
+    var r = null, flows = null, headFlowFirst = 0, carry = 0, dmdt = {}, bnd = {};
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
       spent += h;
@@ -339,16 +339,46 @@
       if (r.held !== true) accepted += h;   /* #585 — a refused substep integrated nothing */
 
       /* ---- DERIVE the next step's junction flows, sequentially round the ring.
-       * mdot_out,i = mdot_in,i - dm_i/dt. Walking the ring from the head propagates the driving
-       * flow through every node's own mass change, so each junction carries what actually
-       * crossed it rather than what was assumed to. */
-      var dmdt = {};
+       *     mdot_out,i = mdot_in,i + (what crosses the BOUNDARY into node i) - dm_i/dt
+       *
+       * THE BOUNDARY TERM WAS MISSING until 2026-12-10, and the header's equation is only true of
+       * a node nothing is injected into. Left out, every kilogram of injection, charging, letdown,
+       * break and surge flow went unaccounted for round the whole walk and landed, with the WRONG
+       * SIGN, on the last junction -- cold leg to downcomer, which is where injection goes in.
+       * MEASURED on the stalled meltdown ride: +3.40 kg/s injected, that junction wrong by -3.92.
+       * The injected water was carried BACKWARD, through the pump to the steam generator, and
+       * whether any reached the core was decided by a few kilograms an accumulator burst had left
+       * in the downcomer: a press at 1,112 degF lost the fuel and one at 1,292 saved it.
+       * Ginna Technical Specification Bases (ML20339A221): injection goes "into the cold legs,
+       * flows into the downcomer, fills the lower plenum, and refloods the core".
+       *
+       * THE WALK STARTS AT THE DOWNCOMER'S OUTLET, because that is the junction `mdot_loop` is
+       * imposed on (above). It used to start from the same number as the downcomer's INLET, which
+       * left the downcomer's own mass change out of its inflow; the node closes the ring now.
+       *
+       * The pressurizer is not a node (#583), so its share is what the nodes and the boundary do
+       * not account for, and it crosses at the hot leg, where the surge line is. A caller with no
+       * `extraMass` has no pressurizer: nothing is attributed and the gap stays visible below. */
+      dmdt = {}; bnd = {};
       r.junction.forEach(function (j) { dmdt[j.id] = j.dm_dt; });
+      if (r.held !== true) {
+        var unaccounted = 0;
+        (drivers.sources || []).forEach(function (q) {
+          if (dmdt[q.node] === undefined) return;          /* Layer 2 ignores it too */
+          bnd[q.node] = (bnd[q.node] || 0) + q.mdot;
+          unaccounted += q.mdot;
+        });
+        if (sys.extraMass) {
+          r.junction.forEach(function (j) { unaccounted -= j.dm_dt; });
+          bnd.hot_leg = (bnd.hot_leg || 0) - unaccounted;  /* the surge, + into the pressurizer */
+        }
+      }
       if (hasHead) sys.headFlow = dmdt.vessel_heads || 0;
       carry = sys.mdot_loop;
-      for (var k = 0; k < RING.length; k++) {
+      sys.junctionFlow[RING[0]] = carry;
+      for (var k = 1; k < RING.length; k++) {
         var id = RING[k];
-        carry = carry - (dmdt[id] || 0);
+        carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);
         if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;   /* #859 — the head's share */
         sys.junctionFlow[id] = carry;
       }
@@ -363,7 +393,7 @@
      * equal what left it, to within the mass the ring gained or lost at its boundary. The gap
      * is REPORTED, because it is the honest measure of how well the sequential derivation
      * closed — not hidden inside a conserved total. */
-    r.ringClosure = carry - sys.mdot_loop;
+    r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;
     /* REPORTED, every step, AGAINST THE OUTER dt. This is deliberately NOT "dt/nSub <= limit":
      * the caller asked for dt and is entitled to know that dt violates the limit, whatever this
      * layer did internally to stay stable. A courantOK that read true because the layer

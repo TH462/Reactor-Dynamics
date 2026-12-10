@@ -45,6 +45,13 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-10-develop-a — the junction walk balances the plant boundary
+
+- **Layer 3's junction walk now includes what crosses the plant boundary** (`pwr2_loop.js`). Without it
+  injected water ran backward from the cold leg and reached a dry core only by luck.
+- **A missing term, not a new model:** no constant, no gravity drain. Record and before/after:
+  `PWR2_VALIDATION.md` §137. Gate: `run_pwr2_refill.js`.
+
 ## 2026-12-09-develop-a — #858, #859, #896: the vessel head breathes, and one number for an uncovered core
 
 *(OWNER, 2026-12-09: "1. Yes." and "2. Yes", to the coordinator's numbered recommendations quoted in `PWR2_VALIDATION.md` §136 and §135.5.)*

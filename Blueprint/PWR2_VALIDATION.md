@@ -11183,3 +11183,59 @@ reads 0.00. That is #858's original symptom, outside the pump-driven scope the o
   (38.3 °C) gap, 57 °F (31.6 °C) was the secured plant's hot leg drying out and superheating;
   saturation differed by 12 °F (6.7 °C). Head water now flashes into the loop and delays that. The
   stored-energy gap, what the check is about, **grew** from 392 to 667 MJ. The check reads that.
+
+## 137. WATER INJECTED INTO A STALLED LOOP REACHES THE CORE — 2026-12-10
+
+### 137.1 What was wrong
+
+On the TMI-2 meltdown walkthrough, restarting injection at 1,112 °F (600 °C) lost the fuel and at
+1,292 °F (700 °C) saved it. The same alternation came out of the engine alone, with no instructor.
+
+Layer 3 derives each junction flow from the node before it. The walk **left out what crosses the
+plant boundary**, so injection, charging, letdown, break and surge flow all landed, with the wrong
+sign, on the last junction: cold leg to downcomer. Measured: 3.40 kg/s injected, that junction wrong
+by −3.92. The water was carried backward to the steam generator. Whether any reached the core turned
+on a few kilograms an accumulator burst had left in the downcomer. Drying only the downcomer at the
+press lost 5 of 5 saved cases; wetting it saved 4 of 4 lost ones.
+
+Ginna Technical Specification Bases (ML20339A221): injection goes *"into the cold legs, flows into
+the downcomer, fills the lower plenum, and refloods the core"*.
+
+### 137.2 The fix has no constant in it
+
+`pwr2_loop.js`: each node's boundary flow joins its balance; the pressurizer's share leaves at the hot
+leg; the walk starts at the downcomer's outlet, where `mdot_loop` is imposed. Every node then balances
+exactly (0.000 kg/s; was −3.92). A gravity-drain model was considered and is not needed.
+
+### 137.3 The edge, and that it does not move with the step
+
+| injection restarted at | 0.02 s | 0.01 s | 0.005 s |
+|---|---|---|---|
+| 1,400 to 1,900 °F (760 to 1,038 °C) | saved | saved | saved |
+| 2,000 °F (1,093 °C) | lost | saved, peak 2,099 °F | lost |
+| 2,100 °F (1,149 °C) | lost | lost | lost |
+
+On the walkthrough at 10x, seeds 42, 7 and 123: saved through 1,900, damaged at 2,000. With no press
+the fuel is still damaged. Accumulators isolated: saved to 1,800, lost at 1,900.
+
+### 137.4 Breaks, before and after (engine-direct, 40 minutes)
+
+| ride | peak cladding °F (°C) before → after | other |
+|---|---|---|
+| large break | 681 (361) → **700 (371)** | lowest inventory 1.1 → 1.0 % |
+| large break + station blackout | damaged both times | **665 → 897 s** to the latch |
+| half-size small break | 586 (308) → 592 (311) | |
+| half-size small break, no injection | 826 (441) → 863 (462) | |
+| one-fifth small break, tube rupture, blackout alone | within 1 °F | |
+
+**Emergency-cooling bypass is not modelled, and this does not add perfect refill.** Injection mixes
+into the cold leg, and a cold-leg break takes that mixture. Ginna UFSAR §15.6.4.2: accumulator water
+before the end of bypass *"is lost out the cold leg break"*.
+
+### 137.5 What moved
+
+- Meltdown walkthrough, whole leg: 109.9 → **about 130** plant-minutes; peak 3,072 → 3,293 °F.
+- The block valve alone, engine-direct, shut at 600 to 1,600 °F: no damage in two hours (peaks 1,869 to
+  2,012 °F). It did damage the fuel before.
+- **Red, left red:** `run_pwr2_endurance`, the small-break dwell. 32 → **63 s** against 60. All of it is
+  the accumulators dumping: isolated, it reads **0.0 s** before and after.

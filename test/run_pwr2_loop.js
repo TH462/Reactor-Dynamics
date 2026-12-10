@@ -251,6 +251,40 @@ function runSuite(L, rec, quiet) {
   ckT('...and ring closure is a LIVE diagnostic, not a hard-wired zero', sawClosure > 1e-6,
       'peak ' + sawClosure.toExponential(2) + ' kg/s during a 200 MW transient');
 
+  /* ---- 2b. THE BOUNDARY IS IN THE BALANCE (2026-12-10). Every node's mass balance must close on the junction flows the
+   * walk leaves behind: out = in + what crosses the boundary into it - dm/dt. The walk omitted the boundary term, so injection
+   * landed with the wrong sign on cold leg -> downcomer. Asserted per NODE, not on the total, because the ring's total gap
+   * was reported all along and nobody could see which junction it was sitting on. */
+  function worstNode(o) {
+    var y = L.createLoop({ h: H0, P: 15.41, mdot: 1630, extraMass: o.pz ? function (P) { return 4000 + 60 * (P - 15); } : undefined });
+    var src = [{ node: 'cold_leg', mdot: 12, h: 120 }, { node: 'crossover', mdot: -3, h: 1245 }], w = 0, who = '';
+    for (var q = 0; q < 50; q++) {
+      var rr = L.stepLoop(y, 0.02, { heats: { core: 90000, sg_primary: -60000 }, sources: src }), dm = {}, s1 = {};
+      rr.junction.forEach(function (j) { dm[j.id] = j.dm_dt; });
+      src.forEach(function (x) { s1[x.node] = x.mdot; });
+      L.RING.forEach(function (id, i) {
+        if (o.pz && id === 'hot_leg') return;                         /* the surge line: the one flow not listed above */
+        var inn = y.junctionFlow[L.RING[(i + 8) % 9]], e = inn + (s1[id] || 0) - dm[id] - y.junctionFlow[id];
+        if (id === 'upper_plenum') e -= dm.vessel_heads || 0;
+        if (Math.abs(e) > w) { w = Math.abs(e); who = id; }
+      });
+    }
+    return { w: w, who: who };
+  }
+  var wn = worstNode({}), wp = worstNode({ pz: true });
+  ck('every node balances with injection and letdown in the loop', wn.w, 0, 0.5, 'kg/s, worst at ' + wn.who);   /* no pressurizer here to take it: the solve's own 2 g residual over 0.02 s is 0.1 kg/s */
+  ck('...and with a pressurizer taking its share at the hot leg', wp.w, 0, 1e-6, 'kg/s, worst at ' + wp.who);
+  /* the consequence, on the state that exposed it: a stalled loop of steam, water going in at the cold leg */
+  var dryH = {}; Object.keys(H0).forEach(function (k) { dryH[k] = 2860; });
+  var stl = L.createLoop({ h: dryH, P: 5, mdot: 0.5 }), lo = 1e9;
+  for (var qs = 0; qs < 1500; qs++) {
+    L.stepLoop(stl, 0.02, { heats: { core: 4000 }, sources: [{ node: 'cold_leg', mdot: 3.4, h: 120 }] });
+    lo = Math.min(lo, stl.junctionFlow.cold_leg);
+  }
+  var dcV = RD.water.voidFraction(node(stl, 'downcomer').h, stl.P);
+  ckT('water injected into a stalled, steam-filled loop reaches the DOWNCOMER, not the generator', dcV < 0.999 && lo > -0.5,
+      'downcomer void ' + dcV.toFixed(4) + ', lowest cold-leg-to-downcomer flow ' + lo.toFixed(2) + ' kg/s, ' + stl.P.toFixed(2) + ' MPa');
+
   /* ---- 3. TRANSPORT GOES THE RIGHT WAY ROUND THE REAL LOOP --------------------------- */
   if (!quiet) console.log('\nDIRECTIONAL THROUGH THE REAL TOPOLOGY  [conservation cannot localise]');
   /* Core heat BALANCED by the steam generator, which is what a plant does. Driving 300 MW into
@@ -654,7 +688,7 @@ var MUTATIONS = [
     * it. Same mutation — Layer 3 inventing volumes instead of reading Layer 1. */
    'var node = { id: id, V: g.V,', 'var node = { id: id, V: 2.0,'],
   ['junction flows no longer derived (revert to specified)',
-   'carry = carry - (dmdt[id] || 0);', 'carry = carry - 0;'],
+   'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', 'carry = carry - 0;'],
   ['#859 re-armed: the head trades mass with the ring and no energy crosses',
    "mdot: (sys.headFlow || 0) - by });", "mdot: -by });"],
   ['...or the ring is never told what the head took',
@@ -668,7 +702,7 @@ var MUTATIONS = [
    'for (i = 0; i < 3; i++) flows[i].mdot -= by;', ''],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
-  ['ring closure silently zeroed', 'r.ringClosure = carry - sys.mdot_loop;', 'r.ringClosure = 0;'],
+  ['ring closure silently zeroed', 'r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;', 'r.ringClosure = 0;'],
   ['off-loop volumes dropped from the ledger',
    'if (opts.includeOffLoop !== false) ids = ids.concat(OFF_LOOP);', ''],
   ['transit time computed on the whole plant, not the ring',
@@ -723,10 +757,15 @@ var MUTATIONS = [
    'r.courantOK = dt <= r.courantLimit_s;',
    'r.courantOK = (dt / nSub) <= r.courantLimit_s;'],
   ['the junction flows are NOT re-derived between sub-steps (sub-stepping a frozen flow set)',
-   '      carry = sys.mdot_loop;\n      for (var k = 0; k < RING.length; k++) {',
-   '      carry = sys.mdot_loop;\n      for (var k = 0; k < RING.length && s === 0; k++) {'],
+   'for (var k = 1; k < RING.length; k++) {', 'for (var k = 1; k < RING.length && s === 0; k++) {'],
   ['courantOK always true (the instability goes back to being silent)',
    'r.courantOK = dt <= r.courantLimit_s;', 'r.courantOK = true;'],
+  ['the boundary term dropped from the junction walk (injection carried backward -- the 2026-12-10 defect)',
+    'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', 'carry = carry - (dmdt[id] || 0);'],
+  ['the walk starts at the downcomer INLET again (its own mass change lost from its inflow)',
+    'for (var k = 1; k < RING.length; k++)', 'for (var k = 0; k < RING.length; k++)'],
+  ['the pressurizer surge left out of the walk',
+    'bnd.hot_leg = (bnd.hot_leg || 0) - unaccounted;', ''],
   ['extraMass NOT forwarded to Layer 2 (the pressurizer seat is unreachable)',
    'extraMass: opts.extraMass });', '});']];
 

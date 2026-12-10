@@ -556,9 +556,11 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       { id: 'injection_restarted', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded */
+      /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
+       * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
+       * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
       { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }] } },
+          on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
       /* ...and injection restarted instead, at the same moment: the core is saved, and the recap must say THAT */
       { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the fuel was not damaged/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
@@ -625,9 +627,10 @@ var MUTATIONS = [
   { id: 'tmi_no_press_10', leg: 'pwr_tmi2_incident', route: 'block_valve_late', expect: 'min_dur',
     why: 'step 10 graded on the effect alone, with the pre-fix pressure row (above 750 psi; the click unasked)',
     mutate: function (P) { P.steps[9].accs = [{ p: 'pressure_mpa', op: '<', v: 99, label: 'mutant: any pressure' }]; } },
-  { id: 'tmi_melt_no_relief_12', leg: 'pwr_tmi2_meltdown', route: 'block_closed_in_heatup', expect: 'max_dur',
-    why: 'step 12 pressure row without its damage relief (valve shut in the heat-up: 28-30 plant-min at 700 psi, the fuel melting)',
-    mutate: function (P) { delete P.steps[11].accs[1].overtaken; } },
+  /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
+   * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
+   * plant-min with the valve shut at 932 degF (no fuel damage), 4.0 at 2,048. The relief stays authored (it costs nothing);
+   * what is gone is the proof that it is load-bearing. `tmi_melt_relief_at_entry_12` still holds its `arises`. */
   { id: 'tmi_melt_relief_at_entry_12', leg: 'pwr_tmi2_meltdown', route: 'typical', expect: 'own_row',
     why: 'step 12 relief without `arises`: the ordinary player arrives damaged and never owes the pressure row',
     mutate: function (P) { delete P.steps[11].accs[1].overtaken.arises; } },
