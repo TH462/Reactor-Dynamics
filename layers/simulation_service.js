@@ -418,6 +418,15 @@
     var _perfT0 = this._perfNow();
     var dt = this._dt;                 // the TIER's step (#625): PHYSICS_DT on PLAY, WARP_DT on WARP
     var steps = this._stepsPerBroadcast();
+    /* END A LONG BROADCAST AT THE WALKTHROUGH STEP'S OWN CLOCK (#912): an injection delay or an
+     * act-pause is declared in plant seconds, and the instructor that keeps it runs once per
+     * broadcast. Only broadcasts longer than 10x's one plant-second are cut, so 1x to 10x are
+     * exactly as they were; the plant is the same plant, only the broadcast instant moves. */
+    var longest = RD.InstructorLayer ? RD.InstructorLayer.LONGEST_GRADE_S : Infinity;
+    if (steps * dt > longest + 1e-9 && this.instructor.nextStepClock) {
+      var due = this.instructor.nextStepClock(this.simTime);
+      if (due !== null) steps = Math.max(1, Math.min(steps, Math.ceil((due - this.simTime) / dt - 1e-6)));
+    }
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
