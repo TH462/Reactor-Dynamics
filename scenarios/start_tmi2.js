@@ -21,22 +21,22 @@
       button: 'Start the accident',
       since: 'Since the accident began:',
       show: 'Show the Three Mile Island list',
-      intro: 'The plant is at 97 % power, with the auxiliary feedwater (AFW) valve shut by mistake. Set the speed to 60× for the long waits.',
+      intro: '97 % power, with the auxiliary feedwater (AFW) valve shut by mistake. Use 60× for the long waits.',
       parts: [
         { head: 'Recreate the accident', rows: [
           // MEASURED: a turbine trip alone gives the same spike; feed lost with the turbine held on
           // reaches the valve but never the trip. So the turbine is the cause the line names.
           ['0 s', 'The polisher trips.', 'That stops the feed pumps, and the turbine trips with them.'],
-          ['5 s', 'Pressure spikes and the relief valve (PORV) opens.', 'With the turbine stopped, less heat leaves the reactor. The valve sticks open, but its lamp reads CLOSED.'],
-          ['9 s', 'The reactor trips on high pressure.', 'The valve alone could not hold it.'],
+          ['5 s', 'Pressure spikes and the relief valve (PORV) opens.', 'With the turbine stopped, less heat leaves the reactor. The valve sticks open; its lamp reads CLOSED.'],
+          ['9 s', 'The reactor trips on high pressure.', 'The valve could not hold it.'],
           ['2½ min', 'ECCS starts by itself.', 'Leave it on for now.'],
-          ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN reads 0.'],
-          ['11 min', 'Press STOP on the ECCS card.', 'The pressurizer was filling, and the operators feared a full one would break the plant. (1979: 4½ min.)'],
-          ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.'],
-          ['1 h 20 min', 'The core uncovers.', 'Steam holds PRESSURIZER LEVEL at 100 %, so they thought they had too much water.'],
-          ['1 h 37 min', 'The fuel is damaged.', '']] },
+          ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN is 0.'],
+          ['11 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min.)'],
+          ['1 h 13 m', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.'],
+          ['1 h 20 m', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.'],
+          ['1 h 37 m', 'The fuel is damaged.', '']] },
         { head: 'Recover: start by 1 h 25 min to save the core', rows: [
-          ['1', 'Close the PORV block valve:', 'click the valve left of the PORV. (1979: 2 h 18 min.)'],
+          ['1', 'Close the PORV block valve:', 'click the valve left of the PORV. (1979: 2 h 18 m.)'],
           ['2', 'Open the AFW valve:', 'click the valve above the AFW card. (1979: 8 min.)'],
           ['3', 'Press START on the ECCS card.', 'Water covers the core within 20 minutes.']] }]
     }
