@@ -154,6 +154,25 @@ function probe(engDir) {
     return o;
   }
 
+  /* THE INVARIANT under those rides: below half inventory no node takes on more mass in a step than two pipes of saturated
+   * water bring, 2 A sqrt(2 rho P). Read off the state before and after every step and rebuilt here from Layer 1, not off the
+   * engine's own count. Read at the OLD pressure, with the step's V dP work taken back out: the fill happens there, and what
+   * the new pressure then does to a node's density is not filling. `o.fill` is the worst ride's multiple of that rate. */
+  function watchFill(o) {
+    var C = P2.core, was = C.step, V = 0;
+    P2.geometry.NODES.forEach(function (n) { if (n.id === 'cold_leg') V = n.V; });
+    var area = V / P2.geometry.LOOP.cold_leg.L, rho = P2.vtable.rho_from_h;
+    C.step = function (y, dt, g) {
+      if (!y.flowCeiling) return was(y, dt, g);
+      var P = y.P, m = y.nodes.map(function (n) { return n.V * rho(n.h, P); }), r = was(y, dt, g);
+      var can = dt * 2 * area * Math.sqrt(2 * rho(P2.water.h_f(P), P) * P * 1e6);
+      y.nodes.forEach(function (n, i) {
+        o.fill = Math.max(o.fill, (n.V * rho(n.h - 1000 * n.V * (y.P - P) / m[i], P) - m[i]) / can);
+      });
+      return r;
+    };
+    return function () { C.step = was; };
+  }
   /* #928 — THE DELAYED BLACKOUT. Three rides at 1x that froze without Layer 2's fill rate (severity, break at,
    * seconds to the blackout, seed). WHICH rides freeze is a branch (#543, #588); that NONE does is the claim. */
   function delayed(sev, at, gap, seed) {
@@ -161,7 +180,7 @@ function probe(engDir) {
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
     svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
     for (var k = 0; k < 20; k++) svc.tick();
-    var t0 = svc.simTime, broke = false, dark = false, inv = 1;
+    var t0 = svc.simTime, broke = false, dark = false, inv = 1, o = { fill: 0 }, unwatch = watchFill(o);
     while (svc.simTime - t0 < 480 && !svc.engine.eng.sys.beyond_model) {
       var t = svc.simTime - t0;
       if (!broke && t >= at) { broke = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: sev }); }
@@ -169,7 +188,8 @@ function probe(engDir) {
       svc.running = true; svc.tick();
       inv = Math.min(inv, svc.engine.eng.sys.M_total / svc.engine.eng.sys.M_rated);
     }
-    return { held: svc.engine.eng.sys.beyond_model ? svc.simTime - t0 : null, inv: inv };
+    unwatch();
+    return { held: svc.engine.eng.sys.beyond_model ? svc.simTime - t0 : null, inv: inv, fill: o.fill };
   }
   if (process.env.CTMT_DELAYED) {
     process.stdout.write('@@JSON@@' + JSON.stringify({ rides: [delayed(0.75, 41.3, 45, 306), delayed(0.8, 30, 45, 124),
@@ -471,6 +491,13 @@ function delayedOk(r) { return !!r.rides && r.rides.every(function (x) { return 
 var DEL = delayedRides(path.join(ROOT, 'engines', 'pwr2'));
 ck('delayed-blackout', 'a large break whose blackout comes 25-45 s later freezes on none of three rides (#928)', delayedOk(DEL),
    DEL.rides ? DEL.rides.map(function (x) { return x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' % inventory' : 'HELD at ' + x.held.toFixed(0) + ' s'; }).join('; ') : DEL.error);
+/* NOT held / not held: with the bound off WHICH ride freezes is the platform's last bit (all three here, none on GitHub's
+ * Linux, run on 0255b76f). With it the worst step sits ON the rate, 1.00; without it, 10 to 303 times over,
+ * frozen or not: these rides on this Mac, four one-ulp-off maths libraries and three pressure nudges (two libraries froze none
+ * of the three, as Linux did). Two-sided: below 0.9 the bound was never reached and the ride proves nothing. */
+function fillOk(r) { return !!r.rides && r.rides.every(function (x) { return x.fill > 0.9 && x.fill < 1.1; }); }
+function fillSays(r) { return r.rides ? r.rides.map(function (x) { return x.fill.toFixed(2); }).join(', ') + ' times the rate' : r.error; }
+ck('fill-rate-kept', '...and on all three no node fills faster than two pipes could bring the water (#928)', fillOk(DEL), fillSays(DEL));
 
 function turn(pb) { return pb && pb.loca && pb.loca.late != null ? psig(pb.loca.late) - psig(pb.loca.early) : NaN; }
 function turnsOver(both, none, fans) { return both < -3 && none > 3 && none - fans > 3; }
@@ -565,7 +592,7 @@ var MUTATIONS = [
    'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
    ['no-ride-held']],
   ['#928 re-armed: a node fills with no water to fill it', 'pwr2_loop.js', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?',
-   ['delayed-blackout']]
+   ['fill-rate-kept']]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -587,8 +614,9 @@ var caught = 0, blind = 0;
 MUTATIONS.forEach(function (m) {
   var d = mutate([[m[2], m[3]]], m[1]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
-  if (m[4][0] === 'delayed-blackout') {
-    if (!delayedOk(delayedRides(d.dir))) { console.log('  caught ' + m[0] + '  -- red: delayed-blackout'); caught++; }
+  if (m[4][0] === 'fill-rate-kept') {
+    var dr = delayedRides(d.dir);
+    if (!dr.rides || !fillOk(dr)) { console.log('  caught ' + m[0] + '  -- red: fill-rate-kept, ' + fillSays(dr)); caught++; }
     else { console.log('  BLIND  ' + m[0] + '  -- nothing went red'); blind++; }
     return;
   }
