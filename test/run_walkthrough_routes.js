@@ -282,7 +282,7 @@ var ROUTES = {
     },
     /* step 4's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who pulled rods ahead of the load) */
-    own_row: { step: 4, row: 3 },
+    own_row: { step: 4, row: 4, clear_at: 'set_load_target', inst: 'tavg_tref_dev' },
     settle_check: true,   // pass 6 S-7: a step that says "settle(s) on N degF" completes within 5.4 degF of N
     mistakes: [
       { id: 'double_boron', kind: 'double press', at: 'cmd:set_auto_setpoint', set: { repeat: 2 } },
@@ -296,6 +296,8 @@ var ROUTES = {
        * late already tripped on high level at step 6 (injection `raise_one_move_4`). */
       { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 300 },
         override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 } } },
+      /* #870 review M-4: 10 steps out before OUTPUT reads 15: no lag to see. The ΔREF row has to pass anyway, and not take minutes doing it */
+      { id: 'early_pull', kind: 'wrong order', at: 'cmd:set_load_target:1', must_complete: true, set: { early: 10 } },
       /* #870: LOAD 75 set the moment stage 3 opens, the boron wait ignored -- the bank runs out on the pulls instead */
       { id: 'load_ahead_3', kind: 'skip', at: 'cmd:set_load_target:3', set: { ahead: true, row_live: false } },
       { id: 'rewind_mid_stage3', kind: 'rewind mid-step', at: 'cmd:set_load_target:3', set: { rewind_after: 120 } },
@@ -851,9 +853,13 @@ var MUTATIONS = [
               P.steps[8].accs.forEach(function (e) { if (e.p === 'boron_ppm') e.v = 663.5; if (e.ask) e.ask = e.ask.replace('863 ppm', '663 ppm'); });
             } } } },
   /* #870 review H-1: stage 1 back to one 10 -> 30 MWe move: the sag takes PZR LEVEL through 17 %, letdown isolates, high-level trip */
+  /* #870 review M-4: no bring-to-program row -- the chain reads -13.9 degF before LOAD is touched, so the lag proves nothing */
+  { id: 'raise_no_program_first_4', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'own_row',
+    why: 'raise-power 4 without its 550 degF row: the delta-REF row is already true on the chain when LOAD is pressed',
+    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
-    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q !== 0 && q !== 1 && q !== 2 && q !== 3; }); } },
+    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'raise-power 6 without its boron wait (the pulls outrun the dilution: the bank reaches its 627 top stop)',
     mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; }); } },
@@ -1087,6 +1093,12 @@ function runJob(legId, routeId, mutId, ctx) {
     return false;
   }
   function press(c) {
+    /* `own_row.clear_at` (#870 review M-4): the relation row must still read FALSE when the action that causes it is pressed */
+    var OWR = table.own_row;
+    if (OWR && OWR.clear_at && cur === OWR.step - 1 && cmdAction(c) === OWR.clear_at && out[cur] && out[cur].own_pre === undefined) {
+      var oe = proc.steps[cur].accs[OWR.row - 1], ov = (s.instruments || {})[OWR.inst];
+      out[cur].own_pre = { v: ov, met: oe.op === '<=' ? ov <= oe.v : ov >= oe.v };
+    }
     if (cmdAction(c) === 'plot_1m_point') return plot();
     send(typeof c === 'string' ? { action: c } : c); return true;
   }
@@ -1810,7 +1822,7 @@ function runJob(legId, routeId, mutId, ctx) {
        * 2067/1972/1915/1915 psia on the chain at the card's pace against 2001/1938/1936/1941 without it
        * (steps 3-6). A LOAD command (steps 4-6, raise power) is still the player's and is still sent. */
       /* #870 review: a stage taken in two LOAD moves -- the player presses the ROWS in order, not the step's own (final) LOAD */
-      var r0 = (st2.accs || [])[0], staged = !!(r0 && r0.cmd && st2.cmd && cmdAction(r0.cmd) === cmdAction(st2.cmd) && JSON.stringify(r0.cmd) !== JSON.stringify(st2.cmd));
+      var r0 = (st2.accs || []).filter(function (e) { return e.cmd; })[0], staged = !!(r0 && r0.cmd && st2.cmd && cmdAction(r0.cmd) === cmdAction(st2.cmd) && JSON.stringify(r0.cmd) !== JSON.stringify(st2.cmd));
       if (!(spec.no_cmd)) { if (!staged && !(st2.cmd && cmdAction(st2.cmd) === 'rod_nudge')) issueStepCmd(st2, el2); pressRows(st2, c2, null, true); }
       /* 9c's TRIM, READ OFF THE CARD (critic M-2): "If BORON CHEM reads P ppm or below and AVG COOLANT TEMPERATURE under A degF,
        * withdraw K steps at MED a plant-minute apart until it reads B degF". Started once both conditions hold, followed to B, then the
@@ -1848,7 +1860,12 @@ function runJob(legId, routeId, mutId, ctx) {
           var xm = /reads below (\d{3}) °F/.exec(e.ask || ''); if (xm) { ln = +xm[1]; return true; } return false; });
         /* ...and no pull before the first rod row is live: the player is watching OUTPUT reach the first LOAD */
         var lv = (st2.accs || []).filter(function (e, q) { return !(c2.accs && c2.accs[q] && c2.accs[q].met); })[0];
-        if (lv && (st2.accs || []).indexOf(lv) < 3) return;
+        var lvI = lv ? (st2.accs || []).indexOf(lv) : 99, lvPull = /reads below \d{3} °F, withdraw (\d+) steps/.exec((lv && lv.ask) || '');
+        var lastLoad = (st2.accs || []).map(function (e, q) { return e.cmd ? q : -1; }).reduce(function (a, b) { return Math.max(a, b); }, -1);
+        /* `early`: the player who pulls N steps once after the first LOAD press, before OUTPUT has followed (#870 review M-4) */
+        if (spec.early && !S.memo.early && (st2.accs || []).some(function (e, q) { return e.cmd && S.memo['r' + q]; }) && !moving()) { S.memo.early = true; nudge(spec.early, 'normal'); S.acts++; return; }
+        if (lvI <= lastLoad && !lvPull) return;
+        if (lvPull && lvI <= lastLoad) spec = Object.assign({}, spec, { pull: +lvPull[1] });
         if (ln != null && ln < spec.tref) spec = Object.assign({}, spec, { tref: ln });
       }
       /* `late_s` (#870 review H-1): no pull until this long after the stage's latest LOAD press */
@@ -2174,8 +2191,9 @@ function verdicts(r) {
     if (OR) {
       var so = (r.steps || []).filter(function (st) { return st.n === OR.step; })[0];
       var tk = so && so.ticks && so.ticks[OR.row - 1], imp = !!(so && ((so.implied && so.implied[OR.row - 1]) || (so.overtaken && so.overtaken[OR.row - 1])));
-      v.own_row = { ok: !!tk && !imp, name: 'step ' + OR.step + ' row ' + OR.row + ' ticks on its own grading, not by its implied_by or overtaken relief',
-        note: !so ? 'step never reached' : !tk ? 'row never ticked' : (imp ? 'RELIEVED (implied/overtaken) at ' : 'own tick at ') + tk[0] + ' plant-min into the step (reading ' + tk[1] + ')' };
+      var pre = so && so.own_pre, early = !!(OR.clear_at && (!pre || pre.met));
+      v.own_row = { ok: !!tk && !imp && !early, name: 'step ' + OR.step + ' row ' + OR.row + ' ticks on its own grading, not by its implied_by or overtaken relief',
+        note: !so ? 'step never reached' : early ? 'ALREADY TRUE at the press that should cause it (reading ' + (pre ? f(pre.v) : '?') + ')' : !tk ? 'row never ticked' : (imp ? 'RELIEVED (implied/overtaken) at ' : 'own tick at ') + tk[0] + ' plant-min into the step (reading ' + tk[1] + ')' };
     }
     /* A RAPID WATCH BEAT HOLDS THE CLOCK ONCE CONTINUE LIGHTS (TMI-2 layman pass 4, S-1): a step authoring
      * `pause_on_met` must stop the plant the tick it is met, so the next beat's event cannot play out under

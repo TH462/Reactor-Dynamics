@@ -86,31 +86,39 @@ Every percent of power costs reactivity as the fuel and water heat up. Rods alon
 
 *The turbine asks for power first; rods then restore the temperature for that load.*
 
-()4a. Set LOAD to 15 MW.
+()4a. If AVG COOLANT TEMPERATURE reads below 550 °F, withdraw 5 steps at MED, a plant-minute apart, until it reads 550 °F.
+
+Suggested time warp: 5×.
+
+()4b. Set LOAD to 15 MW.
 
 Suggested time warp: 1×.
 
-()4b. Wait for OUTPUT to reach 15 MW.
+()4c. Wait for OUTPUT to reach 15 MW.
 
 Suggested time warp: 10×.
 
-()4c. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.
+()4d. Leave the rods alone until ΔREF on ROD CONTROL reads −2 °F or lower: LOAD raised the program, and the water lags it.
+
+Suggested time warp: 5×.
+
+()4e. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.
 
 Note: Wait for 553 °F before the next move: colder water shrinks, and PZR LEVEL under 17 % shuts off letdown.
 
 Suggested time warp: 5×.
 
-()4d. Set LOAD to 30 MW.
+()4f. Set LOAD to 30 MW.
 
 Suggested time warp: 1×.
 
-()4e. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
+()4g. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
 
 Note: One plant-minute is 6 seconds at 10×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()4f. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.
+()4h. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.
 
 Suggested time warp: 5×.
 
