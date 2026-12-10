@@ -358,7 +358,7 @@
       for (var i = 0; i < ticks; i++) {
         if (st.ramp && (i % RAMP_EVERY === 0)) {
           var f = i / Math.max(1, ticks - 1);
-          st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = rampValue(r.points, f); issue(c); });
+          st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = rampValue(r.points, f); issue(c); });
         }
         var s = svc.tick();
         if (!s) continue;
@@ -395,6 +395,7 @@
           if (!th && thEn) th = { ever: thEn.cmd ? (ordMet ? !!ordMet[thI] : true) : !!(thEn.p && pred(s, thEn)) };
           /* `when` (2026-09-25, `pwr_cooldown` 11): a predicate of its own in place of `after_acc`
            * -- the card's conditional press ("if SUBCOOLING MARGIN falls below 20 degF, SPRAY OFF") */
+          if (st.replay_then.after_s != null) th = { ever: i * SEC_PER_TICK >= st.replay_then.after_s };   /* #932: so far into the step */
           if (st.replay_then.when) th = { ever: !!pred(s, st.replay_then.when) };
           if (th && th.ever) {
             var tc = JSON.parse(JSON.stringify(st.replay_then.cmd));
@@ -421,7 +422,7 @@
       // Land the ramp exactly on its last point: `f` never quite reaches 1 when
       // `ticks` is not a multiple of RAMP_EVERY, and a leg that stops a few tenths of
       // a psi short would leave the next leg's `from` wrong.
-      if (st.ramp) st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = r.points[r.points.length - 1]; issue(c); });
+      if (st.ramp) st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = r.points[r.points.length - 1]; issue(c); });
       if (!lastSnap) lastSnap = svc._assembleWithInstructor();
       /* A STEP WITH NO `hold` AND A BAND ROW IS GRADED AS LIVE GRADES IT (2026-12-10, #868/#866): the row
        * held ACC_STABLE_N broadcasts in a row, not the one frame the replay happened to arrive on. The case:

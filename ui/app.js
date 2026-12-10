@@ -6156,7 +6156,8 @@
     var t;
     if (p.k === 'still') {
       if (el >= need) return '';   /* the wait is served; what is left is the reading, which its own line shows */
-      t = 'Holding still… ' + el + ' of ' + need + ' plant-seconds' +
+      /* a wait of an hour or more reads in plant-minutes (#932, 10,800 plant-seconds) */
+      t = (need >= 3600 ? 'Holding still… ' + Math.floor(el / 60) + ' of ' + Math.round(need / 60) + ' plant-minutes' : 'Holding still… ' + el + ' of ' + need + ' plant-seconds') +
           (restarted ? ' — started again when the ' + (en.p === 'control_bank_steps' || en.still_s > 0 ? 'rods' : 'control') + ' moved' : '');
     } else if (p.k === 'steady') {
       t = el < need ? 'Watching it settle… ' + el + ' of ' + need + ' plant-seconds of readings'
@@ -7009,6 +7010,8 @@
     // Chain handoff (#244, the Mode 5 → full power → Mode 5 round trip): a finished leg
     // offers the next one by name, so the whole evolution is guided end to end.
     var nextPr = nextLegFor(pr, ck.complete);
+    /* a finished leg can offer TWO ways on (#932: hold full power, or straight to the rampdown) */
+    var altPr = nextLegFor(pr && { next: pr.next_alt }, ck.complete);
     /* THE BUTTON ROW IS RENDERED OUTSIDE THIS CARD (#687 item 2, OWNER 2026-09-09: "Put 'End
      * Walkthrough' at the very bottom of the space"). It used to be appended to `h` and so ended
      * up the last child of `#cklRun` — which is only the FIRST child of `.instr-body`, with
@@ -7026,6 +7029,8 @@
     if (btnsEl) {
       var bh = (nextPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(nextPr.id) + '">Next: ' +
                          mesc(legName(ui.engineKey, nextPr)) + ' ▸</button>' : '') +
+        (altPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(altPr.id) + '">' + (nextPr ? 'Or: ' : 'Next: ') +
+                         mesc(legName(ui.engineKey, altPr)) + ' ▸</button>' : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -8449,6 +8454,8 @@
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+    pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
+                       desc: 'Hold full power for a plant-day while xenon builds up and cools the plant. Small boron dilutions hold the temperature.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
@@ -8460,7 +8467,7 @@
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
     var p = pr && legPart(engKey, pr.id);
-    return p ? p.group + ' Part ' + p.part : (pr ? pr.title : '');
+    return p ? (p.name || p.group + ' Part ' + p.part) : (pr ? pr.title : '');
   }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
@@ -8522,6 +8529,8 @@
     var GROUPS = msel.engine === 'pwr2' ? [
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
+      { title: 'Full Power', note: 'Run the plant at full power.',
+        ids: ['pwr_hold_power'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',

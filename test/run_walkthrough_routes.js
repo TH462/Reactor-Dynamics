@@ -337,6 +337,30 @@ var ROUTES = {
           'cmd:set_load_target:5': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 } } },
     ],
   },
+  /* HOLD FULL POWER (#932). The typical player is the card's own dose rule, read off its text: a look at the tile every 5 wall-s
+   * (3 at 600x), a dose when it reads under the number and BORON STATUS reads HOLD, 3b's rod taps outside its band. */
+  pwr_hold_power: {
+    steps: {
+      '#2': { policy: 'default', bound_s: 5400 },
+      '#3': { policy: 'dose', bound_s: 36000 },
+      '#4': { policy: 'trim_taps' },
+      '#5': { policy: 'dose', bound_s: 64800 },
+      '#6': { policy: 'dose', bound_s: 108000 }
+    },
+    own_row: { step: 4, row: 1 },   // 4a ticks on the rods' own effect, never by its top-of-travel relief
+    mistakes: [
+      { id: 'late_dose', until_step: 5, kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },          // away for 90 plant-min
+      { id: 'double_dose', until_step: 4, kind: 'double press', at: '#3', must_complete: true, set: { first: 20 } },
+      { id: 'over_dose_30', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { first: 30 } },      // 30 ppm, unwatched, trips; 3b's INSERT taps carry it
+      { id: 'no_wait', until_step: 5, kind: 'press early', at: '#3', set: { nohold: true } },                            // BORON STATUS ignored: doses stack
+      { id: 'all_at_once', kind: 'overshoot', at: '#3', set: { first: 250, norods: true } },   // the whole two days' boron in one press
+      { id: 'rods_instead', until_step: 5, kind: 'wrong order', at: '#3', must_complete: true, set: { rods_first: true } },
+      { id: 'warp_3', until_step: 4, kind: 'wrong speed', at: '#3', must_complete: true, set: { at_speed: 600 } },
+      { id: 'rewind_mid_3', until_step: 4, kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 5400 } },
+      { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
+    ],
+  },
   pwr_lower_power: {
     chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }] } },   // #870: from the climb the card's number is 920
     forbid_raise: { '#2': LP_FORBID, '#3': LP_FORBID, '#4': LP_FORBID, '#5': LP_FORBID },   /* 5 steps since #825 (old step 3 merged into 2) */
@@ -592,16 +616,20 @@ var ROUTES = {
  * repeated leg reports as `<leg>#2`, takes `round_entry_met` on top of `chain_entry_met`, and a
  * chain injection names which pass it targets with `pass: 2` (default: the first). */
 var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown', 'pwr_heatup'];
-function runChain(mutId) {
+/* HOLD FULL POWER on the plant the climb leaves, then the rampdown on the plant the hold leaves (#932). The full cycle above goes
+ * straight from the climb to the rampdown, the card's other button. */
+var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'] };
+function runChain(mutId, which) {
+  var CHAIN = CHAINS[which || 'chain'];
   var legs = [], ctx = { chain: true }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   for (var i = 0; i < CHAIN.length; i++) {
     var round = CHAIN.indexOf(CHAIN[i]) < i;
     ctx.round = round;
     var r = runJob(CHAIN[i], 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
-    ctx = r._ctx; delete r._ctx; r.route = 'chain'; if (round) r.leg = CHAIN[i] + '#2'; legs.push(r);
+    ctx = r._ctx; delete r._ctx; r.route = 'chain'; ctx.held = ctx.held || CHAIN[i] === 'pwr_hold_power'; if (round) r.leg = CHAIN[i] + '#2'; legs.push(r);
     if (r.result.kind !== 'complete') break;
   }
-  return { leg: 'chain', route: 'chain', chain: legs, result: { kind: legs[legs.length - 1].result.kind }, steps: [], flags: [] };
+  return { leg: 'chain', route: which || 'chain', want: CHAIN.length, chain: legs, result: { kind: legs[legs.length - 1].result.kind }, steps: [], flags: [] };
 }
 
 /* ================================ INJECTION PROOFS ====================================== */
@@ -617,6 +645,19 @@ function OLD_BORON_STARTUP(P) {
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
 var MUTATIONS = [
+  /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
+  { id: 'hold_row_always_overtaken_4', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
+    why: 'step 4 relation row relieved whatever the rods do: it never ticks on the water warming',
+    mutate: function (P) { P.steps[3].accs[0].overtaken.v = 0; P.steps.length = 4; } },
+  { id: 'hold_no_quiet_6', leg: 'pwr_hold_power', route: 'typical', expect: 'first',
+    why: 'step 6 without its three quiet plant-hours: Continue is lit on entry',
+    mutate: function (P) { P.steps[5].accs.shift(); P.steps = P.steps.slice(5); } },
+  { id: 'hold_dose_40', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
+    why: 'the rule with a 40 ppm dose and no rod guidance: the plant trips on temperature',
+    mutate: function (P) { P.steps[2].accs[0].ask = P.steps[2].accs[0].ask.replace('by 10 ppm', 'by 40 ppm'); P.steps[2].accs.pop(); } },
+  { id: 'hold_no_rods_3', leg: 'pwr_hold_power', route: 'over_dose_30', expect: 'must_complete',
+    why: "step 3 without 3b's rod taps: a 30 ppm overdose trips the reactor",
+    mutate: function (P) { P.steps[2].accs.pop(); } },
   /* TMI-2 (#670 Fable pass, 2026-10-14): each new check, made to go red on the defect it was written for */
   /* NOT an injection for step 9's OFF row: MEASURED on a06c449c, removing it leaves pumps_off_late green
    * (60.6 plant-min) -- with SI no longer restarting by itself the cavitation alarm has no second cause on
@@ -1064,10 +1105,10 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MUT && MUT.legs) MUT = MUT.legs[legId] || MUT;   // #870: one injection that touches more than one leg of the chain
   if (MUT && MUT.mutate) MUT.mutate(proc);
   var table = ROUTES[legId];
-  var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
+  var DOSE = null, LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
   Object.keys(table.steps || {}).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.steps[k]; });
-  if (ctx && ctx.chain && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
+  if (ctx && ctx.chain && !(ctx.held && legId === 'pwr_lower_power') && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
     var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.chain_steps[k];
   });
   /* a ROUTE injection: the player the OLD card produced (a policy, not a pool edit) */
@@ -1521,7 +1562,7 @@ function runJob(legId, routeId, mutId, ctx) {
     var fn = /function cklRouteField\(obj, ck, f\) \{[\s\S]*?\n  \}\n/.exec(appSrc);
     if (fn) ret.recap = new Function(fn[0] + 'return cklRouteField;')()(proc, s.instructor.checklist, 'outcome');
   }
-  if (ctx) ret._ctx = { svc: svc, s: s, chain: true };
+  if (ctx) ret._ctx = { svc: svc, s: s, chain: true, held: ctx.held };
   return ret;
 
   /* ------------------------------ the policy vocabulary ------------------------------ */
@@ -2068,13 +2109,48 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       return;
     }
+    /* HOLD FULL POWER's rule (#932), read off the leg's own text so the text is its own injection. `first` is the size of the first
+     * dose, `nohold` a player who ignores BORON STATUS, `rods_first` one who pulls rods to the top before dosing, `norods` one
+     * who never taps. */
+    if (P === 'dose') {
+      var dl = DOSE || (DOSE = (function () {
+        var tx = proc.steps.map(function (x) { return (x.accs || []).map(function (e) { return e.ask || ''; }).join(' '); }).join(' ');
+        var m1 = /reads below (\d{3}) °F and BORON STATUS reads HOLD, lower the boron target by (\d+) ppm/.exec(tx);
+        var m2 = /INSERT (\d+) when hotter, WITHDRAW (\d+) when colder/.exec(tx);
+        return { x: m1 ? +m1[1] : null, y: m1 ? +m1[2] : null, ins: m2 ? +m2[1] : 0, wd: m2 ? +m2[2] : 0 };
+      })());
+      if (t() - (S.memo.look == null ? -1e9 : S.memo.look) < (speedNow >= 600 ? 3 : 5) * speedNow) return;
+      S.memo.look = t();
+      var tile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
+      out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, tile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, tile);
+      var bnd = /between (\d{3}) and (\d{3}) °F/.exec((st2.accs || []).map(function (e) { return e.ask || ''; }).join(' '));
+      if (!spec.norods && bnd && !moving() && t() - (S.memo.rodT || -1e9) >= 60) {
+        if (tile > +bnd[2]) { nudge(-dl.ins, 'normal'); S.memo.rodT = t(); S.acts++; out[cur].inserted_n = (out[cur].inserted_n || 0) + dl.ins; }
+        else if ((tile < +bnd[1] || (spec.rods_first && tile < dl.x)) && bank() < 627) { nudge(Math.min(dl.wd, 627 - bank()), 'normal'); S.memo.rodT = t(); S.acts++; out[cur].withdrawn = (out[cur].withdrawn || 0) + dl.wd; }
+      }
+      if (spec.rods_first && bank() < 627 && !S.memo.topped) return;
+      S.memo.topped = true;
+      if (dl.x != null && tile < dl.x && (spec.nohold || pv('boron_status_hold') > 0)) {
+        var amt = out[cur].doses ? dl.y : (spec.first || dl.y);
+        send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - amt) });
+        S.acts++; (out[cur].doses = out[cur].doses || []).push(+((t() - T0) / 3600).toFixed(1));
+      }
+      return;
+    }
+    if (P === 'trim_taps') {                             // hold power 4: 3 taps out; then back to 619 if the rods are past it
+      if (!S.memo.go) { S.memo.go = true; S.acts++; nudge(Math.min(5, 627 - bank()), 'normal'); S.memo.rodT = t(); return; }
+      if (moving()) return;
+      if (!rows2[0].met) { if (t() - S.memo.rodT >= 180 && bank() < 627) { nudge(Math.min(5, 627 - bank()), 'normal'); S.memo.rodT = t(); } return; }
+      if (bank() > 619) { nudge(619 - bank(), 'normal'); S.acts++; }
+      return;
+    }
     throw new Error('unknown policy ' + P);
   }
 }
 
 if (flag('job')) {
   var jp = flag('job').split(':'), t0w = Date.now(), res;
-  try { res = jp[0] === 'chain' ? runChain(jp[2]) : runJob(jp[0], jp[1], jp[2]); } catch (e) { res = { leg: jp[0], route: jp[1], result: { kind: 'error', why: String(e && e.stack || e).slice(0, 400) }, steps: [], flags: [] }; }
+  try { res = jp[0] === 'chain' ? runChain(jp[2], jp[1]) : runJob(jp[0], jp[1], jp[2]); } catch (e) { res = { leg: jp[0], route: jp[1], result: { kind: 'error', why: String(e && e.stack || e).slice(0, 400) }, steps: [], flags: [] }; }
   res.wall_s = (Date.now() - t0w) / 1000; res.mut = jp[2] || null;
   /* exit in the write's callback (#870): a pipe flushes asynchronously, and a bare process.exit cut the full
    * chain's result (the whole six-leg cycle completing, ~70 KB more than a strand) mid-JSON -> "error" */
@@ -2109,7 +2185,7 @@ var FILTERED = !!(LEG_F || ROUTE_F);
  * B 300 s (118 checks), C 417 s (53 checks) -- all under the ~450 s target; sum 114+118+53 =
  * 285, matching the unsplit file's 285 passed / 0 failed / 285 checks exactly. */
 var GROUPS = Object.keys(ROUTES).concat(['pwr_cooldown_muts', 'chain']);
-var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
+var PART_B = ['pwr_cooldown', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
 var PART_C = ['pwr_cooldown_muts', 'chain'];
 /* PART D (CI run 38652572708, 2026-10-14): the TMI-2 leg left part A. MEASURED solo, 8-way: its 12
  * jobs cost 993 job-s beside pwr_startup's 1295 (part A 302 s wall, 2288 job-s), and shard 3 timed out. */
@@ -2143,6 +2219,7 @@ Object.keys(ROUTES).forEach(function (leg) {
   });
 });
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'chain')) jobs.push('chain:chain');
+if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'hold')) jobs.push('chain:hold');
 if (!ROUTE_F && ARGV.indexOf('--no-mutations') < 0)
   MUTATIONS.filter(function (m) { return !LEG_F || LEG_F === (m.chain ? 'chain' : (m.leg || 'pwr_startup')); })
     .forEach(function (m) { jobs.push(m.chain ? 'chain:chain:' + m.id : (m.leg || 'pwr_startup') + ':' + m.route + ':' + m.id); });
@@ -2510,13 +2587,13 @@ function report() {
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
   });
   results.filter(function (r) { return r.leg === 'chain' && !r.mut; }).forEach(function (cr) {
-    console.log(B + '\n  — chain: the six legs on ONE plant then the heatup again, each offered by the last one\'s Next —' + X);
+    console.log(B + (cr.route === 'hold' ? '\n  — chain: the climb, the hold and the rampdown on ONE plant (#932) —' : '\n  — chain: the six legs on ONE plant then the heatup again, each offered by the last one\'s Next —') + X);
     cr.chain.forEach(function (r) {
-      var tag = 'chain:' + r.leg, v = verdicts(r);
+      var tag = (cr.route === 'hold' ? 'hold_chain:' : 'chain:') + r.leg, v = verdicts(r);
       stepTable(r, r.leg + ' on the chained plant, per step:');
       Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
     });
-    if (cr.chain.length < CHAIN.length) ck('chain: every leg reached', false, 'stopped after ' + cr.chain[cr.chain.length - 1].leg, 'chain:reach');
+    if (cr.chain.length < cr.want) ck((cr.route === 'hold' ? 'hold_chain' : 'chain') + ': every leg reached', false, 'stopped after ' + cr.chain[cr.chain.length - 1].leg, 'chain:reach');
   });
   var muts = results.filter(function (r) { return r.mut; });
   if (muts.length) console.log(B + '\n  — INJECTION PROOFS (pool mutated in the child, per leg) —' + X);

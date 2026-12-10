@@ -186,7 +186,7 @@ function readMenu(page) {
      * `incident`; since #818 the list is the Main Menu's, whose Incidents group follows Startup
      * and Shutdown, so it cannot land between two cycle legs however the pool is later re-typed. Written into the literal for the reason the paragraph
      * above gives — reading the expected order off the pool would assert nothing. */
-    var CYCLE = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power',
+    var CYCLE = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power',
                  'pwr_shutdown', 'pwr_cooldown', 'pwr_tmi2_incident', 'pwr_tmi2_meltdown'];
     var order = mode5.map(function (r) { return r.id; });
     ck('the list runs the plant operating cycle: Mode 5 -> Mode 3 first, Mode 3 -> Mode 5 last, the incident after all six',

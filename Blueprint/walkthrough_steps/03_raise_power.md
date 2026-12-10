@@ -274,7 +274,7 @@ Note: It settles near 101 % about 8 plant-minutes after the last pull.
 
 Suggested time warp: 5×.
 
-Note: This walkthrough ends here. Xenon, which cools the plant over two plant-days, gets its own walkthrough, still to come.
+Note: This walkthrough ends here. Xenon, which cools the plant over two plant-days, is the next one: Hold Full Power.
 
 
 

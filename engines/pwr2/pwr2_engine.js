@@ -330,6 +330,10 @@
      * Decay heat is still seeded at the 10 % equilibrium (0.60 %); the handover carried 0.29 % when
      * last measured (2026-09-24) -- left. */
     low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
+    /* #932 THE HELD-POWER START: the plant `pwr_raise_power` hands `pwr_hold_power`, for a menu start. Full load, bank near
+     * the top, almost no xenon, and a decay heat that has not built up yet, so REACTOR POWER (fission) reads about 101 %.
+     * `kin_seed` is read off the raise leg's own end state, warmed to the 580 degF program (seed 42, full stack, 2026-12-10). */
+    full_power_fresh: { pf: 1, load_mwe: 100, ctrl_steps: 607, kin_seed: { I: 126.5, X: 9.92, H: [0.02724, 0.01751, 0.00177, 0.00087] } },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed
      * hold's own level, not main feed's 65 % program: mass fraction 0.7338 reads 36.7 % narrow
@@ -514,6 +518,7 @@
      * cannot drift apart. The no-load and cold ICs have dT0 = 0 and are byte-identical. */
     var rx = R.createReactor({ P: powf, coolTemp_c: tLeg(sys, 'core'),
                                I: ic.xenon_free ? 0 : undefined, X: ic.xenon_free ? 0 : undefined });
+    if (ic.kin_seed) { rx.kin.I = ic.kin_seed.I; rx.kin.X = ic.kin_seed.X; rx.kin.H = ic.kin_seed.H.slice(); }
     /* TWO BANKS (#506.3, 2026-08-22): control + shutdown, worths from the kinetics module's
      * own gated pair (WTSM 2.2 Table 2.2-1: 4068 / 3676 pcm — the citation, ML11216A051, is
      * NOT in the corpus; the figures are cited-but-uncorroborated, recorded in

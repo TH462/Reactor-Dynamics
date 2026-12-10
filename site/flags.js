@@ -186,6 +186,7 @@
     'procedure:pwr_heatup': 'public',
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
+    'procedure:pwr_hold_power': 'public',          // #932
     'procedure:pwr_lower_power': 'public',
     'procedure:pwr_pressure_control': 'preview',   // retired pool only — no pwr2 leg
     'procedure:pwr_sg_level': 'preview',           // retired pool only — no pwr2 leg

@@ -2519,7 +2519,7 @@
    * on — never a hand-kept second list, which is the shape that certifies a map instead of a
    * plant. `op: 'stopped'` is legal only on these; `run_checklist_pwr2` §2aa is the gate. */
   InstructorLayer.isControlParam = function (p) {
-    return !!(ROD_PARAMS[p] || CTL_PARAMS[p] || RPS_BLOCK_PARAMS[p]);
+    return !!(ROD_PARAMS[p] || CTL_PARAMS[p] || DERIVED_CTL_PARAMS[p] || RPS_BLOCK_PARAMS[p]);   /* + the derived ones (#932): exact functions of control state, e.g. BORON STATUS at HOLD */
   };
 
   /* Grade ONE predicate for a runtime holder (checklist / follow), routing a BAGGED op

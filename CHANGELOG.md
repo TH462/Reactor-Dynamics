@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — a Hold Full Power walkthrough (owner, 2026-12-10, #932)
+
+- **New walkthrough after the climb: hold 100 MWe for a plant-day while xenon builds.** Six steps, about 20 minutes. The player lowers the boron target 10 ppm whenever AVG COOLANT TEMPERATURE reads below 579 °F (303.9 °C) and BORON STATUS reads HOLD, trims with rods, and finishes once the plant has gone 3 plant-hours without a dose.
+- **The climb's end card offers two ways on:** Hold Full Power, or straight to Shutdown Part 1. The rampdown starts from either plant; its boron target is 719 ppm after the hold.
+- **The Main Menu's Walkthroughs list has a Full Power group**, and its Start loads a new starting condition, full power just reached.
+
 ### Fixed — a large break with a blackout no longer freezes the plant (owner, 2026-12-10, #928)
 
 - **The plant no longer freezes about 6 minutes into a large break with station blackout.** Before, 4 rides of 24 froze; now 0 of 115. Below half inventory, internal loop flow is capped at what the pressure could drive. The cause, the pressure solve losing its root, is #929.

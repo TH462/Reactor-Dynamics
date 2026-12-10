@@ -616,6 +616,23 @@ Charging pump available.
 | 3 | Compensate rising xenon with rods out or dilute if staying at power | Power holds |
 | 4 | After peak, xenon decays — insert rods or borate to avoid power rise | No unplanned power increase |
 
+### Procedure — hold full power after a climb
+
+After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 % of its final level in the next plant-day. Left alone, the plant cools about 17 °F (9.4 °C) an hour and trips on safety injection in about 4 plant-hours. Dilution holds it. The **Hold Full Power** walkthrough runs this procedure.
+
+| Step | Action | Acceptance |
+|------|--------|------------|
+| 1 | With Tavg at **575 °F (301.7 °C)** or more, lower the boron target **10 ppm** | BORON STATUS reads **HOLD** again about 30 plant-minutes later |
+| 2 | Whenever Tavg reads below **579 °F (303.9 °C)** and BORON STATUS reads HOLD, lower the target another 10 ppm | Tavg 572 – 588 °F (300.0 – 308.9 °C) |
+| 3 | If Tavg leaves that band, tap the rods once a plant-minute: insert **5 steps** when hotter, withdraw **2 steps** when colder | Tavg back in band; control bank 619 steps or below |
+| 4 | Carry on until BORON STATUS has read HOLD for **3 plant-hours** | Tavg 574 – 586 °F (301.1 – 307.8 °C) at 100 MWe, about 640 ppm, one plant-day after the climb |
+
+| Type | Text |
+|------|------|
+| **CAUTION** | One dose at a time. From 579 °F (303.9 °C), 20 ppm at once with no rod taps ends in an overtemperature-ΔT trip about 35 plant-minutes later. |
+| **NOTE** | Rods alone do not do it: the bank reaches the top of its travel in about an hour. |
+| **NOTE** | Dose spacing, measured: about 40 plant-minutes at first, 1 to 3 plant-hours after the first half-day. BORON CHEM about 800 ppm at 4 plant-hours, 700 ppm at 12 and 640 ppm at 25. |
+
 ### Outcome
 Operator balances rods (fast) vs boron (slow) and anticipates xenon.
 
