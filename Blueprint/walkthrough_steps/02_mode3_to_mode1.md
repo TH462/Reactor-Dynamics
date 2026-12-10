@@ -425,15 +425,13 @@ Above 8 % power the 115 % trip catches a runaway, so the 35 % trip is no longer 
 
 
 
-18. Verify Mode 1, At Power, and start the dilution for the climb.
+18. Verify the plant is in Mode 1, At Power.
 
-*The dilution has to be moving before the turbine asks for more power.*
+*Confirming the end state catches a dropped trip block or a generator without load.*
 
 ()18a. Check REACTOR POWER reads above 9 %.
 
 ()18b. Check OUTPUT reads near 10 MW.
-
-()18c. Start the dilution for the climb: set the boron target to 860 ppm in the BORON card's box and press Enter.
 
 Suggested time warp: 1×.
 

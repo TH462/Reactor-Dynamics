@@ -40,7 +40,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — the startup takes the reactor critical with the rods where a real plant has them (owner, 2026-12-09, #870)
 
 - **Startup boron 719 → 920 ppm.** The reactor goes critical at rod position 492 of 627 (was 207, with the last rod bank still on the bottom) and reaches full power near 602 (was 309, 130 steps inside the insertion limit).
-- **The raise-power walkthrough dilutes 920 → 860 ppm** (was 719 → 660), started at the end of the startup, and waits for 885 ppm at 50 MWe so the rods never reach their top stop. The insertion-limit alarms no longer come in.
+- **The raise-power walkthrough dilutes 920 → 860 ppm** (was 719 → 660) and waits for 885 ppm at 50 MWe so the rods never reach their top stop. The insertion-limit alarms no longer come in. **Its first stage is two LOAD moves, 15 then 30 MWe**: on one 20 MWe move, a first rod pull two plant-minutes late led to a high pressurizer level trip two stages on.
 - **The "At Power — power ascension" starting condition** matches: rods at 507, 917 ppm (was 222 and 719).
 - **The lower-power walkthrough** borates to 719 ppm from the full-power preset or 920 ppm coming from the climb. Manuals Rev 28.
 - A startup from the Hot Standby menu preset now spends about 75 plant-minutes borating; from the heatup walkthrough it dilutes for about 40 (was about 2 plant-hours).

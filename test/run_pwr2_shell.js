@@ -1892,8 +1892,7 @@ function runSuite(SH, rec, quiet, only) {
   var rampMweMin = function () { return (ENV.ramp_pct_per_min / 100) * RATED; };
 
   /* CHECK 1 — THE DEFECT ITSELF. `low_power` is the state the startup checklist hands the
-   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe, touch
-   * nothing else, ride three plant-minutes. MEASURED on the pre-limiter build: indicated
+   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe. MEASURED on the pre-limiter build, hands off: indicated
    * level 27.5 -> 16.11 %, THROUGH the 17 % cut, letdown isolated and the heaters shed at
    * 0.78 min. INDICATED, not true, because the cut and the player both read the channel. */
   (function () {
@@ -1917,8 +1916,8 @@ function runSuite(SH, rec, quiet, only) {
       if (e.eng.cv.letdownIsolated) iso = true;
       if (e.eng.pz.lowLevelCut) cut = true;
     }
-    ck('a 20 MWe dial step from low_power no longer drains the pressurizer through its 17 % ' +
-       'low-level cut (the item-24 defect)',
+    ck('the load-raise limiter: a 10 to 30 MWe dial step, rods following as raise power 4 says, keeps ' +
+       'pressurizer level above its 17 % low-level cut',
        loInd > LVL.low_cut_pct && iso === false && cut === false,
        'min indicated ' + loInd.toFixed(2) + ' % (true ' + loTrue.toFixed(2) + ') @' +
        loT.toFixed(2) + ' min, cut at ' + LVL.low_cut_pct + ' %, isolated ' + iso);

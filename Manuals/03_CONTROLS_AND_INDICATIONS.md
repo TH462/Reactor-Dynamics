@@ -822,12 +822,13 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 - **Lowering: immediate.** A target below where the machine is takes effect at once, whatever the
   size of the cut.
 - **Why the raise is ramped.** A load *increase* delivered in zero time shrinks the pressurizer
-  faster than charging can answer. Measured on this plant, from 10 MWe with the rods left alone:
-  an instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
+  faster than charging can answer. Measured on this plant before its startup boron
+  moved to 920 ppm, from 10 MWe with the rods left alone: an instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
   level from **26.7 % to 16.1 % in 44 seconds**, through the **17 %** low-level isolation
   (**09** §3.0), which shuts letdown and sheds the heaters. The same change on the 5 %/min ramp
-  spreads the Tavg swing over four minutes — **12.9 °F (7.2 °C)**, level bottoming at **20.4 %** —
-  and is back on program inside 90 minutes.
+  gives the rods time to answer. At 920 ppm they have to: with **10 steps a plant-minute** while
+  the megawatts climb, level bottoms at **20.4 %**; with the rods left alone it goes through the cut
+  in about two minutes and bottoms at **7.2 %** (**12** §7.3).
 - **Why the reduction is not.** Lowering load does the opposite to the pressurizer — the loop
   warms, expands, and level **swells**, away from the low-level cut — so the direction that needs
   limiting is the raise. Ramping the cut as well would also make the operator's dial incapable of

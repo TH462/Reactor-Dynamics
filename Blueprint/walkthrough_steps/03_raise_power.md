@@ -70,7 +70,7 @@ A tripped turbine takes no steam, so the heat goes to the steam dumps. It also t
 
 Suggested time warp: 1×.
 
-Note: BORON CHEM starts near 920 ppm and moves in the background; do not wait for it. Coming from the startup walkthrough the target already reads 860.
+Note: BORON CHEM starts near 920 ppm and moves in the background; do not wait for it.
 
 
 
@@ -82,21 +82,35 @@ Every percent of power costs reactivity as the fuel and water heat up. Rods alon
 
 
 
-4. Take the first stage to 30 MWe, load leading and rods following.
+4. Take the first stage to 30 MWe in two moves, load leading and rods following.
 
 *The turbine asks for power first; rods then restore the temperature for that load.*
 
-()4a. Set LOAD to 30 MW.
+()4a. Set LOAD to 15 MW.
 
 Suggested time warp: 1×.
 
-()4b. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
+()4b. Wait for OUTPUT to reach 15 MW.
+
+Suggested time warp: 10×.
+
+()4c. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.
+
+Note: Wait for 553 °F before the next move: colder water shrinks, and PZR LEVEL under 17 % shuts off letdown.
+
+Suggested time warp: 5×.
+
+()4d. Set LOAD to 30 MW.
+
+Suggested time warp: 1×.
+
+()4e. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
 
 Note: One plant-minute is 6 seconds at 10×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()4c. If AVG COOLANT TEMPERATURE reads below 557 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 557 °F, the middle of its green band. Otherwise leave the rods.
+()4f. If AVG COOLANT TEMPERATURE reads below 557 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 557 °F, the middle of its green band. If it reads above 576 °F, insert 10 at a time until it reads 576 °F.
 
 Suggested time warp: 5×.
 
@@ -106,7 +120,7 @@ Note: About 50 to 60 steps in all. Keep it under 590 °F on every stage: the pla
 
 Background
 
-Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band. PERIOD on the NIS card is the time power takes to change by a factor of about 2.7; thousands of seconds means power is nearly steady.
+Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band.
 
 Real plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design.
 
@@ -158,7 +172,7 @@ Suggested time warp: 1×.
 
 ()6c. Wait for OUTPUT to reach 75 MW.
 
-Note: Pressurizer Pressure Low can light here too: expected. It clears as the pulls warm the water.
+Note: Pressurizer Pressure Low and Heatup Rate High can light here too: expected. They clear by themselves.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
@@ -228,7 +242,7 @@ Note: Stop at 573 °F: the last of the boron warms it further, and step 9 finish
 
 Background
 
-REACTOR POWER settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.
+REACTOR POWER runs up to 103 % while the water warms, then settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Control Rod Position (steady)]
 
@@ -238,7 +252,9 @@ REACTOR POWER settles near 101 %. The rods end almost fully out, near 600 of 627
 
 *The climb is not finished until the dilution has fully arrived.*
 
-()9a. Check REACTOR POWER reads about 100 % and OUTPUT 100 MW.
+()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
+
+Note: It settles near 101 % about 8 plant-minutes after the last pull.
 
 ()9b. Wait for BORON CHEM to fall to 863 ppm or below.
 

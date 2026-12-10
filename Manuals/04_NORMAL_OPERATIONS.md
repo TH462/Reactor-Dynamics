@@ -230,7 +230,8 @@ Verify the unit is correctly lined up in **Mode 3, Hot Standby** before any appr
 
 **Why 920 ppm.** The bank position at criticality is the position you climb from, and the climb to
 full power only pulls it further out. A real plant goes critical with bank D part way out — a
-Ginna startup job sheet predicts *"Bank D 71 steps"* (ML102320408) — and runs at power with bank D
+2010 Ginna operator-exam job sheet works to an *"Actual Critical Rod Position"* of *"Bank D 71 steps"*
+(ML102320408, JPM RA-1, p. 4 of 9) — and runs at power with bank D
 *"near its normal position (i.e., 210 steps withdrawn)"* (NUREG-1431 Rev 4 Bases B 3.2.3A,
 ML12100A228), which is **606 of 627** here. At 920 ppm this plant goes critical at **492** (bank D
 at 96 of 231) and reaches full power near **602**. At **719 ppm**, the target until 2026-12-09, it
@@ -520,8 +521,10 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 - Avoid SUR alarms; let Tavg and xenon follow.
 - **Coming from a startup, boron leads the climb.** Start the dilution **920 → 860 ppm** before the
   first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
-  reaches full power at **602 of 627**. Climbing on rods alone, or without that hold, runs the bank
-  to its top stop (627) by 90 MWe and leaves no upward rod authority.
+  reaches full power at **602 of 627**. Coming straight from a startup, climbing without that hold runs
+  the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+- **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289 °C) between them. Hands off, one
+  20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
   lands on the board at once; the machine takes a minute for every 5 MWe. Trim rods against the
   megawatts the generator is actually making, not against the number you typed, and expect a

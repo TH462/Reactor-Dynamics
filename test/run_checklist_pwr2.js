@@ -3950,7 +3950,6 @@ if (!only && RUN_LIVE) {
     svc.handleCommand({ action: 'set_trip_block', trip_id: 'ir_high', blocked: true });
     toStep(S12 + 5, 120);
     svc.handleCommand({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true });
-    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 });   /* 18c (#870): the climb's dilution */
     var t16 = t(), fin = null;
     while (t() - t16 < 600) {
       tick();
@@ -4519,7 +4518,7 @@ if (!only && RUN_LIVE) {
       /* 2026-09-27-develop-a (OWNER RULING 2026-09-26 "B"): 10 and 12 now carry a rod `cmd` (not observation-kind);
        * the new 11, the level-off at 1.0e-8 A, has none */
       'pwr_startup:11': 'ir_amps,startup_rate_dpm',   // #809 item 10: 11c's boron_ppm row left
-/* 'pwr_startup:18' left 2026-12-09 (#870): it carries an action now (18c starts the dilution), so it is no longer an observation step */
+      'pwr_startup:18': 'power_pct,mwe_output',               // his two rows, replacing plant_mode (step 17 before #808)
       'pwr_raise_power:9': 'power_pct,mwe_output,boron_ppm,tavg_c',
       'pwr_cooldown:8': 'pressure_mpa',
       'pwr_cooldown:13': 'tavg_c',              // 13a/13b replace plant_mode (2026-09-25); 13b is the OFF lamp since workbench-f
@@ -6396,7 +6395,7 @@ if (RUN_B) {
       if (!e.p) bad.push(p.id + ' ' + (si + 1) + ' accs[' + j + '] (overtaken on a cmd row)');
     }); }); });
     ck('2ar.6 every row-level overtaken is a legal threshold with a label the card can say; raise power 4 carries one on its relation row, after the OUTPUT row, with the chart pair TAVG / TREF',
-       bad.length === 0 && !!row && s4.accs.indexOf(row) === 2 && row.cont === true && row.overtaken.op === '>=' && row.op === '<=' &&
+       bad.length === 0 && !!row && s4.accs.indexOf(row) === 5 && row.cont === true && row.overtaken.op === '>=' && row.op === '<=' &&
        JSON.stringify(s4.pair) === '["tavg","tref"]',
        bad.length ? 'ILLEGAL: ' + bad.join('; ') : 'legal; raise power 4 row at accs[' + (s4 && row ? s4.accs.indexOf(row) : '-') + ']');
     /* --- the REPLAY grades it the same way: raise power 1-4 with the stage-4 pull made 60 steps at once (the
@@ -6404,9 +6403,9 @@ if (RUN_B) {
     function rep(keepOt) {
       var pr = JSON.parse(JSON.stringify(rp)); pr.steps = pr.steps.slice(0, 4); delete pr.next;
       pr.steps[3].replay_then.cmd.steps = 60;
-      if (!keepOt) delete pr.steps[3].accs[2].overtaken;
+      if (!keepOt) delete pr.steps[3].accs[5].overtaken;
       var r = RD.ProceduresHarness.runProcedure('pwr2', pr, { seed: 42 });
-      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[2\] tavg_tref_dev_c/.test(x.d); })[0];
+      var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[5\] tavg_tref_dev_c/.test(x.d); })[0];
       var o = (r.checks || []).filter(function (x) { return /^step 4 ordered accs/.test(x.d); })[0];
       return { row: c ? c.pass : null, obs: c ? String(c.obs) : 'no row check', ord: o ? o.obs : '-' };
     }

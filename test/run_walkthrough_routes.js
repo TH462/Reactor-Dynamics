@@ -271,7 +271,6 @@ var ROUTES = {
     // (10 and 11 were CONDITIONAL entry-met steps until 2026-09-26, when the owner took the xenon
     // steps 10-12 out of this leg: "That's for a different walkthrough.")
     entry_met: ['cmd:latch_turbine'],
-    chain_entry_met: ['#3'],   // #870: the startup's last step sets the climb's boron target, so 3b reads true on arrival from the chain
     /* LAYMAN PASS 6 (2026-09-26): on the CHAINED plant the literal player is the band-floor
      * reader of `band_floor` below -- pass 6's own route, which stalled step 10 at 570 degF. */
     chain_steps: {
@@ -283,7 +282,7 @@ var ROUTES = {
     },
     /* step 4's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who pulled rods ahead of the load) */
-    own_row: { step: 4, row: 3 },
+    own_row: { step: 4, row: 6 },
     settle_check: true,   // pass 6 S-7: a step that says "settle(s) on N degF" completes within 5.4 degF of N
     mistakes: [
       { id: 'double_boron', kind: 'double press', at: 'cmd:set_auto_setpoint', set: { repeat: 2 } },
@@ -293,6 +292,10 @@ var ROUTES = {
       // LOAD, then a 60-step first pull, three times the card's "about 20"
       { id: 'overpull_60', kind: 'overshoot', at: 'cmd:set_load_target:1', set: { policy: 'seq', cmds: [
         { action: 'set_load_target', mwe: 30 }, { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' }] } },
+      /* #870 review H-1: no pull until 300 plant-s after EACH LOAD press of stages 1 and 2. On the one-move stage 1 a first pull 120 s
+       * late already tripped on high level at step 6 (injection `raise_one_move_4`). */
+      { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 300 },
+        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 } } },
       /* #870: LOAD 75 set the moment stage 3 opens, the boron wait ignored -- the bank runs out on the pulls instead */
       { id: 'load_ahead_3', kind: 'skip', at: 'cmd:set_load_target:3', set: { ahead: true, row_live: false } },
       { id: 'rewind_mid_stage3', kind: 'rewind mid-step', at: 'cmd:set_load_target:3', set: { rewind_after: 120 } },
@@ -589,12 +592,11 @@ function runChain(mutId) {
  * pool mutated IN THE CHILD (nothing on disk moves), and the gate asserts the named check goes
  * RED on that run. Without these, a harness that could never fail would read the same as one
  * that found nothing. `route` is the route the defect showed on. */
-/* #870: the startup as it stood before the boron plan -- step 2's rows at 719, step 18's climb dilution gone, and the pull
+/* #870: the startup as it stood before the boron plan -- step 2's rows at 719 and the pull
  * tops the old landing counts */
 function OLD_BORON_STARTUP(P) {
   var st = P.steps[1]; st.cmd.value = 719;
   st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm' || e.p === 'boron_ppm') e.v = 719; });
-  P.steps[17].accs = P.steps[17].accs.filter(function (e) { return e.p !== 'boron_target_ppm'; });
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
 var MUTATIONS = [
@@ -694,8 +696,7 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[12].accs[0]; e.note = e.note.replace(/If REACTOR POWER reads above[^.]*\. /, ''); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 18 (was 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
-    /* #870: 18c now starts the climb's dilution, which lifts power past 10.05 % by itself -- the mutant drops it, so the claim stays LOAD 10 MWe alone */
-    mutate: function (P) { P.steps[17].accs = P.steps[17].accs.filter(function (e) { return e.p !== 'boron_target_ppm'; }); delete P.steps[17].cmd; P.steps[17].accs[0].v = 10.05; } },
+    mutate: function (P) { P.steps[17].accs[0].v = 10.05; } },
   { id: 'step12_rate_row', route: 'typical_pass3', expect: 'hollow',
     why: "step 12's steady row replaced by a rate-only row (RECONSTRUCTED: SUR < 0.1 — the old row ticked on entry)",
     /* RE-AIMED 2026-09-26 (#807): 9b now hands step 12 a plant at STARTUP RATE 0.12-0.14 (the +0.15
@@ -849,6 +850,10 @@ var MUTATIONS = [
               P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; });
               P.steps[8].accs.forEach(function (e) { if (e.p === 'boron_ppm') e.v = 663.5; if (e.ask) e.ask = e.ask.replace('863 ppm', '663 ppm'); });
             } } } },
+  /* #870 review H-1: stage 1 back to one 10 -> 30 MWe move: the sag takes PZR LEVEL through 17 %, letdown isolates, high-level trip */
+  { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
+    why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
+    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.slice(3); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'raise-power 6 without its boron wait (the pulls outrun the dilution: the bank reaches its 627 top stop)',
     mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; }); } },
@@ -1804,7 +1809,9 @@ function runJob(legId, routeId, mutId, ctx) {
        * and, at bank ~250 (~0.6 degF/step), cooled the loop 18-19 degF/min: PRIMARY PRESSURE floors
        * 2067/1972/1915/1915 psia on the chain at the card's pace against 2001/1938/1936/1941 without it
        * (steps 3-6). A LOAD command (steps 4-6, raise power) is still the player's and is still sent. */
-      if (!(spec.no_cmd)) { if (!(st2.cmd && cmdAction(st2.cmd) === 'rod_nudge')) issueStepCmd(st2, el2); pressRows(st2, c2, null, true); }
+      /* #870 review: a stage taken in two LOAD moves -- the player presses the ROWS in order, not the step's own (final) LOAD */
+      var r0 = (st2.accs || [])[0], staged = !!(r0 && r0.cmd && st2.cmd && cmdAction(r0.cmd) === cmdAction(st2.cmd) && JSON.stringify(r0.cmd) !== JSON.stringify(st2.cmd));
+      if (!(spec.no_cmd)) { if (!staged && !(st2.cmd && cmdAction(st2.cmd) === 'rod_nudge')) issueStepCmd(st2, el2); pressRows(st2, c2, null, true); }
       /* 9c's TRIM, READ OFF THE CARD (critic M-2): "If BORON CHEM reads P ppm or below and AVG COOLANT TEMPERATURE under A degF,
        * withdraw K steps at MED a plant-minute apart until it reads B degF". Started once both conditions hold, followed to B, then the
        * step's own insert rule. No row, no trim -- which is what the injection raise_no_trim_9 removes. */
@@ -1834,6 +1841,17 @@ function runJob(legId, routeId, mutId, ctx) {
         S.memo.tref = blo != null ? blo + 1 : 556; out[cur].tref = S.memo.tref;
       }
       if (S.memo.tref != null) spec = Object.assign({}, spec, { tref: S.memo.tref });
+      /* #870 review: a staged step's earlier temperature target is the live one until the last LOAD goes in: "reads below N degF" off
+       * the next unmet row that says so */
+      if (staged) {
+        var ln = null; (st2.accs || []).some(function (e, q) { if (c2.accs && c2.accs[q] && c2.accs[q].met) return false;
+          var xm = /reads below (\d{3}) °F/.exec(e.ask || ''); if (xm) { ln = +xm[1]; return true; } return false; });
+        if (ln != null && ln < spec.tref) spec = Object.assign({}, spec, { tref: ln });
+      }
+      /* `late_s` (#870 review H-1): no pull until this long after the stage's latest LOAD press */
+      var ld = (st2.accs || []).filter(function (e, q) { return e.cmd && S.memo['r' + q]; }).length;
+      if (S.memo.ldN !== ld) { S.memo.ldN = ld; S.memo.ldT = t(); }
+      if (spec.late_s && t() - S.memo.ldT < spec.late_s) return;
       var tf = pv('tavg_c') * 9 / 5 + 32, far = spec.near != null && Math.abs(tf - spec.tref) > spec.near;   // `near`: held straight through until within it
       /* the RISE AFTER RELEASE (layman pass 7, S-3): the tile at the last withdraw and its peak since */
       if (S.memo.relF != null && !moving()) { out[cur].rise_F = Math.max(out[cur].rise_F || 0, tf - S.memo.relF); out[cur].release_F = S.memo.relF; }

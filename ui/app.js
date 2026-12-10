@@ -5831,7 +5831,7 @@
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
     boron_auto_on:          { bool: 'ON is lit on the BORON card' },
     boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
-    boron_target_above_ppm: { label: 'BORON target above BORON CHEM', u: 'ppm' },
+    boron_target_descent_err_ppm: { label: 'BORON target, off the number the step asks for', u: 'ppm' },
     adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
     vessel_level_pct:       { label: 'Vessel level', u: '%' },
     drum_level_pct:         { label: 'Drum level', u: '%' },
