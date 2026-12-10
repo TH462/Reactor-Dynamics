@@ -2083,6 +2083,18 @@ function runSuite(RD, rec, quiet, only) {
    * strictly INSIDE the sourced band and that the three are ordered — the shape a three-position
    * selector must have — plus the [UNVERIFIED] marking at the constant, so the gap cannot be
    * quietly re-sourced by editing a number. */
+  /* ---- #885: NO START BOOTS AS A LOAD REJECTION. C-7's load references were built at 100 %, so
+   * the first step of a part-power start read a 50 or 90 % load drop and latched the arm. */
+  (function () {
+    var bad = [];
+    ['hot_full_power', '50_percent', 'low_power', 'hot_zero_power'].forEach(function (ic) {
+      var e885 = EN.createEngine({ initial_state: ic });
+      run(e885, 1);
+      if (e885._dcr.c7) bad.push(ic);
+    });
+    ckT('no initial condition boots with the loss-of-load interlock C-7 latched (#885)',
+        bad.length === 0, bad.length ? 'latched at boot: ' + bad.join(', ') : 'four starts, 1 s each');
+  })();
   head('THE DRIVE BAND  [#668: slow and fast are the sourced 8 and 72 steps/min]');
   (function () {
     var RSK = EN.ROD_SPEEDS;

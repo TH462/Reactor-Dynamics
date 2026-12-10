@@ -595,7 +595,9 @@
       sys: sys, pz: pz, rx: rx, sg: sg, tb: tb,
       rl: RL.createRelief({}),
       cd: CD.createCondenser({}),
-      dc: DC.createDumpCtl({}),
+      /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
+       * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
+      dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),
       /* THE COLD LINEUP BOOTS WITH THE ORIFICES OUT (#624 item 25, 2026-09-04). Mode 4 and
        * Mode 5 are the same RHR-held plant one step apart, and the source puts low-pressure
        * letdown on the RHR cross-connect in that regime, not on the orifices:
