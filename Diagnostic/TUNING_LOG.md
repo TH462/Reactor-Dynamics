@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-10-develop-d (#933: the two TMI-2 walkthroughs re-timed for the smaller relief valve)
+
+- **Why both stranded at 1186489c.** Step-by-step: step 8's `SG LEVEL > 10 %` was already true (the generator holds 15 % on the slower accident), so it checked off with the AFW valves shut, pressure went to 2300 psi (15.9 MPa), injection could not enter and the core melted. Meltdown: with AFW open at 12 plant-min the cladding never reaches 2200 °F (1204 °C).
+- **With AFW open this core cannot be damaged.** Nine rides, pumps off at 73 to 121 plant-min, dump in average-temperature or pressure mode, block valve shut at 138 to 170 or never: peak 1536 to 1858 °F (836 to 1014 °C), no damage in 4 plant-hours. With AFW shut: 69 plant-min pumps off, damage at 91 (fully stuck), 93 and 115 (75 %). So the meltdown leg keeps AFW shut to the recovery, a declared departure; §8.40 in `DESIGN_COMPANION.md` has the same understatement.
+- **The RCP FLOW tile is an elbow tap: the square root of mass flow.** 70 % on the tile is 48 % of mass flow; first thresholds taken on true flow landed the pump stop at 121 plant-min.
+- **A second graded row on step 8 put its card in the compact layout, which hides History** (`verify_tmi_callout` red, 1366x768). One row does the same job.
+- **Injection left on outruns the leak** (inventory never below 98 %), so step 6's stand-down is now above 100 %, where it was below 80 %.
+
 ## Session log — 2026-12-10-develop-a (#931: raise power ends mid-band)
 
 - **The pulls were asked for where the plant refuses them.** At 100 MWe fission reads 101.5-102 % and a 5-step pull's jump touches the 103 % rod stop: 8 of 8 cut to 1-2 steps (seed 42). At 95 MWe, after warming from 575 degF, none is cut (peak 100.2 %). 90 MWe does as well for pulls but takes 10 degF back, not 5, so the same landing needs 593 degF there, against the 594 degF High Tavg alarm.

@@ -1341,7 +1341,7 @@ function readMenu(page) {
          ctl.speed === 60, 'speed ' + ctl.speed);
       var shipped = await page.evaluate(function () {
         var t = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_tmi2_incident'; })[0];
-        var st = t && t.steps.filter(function (s) { return /pegs at -50/.test(s.text || ''); })[0];
+        var st = t && t.steps.filter(function (s) { return /^Once RCP FLOW falls/.test(s.text || ''); })[0];
         var row = st && (st.accs || []).filter(function (e) { return e.cmd && e.cmd.action === 'set_rcp'; })[0];
         return { wf: !!(st && st.wait_first), ws: st && st.wait_speed, rung: row ? row.wait_speed : null };
       });

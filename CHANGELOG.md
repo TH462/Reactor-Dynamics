@@ -44,6 +44,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The high-pressure reactor trip is 2350 psi (16.20 MPa), was 2425 (16.72).** A 50 % load rejection still does not trip.
 - **The Anticipatory Trip Failure is gone from the Failures tab**, and the TMI-2 walkthroughs no longer inject it. Old saves load.
 
+### Changed — both TMI-2 walkthroughs are re-timed for the smaller relief valve (2026-12-10, #933)
+
+- **The step-by-step one can be finished again, and the core is saved.** Step 8 waits for the AFW valves to be opened; it used to check itself off, and the core melted. The pumps come off at 76 plant-minutes (73 in 1979), and the block valve is shut when the core is half dry, at 2 hours 3 minutes (2 hours 18 in 1979). Injection covers the core again in 13 plant-minutes.
+- **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
+
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
 
 - **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 582 °F (304 to 306 °C), and stays in the green band about 30 plant-minutes (was about 20). Its last step ends only at 100 MW and 577 to 583 °F (303 to 306 °C).
@@ -65,7 +70,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The vessel head trades water with the loop, and the pumps sweep it.** With the pumps off the head can still hold steam, as at TMI-2, and no gauge shows it. The cooldown walkthrough now shuts the spray at 45 °F (25 °C) of margin, before the head boils.
 - **Water injected into a stalled loop reaches the core.** It was carried backward to the steam generator, so whether a late restart saved the fuel depended on a few kilograms in the downcomer.
 - **Core uncovered is the fuel model's own number** on the chart, the vessel drawing and the walkthroughs. Froth moved by the pumps counts as a covered core.
-- **The TMI-2 walkthroughs are re-timed.** The meltdown leg takes about 130 plant-minutes, was 135, and its ending says what carried the heat off.
 
 ## [Alpha 1.9.3] — 2026-12-10
 
