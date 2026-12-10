@@ -2011,7 +2011,7 @@ var BASELINES = {
   // regression. It uses an INSTRUMENT failure now (no physics effect, cannot scram), which
   // isolates the failure->attention-stop path properly, and the +1 is the new guard that
   // asserts the injected failure did not scram — so the fixture can never drift back.
-  'run_m5.js':             { code: 0, secs: 6, score: '26/26 130passed' },   // 123 -> 130 (#914): +7, a refused load keeps the Rewind ring; a save with no speed runs at 1x.   // 122 -> 123 (2026-09-24 layman pass 4): a drop names the alarm by its CARD text (tile_label, the shape the kernel emits), never its id; injection: alarmBoardName back to label||id reads 'probe_tile'. // 120 -> 122 (#655, 2026-09-08): a caution on a quiet board does not snap fast-forward; a warning does and names the alarm
+  'run_m5.js':             { code: 0, secs: 6, score: '26/26 131passed' },   // 130 -> 131 (#914 review): a throw in instructor.loadState keeps the ring too.   // 123 -> 130 (#914): +7, a refused load keeps the Rewind ring; a save with no speed runs at 1x.   // 122 -> 123 (2026-09-24 layman pass 4): a drop names the alarm by its CARD text (tile_label, the shape the kernel emits), never its id; injection: alarmBoardName back to label||id reads 'probe_tile'. // 120 -> 122 (#655, 2026-09-08): a caution on a quiet board does not snap fast-forward; a warning does and names the alarm
   // 23 -> 26 suites, 104 -> 120 checks 2026-08-27 (#534 cluster: #554 + #553 + #563 item 3):
   // the restore is ALL-OR-NOTHING. _restore assigned this.engine/this.layer BEFORE
   // engine.loadState could throw, so a file the UI called "Not a valid save file" had

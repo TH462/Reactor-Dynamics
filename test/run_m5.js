@@ -748,6 +748,13 @@ T.push(test('Restore — a save that fails to load leaves the RUNNING plant unto
   // #914: the refusal kept the plant but wiped the Rewind ring and declared a new history.
   ck('the Rewind ring is intact', s.checkpoints.length, ringBefore >= 3 && s.checkpoints.length === ringBefore, String(ringBefore));
   ck('the timeline epoch did not move', s.timelineEpoch, s.timelineEpoch === epochBefore, String(epochBefore));
+  // ...nor when it is the WALKTHROUGH block that throws, after the plant has been rebuilt.
+  var realIL = s.instructor.loadState, ringMsg = '';
+  s.instructor.loadState = function () { throw new Error('bad instructor block'); };
+  try { s.loadState(good); } catch (e) { ringMsg = e.message; }
+  s.instructor.loadState = realIL;
+  ck('a load the instructor refuses keeps the Rewind ring too', s.checkpoints.length + ' after "' + ringMsg + '"',
+    ringMsg === 'bad instructor block' && s.checkpoints.length === ringBefore && s.timelineEpoch === epochBefore, String(ringBefore));
   // and the good save still loads afterwards — the guard is not a one-way door
   var ok = s.loadState(good);
   ck('a VALID save still loads after the refusal', ok && ok.type, !ok || ok.type !== 'error', 'not an error');

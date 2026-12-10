@@ -1539,15 +1539,6 @@
 
     this.engine = eng;
     this.layer = lay;
-    /* The old history goes WITH the old plant, not before it (#914): cleared ahead of the loads
-     * above, a file they refused kept the plant and still cost the player every Rewind point. */
-    if (newHistory) {
-      this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
-      this.checkpoints = [];           // a user file-load invalidates the rewind ring
-      this._rewindCursor = null;
-      this._lastSandboxCpMs = null;
-      this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
-    }
     if (this.instructor.connect) this.instructor.connect(this.layer);
 
     if (!skipInstructor) {
@@ -1561,6 +1552,15 @@
         throw err;
       }
       this.activeRegister = m.register || 'learning';
+    }
+    /* The old history goes WITH the old plant, not before it (#914): cleared ahead of the loads
+     * above, a file they refused kept the plant and still cost the player every Rewind point. */
+    if (newHistory) {
+      this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
+      this.checkpoints = [];           // a user file-load invalidates the rewind ring
+      this._rewindCursor = null;
+      this._lastSandboxCpMs = null;
+      this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
