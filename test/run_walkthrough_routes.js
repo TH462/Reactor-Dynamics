@@ -854,9 +854,13 @@ var MUTATIONS = [
   { id: 'raise_row_always_overtaken_4', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
     why: 'raise-power 4 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
     mutate: function (P) { var e = P.steps[3].accs.filter(function (x) { return x.p === 'tavg_tref_dev_c'; })[0]; e.overtaken.op = '>='; e.overtaken.v = -99; e.v = -99; } },
+  /* dead_hi 7 -> 12 (#885, 2026-12-09): the fixture must hand stage 5 a plant that needs no rods.
+   * low_power used to boot with C-7 latched, so the dumps bled this 60-step overpull to 565.9 degF;
+   * shut, it enters at 572.2 degF (MEASURED), and at dead_hi 7 the player INSERTS 10 steps, which the
+   * press-only row takes as its press. Never under the 557 floor (low 558.7), so still no withdraw. */
   { id: 'rods_row_5b', leg: 'pwr_raise_power', route: 'typical', expect: 'flash',
     override: { 'cmd:set_load_target:1': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 30 }, { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' }] },
-                'cmd:set_load_target:2': { policy: 'to_band', tref: 562, dead: 5, dead_hi: 7, pull: 5, dwell: 60 } },
+                'cmd:set_load_target:2': { policy: 'to_band', tref: 562, dead: 5, dead_hi: 12, pull: 5, dwell: 60 } },
     why: 'raise-power 5b as a press-only "Rods withdrawn" row again (pass 7: stage 5 never sagged below its band, 3 plant-min dark)',
     mutate: function (P) {
       P.steps[4].accs.splice(1, 1, { cmd: { action: 'rod_nudge', group_id: 'control' }, ask: 'Hold WITHDRAW at MED as AVG COOLANT TEMPERATURE sags, until it is back in its band, about 15 steps.', wait_speed: 1, label: 'Rods withdrawn' });
