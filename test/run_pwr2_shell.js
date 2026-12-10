@@ -594,9 +594,8 @@ function runSuite(SH, rec, quiet, only) {
     /* THE EFFECT, NOT THE WRITE. A count, not one channel: a single hand-picked id is one
      * refactor away from being the only one that works. 21 of the 50 legitimately do not move
      * under `dead` at hot full power — they already read their own range floor there (hpi_flow,
-     * afw_flow, adv_valve and friends at zero flow), plus six DERIVED channels recomputed after
-     * _applyFailure that are dark on the retired engine too (subcooling_margin, the OT-delta-T and OP-delta-T pairs,
-     * tavg_rate, pzr_level_dev, rod_limit_margin — pre-existing, shared, and NOT fixed here).
+     * afw_flow, adv_valve and friends at zero flow). The derived channels were dark too until
+     * #900 (1d3b2 below owns them).
      * MEASURED 2026-08-30 over the same 50 rows: retired 28 move, PWR2 29. */
     var moved = 0;
     rows.forEach(function (id) {
@@ -610,6 +609,37 @@ function runSuite(SH, rec, quiet, only) {
     ck('...and the BOARD READING actually moves for at least as many rows as the retired ' +
        'engine managed — 28 of 50 there, measured; accepting the command is not the claim',
        moved >= 28, moved + ' of ' + rows.length + ' rows changed under `dead`');
+  })();
+
+  /* ---- 1d3b2. EVERY DERIVED CHANNEL TAKES ITS OWN FAILURE (#900) ---------------------------------
+   * Nine of the eleven accepted any failure and kept tracking; `noisy` on subcooling_margin read
+   * `undefined`, so neither of its alarms could arm. The list is read off the spec table (`derived`),
+   * so a twelfth channel joins by existing. A healthy twin is the reference: a reading that only
+   * moved because the plant did is not a failed channel.
+   * INJECTION (pwr_instruments, by hand — this runner mutates the shell): `_derived` returning `val`
+   * -> red on nine channels; `centre` back to `this.lagged[id]` -> red on the noisy arm. */
+  (function () {
+    var bad = [], tried = 0;
+    ['stuck', 'drift', 'noisy', 'dead'].forEach(function (mode) {
+      var ref = new SH.PWR2Engine({}), ids = Object.keys(ref.instruments.specs).filter(function (id) {
+        return ref.instruments.specs[id].derived; });
+      var eD = new SH.PWR2Engine({});
+      for (var i = 0; i < 100; i++) { ref.step(0.02); eD.step(0.02); }
+      ids.forEach(function (id) {
+        var v = mode === 'stuck' ? ref.instruments.reading[id] + 7 : mode === 'drift' ? 1 : undefined;
+        try { eD.applyCommand({ action: 'set_instrument_failure', instrument_id: id, mode: mode, value: v }); }
+        catch (err) { bad.push(id + '/' + mode + ' threw'); }
+      });
+      var spread = {};
+      for (i = 0; i < 50; i++) { ref.step(0.02); eD.step(0.02);
+        ids.forEach(function (id) { spread[id] = Math.max(spread[id] || 0,
+          Math.abs(eD.instruments.reading[id] - ref.instruments.reading[id])); }); }
+      ids.forEach(function (id) { tried++;
+        var v = eD.instruments.reading[id];
+        if (!(typeof v === 'number' && isFinite(v)) || !(spread[id] > 0.05)) bad.push(id + '/' + mode + ' ' + v); });
+    });
+    ck('#900: every DERIVED channel takes stuck, drift, noisy and dead — the reading leaves the healthy twin ' +
+       'and stays a number', tried >= 44 && bad.length === 0, tried + ' cells' + (bad.length ? '; dark: ' + bad.join(', ') : ''));
   })();
 
   /* ---- 1d3c. AUXILIARY SPRAY HAS A DOOR (#563 item 2) ----------------------------------------
