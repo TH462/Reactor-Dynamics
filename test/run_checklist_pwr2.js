@@ -4932,7 +4932,7 @@ if (!only && RUN_LIVE) {
       /* 'pwr_raise_power:8:tavg_c' left 2026-09-26 (workbench-a, layman pass 6 S-7): its band narrowed
        * 563-592 -> 573-583 degF; the drifting gauge no longer false-ticks it (measured: not seen).
        * BACK 2026-12-09 (#885), above: the gauge now stands in that band at a mark. */
-      /* 'pwr_raise_power:9:tavg_c' left 2026-12-10 (#931): its one-sided 577-or-above row is now a 577-585 band, which a rising gauge leaves */
+      /* 'pwr_raise_power:9:tavg_c' left 2026-12-10 (#931): its one-sided 577-or-above row is now a 577-583 band, which a rising gauge leaves */
     };
     (function () {
       var legs = {};
