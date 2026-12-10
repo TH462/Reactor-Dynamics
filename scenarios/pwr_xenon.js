@@ -11,8 +11,8 @@
  * Demonstration mode: the physics is hours long and the lesson is watching
  * it, not fighting it. Xenon has no instrument twin (here or in practice),
  * so the beats trigger on documented true_state hooks while the commentary
- * tells the player how a crew infers it. Honesty beats: no RPS-reset path
- * is modeled (restart is "the next shift's problem"), and the trainer's
+ * tells the player how a crew infers it. Honesty beats: a restart at
+ * the crest would need dilution as well as rods, and the trainer's
  * xenon is a lumped model of a spatially messy reality.
  */
 ;(function (RD) {
@@ -44,8 +44,13 @@
           industry: 'Manual trip. Xe burnup term → 0 with flux; I-135 inventory (6.6 h half-life) continues feeding Xe-135 production. Net accumulation is now unavoidable. Time compression engaged for the multi-hour transient.',
         },
         commands: [{ action: 'scram' }],
-        // 150× (not 300): the first hour of xenon build is this card's reading
-        // window — at 300× it lasted ~12 s against a ~17 s read (playtest).
+        advance: 'wait_for_trigger' },
+
+      // Its own beat, after the scram: the trip drops the clock to 1×, so a speed on the scram's beat was lost.
+      // 150× (not 300): the first hour of xenon build is the card's reading
+      // window — at 300× it lasted ~12 s against a ~17 s read (playtest).
+      { id: 'compress',
+        trigger: { type: 'delay', value: 5.0 },
         speed: 150,
         advance: 'wait_for_trigger' },
 
@@ -72,8 +77,8 @@
       { id: 'complete',
         trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'below', value: 187.0 },
         commentary: {
-          learning: 'Past the crest and falling — in another day the core will be cleaner than it ever is while running, and restart becomes easy. Two honest notes: this trainer offers no restart after a trip (recovering the protection system is the next shift’s paperwork, not your physics lesson), and its xenon is one number for the whole core — the real poison also puckers and sloshes region by region. But the calendar you just watched is real: back off or shut down, and the ghost rises for hours before it fades. Reactor operators do not fight that clock. They respect it.',
-          industry: 'Xe past peak and decaying. Model notes: no RPS reset/restart path post-trip; point-model Xe (no spatial oscillation). Operational takeaway: plan shutdowns and deep power reductions around the Xe timeline; never chase the pit with rod margin — the 1986 lesson.',
+          learning: 'Past the crest and falling — in another day the core will be cleaner than it ever is while running, and restart becomes easy. Two honest notes: the trip can be reset, but a restart now would need dilution as well as rods, and this trainer’s xenon is one number for the whole core — the real poison also puckers and sloshes region by region. But the calendar you just watched is real: back off or shut down, and the ghost rises for hours before it fades. Reactor operators do not fight that clock. They respect it.',
+          industry: 'Xe past peak and decaying. Model notes: the trip resets, but a restart now would need dilution as well as rods; point-model Xe (no spatial oscillation). Operational takeaway: plan shutdowns and deep power reductions around the Xe timeline; never chase the pit with rod margin — the 1986 lesson.',
         },
         speed: 1,
         level_complete: {
