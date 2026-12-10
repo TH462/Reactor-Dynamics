@@ -4790,7 +4790,7 @@
                    ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
                    note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },   /* #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
+                 { cont: true, p: 'tavg_c', op: '~', v: 302.916, tol: 3.194, label: 'AVG COOLANT TEMPERATURE still between 572 and 583 °F' },   /* 1 °F under 8c (2026-12-10): on the same edge, 8c ticked on a 573 and this row un-ticked on the next 572, so Continue lit 3 s and went out (route rods_before_load). #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
@@ -6031,7 +6031,7 @@
            * at 30 degF): 32 plant-min into the step; step still 141 min; the cooldown ends at 240
            * psia and the second heatup keeps SUBCOOLING MARGIN above 196 degF. Shut at the step's
            * START instead, pressure climbs to 593 psia, past the RHR limit, and step 15 strands. */
-          replay_then: { when: { p: 'subcooling_c', op: '<', v: 16.7 }, cmd: { action: 'set_spray', open: false } },
+          replay_then: { when: { p: 'subcooling_c', op: '<', v: 22.2 }, cmd: { action: 'set_spray', open: false } },
           /* `< 93` (199.4 °F, printed "199") -> `< 92.5` (198.5 °F, the floor of "198"). */
           /* LAYMAN PASS 8 (2026-09-26) S-11: `speed_text: true` dropped — 11a and 11b each print their own
            * line, and the step-level one printed "600×." a second time under 11b. */
@@ -6060,14 +6060,18 @@
                   * "32" at 32.5 °F. `< 17.78` (32.0 °F) left the row dark for the upper half of the
                   * band while the tile already read what the text asks for; `< 18.0555` (32.4999 °F)
                   * ticks on the first "32". */
-                 { p: 'subcooling_c', op: '<', v: 18.0555,
+                 /* 30 -> 40 °F, 32 -> 42 (2026-12-10, PWR2_VALIDATION section 137.5): the vessel head now cools with the
+                  * plant, so the spray boils it near 120 psi, just under 40 °F of margin. Shut at 30, the bubble re-collapses: level
+                  * 54 -> 18 %, 89 psi, SUBCOOLING LOW. `< 23.611` is 42.4999 °F, the first "42". */
+                 { p: 'subcooling_c', op: '<', v: 23.611,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
-                   ask: 'Wait for SUBCOOLING MARGIN to fall to 32 °F.',
-                   note: 'Shut the spray much earlier than 30 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
-                   wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 32 °F' },
+                   ask: 'Wait for SUBCOOLING MARGIN to fall to 42 °F.',
+                   note: 'Shut the spray much earlier than 40 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 42 °F' },
                  { p: 'spray_flow_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
-                   ask: 'When SUBCOOLING MARGIN reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   ask: 'When SUBCOOLING MARGIN reads below 40 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   note: 'Later than this, the top of the reactor vessel boils: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
                    wait_speed: 60, label: 'OFF lit under SPRAY' },
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl_watch: ['Tavg'],

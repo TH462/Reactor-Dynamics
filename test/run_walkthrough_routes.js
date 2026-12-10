@@ -475,6 +475,12 @@ var ROUTES = {
       { id: 'hpi_before_blocks', kind: 'wrong order', at: 'cmd:set_trip_block', set: { policy: 'seq', order: [2, 0, 1] } },
       { id: 'double_rhr', kind: 'double press', at: 'cmd:set_rhr', set: { repeat: 2 } },
       { id: 'rewind_mid_dump_sp', kind: 'rewind mid-step', at: 'cmd:set_steam_dump_setpoint', set: { rewind_after: 1800 } },
+      /* 2026-12-10: the player who presses OFF at 30 °F, not the card's 40. The vessel head has boiled by then: level jumps, then
+       * drops, and SUBCOOLING LOW may come in (`no_forbid`). It must still finish, under the RHR limit. */
+      { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
+        policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
+          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+          { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }] } },
       /* #807 review item 4 (2026-09-26): spray OFF pressed at step 11's ENTRY (what the old card's
        * pulsing OFF invited), then 11b's own note two plant-minutes later -- "If OFF is already lit
        * under SPRAY, press MANUAL under SPRAY with its box at 50 %" -- then the typical 30 degF shut.
@@ -708,12 +714,12 @@ var MUTATIONS = [
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
-  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 486 against a floor of 488. Not every seed's: noise
-   * carries seed 99's to 494-495, inside the band. The same insert with the card's own cue, so it is the insert it proves. */
+  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 484 against a floor of 488 at 466 (471 until
+   * 2026-12-10 read 488, on the floor). Not every seed's: seed 7's reads 490, inside the band. Under 464 step 9 strands instead. The same insert with the card's own cue, so it is the insert it proves. */
   { id: 'startup8_deep_insert', route: 'overshoot_8_recover_text', expect: 'plot_band',
-    why: "8a's recovery inserting to 471 instead of 485 (seed 42: the far-off count predicts low)",
+    why: "8a's recovery inserting to 466 instead of 485 (seed 42: the far-off count predicts low)",
     mutate: function (P) { var n = P.steps[7].accs[0]; if (n.note.indexOf('insert to 485') < 0) throw new Error('startup8_deep_insert: 8a no longer says "insert to 485"');
-      n.note = n.note.replace('insert to 485', 'insert to 471'); } },
+      n.note = n.note.replace('insert to 485', 'insert to 466'); } },
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -852,9 +858,16 @@ var MUTATIONS = [
       st.note = 'Keep COOLDOWN RATE under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower HX SPLIT. The spray is still running and keeps taking SUBCOOLING MARGIN down: if it falls below 20 °F, press OFF under SPRAY now.';
       st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise HX SPLIT to 9 % and wait for AVG COOLANT TEMPERATURE to read below 199 °F.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }];
     } },
+  { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
+    why: 'cooldown 11 at 30 and 32 degF (the card before 2026-12-10): the vessel head boils, then re-collapses when the spray stops',
+    mutate: function (P) { var a = P.steps[10].accs, n = JSON.stringify(a);
+      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('42', '32'); a[2].ask = a[2].ask.replace('40', '30'); a[1].note = a[1].note.replace('40', '30');
+      if (JSON.stringify(a).split('40 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 40 degF text moved'); } },
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
-  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'end_press',
+  /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
+   * head pressure now tops 593, the RHR suction shuts and step 11 never finishes (MEASURED: strand at 465 plant-min). */
+  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'invariant',
     why: 'cooldown 11 as it shipped before the review: 11b "when it reads below 30 degF, press OFF", graded on the spray alone',
     mutate: function (P) {
       var st = P.steps[10]; delete st.accs_ordered;
@@ -889,8 +902,14 @@ var MUTATIONS = [
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
-    why: 'raise-power 6 without its boron wait (the pulls outrun the dilution: the bank reaches its 627 top stop)',
-    mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; }); } },
+    /* 2026-12-10: dropping the wait alone no longer pins. The swept vessel head (#858) stops the 75 MWe sag at 540 °F, not 530, so the
+     * player pulls less: bank 617-624 over seeds 42/7/123/1 (587-600 with the wait). PROVED: HEAD_BYPASS_FRAC 0 brings back 530, 627 and
+     * the hi_pzr_level trip, seeds 42 and 123. So the target is also set 20 ppm high: pinned on 627, seeds 42 and 7. */
+    why: 'raise-power without step 6\'s boron wait, and diluting to 880 ppm, not 860 (the bank reaches its 627 top stop)',
+    mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; });
+      var s3 = P.steps[2], hit = 0; s3.cmd = Object.assign({}, s3.cmd, { value: 880 });
+      s3.accs.forEach(function (e) { if (e.p === 'boron_target_ppm') { e.v = 880; e.cmd = Object.assign({}, e.cmd, { value: 880 }); e.ask = e.ask.replace('860', '880'); hit++; } });
+      if (!hit) throw new Error('raise_no_boron_hold: step 3 has no boron_target_ppm row'); } },
   { id: 'raise_old_settle_band', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'settle',
     why: 'raise-power 8 graded 563-592 degF again (pass 6: step 8 ticked at 567 degF)',
     mutate: function (P) {
@@ -2333,7 +2352,7 @@ function verdicts(r) {
       note: f(res.end.pressure_psia) + ' psia at the end' };
   var fb = [];
   (r.steps || []).forEach(function (st) { (st.forbid || []).forEach(function (id) { (st.raised || []).forEach(function (a) { if (a.indexOf(id + '@') === 0) fb.push('step ' + st.n + ' ' + a); }); }); });
-  if ((r.steps || []).some(function (st) { return st.forbid; }))
+  if ((r.steps || []).some(function (st) { return st.forbid; }) && !(misP && misP.no_forbid))
     v.forbid = { ok: fb.length === 0, name: 'no step raises an alarm its card is written to prevent (read every 4 s of wall at the card\'s speed)',
       note: fb.length ? 'RAISED ' + fb.join('; ') : 'none' };
   if (/#2$/.test(r.leg) && res.kind === 'complete' && res.blocks)

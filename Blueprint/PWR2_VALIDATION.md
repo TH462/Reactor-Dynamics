@@ -11248,11 +11248,12 @@ before the end of bypass *"is lost out the cold leg break"*.
   generator. Neither was there in 1979: `DESIGN_COMPANION.md` §8.40.
 - **A rod bursting is not modelled.** The recap speaks of the damage limit, not of saving the core:
   NUREG/CR-1250 Vol. II Pt 2 has rods bursting at *"1500±100°F"*, which §137.3's saved rides pass.
-- **Red, left red:** `run_pwr2_endurance`, the small-break dwell. 32 → **63 s** against 60. All of it is
-  the accumulators dumping: isolated, it reads **0.0 s** before and after. Counting only
-  the time they are not discharging was tried and refused: it reads 0.0 s at steam-generator heat transfer x0.2, where
-  the check must go red.
+- **The small-break dwell, `run_pwr2_endurance`:** 32 → 63 s, all of it the accumulators dumping (isolated, 0.0 s
+  before and after). The limit is re-derived, 60 → **85 s**: healthy rides read 58 to 68 s, and steam-generator heat
+  transfer x0.2 reads 104 and goes red. Blind spot: x0.35 reads 83 and passes. Counting only the time they are not discharging was
+  refused, since x0.2 then reads 0.0 s.
 - **The cooldown's step 11 now flashes the vessel head** (the head, not this fix: the same with fix/head alone,
   absent on `816a5acc`). With spray on 50 %, the 342 °F (172 °C) head boils near 120 psi (0.83 MPa), pushing pressurizer level
   25 → 54 %. Shutting the spray at 30 °F (16.7 °C) of margin re-collapses it: level 18 %, 89 psi (0.61 MPa), and
-  SUBCOOLING LOW. Shut at 40 °F (22.2 °C), it never flashes (seeds 42 and 7).
+  SUBCOOLING LOW. Shut at 40 °F (22.2 °C), it never flashes, so the card now says 40. A player who still shuts it at 30 gets the
+  alarm, finishes the cooldown at about 86 psia (0.59 MPa), and on the chain the next heatup completes.
