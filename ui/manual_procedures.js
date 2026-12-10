@@ -4864,11 +4864,11 @@
                    ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
                    label: 'REACTOR POWER near 100 %' },
                  { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '~', v: 303.611, tol: 2.222,   /* 574.5-582.5 degF: 575 to 582 as the tile draws them. Hotter, the first dose crowds step 3's 588 */
+                 { p: 'tavg_c', op: '~', v: 304.167, tol: 2.778,   /* 574.5-584.5 degF: 575 to 584 as the tile draws them. Hotter, the first dose crowds step 3's 588 */
                    overtaken: { p: 'control_bank_steps', op: '>=', v: 620, label: 'the rods are near the top of their travel, so boron has to do this' },
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
-                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
-                   label: 'AVG COOLANT TEMPERATURE 575 to 582 °F' },
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
+                   label: 'AVG COOLANT TEMPERATURE 575 to 584 °F' },
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, p: 'boron_target_ppm', op: '<', v: 850.5,   /* one-sided: a late climb (#931) arrives with the target already lower */
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    ask: 'Lower the boron target to 850: type it in the BORON card\'s box and press Enter. If it already reads less, leave it.',

@@ -355,6 +355,7 @@ var ROUTES = {
    * (3 at 600x), a dose when it reads under the number and BORON STATUS reads HOLD, 3b's rod taps outside its band. */
   pwr_hold_power: {
     steps: {
+      '#1': { policy: 'hold_start' },
       '#2': { policy: 'default', bound_s: 5400 },
       '#3': { policy: 'dose', bound_s: 36000 },
       '#4': { policy: 'trim_taps' },
@@ -2191,6 +2192,12 @@ function runJob(legId, routeId, mutId, ctx) {
         send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - amt) });
         S.acts++; (out[cur].doses = out[cur].doses || []).push(+((t() - T0) / 3600).toFixed(1));
       }
+      return;
+    }
+    if (P === 'hold_start') {                            // hold power 1: reads the card, sets 850 only if the target is above it, 1b's taps
+      if (!S.memo.go) { S.memo.go = true; S.acts++; if (pv('boron_target_ppm') >= 850.5) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }); }
+      var bt = /reads (\d{3}) to (\d{3}) °F/.exec((st2.accs || []).map(function (e) { return e.ask || ''; }).join(' ')), bT = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
+      if (bt && !moving() && t() - (S.memo.rodT || -1e9) >= 60 && (bT < +bt[1] || bT > +bt[2])) { S.memo.rodT = t(); nudge(bT > +bt[2] ? -3 : 2, 'normal'); }
       return;
     }
     if (P === 'trim_taps') {                             // hold power 4: 3 taps out; then back to 619 if the rods are past it
