@@ -212,14 +212,44 @@ function runSuite(IN, rec, quiet) {
   ckT('NOISY inflates sigma by ~NOISY_MULT (a failing transmitter, still roughly right)',
       sy > 0.15 * IN.NOISY_MULT * 0.6 && sy < 0.15 * IN.NOISY_MULT * 1.5,
       'sigma ' + sy.toFixed(3) + ' vs healthy 0.15');
+  /* THE MULTIPLIER IS THE CALLER'S (#899) — the panel's box used to be ignored — and a failed
+   * channel rails in the GAUGE's range where the caller names one. */
+  function sdNoisy(id, mult) {
+    var k = IN.createInstruments({}), t = baseTs(), a = []; t.sr_counts_cps = 1000;
+    IN.fail(k, id, 'noisy', mult);
+    for (var j = 0; j < 200 / DT; j++) { IN.stepInstruments(k, DT, t);
+      if (j > 500) a.push(k.channels[id].spec.log ? Math.log10(k.reading[id]) : k.reading[id]); }
+    var m = a.reduce(function (p, q) { return p + q; }) / a.length;
+    return Math.sqrt(a.reduce(function (p, q) { return p + (q - m) * (q - m); }, 0) / a.length);
+  }
+  var sd1 = sdNoisy('primary_pressure', 1), sd10 = sdNoisy('primary_pressure', 10), sdSR = sdNoisy('source_range');
+  ckT('NOISY takes the multiplier it is given, and a log channel scatters in decades (#899)',
+      Math.abs(sd10 / sd1 - 10) < 0.01 && sdSR > 0.05 && sdSR < 0.2,
+      'pressure x10/x1 = ' + (sd10 / sd1).toFixed(3) + '; source range ' + sdSR.toFixed(3) + ' decades');
+  var insR = quietIns(), tsR = baseTs(); run(insR, tsR, 5);
+  var railR = ['low', 'high', 'dead'].map(function (m) {
+    IN.fail(insR, 'tavg', m, undefined, [30, 343]); IN.stepInstruments(insR, DT, tsR); return insR.reading.tavg; });
+  ckT('...and a failed channel rails inside the gauge range it is handed, not the wider one of its own (#899)',
+      railR.join() === '30,343,30', railR.join(' / '));
   /* DRIFT and DEAD (#507 wave 6) — the current engine's other two modes, now honest here */
   var insD = quietIns(), tsD = baseTs();
   run(insD, tsD, 10);
-  IN.fail(insD, 'tavg', 'drift');            /* default rate: the adopted 0.5 units/s */
-  run(insD, tsD, 20);
-  ckT('DRIFT walks the reading off truth at the adopted default 0.5/s (sim time, HR6)',
-      Math.abs(insD.reading.tavg - (300 + 0.5 * 20)) < 0.5,
-      'reads ' + insD.reading.tavg.toFixed(2) + ' after 20 s over a 300.00 truth');
+  /* THE DEFAULT RATE IS THE CHANNEL'S OWN SPAN, 1 % of it a minute (#901). Three channels of three
+   * units, because the defect was one number (0.5/s) applied to all of them: 72.5 psi/s on
+   * pressure. The log channel counts in decades. */
+  IN.fail(insD, 'tavg', 'drift');
+  IN.fail(insD, 'primary_pressure', 'drift');
+  IN.fail(insD, 'source_range', 'drift');
+  tsD.sr_counts_cps = 1000;
+  run(insD, tsD, 60);
+  var drOff = ['tavg', 'primary_pressure'].map(function (id) {
+    var r = insD.channels[id].spec.range;
+    return (insD.reading[id] - tsD[insD.channels[id].spec.src]) / (r[1] - r[0]); });
+  var drDec = Math.log10(insD.reading.source_range / 1000) / 6;
+  ckT('DRIFT walks every channel off truth at 1 % of ITS OWN span a minute, whatever its unit (#901)',
+      drOff.concat([drDec]).every(function (x) { return Math.abs(x - 0.01) < 1e-4; }),
+      drOff.concat([drDec]).map(function (x) { return (100 * x).toFixed(3) + ' %'; }).join(', ') +
+      ' of span in 60 s (tavg, pressure, source range)');
   IN.restore(insD, 'tavg');
   IN.fail(insD, 'tavg', 'drift', -1.5);      /* explicit rate, signed */
   run(insD, tsD, 10);
@@ -327,8 +357,14 @@ var MUTATIONS = [
    "        if (f.mode === 'stuck') value = f.held;",
    ''],
   ['DRIFT never accumulates (a drifting channel reads healthy for ever) -- #507 wave 6',
-   "        else if (f.mode === 'drift') { f.offset += f.rate * dt; value = sensed + f.offset; }",
+   "        else if (f.mode === 'drift') { f.offset += f.rate * dt; value = c.log ? sensed * Math.pow(10, f.offset) : sensed + f.offset; }",
    "        else if (f.mode === 'drift') { value = sensed; }"],
+  ['the default drift rate is unit-blind again -- #901',
+   'DRIFT_SPAN_PER_MIN * (c.log ? Math.log10(hi / lo) : hi - lo) / 60;', '0.5;'],
+  ['the noisy multiplier is ignored -- #899',
+   'f.mult = given ? +value : NOISY_MULT;', 'f.mult = NOISY_MULT;'],
+  ['a failed channel rails on its own range, not the gauge range -- #899',
+   '        if (f.lo !== undefined) value = clip(value, f.lo, f.hi);', ''],
   ['DEAD rails HIGH instead of bottoming out -- #507 wave 6',
    "        else if (f.mode === 'dead') value = c.range[0];",
    "        else if (f.mode === 'dead') value = c.range[1];"],

@@ -642,6 +642,46 @@ function runSuite(SH, rec, quiet, only) {
        'and stays a number', tried >= 44 && bad.length === 0, tried + ' cells' + (bad.length ? '; dark: ' + bad.join(', ') : ''));
   })();
 
+  /* ---- 1d3b3. ONE FAILURE, ONE DEFINITION (#899) --------------------------------------------------
+   * The gauge must show what protection reads (HR1). Each layer used to apply the failure itself:
+   * `noisy` swung protection's pressure 305 psi behind a gauge that moved 29, `stuck` froze at two
+   * readings, the rails differed. Asserted EVERY step, not at the end, because two noisy channels
+   * can agree at one instant. All twins failed at once: the plant trips, the claim stands. */
+  (function () {
+    var IC2 = globalThis.RD.PWR_CONFIG, IN2 = globalThis.RD.pwr2.instruments, worst = [], cells = 0;
+    ['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].forEach(function (mode) {
+      var e = new SH.PWR2Engine({}), ids = Object.keys(e.eng.ins.channels).filter(function (id) { return IC2.instruments[id]; });
+      for (var i = 0; i < 100; i++) e.step(0.02);
+      var was = {}, gap = {};
+      ids.forEach(function (id) { was[id] = e.instruments.reading[id];
+        e.applyCommand({ action: 'set_instrument_failure', instrument_id: id, mode: mode }); });
+      for (i = 0; i < 100; i++) { e.step(0.02);
+        ids.forEach(function (id) { gap[id] = Math.max(gap[id] || 0, Math.abs(e.eng.ins.reading[id] - e.instruments.reading[id])); }); }
+      ids.forEach(function (id) { cells++;
+        if (!(gap[id] === 0)) worst.push(id + '/' + mode + ' ' + gap[id]);
+        if (mode === 'stuck' && e.instruments.reading[id] !== was[id]) worst.push(id + '/stuck moved off the gauge'); });
+    });
+    ck('#899: a failed channel reads the SAME on the gauge as in protection, every step, in all six modes; ' +
+       'a blank `stuck` holds the reading the gauge showed', cells >= 100 && worst.length === 0,
+       cells + ' cells' + (worst.length ? '; apart: ' + worst.slice(0, 8).join(', ') : ''));
+
+    var eM = new SH.PWR2Engine({}), refused = 0, still;
+    for (var j = 0; j < 50; j++) eM.step(0.02);
+    ['none', 'fail_hi', undefined].forEach(function (m) {
+      try { eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: m }); }
+      catch (err) { if (/REFUSED/.test(err.message)) refused++; } });
+    still = eM.getActiveFailures().length;
+    var railed = ['fail_low', 'fail_high'].map(function (m) {
+      eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'rcs_flow', mode: m }); eM.step(0.02);
+      return eM.instruments.reading.rcs_flow; });
+    ck('...an unknown or missing failure mode is REFUSED and fails nothing, and a board-only channel rails',
+       refused === 3 && still === 0 && railed.join() === '0,120', refused + ' refused, ' + still + ' failed; rcs_flow ' + railed.join(' / '));
+    var pf = IC2.physics_failures;
+    ck('...and the two layers carry ONE default drift rate and ONE default noise multiplier (#901)',
+       IN2.DRIFT_SPAN_PER_MIN === pf.DEFAULT_DRIFT_SPAN_PER_MIN && IN2.NOISY_MULT === pf.DEFAULT_NOISE_SCALE,
+       (100 * IN2.DRIFT_SPAN_PER_MIN) + ' % of span a minute, x' + IN2.NOISY_MULT);
+  })();
+
   /* ---- 1d3c. AUXILIARY SPRAY HAS A DOOR (#563 item 2) ----------------------------------------
    * Built at stage 2c, gated in run_pwr2_pressurizer, mutation-tested — and in NONE of MAPPED,
    * REHOMED or REFUSED, so the partition this file asserts was satisfied by an action that did
@@ -3395,6 +3435,16 @@ var MUTATIONS = [
    * until 2026-08-30. Reds the "every panel row accepts" check (35 of 50 refuse again) and the
    * "reading moves" check with it, while leaving the unknown-id refusal green — which is the
    * discrimination that says the guard was narrowed rather than deleted. */
+  ['the gauge stops showing the failed plant transmitter (#899)',
+   '    ex.failed_readings = fr;', '', { grp: 'D3' }],
+  ['an unknown instrument failure mode freezes the channel again (#899)',
+   "if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {", 'if (false) {', { grp: 'D3' }],
+  ['a blank stuck freezes protection at its own reading, not the gauge reading (#899)',
+   '    cmd = this._freezeAtGauge(cmd);', '', { grp: 'D3' }],
+  ['a failed channel rails past the end of the gauge (#899)',
+   'value: val, range: failRange(e, id) });', 'value: val });', { grp: 'D3' }],
+  ['a board-only channel has no rail (#899)',
+   "fr && fr[mode === 'fail_low' ? 0 : 1]);", 'undefined);', { grp: 'D3' }],
   ['the mirror-only path is hard-coded to porv_indicator again (35 of the 50 panel rows throw)',
    '      if (!e.ins.channels[id] && boardNumericChannel(id)) return;',
    "      if (!e.ins.channels[id] && id === 'porv_indicator') return;", { grp: 'D3' }],

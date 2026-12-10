@@ -116,6 +116,14 @@
     var sp = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.instruments;
     return !!(sp && typeof id === 'string' && sp[id]);
   }
+  /* The range a FAILED channel rails in: the gauge's own, narrowed to the plant channel's where
+   * there is one (#899). Both layers rail here, so the board pegs where protection does. */
+  function failRange(e, id) {
+    var sp = boardNumericChannel(id) ? root.RD.PWR_CONFIG.instruments[id].range : undefined;
+    var ch = e.ins.channels[id], cr = ch && ch.spec.range;
+    if (!sp || !cr) return sp || cr;
+    return [Math.max(sp[0], cr[0]), Math.min(sp[1], cr[1])];
+  }
   /* WHICH CASUALTY THE OPEN BREAK IS, by catalog id, or null (#895). One reader for the detector,
    * the injection door and the clear, so the three cannot disagree about what is open. The node
    * settles it: rcp is a seal leak (#507 wave 3), sg_primary a tube rupture (wave 5). On the cold
@@ -983,6 +991,12 @@
        * failure defs send `stuck_value`; reading only the latter dropped every typed
        * freeze-at value from the panel. */
       var id = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
+      /* AN UNKNOWN MODE IS REFUSED (#899): it used to fall through to 'stuck', so a typo froze
+       * the channel and reported success. */
+      if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {
+        throw new Error('pwr2_shell: instrument failure mode ' + JSON.stringify(c.mode) + ' REFUSED — ' +
+          'the modes are stuck, drift, noisy, dead, fail_low and fail_high');
+      }
       var mode = c.mode === 'fail_low' ? 'low' : c.mode === 'fail_high' ? 'high'
                : c.mode === 'noisy' ? 'noisy' : c.mode === 'drift' ? 'drift'
                : c.mode === 'dead' ? 'dead' : 'stuck';
@@ -993,7 +1007,7 @@
        * derivation, the measurement and what is deliberately still refused: boardNumericChannel
        * above. porv_indicator is one of these, not a special case any more. */
       if (!e.ins.channels[id] && boardNumericChannel(id)) return;
-      EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val });
+      EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val, range: failRange(e, id) });
     },
     clear_instrument_failure: function (e, c) {
       var cid = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
@@ -1123,7 +1137,7 @@
                 root.RD.PWR_CONFIG.protection.failures[c.failure_id];
       if (def && def.type === 'instrument') {
         MAPPED.set_instrument_failure(e, { instrument_id: def.instrument_id,
-          mode: def.mode === 'stuck' ? 'stuck' : def.mode, stuck_value: def.stuck_value });
+          mode: def.mode, stuck_value: def.stuck_value !== undefined ? def.stuck_value : c.stuck_value });
       }
       /* ARMS the latch (owner design, 2026-08-25): the valve stays shut until the plant or
        * the operator lifts it, then it never reseats — pwr2_pressurizer step 3 */
@@ -1421,6 +1435,10 @@
    * surfaces use, or are honest constants for hardware PWR2 does not model. */
   PWR2Engine.prototype._instrExtras = function () {
     var e = this.eng, ts = this._ts, ex = {};
+    /* the readings of FAILED plant transmitters, for the gauges to show (#899) */
+    var fr = {};
+    Object.keys(e.ins.failure).forEach(function (id) { if (e.ins.failure[id]) fr[id] = e.ins.reading[id]; });
+    ex.failed_readings = fr;
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
@@ -2364,26 +2382,28 @@
    * `this.instruments`) — the declared parallel-phase shape. The mappers can only reach the
    * engine, so an injected instrument failure corrupted the internal channels and was
    * INVISIBLE on the board (measured, #507 recon). This mirror applies the same failure to
-   * the shell layer; low/high rail to the INTERNAL channel's own range bound so both layers
-   * show the same rail. */
+   * the shell layer.
+   *
+   * ONE DEFINITION PER FAILURE (#899). Applying it twice gave two different faults: `noisy` was
+   * x12 on one sigma and x5 on another, and protection's pressure swung 305 psi behind a gauge
+   * that moved 29. So where the plant has its own transmitter for the channel, THAT is the
+   * failure and the gauge shows its reading (`failed_readings` in _instrExtras); what this
+   * mirror sets is then only the board's "failed" flag. It still owns the board-only channels
+   * (rcs_flow, boron_analyzer, porv_indicator...), which have no twin to read. */
   PWR2Engine.prototype._mirrorInstr = function (cmd) {
-    var a = cmd.action, sIns = this.instruments, eIns = this.eng.ins;
+    var a = cmd.action, sIns = this.instruments;
     function idOf(c) { return c.instrument_id !== undefined ? c.instrument_id : c.instrument; }
     if (a === 'set_instrument_failure') {
       var id = idOf(cmd), mode = cmd.mode;
       var mval = cmd.stuck_value !== undefined ? cmd.stuck_value : cmd.value;
-      if (mode === 'noisy') sIns.setFailure(id, 'noisy');
-      else if (mode === 'drift') sIns.setFailure(id, 'drift', mval);   /* value = rate; both
-                                       * layers default the adopted 0.5/s so they walk together */
+      if (mode === 'noisy') sIns.setFailure(id, 'noisy', mval);        /* value = sigma multiplier */
+      else if (mode === 'drift') sIns.setFailure(id, 'drift', mval);   /* value = rate */
       else if (mode === 'dead') sIns.setFailure(id, 'dead');
       else if (mode === 'fail_low' || mode === 'fail_high') {
-        /* the range lives on ch.SPEC (#510 M-5): the old `ch.range` was undefined on every
-         * internal channel, so the BOARD layer froze at its healthy reading while the
-         * internal channel railed — §67's both-layers-rail claim was false for all 14 */
-        var ch = eIns.channels && eIns.channels[id];
-        var chRange = ch && (ch.spec && ch.spec.range ? ch.spec.range : ch.range);
-        var rail = chRange ? (mode === 'fail_low' ? chRange[0] : chRange[1]) : undefined;
-        sIns.setFailure(id, 'stuck', rail);
+        /* a board-only channel rails on its own spec (#899): it used to have no range here, so
+         * fail_low / fail_high froze it at its healthy reading */
+        var fr = failRange(this.eng, id);
+        sIns.setFailure(id, 'stuck', fr && fr[mode === 'fail_low' ? 0 : 1]);
       } else sIns.setFailure(id, 'stuck', mval);
     } else if (a === 'clear_instrument_failure') {
       var cid = idOf(cmd);
@@ -2405,8 +2425,20 @@
   var MIRRORED = { set_instrument_failure: 1, clear_instrument_failure: 1,
                    clear_all_failures: 1, inject_failure: 1, clear_failure: 1 };
 
+  /* "STUCK, at the current reading" MEANS THE GAUGE'S READING (#899) — the one the player is
+   * looking at. Each layer used to freeze at its own, half a percent of level apart. */
+  PWR2Engine.prototype._freezeAtGauge = function (cmd) {
+    var def = cmd.action === 'inject_failure' && root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection &&
+              root.RD.PWR_CONFIG.protection.failures && root.RD.PWR_CONFIG.protection.failures[cmd.failure_id];
+    var src = def && def.type === 'instrument' ? def : cmd.action === 'set_instrument_failure' ? cmd : null;
+    if (!src || src.mode !== 'stuck' || src.stuck_value != null || cmd.value != null) return cmd;
+    var rd = this.instruments.reading[src.instrument_id !== undefined ? src.instrument_id : src.instrument];
+    return typeof rd === 'number' ? Object.assign({}, cmd, { stuck_value: rd }) : cmd;
+  };
+
   PWR2Engine.prototype.applyCommand = function (cmd) {
     if (!cmd || !cmd.action) throw new Error('pwr2_shell: a command needs an action');
+    cmd = this._freezeAtGauge(cmd);
     var a = cmd.action;
     if (MAPPED[a])  {
       MAPPED[a](this.eng, cmd);

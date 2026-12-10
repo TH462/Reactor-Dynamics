@@ -2416,7 +2416,7 @@
   var advFailed = {};
   var ADV_MODES = {
     stuck: { vlabel: 'Freeze at', note: 'instrument units — blank = freeze at the current reading' },
-    drift: { vlabel: 'Rate', note: 'instrument units per second (e.g. 0.05)', def: 0.05 },
+    drift: { vlabel: 'Rate', note: 'instrument units per second — blank = 1 % of the gauge range per minute' },
     noisy: { vlabel: 'Multiplier', note: '× normal sensor noise (e.g. 5)', def: 5 },
     dead: null,   // no value — the reading bottoms out at range minimum
   };

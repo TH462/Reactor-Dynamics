@@ -412,6 +412,7 @@
   // power_rate (smoothed dPower for swell), and the status booleans.
   PWRInstruments.prototype.update = function (trueState, dt, extras) {
     extras = extras || {};
+    this._hostFailed = extras.failed_readings || null;
     for (var id in SOURCE) {
       var spec = this.specs[id];
       var trueVal = trueState[SOURCE[id]];
@@ -546,6 +547,11 @@
   };
 
   PWRInstruments.prototype._applyFailure = function (id, val, trueVal, spec, dt) {
+    // A HOST PLANT WITH ITS OWN TRANSMITTER FOR THIS CHANNEL hands in what that transmitter reads
+    // while it is failed (extras.failed_readings, #899), and the gauge shows THAT: one failure,
+    // defined once, so the board cannot show a different fault from the one protection reads (HR1).
+    var host = this._hostFailed && this._hostFailed[id];
+    if (typeof host === 'number' && isFinite(host)) return clip(host, spec.range[0], spec.range[1]);
     var f = this.failed[id];
     if (!f) return val;
     // Sigma a `noisy` failure scales. Normally the instrument's own sigma — but an
@@ -562,13 +568,21 @@
     var centre = spec.derived ? val : this.lagged[id];
     switch (f.mode) {
       case 'stuck': return clip(f.value, spec.range[0], spec.range[1]);   // frozen at injection value, pegged to the transmitter's own span
-      case 'drift': f.offset += f.rate * dt; return clip(trueVal + f.offset, spec.range[0], spec.range[1]); // sim-time correct (HR6), pegged like every other failure mode
+      case 'drift': f.offset += f.rate * dt; return clip(spec.log ? trueVal * Math.pow(10, f.offset) : trueVal + f.offset, spec.range[0], spec.range[1]); // sim-time correct (HR6), pegged like every other failure mode
       case 'noisy': return spec.log
         ? clip(Math.pow(10, this._gauss(centre, fSigma * f.scale)), spec.range[0], spec.range[1])
         : clip(this._gauss(centre, fSigma * f.scale), spec.range[0], spec.range[1]);
       case 'dead':  return spec.range[0];                // bottoms out
       default:      return val;
     }
+  };
+
+  // Units per second, off the channel's own span (decades per second on a log channel). See
+  // pwr_config DEFAULT_DRIFT_SPAN_PER_MIN (#901).
+  PWRInstruments.prototype._defaultDriftRate = function (id) {
+    var sp = this.specs[id];
+    var span = sp.log ? Math.log10(sp.range[1] / sp.range[0]) : sp.range[1] - sp.range[0];
+    return this.defaults.DEFAULT_DRIFT_SPAN_PER_MIN * span / 60;
   };
 
   // set_instrument_failure {instrument_id, mode, value} (§8.7).
@@ -580,7 +594,7 @@
     if (mode === 'stuck') {
       this.failed[id] = { mode: 'stuck', value: value != null ? value : this.reading[id] };
     } else if (mode === 'drift') {
-      this.failed[id] = { mode: 'drift', offset: 0, rate: value != null ? value : this.defaults.DEFAULT_DRIFT_RATE };
+      this.failed[id] = { mode: 'drift', offset: 0, rate: value != null ? value : this._defaultDriftRate(id) };
     } else if (mode === 'noisy') {
       this.failed[id] = { mode: 'noisy', scale: value != null ? value : this.defaults.DEFAULT_NOISE_SCALE };
     } else if (mode === 'dead') {

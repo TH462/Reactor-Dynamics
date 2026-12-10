@@ -2483,7 +2483,12 @@
       // the depressurization runs on the real steam-space capacitance like every other
       // flow. [tune] pending a sourced Moody critical-flow number (stage-0 fetch).
       STEAM_BREAK_FLOW_FRAC: 0.75, // fraction of rated steam flow at full break size, at rated pressure
-      DEFAULT_DRIFT_RATE: 0.5,     // instrument drift units/s
+      // THE DEFAULT DRIFT RATE, as a fraction of the channel's OWN span per minute (#901). It was
+      // 0.5 "units"/s on every channel: 0.9 degF/s on Tavg and 72.5 psi/s on pressure, a step
+      // rather than a drift. 1 %/min is a MODELLING CHOICE [tune], not a sourced figure: slow
+      // enough to be caught by cross-checking, fast enough to matter inside a session. Log
+      // channels drift in decades.
+      DEFAULT_DRIFT_SPAN_PER_MIN: 0.01,
       DEFAULT_NOISE_SCALE: 5.0,    // noisy-mode sigma multiplier
     },
 
