@@ -116,6 +116,28 @@
     var sp = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.instruments;
     return !!(sp && typeof id === 'string' && sp[id]);
   }
+  /* WHICH CASUALTY THE OPEN BREAK IS, by catalog id, or null (#895). One reader for the detector,
+   * the injection door and the clear, so the three cannot disagree about what is open. The node
+   * settles it: rcp is a seal leak (#507 wave 3), sg_primary a tube rupture (wave 5). On the cold
+   * leg `injected_id`, set at injection, breaks the tie (#671): `large_loca` and a plain
+   * `primary_leak` open the same node, and an untagged break falls back to `primary_leak`. */
+  function openBreakId(e) {
+    if (!e.brk || !e.brk.open) return null;
+    return e.brk.node === 'rcp' ? 'rcp_seal_leak'
+         : e.brk.node === 'sg_primary' ? 'sgtr'
+         : (e.brk.injected_id || 'primary_leak');
+  }
+  /* ONE BREAK AT A TIME, AND SAID SO (#895). The engine has one break slot, so a second casualty
+   * used to REPLACE the first: a seal leak shrank an open LOCA 417 times over and the plant
+   * refilled, with both still listed. Re-injecting the SAME id is the severity slider and passes. */
+  function refuseSecondBreak(e, id) {
+    var cur = openBreakId(e);
+    if (cur === null || cur === id) return;
+    var defs = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection && root.RD.PWR_CONFIG.protection.failures;
+    var def = defs && defs[cur];
+    throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
+      (def ? def.display : 'primary leak') + '. Clear that failure first.');
+  }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status
    * readout renders). The commanded DRIVER wins — `dcDrivers.mode` is forwarded into the
@@ -1029,6 +1051,7 @@
      * break; location defaults to the old implicit cold leg (D4: "default to the current
      * implicit location so existing scenarios keep working"). */
     primary_leak: function (e, c) {
+      refuseSecondBreak(e, c.injected_id || 'primary_leak');
       var sev = c.severity !== undefined ? c.severity : 0.5;
       EN.command(e, 'break_open', { area_m2: Math.max(1e-5, sev * 0.002), node: c.node || 'cold_leg' });
     },
@@ -1149,7 +1172,8 @@
         e.ec.hhsiAvail = Math.max(0, 1 - (c.severity !== undefined ? c.severity : 0.5));
       }
       else if (c.failure_id === 'large_loca') {
-        REHOMED.primary_leak(e, { severity: c.severity !== undefined ? c.severity : 1.0 });
+        REHOMED.primary_leak(e, { severity: c.severity !== undefined ? c.severity : 1.0,
+                                  injected_id: 'large_loca' });
         /* #671: TAG the break with the catalog id that opened it. A plain `primary_leak`
          * injection (no catalog def, menu-invisible — see the `keep` comment at ~:1498) lands
          * on the same cold_leg node with the same area formula, so the node alone cannot
@@ -1163,6 +1187,7 @@
          * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
+        refuseSecondBreak(e, 'rcp_seal_leak');
         var sevS = c.severity !== undefined ? c.severity : 2 / 3;
         EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevS * 1.2e-5), node: 'rcp' });
       }
@@ -1212,6 +1237,7 @@
          * ⚠ [recalled] UNVERIFIED — no document in any lane's corpus carries the event's
          * flow figure (find_source.js verdict, 2026-08-24); the break model's declared ~2x
          * subcooled overstatement (pwr2_break.js) is the honest error bar either way. */
+        refuseSecondBreak(e, 'sgtr');
         var sevT = c.severity !== undefined ? c.severity : 0.4;
         EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevT * 4.33e-4),
                                       node: 'sg_primary' });
@@ -1236,7 +1262,12 @@
       else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', false);
       else if (c.failure_id === 'primary_leak' || c.failure_id === 'large_loca' ||
                c.failure_id === 'rcp_seal_leak' || c.failure_id === 'sgtr') {
-        EN.command(e, 'break_close', true);
+        /* only the break that IS open closes (#895): clearing a tube rupture nobody injected used
+         * to shut a LOCA. The two cold-leg ids stay interchangeable here, because a save from
+         * before the #671 tag reports its LOCA as `primary_leak`. */
+        var cur = openBreakId(e);
+        function coldLeg(id) { return id === 'primary_leak' || id === 'large_loca'; }
+        if (cur === c.failure_id || (coldLeg(cur) && coldLeg(c.failure_id))) EN.command(e, 'break_close', true);
       }
       else if (c.failure_id === 'loss_of_feedwater') {
         EN.command(e, 'feed_pump_a_avail', 1); EN.command(e, 'feed_pump_b_avail', 1);
@@ -1917,18 +1948,8 @@
     var out = [];
     /* ARMED or LATCHED — the injection is present (and clearable) before the valve has lifted */
     if (eng.pzDrivers.porv_stick || eng.pz.porvStuck) out.push('stuck_porv_open');
-    /* the break family reports by NODE — a seal leak is the rcp node's break (#507 wave 3),
-     * a tube rupture the sg_primary node's (#507 wave 5) */
-    if (eng.brk && eng.brk.open) {
-      /* #671: `large_loca` was landing here as `primary_leak` — an id with no catalog def
-       * and no menu row (~:1498) — because the cold_leg branch reported by NODE alone and
-       * both ids open the same node. `injected_id` (set at injection, above) breaks the tie;
-       * a break opened some other way (a plain `primary_leak` command, a scenario script)
-       * carries no tag and still falls back to `primary_leak`, unchanged. */
-      out.push(eng.brk.node === 'rcp' ? 'rcp_seal_leak'
-             : eng.brk.node === 'sg_primary' ? 'sgtr'
-             : (eng.brk.injected_id || 'primary_leak'));
-    }
+    var brkId = openBreakId(eng);   /* the break family reports by node and tag */
+    if (brkId) out.push(brkId);
     /* THE LOFW (Loss Of FeedWater) ROW (#785, same precedent as the RCP row below). Read the
      * SEAT (was `loss_of_feedwater` injected), not `fw.pumpA`/`fw.pumpB` — those are the
      * operator's own RUN flags (#605, #200), reachable by the board's FEED PUMPS OFF

@@ -959,6 +959,41 @@ function runSuite(SH, rec, quiet, only) {
        eH.getActiveFailures().indexOf('large_loca') === -1 && eH.eng.brk.open === false, '');
   })();
 
+  /* ---- 1e-ia4. ONE BREAK AT A TIME, AND THE LIST AGREES (#895) ------------------------------------
+   * Three casualties share the engine's one break slot. A second used to replace the first and any
+   * clear closed whichever was open, while the control layer's own list kept both rows. Driven
+   * through the control layer, because that list is half the claim. */
+  head('ONE BREAK AT A TIME  [#895 — a seal leak used to cure an open LOCA]');
+  (function () {
+    var i, eB = new SH.PWR2Engine({});
+    for (i = 0; i < 100; i++) eB.step(0.02);
+    var lay = new globalThis.RD.ControlLayer(eB, eB.getProtectionConfig());
+    function send(c) { try { return lay.handleCommand(c); } catch (err) { return { threw: err.message }; } }
+    function listed() { return lay.activeFailures.map(function (f) { return f.id; }).join(','); }
+    function state() { return listed() + ' / ' + eB.getActiveFailures().join(',') + ' / ' +
+      (eB.eng.brk.open ? eB.eng.brk.area_m2 : 0); }
+    send({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+    var s0 = state();
+    var r = ['rcp_seal_leak', 'sgtr'].map(function (id) {
+      return send({ action: 'inject_failure', failure_id: id, severity: 0.4 }); });
+    r.push(send({ action: 'primary_leak', severity: 0.4 }));
+    var s1 = state();
+    ck('#895: a second break is REFUSED by name and changes nothing — plant, engine list and layer list',
+       s0 === 'large_loca / large_loca / 0.002' && s1 === s0 &&
+       r.every(function (x) { return x && /BLOCKED.*Small-break LOCA/.test(x.threw || ''); }), s0 + '  ->  ' + s1);
+    send({ action: 'clear_failure', failure_id: 'sgtr' });
+    var s2 = state();
+    send({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.5 });
+    var s3 = state();
+    send({ action: 'clear_failure', failure_id: 'large_loca' });
+    var s4 = state();
+    ck('...clearing a break that is not the open one closes nothing; the slider still moves the open ' +
+       'one; its own clear shuts it', s2 === s0 && s3 === 'large_loca / large_loca / 0.001' && s4 === ' /  / 0',
+       [s2, s3, s4].join('  ->  '));
+    send({ action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 });
+    ck('...and a different break opens once the first is cleared', /^sgtr \/ sgtr \//.test(state()), state());
+  })();
+
   /* ---- 1e-ib. THE ROD DRIVE UNDER A LATCHED TRIP (#545) --------------------------------------
    * THE SAME LATCH-INTEGRITY CLASS AS THE BLOCK ABOVE, one system over, and it lives HERE
    * because the operator's rod verbs are the SHELL's — `rod_start`, `rod_nudge`, `rod_stop`
@@ -3215,6 +3250,10 @@ var MUTATIONS = [
    '        _lofwInjected: e._lofwInjected,', { grp: 'S' }],
   ['the break carries no injected id again (a large LOCA reports as menu-invisible primary_leak)',
    "        if (e.brk) e.brk.injected_id = 'large_loca';", '', { grp: 'E' }],
+  ['a second break replaces the first again (#895)',
+   '    if (cur === null || cur === id) return;', '    return;', { grp: 'E' }],
+  ['any break clear closes whichever break is open (#895)',
+   'if (cur === c.failure_id || (coldLeg(cur) && coldLeg(c.failure_id))) EN.', 'EN.', { grp: 'E' }],
   ['a REFUSED command is silently swallowed (reads exactly like a plant that survived it)',
    "    if (REFUSED[a] !== undefined) {\n      throw new Error('pwr2_shell: \"' + a + '\" REFUSED — ' + REFUSED[a]);\n    }",
    '    if (REFUSED[a] !== undefined) { return { ok: true, action: a }; }', { grp: 'A' }],
