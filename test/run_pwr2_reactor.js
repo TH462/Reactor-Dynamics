@@ -107,6 +107,14 @@ function runSuite(R, rec, quiet) {
     var pz = opts.rigid ? null : PZ.createPressurizer({});
     var sys = S.createPlant({ h: W.h_l(TREF, P0), P: P0,
                               extraMass: pz ? PZ.extraMassFn(pz) : undefined });
+    /* THE VESSEL HEAD OPENS AT THE COLD-LEG TEMPERATURE, where the pump-driven bypass holds it
+     * (#858) and where the engine seeds it. Left at TREF it starts 17 degC above its feed and
+     * gives that back over ~88 s, through a coolant the moderator then follows -- so the fuel was
+     * still cooling at 28 kW at 120 s and the steady-state claim below read a fixture settling.
+     * The whole residual IS the fuel's stored energy, to 0.001 kW, with the head either way. */
+    sys.nodes.forEach(function (n) {
+      if (n.id === 'vessel_heads') n.h = W.h_l(TREF - S.DESIGN.dt_c / 2, P0);
+    });
     /* #514: trim at the temperature the ENGINE reads. stepReactor's coreTemp goes through
      * the vtable now, which differs from the analytic inverse by interpolation (~0.009 degC
      * here) — trimming at the analytic TREF left the "critical" plant ~0.3 pcm off and step
