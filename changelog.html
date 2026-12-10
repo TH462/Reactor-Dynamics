@@ -167,6 +167,24 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>New startup rod positions; audit fixes</h2>
+      <span class="log-ver mono">Alpha 1.9.3</span>
+      <time class="log-date mono" datetime="2026-12-10">10 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag changed">Changed</span><strong>Startup goes critical at rod position 492 of 627, was 207,</strong> on 920 ppm boron. The startup, raise power and lower power walkthroughs follow.</li>
+      <li><span class="log-tag changed">Changed</span><strong>RCS inventory is a percentage of the full-power mass on every start.</strong> A cold plant reads 122 to 127 %.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Fuel damage also registers at 17 % of the cladding oxidized.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Two freezes:</strong> a small break from Hot Shutdown, and opening an accumulator valve during a heatup.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Protection and control:</strong> aux feed STOP holds, a rod stop ends the withdrawal, overpower delta-T no longer trips a shutdown plant, and part-power starts no longer arm the steam dumps.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Failures:</strong> instrument failures act and the gauge shows what protection reads, a second leak or break is refused by name, and clearing a failure to scram drops the rods.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Saves and Rewind</strong> keep containment spray and fans running in a large break. A refused save keeps your Rewind points.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Fast-forward</strong> drops for an opened relief valve or safety injection, and walkthrough steps no longer check off late.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry">
+    <summary class="log-head">
       <h2>A trip from Hot Standby drops the shutdown rods</h2>
       <span class="log-ver mono">Alpha 1.9.2</span>
       <time class="log-date mono" datetime="2026-12-09">9 December 2026</time>

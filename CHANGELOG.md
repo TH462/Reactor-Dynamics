@@ -37,7 +37,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Fixed — audit round 2: the plant no longer freezes, and protection answers what it should (2026-12-09)
+## [Alpha 1.9.3] — 2026-12-10
+
+### Fixed — audit round 2: two freezes fixed, and protection answers what it should (2026-12-09)
 
 - **Two freezes fixed.** A small-break loss-of-coolant accident from Hot Shutdown held the model 18 s in, and opening an accumulator valve during a heatup held it about four hours later. Both now run on (#890, #888).
 - **An accepted aux feed STOP holds.** A noisy average-temperature reading restarted both pumps 4.6 s after the press. Low-low steam generator level, loss of main feed and loss of offsite power still start them (#906).
