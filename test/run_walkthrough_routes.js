@@ -2388,6 +2388,12 @@ function verdicts(r) {
     v.rods = { ok: rb.length === 0, name: 'the boron plan leaves the rods where a plant runs them (above the insertion limit; startup critical with bank D mid-travel; full power within 13 steps of 606, never pinned)',
       note: rb.join('; ') || ('bank ' + eb + (res.end.ril != null ? ', limit ' + res.end.ril : '') + (cx != null ? ', critical at ' + f(cx) : '')) };
   }
+  /* a leg that PINS the bank and then trips is still pinned: the verdict above needs a finished leg (#870 review round 2, where
+   * raise_no_boron_hold began tripping on hi_pzr_level at step 8 and its proof vanished) */
+  if (r.leg === 'pwr_raise_power' && r.typical && res.kind !== 'complete') {
+    var pinX = (r.steps || []).filter(function (st) { return st.bhi >= 627; });
+    if (pinX.length) v.rods = { ok: false, name: 'the boron plan leaves the rods where a plant runs them', note: 'pinned on the 627 top stop in step ' + pinX.map(function (st) { return st.n; }).join(', ') + '; leg ended ' + res.kind };
+  }
   var et = fl('early_tick');
   v.early = { ok: et.length === 0, name: 'no count row ticks while the tile AVERAGES under its target (count is the target, 807f)',
     note: et.map(function (x) { return 'step ' + x.step + ' at bank ' + x.bank + ', 30 s mean ' + x.mean30 + ' against ' + x.v; }).join('; ') || 'none' };
