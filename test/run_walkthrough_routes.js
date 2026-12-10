@@ -356,8 +356,6 @@ var ROUTES = {
   pwr_hold_power: {
     steps: { '#1': { policy: 'hold' }, '#2': { policy: 'hold', bound_s: 7200 }, '#3': { policy: 'hold', bound_s: 14400 },
       '#4': { policy: 'hold', bound_s: 21600 }, '#5': { policy: 'hold', bound_s: 21600 } },
-    /* the band a mistake took the plant out of: it crosses 588 back on a noisy tile. Without this `arriving_837` is red (MEASURED: un-ticks after 6 s) */
-    watch_rows: { 2: 1 },
     own_row: { step: 3, row: 1 },   // 3a ticks on the rods' own effect, never by its top-of-travel relief
     mistakes: [
       /* critic round 1 H1: a wrong first number, or a big dilution still arriving from the climb, tripped step 2 silently */
@@ -365,6 +363,8 @@ var ROUTES = {
       { id: 'typed_825', until_step: 3, kind: 'wrong value', at: '#1', must_complete: true, set: { value: 825 } },
       { id: 'arriving_837', until_step: 3, kind: 'dilution under way', at: '#1', must_complete: true, set: {},
         setup: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 837 }] },
+      { id: 'cold_start', kind: 'late', at: '#1', must_complete: true, set: {},   // critic round 2 M2: hours late, the bank at 620 and the water at 563: step 2's old band stranded it
+        setup: [], setup_bank: 621, setup_until: { p: 'tavg_c', op: '<', v: 295 } },
       { id: 'no_insert_2', until_step: 3, kind: 'ignored', at: '#2', must_complete: true, set: { norods: true } },
       { id: 'late_pull_3', kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },        // away for 90 plant-min
       { id: 'big_pull_3', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { wd: 25 } },
@@ -669,6 +669,9 @@ var MUTATIONS = [
   { id: 'hold_no_insert_2', leg: 'pwr_hold_power', route: 'typed_835', expect: 'must_complete',
     why: 'step 2 without its INSERT line (as first built): 835 typed in step 1 trips the reactor',
     mutate: function (P) { P.steps[1].accs.shift(); } },
+  { id: 'hold_cold_band_2', leg: 'pwr_hold_power', route: 'cold_start', expect: 'must_complete',
+    why: "step 2 as first built, its temperature row two-sided and no word on a cold plant: it strands there",
+    mutate: function (P) { var e = P.steps[1].accs[2]; e.op = '~'; e.v = 304.444; e.tol = 4.722; delete e.cont; delete P.steps[1].accs[1].note; } },
   { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
     mutate: function (P) { P.steps[2].accs[0].ask = 'Wait.'; } },
@@ -1242,7 +1245,9 @@ function runJob(legId, routeId, mutId, ctx) {
   if (!ctx && MIS0 && MIS0.setup) {
     MIS0.setup.forEach(function (c) { send(c); });
     var su = MIS0.setup_until, sg = 0;
-    while (su && !IL.prototype._predMet(IL.paramValue(s, su.p), su) && sg++ < 200000) tick();
+    var sAt = t();
+    while (su && !IL.prototype._predMet(IL.paramValue(s, su.p), su) && sg++ < 200000) { tick();
+      if (MIS0.setup_bank && bank() < MIS0.setup_bank && !moving() && t() - sAt >= 60) { sAt = t(); send({ action: 'rod_nudge', group_id: 'control', steps: Math.min(3, MIS0.setup_bank - bank()), speed: 'normal' }); } }   /* the rod stop ends a long pull, so in small ones */
   }
   send({ action: 'start_checklist', procedure_id: legId });
   tick();
@@ -1409,7 +1414,7 @@ function runJob(legId, routeId, mutId, ctx) {
         else S.ltT[i] = null;
       }
       var band = e.op === '~' && !e.latch, heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
-      if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && (heldS >= PASS_S || (table.watch_rows && table.watch_rows[k + 1] === i + 1))))
+      if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && heldS >= PASS_S))
         flags.push({ kind: 'untick', step: k + 1, row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
       S.rowsMet[i] = !!r.met;
     });

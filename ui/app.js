@@ -5615,7 +5615,21 @@
      * yours. An override still survives the pause, because it is remembered separately (`over`)
      * rather than by this latch. */
     if (idle) { cklAuto.key = null; return; }
-    if (cklAuto.over === key) return;        // the player took this step's clock; it is theirs
+    /* ---- ...BUT A `moving_speed` DROP IS PUT BACK (#932 critic round 2, M1) ----
+     * The rod rung is a key of its own, so auto drops a clock the player had set; when the bank stops the key is the player's
+     * again and this returned, leaving it at 5x for the rest of the step. `back` is the speed from before the bank moved. */
+    var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
+    if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
+      if (cklAuto.back && !moved) {
+        var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
+        cklAuto.back = 0; cklAuto.key = key;   /* ...so the NEXT rod move is a change of key again */
+        if (ours && back !== cur) {
+          try { service.handleCommand({ action: 'set_speed', value: back }); } catch (e) { return; }
+          if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
+        }
+      }
+      return;
+    }
     /* ---- A BRIEF-SWING DROP IS PUT BACK (TMI-2 layman pass 2026-10-14, S-2) ----
      * The service's in-loop WARP watch drops the clock to 60x on a half-second pressure or power
      * rate and reports it as a `transient` speed_snap. When that rate is gone by the next
@@ -5641,6 +5655,7 @@
       }
       return;
     }
+    cklAuto.back = (moved && want === +a.st.moving_speed && cklAuto.over) ? cur : 0;
     cklAuto.key = key;
     cklAuto.set = want;
     cklAuto.drop = null; cklAuto.rearms = 0;

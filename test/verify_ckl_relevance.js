@@ -1382,6 +1382,42 @@ function readMenu(page) {
          h2.step === 1 && !h2.cmd && !h2.ack && h2.speed === 60 && h3.step === 2 && !h3.cmd && !h3.ack && h3.speed === 60, JSON.stringify([h2, h3]));
       ck('#932: ...and step 4, whose press comes first, waits at 1x', h4.step === 3 && h4.speed === 1, JSON.stringify(h4));
       ck('#932 CONTROL: without `wait_first` step 2 sits at 1x (the reported defect)', hc.step === 1 && !hc.ack && hc.speed === 1, JSON.stringify(hc));
+      /* THE PLAYER'S SPEED COMES BACK WHEN THE RODS STOP (critic round 2, M1). `moving_speed` drops the clock to 5x; a player who had
+       * pressed his own rung stayed at 5x for the rest of the step. Two moves each, on both shipped users of the field.
+       * INJECTION-PROVEN: the `cklAuto.back` assignment
+       * removed -> both read 5x. */
+      async function rodsThenBack(leg, idx, preset, pre, rung, step) {
+        await page.goto(url + '&dev=1', { waitUntil: 'load' });
+        await page.waitForTimeout(1200);
+        await page.click('[data-mmode="free"]', { timeout: 4000 }).catch(function () {});
+        await page.waitForTimeout(200);
+        if (preset) await page.click('[data-minit="' + preset + '"]', { timeout: 4000 }).catch(function () {});
+        await startFreePlay(page).catch(function () {});
+        await page.waitForTimeout(1500);
+        await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
+          a.pre.forEach(function (c) { svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
+        await page.waitForTimeout(9000);
+        await page.evaluate(function (a) { var svc = RD.__dev.service();
+          svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
+          var c = svc.instructor.checklist; c.idx = a.idx; c.catchUp = false; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = true; c.predBags = {}; c.accsState = null;
+        }, { leg: leg, idx: idx });
+        await page.waitForTimeout(2500);
+        await page.click('#speed [data-speed="' + rung + '"]');
+        await page.waitForTimeout(800);
+        var out = [await page.evaluate(function () { return RD.__dev.service().timeAcceleration; })];
+        for (var m = 0; m < 2; m++) {
+          await page.evaluate(function (n) { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: n, speed: 'normal' }); }, step);
+          await page.waitForFunction(function () { return RD.__dev.service().timeAcceleration === 5; }, { timeout: 5000, polling: 50 }).catch(function () {});
+          var mid = await page.evaluate(function () { return RD.__dev.service().timeAcceleration; });
+          await page.waitForTimeout(7000);
+          out.push(mid, await page.evaluate(function () { return RD.__dev.service().timeAcceleration; }));
+        }
+        return out;
+      }
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 560 }], 60, -10);
+      ck('#932: hold-power 2, a player who pressed 60x gets 60x back after each rod move', rHold.join() === '60,5,60,5,60', rHold.join());
+      var rUp = await rodsThenBack('pwr_startup', 7, 'hot_zero_power', [], 10, 10);
+      ck('#932: startup 8, a player who pressed 10x gets 10x back after each rod move', rUp.join() === '10,5,10,5,10', rUp.join());
     })();
 
   } catch (err) {
