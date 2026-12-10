@@ -637,8 +637,8 @@ these are the shipped mechanisms (`layers/instructor_layer.js`):
   Off-procedure commands return the §11 blocked shape with wrong-action commentary (a per-step
   authored `wrong: {learning, industry}` overrides the generic template).
 - **Auto-advance with debounce:** a step completes when its obligations are met — `cmd` seen,
-  `saw` latched, and `acc` held for `ACC_STABLE_N` (= 5) consecutive broadcast evaluations, so a
-  parameter sweeping through its target band doesn't advance the procedure in passing.
+  `saw` latched, and `acc` held for `ACC_STABLE_N` (= 5) consecutive evaluations, one per broadcast and one per
+  plant-second inside a longer broadcast (#912), so a parameter sweeping through its target band doesn't advance the procedure in passing.
 - **Instrument-first grading (HR1):** the `PARAM_INSTRUMENT` map (per plant) translates each
   predicate's `true_state` param to the instrument the operator actually reads; grading falls back
   to `true_state` only for params with no instrument twin (the documented Gameplay §6 exception).

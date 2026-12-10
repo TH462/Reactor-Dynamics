@@ -377,14 +377,16 @@
     var id = command.failure_id, def = this.config.failures[id];
     if (!def) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown failure', received: command };
     var sev = def.severity_scales ? (command.severity != null ? command.severity : severityFromMeta(def.severity_meta)) : null;
-    var existing = this._findFailure(id);
-    if (existing) { existing.severity = sev; }                      // re-inject = severity update (in place)
-    else { this.activeFailures.push({ id: id, def: def, severity: sev }); }
     // Forward to the engine so its persistent effect takes hold (see seam note).
     // The layer-held and engine-applied severity must be the SAME number — a
     // defaulted severity used to forward 1.0 while the layer held default/max.
     this.engine.applyCommand({ action: 'inject_failure', failure_id: id,
                                severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) });
+    // LISTED ONLY ONCE THE PLANT TOOK IT (#895): an engine that refuses THROWS, and listing first
+    // left a casualty on the Failures tab that the plant never had.
+    var existing = this._findFailure(id);
+    if (existing) { existing.severity = sev; }                      // re-inject = severity update (in place)
+    else { this.activeFailures.push({ id: id, def: def, severity: sev }); }
     return null;
   };
 

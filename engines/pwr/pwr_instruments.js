@@ -218,12 +218,10 @@
    * the "identity in the regime you test in" trap: the term is real, the test stood where
    * it was inert. Stuck HIGH it moves.
    *
-   * `pzr_level_dev` IS DECLARED BUT NOT DISCOVERABLE ON PWR2, and that is measured, not
-   * assumed: `_levelDev` needs a level-program supplier (`extras.level_program_fn` or
-   * `RD.pwrPressurizer`), the PWR2 stack loads neither, so the channel publishes a
-   * constant 0.0 % there and no perturbation can move it. The dependency is real on the
-   * engine that does supply one — `_levelDev` reads `this.reading.pzr_level` and
-   * `this.reading.tavg` — so it is declared, and §2ah.1 asserts DISCOVERED is a SUBSET of
+   * `pzr_level_dev` IS DECLARED BUT THAT PROBE CANNOT SEE IT: `_levelDev` takes its program
+   * from `extras.level_program_fn`, and the probe freezes extras through JSON, which drops a
+   * function. On the plant the channel is LIVE (-0.06 % at full power; #900 corrected a note
+   * here that called it a constant 0.0 %). It is declared, and §2ah.1 asserts DISCOVERED is a SUBSET of
    * this table (a missing entry is the unsafe direction) plus exact equality over every
    * channel the probe can actually move. */
   var DERIVED_FROM = {
@@ -290,21 +288,17 @@
    * that a stuck/drift/noisy/dead injection was a silent no-op (run_checklist_pwr2 2ae.3, MEASURED: stuck at
    * 0.159 read 0.134). Healthy, the reading is unchanged byte for byte: `_applyFailure` is consulted only while
    * a failure is active. `noisy` scatters about the live deviation with the `noise_failure` sigma the spec
-   * declares (Tavg's own 0.17 degC: the channel is Tavg minus a computed program), seeded only while it is
-   * active and dropped when it clears, so no stale mean rides in a save. */
+   * declares (Tavg's own 0.17 degC: the channel is Tavg minus a computed program). */
   PWRInstruments.prototype._trefDev = function (extras, trueState, dt) {
     var tr = (extras || {}).tref_c;
     if (typeof tr !== 'number' || !isFinite(tr)) return;
-    this.reading.tref = tr;
+    this.reading.tref = this._derived('tref', tr, dt);
     var spec = this.specs.tavg_tref_dev, dev = this.reading.tavg - tr;
     var d = spec ? clip(dev, spec.range[0], spec.range[1]) : dev;
     if (spec && this.failed.tavg_tref_dev) {
       var tt = trueState && trueState.tavg_c != null ? trueState.tavg_c - tr : d;
-      if (this.failed.tavg_tref_dev.mode === 'noisy') this.lagged.tavg_tref_dev = d;
       d = this._applyFailure('tavg_tref_dev', d, tt, spec, dt);
     }
-    if (this.lagged.tavg_tref_dev !== undefined && !(this.failed.tavg_tref_dev && this.failed.tavg_tref_dev.mode === 'noisy'))
-      delete this.lagged.tavg_tref_dev;
     this.reading.tavg_tref_dev = d;
   };
 
@@ -352,7 +346,7 @@
   // top of this file for the subcooling margin, for the same no-cross-file-dependency
   // reason, so this adds no new copy.
   // ---------------------------------------------------------------------------
-  PWRInstruments.prototype._deltaTChannels = function (extras) {
+  PWRInstruments.prototype._deltaTChannels = function (extras, dt) {
     var o = this.cfg.otdt_opdt, sp = this.specs;
     if (!o || !sp.loop_delta_t) return;
     var ex = extras || {};
@@ -401,6 +395,11 @@
       sp.otdt_margin.range[0], sp.otdt_margin.range[1]);
     this.reading.opdt_margin = clip(this.reading.opdt_setpoint - this.reading.loop_delta_t,
       sp.opdt_margin.range[0], sp.opdt_margin.range[1]);
+    // Own failures LAST (#900), so a failed derived gauge takes out that gauge and no other: the
+    // margins are formed from the live pair above (the one-level-deep rule on DERIVED_FROM).
+    ['loop_delta_t', 'otdt_setpoint', 'opdt_setpoint', 'otdt_margin', 'opdt_margin'].forEach(function (id) {
+      this.reading[id] = this._derived(id, this.reading[id], dt);
+    }, this);
   };
 
   PWRInstruments.prototype._copyStatus = function (extras) {
@@ -413,6 +412,7 @@
   // power_rate (smoothed dPower for swell), and the status booleans.
   PWRInstruments.prototype.update = function (trueState, dt, extras) {
     extras = extras || {};
+    this._hostFailed = extras.failed_readings || null;
     for (var id in SOURCE) {
       var spec = this.specs[id];
       var trueVal = trueState[SOURCE[id]];
@@ -490,10 +490,10 @@
       'subcooling_margin', subDerived, subTrue, this.specs.subcooling_margin, dt);
 
     // Level deviation from program (#262) — the inventory cue. See _levelDev.
-    this.reading.pzr_level_dev = this._levelDev(extras);
+    this.reading.pzr_level_dev = this._derived('pzr_level_dev', this._levelDev(extras), dt);
     this._trefDev(extras, trueState, dt);
-    this.reading.rod_limit_margin = this._rodLimitMargin(extras);
-    this._deltaTChannels(extras);
+    this.reading.rod_limit_margin = this._derived('rod_limit_margin', this._rodLimitMargin(extras), dt);
+    this._deltaTChannels(extras, dt);
 
     // Cooldown/heatup rate from INDICATED tavg (#375) — see the spec comment.
     // Filter state rides in `lagged` (keyed writes), so save/restore carries it
@@ -532,14 +532,26 @@
         var rF = this.lagged.tavg_rate_fast;
         rOut = (rOut > 0) !== (rF > 0) ? 0 : (Math.abs(rF) < Math.abs(rOut) ? rF : rOut);
       }
-      this.reading.tavg_rate = clip(rOut, rSpec.range[0], rSpec.range[1]);
+      this.reading.tavg_rate = this._derived('tavg_rate', clip(rOut, rSpec.range[0], rSpec.range[1]), dt);
     }
 
     this._copyStatus(extras);
     return this.reading;
   };
 
+  // A DERIVED CHANNEL'S OWN FAILURE (#900). Every one is offered by the Failures tab, and only
+  // two of eleven used to reach _applyFailure: the rest accepted the injection and kept
+  // tracking. A derived channel's "truth" is its own computed value, so drift walks off that.
+  PWRInstruments.prototype._derived = function (id, val, dt) {
+    return this.failed[id] ? this._applyFailure(id, val, val, this.specs[id], dt) : val;
+  };
+
   PWRInstruments.prototype._applyFailure = function (id, val, trueVal, spec, dt) {
+    // A HOST PLANT WITH ITS OWN TRANSMITTER FOR THIS CHANNEL hands in what that transmitter reads
+    // while it is failed (extras.failed_readings, #899), and the gauge shows THAT: one failure,
+    // defined once, so the board cannot show a different fault from the one protection reads (HR1).
+    var host = this._hostFailed && this._hostFailed[id];
+    if (typeof host === 'number' && isFinite(host)) return clip(host, spec.range[0], spec.range[1]);
     var f = this.failed[id];
     if (!f) return val;
     // Sigma a `noisy` failure scales. Normally the instrument's own sigma — but an
@@ -548,16 +560,29 @@
     // no-op, because _gauss returns without drawing at sigma 0. `noise_failure` is the
     // declared fallback for those. It draws only while a failure is ACTIVE, which no
     // baseline run has, so the existing noise sequence is untouched (#247).
-    var fSigma = spec.noise > 0 ? spec.noise : (spec.noise_failure || 0);
+    // Neither declared: 0.1 % of span [tune], so `noisy` is never a silent no-op (#900).
+    var fSigma = spec.noise > 0 ? spec.noise
+               : (spec.noise_failure || 0.001 * (spec.range[1] - spec.range[0]));
+    // A derived channel has no lag buffer to scatter about (#900: `noisy` on subcooling_margin
+    // read `undefined` and neither of its alarms could arm); it scatters about its own value.
+    var centre = spec.derived ? val : this.lagged[id];
     switch (f.mode) {
       case 'stuck': return clip(f.value, spec.range[0], spec.range[1]);   // frozen at injection value, pegged to the transmitter's own span
-      case 'drift': f.offset += f.rate * dt; return clip(trueVal + f.offset, spec.range[0], spec.range[1]); // sim-time correct (HR6), pegged like every other failure mode
+      case 'drift': f.offset += f.rate * dt; return clip(spec.log ? trueVal * Math.pow(10, f.offset) : trueVal + f.offset, spec.range[0], spec.range[1]); // sim-time correct (HR6), pegged like every other failure mode
       case 'noisy': return spec.log
-        ? clip(Math.pow(10, this._gauss(this.lagged[id], fSigma * f.scale)), spec.range[0], spec.range[1])
-        : clip(this._gauss(this.lagged[id], fSigma * f.scale), spec.range[0], spec.range[1]);
+        ? clip(Math.pow(10, this._gauss(centre, fSigma * f.scale)), spec.range[0], spec.range[1])
+        : clip(this._gauss(centre, fSigma * f.scale), spec.range[0], spec.range[1]);
       case 'dead':  return spec.range[0];                // bottoms out
       default:      return val;
     }
+  };
+
+  // Units per second, off the channel's own span (decades per second on a log channel). See
+  // pwr_config DEFAULT_DRIFT_SPAN_PER_MIN (#901).
+  PWRInstruments.prototype._defaultDriftRate = function (id) {
+    var sp = this.specs[id];
+    var span = sp.log ? Math.log10(sp.range[1] / sp.range[0]) : sp.range[1] - sp.range[0];
+    return this.defaults.DEFAULT_DRIFT_SPAN_PER_MIN * span / 60;
   };
 
   // set_instrument_failure {instrument_id, mode, value} (§8.7).
@@ -569,7 +594,7 @@
     if (mode === 'stuck') {
       this.failed[id] = { mode: 'stuck', value: value != null ? value : this.reading[id] };
     } else if (mode === 'drift') {
-      this.failed[id] = { mode: 'drift', offset: 0, rate: value != null ? value : this.defaults.DEFAULT_DRIFT_RATE };
+      this.failed[id] = { mode: 'drift', offset: 0, rate: value != null ? value : this._defaultDriftRate(id) };
     } else if (mode === 'noisy') {
       this.failed[id] = { mode: 'noisy', scale: value != null ? value : this.defaults.DEFAULT_NOISE_SCALE };
     } else if (mode === 'dead') {

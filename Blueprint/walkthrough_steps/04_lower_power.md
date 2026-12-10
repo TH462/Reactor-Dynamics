@@ -23,7 +23,7 @@
 
 ()1a. Check ON is lit on the BORON card. If not, press ON.
 
-()1b. Set the boron target to 719 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
+()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm from the full-power preset, 920 ppm coming from the climb.
 
 Suggested time warp: 1×.
 
@@ -48,11 +48,11 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 ()   OUTPUT settled near 75 MW.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 587 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.
 
 ()2b. After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.
 
-Note: About 30 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.
+Note: About 25 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.
 
 ()2c. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
 
@@ -75,11 +75,11 @@ Less steam drawn leaves the heat nowhere to go: the water warms, and warmer wate
 ()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 3 times.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 580 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.
 
 ()3b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.
 
-Note: Control Rods — Approaching Insertion Limit can come in here and goes out by itself as the load comes off; keep to the 3-tap inserts. If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water, and the next cut warms it.
+Note: If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
 
 ()3c. Check REACTOR POWER has followed the load down below 70 %.
 
@@ -102,11 +102,11 @@ STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEE
 ()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 3 times.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 572 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
 ()4b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.
 
-Note: About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water, and the next cut warms it.
+Note: About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
 
 ()4c. Check REACTOR POWER has followed the load down below 45 %.
 
@@ -129,11 +129,11 @@ The band is walking back down toward 547 °F. A plant left hot at low load sends
 ()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 3 times.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 565 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
 ()5b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.
 
-Note: About 12 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water.
+Note: About 9 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, leave the rods: the boron is still cooling the water.
 
 ()5c. Check REACTOR POWER reads below 40 %.
 
@@ -203,6 +203,10 @@ comment.
 this leg is decided by it, because no substep asks the player to read REACTOR POWER inside a
 window. Its step 3 table records the replay's rod pull: 40 steps in 49.9 plant-seconds, 10.0 s of
 wall clock at 5×.
+
+### 2026-12-09 — two routes, two boron targets (#870)
+
+*(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* 1b takes 719 from the preset and 920 from the climb; the row grades the number for the plant BORON CHEM shows. Peaks re-measured (the 920 ppm plant answers temperature less). The insertion-limit note is gone: bank 519-582 against a limit of 55-210, MEASURED on no route.
 
 ### Owner rulings — 2026-09-24 (workbench-j), no text change
 

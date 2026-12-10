@@ -30,7 +30,7 @@ Note: About 55 plant-minutes to 880 ppm, 65 coming from full power. Do not start
 
 Background
 
-Hot, the core is shut down on about 719 ppm. At 122 °F it needs about 920 ppm for the same margin, so the boron goes in before the cold arrives.
+Cold water adds reactivity, so a core that is safely shut down hot needs more boron to stay that way cold: 938 ppm at 122 °F. The boron goes in before the cold arrives.
 
 [HIGHLIGHTED: Boron ON, Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 

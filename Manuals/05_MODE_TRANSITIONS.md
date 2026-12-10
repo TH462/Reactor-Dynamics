@@ -2,7 +2,7 @@
 
 **Document:** PWR-MT-01  
 **Title:** Plant MODE Transitions (Mode 1, At Power through Mode 6, Refueling)  
-**Revision:** 27  
+**Revision:** 28  
 
 ---
 
@@ -122,7 +122,7 @@ The approach to criticality is **not** part of this phase — it is Phase C, and
 
 | Step | Action | Ref |
 |------|--------|-----|
-| C0 | **Work the ECC and adjust boron to it** — a plant that came up Phase A is at cold-shutdown boron (~857 ppm) and is not ready to start. Measured 2026-09-03, criticality sits at **400 of 627 steps** there against **223** at the 719 ppm reference, outside the ±750 pcm acceptance band (111–310 steps) | **PWR-N02** step 15 |
+| C0 | **Work the ECC and adjust boron to it** — a plant that came up Phase A is at cold-shutdown boron (~938 ppm), where criticality sits near **530 of 627 steps**; the reference startup uses **920 ppm**, critical at **492** | **PWR-N02** step 15 |
 | C1 | SR→IR handoff when P-6 met; withdraw Control Bank watching SUR | **PWR-N03** |
 | C2 | Achieve criticality; hold power **≤ 5 %** | — |
 | C3 | Declare **Mode 2, Startup** when critical and power ≤ 5 % | Mode 2, Startup |

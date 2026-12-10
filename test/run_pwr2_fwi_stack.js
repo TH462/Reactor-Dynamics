@@ -15,6 +15,8 @@
  *   3. a RESTORE of main feed is refused BY NAME while the signal stands, and changes nothing;
  *   4. NON-LATCHING: once the reactor trip is reset the signal clears, the valves stay shut (no
  *      automatic restoration), and the operator's restore is then accepted and feed flows;
+ *   6. an accepted AUX FEED STOP holds while Tavg flickers on its setpoint (#906);
+ *   7. ...and the pumps still come back on low-low level, hands off (#906 review, HIGH-1);
  *   5. the control: an untripped full-power plant never isolates.
  *
  * MEASURED 2026-10-02 (hot full power, manual trip at 10 s, 10x): indicated Tavg 577.9 degF at
@@ -56,6 +58,10 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_protection.js', "pr.afas_mdafw = true; pr.afas_mdafw_cause = 'fwi_lo_tavg';", "pr.afas_mdafw_cause = 'fwi_lo_tavg';"],
   ['the signal no longer starts the turbine-driven auxiliary feedwater pump',
    'engines/pwr2/pwr2_protection.js', "pr.afas_tdafw = true; pr.afas_tdafw_cause = 'fwi_lo_tavg';", "pr.afas_tdafw_cause = 'fwi_lo_tavg';"],
+  ['an aux feed STOP is undone by the first Tavg sample over the setpoint (#906)',
+   'engines/pwr2/pwr2_protection.js', '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
+  ['a standing low-Tavg signal holds the aux feed re-arm block forever (the old line, #906 HIGH-1)',
+   'engines/pwr2/pwr2_protection.js', '    if (!aSig || (aSig &', '    if ((!pr.afas_mdafw_live && !pr.afas_tdafw_live) || (false &'],
 ];
 
 var MUT_IX = process.env.RD_FWI_MUT != null ? +process.env.RD_FWI_MUT : -1;
@@ -128,6 +134,48 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
   ck('...and the operator\'s restore is then accepted and main feed flows again',
      !r2.err && e.fw.isolated === false && e.fw.feed_frac > 0.1,
      r2.err ? r2.err.slice(0, 90) : 'feed ' + e.fw.feed_frac.toFixed(3) + ' of rated');
+})();
+
+// ---------------------------------------------------------------- 6. an accepted AFW STOP holds (#906)
+(function () {
+  var svc = boot(), e = svc.engine.eng;
+  svc.timeAcceleration = 1;
+  svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
+  svc.runTo(66);
+  var auto = e.aw.mdafwRunning === true && e.aw.tdafwRunning === true;
+  var r = tryCmd(svc, { action: 'set_afw', active: false });
+  svc.runTo(svc.simTime + 1);
+  var off = e.aw.mdafwRunning === false && e.aw.tdafwRunning === false;
+  var back = null, t0 = svc.simTime;
+  while (svc.simTime < t0 + 60) {
+    svc.tick();
+    if (back === null && (e.aw.mdafwRunning || e.aw.tdafwRunning)) back = svc.simTime - t0;
+  }
+  ck('an accepted AFW STOP holds for 60 s after a loss of feed, Tavg flickering on its setpoint (#906)',
+     auto && !r.err && off && e.pt.reactor_trip === true && back === null,
+     r.err ? r.err.slice(0, 90) : 'ran ' + auto + ', stopped ' + off +
+       (back === null ? ', stayed off' : ', RESTARTED at +' + back.toFixed(1) + ' s'));
+})();
+
+// ------------------------------------- 7. ...and low-low level still brings the pumps back (#906 HIGH-1)
+(function () {
+  var svc = boot(), e = svc.engine.eng;
+  svc.timeAcceleration = 5;
+  svc.runTo(5);
+  svc.handleCommand({ action: 'scram' });
+  while (svc.simTime < 120 && !(e.aw.mdafwRunning && e.aw.tdafwRunning)) svc.tick();
+  svc.runTo(svc.simTime + 62);
+  var r = tryCmd(svc, { action: 'set_afw', active: false }), tS = svc.simTime, back = null, cause = null, lv = null, s;
+  while (svc.simTime < tS + 1100 && back === null) {
+    s = svc.tick();
+    if (svc.simTime > tS + 1 && (e.aw.mdafwRunning || e.aw.tdafwRunning)) {
+      back = svc.simTime - tS; cause = e.pt.afas_mdafw_cause; lv = s.instruments.sg_level;
+    }
+  }
+  ck('trip, AFW STOP, hands off: low-low SG level starts both pumps again (#906 HIGH-1)',
+     !r.err && cause === 'sg_lolo_level' && back > 300 && e.aw.mdafwRunning && e.aw.tdafwRunning,
+     r.err ? r.err.slice(0, 90) : back === null ? 'NEVER RESTARTED' :
+       'at +' + back.toFixed(0) + ' s, ' + cause + ', level ' + lv.toFixed(1) + ' %');
 })();
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);

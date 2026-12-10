@@ -543,7 +543,7 @@
        * unlabelled pair were not in a mode at all. MEASURED, not assumed — the engine
        * reports plant_mode 1 for both at 100.0 % and 50.0 % power (Mode 1 is At Power,
        * i.e. above the low-power threshold, which is why two different powers share it). */
-      /* `low_power` — the state the startup walkthrough hands over (bank 227/627, ~10 %) and the
+      /* `low_power` — the state the startup walkthrough hands over (bank 507/627, ~10 %) and the
        * one the power ascension is authored from (OWNER, 2026-09-08, #660 item 22: "Add an at
        * power – power ascension starting condition."). */
       initStates: [['hot_full_power', 'Hot Full Power (Mode 1)'], ['50_percent', '50 % Power (Mode 1)'], ['low_power', 'At Power — power ascension (Mode 1)'], ['hot_zero_power', 'Hot Standby (Mode 3)'], ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
@@ -693,7 +693,7 @@
         // RBMK has Channel Flow and BWR has Recirc Flow — which is what an unbuilt
         // instrument looks like from the UI side. dLo marks the low-flow trip setpoint.
         { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: function (t) { return t.pump_flow_pct; }, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
-        { id: 'inventory',grp: 'Primary coolant', label: 'RCS Inventory', c: '#4a9a70', tru: function (t) { return t.core_inventory_pct; }, range: [0, 105], dLo: 90, fmt: function (v) { return v.toFixed(1) + '%'; } },
+        { id: 'inventory',grp: 'Primary coolant', label: 'RCS Inventory', c: '#4a9a70', tru: function (t) { return t.core_inventory_pct; }, range: [0, 150], dLo: 90, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'loop_void',grp: 'Primary coolant', label: 'Loop Void', c: '#7090b8', tru: function (t) { return t.primary_void_fraction * 100; }, range: [0, 100], dHi: 1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         // Leak flow traces GPM, not the fraction-per-second the engine carries. The physics
         // row prints both and the chart has to agree with it *(OWNER, 2026-08-08: "it should
@@ -1026,11 +1026,11 @@
           // is average.
           { k: 'Core damage',
             hint: 'how much margin is left to fuel damage, or the damage state once it has happened.',
-            detail: 'While the core is intact this reports the temperature margin from the peak node to the damage criterion, which is the number that actually moves — a boolean that reads "no" all run teaches nothing. Once damage or melt latches it stays latched, because neither un-happens.', v: function (t) {
+            detail: 'While the core is intact this reports the temperature margin from the peak node to the damage criterion, which is the number that actually moves — a boolean that reads "no" all run teaches nothing. Damage also registers with margin still showing, once 17 % of the cladding has oxidized: hours just under the limit do that. Once damage or melt latches it stays latched, because neither un-happens.', v: function (t) {
               if (t.melted) return 'CORE MELT · ' + String(t.destruction_cause || 'thermal_melt').replace(/_/g, ' ');
               var peak = t.clad_temp_c > t.fuel_temp_c ? t.clad_temp_c : t.fuel_temp_c;
               if (t.fuel_damaged) return 'FUEL DAMAGE · peak ' + dispT(peak);
-              return 'intact · ' + physTd(fuelDamageC() - peak) + ' to damage';
+              return 'intact · ' + physTd(fuelDamageC() - peak) + ' to the temperature limit';
             },
             cls: function (t) {
               if (t.melted || t.fuel_damaged) return 'q-alarm';
@@ -1050,9 +1050,17 @@
             hint: 'the rate average coolant temperature is moving, per hour.',
             detail: 'Limited by the Reactor Pressure Vessel (RPV) itself: the thick steel wall heats and cools from the inside first, so a fast change puts the inner surface in tension against the outer. Technical Specifications cap it at 100 °F/hr (55.6 °C/hr) in each direction, and a controlled cooldown is spent holding that number, not chasing it.', v: function (t) { return sgnFix(conv(t.tavg_rate_c_per_hr, 'tempdiff'), 0) + ' ' + unit('tempdiff') + '/hr'; } },
           { k: 'RCS inventory', ser: 'inventory',
-            hint: 'how much water is in the Reactor Coolant System (RCS), as a percentage of the normal full mass.',
-            detail: 'The mass balance behind everything else. Above 100 % the plant is being over-filled and heads toward going solid; below it the pressurizer level and then the subcooling margin follow it down. It is TRUE mass, not a gauge — there is no plant instrument that reads it, which is exactly why pressurizer level has to be inferred from and cross-checked against everything else.',          v: function (t) { return t.core_inventory_pct.toFixed(1) + ' %'; },
-            cls: function (t) { return t.core_inventory_pct < 90 ? 'q-alarm' : t.core_inventory_pct < 99 ? 'q-caution' : 'q-ok'; } },
+            hint: 'how much water is in the Reactor Coolant System (RCS), as a percentage of what it holds at full power.',
+            detail: 'The mass balance behind everything else. Cold water is denser, so a cold plant holds about 125 % with nothing over-filled; heating it up lets that water down through letdown. So it is called full only at Hot Standby temperature and above; below 97 % it cautions at any temperature. At power a fall is a loss: the pressurizer level and then the subcooling margin follow it down. It is TRUE mass, not a gauge — there is no plant instrument that reads it, which is exactly why pressurizer level has to be inferred from and cross-checked against everything else.',          v: function (t) { return t.core_inventory_pct.toFixed(1) + ' %'; },
+            /* The scale is the FULL-POWER mass on every start (#862), so a correct cold plant reads
+             * 122-127 % and "97 %" there would mean a fifth of the water gone. Below 518 °F (270 °C)
+             * the row never claims full: the green is dropped and the caution and alarm stay, since
+             * no healthy cold plant is anywhere near them. 97 is FITTED, not sourced: a healthy Hot Standby reads 98.4. */
+            cls: function (t) {
+              if (t.core_inventory_pct < 90) return 'q-alarm';
+              if (t.core_inventory_pct < 97) return 'q-caution';
+              return t.tavg_c < 270 ? '' : 'q-ok';
+            } },
           { k: 'Loop void (inventory)', ser: 'loop_void',
             hint: 'the steam fraction in the loop as a whole, outside the core channel.',
             detail: 'Zero on an intact plant. Steam in the loop breaks natural circulation, defeats the Reactor Coolant Pumps (RCPs) and makes pressurizer level lie — a voiding primary pushes water UP into the pressurizer, so level rises while the plant is losing inventory. That is the deception at the heart of the Three Mile Island accident.',  v: function (t) { return pctOf(t.primary_void_fraction, 1); }, cls: nzCls('primary_void_fraction') },
@@ -2416,7 +2424,7 @@
   var advFailed = {};
   var ADV_MODES = {
     stuck: { vlabel: 'Freeze at', note: 'instrument units — blank = freeze at the current reading' },
-    drift: { vlabel: 'Rate', note: 'instrument units per second (e.g. 0.05)', def: 0.05 },
+    drift: { vlabel: 'Rate', note: 'instrument units per second — blank = 1 % of its range per minute' },
     noisy: { vlabel: 'Multiplier', note: '× normal sensor noise (e.g. 5)', def: 5 },
     dead: null,   // no value — the reading bottoms out at range minimum
   };
@@ -5831,6 +5839,7 @@
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
     boron_auto_on:          { bool: 'ON is lit on the BORON card' },
     boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
+    boron_target_descent_err_ppm: { label: 'BORON target, off the number the step asks for', u: 'ppm' },
     adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
     vessel_level_pct:       { label: 'Vessel level', u: '%' },
     drum_level_pct:         { label: 'Drum level', u: '%' },
@@ -5885,7 +5894,7 @@
     fw_flow_normalized:     { label: 'FEED FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
     hpi_flow_normalized:    { label: 'INJ FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
     clad_temp_c:            { label: 'Peak Clad Temp', dim: 'temp' },   // pwr_tmi2_meltdown 11 (true state: no instrument inside the cladding)
-    fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F)' },   // pwr_tmi2_meltdown 11
+    fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F or 17 % oxidized)' },   // pwr_tmi2_meltdown 11
     afw_blocked:            { bool: 'the AFW block valves are shut' },   // pwr_tmi2_meltdown 7 (position half of the press row)
     core_uncovered_frac:    { label: 'Core Uncovered', u: '%', scale: 100 },   // pwr_tmi2_meltdown 10 (a fraction on the wire)
     block_valve_open:       { bool: 'the PORV block valve is open' },   // TMI 9 overtake / TMI 10 position row (quality pass 2026-10-14)

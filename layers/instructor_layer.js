@@ -700,13 +700,14 @@
   // ================================================================ step (M6 §11)
   // Called by M5 each broadcast with the freshly assembled snapshot. Returns
   // undefined (the placeholder contract). Beats/steps fire here, never in load().
-  InstructorLayer.prototype.step = function (snapshot, simTime) {
+  // `graded`: gradeWalkthrough() already ran the checklist half at this very instant (#912).
+  InstructorLayer.prototype.step = function (snapshot, simTime, graded) {
     this._lastSimTime = simTime;
     this._lastSnapshot = snapshot;    // #715 — outcome_guard re-grades off this, not a latch
-    this._oneOverMTick(snapshot);
+    if (!graded) this._oneOverMTick(snapshot);
     if (this.mode === 'scenario') this._stepScenario(snapshot, simTime);
     else if (this.mode === 'follow') this._stepFollow(snapshot, simTime);
-    if (this.checklist) this._stepChecklist(snapshot);
+    if (this.checklist && !graded) this._stepChecklist(snapshot);
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
     this._heldPass = false;                                   // ...that ran the flow (reading hold, #811)
@@ -1704,6 +1705,21 @@
     }
   };
 
+  /* ONE GRADING OF THE RUNNING WALKTHROUGH BETWEEN BROADCASTS (#912) — `step()`'s checklist half,
+   * called by the service inside its step loop. True when the service has to act at this instant:
+   * the step changed or lit, an event fired, or a pause or checkpoint is asked for. */
+  InstructorLayer.prototype.gradeWalkthrough = function (snapshot, simTime) {
+    var c = this.checklist;
+    if (!c || c.complete) return false;
+    var idx = c.idx, lit = c.awaitingAck, n = c.fired.length;
+    this._lastSimTime = simTime;
+    this._lastSnapshot = snapshot;
+    this._oneOverMTick(snapshot);
+    this._stepChecklist(snapshot);
+    return c.idx !== idx || !!c.awaitingAck !== !!lit || c.fired.length !== n ||
+           !!this._pauseRequested || !!this._checkpointRequested;
+  };
+
   /* A STEP MAY FIRE FAILURES BEHIND THE SCENES (#670 Phase 1, incident walkthroughs).
    *
    * *(OWNER, 2026-09-08: "These walkthroughs will include another element the last walkthroughs
@@ -2084,6 +2100,15 @@
     boron_target_ppm: function (s) {
       var c = boronChan(s);
       return c && c.setpoint != null && isFinite(c.setpoint) ? +c.setpoint : undefined;
+    },
+    /* #870: how far the target box is from the number `pwr_lower_power` 1b asks for, ppm. The card names two and the route
+     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920); 790, between
+     * 719 and 861, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
+    boron_target_descent_err_ppm: function (s) {
+      var c = boronChan(s);
+      var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
+      if (!c || c.setpoint == null || !isFinite(c.setpoint) || b == null || !isFinite(b)) return undefined;
+      return Math.abs(+c.setpoint - (b < 790 ? 719 : 920));
     }
   };
   function rodParam(snapshot, p) {

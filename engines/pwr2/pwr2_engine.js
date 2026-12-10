@@ -313,23 +313,24 @@
      * other figure here. `load_mwe` is the authority because the turbine enforces it; `pf`
      * follows the plant's own heat rate at that draw and is re-measured when it moves.
      *
-     * ⚠ XENON-FREE, AND THE BANK AT 222 *(OWNER RULING, 2026-09-24, option selection "Rebuild the
-     * preset"; option text, not verbatim: "Make the low-power starting condition match what the
-     * startup walkthrough actually hands over (no xenon)")*. The createKinetics default seeds
-     * iodine and xenon at the IC's OWN power equilibrium, i.e. a plant that has run at 10 % for
-     * days: 17.2 % of full-power xenon, 684 ppm. The startup hands over a core that went critical
-     * minutes ago. MEASURED, `run_walkthrough_routes --leg=chain` (seed 42), the plant at the
-     * start of `pwr_raise_power` after heatup + startup on one service: xenon 0.008 % of
-     * full-power equilibrium, iodine 0.9 % of its 10 % equilibrium, bank 222, 718.7 ppm, 10.0
-     * MWe, Tavg 547.6 degF and still rising (STARTUP RATE +0.05 DPM — the handover is a
-     * transient, not a settled state). So `xenon_free` seeds I = X = 0 and the bank at 222; the
-     * criticalBoron trim then lands at **718.5 ppm** at the programme Tavg (550.3 degF), 0.2 ppm
-     * from the handover, and the state opens settled (550.5 -> 550.0 degF over its first hour
-     * as xenon starts to build). With it, the raise leg's preset and chained routes end at the
-     * same place: 589.7 degF, bank 318 (preset 35.5 plant-min, chain 36.8). Decay heat is still
-     * seeded at the 10 % equilibrium (0.60 %); the handover carries 0.29 % — left, unmeasured
-     * in effect beyond that convergence. */
-    low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 222, xenon_free: true },
+     * ⚠ XENON-FREE *(OWNER RULING, 2026-09-24, option selection "Rebuild the preset"; option text,
+     * not verbatim: "Make the low-power starting condition match what the startup walkthrough
+     * actually hands over (no xenon)")*. The createKinetics default seeds iodine and xenon at the
+     * IC's OWN power equilibrium, i.e. a plant that has run at 10 % for days; the startup hands over
+     * a core that went critical minutes ago (MEASURED then: xenon 0.008 % of the full-power
+     * equilibrium, iodine 0.9 % of its 10 % equilibrium). So `xenon_free` seeds I = X = 0.
+     *
+     * ⚠ THE BANK AT 507 *(OWNER RULING, 2026-12-09, #870, selected "Re-derive low-power IC
+     * (Recommended)"; option text: "Move the low_power starting condition to what the new startup
+     * actually hands over (bank ~507, its boron re-trims itself)")*. Was 222, the 719 ppm startup's.
+     * MEASURED on the 920 ppm startup (run_walkthrough_routes, seed 42): handed over at bank 507 /
+     * 920 ppm / 539.9 degF from the menu, 508 / 920 / 542.3 on the chain, both still warming at
+     * 9.2 %. This state's criticalBoron trim lands at **916.9 ppm** at the programme Tavg (550.4
+     * degF) and opens settled: 9.55-9.60 % power over 90 min hands-off, Tavg 550.4 -> 549.0 as
+     * xenon starts. From it the raise leg ends at bank 602, from the chain at 603 (design 606).
+     * Decay heat is still seeded at the 10 % equilibrium (0.60 %); the handover carried 0.29 % when
+     * last measured (2026-09-24) -- left. */
+    low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed
      * hold's own level, not main feed's 65 % program: mass fraction 0.7338 reads 36.7 % narrow
@@ -368,6 +369,24 @@
     cold_shutdown:  { pf: 0, load_mwe: 0, subcritical: true, cold: true,
                       tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25 }
   };
+
+  /* ratedInventory() -> kg, the primary coolant mass at the hot-full-power design point: THE
+   * denominator of `core_inventory_pct` and of the containment sump's scale (#862). It was
+   * `sys.M_total` at construction, i.e. whichever initial condition the session booted, so the
+   * six starts hold 35,457-45,878 lbm (16,083-20,810 kg) and every one read 100.0 %. MEASURED
+   * on a Mode 5 boot taken to Hot Standby on program level: 78.8 %, under the 90 % alarm, with
+   * nothing missing. Like `rated_steam` this is frozen at the RATED point for every preset, so
+   * one plant state reads one number; a cold plant holds more water and says so (127 %).
+   * Built from the same constructors the hot_full_power IC uses and cached, not typed. */
+  var _ratedM = null;
+  function ratedInventory() {
+    if (_ratedM === null) {
+      var t = DC.tref(1);
+      _ratedM = S.createPlant({ h: designHmap(t, DT0_C, P0), P: P0, dryWalls: true,
+        extraMass: PZ.extraMassFn(PZ.createPressurizer({ P: P0, level_frac: PZ.levelProgram(t) })) }).M_total;
+    }
+    return _ratedM;
+  }
 
   function createEngine(opts) {
     opts = opts || {};
@@ -595,7 +614,9 @@
       sys: sys, pz: pz, rx: rx, sg: sg, tb: tb,
       rl: RL.createRelief({}),
       cd: CD.createCondenser({}),
-      dc: DC.createDumpCtl({}),
+      /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
+       * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
+      dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),
       /* THE COLD LINEUP BOOTS WITH THE ORIFICES OUT (#624 item 25, 2026-09-04). Mode 4 and
        * Mode 5 are the same RHR-held plant one step apart, and the source puts low-pressure
        * letdown on the RHR cross-connect in that regime, not on the orifices:
@@ -643,7 +664,7 @@
       brk: null,
       ctm: CT.createContainment({}),
       rated_steam: TB.steamDemand(tb, sgDesign.P, G.SG.h_feed),
-      M_nominal: sys.M_total,
+      M_nominal: ratedInventory(),
       simTime: 0,
       /* command state */
       rodTarget: ctrlSteps, rodSteps: ctrlSteps,
@@ -1165,7 +1186,7 @@
         break;
       case 'break_close':    if (eng.brk) eng.brk.open = false; break;
       case 'instrument_fail':
-        /* value: {id, mode, value?} — mode: stuck | low | high | noisy; value freezes a
+        /* value: {id, mode, value?} — mode: stuck | low | high | noisy | drift | dead; value freezes a
          * STUCK channel at it (#507 wave 3). Throws on a misspelling, because a failure
          * that silently does nothing reads like a plant surviving it. */
         IN.fail(eng.ins, value.id, value.mode, value.value); break;
@@ -1189,6 +1210,14 @@
       case 'scram_block':
         /* ATWS: the trip LATCHES (annunciators, turbine trip, the record) — only the rod
          * drop is failed, which is what a failure-to-scram IS */
+        /* CLEARED UNDER A STANDING TRIP, THE RODS FALL (#903). The breakers are already open, so
+         * nothing but the injected failure was holding them up. The drop below starts on the
+         * trip's rising EDGE, which came and went while the failure stood: without this the rods
+         * stayed out, a second SCRAM had no edge to make, and the reset refused. Gravity, not the
+         * drive, so the both-directions ruling (#545) is untouched. */
+        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {
+          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
+        }
         eng.scramBlocked = !!value; break;
       case 'turbine_trip_failed':
         /* THE INJECTED TURBINE TRIP, as a SEAT (#551). The menu row has set `turbine_trip`
@@ -1380,8 +1409,13 @@
       var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
-       * outward motion is refused — inward is always allowed (it HELPS). One step old. */
-      if (eng._rodStopSig && move > 0) move = 0;
+       * outward motion is refused — inward is always allowed (it HELPS). One step old.
+       * THE STOP CANCELS THE WITHDRAWAL DEMAND, it does not only pause it (#907): with the
+       * latched target left standing, the bank withdrew ITSELF again in every gap the signal
+       * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
+       * press rode the bank to full out through 67 assertions. More outward motion is a new
+       * operator press, which rodDriveDoor refuses while the stop stands. */
+      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is

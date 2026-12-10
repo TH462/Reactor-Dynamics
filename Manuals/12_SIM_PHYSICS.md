@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-12  
 **Plant:** **SLS-100** (Single Loop Simulated, ≈ 100 MWe / ≈ 300 MWt)  
-**Revision:** 27  
+**Revision:** 28  
 
 ---
 
@@ -273,7 +273,7 @@ A standard iodine → xenon chain with burnout, normalised to equilibrium xenon 
 | Scram insertion | control 2.5 s · shutdown 2.0 s, constant-rate (gravity) |
 | Insertion limit | **power-dependent**: none below 5 % power, ramping to 70 % withdrawn at 100 % |
 
-The fine 627-step drive exists so that one step in the critical band is worth **7.76 pcm (1.19 ¢)** — re-measured 2026-09-14; the 8.1 printed here until then was this plant evaluated at a benchmark anchor 10 °F above its no-load point — rather than the ~36 pcm lurch a coarse drive gave. The whole profile runs **4.15 to 8.82 pcm/step**, inside the sourced 4–12 band (NRC HRTD WAT 05, ML11216A094); the shape is the four-bank overlap program of WTSM 8.1 §8.1.5.4 collapsed onto one lumped bank.
+The fine 627-step drive exists so that one step in the critical band is worth **5.81 pcm (0.89 ¢)** at the 920 ppm startup's critical position (7.76 pcm at the 719 ppm one) — rather than the ~36 pcm lurch a coarse drive gave. The whole profile runs **4.15 to 8.82 pcm/step**, inside the sourced 4–12 band (NRC HRTD WAT 05, ML11216A094); the shape is the four-bank overlap program of WTSM 8.1 §8.1.5.4 collapsed onto one lumped bank.
 
 The **rod insertion limit is a curve, not a floor**, because the limit exists to protect shutdown margin *at power*. During a startup the bank is deliberately deep and boron holds the margin, so a fixed floor would annunciate continuously through every ascent and mean nothing.
 
@@ -611,26 +611,21 @@ difference comes *out* of the pressurizer. Charging can answer it — at **26.3 
 stays on programme is how fast the disturbance arrives, not how good the level controller is.
 
 Measured on the shipped plant from `low_power` (10 MWe on the grid — the state the startup
-checklist hands you), dialling **30 MWe** with the rods left in MANUAL where the free-play lineup
-puts them, on the sourced **5 %/min** raise ramp (**09** §10.0) — **5 MWe/min**, so four minutes to
-deliver:
+checklist hands you), dialling **30 MWe** on the sourced **5 %/min** raise ramp (**09** §10.0) —
+**5 MWe/min**, so four minutes to deliver:
 
-| | |
-|---|---|
-| **Tavg** | 550.3 °F (287.9 °C) → **533.0 °F (278.3 °C)** at 4 min 35 s, a **17.3 °F (9.6 °C)** swing, settling at 534.4 °F (279.1 °C) |
-| **level** | 28.7 % → **20.6 %** at 4 min (**20.4 %** indicated) — **3.6 points clear of the 17 % cut** |
-| **recovery** | back on programme within about **10 minutes**, and flat there for the next two hours (Tavg drifts **2.4 °F (1.3 °C)** lower over them as xenon builds in a core that started with none) |
+| | rods left alone | 10 steps out a minute while Tavg is under 557 °F (291.7 °C) |
+|---|---|---|
+| **lowest Tavg** | **494.5 °F (256.9 °C)**, from 550.5 °F (288.1 °C) | **536.5 °F (280.3 °C)** at 4 min |
+| **lowest indicated level** | **7.2 %** at 4 min 35 s — through the **17 %** cut at 2 min 15 s | **20.4 %** — clear of it |
+| **afterwards** | letdown shuts and stays shut, level climbs, and the reactor **trips on high level at 73 min** | Tavg 569 °F (298.3 °C), level 48 %, steady |
 
-**And the programme it returns to is its 25 % floor, not the 28.7 % it left.** With the rods in
-MANUAL the reactor answers the load through moderator feedback alone, so Tavg settles about 13 °F (7.2 °C)
-*below* the no-load anchor the programme is drawn from and the programme sits on its clamp.
-That is the honest reading of a part-load plant on this lineup; it is not a level fault.
-
-The lesson is the Tier A one and it is not about the controller: **an operator cannot step load up
-on a real machine, and a plant that let them made a first-order coupling look like a broken level
-loop.** Before the ramp existed the same 20 MWe delivered instantly took true level to **16.92 %**,
-through the cut; the ramp-rate series taken with it — 30 %/min still at the cut, 10 %/min 18.29 %,
-5 %/min 21.52 %, 2.5 %/min 22.92 %, all on the initial condition as it was before it became xenon-free — is on record in the engine. The sourced rate is the slowest of them that keeps any margin at all.
+**The ramp buys the time; the rods use it.** At the startup's 920 ppm the moderator answers a change
+of temperature less strongly than it did at the 719 ppm this plant started from until 2026-12-09, so a
+given steam demand has to cool the loop further before the reactor follows. **An operator cannot step
+load up on a real machine**, and at this boron cannot walk it up hands-off either. The raise-power
+walkthrough takes the first stage in two moves (15, then 30 MWe): hands off, the 15 MWe move bottoms
+at **20.8 %**.
 
 **LOWERING load runs the same coupling backwards, which is why it is NOT ramped.** Less steam
 drawn, Tavg rises, the loop expands, and the pressurizer **swells** — toward the 87 % high-level

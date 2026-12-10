@@ -37,6 +37,40 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.3] — 2026-12-10
+
+### Fixed — audit round 2: two freezes fixed, and protection answers what it should (2026-12-09)
+
+- **Two freezes fixed.** A small-break loss-of-coolant accident from Hot Shutdown held the model 18 s in, and opening an accumulator valve during a heatup held it about four hours later. Both now run on (#890, #888).
+- **An accepted aux feed STOP holds.** A noisy average-temperature reading restarted both pumps 4.6 s after the press. Low-low steam generator level, loss of main feed and loss of offsite power still start them (#906).
+- **Overpower delta-T no longer trips a plant that is shut down.** On a Mode 4 plant with no pump and no residual heat removal it tripped at 0.0 % power (#846).
+- **A rod stop cancels the withdrawal.** One held press at full power rode the control bank to full out through 67 rod stops; it now stops at the first. The turbine runback half of #907 is not changed.
+- **Part-power starts no longer open armed for a load rejection**, which held the steam dumps armed for 3 to 4 minutes (#885).
+- **An atmospheric relief valve mode the plant does not have is refused**, rather than accepted silently (#875, that half only).
+
+### Fixed — audit round 2: failures, saves and the clock (2026-12-09)
+
+- **A second leak or break is refused by name.** It used to replace the first, with both still listed (#895).
+- **Every instrument failure acts, and the gauge shows what protection reads.** A failed gauge and its transmitter used to show two different faults (#899), and failures on nine calculated readings did nothing (#900). The default drift is now 1 % of the instrument's range a minute (#901).
+- **Clearing a failure to scram lets the rods drop** (#903).
+- **A save or Rewind inside a large break keeps containment spray and fans running** (#910); **a refused save file keeps the Rewind points** (#914). Old saves load.
+- **Fast-forward drops for a relief valve opened after a trip, and for safety injection.** WARP takes a finer step while the plant is leaking (#911).
+- **A walkthrough is graded on plant time above 10x.** Continue could light 27 plant-minutes late at 3600x (#912).
+
+### Changed — core inventory reads against one full mass, and oxidation counts as damage (2026-12-09)
+
+- **RCS inventory is a percentage of what the plant holds at full power, on every start.** A cold plant now reads 122 to 127 %; a plant heated from Mode 5 to Hot Standby read 79 % with nothing missing, and now reads 100 % (#862).
+- **Fuel damage also registers at 17 % of the cladding oxidized**, with the cladding still under 2200 °F (1204 °C) (#892).
+
+### Fixed — the startup takes the reactor critical with the rods where a real plant has them (owner, 2026-12-09, #870)
+
+- **Startup boron 719 → 920 ppm.** The reactor goes critical at rod position 492 of 627 (was 207, with the last rod bank still on the bottom) and reaches full power near 602 (was 309, 130 steps inside the insertion limit).
+- **The raise-power walkthrough dilutes 920 → 860 ppm** (was 719 → 660) and waits for 885 ppm at 50 MWe so the rods never reach their top stop. The insertion-limit alarms no longer come in. **Its first stage is two LOAD moves, 15 then 30 MWe**: on one 20 MWe move, a first rod pull two plant-minutes late led to a high pressurizer level trip two stages on.
+- **Raise power step 4** ticks when ΔREF has fallen 2 °F after the LOAD press. Alpha 1.9.2 waited for −4 °F or lower as OUTPUT reached 30 MW.
+- **The "At Power — power ascension" starting condition** matches: rods at 507, 917 ppm (was 222 and 719).
+- **The lower-power walkthrough** borates to 719 ppm from the full-power preset or 920 ppm coming from the climb. Manuals Rev 28.
+- A startup from the Hot Standby menu preset now spends about 70 plant-minutes borating; from the heatup walkthrough it dilutes for about 35 (was about 2 plant-hours).
+
 ## [Alpha 1.9.2] — 2026-12-09
 
 ### Fixed — a reactor trip from Hot Standby now drops the shutdown rods (#902, 2026-12-09)

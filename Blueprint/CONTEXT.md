@@ -343,7 +343,7 @@ it up.
   1.0 s step trips the quiet plant, which the gate proves). WARP is refused or dropped to 60×
   inside the step loop on a trip, a new failure, a new unacknowledged alarm of **critical or
   warning** priority arriving on a quiet board — quiet meaning no warning or critical already
-  standing; a caution or a status tile neither drops the clock nor makes the board lit (#655,
+  standing (a reactor trip's own two tiles excepted, #911); a caution or a status tile neither drops the clock nor makes the board lit (#655,
   2026-09-08; the PLAY-tier dropout to 1× uses the same rule), a power or
   pressure rate above the transient thresholds, a Courant limit the ring would have to
   sub-step past half its ceiling to meet, or a model hold. Authored beat speeds never warp.
@@ -515,7 +515,8 @@ physical-quantity vocabulary.
                                       //   must actually match. TRAP: `steam_flow_normalized` above is TURBINE flow
                                       //   ALONE, and reads ~0 whenever the steam dump is carrying the plant.
     "subcooling_c": number,           // derived from TRUE P and T (diagnostic; the operator's value is the instrument)
-    "core_inventory_pct": number,     // primary coolant mass
+    "core_inventory_pct": number,     // primary coolant mass, % of the HOT FULL POWER inventory on every start (PWR2,
+                                      //   #862) — a correct cold plant reads ~122-127, Hot Standby ~98
     "p_coldleg": number, "p_hotleg": number, "p_pumpsuction": number,   // loop pressure distribution (MPa). Cold leg =
                                       //   pump discharge (highest; the ECCS/letdown datum), pump suction = between SG
                                       //   and RCP (lowest; the cavitation datum), hot leg = pressurizer reference.
@@ -602,7 +603,8 @@ physical-quantity vocabulary.
     "condensate_flow_normalized": float,   // TRUE main-feed / condensate flow (main feed only — excludes AFW)
     "condensate_pump_running": bool,  // condensate pump state — operator-controlled, and it GATES main feed
     "porv_tailpipe_temp_c": number,   // PORV discharge/quench-tank line temperature — warm baseline (seat leakage), hot while relief flows; feeds instruments.porv_tailpipe_temp (the TMI-2 tell)
-    "fuel_damaged": bool,             // latched when fuel exceeds fuel_damage_c — scenario outcome-grading hook
+    "fuel_damaged": bool,             // latched, never cleared. PWR2: clad past 2200 °F (1204 °C) OR 17 % of the
+                                      //   cladding oxidised (10 CFR 50.46 criteria 1 and 2, #892). Scenario outcome-grading hook
     "pump_running": bool, "pump_flow_pct": number, "station_blackout": bool,
     "natural_circulation": bool,      // buoyancy-driven flow with the RCPs stopped (#325). W = C·√ΔT closed against the
                                       //   core rise ⇒ W ∝ Q^⅓; gated to zero by loop voiding (a voided loop has no liquid

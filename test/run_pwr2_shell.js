@@ -594,9 +594,8 @@ function runSuite(SH, rec, quiet, only) {
     /* THE EFFECT, NOT THE WRITE. A count, not one channel: a single hand-picked id is one
      * refactor away from being the only one that works. 21 of the 50 legitimately do not move
      * under `dead` at hot full power — they already read their own range floor there (hpi_flow,
-     * afw_flow, adv_valve and friends at zero flow), plus six DERIVED channels recomputed after
-     * _applyFailure that are dark on the retired engine too (subcooling_margin, the OT-delta-T and OP-delta-T pairs,
-     * tavg_rate, pzr_level_dev, rod_limit_margin — pre-existing, shared, and NOT fixed here).
+     * afw_flow, adv_valve and friends at zero flow). The derived channels were dark too until
+     * #900 (1d3b2 below owns them).
      * MEASURED 2026-08-30 over the same 50 rows: retired 28 move, PWR2 29. */
     var moved = 0;
     rows.forEach(function (id) {
@@ -610,6 +609,91 @@ function runSuite(SH, rec, quiet, only) {
     ck('...and the BOARD READING actually moves for at least as many rows as the retired ' +
        'engine managed — 28 of 50 there, measured; accepting the command is not the claim',
        moved >= 28, moved + ' of ' + rows.length + ' rows changed under `dead`');
+  })();
+
+  /* ---- 1d3b2. EVERY DERIVED CHANNEL TAKES ITS OWN FAILURE (#900) ---------------------------------
+   * Nine of the eleven accepted any failure and kept tracking; `noisy` on subcooling_margin read
+   * `undefined`, so neither of its alarms could arm. The list is read off the spec table (`derived`),
+   * so a twelfth channel joins by existing. A healthy twin is the reference: a reading that only
+   * moved because the plant did is not a failed channel.
+   * INJECTION (pwr_instruments, by hand — this runner mutates the shell): `_derived` returning `val`
+   * -> red on nine channels; `centre` back to `this.lagged[id]` -> red on the noisy arm. */
+  (function () {
+    var bad = [], tried = 0;
+    ['stuck', 'drift', 'noisy', 'dead'].forEach(function (mode) {
+      var ref = new SH.PWR2Engine({}), ids = Object.keys(ref.instruments.specs).filter(function (id) {
+        return ref.instruments.specs[id].derived; });
+      var eD = new SH.PWR2Engine({});
+      for (var i = 0; i < 100; i++) { ref.step(0.02); eD.step(0.02); }
+      ids.forEach(function (id) {
+        var v = mode === 'stuck' ? ref.instruments.reading[id] + 7 : mode === 'drift' ? 1 : undefined;
+        try { eD.applyCommand({ action: 'set_instrument_failure', instrument_id: id, mode: mode, value: v }); }
+        catch (err) { bad.push(id + '/' + mode + ' threw'); }
+      });
+      var spread = {};
+      for (i = 0; i < 50; i++) { ref.step(0.02); eD.step(0.02);
+        ids.forEach(function (id) { spread[id] = Math.max(spread[id] || 0,
+          Math.abs(eD.instruments.reading[id] - ref.instruments.reading[id])); }); }
+      ids.forEach(function (id) { tried++;
+        var v = eD.instruments.reading[id];
+        if (!(typeof v === 'number' && isFinite(v)) || !(spread[id] > 0.05)) bad.push(id + '/' + mode + ' ' + v); });
+    });
+    ck('#900: every DERIVED channel takes stuck, drift, noisy and dead — the reading leaves the healthy twin ' +
+       'and stays a number', tried >= 44 && bad.length === 0, tried + ' cells' + (bad.length ? '; dark: ' + bad.join(', ') : ''));
+  })();
+
+  /* ---- 1d3b3. ONE FAILURE, ONE DEFINITION (#899) --------------------------------------------------
+   * The gauge must show what protection reads (HR1). Each layer used to apply the failure itself:
+   * `noisy` swung protection's pressure 305 psi behind a gauge that moved 29, `stuck` froze at two
+   * readings, the rails differed. Asserted EVERY step, not at the end, because two noisy channels
+   * can agree at one instant. All twins failed at once: the plant trips, the claim stands.
+   * The gauge = the plant's channel PEGGED AT THE GAUGE'S SCALE, and one way only: the scale must
+   * never reach back into the plant. The first form of this check asked for plain equality and so
+   * pinned a defect: steam flow narrowed to its gauge's 1.2 could not reach the 1.55 SI setpoint. */
+  (function () {
+    var IC2 = globalThis.RD.PWR_CONFIG, IN2 = globalThis.RD.pwr2.instruments, worst = [], cells = 0;
+    ['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].forEach(function (mode) {
+      var e = new SH.PWR2Engine({}), ids = Object.keys(e.eng.ins.channels).filter(function (id) { return IC2.instruments[id]; });
+      for (var i = 0; i < 100; i++) e.step(0.02);
+      var was = {}, gap = {};
+      ids.forEach(function (id) { was[id] = e.instruments.reading[id];
+        e.applyCommand({ action: 'set_instrument_failure', instrument_id: id, mode: mode }); });
+      for (i = 0; i < 100; i++) { e.step(0.02);
+        ids.forEach(function (id) { gap[id] = Math.max(gap[id] || 0, Math.abs(
+          Math.max(IC2.instruments[id].range[0], Math.min(IC2.instruments[id].range[1], e.eng.ins.reading[id])) -
+          e.instruments.reading[id])); }); }
+      ids.forEach(function (id) { cells++;
+        if (!(gap[id] === 0)) worst.push(id + '/' + mode + ' ' + gap[id]);
+        if (mode === 'stuck' && e.instruments.reading[id] !== was[id]) worst.push(id + '/stuck moved off the gauge'); });
+    });
+    ck('#899: a failed channel reads on the gauge what protection reads, pegged at the gauge scale, every step, in all six modes; ' +
+       'a blank `stuck` holds the reading the gauge showed', cells >= 100 && worst.length === 0,
+       cells + ' cells' + (worst.length ? '; apart: ' + worst.slice(0, 8).join(', ') : ''));
+
+    var si = [['fail_high'], ['stuck', 2.0]].map(function (m) {
+      var eS = new SH.PWR2Engine({});
+      for (var q = 0; q < 100; q++) eS.step(0.02);
+      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_flow', mode: m[0], value: m[1] });
+      for (q = 0; q < 500; q++) eS.step(0.02);
+      return eS.eng.pt.si_cause + '@gauge ' + eS.instruments.reading.steam_flow; });
+    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still starts safety ' +
+       'injection while its gauge pegs at 1.2', si.join() === 'hi_hi_steam_flow@gauge 1.2,hi_hi_steam_flow@gauge 1.2', si.join(', '));
+
+    var eM = new SH.PWR2Engine({}), refused = 0, still;
+    for (var j = 0; j < 50; j++) eM.step(0.02);
+    ['none', 'fail_hi', undefined].forEach(function (m) {
+      try { eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: m }); }
+      catch (err) { if (/REFUSED/.test(err.message)) refused++; } });
+    still = eM.getActiveFailures().length;
+    var railed = ['fail_low', 'fail_high'].map(function (m) {
+      eM.applyCommand({ action: 'set_instrument_failure', instrument_id: 'rcs_flow', mode: m }); eM.step(0.02);
+      return eM.instruments.reading.rcs_flow; });
+    ck('...an unknown or missing failure mode is REFUSED and fails nothing, and a board-only channel rails',
+       refused === 3 && still === 0 && railed.join() === '0,120', refused + ' refused, ' + still + ' failed; rcs_flow ' + railed.join(' / '));
+    var pf = IC2.physics_failures;
+    ck('...and the two layers carry ONE default drift rate and ONE default noise multiplier (#901)',
+       IN2.DRIFT_SPAN_PER_MIN === pf.DEFAULT_DRIFT_SPAN_PER_MIN && IN2.NOISY_MULT === pf.DEFAULT_NOISE_SCALE,
+       (100 * IN2.DRIFT_SPAN_PER_MIN) + ' % of span a minute, x' + IN2.NOISY_MULT);
   })();
 
   /* ---- 1d3c. AUXILIARY SPRAY HAS A DOOR (#563 item 2) ----------------------------------------
@@ -957,6 +1041,46 @@ function runSuite(SH, rec, quiet, only) {
     eH.applyCommand({ action: 'clear_failure', failure_id: 'large_loca' });
     ck('...and clear_failure still clears it (both ids were always handled there)',
        eH.getActiveFailures().indexOf('large_loca') === -1 && eH.eng.brk.open === false, '');
+  })();
+
+  /* ---- 1e-ia4. ONE BREAK AT A TIME, AND THE LIST AGREES (#895) ------------------------------------
+   * Three casualties share the engine's one break slot. A second used to replace the first and any
+   * clear closed whichever was open, while the control layer's own list kept both rows. Driven
+   * through the control layer, because that list is half the claim. */
+  head('ONE BREAK AT A TIME  [#895 — a seal leak used to cure an open LOCA]');
+  (function () {
+    var i, eB = new SH.PWR2Engine({});
+    for (i = 0; i < 100; i++) eB.step(0.02);
+    var lay = new globalThis.RD.ControlLayer(eB, eB.getProtectionConfig());
+    function send(c) { try { return lay.handleCommand(c); } catch (err) { return { threw: err.message }; } }
+    function listed() { return lay.activeFailures.map(function (f) { return f.id; }).join(','); }
+    function state() { return listed() + ' / ' + eB.getActiveFailures().join(',') + ' / ' +
+      (eB.eng.brk.open ? eB.eng.brk.area_m2 : 0); }
+    send({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+    var s0 = state();
+    var r = ['rcp_seal_leak', 'sgtr'].map(function (id) {
+      return send({ action: 'inject_failure', failure_id: id, severity: 0.4 }); });
+    r.push(send({ action: 'primary_leak', severity: 0.4 }));
+    var s1 = state();
+    ck('#895: a second break is REFUSED by name and changes nothing — plant, engine list and layer list',
+       s0 === 'large_loca / large_loca / 0.002' && s1 === s0 &&
+       r.every(function (x) { return x && /BLOCKED.*Small-break LOCA/.test(x.threw || ''); }), s0 + '  ->  ' + s1);
+    /* a save from before the #671 tag: the open LOCA reads `primary_leak`, and its own slider still moves it */
+    delete eB.eng.brk.injected_id;
+    var rOld = send({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+    ck('...and an untagged LOCA from an old save still answers to its own severity slider',
+       !(rOld && rOld.threw) && state() === s0, (rOld && rOld.threw) || state());
+    send({ action: 'clear_failure', failure_id: 'sgtr' });
+    var s2 = state();
+    send({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.5 });
+    var s3 = state();
+    send({ action: 'clear_failure', failure_id: 'large_loca' });
+    var s4 = state();
+    ck('...clearing a break that is not the open one closes nothing; the slider still moves the open ' +
+       'one; its own clear shuts it', s2 === s0 && s3 === 'large_loca / large_loca / 0.001' && s4 === ' /  / 0',
+       [s2, s3, s4].join('  ->  '));
+    send({ action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 });
+    ck('...and a different break opens once the first is cleared', /^sgtr \/ sgtr \//.test(state()), state());
   })();
 
   /* ---- 1e-ib. THE ROD DRIVE UNDER A LATCHED TRIP (#545) --------------------------------------
@@ -1454,13 +1578,15 @@ function runSuite(SH, rec, quiet, only) {
     var eD = new SH.PWR2Engine({});
     for (i = 0; i < 100; i++) eD.step(0.02);
     eD.applyCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });
-    for (i = 0; i < 1500; i++) eD.step(0.02);
+    /* 240 s, not 30 (#901): the drift is 1 % of span a minute now, so the overtemperature trip
+     * and the dump opening behind it arrive at about +134 s, not +20 s */
+    for (i = 0; i < 12000; i++) eD.step(0.02);
     var tsD = eD.getTrueState();
     var offI = eD.eng.ins.reading.tavg - tsD.tavg_c, offS = eD.instruments.reading.tavg - tsD.tavg_c;
-    ck('tavg_sensor_failure: BOTH layers drift off truth together at the adopted 0.5/s — ' +
+    ck('tavg_sensor_failure: BOTH layers drift off truth together at 1 % of span a minute (4 degC) — ' +
        'and the lying channel drags the TRUE plant down through the dump controller ' +
-       '(measured −25 degC of real overcooling in 60 s)',
-       offI > 10 && offS > 10 && Math.abs(offI - offS) < 3 && tsD.tavg_c < 300,
+       '(measured 304.6 -> 275.4 degC true in 240 s)',
+       Math.abs(offI - 16) < 2 && offS === offI && tsD.tavg_c < 290,
        'internal +' + offI.toFixed(1) + ', board +' + offS.toFixed(1) + ' over a true ' +
        tsD.tavg_c.toFixed(1) + ' degC');
 
@@ -1842,6 +1968,16 @@ function runSuite(SH, rec, quiet, only) {
     var refusedOpen = false, refusedBogus = false;
     try { eX.applyCommand({ action: 'set_steam_dump', mode: 'open' }); } catch (e) { refusedOpen = true; }
     try { eX.applyCommand({ action: 'set_steam_dump', mode: 'bogus' }); } catch (e) { refusedBogus = true; }
+    /* #875: the ADV selector, the same dead-command class. An unknown mode was accepted AND
+     * published as the selection. */
+    eX.applyCommand({ action: 'set_adv', mode: 'closed' });
+    var advRefused = [{ mode: 'isolated' }, { block: false }].map(function (pl) {
+      try { eX.applyCommand(Object.assign({ action: 'set_adv' }, pl)); return false; }
+      catch (e) { return /REFUSED/.test(e.message); }
+    });
+    ck('set_adv refuses an unknown mode and a payload it cannot read, and the selection stands (#875)',
+       advRefused[0] && advRefused[1] && eX.eng._advMode === 'closed',
+       'refusals ' + advRefused.join('/') + ', selection "' + eX.eng._advMode + '"');
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();
@@ -1892,25 +2028,32 @@ function runSuite(SH, rec, quiet, only) {
   var rampMweMin = function () { return (ENV.ramp_pct_per_min / 100) * RATED; };
 
   /* CHECK 1 — THE DEFECT ITSELF. `low_power` is the state the startup checklist hands the
-   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe, touch
-   * nothing else, ride three plant-minutes. MEASURED on the pre-limiter build: indicated
+   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe. MEASURED on the pre-limiter build, hands off: indicated
    * level 27.5 -> 16.11 %, THROUGH the 17 % cut, letdown isolated and the heaters shed at
    * 0.78 min. INDICATED, not true, because the cut and the player both read the channel. */
   (function () {
     var e = new SH.PWR2Engine({ initial_state: 'low_power' });
     run(e, 20);
     e.applyCommand({ action: 'set_load_target', mwe: 30 });
-    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0;
-    while (t < 180) {
+    /* #870 (2026-12-09): WITH THE CARD'S ROD PULLS, was hands-off. `low_power` is the 920 ppm startup's plant now,
+     * and at that boron the water answers temperature less, so a LOAD step sags it further. MEASURED, 10 -> 30 MWe:
+     * hands-off 12.89 % indicated inside three minutes (7.25 % at 4.85 min, 497 degF) and letdown isolates -- the plant, not the
+     * limiter; raise-power 4b now says to pull 10 steps a plant-minute below 557 degF while OUTPUT climbs. On that
+     * route 19.90 %, not isolated; the SAME route with the 5 %/min limiter removed 5.06 %, isolated -- the claim. */
+    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0, nextPull = 60;
+    while (t < 420) {
       var ts = e.step(DT); t += DT;
+      if (t >= nextPull && ts.tavg_c * 1.8 + 32 < 557) {
+        e.applyCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: 10, speed: 'normal' }); nextPull = t + 60;
+      }
       var ind = e.getInstruments().pzr_level;
       if (ind < loInd) { loInd = ind; loT = t / 60; }
       if (ts.pzr_level_pct < loTrue) loTrue = ts.pzr_level_pct;
       if (e.eng.cv.letdownIsolated) iso = true;
       if (e.eng.pz.lowLevelCut) cut = true;
     }
-    ck('a 20 MWe dial step from low_power no longer drains the pressurizer through its 17 % ' +
-       'low-level cut (the item-24 defect)',
+    ck('the load-raise limiter: a 10 to 30 MWe dial step, rods following as raise power 4 says, keeps ' +
+       'pressurizer level above its 17 % low-level cut',
        loInd > LVL.low_cut_pct && iso === false && cut === false,
        'min indicated ' + loInd.toFixed(2) + ' % (true ' + loTrue.toFixed(2) + ') @' +
        loT.toFixed(2) + ' min, cut at ' + LVL.low_cut_pct + ' %, isolated ' + iso);
@@ -2402,31 +2545,36 @@ function runSuite(SH, rec, quiet, only) {
      jsonRT.state.ins.reading.steam_flow + ', restored ' + rSF);
   fresh4.loadState(s4);                                  /* back to the plain Mode 4 save */
 
-  /* #563 item 3 — rated_steam is every normalization's denominator and M_nominal is
-   * core_inventory_pct's. Both are IC-derived and the service rebuilds at hot_full_power, so
-   * before the fix a Mode 4 restore wore Hot Full Power's constants over its own saved mass:
-   * M_nominal 19,889 -> 16,337 kg (43,849 -> 36,016 lb; 23,234 -> 18,876 before #583 took the
-   * phantom pressurizer node out of both) and the CORE INVENTORY indication
-   * stepped 100.0 -> 123.1 % on a rewind that moved true mass -0.7 kg (-1.5 lb). */
-  /* THE DISCRIMINATOR IS M_nominal (re-pointed 2026-08-27, #539). It was rated_steam, on the
-   * reasoning that Mode 4's scale differed from Hot Full Power's — true then, and it is the
-   * whole point of #539 that it is no longer: the rated scale is now FROZEN, one number for
-   * every preset, so "differs from the constructor's" stopped discriminating anything.
-   * M_nominal is the constant that legitimately varies by preset (a cold plant holds more
-   * water: 19,889 kg / 43,849 lb against 16,337 kg / 36,016 lb hot), so it is what proves the
-   * restore wore the SAVED plant's constants rather than the fresh one's. rated_steam stays in
-   * the equality arms — it must still ride the save, it just cannot tell the two apart. */
+  /* #563 item 3, RE-STATED BY #862 (2026-12-09). The old check asserted that `M_nominal` DIFFERS
+   * by preset and rides the save; that difference WAS #862's defect — six starts, six
+   * denominators, each reading 100 %. Both scales are the RATED one now. What survives from the
+   * old claim is its player half: a restore must not move the inventory indication. */
   var hfpNominal = new SH.PWR2Engine({}).eng.M_nominal;
   var invBefore = m4.getTrueState().core_inventory_pct;
   var invAfter = fresh4.getTrueState().core_inventory_pct;
-  ck('the initial-condition SCALES ride the save — a restore wears the SAVED plant\'s constants',
+  ck('a restore does not move the CORE INVENTORY indication, and wears the rated scales',
      fresh4.eng.rated_steam === s4.state.scalars.rated_steam &&
-     fresh4.eng.M_nominal === s4.state.scalars.M_nominal &&
-     Math.abs(fresh4.eng.M_nominal - hfpNominal) > 1000 &&
-     Math.abs(invAfter - invBefore) < 0.1,
-     'M_nominal ' + fresh4.eng.M_nominal.toFixed(1) + ' kg (a fresh hot shell would be ' +
-     hfpNominal.toFixed(1) + '), rated_steam ' + fresh4.eng.rated_steam.toFixed(4) +
-     ', core inventory ' + invBefore.toFixed(3) + ' -> ' + invAfter.toFixed(3) + ' %');
+     fresh4.eng.M_nominal === hfpNominal && Math.abs(invAfter - invBefore) < 0.1,
+     'M_nominal ' + fresh4.eng.M_nominal.toFixed(1) + ' kg, rated_steam ' +
+     fresh4.eng.rated_steam.toFixed(4) + ', core inventory ' + invBefore.toFixed(3) + ' -> ' +
+     invAfter.toFixed(3) + ' %');
+  /* #862 — ONE QUANTITY, ONE DENOMINATOR: the percentage over the mass is the same for every
+   * start, and the hot-full-power one reads 100. */
+  var invICs = ['hot_full_power', '50_percent', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown'];
+  var invKgPerPct = invICs.map(function (n) {
+    var eI = new SH.PWR2Engine({ initial_state: n });
+    return eI.eng.sys.M_total / eI.step(DT).core_inventory_pct;
+  });
+  ck('CORE INVENTORY has ONE denominator over every start (#862)',
+     invKgPerPct.every(function (k) { return Math.abs(k / invKgPerPct[0] - 1) < 1e-3; }) &&
+     Math.abs(invKgPerPct[0] - hfpNominal / 100) < 0.5,
+     invICs.map(function (n, q) { return n + ' ' + invKgPerPct[q].toFixed(1); }).join(', ') + ' kg per %');
+  /* ...and a pre-#862 save, which carries its own boot mass, does not bring it back */
+  var old862 = JSON.parse(JSON.stringify(s4));
+  old862.state.scalars.M_nominal = 19889.4;
+  var m862 = new SH.PWR2Engine({}); m862.loadState(old862);
+  ck('...and an old save does not bring its own denominator back', m862.eng.M_nominal === hfpNominal,
+     m862.eng.M_nominal.toFixed(1) + ' kg');
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve
    * position is IN the sample because it is what the two defects above actually moved. */
@@ -2488,7 +2636,6 @@ function runSuite(SH, rec, quiet, only) {
   delete old.state.shell;
   delete old.state.ins.nonFinite;
   delete old.state.scalars.rated_steam;
-  delete old.state.scalars.M_nominal;
   var mgB = new SH.PWR2Engine({}), mgThrew = '';
   try { mgB.loadState(old); } catch (e) { mgThrew = e.message; }
   var ctorRated = new SH.PWR2Engine({}).eng.rated_steam;
@@ -2579,6 +2726,37 @@ function runSuite(SH, rec, quiet, only) {
   ck('...and a PRE-SEAT save still loads, with no casualty filed (the pre-fix state)',
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
+
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 90 s into a large break, past both
+   * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
+   * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
+   * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
+  var cfA = new SH.PWR2Engine({});
+  cfA.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+  run(cfA, 90);
+  var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
+  var cfDiff = null, cfOff = 0;
+  for (var cfi = 0; cfi < 250; cfi++) {
+    cfA.step(DT); cfB.step(DT);
+    if (!(cfB.eng._fanActive && cfB.eng._sprayActive)) cfOff++;
+    if (cfDiff === null && JSON.stringify(cfA.getTrueState()) !== JSON.stringify(cfB.getTrueState())) cfDiff = cfi;
+  }
+  ck('a save inside a large break keeps containment spray and fans running, bit-exact (#910)',
+     cfA.eng._fanActive && cfA.eng._sprayActive && cfOff === 0 && cfDiff === null,
+     'steps with either off: ' + cfOff + ' of 250; first differing step ' + cfDiff + '; live spray ' +
+     cfA.eng._sprayActive + ' (' + (cfA.eng._spray_t || 0).toFixed(1) + ' s), fans ' + cfA.eng._fanActive);
+  cfA.applyCommand({ action: 'set_hpi', active: false });
+  run(cfA, 1);
+  var cfC = new SH.PWR2Engine({}); cfC.loadState(cfA.saveState());
+  run(cfC, 60);
+  ck('...and with SI reset before the save, the fans still run after it (#910)',
+     cfA.eng.pt.si !== true && cfA.eng._fanActive === true && cfC.eng._fanActive === true,
+     'SI ' + cfA.eng.pt.si + ', fans before ' + cfA.eng._fanActive + ', after ' + cfC.eng._fanActive);
+  var cfOld = cfA.saveState(), cfThrew = '';
+  ['_spray_t', '_fan_t', 'ctmtFanDemand'].forEach(function (k) { delete cfOld.state.scalars[k]; });
+  var cfD = new SH.PWR2Engine({});
+  try { cfD.loadState(cfOld); run(cfD, 1); } catch (errCf) { cfThrew = errCf.message; }
+  ck('...and a save without the clocks still loads and steps', !cfThrew, cfThrew || 'ok');
 
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
@@ -3117,6 +3295,9 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
+  ['set_adv swallows an unknown mode again (#875)',
+   "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
+   "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],
   ['the mapped stuck_porv_open command drops its fraction (the second call site)',
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', stickFrac(c)); },",
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', true); },", { grp: 'G' }],
@@ -3194,6 +3375,10 @@ var MUTATIONS = [
   ['the LOFW seat is never SAVED (set correctly, but dropped from the scalars blob -- a save/load ' +
    'silently un-files a live casualty, same trap the #671 quality pass found by hand)',
    '        _lofwInjected: e._lofwInjected,', '', { grp: 'S' }],
+  ['the containment ESF clocks fall out of the save (#910)',
+   '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
+  ['the fan realign falls out of the save (#910)',
+   ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
    * LOFW one above: sever the SET and an injected afw_failure goes invisible; revert the
    * detector to `eng.aw.blocked` and the board's own block-valve VALVE_TOGGLE files a casualty
@@ -3215,6 +3400,12 @@ var MUTATIONS = [
    '        _lofwInjected: e._lofwInjected,', { grp: 'S' }],
   ['the break carries no injected id again (a large LOCA reports as menu-invisible primary_leak)',
    "        if (e.brk) e.brk.injected_id = 'large_loca';", '', { grp: 'E' }],
+  ['a second break replaces the first again (#895)',
+   '    if (cur === null || cur === id) return;', '    return;', { grp: 'E' }],
+  ['an untagged LOCA from an old save refuses its own severity slider (#895)',
+   "    if (cur === 'primary_leak' && id === 'large_loca') return;", '', { grp: 'E' }],
+  ['any break clear closes whichever break is open (#895)',
+   'if (sameBreak(openBreakId(e), c.failure_id)) EN.', 'EN.', { grp: 'E' }],
   ['a REFUSED command is silently swallowed (reads exactly like a plant that survived it)',
    "    if (REFUSED[a] !== undefined) {\n      throw new Error('pwr2_shell: \"' + a + '\" REFUSED — ' + REFUSED[a]);\n    }",
    '    if (REFUSED[a] !== undefined) { return { ok: true, action: a }; }', { grp: 'A' }],
@@ -3229,9 +3420,11 @@ var MUTATIONS = [
    '', { grp: 'S' }],
   /* the three #534 save-path fixes, each with its own revert — a restore is the one path
    * where a dropped field is invisible until the plant has already been handed back */
-  ['the initial-condition scales leave the save again (a Mode 4 restore wears HFP constants)',
-   '        rated_steam: e.rated_steam, M_nominal: e.M_nominal',
-   '        _icScalesNotSaved: 0', { grp: 'S' }],
+  ['the rated scale leaves the save again',
+   '        rated_steam: e.rated_steam\n',
+   '        _icScalesNotSaved: 0\n', { grp: 'S' }],
+  ['an old save brings its own inventory denominator back (#862 re-armed through the load path)',
+   '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped
    * defect, replayed: a rewind or a service restore un-files a live casualty. */
   ['the casualty SEATS leave the save (an injected RCP/turbine trip vanishes on a rewind)',
@@ -3326,6 +3519,19 @@ var MUTATIONS = [
    * until 2026-08-30. Reds the "every panel row accepts" check (35 of 50 refuse again) and the
    * "reading moves" check with it, while leaving the unknown-id refusal green — which is the
    * discrimination that says the guard was narrowed rather than deleted. */
+  ['the gauge stops showing the failed plant transmitter (#899)',
+   '    ex.failed_readings = fr;', '', { grp: 'D3' }],
+  ['an unknown instrument failure mode freezes the channel again (#899)',
+   "if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {", 'if (false) {', { grp: 'D3' }],
+  ['a blank stuck freezes protection at its own reading, not the gauge reading (#899)',
+   '    cmd = this._freezeAtGauge(cmd);', '', { grp: 'D3' }],
+  ['the plant channel is narrowed to the gauge scale while failed (#899: SI never starts)',
+   "EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val });",
+   "var gR = root.RD.PWR_CONFIG.instruments[id].range; EN.command(e, 'instrument_fail', " +
+   "mode === 'high' ? { id: id, mode: 'stuck', value: gR[1] } : { id: id, mode: mode, " +
+   "value: mode === 'stuck' && typeof val === 'number' ? Math.min(val, gR[1]) : val });", { grp: 'D3' }],
+  ['a board-only channel has no rail (#899)',
+   "fr && fr[mode === 'fail_low' ? 0 : 1]);", 'undefined);', { grp: 'D3' }],
   ['the mirror-only path is hard-coded to porv_indicator again (35 of the 50 panel rows throw)',
    '      if (!e.ins.channels[id] && boardNumericChannel(id)) return;',
    "      if (!e.ins.channels[id] && id === 'porv_indicator') return;", { grp: 'D3' }],

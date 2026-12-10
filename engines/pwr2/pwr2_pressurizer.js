@@ -781,6 +781,12 @@
     pz.h_sat = (pz.m_sat * pz.h_sat + m * h) / (pz.m_sat + m); pz.m_sat += m;
   }
 
+  /* invertedSolid(pz) — a WATER-SOLID vessel whose bottom layer is as hot as the water above it
+   * or hotter: buoyantly unstable, so it overturns (#888). False whenever there is steam. */
+  function invertedSolid(pz) {
+    return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
+  }
+
   /* stepPressurizer(pz, sys, dt, drivers) — call AFTER stepPlant, the same slot as the other
    * Layer 5 systems. Reads the solved pressure, reconciles mass (surge = the exact difference),
    * moves the regions' phases, runs the sourced control ladder, integrates energy by region,
@@ -848,20 +854,27 @@
        * through the pressure solve at its own node enthalpy — so the difference used to be
        * DESTROYED (~454 kJ/kg at the Mode 4 point). It is reported here and the facade
        * delivers it to the hot leg as heat (one step, the house lag convention). */
-      var out = -dm, take, h_out;
+      var out = -dm, take, gone = 0, H_out = 0;
       /* the surge line passes the LIQUID first — the stratified layer, then the pool, all of
-       * it — and steam beyond that: the same order the seat's saturating outsurge assumed */
+       * it — and steam beyond that: the same order the seat's saturating outsurge assumed.
+       * ⚠ THE DISCHARGE IS PRICED REGION BY REGION (#890). It used to carry ONE `h_out`, the
+       * enthalpy of the LAST region drawn, times the WHOLE outsurge — so on the step the liquid
+       * ran out, a step that passed 17.5 kg of 726 kJ/kg water and 20 g of 2769 kJ/kg steam was
+       * priced as 17.5 kg of steam. MEASURED on `hot_shutdown` + the default small-break LOCA:
+       * 1.79 GW into an 870 kg hot leg for that step, which flashed it, refilled the vessel,
+       * and repeated larger (1.5, 7.8, 94 GW) until the pressure solve lost its root 18.7 s in.
+       * The energy never came out of the vessel: its own ledger debits each region correctly. */
       take = Math.min(out, pz.m_sub);
-      if (take > 0) { pz.m_sub -= take; out -= take; h_out = pz.h_sub; }
+      if (take > 0) { pz.m_sub -= take; out -= take; gone += take; H_out += take * pz.h_sub; }
       if (out > 0) {
         take = Math.min(out, pz.m_sat);
-        if (take > 0) { pz.m_sat -= take; out -= take; h_out = pz.h_sat; }
+        if (take > 0) { pz.m_sat -= take; out -= take; gone += take; H_out += take * pz.h_sat; }
       }
       if (out > 0) {
         take = Math.min(out, pz.m_stm);
-        if (take > 0) { pz.m_stm -= take; out -= take; h_out = pz.h_stm; }
+        if (take > 0) { pz.m_stm -= take; out -= take; gone += take; H_out += take * pz.h_stm; }
       }
-      if (h_hot !== undefined && h_out !== undefined) surge_heat_kW = (-surge_kgs) * (h_out - h_hot);
+      if (h_hot !== undefined && gone > 0) surge_heat_kW = (H_out - gone * h_hot) / dt;
     }
 
     /* ---- 1a. PHASE BOOKKEEPING AT THE SOLVED P (instant, [declared]). A liquid layer above
@@ -1186,7 +1199,19 @@
      * vessel relieves liquid from the pool. ---- */
     if (Q_heat_kW > 0) {
       var dHh = Q_heat_kW * dt;
-      if (pz.m_sub > STRATIFY.m_liq_floor_kg) pz.h_sub += dHh / pz.m_sub;
+      /* ⚠ A BOTTOM LAYER CANNOT STAND HOTTER THAN THE WATER ABOVE IT (#888). With a steam space
+       * the pool is saturated and the layer merges on reaching it, so the order never inverts.
+       * A WATER-SOLID pool is subcooled, and the layer used to take the whole bank alone:
+       * MEASURED on a heatup whose accumulators had filled the vessel, 1,504 kg at 1480 kJ/kg
+       * under 1,571 kg at 1015 — 620 degF (327 degC) water under 452 degF (233 degC) — until the
+       * layer touched saturation and the whole of it merged in one step. Equal-enthalpy mixing
+       * of water that far apart loses 0.105 m3 of 4.176; in a solid vessel that is 4.75 MPa
+       * (689 psi) in 0.02 s, and the solve lost its root. Hot water under cold overturns, so from
+       * the level point on, the heat goes into all of it (and step 1d mixes what is inverted). */
+      if (pz.m_sub > STRATIFY.m_liq_floor_kg && invertedSolid(pz)) {
+        pz.h_sub += dHh / (pz.m_sub + pz.m_sat); pz.h_sat += dHh / (pz.m_sub + pz.m_sat);
+      }
+      else if (pz.m_sub > STRATIFY.m_liq_floor_kg) pz.h_sub += dHh / pz.m_sub;
       else if (pz.m_sat > 0) pz.h_sat += dHh / pz.m_sat;
       else if (pz.m_stm > 0) pz.h_stm += dHh / pz.m_stm;
     }
@@ -1257,15 +1282,16 @@
     /* ---- 1d. THE LAYER MIXES (STRATIFY.tau_mix_s, declared). Mass moves from the bottom layer
      * into the pool at its own enthalpy — energy conserved exactly; the pool, now subcooled,
      * re-saturates by condensing steam through 1c's interface term (the sourced "pressure
-     * reduction"), and the heater ladder answers it. Only with a steam space present: a
-     * water-solid vessel has nothing to condense, and its regions are left as they were. ---- */
+     * reduction"), and the heater ladder answers it. A water-solid vessel has nothing to
+     * condense, and a COLD layer under warmer water is left as it was; a HOT one under colder
+     * water overturns at the same rate (#888). ---- */
     var mix_kgs = 0, tauMix = STRATIFY.tau_mix_s;
     if (isFinite(tauMix) && tauMix > 0 && pz.m_sub > 0 && pz.m_sat > 0 &&
-        pz.m_stm > STRATIFY.m_stm_floor_kg) {
+        (pz.m_stm > STRATIFY.m_stm_floor_kg || invertedSolid(pz))) {
       var dmx = pz.m_sub * Math.min(1, dt / tauMix);
       addPool(pz, dmx, pz.h_sub); pz.m_sub -= dmx; mix_kgs = dmx / dt;
     }
-    if (pz.m_sub > 0 && pz.h_sub >= hf) {
+    if (pz.m_sub > 0 && pz.h_sub >= hf && !invertedSolid(pz)) {
       addPool(pz, pz.m_sub, pz.h_sub); pz.m_sub = 0;
     }
     var Q_spray_kW = 0, m_spray = sprayFrac * SPRAY.max_kgs;

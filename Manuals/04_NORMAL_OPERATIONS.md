@@ -2,7 +2,7 @@
 
 **Document:** PWR-NOP-01  
 **Plant:** Pressurized Water Reactor (PWR)  
-**Revision:** 27  
+**Revision:** 28  
 
 ---
 
@@ -116,12 +116,10 @@ Heat and pressurize the RCS from **Mode 5, Cold Shutdown** through **Mode 4, Hot
 - Accumulators **aligned**.
 - Ready for **PWR-N02** (lineup) then **PWR-N03** (approach to criticality).
 
-> **You arrive at cold-shutdown boron, and it is NOT the boron the approach to criticality
-> assumes.** The heatup dilutes nothing — **~938 ppm in, ~938 ppm out**. That is ~219 ppm above the
-> **719 ppm** that puts criticality at the reference position, and measured it
-> moves the critical rod position from **208 steps to 531** — far outside the ±750 pcm acceptance
-> band (**88–297**) the estimate is checked against. **PWR-N02 step 15 is the dilution that closes
-> it**, and it takes **about 2 plant-hours**. Do not carry cold-shutdown boron into PWR-N03.
+> **You arrive at cold-shutdown boron, which is a little above what the approach to criticality
+> uses.** The heatup dilutes nothing — **~938 ppm in, ~938 ppm out**. The startup's estimated
+> critical boron is **920 ppm**, which puts criticality at **492 of 627 steps**; at 938 it sits near
+> **530**. **PWR-N02 step 15** closes the 18 ppm, and it takes **about 40 plant-minutes**.
 
 ### Expected heatup performance
 Pump heat only — no rod motion, no dilution. Heat source is RCP work (about 0.55 % of rated core heat at full flow) plus pressurizer heaters.
@@ -226,21 +224,25 @@ Verify the unit is correctly lined up in **Mode 3, Hot Standby** before any appr
 | 12 | Confirm turbine off line / 0 MWe | Turbine | Disconnected or zero load |
 | 13 | Review annunciators; clear spurious | Alarm panel | Board understood |
 | 14 | Confirm SI accumulators aligned if coming from heatup | Accumulator valve | Open (if heatup was done by the book) |
-| 15 | **Adjust boron to the estimated critical condition.** Work the ECC (**09 §7.5.2**) for the critical rod position you intend, then borate or dilute to it with charging **On**. For the reference startup — criticality at **208 steps (33 % withdrawn)** — the target is **719 ppm**. Note the direction: you choose the position, then move **boron** until the core is critical there | CVCS Borate/Dilute + CHEM SAMPLE | Sample confirms the ECC boron; ρ ≈ **−1137 pcm** with the bank still in |
+| 15 | **Adjust boron to the estimated critical condition.** Work the ECC (**09 §7.5.2**) for the critical rod position you intend, then borate or dilute to it with charging **On**. For the reference startup — criticality at **492 steps (78 % withdrawn), control bank D mid-travel** — the target is **920 ppm**. Note the direction: you choose the position, then move **boron** until the core is critical there | CVCS Borate/Dilute + CHEM SAMPLE | Sample confirms the ECC boron; ρ ≈ **−3400 pcm** with the bank still in |
 
-### Step 15 — the dilution, and why it is a step and not a note
+### Step 15 — the boron move, and why it is a step and not a note
 
-**Measured full stack**. At the **719 ppm** Hot Standby hold the
-reactor sits at **ρ = −1137 pcm** with the bank in, and withdrawing the control bank to
-**about 208 steps** brings it critical — that is the reference position. Diluting there from a
-**PWR-N01** arrival (**~938 ppm**, ρ = **−3627 pcm**) takes **about 2 plant-hours**: measured end to
-end on the walkthrough route (2026-11-18), 850 ppm at +48 min, 800 at +70, 760 at +88, 740 at +98,
-725 at +109, 720 at +124, and the step completes at **+131 min** on 719.3 ppm. The dilution slows
-as it nears the target. Boron differential worth over that span is **11.36 pcm/ppm**, and the 719 ppm hold is **path-independent** — borate away
-from it and dilute back and the plant returns to **−1141 pcm** against the **−1137 pcm** it boots
-at, and the 938 → 719 dilution ends at **−1141**.
+**Why 920 ppm.** The bank position at criticality is the position you climb from, and the climb to
+full power only pulls it further out. A real plant goes critical with bank D part way out — a
+2010 Ginna operator-exam job sheet works to an *"Actual Critical Rod Position"* of *"Bank D 71 steps"*
+(ML102320408, JPM RA-1, p. 4 of 9) — and runs at power with bank D
+*"near its normal position (i.e., 210 steps withdrawn)"* (NUREG-1431 Rev 4 Bases B 3.2.3A,
+ML12100A228), which is **606 of 627** here. At 920 ppm this plant goes critical at **492** (bank D
+at 96 of 231) and reaches full power near **602**. At **719 ppm**, the target until 2026-12-09, it
+went critical at **208** with bank D still on the bottom, and arrived at full power on **309** —
+**130 steps inside** the rod insertion limit of **439**.
 
-> **Why the old numbers here were wrong, and it was not a stale plant.** This section printed
+**Measured full stack.** A **PWR-N01** arrival (~938 ppm) dilutes to 920 in **39 plant-minutes**.
+The **Hot Standby preset** holds **719 ppm** (ρ = **−1137 pcm**, bank in), so from there the same
+step is a **boration** and takes **75 plant-minutes**.
+
+> **Why older 719 ppm numbers here were wrong, and it was not a stale plant.** This section printed
 > criticality at **223 steps** and ρ = **−1257 pcm**, and PWR-N03 printed a **226–238** band, a
 > **111–310** acceptance band and **8.1 pcm/step**. All of them came from one place:
 > the reactivity calculation was evaluating this plant at the **BEAVRS / Watts Bar hot-zero-power
@@ -264,13 +266,9 @@ at, and the 938 → 719 dilution ends at **−1141**.
 > (15 slow steps from 211) — eighteen steps past critical, and not a measurement of anything. Now
 > it lands on **213**, five steps past, and the burst that plotted a point at 211 is gone.
 
-**Skip the dilution and the numbers in PWR-N03 stop being true.** At the **~938 ppm** you
-arrive with, the bank does not go critical until **531 of 627 steps (85 % withdrawn)** — **323
-steps above** the reference position and **234 above the upper edge** of the ±750 pcm acceptance
-band (**88–297 steps**) that **09 §7.5.1** tells you to stop and re-work the estimate at. (At the
-**857 ppm** this section assumed until 2026-09-14 — the retired engine's cold-shutdown target, not
-this plant's — it is **392 steps**.) The 1/M burst sizes in PWR-N03 are sized for the 719 ppm plant
-and will walk you past the band without ever looking wrong.
+**Skip the boron move and the numbers in PWR-N03 stop being true.** On **938 ppm** the bank does not
+go critical until about **530 steps**; on the preset's **719 ppm** it goes critical at **208**, so
+PWR-N03's first burst, sized for 920 ppm, would run straight through criticality.
 
 ### Outcome
 Mode 3 lineup complete, boron at the ECC — ready for **PWR-N03**.
@@ -287,17 +285,16 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 - Continues into **PWR-N04** / **PWR-N05** / **PWR-N06** on master path **PWR-T03**.
 
 ### Prerequisites
-1. **PWR-N02** complete — **including step 15**, the boron adjustment to the ECC. If you came from a **PWR-N01** heatup and skipped it you are ~138 ppm high and every number below is wrong.
+1. **PWR-N02** complete — **including step 15**, the boron adjustment to the ECC. Every number below is for **920 ppm**.
 2. Estimated Critical Condition (ECC) worked for **this** Tavg and **this** boron — see **09 §7.5**. Acceptance band for a good ECC is roughly ±750 pcm.
 3. RCPs running; SR energized; SG level held on **aux feed** (the Mode 3 lineup: motor-driven aux feed pump RUNNING on its 33 % hold, main feed pumps secured).
 
-> **The worked example below is for the reference startup: 719 ppm, bank fully inserted, Tavg at
-> the no-load band.** There the core first goes critical at **about 208 of 627 steps (33 %
-> withdrawn)** — 207 statically, 208 on the settled plant, one step being 0.66 °F of T-avg — and
-> the ±750 pcm band is **88–297 steps**. **The board says so on the
-> same step**: stop the rods at 208 and the startup rate settles positive with the count rate still
-> climbing; stop one step lower and it decays. **These are not constants of the plant —
-> they are the answer for one boron.** Re-work the ECC for the boron you actually sampled; the 1/M
+> **The worked example below is for the reference startup: 920 ppm, bank fully inserted, Tavg at
+> the no-load band.** There the core goes critical at **492 of 627 steps (78 % withdrawn)**, and
+> the −750 pcm edge of the ECC band is **388 steps**; the +750 pcm edge is off the top of the bank
+> (all rods out is +649 pcm). **The board says so on the same step**: stop the rods past 492 and
+> the startup rate settles positive with the count rate still climbing; stop short and it decays.
+> **These are not constants of the plant — they are the answer for one boron.** Re-work the ECC for the boron you actually sampled; the 1/M
 > plot closes on your prediction, it does not replace it.
 >
 > **And read the position as the ANSWER, not the instruction.** While the reactor is subcritical the
@@ -312,7 +309,7 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 |------|------|
 | **CAUTION** | Target SUR ≤ **1 DPM** (SUR HI at 1 DPM). **Nothing blocks withdrawal on rate** — the alarm is the only rate cue and the rate is yours to control. Withdrawal blocks on **flux**: the intermediate range rod stop at **20 % current equivalent**, until the **intermediate range trip** is blocked at P-10 — the same press. Insertion is never blocked. |
 | **CAUTION** | Plot **enough 1/M points**. Early predictions always read high (flat toe of the worth curve), and the first two land far past the true critical position; five points close on it. A sixth is one too many — it is taken past criticality, which is the one thing the approach exists to avoid. **Never** withdraw straight to the first prediction. |
-| **CAUTION** | One fine step near the band is **7.76 pcm — 1.19 ¢** (7.764 pcm/step over the fifteen steps above critical; 7.67 averaged over 205–215, min 7.32, max 8.29). The **8.1 — 1.24 ¢** printed here until 2026-09-14 is the same window computed at a benchmark anchor 10 °F above this plant’s no-load point — see PWR-N02 §Step 15. **This is not the bank average**, which is 6.49 pcm/step, and it is not the cent, which is 6.50 pcm on this plant (β_eff 650.2 pcm). All three are near 6.5–8 and only the first applies here. Final approach: **Slow**, single steps. |
+| **CAUTION** | One fine step near the band is **5.81 pcm — 0.89 ¢** (the fifteen steps above critical at 492; at 719 ppm, critical at 207, the same window is 7.76). **This is not the bank average**, which is 6.49 pcm/step, and it is not the cent, which is 6.50 pcm on this plant (β_eff 650.2 pcm). Final approach: **Slow**, single steps. |
 | **CAUTION** | **Criticality is declared on the instruments, not on the bank position.** Stop the rods; if the count rate keeps rising and SUR stays positive with nothing moving, the core is critical. WTSM 19.3 (ML11223A342): *"Supercriticality is indicated by a constant positive startup rate and steadily increasing source range count rate with no control rod withdrawal."* Record the rod position, boron and Tavg **after**. |
 | **NOTE** | **Block the source range at P-6.** When INTER RANGE reads ≥ **1e-10 A**, take **SR HIGH FLUX** on the Trip Blocks panel: it blocks the source-range trip and switches the detector off. **Unblocked, the source range trips the reactor at 1e5 cps.** P-6 comes in before criticality on this plant (about 3,100 cps), and the count rate at criticality is already about 2e4 cps. |
 | **NOTE** | Below the point of adding heat there is almost no temperature feedback — excess reactivity keeps driving power until you take it out. |
@@ -331,29 +328,23 @@ Take the reactor from **Mode 3, Hot Standby** to **Mode 2, Startup** (critical, 
 | 8 | Hold low power (Mode 2 band ≤ 5 %); let Doppler settle; trim | Rods | Stable Mode 2, Startup |
 | 9 | **Feed transfer at the point of adding heat (~1 %), before any climb.** The motor-driven aux feed pump holds SG level only to about **1 %** (measured: 0.9 % held at 33.7 %; a climb past ~3.8 % on aux feed alone lo-lo tripped the reactor near 4.9 %). Type **50 gpm** in SG FEED RATE (main feed pumps start in MAN), wait for SG level **≥ 60 %** (about 7 plant-minutes), press SG FEED **AUTO**, then **STOP** aux feed. **Not AUTO straight from 33 %:** measured, the 31-point error drives feed to 53 % of rated, Tavg falls 547.7 → 538.0 °F (286.5 → 281.1 °C) in a minute and power goes 0.9 → 3.9 % with the rods still. Sourced: WTSM 19 p.19-9, *"The power level is maintained at two percent while a main feedwater pump is started and aligned"* | SG FEED RATE / SG FEED / AUX FEED WATER | SG FEED AUTO; level ~65 %; AUX FEED WATER reads STANDBY |
 
-### Typical 1/M burst sizes — **the 719 ppm reference startup**, bank starting fully inserted
+### Typical 1/M burst sizes — **the 920 ppm reference startup**, bank starting fully inserted
 
 **The count rate is the cue; the step column is what the burst lands on.** Withdraw, **stop**, let
-the counts settle to the value in the third column, then plot. The bursts shorten every time
-because the rods get more valuable as you go: 4.15 pcm/step off the bottom against 7.76 pcm/step in
-the critical band. At a different boron the whole ladder moves — re-scale it to your own ECC
-rather than reading it as the plant's burst pattern.
+the counts settle to the value in the third column, then plot. The first burst is long because the
+bank starts far from critical; the rest shorten. At a different boron the whole ladder moves —
+re-scale it to your own ECC rather than reading it as the plant's burst pattern.
 
 | Burst | Steps (Norm) | Settle to | Lands near | Role |
 |-------|--------------|-----------|-----------|------|
-| 1 | 94 | > 7.0e2 (700 counts per second) | 94 | First overestimate |
-| 2 | 63 | > 1.4e3 (1,400 counts per second) | 157 | Still late |
-| 3 | 31 | > 3.0e3 (3,000 counts per second) | 188 | Entering steep worth |
-| 4 | 14 | > 7.0e3 (7,000 counts per second) | 202 | **The last plotted point**, ρ = **−36 pcm** — five bank steps short of criticality, which crosses zero at **207–208** |
-| Creep | ~11 Slow | SUR positive, rods stopped | 213 | Where criticality actually happens, and where it is confirmed on the instruments. It leaves **+46 pcm** of excess above critical, and below the point of adding heat nothing takes that back out for you: stop short of the 1/M prediction (≈ 211) and read the startup rate, which settles near **0.15 DPM** |
+| 1 | 383 | > 7.0e2 (700 counts per second) | 383 | First prediction, about 518: high |
+| 2 | 53 | > 1.4e3 (1,400 counts per second) | 436 | About 506: still high |
+| 3 | 34 | > 3.0e3 (3,000 counts per second) | 470 | About 488 |
+| 4 | 14 | > 7.0e3 (7,000 counts per second) | 484 | **The last plotted point**, ρ = **−48 pcm**; it predicts **492**, and criticality is at **492** |
+| Creep | Slow | SUR positive, rods stopped | past 492 | Criticality is confirmed on the instruments. Below the point of adding heat nothing takes the excess back out for you: stop short of the prediction and read the startup rate |
 
-> **There used to be a fifth burst, and it went critical.** It was 9 steps to bank 211, plotting
-> the last 1/M point at **ρ = +33 pcm** — on a core that was already critical, which is the one
-> thing a 1/CR approach exists to avoid — and the creep beyond it left **148 pcm**, so it was
-> removed. The prediction the panel reads at the end of the approach moves **213 → 211**
-> against a true critical of **208** — two steps lower, two steps closer, and on the conservative
-> side. The climb that follows is gentler for it: power arrests on its own near **4 %** instead of
-> running through Mode 1 to **10.7 %**.
+> **There used to be a fifth burst, and it went critical.** Plotting a 1/M point on a core that is
+> already critical is the one thing a 1/CR approach exists to avoid, so it was removed.
 
 ### Outcome
 **Mode 2, Startup** — critical, power ≤ 5 %. Ready for **PWR-N04** / **PWR-N05**.
@@ -528,6 +519,12 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then withdraw to bring Tavg back to program (**01** §6.0).
 - Avoid SUR alarms; let Tavg and xenon follow.
+- **Coming from a startup, boron leads the climb.** Start the dilution **920 → 860 ppm** before the
+  first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
+  reaches full power at **602 of 627**. Coming straight from a startup, climbing without that hold runs
+  the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+- **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289.4 °C) between them. Hands off, one
+  20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
   lands on the board at once; the machine takes a minute for every 5 MWe. Trim rods against the
   megawatts the generator is actually making, not against the number you typed, and expect a

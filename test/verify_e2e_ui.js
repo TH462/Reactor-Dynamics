@@ -335,10 +335,21 @@ async function testSteamFeedPair(page) {
   // The shipped default became 50_percent on 2026-08-08, so this pins the IC the numbers
   // belong to rather than re-banding a threshold to whatever the default happens to be
   // (HR10 — the assertion is unchanged, and 0 gpm against a live steam draw still fails it).
-  var read = async function (qs) {
+  var read = async function (qs, toS) {
     await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&init=hot_full_power&run=1' + qs,
       { waitUntil: 'networkidle', timeout: 90000 });
     await dismissMission(page);
+    /* REACH THE SAMPLE TIME, whatever dropped the clock on the way (#911). `?ff=` presses 60x
+     * once, so an alarm drop leaves the rest of its burst at 1x: since #911 a post-trip
+     * COOLDOWN RATE HIGH does that at 18 s and ff=1800 bought 58 plant-seconds. */
+    if (toS) await page.evaluate(function (t) {
+      var svc = globalThis.RD.__dev.service(), g = 0;
+      svc.handleCommand({ action: 'set_attention_stops', value: false });
+      svc.handleCommand({ action: 'set_speed', value: 60 });
+      while (svc.simTime < t && g++ < 2000) svc.advanceCycles(1);
+      if (svc.simTime < t) throw new Error('read(): the clock stopped at ' + svc.simTime.toFixed(0) + ' s, short of ' + t);
+      svc.handleCommand({ action: 'set_speed', value: 1 });
+    }, toS);
     await waitBoardLive(page);                       /* was waitForTimeout(1200) — #513 */
     return page.evaluate(function () {
       var t = function (id) {
@@ -414,7 +425,7 @@ async function testSteamFeedPair(page) {
    * At 1800 s the level sits on program and the mass balance holds again. The #206 claim and
    * both discriminants are unchanged — a governor-only STEAM FLOW still reads ~0 here. The
    * feed readout is now AFW-carried, which is the plant being right after a trip. */
-  var tripped = await read('&inject=turbine_trip&ff=1800');
+  var tripped = await read('&dev=1&inject=turbine_trip', 1800);
   log.push('turbine tripped: steam=' + tripped.steam + ' feed=' + tripped.feed +
            ' gov=' + tripped.gov + ' dump=' + tripped.dump);
   if (!(num(tripped.gov) < 20)) throw new Error('turbine_trip did not shut the governor (gov=' + tripped.gov + ')');

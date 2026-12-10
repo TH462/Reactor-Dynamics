@@ -2,7 +2,7 @@
 
 **Document:** PWR-CI-01  
 **Title:** Control Station Inventory and Operating Instructions  
-**Revision:** 27  
+**Revision:** 28  
 
 ---
 
@@ -40,7 +40,7 @@ Describe every operator control and major indication on the PWR board, with purp
 | **Direction** | Raise = withdraw = add reactivity; Lower = insert = remove reactivity |
 | **Quick click** | Steps the bank **one step** |
 | **Hold** | Drives continuously at the selected **Rod Speed**; release to halt |
-| **Indication** | Vertical bar + step count (0 = fully inserted, max **627** steps fully withdrawn — a fine-step drive: one step is **7.76 pcm ≈ 1.19 ¢** in the startup critical band, 4.15 off the bottom and 8.82 at mid-travel). **While the reactor is subcritical, read reactivity from the source range count rate, not from this bar** — bank position becomes the better reactivity indication once the reactor is critical (Ginna UFSAR §7.7.3.1, ML20339A027) |
+| **Indication** | Vertical bar + step count (0 = fully inserted, max **627** steps fully withdrawn — a fine-step drive: one step is **5.81 pcm ≈ 0.89 ¢** in the startup critical band, 4.15 off the bottom and 8.82 at mid-travel). **While the reactor is subcritical, read reactivity from the source range count rate, not from this bar** — bank position becomes the better reactivity indication once the reactor is critical (Ginna UFSAR §7.7.3.1, ML20339A027) |
 | **ΔREF readout** | In the card's corner: **Tavg minus Tref** — indicated average coolant temperature against the temperature the plant is programmed to hold at this load. Tref slides with turbine load from **547.0 °F (286.1 °C)** at no load to **580.1 °F (304.5 °C)** at full load. **+** means hotter than the program (insert), **−** colder (withdraw); it turns amber beyond about **1.4 °F (0.8 °C)**. Reads **0** at full power; after a 100 → 80 MWe load cut with the rods left alone it settles near **+10.4 °F (5.8 °C)** (§14.3). **Tref** and **Tavg − Tref** can also be plotted from the Indications tab |
 | **Operating position** | **96.7 % withdrawn — 606 of 627 steps** — at hot full power, and the plant boots there. Sourced: NUREG-1431 Rev 4 STS Bases B 3.2.3A (ML12100A228), control bank D *"near its normal position (i.e., 210 steps withdrawn)"* at high power, on this plant's bank-overlap step scale. **You have 21 steps of withdrawal left** — worth about **+4.7 °F (+2.6 °C)** of T-avg — and the whole bank below you. See **09** §11.0 |
 
@@ -822,12 +822,13 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 - **Lowering: immediate.** A target below where the machine is takes effect at once, whatever the
   size of the cut.
 - **Why the raise is ramped.** A load *increase* delivered in zero time shrinks the pressurizer
-  faster than charging can answer. Measured on this plant, from 10 MWe with the rods left alone:
-  an instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
+  faster than charging can answer. Measured on this plant before its startup boron
+  moved to 920 ppm, from 10 MWe with the rods left alone: an instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
   level from **26.7 % to 16.1 % in 44 seconds**, through the **17 %** low-level isolation
   (**09** §3.0), which shuts letdown and sheds the heaters. The same change on the 5 %/min ramp
-  spreads the Tavg swing over four minutes — **12.9 °F (7.2 °C)**, level bottoming at **20.4 %** —
-  and is back on program inside 90 minutes.
+  gives the rods time to answer. At 920 ppm they have to: with **10 steps a plant-minute** while
+  the megawatts climb, level bottoms at **20.4 %**; with the rods left alone it goes through the cut
+  in about two minutes and bottoms at **7.2 %** (**12** §7.3).
 - **Why the reduction is not.** Lowering load does the opposite to the pressurizer — the loop
   warms, expands, and level **swells**, away from the low-level cut — so the direction that needs
   limiting is the raise. Ramping the cut as well would also make the operator's dial incapable of

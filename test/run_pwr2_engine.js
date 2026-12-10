@@ -1885,6 +1885,20 @@ function runSuite(RD, rec, quiet, only) {
       thrU === true && engU.rodSteps === rodU0, 'rods held at ' + engU.rodSteps.toFixed(0));
   ckT('...and emergency boration is still reachable, which is the response that is left',
       thrBoron === null, thrBoron ? ('THREW: ' + thrBoron.slice(0, 50)) : 'boron_rate accepted, ' + engU.cv.boron_rate_cmd + ' ppm/s');
+  /* ...AND CLEARING THE FAILURE LETS THEM FALL (#903). The breakers are open and the failure was
+   * all that held the rods up; the drop used to start only on the trip's rising edge, long past.
+   * The paired arm keeps it honest: clearing with NO trip standing must move nothing. */
+  var engW = EN.createEngine({});
+  run(engW, 5);
+  var rodW0 = engW.rodSteps;
+  EN.command(engW, 'scram_block', true); run(engW, 1);
+  EN.command(engW, 'scram_block', false); run(engW, 5);
+  EN.command(engU, 'scram_block', false);
+  run(engU, 5);
+  ckT('clearing a failure to scram under a standing trip drops BOTH banks; with no trip it moves nothing (#903)',
+      engU.rodSteps === 0 && engU.sdSteps === 0 && engW.rodSteps === rodW0 && engW.sdSteps === bank(),
+      'tripped: control ' + rodU0 + ' -> ' + engU.rodSteps.toFixed(1) + ', shutdown -> ' +
+      engU.sdSteps.toFixed(1) + '; untripped: ' + rodW0 + ' -> ' + engW.rodSteps.toFixed(1));
   /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. The scram edge
    * clears eng.runaway ("gravity beats a drive"), but the ATWS path never reaches that edge —
    * this is the branch that catches it. Measured 175.0 -> 175.1 steps over 120 s: one step of
@@ -2019,6 +2033,20 @@ function runSuite(RD, rec, quiet, only) {
       'bank frozen at ' + (hpSlow.atStop === null ? '--' : hpSlow.atStop.toFixed(1)) +
       ' of a demanded ' + bank() + ', settled ' + hpSlow.pw.toFixed(1) +
       ' % under the 25 % trip — the stop earns its keep at this rate');
+  /* #907: THE STOP CANCELS THE WITHDRAWAL DEMAND. Clear the stop (the operator's own P-10 block)
+   * with no rod command at all: the bank must stay where the stop put it. Before the fix the
+   * latched target was still full out and the bank withdrew itself. The second half is that the
+   * drive is not dead: a NEW press withdraws. */
+  var wasStop = hpSlow.e._rodStopSig === true, at907 = hpSlow.e.rodSteps;
+  EN.command(hpSlow.e, 'ir_high_block', true);
+  run(hpSlow.e, 20);
+  var off907 = hpSlow.e._rodStopSig === false, still907 = hpSlow.e.rodSteps - at907;
+  EN.command(hpSlow.e, 'rod_target', at907 + 2);
+  run(hpSlow.e, 20);
+  ckT('...and when the stop CLEARS the bank does not resume withdrawing by itself; a new press does (#907)',
+      wasStop && off907 && Math.abs(still907) < 1e-9 && hpSlow.e.rodSteps > at907 + 1,
+      'stop standing ' + wasStop + ', cleared ' + off907 + '; bank moved ' + still907.toFixed(2) +
+      ' steps in 20 s unattended, then ' + (hpSlow.e.rodSteps - at907).toFixed(2) + ' on a new press');
   var hpNorm = heldPress('normal', 3000);
   ckT('...and at NORMAL the withdrawal OUTRUNS it — the bank still freezes, the 25 % rung ends it',
       hpNorm.held && hpNorm.tgt === bank() && hpNorm.ts.scrammed === true &&
@@ -2069,6 +2097,18 @@ function runSuite(RD, rec, quiet, only) {
    * strictly INSIDE the sourced band and that the three are ordered — the shape a three-position
    * selector must have — plus the [UNVERIFIED] marking at the constant, so the gap cannot be
    * quietly re-sourced by editing a number. */
+  /* ---- #885: NO START BOOTS AS A LOAD REJECTION. C-7's load references were built at 100 %, so
+   * the first step of a part-power start read a 50 or 90 % load drop and latched the arm. */
+  (function () {
+    var bad = [];
+    ['hot_full_power', '50_percent', 'low_power', 'hot_zero_power'].forEach(function (ic) {
+      var e885 = EN.createEngine({ initial_state: ic });
+      run(e885, 1);
+      if (e885._dcr.c7) bad.push(ic);
+    });
+    ckT('no initial condition boots with the loss-of-load interlock C-7 latched (#885)',
+        bad.length === 0, bad.length ? 'latched at boot: ' + bad.join(', ') : 'four starts, 1 s each');
+  })();
   head('THE DRIVE BAND  [#668: slow and fast are the sourced 8 and 72 steps/min]');
   (function () {
     var RSK = EN.ROD_SPEEDS;
@@ -3320,6 +3360,12 @@ var MUTATIONS = [
   ['the rod drop ends on the control bank alone, so a Hot Standby trip leaves the shutdown bank out (#902)',
    'if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;',
    'if (eng.rodSteps === 0 && eng.rodTarget === 0) eng._scramT = null;', { grp: 'I' }],
+  ['clearing a failure to scram under a standing trip leaves the rods out (#903)',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (false) {', { grp: 'I' }],
+  ['clearing a failure to scram drops the rods with no trip standing (#903, the other direction)',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (eng.scramBlocked && !value) {', { grp: 'I' }],
   ['the SHUTDOWN bank ignores them (the half a control-bank-only check cannot see)',
    'if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {',
    'if (eng._scramT === null && eng.sdSteps !== eng.sdTarget) {', { grp: 'I' }],
@@ -3359,8 +3405,14 @@ var MUTATIONS = [
    * engine by hand: it reddens TWO group-I checks. A wrong group tag is a mutation that scores
    * as uncovered while being covered — the mirror of one that scores as covered while not. */
   ['the rod stop never blocks (outward motion continues at 3 % from the trip)',
-   '      if (eng._rodStopSig && move > 0) move = 0;',
+   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
    '', { grp: 'J' }],
+  ['the rod stop only pauses the bank: the standing demand resumes it when the stop drops (#907)',
+   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'J' }],
+  ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
+   'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
+   'dc: DC.createDumpCtl({}),', { grp: 'K' }],
   ['the pressurizer ladder wire is cut (control reads truth again; no lie can drive the heaters)',
    'indicated_pressure_mpa: eng.ins.reading.primary_pressure,',
    '', { grp: 'B' }],

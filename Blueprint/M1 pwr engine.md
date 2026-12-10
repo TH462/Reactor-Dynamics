@@ -782,7 +782,7 @@ Parameterization:
 
 ```javascript
 if (mode === "stuck") this.failed\[id] = { mode:"stuck", value: (value ?? this.reading\[id]) };   // freeze at injection-time reading if no value (stuck-at-current)
-if (mode === "drift") this.failed\[id] = { mode:"drift", offset:0, rate: value ?? DEFAULT\_DRIFT\_RATE };  // units/s, sim time (HR6)
+if (mode === "drift") this.failed\[id] = { mode:"drift", offset:0, rate: value ?? DEFAULT\_DRIFT\_SPAN\_PER\_MIN \* span / 60 };  // units/s, sim time (HR6); the default is 1 % of the channel's own span a minute, a modelling choice (#901); decades/s on a log channel
 if (mode === "noisy") this.failed\[id] = { mode:"noisy", scale: value ?? DEFAULT\_NOISE\_SCALE };
 if (mode === "dead")  this.failed\[id] = { mode:"dead" };
 

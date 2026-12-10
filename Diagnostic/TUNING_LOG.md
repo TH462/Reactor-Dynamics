@@ -29,6 +29,57 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-10-workbench-a (#870 round 3: the raise lag row, the 1/M band, the closed leak)
+
+- **A level row on a moving baseline is a seed lottery.** Raise power 4's "ΔREF −2 °F or lower" graded where the water sat. Startup hands over at 540 °F (282 °C) on seeds 42 / 1 / 123 / 5 and 542 °F on 7 / 99; from 540 the water is still rising from 4a's pulls at the LOAD press, ΔREF peaks +2.0 to +2.7 °F (+1.1 to +1.5 °C), and the row passed only by its relief. It is a `moves` row now (a full 2 °F fall with LOAD up, so the whole-degree tile agrees). MEASURED, seeds 42 / 1 / 7 / 123 / 5 / 99, menu and chain: earned on all twelve. Cost: 10 steps pulled before OUTPUT 15 waits about 2.2 plant-min for the relief (+4 °F), and the row says so.
+- **The startup step 8 recovery cannot be steered by its cue, so the cue was not the thing to change.** Same plot at 485: the settled count, 15 plant-min more waiting, and inserting to 482 / 486 / 487 / 488 all predict 488-492 with seeds 42 and 123 at the bottom. A falling-count plot reads 488-491. Prediction minus crossing is seed noise, −3.0 to +2.0 steps over six seeds and boron ±0.01 %.
+- **The old floor (crossing − 1) had no player meaning.** It absorbed rounding at 719 ppm, 7.8 pcm a step. The card tells the player "good to about three steps"; the band is now the crossing's two bounding steps ± 3. Not symmetric with the risk: HIGH is the danger side and its edge did not move.
+- **An injection can prove the thing it added.** The recovery mutants inserted 14 steps deeper to get under the floor; the same insert with the card's own cue was also under it. They now grade `settled_plot` (STARTUP RATE at the plot: −0.20 to −0.42 mutated, −0.005 to −0.009 not). The LOW side of `plot_band` is proved on seed 42 only (`startup8_deep_insert`: 8a inserting to 471 predicts 486 against 488); seed noise carries seed 99's to 494, inside.
+- **A card that asks for a held button needs a route that holds one.** Startup 7 was only ever ridden as a tap staircase (463-469). Held at MED at the owner-ruled 10x and let go 0.5 / 1 / 2 s late: 479-491, critical 492, counts coasting to 6.5e3-3.1e4 at rest. At SLOW, six seeds: 464-467. `#7` is now `hold_count`.
+- **The stated remedy for the rod stop was already met when it was needed.** At 102 % a tap's prompt jump touches 103 % and the stop (#907) cancels the rest of the pull, so REACTOR POWER reads under 103 % the whole time. MEASURED at raise 8: single taps 60 s apart land 8 of 8 (101.5 %); 5-step pulls land 1-2 steps; taps 8 s apart land 0.2-0.4. Raise 8c / 9c now say one tap a plant-minute.
+- **Raise 4a's 550 degF (288 degC) made its reader late.** Each pull warms the water 5-8 degF after it, so the player who waited out the last minute pressed LOAD at 557 degF and the 4d row was relieved, not earned. 4a is 545 degF (285 degC), relief at +8 degF (4.4 degC): earned 18 of 18 on the chain with LOAD 0 / 60 / 120 s late. Sixty seconds late at the old numbers was relieved on both seeds run.
+- **Startup 16a at 8.5 % lit a dead BLOCK.** P-10 reads the noisy instrument at 8 %: off on 10 of 188 reads at 8.5-8.7 %. The row stays: at 8.8 and 9.0 % step 18 is met before the player arrives. 16b's note says to let power rise.
+- **A closed leak kept the fine WARP step until reset** (`warpStepLimit` read `eng.brk`, which outlives `break_close`). `run_warp_tier` WT-3p, injection caught. MEASURED, large break closed at 60 and 300 s with injection stopped, an hour of WARP at the 0.5 s it now takes, inventory down to 20 %: within 0.1 °C (0.2 °F), 0.01 MPa (2 psi) and 0.1 points of pressurizer level of a 0.1 s ride, no hold, no damage. Side finding, before the closure: the OPEN break at 0.1 s leaves 20 % inventory at 450 s against 10 % at 0.02 s.
+
+## Session log — 2026-12-09-develop-c (audit round 2: four fix branches combined on fix/round2)
+
+`fix/failures`, `fix/controls`, `fix/service`, `fix/thermal` merged in that order. Numbers are the branches' own, full stack.
+
+| Issue | Fixed | Before -> after |
+|---|---|---|
+| #890 | an outsurge is priced region by region | Hot Shutdown small break: model held at 18.2 s -> rides 30 min |
+| #888 | hot water under cold overturns in a solid vessel | held 4.0 h after an accumulator valve opened -> bubble drawn |
+| #862 | one inventory denominator, 36,036 lbm (16,346 kg) | Mode 5 heated to Hot Standby 78.8 -> 100.3 % |
+| #892 | 17 % clad oxidation latches damage | 5 h 40 -> about 4 h 10 on a total loss of heat sink |
+| #906 | an aux feed STOP holds; low-low level re-arms | restart at +4.6 s -> none; level 16.9 % starts both |
+| #846 | delta-T trips gated under P-6 (declared departure) | Mode 4 trip at 5423 s -> none in 6500 s |
+| #907 | a rod stop cancels the demand. **Runback half NOT changed** | 67 stops, bank 627 -> 1 stop, bank 612 |
+| #885 | dump controller built at the start's own load | C-7 latched 193 / 264 s -> never |
+| #875 | **only** an unknown valve mode is refused | accepted silently -> refused by name |
+| #895 | one break at a time | break area 0.002 -> 4.8e-6 m2 under two listed -> refused |
+| #899, #901 | one definition per failure; drift 1 % of span a minute | protection 2107-2358 psia behind a 2217-2243 gauge -> both 2197-2299 |
+| #900 | derived channels fail | 5 % break, margin noisy: alarms never -> 120 / 247 s |
+| #903 | clearing a failure to scram drops the rods | shutdown bank 627 -> 0 |
+| #910 | spray and fan clocks in the save | fans off 43.9 s after a load -> no gap |
+| #911 | alarm drops after a trip; WARP step 0.25 / 0.1 s on a leak or break | relief valve at 3600x: no drop in 75 plant-min -> +0.5 s |
+| #912 | graded each plant-second above 10x | Continue 1649.5 plant-s late at 3600x -> 4.5 |
+| #914 | a refused load keeps Rewind | ring 3 -> 0 -> 3 |
+
+**Review fix on top (#912).** The browser's wall budget can end a broadcast on the step the loop just graded; `step()` then
+graded that instant again, so the five-count debounce counted one reading twice. MEASURED, clock faked: 50 of 520 gradings
+duplicated, 0 after (`run_checklist` 12l).
+
+**Not time-step converged: a large break after the blowdown.** Steps of 0.02, 0.05 and 0.1 s differ by up to 63 degF (35 degC)
+at minute 4 and agree within 2 degF (1 degC) by minute 40. Predates these fixes; the 0.1 s WARP step inherits it. Do not quote
+a post-blowdown temperature in the first minutes to better than that.
+
+**The TMI-2 incident route's 108.4 against 156.9 plant-minutes was the SPEED, not the 0.5 s step.** MEASURED (thermal review):
+107.45 at a 0.5 s step and 107.00 at 0.02 s, both at up to 600x, against 156.91 at 10x. At 600x the player and the card saw one
+broadcast per plant-minute. INFERRED, not measured: #912's grading each plant-second probably explains the 161.6 it reads now.
+
+**Trap: a clean four-way merge is not a merged baseline.** `run_pwr2_shell` gained 5, 1, 3 and 2 checks on four branches from one base
+of 142; taking any side's number (147, 143, 145, 144) would have been accepted by the eye. Only base plus every side is 153.
+
 ## Session log — 2026-12-09-develop-b (#902: the rod drop ended on the control bank alone)
 
 Audit round 2, slice 5 (#838, finding A-04). `pwr2_engine.js` cleared `_scramT` when the CONTROL
@@ -36,6 +87,28 @@ bank was at 0; from Hot Standby it already is, so the drop lasted one 0.02 s ste
 stack, `hot_zero_power`, scram: -1140 -> -1163 pcm before, -1140 -> -4815 pcm after.
 **Trap:** every existing trip probe starts with the control bank off the bottom, so all of them
 passed; the failing lineup was an IC a check already asserted ("shutdown bank OUT") but never tripped.
+
+## Session log — 2026-12-09-workbench-b (#870: the 920 ppm startup, built across the four at-power legs)
+
+- **The ruling, with its correction.** Owner selected "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)" (option text: "Move the low_power starting condition to what the new startup actually hands over (bank ≈507, its boron re-trims itself), then re-plan raise power, lower power, shutdown and cooldown boron targets to match, and pace the dilution so the bank never pins at its top stop"). The first option's "(lower boron before the approach)" is **backwards**: less boron puts criticality LOWER. Carried out as borating to 920 ppm. Plant, worths and insertion-limit curve untouched.
+- **MEASURED, seed 42, before → after.** Startup: critical 207 → 491.8, end bank 222 → 507 (menu) / 508 (chain), 77 → 154 plant-min (menu; 75 is the 719 → 920 boration) / 122 (chain, 39 of dilution). Raise: end bank 309 → 602 / 603, boron 663 → 862, 42 → 45 / 50 plant-min. Lower (chain): 24 → 27 plant-min, bank 234 → 522-525. Insertion limit 439 at 100 %.
+- **Sources for the end bank.** NUREG-1431 B 3.2.3A (ML12100A228), bank D *"near its normal position (i.e., 210 steps withdrawn)"* → 606 on this scale; WTSM (ML11216A094) *"BOL Bank D Rod Position: 219 steps"*; C-11 *"demanded bank D position > 223 steps"* (ML11223A252). The check's band is 606 ± 13; the lower edge is the upper one mirrored, UNVERIFIED.
+- **The check.** `run_walkthrough_routes` verdict `rods`: never inside the insertion limit, startup critical with bank D mid-travel, full power in band, never on 627. Injections, all red: `old_boron_startup` (critical 206), `old_boron_plan` (ends 310 against 439), `raise_no_boron_hold` (627 in steps 7 and 8).
+- **A row that read `undefined` and looked green.** Lower power 1b's new `boron_target_above_ppm` (now `boron_target_descent_err_ppm`) read the channel's `pv`, which is withheld (`pvDisplay: false`), so it was `undefined` in the full stack; the routes passed on the command. The replay caught it (`run_checklist_pwr2`). Now reads the boron analyzer.
+- **At 920 ppm the moderator answers temperature less**, so each LOAD step sags further. The card says to pull 10 steps a plant-minute while OUTPUT climbs. **Corrected in review: this said only a player who pulls nothing trips; a first pull 120 s late did** (90 s did not). Reproduced, raise power typical, 37.0 plant-min, step 6. The sag takes PZR LEVEL under 17 %, letdown isolates and stays isolated, level climbs to the trip. **Fixed by taking 30 MWe in two moves (15, 30).** MEASURED: first pull 300 s late after every LOAD press of stages 1 and 2 completes, menu 46.2 and chain 52.3 plant-min. 20 MWe first bottoms at 15.9 % and isolates; 15 at 20.8 % (menu) / 19.2 % (chain). Route `late_pull`, injection `raise_one_move_4` (trips hi_pzr_level). The ΔREF relation row moved to the 15 MWe move: at 30 the plant now arrives warm (-0.1 to -2.5 °F) and the row ticked only by its relief. The route harness had pulled before the rod row was live, which hid this. **Round 2 (M-4): the chain arrives at 542 °F (283 °C), so that row was true before LOAD was touched.** A row ahead of it brings the water to 550 °F (288 °C); the ΔREF row is drawn, asks −2 °F, and stands down when the rods led (+1.5 °F). MEASURED, early 10-step pull: 8 s dark past OUTPUT 15, was 4.5 plant-min. Verdict `own_row` now also requires the row false at the LOAD press; injection `raise_no_program_first_4`.
+- **Adjudicated fixtures.** Three startup injections re-aimed (`overshoot_235` → `_550`: the old bank is subcritical now; `startup13_no_power_branch` ends in a named SG LO-LO trip instead of a strand, so it asserts completion). `run_reactivity`'s critical-band worth 7.76 → 5.81 pcm/step: the position moved, not the worths.
+- **The hands-off load step is worse on this plant.** MEASURED, `low_power`, LOAD 10 → 30 MWe, rods untouched: PZR LEVEL 12.9 % inside three plant-minutes (7.3 % at 4.9), through the 17 % cut, letdown isolates, coolant 497 °F (258 °C). With the card's 10-step pulls 19.9 %, no isolation. `run_pwr2_shell_b`'s load-dial check drove it hands-off, so it now follows the card; with the 5 %/min limiter removed the same route reads 5.1 % and isolates, so it still tests the limiter.
+- **`run_checklist_pwr2` B and C fixtures re-aimed by reactivity.** 24 reds, all rod positions written for 719 ppm (200 / 207 / 211 / 217 → 470 / 492 / 498 / 506, 1/M stops 383 / 436 / 466 / 479), plus three pins (209 predicate rows, 111 instrument-graded; `raise_power:6:boron_ppm` ticks on a dead analyzer, as step 9's does).
+- **Left open.** Startup ends at Tavg 540.0 / 542.3 °F (282.2 / 283.5 °C), was 546.0; pulling step 14 to 6.5 % measured 547.2 °F, not done. The generic minimum temperature for criticality, [541 °F], is UNVERIFIED for this plant. `hot_zero_power` still boots 719 ppm (the ruling covered `low_power`). Dilution starts at about 9 % power, at raise step 3 (the review moved it off startup 18, where it left power climbing unattended to 44.6 %); WTSM 19 starts it near 2 % (declared).
+
+## Session log — 2026-12-09-workbench-a (#870: the startup boron plan — measured, stopped at an initial-condition decision)
+
+- **The ruled end state is reachable, but critical with bank D mid-travel needs MORE boron, not less.** Critical boron rises as the bank comes out (`criticalBoron`, 286.1 °C, no xenon): bank 208 ↔ 709 ppm, 493 (bank D 97) ↔ 920 ppm. MEASURED, seed 42, live checklist, step 2 set to 920 ppm (pool trial, reverted): critical at bank 492 (D 96), step 8's 1/M prediction 491; leg ends 9.11 % at bank 507 (D 111). Was 207 / 222. The ruling's "(lower boron before the approach)" is the reverse of the plant.
+- **Sources for the band.** NUREG-1431 B 3.1.6 SR 3.1.6.1 (ML12100A228): *"ensure that the reactor does not achieve criticality with the control banks below their insertion limits."* Ginna 2010 JPM RA-1 (ML102320408): *"Actual Critical Rod Position for the conditions is Bank D 71 steps. The band established in the Standard (O-1.2) is ± 500 PCM around Bank D 71 steps."* North Anna 2004 1-OP-1.5 (ML042330022): *"Control Bank D height should be below about 120 steps at 10% power."* WTSM 19 p.19-8 (ML11223A342): *"The ECC is normally computed using a desired critical rod position. The boron concentration is then adjusted so that the reactor will be critical at the desired rod position."*
+- **The same counts land at the same reactivity, so the 1/M ladder keeps its thresholds.** The rod windows move: 7.0e2 at 383, 1.4e3 at 435, 3.0e3 at 465, 7.0e3 at 484 (was 78 / 153 / 191 / 201). Count before the first pull 167 cps (was 502). From the preset, step 2 becomes a 719 → 920 ppm boration, 75.0 plant-min.
+- **Three things stop it shipping as one change.** (1) `low_power` (the raise-power menu start) is frozen at bank 222 / 719 ppm; with a 855 ppm raise target that route borates and pulls 222 → 582, then strands at step 9 (100 plant-min). With bank 507 in the initial condition (trial, reverted) it ends at 594, Tavg 580.6 °F (304.8 °C), 46.7 plant-min. (2) Both routes pin the bank on its 627 top stop at 90 MWe (step 7): the dilution, 920 → 855 ppm, lags the stage pulls. It then ends at 597 on the chain. (3) The chain's lower-power leg borates to 719 ppm, now a dilution: it strands at step 2, Tavg peak 593.4 °F (312.9 °C) against its stated 587.
+- **Side finding.** The new startup ends at Tavg 539.5 °F (preset) / 542.3 °F (chain), was 546.0. NUREG-1431 LCO 3.4.2's minimum temperature for criticality is the bracketed generic `[541] °F` — not Ginna's number; UNVERIFIED for this plant.
+- Trial diff (not committed): step 2 → 920, routes '#2' bound 7200 s and pull tops 385 / 435 / 465, raise-power target 855 / 858.5.
 
 ## Session log — 2026-12-09-develop-a (steam dump + ADV MAN, critic round 1: P-12 is not modelled and MAN reaches the gap in one click)
 

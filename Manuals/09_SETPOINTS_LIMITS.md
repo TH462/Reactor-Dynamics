@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-01  
 **Title:** Operating Limits and Protection Setpoints — PWR  
-**Revision:** 27  
+**Revision:** 28  
 **Source:** the as-built plant; normal values captured from the live engine  
 
 **NOTE:** Values are trainer setpoints (SI). Real US plant Tech Specs differ.
@@ -281,7 +281,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 
 | Parameter | Value |
 |-----------|-------|
-| Control bank max steps | **627** fully withdrawn (fine-step drive). Differential worth is **4.15 pcm/step off the bottom, 8.82 peak at mid-travel, 6.49 averaged over the bank**; **in the startup critical band it is 7.76 pcm/step = 1.19 ¢** (the 8.1 printed here until then was this plant evaluated 10 °F hot — see §7.5.1). ⚠ Do not quote the bank average as the critical-band figure: this plant's cent is **6.50 pcm** (β_eff 650.2) and its bank average is **6.49 pcm/step**, two unrelated quantities that happen to coincide, and neither is the value that applies during the approach to criticality |
+| Control bank max steps | **627** fully withdrawn (fine-step drive). Differential worth is **4.15 pcm/step off the bottom, 8.82 peak at mid-travel, 6.49 averaged over the bank**; **in the startup critical band it is 5.81 pcm/step = 0.89 ¢** at the 920 ppm startup's 492 steps (7.76 at the 719 ppm position, 207). ⚠ Do not quote the bank average as the critical-band figure: this plant's cent is **6.50 pcm** (β_eff 650.2) and its bank average is **6.49 pcm/step**, two unrelated quantities that happen to coincide, and neither is the value that applies during the approach to criticality |
 | Speed slow / normal / fast | **8 / 48 / 72 steps/min** (0.133 / 0.800 / 1.200 steps/s), the operator's three-position selector. **Slow and fast are the sourced ends of the rod speed program** — WTSM 8.1 (ML11223A252): *"a minimum speed of eight steps per minute"*, and *"a maximum rod speed of 72 steps/min. The maximum rod speed is based upon a maximum response to a large error signal and upon the physical limitations of the rod drive mechanism, with the latter being the limiting factor"*. **Normal (48) is unverified** — no document in the corpus carries it. The real programmer is continuous between the two limits (8, then 32 steps/min/°F, then 72); three positions is a simplification of the operator's switch, not of the program |
 | Scram insertion time (control) | **~2.5 s** full travel |
 | Scram insertion time (shutdown) | **~2.0 s** |
@@ -399,17 +399,11 @@ an S: least effective at either end, most effective mid-travel.
 
 **The acceptance band.** Attachment 2.2-1 line Q brackets the prediction at **±750 pcm**
 around the estimated critical position, or the rod insertion limit, whichever is tighter. On
-this plant's lumped bank the **719 ppm reference startup goes critical at 208 steps**, and that
-gives a band of roughly **88 to 297 steps** (ρ = −750 pcm at bank 88
-and +750 pcm at bank 297, read off a one-step-at-a-time sweep with boron and T-avg held; 207
-statically, 208 on the settled plant, one step being 0.66 °F of T-avg). The
-**223 steps / 111–310** printed here until 2026-09-14 was this plant computed at a benchmark anchor 10 °F above its no-load point — see **04** PWR-N02
-§Step 15. **The two tables above already said so, three paragraphs up:** at 546.8 °F the bank-in
-critical boron is **619 ppm**, so 719 ppm is **1137 pcm** of boron to pull out
-(99.9 ppm at the 11.38 pcm/ppm measured there), and the integral-worth row puts 1137 pcm at
-about **206 steps** — within
-two steps of the measurement, and seventeen from what the prose underneath them claimed. Work the
-tables; they are computed from the engine. Criticality outside the band means the estimate was
+this plant's lumped bank the **920 ppm reference startup goes critical at 492 steps**, and the
+−750 pcm edge is **388 steps**; the +750 pcm edge does not exist at that boron, because all rods
+out is only +649 pcm. The tables above say the same: at 546.8 °F the bank-in critical boron is
+**619 ppm**, so 920 ppm is about **3420 pcm** of boron to pull out, and the integral-worth row puts
+that near **492 steps**. Criticality outside the band means the estimate was
 wrong — stop and re-work it, do not keep pulling.
 
 **The band is checked against, not steered to.** WTSM 19.0 (ML11223A342) Appendix 19-1 step 11
@@ -514,7 +508,7 @@ Commercial practice keeps boron sufficient for at least **1 % Δk/k** (WTSM 19.2
 Expected readings at each named engine initial condition, captured from the live engine after
 settling **70 s at 10x, the same for every column** — the low-power states are still walking their pressure up at 6 s, which is how the old table came to quote a hot-standby pressure 9 psi (0.06 MPa) light. **These six are the whole list** and the engine refuses any other name, but only **five** are on the Free Play picker: `hot_full_power`, `50_percent`, `low_power` (listed as *At Power — power ascension*, added 2026-09-28), `hot_zero_power` and `cold_shutdown`. `hot_shutdown` is **engine-only** — real, loadable by the gates, not offered to the player.
 
-> **`low_power` is where the startup walkthrough hands you the plant**. Its control bank sits at **222 of 627 steps**, which is what the startup actually hands over: Ginna UFSAR §15.4.5.1.1 (ML20339A101), *"the reactor is operated with the RCCAs inserted only far enough to permit load follow."* **Since 2026-09-25 it is also xenon-free**, like the plant the startup hands over — a core that went critical minutes ago, not one that has run at 10 % for days: that is why its boron reads **719 ppm** (the startup's own concentration) and its xenon **0 %**. Xenon then starts building the moment you load the plant, over about two days.
+> **`low_power` is where the startup walkthrough hands you the plant**. Its control bank sits at **507 of 627 steps** (bank D at 111), which is what the startup actually hands over. A real plant holds bank D *"below about 120 steps at 10% power"* (North Anna 1-OP-1.5 Rev 60, p. 35 of 48, ML042330022). It is also **xenon-free**, like the plant the startup hands over — a core that went critical minutes ago, not one that has run at 10 % for days: its boron reads **917 ppm** (within 3 ppm of the startup's own) and its xenon **0 %**. Xenon then starts building the moment you load the plant, over about two days. *(Until 2026-12-09 it was 222 steps and 719 ppm, from a startup that went critical below the 0 %-power insertion limit.)*
 >
 > **The other two at-power columns used to boot on the top stop, 627 of 627, and no longer do**. They sit at **606 of 627 — 96.7 % withdrawn**, the sourced full-power position: NUREG-1431 Rev 4 STS Bases B 3.2.3A (ML12100A228) puts control bank D *"near its normal position (i.e., 210 steps withdrawn)"* at high power, and with banks A, B and C fully out that is **627 − (231 − 210) = 606** on this plant's bank-overlap step scale (WTSM §8.1.5.4, ML11223A252). Booting on the stop left the operator **no upward rod authority at all** — measured full stack, commanding the bank out moved settled T-avg by **−0.01 °F**; from 606 the same command gives **+4.67 °F (+2.59 °C)**, and insertion is unchanged. The design point itself does not move (T-avg, level, power and output are identical to 0.01 °F at every bank position from 439 to 627, because critical boron re-trims); **only boron moves — 621 → 612 ppm at full power and 777 → 768 ppm at half.**
 
@@ -579,7 +573,7 @@ persists is either a transient in progress or a failed instrument.
 | Plant MODE | At Power (1) | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** |
 | Reactor power (%) | 99.6 | 49.6 | 9.6 | ~0 (source) | ~0 (source) | ~0 (source) |
 | Generator output (MWe) | 100.0 | 50.0 | 10.0 | 0 | 0 | 0 |
-| Control bank (steps of 627) | 606 | 606 | **222** | 0 | 0 | 0 |
+| Control bank (steps of 627) | 606 | 606 | **507** | 0 | 0 | 0 |
 | Tavg °F (°C) | 580.4 (304.7) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) |
 | T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) |
 | Primary pressure psi (MPa) | 2247 (15.493) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) |
@@ -591,7 +585,7 @@ persists is either a transient in progress or a failed instrument.
 | Fuel average temp °F (°C) | 1295 (701.5) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) |
 | Decay heat (%) | 6.23 | 3.11 | 0.60 | ~0 | ~0 | ~0 |
 | Xenon (% of equilibrium) | 100 | 66 | 0 | 0 | 0 | 0 |
-| Boron (ppm) | 612 | 768 | 719 | 719 | 906 | 938 |
+| Boron (ppm) | 612 | 768 | 917 | 719 | 906 | 938 |
 | Net reactivity (pcm) | 0 | 0 | 0 | ≈ −1141 | ≈ −5635 | ≈ −5809 |
 | Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 101 | ≈ 98 |
 | Intermediate range (A) | ≈ 8.3e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.2e-12 | ≈ 3.2e-12 |
