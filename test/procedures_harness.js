@@ -421,6 +421,20 @@
       // a psi short would leave the next leg's `from` wrong.
       if (st.ramp) st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = r.points[r.points.length - 1]; issue(c); });
       if (!lastSnap) lastSnap = svc._assembleWithInstructor();
+      /* A STEP WITH NO `hold` AND A BAND ROW IS GRADED AS LIVE GRADES IT (2026-12-10, #868/#866): the row
+       * held ACC_STABLE_N broadcasts in a row, not the one frame the replay happened to arrive on. The case:
+       * `pwr_startup` 1d on the preset's frame 0, STARTUP RATE +0.025 against a +/-0.025 band, then -0.012
+       * one tick later and inside 0.005 from tick 2 (measured, seeds 42/1/2). The player is never asked to
+       * act on frame 0. Runs only when a band row misses on arrival, so every other step keeps its clock;
+       * at most twice the streak, and a band the plant really sits outside still fails. */
+      var bandRows = (st.hold ? [] : (st.accs || [])).filter(function (en) { return en && en.p && en.op === '~' && !en.latch; });
+      if (bandRows.some(function (en) { return !pred(lastSnap, en); })) {
+        for (var bt = 0, bs = 0; bt < 2 * LAT_N && bs < LAT_N; bt++) {
+          var bSnap = svc.tick(); if (!bSnap) continue;
+          lastSnap = bSnap; observe(bSnap);
+          bs = bandRows.every(function (en) { return pred(bSnap, en); }) ? bs + 1 : 0;
+        }
+      }
       sawList.forEach(function (sw, k) {
         checks.push({ d: 'step ' + curStep + ' saw ' + sw.p + ' ' + sw.op + ' ' + sw.v, pass: !!sawHits[k], obs: !!sawHits[k] });
       });

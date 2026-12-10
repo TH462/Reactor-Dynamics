@@ -51,9 +51,11 @@ where the two differ or where judgment was exercised.
   are all at 557 °F (292 °C) and at three rod positions; carried 300 kg/m3 colder, its boron half added 11 pcm/ppm
   to the direct 10. Boron in water can gain no more worth than the water gains density (13.8 pcm/ppm at 122 °F
   (50 °C)); Ginna publishes 11.1. The half now saturates below 547 °F: **21.3 → 13.1 pcm/ppm** (`MOD.cold_*`).
-- **Why not 11.1 exactly:** the same term is the moderator coefficient. Reaching 11.1 needs it flat the moment the
+- **Why not 11.1 exactly:** Ginna's figure is one point, for a 1,655 ppm core in a dilution analysis, so it sets a
+  direction and not a target for 938 ppm. And the same term is the moderator coefficient. Reaching 11.1 needs it flat the moment the
   plant is below no-load, which halves the coefficient at 547 °F (−10.9 → −5.5 pcm/°F at 700 ppm) in one corner.
-  13.1 is the price of no corner, and leaves −8.3 pcm/°F at 500 °F, 500 ppm.
+  13.1 is the price of no corner, and leaves −8.3 pcm/°F at 500 °F (260 °C), 500 ppm and −13.7 at 0 ppm; WTSM
+  2.1 Figure 2.1-8 (ML11223A207) has −8 and −17. Near 920 ppm it now strengthens as the plant cools: §136.
 - **The 1,061 ppm step** was the envelope floor's hard corner. The fit now bends into the floor past 975 ppm, its
   last measured point.
 - **`cold_boron_ppm` 838 is a choice:** it holds the cold-shutdown preset at 938 ppm.

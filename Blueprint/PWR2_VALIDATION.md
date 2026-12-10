@@ -114,7 +114,7 @@ most meaningful scenarios.
 | A4 | Level is not inventory | Level rises on load rejection, inventory flat | **May diverge** — pressurizer is #472's rebuild |
 | A5 | SG is the only heat sink | Loss of feed → Tavg climbs | Reproduce |
 | A6 | Decay heat | Post-scram tail | Reproduce — formulation unchanged |
-| A7 | Xenon | 100.0 → 104.9 %, peak 4–5 h | Formulation unchanged; burnout re-solved at #866 (§137) |
+| A7 | Xenon | 100.0 → 104.9 %, peak 4–5 h; now 108.7 %, peak 6.5–7 h (2026-12-10) | Formulation unchanged; burnout re-solved at #866 (§137) |
 | A8 | Boron vs rods | Bank pegs 912/912 in ten minutes | **Expected to diverge** — boron becomes a transported scalar, so its lag is loop transit rather than a fitted first-order mixing constant |
 | A9 | SG shrink/swell | −2.45 % at t+10 s | Reproduce exactly — it is an **instrument** effect and PWR2 does not change the instrument layer |
 
@@ -11149,12 +11149,25 @@ pcm/ppm. Cold, all rods in, 938 ppm: −5,807 → −4,990 pcm. Mode 4 preset 90
 920 ppm / 492-step startup are unchanged. A cooldown below no-load at 613 ppm buys back less: the rated-sink
 fixture in `run_pwr2_reactor` recovers 2,750 pcm of a 4,068 pcm scram in 50 s and no longer returns to critical.
 
+**Disclosed, not re-fitted: near 920 ppm the coefficient strengthens as the plant cools below no-load.** The
+source's curves (WTSM 2.1 Fig 2.1-8, ML11223A207) weaken cold.
+
+| at 920 ppm | 547 °F (286 °C) | 500 °F (260 °C) | 480 °F (249 °C) |
+|---|---|---|---|
+| was | −2.5 pcm/°F | −2.1 | −2.0 |
+| now | −2.5 | −3.8 | −3.9 |
+
+It shows on a fast cooldown at power. From the `low_power` preset (9.6 %), steam dump and atmospheric valves at
+100 %, full stack: the old plant reaches 22 % and trips on low pressurizer pressure at 80 s; this one peaks at
+33.6 %, 500 °F (260 °C), does not trip, and holds 33 %.
+
 ## 137. #866 — XENON BURNOUT WAS A PLACEHOLDER AT A QUARTER OF THE RATE — 2026-12-10
 
 | | was | now | source |
 |---|---|---|---|
 | Peak after a full-power trip | 113.6 % at 4.8 h | 189.6 % at 8.5 h | 5200/2741 = 189.7 % (ML11216A094); about 10 h (DOE-HDBK-1019/2-93) |
 | Back at equilibrium | 11.5 h | 26.6 h | "about 20 hours", for some reactors (DOE) |
+| Peak after a trip, second source | | 8.5 h | "The peak occurs about 8 or 9 hours after shutdown" (ML11223A207 §2.1) |
 | Equilibrium at 25 % power | 39.5 % | 61.4 % | "more than half", for many reactors (DOE) |
 | Equilibrium at 50 % power | 66 % | 83 % | none |
 | Peak after 100 → 80 % power | 102.3 % at 4.2 h | 109 % at 4.6 h | "roughly 7 to 8 hours" for 100 → 50 (DOE); ours is 5.4 h |

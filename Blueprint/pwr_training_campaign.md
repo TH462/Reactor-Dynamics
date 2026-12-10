@@ -166,9 +166,9 @@ higher level. Honesty: lumped kinetics — real feedback has spatial structure.
 
 ### 4.4 `pwr_xenon` — Poisoned (~5 min, from `hot_full_power`)
 The **post-shutdown** xenon transient — the arc the engine reproduces faithfully
-(measured: crest ≈ +14% of equilibrium near +5 h, decaying after). The instructor scrams
-deliberately, compresses time, and narrates the build (>106%), the crest (>113%, with the
-Chernobyl xenon-pit foreshadow), and the onset of decay (<112% completes). Xenon has no
+(measured on PWR2: crest about 189 % of equilibrium near +8.5 h, decaying after). The instructor scrams
+deliberately, compresses time, and narrates the build (>125%), the crest (>188%, with the
+Chernobyl xenon-pit foreshadow), and the onset of decay (<187% completes). Xenon has no
 instrument twin (documented true_state hooks); commentary teaches how crews infer it.
 Honesty beats: no post-trip restart is modeled (no RPS reset path — ops-report finding),
 and the point-model xenon has no spatial sloshing.

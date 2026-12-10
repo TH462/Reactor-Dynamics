@@ -27,6 +27,14 @@ global.window = global;                       // board scripts attach to window.
   'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js',
   'engines/bwr/bwr_recirculation.js', 'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js',
   'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
+  // the shipped engine, for the one mission timed on it (pwr_xenon)
+  'engines/pwr2/pwr2_water.js', 'engines/pwr2/pwr2_vtable.js', 'engines/pwr2/pwr2_geometry.js', 'engines/pwr2/pwr2_core.js',
+  'engines/pwr2/pwr2_loop.js', 'engines/pwr2/pwr2_kinetics.js', 'engines/pwr2/pwr2_fuel.js', 'engines/pwr2/pwr2_reactor.js',
+  'engines/pwr2/pwr2_sources.js', 'engines/pwr2/pwr2_sg.js', 'engines/pwr2/pwr2_turbine.js', 'engines/pwr2/pwr2_relief.js',
+  'engines/pwr2/pwr2_condenser.js', 'engines/pwr2/pwr2_cvcs.js', 'engines/pwr2/pwr2_eccs.js', 'engines/pwr2/pwr2_afw.js',
+  'engines/pwr2/pwr2_damage.js', 'engines/pwr2/pwr2_protection.js', 'engines/pwr2/pwr2_pressurizer.js', 'engines/pwr2/pwr2_dumpctl.js',
+  'engines/pwr2/pwr2_break.js', 'engines/pwr2/pwr2_containment.js', 'engines/pwr2/pwr2_rhr.js', 'engines/pwr2/pwr2_true_state.js',
+  'engines/pwr2/pwr2_instruments.js', 'engines/pwr2/pwr2_feedwater.js', 'engines/pwr2/pwr2_engine.js', 'engines/pwr2/pwr2_shell.js',
   'scenarios/pwr_hook.js', 'scenarios/pwr_tmi.js', 'scenarios/pwr_sg_flood.js',
   'scenarios/pwr_tmi2_common.js', 'scenarios/pwr_tmi2_p1.js', 'scenarios/pwr_tmi2_p2.js', 'scenarios/pwr_tmi2_p3.js',
   'scenarios/pwr_tour.js', 'scenarios/pwr_chain_reaction.js', 'scenarios/pwr_feedback.js',
@@ -527,18 +535,24 @@ test('pwr_feedback — nudge out, plant self-stabilizes, demand demo', function 
 });
 
 test('pwr_xenon — post-trip build, peak, and decay observed', function (ck) {
-  var s = startScenario('pwr_xenon');
+  /* ON THE SHIPPED ENGINE (2026-12-10, #866): the beats are timed on PWR2's xenon, which crests at 189 % of
+   * equilibrium about 8.5 h after the trip. The retired engine's crests at 114 % and never reaches them. */
+  var sc = JSON.parse(JSON.stringify(RD.SCENARIOS.pwr_xenon));
+  sc.id = 'pwr_xenon__pwr2'; sc.plant_id = 'pwr2'; RD.SCENARIOS[sc.id] = sc;
+  var s = startScenario(sc.id); delete RD.SCENARIOS[sc.id];   /* a structural suite walks the registry */
   var snap = runUntil(s, function (sn) { return sn.true_state.scrammed; }, 120);
   ck('instructor scrams the plant', !!snap, !!snap, 'scrammed');
   if (!snap) return;
   snap = waitBeat(s, 'peak', 4 * 3600);
-  ck('xenon build narrated (>106% eq)', !!snap, !!snap, 'peak pending');
+  ck('xenon build narrated (>125% eq)', !!snap, !!snap, 'peak pending');
   if (!snap) return;
-  snap = waitBeat(s, 'complete', 4 * 3600);
-  ck('peak crossed (>113% eq)', !!snap, !!snap, 'complete pending');
+  snap = waitBeat(s, 'complete', 9 * 3600);
+  ck('peak crossed (>188% eq)', !!snap, !!snap, 'complete pending');
   if (!snap) return;
   snap = runUntil(s, function (sn) { return lc(sn); }, 6 * 3600);
   ck('decay past the crest completes the arc', !!snap, !!snap, 'level_complete');
+  /* the hours the cards tell the player: crest passed between 8.5 and 12 plant-hours */
+  if (snap) ck('the arc ends 9 to 12 h after the trip', (s.simTime / 3600).toFixed(1) + ' h', s.simTime > 9 * 3600 && s.simTime < 12 * 3600, '9-12 h');
 });
 
 test('pwr_boron — dilute up, borate back', function (ck) {

@@ -231,9 +231,13 @@
      *   So the boron half grows with density in full down to `cold_T_c`, this plant's no-load Tavg
      *   and the coldest state it goes critical in (worth 11.4), and colder than that it saturates
      *   over `cold_span_kgm3`, topping out near 13: between Ginna's 11.1 and the 13.9 ceiling.
-     *   The span is the coefficient's, not the worth's: 40 gives -7.9 pcm/degF at 500 degF and
-     *   500 ppm, where WTSM 2.1 Fig 2.1-8 (ML11223A207, as read into TUNING_LOG on 2026-07-29;
-     *   NOT re-read, the document is not in the corpus) has -8 and the extrapolated fit had -15.
+     *   The span is the coefficient's, not the worth's: 40 gives -8.3 pcm/degF at 500 degF and
+     *   500 ppm and -13.7 at 0 ppm, where WTSM 2.1 §2.1.6.2 (ML11223A207) reads off its Fig 2.1-8
+     *   "an initial temperature of 500 F, a 1 F increase adds -8 pcm" and "using the 0 ppm curve ...
+     *   -17 pcm"; the extrapolated fit had -15 at 500 ppm.
+     *   ⚠ THE PRICE, at high boron: at 920 ppm the coefficient now STRENGTHENS as the plant cools
+     *   below no-load, -2.5 / -3.8 / -3.9 pcm/degF at 547 / 500 / 480 degF (was -2.5 / -2.1 / -2.0),
+     *   because g(B) slides from 0.067 toward g(838) = 0.150. The figure's curves weaken cold. Disclosed, not re-fitted (PWR2_VALIDATION §136).
      *   A shorter span reads nearer Ginna and flattens that coefficient. No full-power or
      *   hot-standby state moves.
      * Well below that the moderator coefficient no longer depends on boron, so it takes the value

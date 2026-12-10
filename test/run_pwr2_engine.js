@@ -1942,7 +1942,7 @@ function runSuite(RD, rec, quiet, only) {
    * (blocking the request would have cleared the stop too — that is the #601 pairing):
    *   the stop asserts at 20.08 % / 88.1 steps, the bank goes 88.1 -> 88.2 (the one-step lag)
    *   and STAYS there for 1200 s — the hold is real — while the flux coasts up to a peak of
-   *   28.24 % and settles at 27.13 %.
+   *   28.24 % and reads 27.13 % at the end of those 20 plant-minutes.
    * So on THIS core the stop holds the rods and does not hold the power, and the 25 % trip is
    * what ends a held press. That is the sources' own framing rather than a defect — Ginna TS
    * Bases B 3.3.1 Fn 3: limiting further withdrawal *"MAY terminate the transient and eliminate
@@ -1967,7 +1967,8 @@ function runSuite(RD, rec, quiet, only) {
     }
     /* 20 plant-minutes past the stop, then read. This ride and the held press below used to run on for up to
      * 2.5 plant-hours, long enough for xenon to take the power back under 20 % once it burns at the sourced
-     * rate (19.76 %, #866) -- which clears the stop the next checks need standing. The stop's own excursion is over in minutes. */
+     * rate (19.76 %, #866) -- which clears the stop the next checks need standing. The stop's own excursion is over in minutes. What these two
+     * checks prove is the 20 minutes: over hours xenon pulls the power down, and nothing here reads that. */
     if (onsetW && (kW - onsetW.k) * DT > 1200) break;
     if (tsW.scrammed) break;
   }
@@ -1979,7 +1980,7 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and in its OWN regime the plant rides it out UNTRIPPED — the stop earns its keep',
       tsW.scrammed === false && engW.pt.reactor_trip === false &&
       engW.ins.reading.power_range > 20 && engW.ins.reading.power_range < 25,
-      'settled ' + engW.ins.reading.power_range.toFixed(2) + ' % under the 25 % ' +
+      '20 plant-minutes after the stop, ' + engW.ins.reading.power_range.toFixed(2) + ' % under the 25 % ' +
       'intermediate-range trip, bank at ' + engW.rodSteps.toFixed(1) + ' steps');
   var thrW = null;
   try { EN.command(engW, 'rod_target', bank()); } catch (eW) { thrW = eW.message; }
@@ -2036,7 +2037,7 @@ function runSuite(RD, rec, quiet, only) {
       hpSlow.held && hpSlow.tgt === bank() && hpSlow.ts.scrammed === false &&
       hpSlow.pw > 20 && hpSlow.pw < 25,
       'bank frozen at ' + (hpSlow.atStop === null ? '--' : hpSlow.atStop.toFixed(1)) +
-      ' of a demanded ' + bank() + ', settled ' + hpSlow.pw.toFixed(1) +
+      ' of a demanded ' + bank() + ', 20 plant-minutes on ' + hpSlow.pw.toFixed(1) +
       ' % under the 25 % trip — the stop earns its keep at this rate');
   /* #907: THE STOP CANCELS THE WITHDRAWAL DEMAND. Clear the stop (the operator's own P-10 block)
    * with no rod command at all: the bank must stay where the stop put it. Before the fix the

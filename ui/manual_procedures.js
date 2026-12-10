@@ -4789,7 +4789,7 @@
                    ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
                    note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },   /* #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
+                 { cont: true, p: 'tavg_c', op: '~', v: 302.361, tol: 3.75, label: 'AVG COOLANT TEMPERATURE still between 570 and 583 °F' },   /* #866 (2026-12-10): 569.5-583 degF, wider than 8c's tick as steps 4-7's hold rows are. The xenon transient's sag after the tick took `load_ahead_3` under 573 on seeds 42 and 123 and put Continue out (lit 3.0 s). WAS 573-583 */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
@@ -4823,6 +4823,11 @@
           aim: 'The climb is not finished until the dilution has fully arrived.',
           control: 'Boron control', target: 'BORON CHEM 863 ppm or below',
           note: 'This walkthrough ends here. Xenon, which cools the plant over two plant-days, gets its own walkthrough, still to come.',
+          /* 2026-12-10 (#866): 9c's own trim, pulled once 9b's BORON row is met, as steps 7 and 8 script theirs. With the sourced
+           * xenon build-up this step arrives colder: MEASURED, 573.2 degF at the end with no pull. SLOW, because the
+           * 103 % rod stop ends the pull: at MED it is cut after 2 steps (peak 575.9 degF), at SLOW after 4 (577.1). The player's
+           * taps a plant-minute apart (9c's note) do the same thing. */
+          replay_then: { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 12, speed: 'slow' } },
           hold: 600,   /* rc8f pass 10: the replay graded 9b at 663.22 ppm when step 5's pull moved 15 -> 20 and stages 6-8 met sooner; the player waits 21-27 plant-min here (below), so the replay waits too */
           wait_speed: 5, speed_text: true,   // 1 -> 5 (#807 item 2, 2026-09-26): 9b waits 21-27 plant-min for BORON on the holdup plant (route seeds 42/7/123)
           accs: [{ p: 'power_pct', op: '>', v: 96,

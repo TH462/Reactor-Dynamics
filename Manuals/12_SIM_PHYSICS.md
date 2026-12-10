@@ -212,6 +212,11 @@ three measured points behind it are all at 557 °F (291.7 °C); carried cold, th
 ML20339A101). Below no-load temperature the boron half now levels off by about 450 °F (232.2 °C),
 and well below that the coefficient hardly depends on boron: about −1.4 pcm/°F at 122 °F (50 °C).
 
+**What that costs.** Between 547 and about 480 °F (286.1 and 248.9 °C), near 920 ppm, the coefficient
+gets stronger as the plant cools: −2.5 pcm/°F at 547 °F, −3.9 at 480 °F (248.9 °C). A real plant's
+gets weaker. So a fast cooldown at low power adds more reactivity here than it should: with the steam
+dumps and the atmospheric valves held open from 9.6 % power, this plant settles near 33 %.
+
 **Two consequences fall out of the model rather than being tuned in.** Differential boron worth
 is **larger cold** — about 13 pcm/ppm at 122 °F against 10 pcm/ppm at power — because denser water
 carries more boron atoms per unit volume. And **critical boron falls only gently** across a

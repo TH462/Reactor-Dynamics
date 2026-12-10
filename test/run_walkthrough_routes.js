@@ -1185,6 +1185,12 @@ function runJob(legId, routeId, mutId, ctx) {
          * raise_old_settle_band widens the row to 563-592, and a floor taken from the row went hollow with it (MEASURED: "all inside"). */
         var sStop = /Stop at (\d{3}) °F/.exec([st.note || ''].concat((st.accs || []).map(function (e) { return (e && e.note) || ''; })).join(' '));
         if (sStop) out[k].settle_floor = +sStop[1];
+        /* 2026-12-10 (#866): the step's HOLD row, off its own label ("still between 570 and 583 degF"): once the row above has
+         * ticked, that is the band Continue stays lit in, so a press inside it is the card obeyed. Off the label, never off
+         * `v`/`tol`, for the hollow reason above (the injection widens the numbers and leaves the label). */
+        var sHold = (st.accs || []).map(function (e) { return e && e.cont && e.p === 'tavg_c' && /still between (\d{3}) and/.exec(e.label || ''); }).filter(Boolean)[0];
+        if (sHold) out[k].settle_hold = +sHold[1];
+        out[k].settle_row = (st.accs || []).findIndex(function (e) { return e && e.p === 'tavg_c' && e.latch; });
       }
       /* 2026-09-26 (lower-power 4-6 walked, owner ruling "Walk them too"): a note that says the tile
        * stays "under about N °F" is a peak claim, graded on the player route (`peak_check`) */
@@ -2277,6 +2283,10 @@ function verdicts(r) {
     if (st.settle == null || !st.at_done) return false;
     /* ASYMMETRIC (critic L-6): the card's own stop widens the allowance BELOW N only; above N it stays 5.4 degF */
     var below = Math.max(5.4, st.settle_floor != null ? st.settle - st.settle_floor + 1.0 : 0)   /* +0.5 for noise: 8's row latches at 572.5 and the reading at the step's end is a later sample (load_ahead_3 MEASURED 572.4-572.8, seeds 42/1/7/123/5/99). +0.5: the tile draws N from N - 0.5 (#749; #870 review, band_floor done 572.8 under a tile reading 573) */, dT = st.at_done.tavg_F - st.settle;
+    /* ...and only once the settle itself was REACHED: the latching temperature row ticked at the card's own stop (its floor less
+     * 0.5 degF). Without this half the injection `raise_old_settle_band` went blind (its row ticks low and the step ends inside 570). */
+    var tkS = st.ticks && st.ticks[st.settle_row], tkF = tkS ? (tkS[1] < 400 ? tkS[1] * 1.8 + 32 : tkS[1]) : null;
+    if (st.settle_hold != null && tkF != null && tkF >= st.settle_floor - 0.6) below = Math.max(below, st.settle - st.settle_hold + 0.5);   /* 0.5: the tile draws N from N - 0.5 */
     /* THE LEG-END HALF IS ASYMMETRIC TOO (#768, 2026-11-18): no more than 4.0 degF UNDER N. The card's last word on the settle is
      * 9c's trim, "until it reads 577 degF" (graded at 576.5, N - 3.5), less 0.5 degF of tile noise. The symmetric 5.4 sat on
      * the edge of the no-trim leg it exists to catch: raise_no_trim_9 ends 574.3 degF on the linear Doppler term (5.7 under,
@@ -2286,7 +2296,7 @@ function verdicts(r) {
   });
   if ((r.steps || []).some(function (st) { return st.settle != null; }))
     v.settle = { ok: st8.length === 0, name: 'a step that says "settle on/near N degF" completes within 5.4 degF of N (or inside its own band, above its floor) and the leg ends no more than 4.0 degF under N (5.4 over)',
-      note: st8.length ? st8.map(function (st) { return 'step ' + st.n + ' done at ' + f(st.at_done.tavg_F) + ' degF, leg ends at ' + (legEnd ? f(legEnd.at_done.tavg_F) : '?') + ' degF, against ' + st.settle; }).join('; ') : 'all inside' };
+      note: st8.length ? st8.map(function (st) { return 'step ' + st.n + ' ticked ' + JSON.stringify(st.ticks && st.ticks[st.settle_row]) + ', done at ' + f(st.at_done.tavg_F) + ' degF, leg ends at ' + (legEnd ? f(legEnd.at_done.tavg_F) : '?') + ' degF, against ' + st.settle; }).join('; ') : 'all inside' };
   var pkx = (r.steps || []).filter(function (st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; });
   /* `no_peak` on a mistake (#825 slow_cut): a route that deliberately leaves out the card's inserts during the cuts is not the
    * route the "under about N" note describes; its peak is still in the step table. */

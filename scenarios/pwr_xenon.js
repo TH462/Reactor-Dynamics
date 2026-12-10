@@ -3,8 +3,8 @@
  *
  * Xenon-135 taught on the arc the engine reproduces faithfully: the
  * POST-SHUTDOWN transient. The instructor scrams the plant deliberately,
- * then compresses time while the poison builds to its crest (~+14% of
- * full-power equilibrium near +5 h in this engine) and begins to decay —
+ * then compresses time while the poison builds to its crest (about 189 % of
+ * full-power equilibrium near +8.5 h, measured on PWR2, #866) and begins to decay —
  * the classic "dead time" every real operator plans around, and the exact
  * trap that set the stage at Chernobyl.
  *
@@ -50,19 +50,19 @@
         advance: 'wait_for_trigger' },
 
       { id: 'xenon_builds',
-        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'above', value: 106.0 },
+        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'above', value: 125.0 },
         commentary: {
-          learning: 'An hour in: the xenon is already well above its operating level and climbing. Here is the operational sting: if the grid called right now and begged for this reactor back, the crew could barely give it — the core is MORE poisoned than when it was running, and every rod of margin the poison eats makes restart harder. No gauge shows xenon directly — not here, not in a real control room. Crews infer it, from decay curves and from how much reactivity has gone missing.',
-          industry: 'Xe >106% of full-power equilibrium, ~1 h post-trip. Shutdown margin is being consumed; a restart attempt now would fight rising poison with a shrinking rod bank. No direct Xe indication exists — inferred from reactivity balance and time-since-trip.',
+          learning: 'An hour in: there is already a quarter more xenon than the reactor ran with, and it is still climbing. Here is the operational sting: if the grid called right now and begged for this reactor back, the crew could barely give it — the core is MORE poisoned than when it was running, and every rod of margin the poison eats makes restart harder. No gauge shows xenon directly — not here, not in a real control room. Crews infer it, from decay curves and from how much reactivity has gone missing.',
+          industry: 'Xe >125% of full-power equilibrium, ~1 h post-trip. Shutdown margin is being consumed; a restart attempt now would fight rising poison with a shrinking rod bank. No direct Xe indication exists — inferred from reactivity balance and time-since-trip.',
         },
         speed: 600,
         advance: 'wait_for_trigger' },
 
       { id: 'peak',
-        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'above', value: 113.0 },
+        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'above', value: 188.0 },
         commentary: {
-          learning: 'Five hours after shutdown, the poison crests — nearly a seventh more xenon than the reactor ran with. This valley of time is called the XENON DEAD TIME: for many hours, restarting is somewhere between hard and forbidden. In 1986, the crew at Chernobyl found their reactor deep in this pit — and instead of waiting, they pulled almost every rod to fight it. Hold that thought for Act V of your training. Now watch the other side of the mountain: with no flux making iodine, the supply line starves, and the xenon begins to decay away on its own clock.',
-          industry: 'Xe peak (~113–114% eq, ~5 h post-trip in this model). Classic dead-time window: restart reactivity requirements may exceed available margin. Historical anchor: the Chernobyl xenon pit and rod-bank withdrawal. Post-peak: I-135 supply decaying, net Xe decay begins.',
+          learning: 'More than seven hours after shutdown, the poison is cresting — nearly twice the xenon the reactor ran with. This valley of time is called the XENON DEAD TIME: for many hours, restarting is somewhere between hard and forbidden. In 1986, the crew at Chernobyl found their reactor deep in this pit — and instead of waiting, they pulled almost every rod to fight it. Hold that thought for Act V of your training. Now watch the other side of the mountain: with no flux making iodine, the supply line starves, and the xenon begins to decay away on its own clock.',
+          industry: 'Xe peak (~189% eq, ~8.5 h post-trip in this model). Classic dead-time window: restart reactivity requirements may exceed available margin. Historical anchor: the Chernobyl xenon pit and rod-bank withdrawal. Post-peak: I-135 supply decaying, net Xe decay begins.',
         },
         // 300× (not 600): the crest-and-turn is the longest card in the mission
         // — hold it on screen long enough to actually read (playtest).
@@ -70,7 +70,7 @@
         advance: 'wait_for_trigger' },
 
       { id: 'complete',
-        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'below', value: 112.0 },
+        trigger: { type: 'true_state', field: 'xenon_pct_eq', direction: 'below', value: 187.0 },
         commentary: {
           learning: 'Past the crest and falling — in another day the core will be cleaner than it ever is while running, and restart becomes easy. Two honest notes: this trainer offers no restart after a trip (recovering the protection system is the next shift’s paperwork, not your physics lesson), and its xenon is one number for the whole core — the real poison also puckers and sloshes region by region. But the calendar you just watched is real: back off or shut down, and the ghost rises for hours before it fades. Reactor operators do not fight that clock. They respect it.',
           industry: 'Xe past peak and decaying. Model notes: no RPS reset/restart path post-trip; point-model Xe (no spatial oscillation). Operational takeaway: plan shutdowns and deep power reductions around the Xe timeline; never chase the pit with rod margin — the 1986 lesson.',
@@ -78,8 +78,8 @@
         speed: 1,
         level_complete: {
           title: 'Poisoned — Understood',
-          outcome_learning: 'You watched an invisible poison rise for five hours, crest, and start to fade — the clock every reactor crew lives by.',
-          outcome_industry: 'Full post-trip Xe-135 transient observed: accumulation from I-135 decay, ~5 h peak, onset of decay. Dead-time concept established.',
+          outcome_learning: 'You watched an invisible poison rise for more than eight hours, crest, and start to fade — the clock every reactor crew lives by.',
+          outcome_industry: 'Full post-trip Xe-135 transient observed: accumulation from I-135 decay, ~8.5 h peak, onset of decay. Dead-time concept established.',
           actions: ['continue', 'retry'],
         },
         advance: 'end' },
