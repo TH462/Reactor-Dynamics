@@ -11215,7 +11215,8 @@ exactly (0.000 kg/s; was −3.92). A gravity-drain model was considered and is n
 | 2,000 °F (1,093 °C) | lost | saved, peak 2,099 °F | lost |
 | 2,100 °F (1,149 °C) | lost | lost | lost |
 
-On the walkthrough at 10x, seeds 42, 7 and 123: saved through 1,900, damaged at 2,000. With no press
+On the walkthrough at 10x, seeds 42, 7 and 123: saved through 1,900, damaged at 2,000. The card quotes
+1,400, inside the burst range above. With no press
 the fuel is still damaged. Accumulators isolated: saved to 1,800, lost at 1,900.
 
 ### 137.4 Breaks, before and after (engine-direct, 40 minutes)
@@ -11228,6 +11229,11 @@ the fuel is still damaged. Accumulators isolated: saved to 1,800, lost at 1,900.
 | half-size small break, no injection | 826 (441) → 863 (462) | |
 | one-fifth small break, tube rupture, blackout alone | within 1 °F | |
 
+**Why a large break runs hotter and a blacked-out one lasts longer.** On a cold-leg break, water the
+break had already taken was still being pushed on to the downcomer, because the walk never subtracted
+it; that cooling was not real. In the blackout nothing injects but the accumulators, and their water
+was stranded in the cold leg; now it reaches the core.
+
 **Emergency-cooling bypass is not modelled, and this does not add perfect refill.** Injection mixes
 into the cold leg, and a cold-leg break takes that mixture. Ginna UFSAR §15.6.4.2: accumulator water
 before the end of bypass *"is lost out the cold leg break"*.
@@ -11235,7 +11241,18 @@ before the end of bypass *"is lost out the cold leg break"*.
 ### 137.5 What moved
 
 - Meltdown walkthrough, whole leg: 109.9 → **about 130** plant-minutes; peak 3,072 → 3,293 °F.
-- The block valve alone, engine-direct, shut at 600 to 1,600 °F: no damage in two hours (peaks 1,869 to
-  2,012 °F). It did damage the fuel before.
+- **The block valve alone now saves the fuel on this plant, and did not at TMI-2.** Engine-direct, shut at
+  600 to 1,600 °F (316 to 871 °C), accumulators in service: no damage in two hours, peaks 1,869 to
+  2,012 °F (1,021 to 1,100 °C). With the accumulators isolated, 932 and 1,200 °F are damaged at about 20
+  minutes. What carries the heat off is accumulator water, then steam circulating to a fed steam
+  generator. Neither was there in 1979: `DESIGN_COMPANION.md` §8.40.
+- **A rod bursting is not modelled.** The recap speaks of the damage limit, not of saving the core:
+  NUREG/CR-1250 Vol. II Pt 2 has rods bursting at *"1500±100°F"*, which §137.3's saved rides pass.
 - **Red, left red:** `run_pwr2_endurance`, the small-break dwell. 32 → **63 s** against 60. All of it is
-  the accumulators dumping: isolated, it reads **0.0 s** before and after.
+  the accumulators dumping: isolated, it reads **0.0 s** before and after. Counting only
+  the time they are not discharging was tried and refused: it reads 0.0 s at steam-generator heat transfer x0.2, where
+  the check must go red.
+- **The cooldown's step 11 now flashes the vessel head** (the head, not this fix: the same with fix/head alone,
+  absent on `816a5acc`). With spray on 50 %, the 342 °F (172 °C) head boils near 120 psi (0.83 MPa), pushing pressurizer level
+  25 → 54 %. Shutting the spray at 30 °F (16.7 °C) of margin re-collapses it: level 18 %, 89 psi (0.61 MPa), and
+  SUBCOOLING LOW. Shut at 40 °F (22.2 °C), it never flashes (seeds 42 and 7).

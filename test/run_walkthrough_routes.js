@@ -564,7 +564,7 @@ var ROUTES = {
       { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
       /* ...and injection restarted instead, at the same moment: the core is saved, and the recap must say THAT */
-      { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the fuel was not damaged/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },

@@ -6979,7 +6979,9 @@
                  { p: 'pressure_mpa', op: '>', v: 6.205, label: 'PRIMARY PRESSURE back above 900 psi',
                    /* THE PLAYER WHO SHUT THE VALVE DURING THE HEAT-UP (#858/#859). Their pressure sits near 700 psi, just over
                     * the accumulators, while the fuel heats through damage: 28-30 plant-min on this row (seeds 42, 7; 123 never).
-                    * Damage ends the wait. `arises`: the ordinary player opens this card already damaged and owes the row. */
+                    * NOTHING REACHES THIS NOW (2026-12-10, PWR2_VALIDATION section 137): accumulator water gets to the core, so that
+                   * player's fuel survives. Kept as a backstop, and so a save taken here still reads.
+                   * Damage ends the wait. `arises`: the ordinary player opens this card already damaged and owes the row. */
                    overtaken: { p: 'fuel_damaged', op: '>', v: 0, arises: true, label: 'the fuel was damaged first: injection is what it needs now' } }],
           hl: ['PORV Block Valve'], hl_watch: ['Plant Pressure', 'Reactor Vessel'] },
         /* 13 — 07:20:37 (E167, "ESF manually initiated. Makeup pump MU-P1C starts."; "Rapid quenching probably
@@ -7005,12 +7007,13 @@
       guard: { never_melted: true },
       outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell to about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full, and they cut injection back, as trained.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, 2 hours 18 minutes in. Injection was restarted an hour later, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nTwo things differ from 1979. This plant\'s turbine trip was kept from tripping the reactor. Its relief valve is stuck three-quarters open: at a smaller leak this model\'s cladding stops heating short of damage, which understates the real plant.',
       route_alt: [{ overtaken: [9], outcome: 'You broke the chain. Closing the PORV block valve stops the leak, and injection puts the water back: either one, taken in time, keeps the core covered. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
-        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak but puts no water back. Only injection does that. On this plant it saves the core when it starts before the cladding passes 1,800 °F; after that it can come too late.' },
-        { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the fuel was not damaged. Injection is what saved it: the water came back before the cladding reached its limit. The block valve alone stops the leak but puts no water back.' }],
+        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak, and injection puts water back. On this plant, injection started before the cladding passes 1,400 °F keeps it under its damage limit; after that it can come too late.' },
+        { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the cladding stayed under its damage limit. At TMI-2 most of the fuel rods had burst by about the time the valve was shut. Here the accumulators and the steam generator carried off heat that the real plant could not.' }],
       /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
        * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
        *   RE-MEASURED 2026-12-10, after injected water could reach a dry downcomer (PWR2_VALIDATION section 137), seeds 42, 7, 123 each:
-       *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,800.
+       *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,400: rods burst at
+       *   "1500±100°F" (NUREG/CR-1250 Vol. II Pt 2), which is not modelled (DESIGN_COMPANION 8.40).
        *   Before it the result alternated, lost and saved, from 900 up. */
     },
   ];

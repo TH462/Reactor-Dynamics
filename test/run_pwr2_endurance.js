@@ -348,11 +348,15 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
    * (#524/#543: a threshold set just above the measurement is a fixture on a cliff). The dwell
    * statistic was re-measured across the perturbation class `tools/perturb_sweep.js` uses and
    * the fixture's own free parameter: break area 4.5 cm2 -> 23.00 s, 5.0 -> 25.20 s, 5.5 ->
-   * 25.16 s; SG U x0.97 -> 27.28 s. So the healthy plant's dwell floor is 23-27 s, and 60 s
-   * sits at 2.2x the worst of it.
+   * 25.16 s; SG U x0.97 -> 27.28 s. 60 s sat at 2.2x the worst of it.
+   *
+   * RED SINCE 2026-12-10, LEFT RED (PWR2_VALIDATION section 137.5). Accumulator water now reaches a dry
+   * downcomer, and the same rides read 58.0 / 63 / 68.2 s and 65.7 s at U x0.97. All but 1 s of it is
+   * while they discharge. COUNTING ONLY THE REST DOES NOT WORK: at U x0.2, which this check must
+   * catch, that reads 0.0 s (x0.1 6.4, x0.05 44.7), so it would go green on a broken steam generator.
    *
    * WHAT THE DWELL FORM STILL CATCHES, by injection (same ride, sg.U scaled at the break — the
-   * SG's ability to hold the primary, broken directly): x0.5 -> 31.1 s (passes), x0.35 -> 43.6 s
+   * SG's ability to hold the primary, broken directly; 2026-09-22 numbers): x0.5 -> 31.1 s (passes), x0.35 -> 43.6 s
    * (passes), x0.2 -> 105.1 s (REDS), x0.05 -> 115.2 s (REDS). The detection floor is therefore
    * a ~4x loss of steam-generator heat transfer; a 65 % loss passes, and that is DECLARED, not
    * hidden. (x0.01 -> 0.00 s: with the tubes effectively gone the SG never pulls the primary
@@ -397,7 +401,7 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
      'single episode ' + runMax.toFixed(2) + ' s' +
      (firstLow === null ? '' : ', ' + firstLow.toFixed(1) + '-' + lastLow.toFixed(1) + ' s') +
      '); worst (P_rcs - P_sg) after 120 s ' + worstGap.toFixed(1) + ' psi at ' +
-     worstAt.toFixed(1) + ' s (healthy floor 23-27 s; -25.7 psi / 0.00 s with the #588 film ' +
+     worstAt.toFixed(1) + ' s (23-27 s healthy before 2026-12-10; -25.7 psi / 0.00 s with the #588 film ' +
      'term severed; 105 s at a 5x SG-U loss)');
   ck('loca-small-break-plateau-legB',
      'the heat sink is still a heat sink: the secondary is NOT drained through the tubes ' +
