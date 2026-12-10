@@ -171,9 +171,13 @@
     var gNever = (proc.guard && proc.guard.never || []).map(function (c) { return { c: c, hit: false }; });
     var meltHit = false, scramStep = null, scramReason = null, scramCmdStep = null;
     var refusals = [];
+    /* A leg replayed from outside its own stated entry condition (#933: pwr_shutdown says 30 % power or
+     * less and is replayed from 100 %) may trip on the way in. The card warns the player of it. */
+    var offEntry = null;
 
     function observe(snap) {
       var ts = snap.true_state;
+      if (offEntry === null) offEntry = (proc.precond || []).some(function (c) { return !pred(snap, c); });
       if (ts.melted) meltHit = true;
       gNever.forEach(function (g) { if (pred(snap, g.c)) g.hit = true; });
       if (scramStep === null && snap.rps_state && snap.rps_state.scrammed) {
@@ -558,8 +562,9 @@
       // tripped BEFORE the step that asks. A shutdown that scrams at its scram step
       // is doing its job.
       var expectedScram = scramCmdStep !== null && scramStep !== null && scramStep >= scramCmdStep;
-      checks.push({ d: 'stack: no unexpected scram', pass: scramStep === null || expectedScram,
+      checks.push({ d: 'stack: no unexpected scram', pass: scramStep === null || expectedScram || offEntry,
         obs: scramStep === null ? 'never scrammed'
+          : offEntry && !expectedScram ? 'scrammed at step ' + scramStep + ' — ' + scramReason + ', entered outside its own precondition'
           : expectedScram ? 'scrammed at step ' + scramStep + ' as commanded'
           : 'scrammed at step ' + scramStep + ' — ' + scramReason });
       var crit = standingCritical(lastSnap, scramCmdStep !== null);

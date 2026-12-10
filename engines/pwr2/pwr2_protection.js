@@ -93,8 +93,10 @@
  * a 57 Hz setpoint still has nothing to read. The LOOP/SBO rows trip the RCPs directly at
  * the facade instead.
  *
- * **TURBINE TRIP / P-9 ANTICIPATORY TRIP — BUILT** (2026-08-19, PWR2_VALIDATION.md §51; this
- * line used to say "no trip state", stale since the turbine gained one).
+ * **TURBINE TRIP / P-9 — REMOVED** (owner ruling 2026-12-10, #933; RULINGS.md, DESIGN_COMPANION
+ * §8). A turbine trip does not trip the reactor on this plant. The sourced plant's does above
+ * P-9 (Ginna TS Bases B 3.3.1 Function 14, ML20339A221); the departure is declared. Deleted
+ * rather than flagged off: P-9 had no other consumer, and a flag nothing sets is dead code.
  *
  * ---------------------------------------------------------------------------------------
  * UNITS ARE SI INTERNALLY. Sourced setpoints are psia and are converted ONCE, at the block below,
@@ -108,7 +110,10 @@
   /* ---- SOURCED: Ginna UFSAR ch15 Table 15.0-6 ---------------------------------------------- */
   var RPS = {
     kind: '[sourced]',
-    hi_pzr_press_psia:  2425,
+    /* ⚠ DECLARED DEPARTURE (#933, owner 2026-12-10; DESIGN_COMPANION §8.43). Table 15.0-6's value is
+     * 2425. With no trip on the turbine trip this one ends a loss of feed or of the turbine, as it did
+     * at TMI-2: 15 psi above the relief valve's lift, so the valve opens first. */
+    hi_pzr_press_psia:  2350,
     lo_pzr_press_psia:  1775,
     hi_flux_lo_frac:    0.35,
     hi_flux_hi_frac:    1.15,
@@ -400,24 +405,6 @@
     kind: '[sourced]',
     frac: 0.25,
     src: 'WTSM 12.2 §12.2.3.3 (ML11223A301); blockable per Ginna TS Bases B 3.3.1 (ML20339A221) Fn 3'
-  };
-  /* ---- SOURCED: the P-9 permissive, and it has TWO values by design --------------------------
-   * Ginna TS Bases B 3.3.1 (ML20339A221), Power Range Neutron Flux, P-9 Permissive, verbatim:
-   *
-   *   *"actuated at approximately 50% power as determined by two-out-of-four NIS power range
-   *    detectors if the Steam Dump System is available and at approximately 8% if the Steam
-   *    Dump System is unavailable ... Above the P-9 setpoint, a turbine trip will cause a load
-   *    rejection beyond the capacity of the Steam Dump System and RCS. A reactor trip is
-   *    automatically initiated on a turbine trip when it is above the P-9 setpoint."*
-   *
-   * The setpoint IS the dump system's load-rejection capacity margin, which is why it moves
-   * when the dumps are unavailable. "Approximately", nominal — same reading as P-10's. Channel
-   * logic (2/4) collapses to one comparison on this plant's lumped flux signal, declared. */
-  var P9 = {
-    kind: '[sourced]',
-    frac_dumps: 0.50,
-    frac_no_dumps: 0.08,
-    src: 'Ginna TS Bases B 3.3.1 (ML20339A221), P-9 Permissive'
   };
   /* ---- SOURCED: the P-6 permissive, and IT WAS THE WRONG SENTENCE OF THE RIGHT DOCUMENT (#642)
    * Ginna TS Bases B 3.3.1 (ML20339A221), Intermediate Range Neutron Flux, P-6 Permissive:
@@ -1173,31 +1160,6 @@
     if (!pr.fwi_live) pr.fwi_rearm_block = false;
     if (!pr.cse_live) pr.cse_rearm_block = false;
 
-    /* TURBINE-TRIP REACTOR TRIP, gated by P-9 [sourced] — Ginna TS Bases B 3.3.1 Function 14
-     * (ML20339A221): "A reactor trip is automatically initiated on a turbine trip when it is
-     * above the P-9 setpoint, to minimize the transient on the reactor"; below it, "load
-     * rejection can be accommodated by the steam dump system. Therefore, a turbine trip does
-     * not actuate a reactor trip." Evaluated AFTER the setpoint functions on purpose: the
-     * Bases says these trips are "not credited in the accident analysis" — anticipatory — so
-     * a credited function arriving the same step keeps the cause. The real sensing is 2/3
-     * autostop-oil pressure switches and stop-valve limit switches; this model's honest input
-     * is the turbine's own tripped flag (drivers.turbine_tripped), declared, and P-9 selects
-     * its value from drivers.steam_dumps_available (absent = available, the normal lineup). */
-    var p9frac = drivers.steam_dumps_available === false ? P9.frac_no_dumps : P9.frac_dumps;
-    /* THE DEFEAT (#515) — drivers.p9_defeated is the `anticipatory_trip_failure` casualty:
-     * the turbine-trip channel has failed, so this ANTICIPATORY trip reports nothing while
-     * every credited function below still trips. It exists to recreate TMI-2 on a plant
-     * whose sourced design forbids the sequence *(OWNER DIRECTIVE, 2026-08-25: "lets get rid
-     * of that anticipatory trip so that we can recreate the TMI incident")* — built as a
-     * failure the operator injects rather than a deletion, because the permissive is
-     * sourced and every other turbine trip on this plant keeps it. MEASURED (validation
-     * §83): with the channel failed a loss of feed at 100 % runs 60 s to the SG lo-lo trip
-     * at 67 % power (feedback-limited), boils most of the SG doing it, and the PORV lifts
-     * on its own at 18.5 min against 52.4 min with the trip in place. */
-    if (drivers.turbine_tripped && !drivers.p9_defeated && drivers.power_frac >= p9frac && !pr.reactor_trip) {
-      pr.reactor_trip = true; pr.trip_cause = 'turbine_trip';
-    }
-
     /* THE DELTA-T APPROACH SIGNAL — rod stop + turbine runback [sourced], Ginna UFSAR ch7
      * (ML20339A027) §7.2.2.4.1/§7.2.3.2.1: OT/OP delta-T "at 3% of rated loop [delta]T below
      * trip setpoints" initiate rod stops, and "High overpower delta T and overtemperature
@@ -1348,8 +1310,6 @@
       lo_press_blocked: pr.blockLoPress,
       si_blocked: pr.blockSI,
       p7_met: drivers.power_frac >= P7.frac,
-      p9_met: drivers.power_frac >= (drivers.steam_dumps_available === false
-                                     ? P9.frac_no_dumps : P9.frac_dumps),
       low_flux_blocked: blockEffective,
       /* the OTHER P-10 request (#601) — reported separately because the operator takes them
        * separately and a surface must be able to say which one is standing */
@@ -1379,14 +1339,12 @@
     OTDT: OTDT,
     RPS: RPS, ESFAS: ESFAS, CTMT_ESF: CTMT_ESF, SGLL: SGLL, DELAY: DELAY, LEADLAG: LEADLAG, P10: P10, P7: P7,
     P11: P11, RESET: RESET, P4FWI: P4FWI, p4FwiSetpointC: p4FwiSetpointC,
-    /* P-6 and P-9 EXPORTED (#642). Both were locals, and both were consequently unpinnable:
-     * `run_manual_setpoints` had to carry their manual rows as `narrative` — "no single plant
+    /* P-6 EXPORTED (#642). It was a local, and consequently unpinnable:
+     * `run_manual_setpoints` had to carry its manual row as `narrative` — "no single plant
      * constant to check against" — which is how the P-6 row kept a figure the engine disagreed
-     * with by 2x, and how P-9's two-valued setpoint went unchecked while the chapter quoted one
-     * of them. P-6 has one consumer beyond the gate (`pwr2_true_state`'s in-use band), P-9 has
-     * none yet; a constant that only a gate reads is still worth exporting, because the
+     * with by 2x. P-6 has one consumer beyond the gate (`pwr2_true_state`'s in-use band); a constant that only a gate reads is still worth exporting, because the
      * alternative is a manual row nothing can contradict. */
-    P6: P6, P9: P9, SR_TRIP: SR_TRIP, srTripIrAmps: srTripIrAmps,
+    P6: P6, SR_TRIP: SR_TRIP, srTripIrAmps: srTripIrAmps,
     /* the board reads ROD_STOP.pr_frac / ir_frac so its rod-stop marks come from the PLANT and
      * not from a literal — the #572 defect was exactly a board band drawn from a fallback */
     ROD_STOP: ROD_STOP, IR_TRIP: IR_TRIP,

@@ -87,22 +87,21 @@ is the failure's physical size — the response procedures below apply at any se
 ### Automatic
 - Low SG level → SCRAM (17 %, lo-lo) — the **same signal auto-starts AFW** if armed (one
   signal for both, as in the real plant)  
-- AFW AUTO also starts on collapsed feed flow at power (feed flow < 10 % above P-9) — on a
+- AFW AUTO also starts when both main feed pumps are lost at power — on a
   total feed loss this start leads, long before any level signal  
+- The turbine trips with the feed pumps. The reactor does not trip with it: pressure rises, the
+  relief valve opens, and **high pressure** trips the reactor seconds later  
 
 ### Timing — what to expect
 
-From a total loss of main feedwater at full power, measured: AFW auto-start at about **3 s**
-(the feed-flow start — level is still ~65 %), **SG LVL LO** (30 %) at about **29 s**,
-**SG LVL LO LO** and the reactor trip at about **40 s**. That leaves roughly **11 s** between
-the first warning and the trip, with AFW already feeding the whole way down.
+From a total loss of main feedwater at full power, measured: the turbine trips and
+the AFW pump starts at once, the pressurizer relief valve opens at about **5 s**, and the reactor
+trips on high pressure at about **9 s** (pressure peaks at **2375 psi (16.375 MPa)**). The valve shuts
+again about 7 s after it opened. Steam generator level bottoms at about **34 %**.
 
-**Expect the trip. You are not going to prevent it.** Even restoring feed the instant the
-warning comes in still trips the plant — the feed pump takes time to come back up while the
-generator keeps boiling. That is prototypical, not a limitation: a real loss of normal
-feedwater trips the reactor on low-low steam generator level, and that trip is the credited
-protection for the event. Use the window to confirm the diagnosis and to check that AFW is
-lined up and coming, not to chase the trip.
+**Expect the trip. You are not going to prevent it.** Check the relief valve shut again, and that AFW
+is lined up and coming. On a real plant of this type the trip comes with the turbine, and the
+low-low steam generator level trip is the credited one behind it.
 
 ### Immediate actions
 
@@ -155,39 +154,51 @@ Shutdown; cooled without fuel damage.
 
 ### Symptoms
 - TURB TRIP / steam demand low  
-- **Above 50 % power (P-9): REACTOR TRIP, automatically and immediately** — expect the scram
-  with the turbine trip, not after it  
-- Below P-9: no reactor trip; power and Tavg respond and the steam dump carries the transient  
-- Steam dump drives open on Tavg error; SG level shrinks then recovers  
+- Tavg and pressure rise; from 50 % power or more the pressurizer relief valve opens briefly  
+- **From full power the reactor trips on high pressure at about 9 s.** From about 90 % power and below it
+  stays up  
+- Steam dump drives open on Tavg error, then the atmospheric and safety valves    
 
-**WARNING — a turbine trip above P-9 scrams the reactor.** This plant carries **Reactor Trip
-on Turbine Trip** (P-9, ≥ 50 % power). Do not plan to "ride out" a turbine trip at power. What
-this plant rides out is a **load rejection** — the generator taking less load with the turbine
-still on line — which is a different event and does not arm P-9.
+**NOTE — a turbine trip does not trip the reactor here.** A real plant of this type trips the
+reactor on a turbine trip above about 50 % power, or about 8 % without steam dumps (permissive
+P-9; Ginna Technical Specification Bases B 3.3.1, ML20339A221). This plant leaves that trip out, as
+Three Mile Island Unit 2 did. Measured hands off:
+
+| Turbine trip from | Peak pressure | Relief valve opens | Reactor trip | Power after 30 min |
+|---|---|---|---|---|
+| **100 %** | **2375 psi (16.375 MPa)** | 5 s | high pressure, 9 s | — |
+| **100 %, vacuum lost** | **2421 psi (16.69 MPa)** | 4 s | high pressure, 7 s | — |
+| **90 %** | **2355 psi (16.24 MPa)** | 6 s | none | 62 % |
+| **50 %** | **2337 psi (16.11 MPa)** | 11 s | none | 33 % |
+| **10 %** | **2270 psi (15.65 MPa)** | no | none | 8 % |
+
+From 90 % the pressure only just misses the trip. Expect it either way.
 
 **A planned offline is not a turbine trip.** Taking the generator off line with the **OFF**
-selector (`disconnect_grid`) opens the breaker: load goes to zero, the stop valves stay open,
-no trip latches, and P-9 never arms. It is reversible with **FOLLOW** or **MAN**. See `03` §12.1.
+selector (`disconnect_grid`) opens the breaker: load goes to zero, the stop valves stay open
+and the turbine does not trip. It is reversible with **FOLLOW** or **MAN**. See `03` §12.1. From full
+power the reactor still trips on high pressure, at about 9 s, and takes the turbine with it.
 
 ### Immediate actions
 
 | Step | Action |
 |------|--------|
 | 1 | Verify 0 MWe |
-| 2 | **Above P-9: confirm the automatic reactor trip and go to the post-trip response.** Below P-9: insert rods to match the lost load, or SCRAM if pressure/Tavg is challenged |
+| 2 | **SCRAM** from high power if high pressure has not already, then the post-trip response. From about 30 % or less, insert rods and let the steam dumps carry it |
+| 2a | Check the pressurizer relief valve shut again. If not, shut its block valve |
 | 3 | Steam dump as needed for secondary pressure |
 | 4 | Control SG level (swell/shrink) |
 | 5 | Stabilize at Hot Shutdown or low power per drill |
 
 ### Acceptance
-Load rejected safely; above P-9 the reactor tripped automatically and the plant is stable on
-the dump and AFW; below P-9 nuclear power matched or scrammed. No SG dryout or flood.
+Load rejected safely; nuclear power matched to the dumps or scrammed; relief valve shut. No SG
+dryout or flood.
 
 ### Note — high-high SG level (P-14)
 A **high-high SG level (≥90 %)** — from overfeed or a steam-line-break level swell — trips the
-turbine automatically to protect it from moisture carryover, **isolates main feedwater** (AFW keeps
-feeding), and **trips the reactor** if power is **≥50 %** (the P-9 interlock). Expect all three
-together. Main feed stays isolated until you restore it deliberately once level is controlled; verify
+turbine automatically to protect it from moisture carryover and **isolates main feedwater** (AFW keeps
+feeding). From full power the reactor then trips on high pressure about 12 s later; from lower power it
+stays up, so **SCRAM**. Main feed stays isolated until you restore it deliberately once level is controlled; verify
 AFW is carrying the heat sink in the meantime. Annunciates as **SG LVL HI HI** (PWR-A16b).
 
 ---
@@ -289,7 +300,7 @@ Break flow reduced; core covered; plant stabilized for “cooldown” narrative.
 ## PWR-E07 — PORV Stuck Open (Small-Break LOCA)
 
 ### Failure
-`stuck_porv_open` — close_porv overridden; PORV remains open. Its severity is the **stuck fraction**: how far open the one valve stays, 0 to 100 % of its area (100 % when no severity is given).
+`stuck_porv_open` — close_porv overridden; PORV remains open. Its severity is the **stuck fraction**: how far open the one valve stays, 0 to 100 % of its area (100 % when no severity is given). **PORV Open** uses a separate, larger valve; only the **block valve** isolates both (**03** §6.1).
 
 ### Symptoms
 - Pressure falling; inventory loss  

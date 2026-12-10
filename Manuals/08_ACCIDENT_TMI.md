@@ -57,11 +57,11 @@ only the **lamp** failure — which is timing-insensitive — lands on the relie
 | Type | Babcock & Wilcox, two once-through steam generators | Westinghouse-style, **one** U-tube steam generator (lumped single loop) |
 | Rating | **2772 MWt** (GEND-061 §4.3) | **300 MWt**, ≈ **100 MWe** |
 | Relief-valve setpoint | **2255 psig (15.55 MPa)** (Appendix II.1 E6) | **Press SP + 100 psi (0.69 MPa)** — **2335 psi (16.10 MPa)** at the normal **2235 psi (15.41 MPa)** program, and it follows the setpoint down a cooldown (**03** §6.1) |
-| Relief capacity | one power-operated relief valve at 2772 MWt | **3.6× TMI-2's per MWt** — the anchor plant's two valves at **179,000 lb/hr** each and 1520 MWt, power-scaled |
+| Relief capacity | one power-operated relief valve at 2772 MWt | **TMI-2's per MWt**, for one of two automatic valves — 1/3.6 of the real plant this one is modelled on (two valves at **179,000 lb/hr** each and 1520 MWt). The board's **Open** works a third valve, the real plant's size (**03** §6.1) |
 | Vessel level instrument | none | none — the same gap, and it is the whole reason the pressurizer is read as an inventory gauge |
-| Reactor trip on turbine trip | **not fitted** — *"Some other vendors-GE and Westinghouse-voluntarily provided for these 'anticipatory trips' in their designs"* (Vol. II Pt 2) | **armed above P-9, 50 % power** (**09** §2.0) |
+| Reactor trip on turbine trip | **not fitted** — *"Some other vendors-GE and Westinghouse-voluntarily provided for these 'anticipatory trips' in their designs"* (Vol. II Pt 2) | **not fitted** — left out of this simulator so the accident can be reproduced by hand (**09** §2.0). The real plant it is modelled on has one |
 
-**Why the walkthrough defeats this plant's anticipatory trip** *(ruled 2026-09-08)*. At TMI-2 the
+**Why this plant leaves the anticipatory trip out.** At TMI-2 the
 turbine tripped and the reactor kept running for eight seconds; primary pressure climbed into the
 relief valve, which is the event the whole accident hangs from. The report is explicit about what
 the missing feature cost and what a fitted one would have done:
@@ -70,17 +70,15 @@ the missing feature cost and what a fitted one would have done:
 > the lack of such a feature is to decrease the time available to the operating crew to cope with
 > the event."* — Vol. II Pt 2
 
-That is exactly this plant's behaviour: a turbine trip above P-9 scrams the reactor at once, the
-pressure turns before it reaches the valve, and there is no stuck valve to find. The walkthrough
-therefore injects **Anticipatory Trip Failure** on its first step and says so to the player in one
-sentence. It is a declared departure from this plant's own sourced behaviour, taken so the
-accident can happen at all — and the departure is itself the first lesson: one relay decides
-whether this night is a routine trip or an accident.
+A plant like this one has that trip (Ginna Technical Specification Bases B 3.3.1 Function 14,
+ML20339A221). With it, the scram turns pressure before it reaches the valve, and there is no stuck
+valve to find. This simulator leaves it out, so stopping both feed pumps is enough to lift the
+valve — and the departure is itself the first lesson: one relay decides whether this night is a
+routine trip or an accident.
 
-**The consequence of the bigger relief valve.** Per megawatt this plant loses inventory through a
-stuck-open valve faster than TMI-2 did. Read the *shape* of the ride below — the plateau, the
-level that rises while mass falls, the margin that pegs — and not the minutes as real-plant
-figures.
+**The clocks below from §3 on were measured with a bigger relief valve** (before 2026-12-10, 3.6 times
+this size). The valve now drains slower. Read the *shape* of the ride — the plateau, the level that
+rises while mass falls, the margin that pegs — and not the minutes.
 
 ---
 
@@ -98,12 +96,12 @@ on the source, not a quote from it.
 | 04:00:37 | 0 s | Turbine trip follows, *"Normal following trip of feedwater pumps"* (E3) | Nothing injected — the turbine trips out of the feed loss on its own, within about a second. TURBINE TRIP lit. Narrated in walkthrough step 1 |
 | 04:00:37 | 0 s | Auxiliary feed pumps start into **valves already shut** — *"Block valves EF-V12A and EF-V12B were closed"* (E4) | **Auxiliary Feedwater Failure** injected, hidden — the pumps run and deliver nothing. Walkthrough step 2 |
 | **04:00:40** | 3 s | *"RCS pressure reaches the setpoint of the pilot-operated relief valve (PORV) RC-R2. PORV opens. (Setpoint = 2255 psig)"* — **2255 psig (15.55 MPa)** (E6) | The relief valve lifts at **5 s, 2346 psi (16.175 MPa)**. Its setpoint here is **Press SP + 100 psi (0.69 MPa)** = **2335 psi (16.10 MPa)** at the normal program (**03** §6.1) |
-| **04:00:45** | 8 s | *"Reactor trips on high pressure. (Setpoint = 2355 psig)"* — **2355 psig (16.24 MPa)**; the reactimeter peak is **2346 psig (16.175 MPa)**, the strip chart **2435 psig (16.79 MPa)** (E7) | **The reactor trips at 43 s on over-temperature ΔT** — the declared divergence of §1.1. *(The historical peak and this plant's lift pressure share their digits by coincidence: different plants, different datum.)* |
+| **04:00:45** | 8 s | *"Reactor trips on high pressure. (Setpoint = 2355 psig)"* — **2355 psig (16.24 MPa)**; the reactimeter peak is **2346 psig (16.175 MPa)**, the strip chart **2435 psig (16.79 MPa)** (E7) | **The reactor trips at 9 s on high pressure**, 2350 psi (16.20 MPa), as TMI-2's did. *(The historical peak and this plant's lift pressure share their digits by coincidence: different plants, different datum.)* |
 | **04:00:50** | 13 s | The valve is told to shut at **2205 psig (15.20 MPa)** and does not: *"Valve did not close."* The lamp is a solenoid indication — *"Light 'off' indicates solenoid deenergized. There is no actual position indicator."* (E12) | **PORV Stuck Open** was armed on the feed trip and **latches on the lift at 5 s**; **PORV Indicator Stuck Closed** lands on walkthrough step 3, which carries E6, E12 and the E20 tailpipe alarm together at E6's clock — **the sim pauses here too**. Until it lands the lamp reads honestly, which is what the crew had for their first thirteen seconds |
 | 04:00:52 | 15 s | Pressurizer level peaks at **255 in**; *"RCS parameters are normal."* (E17) | — |
 | **04:01:07** | 30 s | Relief-line high-temperature alarm at **239.2 °F (115.1 °C)**, dismissed: *"Alarms were not considered abnormal, because the PORV had previously opened."* (E20) | Tailpipe temperature rises above hot-leg temperature and stays there — the unalarmed indication that tells the truth (**03** §6.1, ~**302 °F (150 °C)** class while relief passes) |
-| 04:01:55 | 1 min 18 s | Both steam generators dry out: *"Indicates dryout. No feedwater was being admitted."* (E28) | At 1 min: **1705 psi (11.756 MPa)**, pressurizer level 67 %, RCS mass 98.5 % |
-| **04:02:39** | 2 min 2 s | Safety injection actuates on its own — *"Actuation on low RCS pressure (setpoint 1600 psig.)"*, **1600 psig (11.03 MPa)** (E31) | Safety injection actuates at **65.5 s** on low pressurizer pressure, **1715 psi (11.824 MPa)** (**09** §2.0) |
+| 04:01:55 | 1 min 18 s | Both steam generators dry out: *"Indicates dryout. No feedwater was being admitted."* (E28) | At 1 min: **1933 psi (13.33 MPa)**, pressurizer level 46 %, RCS mass 99.6 %; the steam generator still holds 53 % |
+| **04:02:39** | 2 min 2 s | Safety injection actuates on its own — *"Actuation on low RCS pressure (setpoint 1600 psig.)"*, **1600 psig (11.03 MPa)** (E31) | Safety injection actuates at **2 min 27 s** on low pressurizer pressure, **1715 psi (11.824 MPa)** (**09** §2.0) |
 
 **The lesson of these two minutes.** Nothing on either board was lying about *itself*. The lamp
 reported the signal it was wired to report; the tailpipe alarm reported a hot pipe; the
@@ -229,7 +227,7 @@ rather than asserted.
 | **Fuel damage on the TMI path** | The damage latch is a **cladding** temperature of **2200 °F (1204.4 °C)** — 10 CFR 50.46 criterion 1, *"the calculated maximum fuel element cladding temperature shall not exceed 2200F"* — or **17 %** of the cladding thickness oxidized, whichever comes first. The temperature is a clad limit, not a fuel one, and the fuel runs far hotter than the clad in normal operation. **1200 °F (648.9 °C)** is a third quantity — GEND-061's onset of significant hydrogen generation. On the second walkthrough both are reached (peak **3293 °F (1811.7 °C)**); the fuel-melt latch is not. On the first, with the block valve closed minutes after the pumps stop (peak **1011 °F (543.9 °C)**), neither is (measured 2026-12-10). A rod bursting, which at TMI-2 came at lower cladding temperatures, is not modelled |
 | **A quench tank / pressurizer relief tank** | Drawn, not modelled (**12** §13.0). Since 2026-11-13 the board shows a relief tank that lights while the relief valve is discharging, so the leak is visible beside a lamp that reads CLOSED. It has no level, pressure or rupture disc: in the plant model relief and safety discharge still go **directly to the containment atmosphere**, where a real plant fills the tank and bursts its disc first |
 | **The condensate polisher** | No polisher model — the board's polisher status is behavioural, not a resin condition. The historical initiator is a **scripted event that drives only that lamp**: walkthrough step 1 sets POLISHER STATUS to **FAILED** while the step narrates it, and the plant consequence (the feed-pump trip) is the same step's injected Loss of Main Feedwater. It is not on the Failures tab — in free play it would be a lamp with no consequence — and it clears when the walkthrough stops |
-| **Injection that keeps the core covered** | On this plant, leaving injection **On** with the reactor coolant pumps running keeps the core covered, even with the relief valve stuck open **and never isolated**: no part of it uncovers in 6.8 plant-hours, and RCS inventory bottoms at **33 %** about four hours in (measured 2026-12-09, seed 42). The pumps are what cover it there, not the inventory. With injection stopped and then the pumps, as the crew did, up to **79 %** of the core uncovers on the walkthrough's own timing and **93 %** with the block valve left open half an hour longer. Over the first four hours injection does not keep up with the valve. The cause is capacity: high-pressure injection here is a reference curve scaled to this plant's power (`pwr2_eccs.js`, 59.2 gpm rated), against relief valves rated for **70,600 lb/hr (8.90 kg/s)** together (`pwr2_pressurizer.js`). The walkthrough says so when a player keeps injection on (step 6 is overtaken at 80 % inventory). Whether the real TMI-2 makeup system, left running, would have kept its core covered is **not** claimed here — no document in the corpus was checked for it |
+| **Injection that keeps the core covered** | **Since 2026-12-10, with the smaller relief valve, injection left On outruns the leak**: RCS inventory bottoms at **98 %** in the first hour. That is the report's own lesson. *What follows was measured with the bigger valve.* On this plant, leaving injection **On** with the reactor coolant pumps running keeps the core covered, even with the relief valve stuck open **and never isolated**: no part of it uncovers in 6.8 plant-hours, and RCS inventory bottoms at **33 %** about four hours in (measured 2026-12-09, seed 42). The pumps are what cover it there, not the inventory. With injection stopped and then the pumps, as the crew did, up to **79 %** of the core uncovers on the walkthrough's own timing and **93 %** with the block valve left open half an hour longer. Over the first four hours injection does not keep up with the valve. The cause is capacity: high-pressure injection here is a reference curve scaled to this plant's power (`pwr2_eccs.js`, 59.2 gpm rated), against relief valves rated for **70,600 lb/hr (8.90 kg/s)** together (`pwr2_pressurizer.js`). The walkthrough says so when a player keeps injection on (step 6 is overtaken at 80 % inventory). Whether the real TMI-2 makeup system, left running, would have kept its core covered is **not** claimed here — no document in the corpus was checked for it |
 | **A partial injection throttle** | Injection is one **On / Off** control merging the high- and low-head pumps (**03** §11.0). TMI-2's crew shut two makeup valves, throttled two more and stopped one of three pumps. Here the same decision is all or nothing, which makes it a starker choice than the crew faced |
 | **Offsite release and dose** | No source term, no release model, no radiation monitors. The simulation ends at fuel damage (**12** §13.0) |
 

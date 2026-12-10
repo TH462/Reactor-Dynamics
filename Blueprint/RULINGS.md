@@ -133,6 +133,19 @@ and a quote.
   without automatic mode first. Once proper manual behavior is established we test auto mode. This
   goes for all systems with an auto mode.")*
 
+- **A turbine trip does not trip the reactor (the P-9 trip is removed).** *(OWNER RULING, 2026-12-10,
+  #933: "I would like to remove that trip so I don't have to activate
+  the p-9 failure. I think this would be more educational and intuitive
+  for people trying to cause it on their own.")* First asked 2026-08-25 ("lets get rid of that
+  anticipatory trip so that we can recreate the TMI incident") and built then as a failure instead.
+  Departure declared: `DESIGN_COMPANION.md` §8.42.
+- **The automatic relief valves are TMI-2's size; OPEN works a bigger one; the high-pressure trip is
+  2350 psi.** *(OWNER RULING, 2026-12-10, #933: "My biggest driver for this is that people are trying
+  to re-create the TMI incident and they don't know that they need to turn off that reactor trip to
+  make it happen. They also don't know that they need to turn the stuck relief down to 25%. My thought
+  is that if we adjust this relief size that people will be able to organically re-create three Mile
+  Island, much more easily."; then "Change the PORV to the smaller size".)* §8.43.
+
 ## What binds, and document hygiene
 
 - **Four rules decide what is law.** *(OWNER RULING, 2026-07-27: "I think we have too many

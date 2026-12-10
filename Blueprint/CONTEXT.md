@@ -614,7 +614,7 @@ physical-quantity vocabulary.
                                       //   letdown and borate/dilute), the ECCS injection pump. AFW is turbine-driven and the
                                       //   accumulators are passive N2, so both deliberately survive it. See pwr_engine step 0a.
     "turbine_rpm": float, "condenser_vacuum_kpa": number,
-    "turbine_tripped": bool,          // turbine trip LATCHED. Arms the P-9 anticipatory scram and is what the
+    "turbine_tripped": bool,          // turbine trip LATCHED. Does not trip the reactor (#933); it is what the
                                       //   board's lit states key on. A planned `disconnect_grid` is NOT a trip (#230).
     "cw_inlet_temp_c": number,        // circulating-water inlet temperature (set_condenser_cw_temp) — the
                                       //   condenser's heat-sink boundary condition, hence backpressure and MWe

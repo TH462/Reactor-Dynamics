@@ -3149,7 +3149,7 @@
     lo_flow: ['low reactor coolant flow', 'low loop flow'],
     hi_pzr_level: ['high pressurizer level', 'high pressurizer level'],
     sg_lolo_level: ['very low steam generator level', 'steam generator low-low level'],
-    turbine_trip: ['the turbine trip (at power, a turbine trip trips the reactor too)', 'turbine trip (P-9)'],
+    turbine_trip: ['the turbine trip', 'turbine trip'],   // saves made before #933 only
     safety_injection: ['the safety injection signal', 'safety injection'],
     manual: ['the manual trip button', 'manual trip'],
     'manual scram': ['the manual trip button', 'manual trip'],

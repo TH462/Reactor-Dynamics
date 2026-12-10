@@ -524,6 +524,7 @@ test('every plant indication has a chart series', function (ck) {
   // `instruments.status` is an ARRAY of channel names, not a map of specs — status booleans
   // carry no lag/noise/range, so there is nothing to key. Object.keys on it returns "0".."33".
   var status = Array.isArray(cfg.status) ? cfg.status.slice() : Object.keys(cfg.status || {});
+  status = status.filter(function (k) { return k !== 'above_p9'; });   // the retired engine's; PWR2 has no P-9 (#933)
   var channels = analog.concat(status);
   ck('instrument set loaded from config', channels.length > 50,
      analog.length + ' analog + ' + status.length + ' status');

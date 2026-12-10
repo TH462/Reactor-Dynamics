@@ -354,6 +354,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 |------|--------|
 | **Purpose** | Power-Operated Relief Valve — rapid pressure relief |
 | **Auto** | **It follows YOUR setpoint, it is not a fixed number.** The valve lifts at **Press SP + 100 psi (0.69 MPa)** and reseats at **+85 psi (0.586 MPa)** — a 15 psi (0.103 MPa) deadband, at the top of the same error ladder the heaters and spray sit on. At the normal **2235 psi (15.41 MPa)** setpoint that is **2335 psi (16.10 MPa)** open, **2320 psi (15.996 MPa)** shut. **Lower Press SP on a cooldown and the PORV lift point comes down with it** — which is the point, and also the trap: a setpoint dropped faster than the plant depressurizes puts the relief path under the pressure you are still sitting at |
+| **Two sizes** | The automatic valves are small: TMI-2's size for this plant's power, 1/3.6 of the real plant's. **Open** works a separate, larger valve, the real plant's size (about 35,000 lb/hr, 4.45 kg/s), because last-resort feed-and-bleed needs it. **Close** shuts it. A valve stuck open is a small one |
 | **Indicator** | Shows **commanded** position — can disagree with actual (TMI) |
 | **Tailpipe temp** | Hot discharge (~302 °F (150 °C) class) can reveal steam passing while light says closed |
 
@@ -542,7 +543,7 @@ displayed target snap to the lab number, so the next dose is computed from reali
 
 | Level | Event |
 |-------|-------|
-| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation + reactor trip (if ≥50 % power) |
+| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation. The reactor then trips on low-low level unless feed is restored |
 | ≥ 88 % | SG LVL HI HI alarm |
 | ≥ 75 % | SG LVL HI alarm |
 | **65 %** | nominal |
@@ -787,15 +788,16 @@ does not by itself make power — the reactor has to be making steam, and after 
 subcritical.
 
 **A planned offline is NOT a turbine trip.** Pressing **OFF** opens the generator breaker:
-load goes to zero, but the **stop valves stay open**, no trip latches, and **P-9 is never
-armed** — so it does not scram the reactor and it is fully reversible by setting a load target.
+load goes to zero, but the **stop valves stay open**, and no trip latches —
+so it is fully reversible by setting a load target.
 A real turbine trip arrives by its own routes: low vacuum, the P-14 high-high SG level
 actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` failure.
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine
 roll model, so the rotor never exceeds the rated speed the grid holds it at (**12** §12.14).
 
-**WARNING:** a genuine **turbine trip above 50 % power (P-9) scrams the reactor** — see `09`
-§2.0 and **PWR-E03**. What this plant rides out is a *load rejection*, not a turbine trip.
+**WARNING:** a **turbine trip does not trip the reactor** on this plant (`09` §2.0,
+**PWR-E03**). From full power the pressurizer relief valve opens within about 5 s and the
+reactor trips on high pressure at about 9 s.
 
 **NOTE — the load slider does not un-trip the machine.** Typing a load target at a tripped
 turbine is accepted and reads back at the target you asked for while the governor sits at

@@ -2715,6 +2715,10 @@
       normLo: sp - hw[0],
       normHi: sp + hw[1]
     };
+    /* THE RED EDGE IS THE RUNNING PLANT'S TRIP (#933). The authored one is the retired engine's
+     * 2384 psi, so this plant, tripping at 2350, scrammed with the tile still amber. */
+    var hiT = CS(s).pressure_trip_hi_mpa;
+    if (hiT != null && isFinite(hiT)) out.tripHi = hiT;
     if (!s || !s.rps_state) return out;                                // no RPS section → authored
     if (limitingArmedTrip('primary_pressure', 'low', s)) return out;   // armed → authored, red intact
     out.tripLo = b.min;

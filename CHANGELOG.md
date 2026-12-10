@@ -37,6 +37,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — a turbine trip no longer trips the reactor (owner, 2026-12-10, #933)
+
+- **The reactor trip on a turbine trip (permissive P-9) is removed.** Stopping both feed pumps at full power now lifts the pressurizer relief valve at 5 s, and the reactor trips on high pressure at 9 s (peak 2375 psi, 16.38 MPa). Before, it tripped with the turbine and pressure only fell. A turbine trip from about 90 % power or less no longer trips the reactor.
+- **The automatic relief valves are TMI-2's size (1/3.6 of before).** A stuck-open one now drains the plant far more slowly: with injection left on, it keeps the core covered. The OPEN button works a separate valve of the old size.
+- **The high-pressure reactor trip is 2350 psi (16.20 MPa), was 2425 (16.72).** A 50 % load rejection still does not trip.
+- **The Anticipatory Trip Failure is gone from the Failures tab**, and the TMI-2 walkthroughs no longer inject it. Old saves load.
+
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
 
 - **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 582 °F (304 to 306 °C), and stays in the green band about 30 plant-minutes (was about 20). Its last step ends only at 100 MW and 577 to 583 °F (303 to 306 °C).

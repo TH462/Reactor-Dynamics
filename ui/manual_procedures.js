@@ -4406,9 +4406,8 @@
          * step — and the pwr2 pool has no post-trip leg at all (six legs: heatup, startup,
          * raise power, lower power, shutdown, cooldown; `pwr_post_trip` is the RETIRED plant's
          * pool only). So a player whose turbine trips during the ascension had no procedure
-         * anywhere that puts it back, and the plant scrams them at 50 % on P-9, the reactor
-         * trip on turbine trip (`Manuals/09` §3.0: "Above P-9 a turbine trip scrams the reactor
-         * immediately"). MEASURED, full stack from `low_power`, rods lead / load follows to
+         * anywhere that puts it back, and the plant then scrammed them at 50 % on P-9 (that trip
+         * went with #933; the step still owns getting the MEGAWATTS back). MEASURED, full stack from `low_power`, rods lead / load follows to
          * 40.16 % and then the turbine tripped:
          *   left tripped  — power settles 24.2 % on the dumps, the player keeps pulling, and
          *                   the reactor trips `turbine_trip` at a peak of 49.19 % (t=2662 s)
@@ -4439,7 +4438,7 @@
          * checks itself off instantly when there is nothing to do and waits for the two presses
          * when there is. */
         { text: 'Make sure the turbine is on line and taking steam.',
-        why: 'A tripped turbine takes no steam, so the heat goes to the steam dumps. It also trips the reactor once REACTOR POWER passes 50 %, or 8 % with the condenser gone.',
+        why: 'A tripped turbine takes no steam, so the heat goes to the steam dumps.',
           /* THE A/B RIDE CAME OUT OF THE PLAYER TEXT (#653, both fresh-context reviews: development
            * evidence in player-facing prose). It is recorded here instead, because it is the reason
            * this step exists and deleting it would leave the claim unmeasured: from 40 %, left
@@ -6287,14 +6286,14 @@
        * draws a live two-channel row (the deception beats use `pair: true`, PRESSURIZER LEVEL | RCS INVENTORY). */
       steps: [
         /* 1 — 04:00:36 / 04:00:37. Old steps 1, 2 and 3. App. II.1 E1 (polisher), E2 (feed pumps), E3
-         * (turbine). FOUR INJECTIONS ON ONE PAUSE: the stuck-valve ARM must land within 21 s of the
+         * (turbine). THREE INJECTIONS ON ONE PAUSE (four until #933 retired the P-9 defeat): the stuck-valve ARM must land within 21 s of the
          * feed loss (header trap 1: 21 s latches, 22 s does not), and the pause fires the injections
          * one tick after entry and stops the clock, so the window cannot be spent reading.
          * `condensate_polisher_trip` is INDICATOR-ONLY (OWNER RULING 2026-10-10: a scripted event,
          * shown on POLISHER STATUS and narrated). `saw`, not `acc`: peak 2356 psia at t+7.4 s. */
         { text: 'No action. CONDENSATE POLISHER FAILED, main feed pumps tripping. Press Continue to start the clock, then watch FEED FLOW fall.',   // layman pass 2026-10-14 S-5: the clock is stopped here by design (pause), and a player who pressed play instead started the accident before reading step 2
           why: 'With feedwater gone, the only way out for the heat is the pressurizer relief valve.',
-          note: 'One trip channel is out of service, so this reactor trips later, on overtemperature, not with the turbine.',
+          note: 'The turbine trips, but the reactor runs on. It trips about nine seconds later, on high pressure.',
           story: { clock: '04:00:37', line: 'Water in the polisher air line shuts its valves, and both main feedwater pumps trip.',
             saw: 'Both main feedwater pumps tripped and the alarms came in a wall.',
             knew: 'A feedwater transient, which they had drilled.',
@@ -6311,7 +6310,7 @@
             { clock: '04:00:37', saw: 'The turbine tripped, "normal following trip of feedwater pumps".',
               knew: 'The expected consequence of losing feed.', did: 'They moved to the post-trip checks.' },
           ],
-          inject: [{ failure: 'anticipatory_trip_failure' }, { failure: 'condensate_polisher_trip' },
+          inject: [{ failure: 'condensate_polisher_trip' },
                    { failure: 'loss_of_feedwater' }, { failure: 'stuck_porv_open' }],
           pause: true,
           hold: 16,
@@ -6699,7 +6698,7 @@
      * uncovered and the cladding at 626 degF for six plant-hours (a tripped pump never stopped and
      * the homogeneous loop kept carrying steam through the generator). Now the pumps coast to
      * rest, the siphon is broken by steam, and the uncovered fuel heats: step 11 is graded on it.
-     * TWO DECLARED DEPARTURES: the P-9 defeat (step 1, on its card) and the relief valve stuck
+     * ONE DECLARED DEPARTURE: the relief valve stuck
      * 75 % open (step 2's injection; step 8's header has the measurements, the end card says it). */
     {
       id: 'pwr_tmi2_meltdown', category: 'incident', manual_ref: 'PWR-E08',
@@ -6728,15 +6727,14 @@
         { p: 'power_pct', op: '>', v: 90, text: 'Reactor at power: REACTOR POWER above 90 %' },
       ],
       steps: [
-        /* 1 — the plant before. The two latent conditions go in here, with the clock RUNNING (no `pause` since 2026-11-13):
-         * the shut AFW block valves (App. II.1 E4) and the P-9 defeat (chapter 08 section 1.1). */
+        /* 1 — the plant before. The latent condition goes in here, with the clock RUNNING (no `pause` since 2026-11-13):
+         * the shut AFW block valves (App. II.1 E4). */
         { text: 'Look over the running plant, then press Continue: full power, with the auxiliary feedwater (AFW) block valves shut and tagged.',
           why: 'AFW is the standby feed for the steam generator. Its valves are shut, and a caution tag hangs over their lights.',
-          note: 'Set-up: at TMI-2 a turbine trip did not trip the reactor, so this plant\'s is kept from doing so too.',
           ahead: 'Eight seconds after Continue the feed pumps trip. Watch FEED FLOW drop and PRIMARY PRESSURE climb.',
           story: { clock: '04:00' },
           scope: false, tag: true,
-          inject: [{ failure: 'afw_failure' }, { failure: 'anticipatory_trip_failure' }],
+          inject: [{ failure: 'afw_failure' }],
           hold: 2,   // NO `pause` since the 2026-11-13 playtest: the plant runs under the opening card
           trend: ['pressure', 'pzr_level', 'inventory', 'porv'], window: 1800,
           hl_watch: ['AFW', 'Feed Pumps', 'Feed Flow'] },

@@ -523,7 +523,7 @@ if (!only && RUN_LIVE) {
     var protSrc = fs.readFileSync(path.join(ROOT, 'engines', 'pwr2', 'pwr2_protection.js'), 'utf8');
     var ids = [], re = /\{ id: '([a-z_0-9]+)', name: '[^']+', kind: 'rps'/g, mm;
     while ((mm = re.exec(protSrc))) ids.push(mm[1]);
-    /* the causes the table does not carry — the pushbutton, the anticipatory turbine trip and
+    /* the causes the table does not carry — the pushbutton and
      * the SI trip (#800) — are assigned LITERALLY in pwr2_protection, so read every literal
      * `trip_cause = '...'` rather than keep a hand list that the next one silently misses. */
     var reLit = /trip_cause = '([a-z_0-9]+)'/g;
@@ -1333,7 +1333,9 @@ if (!only && RUN_LIVE) {
      * to the band after the scram (1113 psi at step 3 entry standalone), so it must not tick
      * while the gauge still reads above 1025 psi. */
     function driveShutdownNew(waitS) {
-      var svc = mkSvc('hot_full_power');
+      /* 50_percent, was hot_full_power (#933): the leg's own precondition is 30 % or less, and dropping
+       * the whole load at 100 % now trips the reactor on high pressure before anyone can press SCRAM. */
+      var svc = mkSvc('50_percent');
       svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' });
       var s = null, didLoad = false, t2 = null, tScram = null, pre = false, tick2a = null, auto = false, first3c = null;
       for (var i = 0; i < 20000; i++) {
@@ -4638,7 +4640,7 @@ if (!only && RUN_LIVE) {
    *
    *   porv_indicator_stuck_closed — BREAKS NOTHING. No pool acceptance row grades that channel
    *       (check 2ag.2 asks the LAYER, it does not read a list), and an A/B at `hot_full_power`
-   *       with the TMI-2 leg's own anticipatory-trip + loss-of-feedwater + stuck PORV running
+   *       with the TMI-2 leg's own loss-of-feedwater + stuck PORV running
    *       moves NOT ONE of the 88 instrument channels and flips NO acceptance verdict among all
    *       91 swept rows. The one honest tell the leg grades — `porv_tailpipe_temp_c` on step 8
    *       — is a DIFFERENT channel and reads 250.00 degC (482.0 degF) both ways. The control
@@ -4850,7 +4852,7 @@ if (!only && RUN_LIVE) {
      * control an absence check owes. The control is the awkward one and it is worth reading:
      * healthy, the lamp reads `open` for about a second after the valve lifts and then goes
      * dark on its own as the solenoid de-energizes — MEASURED at `hot_full_power` with the
-     * leg's own anticipatory-trip failure in, `open` at t+5.0 s and `closed` from t+6.0 s over
+     * leg's own feed loss, `open` at t+5.0 s and `closed` from t+6.0 s over
      * a valve that is truly open for the rest of the ride. So the deception is already there
      * without the casualty, and the ONLY window in which the injection changes the lamp is that
      * first second. The control injects inside it; the sweep uses the authored moment. */
@@ -4858,7 +4860,6 @@ if (!only && RUN_LIVE) {
       var graded = rows.filter(function (r) { return r.chan === 'porv_indicator'; });
       function lampAtLift(inject) {
         var w = boot('hot_full_power', 10), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
         for (i = 0; i < 10; i++) s = w.svc.tick();
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
@@ -4873,7 +4874,6 @@ if (!only && RUN_LIVE) {
       var lampH = lampAtLift(false), lampF = lampAtLift(true);
       function run(inject) {
         var w = boot('hot_full_power', 60), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
         for (i = 0; i < 20; i++) s = w.svc.tick();
@@ -4980,7 +4980,6 @@ if (!only && RUN_LIVE) {
     var PERSIST = 10;              // broadcasts of gauge/truth disagreement that is not the lag
     function tmiSweep(fid, delayTicks, ticks) {
       var w = boot('hot_full_power', 60), s = w.snap, i;
-      w.svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
       for (i = 0; i < 20; i++) s = w.svc.tick();
       w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
       w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
@@ -5172,7 +5171,6 @@ if (!only && RUN_LIVE) {
       var OLD = { p: 'pzr_level_pct', op: '<', v: 80 };
       function drive(fid) {
         var w = boot('hot_full_power', 60), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
         for (i = 0; i < 20; i++) s = w.svc.tick();
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
@@ -5243,7 +5241,6 @@ if (!only && RUN_LIVE) {
       var mine = rows.filter(function (r) { return r.chan === 'subcooling_margin'; });
       function sweep(fid) {
         var w = boot('hot_full_power', 60), s = w.snap, i;
-        w.svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
         for (i = 0; i < 20; i++) s = w.svc.tick();
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
