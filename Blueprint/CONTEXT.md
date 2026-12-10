@@ -515,7 +515,8 @@ physical-quantity vocabulary.
                                       //   must actually match. TRAP: `steam_flow_normalized` above is TURBINE flow
                                       //   ALONE, and reads ~0 whenever the steam dump is carrying the plant.
     "subcooling_c": number,           // derived from TRUE P and T (diagnostic; the operator's value is the instrument)
-    "core_inventory_pct": number,     // primary coolant mass
+    "core_inventory_pct": number,     // primary coolant mass, % of the HOT FULL POWER inventory on every start (PWR2,
+                                      //   #862) — a correct cold plant reads ~122-127, Hot Standby ~98
     "p_coldleg": number, "p_hotleg": number, "p_pumpsuction": number,   // loop pressure distribution (MPa). Cold leg =
                                       //   pump discharge (highest; the ECCS/letdown datum), pump suction = between SG
                                       //   and RCP (lowest; the cavitation datum), hot leg = pressurizer reference.
