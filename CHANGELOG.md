@@ -37,6 +37,29 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — audit round 2: the plant no longer freezes, and protection answers what it should (2026-12-09)
+
+- **Two freezes fixed.** A small-break loss-of-coolant accident from Hot Shutdown held the model 18 s in, and opening an accumulator valve during a heatup held it about four hours later. Both now run on (#890, #888).
+- **An accepted aux feed STOP holds.** A noisy average-temperature reading restarted both pumps 4.6 s after the press. Low-low steam generator level, loss of main feed and loss of offsite power still start them (#906).
+- **Overpower delta-T no longer trips a plant that is shut down.** On a Mode 4 plant with no pump and no residual heat removal it tripped at 0.0 % power (#846).
+- **A rod stop cancels the withdrawal.** One held press at full power rode the control bank to full out through 67 rod stops; it now stops at the first. The turbine runback half of #907 is not changed.
+- **Part-power starts no longer open armed for a load rejection**, which held the steam dumps armed for 3 to 4 minutes (#885).
+- **An atmospheric relief valve mode the plant does not have is refused**, rather than accepted silently (#875, that half only).
+
+### Fixed — audit round 2: failures, saves and the clock (2026-12-09)
+
+- **A second leak or break is refused by name.** It used to replace the first, with both still listed (#895).
+- **Every instrument failure acts, and the gauge shows what protection reads.** A failed gauge and its transmitter used to show two different faults (#899), and failures on nine calculated readings did nothing (#900). The default drift is now 1 % of the instrument's range a minute (#901).
+- **Clearing a failure to scram lets the rods drop** (#903).
+- **A save or Rewind inside a large break keeps containment spray and fans running** (#910); **a refused save file keeps the Rewind points** (#914). Old saves load.
+- **Fast-forward drops for a relief valve opened after a trip, and for safety injection.** WARP takes a finer step while the plant is leaking (#911).
+- **A walkthrough is graded on plant time above 10x.** Continue could light 27 plant-minutes late at 3600x (#912).
+
+### Changed — core inventory reads against one full mass, and oxidation counts as damage (2026-12-09)
+
+- **RCS inventory is a percentage of what the plant holds at full power, on every start.** A cold plant now reads 122 to 127 %; a plant heated from Mode 5 to Hot Standby read 79 % with nothing missing, and now reads 100 % (#862).
+- **Fuel damage also registers at 17 % of the cladding oxidized**, with the cladding still under 2200 °F (1204 °C) (#892).
+
 ## [Alpha 1.9.2] — 2026-12-09
 
 ### Fixed — a reactor trip from Hot Standby now drops the shutdown rods (#902, 2026-12-09)

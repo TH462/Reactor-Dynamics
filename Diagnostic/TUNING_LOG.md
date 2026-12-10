@@ -29,6 +29,45 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-09-develop-c (audit round 2: four fix branches combined on fix/round2)
+
+`fix/failures`, `fix/controls`, `fix/service`, `fix/thermal` merged in that order. Numbers are the branches' own, full stack.
+
+| Issue | Fixed | Before -> after |
+|---|---|---|
+| #890 | an outsurge is priced region by region | Hot Shutdown small break: model held at 18.2 s -> rides 30 min |
+| #888 | hot water under cold overturns in a solid vessel | held 4.0 h after an accumulator valve opened -> bubble drawn |
+| #862 | one inventory denominator, 36,036 lbm (16,346 kg) | Mode 5 heated to Hot Standby 78.8 -> 100.3 % |
+| #892 | 17 % clad oxidation latches damage | 5 h 40 -> about 4 h 10 on a total loss of heat sink |
+| #906 | an aux feed STOP holds; low-low level re-arms | restart at +4.6 s -> none; level 16.9 % starts both |
+| #846 | delta-T trips gated under P-6 (declared departure) | Mode 4 trip at 5423 s -> none in 6500 s |
+| #907 | a rod stop cancels the demand. **Runback half NOT changed** | 67 stops, bank 627 -> 1 stop, bank 612 |
+| #885 | dump controller built at the start's own load | C-7 latched 193 / 264 s -> never |
+| #875 | **only** an unknown valve mode is refused | accepted silently -> refused by name |
+| #895 | one break at a time | break area 0.002 -> 4.8e-6 m2 under two listed -> refused |
+| #899, #901 | one definition per failure; drift 1 % of span a minute | protection 2107-2358 psia behind a 2217-2243 gauge -> both 2197-2299 |
+| #900 | derived channels fail | 5 % break, margin noisy: alarms never -> 120 / 247 s |
+| #903 | clearing a failure to scram drops the rods | shutdown bank 627 -> 0 |
+| #910 | spray and fan clocks in the save | fans off 43.9 s after a load -> no gap |
+| #911 | alarm drops after a trip; WARP step 0.25 / 0.1 s on a leak or break | relief valve at 3600x: no drop in 75 plant-min -> +0.5 s |
+| #912 | graded each plant-second above 10x | Continue 1649.5 plant-s late at 3600x -> 4.5 |
+| #914 | a refused load keeps Rewind | ring 3 -> 0 -> 3 |
+
+**Review fix on top (#912).** The browser's wall budget can end a broadcast on the step the loop just graded; `step()` then
+graded that instant again, so the five-count debounce counted one reading twice. MEASURED, clock faked: 50 of 520 gradings
+duplicated, 0 after (`run_checklist` 12l).
+
+**Not time-step converged: a large break after the blowdown.** Steps of 0.02, 0.05 and 0.1 s differ by up to 63 degF (35 degC)
+at minute 4 and agree within 2 degF (1 degC) by minute 40. Predates these fixes; the 0.1 s WARP step inherits it. Do not quote
+a post-blowdown temperature in the first minutes to better than that.
+
+**The TMI-2 incident route's 108.4 against 156.9 plant-minutes was the SPEED, not the 0.5 s step.** MEASURED (thermal review):
+107.45 at a 0.5 s step and 107.00 at 0.02 s, both at up to 600x, against 156.91 at 10x. At 600x the player and the card saw one
+broadcast per plant-minute. INFERRED, not measured: #912's grading each plant-second probably explains the 161.6 it reads now.
+
+**Trap: a clean four-way merge is not a merged baseline.** `run_pwr2_shell` gained 5, 1, 3 and 2 checks on four branches from one base
+of 142; taking any side's number (147, 143, 145, 144) would have been accepted by the eye. Only base plus every side is 153.
+
 ## Session log — 2026-12-09-develop-b (#902: the rod drop ended on the control bank alone)
 
 Audit round 2, slice 5 (#838, finding A-04). `pwr2_engine.js` cleared `_scramT` when the CONTROL
