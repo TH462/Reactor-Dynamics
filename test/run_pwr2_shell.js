@@ -1900,9 +1900,17 @@ function runSuite(SH, rec, quiet, only) {
     var e = new SH.PWR2Engine({ initial_state: 'low_power' });
     run(e, 20);
     e.applyCommand({ action: 'set_load_target', mwe: 30 });
-    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0;
-    while (t < 180) {
+    /* #870 (2026-12-09): WITH THE CARD'S ROD PULLS, was hands-off. `low_power` is the 920 ppm startup's plant now,
+     * and at that boron the water answers temperature less, so a LOAD step sags it further. MEASURED, 10 -> 30 MWe:
+     * hands-off 12.89 % indicated inside three minutes (7.25 % at 4.85 min, 497 degF) and letdown isolates -- the plant, not the
+     * limiter; raise-power 4b now says to pull 10 steps a plant-minute below 557 degF while OUTPUT climbs. On that
+     * route 19.90 %, not isolated; the SAME route with the 5 %/min limiter removed 5.06 %, isolated -- the claim. */
+    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0, nextPull = 60;
+    while (t < 420) {
       var ts = e.step(DT); t += DT;
+      if (t >= nextPull && ts.tavg_c * 1.8 + 32 < 557) {
+        e.applyCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: 10, speed: 'normal' }); nextPull = t + 60;
+      }
       var ind = e.getInstruments().pzr_level;
       if (ind < loInd) { loInd = ind; loT = t / 60; }
       if (ts.pzr_level_pct < loTrue) loTrue = ts.pzr_level_pct;
