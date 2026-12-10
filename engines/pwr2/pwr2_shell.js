@@ -2486,6 +2486,12 @@
          * undefined and the break rides the sourced 1.0 psig default for ONE step, the
          * pre-fix constant exactly */
         _ctP: e._ctP,
+        /* CONTAINMENT ESF: the spray and fan response clocks and the one-shot fan realign (#910).
+         * Unsaved, a load or Rewind inside a large break re-ran both sourced response times:
+         * the fans off 43.9 s and spray started over; and with SI already reset the realign
+         * never came back at all. An old save carries none of them and restarts the clocks,
+         * its pre-fix behaviour. */
+        _spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand: e.ctmtFanDemand,
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,
