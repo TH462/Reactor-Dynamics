@@ -792,6 +792,7 @@
        * the board's START starts pumps directly). */
       si_t: 0, afas_t: 0, fwi_t: 0,
       si_rearm_block: false, afas_rearm_block: false, fwi_rearm_block: false,
+      afas_tavg_block: false,               /* #906; a save without it reads falsy, the old law */
       ll_y: null, ll_u: null                /* lead/lag state for low steam pressure */
     };
   }
@@ -1086,10 +1087,10 @@
      * that missing shrink-driven start; remove it if the SG ever reproduces the shrink.
      * BOTH pumps, as the low-low start it stands in for (MEASURED #818: the motor-driven pump
      * alone, 0.333 of full AFW flow, let the level fall 35.6 -> 17.8 % by 30 plant-minutes). */
-    if (pr.fwi_lo_tavg && !pr.afas_mdafw && !pr.afas_rearm_block) {
+    if (pr.fwi_lo_tavg && !pr.afas_mdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {
       pr.afas_mdafw = true; pr.afas_mdafw_cause = 'fwi_lo_tavg';
     }
-    if (pr.fwi_lo_tavg && !pr.afas_tdafw && !pr.afas_rearm_block) {
+    if (pr.fwi_lo_tavg && !pr.afas_tdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {
       pr.afas_tdafw = true; pr.afas_tdafw_cause = 'fwi_lo_tavg';
     }
 
@@ -1133,8 +1134,16 @@
      * hold, cleared the block, and the still-present signal re-latched SI 2.0 s later with TRUE
      * containment 3.83-3.99 psig on the way down (MEASURED, fixture, sigma 0.001 MPa, 5 seeds).
      * Closing the breakers on a standing signal restarts SI next step — the source's own
-     * warning ("Otherwise ... the actuation sequence restarts"). AFAS/FWI/CSE keep the old law. */
+     * warning ("Otherwise ... the actuation sequence restarts"). AFAS/FWI/CSE keep the old law, with
+     * ONE exception: */
     if (!pr.reactor_trip) pr.si_rearm_block = false;
+    /* THE LOW-TAVG AUX FEED START IS SPENT BY A RESET, UNTIL P-4 CLEARS (#906). Post-trip Tavg
+     * settles ON the 554 degF setpoint, so under the old law one noise sample above it cleared
+     * the re-arm block and the same signal restarted both pumps 4.6 s after an accepted STOP.
+     * P-4 is this signal's own coincidence, so a new reactor trip arms it again. Only this
+     * start: low-low level, loss of feed and loss of offsite power re-arm as before. */
+    if (pr.afas_rearm_block) pr.afas_tavg_block = true;
+    if (!pr.reactor_trip) pr.afas_tavg_block = false;
     if (!pr.afas_mdafw_live && !pr.afas_tdafw_live) pr.afas_rearm_block = false;
     if (!pr.fwi_live) pr.fwi_rearm_block = false;
     if (!pr.cse_live) pr.cse_rearm_block = false;

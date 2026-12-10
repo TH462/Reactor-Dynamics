@@ -56,6 +56,8 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_protection.js', "pr.afas_mdafw = true; pr.afas_mdafw_cause = 'fwi_lo_tavg';", "pr.afas_mdafw_cause = 'fwi_lo_tavg';"],
   ['the signal no longer starts the turbine-driven auxiliary feedwater pump',
    'engines/pwr2/pwr2_protection.js', "pr.afas_tdafw = true; pr.afas_tdafw_cause = 'fwi_lo_tavg';", "pr.afas_tdafw_cause = 'fwi_lo_tavg';"],
+  ['an aux feed STOP is undone by the first Tavg sample over the setpoint (#906)',
+   'engines/pwr2/pwr2_protection.js', '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
 ];
 
 var MUT_IX = process.env.RD_FWI_MUT != null ? +process.env.RD_FWI_MUT : -1;
@@ -128,6 +130,27 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
   ck('...and the operator\'s restore is then accepted and main feed flows again',
      !r2.err && e.fw.isolated === false && e.fw.feed_frac > 0.1,
      r2.err ? r2.err.slice(0, 90) : 'feed ' + e.fw.feed_frac.toFixed(3) + ' of rated');
+})();
+
+// ---------------------------------------------------------------- 6. an accepted AFW STOP holds (#906)
+(function () {
+  var svc = boot(), e = svc.engine.eng;
+  svc.timeAcceleration = 1;
+  svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
+  svc.runTo(66);
+  var auto = e.aw.mdafwRunning === true && e.aw.tdafwRunning === true;
+  var r = tryCmd(svc, { action: 'set_afw', active: false });
+  svc.runTo(svc.simTime + 1);
+  var off = e.aw.mdafwRunning === false && e.aw.tdafwRunning === false;
+  var back = null, t0 = svc.simTime;
+  while (svc.simTime < t0 + 60) {
+    svc.tick();
+    if (back === null && (e.aw.mdafwRunning || e.aw.tdafwRunning)) back = svc.simTime - t0;
+  }
+  ck('an accepted AFW STOP holds for 60 s after a loss of feed, Tavg flickering on its setpoint (#906)',
+     auto && !r.err && off && e.pt.reactor_trip === true && back === null,
+     r.err ? r.err.slice(0, 90) : 'ran ' + auto + ', stopped ' + off +
+       (back === null ? ', stayed off' : ', RESTARTED at +' + back.toFixed(1) + ' s'));
 })();
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);
