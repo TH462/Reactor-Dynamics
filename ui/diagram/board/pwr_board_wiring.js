@@ -1633,7 +1633,7 @@
       }
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
-      if (m === 'tavg') return 'TAVG';
+      if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'TAVG ARM' : 'TAVG';   // #881: armed until AUTO resets it
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
        * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the
        * retired engine keeps its old words below. */

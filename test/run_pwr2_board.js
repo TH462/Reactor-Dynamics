@@ -1408,6 +1408,15 @@ function runSuite(quietRec) {
       CS0(sH).steam_dump_mode === 'tavg' && D.numberDisabled(DSP, sH) === true &&
       noteT === 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)',
       'mode ' + CS0(sH).steam_dump_mode + ', disabled ' + D.numberDisabled(DSP, sH) + ', note "' + noteT + '"');
+    /* #881: the word says ARMED, and AUTO -- already lit -- is the reset. The flag is set by hand:
+     * run_pwr2_dumpreset rides the load cut that sets it. */
+    var w1 = word(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
+    var w2 = word(wH.snap()), lit = D.buttonActive(DAUTO, wH.snap());
+    D.onButton(DAUTO, {}); wH.tick(2);
+    q('the steam dump word reads TAVG ARM while the loss-of-load arm stands, and pressing the lit AUTO ' +
+      'resets it to TAVG (#881)',
+      w1 === 'TAVG' && w2 === 'TAVG ARM' && !!lit && word(wH.snap()) === 'TAVG',
+      '"' + w1 + '" -> "' + w2 + '" -> "' + word(wH.snap()) + '"');
     /* MAN: bumpless (the present 0 %), then a typed 20 % opens the dumps 20 % */
     D.onButton(DMAN, {}); wH.tick(2);
     var sM = wH.snap();
@@ -2615,6 +2624,12 @@ var MUTS = [
   ['the dump status word stops saying P-12 holds it shut (#893)', WIRING_PATH, WSRC,
    "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
   ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
+  ['the dump status word never says the loss-of-load arm stands (#881)', WIRING_PATH, WSRC,
+   "CS(s).steam_dump_c7 === true ? 'TAVG ARM' : 'TAVG';", "'TAVG';"],
+  ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
+   "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
+  ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,
+   "      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');", "        "],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,

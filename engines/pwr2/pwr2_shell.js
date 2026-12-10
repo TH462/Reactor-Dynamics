@@ -996,6 +996,7 @@
       if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
         EN.command(e, 'dump_manual_frac', 0);
       }
+      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');   /* #881: the press is also the loss-of-load reset */
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
@@ -2390,6 +2391,7 @@
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
+      steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */
