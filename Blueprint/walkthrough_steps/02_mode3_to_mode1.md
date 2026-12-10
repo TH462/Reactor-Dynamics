@@ -115,7 +115,7 @@ Background
 
 ()5a. Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more, then watch it 5 seconds: it jumps about 15 % either way.
 
-Note: Expect it near CONTROL ROD POSITION 380 to 385, about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.
+Note: Expect it near CONTROL ROD POSITION 380 to 400, about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.
 
 ()5b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
@@ -139,7 +139,7 @@ Only SOURCE RANGE counts show how close a shut-down core is to critical; rod pos
 
 ()6a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 433 to 437. If the average stays short, tap WITHDRAW once, wait half a plant-minute, and repeat.
+Note: Expect it near CONTROL ROD POSITION 433 to 455. If the average stays short, tap WITHDRAW once, wait half a plant-minute, and repeat.
 
 ()6b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.
 
@@ -161,7 +161,7 @@ Closer to critical each rod step is worth more, so the line steepens and the pre
 
 *Near critical each rod step is worth more, so the pulls get smaller.*
 
-()7a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
+()7a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
 
 Note: Expect it near CONTROL ROD POSITION 463 to 470.
 
@@ -257,7 +257,7 @@ Critical means the chain reaction sustains itself; a steady positive STARTUP RAT
 
 ()11a. Wait for INTER RANGE to read 1.0e-8 A.
 
-Note: About 2 plant-minutes after the rods stopped in step 10.
+Note: About 2 plant-minutes after step 10. If it settles lower, tap WITHDRAW until it climbs through.
 
 ()11b. Insert the CONTROL RODS until STARTUP RATE holds between −0.02 and +0.02; this will be near the critical point indicated on the 1/M Startup Plot. Press MED, hold INSERT to step {pred}. Then above +0.02 tap INSERT; below −0.02, WITHDRAW.
 
@@ -311,7 +311,7 @@ Warmer water slows this reactor, so once power warms the water the climb slows i
 
 *Auxiliary feed carries the steam generator only to about 1 % power.*
 
-()13a. Type 50 in the gpm box beside RESTORE on the SG FEED card, or 100 if REACTOR POWER reads 1.5 % or more. Wait for STEAM GENERATOR LEVEL to reach 60 %.
+()13a. Type 50 in the gpm box beside RESTORE on the SG FEED card, or 100 if REACTOR POWER already reads 1.5 % or more. Wait for STEAM GENERATOR LEVEL to reach 60 %.
 
 Note: Typing starts the main feed pumps in MAN at that flow; MAN alone starts them at full speed. At 50 gpm level reaches 60 % in about 10 plant-minutes while REACTOR POWER drifts up to about 2½ % by itself. If it stops rising for 3 plant-minutes, type 100.
 
@@ -365,6 +365,8 @@ Suggested time warp: 1×.
 
 ()15b. Set LOAD to 10 MW and wait for OUTPUT to read 8 MW or more.
 
+Note: AVG COOLANT TEMPERATURE sags to about 540 °F: expected. The next walkthrough warms it.
+
 Suggested time warp: 10×.
 
 ()15c. Press AUTO on the STEAM DUMP card again and check its status reads TAVG.
@@ -395,7 +397,7 @@ Note: Below 8 % the BLOCK button refuses the press (P-10 PERMISSIVE); 8.5 % leav
 
 ()16b. Press TRIP BLOCKS on the ROD CONTROL card and BLOCK on the IR HIGH FLUX row (IR is INTER RANGE). Check the row reads BLOCKED.
 
-Note: If the block drops out, let power rise and press it again. The SR HIGH FLUX row warns that releasing it would trip the reactor: leave it blocked.
+Note: If BLOCK is dark or the block drops out, let power rise and press it again. The SR HIGH FLUX row warns that releasing it would trip the reactor: leave it blocked.
 
 Background
 

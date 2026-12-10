@@ -86,7 +86,7 @@ Every percent of power costs reactivity as the fuel and water heat up. Rods alon
 
 *The turbine asks for power first; rods then restore the temperature for that load.*
 
-()4a. If AVG COOLANT TEMPERATURE reads below 550 °F, withdraw 5 steps at MED, a plant-minute apart, until it reads 550 °F.
+()4a. If AVG COOLANT TEMPERATURE reads below 545 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 545 °F.
 
 Suggested time warp: 5×.
 
@@ -100,13 +100,13 @@ Suggested time warp: 10×.
 
 ()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F: LOAD raised the program, and the water lags it.
 
-Note: If you pulled rods early, this takes 2 to 4 plant-minutes longer.
+Note: If you pulled rods early, this takes 2 to 5 plant-minutes longer.
 
 Suggested time warp: 5×.
 
-()4e. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.
+()4e. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw at MED in 10-step pulls a plant-minute apart until it reads 553 °F.
 
-Note: Wait for 553 °F before the next move: colder water shrinks, and PZR LEVEL under 17 % shuts off letdown.
+Note: Wait for 553 °F before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown.
 
 Suggested time warp: 5×.
 
@@ -116,11 +116,11 @@ Suggested time warp: 1×.
 
 ()4g. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
 
-Note: One plant-minute is 6 seconds at 10×.
+Note: Pressurizer Pressure Low can light here: expected. One plant-minute is 6 seconds at 10×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()4h. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.
+()4h. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw at MED in 10-step pulls a plant-minute apart until it reads 557 °F. Above 576 °F, insert the same way.
 
 Suggested time warp: 5×.
 
@@ -150,11 +150,11 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()5c. If AVG COOLANT TEMPERATURE reads below 563 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 563 °F, the middle of its green band. Otherwise leave the rods.
+()5c. If AVG COOLANT TEMPERATURE reads below 563 °F, keep withdrawing in 10-step pulls a plant-minute apart until it reads 563 °F. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
-Note: About 20 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.
+Note: About 10 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.
 
 
 
@@ -174,19 +174,19 @@ Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls wa
 
 Suggested time warp: 10×, while the dilution catches up.
 
-Note: About 12 to 16 plant-minutes, and 7 to 11 sets of taps a plant-minute apart.
+Note: About 12 to 16 plant-minutes, and 4 to 11 sets of taps a plant-minute apart.
 
 ()6b. Set LOAD to 75 MW.
 
 Suggested time warp: 1×.
 
-()6c. Wait for OUTPUT to reach 75 MW.
+()6c. Wait for OUTPUT to reach 75 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 571 °F.
 
 Note: Pressurizer Pressure Low and Heatup Rate High can light here too: expected. They clear by themselves.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.
+()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, 20 to 30 steps in all. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -208,11 +208,11 @@ The rods are near the top of their travel with half the climb still to go. Falli
 
 Suggested time warp: 1×.
 
-()7b. Wait for OUTPUT to reach 90 MW. AVG COOLANT TEMPERATURE sags meanwhile; the next line answers it.
+()7b. Wait for OUTPUT to reach 90 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 576 °F.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.
+()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, 20 to 30 steps in all. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -236,7 +236,7 @@ Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 M
 
 Suggested time warp: 1×.
 
-()8b. Wait for OUTPUT to reach 100 MW. AVG COOLANT TEMPERATURE sags meanwhile; the next line answers it.
+()8b. Wait for OUTPUT to reach 100 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 573 °F.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
@@ -244,9 +244,9 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, wait for REACTOR POWER under 103 %, then pull again.
+Note: Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.
 
-()8d. Check CONTROL ROD POSITION reads 619 or below, under the bank D withdrawal stop.
+()8d. Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.
 
 
 
@@ -268,7 +268,7 @@ Note: It settles near 101 % about 8 plant-minutes after the last pull.
 
 ()9b. Wait for BORON CHEM to fall to 863 ppm or below.
 
-()9c. If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw 5 steps at MED a plant-minute apart until it reads 577 °F.
+()9c. If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 577 °F.
 
 ()9d. Hold INSERT 3 steps at a time whenever AVG COOLANT TEMPERATURE rises above its band, until it holds between 563 and 592 °F.
 

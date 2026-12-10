@@ -569,7 +569,7 @@ var BUB = '#instrCallout';
    * Again 2026-12-09: #870 re-bounded it to −2 °F and gave it its own letter, so the drawn text opens "4d↳". 2026-12-10: "has fallen 2 °F". */
   var orow = ot.rows.filter(function (t) { return /ΔREF on ROD CONTROL has fallen 2 °F/.test(t); })[0] || '';
   ck('raise power 4: a row stood down by its own overtaken draws ↳ and names the condition ("Overtaken: the rods led the load..."), never a plain ✓',
-     ot.idx === 3 && ot.ot && /^(4[a-z])?↳ /.test(orow) && /Overtaken: the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it/.test(orow) &&
+     ot.idx === 3 && ot.ot && /^(4[a-z])?↳ /.test(orow) && /Overtaken: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(orow) &&
      !ot.rows.some(function (t) { return /^(4[a-z])?✓ .*ΔREF on ROD CONTROL has fallen 2 °F/.test(t); }), JSON.stringify({ idx: ot.idx, ot: ot.ot, row: orow }));
   await O.ctx.close();
 
