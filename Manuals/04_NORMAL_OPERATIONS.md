@@ -519,10 +519,13 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then withdraw to bring Tavg back to program (**01** §6.0).
 - Avoid SUR alarms; let Tavg and xenon follow.
-- **Coming from a startup, boron leads the climb.** Start the dilution **920 → 860 ppm** before the
+- **Coming from a startup, boron leads the climb.** Start the dilution **920 → 855 ppm** before the
   first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
-  reaches full power at **602 of 627**. Coming straight from a startup, climbing without that hold runs
+  reaches full power at **597 to 607 of 627**. Coming straight from a startup, climbing without that hold runs
   the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+- **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
+  jump touches the **103 %** rod stop, which cuts it to a step or two. Warm Tavg to **586 °F (307.8 °C)** at
+  95 MWe; the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
 - **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289.4 °C) between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial

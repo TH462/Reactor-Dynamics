@@ -48,7 +48,7 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 ()   OUTPUT settled near 75 MW.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.
 
 ()2b. After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.
 

@@ -37,6 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
+
+- **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 584 °F (304 to 307 °C), and stays in the green band about 35 plant-minutes (was about 20).
+- **Its dilution target is 855 ppm**, was 860.
+
 ### Fixed — a large break with a blackout no longer freezes the plant (owner, 2026-12-10, #928)
 
 - **The plant no longer freezes about 6 minutes into a large break with station blackout.** Before, 4 rides of 24 froze; now 0 of 115. Below half inventory, internal loop flow is capped at what the pressure could drive. The cause, the pressure solve losing its root, is #929.

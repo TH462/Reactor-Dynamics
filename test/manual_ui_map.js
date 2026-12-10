@@ -200,7 +200,7 @@ var STEP_UI = {
     { i: 5, view: 'board', control: 'Control Bank' },
     { i: 6, view: 'board', control: 'Control Bank' },
     { i: 7, view: 'board', control: 'Control Bank' },
-    { i: 8, view: 'board', control: 'Boron control' },    // the verify step, now boron-bounded (#683)
+    { i: 8, view: 'board', control: 'Control Bank' },    // the verify step: the settled temperature (#931; was boron-bounded, #683)
     /* i:9 (the rod give-back) and i:10 (the first boron dose) LEFT 2026-09-26 with raise-power
      * steps 10-12 (owner directive: xenon is a different walkthrough). Nothing above them shifts. */
   ],
