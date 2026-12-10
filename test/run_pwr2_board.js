@@ -1413,9 +1413,9 @@ function runSuite(quietRec) {
     var w1 = word(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
     var w2 = word(wH.snap()), lit = D.buttonActive(DAUTO, wH.snap());
     D.onButton(DAUTO, {}); wH.tick(2);
-    q('the steam dump word reads TAVG ARM while the loss-of-load arm stands, and pressing the lit AUTO ' +
+    q('the steam dump word reads ARMED while the loss-of-load arm stands, and pressing the lit AUTO ' +
       'resets it to TAVG (#881)',
-      w1 === 'TAVG' && w2 === 'TAVG ARM' && !!lit && word(wH.snap()) === 'TAVG',
+      w1 === 'TAVG' && w2 === 'ARMED' && !!lit && word(wH.snap()) === 'TAVG',
       '"' + w1 + '" -> "' + w2 + '" -> "' + word(wH.snap()) + '"');
     /* MAN: bumpless (the present 0 %), then a typed 20 % opens the dumps 20 % */
     D.onButton(DMAN, {}); wH.tick(2);
@@ -2625,7 +2625,7 @@ var MUTS = [
    "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
   ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the dump status word never says the loss-of-load arm stands (#881)', WIRING_PATH, WSRC,
-   "CS(s).steam_dump_c7 === true ? 'TAVG ARM' : 'TAVG';", "'TAVG';"],
+   "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,

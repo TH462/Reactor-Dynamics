@@ -1016,11 +1016,12 @@
       'through the steam generator on a controlled cooldown.', CI, '12.3'),
     imrppqg6mcc: e('AUTO (steam dump)',
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
-      'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; TAVG opens the dump only if the ' +
-      'coolant runs hot. The status line shows which. Press it again once the turbine is on line to switch. ' +
-      'It is also the reset: a load cut of more than 10 % arms the dump, the status reads TAVG ARM, and it ' +
-      'stays armed until you press AUTO. Insert rods first: reset with the coolant still hot and the dump ' +
-      'shuts, so steam pressure climbs to the safeties. ' +
+      'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
+      'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. Press it again once the turbine is on line to switch. ' +
+      'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
+      'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
+      'Insert rods first: reset with the coolant still hot and the dump ' +
+      'shuts, so steam pressure climbs to the safeties. MAN reopens it. ' +
       'At power the generator sits about 825 psi (5.69 MPa) against a setpoint near 1020 psi (7.03 MPa), which is why the ' +
       'dump is shut: there is nothing to relieve. Drop the setpoint below actual pressure and it ' +
       'opens. A lowered setpoint is a target: the dump walks the pressure it holds down to it at ' +
@@ -1047,12 +1048,13 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG (or TAVG ARM), MAN n%, NO VACUUM, LO TAVG or CLOSED.',
+      'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
-      'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
-      'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. TAVG ARM means ' +
-      'a load cut has armed the dump to open if coolant runs hot; AUTO resets it. MAN n% is ' +
+      'of cooling, and reads STM PRESS once it arrives. TAVG means the ' +
+      'turbine is on line and the dump stays shut unless a load cut of more than 10 % arms it, or the turbine ' +
+      'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
+      'coolant runs hot, until AUTO resets it. MAN n% is ' +
       'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
       'condenser has no vacuum (C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
       'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
