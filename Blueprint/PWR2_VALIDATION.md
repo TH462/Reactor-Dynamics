@@ -11255,5 +11255,5 @@ before the end of bypass *"is lost out the cold leg break"*.
 - **The cooldown's step 11 now flashes the vessel head** (the head, not this fix: the same with fix/head alone,
   absent on `816a5acc`). With spray on 50 %, the 342 °F (172 °C) head boils near 120 psi (0.83 MPa), pushing pressurizer level
   25 → 54 %. Shutting the spray at 30 °F (16.7 °C) of margin re-collapses it: level 18 %, 89 psi (0.61 MPa), and
-  SUBCOOLING LOW. Shut at 40 °F (22.2 °C), it never flashes, so the card now says 40. A player who still shuts it at 30 gets the
+  SUBCOOLING LOW. Shut at 45 °F (25 °C), it never flashes, so the card now says 45 (40 sat on the boiling point). A player who still shuts it at 30 gets the
   alarm, finishes the cooldown at about 86 psia (0.59 MPa), and on the chain the next heatup completes.

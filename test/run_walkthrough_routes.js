@@ -475,7 +475,7 @@ var ROUTES = {
       { id: 'hpi_before_blocks', kind: 'wrong order', at: 'cmd:set_trip_block', set: { policy: 'seq', order: [2, 0, 1] } },
       { id: 'double_rhr', kind: 'double press', at: 'cmd:set_rhr', set: { repeat: 2 } },
       { id: 'rewind_mid_dump_sp', kind: 'rewind mid-step', at: 'cmd:set_steam_dump_setpoint', set: { rewind_after: 1800 } },
-      /* 2026-12-10: the player who presses OFF at 30 °F, not the card's 40. The vessel head has boiled by then: level jumps, then
+      /* 2026-12-10: the player who presses OFF at 30 °F, not the card's 45. The vessel head has boiled by then: level jumps, then
        * drops, and SUBCOOLING LOW may come in (`no_forbid`). It must still finish, under the RHR limit. */
       { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
         policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
@@ -861,8 +861,8 @@ var MUTATIONS = [
   { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
     why: 'cooldown 11 at 30 and 32 degF (the card before 2026-12-10): the vessel head boils, then re-collapses when the spray stops',
     mutate: function (P) { var a = P.steps[10].accs, n = JSON.stringify(a);
-      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('42', '32'); a[2].ask = a[2].ask.replace('40', '30'); a[1].note = a[1].note.replace('40', '30');
-      if (JSON.stringify(a).split('40 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 40 degF text moved'); } },
+      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('47', '32'); a[2].ask = a[2].ask.replace('45', '30'); a[1].note = a[1].note.replace('45', '30');
+      if (JSON.stringify(a).split('45 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 45 degF text moved'); } },
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
   /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
@@ -902,9 +902,10 @@ var MUTATIONS = [
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
-    /* 2026-12-10: dropping the wait alone no longer pins. The swept vessel head (#858) stops the 75 MWe sag at 540 °F, not 530, so the
-     * player pulls less: bank 617-624 over seeds 42/7/123/1 (587-600 with the wait). PROVED: HEAD_BYPASS_FRAC 0 brings back 530, 627 and
-     * the hi_pzr_level trip, seeds 42 and 123. So the target is also set 20 ppm high: pinned on 627, seeds 42 and 7. */
+    /* 2026-12-10: dropping the wait alone no longer pins. The 75 MWe sag now stops at 540 °F, not 530, so the player pulls
+     * less: bank 617-624 over seeds 42/7/123/1 (587-600 with the wait). The cause is the swept head (#858), and the pulls that
+     * follow: HEAD_BYPASS_FRAC 0 brings back 530, 627 and the hi_pzr_level trip, seeds 42 and 123. Not proof of which part: that
+     * comparison plant carries the old 123 °F (51 °C) slug of head water the whole way. So the target is also set 20 ppm high: pinned on 627, seeds 42 and 7. */
     why: 'raise-power without step 6\'s boron wait, and diluting to 880 ppm, not 860 (the bank reaches its 627 top stop)',
     mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; });
       var s3 = P.steps[2], hit = 0; s3.cmd = Object.assign({}, s3.cmd, { value: 880 });
