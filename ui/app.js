@@ -1051,15 +1051,15 @@
             detail: 'Limited by the Reactor Pressure Vessel (RPV) itself: the thick steel wall heats and cools from the inside first, so a fast change puts the inner surface in tension against the outer. Technical Specifications cap it at 100 °F/hr (55.6 °C/hr) in each direction, and a controlled cooldown is spent holding that number, not chasing it.', v: function (t) { return sgnFix(conv(t.tavg_rate_c_per_hr, 'tempdiff'), 0) + ' ' + unit('tempdiff') + '/hr'; } },
           { k: 'RCS inventory', ser: 'inventory',
             hint: 'how much water is in the Reactor Coolant System (RCS), as a percentage of what it holds at full power.',
-            detail: 'The mass balance behind everything else. Cold water is denser, so a cold plant holds about 125 % with nothing over-filled; heating it up lets that water down through letdown. So this is only graded at Hot Standby temperature and above, except for the low alarm. At power a fall is a loss: the pressurizer level and then the subcooling margin follow it down. It is TRUE mass, not a gauge — there is no plant instrument that reads it, which is exactly why pressurizer level has to be inferred from and cross-checked against everything else.',          v: function (t) { return t.core_inventory_pct.toFixed(1) + ' %'; },
+            detail: 'The mass balance behind everything else. Cold water is denser, so a cold plant holds about 125 % with nothing over-filled; heating it up lets that water down through letdown. So it is called full only at Hot Standby temperature and above; below 97 % it cautions at any temperature. At power a fall is a loss: the pressurizer level and then the subcooling margin follow it down. It is TRUE mass, not a gauge — there is no plant instrument that reads it, which is exactly why pressurizer level has to be inferred from and cross-checked against everything else.',          v: function (t) { return t.core_inventory_pct.toFixed(1) + ' %'; },
             /* The scale is the FULL-POWER mass on every start (#862), so a correct cold plant reads
              * 122-127 % and "97 %" there would mean a fifth of the water gone. Below 518 °F (270 °C)
-             * the row claims nothing: no colour, except the low alarm, which a break cooling the
-             * plant must still reach. 97 is FITTED, not sourced: a healthy Hot Standby reads 98.4. */
+             * the row never claims full: the green is dropped and the caution and alarm stay, since
+             * no healthy cold plant is anywhere near them. 97 is FITTED, not sourced: a healthy Hot Standby reads 98.4. */
             cls: function (t) {
               if (t.core_inventory_pct < 90) return 'q-alarm';
-              if (t.tavg_c < 270) return '';
-              return t.core_inventory_pct < 97 ? 'q-caution' : 'q-ok';
+              if (t.core_inventory_pct < 97) return 'q-caution';
+              return t.tavg_c < 270 ? '' : 'q-ok';
             } },
           { k: 'Loop void (inventory)', ser: 'loop_void',
             hint: 'the steam fraction in the loop as a whole, outside the core channel.',
