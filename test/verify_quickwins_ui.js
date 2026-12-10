@@ -472,6 +472,16 @@ function ck(name, ok, detail) {
   var lpCut = await lpState();
   ck('QW9 Shutdown Part 1 step 2 opens at 1x and the walkthrough sets 10x once the first LOAD cut lands', lpIn.step === 1 && lpIn.speed === 1 && lpCut.step === 1 && lpCut.speed === 10, JSON.stringify([lpIn, lpCut]));
   ck('QW9 ...and #warpInfo says the walkthrough set it, never "nothing to do" while the card still asks for cuts', /^The walkthrough set the speed to 10/.test(lpCut.info) && !/nothing to do/.test(lpCut.info), JSON.stringify(lpCut));
+  /* #928: WARP on PLAY's step says so in words. The pacing block is dressed, because the real case is six minutes into a large break. */
+  async function lpWarp(dt) {
+    await lp2.page.evaluate(function (d) { var v = RD.__dev.service(), P = Object.getPrototypeOf(v);
+      if (d == null) { delete v._pacingBlock; return; }
+      v._pacingBlock = function () { var b = P._pacingBlock.call(this); b.tier = 'warp'; b.physics_dt = d; return b; }; }, dt);
+    await lp2.page.waitForTimeout(1500);
+    return (await lpState()).info;
+  }
+  var lpW = [await lpWarp(0.02), await lpWarp(0.5), await lpWarp(null)];
+  ck('QW9 #warpInfo says why WARP is slow when it is on a 0.02 s step, and only then (#928)', /WARP is slow here: the plant needs small steps\./.test(lpW[0]) && !/slow here/.test(lpW[1] + lpW[2]), JSON.stringify(lpW));
   /* critic L-1 (e4949322): the hand-back line, and the plain raise line on a step WITHOUT `pair` (the layman's S-2 form). The route
    * is the critic's probe: LOAD 75 in one command and 40 single INSERT taps finish step 2 in about 48 s of wall. */
   await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 75 }); });

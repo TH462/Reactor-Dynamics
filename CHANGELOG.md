@@ -43,10 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Its dilution target is 855 ppm**, was 860.
 - **A slow player no longer runs out of rods.** The card says to lower the boron target 20 ppm if CONTROL ROD POSITION reaches 619.
 
-### Fixed — a large break with a blackout no longer freezes the plant (owner, 2026-12-10, #928)
+### Fixed — the freeze in a large break with a blackout (owner, 2026-12-10, #928)
 
-- **The plant no longer freezes about 6 minutes into a large break with station blackout.** Before, 4 rides of 24 froze; now 0 of 115. Below half inventory, internal loop flow is capped at what the pressure could drive. The cause, the pressure solve losing its root, is #929.
-- **Fast-forward slows below half inventory.** WARP takes 0.02 s steps there.
+- **A large break with station blackout froze the plant about 6 minutes in; none of 207 test rides now does.** The same rides froze 32 times before. Below half inventory, internal loop flow is capped at what the pressure could drive, and cold water fills a steam space no faster than the pipes could bring it. The pressure solve that starts it (#929) is not fixed.
+- **Fast-forward slows below half inventory.** WARP takes 0.02 s steps there, about 89× on the test machine, and the line under the speed buttons says why.
 
 ### Fixed — boron worth on a cold plant, and the xenon transient (2026-12-10)
 

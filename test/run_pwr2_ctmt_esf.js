@@ -154,6 +154,29 @@ function probe(engDir) {
     return o;
   }
 
+  /* #928 — THE DELAYED BLACKOUT. Three rides at 1x that froze without Layer 2's fill rate (severity, break at,
+   * seconds to the blackout, seed). WHICH rides freeze is a branch (#543, #588); that NONE does is the claim. */
+  function delayed(sev, at, gap, seed) {
+    var svc = new RD.SimulationService({ seed: seed });
+    svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
+    svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
+    for (var k = 0; k < 20; k++) svc.tick();
+    var t0 = svc.simTime, broke = false, dark = false, inv = 1;
+    while (svc.simTime - t0 < 480 && !svc.engine.eng.sys.beyond_model) {
+      var t = svc.simTime - t0;
+      if (!broke && t >= at) { broke = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: sev }); }
+      if (!dark && t >= at + gap) { dark = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); }
+      svc.running = true; svc.tick();
+      inv = Math.min(inv, svc.engine.eng.sys.M_total / svc.engine.eng.sys.M_rated);
+    }
+    return { held: svc.engine.eng.sys.beyond_model ? svc.simTime - t0 : null, inv: inv };
+  }
+  if (process.env.CTMT_DELAYED) {
+    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: [delayed(0.75, 41.3, 45, 306), delayed(0.8, 30, 45, 124),
+      delayed(0.85, 30.5, 25, 313)] }) + '\n');
+    return;
+  }
+
   var out = {
     scale: P2.cvcs.volumeScale(),
     CS: P2.containment.CS,
@@ -437,6 +460,18 @@ var HELD = heldRides(LEGS || { plant: B });
 ck('no-ride-held', 'no ride in this file ends with the engine HELD (model_held)', HELD.length === 0,
    HELD.length ? HELD.join('; ') : Object.keys(LEGS || { plant: B }).length * 3 + ' rides, none held');
 
+function delayedRides(engDir) {
+  process.env.CTMT_DELAYED = '1';
+  var r = runProbe(engDir);
+  delete process.env.CTMT_DELAYED;
+  return r;
+}
+/* under 5 % of rated inventory: the ride really emptied, so "not held" is not a ride that never got there */
+function delayedOk(r) { return !!r.rides && r.rides.every(function (x) { return x.held === null && x.inv < 0.05; }); }
+var DEL = delayedRides(path.join(ROOT, 'engines', 'pwr2'));
+ck('delayed-blackout', 'a large break whose blackout comes 25-45 s later freezes on none of three rides (#928)', delayedOk(DEL),
+   DEL.rides ? DEL.rides.map(function (x) { return x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' % inventory' : 'HELD at ' + x.held.toFixed(0) + ' s'; }).join('; ') : DEL.error);
+
 function turn(pb) { return pb && pb.loca && pb.loca.late != null ? psig(pb.loca.late) - psig(pb.loca.early) : NaN; }
 function turnsOver(both, none, fans) { return both < -3 && none > 3 && none - fans > 3; }
 /* every ride of a set of probes that ended with the model HELD: a frozen plant has a flat, quiet trace that most
@@ -528,7 +563,9 @@ var MUTATIONS = [
    ['act-hihi-msiv', 'act-hihi-spray', 'eff-ordered']],
   ['the engine latches held mid-ride and every later frame repeats', 'pwr2_engine.js',
    'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
-   ['no-ride-held']]
+   ['no-ride-held']],
+  ['#928 re-armed: a node fills with no water to fill it', 'pwr2_loop.js', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?',
+   ['delayed-blackout']]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -550,6 +587,11 @@ var caught = 0, blind = 0;
 MUTATIONS.forEach(function (m) {
   var d = mutate([[m[2], m[3]]], m[1]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
+  if (m[4][0] === 'delayed-blackout') {
+    if (!delayedOk(delayedRides(d.dir))) { console.log('  caught ' + m[0] + '  -- red: delayed-blackout'); caught++; }
+    else { console.log('  BLIND  ' + m[0] + '  -- nothing went red'); blind++; }
+    return;
+  }
   if (m[4].indexOf('eff-turns-over') < 0) process.env.CTMT_SHORT = '1'; else delete process.env.CTMT_SHORT;
   var r = runProbe(d.dir);
   if (r.error) { console.log('  caught (THREW) ' + m[0]); caught++; return; }

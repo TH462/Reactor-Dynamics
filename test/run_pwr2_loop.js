@@ -269,17 +269,22 @@ function runSuite(L, rec, quiet) {
   function capRide(of) {
     var s = mk({ h: 620, P: 0.35, mdot: 10, dryWalls: true });
     if (of) s.M_rated = s.M_total / of;
-    var m0 = C.totalMass(s), r = L.stepLoop(s, 0.02, { heats: { core: 2e5, sg_primary: -2e5 } });
-    return { r: r, dM: C.totalMass(s) - m0,
+    var told, was = C.step;
+    C.step = function (y, d, g) { told = g.fill_kgs; return was(y, d, g); };
+    var r;
+    try { r = L.stepLoop(s, 0.02, { heats: { core: 2e5, sg_primary: -2e5 } }); } finally { C.step = was; }
+    return { r: r, fill: told,
              top: Math.max.apply(null, L.RING.map(function (id) { return Math.abs(r.junctionFlow[id]); })) };
   }
+  var capFill = 2 * capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.vtable.rho_from_h(RD.water.h_f(0.35), 0.35) * 0.35e6);
   var capLo = capRide(0.4), capHi = capRide(0.6), capNo = capRide();
   ckT('below half inventory no junction flow passes what the pressure could drive through this plant\'s pipe (#928)',
       capLo.top < capQ * 1.02 && capLo.top > capQ * 0.9, capLo.top.toFixed(0) + ' kg/s against ' + capQ.toFixed(0));
   ckT('...and the step says it bound and how much it refused',
       capLo.r.flowRatio > 2 && capLo.r.flowCutKg > 10, capLo.r.flowRatio.toFixed(1) + ' times the ceiling, ' + capLo.r.flowCutKg.toFixed(0) + ' kg refused');
-  ckT('...with no mass on it: the same step, ceiling on and off, weighs the same',
-      capLo.dM === capHi.dM, capLo.dM.toFixed(4) + ' and ' + capHi.dM.toFixed(4) + ' kg');
+  ckT('...and Layer 2 is told how fast a node can fill: two pipes of water at that pressure, and only below half',
+      Math.abs(capLo.fill / capFill - 1) < 1e-6 && capHi.fill === 0 && capNo.fill === 0,
+      capLo.fill.toFixed(0) + ' kg/s against ' + capFill.toFixed(0) + '; above half ' + capHi.fill);
   ckT('...and above half, or with no rated inventory to compare, it is not there at all',
       capHi.top > capQ * 2 && capNo.top === capHi.top && capHi.r.flowCutKg === 0 && capNo.r.flowCutKg === 0,
       capHi.top.toFixed(0) + ' and ' + capNo.top.toFixed(0) + ' kg/s');
@@ -743,6 +748,9 @@ var MUTATIONS = [
   ['the ceiling is ten times the pipe', 'return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 *', 'return Math.abs(sys.mdot_loop) + 10 * PIPE_AREA_M2 *'],
   ['the ceiling is on at every inventory', 'if (sys.flowCeiling) {', 'if (true) {'],
   ['the ceiling never comes on', 'if (inv < CEIL_ON) sys.flowCeiling = true; else', ''],
+  ['the fill rate never reaches Layer 2', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?'],
+  ['the fill rate is on at every inventory', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: true ?'],
+  ['the fill rate is ten times the pipe', '2 * PIPE_AREA_M2 * Math.sqrt(2 * RHO', '20 * PIPE_AREA_M2 * Math.sqrt(2 * RHO'],
   ['the ceiling chatters at one threshold', 'CEIL_OFF = 0.55', 'CEIL_OFF = 0.50'],
   ['the ceiling forgets the pressure is in MPa', 'sys.P * 1e6);', 'sys.P * 1e3);'],
   ['the ceiling does not say it bound', 'flowCutKg += (Math.abs(carry) - cap) * h;', ''],

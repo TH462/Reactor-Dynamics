@@ -11298,7 +11298,7 @@ It shows on a fast cooldown at power. From the `low_power` preset (9.6 %), steam
 
 The partial-load peak stays earlier than the handbook's; the equations, not this constant, set it.
 
-## 140. #928 — A LARGE BREAK WITH A BLACKOUT FROZE THE PLANT: A FLOW CEILING BELOW HALF INVENTORY — 2026-12-10
+## 140. #928 — A LARGE BREAK WITH A BLACKOUT FROZE THE PLANT: A FLOW CEILING AND A FILL RATE BELOW HALF INVENTORY — 2026-12-10
 
 ### 140.1 What happens
 
@@ -11317,7 +11317,10 @@ flows. The owner was told, and ruled: *(OWNER RULING, 2026-12-10: "Do 1. Leave a
 later.")* **The cap supersedes #518's choice below half inventory only.** 3, for later (#929), is the cause: the pressure
 solve losing its root when a node flips from steam to water.
 
-### 140.3 Measured
+### 140.3 Measured, the ceiling alone
+
+**Every ride in this table cut the power within seconds of the break, or never, so it overstated the cure.** With
+the blackout 25 to 90 s after the break, an independent review held 8 of 36 rides (§140.5).
 
 | | rides | held |
 |---|---|---|
@@ -11343,6 +11346,37 @@ A rate, not a proof: these rides are chaotic, and one ulp picks the branch (#588
 ### 140.4 What is still wrong
 
 - **The primary falls below containment** as the accumulators run down, by up to 68 psi (0.47 MPa) for about ten
-  seconds at 1x. Perfectly mixed nodes condense their steam at once. Not fixed.
-- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded below half inventory only.
+  seconds at 1x. Perfectly mixed nodes condense their steam at once. This was called separate and
+  harmless; it was the route to the remaining freezes. §140.5 takes 68 psi to 54 (0.37 MPa) and no ride freezes; the dip itself stays.
+- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded by the ceiling, not the fill rate, below half inventory only.
 - A tighter pressure solve alone does not fix it: 12 of 51 rides held.
+
+### 140.5 The delayed blackout, and a fill rate
+
+A node of a few kilograms of steam, swept by accumulator water, takes the water's enthalpy in one step. Liquid at
+that enthalpy weighs 1,884 kg in the same volume, so the node "fills" on 13 kg of inflow. Nothing else can supply
+the mass, and the one shared pressure runs to 0.3 psia (2 kPa). That is the freeze, and it starts as §140.4's dip.
+
+**Built** (`pwr2_core.js`, `fill_kgs` from `pwr2_loop.js`): below half inventory only, a node's density may not
+pass what it holds plus what two pipes of saturated water, 2 A √(2ρP), bring in one step. The cooling not yet
+taken is **owed** (`owed_kJ`) and paid later, so no energy is lost: 38 MJ owed at most on one traced ride, 0 at the end;
+an independent review saw 52 MJ on another.
+
+His ruling covers the cap. The fill rate was added afterwards, when a delayed blackout
+still froze the plant; reported to him 2026-12-10, not ruled.
+
+| rides, the same on each | parent | ceiling only | with the fill rate |
+|---|---|---|---|
+| blackout 25–90 s after the break, 1x and 600x | 5 of 48 | 5 of 48 | **0 of 48** |
+| the same, new seeds, with four rides the review found | 5 of 44 | | **0 of 44** |
+| §140.3's 115 | 22 of 115 | 0 of 115 | **0 of 115** |
+
+Worst solve miss, 48 rides: 1,986 kg with the ceiling only, 101 kg or less with both.
+
+- **Precedent, not a source for this:** a vendor code also slows condensation, for a different reason (gas in the pipe).
+  Neither the delay nor its rate here is sourced. WCAP-16009-NP-A (ML050910161 §9-2), the vendor's best-estimate loss-of-coolant
+  code, models *"the suppression of the condensation rates in the PIPE caused by nitrogen injection from the accumulator
+  or from ingestion of air from the containment"*. The rate here is continuity.
+- **Not the cause.** Accumulator flow, about 220 kg/s, matches Ginna UFSAR §15.6 (about 36 s for a full dump). Steam drawn back
+  through a 14–20 cm² break is at most 1.5 kg/s. Nitrogen arrives after the dip.
+- **A rate, not a proof** (#588): 0 of 207. The pressure solve itself (#929) is unchanged.

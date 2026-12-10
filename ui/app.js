@@ -3383,6 +3383,11 @@
         text = (text ? text.replace(/\.?$/, '. ') : '') + 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
       }
     }
+    /* WARP RIDING PLAY'S STEP (#928): below half the coolant inventory 600x and 3600x both run at about 89x, and an
+     * amber badge was the only sign. The engine's own step says so; nothing here reads the inventory. */
+    if (pcB && pcB.tier === 'warp' && pcB.physics_dt <= 0.02) {
+      text = (text ? text.replace(/\.?$/, '. ') : '') + 'WARP is slow here: the plant needs small steps.';
+    }
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text;
     var want = 'warp-info mono' + (cls ? ' ' + cls : '');
