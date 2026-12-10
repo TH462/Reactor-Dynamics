@@ -42,6 +42,10 @@ var H0 = { downcomer: 1240, lower_plenum: 1245, core: 1290, upper_plenum: 1300, 
            sg_primary: 1270, crossover: 1245, rcp: 1245, cold_leg: 1240,
            vessel_heads: 1280 };
 
+/* THE VESSEL HEAD'S LONG RIDES run in the clean pass and in the mutations marked 'head', which nothing else here
+ * catches. In every replay they took this runner from 84 to 342 s (#858, #859; cut 2026-12-10). */
+var RIDES = true;
+
 function runSuite(L, rec, quiet) {
   function ck(name, got, want, tol, unit) {
     var d = Math.abs(got - want), ok = d <= tol && isFinite(got);
@@ -101,24 +105,28 @@ function runSuite(L, rec, quiet) {
     return { s: s4, hd0: hd0, hd: node(s4, 'vessel_heads').h, dc: node(s4, 'downcomer').h,
              resid: (C.internalEnergy(s4) - U0) + duty * secs, dM: C.totalMass(s4) - M0 };
   }
+  if (RIDES) {                                       /* four rides of 400-500 s: most of this file's cost */
   var swept = headRide(1630, 1, 400, 0);
   ckT('a pump sweeps the head to the downcomer (at 400 s, over four turnovers)',
       Math.abs(swept.hd0 - swept.dc) > 10 && Math.abs(swept.hd - swept.dc) < 2,
       'head ' + swept.hd0.toFixed(0) + ' -> ' + swept.hd.toFixed(1) + ', downcomer ' + swept.dc.toFixed(1) + ' kJ/kg');
+  }
   /* 1 % of 1630 is 16.3 kg/s: exactly, at the two ends and in between */
   var b4 = mk(), bAt = function (f) { return L.headBypass(b4, f); };
   ckT('the bypass is HEAD_BYPASS_FRAC of the loop flow times the forced share, and nothing with no pump',
       Math.abs(bAt(1) - 16.3) < 0.01 && Math.abs(bAt(0.5) - 8.15) < 0.01 && bAt(0) === 0,
       [1, 0.5, 0].map(function (f) { return bAt(f).toFixed(2); }).join(' / ') + ' kg/s at 1, 0.5 and 0');
+  if (RIDES) {
   var still = headRide(100, 0, 400, 0);
   ckT('...so on natural circulation the head is NOT swept', Math.abs(still.hd - still.hd0) < 2 &&
       Math.abs(still.hd - still.dc) > 10, 'head ' + still.hd0.toFixed(0) + ' -> ' + still.hd.toFixed(1));
+  }
   var dcV = mk({ P: 5 }); node(dcV, 'downcomer').h = RD.water.h_g(5);
   ckT('...and a downcomer full of steam pushes nothing through the holes', L.headBypass(dcV, 1) < 0.01,
       L.headBypass(dcV, 1).toFixed(3) + ' kg/s at void 1');
   /* THE LEDGERS, over a ride that makes the head breathe: 15 MW removed, pressure falling, the
    * head flashing against a cold ring with no pump (the case #859 destroyed 2 % of the heat in). */
-  [[0, 'no pump'], [1, 'pump on']].forEach(function (c4) {
+  if (RIDES) [[0, 'no pump'], [1, 'pump on']].forEach(function (c4) {
     var rd = headRide(c4[0] ? 1630 : 100, c4[0], 500, 15000);
     ckT('MASS AND ENERGY CLOSE while the head breathes, ' + c4[1] + ' (#859)',
         Math.abs(rd.resid) < 15000 * 500 * 1e-3 && Math.abs(rd.dM) < 1 && rd.s.P < 10 && !rd.s.beyond_model,
@@ -719,16 +727,16 @@ var MUTATIONS = [
   ['junction flows no longer derived (revert to specified)',
    'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', 'carry = carry - 0;'],
   ['#859 re-armed: the head trades mass with the ring and no energy crosses',
-   "mdot: (sys.headFlow || 0) - by });", "mdot: -by });"],
+   "mdot: (sys.headFlow || 0) - by });", "mdot: -by });", 'head'],
   ['...or the ring is never told what the head took',
    "if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;", ''],
-  ['#858 re-armed: no bypass', 'var by = headBypass(sys, drivers.forced);', 'var by = 0;'],
+  ['#858 re-armed: no bypass', 'var by = headBypass(sys, drivers.forced);', 'var by = 0;', 'head'],
   ['the bypass runs on any flow, pump or not',
    'forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);', '1;'],
   ['the bypass blows steam through a voided downcomer',
    ' * (1 - RD.water.voidFraction(dc.h, sys.P))', ''],
   ['the bypass is not taken off the three vessel junctions (it is made of nothing)',
-   'for (i = 0; i < 3; i++) flows[i].mdot -= by;', ''],
+   'for (i = 0; i < 3; i++) flows[i].mdot -= by;', '', 'head'],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
   ['#928 re-armed: no ceiling on a derived flow', 'if (Math.abs(carry) > cap) {', 'if (false) {'],
@@ -843,6 +851,7 @@ var blind = 0;
 MUT.select(MUTATIONS).forEach(function (m) {
   if (NULLS.is(m[0])) {
     if (SRC.indexOf(m[1]) === -1) { NULLS.score(m[0], { anchorMiss: true }); return; }
+    RIDES = false;
     var mutatedN = SRC.split(m[1]).join(m[2]);
     var recN = [], crashedN = false;
     try { runSuite(loadFrom(mutatedN), recN, true); } catch (e) { crashedN = true; }
@@ -851,6 +860,7 @@ MUT.select(MUTATIONS).forEach(function (m) {
   }
   if (SRC.indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
   var r2 = [];
+  RIDES = m[3] === 'head';
   try { runSuite(loadFrom(SRC.split(m[1]).join(m[2])), r2, true); }
   catch (e) { r2.push({ name: 'threw', ok: false }); }
   var f2 = r2.filter(function (r) { return !r.ok; }).length;
