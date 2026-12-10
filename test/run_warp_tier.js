@@ -243,6 +243,46 @@ function runMechanics(RD, quiet) {
       pw.tier === 'play' && pw.speed === 60 && !!pw.snap && pw.snap.reason === 'transient' && /new alarm: Probe warning/.test(pw.snap.detail || ''),
       'tier ' + pw.tier + ', ' + pw.speed + 'x, snap ' + JSON.stringify(pw.snap));
 
+  /* THE POST-TRIP BOARD (#911). A trip's own two tiles stand until reset; they must not spend the
+   * alarm drop, and an alarm inside the first WARP step must not vanish into the watch's baseline.
+   * Before: the relief valve opened 300 s after a scram rode 3600x to 50 % inventory, no drop. */
+  var pt = mk(RD, 'hot_full_power');
+  settle(pt, 10);
+  pt.handleCommand({ action: 'scram' });
+  runTo(pt, 300);
+  var lit = pt.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && (x.priority === 'critical' || x.priority === 'warning'); })
+    .map(function (x) { return x.id; }).sort().join(',');
+  pt.handleCommand({ action: 'open_porv_manual' });
+  pt.handleCommand({ action: 'set_speed', value: 3600 });
+  var t911 = pt.simTime;
+  s = pt.advanceCycles(1);
+  ck2('WT-3j', 'post-trip board (only the trip\'s own tiles lit): the relief valve opening drops WARP inside 2 plant-s',
+      lit === 'reactor_trip,turbine_trip' && pt._tier === 'play' && pt.simTime - t911 <= 2 &&
+      !!s.metadata.speed_snap && /new alarm/.test(s.metadata.speed_snap.detail || ''),
+      'lit [' + lit + '], dropped at +' + (pt.simTime - t911).toFixed(2) + ' s, tier ' + pt._tier + ', snap ' + JSON.stringify(s.metadata.speed_snap || null));
+  /* ...and the quiet-board rule itself stands: any OTHER standing warning still rides */
+  function litProbe(standId) {
+    var q = mk(RD, 'hot_full_power');
+    settle(q, 120);
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    var realGet = q.layer.getAlarms.bind(q.layer), fired = false;
+    q.layer.getAlarms = function () {
+      var list = realGet().slice();
+      list.push({ id: standId, state: 'active_acknowledged', priority: 'warning', label: 'Standing' });
+      if (fired) list.push({ id: 'probe_new', state: 'active_unacknowledged', priority: 'warning', label: 'Probe new' });
+      return list;
+    };
+    q.advanceCycles(1);
+    q.handleCommand({ action: 'set_speed', value: 3600 });
+    q.advanceCycles(2);
+    var before = q._tier; fired = true;
+    q.advanceCycles(1);
+    return before + '>' + q._tier;
+  }
+  var lo = litProbe('some_other_warning'), lt = litProbe('reactor_trip'), lu = litProbe('turbine_trip');
+  ck2('WT-3k', 'a casualty\'s standing warning still keeps WARP through the next alarm; the trip\'s own tile does not, a turbine trip alone does',
+      lo === 'warp>warp' && lt === 'warp>play' && lu === 'warp>warp', 'other warning standing ' + lo + ', reactor_trip ' + lt + ', turbine_trip alone ' + lu);
+
   /* authored speed never warps */
   var a = mk(RD, 'hot_full_power');
   settle(a, 60);
@@ -404,6 +444,13 @@ var MUTATIONS = [
   ['the rate branch of the watch is gone',
    "if (Math.abs(power - prev.power) / spanS > RAPID_POWER_PCT_PER_S) return 'power moving '",
    "if (false) return 'power moving '"],
+  /* #911, the two halves: each alone lets the relief valve ride */
+  ['a trip\'s own tiles light the board again',
+   "if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;", ''],
+  ['the watch takes its baseline from its own first reading again',
+   "if (!this._prevAlarms) return null;", 'return null;'],
+  ['every standing alarm is ignored (the quiet-board rule is gone)',
+   "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],
   /* #631, the three ways the per-tier budget can be wrong: WARP capped at PLAY's figure (the
    * shipped defect the issue is about), PLAY handed WARP's (the same mistake mirrored — 70 ms
    * of a 100 ms broadcast leaves nothing for input on the tier where the player is clicking),

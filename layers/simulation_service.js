@@ -106,6 +106,15 @@
    * mode reclassification the kernel applies, so the same alarm can be a drop in Mode 1 and
    * a non-event in Mode 5 without a list here to maintain. */
   var ALARM_DROP_PRIORITIES = { critical: true, warning: true };
+  /* A REACTOR TRIP'S OWN TWO TILES DO NOT MAKE THE BOARD LIT (#911). The trip has a drop of its
+   * own, the scram edge; its tiles then stand until the breakers are reset, so counting them
+   * spent the alarm drop for the rest of the session: the #655 defect (status tiles standing all
+   * heatup) in its post-trip form. MEASURED, hot_full_power, scram at 10 s, relief valve opened
+   * at 300 s with ONLY these two warnings-or-above standing: safety injection at +42 s and core
+   * inventory below 50 % at +4029 s, all at 3600x, zero drops. Any other standing warning or
+   * critical still lights the board, so a casualty's cascade still rides; a turbine trip ALONE
+   * (below P-9, the reactor still up) is one of those. */
+  var TRIP_OWN_TILES = { reactor_trip: true, turbine_trip: true };
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
@@ -703,7 +712,16 @@
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this._dt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
-    if (!prev) return null;              // first evaluation on the tier: establish the baseline
+    /* FIRST EVALUATION ON THE TIER: the baseline is the last BROADCAST, not this reading (#911).
+     * Taking it here swallowed whatever the first half-second brought: a relief valve opened and
+     * then 3600x pressed put `porv_open` (0.1 s) into the baseline, the board then read lit, and
+     * the drop came from the broadcast-end stop, six plant-minutes late. No rate on this one:
+     * the two readings are not `spanS` apart. */
+    if (!prev) {
+      if (!this._prevAlarms) return null;          // nothing broadcast yet on this plant
+      prev = { scrammed: this._prevScrammed, fails: this._prevFailureIds, alarms: this._prevAlarms };
+      spanS = 0;
+    }
     if (scrammed && !prev.scrammed) return 'reactor trip';
     if (this._anyNewFailureIn(fails, prev.fails)) return 'equipment failure';
     // An alarm drops WARP on the same terms it drops fast-forward (`_attentionStop`): a NEW,
@@ -1109,7 +1127,9 @@
   // twelve plant-hours, and counting them meant no new alarm could ever drop the clock there.
   SimulationService.prototype._boardQuiet = function (alarms) {
     if (!alarms) return true;
+    var tripped = alarms.some(function (a) { return a.id === 'reactor_trip' && a.state !== 'clear'; });
     for (var i = 0; i < alarms.length; i++) {
+      if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;      // #911: the scram edge already dropped for these
       if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;
     }
     return true;
