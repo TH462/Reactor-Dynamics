@@ -4476,11 +4476,11 @@
            * plant-min and 660.5 at 25.2 after the press (MEASURED, seed 42, 10x).
            * ⚠ 2026-11-03 (#825): ON THE ROUTES HARNESS'S PLAYER, 663 ppm LANDS 44 TO 48 PLANT-MIN AFTER THE PRESS
            * (step 9's 9c row), not 24 -- the 24.1 above was the replay's pace and is not the player's. */
-          control: 'Boron control', target: 'BORON target reads 860 ppm, ON lit',
+          control: 'Boron control', target: 'BORON target reads 855 ppm, ON lit',
           /* `wait_hint` ("The dilution keeps working between stages. Start it now.") dropped
            * 2026-09-24: 3a's note already says it in his words, and a string hint would print a
            * second speed line under 3a's own "Suggested time warp: 1×". */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, hold: 30,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, hold: 30,
           /* THE STEP NOTHING CHECKED (#683). This carried `acc: ""` — no acceptance of any
            * kind — so a player who never touched the BORON card advanced straight past it, and
            * boron is the ONLY thing that decides where this leg ends up. Measured on the
@@ -4509,10 +4509,10 @@
                  /* cmd + `p` (the #697 shape): graded on the TARGET the press produces, 660 in the box
                   * (the box draws whole ppm, as pwr_startup 2b), so 3a's lamp sibling — met at boot —
                   * is not read as the press's own state by the #697 sweep. */
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5,
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, p: 'boron_target_ppm', op: '~', v: 855, tol: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target to 860 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
-                   label: 'BORON target reads 860 ppm' }],
+                   ask: 'Set the boron target to 855 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
+                   label: 'BORON target reads 855 ppm' }],
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* THE "DRAW A SAMPLE" STEP WAS DELETED HERE, 2026-09-11 *(OWNER RULING, 2026-09-10,
          * option B, #698)*. It read "Press SAMPLE on the BORON card…" and was graded
@@ -4735,7 +4735,7 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 300, tol: 7.5, label: 'AVG COOLANT TEMPERATURE still between 558 and 585 °F' }],
           hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Boron Concentration', 'Control Rod Position', 'Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power'] },
         { text: 'Take the fourth stage to 90 MWe with a smaller pull.',
-        why: 'Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so small pulls keep you clear.',
+        why: 'Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so the pulling is done below it.',
           aim: 'Near full power the 103 % rod stop is close, so pulls get smaller.',
           control: 'Control Bank', target: 'OUTPUT 90 MWe; AVG COOLANT TEMPERATURE in the middle of its band, 576 °F',
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 480, wait_hint: false,
@@ -4759,121 +4759,73 @@
            * the plant ran the turbine back because the coolant was too hot. Hold INSERT until AVG
            * COOLANT TEMPERATURE is back in its band" — and `hl` offered no INSERT target. */
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output'] },
-        { text: 'Take the last stage to full load and settle the temperature near 580 °F.',
-        why: 'REACTOR POWER runs up to 103 % while the water warms, then settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.',
-          aim: '580 °F is this plant\'s full-power program temperature.',
-          predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low'],   /* #870, MEASURED on the chain: 2149 psia as LOAD comes on */   /* critic M-1 (e4949322): tavg_full_c 304.5 = 580.1 degF, pwr2_dumpctl.js; no ruling on 578 */
+        /* #931 (OWNER RULING, 2026-12-10, "Yes" to "warm the plant before the last load increase and finish mid-band, leaving the 103% limit
+         * alone"). The old card pulled at 100 MWe, where fission reads about 101.5 % and a pull's prompt jump touches the 103 % stop: MEASURED,
+         * 3, 5 and 10 step pulls all moved 2-3 steps. At 95 MWe every 5-step pull completes (peak 100.2 %), and the last 5 MWe takes about
+         * 5 degF back: 586 in, 581 to 583 out ten plant-minutes later. Numbers and the 90 MWe alternative: TUNING_LOG, #931. */
+        { text: 'Warm the plant at 95 MWe, then take the last stage to full load.',
+        why: 'At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 MWe. The last 5 MWe cools the water about 5 °F, which brings it down near 580 °F, the full-power program temperature.',
+          aim: 'Going in warm means no pulls at full load.',
+          predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],   /* heatup_rate_high: MEASURED at 590 degF on the 95 MWe pulls */
           control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE near 580 °F',
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 900, wait_hint: false,
-          /* 10 -> 5 STEPS SINCE LAYMAN PASS 7 (2026-09-26): the old cmd-kind 8b was satisfied by a bare
-           * press the replay issued on its own, and without it the 10-step pull ended the hold at 583.4 degF,
-           * over the 573-583 degF band. MEASURED: no pull 578.1 degF here but 574.4 degF at 11-12 (their band
-           * floor is 574.5); 5 steps lands between. */
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' } },
+          replay_then: { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_load_target', mwe: 100 },
+          accs: [{ cmd: { action: 'set_load_target', mwe: 95 },
+                   hl: ['Load Setpoint'],
+                   ask: 'Set LOAD to 95 MW.',
+                   wait_speed: 1, label: 'LOAD set to 95 MW' },
+                 { p: 'mwe_output', op: '>=', v: 94.5,
+                   hl_watch: ['Generator Output', 'Tavg'],
+                   ask: 'Wait for OUTPUT to reach 95 MW.',
+                   wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 95 MW' },
+                 /* the dilution has to be in before the warm-up is judged: what is left of it lands on the plant afterwards */
+                 { p: 'boron_ppm', op: '<', v: 860.5,   /* "860" as BORON CHEM draws it */
+                   hl_watch: ['Boron Concentration'],
+                   ask: 'Wait for BORON CHEM to read 860 ppm or below.',
+                   wait_speed: 10, label: 'BORON CHEM 860 ppm or below' },
+                 { p: 'tavg_c', op: '>=', v: 307.5,   /* 585.5 degF, the render floor of 586 */
+                   /* the player who took LOAD straight to 100: pulls at full load are what this row exists to avoid, so step 9 recovers it */
+                   overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.',
+                   note: 'Heatup Rate High can light here: expected.',
+                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 586 °F or above' },
+                 { cmd: { action: 'set_load_target', mwe: 100 }, p: 'load_target_mwe', op: '>=', v: 97.5,
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 100 MW.',
                    wait_speed: 1, label: 'LOAD set to 100 MW' },
-                 /* LAYMAN PASS 6 (2026-09-26, AGENT-DRAFTED) S-7: 563-592 degF let a player who stops at
-                  * the first tick hand step 10 a plant at 567-570 degF, 11 degF under the 578 this step
-                  * asks for, and step 10 then graded 574.5-585.3. 573-583 degF (578 +/- 5, the tile's
-                  * own half-band at full load) makes "settle on 578" mean 578. */
-                 /* v 302.78 -> 303.33 (layman pass 7, 2026-09-26): 302.78 degC is 577.0 degF, so the band was
-                  * 572-582 degF, not the 573-583 its label and pass 6 named; a slow pull ticked at 572.4. */
                  { p: 'mwe_output', op: '>=', v: 99.5,
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 100 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 573 °F.',
+                   ask: 'Wait for OUTPUT to reach 100 MW.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, latch: true,   /* 572.5 degF, as the cont below */
-                   hl: ['Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
-                   note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',
-                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 302.361, tol: 3.75, label: 'AVG COOLANT TEMPERATURE still between 570 and 583 °F' },   /* #866 (2026-12-10): 569.5-583 degF, wider than 8c's tick as steps 4-7's hold rows are. The xenon transient's sag after the tick took `load_ahead_3` under 573 on seeds 42 and 123 and put Continue out (lit 3.0 s). WAS 573-583. The same row also let route `rods_before_load` tick 8c on a 573 and lose Continue on the next 572 (2026-12-10). */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
                    hl_watch: ['Control Rod Position'],
                    ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.',
                    label: 'CONTROL ROD POSITION 619 or below' }],
-          hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Control Rod Position'] },
-        /* THE VERIFY STEP NOW VERIFIES THE TWO THINGS THAT DECIDE THE NEXT SIXTEEN HOURS (#683).
-         * It graded on `power_pct > 96` ALONE — one bound, on the one quantity that is fine in
-         * the failure. Measured on the continuous Mode 5 -> Mode 1 chain: this step passed at
-         * 100.5 % power on a plant that then walked 105 degF (58 degC) down over sixteen hours
-         * and tripped, with pressurizer level pinned on its 25 % floor from hour six.
-         *
-         * THE TWO NEW ROWS ARE THE CAUSE AND THE EFFECT.
-         *
-         * BORON `< 680`, derived: the setpoint two steps up is 660 ppm, and the measured PIN
-         * POINT is 670 ppm — the concentration at which average coolant temperature settles on
-         * the 547.0 degF no-load knot and the pressurizer level program clamps at 25 %
-         * (measured at full power, boron pinned, 4 plant-hours to settle: 660 ppm -> 555.0 degF
-         * / 33.7 % level; 670 ppm -> 547.1 degF / 25.0 %; 700 ppm -> 518.5 degF / 25.1 %). 680
-         * is the setpoint plus 20 ppm of settling slack, and this leg reaches it with xenon
-         * still at 18.6 %, so the true margin here is far wider than the 10 ppm the equilibrium
-         * numbers suggest. It is deliberately NOT tighter: the dilution is still running under
-         * this step and a tight bound would grade chemistry rather than the operator.
-         *
-         * TAVG two-sided on the same band step 8 uses. Step 8's band can be satisfied on the way
-         * past; this one is the plant's settled state at the load it will hold. Both are `~`, so
-         * both re-grade rather than latch — see the note in instructor_layer's _gradeAccs. */
-        { text: 'Confirm full power, with the boron dilution done.',
-        why: 'Full power, with almost no xenon yet. The last of the dilution warms the plant and the rods finish the trim. As xenon builds over the next two days the plant needs less boron still, with the rods staying near the top.',
-          aim: 'The climb is not finished until the dilution has fully arrived.',
-          control: 'Boron control', target: 'BORON CHEM 863 ppm or below',
-          note: 'This walkthrough ends here. Xenon, which cools the plant over two plant-days, is the next one: Hold Full Power.',
-          /* 2026-12-10 (#866): 9c's own trim, pulled once 9b's BORON row is met, as steps 7 and 8 script theirs. With the sourced
-           * xenon build-up this step arrives colder: MEASURED, 573.2 degF at the end with no pull. SLOW, because the
-           * 103 % rod stop ends the pull: at MED it is cut after 2 steps (peak 575.9 degF), at SLOW after 4 (577.1). The player's
-           * taps a plant-minute apart (9c's note) do the same thing. */
-          replay_then: { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 12, speed: 'slow' } },
-          hold: 600,   /* rc8f pass 10: the replay graded 9b at 663.22 ppm when step 5's pull moved 15 -> 20 and stages 6-8 met sooner; the player waits 21-27 plant-min here (below), so the replay waits too */
-          wait_speed: 5, speed_text: true,   // 1 -> 5 (#807 item 2, 2026-09-26): 9b waits 21-27 plant-min for BORON on the holdup plant (route seeds 42/7/123)
+          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Boron Concentration', 'Control Rod Position'] },
+        /* #931: was 'Confirm full power, with the boron dilution done.', with a pull to 577 degF at 100 MWe that the 103 % rod stop cut
+         * (9c). The boron wait moved to step 8. The leg now ends on the settled temperature. */
+        { text: 'Confirm full power, with the temperature settled near 580 °F.',
+        why: 'REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.',
+          aim: 'The climb is finished when the temperature holds with the rods still.',
+          control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 585 °F',
+          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: that is the next one, Hold Full Power.',
+          hold: 600,
+          wait_speed: 5, speed_text: true,
           accs: [{ p: 'power_pct', op: '>', v: 96,
                    hl_watch: ['Reactor Power', 'Generator Output'],
                    ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
-                   note: 'It settles near 101 % about 8 plant-minutes after the last pull.',   /* #870 L-1, MEASURED: 102.7 at the end of the leg, 101.6 at +4, 101.2 at +8, 101.0 at +16 plant-min */
                    label: 'REACTOR POWER near 100 %' },
                  { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
-                 /* A WAIT, NOT A CHECK (OWNER, 2026-11-03, #825: "mode 3-1 step 9 it wasnt below 663 ppm from before").
-                  * The dilution set in step 3 (target 660) is still arriving when stage 8 ends: MEASURED, routes
-                  * harness, this row ticks 13.9 to 25.7 plant-min into step 9 over seven routes (typical 22.4, seed 7 23.8), 44 to 48 plant-min
-                  * after the step 3 press. "Check"
-                  * told the player the number should already be there; it never is on any measured route. */
-                 { p: 'boron_ppm', op: '<', v: 863.5,   /* critic L-9: BORON CHEM draws whole ppm (String(r0(v)), pwr_board_wiring ims2jva1ff5), so "663" is [662.5, 663.5); `< 663` refused half of it */
-                   hl_watch: ['Boron Concentration'],
-                   ask: 'Wait for BORON CHEM to fall to 863 ppm or below.', note: 'The dilution gets there about 40 to 45 plant-minutes after the target was set.',   /* the timing moved to a note: the ask is capped at 30 words (run_checklist_pwr2_b) */   /* #825 layman S-5, MEASURED 663 ppm at 44.2 / 45.1 / 45.0 plant-min after step 3 (typical / chain / slow chain): 22.4, 23.3, 0.1 min into this step; ends 580.1 / 580.7 / 573.4 degF; critic L-2, all raise mistake routes: 663 ppm 43.8-46.3 plant-min after step 3, 17.3-25.8 into this step (band_floor 21.9, hot_stage4 19.9), ends 579.8-580.5 degF */
-                   label: 'BORON CHEM 863 ppm or below' },
-                 /* THE TRIM FOR A SLOW CLIMB (critic M-2 on c39b21cc, 2026-11-04). A climb that took about 45 plant-min reaches step 9 with
-                  * the dilution already in and AVG COOLANT TEMPERATURE parked at step 8's 573 degF stop, 6.6 degF under the 580 program
-                  * (MEASURED, slow chain 573.4). A crew trims Tavg onto its program: this row. A brisk climb meets it without a press, as the
-                  * boron still arriving carries the plant past 577 (conditional by design, the way 8c is). Measured numbers: run_walkthrough_routes
-                  * route slow_climb (574.3 -> 577.9 degF in 10 steps, leg end 577.9; OTdT margin min 0.318 against 0.22-0.25 on the brisk
-                  * routes), and the step-9 policy, which reads its threshold, pull and target off this ask. Graded at 577, so the ask stops
-                  * at 577: an ask saying 580 over a row that lights Continue at 577 would be the #749 shape. */
-                 { p: 'tavg_c', op: '>=', v: 302.5,   /* 576.5 degF: the FLOOR of what the whole-degree tile draws as 577 (critic L-8, the #749 trap; 302.778 = 577.0 refused half of "577") */
-                   hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Boron Concentration'],
-                   ask: 'If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 577 °F.',
-                   note: 'If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',   /* critic L-7: slow_climb's pulls reach 103.5 %, the rod stop refuses a step (bank 9 of 10) */
-                   label: 'AVG COOLANT TEMPERATURE 577 °F or above' },
-                 { p: 'tavg_c', op: '~', v: 303.2, tol: 8,
-                   hl: ['Insert'], hl_watch: ['Tavg'],
-                   ask: 'Hold INSERT 3 steps at a time whenever AVG COOLANT TEMPERATURE rises above its band, until it holds between 563 and 592 °F.',
-                   label: 'AVG COOLANT TEMPERATURE between 563 and 592 °F' }],
-          /* ⚠ NOTHING CHANGED HERE AND THAT IS THE POINT — THE THIRD STEP OF THE 2026-09-15
-           * RING RULING IS FIXED IN `ui/app.js`, NOT IN THIS FILE *(OWNER RULING, 2026-09-15:
-           * "Move them to the watch ring")*. This step authors no `hl`, so `stepHlLabels` fell
-           * back to its `control` — 'Boron control', the BORON card — and pulsed the ACT-ON-THIS
-           * ring on a step that carries no `cmd` and whose whole instruction is "Verify". It is
-           * the ONE step in the shipped pwr2 pool that reached the fallback without asking for a
-           * press (measured 2026-09-20 over both pwr pools: 51 fallback steps, 11 of them
-           * press-free, 10 in the retired pool). The fallback now asks `stepAsksForPress` first,
-           * so the card is no longer ringed at all and the four readings below keep their steady
-           * rings. Do not "restore" a `hl` here to get the card back: `hl` IS the pulse. */
-          /* #807 item 2 (2026-09-26): 9c's conditional INSERT is a press the card asks for, so INSERT pulses (press_expected, the contingency-press case); the card itself stays unringed. */
-          hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'Boron Concentration'] },
+                 { p: 'tavg_c', op: '~', v: 305, tol: 2.5, still_s: 300,   /* 576.5-585.5 degF, the whole-degree tile's 577 to 585, with the rods still 5 plant-min: the band is TREF 580 +/- 5 and xenon only takes the plant down */
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg'],
+                   ask: 'Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 585 °F.',
+                   note: 'Above 585 °F, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short.',
+                   label: 'AVG COOLANT TEMPERATURE 577 to 585 °F, rods still 5 plant-minutes' }],
+          hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         /* STEPS 10-12 REMOVED 2026-09-26 (workbench-e) *(OWNER DIRECTIVE, 2026-09-26: "I don't think
          * dealing with xenon should be a part of these walkthroughs. That's for a different
          * walkthrough."; then OWNER RULING, same day, selected option "C" — option text, not verbatim:
@@ -4885,7 +4837,7 @@
          * in git history and in `Blueprint/walkthrough_steps/03_raise_power.md`'s records. */
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power with almost no xenon: BORON CHEM near 860 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; Hold Full Power, next, covers what an operator does about it. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; Hold Full Power, next, covers what an operator does about it. The round trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
@@ -4903,23 +4855,23 @@
         { text: 'Read the plant at full power, then start the first dilution.',
         why: 'REACTOR POWER counts fission only. Part of the core\'s heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.\n\nThe turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts.',
           aim: 'Xenon is about to cool the plant, and boron takes half a plant-hour to answer.',
-          control: 'Boron control', target: 'BORON target reads 850 ppm',
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, hold: 60, wait_hint: false,
+          control: 'Boron control', target: 'BORON target reads 845 ppm',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 }, hold: 60, wait_hint: false,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'power_pct', op: '>', v: 97,
                    hl_watch: ['Reactor Power', 'Generator Output'],
                    ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
                    label: 'REACTOR POWER near 100 %' },
                  { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '>=', v: 301.389,   /* 574.5 degF, the render floor of 575 */
+                 { p: 'tavg_c', op: '~', v: 303.611, tol: 2.222,   /* 574.5-582.5 degF: 575 to 582 as the tile draws them. Hotter, the first dose peaks past 589 */
                    overtaken: { p: 'control_bank_steps', op: '>=', v: 620, label: 'the rods are near the top of their travel, so boron has to do this' },
-                   hl: ['Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
-                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 °F or more. If it reads less, tap WITHDRAW 2 times each plant-minute until it does.',
-                   label: 'AVG COOLANT TEMPERATURE 575 °F or above' },
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, p: 'boron_target_ppm', op: '~', v: 850, tol: 0.5,
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
+                   label: 'AVG COOLANT TEMPERATURE 575 to 582 °F' },
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 }, p: 'boron_target_ppm', op: '~', v: 845, tol: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Lower the boron target by 10 ppm, to 850: type it in the BORON card\'s box and press Enter.',
-                   label: 'BORON target reads 850 ppm' }],
+                   ask: 'Lower the boron target by 10 ppm, to 845: type it in the BORON card\'s box and press Enter.',
+                   label: 'BORON target reads 845 ppm' }],
           hl: ['Boron Target'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         { text: 'Let the first dose arrive.',
         why: 'Xenon is a gas the fission makes, and it soaks up neutrons. The turbine still takes 100 MWe, so the water cools until colder water adds back what the xenon took. Taking out 10 ppm of boron does the same job and leaves the water warm.',
@@ -4927,14 +4879,14 @@
           control: 'Boron control', target: 'BORON STATUS reads HOLD',
           hold: 2400, wait_hint: false, wait_speed: 60, speed_text: true,
           accs_ordered: true,
-          accs: [{ p: 'boron_ppm', op: '<', v: 853.5,
+          accs: [{ p: 'boron_ppm', op: '<', v: 848.5,
                    hl_watch: ['Boron Concentration', 'Tavg'],
-                   ask: 'Wait for BORON CHEM to read 853 ppm or below.',
-                   label: 'BORON CHEM 853 ppm or below' },
+                   ask: 'Wait for BORON CHEM to read 848 ppm or below.',
+                   label: 'BORON CHEM 848 ppm or below' },
                  { p: 'boron_status_hold', op: '>', v: 0,
                    hl_watch: ['Boron Status', 'Tavg'],
                    ask: 'Wait for BORON STATUS to read HOLD: the whole dose has arrived.',
-                   note: 'About 30 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises about 7 °F, then the xenon pulls it down again.',
+                   note: 'About 30 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises 7 to 9 °F, then the xenon pulls it down again.',
                    label: 'BORON STATUS reads HOLD' }],
           hl_watch: ['Boron Status', 'Boron Concentration', 'Tavg'] },
         { text: 'Keep up with the xenon, down to 800 ppm.',
@@ -4942,7 +4894,7 @@
           aim: 'One small dose at a time keeps the temperature in its green band.',
           control: 'Boron control', target: 'BORON CHEM 800 ppm or below',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 800 }, hold: 15000, wait_hint: false,
-          ramp: [{ action: 'set_auto_setpoint', arg: 'value', with: { channel_id: 'boron_conc' }, points: [846, 830, 814, 802, 794] }],
+          ramp: [{ action: 'set_auto_setpoint', arg: 'value', with: { channel_id: 'boron_conc' }, points: [842, 829, 814, 802, 794] }],
           wait_speed: 60, speed_text: true,
           accs: [{ p: 'boron_ppm', op: '<', v: 800.5,
                    hl: ['Boron Target'], hl_watch: ['Tavg', 'Boron Status', 'Boron Concentration'],
@@ -4965,7 +4917,7 @@
           trend: ['tavg', 'tref', 'power'], window: 900,
           wait_speed: 10, speed_text: true,
           accs_ordered: true,
-          accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 0.39, window: 90, with: { p: 'control_bank_steps', dir: 'up', v: 3 },
+          accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 0.39, window: 90, with: { p: 'control_bank_steps', dir: 'up', v: 2 },
                    overtaken: { p: 'control_bank_steps', op: '>=', v: 625, label: 'the rods are already at the top of their travel' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
                    ask: 'Tap WITHDRAW 5 times at MED and watch AVG COOLANT TEMPERATURE rise 1 °F or more.',
@@ -5021,7 +4973,7 @@
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Tavg', 'Generator Output', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power, held for a plant-day: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 580 °F, the rods close to where they started, and BORON CHEM down from 860 ppm to about 640. Xenon is about nine tenths of the way to its final level, and the doses are hours apart. The trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power, held for a plant-day: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 580 °F, the rods close to where they started, and BORON CHEM down from 855 ppm to about 630. Xenon is about nine tenths of the way to its final level, and the doses are hours apart. The trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
@@ -5182,7 +5134,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.',
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.',
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,

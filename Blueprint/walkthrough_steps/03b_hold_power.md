@@ -12,9 +12,9 @@
 
 ()1a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
 
-()1b. Check AVG COOLANT TEMPERATURE reads 575 °F or more. If it reads less, tap WITHDRAW 2 times each plant-minute until it does.
+()1b. Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
-()1c. Lower the boron target by 10 ppm, to 850: type it in the BORON card's box and press Enter.
+()1c. Lower the boron target by 10 ppm, to 845: type it in the BORON card's box and press Enter.
 
 Suggested time warp: 1×.
 
@@ -30,13 +30,13 @@ The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change t
 
 *A dose travels through tanks and pipes first, so it keeps arriving after BORON STATUS stops counting.*
 
-()2a. Wait for BORON CHEM to read 853 ppm or below.
+()2a. Wait for BORON CHEM to read 848 ppm or below.
 
 ()2b. Wait for BORON STATUS to read HOLD: the whole dose has arrived.
 
 Suggested time warp: 60×.
 
-Note: About 30 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises about 7 °F, then the xenon pulls it down again.
+Note: About 30 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises 7 to 9 °F, then the xenon pulls it down again.
 
 Background
 
@@ -122,11 +122,11 @@ Xenon stops building when it is used up as fast as it is made. After a plant-day
 
 ## Agent notes
 
-- **Start.** Initial condition `full_power_fresh`: the climb's end (seed 42) warmed to 580 °F. The climb itself ends at 576.6–576.8 °F on seeds 42/7/123, so 1b grades at 575 and recovers with rods.
-- **Left alone** (climb's end): 577 → 563 °F at 1 h, 542 at 2 h, 516 at 3 h; safety injection trip at 4.2 h (486 °F).
-- **Xenon, % of final:** 11 at 2 h, 24 at 4, 47 at 8, 64 at 12, 81 at 18, 90 at 24, 98 at 40, 99 at 48. Critical boron 860 → 800 (4 h) → 745 (8) → 700 (12) → 640 (25) → 610 (48).
+- **Start.** Initial condition `full_power_fresh`: the plant the climb (#931) leaves, which ends at 580.7–582.3 °F, bank 598–601, boron target 855 ppm on seeds 42/7/123. Its card allows 577–585; 1b grades 575–582 because a first dose peaks 7–9 °F higher.
+- **Left alone** (from 577 °F, 860 ppm, the climb's end before #931): 577 → 563 °F at 1 h, 542 at 2 h, 516 at 3 h; safety injection trip at 4.2 h (486 °F).
+- **Xenon, % of final:** 11 at 2 h, 24 at 4, 47 at 8, 64 at 12, 81 at 18, 90 at 24, 98 at 40, 99 at 48. Critical boron 855 → 800 (4 h) → 745 (8) → 700 (12) → 640 (25) → 610 (48).
 - **Why one plant-day means stable:** at 24 h the plant goes 3 hours between doses, against 40 minutes at the start. The second day moves 30 ppm in two or three doses and teaches nothing new.
 - **Why 579 °F and 10 ppm:** a 10 ppm dose peaks 6–7 °F above where it starts, 25–30 plant-min later, so 579 lands under 588. 578 rides 574–584, 580 rides 576–587. 20 ppm hands off from 579 trips on overtemperature-delta-T 34 min after the dose.
 - **The rod rule is asymmetric** because the two sides are: INSERT 3 let a 30 ppm overdose trip; INSERT 5 holds it at 593. WITHDRAW is 2 because the rod stop is at 103 %.
-- **4a is graded on the temperature with the rods** (`moves`, 0.39 °C inside 90 plant-s with 3 steps of travel). 3 taps on a falling plant moved the tile 1 °F and no more, so the ask is 5.
+- **4a is graded on the temperature with the rods** (`moves`, 0.39 °C inside 90 plant-s with 2 steps of travel). 3 taps on a falling plant moved the tile 1 °F and no more, so the ask is 5.
 - **Xenon and iodine as taught:** DOE-HDBK-1019/2-93, Vol 2 ("5% of xenon comes directly from fission and 95% comes from the decay of iodine").

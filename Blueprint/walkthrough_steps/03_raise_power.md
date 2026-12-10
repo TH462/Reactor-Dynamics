@@ -66,7 +66,7 @@ A tripped turbine takes no steam, so the heat goes to the steam dumps. It also t
 
 ()3a. Check ON is lit on the BORON card. If ON is not lit, press ON.
 
-()3b. Set the boron target to 860 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
+()3b. Set the boron target to 855 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
 
 Suggested time warp: 1×.
 
@@ -222,71 +222,83 @@ Note: If LOAD changes by itself, the turbine ran back on high temperature: hold 
 
 Background
 
-Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so small pulls keep you clear.
+Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so the pulling is done below it.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw, Insert (pulsing); Turbine Load, Tavg, Generator Output (steady)]
 
 
 
-8. Take the last stage to full load and settle the temperature near 580 °F.
+8. Warm the plant at 95 MWe, then take the last stage to full load.
 
-*580 °F is this plant's full-power program temperature.*
+*Going in warm means no pulls at full load.*
 
-()8a. Set LOAD to 100 MW.
+()8a. Set LOAD to 95 MW.
 
 Suggested time warp: 1×.
 
-()8b. Wait for OUTPUT to reach 100 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 573 °F.
+()8b. Wait for OUTPUT to reach 95 MW.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()8c. If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.
+()8c. Wait for BORON CHEM to read 860 ppm or below.
+
+Suggested time warp: 10×.
+
+()8d. If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.
 
 Suggested time warp: 5×.
 
-Note: Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.
+Note: Heatup Rate High can light here: expected.
 
-()8d. Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.
+()8e. Set LOAD to 100 MW.
+
+Suggested time warp: 1×.
+
+()8f. Wait for OUTPUT to reach 100 MW.
+
+Suggested time warp: 10×, while OUTPUT climbs.
+
+()8g. Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.
 
 
 
 Background
 
-REACTOR POWER runs up to 103 % while the water warms, then settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.
+At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 MWe. The last 5 MWe cools the water about 5 °F, which brings it down near 580 °F, the full-power program temperature.
 
-[HIGHLIGHTED: Load Setpoint, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Control Rod Position (steady)]
+[HIGHLIGHTED: Load Setpoint, Rod Speed — Normal, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Boron Concentration, Control Rod Position (steady)]
 
 
 
-9. Confirm full power, with the boron dilution done.
+9. Confirm full power, with the temperature settled near 580 °F.
 
-*The climb is not finished until the dilution has fully arrived.*
+*The climb is finished when the temperature holds with the rods still.*
 
 ()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
 
-Note: It settles near 101 % about 8 plant-minutes after the last pull.
+()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 585 °F.
 
-()9b. Wait for BORON CHEM to fall to 863 ppm or below.
-
-()9c. If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 577 °F.
-
-()9d. Hold INSERT 3 steps at a time whenever AVG COOLANT TEMPERATURE rises above its band, until it holds between 563 and 592 °F.
+Note: Above 585 °F, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short.
 
 Suggested time warp: 5×.
 
-Note: This walkthrough ends here. Xenon, which cools the plant over two plant-days, is the next one: Hold Full Power.
+Note: This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: that is the next one, Hold Full Power.
 
 
 
 Background
 
-Full power, with almost no xenon yet. The last of the dilution warms the plant and the rods finish the trim. As xenon builds over the next two days the plant needs less boron still, with the rods staying near the top.
+REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.
 
-[HIGHLIGHTED: Insert (pulsing); Reactor Power, Generator Output, Tavg, Boron Concentration (steady)]
+[HIGHLIGHTED: Insert, Withdraw, Rod Speed — Normal (pulsing); Reactor Power, Generator Output, Tavg (steady)]
 
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-10 — warm before the last load increase (#931)
+
+*(OWNER RULING, 2026-12-10, #931, on "I'd have it warm the plant before the last load increase and finish mid-band, leaving the 103% limit alone": "Yes")* Step 8 stops at 95 MWe, warms to 586 °F (308 °C), then takes LOAD to 100; step 9 ends on the settled temperature. Boron target 855 (was 860). Numbers: Diagnostic/TUNING_LOG.md, 2026-12-10-develop-a.
 
 ### 2026-12-09 — the climb from 507 / 920 ppm (#870)
 
