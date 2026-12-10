@@ -4600,7 +4600,9 @@ if (!only && RUN_LIVE) {
    * of them is `dead`:
    *
    *   porv_indicator_stuck_closed  porv_indicator  stuck @ 'closed'   <- a WALKTHROUGH injects it
-   *   tavg_sensor_failure          tavg            drift  @ 0.5 degC/s (the layer default)
+   *   tavg_sensor_failure          tavg            drift  @ 1 % of span a minute (#901). 2ag.3, 2ag.6 and
+   *       2ah.4 re-inject at 0.5 degC/s, the default they were measured on: what they ask is what a
+   *       FAR-drifted gauge does, and at the new rate the sensor needs about 12 minutes to peg.
    *   pzr_level_sensor_stuck       pzr_level       stuck  @ the reading at injection
    *   pzr_level_sensor_low         pzr_level       stuck  @ 20.0 %
    *
@@ -4921,6 +4923,7 @@ if (!only && RUN_LIVE) {
       Object.keys(legs).forEach(function (from) {
         var mine = legs[from], w = boot(from), s = w.snap, i, n = 0;
         w.svc.handleCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });
+        w.svc.handleCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'drift', value: 0.5 });   /* #901, see header */
         var seen = {};
         mine.forEach(function (r) { seen[r.key] = { s: false, t: false }; });
         var MARKS = [30, 120, 300, 600];
@@ -5061,6 +5064,7 @@ if (!only && RUN_LIVE) {
       var sp = RD.PWR_CONFIG.instruments.tavg;
       var w = boot('hot_zero_power'), s = w.snap, i;
       w.svc.handleCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });
+      w.svc.handleCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'drift', value: 0.5 });   /* #901, see header */
       for (i = 0; i < 600; i++) s = w.svc.tick();
       var drifted = s.instruments.tavg;
       var w2 = boot('hot_zero_power'), s2 = w2.snap;
@@ -5529,6 +5533,8 @@ if (!only && RUN_LIVE) {
         svc.handleCommand({ action: 'start_checklist', procedure_id: proc.id });
         s = tkv(svc);
         svc.handleCommand({ action: 'inject_failure', failure_id: L[1] });
+        if (L[1] === 'tavg_sensor_failure')
+          svc.handleCommand({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'drift', value: 0.5 });   /* #901, see the 2ag header */
         /* READ THE PLANT AFTER THE INJECTION, not the snapshot from before it (2026-09-23). The
          * STILL-BLOCKS test below inspects `ckl.accs`, and the first pass of the loop used to read
          * the pre-injection `s` — a row with no casualty to void it and a debounce still filling.

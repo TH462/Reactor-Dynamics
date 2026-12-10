@@ -1559,13 +1559,15 @@ function runSuite(SH, rec, quiet, only) {
     var eD = new SH.PWR2Engine({});
     for (i = 0; i < 100; i++) eD.step(0.02);
     eD.applyCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });
-    for (i = 0; i < 1500; i++) eD.step(0.02);
+    /* 240 s, not 30 (#901): the drift is 1 % of span a minute now, so the overtemperature trip
+     * and the dump opening behind it arrive at about +165 s, not +20 s */
+    for (i = 0; i < 12000; i++) eD.step(0.02);
     var tsD = eD.getTrueState();
     var offI = eD.eng.ins.reading.tavg - tsD.tavg_c, offS = eD.instruments.reading.tavg - tsD.tavg_c;
-    ck('tavg_sensor_failure: BOTH layers drift off truth together at the adopted 0.5/s — ' +
+    ck('tavg_sensor_failure: BOTH layers drift off truth together at 1 % of span a minute (3.1 degC) — ' +
        'and the lying channel drags the TRUE plant down through the dump controller ' +
-       '(measured −25 degC of real overcooling in 60 s)',
-       offI > 10 && offS > 10 && Math.abs(offI - offS) < 3 && tsD.tavg_c < 300,
+       '(measured 304.6 -> 279.1 degC true in 240 s)',
+       Math.abs(offI - 12.5) < 2 && offS === offI && tsD.tavg_c < 290,
        'internal +' + offI.toFixed(1) + ', board +' + offS.toFixed(1) + ' over a true ' +
        tsD.tavg_c.toFixed(1) + ' degC');
 
