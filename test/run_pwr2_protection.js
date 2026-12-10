@@ -1125,6 +1125,23 @@ function runSuite(P, rec, quiet) {
       pSR.si_rearm_block === false && rSR3.si === true && rSR3.si_cause === 'si_hi_ctmt_press',
       'block ' + pSR.si_rearm_block + ', si ' + rSR3.si + ' (' + rSR3.si_cause + ')');
 
+  /* ---- THE DELTA-T PAIR WITH THE REACTOR NOT OPERATING (#846) ------------------------------ */
+  head('DELTA-T, MODE 1-2 ONLY  [Ginna B 3.3.1 Fn 5/6: not required in MODE 3-6 (#846)]');
+  function stagnant846(ir) {
+    var s = withReading('delta_t_frac', 1.6); s.power_frac = 0; s.tavg_c = 120; s.flow_frac = 0;
+    if (ir !== undefined) s.ir_amps = ir;
+    return s;
+  }
+  var r846 = ride(P.createProtection({ blockLoPress: true, blockSI: true }), stagnant846(1e-11), 60);
+  ckT('legs apart with the reactor not operating (IR under the P-6 reset): no trip, no rod stop, no runback',
+      fn(r846, 'op_delta_t').would_assert === true && r846.reactor_trip === false &&
+      r846.rod_stop_causes.delta_t === false && r846.runback === false && fn(r846, 'op_delta_t').armed === false,
+      'trip ' + r846.trip_cause + ', rod stop ' + r846.rod_stop_causes.delta_t);
+  var up846 = stagnant846(1e-9), fl846 = stagnant846(1e-11); fl846.ir_failed = true;
+  ckT('...and with the intermediate range ABOVE it, FAILED, or ABSENT the pair still trips',
+      [up846, fl846, stagnant846()].every(function (d) {
+        return /_delta_t$/.test(ride(P.createProtection({}), d, 60).trip_cause || ''); }), '');
+
   /* ---- THE AUX FEED STOP SURVIVES A TAVG SAMPLE OVER THE SETPOINT (#906) --------------------
    * Post-trip Tavg settles ON the 554 degF low-Tavg setpoint, so the signal flickers. One sample
    * above it used to clear the re-arm block, and the next re-started both pumps. The reset below
@@ -1433,6 +1450,14 @@ var MUTATIONS = [
    '    if (!pr.si_live) pr.si_rearm_block = false;'],
   ['one Tavg sample over the setpoint undoes an aux feed STOP again (#906)',
    '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
+  ['the delta-T pair trips a plant that is not operating again (#846)',
+   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {', 'if (false) {'],
+  ['a FAILED intermediate range disarms the delta-T pair (#846 over-reach)',
+   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {',
+   'if (f.modes12 && irOk && irA < P6.reset_amps) {'],
+  ['the delta-T approach signal ignores the mode gate (#846)',
+   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.armed &&",
+   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.available &&"],
   ['the low-Tavg aux feed start stays spent after P-4 clears (#906)',
    '    if (!pr.reactor_trip) pr.afas_tavg_block = false;', ''],
   ['an aux feed reset spends the low-low level start too (#906 over-reach)',
