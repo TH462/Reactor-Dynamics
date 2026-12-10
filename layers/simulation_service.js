@@ -115,6 +115,12 @@
    * critical still lights the board, so a casualty's cascade still rides; a turbine trip ALONE
    * (below P-9, the reactor still up) is one of those. */
   var TRIP_OWN_TILES = { reactor_trip: true, turbine_trip: true };
+  /* SAFETY INJECTION DROPS THE CLOCK ON ANY BOARD (#911), like the scram: a discrete protection
+   * actuation, not a consequence the player is already working. MEASURED: scram, relief valve
+   * opened 50 s later while PRESSURIZER PRESSURE LOW (22-276 s) and COOLDOWN RATE HIGH (25-204 s)
+   * light the board, 3600x: no drop in 4140 plant-s, injection included. Read off the annunciator
+   * (Hard Rule 1); a step's `expect_alarms` and an authored speed silence it as any alarm. */
+  var ANY_BOARD_ALARMS = { hpi_active: true };
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
@@ -416,8 +422,8 @@
     // if it does not. Two clock reads per broadcast — see ui/perf.js on why this has to be
     // cheap enough not to appear in its own measurement.
     var _perfT0 = this._perfNow();
-    var dt = this._dt;                 // the TIER's step (#625): PHYSICS_DT on PLAY, WARP_DT on WARP
-    var steps = this._stepsPerBroadcast();
+    var dt = this._stepDt();           // the TIER's step (#625), finer on WARP while inventory is being lost
+    var steps = this._stepsPerBroadcast(dt);
     /* END A LONG BROADCAST AT THE WALKTHROUGH STEP'S OWN CLOCK (#912): an injection delay or an
      * act-pause is declared in plant seconds, and the instructor that keeps it runs once per
      * broadcast. Only broadcasts longer than 10x's one plant-second are cut, so 1x to 10x are
@@ -512,6 +518,7 @@
         if (this._tier === 'warp') {
           var why = this._warpWatch(covered);
           if (why) { this._dropWarp(why); break; }
+          if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
       }
       if (budgetMs && (i % BUDGET_CHECK_EVERY) === BUDGET_CHECK_EVERY - 1 && i < steps - 1 &&
@@ -599,10 +606,16 @@
     this._pushCheckpoint();
   };
 
-  SimulationService.prototype._stepsPerBroadcast = function () {
+  SimulationService.prototype._stepsPerBroadcast = function (dt) {
     // Acceleration = more fixed-dt steps per broadcast (see deviation note). The dt is the
     // TIER's (#625): PHYSICS_DT on PLAY, WARP_DT on WARP.
-    return Math.max(1, Math.round(this.timeAcceleration * (this.broadcastMs / 1000) / this._dt));
+    return Math.max(1, Math.round(this.timeAcceleration * (this.broadcastMs / 1000) / (dt || this._dt)));
+  };
+  /* THE STEP THIS TICK TAKES. The tier's, except that on WARP the engine may ask for a finer one
+   * (#911): 0.5 s was ruled for quiet regimes and is past the cliff on a leaking plant. */
+  SimulationService.prototype._stepDt = function () {
+    if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;
+    return Math.min(this._dt, this.engine.warpStepLimit() || this._dt);
   };
 
   // ------------------------------------------------------------ pacing (#625)
@@ -735,12 +748,11 @@
     if (this._anyNewFailureIn(fails, prev.fails)) return 'equipment failure';
     // An alarm drops WARP on the same terms it drops fast-forward (`_attentionStop`): a NEW,
     // unacknowledged arrival of critical or warning PRIORITY on a QUIET board (#655). Quiet
-    // means no warning or critical standing: a heatup's expected-cold status tiles do not
-    // make the board lit (before #655 they did, so no alarm ever dropped WARP on a heatup),
-    // while a board already carrying a casualty's warnings stays lit and the consequences
-    // that follow do not drop the tier one by one — the fidelity leg after a scram runs its
-    // decay-heat hour on WARP for exactly that reason (WT-1b).
-    var na = this._boardQuiet(prev.alarms) ? this._newAlarmOfPriority(alarms, prev.alarms) : null;
+    // means no warning or critical standing, a reactor trip's own two tiles excepted (#911): a
+    // heatup's expected-cold status tiles do not light it, and a board already carrying a
+    // casualty's warnings stays lit, so the consequences that follow do not drop the tier one
+    // by one. Safety injection drops it on either board (ANY_BOARD_ALARMS).
+    var na = this._droppingAlarm(alarms, prev.alarms);
     if (na) return 'new alarm: ' + alarmBoardName(na);
     /* SAY WHICH WINDOW THE RATE IS OVER (#670 operator pass 2, S-6). `spanS` is PLANT seconds,
      * not warped ones — but on WARP one evaluation is one WARP_DT step, so this is an
@@ -769,7 +781,7 @@
     var why = this.pacing.warp ? this._warpBlocked() : 'warp not enabled';
     return {
       tier: this._tier,
-      physics_dt: this._dt,
+      physics_dt: this.engine ? this._stepDt() : this._dt,
       achieved: this._achieved == null ? null : Math.round(this._achieved),
       warp_available: !why,
       warp_lock: why,
@@ -1113,7 +1125,7 @@
     /* …and, since the 2026-09-14 ruling, one the ACTIVE WALKTHROUGH STEP DID NOT DECLARE. The
      * filter lives inside `_newAlarmOfPriority` so the WARP drop inherits it unchanged — see
      * `_stepExpectsAlarm` below for the ruling, the measurement and why it is a declaration. */
-    var newAlarm = this._boardQuiet(this._prevAlarms) ? this._newAlarmOfPriority(snap.alarms, this._prevAlarms) : null;
+    var newAlarm = this._droppingAlarm(snap.alarms, this._prevAlarms);
     if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); return 'alarm'; }
     /* The checklist step index is deliberately NOT consulted here — see the ruling at the top
      * of this function. The reasons above are the plant interrupting you; a step advancing is
@@ -1179,7 +1191,7 @@
   // The first alarm that was clear last broadcast and is now annunciating UNACKNOWLEDGED with a
   // priority in ALARM_DROP_PRIORITIES (#655) — or null. The priority read is the alarm's own
   // as the kernel reports it, after any mode reclassification.
-  SimulationService.prototype._newAlarmOfPriority = function (now, prev) {
+  SimulationService.prototype._newAlarmOfPriority = function (now, prev, anyBoardOnly) {
     if (!prev || !now) return null;
     var prevState = {};
     for (var i = 0; i < prev.length; i++) prevState[prev[i].id] = prev[i].state;
@@ -1188,10 +1200,15 @@
       var wasClear = !prevState[a.id] || prevState[a.id] === 'clear';
       if (!wasClear || a.state !== 'active_unacknowledged') continue;
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
+      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
       return a;
     }
     return null;
+  };
+  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one.
+  SimulationService.prototype._droppingAlarm = function (now, prev) {
+    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev));
   };
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,

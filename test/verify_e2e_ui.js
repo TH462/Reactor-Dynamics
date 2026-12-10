@@ -347,6 +347,7 @@ async function testSteamFeedPair(page) {
       svc.handleCommand({ action: 'set_attention_stops', value: false });
       svc.handleCommand({ action: 'set_speed', value: 60 });
       while (svc.simTime < t && g++ < 2000) svc.advanceCycles(1);
+      if (svc.simTime < t) throw new Error('read(): the clock stopped at ' + svc.simTime.toFixed(0) + ' s, short of ' + t);
       svc.handleCommand({ action: 'set_speed', value: 1 });
     }, toS);
     await waitBoardLive(page);                       /* was waitForTimeout(1200) — #513 */

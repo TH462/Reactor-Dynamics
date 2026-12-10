@@ -186,8 +186,8 @@ function runMechanics(RD, quiet) {
   ck2('WT-3b', 'the loop STOPS inside the broadcast on the break — steps_done < requested',
       p.steps_done < p.steps_requested && p.steps_done >= 1,
       p.steps_done + ' of ' + p.steps_requested + ' steps');
-  ck2('WT-3c', 'and credits ONLY the stepped sim time', Math.abs(credited - p.steps_done * 0.5) < 1e-9,
-      credited.toFixed(3) + ' s credited for ' + p.steps_done + ' x 0.5 s');
+  ck2('WT-3c', 'and credits ONLY the stepped sim time', Math.abs(credited - p.steps_done * 0.1) < 1e-9,   // 0.1: the step a break takes (#911, WT-3m)
+      credited.toFixed(3) + ' s credited for ' + p.steps_done + ' x 0.1 s');
   ck2('WT-3d', 'the tier is PLAY at 0.02 s and the clock is at 60x or below, with a reason on the snapshot',
       svc._tier === 'play' && svc._dt === 0.02 && svc.timeAcceleration <= 60 && !!s.metadata.speed_snap,
       'tier ' + svc._tier + ', ' + svc.timeAcceleration + 'x, speed_snap ' + JSON.stringify(s.metadata.speed_snap || null));
@@ -260,6 +260,60 @@ function runMechanics(RD, quiet) {
       lit === 'reactor_trip,turbine_trip' && pt._tier === 'play' && pt.simTime - t911 <= 2 &&
       !!s.metadata.speed_snap && /new alarm/.test(s.metadata.speed_snap.detail || ''),
       'lit [' + lit + '], dropped at +' + (pt.simTime - t911).toFixed(2) + ' s, tier ' + pt._tier + ', snap ' + JSON.stringify(s.metadata.speed_snap || null));
+  /* SAFETY INJECTION ON A LIT BOARD (#911 review). Relief valve opened 50 s after the scram, when
+   * PRESSURIZER PRESSURE LOW and COOLDOWN RATE HIGH already light the board: before, no drop in
+   * 4140 plant-s. The speed is pressed again on every drop, as a player would. */
+  var li = mk(RD, 'hot_full_power');
+  settle(li, 10);
+  li.handleCommand({ action: 'scram' });
+  runTo(li, 60);
+  var litN = li.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && x.priority === 'warning' && x.id !== 'turbine_trip'; }).length;
+  li.handleCommand({ action: 'open_porv_manual' });
+  var siAt = null, siDrop = null, t912 = li.simTime, g912 = 0;
+  while (siDrop === null && li.simTime < t912 + 600 && g912++ < 400) {
+    if (li.timeAcceleration < 3600) li.handleCommand({ action: 'set_speed', value: 3600 });
+    s = li.advanceCycles(1);
+    if (siAt === null && li.engine.eng.pt.si) siAt = li.simTime;
+    if (s.metadata.speed_snap && /Safety Injection/.test(s.metadata.speed_snap.detail || '')) siDrop = li.simTime;
+  }
+  ck2('WT-3l', 'safety injection drops the clock on a board already lit, speed re-pressed',
+      litN >= 1 && siAt !== null && siDrop !== null && siDrop - siAt <= 1,
+      litN + ' other warning(s) standing, injection at +' + (siAt === null ? 'never' : (siAt - t912).toFixed(1)) + ' s, its drop at +' + (siDrop === null ? 'never' : (siDrop - t912).toFixed(1)) + ' s');
+
+  /* THE FINER WARP STEP WHILE INVENTORY IS LEAVING (#911). 0.5 s puts the relief valve's 50 %
+   * inventory 336 s late; 0.25 s matches 0.02 s. Read off the engine's own step sizes. */
+  function stepsTaken(f, secs) {
+    var v = mk(RD, 'hot_full_power');
+    settle(v, 10);
+    v.handleCommand({ action: 'set_attention_stops', value: false });
+    v._warpWatch = function () { return null; }; v._warpBlocked = function () { return null; };
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    f(v);
+    v.advanceCycles(1);
+    var seen = {}, real = v.engine.step.bind(v.engine), t0 = v.simTime;
+    v.engine.step = function (d) { seen[d] = 1; return real(d); };
+    runTo(v, t0 + secs);
+    return Object.keys(seen).join(',') + ' @' + v.timeAcceleration;
+  }
+  var sq = stepsTaken(function () {}, 360);
+  var sr = stepsTaken(function (v) { v.handleCommand({ action: 'open_porv_manual' }); }, 360);
+  var sl = stepsTaken(function (v) { v.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); }, 60);
+  ck2('WT-3m', 'WARP steps 0.5 s quiet, 0.25 s on an open relief valve, 0.1 s on a break, 3600x kept',
+      sq === '0.5 @3600' && sr === '0.25 @3600' && sl === '0.1 @3600', 'quiet ' + sq + ', relief ' + sr + ', break ' + sl);
+  /* ...and one already riding 0.5 s changes step inside the broadcast that opens the leak */
+  var mo = mk(RD, 'hot_full_power');
+  settle(mo, 10);
+  mo.handleCommand({ action: 'set_attention_stops', value: false });
+  mo._warpWatch = function () { return null; };
+  mo.handleCommand({ action: 'set_speed', value: 3600 });
+  mo.advanceCycles(1);
+  var moReal = mo.engine.step.bind(mo.engine), moN = 0;
+  mo.engine.step = function (d) { if (++moN === 10) mo.layer.handleCommand({ action: 'open_porv_manual' }); return moReal(d); };
+  s = mo.advanceCycles(1);
+  ck2('WT-3n', 'a valve opening mid-broadcast ends the 0.5 s stepping there',
+      s.metadata.pacing.steps_done >= 10 && s.metadata.pacing.steps_done <= 12 && s.metadata.pacing.physics_dt === 0.25,
+      s.metadata.pacing.steps_done + ' steps done, next step ' + s.metadata.pacing.physics_dt + ' s');
+
   /* ...and the quiet-board rule itself stands: any OTHER standing warning still rides */
   function litProbe(standId) {
     var q = mk(RD, 'hot_full_power');
@@ -282,6 +336,20 @@ function runMechanics(RD, quiet) {
   var lo = litProbe('some_other_warning'), lt = litProbe('reactor_trip'), lu = litProbe('turbine_trip');
   ck2('WT-3k', 'a casualty\'s standing warning still keeps WARP through the next alarm; the trip\'s own tile does not, a turbine trip alone does',
       lo === 'warp>warp' && lt === 'warp>play' && lu === 'warp>warp', 'other warning standing ' + lo + ', reactor_trip ' + lt + ', turbine_trip alone ' + lu);
+
+  /* an alarm inside the FIRST WARP step must not vanish into the watch's own baseline (no leak here:
+   * WT-3j's leak now ends that broadcast by itself) */
+  var fw = mk(RD, 'hot_full_power');
+  settle(fw, 120);
+  fw.handleCommand({ action: 'set_attention_stops', value: false });
+  var fwGet = fw.layer.getAlarms.bind(fw.layer), fwOn = false;
+  fw.layer.getAlarms = function () { return fwOn ? fwGet().concat([{ id: 'probe_first', state: 'active_unacknowledged', priority: 'warning', label: 'Probe first' }]) : fwGet(); };
+  fw.advanceCycles(1);
+  fw.handleCommand({ action: 'set_speed', value: 3600 });
+  var fwT = fw._tier, fw0 = fw.simTime; fwOn = true;
+  fw.advanceCycles(1);
+  ck2('WT-3o', 'an alarm arriving inside the first WARP step drops it', fwT === 'warp' && fw._tier === 'play' && fw.simTime - fw0 <= 1,
+      fwT + '>' + fw._tier + ' at +' + (fw.simTime - fw0).toFixed(2) + ' s');
 
   /* authored speed never warps */
   var a = mk(RD, 'hot_full_power');
@@ -449,6 +517,9 @@ var MUTATIONS = [
    "if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;", ''],
   ['the watch takes its baseline from its own first reading again',
    "if (!this._prevAlarms) return null;", 'return null;'],
+  ['safety injection is an ordinary alarm again', "{ hpi_active: true }", "{}"],
+  ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
+  ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
   ['every standing alarm is ignored (the quiet-board rule is gone)',
    "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],
   /* #631, the three ways the per-tier budget can be wrong: WARP capped at PLAY's figure (the
