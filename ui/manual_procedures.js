@@ -4890,7 +4890,7 @@
           accs: [{ p: 'control_bank_steps', op: 'moves', dir: 'down', v: 8, window: 600, with: { p: 'tavg_c', op: '>', v: 200 },   /* the press: `with` is idle, the op requires one */
                    overtaken: { p: 'boron_status_hold', op: '>', v: 0, label: 'the dilution arrived and the plant did not need it' },
                    hl: ['Rod Speed — Normal', 'Insert'], hl_watch: ['Tavg', 'Control Rod Position'],
-                   ask: 'When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads below.',
+                   ask: 'When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads 584 °F or below.',
                    label: 'CONTROL ROD POSITION 8 or more steps lower' },
                  { p: 'boron_status_hold', op: '>', v: 0,
                    hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Boron Status', 'Tavg', 'Control Rod Position'],
@@ -4971,7 +4971,7 @@
           hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status', 'Generator Output', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power, held: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 577 °F, and the rods back near the top of their travel after three dilutions. The xenon keeps building, nine tenths of the way to its final level a plant-day after the climb, and the same thing keeps working: dilute, push the rods in, pull them back out. The trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power, held: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 580 °F, and the rods back near the top of their travel after three dilutions. The xenon keeps building, nine tenths of the way to its final level a plant-day after the climb, and the same thing keeps working: dilute, push the rods in, pull them back out. The trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',

@@ -30,7 +30,7 @@ The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change t
 
 *The dilution takes about 25 plant-minutes to arrive.*
 
-()2a. When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads below.
+()2a. When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads 584 °F or below.
 
 ()2b. Keep doing that until BORON STATUS reads HOLD: the whole dilution has arrived.
 

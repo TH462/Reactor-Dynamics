@@ -167,6 +167,24 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>Large-break freeze, xenon and boron fixes</h2>
+      <span class="log-ver mono">Alpha 1.9.4-rc1</span>
+      <time class="log-date mono" datetime="2026-12-10">10 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag fixed">Fixed</span><strong>A large pipe break no longer freezes the plant.</strong> Fast-forward slows below half inventory, and the line under the speed buttons says why.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Xenon peaks at 190 % of normal 8.5 hours after a trip,</strong> was 114 % at 4.8 hours.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Boron is weaker in cold water:</strong> about 13 pcm per ppm, was 21.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The vessel head trades water with the loop,</strong> and water injected with the pumps off reaches the core.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The vessel drains smoothly</strong> as the core uncovers, and the chart, drawing and walkthroughs read one uncovered-core number.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Raise power</strong> warms the plant before the last load increase and ends mid-band.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The TMI-2 walkthroughs are re-timed,</strong> and the cooldown shuts the spray at 45 °F of margin.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough speed</strong> returns to its setting after the rods stop moving.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry">
+    <summary class="log-head">
       <h2>New startup rod positions; audit fixes</h2>
       <span class="log-ver mono">Alpha 1.9.3</span>
       <time class="log-date mono" datetime="2026-12-10">10 December 2026</time>

@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.4-rc1] — 2026-12-10
+
+### Fixed — walkthrough speed (2026-12-10)
+
+- **The speed comes back after the rods stop moving.** A player who pressed a speed button before moving rods stayed at 5× (startup step 8, live in 1.9.3).
+
 ### Fixed — the vessel drawing (2026-12-10)
 
 - **The reactor vessel drains in one fall.** The drawn level used two readings, the hot-leg void above the fuel and the uncovery below it, and dropped the gap between them in one frame (blackout with a stuck relief valve: 66.5 to 49.7 of 100). The space above now empties as the core reaches uncovery. Owner, 2026-12-10.
