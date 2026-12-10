@@ -4789,7 +4789,7 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
                    ask: 'If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.',
-                   note: 'Heatup Rate High can light here: expected.',
+                   note: 'Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F. Repeat if it falls short.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 586 °F or above' },
                  { cmd: { action: 'set_load_target', mwe: 100 }, p: 'load_target_mwe', op: '>=', v: 97.5,
                    hl: ['Load Setpoint'],
@@ -4811,20 +4811,21 @@
         { text: 'Confirm full power, with the temperature settled near 580 °F.',
         why: 'REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.',
           aim: 'The climb is finished when the temperature holds with the rods still.',
-          control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 585 °F',
+          control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 583 °F',
           note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: that is the next one, Hold Full Power.',
           hold: 600,
           wait_speed: 5, speed_text: true,
+          accs_ordered: true,   /* 9b waits for 100 MW again after its own drop to 95, where the reading passes its edge and un-ticked */
           accs: [{ p: 'power_pct', op: '>', v: 96,
                    hl_watch: ['Reactor Power', 'Generator Output'],
                    ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
                    label: 'REACTOR POWER near 100 %' },
-                 { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '~', v: 305, tol: 2.5, still_s: 300,   /* 576.5-585.5 degF, the whole-degree tile's 577 to 585, with the rods still 5 plant-min: the band is TREF 580 +/- 5 and xenon only takes the plant down */
+                 { cont: true, p: 'mwe_output', op: '~', v: 100, tol: 1, label: 'OUTPUT 100 MW' },   /* `~`, so it re-grades: a `>=` latched on entry and the drop to 95 finished the leg there (critic M-1). 1: the tile's 99 to 101, past the reading's noise (99.3 to 100.5 MW at the ticks of the routes) */
+                 { p: 'tavg_c', op: '~', v: 304.444, tol: 1.944, still_s: 300,   /* 576.5-583.5 degF, the whole-degree tile's 577 to 583, with the rods still 5 plant-min. Capped at 583, not the tile's 585 (critic M-2): ends of 584.5 and 585.4 lit High Tavg in lower power 2, 582.9 and 583.8 did not */
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg'],
-                   ask: 'Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 585 °F.',
-                   note: 'Above 585 °F, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short.',
-                   label: 'AVG COOLANT TEMPERATURE 577 to 585 °F, rods still 5 plant-minutes' }],
+                   ask: 'Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.',
+                   note: 'If it still reads above 583 °F after that, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F.',
+                   label: 'AVG COOLANT TEMPERATURE 577 to 583 °F, rods still 5 plant-minutes' }],
           hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         /* STEPS 10-12 REMOVED 2026-09-26 (workbench-e) *(OWNER DIRECTIVE, 2026-09-26: "I don't think
          * dealing with xenon should be a part of these walkthroughs. That's for a different
@@ -4868,10 +4869,10 @@
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
                    ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
                    label: 'AVG COOLANT TEMPERATURE 575 to 582 °F' },
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, p: 'boron_target_ppm', op: '~', v: 850, tol: 0.5,
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, p: 'boron_target_ppm', op: '<', v: 850.5,   /* one-sided: a late climb (#931) arrives with the target already lower */
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Lower the boron target by 5 ppm, to 850: type it in the BORON card\'s box and press Enter.',
-                   label: 'BORON target reads 850 ppm' }],
+                   ask: 'Lower the boron target to 850: type it in the BORON card\'s box and press Enter. If it already reads less, leave it.',
+                   label: 'BORON target reads 850 ppm or below' }],
           hl: ['Boron Target'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         { text: 'Let the first dose arrive.',
         why: 'Xenon is a gas the fission makes, and it soaks up neutrons. The turbine still takes 100 MWe, so the water cools until colder water adds back what the xenon took. Taking out some boron does the same job and leaves the water warm.',

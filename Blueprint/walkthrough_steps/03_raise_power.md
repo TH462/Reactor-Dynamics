@@ -248,7 +248,7 @@ Suggested time warp: 10×.
 
 Suggested time warp: 5×.
 
-Note: Heatup Rate High can light here: expected.
+Note: Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F. Repeat if it falls short.
 
 ()8e. Set LOAD to 100 MW.
 
@@ -276,9 +276,9 @@ At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 M
 
 ()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
 
-()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 585 °F.
+()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.
 
-Note: Above 585 °F, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short.
+Note: If it still reads above 583 °F after that, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F.
 
 Suggested time warp: 5×.
 

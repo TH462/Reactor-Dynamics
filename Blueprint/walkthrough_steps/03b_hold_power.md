@@ -14,7 +14,7 @@
 
 ()1b. Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
-()1c. Lower the boron target by 5 ppm, to 850: type it in the BORON card's box and press Enter.
+()1c. Lower the boron target to 850: type it in the BORON card's box and press Enter. If it already reads less, leave it.
 
 Suggested time warp: 1×.
 
@@ -122,7 +122,7 @@ Xenon stops building when it is used up as fast as it is made. After a plant-day
 
 ## Agent notes
 
-- **Start.** Initial condition `full_power_fresh`: the plant the climb (#931) leaves, which ends at 580.7–582.3 °F, bank 598–601, boron target 855 ppm on seeds 42/7/123. Its card allows 577–585; 1b grades 575–582 because a first dose peaks 7–9 °F higher.
+- **Start.** Initial condition `full_power_fresh`: the plant the climb (#931) leaves, which ends at 580.7–582.3 °F, bank 598–601, boron target 855 ppm on seeds 42/7/123. A late player arrives with the bank near 619 and a lower target, the dilution still arriving (route `chain:hold_late`). The climb's card allows 577–583; 1b grades 575–582 because a first dose peaks 7–9 °F higher.
 - **Left alone** (from 577 °F, 860 ppm, the climb's end before #931): 577 → 563 °F at 1 h, 542 at 2 h, 516 at 3 h; safety injection trip at 4.2 h (486 °F).
 - **Xenon, % of final:** 11 at 2 h, 24 at 4, 47 at 8, 64 at 12, 81 at 18, 90 at 24, 98 at 40, 99 at 48. Critical boron 855 → 800 (4 h) → 745 (8) → 700 (12) → 640 (25) → 610 (48).
 - **Why one plant-day means stable:** at 24 h the plant goes 3 hours between doses, against 40 minutes at the start. The second day moves 30 ppm in two or three doses and teaches nothing new.
