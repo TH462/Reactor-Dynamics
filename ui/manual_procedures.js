@@ -2792,7 +2792,7 @@
         { text: 'Set boron to the estimated critical concentration, 920 ppm.',
         why: 'Boron absorbs neutrons, so its concentration decides where the rods are when the reactor goes critical. At 920 ppm that is near step 492 of 627, with the last group of rods part-way up and plenty left above the core for a trip. Too little boron and the reactor goes critical with the rods still deep. Boron is slow and sets the starting point; rods are fast and do the fine work. Real crews never add reactivity two ways at once: the rods stay still while boron moves.',
           aim: 'The boron decides how far out the rods are when the reactor goes critical.',
-          note: 'From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 40 plant-minutes. Started from the menu it is a boration from 719 ppm, about 75.',   /* MEASURED 2026-12-09, routes harness: chain 39.0 plant-min, menu 75.0 */
+          note: 'From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 35 plant-minutes. Started from the menu it is a boration from 719 ppm, about 70.',   /* MEASURED 2026-12-10, routes harness: chain 34.3-34.6 plant-min (six seeds), menu 70.0-70.2 */
           control: 'Boron control', target: 'BORON box 920; BORON STATUS reading MIXING, then HOLD; BORON CHEM 910 to 930 ppm',
           /* 90, not 65 (#749). MEASURED end to end on the full stack: 917.6 → 718.7 ppm takes
            * 88.4 plant-minutes (850 at +28.4, 800 at +50.0, 760 at +68.4, 740 at +78.4, 725 at
@@ -2805,7 +2805,7 @@
            * from the chained 918 ppm plant it is the 90-minute wash his line names. One number is
            * right on both routes, which is why `wait_speed` can be 600 with his two-route sentence
            * as the `speed_text`. */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 4800,   /* #870: 60 -> 4800, the preset now BORATES 719 -> 920 here (75.0 plant-min MEASURED) */
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 4800,   /* #870: 60 -> 4800, the preset now BORATES 719 -> 920 here (70 plant-min MEASURED) */
           wait_speed: 600, speed_text: true,
           accs_ordered: true,
           accs: [{ p: 'boron_auto_on', op: '>', v: 0,
@@ -3092,7 +3092,7 @@
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 695, mean_s: 30,
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
                    ask: 'Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more. If the 30-second average shown below stays under 7.0e2, tap WITHDRAW once and wait half a plant-minute; repeat until it reaches 7.0e2.',
-                   note: 'Expect it near CONTROL ROD POSITION 380 to 385, about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.',
+                   note: 'Expect it near CONTROL ROD POSITION 380 to 400, about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.',
                    label: 'SOURCE RANGE reads 7.0e2 (700 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.',
@@ -3122,7 +3122,7 @@
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 1350, mean_s: 30,   // the 1.4e3 band's lower edge — see step 5's RENDER BAND block
                    hl: ['Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
                    ask: 'Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.',
-                   note: 'Expect it near CONTROL ROD POSITION 433 to 437. If the average stays short, tap WITHDRAW once, wait half a plant-minute, and repeat.',
+                   note: 'Expect it near CONTROL ROD POSITION 433 to 455. If the average stays short, tap WITHDRAW once, wait half a plant-minute, and repeat.',
                    label: 'SOURCE RANGE reads 1.4e3 (1,400 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.',
@@ -3159,9 +3159,12 @@
           accs_ordered: true,
           /* One step per plot point since #796 item 3 — the reasoning is on step 5. */
           accs: [{ p: 'sr_counts_cps', op: '>=', v: 2950, mean_s: 30,   // the 3.0e3 band's lower edge — see step 5's RENDER BAND block
-                   hl: ['Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
-                   ask: 'Hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.',
-                   note: 'Expect it near CONTROL ROD POSITION 463 to 469.',
+                   hl: ['Rod Speed — Slow', 'Withdraw'], hl_watch: ['Source Range', 'Control Rod Position'],
+                   /* SLOW (#870 layman S-10). The 10x here is an owner ruling, so the drive speed is what moved. MEASURED at MED, one held
+                    * button let go 0.5 / 1 / 2 wall-s after the tile reads 3.0e3: released at 479-491 of a critical 492, counts coasting to
+                    * 6.5e3-3.1e4 at rest. At SLOW, 6 seeds x 3 reactions: 464-467, plotted at 2.8e3-3.6e3. */
+                   ask: 'Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.',
+                   note: 'Expect it near CONTROL ROD POSITION 463 to 470.',
                    label: 'SOURCE RANGE reads 3.0e3 (3,000 counts per second) or more' },
                  { cmd: 'plot_1m_point', hl: ['Plot point'], hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.035 }, hl_watch: ['Startup Rate', 'Source Range'],
                                          ask: 'Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.',
@@ -3891,7 +3894,7 @@
           accs_ordered: true,
           accs: [{ p: 'ir_amps', op: '>=', v: 9.950000000000001e-9,   /* the "1.0e-8" render floor (fmtExp; 9.95e-9 itself draws 9.9e-9) */
                    ask: 'Wait for INTER RANGE to read 1.0e-8 A.',
-                   note: 'About 2 plant-minutes after the rods stopped in step 10.',
+                   note: 'About 2 plant-minutes after step 10. If it settles lower, tap WITHDRAW until it climbs through.',
                    wait_speed: 1,
                    hl_watch: ['Intermediate Range'],
                    label: 'INTER RANGE reads 1.0e-8 A or more' },
@@ -4115,7 +4118,7 @@
           wait_hint: false, wait_speed: 10, wait_est_s: false,
           accs_ordered: true,
           accs: [{ p: 'sg_level_pct', op: '>=', v: 59.5,
-                   ask: 'Type 50 in the gpm box beside RESTORE on the SG FEED card, or 100 if REACTOR POWER reads 1.5 % or more. Wait for STEAM GENERATOR LEVEL to reach 60 %.',
+                   ask: 'Type 50 in the gpm box beside RESTORE on the SG FEED card, or 100 if REACTOR POWER already reads 1.5 % or more. Wait for STEAM GENERATOR LEVEL to reach 60 %.',
                    note: 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT 5 times a plant-minute apart until it reads under 5 %, about 30 taps in all. If STEAM GENERATOR LEVEL stops rising for 3 plant-minutes, type 100.',
                    /* #768 (coordinator ruling 2026-11-18): THE OVERPULLED ARRIVAL. A player who let go of 10's pull at ~1.5 DPM arrives
                     * here at 8.5-10 % and climbing; aux feed + 100 gpm cannot carry 11 % (1/T Doppler plant: level held 33 %, a SILENT
@@ -4215,6 +4218,7 @@
                   * ticked under a tile reading 8 against an ask of 'above 8'. Graded at the floor of the reading the ask names. */
                  { p: 'mwe_output', op: '>=', v: 7.5, hl: ['Load Setpoint'], hl_watch: ['Generator Output'],
                                                    ask: 'Set LOAD to 10 MW and wait for OUTPUT to read 8 MW or more.', wait_speed: 10,
+                   note: 'AVG COOLANT TEMPERATURE sags to about 540 °F: expected. The next walkthrough warms it.',
                    label: 'OUTPUT 8 MW or more' },
                  /* 14c (2026-09-27-develop-a): the dump to average-temperature mode once the turbine carries
                   * the steam. NRC HRTD Westinghouse Technology Manual §19.4 (ML11223A342): "When the steam dump
@@ -4260,14 +4264,14 @@
            * again by itself between 8 and 9½ %" predates the 2.0 s P-10 revoke confirmation (#752,
            * pwr2_protection.js P10.confirm_s). MEASURED, both typical routes: blocked at 8.5 % and held
            * to the end of the leg — numbers in the step file's Notes. 8.45 is the "8.5" render floor. */
-          accs: [{ p: 'power_pct', op: '>=', v: 8.45,
+          accs: [{ p: 'power_pct', op: '>=', v: 8.45,   /* #870 layman S-9, MEASURED on 6 chain seeds: P-10 is off on 10 of 188 reads at 8.5-8.7 %, so BLOCK can be dark under a ticked row; 8.8 and 9.0 both leave step 18 met before the player arrives, so 16b's note carries it */
                    hl_watch: ['Reactor Power'],
                    ask: 'Wait for REACTOR POWER to read 8.5 % or more.',
                    wait_speed: 1, label: 'REACTOR POWER 8.5 % or more' },
                  { p: 'ir_high_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'], hl_watch: ['Reactor Power'],
                    ask: 'Press TRIP BLOCKS on the ROD CONTROL card and BLOCK on the IR HIGH FLUX row (IR is INTER RANGE). Check the row reads BLOCKED.',
-                   note: 'If the block drops out, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is expected: leave that row alone.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
+                   note: 'If BLOCK is dark or the block drops out, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is expected: leave that row alone.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
                    wait_speed: 1, label: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS panel' }],
           hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
         { text: 'Block the second startup trip, PR HIGH (LOW SETPT).',
@@ -4592,11 +4596,11 @@
            * (chain, which starts at 542 degF). The second move then starts from a warmer, fuller plant. */
           /* #870 review M-4: ON PROGRAM FIRST. The chain arrives at 542 degF against a 550 program, so the ΔREF row below was true
            * before LOAD was touched. `overtaken`: the player who set LOAD ahead of it. */
-          accs: [{ p: 'tavg_c', op: '>=', v: 287.5,   /* 549.5 degF, the render floor of 550 */
+          accs: [{ p: 'tavg_c', op: '>=', v: 284.722,   /* 544.5 degF, the render floor of 545. Was 550 (#870 layman S-3): each pull warms the water 5 to 8 degF after it, so a reader who waited out the minute pressed LOAD at 557 and the ΔREF row below was relieved */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 550 °F, withdraw 5 steps at MED, a plant-minute apart, until it reads 550 °F.',
-                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 550 °F or above' },
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 545 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 545 °F.',
+                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 545 °F or above' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 15 MW.',
@@ -4608,23 +4612,25 @@
                  /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led, one
                   * graded relation per leg): the program leads, the plant lags. LOAD raises TREF at once; the water only follows
                   * when rods add heat. Graded on the board's own instrument, `tavg_tref_dev` (Hard Rule 1), ORDERED after OUTPUT 15.
-                  * MEASURED 2026-12-09, seed 42 (#870 review): at the LOAD 15 press +0.1 degF menu / 0.0 chain; minimum with rods still
-                  * until the row ticks -5.6 / -4.3. `overtaken` at +1.5 degF: honest routes peak +0.6 / +0.4, a 10-step pull before
-                  * OUTPUT 15 reaches +2.0 / +2.2 or more. */
-                 /* Its OWN drawn row since the #870 review (M-4), was a hidden `cont`: a player who pulls before OUTPUT 15 loses the lag for
-                  * a few minutes, and Continue was dark with nothing saying why. */
-                 { p: 'tavg_tref_dev_c', op: '<=', v: -1.111,   /* -2 degF: MEASURED minima -5.6 menu, -4.3 chain; at the LOAD press +0.1 / 0.0 */
+                  * A MOVE, not a level (#870 round 3): startup hands over at 540 or 542 degF, and from 540 the water is still
+                  * rising on 4a's pulls when LOAD goes in, so ΔREF peaks at +2.7 degF and never sits 2 under. It FALLS on every start.
+                  * The level form passed as earned on seed 42 and was relieved on 1 / 123 / 5. `overtaken` at +4 degF: a 10-step
+                  * pull before OUTPUT 15 parks ΔREF near +2 and drifts up to it in a few plant-minutes (8 steps: 3.1, 10: 2.2); honest peaks are +2.7. */
+                 { p: 'tavg_tref_dev_c', op: 'moves', dir: 'down', v: 1.111,   /* a full 2 degF: the tile draws whole degrees, and 1.5 could tick on a one-degree change */
+                   window: 90, with: { p: 'load_target_mwe', op: '>=', v: 10.5 },
                    hl_watch: ['Tavg'],
-                   ask: 'Leave the rods alone until ΔREF on ROD CONTROL reads −2 °F or lower: LOAD raised the program, and the water lags it.',
+                   ask: 'Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F: LOAD raised the program, and the water lags it.',
+                   note: 'If you pulled rods early, this takes 2 to 5 plant-minutes longer.',
                    wait_speed: 5,
-                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 0.833,
-                     label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it' },
-                   label: 'ΔREF −2 °F or lower' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
+                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 4.444,   /* 2.222 -> 4.444 (#870 layman S-3): LOAD pressed 2 plant-min late peaks at +6.1 degF and still falls 2; MEASURED earned 18 of 18 (chain, 6 seeds, LOAD 0/60/120 s late) */
+                    
+                     label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it' },
+                   label: 'ΔREF fell 2 °F after LOAD rose' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
                  { p: 'tavg_c', op: '>=', v: 289.167,   /* 552.5 degF: the render floor of 553 */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.',
-                   note: 'Wait for 553 °F before the next move: colder water shrinks, and PZR LEVEL under 17 % shuts off letdown.',
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw at MED in 10-step pulls a plant-minute apart until it reads 553 °F.',
+                   note: 'Wait for 553 °F before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 553 °F or above' },
                  { cmd: { action: 'set_load_target', mwe: 30 }, p: 'load_target_mwe', op: '>=', v: 15.5,
                    hl: ['Load Setpoint'],
@@ -4636,7 +4642,7 @@
                  { p: 'mwe_output', op: '>=', v: 29.5,   /* rc8f (2026-09-27): the tile draws OUTPUT with r0 (whole MW), so 'reach N MW' is met at its render floor N-0.5 -- the old '> N-2' ticked while the tile read N-2 or N-1 (the #749 trap). 7b (90 MW) is the exception, see there */
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.',
-                   note: 'One plant-minute is 6 seconds at 10×.',
+                   note: 'Pressurizer Pressure Low can light here: expected. One plant-minute is 6 seconds at 10×.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 30 MW' },
                  /* THE MIDDLE OF THE BAND, NOT ITS FLOOR (OWNER, 2026-11-03, #825: "when raising the temperature when
                   * pulling rods shouldnt the target temp be in the middle of the green zone not the edge of it?"). The
@@ -4647,8 +4653,8 @@
                   * Measured numbers for all four stages: Diagnostic/TUNING_LOG.md 2026-11-03-develop-b. */
                  { p: 'tavg_c', op: '~', v: 296.694, tol: 5.306, latch: true,   /* 556.5-575.6 degF */
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Reactor Power'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.',
-                   note: 'About 50 to 70 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.',
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw at MED in 10-step pulls a plant-minute apart until it reads 557 °F. Above 576 °F, insert the same way.',
+                   note: 'About 45 to 65 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 557 and 576 °F (mid-green 557)' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
@@ -4684,8 +4690,8 @@
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 50 MW' },
                  { p: 'tavg_c', op: '~', v: 300.361, tol: 5.639, latch: true,   /* 562.5-582.8 degF: mid-band, TREF 563 at 50 MW (#825, see stage 4) */
                    hl: ['Withdraw'], hl_watch: ['Tavg', 'Reactor Power'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 563 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 563 °F, the middle of its green band. Otherwise leave the rods.',
-                   note: 'About 20 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.',
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 563 °F, keep withdrawing in 10-step pulls a plant-minute apart until it reads 563 °F. Otherwise leave the rods.',
+                   note: 'About 10 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 563 and 583 °F (mid-green 563)' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
@@ -4708,7 +4714,7 @@
                  { p: 'boron_ppm', op: '<', v: 885.5,   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
                    hl_watch: ['Boron Concentration', 'Control Rod Position'],
                    ask: 'Wait for BORON CHEM to read 885 ppm or below. Whenever AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.',
-                   note: 'About 13 to 18 plant-minutes, and 8 to 11 sets of taps a plant-minute apart.',
+                   note: 'About 12 to 16 plant-minutes, and 4 to 11 sets of taps a plant-minute apart.',
                    wait_speed: 10, speed_text: '10×, while the dilution catches up.', label: 'BORON CHEM 885 ppm or below' },
                  { cmd: { action: 'set_load_target', mwe: 75 },
                    hl: ['Load Setpoint'],
@@ -4716,14 +4722,14 @@
                    wait_speed: 1, label: 'LOAD set to 75 MW' },
                  { p: 'mwe_output', op: '>=', v: 74.5,
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 75 MW.',
+                   ask: 'Wait for OUTPUT to reach 75 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 571 °F.',
                    /* #825 layman S-1, MEASURED: the slow-climb chain carries the alarm in from step 5 and it clears 2.5 plant-min in at 566.5 degF;
                     * the layman's lit at 72 MW and cleared on the pulls; the typical route never lights it here (low 2185 psia against 2149.5) */
                    note: 'Pressurizer Pressure Low and Heatup Rate High can light here too: expected. They clear by themselves.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 75 MW' },
                  { p: 'tavg_c', op: '~', v: 303.333, tol: 4.167, latch: true,   /* 570.5-585.5 degF: mid-band, TREF 571 at 75 MW (#825, see stage 4) */
                    hl: ['Withdraw'], hl_watch: ['Tavg', 'Reactor Power'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.',
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, 20 to 30 steps in all. Otherwise leave the rods.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 571 and 585 °F (mid-green 571)' },
                  { cont: true, p: 'power_pct', op: '>', v: 70, label: 'REACTOR POWER near 75 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 300, tol: 7.5, label: 'AVG COOLANT TEMPERATURE still between 558 and 585 °F' }],
@@ -4741,11 +4747,11 @@
                    wait_speed: 1, label: 'LOAD set to 90 MW' },
                  { p: 'mwe_output', op: '>=', v: 89.5,   /* WAS > 86, NOT moved to the 89.5 render floor (rc8f, 2026-09-27): MEASURED at 89.5, latched or not, run_walkthrough_routes band_floor lit Continue 3.0 s at 22.7 min then dropped it (the later OUTPUT tick lands inside the AVG COOLANT TEMPERATURE sag). Open -- TUNING_LOG 2026-09-27-develop-b */
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 90 MW.',
+                   ask: 'Wait for OUTPUT to reach 90 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 576 °F.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 90 MW' },
                  { p: 'tavg_c', op: '~', v: 304.722, tol: 2.778, latch: true,   /* 575.5-585.5 degF: mid-band, TREF 576 at 90 MW (#825, see stage 4) */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['Tavg'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.',   /* #768: 15-20 -> 10-20. MEASURED stage-7 pull, seed 42: typical / double_boron / rewind_mid_stage3 10 (linear 20), band_floor 15, slow_climb 20, hot_stage4 20 (linear 15-20); stage 4 takes the extra 5 */
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, 20 to 30 steps in all. Otherwise leave the rods.',   /* #768: 15-20 -> 10-20. MEASURED stage-7 pull, seed 42: typical / double_boron / rewind_mid_stage3 10 (linear 20), band_floor 15, slow_climb 20, hot_stage4 20 (linear 15-20); stage 4 takes the extra 5 */
                    note: 'If LOAD changes by itself, the turbine ran back on high temperature: hold INSERT until AVG COOLANT TEMPERATURE is back in its band, then set LOAD again.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 576 and 585 °F (mid-green 576)' },
                  { cont: true, p: 'tavg_c', op: '~', v: 301.5, tol: 6, label: 'AVG COOLANT TEMPERATURE still between 564 and 585 °F' }],
@@ -4777,20 +4783,20 @@
                   * 572-582 degF, not the 573-583 its label and pass 6 named; a slow pull ticked at 572.4. */
                  { p: 'mwe_output', op: '>=', v: 99.5,
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 100 MW.',
+                   ask: 'Wait for OUTPUT to reach 100 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 573 °F.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 100 MW' },
                  { p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, latch: true,   /* 572.5 degF, as the cont below */
                    hl: ['Withdraw'], hl_watch: ['Tavg'],
                    ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
-                   note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, wait for REACTOR POWER under 103 %, then pull again.',
+                   note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
                  { cont: true, p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },   /* #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
                    hl_watch: ['Control Rod Position'],
-                   ask: 'Check CONTROL ROD POSITION reads 619 or below, under the bank D withdrawal stop.',
-                   label: 'CONTROL ROD POSITION 619 or below (under the bank D stop)' }],
+                   ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.',
+                   label: 'CONTROL ROD POSITION 619 or below' }],
           hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Control Rod Position'] },
         /* THE VERIFY STEP NOW VERIFIES THE TWO THINGS THAT DECIDE THE NEXT SIXTEEN HOURS (#683).
          * It graded on `power_pct > 96` ALONE — one bound, on the one quantity that is fine in
@@ -4844,8 +4850,8 @@
                   * at 577: an ask saying 580 over a row that lights Continue at 577 would be the #749 shape. */
                  { p: 'tavg_c', op: '>=', v: 302.5,   /* 576.5 degF: the FLOOR of what the whole-degree tile draws as 577 (critic L-8, the #749 trap; 302.778 = 577.0 refused half of "577") */
                    hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Boron Concentration'],
-                   ask: 'If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw 5 steps at MED a plant-minute apart until it reads 577 °F.',
-                   note: 'If CONTROL ROD POSITION stops moving during a pull, wait for REACTOR POWER under 103 %, then pull again.',   /* critic L-7: slow_climb's pulls reach 103.5 %, the rod stop refuses a step (bank 9 of 10) */
+                   ask: 'If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 577 °F.',
+                   note: 'If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',   /* critic L-7: slow_climb's pulls reach 103.5 %, the rod stop refuses a step (bank 9 of 10) */
                    label: 'AVG COOLANT TEMPERATURE 577 °F or above' },
                  { p: 'tavg_c', op: '~', v: 303.2, tol: 8,
                    hl: ['Insert'], hl_watch: ['Tavg'],
@@ -5055,7 +5061,7 @@
                  { p: 'tavg_c', op: '<', v: 302.49,
                    hl_watch: ['Tavg'],
                    ask: 'After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.',
-                   note: 'About 30 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.',   /* #825 layman S-7, MEASURED inserts in step 2: 30 from the hot_full_power preset and the fast chain (580 degF), 15 on the slow-climb chain (573 degF; the layman 12); critic L-2 mistake routes: slow_cut 21, slow_cut_180 18 (insert_x2 / rods_lead_2 are one 80-step insert, no taps) */
+                   note: 'About 25 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.',   /* #825 layman S-7, MEASURED inserts in step 2: 30 from the hot_full_power preset and the fast chain (580 degF), 15 on the slow-climb chain (573 degF; the layman 12); critic L-2 mistake routes: slow_cut 21, slow_cut_180 18 (insert_x2 / rods_lead_2 are one 80-step insert, no taps) */
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 577 °F' },
                  { p: 'power_pct', op: '<', v: 80,
@@ -5127,7 +5133,7 @@
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.',
-                   note: 'If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water, and the next cut warms it.',
+                   note: 'If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 569 °F' },
                  { p: 'power_pct', op: '<', v: 70, ask: 'Check REACTOR POWER has followed the load down below 70 %.',
@@ -5168,7 +5174,7 @@
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
-                   note: 'About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water, and the next cut warms it.',
+                   note: 'About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 562 °F' },
                  { p: 'power_pct', op: '<', v: 45, ask: 'Check REACTOR POWER has followed the load down below 45 %.',
@@ -5242,7 +5248,7 @@
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
-                   note: 'About 12 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below its green band, leave the rods: the boron is still cooling the water.',
+                   note: 'About 9 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, leave the rods: the boron is still cooling the water.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way

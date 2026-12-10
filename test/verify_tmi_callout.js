@@ -550,23 +550,27 @@ var BUB = '#instrCallout';
   var O = await session({ width: 1366, height: 768 });
   await start(O.page, 'pwr_raise_power');
   await O.page.evaluate(function () {
-    var st = RD.__dev.service().instructor.checklist.proc.steps[3], e = st.accs[2];
-    st.accs_ordered = false; e.v = -99; e.overtaken.v = -99;
+    var st = RD.__dev.service().instructor.checklist.proc.steps[3];
+    /* Found by its instrument, not by position: #870 put rows ahead of it (2026-12-09, `accs[2]` had become the LOAD cmd row). */
+    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
+    st.accs_ordered = false; e.v = 99; e.overtaken.v = -99;   /* a `moves` row: a 99-degree fall never comes */
   });
   await jump(O.page, 3);
   await O.page.waitForTimeout(1500);
   var ot = await O.page.evaluate(function () {
     var c = RD.__dev.service().instructor.checklist;
-    var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[2] || {};
+    var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
+    var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
   /* Row finder re-worded 2026-11-06: #825 renamed the row "ΔREF on ROD CONTROL reads −4 °F or lower..." (was "4 °F or more
-   * below TREF"), and the old finder matched nothing (rc10 aggregate, 32/33, row: ""). The assertion is unchanged. */
-  var orow = ot.rows.filter(function (t) { return /ΔREF on ROD CONTROL reads −4 °F or lower/.test(t); })[0] || '';
+   * below TREF"), and the old finder matched nothing (rc10 aggregate, 32/33, row: ""). The assertion is unchanged.
+   * Again 2026-12-09: #870 re-bounded it to −2 °F and gave it its own letter, so the drawn text opens "4d↳". 2026-12-10: "has fallen 2 °F". */
+  var orow = ot.rows.filter(function (t) { return /ΔREF on ROD CONTROL has fallen 2 °F/.test(t); })[0] || '';
   ck('raise power 4: a row stood down by its own overtaken draws ↳ and names the condition ("Overtaken: the rods led the load..."), never a plain ✓',
-     ot.idx === 3 && ot.ot && /^↳ /.test(orow) && /Overtaken: the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it/.test(orow) &&
-     !ot.rows.some(function (t) { return /^✓ .*ΔREF on ROD CONTROL reads −4 °F or lower/.test(t); }), JSON.stringify({ idx: ot.idx, ot: ot.ot, row: orow }));
+     ot.idx === 3 && ot.ot && /^(4[a-z])?↳ /.test(orow) && /Overtaken: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(orow) &&
+     !ot.rows.some(function (t) { return /^(4[a-z])?✓ .*ΔREF on ROD CONTROL has fallen 2 °F/.test(t); }), JSON.stringify({ idx: ot.idx, ot: ot.ot, row: orow }));
   await O.ctx.close();
 
   await browser.close();

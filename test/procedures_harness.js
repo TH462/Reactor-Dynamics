@@ -495,7 +495,8 @@
           if (!en || !en.p) return;
           var ev = accVerdict(en, 'accs' + k);
           if (!ev.pass && en.implied_by && implPass[en.implied_by]) ev = { pass: true, obs: ev.obs + ' (implied by ' + en.implied_by + ')' };
-          if (!ev.pass && otLatched[k]) ev = { pass: true, obs: ev.obs + ' (overtaken: ' + (en.overtaken.label || en.overtaken.p) + ')' };
+          if (otLatched[k]) ev = {   /* said even where `ordMet` already passed the row (a `moves` row reads `latched` then) */
+             pass: true, obs: ev.obs + ' (overtaken: ' + (en.overtaken.label || en.overtaken.p) + ')' };
           /* A LATCHING ROW ON AN ORDERED STEP IS A MILESTONE, AS THE LIVE RUNTIME GRADES IT (2026-09-26,
            * #807 review item 4): a `>`/`<` row latches once met (instructor `_gradeAccs`), and the
            * ordered tracker above already holds that verdict in `ordMet`. `pwr_cooldown` 11b ("watch
