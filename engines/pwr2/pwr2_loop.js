@@ -32,8 +32,10 @@
  *   downcomer -> lower_plenum -> core -> upper_plenum -> hot_leg
  *             -> sg_primary -> crossover -> rcp -> cold_leg -> (downcomer)
  *
- * OFF-LOOP, and deliberately NOT wired here:
- *   vessel_heads  a stagnant branch off the upper plenum — carried as volume, no transport
+ * OFF THE RING, one branch (#858, #859):
+ *   vessel_heads  swept by a small downcomer -> head -> upper plenum BYPASS, HEAD_BYPASS_FRAC
+ *                 of the loop flow, and it BREATHES through the upper plenum: its own mass
+ *                 change crosses that junction and carries its enthalpy with it.
  *
  * ⚠ THE PRESSURIZER IS NOT A NODE (#583, 2026-08-28). It hangs off the hot leg through the
  * surge line, but its volume lives ENTIRELY in Layer 5 (`pwr2_pressurizer`, three regions,
@@ -59,7 +61,7 @@
   /* The transport ring, in flow order. Names are Layer 1's node ids. */
   var RING = ['downcomer', 'lower_plenum', 'core', 'upper_plenum', 'hot_leg',
               'sg_primary', 'crossover', 'rcp', 'cold_leg'];
-  /* Carried as volume, not transported. ONE member since #583 — the pressurizer left because
+  /* Off the ring. ONE member since #583 — the pressurizer left because
    * it was never a volume this layer owned; see the header. */
   var OFF_LOOP = ['vessel_heads'];
 
@@ -70,6 +72,19 @@
    * rather than by an import. */
   var MDOT_RATED = 1630;
 
+  /* THE HEAD BYPASS (#858, #859), fraction of loop flow, downcomer -> head -> upper plenum.
+   *   THE PATH IS SOURCED: WCAP-16009-NP-A (ML050910161) — the downcomer channels "are connected
+   *     vertically to the upper head through the spray nozzle holes".
+   *   THE SIZE IS FITTED. No document held gives it; section-level text only asks that the
+   *     "spray nozzle flow" match the plant. Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
+   *     is an upper bound here, not this path.
+   *     The plant is SENSITIVE to it: the table is Blueprint/PWR2_VALIDATION.md section 136.
+   * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
+   * circulation the column's own weight uses that up, so `drivers.forced` (Layer 4: rotor speed
+   * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no
+   * water at the holes to push. What remains with the pumps off is the head's breathing. */
+  var HEAD_BYPASS_FRAC = 0.01;
+
   /* flowFrac(sys) -> loop flow over rated, the film-scaling fraction. FACTORED OUT (#588 SG
    * term) for the same reason `wallG0` was factored out of `stepWall`: there are now TWO
    * readers — this layer's own `stepLoop` driver, and Layer 5's steam generator, whose
@@ -78,6 +93,15 @@
    * not exported precisely so that it cannot be. */
   function flowFrac(sys) {
     return Math.abs(sys.mdot_loop) / MDOT_RATED;
+  }
+
+  /* headBypass(sys, forced) -> kg/s. `forced` 0..1, the share of the loop flow a pump is driving;
+   * omitted = 1, because a Layer 3 caller that hands over a loop flow is driving it. */
+  function headBypass(sys, forced) {
+    var f = forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);
+    if (!(f > 0) || !(sys.mdot_loop > 0)) return 0;
+    var dc = sys.nodes[0];                               /* RING[0], the downcomer */
+    return HEAD_BYPASS_FRAC * f * sys.mdot_loop * (1 - RD.water.voidFraction(dc.h, sys.P));
   }
 
   function geoNode(id) {
@@ -143,6 +167,7 @@
   /* stepLoop(sys, dt, drivers)
    *   drivers.heats   {nodeId: kW}
    *   drivers.sources [{node, mdot, h}]  boundary mass
+   *   drivers.forced  0..1, how much of that flow a pump is driving (#858; omitted = 1)
    *   drivers.mdot    optional new loop flow (Layer 4 will drive this from momentum)
    *
    * The ring's flows are the DERIVED junction flows from the previous step, with the driving
@@ -270,6 +295,7 @@
      * The plant reports what it took; every boundary ledger books exactly that. */
     var accepted = 0;
 
+    var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
     var r = null, flows = null, headFlowFirst = 0, carry = 0;
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
@@ -285,7 +311,16 @@
         flows.push({ from: RING[i], to: RING[(i + 1) % RING.length],
                      mdot: sys.junctionFlow[RING[i]] });
       }
-      if (s === 0) headFlowFirst = flows[0].mdot;
+      /* The bypass leaves the three vessel junctions and rejoins at the upper plenum; the head's
+       * own breathing (last step's derived dm/dt, like every ring junction) rides the same
+       * return. `headFlow` is absent on a pre-#859 save: one step of no breathing. */
+      if (hasHead) {
+        var by = headBypass(sys, drivers.forced);
+        for (i = 0; i < 3; i++) flows[i].mdot -= by;       /* downcomer, lower plenum, core */
+        flows.push({ from: 'downcomer', to: 'vessel_heads', mdot: by });
+        flows.push({ from: 'upper_plenum', to: 'vessel_heads', mdot: (sys.headFlow || 0) - by });
+      }
+      if (s === 0) headFlowFirst = sys.junctionFlow[RING[0]];
 
       r = CORE.step(sys, h, {
         flows: flows, heats: drivers.heats || {}, sources: drivers.sources || [],
@@ -308,10 +343,12 @@
        * crossed it rather than what was assumed to. */
       var dmdt = {};
       r.junction.forEach(function (j) { dmdt[j.id] = j.dm_dt; });
+      if (hasHead) sys.headFlow = dmdt.vessel_heads || 0;
       carry = sys.mdot_loop;
       for (var k = 0; k < RING.length; k++) {
         var id = RING[k];
         carry = carry - (dmdt[id] || 0);
+        if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;   /* #859 — the head's share */
         sys.junctionFlow[id] = carry;
       }
 
@@ -366,7 +403,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.loop = {
-    RING: RING, OFF_LOOP: OFF_LOOP,
+    RING: RING, OFF_LOOP: OFF_LOOP, HEAD_BYPASS_FRAC: HEAD_BYPASS_FRAC, headBypass: headBypass,
     createLoop: createLoop, stepLoop: stepLoop, transitTime: transitTime,
     courantLimit: courantLimit,
     /* #588 — the ONE expression for the film-scaling flow fraction; Layer 5's steam

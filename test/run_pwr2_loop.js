@@ -84,11 +84,47 @@ function runSuite(L, rec, quiet) {
    * same name was a 3.5453 m3 double count. `vessel_heads` is the whole off-loop set now, and
    * the check still has to see that it is CARRIED (in sys.nodes, in the mass ledger) and NOT
    * transported (no junction names it) — which the flow-list scan below is what proves. */
-  ckT('off-loop volumes are CARRIED but not transported',
+  ckT('off-loop volumes are CARRIED, and are not on the ring',
       totV > ringV && L.OFF_LOOP.length === 1 && L.OFF_LOOP[0] === 'vessel_heads' &&
       L.OFF_LOOP.indexOf('pressurizer') === -1,
       'ring ' + (ringV * 35.3147).toFixed(1) + ' ft3 of ' + (totV * 35.3147).toFixed(1) +
       ' ft3 total; off-loop = ' + L.OFF_LOOP.join(', '));
+
+  /* ---- THE VESSEL HEAD'S BYPASS AND ITS BREATHING (#858, #859) ------------------------------ */
+  if (!quiet) console.log('\nTHE VESSEL HEAD  [swept by the pump, breathing always]');
+  function headRide(mdot, forced, secs, duty, hmap) {
+    var s4 = L.createLoop({ h: hmap || H0, P: 15.41, mdot: mdot, dryWalls: true });
+    var U0 = C.internalEnergy(s4), M0 = C.totalMass(s4), hd0 = node(s4, 'vessel_heads').h;
+    for (var i4 = 0; i4 < secs / 0.02; i4++) {
+      L.stepLoop(s4, 0.02, { heats: duty ? { sg_primary: -duty } : {}, forced: forced });
+    }
+    return { s: s4, hd0: hd0, hd: node(s4, 'vessel_heads').h, dc: node(s4, 'downcomer').h,
+             resid: (C.internalEnergy(s4) - U0) + duty * secs, dM: C.totalMass(s4) - M0 };
+  }
+  var swept = headRide(1630, 1, 400, 0);
+  ckT('a pump sweeps the head to the downcomer (at 400 s, over four turnovers)',
+      Math.abs(swept.hd0 - swept.dc) > 10 && Math.abs(swept.hd - swept.dc) < 2,
+      'head ' + swept.hd0.toFixed(0) + ' -> ' + swept.hd.toFixed(1) + ', downcomer ' + swept.dc.toFixed(1) + ' kJ/kg');
+  /* 1 % of 1630 is 16.3 kg/s: exactly, at the two ends and in between */
+  var b4 = mk(), bAt = function (f) { return L.headBypass(b4, f); };
+  ckT('the bypass is HEAD_BYPASS_FRAC of the loop flow times the forced share, and nothing with no pump',
+      Math.abs(bAt(1) - 16.3) < 0.01 && Math.abs(bAt(0.5) - 8.15) < 0.01 && bAt(0) === 0,
+      [1, 0.5, 0].map(function (f) { return bAt(f).toFixed(2); }).join(' / ') + ' kg/s at 1, 0.5 and 0');
+  var still = headRide(100, 0, 400, 0);
+  ckT('...so on natural circulation the head is NOT swept', Math.abs(still.hd - still.hd0) < 2 &&
+      Math.abs(still.hd - still.dc) > 10, 'head ' + still.hd0.toFixed(0) + ' -> ' + still.hd.toFixed(1));
+  var dcV = mk({ P: 5 }); node(dcV, 'downcomer').h = RD.water.h_g(5);
+  ckT('...and a downcomer full of steam pushes nothing through the holes', L.headBypass(dcV, 1) < 0.01,
+      L.headBypass(dcV, 1).toFixed(3) + ' kg/s at void 1');
+  /* THE LEDGERS, over a ride that makes the head breathe: 15 MW removed, pressure falling, the
+   * head flashing against a cold ring with no pump (the case #859 destroyed 2 % of the heat in). */
+  [[0, 'no pump'], [1, 'pump on']].forEach(function (c4) {
+    var rd = headRide(c4[0] ? 1630 : 100, c4[0], 500, 15000);
+    ckT('MASS AND ENERGY CLOSE while the head breathes, ' + c4[1] + ' (#859)',
+        Math.abs(rd.resid) < 15000 * 500 * 1e-3 && Math.abs(rd.dM) < 1 && rd.s.P < 10 && !rd.s.beyond_model,
+        'energy off by ' + (rd.resid / 1000).toFixed(2) + ' MJ of 7500, mass by ' + rd.dM.toFixed(3) +
+        ' kg, pressure 15.41 -> ' + rd.s.P.toFixed(2) + ' MPa');
+  });
 
   /* ---- THE METAL WALLS ARE WIRED ON (#574) --------------------------------------------------
    * This is the layer where the dark wire was. Layer 1 has shipped `wallLumps` on every
@@ -619,6 +655,17 @@ var MUTATIONS = [
    'var node = { id: id, V: g.V,', 'var node = { id: id, V: 2.0,'],
   ['junction flows no longer derived (revert to specified)',
    'carry = carry - (dmdt[id] || 0);', 'carry = carry - 0;'],
+  ['#859 re-armed: the head trades mass with the ring and no energy crosses',
+   "mdot: (sys.headFlow || 0) - by });", "mdot: -by });"],
+  ['...or the ring is never told what the head took',
+   "if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;", ''],
+  ['#858 re-armed: no bypass', 'var by = headBypass(sys, drivers.forced);', 'var by = 0;'],
+  ['the bypass runs on any flow, pump or not',
+   'forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);', '1;'],
+  ['the bypass blows steam through a voided downcomer',
+   ' * (1 - RD.water.voidFraction(dc.h, sys.P))', ''],
+  ['the bypass is not taken off the three vessel junctions (it is made of nothing)',
+   'for (i = 0; i < 3; i++) flows[i].mdot -= by;', ''],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
   ['ring closure silently zeroed', 'r.ringClosure = carry - sys.mdot_loop;', 'r.ringClosure = 0;'],
