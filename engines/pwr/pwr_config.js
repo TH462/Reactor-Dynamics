@@ -2483,7 +2483,12 @@
       // the depressurization runs on the real steam-space capacitance like every other
       // flow. [tune] pending a sourced Moody critical-flow number (stage-0 fetch).
       STEAM_BREAK_FLOW_FRAC: 0.75, // fraction of rated steam flow at full break size, at rated pressure
-      DEFAULT_DRIFT_RATE: 0.5,     // instrument drift units/s
+      // THE DEFAULT DRIFT RATE, as a fraction of the channel's OWN span per minute (#901). It was
+      // 0.5 "units"/s on every channel: 0.9 degF/s on Tavg and 72.5 psi/s on pressure, a step
+      // rather than a drift. 1 %/min is a MODELLING CHOICE [tune], not a sourced figure: slow
+      // enough to be caught by cross-checking, fast enough to matter inside a session. Log
+      // channels drift in decades.
+      DEFAULT_DRIFT_SPAN_PER_MIN: 0.01,
       DEFAULT_NOISE_SCALE: 5.0,    // noisy-mode sigma multiplier
     },
 
@@ -2718,7 +2723,7 @@
       // core_exit_temp, noise 0 + noise_failure, the standing PRNG rule.
       ctmt_h2:                 { lag: 30.0, noise: 0, noise_failure: 0.1,   range: [0, 10] },
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
-      subcooling_margin: { lag: 0,   noise: 0,     range: [-28, 83], derived: true },
+      subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED
       // level and the INDICATED Tavg, so it inherits both channels' lag and any failure on
       // them — the same construction as subcooling_margin, for the same HR1 reason.
@@ -2733,7 +2738,7 @@
       // Range ±40 covers the program floor clip at the bottom of a cooldown without pegging.
       // Not in SOURCE, so it draws no PRNG number and the cross-step noise stream is
       // unchanged (the appended-instrument rule).
-      pzr_level_dev:     { lag: 0,   noise: 0,     range: [-40, 40], derived: true },
+      pzr_level_dev:     { lag: 0,   noise: 0,     noise_failure: 0.3, range: [-40, 40], derived: true },   // pzr_level's sigma (#900)
       // Tavg - Tref (#818): indicated Tavg against the host plant's Tavg program (extras.tref_c).
       tavg_tref_dev:     { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-60, 60], derived: true },   // noise_failure = tavg's own sigma: a `noisy` injection is otherwise a silent no-op on a noise:0 channel (2026-10-15)
       // Tref itself (#818): the Tavg program off turbine load, published beside the deviation so
@@ -2778,16 +2783,17 @@
       // hot full power over 3 seeds × 30 min: mean 100.00 %, σ 0.72 %, peak 102.6 %.
       // That noise band is the floor under any setpoint here and it is why the
       // %-of-rated normalization is the useful one — see `otdt_opdt` below.
-      loop_delta_t:      { lag: 0,   noise: 0,     range: [-20, 250], derived: true },   // indicated Thot−Tcold, % of ΔT rated
-      otdt_setpoint:     { lag: 0,   noise: 0,     range: [-400, 1500], derived: true }, // computed OTΔT trip line, % of ΔT rated
-      opdt_setpoint:     { lag: 0,   noise: 0,     range: [-400, 1500], derived: true }, // computed OPΔT trip line, % of ΔT rated
+      // `noise_failure` is that measured 0.72 %, the sigma an injected `noisy` failure scales (#900).
+      loop_delta_t:      { lag: 0,   noise: 0,     noise_failure: 0.72, range: [-20, 250], derived: true },   // indicated Thot−Tcold, % of ΔT rated
+      otdt_setpoint:     { lag: 0,   noise: 0,     noise_failure: 0.72, range: [-400, 1500], derived: true }, // computed OTΔT trip line, % of ΔT rated
+      opdt_setpoint:     { lag: 0,   noise: 0,     noise_failure: 0.72, range: [-400, 1500], derived: true }, // computed OPΔT trip line, % of ΔT rated
       // The TRIP CHANNELS: setpoint − ΔT. Trip low at 0, rod stop low at the sourced
       // 3 % offset. Range is symmetric and wide enough that neither the trip setpoint
       // (0) nor the rod stop (3) can sit on a clamp — `run_reachability` Part A
       // requires every threshold STRICTLY inside its instrument's range, and Part B
       // requires the channel to actually get there.
-      otdt_margin:       { lag: 0,   noise: 0,     range: [-500, 1500], derived: true },
-      opdt_margin:       { lag: 0,   noise: 0,     range: [-500, 1500], derived: true },
+      otdt_margin:       { lag: 0,   noise: 0,     noise_failure: 0.72, range: [-500, 1500], derived: true },
+      opdt_margin:       { lag: 0,   noise: 0,     noise_failure: 0.72, range: [-500, 1500], derived: true },
       // ADV position (#371). APPENDED LAST and noise: 0, both deliberately — the
       // instrument PRNG is one continuous cross-step stream, so a single extra
       // draw shifts every downstream reading from that step on (the sg_steam_flow

@@ -1165,7 +1165,7 @@
         break;
       case 'break_close':    if (eng.brk) eng.brk.open = false; break;
       case 'instrument_fail':
-        /* value: {id, mode, value?} — mode: stuck | low | high | noisy; value freezes a
+        /* value: {id, mode, value?} — mode: stuck | low | high | noisy | drift | dead; value freezes a
          * STUCK channel at it (#507 wave 3). Throws on a misspelling, because a failure
          * that silently does nothing reads like a plant surviving it. */
         IN.fail(eng.ins, value.id, value.mode, value.value); break;
@@ -1189,6 +1189,14 @@
       case 'scram_block':
         /* ATWS: the trip LATCHES (annunciators, turbine trip, the record) — only the rod
          * drop is failed, which is what a failure-to-scram IS */
+        /* CLEARED UNDER A STANDING TRIP, THE RODS FALL (#903). The breakers are already open, so
+         * nothing but the injected failure was holding them up. The drop below starts on the
+         * trip's rising EDGE, which came and went while the failure stood: without this the rods
+         * stayed out, a second SCRAM had no edge to make, and the reset refused. Gravity, not the
+         * drive, so the both-directions ruling (#545) is untouched. */
+        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {
+          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
+        }
         eng.scramBlocked = !!value; break;
       case 'turbine_trip_failed':
         /* THE INJECTED TURBINE TRIP, as a SEAT (#551). The menu row has set `turbine_trip`

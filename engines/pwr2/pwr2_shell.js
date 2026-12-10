@@ -116,6 +116,38 @@
     var sp = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.instruments;
     return !!(sp && typeof id === 'string' && sp[id]);
   }
+  /* WHICH CASUALTY THE OPEN BREAK IS, by catalog id, or null (#895). One reader for the detector,
+   * the injection door and the clear, so the three cannot disagree about what is open. The node
+   * settles it: rcp is a seal leak (#507 wave 3), sg_primary a tube rupture (wave 5). On the cold
+   * leg `injected_id`, set at injection, breaks the tie (#671): `large_loca` and a plain
+   * `primary_leak` open the same node, and an untagged break falls back to `primary_leak`. */
+  function openBreakId(e) {
+    if (!e.brk || !e.brk.open) return null;
+    return e.brk.node === 'rcp' ? 'rcp_seal_leak'
+         : e.brk.node === 'sg_primary' ? 'sgtr'
+         : (e.brk.injected_id || 'primary_leak');
+  }
+  /* The two cold-leg ids are ONE casualty to a clear: a save from before the #671 tag
+   * reports its LOCA as `primary_leak`, and must still answer to its own clear. */
+  function sameBreak(a, b) {
+    function coldLeg(id) { return id === 'primary_leak' || id === 'large_loca'; }
+    return a === b || (coldLeg(a) && coldLeg(b));
+  }
+  /* ONE BREAK AT A TIME, AND SAID SO (#895). The engine has one break slot, so a second casualty
+   * used to REPLACE the first: a seal leak shrank an open LOCA 417 times over and the plant
+   * refilled, with both still listed. Re-injecting the SAME id is the severity slider and passes. */
+  function refuseSecondBreak(e, id) {
+    var cur = openBreakId(e);
+    if (cur === null || cur === id) return;
+    /* An untagged cold-leg break (a save from before #671) IS the catalog's LOCA, so that row's
+     * slider may move it. Not the reverse: a bare primary_leak over a listed LOCA would resize it
+     * and drop its tag, which is the defect this door closes. */
+    if (cur === 'primary_leak' && id === 'large_loca') return;
+    var defs = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection && root.RD.PWR_CONFIG.protection.failures;
+    var def = defs && defs[cur];
+    throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
+      (def ? def.display : 'primary leak') + '. Clear that failure first.');
+  }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status
    * readout renders). The commanded DRIVER wins — `dcDrivers.mode` is forwarded into the
@@ -961,6 +993,12 @@
        * failure defs send `stuck_value`; reading only the latter dropped every typed
        * freeze-at value from the panel. */
       var id = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
+      /* AN UNKNOWN MODE IS REFUSED (#899): it used to fall through to 'stuck', so a typo froze
+       * the channel and reported success. */
+      if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {
+        throw new Error('pwr2_shell: instrument failure mode ' + JSON.stringify(c.mode) + ' REFUSED — ' +
+          'the modes are stuck, drift, noisy, dead, fail_low and fail_high');
+      }
       var mode = c.mode === 'fail_low' ? 'low' : c.mode === 'fail_high' ? 'high'
                : c.mode === 'noisy' ? 'noisy' : c.mode === 'drift' ? 'drift'
                : c.mode === 'dead' ? 'dead' : 'stuck';
@@ -1029,6 +1067,7 @@
      * break; location defaults to the old implicit cold leg (D4: "default to the current
      * implicit location so existing scenarios keep working"). */
     primary_leak: function (e, c) {
+      refuseSecondBreak(e, c.injected_id || 'primary_leak');
       var sev = c.severity !== undefined ? c.severity : 0.5;
       EN.command(e, 'break_open', { area_m2: Math.max(1e-5, sev * 0.002), node: c.node || 'cold_leg' });
     },
@@ -1100,7 +1139,7 @@
                 root.RD.PWR_CONFIG.protection.failures[c.failure_id];
       if (def && def.type === 'instrument') {
         MAPPED.set_instrument_failure(e, { instrument_id: def.instrument_id,
-          mode: def.mode === 'stuck' ? 'stuck' : def.mode, stuck_value: def.stuck_value });
+          mode: def.mode, stuck_value: def.stuck_value !== undefined ? def.stuck_value : c.stuck_value });
       }
       /* ARMS the latch (owner design, 2026-08-25): the valve stays shut until the plant or
        * the operator lifts it, then it never reseats — pwr2_pressurizer step 3 */
@@ -1149,7 +1188,8 @@
         e.ec.hhsiAvail = Math.max(0, 1 - (c.severity !== undefined ? c.severity : 0.5));
       }
       else if (c.failure_id === 'large_loca') {
-        REHOMED.primary_leak(e, { severity: c.severity !== undefined ? c.severity : 1.0 });
+        REHOMED.primary_leak(e, { severity: c.severity !== undefined ? c.severity : 1.0,
+                                  injected_id: 'large_loca' });
         /* #671: TAG the break with the catalog id that opened it. A plain `primary_leak`
          * injection (no catalog def, menu-invisible — see the `keep` comment at ~:1498) lands
          * on the same cold_leg node with the same area formula, so the node alone cannot
@@ -1163,6 +1203,7 @@
          * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
+        refuseSecondBreak(e, 'rcp_seal_leak');
         var sevS = c.severity !== undefined ? c.severity : 2 / 3;
         EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevS * 1.2e-5), node: 'rcp' });
       }
@@ -1212,6 +1253,7 @@
          * ⚠ [recalled] UNVERIFIED — no document in any lane's corpus carries the event's
          * flow figure (find_source.js verdict, 2026-08-24); the break model's declared ~2x
          * subcooled overstatement (pwr2_break.js) is the honest error bar either way. */
+        refuseSecondBreak(e, 'sgtr');
         var sevT = c.severity !== undefined ? c.severity : 0.4;
         EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevT * 4.33e-4),
                                       node: 'sg_primary' });
@@ -1236,7 +1278,9 @@
       else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', false);
       else if (c.failure_id === 'primary_leak' || c.failure_id === 'large_loca' ||
                c.failure_id === 'rcp_seal_leak' || c.failure_id === 'sgtr') {
-        EN.command(e, 'break_close', true);
+        /* only the break that IS open closes (#895): clearing a tube rupture nobody injected used
+         * to shut a LOCA. */
+        if (sameBreak(openBreakId(e), c.failure_id)) EN.command(e, 'break_close', true);
       }
       else if (c.failure_id === 'loss_of_feedwater') {
         EN.command(e, 'feed_pump_a_avail', 1); EN.command(e, 'feed_pump_b_avail', 1);
@@ -1390,6 +1434,10 @@
    * surfaces use, or are honest constants for hardware PWR2 does not model. */
   PWR2Engine.prototype._instrExtras = function () {
     var e = this.eng, ts = this._ts, ex = {};
+    /* the readings of FAILED plant transmitters, for the gauges to show (#899) */
+    var fr = {};
+    Object.keys(e.ins.failure).forEach(function (id) { if (e.ins.failure[id]) fr[id] = e.ins.reading[id]; });
+    ex.failed_readings = fr;
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
@@ -1917,18 +1965,8 @@
     var out = [];
     /* ARMED or LATCHED — the injection is present (and clearable) before the valve has lifted */
     if (eng.pzDrivers.porv_stick || eng.pz.porvStuck) out.push('stuck_porv_open');
-    /* the break family reports by NODE — a seal leak is the rcp node's break (#507 wave 3),
-     * a tube rupture the sg_primary node's (#507 wave 5) */
-    if (eng.brk && eng.brk.open) {
-      /* #671: `large_loca` was landing here as `primary_leak` — an id with no catalog def
-       * and no menu row (~:1498) — because the cold_leg branch reported by NODE alone and
-       * both ids open the same node. `injected_id` (set at injection, above) breaks the tie;
-       * a break opened some other way (a plain `primary_leak` command, a scenario script)
-       * carries no tag and still falls back to `primary_leak`, unchanged. */
-      out.push(eng.brk.node === 'rcp' ? 'rcp_seal_leak'
-             : eng.brk.node === 'sg_primary' ? 'sgtr'
-             : (eng.brk.injected_id || 'primary_leak'));
-    }
+    var brkId = openBreakId(eng);   /* the break family reports by node and tag */
+    if (brkId) out.push(brkId);
     /* THE LOFW (Loss Of FeedWater) ROW (#785, same precedent as the RCP row below). Read the
      * SEAT (was `loss_of_feedwater` injected), not `fw.pumpA`/`fw.pumpB` — those are the
      * operator's own RUN flags (#605, #200), reachable by the board's FEED PUMPS OFF
@@ -2343,26 +2381,29 @@
    * `this.instruments`) — the declared parallel-phase shape. The mappers can only reach the
    * engine, so an injected instrument failure corrupted the internal channels and was
    * INVISIBLE on the board (measured, #507 recon). This mirror applies the same failure to
-   * the shell layer; low/high rail to the INTERNAL channel's own range bound so both layers
-   * show the same rail. */
+   * the shell layer.
+   *
+   * ONE DEFINITION PER FAILURE (#899). Applying it twice gave two different faults: `noisy` was
+   * x12 on one sigma and x5 on another, and protection's pressure swung 305 psi behind a gauge
+   * that moved 29. So where the plant has its own transmitter for the channel, THAT is the
+   * failure and the gauge shows its reading, pegged at the end of its own scale
+   * (`failed_readings` in _instrExtras); what this
+   * mirror sets is then only the board's "failed" flag. It still owns the board-only channels
+   * (rcs_flow, boron_analyzer, porv_indicator...), which have no twin to read. */
   PWR2Engine.prototype._mirrorInstr = function (cmd) {
-    var a = cmd.action, sIns = this.instruments, eIns = this.eng.ins;
+    var a = cmd.action, sIns = this.instruments;
     function idOf(c) { return c.instrument_id !== undefined ? c.instrument_id : c.instrument; }
     if (a === 'set_instrument_failure') {
       var id = idOf(cmd), mode = cmd.mode;
       var mval = cmd.stuck_value !== undefined ? cmd.stuck_value : cmd.value;
-      if (mode === 'noisy') sIns.setFailure(id, 'noisy');
-      else if (mode === 'drift') sIns.setFailure(id, 'drift', mval);   /* value = rate; both
-                                       * layers default the adopted 0.5/s so they walk together */
+      if (mode === 'noisy') sIns.setFailure(id, 'noisy', mval);        /* value = sigma multiplier */
+      else if (mode === 'drift') sIns.setFailure(id, 'drift', mval);   /* value = rate */
       else if (mode === 'dead') sIns.setFailure(id, 'dead');
       else if (mode === 'fail_low' || mode === 'fail_high') {
-        /* the range lives on ch.SPEC (#510 M-5): the old `ch.range` was undefined on every
-         * internal channel, so the BOARD layer froze at its healthy reading while the
-         * internal channel railed — §67's both-layers-rail claim was false for all 14 */
-        var ch = eIns.channels && eIns.channels[id];
-        var chRange = ch && (ch.spec && ch.spec.range ? ch.spec.range : ch.range);
-        var rail = chRange ? (mode === 'fail_low' ? chRange[0] : chRange[1]) : undefined;
-        sIns.setFailure(id, 'stuck', rail);
+        /* a board-only channel rails on its own spec (#899): it used to have no range here, so
+         * fail_low / fail_high froze it at its healthy reading */
+        var fr = boardNumericChannel(id) ? root.RD.PWR_CONFIG.instruments[id].range : undefined;
+        sIns.setFailure(id, 'stuck', fr && fr[mode === 'fail_low' ? 0 : 1]);
       } else sIns.setFailure(id, 'stuck', mval);
     } else if (a === 'clear_instrument_failure') {
       var cid = idOf(cmd);
@@ -2384,8 +2425,20 @@
   var MIRRORED = { set_instrument_failure: 1, clear_instrument_failure: 1,
                    clear_all_failures: 1, inject_failure: 1, clear_failure: 1 };
 
+  /* "STUCK, at the current reading" MEANS THE GAUGE'S READING (#899) — the one the player is
+   * looking at. Each layer used to freeze at its own, half a percent of level apart. */
+  PWR2Engine.prototype._freezeAtGauge = function (cmd) {
+    var def = cmd.action === 'inject_failure' && root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection &&
+              root.RD.PWR_CONFIG.protection.failures && root.RD.PWR_CONFIG.protection.failures[cmd.failure_id];
+    var src = def && def.type === 'instrument' ? def : cmd.action === 'set_instrument_failure' ? cmd : null;
+    if (!src || src.mode !== 'stuck' || src.stuck_value != null || cmd.value != null) return cmd;
+    var rd = this.instruments.reading[src.instrument_id !== undefined ? src.instrument_id : src.instrument];
+    return typeof rd === 'number' ? Object.assign({}, cmd, { stuck_value: rd }) : cmd;
+  };
+
   PWR2Engine.prototype.applyCommand = function (cmd) {
     if (!cmd || !cmd.action) throw new Error('pwr2_shell: a command needs an action');
+    cmd = this._freezeAtGauge(cmd);
     var a = cmd.action;
     if (MAPPED[a])  {
       MAPPED[a](this.eng, cmd);

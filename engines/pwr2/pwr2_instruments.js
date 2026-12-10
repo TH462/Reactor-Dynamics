@@ -34,7 +34,7 @@
  *   'stuck'  — the reading freezes where it is (the TMI class: a healthy-looking liar)
  *   'low'    — rails to the channel's range floor
  *   'high'   — rails to the channel's range ceiling
- *   'noisy'  — sigma multiplied by NOISY_MULT (a failing transmitter, still roughly right)
+ *   'noisy'  — sigma multiplied by the given value, or NOISY_MULT (a failing transmitter, still roughly right)
  * A failed channel keeps its lag state current so a 'restore' heals to a sane value, not to
  * a stale buffer.
  *
@@ -73,7 +73,13 @@
     return { state: a, value: ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
   }
 
-  var NOISY_MULT = 12;          /* 'noisy' failure: sigma multiplier [open] */
+  /* 'noisy' failure: the DEFAULT sigma multiplier [open]. The board layer's own default (#899):
+   * it was 12 here and 5 there, so the panel's "5" box described neither. */
+  var NOISY_MULT = 5;
+  /* 'drift' failure: the default rate, a fraction of the channel's span per minute (#901). The
+   * board's pwr_config DEFAULT_DRIFT_SPAN_PER_MIN carries the reason; run_pwr2_shell asserts
+   * the two layers agree. */
+  var DRIFT_SPAN_PER_MIN = 0.01;
   /* AR(1) CORRELATION TIME, PER CHANNEL — [derived], and it used to be a global 8 s (#590).
    *
    * THE ORIGINAL RATIONALE WAS A DISPLAY ONE, and its own comment said so: *"band-limited, the
@@ -170,8 +176,8 @@
      * across twelve decades, and counting noise stays the board layer's; a noiseless IR is also
      * why P-6 needs no confirmation timer. Appended — each channel seeds its own PRNG (header),
      * and a save without them restores the rest and primes these on the first step. */
-    { id: 'source_range',     src: 'sr_counts_cps',            tau_s: 0.5,  sigma: 0,    range: [1, 1e6] },          /* [adopted] pwr_config nis */
-    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    range: [1e-11, 2e-3] }      /* [adopted] pwr_config nis */
+    { id: 'source_range',     src: 'sr_counts_cps',            tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1, 1e6] },          /* [adopted] pwr_config nis; sigma_failed in decades, what 'noisy' scales */
+    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] }      /* [adopted] pwr_config nis */
   ];
 
   function createInstruments(opts) {
@@ -198,21 +204,28 @@
    * wave 3): a STUCK channel freezes at it instead of the current reading — the CA-4 class
    * (a level sensor failed at 20 %, not wherever it happened to be) needs the value to be
    * the teaching point. For 'drift' (#507 wave 6), `value` is the RATE in the channel's own
-   * units/s (default [adopted] the current engine's DEFAULT_DRIFT_RATE 0.5); the offset
+   * units/s — decades/s on a log channel — defaulting to DRIFT_SPAN_PER_MIN of the span; the offset
    * accumulates in sim time (HR6) and rides the save as plain state. 'dead' rails the
-   * channel at range[0], the current engine's bottoms-out semantic. */
+   * channel at range[0], the current engine's bottoms-out semantic. For 'noisy', `value` is
+   * the sigma multiplier. A failed channel rails at ITS OWN range, never the gauge's narrower
+   * one: steam flow's gauge tops out at 1.2 and its safety-injection setpoint is 1.55, so a
+   * display range here would disable protection (HR1). */
   function fail(ins, id, mode, value) {
     if (!ins.channels[id]) throw new Error('pwr2_instruments: no channel "' + id + '"');
     if (['stuck', 'low', 'high', 'noisy', 'drift', 'dead'].indexOf(mode) < 0) {
       throw new Error('pwr2_instruments: no failure mode "' + mode + '"');
     }
+    var c = ins.channels[id].spec, given = value !== undefined && value !== null && isFinite(+value);
+    var lo = c.range[0], hi = c.range[1], f = { mode: mode };
     if (mode === 'drift') {
-      ins.failure[id] = { mode: 'drift', offset: 0,
-        rate: (value !== undefined && value !== null && isFinite(+value)) ? +value : 0.5 };
-      return;
+      f.offset = 0;
+      f.rate = given ? +value : DRIFT_SPAN_PER_MIN * (c.log ? Math.log10(hi / lo) : hi - lo) / 60;
+    } else if (mode === 'noisy') {
+      f.mult = given ? +value : NOISY_MULT;
+    } else {
+      f.held = (mode === 'stuck' && value !== undefined && value !== null) ? value : ins.reading[id];
     }
-    ins.failure[id] = { mode: mode,
-      held: (mode === 'stuck' && value !== undefined && value !== null) ? value : ins.reading[id] };
+    ins.failure[id] = f;
   }
   function restore(ins, id) {
     if (id === undefined || id === null) {
@@ -265,7 +278,9 @@
       }
       /* AR(1) noise: exact discrete update, stationary sigma = spec sigma x noiseScale */
       var f = ins.failure[c.id];
-      var sig = c.sigma * ins.noiseScale * (f && f.mode === 'noisy' ? NOISY_MULT : 1);
+      var sig = (f && f.mode === 'noisy')
+        ? (c.sigma || c.sigma_failed || 0) * ins.noiseScale * (f.mult !== undefined ? f.mult : NOISY_MULT)
+        : c.sigma * ins.noiseScale;
       if (sig > 0) {
         var rho = Math.exp(-dt / noiseTau(c));
         var r1 = rngNext(ch.rngState); var r2 = rngNext(r1.state);
@@ -276,14 +291,14 @@
       } else {
         ch.noise = 0;
       }
-      var value = sensed + ch.noise;
+      var value = c.log ? sensed * Math.pow(10, ch.noise) : sensed + ch.noise;
       /* failures override the healthy path — but the LAG STATE above stayed current, so a
        * restore heals to now, not to the moment of failure */
       if (f) {
         if (f.mode === 'stuck') value = f.held;
         else if (f.mode === 'low') value = c.range[0];
         else if (f.mode === 'high') value = c.range[1];
-        else if (f.mode === 'drift') { f.offset += f.rate * dt; value = sensed + f.offset; }
+        else if (f.mode === 'drift') { f.offset += f.rate * dt; value = c.log ? sensed * Math.pow(10, f.offset) : sensed + f.offset; }
         else if (f.mode === 'dead') value = c.range[0];
         /* 'noisy' already applied through sig */
       }
@@ -295,6 +310,7 @@
   root.RD.pwr2.instruments = {
     CHANNELS: CHANNELS,
     NOISY_MULT: NOISY_MULT,
+    DRIFT_SPAN_PER_MIN: DRIFT_SPAN_PER_MIN,
     /* the per-channel correlation time, exported so a gate can assert it against each
      * channel's own tau_s rather than retyping the rule (#590) */
     noiseTau: noiseTau,
