@@ -2538,31 +2538,36 @@ function runSuite(SH, rec, quiet, only) {
      jsonRT.state.ins.reading.steam_flow + ', restored ' + rSF);
   fresh4.loadState(s4);                                  /* back to the plain Mode 4 save */
 
-  /* #563 item 3 — rated_steam is every normalization's denominator and M_nominal is
-   * core_inventory_pct's. Both are IC-derived and the service rebuilds at hot_full_power, so
-   * before the fix a Mode 4 restore wore Hot Full Power's constants over its own saved mass:
-   * M_nominal 19,889 -> 16,337 kg (43,849 -> 36,016 lb; 23,234 -> 18,876 before #583 took the
-   * phantom pressurizer node out of both) and the CORE INVENTORY indication
-   * stepped 100.0 -> 123.1 % on a rewind that moved true mass -0.7 kg (-1.5 lb). */
-  /* THE DISCRIMINATOR IS M_nominal (re-pointed 2026-08-27, #539). It was rated_steam, on the
-   * reasoning that Mode 4's scale differed from Hot Full Power's — true then, and it is the
-   * whole point of #539 that it is no longer: the rated scale is now FROZEN, one number for
-   * every preset, so "differs from the constructor's" stopped discriminating anything.
-   * M_nominal is the constant that legitimately varies by preset (a cold plant holds more
-   * water: 19,889 kg / 43,849 lb against 16,337 kg / 36,016 lb hot), so it is what proves the
-   * restore wore the SAVED plant's constants rather than the fresh one's. rated_steam stays in
-   * the equality arms — it must still ride the save, it just cannot tell the two apart. */
+  /* #563 item 3, RE-STATED BY #862 (2026-12-09). The old check asserted that `M_nominal` DIFFERS
+   * by preset and rides the save; that difference WAS #862's defect — six starts, six
+   * denominators, each reading 100 %. Both scales are the RATED one now. What survives from the
+   * old claim is its player half: a restore must not move the inventory indication. */
   var hfpNominal = new SH.PWR2Engine({}).eng.M_nominal;
   var invBefore = m4.getTrueState().core_inventory_pct;
   var invAfter = fresh4.getTrueState().core_inventory_pct;
-  ck('the initial-condition SCALES ride the save — a restore wears the SAVED plant\'s constants',
+  ck('a restore does not move the CORE INVENTORY indication, and wears the rated scales',
      fresh4.eng.rated_steam === s4.state.scalars.rated_steam &&
-     fresh4.eng.M_nominal === s4.state.scalars.M_nominal &&
-     Math.abs(fresh4.eng.M_nominal - hfpNominal) > 1000 &&
-     Math.abs(invAfter - invBefore) < 0.1,
-     'M_nominal ' + fresh4.eng.M_nominal.toFixed(1) + ' kg (a fresh hot shell would be ' +
-     hfpNominal.toFixed(1) + '), rated_steam ' + fresh4.eng.rated_steam.toFixed(4) +
-     ', core inventory ' + invBefore.toFixed(3) + ' -> ' + invAfter.toFixed(3) + ' %');
+     fresh4.eng.M_nominal === hfpNominal && Math.abs(invAfter - invBefore) < 0.1,
+     'M_nominal ' + fresh4.eng.M_nominal.toFixed(1) + ' kg, rated_steam ' +
+     fresh4.eng.rated_steam.toFixed(4) + ', core inventory ' + invBefore.toFixed(3) + ' -> ' +
+     invAfter.toFixed(3) + ' %');
+  /* #862 — ONE QUANTITY, ONE DENOMINATOR: the percentage over the mass is the same for every
+   * start, and the hot-full-power one reads 100. */
+  var invICs = ['hot_full_power', '50_percent', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown'];
+  var invKgPerPct = invICs.map(function (n) {
+    var eI = new SH.PWR2Engine({ initial_state: n });
+    return eI.eng.sys.M_total / eI.step(DT).core_inventory_pct;
+  });
+  ck('CORE INVENTORY has ONE denominator over every start (#862)',
+     invKgPerPct.every(function (k) { return Math.abs(k / invKgPerPct[0] - 1) < 1e-3; }) &&
+     Math.abs(invKgPerPct[0] - hfpNominal / 100) < 0.5,
+     invICs.map(function (n, q) { return n + ' ' + invKgPerPct[q].toFixed(1); }).join(', ') + ' kg per %');
+  /* ...and a pre-#862 save, which carries its own boot mass, does not bring it back */
+  var old862 = JSON.parse(JSON.stringify(s4));
+  old862.state.scalars.M_nominal = 19889.4;
+  var m862 = new SH.PWR2Engine({}); m862.loadState(old862);
+  ck('...and an old save does not bring its own denominator back', m862.eng.M_nominal === hfpNominal,
+     m862.eng.M_nominal.toFixed(1) + ' kg');
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve
    * position is IN the sample because it is what the two defects above actually moved. */
@@ -2624,7 +2629,6 @@ function runSuite(SH, rec, quiet, only) {
   delete old.state.shell;
   delete old.state.ins.nonFinite;
   delete old.state.scalars.rated_steam;
-  delete old.state.scalars.M_nominal;
   var mgB = new SH.PWR2Engine({}), mgThrew = '';
   try { mgB.loadState(old); } catch (e) { mgThrew = e.message; }
   var ctorRated = new SH.PWR2Engine({}).eng.rated_steam;
@@ -3409,9 +3413,11 @@ var MUTATIONS = [
    '', { grp: 'S' }],
   /* the three #534 save-path fixes, each with its own revert — a restore is the one path
    * where a dropped field is invisible until the plant has already been handed back */
-  ['the initial-condition scales leave the save again (a Mode 4 restore wears HFP constants)',
-   '        rated_steam: e.rated_steam, M_nominal: e.M_nominal',
-   '        _icScalesNotSaved: 0', { grp: 'S' }],
+  ['the rated scale leaves the save again',
+   '        rated_steam: e.rated_steam\n',
+   '        _icScalesNotSaved: 0\n', { grp: 'S' }],
+  ['an old save brings its own inventory denominator back (#862 re-armed through the load path)',
+   '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped
    * defect, replayed: a rewind or a service restore un-files a live casualty. */
   ['the casualty SEATS leave the save (an injected RCP/turbine trip vanishes on a rewind)',

@@ -369,6 +369,21 @@ function runSuite(D, rec, quiet) {
   ckT('...nor the melt latch, nor the cause',
       backM.melted === true && backM.destruction_cause === 'thermal_melt', '');
 
+  /* CRITERION 2 LATCHES TOO (#892): the oxide, with the clad held UNDER the temperature limit.
+   * 1150 degC (2102 degF) is the plateau the issue's loss-of-heat-sink ride sat on for hours. Both
+   * sides of the threshold, so a latch that is always on or keyed on criterion 3 is caught too. */
+  var dmOx = D.createDamage({}), oxR = null, oxPrev = 0, oxAt = null, early = false;
+  for (var iOx = 0; iOx < 20000 && oxAt === null; iOx++) {
+    oxR = D.stepDamage(dmOx, 10, { cladTemp_c: 1150, fuelTemp_c: 1200 });
+    if (oxR.fuel_damaged) oxAt = oxR.oxidation_frac; else oxPrev = oxR.oxidation_frac;
+  }
+  ckT('17 % OF THE CLADDING OXIDISED IS DAMAGE, with the clad never past 2200 degF (#892)',
+      oxAt !== null && oxAt >= DOC.ox_frac && oxPrev < DOC.ox_frac && oxPrev > 0.9 * DOC.ox_frac,
+      'undamaged at ' + (100 * oxPrev).toFixed(2) + ' %, damaged at ' + (100 * (oxAt || 0)).toFixed(2) +
+      ' %, clad 2102 degF throughout');
+  var dmOxBack = D.stepDamage(dmOx, 0.02, { cladTemp_c: 320, fuelTemp_c: 300 });
+  ckT('...and cooling that core does not clear it', dmOxBack.fuel_damaged === true && oxAt !== null, '');
+
   /* ---- THE 50.46 CRITERIA ARE COMPUTED, NOT JUST QUOTED ------------------------------------ */
   head('10 CFR 50.46  [all three criteria are dimensionless or a temperature, so all are checkable]');
   ck('the peak-clad limit carried is the sourced 2200 degF', D.LIM.pct_limit_f, DOC.pct_f, 0, 'degF');
@@ -463,6 +478,11 @@ var MUTATIONS = [
   ['the DAMAGE latch reads the FUEL temperature instead of the clad',
    '    if (drivers.cladTemp_c >= pct_c) dm.fuel_damaged = true;',
    '    if (drivers.fuelTemp_c >= pct_c) dm.fuel_damaged = true;'],
+  ['the oxidation criterion never latches (#892 re-armed)',
+   '    if (w1 / w_max >= LIM.oxidation_frac) dm.fuel_damaged = true;', ''],
+  ['the oxidation latch fires at criterion 3 (1 %)',
+   '    if (w1 / w_max >= LIM.oxidation_frac) dm.fuel_damaged = true;',
+   '    if (w1 / w_max >= LIM.hydrogen_frac) dm.fuel_damaged = true;'],
   ['the MELT latch reads the CLAD temperature instead of the fuel',
    '    if (drivers.fuelTemp_c >= TMI.uo2_melt_k - 273.15) {',
    '    if (drivers.cladTemp_c >= TMI.uo2_melt_k - 273.15) {'],

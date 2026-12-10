@@ -369,6 +369,24 @@
                       tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25 }
   };
 
+  /* ratedInventory() -> kg, the primary coolant mass at the hot-full-power design point: THE
+   * denominator of `core_inventory_pct` and of the containment sump's scale (#862). It was
+   * `sys.M_total` at construction, i.e. whichever initial condition the session booted, so the
+   * six starts hold 35,457-45,878 lbm (16,083-20,810 kg) and every one read 100.0 %. MEASURED
+   * on a Mode 5 boot taken to Hot Standby on program level: 78.8 %, under the 90 % alarm, with
+   * nothing missing. Like `rated_steam` this is frozen at the RATED point for every preset, so
+   * one plant state reads one number; a cold plant holds more water and says so (127 %).
+   * Built from the same constructors the hot_full_power IC uses and cached, not typed. */
+  var _ratedM = null;
+  function ratedInventory() {
+    if (_ratedM === null) {
+      var t = DC.tref(1);
+      _ratedM = S.createPlant({ h: designHmap(t, DT0_C, P0), P: P0, dryWalls: true,
+        extraMass: PZ.extraMassFn(PZ.createPressurizer({ P: P0, level_frac: PZ.levelProgram(t) })) }).M_total;
+    }
+    return _ratedM;
+  }
+
   function createEngine(opts) {
     opts = opts || {};
     var icName = opts.initial_state === undefined || opts.initial_state === null
@@ -645,7 +663,7 @@
       brk: null,
       ctm: CT.createContainment({}),
       rated_steam: TB.steamDemand(tb, sgDesign.P, G.SG.h_feed),
-      M_nominal: sys.M_total,
+      M_nominal: ratedInventory(),
       simTime: 0,
       /* command state */
       rodTarget: ctrlSteps, rodSteps: ctrlSteps,

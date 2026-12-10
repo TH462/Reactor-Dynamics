@@ -2598,16 +2598,11 @@
          * which is the pre-#511 plant exactly (the accumulator rides inside ec) */
         msiv: e.msiv,
         pzDrivers: e.pzDrivers, dcDrivers: e.dcDrivers,
-        /* THE INITIAL-CONDITION SCALES (#563 item 3) — rated_steam is every normalization's
-         * denominator (pwr2_engine: "the RATED scale") and M_nominal is core_inventory_pct's
-         * and the containment sump's. Both are set from the IC at construction, and
-         * SimulationService._restore rebuilt the engine at hot_full_power, so a save taken on
-         * any other preset came back wearing Hot Full Power's constants over its own saved
-         * mass — measured on Mode 4, Hot Shutdown: M_nominal 23,234 -> 18,876 kg (51,222 ->
-         * 41,613 lb) and the CORE INVENTORY indication 100.0 -> 123.1 % across a rewind that
-         * moved true primary mass -0.7 kg (-1.5 lb). An old save without them lands on the
-         * constructor's values, which is the pre-fix behaviour exactly. */
-        rated_steam: e.rated_steam, M_nominal: e.M_nominal
+        /* THE RATED SCALE (#563 item 3) — every secondary normalization's denominator. Its
+         * twin `M_nominal` rode the save too while it was the booting IC's own mass; since #862
+         * it is the rated inventory on every preset, so it is a constant, and an old save's
+         * copy is dropped at load (an old Mode 4 save would otherwise read 100 % for ever). */
+        rated_steam: e.rated_steam
       }
     };
     var out = JSON.parse(JSON.stringify(body));      /* deep copy, and PROVES serializability */
@@ -2648,6 +2643,7 @@
      * NAMES which ids were non-finite precisely so the load does not have to guess, and a
      * restored null would otherwise pass isFinite() and be read as a hard zero for ever. */
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
+    delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup
