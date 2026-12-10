@@ -475,6 +475,12 @@ var ROUTES = {
       { id: 'hpi_before_blocks', kind: 'wrong order', at: 'cmd:set_trip_block', set: { policy: 'seq', order: [2, 0, 1] } },
       { id: 'double_rhr', kind: 'double press', at: 'cmd:set_rhr', set: { repeat: 2 } },
       { id: 'rewind_mid_dump_sp', kind: 'rewind mid-step', at: 'cmd:set_steam_dump_setpoint', set: { rewind_after: 1800 } },
+      /* 2026-12-10: the player who presses OFF at 30 °F, not the card's 45. The vessel head has boiled by then: level jumps, then
+       * drops, and SUBCOOLING LOW may come in (`no_forbid`). It must still finish, under the RHR limit. */
+      { id: 'spray_off_late', kind: 'press late', at: 'cmd:set_rhr_hx:2', must_complete: true, no_forbid: true, set: {
+        policy: 'when', base_spec: { policy: 'final', no_rows: true }, poll_wall_s: 4, on: [
+          { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 6 } },
+          { ins: true, p: 'subcooling_margin', op: '<', v: 16.667, cmd: { action: 'set_spray', open: false } }] } },
       /* #807 review item 4 (2026-09-26): spray OFF pressed at step 11's ENTRY (what the old card's
        * pulsing OFF invited), then 11b's own note two plant-minutes later -- "If OFF is already lit
        * under SPRAY, press MANUAL under SPRAY with its box at 50 %" -- then the typical 30 degF shut.
@@ -540,6 +546,8 @@ var ROUTES = {
     final: true,
     entry_met: ['#1'],
     steps: {},
+    /* step 12's pressure row: earned, not relieved by the damage this player arrives with */
+    own_row: { step: 12, row: 2 },
     mistakes: [
       /* the AFW valve opened five minutes late (TMI-2's own delay was eight): step 7 and the drain still finish.
        * NOT twenty: MEASURED 2026-11-12, opened 1200 s late the cold feed into a dry generator drops PRIMARY
@@ -556,9 +564,14 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       { id: 'injection_restarted', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }] } },
+      /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
+       * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
+       * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
+      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
+      /* ...and injection restarted instead, at the same moment: the core is saved, and the recap must say THAT */
+      { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
     ],
@@ -614,6 +627,16 @@ var MUTATIONS = [
   { id: 'tmi_no_press_10', leg: 'pwr_tmi2_incident', route: 'block_valve_late', expect: 'min_dur',
     why: 'step 10 graded on the effect alone, with the pre-fix pressure row (above 750 psi; the click unasked)',
     mutate: function (P) { P.steps[9].accs = [{ p: 'pressure_mpa', op: '<', v: 99, label: 'mutant: any pressure' }]; } },
+  /* `tmi_melt_no_relief_12` RETIRED 2026-12-10 (injected water reaches the core, PWR2_VALIDATION section 137). It removed step 12's
+   * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
+   * plant-min with the valve shut at 932 degF (no fuel damage), 4.0 at 2,048. The relief stays authored (it costs nothing);
+   * what is gone is the proof that it is load-bearing. `tmi_melt_relief_at_entry_12` still holds its `arises`. */
+  { id: 'tmi_melt_relief_at_entry_12', leg: 'pwr_tmi2_meltdown', route: 'typical', expect: 'own_row',
+    why: 'step 12 relief without `arises`: the ordinary player arrives damaged and never owes the pressure row',
+    mutate: function (P) { delete P.steps[11].accs[1].overtaken.arises; } },
+  { id: 'tmi_melt_recap_blind_11', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
+    why: "step 11's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
+    mutate: function (P) { P.route_alt.forEach(function (a) { delete a.damaged; }); } },
   { id: 'tmi_no_overtaken_6', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
     why: 'step 6 without its `overtaken` (Fable: six plant-hours on an unchanged card)',
     mutate: function (P) { delete P.steps[5].overtaken; } },
@@ -691,12 +714,12 @@ var MUTATIONS = [
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
-  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 486 against a floor of 488. Not every seed's: noise
-   * carries seed 99's to 494-495, inside the band. The same insert with the card's own cue, so it is the insert it proves. */
+  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 484 against a floor of 488 at 466 (471 until
+   * 2026-12-10 read 488, on the floor). Not every seed's: seed 7's reads 490, inside the band. Under 464 step 9 strands instead. The same insert with the card's own cue, so it is the insert it proves. */
   { id: 'startup8_deep_insert', route: 'overshoot_8_recover_text', expect: 'plot_band',
-    why: "8a's recovery inserting to 471 instead of 485 (seed 42: the far-off count predicts low)",
+    why: "8a's recovery inserting to 466 instead of 485 (seed 42: the far-off count predicts low)",
     mutate: function (P) { var n = P.steps[7].accs[0]; if (n.note.indexOf('insert to 485') < 0) throw new Error('startup8_deep_insert: 8a no longer says "insert to 485"');
-      n.note = n.note.replace('insert to 485', 'insert to 471'); } },
+      n.note = n.note.replace('insert to 485', 'insert to 466'); } },
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -835,9 +858,16 @@ var MUTATIONS = [
       st.note = 'Keep COOLDOWN RATE under 100 degF per hour: if the Cooldown Rate High alarm comes in, lower HX SPLIT. The spray is still running and keeps taking SUBCOOLING MARGIN down: if it falls below 20 °F, press OFF under SPRAY now.';
       st.accs = [{ p: 'tavg_c', op: '<', v: 92.5, ask: 'Raise HX SPLIT to 9 % and wait for AVG COOLANT TEMPERATURE to read below 199 °F.', label: 'AVG COOLANT TEMPERATURE below 199 °F' }];
     } },
+  { id: 'cooldown11_spray_30', leg: 'pwr_cooldown', route: 'typical', expect: 'forbid',
+    why: 'cooldown 11 at 30 and 32 degF (the card before 2026-12-10): the vessel head boils, then re-collapses when the spray stops',
+    mutate: function (P) { var a = P.steps[10].accs, n = JSON.stringify(a);
+      a[1].v = 18.0555; a[1].ask = a[1].ask.replace('47', '32'); a[2].ask = a[2].ask.replace('45', '30'); a[1].note = a[1].note.replace('45', '30');
+      if (JSON.stringify(a).split('45 °F').length > 1 || n === JSON.stringify(a)) throw new Error('cooldown11_spray_30: the 45 degF text moved'); } },
   /* #807 review item 4 (2026-09-26): cooldown 11 back to its one-row spray form (ungated, met by a press
    * at entry, no way-back line) on the route that presses OFF at entry */
-  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'end_press',
+  /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
+   * head pressure now tops 593, the RHR suction shuts and step 11 never finishes (MEASURED: strand at 465 plant-min). */
+  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'invariant',
     why: 'cooldown 11 as it shipped before the review: 11b "when it reads below 30 degF, press OFF", graded on the spray alone',
     mutate: function (P) {
       var st = P.steps[10]; delete st.accs_ordered;
@@ -872,8 +902,15 @@ var MUTATIONS = [
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
-    why: 'raise-power 6 without its boron wait (the pulls outrun the dilution: the bank reaches its 627 top stop)',
-    mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; }); } },
+    /* 2026-12-10: dropping the wait alone no longer pins. The 75 MWe sag now stops at 540 °F, not 530, so the player pulls
+     * less: bank 617-624 over seeds 42/7/123/1 (587-600 with the wait). The cause is the swept head (#858), and the pulls that
+     * follow: HEAD_BYPASS_FRAC 0 brings back 530, 627 and the hi_pzr_level trip, seeds 42 and 123. Not proof of which part: that
+     * comparison plant carries the old 123 °F (51 °C) slug of head water the whole way. So the target is also set 20 ppm high: pinned on 627, seeds 42 and 7. */
+    why: 'raise-power without step 6\'s boron wait, and diluting to 880 ppm, not 860 (the bank reaches its 627 top stop)',
+    mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; });
+      var s3 = P.steps[2], hit = 0; s3.cmd = Object.assign({}, s3.cmd, { value: 880 });
+      s3.accs.forEach(function (e) { if (e.p === 'boron_target_ppm') { e.v = 880; e.cmd = Object.assign({}, e.cmd, { value: 880 }); e.ask = e.ask.replace('860', '880'); hit++; } });
+      if (!hit) throw new Error('raise_no_boron_hold: step 3 has no boron_target_ppm row'); } },
   { id: 'raise_old_settle_band', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'settle',
     why: 'raise-power 8 graded 563-592 degF again (pass 6: step 8 ticked at 567 degF)',
     mutate: function (P) {
@@ -1478,6 +1515,12 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
+  if (mistake && mistake.recap && result.kind === 'complete') {
+    var appSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+    var fn = /function cklRouteField\(obj, ck, f\) \{[\s\S]*?\n  \}\n/.exec(appSrc);
+    if (fn) ret.recap = new Function(fn[0] + 'return cklRouteField;')()(proc, s.instructor.checklist, 'outcome');
+  }
   if (ctx) ret._ctx = { svc: svc, s: s, chain: true };
   return ret;
 
@@ -2248,6 +2291,16 @@ function verdicts(r) {
         name: '[' + r.kind + ']: step ' + MD.min_dur.step + ' waits for the delayed press (' + MD.min_dur.s + ' plant-s) before it checks off',
         note: sd ? 'step ' + sd.n + ' ' + f(sd.dur_min) + ' plant-min, by ' + (sd.by || '-') : 'step never reached' };
     }
+    /* `recap`: the end card this run draws -- app.js's own `cklRouteField` on the final broadcast -- says what happened */
+    if (MD && MD.recap) v.recap = { ok: MD.recap.test(r.recap || ''), name: '[' + r.kind + ']: the recap matches what happened to the fuel (' + MD.recap.source + ')',
+      note: String(r.recap || 'none').slice(0, 110) };
+    /* `max_dur` (TMI-2 meltdown 12): the step may not hold this player past the bound */
+    if (MD && MD.max_dur) {
+      var sx = (r.steps || []).filter(function (st) { return st.n === MD.max_dur.step; })[0];
+      v.max_dur = { ok: !!sx && sx.dur_min != null && sx.dur_min * 60 <= MD.max_dur.s,
+        name: '[' + r.kind + ']: step ' + MD.max_dur.step + ' is done inside ' + MD.max_dur.s + ' plant-s',
+        note: sx ? 'step ' + sx.n + ' ' + f(sx.dur_min) + ' plant-min, by ' + (sx.by || '-') : 'step never reached' };
+    }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
@@ -2310,7 +2363,7 @@ function verdicts(r) {
       note: f(res.end.pressure_psia) + ' psia at the end' };
   var fb = [];
   (r.steps || []).forEach(function (st) { (st.forbid || []).forEach(function (id) { (st.raised || []).forEach(function (a) { if (a.indexOf(id + '@') === 0) fb.push('step ' + st.n + ' ' + a); }); }); });
-  if ((r.steps || []).some(function (st) { return st.forbid; }))
+  if ((r.steps || []).some(function (st) { return st.forbid; }) && !(misP && misP.no_forbid))
     v.forbid = { ok: fb.length === 0, name: 'no step raises an alarm its card is written to prevent (read every 4 s of wall at the card\'s speed)',
       note: fb.length ? 'RAISED ' + fb.join('; ') : 'none' };
   if (/#2$/.test(r.leg) && res.kind === 'complete' && res.blocks)

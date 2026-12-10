@@ -548,6 +548,9 @@
      * quantified: over 400 steps a 5-node ring drifted 2712.9 kJ against SUM(h_i*dm_i) of
      * 2721.5 — the redistribution term explains 99.7 % of it.
      *
+     * (Layer 3 makes that so round the ring since 2026-12-10: its junction walk carries each node's
+     * BOUNDARY flow too -- `pwr2_loop.js`, PWR2_VALIDATION section 137. What follows is Layer 2 alone.)
+     *
      * WHY. The h-form energy equation is EXACT provided each node's dm/dt equals its net
      * specified flow. It does not: flows are specified, densities then do what they do, and the
      * difference is real mass crossing a junction carrying real enthalpy that nothing accounts

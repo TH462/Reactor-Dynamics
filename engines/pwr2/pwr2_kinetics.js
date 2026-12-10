@@ -237,7 +237,7 @@
      *   -17 pcm"; the extrapolated fit had -15 at 500 ppm.
      *   ⚠ THE PRICE, at high boron: at 920 ppm the coefficient now STRENGTHENS as the plant cools
      *   below no-load, -2.5 / -3.8 / -3.9 pcm/degF at 547 / 500 / 480 degF (was -2.5 / -2.1 / -2.0),
-     *   because g(B) slides from 0.067 toward g(838) = 0.150. The figure's curves weaken cold. Disclosed, not re-fitted (PWR2_VALIDATION §136).
+     *   because g(B) slides from 0.067 toward g(838) = 0.150. The figure's curves weaken cold. Disclosed, not re-fitted (PWR2_VALIDATION §138).
      *   A shorter span reads nearer Ginna and flattens that coefficient. No full-power or
      *   hot-standby state moves.
      * Well below that the moderator coefficient no longer depends on boron, so it takes the value

@@ -947,12 +947,21 @@ function runSuite(RD, rec, quiet, only) {
     if (engRS.sys.beyond_model) break;
   }
   var rhrGap = tsRS.tavg_c - tsR.tavg_c;
+  /* THE GAP IS THE PLANT'S STORED ENERGY, WATER AND METAL, NOT Tavg (#858/#859, 2026-12-09).
+   * The old 25 degC Tavg bar was mostly reading HOT-LEG SUPERHEAT: on the plant with no vessel
+   * head flow the secured leg's hot leg dries at ~155 s and reads 253.5 degC against a
+   * saturated 190.5 degC cold leg at 200 s, while the aligned leg's exchanger keeps it saturated. The two
+   * plants' saturation temperatures were only 6.7 degC apart; 31.6 of the 38.3 was half the
+   * superheat. The head's water now flashes into the loop, so the secured hot leg stays
+   * saturated to ~190 s (207.6 against 198.2) and the Tavg gap reads 11.7 with MORE heat gone.
+   * Measured: 392 MJ apart on the old plant, 667 on this one, and 0 with the merge dropped. */
+  var uGapMJ = (RD.core.internalEnergy(engRS.sys) - RD.core.internalEnergy(engR.sys)) / 1000;
   ckT('aligned below the permissive: valve open, mode rhr, real energy removed, and the plant ' +
-      'is COOLER THAN THE SAME PLANT SECURED -- the merge reaching stepPlant, not the ledger',
+      'HOLDS LESS HEAT THAN THE SAME PLANT SECURED -- the merge reaching stepPlant, not the ledger',
       alignedR && engR.rh.valve_open === true && tsR.eccs_mode === 'rhr' &&
-      engR.rh.removed_kJ > 50000 && rhrGap > 25,
-      'tavg ' + tsR.tavg_c.toFixed(1) + ' degC aligned against ' + tsRS.tavg_c.toFixed(1) +
-      ' secured at t=200, gap ' + rhrGap.toFixed(1) + ' degC (bar 25); removed ' +
+      engR.rh.removed_kJ > 50000 && uGapMJ > 200 && rhrGap > 0,
+      'stored energy ' + uGapMJ.toFixed(0) + ' MJ below secured at t=200 (bar 200); tavg ' +
+      tsR.tavg_c.toFixed(1) + ' degC against ' + tsRS.tavg_c.toFixed(1) + '; removed ' +
       (engR.rh.removed_kJ / 1000).toFixed(0) + ' MJ, mode ' + tsR.eccs_mode);
   /* the door refuses an at-power align (the 425 psig permissive), and the autoclose is the
    * valve hardware: a valve forced open above 585 psig shuts on the next step */

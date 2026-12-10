@@ -93,8 +93,8 @@
    *             them "the same number by construction"; they differ 5-16x over this plant's
    *             pressure range (1.53 % quality = 8.4 % void at 15.41 MPa, 24.0 % at 7 MPa) and
    *             the no-slip assumption only makes alpha computable from x, never equal to it
-   *             (#490, audit #488 D10.2). `core_uncovered_frac` still stays declared-missing:
-   *             a LEVEL needs a free surface this engine does not have — #472's machinery.
+   *             (#490, audit #488 D10.2). The uncovered fraction is NOT this number: pwr2_fuel's
+   *             `uncoveredFrac` separates it on loop flow, and that is what is published (#896).
    *   flowFrac  loop mass flow against rated. It is the term that matters: measured through a
    *             small-break blowdown, `mdot_loop` falls 1630 -> 14 kg/s, and that is what ends
    *             forced convection, not the phase change on its own (D4 §36). */

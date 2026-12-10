@@ -880,6 +880,10 @@ function runSuite(quietRec) {
     '(37 % uncovered draws 63 % of the core pool, not 93 %)',
     Math.abs(vMid - 31.5) < 0.01 && Math.abs(vWet - 35) < 0.01,
     '37 % uncovered / 70 % void ' + vMid + ', 30 % uncovered / no void ' + vWet);
+  /* a re-flood's tail: a trace of uncovery does not hold the level at the core top. INJECTION: `uc > 0` -> red (49.9) */
+  var vTrace = vesselInv(0.003, 0.6, 50);
+  q('...and a trace of uncovery (0.3 %) draws the plenum, so the level does not stick and snap',
+    Math.abs(vTrace - 70) < 0.01, 'coreInv ' + vTrace);
 
   /* ---- 2d'. THE VESSEL DRAWS CORE DAMAGE FROM THE PLANT, AND ONLY FROM THE PLANT (2026-11-12) ----
    * *(OWNER: "add a core melting animation to the diagram")*. The art advances nothing itself: the

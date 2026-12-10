@@ -13,7 +13,7 @@
  *
  * A ring HAS a topology, so Layer 3 does not have to specify them. D2 §23.2 step 4:
  *
- *     mdot_out,i = mdot_in,i - (V_i*rho_i^{n+1} - m_i^n)/dt
+ *     mdot_out,i = mdot_in,i + SOURCE_i - (V_i*rho_i^{n+1} - m_i^n)/dt
  *
  * ONE driving flow enters the ring — the loop momentum state — and every junction flow after it
  * FOLLOWS from the mass difference, sequentially around the loop. Node mass balance is then
@@ -32,8 +32,10 @@
  *   downcomer -> lower_plenum -> core -> upper_plenum -> hot_leg
  *             -> sg_primary -> crossover -> rcp -> cold_leg -> (downcomer)
  *
- * OFF-LOOP, and deliberately NOT wired here:
- *   vessel_heads  a stagnant branch off the upper plenum — carried as volume, no transport
+ * OFF THE RING, one branch (#858, #859):
+ *   vessel_heads  swept by a small downcomer -> head -> upper plenum BYPASS, HEAD_BYPASS_FRAC
+ *                 of the loop flow, and it BREATHES through the upper plenum: its own mass
+ *                 change crosses that junction and carries its enthalpy with it.
  *
  * ⚠ THE PRESSURIZER IS NOT A NODE (#583, 2026-08-28). It hangs off the hot leg through the
  * surge line, but its volume lives ENTIRELY in Layer 5 (`pwr2_pressurizer`, three regions,
@@ -59,7 +61,7 @@
   /* The transport ring, in flow order. Names are Layer 1's node ids. */
   var RING = ['downcomer', 'lower_plenum', 'core', 'upper_plenum', 'hot_leg',
               'sg_primary', 'crossover', 'rcp', 'cold_leg'];
-  /* Carried as volume, not transported. ONE member since #583 — the pressurizer left because
+  /* Off the ring. ONE member since #583 — the pressurizer left because
    * it was never a volume this layer owned; see the header. */
   var OFF_LOOP = ['vessel_heads'];
 
@@ -70,6 +72,20 @@
    * rather than by an import. */
   var MDOT_RATED = 1630;
 
+  /* THE HEAD BYPASS (#858, #859), fraction of loop flow, downcomer -> head -> upper plenum.
+   *   THE PATH IS SOURCED: WCAP-16009-NP-A (ML050910161) — the downcomer channels "are connected
+   *     vertically to the upper head through the spray nozzle holes".
+   *   THE SIZE IS FITTED. No document held gives it; section-level text only asks that the
+   *     "spray nozzle flow" match the plant. Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
+   *     is an upper bound here, not this path.
+   *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
+   *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
+   * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
+   * circulation the column's own weight uses that up, so `drivers.forced` (Layer 4: rotor speed
+   * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no
+   * water at the holes to push. What remains with the pumps off is the head's breathing. */
+  var HEAD_BYPASS_FRAC = 0.01;
+
   /* flowFrac(sys) -> loop flow over rated, the film-scaling fraction. FACTORED OUT (#588 SG
    * term) for the same reason `wallG0` was factored out of `stepWall`: there are now TWO
    * readers — this layer's own `stepLoop` driver, and Layer 5's steam generator, whose
@@ -78,6 +94,15 @@
    * not exported precisely so that it cannot be. */
   function flowFrac(sys) {
     return Math.abs(sys.mdot_loop) / MDOT_RATED;
+  }
+
+  /* headBypass(sys, forced) -> kg/s. `forced` 0..1, the share of the loop flow a pump is driving;
+   * omitted = 1, because a Layer 3 caller that hands over a loop flow is driving it. */
+  function headBypass(sys, forced) {
+    var f = forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);
+    if (!(f > 0) || !(sys.mdot_loop > 0)) return 0;
+    var dc = sys.nodes[0];                               /* RING[0], the downcomer */
+    return HEAD_BYPASS_FRAC * f * sys.mdot_loop * (1 - RD.water.voidFraction(dc.h, sys.P));
   }
 
   function geoNode(id) {
@@ -143,6 +168,7 @@
   /* stepLoop(sys, dt, drivers)
    *   drivers.heats   {nodeId: kW}
    *   drivers.sources [{node, mdot, h}]  boundary mass
+   *   drivers.forced  0..1, how much of that flow a pump is driving (#858; omitted = 1)
    *   drivers.mdot    optional new loop flow (Layer 4 will drive this from momentum)
    *
    * The ring's flows are the DERIVED junction flows from the previous step, with the driving
@@ -270,7 +296,8 @@
      * The plant reports what it took; every boundary ledger books exactly that. */
     var accepted = 0;
 
-    var r = null, flows = null, headFlowFirst = 0, carry = 0;
+    var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
+    var r = null, flows = null, headFlowFirst = 0, carry = 0, dmdt = {}, bnd = {};
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
       spent += h;
@@ -285,7 +312,16 @@
         flows.push({ from: RING[i], to: RING[(i + 1) % RING.length],
                      mdot: sys.junctionFlow[RING[i]] });
       }
-      if (s === 0) headFlowFirst = flows[0].mdot;
+      /* The bypass leaves the three vessel junctions and rejoins at the upper plenum; the head's
+       * own breathing (last step's derived dm/dt, like every ring junction) rides the same
+       * return. `headFlow` is absent on a pre-#859 save: one step of no breathing. */
+      if (hasHead) {
+        var by = headBypass(sys, drivers.forced);
+        for (i = 0; i < 3; i++) flows[i].mdot -= by;       /* downcomer, lower plenum, core */
+        flows.push({ from: 'downcomer', to: 'vessel_heads', mdot: by });
+        flows.push({ from: 'upper_plenum', to: 'vessel_heads', mdot: (sys.headFlow || 0) - by });
+      }
+      if (s === 0) headFlowFirst = sys.junctionFlow[RING[0]];
 
       r = CORE.step(sys, h, {
         flows: flows, heats: drivers.heats || {}, sources: drivers.sources || [],
@@ -303,15 +339,47 @@
       if (r.held !== true) accepted += h;   /* #585 — a refused substep integrated nothing */
 
       /* ---- DERIVE the next step's junction flows, sequentially round the ring.
-       * mdot_out,i = mdot_in,i - dm_i/dt. Walking the ring from the head propagates the driving
-       * flow through every node's own mass change, so each junction carries what actually
-       * crossed it rather than what was assumed to. */
-      var dmdt = {};
+       *     mdot_out,i = mdot_in,i + (what crosses the BOUNDARY into node i) - dm_i/dt
+       *
+       * THE BOUNDARY TERM WAS MISSING until 2026-12-10, and the header's equation is only true of
+       * a node nothing is injected into. Left out, every kilogram of injection, charging, letdown,
+       * break and surge flow went unaccounted for round the whole walk and landed, with the WRONG
+       * SIGN, on the last junction -- cold leg to downcomer, which is where injection goes in.
+       * MEASURED on the stalled meltdown ride: +3.40 kg/s injected, that junction wrong by -3.92.
+       * The injected water was carried BACKWARD, through the pump to the steam generator, and
+       * whether any reached the core was decided by a few kilograms an accumulator burst had left
+       * in the downcomer: a press at 1,112 degF lost the fuel and one at 1,292 saved it.
+       * Ginna Technical Specification Bases (ML20339A221): injection goes "into the cold legs,
+       * flows into the downcomer, fills the lower plenum, and refloods the core".
+       *
+       * THE WALK STARTS AT THE DOWNCOMER'S OUTLET, because that is the junction `mdot_loop` is
+       * imposed on (above). It used to start from the same number as the downcomer's INLET, which
+       * left the downcomer's own mass change out of its inflow; the node closes the ring now.
+       *
+       * The pressurizer is not a node (#583), so its share is what the nodes and the boundary do
+       * not account for, and it crosses at the hot leg, where the surge line is. A caller with no
+       * `extraMass` has no pressurizer: nothing is attributed and the gap stays visible below. */
+      dmdt = {}; bnd = {};
       r.junction.forEach(function (j) { dmdt[j.id] = j.dm_dt; });
+      if (r.held !== true) {
+        var unaccounted = 0;
+        (drivers.sources || []).forEach(function (q) {
+          if (dmdt[q.node] === undefined) return;          /* Layer 2 ignores it too */
+          bnd[q.node] = (bnd[q.node] || 0) + q.mdot;
+          unaccounted += q.mdot;
+        });
+        if (sys.extraMass) {
+          r.junction.forEach(function (j) { unaccounted -= j.dm_dt; });
+          bnd.hot_leg = (bnd.hot_leg || 0) - unaccounted;  /* the surge, + into the pressurizer */
+        }
+      }
+      if (hasHead) sys.headFlow = dmdt.vessel_heads || 0;
       carry = sys.mdot_loop;
-      for (var k = 0; k < RING.length; k++) {
+      sys.junctionFlow[RING[0]] = carry;
+      for (var k = 1; k < RING.length; k++) {
         var id = RING[k];
-        carry = carry - (dmdt[id] || 0);
+        carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);
+        if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;   /* #859 — the head's share */
         sys.junctionFlow[id] = carry;
       }
 
@@ -325,7 +393,7 @@
      * equal what left it, to within the mass the ring gained or lost at its boundary. The gap
      * is REPORTED, because it is the honest measure of how well the sequential derivation
      * closed — not hidden inside a conserved total. */
-    r.ringClosure = carry - sys.mdot_loop;
+    r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;
     /* REPORTED, every step, AGAINST THE OUTER dt. This is deliberately NOT "dt/nSub <= limit":
      * the caller asked for dt and is entitled to know that dt violates the limit, whatever this
      * layer did internally to stay stable. A courantOK that read true because the layer
@@ -366,7 +434,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.loop = {
-    RING: RING, OFF_LOOP: OFF_LOOP,
+    RING: RING, OFF_LOOP: OFF_LOOP, HEAD_BYPASS_FRAC: HEAD_BYPASS_FRAC, headBypass: headBypass,
     createLoop: createLoop, stepLoop: stepLoop, transitTime: transitTime,
     courantLimit: courantLimit,
     /* #588 — the ONE expression for the film-scaling flow fraction; Layer 5's steam

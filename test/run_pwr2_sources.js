@@ -29,6 +29,7 @@ var SRC = fs.readFileSync(LIB, 'utf8').replace(/\r\n/g, '\n');
 ['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop'].forEach(function (f) {
   require(path.join(E, f + '.js'));
 });
+var L3RING = globalThis.RD.pwr2.loop.RING;
 var RD = globalThis.RD.pwr2, GEO = RD.geometry, W = RD.water;
 
 function loadFrom(src) {
@@ -80,6 +81,21 @@ function runSuite(S, rec, quiet, only) {
   }
 
   if (grp('B')) {
+    /* #858 — the head bypass runs on the PUMP. Same plant twice, head 40 kJ/kg over the ring: at
+     * rated speed the head is swept to the downcomer; with the rotor at rest and buoyancy alone
+     * carrying the loop it keeps its own heat. Asserted on the effect, not on `drivers.forced`. */
+    var headMoved = [true, false].map(function (on) {
+      var hmap = { vessel_heads: 1290 };
+      L3RING.forEach(function (id) { hmap[id] = 1250; });
+      var pH = S.createPlant(on ? { h: hmap, P: 15.41, dryWalls: true }
+        : { h: hmap, P: 15.41, dryWalls: true, mdot: 100, omega: 0, pumpTripped: true });
+      for (var iH = 0; iH < 3000; iH++) S.stepPlant(pH, 0.02, on ? {} : { corePower: 6000, sgDuty: 6000 });
+      return 1290 - pH.nodes.filter(function (n) { return n.id === 'vessel_heads'; })[0].h;
+    });
+    ckT('the pump sweeps the vessel head, and natural circulation does not (#858)',
+        headMoved[0] > 10 && Math.abs(headMoved[1]) < 1,
+        'head fell ' + headMoved[0].toFixed(1) + ' kJ/kg in 60 s at rated speed, ' +
+        headMoved[1].toFixed(2) + ' with the pump stopped');
   /* ---- 2. COASTDOWN: DERIVED, AND THE SHAPE PROVES IT -------------------------------- */
   if (!quiet) console.log('\nCOASTDOWN  [claim 1: derived from inertia, not a fitted exponential]');
   var s = S.createPlant({ h: 1250, P: 15.41 });
@@ -448,6 +464,10 @@ var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length -
 /* Each entry's trailing { grp } names the section group that can SEE it (#513) — the replay
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var MUTATIONS = [
+  /* #858 */
+  ['the head bypass runs with the pump stopped (the rotor never reaches Layer 3)',
+   'forced: sys.omega / PUMP.w_rated,', 'forced: 1,', { grp: 'B' }],
+  ['...or never runs at all', 'forced: sys.omega / PUMP.w_rated,', 'forced: 0,', { grp: 'B' }],
   /* THE START (#507 wave 9) */
   ['the start branch is deleted (an untripped rotor at rest never spins)',
    "    else if (!sys.pumpTripped && sys.omega < PUMP.w_rated) {",

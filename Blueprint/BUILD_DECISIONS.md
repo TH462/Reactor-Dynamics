@@ -45,7 +45,7 @@ where the two differ or where judgment was exercised.
 
 ---
 
-## 2026-12-10-develop-a — #868 cold boron worth, #866 xenon burnout
+## 2026-12-10-develop-b — #868 cold boron worth, #866 xenon burnout
 
 - **#868: the BEAVRS moderator fit is not extrapolated colder than no-load, 547 °F (286 °C).** Its three points
   are all at 557 °F (292 °C) and at three rod positions; carried 300 kg/m3 colder, its boron half added 11 pcm/ppm
@@ -55,7 +55,7 @@ where the two differ or where judgment was exercised.
   direction and not a target for 938 ppm. And the same term is the moderator coefficient. Reaching 11.1 needs it flat the moment the
   plant is below no-load, which halves the coefficient at 547 °F (−10.9 → −5.5 pcm/°F at 700 ppm) in one corner.
   13.1 is the price of no corner, and leaves −8.3 pcm/°F at 500 °F (260 °C), 500 ppm and −13.7 at 0 ppm; WTSM
-  2.1 Figure 2.1-8 (ML11223A207) has −8 and −17. Near 920 ppm it now strengthens as the plant cools: §136.
+  2.1 Figure 2.1-8 (ML11223A207) has −8 and −17. Near 920 ppm it now strengthens as the plant cools: §138.
 - **The 1,061 ppm step** was the envelope floor's hard corner. The fit now bends into the floor past 975 ppm, its
   last measured point.
 - **`cold_boron_ppm` 838 is a choice:** it holds the cold-shutdown preset at 938 ppm.
@@ -65,6 +65,23 @@ where the two differ or where judgment was exercised.
 - **Saves:** `X` is on the burnout's own scale, so an old save is rescaled on load to the percent it was saved at.
 
 ---
+
+## 2026-12-10-develop-a — the junction walk balances the plant boundary
+
+- **Layer 3's junction walk now includes what crosses the plant boundary** (`pwr2_loop.js`). Without it
+  injected water ran backward from the cold leg and reached a dry core only by luck.
+- **A missing term, not a new model:** no constant, no gravity drain. Record and before/after:
+  `PWR2_VALIDATION.md` §137. Gate: `run_pwr2_refill.js`.
+
+## 2026-12-09-develop-a — #858, #859, #896: the vessel head breathes, and one number for an uncovered core
+
+*(OWNER, 2026-12-09: "1. Yes." and "2. Yes", to the coordinator's numbered recommendations quoted in `PWR2_VALIDATION.md` §136 and §135.5.)*
+
+1. **The head bypass needs forced flow.** `DESIGN_COMPANION.md` §8.39 declares the fitted 1 % and the head steam it leaves with the pumps off.
+2. **`core_uncovered_frac` is the fuel model's fraction everywhere** it is drawn or graded. Pumped froth is a covered core.
+3. **TMI-2 meltdown step 12's pressure row is relieved when the fuel is damaged while that card is up** (a new row-level `overtaken` flag, `arises`). The coordinating agent's routine call under Hard Rule 9: a player who shuts the valve in the heat-up sits at 700 psi (4.83 MPa), just over the accumulators. The ordinary player arrives already damaged and still earns the row.
+4. **Two checks restated, not re-banded** (§136.4).
+5. **`accs_relief` gains code 4** in saves (an `arises` condition read false). Older saves load as before.
 
 ## 2026-12-09-workbench-a — manual position on both steam paths; the Dump SP box goes dark in Tavg mode
 
@@ -82,7 +99,7 @@ where the two differ or where judgment was exercised.
 1. **The stratified vessel was not built; a split FUEL was.** The loop stays homogeneous. What changed is what stops it circulating (rotor losses, the siphon factor) and what the rods are handed (a covered and an uncovered region). `core_uncovered_frac` is still the void proxy. Record and sweep: `PWR2_VALIDATION.md` §135.
 2. **The walkthrough isolates the accumulators, on the card, as a player step** — not a scripted failure. A new scripted-only failure would have hidden a plant line-up change behind the scenes; the P-9 defeat is hidden because it is a relay nobody could operate. Flag: `procedure:pwr_tmi2_meltdown` is `preview`.
 3. **A gate's claim was withdrawn rather than re-banded**: `run_pwr2_coredamage_stack` no longer says auxiliary feed decides a large break with no alternating current.
-4. **Open, his to rule:** whether the separation band (1–3 % of rated flow) gets an evidence pass before this ships public; whether `core_uncovered_frac` should become the separated fraction; the `Manuals/08` edit.
+4. **Open, his to rule:** whether the separation band (1–3 % of rated flow) gets an evidence pass before this ships public; whether `core_uncovered_frac` should become the separated fraction; the `Manuals/08` edit. *(The second settled 2026-12-09: `core_uncovered_frac` is the fuel model's; see 2026-12-09-develop-a.)*
 
 ## 2026-09-14-develop-b — #750: the 1/M ladder loses its last burst, and everything that inherited it is re-derived
 

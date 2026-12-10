@@ -60,6 +60,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Fast-forward drops for a relief valve opened after a trip, and for safety injection.** WARP takes a finer step while the plant is leaking (#911).
 - **A walkthrough is graded on plant time above 10x.** Continue could light 27 plant-minutes late at 3600x (#912).
 
+### Fixed — the reactor vessel head, and one number for an uncovered core (owner, 2026-12-09, #858, #859, #896)
+
+- **The vessel head trades water with the loop, and the pumps sweep it.** A cooldown on the pumps no longer ends with steam trapped there. With the pumps off the head can still hold steam, as at TMI-2, and no gauge shows it.
+- **Core uncovered is the fuel model's own number** on the chart, the vessel drawing and the walkthroughs. Froth moved by the pumps counts as a covered core.
+- **The TMI-2 walkthroughs are re-timed.** The meltdown leg takes about 110 plant-minutes, was 135, and its ending says whether your recovery saved the fuel.
+
 ### Changed — core inventory reads against one full mass, and oxidation counts as damage (2026-12-09)
 
 - **RCS inventory is a percentage of what the plant holds at full power, on every start.** A cold plant now reads 122 to 127 %; a plant heated from Mode 5 to Hot Standby read 79 % with nothing missing, and now reads 100 % (#862).
