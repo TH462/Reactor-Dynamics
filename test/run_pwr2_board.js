@@ -883,7 +883,22 @@ function runSuite(quietRec) {
   /* a re-flood's tail: a trace of uncovery does not hold the level at the core top. INJECTION: `uc > 0` -> red (49.9) */
   var vTrace = vesselInv(0.003, 0.6, 50);
   q('...and a trace of uncovery (0.3 %) draws the plenum, so the level does not stick and snap',
-    Math.abs(vTrace - 70) < 0.01, 'coreInv ' + vTrace);
+    vTrace > 60 && vTrace <= 70, 'coreInv ' + vTrace);
+  /* ONE CONTINUOUS DRAIN (owner, 2026-12-10: "not a continuous drain"). The engine's own uncovery law (RD.fuel) over a
+   * stalled loop, the hot leg lagging the core as it does on a blackout with a stuck relief valve: the old level dropped
+   * 66.5 -> 49.7 in one frame. INJECTION: take `core` out of the Math.max -> red. */
+  (function () {
+    var worst = 0, lo = null, prev = null, rec1 = null;
+    for (var k = 0; k <= 400; k++) {
+      var cv = k / 400, uk = RD.pwr2.fuel.uncoveredFrac(0, cv);
+      var lv = D.compProps({ id: 'reactorVessel' }, { true_state: { core_uncovered_frac: uk, primary_void_fraction: cv * 0.97,
+        core_void_fraction: cv }, instruments: { rcp_running: false }, control_state: {}, rod_groups: [] }).coreInv;
+      if (prev !== null) { if (Math.abs(lv - prev) > worst) worst = Math.abs(lv - prev); if (lv > prev + 1e-9) rec1 = cv; }
+      prev = lv;
+    }
+    q('...and a stalled core drains in ONE fall, plenum into core, with no jump',
+      worst < 2 && rec1 === null && prev < 0.5, 'largest step ' + worst.toFixed(2) + ', ends ' + prev.toFixed(1));
+  })();
 
   /* ---- 2d'. THE VESSEL DRAWS CORE DAMAGE FROM THE PLANT, AND ONLY FROM THE PLANT (2026-11-12) ----
    * *(OWNER: "add a core melting animation to the diagram")*. The art advances nothing itself: the

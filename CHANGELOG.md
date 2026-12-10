@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the vessel drawing (2026-12-10)
+
+- **The reactor vessel drains in one fall.** The drawn level used two readings, the hot-leg void above the fuel and the uncovery below it, and dropped the gap between them in one frame (blackout with a stuck relief valve: 66.5 to 49.7 of 100). The space above now empties as the core reaches uncovery. Owner, 2026-12-10.
+
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
 
 - **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 582 °F (304 to 306 °C), and stays in the green band about 30 plant-minutes (was about 20). Its last step ends only at 100 MW and 577 to 583 °F (303 to 306 °C).
