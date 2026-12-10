@@ -365,7 +365,7 @@ var BUB = '#instrCallout';
     return { idx: RD.__dev.service().instructor.checklist.idx, tips: tips };
   });
   ck('keep-injection route: step 7\'s card says why step 6 was overtaken and that injection is still on (not "Injection stays off")',
-     kc.idx === 6 && kc.tips.some(function (t) { return /^Skipped step 6 \(injection left on: RCS INVENTORY below 80 % anyway\)$/.test(t); }) &&
+     kc.idx === 6 && kc.tips.some(function (t) { return /^Skipped step 6 \(injection left on: it is outrunning the leak\)$/.test(t); }) &&
      kc.tips.some(function (t) { return /Injection is still on\.$/.test(t); }) && !kc.tips.some(function (t) { return /Injection stays off/.test(t); }), JSON.stringify(kc));
   async function recap(by) {
     await K.page.evaluate(function (b) { var c = RD.__dev.service().instructor.checklist; c.doneBy[5] = b; c.complete = true; }, by);
@@ -526,11 +526,10 @@ var BUB = '#instrCallout';
   await G.ctx.close();
 
   // ---------------------------------------------------------------- 11. AN IMPLIED TICK IS DRAWN AS ONE (#670 review, 2026-10-14)
-  /* Step 9's relation row carries `implied_by: 'subcooling_c'` for the late-AFW player (routes afw_late: the drain
-   * happened on step 8; MEASURED there, the row latches by implication at 17.75 plant-min with PRESSURIZER LEVEL
-   * reading 74 %). The card drew a plain ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more". Here the
-   * RUNTIME takes the implied latch for real: the SUBCOOLING MARGIN row's threshold is opened so it latches at
-   * once, and the relation row (600 s window) cannot latch on its own in the seconds this waits.
+  /* Step 9's relation row carries `implied_by: 'pump_flow_pct'` for the late-AFW player (routes afw_late: the drain
+   * happened on step 8; until #933 the sibling was SUBCOOLING MARGIN). The card drew a plain ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more". Here the
+   * RUNTIME takes the implied latch for real: the RCP FLOW row's threshold is opened so it latches at
+   * once, and the relation row (1200 s window) cannot latch on its own in the seconds this waits.
    * INJECTION (2026-10-14): delete the `if (r.implied) return ...` line in cklCalloutFill -> this check red
    * (the row draws '✓ RCS INVENTORY...'). */
   var M = await session({ width: 1366, height: 768 });
@@ -544,9 +543,9 @@ var BUB = '#instrCallout';
     return { idx: c.idx, rows: rows };
   });
   var r0 = mi.rows[0] || {};
-  ck('step 9: a row latched by its implied_by sibling draws as covered (↳ + "Covered by SUBCOOLING MARGIN..."), not a plain ✓',
+  ck('step 9: a row latched by its implied_by sibling draws as covered (↳ + "Covered by RCP FLOW..."), not a plain ✓',
      mi.idx === 8 && /\bimplied\b/.test(r0.cls || '') && /^↳ RCS INVENTORY/.test(r0.txt || '') &&
-     /Covered by SUBCOOLING MARGIN pegged at -50 °F — not checked on its own\.$/.test(r0.txt || '') &&
+     /Covered by RCP FLOW below 70 % — not checked on its own\.$/.test(r0.txt || '') &&
      !mi.rows.some(function (r) { return /^✓ RCS INVENTORY/.test(r.txt); }), JSON.stringify(mi));
   await M.ctx.close();
 

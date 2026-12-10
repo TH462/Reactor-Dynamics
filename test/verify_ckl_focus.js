@@ -168,10 +168,10 @@ function ck(name, ok, detail) {
     L.steps[0].ahead_label = 'Watch for';
     L.ideas = ['Heat with nowhere to go', 'Level is not inventory'];
     L.steps[0].idea = 2; L.steps[0].idea_text = 'The pressurizer can read full while the plant drains.';
-    L.steps[8].idea = 7;                   // out of range: draws nothing
+    L.steps[6].idea = 7;                   // out of range: draws nothing
     L.why_fold = true;                     // Background folds on the steps that carry an `idea`
-    L.steps[8].scope = ['Steam Generator'];
-    L.steps[6].scope = false; delete L.steps[6].idea;
+    L.steps[6].scope = ['Steam Generator'];
+    L.steps[10].scope = false; delete L.steps[10].idea;
   }, LEG);
   await start();
   var a = await read();
@@ -217,11 +217,11 @@ function ck(name, ok, detail) {
   ck('29. under a step\'s `scope` the alarm STACK dims to the board\'s 0.38, its header and count stay at full strength, and it comes back under the pointer',
      al1.alarmDim && Math.abs(al1.stackOpacity - 0.38) < 0.02 && al1.titleOpacity === 1 && al2.stackOpacity === 1,
      JSON.stringify({ dimClass: al1.alarmDim, stack: al1.stackOpacity, title: al1.titleOpacity, hovered: al2.stackOpacity }));
-  await jump(8);   // step 9: hl_watch names Reactor Vessel (component art) and two cards
+  await jump(6);   // step 7 (#933; was 9): hl_watch names Reactor Vessel (component art) and two cards
   var b = await read();
   ck('28. ...and the fold is closed again on the next step that has one (it was left open on step 1)',
      !!b.why && b.why.fold && b.why.expanded === 'false' && b.why.body == null, JSON.stringify(b.why));
-  ck('24. ...and a step without a valid `idea` draws none (step 9 here: `idea: 7` of 2)', b.idea == null && b.idx === 8, JSON.stringify(b.idea));
+  ck('24. ...and a step without a valid `idea` draws none (step 7 here: `idea: 7` of 2)', b.idea == null && b.idx === 6, JSON.stringify(b.idea));
   var rv = b.ols.reactorVessel, rvHalo = b.silHalo.filter(function (h) { return h.id === 'reactorVessel'; })[0];
   ck('7. a WATCHED component is outlined on its own art: a standing, steady silhouette on the reactor vessel',
      !!rv && rv.kind === 'watch' && rv.anim === 'none' && rv.opacity > 0.9 && rv.w > 20, JSON.stringify(rv || null));
@@ -232,21 +232,21 @@ function ck(name, ok, detail) {
      b.dimming && !b.tag && !b.ols.steamGenerator && (await page.evaluate(function () { return +getComputedStyle(RD.PwrBoard.tileFor('steamGenerator')).opacity; })) > 0.9,
      'dimming ' + b.dimming + ', tag ' + b.tag + ', outlined [' + Object.keys(b.ols).join(',') + ']');
 
-  await jump(6);   // step 7: hl is the AFW block valve (art, a PRESS); `scope: false` on this step
+  await jump(10);   // step 11 (#933; was 7): hl is the AFW block valve (art, a PRESS); `scope: false` on this step
   var d = await read();
   var vo = d.ols[VALVE];
   ck('10. a component the step asks you to PRESS pulses on its outline (bdStepSil), and `scope: false` lifts the dimming for that step',
      !!vo && vo.kind === 'press' && vo.anim === 'bdStepSil' && !d.dimming && d.dim === 0, JSON.stringify({ valve: vo || null, dimming: d.dimming, dim: d.dim }));
   ck('30. a step without an `idea` keeps Background open as ruled, and with `scope: false` the alarm panel is not dimmed',
      !!d.why && !d.why.fold && d.why.text.length > 30 && !d.alarmDim && d.stackOpacity === 1, JSON.stringify({ why: d.why && { fold: d.why.fold, len: d.why.text.length }, alarmDim: d.alarmDim, stack: d.stackOpacity }));
-  ck('11. `step_kinds`: step 7 asks for a press — chip "Your action", solid rule',
+  ck('11. `step_kinds`: step 11 asks for a press — chip "Your action", solid rule',
      d.kind === 'Your action' && d.rule === 'solid', d.kind + ' / ' + d.rule);
 
   // the held line: take the hold the way the instructor does, on this step's own press row
   await page.evaluate(function () {
     var sv = RD.__dev.service(), c = sv.instructor.checklist;
-    c.proc.steps[6].accs[0].act_pause_s = 1;
-    c.proc.steps[6].accs[0].ask = 'Click the valve symbol above the AFW card.';
+    c.proc.steps[10].accs[0].act_pause_s = 1;
+    c.proc.steps[10].accs[0].ask = 'Click the valve symbol above the AFW card.';
     c.actAsk = null;
   });
   await page.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c.actHold && !RD.__dev.service().running; }, null, { timeout: 8000 }).catch(function () {});

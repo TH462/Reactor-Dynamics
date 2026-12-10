@@ -539,9 +539,12 @@ var ROUTES = {
     first_step_confirm: 'narrative opener: its only ask is Continue, which starts the story clock (#823 check; by design)',
     steps: {
       '#6': { policy: 'default', retry_s: 15 },   // the note: "The plant refuses STOP for about a minute" -- the player presses again
-      /* "Once SUBCOOLING MARGIN pegs at -50 °F, press OFF": the tile's own channel, read as it goes */
+      /* "Once RCP FLOW falls below 70 %, press OFF": the tile's own channel, read as it goes (#933: was the margin at -50 degF) */
       '#9': { policy: 'when', base_spec: { policy: 'observe' }, on: [
-        { ins: true, p: 'subcooling_margin', op: '<', v: -27.7, cmd: { action: 'set_rcp', running: false } }] },
+        { ins: true, p: 'rcs_flow', op: '<', v: 69.5, cmd: { action: 'set_rcp', running: false } }] },
+      /* "Watch Core Uncovered pass 50 %, then click" (#933) */
+      '#10': { policy: 'when', bound_s: 12000, base_spec: { policy: 'observe' }, on: [
+        { p: 'core_uncovered_frac', op: '>', v: 0.5, cmd: { action: 'close_block_valve' } }] },
     },
     /* step 9's relation row (relations plan change 1, 2026-10-14) must tick ON ITS OWN on the typical route, not
      * by its `implied_by` relief: the relief is for the late player, and a row that only ever ticks implied is
@@ -553,21 +556,24 @@ var ROUTES = {
        * finish. MEASURED without the relief: a 195 plant-min strand at step 9. */
       { id: 'afw_late', kind: 'press late', at: '#8', set: { delay_s: 3600 } },
       /* the crew's mistake refused: STOP never pressed. The plant answers through step 6's `overtaken`
-       * (RCS INVENTORY below 80 % with injection on), then the leg follows the crew. */
+       * (RCS INVENTORY past 100 % with injection on; #933), then the leg follows the crew. */
       /* ...and on that branch the pumps are never stopped (step 9 is overtaken), so RCP FLOW already reads
        * high at step 12: the ON-press row is the only thing holding 12. The player presses ON 10 plant-min in. */
-      { id: 'keep_injection', kind: 'skip', at: '#6', set: { policy: 'observe' }, override: { '#12': { policy: 'default', delay_s: 600 } },
+      { id: 'keep_injection', kind: 'skip', at: '#6', set: { policy: 'observe' }, override: { '#10': { policy: 'default' }, '#12': { policy: 'default', delay_s: 600 } },
         min_dur: { step: 12, s: 600 } },
       /* the pumps left running an hour past the peg (Fable's never-press-OFF route): step 9 must not
        * tick before the press -- the cavitation alarm clearing on its own was a second cause */
-      { id: 'pumps_off_late', kind: 'press late', at: '#9', min_dur: { step: 9, s: 3600 },
-        set: { on: [{ ins: true, p: 'subcooling_margin', op: '<', v: -27.7, after_s: 3600, cmd: { action: 'set_rcp', running: false } }] } },
+      { id: 'pumps_off_late', kind: 'press late', at: '#9', min_dur: { step: 9, s: 6700 },
+        set: { on: [{ ins: true, p: 'rcs_flow', op: '<', v: 69.5, after_s: 6800, cmd: { action: 'set_rcp', running: false } }] } },
       /* the block valve left open half an hour: step 10 must wait for the click */
-      { id: 'block_valve_late', kind: 'press late', at: '#10', min_dur: { step: 10, s: 1800 }, set: { delay_s: 1800 } },
+      { id: 'block_valve_late', kind: 'press late', at: '#10', min_dur: { step: 10, s: 4600 }, set: { on: [
+        { p: 'core_uncovered_frac', op: '>', v: 0.5, after_s: 4700, cmd: { action: 'close_block_valve' } }] } },
+      /* ...and clicked the moment the card opens, before the core uncovers (#933): the wait row stands down on the closed valve */
+      { id: 'block_valve_at_entry', kind: 'press early', at: '#10', max_dur: { step: 10, s: 1200 }, set: { policy: 'default' } },
       /* the block valve closed EARLY, on step 9 (quality pass 2026-10-14): the board symbol TOGGLES, so this player's one
        * click on step 10 would reopen it; they leave it shut and wait. Step 10 must still finish (position, not only press). */
       { id: 'block_valve_early', kind: 'press early', at: '#9', override: { '#10': { policy: 'observe' } },
-        set: { on: [{ ins: true, p: 'subcooling_margin', op: '<', v: -27.7, cmd: { action: 'set_rcp', running: false } },
+        set: { on: [{ ins: true, p: 'rcs_flow', op: '<', v: 69.5, cmd: { action: 'set_rcp', running: false } },
                     { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       /* Rewind pressed on step 3's lit Continue, back into step 2 (TMI-2 layman pass 4 review, 2026-10-15): the
        * restored plant must re-run step 2's event and light it. MEASURED before the fix (the P-9 defeat was not in
@@ -576,41 +582,41 @@ var ROUTES = {
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
     ],
   },
-  /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; thirteen steps since his 2026-11-13 playtest): the chain to
+  /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; twelve steps since #933): the chain to
    * core damage and the two recovery actions, right column. Step 1 runs the clock (no `pause`); steps 2-6
-   * hold it when Continue lights; steps 5, 7, 8, 10, 12 and 13 stop it on a late press (`act_pause_s`). The
+   * hold it when Continue lights; steps 5, 8, 10, 11 and 12 stop it on a late press (`act_pause_s`). The
    * harness resumes on Continue and after a press that released a hold, as ui/app.js does. */
   pwr_tmi2_meltdown: {
     first_step_confirm: 'narrative opener: the starting plant, read with the clock running; its only ask is Continue',
     final: true,
     entry_met: ['#1'],
     steps: {},
-    /* step 12's pressure row: earned, not relieved by the damage this player arrives with */
-    own_row: { step: 12, row: 2 },
     mistakes: [
-      /* the AFW valve opened five minutes late (TMI-2's own delay was eight): step 7 and the drain still finish.
-       * NOT twenty: MEASURED 2026-11-12, opened 1200 s late the cold feed into a dry generator drops PRIMARY
-       * PRESSURE to 188 psia, the accumulators refill the loop to 95 % and the drain starts over -- the leg still
-       * completes (102 plant-min) but it is a different ride, and past this gate's step bound. */
       /* SINCE 2026-11-13 A LATE PRESS CANNOT RUN THE PLANT ON (owner playtest item 10): `act_pause_s` stops the clock
-       * 30 s (step 7) / 60 s (step 10) after the ask, so these two players press on a held clock. `min_dur` is the hold
+       * 30 s (step 11) / 60 s (step 8) after the ask, so these two players press on a held clock. `min_dur` is the hold
        * landing, not the old 900 plant-s. */
-      { id: 'afw_late', kind: 'press late', at: '#7', min_dur: { step: 7, s: 28 }, set: { delay_s: 300 } },
-      { id: 'pumps_off_late', kind: 'press late', at: '#10', min_dur: { step: 10, s: 55 }, set: { delay_s: 900 } },
+      { id: 'afw_late', kind: 'press late', at: '#11', min_dur: { step: 11, s: 28 }, set: { delay_s: 300 } },
+      { id: 'pumps_off_late', kind: 'press late', at: '#8', min_dur: { step: 8, s: 55 }, set: { delay_s: 900 } },
       /* the two recoveries the sibling leg teaches, taken at the drain step's entry (critic round 1): each strands it
        * without its `overtaken` (MEASURED 150 plant-min) */
-      { id: 'block_closed_early', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_early', kind: 'press early', at: '#7', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
-      { id: 'injection_restarted', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'injection_restarted', kind: 'press early', at: '#7', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
+      /* ...and the third, the one the crew DID make (#933): the AFW valves opened during the drain. A fed generator keeps this core under
+       * 2,200 degF, so the heat-up step would wait for ever without its own overtake. */
+      { id: 'afw_opened_in_drain', kind: 'press early', at: '#7', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
+      /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
        * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
        * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_in_heatup', kind: 'press early', at: '#9', must_complete: true, max_dur: { step: 10, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
-      /* ...and injection restarted instead, at the same moment: the core is saved, and the recap must say THAT */
-      { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
+      /* ...and the whole recovery taken at 932 degF: block valve, feed, injection (#933: injection alone cannot enter at 2,000 psi). The
+       * core is saved, and the recap must say THAT */
+      { id: 'injection_in_heatup', kind: 'press early', at: '#9', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }, { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_afw_block', open: true } },
+               { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
     ],
@@ -689,30 +695,34 @@ var MUTATIONS = [
    * damage relief and expected a 28-30 plant-min strand at 700 psi. MEASURED on the new plant the row meets itself: 15.9
    * plant-min with the valve shut at 932 degF (no fuel damage), 4.0 at 2,048. The relief stays authored (it costs nothing);
    * what is gone is the proof that it is load-bearing. `tmi_melt_relief_at_entry_12` still holds its `arises`. */
-  { id: 'tmi_melt_relief_at_entry_12', leg: 'pwr_tmi2_meltdown', route: 'typical', expect: 'own_row',
-    why: 'step 12 relief without `arises`: the ordinary player arrives damaged and never owes the pressure row',
-    mutate: function (P) { delete P.steps[11].accs[1].overtaken.arises; } },
-  { id: 'tmi_melt_recap_blind_11', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
-    why: "step 11's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
+  /* `tmi_melt_relief_at_entry_12` RETIRED 2026-12-10 (#933): step 12's pressure row and its damage relief are gone (met on entry). */
+  { id: 'tmi_melt_no_afw_9', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_in_drain', expect: 'invariant',
+    why: 'step 9 without the fed-generator cause of its overtake (2,200 degF never comes: a strand)',
+    mutate: function (P) { P.steps[8].overtaken.or.pop(); } },
+  { id: 'tmi_no_relief_10', leg: 'pwr_tmi2_incident', route: 'block_valve_at_entry', expect: 'invariant',
+    why: 'step 10 wait row without its relief (the valve shut at entry: the core never uncovers, a strand)',
+    mutate: function (P) { delete P.steps[9].accs[0].overtaken; } },
+  { id: 'tmi_melt_recap_blind_9', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
+    why: "step 9's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
     mutate: function (P) { P.route_alt.forEach(function (a) { delete a.damaged; }); } },
   { id: 'tmi_no_overtaken_6', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
-    why: 'step 6 without its `overtaken` (Fable: six plant-hours on an unchanged card)',
+    why: 'step 6 without its `overtaken` (six plant-hours on an unchanged card)',
     mutate: function (P) { delete P.steps[5].overtaken; } },
   { id: 'tmi_no_overtaken_9', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
-    why: 'step 9 without its `overtaken` (injection on: SUBCOOLING MARGIN never pegs, 195 plant-min strand)',
+    why: 'step 9 without its `overtaken` (injection on: RCP FLOW never falls, a strand)',
     mutate: function (P) { delete P.steps[8].overtaken; } },
   { id: 'tmi_no_or_9', leg: 'pwr_tmi2_incident', route: 'block_valve_early', expect: 'invariant',
-    why: 'step 9 without the closed-relief-line cause of its overtake (pressure holds ~1,026 psia, no peg: 195 plant-min strand)',
+    why: 'step 9 without the closed-relief-line cause of its overtake (the drain stops, RCP FLOW holds: a strand)',
     mutate: function (P) { delete P.steps[8].overtaken.or; } },
   { id: 'tmi_press_only_10', leg: 'pwr_tmi2_incident', route: 'block_valve_early', expect: 'invariant',
     why: 'step 10 graded on the press alone (the toggle: a player who closed it early never re-presses, silent strand)',
-    mutate: function (P) { delete P.steps[9].accs[0].p; delete P.steps[9].accs[0].op; delete P.steps[9].accs[0].v; } },
+    mutate: function (P) { var e = P.steps[9].accs[1]; delete e.p; delete e.op; delete e.v; } },   // accs[1] since #933 put the core row first
   /* step 9's relation row (relations plan change 1, 2026-10-14) set past what the plant does: MEASURED largest
-   * 600 s fall 16.6-17.0 points on the played routes, so a 20-point row never latches on its own and `own_row`
+   * 1200 s fall 10.9 points (#933), so a 20-point row never latches on its own and `own_row`
    * must see it ticked only by implication. Level-only grading is NOT injectable on this gate (the level reads full from entry on every
    * route, so it ticks at the same instant) -- run_checklist_pwr2 2aq.17 carries that half. */
   { id: 'tmi_relation_unreachable_9', leg: 'pwr_tmi2_incident', route: 'typical', expect: 'own_row',
-    why: 'step 9 relation row asking a 20-point fall in 600 s (the plant gives 17.0 at most): it only ever ticks by its relief',
+    why: 'step 9 relation row asking a 20-point fall in 1200 s (the plant gives 10.9): it only ever ticks by its relief',
     mutate: function (P) { P.steps[8].accs.filter(function (e) { return e.op === 'moves'; })[0].v = 20; } },
   /* `tmi_no_implied_9` RETIRED 2026-11-12 (the core heat-up physics). It removed step 9's `implied_by` and expected the
    * afw_late route to strand 195 plant-min. MEASURED on the new plant: that route completes WITHOUT the relief (231.6
@@ -721,12 +731,10 @@ var MUTATIONS = [
    * load-bearing, and this note is where that is said rather than a green injection that proves nothing. */
   /* V-1 (layman pass 3, 2026-10-15): the estimate check reads the step's authored number, not the hold */
   { id: 'tmi_est_is_hold_7', leg: 'pwr_tmi2_incident', route: 'typical', expect: 'est',
-    why: 'step 7 wait estimate set back to its replay hold (192 s against a measured 1.1 plant-min)',
-    mutate: function (P) { P.steps[6].wait_est_s = P.steps[6].hold; } },
-  /* ...and the 'cmd' anchor is load-bearing: step 8 counted from entry instead of from the click */
-  { id: 'tmi_est_from_entry_8', leg: 'pwr_tmi2_incident', route: 'typical', expect: 'est',
-    why: 'step 8 wait estimate counted from step entry, not from the click (`wait_est_from` dropped)',
-    mutate: function (P) { delete P.steps[7].wait_est_from; } },
+    why: 'step 7 wait estimate set back to the bigger relief valve\'s 66 s (#933: it takes 8 plant-min)',
+    mutate: function (P) { P.steps[6].wait_est_s = 66; } },
+  /* `tmi_est_from_entry_8` RETIRED 2026-12-10 (#933): it dropped step 8's `wait_est_from: 'cmd'`. The typical driver clicks
+   * on entry, so the two counts now agree inside the 30 % band (5.8 against 6.7 plant-min) and it proved nothing. */
   /* `tmi_old_step10` RETIRED 2026-11-12 (the core heat-up physics). It put step 10 back on PRIMARY PRESSURE above 750 psi
    * and expected the typical route to strand on the ~741 psia plateau. MEASURED on the new plant: the plateau is gone
    * (pressure 1064 psia at the leg's end) and the mutated route completes in 114.0 plant-min. The row stays off the card

@@ -404,3 +404,7 @@ Background
 Forced flow returns within 40 seconds, but the margin and the inventory follow slowly — expect to hand the plant back with alarms still standing. Fuel damage, the containment radiation alarms and the hydrogen burn are outside this model and are told here rather than run. That gap is the fuel temperature: uncovering 94 % of this core never gets the fuel above 1130 °F, where the real one went far past 2500 °F.
 
 [HIGHLIGHTED: RCP — On (pulsing); RCP ON/OFF, Subcooling Margin (steady)]
+
+### Agent note, 2026-12-10 (#933)
+
+This sheet is the old 20-step leg. The live leg has 12 steps in `ui/manual_procedures.js`, re-timed for the TMI-2-size relief valve: AFW valves until the generator is above 30 %, pumps off at RCP FLOW 70 % (76 plant-minutes), block valve at Core Uncovered 50 % (2 h 3 min), injection until the margin is above 10 °F (3 h 31 min).
