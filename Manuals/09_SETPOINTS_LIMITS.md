@@ -325,14 +325,14 @@ withdrawn, no xenon, zero power:
 
 | Tavg | bank IN (0) | 25 % (157) | 50 % (314) | 75 % (470) | ARO (627) |
 |---|---|---|---|---|---|
-| 122 °F (50.0 °C) | 832 | 870 | 932 | 992 | 1031 |
-| 200 °F (93.3 °C) | 813 | 853 | 917 | 981 | 1021 |
-| 250 °F (121.1 °C) | 799 | 840 | 907 | 973 | 1015 |
-| 300 °F (148.9 °C) | 782 | 826 | 896 | 966 | 1010 |
-| 350 °F (176.7 °C) | 763 | 810 | 884 | 957 | 1004 |
-| 400 °F (204.4 °C) | 740 | 790 | 869 | 948 | 998 |
-| 450 °F (232.2 °C) | 711 | 765 | 852 | 938 | 992 |
-| 500 °F (260.0 °C) | 672 | 733 | 829 | 925 | 985 |
+| 122 °F (50.0 °C) | 829 | 890 | 987 | 1096 | 1171 |
+| 200 °F (93.3 °C) | 800 | 861 | 958 | 1062 | 1135 |
+| 250 °F (121.1 °C) | 780 | 841 | 939 | 1040 | 1112 |
+| 300 °F (148.9 °C) | 760 | 821 | 919 | 1018 | 1088 |
+| 350 °F (176.7 °C) | 739 | 801 | 898 | 996 | 1064 |
+| 400 °F (204.4 °C) | 717 | 779 | 877 | 974 | 1039 |
+| 450 °F (232.2 °C) | 693 | 755 | 854 | 952 | 1015 |
+| 500 °F (260.0 °C) | 664 | 727 | 828 | 929 | 993 |
 | 545 °F (285.0 °C) | 622 | 691 | 800 | 909 | 977 |
 | 546.8 °F (286.0 °C) | 620 | 689 | 799 | 908 | 977 |
 
@@ -342,13 +342,15 @@ was supposed to catch the drift — see the note below. The bank-IN and ARO colu
 25 % and 75 % columns did, because this plant's worth curve is a different shape:
 `curve_flatten` 0.36, the four-bank overlap program of WTSM 8.1 §8.1.5.4. **Re-measured 2026-11-18 (#768)** when the Doppler
 term became logarithmic in fuel temperature (**12** §4.3): the cold rows rose by **21 ppm at
-122 °F (50.0 °C)**, shrinking toward the hot rows, which moved by under 1 ppm.)*
+122 °F (50.0 °C)**, shrinking toward the hot rows, which moved by under 1 ppm.
+**Re-measured 2026-12-10 (#868)**: boron is worth less cold than it was, so the same rods cover more
+ppm — the cold rows spread, up to **+140 ppm** all rods out at 122 °F (50.0 °C) — and
+545 °F (285.0 °C) and hotter did not move.)*
 
 **Every cell is computed at normal operating pressure, 2235 psi (15.41 MPa)**, including the cold
 rows — which is a stated simplification, not a claim that a 122 °F plant is at 2235 psi. Boron is
 a density coupling, so pressure moves these numbers: the same 122 °F bank-IN cell reads **838 ppm**
-at a realistic cold-shutdown 363 psi (2.5 MPa) against **832 ppm** here, and the spread is largest
-in the bank-IN column and smallest at ARO. **Read the cold rows for the temperature lesson in
+at a realistic cold-shutdown 363 psi (2.5 MPa) against **829 ppm** here. **Read the cold rows for the temperature lesson in
 §7.5.1, not as a dilution target for a depressurized plant.**
 
 **Differential boron worth (pcm/ppm).** It is **larger cold** — denser water carries more
@@ -357,7 +359,10 @@ power. Use the value for the temperature you are actually at.
 
 | Tavg | 122 °F | 250 °F | 350 °F | 450 °F | 545 °F | 566.6 °F |
 |---|---|---|---|---|---|---|
-| pcm/ppm | 20.46 | 18.77 | 16.89 | 14.48 | 11.45 | 10.59 |
+| pcm/ppm | 12.87 | 12.86 | 12.84 | 12.69 | 11.45 | 10.59 |
+
+*(Re-measured 2026-12-10, #868: it read 20.46 at 122 °F. The anchor plant publishes 11.1 pcm/ppm at cold
+shutdown — Ginna UFSAR §15.4.4.4.8.1, ML20339A101 — and the worth stays within the gain in water density.)*
 
 **Control-bank integral worth** (pcm added, withdrawing from fully inserted). The curve is
 an S: least effective at either end, most effective mid-travel.
@@ -370,7 +375,7 @@ an S: least effective at either end, most effective mid-travel.
 ### 7.5.1 Reading the table — and the one rule that matters
 
 > **WARNING — do not dilute toward a hot boron figure while the plant is cold.** Read the
-> first column of the table again: with the bank inserted, critical boron is **832 ppm at
+> first column of the table again: with the bank inserted, critical boron is **829 ppm at
 > 122 °F (50.0 °C)** and only **619 ppm at 547.0 °F (286.1 °C)**, this plant's no-load
 > temperature. A number that is comfortably subcritical hot is
 > **critical, or worse, cold.** This is not a modelling quirk — cold water is a better
@@ -585,10 +590,10 @@ persists is either a transient in progress or a failed instrument.
 | Fuel average temp °F (°C) | 1295 (701.5) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) |
 | Decay heat (%) | 6.23 | 3.11 | 0.60 | ~0 | ~0 | ~0 |
 | Xenon (% of equilibrium) | 100 | 66 | 0 | 0 | 0 | 0 |
-| Boron (ppm) | 612 | 768 | 917 | 719 | 906 | 938 |
-| Net reactivity (pcm) | 0 | 0 | 0 | ≈ −1141 | ≈ −5635 | ≈ −5809 |
-| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 101 | ≈ 98 |
-| Intermediate range (A) | ≈ 8.3e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.2e-12 | ≈ 3.2e-12 |
+| Boron (ppm) | 612 | 768 | 917 | 719 | 891 | 938 |
+| Net reactivity (pcm) | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 |
+| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 |
+| Intermediate range (A) | ≈ 8.3e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 |
 | SR detector | OFF | OFF | OFF | Energized | Energized | Energized |
 | Condenser vacuum (kPa) | 93.2 | 98.0 | 99.8 | 100.1 | 100.1 | 100.1 |
 | Turbine | Latched, on line | Latched, on line | Latched, on line | Latched, off line | **TRIPPED** | **TRIPPED** |

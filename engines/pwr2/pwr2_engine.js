@@ -541,11 +541,9 @@
     /* boron trimmed AT the IC's own moderator temperature and rod lineup; the subcritical
      * margin is +100 ppm ON TOP of critical-with-rods-in, so criticality arrives partway up
      * the bank — a real startup. THE DECLARATION, CORRECTED (#510 M-14): the +100 ppm was
-     * converted from "1,000 pcm" at the module's NOMINAL 10 pcm/ppm, but the LOCAL cold
-     * worth at the shutdown point is 43.48 pcm/ppm (the moderator-density coupling adds to
-     * the direct term), so the margin actually delivered is ~4,348 pcm — conservative, and
-     * the ppm figure is what the construction holds; the old 1,000 pcm claim was the
-     * nominal-worth arithmetic, not a measurement. */
+     * converted from "1,000 pcm" at the module's NOMINAL 10 pcm/ppm; the local worth is 11.4
+     * hot and 13 cold (#868, was 21.3), so the margin it buys is ~1,140 pcm hot and ~1,300
+     * cold. The ppm figure is what the construction holds. */
     var boron0 = RD.kinetics.criticalBoron(rx.kin, tavg0, icP, rodBank,
       rx.kin.X / rx.kin.X_eq_full, rx.fuel.T_fuel_c);
     if (ic.subcritical) boron0 += 0.01 / RD.kinetics.BORON.worth_per_ppm;
@@ -566,7 +564,7 @@
      * OWN reactivity, and that is not known until the boron trim (which reads `rx.kin`) and the
      * #468 bank order above have both settled. Measured at the two subcritical initial
      * conditions: hot zero power -1137.2 pcm -> 1.93e-9 (502 cps), Mode 4 hot shutdown
-     * -5634.9 pcm -> 3.90e-10 (101 cps). The rebuild also re-seeds the precursors, xenon and the
+     * -4896 pcm -> 4.49e-10 (116 cps; 2026-12-10, #868). The rebuild also re-seeds the precursors, xenon and the
      * decay-heat ladder at that power, which is why it is a construction rather than an
      * assignment — a hand-set kin.P with the OLD precursor inventory jumps on the first step. */
     if (ic.subcritical) {

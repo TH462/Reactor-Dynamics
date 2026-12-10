@@ -45,6 +45,21 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-10-develop-a — #868 cold boron worth, #866 xenon burnout
+
+- **#868: the BEAVRS moderator fit is not extrapolated colder than no-load, 547 °F (286 °C).** Its three points
+  are all at 557 °F (292 °C) and at three rod positions; carried 300 kg/m3 colder, its boron half added 11 pcm/ppm
+  to the direct 10. Boron in water can gain no more worth than the water gains density (13.8 pcm/ppm at 122 °F
+  (50 °C)); Ginna publishes 11.1. The half now saturates below 547 °F: **21.3 → 13.1 pcm/ppm** (`MOD.cold_*`).
+- **Why not 11.1 exactly:** the same term is the moderator coefficient. Reaching 11.1 needs it flat the moment the
+  plant is below no-load, which halves the coefficient at 547 °F (−10.9 → −5.5 pcm/°F at 700 ppm) in one corner.
+  13.1 is the price of no corner, and leaves −8.3 pcm/°F at 500 °F, 500 ppm.
+- **The 1,061 ppm step** was the envelope floor's hard corner. The fit now bends into the floor past 975 ppm, its
+  last measured point.
+- **`cold_boron_ppm` 838 is a choice:** it holds the cold-shutdown preset at 938 ppm.
+
+---
+
 ## 2026-12-09-workbench-a — manual position on both steam paths; the Dump SP box goes dark in Tavg mode
 
 *(OWNER, 2026-12-09: "Grey the box in Tavg (Recommended)"; "Add manual % control (Recommended)"; "When selecting manual, it could change the pressure setpoint box to whatever setting input it needs"; "Can we make the steam dump Manual button work? Also, if the user has an input box available they expect it to work.")*

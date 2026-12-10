@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — boron worth on a cold plant, and the xenon transient (2026-12-10)
+
+- **Boron is worth about 13 pcm/ppm on a cold plant, was 21, and no longer halves at 1,061 ppm** (#868). The anchor plant publishes 11.1 (Ginna UFSAR ch. 15). Full power, hot standby and the 920 ppm startup do not move; the Mode 4 preset boots at 891 ppm (was 906), and a cold plant with all rods in is 4,990 pcm shut down (was 5,810).
+
 ### Fixed — audit round 2: the plant no longer freezes, and protection answers what it should (2026-12-09)
 
 - **Two freezes fixed.** A small-break loss-of-coolant accident from Hot Shutdown held the model 18 s in, and opening an accumulator valve during a heatup held it about four hours later. Both now run on (#890, #888).

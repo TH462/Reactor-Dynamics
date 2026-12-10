@@ -202,14 +202,20 @@ coefficient goes positive**. This plant peaks near 1100 ppm, so it never reaches
 
 | Tavg | 0 ppm | 900 ppm |
 |---|---|---|
-| 122 °F (50 °C) | −10.3 pcm/°F | −0.9 pcm/°F |
-| 350 °F (176.7 °C) | −19.3 pcm/°F | −1.7 pcm/°F |
-| 566.6 °F (297 °C) | −38.5 pcm/°F | −3.4 pcm/°F |
+| 122 °F (50 °C) | −1.4 pcm/°F | −1.4 pcm/°F |
+| 350 °F (176.7 °C) | −3.6 pcm/°F | −3.1 pcm/°F |
+| 566.6 °F (297 °C) | −41.4 pcm/°F | −3.6 pcm/°F |
+
+**Colder than 547 °F (286.1 °C) the curve above is not extrapolated** (since 2026-12-10, #868). The
+three measured points behind it are all at 557 °F (291.7 °C); carried cold, they made boron worth
+21 pcm/ppm at 122 °F (50 °C), against the anchor plant's 11.1 (Ginna UFSAR §15.4.4.4.8.1,
+ML20339A101). Below no-load temperature the boron half now levels off by about 450 °F (232.2 °C),
+and well below that the coefficient hardly depends on boron: about −1.4 pcm/°F at 122 °F (50 °C).
 
 **Two consequences fall out of the model rather than being tuned in.** Differential boron worth
-is **larger cold** — 19.9 pcm/ppm at 122 °F against 10.5 pcm/ppm at power — because denser water
+is **larger cold** — about 13 pcm/ppm at 122 °F against 10 pcm/ppm at power — because denser water
 carries more boron atoms per unit volume. And **critical boron falls only gently** across a
-heatup: 806 ppm cold to 588 ppm hot with the control bank inserted, 1011 ppm to 975 ppm all-rods
+heatup: 829 ppm cold to 620 ppm hot with the control bank inserted, 1171 ppm to 977 ppm all-rods
 out. That is why boron is held roughly constant through a heatup and the dilution is done hot,
 which is what a real startup does.
 

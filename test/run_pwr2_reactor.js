@@ -643,7 +643,13 @@ function runSuite(R, rec, quiet) {
    * the first spike; the fixture exists to exercise the feedback, not to survive review as an
    * operating transient. The settle sample moves 38 -> 60 s; the three-phase mechanism the
    * checks pin (negative falling, positive through criticality, zero settled) is unchanged. */
-  var f4 = fixture(); var rods4 = [{ steps: 228, max_steps: 228, worth: 0.04068 }];
+  /* ⚠ A SIXTH TIME (#868, 2026-12-10): the bank is 2,700 pcm, was 4,068. The cooldown used to buy back
+   * 4,068 pcm because the moderator coefficient was extrapolated below no-load (the 21 pcm/ppm cold boron
+   * worth is the same term); it now buys ~3,000 in the same 51 s and the old ride never reaches critical
+   * (-1,030 pcm, 0.05 dpm). The subject is the SIGN of the startup rate through criticality, so the
+   * ride must reach it, and the PEAK over the 50 s is read instead of one sample, because the old engine crosses
+   * earlier. Validated on both (HR10): old and new peak above 1 dpm. */
+  var f4 = fixture(); var rods4 = [{ steps: 228, max_steps: 228, worth: 0.027 }];
   ride(f4, 200, null, rods4); rods4[0].steps = 0;                 /* settle, then scram */
   var sur1s  = ride(f4, 50, null, rods4);                          /* 1 s: still falling */
   /* ⚠ RE-MEASURED A FOURTH TIME (#515 Build 3, 2026-08-26), and this one is the FIX SPEAKING, not
@@ -654,7 +660,11 @@ function runSuite(R, rec, quiet) {
    * climbs at +3.2 dpm at 51 s (power 32 %), and settles at 100 % by ~100 s with NO overshoot
    * (measured 0.00 dpm at 120 s). The three-phase MECHANISM is unchanged; the sample moves to
    * 51 s and the climb bound to > 1 dpm — a physical startup rate, not the defect's. */
-  var sur20s = ride(f4, 2500, null, rods4);                        /* +50 s = 51 s: climbing back */
+  var sur20s = null;                                               /* +50 s = 51 s: the fastest climb in it */
+  for (var sk = 0; sk < 25; sk++) {
+    var sr = ride(f4, 100, null, rods4);
+    if (!sur20s || sr.startup_rate_dpm > sur20s.startup_rate_dpm) sur20s = sr;
+  }
   /* ⚠ RE-MEASURED A THIRD TIME (#514): the fixture's trim now reads the engine's own
    * table thermometer (see fixture()) and the ring shifts phase — a third excursion dips to
    * 2.7 % near 60 s and recovers through ~82 % at 70 s before settling at 100 % by ~90 s
@@ -677,7 +687,7 @@ function runSuite(R, rec, quiet) {
       sur1s.startup_rate_dpm < -1, sur1s.startup_rate_dpm.toFixed(2) + ' dpm at 1 s');
   ckT('...and clearly POSITIVE while it climbs back THROUGH criticality -- the sourced lesson',
       sur20s.startup_rate_dpm > 1,
-      sur20s.startup_rate_dpm.toFixed(2) + ' dpm at 51 s, power ' + sur20s.power_pct.toFixed(1) + ' %');
+      sur20s.startup_rate_dpm.toFixed(2) + ' dpm at its fastest inside 51 s, power ' + sur20s.power_pct.toFixed(1) + ' %');
   ckT('...and back near zero once it has RE-SETTLED -- proves prevPower tracks the LATEST step',
       Math.abs(sur120s.startup_rate_dpm) < 2, sur120s.startup_rate_dpm.toFixed(3) + ' dpm at 120 s');
   /* THE CONVERSION CONSTANT, AS A PURE IDENTITY. SUR = C/T by definition, so SUR*T recovers C

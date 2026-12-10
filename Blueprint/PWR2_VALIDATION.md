@@ -11132,3 +11132,19 @@ alternating current is withdrawn as the steam thermosiphon; the contrast is now 
 with the buses live. The other 49 `run_pwr2_*` runners and five neighbours passed unchanged on
 the tree before the level lag; the final pass is recorded in `Diagnostic/TUNING_LOG.md`.
 
+---
+
+## 136. #868 — BORON WORTH WAS THE HOT FIT, READ 300 kg/m3 OUTSIDE ITS DATA — 2026-12-10
+
+| Tavg | boron worth, was | now | moderator coefficient at 700 ppm, was | now |
+|---|---|---|---|---|
+| 122 °F (50 °C) | 21.3 pcm/ppm | 13.1 | −2.7 pcm/°F | −1.4 |
+| 250 °F (121 °C) | 19.6 | 13.1 | −4.8 | −2.5 |
+| 500 °F (260 °C) | 13.0 | 12.4 | −9.1 | −6.2 |
+| 547 °F (286 °C) | 11.4 | 11.4 | −10.9 | −10.9 |
+| 580 °F (304 °C) | 10.0 | 10.0 | −12.9 | −12.9 |
+
+Source: Ginna UFSAR §15.4.4.4.8.1 (ML20339A101), "Boron worth at cold shutdown is 90 ppm/(% delta k)/k" = 11.1
+pcm/ppm. Cold, all rods in, 938 ppm: −5,807 → −4,990 pcm. Mode 4 preset 906 → 891 ppm. The other presets and the
+920 ppm / 492-step startup are unchanged. A cooldown below no-load at 613 ppm buys back less: the rated-sink
+fixture in `run_pwr2_reactor` recovers 2,750 pcm of a 4,068 pcm scram in 50 s and no longer returns to critical.

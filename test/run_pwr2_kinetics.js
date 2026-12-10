@@ -491,7 +491,11 @@ function runSuite(K, rec, quiet) {
    * two-phase reference (today +6,688 / +9,761 pcm at 5 / 0.5 MPa; liquid +901 / +2,489) */
   var m5 = K.moderatorReactivity(RD.water.T_sat(5), 304.5, 700, 5) * 1e5;
   var m05 = K.moderatorReactivity(RD.water.T_sat(0.5), 304.5, 700, 0.5) * 1e5;
-  var want5 = K.modCoeff() * K.boronFactor(700) * (RD.water.rho_l(RD.water.T_sat(5), 5) - RD.water.rho_l(304.5, 5)) * 1e5;
+  /* RECOMPUTED for the cold form (#868): the fit in full down to 286.11 degC, then the 838 ppm
+   * coefficient plus a boron half saturating over 40 kg/m3. Retyped, off Layer 0's own rho_l. */
+  var wC = RD.water.rho_l(286.11, 5), wR = RD.water.rho_l(304.5, 5), wT = RD.water.rho_l(RD.water.T_sat(5), 5);
+  var want5 = K.modCoeff() * ((1 - 700 / 986) * (wC - wR) + (1 - 838 / 986) * (wT - wC) +
+              (838 - 700) / 986 * 40 * (1 - Math.exp(-(wT - wC) / 40))) * 1e5;
   ckT('saturated legs at 5 and 0.5 MPa read the LIQUID cooldown insertion (0..1,500 / 0..3,500 pcm) ' +
       '— the two-phase reference read +6,688 / +9,761',
       m5 > 0 && m5 < 1500 && m05 > 0 && m05 < 3500 && Math.abs(m5 - want5) < 1,
@@ -661,10 +665,43 @@ function runSuite(K, rec, quiet) {
      (rhoAt(1000) - rhoAt(0)) * 1e5 / 1000, -10.0, 1e-9, 'pcm/ppm');
   ckT('boron is a POISON — more boron is always less reactivity',
       rhoAt(2000) < rhoAt(975) && rhoAt(975) < rhoAt(0), '');
-  ckT('differential worth is LARGER COLD, because both halves grow',
-      Math.abs(rhoAt(1000, 150) - rhoAt(0, 150)) > Math.abs(rhoAt(1000) - rhoAt(0)) * 1.3,
-      ((rhoAt(1000, 150) - rhoAt(0, 150)) * 1e5 / 1000).toFixed(2) + ' pcm/ppm at 150 degC ' +
-      'against -10.00 at rated — the operator sees the sum of both mechanisms');
+  /* #868 (2026-12-10): was "> 1.3x at 150 degC", which the extrapolated fit passed at 1.94x. The ceiling is the
+   * claim: boron dissolved in the water cannot gain more worth than the water gains density. */
+  var wr = (rhoAt(1000, 150) - rhoAt(0, 150)) / (rhoAt(1000) - rhoAt(0));
+  var dr = RD.water.rho_l(150, 15.41) / RD.water.rho_l(304.5, 15.41);
+  ckT('differential worth is LARGER COLD, and by no more than the water is denser',
+      wr > 1.1 && wr <= dr, wr.toFixed(3) + 'x at 150 degC against a density ratio of ' + dr.toFixed(3));
+  if (!quiet) console.log('\nCOLD BORON WORTH  [#868: the hot fit ends at 547 degF and 975 ppm]');
+  function worthAt(B, T, P) {
+    return (K.reactivity(kRef, T, T, B + 0.5, null, P) - K.reactivity(kRef, T, T, B - 0.5, null, P)) * -1e5;
+  }
+  /* Ginna UFSAR 15.4.4.4.8.1 (ML20339A101): "90 ppm/(% delta k)/k" = 11.1 pcm/ppm at cold shutdown. */
+  var w122 = worthAt(938, 50, 2.5), w250 = worthAt(938, 121.1, 2.51);
+  var ceil122 = 10 * RD.water.rho_l(50, 2.5) / RD.water.rho_l(304.5, 15.5),
+      ceil250 = 10 * RD.water.rho_l(121.1, 2.51) / RD.water.rho_l(304.5, 15.5);
+  ckT('cold boron worth sits between Ginna\'s 11.1 pcm/ppm and the density ceiling (it was 21.3 at 122 degF, 19.6 at 250)',
+      w122 >= 11.1 && w122 <= ceil122 && w250 >= 11.1 && w250 <= ceil250,
+      w122.toFixed(2) + ' at 122 degF (ceiling ' + ceil122.toFixed(1) + '), ' + w250.toFixed(2) + ' at 250 degF (' + ceil250.toFixed(1) + ')');
+  var jump = 0, jumpAt = '';
+  [[50, 2.5], [121.1, 2.51], [286.11, 15.5], [304.5, 15.5]].forEach(function (tp) {
+    for (var bw = 5; bw < 2500; bw += 5) {
+      var j = Math.abs(worthAt(bw + 5, tp[0], tp[1]) - worthAt(bw, tp[0], tp[1]));
+      if (j > jump) { jump = j; jumpAt = bw + ' ppm, ' + tp[0] + ' degC'; }
+    }
+  });
+  ckT('boron worth has NO STEP in boron: under 0.2 pcm/ppm across any 5 ppm, 0-2500 (it halved at 1,061)',
+      jump < 0.2, 'largest ' + jump.toFixed(3) + ' pcm/ppm at ' + jumpAt);
+  var corner = 0;
+  for (var tq = 270; tq < 300; tq += 0.5) {
+    var m1 = K.moderatorReactivity(tq + 0.25, 304.5, 700, 15.5) - K.moderatorReactivity(tq - 0.25, 304.5, 700, 15.5),
+        m2 = K.moderatorReactivity(tq + 0.75, 304.5, 700, 15.5) - K.moderatorReactivity(tq + 0.25, 304.5, 700, 15.5);
+    corner = Math.max(corner, Math.abs(m2 - m1) * 2e5 * 5 / 9);          /* pcm/degF, per 0.5 degC */
+  }
+  ckT('the moderator coefficient has NO CORNER where the cold form takes over at 547 degF (700 ppm)',
+      corner < 0.5, 'largest change ' + corner.toFixed(3) + ' pcm/degF per 0.9 degF');
+  ck('at 547 degF and hotter the term is the fit exactly, so no hot state moved',
+     K.moderatorReactivity(286.2, 304.5, 719, 15.5),
+     K.modCoeff() * (1 - 719 / 986) * (RD.water.rho_l(286.2, 15.5) - RD.water.rho_l(304.5, 15.5)), 1e-8, 'dk/k');
 
   /* ---- rho_excess IS A SOLVE, AND THIS IS WHERE IT IS PINNED ------------------------------
    * It has no direct observable, so the only check possible is that it lands the plant critical
@@ -838,17 +875,17 @@ var MUTATIONS = [
    'var Q_total = kin.P * (1 - f0()) + Hsum;', 'var Q_total = kin.P + Hsum;'],
   ['decay heat stops accumulating', 'kin.H[j] += (DECAY.H0[j] * DECAY.lambda[j] * kin.P - DECAY.lambda[j] * kin.H[j]) * dt;', ''],
   ['the moderator coefficient loses its boron scaling',
-   'return modCoeff() * boronFactor(B_ppm) * dD;',
-   'return modCoeff() * dD;'],
+   'return modCoeff() * boronFactor(B_ppm) * (D - D_ref);',
+   'return modCoeff() * (D - D_ref);'],
   ['the moderator reads a fixed density instead of Layer 0',
-   'var dD = liqRho(T_c, P_mpa) - liqRho(T_ref_c, P_mpa);',
-   'var dD = (T_ref_c - T_c) * 1.5;'],
+   'var D = liqRho(T_c, P_mpa), D_ref = liqRho(T_ref_c, P_mpa);',
+   'var D = (T_ref_c - T_c) * 1.5, D_ref = 0;'],
   /* #515 Build 3 */
   ['the liquid branch reverts to the enthalpy round trip (a two-phase REFERENCE below 9.145 MPa)',
    'return W.rho_l_sat(T) * (1 + (P_mpa - PSAT(T)) / W.bulk_modulus(T));',
    'return RHO_W(W.h_l(T, P_mpa), P_mpa);'],
   ['the envelope floor is removed (the boron factor unbounded again)',
-   'return g < gm ? gm : g;',
+   'if (B_ppm <= MOD.fit_top_ppm) return g;',
    'return g;'],
   ['the boron-worth cap is removed (boron leaving with the water without limit)',
    'return -K * deficit + (lost < cap ? lost : cap);',
@@ -867,6 +904,14 @@ var MUTATIONS = [
    '(XENON.lambda_X + OPEN.sigma_phi.value * P);', '(XENON.lambda_X);'],
   /* CONSTRUCTION */
   ['caller power ignored at construction', 'var P0 = opts.P === undefined ? 1.0 : opts.P;', 'var P0 = 1.0;'],
+  /* #868 */
+  ['the fit is extrapolated cold again (21 pcm/ppm)',
+   'if (T_c >= MOD.cold_T_c) return modCoeff()', 'if (true) return modCoeff()'],
+  ['the boron worth steps at 1,061 ppm again',
+   'if (B_ppm <= MOD.fit_top_ppm) return g;',
+   'return Math.max(g, calibrate().g_min);'],
+  ['the cold form gets its corner back at 547 degF',
+   'L * (1 - Math.exp((D_cold - D) / L)));', '0);'],
   ['caller rho_excess ignored at construction',
    '      rho_excess:   opts.rho_excess === undefined\n', '      rho_excess:   false\n'],
   /* ---- THE BORON TERM AND THE SOLVE. Both are NEW, and the reason they are worth a block of
