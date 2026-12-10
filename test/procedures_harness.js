@@ -535,7 +535,7 @@
             ordUnissued.push({ i: oi, done: !!ordMet[oi] });
           }
           var bad = ordUnissued.filter(function (e) { return !e.done; });
-          checks.push({ d: 'step ' + curStep + ' ordered accs: every cmd entry reached inside the hold',
+          if (ordUnissued.length) checks.push({ d: 'step ' + curStep + ' ordered accs: every cmd entry reached inside the hold',
             pass: bad.length === 0,
             obs: bad.length ? 'never issued: [' + bad.map(function (e) { return e.i; }).join(',') + '] of ' +
                               st.accs.length + ' (met ' + ordMet.map(function (m) { return m ? 1 : 0; }).join('') + ')'

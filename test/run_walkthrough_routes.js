@@ -337,6 +337,12 @@ var ROUTES = {
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 7200 } } },
       { id: 'dawdle_9', kind: 'slow', at: 'cmd:set_load_target:5', must_complete: true, set: { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 100 }], delay_s: 5400, bound_s: 28800 },
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 28800 } } },
+      /* #931 critic 2: 90 minutes late, the 20 ppm dose pressed twice a minute apart. The second lands in step 9; 9b's INSERT has to outrun it. */
+      { id: 'double_dose', kind: 'press twice', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 5400, bound_s: 28800, doses: 2 },
+        override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 14400 } } },
+      /* ...and one who pulls past 619: 8g's INSERT is the way back */
+      { id: 'past_619', kind: 'overshoot', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 4200, bound_s: 28800, no_low: true },
+        override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 14400 } } },
       { id: 'band_floor', kind: 'literal reading', at: 'cmd:set_load_target:1', set: { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
         override: {
           'cmd:set_load_target:2': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 5, dwell: 60 },
@@ -893,6 +899,12 @@ var MUTATIONS = [
   { id: 'raise_no_low_boron_8', leg: 'pwr_raise_power', route: 'dawdle_8', expect: 'must_complete',
     why: 'raise-power 8 without its lower-the-boron line: a dawdler runs out of rods',
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'tavg_c') e.note = ''; }); } },
+  { id: 'raise_insert_slow_9', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
+    why: 'raise-power 9 with 234e2182\'s INSERT line, 3 taps per 5 plant-minutes: a doubled dose trips on overtemperature delta-T',
+    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_c') e.note = 'If it still reads above 583 °F after that, tap INSERT 3 times.'; }); } },
+  { id: 'raise_no_insert_8g', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',
+    why: 'raise-power 8g without its INSERT line: rods above 619 strand',
+    mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'control_bank_steps') e.ask = 'Check CONTROL ROD POSITION reads 619 or below.'; }); } },
   { id: 'raise_output_latch_9', leg: 'pwr_raise_power', route: 'dawdle_9', expect: 'end_band',
     why: 'raise-power 9 with OUTPUT one-sided, so it latches on entry: the drop to 95 MW finishes the leg there (critic M-1)',
     mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'mwe_output') { e.op = '>='; e.v = 99.5; } }); } },
@@ -1914,26 +1926,34 @@ function runJob(legId, routeId, mutId, ctx) {
       var r0 = (st2.accs || []).filter(function (e) { return e.cmd; })[0], staged = !!(r0 && r0.cmd && st2.cmd && cmdAction(r0.cmd) === cmdAction(st2.cmd) && JSON.stringify(r0.cmd) !== JSON.stringify(st2.cmd));
       if (!(spec.no_cmd)) { if (!staged && !(st2.cmd && cmdAction(st2.cmd) === 'rod_nudge')) issueStepCmd(st2, el2); pressRows(st2, c2, null, true); }
       /* #931 RAISE 9's COOL LANDING, READ OFF THE CARD: "Below A degF, set LOAD to L MW, withdraw at MED in K-step pulls a plant-minute
-       * apart until it reads B degF, then set LOAD to M MW". Judged at 100 MWe with the 5 plant-minutes the row asks for gone by. */
+       * apart until it reads B degF, then set LOAD to M MW" (the pull size off the step it names). Judged at 100 MWe with the 5 plant-minutes the row asks for gone by. */
       /* #931 L-1, THE ROD STOP'S WAY OUT, READ OFF THE CARD (steps 8 and 9): "reaches 619, set the boron target 20 ppm
        * lower". Judged when the next pull would pass the number; then no pull for the wait it names. */
       if (S.memo.lowB === undefined) { S.memo.lowB = null;
-        (st2.accs || []).forEach(function (e) {
-          var lm = /CONTROL ROD POSITION reaches (\d+), set the boron target (\d+) ppm lower and wait up to (\d+) plant-minutes/.exec(e.note || '');
-          if (lm) S.memo.lowB = { at: +lm[1], by: +lm[2], wait_s: 60 * lm[3] }; }); }
+        var asIn = /as in step (\d+)/.exec((st2.accs || []).map(function (e) { return (e && e.note) || ''; }).join(' '));   // 9b: "warm to 586 degF as in step 8"
+        (st2.accs || []).concat(asIn && proc.steps[+asIn[1] - 1] ? proc.steps[+asIn[1] - 1].accs || [] : []).forEach(function (e) {
+          var lm = /CONTROL ROD POSITION reaches (\d+), stop pulling, set the boron target (\d+) ppm lower once, and wait at 10× for \d{3} °F, up to (\d+) plant-minutes/.exec((e && e.note) || '');
+          if (lm && !spec.no_low) S.memo.lowB = { at: +lm[1], by: +lm[2], wait_s: 60 * lm[3] }; }); }
       var cardPull = function (n) {
         var lb = S.memo.lowB;
-        if (lb && S.memo.lowT != null && t() - S.memo.lowT < lb.wait_s) return;   // the dilution is on its way: the card's wait
-        if (lb && bank() + n > lb.at) { S.memo.lowTo = Math.round(pv('boron_target_ppm')) - lb.by; S.memo.lowT = t(); S.acts++;
+        if (lb && S.memo.lowT != null && t() - S.memo.lowT < (spec.doses > (out[cur].lowered || []).length ? 60 : lb.wait_s)) return;   // the dilution is on its way: the card's wait
+        if (lb && bank() + n > lb.at) {   /* `doses`: the player who doses N times a minute apart */
+          S.memo.lowTo = Math.round(pv('boron_target_ppm')) - lb.by; S.memo.lowT = t(); S.acts++;
           (out[cur].lowered = out[cur].lowered || []).push({ to: S.memo.lowTo, at_min: +((t() - S.t0) / 60).toFixed(1), F: +(pv('tavg_c') * 9 / 5 + 32).toFixed(1) });
           send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: S.memo.lowTo }); return; }
         nudge(n, spec.speed || 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].withdrawn = (out[cur].withdrawn || 0) + n;
       };
+      /* 8g: "Check CONTROL ROD POSITION reads N or below ... above N, tap INSERT until it does" */
+      var rl = (st2.accs || []).filter(function (e, q) { return !(c2.accs && c2.accs[q] && c2.accs[q].met); })[0];
+      if (rl && rl.p === 'control_bank_steps' && /above \d+, tap INSERT until it does/.test(rl.ask || '') && bank() >= rl.v && !moving()) {
+        nudge(-1, 'normal'); S.acts++; out[cur].inserted_n = (out[cur].inserted_n || 0) + 1; return; }
       if (spec.cool_text) {
         if (S.memo.cool === undefined) { S.memo.cool = null;
           (st2.accs || []).forEach(function (e) {
-            var cm = /Below (\d{3}) °F, set LOAD to (\d+) MW, withdraw at MED in (\d+)-step pulls a plant-minute apart until it reads (\d{3}) °F, then set LOAD to (\d+) MW/.exec((e && e.note) || '');
-            if (cm) S.memo.cool = { below: +cm[1], lo: +cm[2], pull: +cm[3], to: +cm[4], hi: +cm[5], ph: 0 }; }); }
+            var nt = (e && e.note) || '', cm = /Below (\d{3}) °F: set LOAD to (\d+) MW, warm to (\d{3}) °F as in step (\d+), then set LOAD to (\d+) MW/.exec(nt);
+            if (cm) { var pm = /withdraw at MED in (\d+)-step pulls/.exec((proc.steps[+cm[4] - 1].accs || []).map(function (g) { return (g && g.ask) || ''; }).join(' '));
+              S.memo.cool = { below: +cm[1], lo: +cm[2], to: +cm[3], pull: pm ? +pm[1] : 1, hi: +cm[5], ph: 0 }; }
+            if (/tap INSERT \d+ times each plant-minute until it reads \d{3} °F/.test(nt)) S.memo.insEach = true; }); }
         var cl = S.memo.cool, cF = pv('tavg_c') * 9 / 5 + 32;
         if (cl && cl.ph === 0 && cF < cl.below - 0.5 && t() - Math.max(S.t0, S.memo.backT || 0) >= 300) { cl.ph = 1; S.acts++; out[cur].cool_from_F = cF; send({ action: 'set_load_target', mwe: cl.lo }); return; }
         if (cl && cl.ph === 1) {
@@ -1942,7 +1962,8 @@ function runJob(legId, routeId, mutId, ctx) {
           if (t() - (S.memo.lastPull || -1e9) >= 60) cardPull(cl.pull);
           return;
         }
-        if (t() - Math.max(S.t0, S.memo.backT || 0, S.memo.lastPull || 0) < 300) return;   // 9b's "after that": no INSERT inside the 5 plant-minutes (critic L-2)
+        if (t() - Math.max(S.t0, S.memo.backT || 0, S.memo.insEach && S.memo.insOn ? 0 : S.memo.lastPull || 0) < 300) return;
+        if (!(S.memo.insOn = cF >= 583.5) && S.memo.insEach) return;   // 9b's "after that": no INSERT inside the 5 plant-minutes (critic L-2)
       }
       if (spec.tref_from_text && S.memo.tref == null) {   // pass 6: the floor of the band the card names, +1 degF
         var btx = (st2.accs || []).filter(function (e) { return !e.cont; }).map(function (e) { return (e.ask || '') + ' ' + (e.label || ''); }).join(' '), bm, blo = null, bre = /(\d{3}) (?:to|and) (\d{3}) °F/g;
@@ -2496,7 +2517,8 @@ function verdicts(r) {
       if (r.typical && eb > 396 + 120) rb.push('ends at bank ' + eb + ' (bank D ' + (eb - 396) + '), above D 120 near 10 %');
     }
     if (r.leg === 'pwr_raise_power') {
-      if (Math.abs(eb - 606) > 13) rb.push('ends full power at bank ' + eb + ', more than 13 from 606');
+      /* double_dose is exempt: 20 ppm of boron too little is its mistake, and the rods it puts in to hold 583 degF are the answer (571) */
+      if (r.route !== 'double_dose' && Math.abs(eb - 606) > 13) rb.push('ends full power at bank ' + eb + ', more than 13 from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
       if (pinS.length) rb.push('pinned on the 627 top stop in step ' + pinS.map(function (st) { return st.n; }).join(', '));
     }
