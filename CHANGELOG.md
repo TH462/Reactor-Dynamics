@@ -37,6 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.2] — 2026-12-09
+
 ### Fixed — a reactor trip from Hot Standby now drops the shutdown rods (#902, 2026-12-09)
 
 - With the control bank already at 0 (the Hot Standby start, and any restart before the first
