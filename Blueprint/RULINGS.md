@@ -214,6 +214,9 @@ and a quote.
 
 ## Operations
 
+- **The Hold Full Power walkthrough (#932) stays off the public channel.** *(OWNER RULING, 2026-12-10:
+  "Don't set the hold full power walkthrough public yet.")* `procedure:pwr_hold_power` is preview: no
+  public menu row, end-card button, manual text or changelog line names it until he says so.
 - **`C:\grok_build\RD_Ops\` holds the site's operating record.** *(owner, 2026-08-08: "Set up the
   folder as store secrets as you recommend.")*
 - **The Fission Sandbox lab ships on `develop`, public before its source.** *(OWNER, 2026-11-05,

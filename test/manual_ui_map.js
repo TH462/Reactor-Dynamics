@@ -204,6 +204,13 @@ var STEP_UI = {
     /* i:9 (the rod give-back) and i:10 (the first boron dose) LEFT 2026-09-26 with raise-power
      * steps 10-12 (owner directive: xenon is a different walkthrough). Nothing above them shifts. */
   ],
+  'pwr2:pwr_hold_power': [
+    { i: 0, view: 'board', control: 'Boron control' },
+    { i: 1, view: 'board', control: 'Control Bank' },
+    { i: 2, view: 'board', control: 'Control Bank' },
+    { i: 3, view: 'board', control: 'Boron control' },
+    { i: 4, view: 'board', control: 'Boron control' },
+  ],
   /* #736 — the 75 MWe stage is TWO steps now (lower load, then trim rods), so every later
    * index shifted by one. This table is `verify_manual_follow`'s COVERAGE LIST and it iterates
    * the table, not the pool: an entry left behind does not merely go stale, it silently moves

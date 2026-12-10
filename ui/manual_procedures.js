@@ -323,14 +323,15 @@
  *           instructor sees that command's family (`cklActionPending`, ui/app.js: "speed the wait, not the
  *           action"); this opts a step out, for one whose wait comes before its press (`pwr_tmi2_incident` 9)
  *           or whose action is a tap that is one step at any rung on a steady plant (`pwr_startup` 12, #825).
- *   moving_speed OPTIONAL number, `pwr_startup` 8 ONLY — THE RUNG WHILE THE CONTROL BANK IS MOVING
+ *   moving_speed OPTIONAL number, `pwr_startup` 8 and `pwr_hold_power` 2-5 (#932: the player holds INSERT
+ *           for 10 steps on a 60x clock, 48 steps a wall-second without it) — THE RUNG WHILE THE CONTROL BANK IS MOVING
  *           *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*. Auto plays
  *           this rung while the control rod group reports `moving` NOW, and the step's own rung
  *           (`wait_speed`) the moment it stops — not merely once the rods have moved, which is what
  *           `cmd_seen` already tells auto. Step 8's stop is 205, the last point before criticality;
  *           MED is 0.8 steps a plant-second, so a hold let go half a wall-second late lands 4 steps
- *           past it at 10× and 2 at 5×. Steps 5-7 stay at 10× (his 2026-09-25 ruling). Scoped to
- *           one step on purpose: not a general rule.
+ *           past it at 10× and 2 at 5×. Steps 5-7 stay at 10× (his 2026-09-25 ruling). Named steps
+ *           only: not a general rule.
  *   overtaken OPTIONAL {p,op,v[,tol],text[,industry]} — the plant condition under which
  *           this step NO LONGER APPLIES (#641): graded like `acc` while the step is active,
  *           and when it holds the live checklist checks the step off as 'overtaken', posts
@@ -4318,7 +4319,7 @@
       outcome: 'Reactor critical in Mode 1, At Power, OUTPUT 10 MWe, SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) all blocked. Ready for the power ascension.',
     },
     {
-      id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_lower_power',
+      id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
       purpose: 'Take the plant from low power to full power in stages. The turbine leads, rods follow: raise LOAD, then withdraw rods to bring AVG COOLANT TEMPERATURE back into its band. About 1 plant-hour.',
       from: 'low_power',
@@ -4812,7 +4813,7 @@
         why: 'REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.',
           aim: 'The climb is finished when the temperature holds with the rods still.',
           control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 583 °F',
-          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: a separate walkthrough, still to come.',
+          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer.',
           hold: 600,
           wait_speed: 5, speed_text: true,
           accs_ordered: true,   /* 9b waits for 100 MW again after its own drop to 95, where the reading passes its edge and un-ticked */
@@ -4838,7 +4839,139 @@
          * in git history and in `Blueprint/walkthrough_steps/03_raise_power.md`'s records. */
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; a separate xenon walkthrough, still to come, covers what an operator does about it. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; diluting the boron holds it warm. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+    },
+    {
+      /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
+       * Step file, measurements and the dose rule's derivation: Blueprint/walkthrough_steps/03b_hold_power.md. */
+      id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power',
+      title: 'Mode 1, At Power — hold full power',
+      purpose: 'Hold 100 MWe while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature. About 8 minutes at the speeds the steps give.',
+      from: 'full_power_fresh',
+      unlisted_if_gated: true,   /* not even in the Manual's procedure list while its flag is off (owner, 2026-12-10) */
+      prereq: ['Full load: OUTPUT 100 MW (auto-checked).', 'Just up from the climb: BORON CHEM above 800 ppm (auto-checked).'],
+      precond: [
+        { p: 'mwe_output', op: '>=', v: 98.5, text: 'Full load: OUTPUT 100 MW' },
+        { p: 'boron_ppm', op: '>', v: 800, text: 'BORON CHEM above 800 ppm: this walkthrough follows the climb to full power, not the full-power preset' },
+      ],
+      /* THREE DILUTIONS, THE RODS BY HAND *(OWNER, 2026-12-10: "12 dilutions is still a huge number of steps. Is there any way to
+       * just do it in a few dilutions and just follow it with the rods?")*. MEASURED numbers: Blueprint/walkthrough_steps/03b_hold_power.md.
+       * Replay: a `rod_nudge` ramp re-sends every 10th tick, so its points are a PULL RATE, not a position. */
+      steps: [
+        { text: 'Read the plant at full power, then start the first dilution.',
+        why: 'REACTOR POWER counts fission only. Part of the core\'s heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.\n\nThe turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts.',
+          aim: 'Xenon, a gas the fission makes, is about to cool the plant. Boron takes half a plant-hour to answer, so start now.',
+          control: 'Boron control', target: 'BORON target lowered 10 ppm',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 }, hold: 60, wait_hint: false,
+          wait_speed: 1, speed_text: true,
+          accs: [{ p: 'power_pct', op: '>', v: 97,
+                   hl_watch: ['Reactor Power', 'Generator Output'],
+                   ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
+                   label: 'REACTOR POWER near 100 %' },
+                 { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
+                 { p: 'tavg_c', op: '~', v: 304.167, tol: 2.778,   /* 574.5-584.5 degF: 575 to 584 as the tile draws them */
+                   overtaken: { p: 'control_bank_steps', op: '>=', v: 620, label: 'the rods are near the top of their travel, so boron has to do this' },
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
+                   label: 'AVG COOLANT TEMPERATURE 575 to 584 °F' },
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 },   /* graded on the press, not the number: a late climb (#931) arrives with the target already lower */
+                   hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
+                   ask: 'Lower the boron target by 10 ppm: type the new number in the BORON card\'s box and press Enter.',
+                   label: 'BORON target lowered 10 ppm' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'Boron Status', 'Boron Concentration'] },
+        { text: 'Push the rods in as the dilution warms the water.',
+        why: 'Xenon soaks up neutrons. The turbine still takes 100 MWe, so as xenon builds, the water cools. You could pull rods to warm it, but only about 25 steps are left above you.\n\nLess boron also warms the water. So dilute more than you need yet, and push the rods in to cancel it. Every step you push in is one you can pull out later.',
+          aim: 'The dilution takes about 25 plant-minutes to arrive.',
+          control: 'Control Bank', target: 'BORON STATUS reads HOLD, AVG COOLANT TEMPERATURE 588 °F or below',
+          cmd: { action: 'rod_nudge', group_id: 'control', steps: -10, speed: 'normal' }, hold: 2400, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.1, -0.1, 0] }],
+          wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ p: 'control_bank_steps', op: 'moves', dir: 'down', v: 8, window: 600, with: { p: 'tavg_c', op: '>', v: 200 },   /* the press: `with` is idle, the op requires one */
+                   overtaken: { p: 'boron_status_hold', op: '>', v: 0, label: 'the dilution arrived and the plant did not need it' },
+                   hl: ['Rod Speed — Normal', 'Insert'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads below.',
+                   label: 'CONTROL ROD POSITION 8 or more steps lower' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Boron Status', 'Tavg', 'Control Rod Position'],
+                   ask: 'Keep doing that until BORON STATUS reads HOLD: the whole dilution has arrived.',
+                   note: 'Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 309.167,   /* 588.5 degF. Hot side only: a cold plant is warmed by step 4's dilution, so it never strands here */
+                   label: 'AVG COOLANT TEMPERATURE 588 °F or below' }],
+          hl: ['Insert', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
+        { text: 'Pull the rods back out as the xenon cools the water.',
+        why: 'The boron bought you rod travel. Now the xenon spends it: left alone, the water cools about 17 °F an hour, and each 3-step pull holds it for about 6 plant-minutes. When the rods are back near the top, it is time to buy more.',
+          aim: 'Rods act in about a plant-minute, but they run out of travel.',
+          control: 'Control Bank', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'rod_nudge', group_id: 'control', steps: 3, speed: 'normal' }, hold: 4200, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, 0, 0.5, 0.02, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04] }],
+          trend: ['tavg', 'tref', 'power'], window: 1800,
+          wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 0.39, window: 90, with: { p: 'control_bank_steps', dir: 'up', v: 2 },
+                   overtaken: { p: 'control_bank_steps', op: '>=', v: 600, label: 'the rods are already near the top of their travel' },
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more.',
+                   note: 'The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.',
+                   label: 'AVG COOLANT TEMPERATURE up 1 °F as the rods came out' },
+                 { p: 'control_bank_steps', op: '>=', v: 600,
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'Do the same each time it falls below 577 °F, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.',
+                   label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 304.722,   /* 580.5 degF: room above for the next dilution. One-sided: a cold plant needs that dilution */
+                   label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
+          hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Reactor Power'] },
+        { text: 'Dilute again: rods in, then back out.',
+        why: 'Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.',
+          aim: 'Boron buys the rod travel; the rods spend it holding the temperature.',
+          control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 }, hold: 6000, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
+          wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 },
+                   hl: ['Boron Target'], hl_watch: ['Boron Status'],
+                   ask: 'Lower the boron target by 20 ppm.',
+                   label: 'BORON target lowered 20 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
+                   ask: 'Above 584 °F, INSERT 10 steps, as before, until BORON STATUS reads HOLD.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { p: 'control_bank_steps', op: '>=', v: 600,
+                   hl: ['Rod Speed — Normal', 'Withdraw'], press_expected: true, hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'Below 577 °F, WITHDRAW 3 steps, as before, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.',
+                   label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 304.722, label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
+        { text: 'One more time, by yourself.',
+        why: 'Xenon stops building when it is used up as fast as it is made. It is nine tenths of the way there a plant-day after the climb. Until then this is the whole job: boron for the long haul, rods for the moment.',
+          aim: 'A dilution, rods in, rods out, and the plant is where it started.',
+          control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, hold: 5200, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
+          wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 },
+                   hl: ['Boron Target'], hl_watch: ['Boron Status'],
+                   ask: 'Lower the boron target by 20 ppm again.',
+                   label: 'BORON target lowered 20 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
+                   ask: 'Use the rods as before until BORON STATUS reads HOLD, CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.',
+                   note: 'Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { cont: true, p: 'control_bank_steps', op: '>=', v: 600, label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '~', v: 303.333, tol: 3.611, label: 'AVG COOLANT TEMPERATURE 572 to 584 °F' },
+                 { p: 'mwe_output', op: '>=', v: 99.5,
+                   hl_watch: ['Generator Output', 'Reactor Power'],
+                   ask: 'Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.',
+                   label: 'OUTPUT 100 MW' },
+                 { cont: true, p: 'power_pct', op: '>', v: 97, label: 'REACTOR POWER near 100 %' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status', 'Generator Output', 'Reactor Power'] },
+      ],
+      guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
+      outcome: 'Full power, held: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 577 °F, and the rods back near the top of their travel after three dilutions. The xenon keeps building, nine tenths of the way to its final level a plant-day after the climb, and the same thing keeps working: dilute, push the rods in, pull them back out. The trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
@@ -4898,7 +5031,7 @@
                   * row grades either (instructor_layer boron_target_descent_err_ppm: the number for the plant BORON CHEM shows). */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm from the full-power preset, 920 ppm coming from the climb.',
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.',
                    label: 'BORON target reads 719 ppm, or 920 ppm from the climb' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },

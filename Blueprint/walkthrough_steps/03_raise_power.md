@@ -282,7 +282,7 @@ Note: Above 583 °F after that: tap INSERT 3 times each plant-minute until it re
 
 Suggested time warp: 5×.
 
-Note: This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: a separate walkthrough, still to come.
+Note: This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer.
 
 
 

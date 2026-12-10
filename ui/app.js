@@ -5620,7 +5620,21 @@
      * yours. An override still survives the pause, because it is remembered separately (`over`)
      * rather than by this latch. */
     if (idle) { cklAuto.key = null; return; }
-    if (cklAuto.over === key) return;        // the player took this step's clock; it is theirs
+    /* ---- ...BUT A `moving_speed` DROP IS PUT BACK (#932 critic round 2, M1) ----
+     * The rod rung is a key of its own, so auto drops a clock the player had set; when the bank stops the key is the player's
+     * again and this returned, leaving it at 5x for the rest of the step. `back` is the speed from before the bank moved. */
+    var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
+    if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
+      if (cklAuto.back && !moved) {
+        var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
+        cklAuto.back = 0; cklAuto.key = key;   /* ...so the NEXT rod move is a change of key again */
+        if (ours && back !== cur) {
+          try { service.handleCommand({ action: 'set_speed', value: back }); } catch (e) { return; }
+          if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
+        }
+      }
+      return;
+    }
     /* ---- A BRIEF-SWING DROP IS PUT BACK (TMI-2 layman pass 2026-10-14, S-2) ----
      * The service's in-loop WARP watch drops the clock to 60x on a half-second pressure or power
      * rate and reports it as a `transient` speed_snap. When that rate is gone by the next
@@ -5646,6 +5660,7 @@
       }
       return;
     }
+    cklAuto.back = (moved && want === +a.st.moving_speed && cklAuto.over) ? cur : 0;
     cklAuto.key = key;
     cklAuto.set = want;
     cklAuto.drop = null; cklAuto.rearms = 0;
@@ -7014,6 +7029,8 @@
     // Chain handoff (#244, the Mode 5 → full power → Mode 5 round trip): a finished leg
     // offers the next one by name, so the whole evolution is guided end to end.
     var nextPr = nextLegFor(pr, ck.complete);
+    /* a finished leg can offer TWO ways on (#932: hold full power, or straight to the rampdown) */
+    var altPr = nextLegFor(pr && { next: pr.next_alt }, ck.complete);
     /* THE BUTTON ROW IS RENDERED OUTSIDE THIS CARD (#687 item 2, OWNER 2026-09-09: "Put 'End
      * Walkthrough' at the very bottom of the space"). It used to be appended to `h` and so ended
      * up the last child of `#cklRun` — which is only the FIRST child of `.instr-body`, with
@@ -7031,6 +7048,8 @@
     if (btnsEl) {
       var bh = (nextPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(nextPr.id) + '">Next: ' +
                          mesc(legName(ui.engineKey, nextPr)) + ' ▸</button>' : '') +
+        (altPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(altPr.id) + '">' + (nextPr ? 'Or: ' : 'Next: ') +
+                         mesc(legName(ui.engineKey, altPr)) + ' ▸</button>' : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -8454,6 +8473,8 @@
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+    pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
+                       desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
@@ -8465,7 +8486,7 @@
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
     var p = pr && legPart(engKey, pr.id);
-    return p ? p.group + ' Part ' + p.part : (pr ? pr.title : '');
+    return p ? (p.name || p.group + ' Part ' + p.part) : (pr ? pr.title : '');
   }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
@@ -8527,6 +8548,8 @@
     var GROUPS = msel.engine === 'pwr2' ? [
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
+      { title: 'Full Power', note: 'Run the plant at full power.',
+        ids: ['pwr_hold_power'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',
@@ -13059,7 +13082,7 @@
   }
 
   function mProcedures(p) {
-    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident'; });
+    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident' && !(x.unlisted_if_gated && !flagOn('procedure:' + x.id)); });   /* a gated leg's prose stays readable (#241), except one ruled out of public sight (#932) */
     if (!procs.length) return '<p class="muted">No procedures authored for this plant yet.</p>';
     var order = ['startup', 'power', 'control', 'shutdown', 'emergency'];
     procs = procs.slice().sort(function (a, b) { return order.indexOf(a.category) - order.indexOf(b.category); });

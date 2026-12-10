@@ -2105,13 +2105,13 @@
       return c && c.setpoint != null && isFinite(c.setpoint) ? +c.setpoint : undefined;
     },
     /* #870: how far the target box is from the number `pwr_lower_power` 1b asks for, ppm. The card names two and the route
-     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920); 790, between
-     * 719 and 861, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
+     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920), or 755 and up from the hold (#932: wants 920); 740, between
+     * 719 and 755, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
     boron_target_descent_err_ppm: function (s) {
       var c = boronChan(s);
       var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
       if (!c || c.setpoint == null || !isFinite(c.setpoint) || b == null || !isFinite(b)) return undefined;
-      return Math.abs(+c.setpoint - (b < 790 ? 719 : 920));
+      return Math.abs(+c.setpoint - (b < 740 ? 719 : 920));
     }
   };
   function rodParam(snapshot, p) {
