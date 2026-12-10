@@ -4789,7 +4789,7 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
                    ask: 'If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.',
-                   note: 'Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F. Repeat if it falls short.',
+                   note: 'Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 586 °F or above' },
                  { cmd: { action: 'set_load_target', mwe: 100 }, p: 'load_target_mwe', op: '>=', v: 97.5,
                    hl: ['Load Setpoint'],
@@ -4803,7 +4803,7 @@
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
                    hl_watch: ['Control Rod Position'],
-                   ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.',
+                   ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim. If it reads above 619, tap INSERT until it does.',
                    label: 'CONTROL ROD POSITION 619 or below' }],
           hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Boron Concentration', 'Control Rod Position'] },
         /* #931: was 'Confirm full power, with the boron dilution done.', with a pull to 577 degF at 100 MWe that the 103 % rod stop cut
@@ -4824,7 +4824,7 @@
                  { p: 'tavg_c', op: '~', v: 304.444, tol: 1.944, still_s: 300,   /* 576.5-583.5 degF, the whole-degree tile's 577 to 583, with the rods still 5 plant-min. Capped at 583, not the tile's 585 (critic M-2): ends of 584.5 and 585.4 lit High Tavg in lower power 2, 582.9 and 583.8 did not */
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg'],
                    ask: 'Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.',
-                   note: 'If it still reads above 583 °F after that, tap INSERT 3 times. Below 577 °F, set LOAD to 95 MW, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F, then set LOAD to 100 MW: at full load the 103 % rod stop cuts pulls short. If CONTROL ROD POSITION reaches 619, set the boron target 20 ppm lower and wait up to 40 plant-minutes for 586 °F.',
+                   note: 'Above 583 °F after that: tap INSERT 3 times each plant-minute until it reads 583 °F. Below 577 °F: set LOAD to 95 MW, warm to 586 °F as in step 8, then set LOAD to 100 MW.',
                    label: 'AVG COOLANT TEMPERATURE 577 to 583 °F, rods still 5 plant-minutes' }],
           hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         /* STEPS 10-12 REMOVED 2026-09-26 (workbench-e) *(OWNER DIRECTIVE, 2026-09-26: "I don't think
