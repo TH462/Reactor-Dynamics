@@ -1885,6 +1885,20 @@ function runSuite(RD, rec, quiet, only) {
       thrU === true && engU.rodSteps === rodU0, 'rods held at ' + engU.rodSteps.toFixed(0));
   ckT('...and emergency boration is still reachable, which is the response that is left',
       thrBoron === null, thrBoron ? ('THREW: ' + thrBoron.slice(0, 50)) : 'boron_rate accepted, ' + engU.cv.boron_rate_cmd + ' ppm/s');
+  /* ...AND CLEARING THE FAILURE LETS THEM FALL (#903). The breakers are open and the failure was
+   * all that held the rods up; the drop used to start only on the trip's rising edge, long past.
+   * The paired arm keeps it honest: clearing with NO trip standing must move nothing. */
+  var engW = EN.createEngine({});
+  run(engW, 5);
+  var rodW0 = engW.rodSteps;
+  EN.command(engW, 'scram_block', true); run(engW, 1);
+  EN.command(engW, 'scram_block', false); run(engW, 5);
+  EN.command(engU, 'scram_block', false);
+  run(engU, 5);
+  ckT('clearing a failure to scram under a standing trip drops BOTH banks; with no trip it moves nothing (#903)',
+      engU.rodSteps === 0 && engU.sdSteps === 0 && engW.rodSteps === rodW0 && engW.sdSteps === bank(),
+      'tripped: control ' + rodU0 + ' -> ' + engU.rodSteps.toFixed(1) + ', shutdown -> ' +
+      engU.sdSteps.toFixed(1) + '; untripped: ' + rodW0 + ' -> ' + engW.rodSteps.toFixed(1));
   /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. The scram edge
    * clears eng.runaway ("gravity beats a drive"), but the ATWS path never reaches that edge —
    * this is the branch that catches it. Measured 175.0 -> 175.1 steps over 120 s: one step of
@@ -3320,6 +3334,12 @@ var MUTATIONS = [
   ['the rod drop ends on the control bank alone, so a Hot Standby trip leaves the shutdown bank out (#902)',
    'if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;',
    'if (eng.rodSteps === 0 && eng.rodTarget === 0) eng._scramT = null;', { grp: 'I' }],
+  ['clearing a failure to scram under a standing trip leaves the rods out (#903)',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (false) {', { grp: 'I' }],
+  ['clearing a failure to scram drops the rods with no trip standing (#903, the other direction)',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (eng.scramBlocked && !value) {', { grp: 'I' }],
   ['the SHUTDOWN bank ignores them (the half a control-bank-only check cannot see)',
    'if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {',
    'if (eng._scramT === null && eng.sdSteps !== eng.sdTarget) {', { grp: 'I' }],
