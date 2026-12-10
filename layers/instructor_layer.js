@@ -1270,6 +1270,9 @@
     // #715 — re-graded every tick the banner is shown, not once at the step-off:
     // the board can be read at any time while the walkthrough sits complete, and
     // the claim it draws should track the live plant, same as `precond` below.
+    /* WAS THE FUEL DAMAGED ON THIS RUN -- what a `route_alt` recap's `damaged` reads. Followed until the leg is
+     * complete, then frozen: a plant damaged afterwards does not rewrite the recap of a run that saved it. */
+    if (!c.complete || c.damaged == null) c.damaged = !!(snapshot && snapshot.true_state && snapshot.true_state.fuel_damaged);
     if (c.complete) {
       c.outcomeVerified = this._gradeOutcomeGuard(c.proc);
       /* THE TRIP NOTICE DIES WITH THE RUN (#709), and THIS is the site that matters — the one
@@ -3511,6 +3514,7 @@
         // every tick off the leg's optional `outcome_guard` (see `_gradeOutcomeGuard`). null
         // while the checklist is still running (the question does not apply yet); true when
         // no guard is authored, so every leg but the one this fixed is unaffected.
+        damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,

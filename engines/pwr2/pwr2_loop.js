@@ -78,7 +78,8 @@
    *   THE SIZE IS FITTED. No document held gives it; section-level text only asks that the
    *     "spray nozzle flow" match the plant. Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
    *     is an upper bound here, not this path.
-   *     The plant is SENSITIVE to it: the table is Blueprint/PWR2_VALIDATION.md section 136.
+   *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
+   *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
    * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
    * circulation the column's own weight uses that up, so `drivers.forced` (Layer 4: rotor speed
    * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no

@@ -5354,13 +5354,15 @@
    * (`done_by`), the alternate's field replaces the authored one. MEASURED (routes gate, seed 42):
    * on the keep-injection route the static step 7 note ("Injection stays off") and the recap
    * ("Injection was stopped") were false — injection ran the whole leg and the plant ended solid
-   * near 2,500 psi. Read at the draw sites (note, wait_hint, outcome), never folded into the step. */
+   * near 2,500 psi. `damaged: true|false` narrows an entry to a run whose fuel was (not) damaged by
+   * the leg's end. Read at the draw sites (note, wait_hint, outcome), never folded into the step. */
   function cklRouteField(obj, ck, f) {
     var alts = obj && obj.route_alt, by = ck && ck.done_by;
     if (alts && by) for (var i = 0; i < alts.length; i++) {
       var a = alts[i];
       if (a[f] !== undefined && a.overtaken && a.overtaken.length &&
-          a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; })) return a[f];
+          a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; }) &&
+          (a.damaged === undefined || a.damaged === !!ck.damaged)) return a[f];
     }
     return obj ? obj[f] : undefined;
   }

@@ -11148,7 +11148,7 @@ the head. It now exchanges with the upper plenum whatever its mass balance asks,
 a bypass of 1 % of loop flow through it. Residual on the same ride: **0.05 MJ**; 2.2 with the pump
 tripped.
 
-### 136.2 The 1 % is fitted, and the plant does not care
+### 136.2 The 1 % is fitted, and the walkthroughs are insensitive to it
 
 Declared in `DESIGN_COMPANION.md` §8.39. Full stack, the TMI-2 rows on the player's route at 10x:
 

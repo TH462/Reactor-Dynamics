@@ -557,8 +557,11 @@ var ROUTES = {
       { id: 'injection_restarted', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
       /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }] } },
+      /* ...and injection restarted instead, at the same moment: the core is saved, and the recap must say THAT */
+      { id: 'injection_in_heatup', kind: 'press early', at: '#11', must_complete: true, recap: /the fuel was not damaged/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
     ],
@@ -628,6 +631,9 @@ var MUTATIONS = [
   { id: 'tmi_melt_relief_at_entry_12', leg: 'pwr_tmi2_meltdown', route: 'typical', expect: 'own_row',
     why: 'step 12 relief without `arises`: the ordinary player arrives damaged and never owes the pressure row',
     mutate: function (P) { delete P.steps[11].accs[1].overtaken.arises; } },
+  { id: 'tmi_melt_recap_blind_11', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
+    why: "step 11's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
+    mutate: function (P) { P.route_alt.forEach(function (a) { delete a.damaged; }); } },
   { id: 'tmi_no_overtaken_6', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
     why: 'step 6 without its `overtaken` (Fable: six plant-hours on an unchanged card)',
     mutate: function (P) { delete P.steps[5].overtaken; } },
@@ -1475,6 +1481,12 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
+  if (mistake && mistake.recap && result.kind === 'complete') {
+    var appSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+    var fn = /function cklRouteField\(obj, ck, f\) \{[\s\S]*?\n  \}\n/.exec(appSrc);
+    if (fn) ret.recap = new Function(fn[0] + 'return cklRouteField;')()(proc, s.instructor.checklist, 'outcome');
+  }
   if (ctx) ret._ctx = { svc: svc, s: s, chain: true };
   return ret;
 
@@ -2245,6 +2257,9 @@ function verdicts(r) {
         name: '[' + r.kind + ']: step ' + MD.min_dur.step + ' waits for the delayed press (' + MD.min_dur.s + ' plant-s) before it checks off',
         note: sd ? 'step ' + sd.n + ' ' + f(sd.dur_min) + ' plant-min, by ' + (sd.by || '-') : 'step never reached' };
     }
+    /* `recap`: the end card this run draws -- app.js's own `cklRouteField` on the final broadcast -- says what happened */
+    if (MD && MD.recap) v.recap = { ok: MD.recap.test(r.recap || ''), name: '[' + r.kind + ']: the recap matches what happened to the fuel (' + MD.recap.source + ')',
+      note: String(r.recap || 'none').slice(0, 110) };
     /* `max_dur` (TMI-2 meltdown 12): the step may not hold this player past the bound */
     if (MD && MD.max_dur) {
       var sx = (r.steps || []).filter(function (st) { return st.n === MD.max_dur.step; })[0];

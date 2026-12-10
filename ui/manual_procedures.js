@@ -6508,13 +6508,10 @@
           why: 'They are cavitating. Stopping them also removes the only thing stirring the core.',
           wait_hint: 'SUBCOOLING MARGIN reaches the bottom of its scale about an hour into the accident. That is the reading to wait for before securing the pumps.',   // MEASURED 2026-10-14, live runtime: 61.0 / 63.8 / 67.7 plant-min (typical / slow / warp)
           wait_first: true,   // the wait comes BEFORE the press — see cklActionPending (ui/app.js)
-          /* THE CORE UNCOVERS ON THIS STEP, SO IT IS WATCHED AT 60x (layman pass 2026-10-14, S-1). At the
-           * 600x rung `CklSpeedHint(3900)` gave it, the boil-down ran in about 5 s of wall time and a player
-           * learned "93 % uncovered" only from the recap. MEASURED, live runtime, seed 42, attention stops
-           * on: at 60x the step lasts 437 broadcasts (about 44 s of wall) from 13.5 plant-min, core
-           * uncovered 0.00 -> 0.92 and RCS INVENTORY 80 -> 22 % inside it; entered 120 plant-s late per
-           * step, 31 s of wall from 0.20 to 0.92. At 600x it was 53 broadcasts. The chart adds Core
-           * Uncovered from here, and the note points at the two places it shows. */
+          /* WATCHED AT 60x FOR THE DRAIN. The relation this leg grades, RCS INVENTORY 84 -> 22 % under a full PRESSURIZER LEVEL, takes
+           * 46 plant-min: 46 s of wall here, under 5 s at the 600x rung `CklSpeedHint(3900)` gives. On time, the CORE does not
+           * uncover on this step since #896 (the pumps hold froth over it): that is step 11. Pressed 100 plant-min late, 10 s of wall
+           * at 600x, it does: 0.46 uncovered before OFF (MEASURED 2026-12-09). */
           wait_speed: 60,
           note: 'SUBCOOLING MARGIN sits at 0 °F for about 40 plant-minutes, then drops to -50 °F in about six. Watch RCS INVENTORY on the chart fall past half while PRESSURIZER LEVEL reads 100 %. The vessel drawing empties only above the core: the pumps keep froth moving through it.',   // RE-MEASURED 2026-12-09 (#858/#896), routes gate at 10x, seed 42: uncovered 0.00 until OFF, then 0.02 at 2.4 plant-min and 0.79 at about 14   // layman pass 4 S-2 (MEASURED browser typical: 0/-1 °F T+13.2 to about T+50, then -9 -> -50 °F T+51.2 to T+56.3) and S-3 (the green the player read as water is the downcomer)
           pair: true,
@@ -6618,11 +6615,15 @@
         { text: 'Press START on the ECCS card to restart injection.',
           control: 'ECCS', target: 'SUBCOOLING MARGIN back above 10 °F',
           why: 'Injection puts the water back. With it off, RCS INVENTORY barely moves.',   // MEASURED 2026-10-14 (a06c449c): 21.6 -> 20.5 % over 80 plant-min with the block valve shut and injection off; nothing restarts it by itself. Early-close route (block_valve_early): 73.5 -> 75.7 % over 10 plant-min. Was 'stays near 20 %', false on that route (quality pass)
+          /* THE CORE UNCOVERS HERE, SO IT IS WATCHED AT 60x. MEASURED 2026-12-09, seed 42, 10x: 0.02 uncovered at 60 plant-min, 0.79
+           * at 71, under 0.02 from 92. At 600x that is about 3 s of wall. */
+          wait_speed: 60,
+          note: 'With the pumps stopped, the froth settles: the top of the core stands dry until the water returns.',
           wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure.',   // 2026-11-12, the core heat-up physics: the time to +10 °F is now route-dependent (MEASURED 38 plant-min on the routes gate's typical route, 96 on a 1x probe pressing 3 s after each cue), so the card states none
           // KEEP-INJECTION ROUTE. MEASURED 2026-10-14, seed 42: injection already on, the step done 2.5 plant-min after the press
-          route_alt: [{ overtaken: [6], wait_est_s: 30, wait_est_from: 'cmd',   /* MEASURED 2026-12-09 (#858): 0.3 plant-min from the press, the margin already above 10 °F (was 2.5) */ wait_hint: 'Injection is already on here and SUBCOOLING MARGIN is high, so the step ticks once START is pressed.' },
+          route_alt: [{ overtaken: [6], wait_est_s: 30, wait_est_from: 'cmd',   /* MEASURED 2026-12-09 (#858): 0.3 plant-min from the press, the margin already above 10 °F (was 2.5) */ wait_hint: 'Injection is already on here and SUBCOOLING MARGIN is high, so the step ticks once START is pressed.', note: 'The pumps never stopped here, so the core stayed covered.' },
             // EARLY-CLOSE ROUTE. MEASURED 2026-10-14, block_valve_early, seed 42: step 11 done 45.0 plant-min after entry
-            { overtaken: [9], wait_est_s: 2580, wait_est_from: 'cmd',   /* MEASURED 2026-10-15, routes gate block_valve_early: 43.0 plant-min from the press */ wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. Here it takes about three-quarters of an hour of plant time to reach +10 °F.' }],
+            { overtaken: [9], wait_est_s: 2580, wait_est_from: 'cmd',   /* MEASURED 2026-10-15, routes gate block_valve_early: 43.0 plant-min from the press */ wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. Here it takes about three-quarters of an hour of plant time to reach +10 °F.', note: 'The pumps never stopped here, so the core stayed covered.' }],
           story: { clock: '07:20:37', line: 'They start an injection pump by hand.',
             saw: 'Pressure low enough to justify starting the emergency systems by hand.',
             knew: 'The tank the injection water comes from had alarmed low, so injection felt like something to spend carefully.',
@@ -6655,6 +6656,9 @@
           hl: ['RCP — On'], hl_watch: ['RCP ON/OFF', 'Subcooling Margin'] },
       ],
       guard: { never_melted: true },
+      /* 1979, THE TOP OF THE CORE: NUREG/CR-1250 Vol. II Pt 2, first uncovered 'between 1 hour 42 minutes and 1 hour 52 minutes', and 'The
+       * top of the core remained uncovered until about 3 hours 20 minutes'. The recap states no duration for this plant: more than half
+       * dry for 13 plant-min on the typical route, 42 with the block valve half an hour late, undamaged on both. */
       /* RE-MEASURED 2026-12-09 (#858, #859, #896), routes gate at 10x, seed 42: inventory under 50 % at 31.5 min, 22 % at the
        * pump stop with the level at 90 %; uncovered 0 until then, max 0.79, more than half for 13 min (67-79), under 2 % from
        * 92; cladding peak 907 degF, 1,908 with the block valve left open half an hour. Injection kept ON and the block valve
@@ -6677,7 +6681,7 @@
        * 43.7-176.7 min (138 / 132 / 133 min); clad 587-592 degF at 93 % uncovered; inventory 105.9 /
        * 106.1 / 106.4 % at 250-254 min. 1979: NUREG/CR-1250 Vol. I p. 18, 'serious core damage
        * begins ... until the 12-foot fuel bundles are more than half uncovered.' */
-      outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 % within two minutes.\n5. With the valve open and injection off, inventory fell below 50 % about half an hour in and to about 22 % by the time the pumps came off, while PRESSURIZER LEVEL still read above 70 %. Until then the pumps kept froth moving through the core. Once they stopped, more than 70 % of it uncovered.\n6. Closing the block valve stopped the leak, and injection put the water back.\nMore than half the core sat uncovered for over ten plant-minutes, with decay heat still coming. In 1979 that is what wrecked the core: the fuel bundles boiled more than half dry and serious core damage began. Here the cladding started to heat once the pumps stopped, and injection came back before it reached the 2,200 °F damage limit.\nOne difference to keep: on this plant, injection left on with the pumps running keeps the core covered, even with the relief valve open (chapter 08, section 6.0).',
+      outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 % within two minutes.\n5. With the valve open and injection off, inventory fell below 50 % about half an hour in and to about 22 % by the time the pumps came off, while PRESSURIZER LEVEL still read above 70 %. Until then the pumps kept froth moving through the core. Once they stopped, more than 70 % of it uncovered.\n6. Closing the block valve stopped the leak, and injection put the water back.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it. Here the core uncovered too, and the cladding heated until the water came back.\nOne difference to keep: on this plant, injection left on with the pumps running keeps the core covered, even with the relief valve open (chapter 08, section 6.0).',
       /* THE KEEP-INJECTION RECAP (step 6 overtaken). MEASURED 2026-10-14, routes gate keep_injection, seed 42: RCS
        * INVENTORY 79.9 % at the overtake (23.4 plant-min), aux feed restored at 24.5, pressure 1029 -> 378 psia and
        * inventory 78.4 -> 116.2 % by 44 plant-min, core uncovered 0 % throughout; block valve at 46.3, solid at 2486-2499
@@ -6993,7 +6997,14 @@
       guard: { never_melted: true },
       outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell to about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full, and they cut injection back, as trained.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, 2 hours 18 minutes in. Injection was restarted an hour later, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nTwo things differ from 1979. This plant\'s turbine trip was kept from tripping the reactor. Its relief valve is stuck three-quarters open: at a smaller leak this model\'s cladding stops heating short of damage, which understates the real plant.',
       route_alt: [{ overtaken: [9], outcome: 'You broke the chain. Closing the PORV block valve stops the leak, and injection puts the water back: either one, taken in time, keeps the core covered. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
-        { overtaken: [11], outcome: 'You took the recovery the crew reached too late. Injection is what saves this core: restarted during the heat-up, it stopped the cladding short of damage. The block valve alone stops the leak but puts no water back: the cladding kept climbing, and the fuel was damaged about ten plant-minutes later.' }],   // RE-MEASURED 2026-12-09 (#858/#859), routes gate at 10x, both taken with the cladding near 930 degF at about 80 plant-min. Injection (seed 42): peak 1,518 degF, no damage. Valve only (seeds 42, 7, 123): damage at 92, peak 3,827-3,891 once injection followed at step 13; covered again at 116-118. The valve-only damage predates this change (6e751164: 89)
+        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak but puts no water back. Only injection does that. On this plant it saves the core when it starts before the cladding passes 1,000 °F; after that it can come too late.' },
+        { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the fuel was not damaged. Injection is what saved it: the water came back before the cladding reached its limit. The block valve alone stops the leak but puts no water back.' }],
+      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
+       * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
+       *   932 and 1,022 saved; 1,112 damaged; 1,202 saved on seed 123, damaged on 42 and 7; 1,292 saved; 1,382 / 1,427 / 1,472 damaged;
+       *   1,517 / 1,562 saved; 1,652 and 1,922 damaged (seeds 42, 7, 123; the last two seed 42 only, the review's).
+       * NOT MONOTONIC above 1,022, so the card quotes 1,000 and "can". Cause not traced. Block valve alone: damaged at
+       * every press tried. */
     },
   ];
 
