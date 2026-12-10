@@ -2028,25 +2028,32 @@ function runSuite(SH, rec, quiet, only) {
   var rampMweMin = function () { return (ENV.ramp_pct_per_min / 100) * RATED; };
 
   /* CHECK 1 — THE DEFECT ITSELF. `low_power` is the state the startup checklist hands the
-   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe, touch
-   * nothing else, ride three plant-minutes. MEASURED on the pre-limiter build: indicated
+   * player (10 MWe on the grid, rods where the checklist left them). Dial 30 MWe. MEASURED on the pre-limiter build, hands off: indicated
    * level 27.5 -> 16.11 %, THROUGH the 17 % cut, letdown isolated and the heaters shed at
    * 0.78 min. INDICATED, not true, because the cut and the player both read the channel. */
   (function () {
     var e = new SH.PWR2Engine({ initial_state: 'low_power' });
     run(e, 20);
     e.applyCommand({ action: 'set_load_target', mwe: 30 });
-    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0;
-    while (t < 180) {
+    /* #870 (2026-12-09): WITH THE CARD'S ROD PULLS, was hands-off. `low_power` is the 920 ppm startup's plant now,
+     * and at that boron the water answers temperature less, so a LOAD step sags it further. MEASURED, 10 -> 30 MWe:
+     * hands-off 12.89 % indicated inside three minutes (7.25 % at 4.85 min, 497 degF) and letdown isolates -- the plant, not the
+     * limiter; raise-power 4b now says to pull 10 steps a plant-minute below 557 degF while OUTPUT climbs. On that
+     * route 19.90 %, not isolated; the SAME route with the 5 %/min limiter removed 5.06 %, isolated -- the claim. */
+    var loInd = 1e9, loTrue = 1e9, loT = 0, iso = false, cut = false, t = 0, nextPull = 60;
+    while (t < 420) {
       var ts = e.step(DT); t += DT;
+      if (t >= nextPull && ts.tavg_c * 1.8 + 32 < 557) {
+        e.applyCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: 10, speed: 'normal' }); nextPull = t + 60;
+      }
       var ind = e.getInstruments().pzr_level;
       if (ind < loInd) { loInd = ind; loT = t / 60; }
       if (ts.pzr_level_pct < loTrue) loTrue = ts.pzr_level_pct;
       if (e.eng.cv.letdownIsolated) iso = true;
       if (e.eng.pz.lowLevelCut) cut = true;
     }
-    ck('a 20 MWe dial step from low_power no longer drains the pressurizer through its 17 % ' +
-       'low-level cut (the item-24 defect)',
+    ck('the load-raise limiter: a 10 to 30 MWe dial step, rods following as raise power 4 says, keeps ' +
+       'pressurizer level above its 17 % low-level cut',
        loInd > LVL.low_cut_pct && iso === false && cut === false,
        'min indicated ' + loInd.toFixed(2) + ' % (true ' + loTrue.toFixed(2) + ') @' +
        loT.toFixed(2) + ' min, cut at ' + LVL.low_cut_pct + ' %, isolated ' + iso);

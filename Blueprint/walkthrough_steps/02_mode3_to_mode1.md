@@ -43,27 +43,27 @@ In Hot Standby (Mode 3) the plant is at operating temperature and pressure with 
 
 
 
-2. Dilute boron to the estimated critical concentration, 719 ppm.
+2. Set boron to the estimated critical concentration, 920 ppm.
 
-*Less boron lets the reactor go critical with the rods low in their travel.*
+*The boron decides how far out the rods are when the reactor goes critical.*
 
 ()2a. Check ON is lit on the BORON card. If not, press ON.
 
-()2b. Set the boron target to 719 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
+()2b. Set the boron target to 920 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
 
-()2c. Wait for boron concentration to read between 709 and 729 ppm.
+()2c. Wait for BORON CHEM to read 910 to 930 ppm.
 
-()2d. Wait for BORON STATUS to read HOLD. MIXING means the dilution is still reaching the reactor.
+()2d. Wait for BORON STATUS to read HOLD.
 
 Suggested time warp: 600×.
 
-Note: Coming from the Mode 5 to Mode 3 walkthrough this takes about 2 plant-hours. The Hot Standby preset starts at 719 ppm, so the step ticks at once.
+Note: From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 40 plant-minutes. Started from the menu it is a boration from 719 ppm, about 75.
 
 
 
 Background
 
-Boron absorbs neutrons. Diluting it weakens its hold so the rods can take the reactor critical about a third of the way out (step 208 of 627). Boron is slow and sets the starting point; rods are fast and do the fine work. Real crews never add reactivity two ways at once: the rods stay still while boron is diluted. They also pause a dilution each time it doubles the SOURCE RANGE count, a pause this walkthrough leaves out. Coming from the Mode 5 to Mode 3 walkthrough the count roughly triples: expected, because the core is being brought near critical on purpose.
+Boron absorbs neutrons, so its concentration decides where the rods are when the reactor goes critical. At 920 ppm that is near step 492 of 627, with the last group of rods part-way up and plenty left above the core for a trip. Too little boron and the reactor goes critical with the rods still deep. Boron is slow and sets the starting point; rods are fast and do the fine work. Real crews never add reactivity two ways at once: the rods stay still while boron moves.
 
 \[HIGHLIGHTED: ON, Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 
@@ -115,11 +115,11 @@ Background
 
 ()5a. Press MED, hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e2 or more, then watch it 5 seconds: it jumps about 15 % either way.
 
-Note: The clock goes to 10× once the rods move; expect about 10 seconds of holding at about 7 steps a second, near CONTROL ROD POSITION 70 to 80. If the count only touches 7.0e2, or is short at 80, tap WITHDRAW once, wait half a plant-minute, and repeat.
+Note: Expect it near CONTROL ROD POSITION 380 to 385, about 8 plant-minutes of rod motion. 7.0e2 is 700 counts a second.
 
 ()5b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
-Note: That takes about half a plant-minute after the rods stop; longer if BORON still reads above 719 ppm.
+Note: That takes about half a plant-minute after the rods stop.
 
 Suggested time warp: 10×, set by itself once the rods start moving.
 
@@ -139,7 +139,7 @@ Only SOURCE RANGE counts show how close a shut-down core is to critical; rod pos
 
 ()6a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 1.4e3 or more.
 
-Note: Expect CONTROL ROD POSITION 150 to 155. If the count only touches 1.4e3, or is short at 155, tap WITHDRAW once, wait half a plant-minute, and repeat.
+Note: Expect it near CONTROL ROD POSITION 433 to 437. If the average stays short, tap WITHDRAW once, wait half a plant-minute, and repeat.
 
 ()6b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the predicted rod position.
 
@@ -163,7 +163,7 @@ Closer to critical each rod step is worth more, so the line steepens and the pre
 
 ()7a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
 
-Note: Expect CONTROL ROD POSITION 190 to 192. If the count only touches 3.0e3, or is short at 192, tap WITHDRAW one step at a time, letting STARTUP RATE settle between taps.
+Note: Expect it near CONTROL ROD POSITION 463 to 469.
 
 ()7b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.
 
@@ -185,7 +185,7 @@ While STARTUP RATE is still falling the counts are still climbing, and a point p
 
 ()8a. Press SLOW, then hold CONTROL WITHDRAW until SOURCE RANGE reads 7.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 202. Keep the clock at 5× while you hold: faster, and the rods overshoot before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 202, then plot once STARTUP RATE climbs back to 0.00 or more.
+Note: Expect it near CONTROL ROD POSITION 485. Keep the clock at 5× while you hold: faster, and the rods overshoot before the count shows it. If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE climbs back to 0.00 or more.
 
 ()8b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and note the predicted critical rod position.
 
@@ -219,7 +219,7 @@ Note: Skip this and the reactor trips on SR HIGH FLUX about 2 plant-minutes afte
 
 Background
 
-The source range counts single neutrons and trips the reactor above 1.0e5 counts a second. When INTER RANGE reads 1.0e-10 A the two ranges overlap, and the plant permits the block: P-6 PERMISSIVE. On a real plant P-6 usually comes after criticality; this core’s strong source lights it first, near rod position 198.
+The source range counts single neutrons and trips the reactor above 1.0e5 counts a second. When INTER RANGE reads 1.0e-10 A the two ranges overlap, and the plant permits the block: P-6 PERMISSIVE. On a real plant P-6 usually comes after criticality; this core’s strong source lights it first, near rod position 465.
 
 \[HIGHLIGHTED: Trip Blocks (pulsing); Intermediate Range, Source Range (steady)]
 
@@ -261,11 +261,11 @@ Note: About 2 plant-minutes after the rods stopped in step 10.
 
 ()11b. Insert the CONTROL RODS until STARTUP RATE holds between −0.02 and +0.02; this will be near the critical point indicated on the 1/M Startup Plot. Press MED, hold INSERT to step {pred}. Then above +0.02 tap INSERT; below −0.02, WITHDRAW.
 
-(With no prediction on the plot, the card draws: "Insert the CONTROL RODS until STARTUP RATE holds between −0.02 and +0.02; this will be near the critical point indicated on the 1/M Startup Plot. Press MED, hold INSERT about 12 steps. Then above +0.02 tap INSERT; below −0.02, WITHDRAW." {pred} is the step number the plot prints.)
+(With no prediction on the plot, the card draws: "Insert the CONTROL RODS until STARTUP RATE holds between −0.02 and +0.02; this will be near the critical point indicated on the 1/M Startup Plot. Press MED, hold INSERT about 16 steps. Then above +0.02 tap INSERT; below −0.02, WITHDRAW." {pred} is the step number the plot prints.)
 
 Suggested time warp: 5×. While you wait for a read you can press 10× yourself; a tap is still one step.
 
-Note: Read STARTUP RATE two plant-minutes after the rods stop. The 1/M Startup Plot reads a little high: critical is usually two or three steps below its prediction. Expect INTER RANGE to level near 1.0e-8 to 2.0e-8 A, higher if the insert starts late or stops short.
+Note: Read STARTUP RATE two plant-minutes after the rods stop. The 1/M Startup Plot lands within about three steps of critical, either side. Expect INTER RANGE to level near 1.0e-8 to 2.0e-8 A, higher if the insert starts late or stops short.
 
 ()11c. Write down CONTROL ROD POSITION, the critical rod position, and compare it with the 1/M prediction.
 
@@ -343,7 +343,7 @@ Real crews pause the climb here, start a main feed pump by hand and secure auxil
 
 Suggested time warp: 5×.
 
-Note: Expect about 4 pulls over 3 to 4 plant-minutes. Power keeps climbing after the last pull, and passes 8½ % once the turbine takes load.
+Note: Expect about 4 pulls over 3 to 5 plant-minutes. Power keeps climbing after the last pull, and passes 8½ % once the turbine takes load.
 
 
 
@@ -446,6 +446,11 @@ The reactor is critical, the generator carries load, and both startup trips are 
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-09 — the 920 ppm startup (#870)
+
+*(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* Step 2 sets 920 ppm, was 719; critical at 492 (bank D 96 of 231), was 208 with bank D on the bottom. All rod windows re-measured (383 / 436 / 466 / 484, P-6 at 464, critical 491.8, end 507). Step 18 starts the climb's dilution, 920 → 860. The ruling's first option said "lower boron before the approach"; that is backwards (less boron puts criticality LOWER) and was carried out as borating to 920. Notes below that argue from 719 / 208 / 213 / 222 are history.
+
 
 **2026-09-27 — #809 items 10-12 (owner playtest of 1.8.0-rc9).** Step 11 leads with the goal (STARTUP RATE held at 0, rods still) and gives "about 12 steps" as what step 10 pulled past critical; the BORON CHEM write-down (11c) is replaced by the critical rod position against the 1/M prediction (boron held 719 ppm since step 2 — a declared departure; real crews record a boron sample, WTSM 19 p.19-8). 12b plays at 60× (owner's words). 13a is shorter, "leave the rods alone" is gone, and each of 13's three controls lights only in its own substep. Measurements and sources: `ui/manual_procedures.js` at steps 11-13.
 

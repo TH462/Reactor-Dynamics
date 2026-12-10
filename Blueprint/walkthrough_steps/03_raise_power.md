@@ -66,45 +66,69 @@ A tripped turbine takes no steam, so the heat goes to the steam dumps. It also t
 
 ()3a. Check ON is lit on the BORON card. If ON is not lit, press ON.
 
-()3b. Set the boron target to 660 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
+()3b. Set the boron target to 860 ppm: type it in the BORON card's 0-2500 ppm box and press Enter.
 
 Suggested time warp: 1×.
 
-Note: BORON starts near 719, a 59 ppm move. It runs in the background while you take the stages.
+Note: BORON CHEM starts near 920 ppm and moves in the background; do not wait for it.
 
 
 
 Background
 
-Every percent of power costs reactivity as the fuel and water heat up. Rods alone would end deep in the core, so real plants dilute boron for the bulk and trim with rods. Dilution slows as it nears the target.
+Every percent of power costs reactivity as the fuel and water heat up. Rods alone would run out of travel before full power, so real plants dilute boron for the bulk and trim with rods. Dilution slows as it nears the target.
 
 [HIGHLIGHTED: Boron ON, Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 
 
 
-4. Take the first stage to 30 MWe, load leading and rods following.
+4. Take the first stage to 30 MWe in two moves, load leading and rods following.
 
 *The turbine asks for power first; rods then restore the temperature for that load.*
 
-()4a. Set LOAD to 30 MW.
-
-Suggested time warp: 1×.
-
-()4b. Wait for OUTPUT to reach 30 MW. AVG COOLANT TEMPERATURE sags meanwhile; the next line answers it.
-
-Suggested time warp: 10×, while OUTPUT climbs.
-
-()4c. If AVG COOLANT TEMPERATURE reads below 552 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 552 °F or more, 20 to 25 steps. Otherwise leave the rods.
+()4a. If AVG COOLANT TEMPERATURE reads below 550 °F, withdraw 5 steps at MED, a plant-minute apart, until it reads 550 °F.
 
 Suggested time warp: 5×.
 
-Note: MED is the middle speed on the ROD CONTROL card. The green segment under the reading is the band, about 552 to 561 °F here. The tile keeps rising a minute after each pull. Keep it under 590 °F on every stage: the plant trips on temperature before power.
+()4b. Set LOAD to 15 MW.
+
+Suggested time warp: 1×.
+
+()4c. Wait for OUTPUT to reach 15 MW.
+
+Suggested time warp: 10×.
+
+()4d. Leave the rods alone until ΔREF on ROD CONTROL reads −2 °F or lower: LOAD raised the program, and the water lags it.
+
+Suggested time warp: 5×.
+
+()4e. If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.
+
+Note: Wait for 553 °F before the next move: colder water shrinks, and PZR LEVEL under 17 % shuts off letdown.
+
+Suggested time warp: 5×.
+
+()4f. Set LOAD to 30 MW.
+
+Suggested time warp: 1×.
+
+()4g. Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.
+
+Note: One plant-minute is 6 seconds at 10×.
+
+Suggested time warp: 10×, while OUTPUT climbs.
+
+()4h. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.
+
+Suggested time warp: 5×.
+
+Note: About 50 to 70 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
 
 
 
 Background
 
-Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band. PERIOD on the NIS card is the time power takes to change by a factor of about 2.7; thousands of seconds means power is nearly steady.
+Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band.
 
 Real plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design.
 
@@ -120,51 +144,55 @@ Real plants switch rod control to automatic near 15 %; this simulator keeps rods
 
 Suggested time warp: 1×.
 
-()5b. Wait for OUTPUT to reach 50 MW. AVG COOLANT TEMPERATURE sags meanwhile; the next line answers it.
+()5b. Wait for OUTPUT to reach 50 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 563 °F.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()5c. If AVG COOLANT TEMPERATURE reads below 558 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 558 °F or more, 20 to 25 steps. Otherwise leave the rods.
+()5c. If AVG COOLANT TEMPERATURE reads below 563 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 563 °F, the middle of its green band. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
-Note: The green segment is about 558 to 568 °F here. Control Rods — Approaching Insertion Limit can come in from this stage, even while you withdraw. That is expected.
+Note: About 20 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.
 
 
 
 Background
 
-The insertion limit rises with power; boron carries the climb, so the bank sits low and the limit catches it. Xenon starts building now: boron handles it over hours, rods over minutes.
+Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls warm the water again. Xenon starts building now: boron handles it over hours, rods over minutes.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Reactor Power (steady)]
 
 
 
-6. Take the third stage to 75 MWe the same way.
+6. Let the dilution catch up, then take the third stage to 75 MWe.
 
-*The band climbs with load, so each pull aims a little higher.*
+*Trading boron for rod travel now keeps the rods off their top stop later.*
 
-()6a. Set LOAD to 75 MW.
+()6a. Wait for BORON CHEM to read 885 ppm or below. Whenever AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.
+
+Suggested time warp: 10×, while the dilution catches up.
+
+Note: About 13 to 18 plant-minutes, and 8 to 11 sets of taps a plant-minute apart.
+
+()6b. Set LOAD to 75 MW.
 
 Suggested time warp: 1×.
 
-()6b. Wait for OUTPUT to reach 75 MW. AVG COOLANT TEMPERATURE sags meanwhile; the next line answers it.
+()6c. Wait for OUTPUT to reach 75 MW.
 
-Note: Pressurizer Pressure Low can light here too: expected. It clears as the pulls warm the water.
+Note: Pressurizer Pressure Low and Heatup Rate High can light here too: expected. They clear by themselves.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()6c. If AVG COOLANT TEMPERATURE reads below 566 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 566 °F or more, about 30 steps. Otherwise leave the rods.
+()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.
 
 Suggested time warp: 5×.
-
-Note: The green segment is about 566 to 575 °F here. Control Rods — Approaching Insertion Limit, then Control Rods — Insertion Limit, come in this stage: expected.
 
 
 
 Background
 
-If the temperature is still below the band once the pull is done, the pull was short: withdraw a few more steps before adding megawatts.
+The rods are near the top of their travel with half the climb still to go. Falling boron adds reactivity; putting rods in against it holds power and temperature still and buys that travel back.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Reactor Power (steady)]
 
@@ -182,11 +210,11 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()7c. If AVG COOLANT TEMPERATURE reads below 570 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 570 °F or more, 15 to 20 steps. Otherwise leave the rods.
+()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, the middle of its green band, 20 to 30 steps. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
-Note: The green segment is about 570 to 580 °F here. If LOAD changes by itself, the turbine ran back on high temperature: hold INSERT until AVG COOLANT TEMPERATURE is back in its band, then set LOAD again.
+Note: If LOAD changes by itself, the turbine ran back on high temperature: hold INSERT until AVG COOLANT TEMPERATURE is back in its band, then set LOAD again.
 
 
 
@@ -210,19 +238,19 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()8c. If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F, 10 to 20 steps. Otherwise leave the rods.
+()8c. If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
-Note: Stop at 573 °F: the boron still arriving takes it to about 580 °F in step 9. After a slow climb the boron has already arrived, and step 9 has you withdraw to 577 °F. If CONTROL ROD POSITION stops moving during a pull, power passed the 103 % rod stop: wait for REACTOR POWER to settle under 103 %, then pull again.
+Note: Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, wait for REACTOR POWER under 103 %, then pull again.
 
-()8d. Check CONTROL ROD POSITION reads below 600, not on its top stop.
+()8d. Check CONTROL ROD POSITION reads 619 or below, under the bank D withdrawal stop.
 
 
 
 Background
 
-REACTOR POWER settles near 101 %. The control bank ends part-way out, because boron carried most of the reactivity the climb cost.
+REACTOR POWER runs up to 103 % while the water warms, then settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.
 
 [HIGHLIGHTED: Load Setpoint, Withdraw (pulsing); Turbine Load, Tavg, Generator Output, Control Rod Position (steady)]
 
@@ -232,29 +260,36 @@ REACTOR POWER settles near 101 %. The control bank ends part-way out, because bo
 
 *The climb is not finished until the dilution has fully arrived.*
 
-()9a. Check REACTOR POWER reads about 100 % and OUTPUT 100 MW.
+()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
 
-()9b. Check BORON CHEM reads 663 ppm or below.
+Note: It settles near 101 % about 8 plant-minutes after the last pull.
 
-()9c. If BORON CHEM reads 663 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw 5 steps at MED a plant-minute apart until it reads 577 °F.
+()9b. Wait for BORON CHEM to fall to 863 ppm or below.
+
+()9c. If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw 5 steps at MED a plant-minute apart until it reads 577 °F.
 
 ()9d. Hold INSERT 3 steps at a time whenever AVG COOLANT TEMPERATURE rises above its band, until it holds between 563 and 592 °F.
 
 Suggested time warp: 5×.
 
-Note: Read BORON CHEM twice: leave with too much boron and AVG COOLANT TEMPERATURE sinks over hours, taking PZR LEVEL with it. This walkthrough ends here; xenon, a neutron absorber the fuel makes, cools the plant over two plant-days and gets its own walkthrough, still to come.
+Note: This walkthrough ends here. Xenon, which cools the plant over two plant-days, gets its own walkthrough, still to come.
 
 
 
 Background
 
-Full power, with almost no xenon yet. The last of the dilution still arriving warms the plant, so a few rod steps in hold AVG COOLANT TEMPERATURE. As xenon builds, the plant settles with less boron and the bank high, 606 of 627 steps.
+Full power, with almost no xenon yet. The last of the dilution warms the plant and the rods finish the trim. As xenon builds over the next two days the plant needs less boron still, with the rods staying near the top.
 
 [HIGHLIGHTED: Insert (pulsing); Reactor Power, Generator Output, Tavg, Boron Concentration (steady)]
 
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-09 — the climb from 507 / 920 ppm (#870)
+
+*(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* Boron target 860 (was 660). MEASURED: ends at bank 602 (menu) / 603 (chain), was 309 against an insertion limit of 439. The 885 ppm wait in step 6, with rods in against the dilution, keeps the bank off 627: without it the bank pins there in steps 7 and 8. The two insertion-limit alarms no longer come in. Wording is the agent's. Notes below that quote 660 / 663 / 719 ppm or bank 222-351 are history.
+
 
 ### Reconcile record — 2026-09-24, `exp/wt-raise` scratch lane (ported to the owner's step format)
 
