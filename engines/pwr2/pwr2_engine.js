@@ -1380,8 +1380,13 @@
       var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
-       * outward motion is refused — inward is always allowed (it HELPS). One step old. */
-      if (eng._rodStopSig && move > 0) move = 0;
+       * outward motion is refused — inward is always allowed (it HELPS). One step old.
+       * THE STOP CANCELS THE WITHDRAWAL DEMAND, it does not only pause it (#907): with the
+       * latched target left standing, the bank withdrew ITSELF again in every gap the signal
+       * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
+       * press rode the bank to full out through 67 assertions. More outward motion is a new
+       * operator press, which rodDriveDoor refuses while the stop stands. */
+      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is

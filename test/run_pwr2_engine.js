@@ -2019,6 +2019,20 @@ function runSuite(RD, rec, quiet, only) {
       'bank frozen at ' + (hpSlow.atStop === null ? '--' : hpSlow.atStop.toFixed(1)) +
       ' of a demanded ' + bank() + ', settled ' + hpSlow.pw.toFixed(1) +
       ' % under the 25 % trip — the stop earns its keep at this rate');
+  /* #907: THE STOP CANCELS THE WITHDRAWAL DEMAND. Clear the stop (the operator's own P-10 block)
+   * with no rod command at all: the bank must stay where the stop put it. Before the fix the
+   * latched target was still full out and the bank withdrew itself. The second half is that the
+   * drive is not dead: a NEW press withdraws. */
+  var wasStop = hpSlow.e._rodStopSig === true, at907 = hpSlow.e.rodSteps;
+  EN.command(hpSlow.e, 'ir_high_block', true);
+  run(hpSlow.e, 20);
+  var off907 = hpSlow.e._rodStopSig === false, still907 = hpSlow.e.rodSteps - at907;
+  EN.command(hpSlow.e, 'rod_target', at907 + 2);
+  run(hpSlow.e, 20);
+  ckT('...and when the stop CLEARS the bank does not resume withdrawing by itself; a new press does (#907)',
+      wasStop && off907 && Math.abs(still907) < 1e-9 && hpSlow.e.rodSteps > at907 + 1,
+      'stop standing ' + wasStop + ', cleared ' + off907 + '; bank moved ' + still907.toFixed(2) +
+      ' steps in 20 s unattended, then ' + (hpSlow.e.rodSteps - at907).toFixed(2) + ' on a new press');
   var hpNorm = heldPress('normal', 3000);
   ckT('...and at NORMAL the withdrawal OUTRUNS it — the bank still freezes, the 25 % rung ends it',
       hpNorm.held && hpNorm.tgt === bank() && hpNorm.ts.scrammed === true &&
@@ -3359,8 +3373,14 @@ var MUTATIONS = [
    * engine by hand: it reddens TWO group-I checks. A wrong group tag is a mutation that scores
    * as uncovered while being covered — the mirror of one that scores as covered while not. */
   ['the rod stop never blocks (outward motion continues at 3 % from the trip)',
-   '      if (eng._rodStopSig && move > 0) move = 0;',
+   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
    '', { grp: 'J' }],
+  ['the rod stop only pauses the bank: the standing demand resumes it when the stop drops (#907)',
+   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'J' }],
+  ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
+   'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
+   'dc: DC.createDumpCtl({}),', { grp: 'K' }],
   ['the pressurizer ladder wire is cut (control reads truth again; no lie can drive the heaters)',
    'indicated_pressure_mpa: eng.ins.reading.primary_pressure,',
    '', { grp: 'B' }],
