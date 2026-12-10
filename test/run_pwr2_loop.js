@@ -251,6 +251,35 @@ function runSuite(L, rec, quiet) {
   ckT('...and ring closure is a LIVE diagnostic, not a hard-wired zero', sawClosure > 1e-6,
       'peak ' + sawClosure.toExponential(2) + ' kg/s during a 200 MW transient');
 
+  /* ---- 2c. THE CEILING ON A DERIVED FLOW, BELOW HALF INVENTORY (#928). Steam-water at 50 psia (0.34 MPa) with
+   * 200 MW across it: the derived flows ask for four times what the pressure can drive. The expected ceiling is
+   * rebuilt here from Layer 1's cold leg and the state BEFORE the step, so a wrong area or pressure cannot agree
+   * with itself. `of` is the fraction of rated inventory the fixture stands at; undefined is a plant with none. */
+  var capV = 0;
+  GEO.NODES.forEach(function (n) { if (n.id === 'cold_leg') capV = n.V; });
+  var capQ = 10 + capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.water.rho_from_h(620, 0.35) * 0.35e6);
+  function capRide(of) {
+    var s = mk({ h: 620, P: 0.35, mdot: 10, dryWalls: true });
+    if (of) s.M_rated = s.M_total / of;
+    var m0 = C.totalMass(s), r = L.stepLoop(s, 0.02, { heats: { core: 2e5, sg_primary: -2e5 } });
+    return { r: r, dM: C.totalMass(s) - m0,
+             top: Math.max.apply(null, L.RING.map(function (id) { return Math.abs(r.junctionFlow[id]); })) };
+  }
+  var capLo = capRide(0.4), capHi = capRide(0.6), capNo = capRide();
+  ckT('below half inventory no junction flow passes what the pressure could drive through this plant\'s pipe (#928)',
+      capLo.top < capQ * 1.02 && capLo.top > capQ * 0.9, capLo.top.toFixed(0) + ' kg/s against ' + capQ.toFixed(0));
+  ckT('...and the step says it bound and how much it refused',
+      capLo.r.flowRatio > 2 && capLo.r.flowCutKg > 10, capLo.r.flowRatio.toFixed(1) + ' times the ceiling, ' + capLo.r.flowCutKg.toFixed(0) + ' kg refused');
+  ckT('...with no mass on it: the same step, ceiling on and off, weighs the same',
+      capLo.dM === capHi.dM, capLo.dM.toFixed(4) + ' and ' + capHi.dM.toFixed(4) + ' kg');
+  ckT('...and above half, or with no rated inventory to compare, it is not there at all',
+      capHi.top > capQ * 2 && capNo.top === capHi.top && capHi.r.flowCutKg === 0 && capNo.r.flowCutKg === 0,
+      capHi.top.toFixed(0) + ' and ' + capNo.top.toFixed(0) + ' kg/s');
+  /* it comes on below 0.50 and stays on to 0.55, so a plant sitting at the threshold cannot chatter */
+  var capS = mk(), capM = capS.M_total, capSeq = [0.60, 0.51, 0.49, 0.51, 0.54, 0.56, 0.51].map(function (f) {
+    capS.M_rated = capM / f; L.stepLoop(capS, 0.02, {}); return capS.flowCeiling ? 'on' : 'off'; }).join(' ');
+  ckT('...and it comes on below 0.50 and off above 0.55, not at one number', capSeq === 'off off on on on off off', capSeq);
+
   /* ---- 2b. THE BOUNDARY IS IN THE BALANCE (2026-12-10). Every node's mass balance must close on the junction flows the
    * walk leaves behind: out = in + what crosses the boundary into it - dm/dt. The walk omitted the boundary term, so injection
    * landed with the wrong sign on cold leg -> downcomer. Asserted per NODE, not on the total, because the ring's total gap
@@ -702,6 +731,13 @@ var MUTATIONS = [
    'for (i = 0; i < 3; i++) flows[i].mdot -= by;', ''],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
+  ['#928 re-armed: no ceiling on a derived flow', 'if (Math.abs(carry) > cap) {', 'if (false) {'],
+  ['the ceiling is ten times the pipe', 'return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 *', 'return Math.abs(sys.mdot_loop) + 10 * PIPE_AREA_M2 *'],
+  ['the ceiling is on at every inventory', 'if (sys.flowCeiling) {', 'if (true) {'],
+  ['the ceiling never comes on', 'if (inv < CEIL_ON) sys.flowCeiling = true; else', ''],
+  ['the ceiling chatters at one threshold', 'CEIL_OFF = 0.55', 'CEIL_OFF = 0.50'],
+  ['the ceiling forgets the pressure is in MPa', 'sys.P * 1e6);', 'sys.P * 1e3);'],
+  ['the ceiling does not say it bound', 'flowCutKg += (Math.abs(carry) - cap) * h;', ''],
   ['ring closure silently zeroed', 'r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;', 'r.ringClosure = 0;'],
   ['off-loop volumes dropped from the ledger',
    'if (opts.includeOffLoop !== false) ids = ids.concat(OFF_LOOP);', ''],

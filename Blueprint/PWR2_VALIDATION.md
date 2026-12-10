@@ -11297,3 +11297,52 @@ It shows on a fast cooldown at power. From the `low_power` preset (9.6 %), steam
 | Peak after 100 → 80 % power | 102.3 % at 4.2 h | 109 % at 4.6 h | "roughly 7 to 8 hours" for 100 → 50 (DOE); ours is 5.4 h |
 
 The partial-load peak stays earlier than the handbook's; the equations, not this constant, set it.
+
+## 140. #928 — A LARGE BREAK WITH A BLACKOUT FROZE THE PLANT: A FLOW CEILING BELOW HALF INVENTORY — 2026-12-10
+
+### 140.1 What happens
+
+Below about 290 psia (2.0 MPa) the accumulators put some 200 kg/s of cold water into a nearly empty loop. The
+junction flows, which are derived from each node's mass change, run away: 17 → 7,600 → 878,000 kg/s in about
+0.1 s. The pressure solve misses by up to 3,000 kg, the next root is megapascals off, and the jump guard holds
+the plant. Before: 4 of 24 rides held at 1x; Alpha 1.9.2, 2 of 3 with WARP and 0 of 12 at 1x.
+
+### 140.2 What was built, and against which ruling
+
+`pwr2_loop.js`: |flow| ≤ |loop flow| + A √(2ρP), A = 0.133 m² (1.43 ft²), the cold leg's volume over its length.
+**On below 0.50 of rated inventory, off above 0.55.** There, WARP steps at 0.02 s.
+
+It is a clip. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on the derived
+flows. The owner was told, and ruled: *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3
+later.")* **The cap supersedes #518's choice below half inventory only.** 3, for later, is the cause: the pressure
+solve losing its root when a node flips from steam to water.
+
+### 140.3 Measured
+
+| | rides | held |
+|---|---|---|
+| 1x, severity 0.7–1, most with blackout | 73 | 0 |
+| player WARP | 28 | 0 |
+| WARP never allowed to drop out | 14 | 0 |
+
+A rate, not a proof: these rides are chaotic, and one ulp picks the branch (#588).
+
+- **Nothing changes above half inventory.** 135 walkthrough legs, every node enthalpy, pressure and mass hashed
+  each step: all 135 identical above half, 126 identical throughout. The other 9 are TMI-2 legs on WARP; the
+  ceiling never bound in any leg, and they differ only by the finer step. Their typical route ends at the same
+  minute, 2 psi (14 kPa) apart; auxiliary feedwater pressed late finishes at 204 minutes, was 209.
+- **Why not at every inventory.** An ungated ceiling bound in the cooldown: with spray left on, the head's steam
+  collapses in one step and draws 47,000 kg/s.
+- **Size.** On one ride ×0.5, ×1 and ×2 of the area all survive, refusing 6,493, 3,870 and 2,743 kg.
+- **Energy.** Mass is untouched; flows carry enthalpy only. Enthalpy that does not close, worst sub-step: 406 → 32 MJ.
+  Over the ride, 1,643 MJ (to 371 s, where it froze) and 1,435 MJ (to 472 s): the ceiling adds no new leak.
+- **The step matters.** Held at a constant 0.1 s, 6 of 14 rides still froze with the ceiling.
+- **Form.** Clipping each junction separately froze 4 of 28; the clipped value carried on round the ring, 0 of 28.
+  That difference is measured, not explained.
+
+### 140.4 What is still wrong
+
+- **The primary falls below containment** as the accumulators run down, by up to 68 psi (0.47 MPa) for about ten
+  seconds at 1x. Perfectly mixed nodes condense their steam at once. Not fixed.
+- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded below half inventory only.
+- A tighter pressure solve alone does not fix it: 12 of 51 rides held.

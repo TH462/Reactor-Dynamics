@@ -469,6 +469,7 @@
       ? { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), omega: 0, pumpTripped: true, mdot: 0,
           dryWalls: opts.dryWalls }
       : { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), dryWalls: opts.dryWalls });
+    sys.M_rated = ratedInventory();      /* #928: what the loop's flow ceiling calls half of */
     /* completeness is structural: a node the map misses falls back to Layer 3's 1250 kJ/kg
      * silently — refuse to build a plant with a mis-seeded node instead */
     sys.nodes.forEach(function (n) {

@@ -105,6 +105,29 @@
     return HEAD_BYPASS_FRAC * f * sys.mdot_loop * (1 - RD.water.voidFraction(dc.h, sys.P));
   }
 
+  /* THE FLOW A PRESSURE CAN DRIVE, BELOW HALF INVENTORY ONLY (#928). The junction flows are DERIVED from the
+   * nodes' mass changes. At a few kilograms a node they run away (17 -> 7,600 -> 878,000 kg/s in 0.1 s), the
+   * pressure solve misses, and a large break with the station blacked out froze the plant in about one ride of six.
+   *   |q| <= |loop flow| + A sqrt(2 rho P)      Bernoulli, all of the primary pressure spent on velocity head,
+   * the donor's density, this plant's own narrowest pipe (Layer 1's V over L). An UPPER bound, and it models
+   * nothing: it refuses a number. No mass rides on it (junction flows carry enthalpy only, Layer 2); what it
+   * refuses is `flowCutKg`, and stays in `ringClosure`.
+   * A CLIP, AND DECLARED AS ONE. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on
+   * the derived flows; *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3 later.")* takes one
+   * below half inventory, and nowhere else. Later (3) is the cause: the pressure solve losing its root as a node
+   * flips from steam to water.
+   * HALF, because a full plant does reach the ceiling: the head's steam collapsing in a cooldown draws
+   * 47,000 kg/s for one step. ON below 0.50 of `sys.M_rated`, OFF above 0.55; no M_rated (a Layer 3 fixture), never.
+   * CARRIED ON ROUND THE RING: clipping each junction by itself instead froze 4 rides of 28, this 0 of 28.
+   * Blueprint/PWR2_VALIDATION.md section 140. */
+  var CEIL_ON = 0.50, CEIL_OFF = 0.55;
+  var PIPE_AREA_M2 = ['hot_leg', 'crossover', 'cold_leg'].reduce(function (a, id) {
+    return Math.min(a, geoNode(id).V / GEO.LOOP[id].L);
+  }, Infinity);
+  function flowCap(sys, donor) {
+    return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 * Math.sqrt(2 * RHO(donor.h, sys.P) * sys.P * 1e6);
+  }
+
   function geoNode(id) {
     for (var i = 0; i < GEO.NODES.length; i++) if (GEO.NODES[i].id === id) return GEO.NODES[i];
     return null;
@@ -273,6 +296,8 @@
   function stepLoop(sys, dt, drivers) {
     drivers = drivers || {};
     if (drivers.mdot !== undefined) sys.mdot_loop = drivers.mdot;
+    var inv = sys.M_total / sys.M_rated;                     /* NaN without M_rated: never on */
+    if (inv < CEIL_ON) sys.flowCeiling = true; else if (!(inv < CEIL_OFF)) sys.flowCeiling = false;
 
     /* N from the state as it stands, BEFORE the step — the same quantity the caller is about to
      * be told about. Sub-second arithmetic only; no solve, no iteration. The head is re-imposed
@@ -298,6 +323,8 @@
 
     var hasHead = sys.nodes.some(function (n) { return n.id === 'vessel_heads'; });
     var r = null, flows = null, headFlowFirst = 0, carry = 0, dmdt = {}, bnd = {};
+    var byId = {}, flowRatio = 0, flowCutKg = 0;             /* #928 */
+    sys.nodes.forEach(function (n) { byId[n.id] = n; });
     for (var s = 0; s < nSub; s++) {
       var h = (s === nSub - 1) ? (dt - spent) : hSub;
       spent += h;
@@ -380,6 +407,14 @@
         var id = RING[k];
         carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);
         if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;   /* #859 — the head's share */
+        if (sys.flowCeiling) {                               /* #928 */
+          var cap = flowCap(sys, byId[carry >= 0 ? id : RING[(k + 1) % RING.length]]);
+          if (Math.abs(carry) > flowRatio * cap) flowRatio = Math.abs(carry) / cap;
+          if (Math.abs(carry) > cap) {                       /* NaN falls through, as it did */
+            flowCutKg += (Math.abs(carry) - cap) * h;
+            carry = carry > 0 ? cap : -cap;
+          }
+        }
         sys.junctionFlow[id] = carry;
       }
 
@@ -414,6 +449,8 @@
     r.dt_accepted = accepted;
     r.courantLimit_s = lim0;
     r.courantOK = dt <= r.courantLimit_s;
+    r.flowRatio = flowRatio;             /* #928: the largest derived flow over its ceiling; above 1 it bound; 0 off */
+    r.flowCutKg = flowCutKg;             /* ...and what the ceiling refused, kg */
     r.subSteps = nSub;                   /* #518 — 1 in every healthy regime; REPORTED */
     r.mdot_loop = sys.mdot_loop;
     r.headFlowUsed = headFlowFirst;      // what the head junction actually carried THIS step
