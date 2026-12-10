@@ -1498,20 +1498,16 @@
 
   SimulationService.prototype.loadState = function (state) {
     if (!state || !state.metadata) return { type: 'error', code: 'COMMAND_ERROR', message: 'bad save state', received: state };
-    this.plantFresh = false;           // a restored plant is somebody's session (#811 follow-up)
     if (!engineCtor(state.metadata.plant_id)) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown plant_id in save', received: state.metadata.plant_id };
-    this.checkpoints = [];             // a user file-load invalidates the rewind ring
-    this._rewindCursor = null;
-    this._lastSandboxCpMs = null;
-    this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
-    return this._restore(state, false);
+    return this._restore(state, false, false, true);
   };
 
   // Shared restore core (file load + rewind). skipInstructor = the 'world'
   // rewind scope: the plant rolls back, the Instructor keeps its progress —
   // its time anchors are rebased so delay/time triggers don't chase a future
   // timestamp.
-  SimulationService.prototype._restore = function (state, skipInstructor, silent) {
+  // `newHistory` (a file load, never a rewind) starts the timeline over: see the install below.
+  SimulationService.prototype._restore = function (state, skipInstructor, silent, newHistory) {
     var m = state.metadata;
     var Ctor = engineCtor(m.plant_id);
     // Reconstruct the right engine + config for this plant, then restore each layer.
@@ -1534,6 +1530,15 @@
 
     this.engine = eng;
     this.layer = lay;
+    /* The old history goes WITH the old plant, not before it (#914): cleared ahead of the loads
+     * above, a file they refused kept the plant and still cost the player every Rewind point. */
+    if (newHistory) {
+      this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
+      this.checkpoints = [];           // a user file-load invalidates the rewind ring
+      this._rewindCursor = null;
+      this._lastSandboxCpMs = null;
+      this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
+    }
     if (this.instructor.connect) this.instructor.connect(this.layer);
 
     if (!skipInstructor) {
@@ -1559,7 +1564,9 @@
     this.simTime = m.sim_time;
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
-    this.timeAcceleration = m.time_acceleration;
+    // A save with no usable speed loads at real time (#914): undefined made the step count NaN
+    // and the clock stood still with `running` true. The same clamp `_setSpeed` applies.
+    this.timeAcceleration = (m.time_acceleration > 0 && isFinite(m.time_acceleration)) ? +m.time_acceleration : 1;
     this._authoredSpeed = false;
     this._prevTrueState = null;
     this._prevAlarms = null;

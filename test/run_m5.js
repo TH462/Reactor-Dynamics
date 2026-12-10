@@ -722,6 +722,8 @@ T.push(test('Restore — a save that fails to load leaves the RUNNING plant unto
   s.advanceCycles(20);
   s.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 });
   var engBefore = s.engine, layBefore = s.layer;
+  for (var rc = 0; rc < 3; rc++) s._pushCheckpoint();
+  var ringBefore = s.checkpoints.length, epochBefore = s.timelineEpoch;
   var tBefore = s.simTime, pwrBefore = s.assembleSnapshot().true_state.power_pct;
   var failsBefore = JSON.stringify(s.assembleSnapshot().active_failures);
 
@@ -743,9 +745,23 @@ T.push(test('Restore — a save that fails to load leaves the RUNNING plant unto
     Math.abs(after.true_state.power_pct - pwrBefore) < 1e-6, pwrBefore.toFixed(4) + ' %');
   ck('the injected failure is still injected', JSON.stringify(after.active_failures),
     JSON.stringify(after.active_failures) === failsBefore, failsBefore);
+  // #914: the refusal kept the plant but wiped the Rewind ring and declared a new history.
+  ck('the Rewind ring is intact', s.checkpoints.length, ringBefore >= 3 && s.checkpoints.length === ringBefore, String(ringBefore));
+  ck('the timeline epoch did not move', s.timelineEpoch, s.timelineEpoch === epochBefore, String(epochBefore));
   // and the good save still loads afterwards — the guard is not a one-way door
   var ok = s.loadState(good);
   ck('a VALID save still loads after the refusal', ok && ok.type, !ok || ok.type !== 'error', 'not an error');
+  ck('...and a load that succeeds DOES start a new history', s.checkpoints.length + '/' + (s.timelineEpoch - epochBefore),
+    s.checkpoints.length === 0 && s.timelineEpoch === epochBefore + 1, '0/1');
+  // #914: a save with no usable speed loads at real time, and the clock runs.
+  [undefined, 0, null, 'fast'].forEach(function (v) {
+    var sv = JSON.parse(JSON.stringify(good));
+    if (v === undefined) delete sv.metadata.time_acceleration; else sv.metadata.time_acceleration = v;
+    s.loadState(sv);
+    var t0 = s.simTime; s.advanceCycles(5);
+    ck('a save whose speed is ' + v + ' runs at 1x', s.timeAcceleration + ' / ' + (s.simTime - t0).toFixed(2),
+      s.timeAcceleration === 1 && s.simTime - t0 > 0.2 && s.simTime - t0 < 0.6, '1 / 0.25-0.5 s');
+  });
 }));
 
 T.push(test('Restore — loadState signals a refusal by RETURNING, and refuses without touching the plant', function (ck) {
