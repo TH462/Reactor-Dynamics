@@ -208,10 +208,10 @@
     swell_void: {
       value: 0.5,
       why: 'The core-node void fraction at which the boiling mixture first fails to cover the ' +
-           'top of the fuel. NOT A NEW NUMBER: it is the offset pwr2_true_state has always used ' +
-           'for `core_uncovered_frac` (void 0.5 -> 1.0 maps onto 0 -> 100 % uncovered), a ' +
-           'declared homogeneous-model proxy for froth swell, adopted here so the rods and the ' +
-           'published level cannot disagree. UNSOURCED as a level.'
+           'top of the fuel. NOT A NEW NUMBER: it is the offset the published void proxy used ' +
+           '(void 0.5 -> 1.0 mapped onto 0 -> 100 % uncovered), a declared stand-in for froth ' +
+           'swell. Since #896 the published `core_uncovered_frac` IS this model\'s result. ' +
+           'UNSOURCED as a level.'
     },
     froth_flow: {
       lo: 0.01, hi: 0.03,          /* loop flow / rated */

@@ -139,15 +139,10 @@
    * which is the discipline this file's header records the hard way: "Declaring a system missing
    * is a claim, and it rots exactly like any other claim the moment the system gets built."
    *
-   * `core_uncovered_frac` STAYS MISSING, and the reason is NOT the generic one it used to carry.
-   * The geometry is all present — the core node has a volume, a midplane elevation datum and a
-   * 3.66 m flow length, so an area falls out. What is absent is PHASE SEPARATION: `pwr2_water.js`
-   * is homogeneous equilibrium with no slip — the vapour is dispersed through the node, and
-   * there is no free surface anywhere in the engine. A collapsed level computed from void would
-   * make the uncovered fraction identically equal to the core node's void fraction, which asserts
-   * a stratification the model does not contain. A free surface with a compressible volume above
-   * it is exactly the machinery issue #472 is building on the workbench lane, and a second
-   * incompatible one here is the race the design spine forbids. */
+   * `core_uncovered_frac` is the fuel model's own number (#896): the share of the fuel's length
+   * standing above the mixture, pwr2_fuel's `uncoveredFrac` settled over `level_tau_s`. It was a
+   * void proxy until 2026-12-09, and the proxy read 86 % with the pumps still moving froth through
+   * a core whose cladding was at saturation. */
 
 
 
@@ -675,25 +670,9 @@
     put('nis_sr_inuse_cps', [1, SR_TRIP_CPS]);
     put('nis_ir_inuse_a',   [P6_A, p10Frac * K_IR]);
 
-    /* --- core uncovery: a DECLARED HEM PROXY (D4 sec 8 upheld). The homogeneous model has
-     * no water level; sustained high core void is the nearest honest stand-in. Expect A/B
-     * divergence here — that is the point of the proxy class. --- */
-    var aCore = ts.core_void_fraction !== undefined ? ts.core_void_fraction : 0;
-    /* ⚠ THE PROXY SATURATED, AND THE SATURATION WAS THE WHOLE BLIND SPOT (#517). void 0.5 -> 1.0
-     * maps onto 0 -> 100 % and then STOPS: on the 5 cm2 unmitigated ride this pinned at 100 % at
-     * 580 s and reported the identical number for the remaining 1,220 s, while the core went on
-     * drying (0 -> 131 degC of superheat) and the clad climbed 555 -> 677 degF. "100 % uncovered"
-     * an hour before anything is actually damaged is a proxy that has stopped carrying
-     * information. Superheat is the only quantity that still moves there, so the top of the range
-     * is now the DRYING half: void does 0 -> 0.9 of the scale, superheat the last 0.1 over a
-     * [derived] 150 degC span (the 5 cm2 ride plateaus at 131, the 20 cm2 reaches 248 — so the
-     * span is inside the measured envelope and does not peg on the ordinary case).
-     * STILL A DECLARED HEM PROXY: there is no water level here and this does not invent one —
-     * it stops throwing away the one signal the homogeneous model does have. #472's stratified
-     * vessel is what replaces it. */
-    var shCore = ts.core_superheat_c !== undefined ? ts.core_superheat_c : 0;
-    put('core_uncovered_frac',
-        clip(0.9 * (aCore - 0.5) / 0.5, 0, 0.9) + clip(0.1 * shCore / 150, 0, 0.1));
+    /* --- core uncovery: ONE VALUE, the fuel's (#896). What the rods were cooled on this step is
+     * what the board, the trend and the checklist read. No reactor in the context, no reading. --- */
+    put('core_uncovered_frac', rx.core_uncovered);
 
     /* --- SG levels: PWR2's REAL secondary mass through the current engine's SOURCED level
      * geometry [adopted: sg_mass_map, pwr_config.js — same Ginna 85,359 lbm nominal both

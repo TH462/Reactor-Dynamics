@@ -1826,9 +1826,9 @@
          * ~31 % covered); by 630 s it reads 0.74 %, which paints an essentially dry vessel, while
          * the plant says 9 % of the core is still under water.
          *
-         * `core_uncovered_frac` is the field that IS a level — a declared homogeneous-model proxy
-         * (see its note in pwr2_true_state), but a proxy for the right quantity, and the one the
-         * damage chain itself keys on. The component's `coreInv` runs 0-100 over the WHOLE
+         * `core_uncovered_frac` is the field that IS a level: the fuel model's own split (#896),
+         * the share of the rods standing above the mixture. With the pumps turning it is 0 however
+         * much steam is in the froth, so the pool is drawn full and the froth layer says the rest. The component's `coreInv` runs 0-100 over the WHOLE
          * vessel, splitting at 50: above it the upper plenum drains, below it the core pool. So
          * the two halves are fed from the two things the plant actually publishes about them —
          * the core's own uncovery below, the hot-leg void above — and the old mass fraction

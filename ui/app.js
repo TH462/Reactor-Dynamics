@@ -965,10 +965,8 @@
         //
         // Two of the four are new true_state (`core_uncovered_frac`, `zirc_heat_pct`) —
         // they were locals inside `stepCladding` and had no instrument, no board readout
-        // and no way to be plotted. MEASURED on a 0.8 large LOCA: uncovery reaches 100 %
-        // by 50 s and the oxidation term climbs 0.077 → 0.943 % of rated between 50 s and
-        // 400 s while the decay tail is FALLING, which is the whole #238 point and was
-        // invisible.
+        // and no way to be plotted. The oxidation term climbs
+        // while the decay tail is FALLING, which is the whole #238 point and was invisible.
         { title: 'Core damage', rows: [
           // FIRST in the group because it is first in the CHAIN: the core exit is where
           // inadequate core cooling becomes visible, before the cladding node has moved.
@@ -1013,7 +1011,7 @@
             cls: nzCls('core_superheat_c') },
           { k: 'Core uncovered', ser: 'uncovered',
             hint: 'the fraction of the core the model treats as steam-cooled rather than water-cooled.',
-            detail: 'Zero while the Reactor Coolant System (RCS) inventory keeps the core covered. It ramps up as inventory falls past the top of the active fuel and reaches 100 % at significant uncovery. It is the first link in the damage chain: uncovery, then zirconium oxidation heat, then a cladding temperature excursion.',     v: function (t) { return pctOf(t.core_uncovered_frac, 1); }, cls: nzCls('core_uncovered_frac') },
+            detail: 'Zero while the Reactor Coolant System (RCS) inventory keeps the core covered. Pumps running, it stays at zero even when the water is mostly steam, because moving froth still wets the fuel. Once the flow stops, the water settles and the top of the core stands in steam. It is the first link in the damage chain: uncovery, then zirconium oxidation heat, then a cladding temperature excursion.',     v: function (t) { return pctOf(t.core_uncovered_frac, 1); }, cls: nzCls('core_uncovered_frac') },
           { k: 'Zr oxidation heat', ser: 'zirc',
             hint: 'heat released by zirconium–steam oxidation of the cladding, as a percentage of rated and in megawatts thermal (MWt).',
             detail: 'Above roughly 2200 °F (1200 °C) the zirconium cladding reacts with steam, producing zirconium dioxide, hydrogen and a great deal of heat. It is the reason a damaged core ACCELERATES: the reaction rate rises with temperature while the decay tail is falling, so the core heats itself faster and faster once it starts. The hydrogen is the other product, and it is what exploded at Three Mile Island Unit 2 and at Fukushima.',  v: function (t) { return t.zirc_heat_pct.toFixed(2) + ' % · ' + mwtOf(t.zirc_heat_pct).toFixed(2) + ' MWt'; },
