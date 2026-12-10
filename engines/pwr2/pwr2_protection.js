@@ -795,6 +795,7 @@
       si_t: 0, afas_t: 0, fwi_t: 0,
       si_rearm_block: false, afas_rearm_block: false, fwi_rearm_block: false,
       afas_tavg_block: false,               /* #906; a save without it reads falsy, the old law */
+      afas_sig: 0,                          /* #906: last step's start signals, as bits */
       ll_y: null, ll_u: null                /* lead/lag state for low steam pressure */
     };
   }
@@ -1154,11 +1155,20 @@
     /* THE LOW-TAVG AUX FEED START IS SPENT BY A RESET, UNTIL P-4 CLEARS (#906). Post-trip Tavg
      * settles ON the 554 degF setpoint, so under the old law one noise sample above it cleared
      * the re-arm block and the same signal restarted both pumps 4.6 s after an accepted STOP.
-     * P-4 is this signal's own coincidence, so a new reactor trip arms it again. Only this
-     * start: low-low level, loss of feed and loss of offsite power re-arm as before. */
+     * P-4 is this signal's own coincidence, so a new reactor trip arms it again. */
     if (pr.afas_rearm_block) pr.afas_tavg_block = true;
     if (!pr.reactor_trip) pr.afas_tavg_block = false;
-    if (!pr.afas_mdafw_live && !pr.afas_tdafw_live) pr.afas_rearm_block = false;
+    /* ...AND THE OTHER STARTS RE-ARM WITHOUT IT (#906 review, HIGH-1). The low-Tavg signal stands
+     * solidly after an ordinary trip, so while it counted here the block never cleared: MEASURED,
+     * full power, manual trip, one accepted STOP, hands off — level through 17 % at 956 s, 0 % at
+     * 1500 s, no pump. The block holds off the signal the operator reset, no other: it clears when
+     * every other start signal is gone, or when one that was NOT standing arrives. A STOP pressed
+     * into a standing low-low still holds (Manuals/03 17.4). A save without afas_sig sees no
+     * arrival on its first step. */
+    var aSig = (sgLolo ? 1 : 0) | (pr.si ? 2 : 0) | (drivers.main_feed_lost ? 4 : 0) |
+               (drivers.loss_of_offsite ? 8 : 0);
+    if (!aSig || (aSig & ~(pr.afas_sig === undefined ? aSig : pr.afas_sig))) pr.afas_rearm_block = false;
+    pr.afas_sig = aSig;
     if (!pr.fwi_live) pr.fwi_rearm_block = false;
     if (!pr.cse_live) pr.cse_rearm_block = false;
 
