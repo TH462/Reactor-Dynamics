@@ -619,9 +619,9 @@ Charging pump available.
 | 3 | Compensate rising xenon with rods out or dilute if staying at power | Power holds |
 | 4 | After peak, xenon decays — insert rods or borate to avoid power rise | No unplanned power increase |
 
-### Procedure — hold full power after a climb
+### Procedure — dilution as xenon builds after a climb
 
-After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 % of its final level in the next plant-day. Left alone, the plant cools about 17 °F (9.4 °C) an hour and trips on safety injection in about 4 plant-hours. Dilution holds it. The **Hold Full Power** walkthrough runs this procedure.
+After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 % of its final level in the next plant-day. Left alone, the plant cools about 17 °F (9.4 °C) an hour and trips on safety injection in about 4 plant-hours. Dilution holds it.
 
 | Step | Action | Acceptance |
 |------|--------|------------|

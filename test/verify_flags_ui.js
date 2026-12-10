@@ -1290,8 +1290,8 @@ function pinChannel(ch) {
    * walkthroughs (except the TMI2 one) and the hot full power preview.")*: the six cycle legs are
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
-  ck('public: exactly the six cycle legs and Hold Full Power (#932) are offered and the incident walkthrough is NOT (owner 2026-09-29)',
-    pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('public: exactly the six cycle legs are offered and the incident walkthrough is NOT (owner 2026-09-29)',
+    pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_tmi2_incident') === false; })) === true,
     pubWalkIds.join(','));
   await b.ctx.close();
@@ -1628,10 +1628,10 @@ function pinChannel(ch) {
   ck('#816 public, first visit: three categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
     v1.cats.join() === 'lessons,walkthroughs,free' && v1.next === 'pwr_heatup' && v1.opener &&
     /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
-  ck('#816 public: the seven parts are named Startup/Shutdown Part 1-3 with Hold Full Power between (#932), in cycle order',
-    v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
+    v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
-      'Startup Part 1|Startup Part 2|Startup Part 3|Hold Full Power|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
+      'Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
   var tel = await s1.page.evaluate(function () {
@@ -1663,6 +1663,24 @@ function pinChannel(ch) {
     v3.next === null && v3.legs.length >= 7 &&
     v3.names.slice(0, 7).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
+
+  /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
+   * the climb's finished card, on both channels: no trace in public, both doors in preview. */
+  for (var hc = 0; hc < 2; hc++) {
+    var hch = hc ? 'preview' : 'public', hs = await menuPage(hch), hv = await sh(hs.page);
+    var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
+    await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
+    await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
+    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
+    /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
+    await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
+    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
+    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Run the plant at full power/.test(hm);
+    ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
+      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1 ▸'),
+      JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));
+    await hs.ctx.close();
+  }
 
   /* #816 REVIEW FIXES. The old "a just-loaded plant is NOT autosaved" passed only because the
    * BOOT path never set the autosave base at all — the boot plant could never autosave. These

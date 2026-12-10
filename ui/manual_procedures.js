@@ -4812,7 +4812,7 @@
         why: 'REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.',
           aim: 'The climb is finished when the temperature holds with the rods still.',
           control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 583 °F',
-          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer: that is the next one, Hold Full Power.',
+          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer.',
           hold: 600,
           wait_speed: 5, speed_text: true,
           accs_ordered: true,   /* 9b waits for 100 MW again after its own drop to 95, where the reading passes its edge and un-ticked */
@@ -4838,7 +4838,7 @@
          * in git history and in `Blueprint/walkthrough_steps/03_raise_power.md`'s records. */
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; Hold Full Power, next, covers what an operator does about it. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; diluting the boron holds it warm. The round trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
@@ -4847,6 +4847,7 @@
       title: 'Mode 1, At Power — hold full power',
       purpose: 'Hold 100 MWe for a plant-day while xenon builds up and cools the plant. Small boron dilutions replace what the xenon takes; the rods only trim. About 20 minutes at the speeds the steps give.',
       from: 'full_power_fresh',
+      unlisted_if_gated: true,   /* not even in the Manual's procedure list while its flag is off (owner, 2026-12-10) */
       prereq: ['Full load: OUTPUT 100 MW (auto-checked).', 'Just up from the climb: BORON CHEM above 800 ppm (auto-checked).'],
       precond: [
         { p: 'mwe_output', op: '>=', v: 98.5, text: 'Full load: OUTPUT 100 MW' },
@@ -5034,7 +5035,7 @@
                   * row grades either (instructor_layer boron_target_descent_err_ppm: the number for the plant BORON CHEM shows). */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm after the hold or from the full-power preset, 920 ppm straight from the climb.',
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm if BORON CHEM reads below 790, or 920 ppm if it reads more.',
                    label: 'BORON target reads 719 ppm, or 920 ppm from the climb' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },

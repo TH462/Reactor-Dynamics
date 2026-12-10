@@ -13063,7 +13063,7 @@
   }
 
   function mProcedures(p) {
-    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident'; });
+    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident' && !(x.unlisted_if_gated && !flagOn('procedure:' + x.id)); });   /* a gated leg's prose stays readable (#241), except one ruled out of public sight (#932) */
     if (!procs.length) return '<p class="muted">No procedures authored for this plant yet.</p>';
     var order = ['startup', 'power', 'control', 'shutdown', 'emergency'];
     procs = procs.slice().sort(function (a, b) { return order.indexOf(a.category) - order.indexOf(b.category); });

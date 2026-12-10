@@ -23,7 +23,7 @@
 
 ()1a. Check ON is lit on the BORON card. If not, press ON.
 
-()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm after the hold or from the full-power preset, 920 ppm straight from the climb.
+()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm if BORON CHEM reads below 790, or 920 ppm if it reads more.
 
 Suggested time warp: 1×.
 
