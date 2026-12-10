@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.9.4-rc1] — 2026-12-10
+## [Alpha 1.9.4] — 2026-12-10
 
 ### Fixed — walkthrough speed (2026-12-10)
 
