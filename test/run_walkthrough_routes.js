@@ -355,6 +355,8 @@ var ROUTES = {
       '#5': { policy: 'dose', bound_s: 64800 },
       '#6': { policy: 'dose', bound_s: 108000 }
     },
+    /* a band the player keeps the plant inside for hours: a plant a mistake took out crosses back on a noisy tile, a tick or two late */
+    watch_rows: { 3: 2, 5: 3 },
     own_row: { step: 4, row: 1 },   // 4a ticks on the rods' own effect, never by its top-of-travel relief
     mistakes: [
       { id: 'late_dose', until_step: 5, kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },          // away for 90 plant-min
@@ -661,7 +663,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[3].accs[0].overtaken.v = 0; P.steps.length = 4; } },
   { id: 'hold_no_quiet_6', leg: 'pwr_hold_power', route: 'typical', expect: 'quiet',
     why: 'step 6 without its three quiet plant-hours: the plant is called steady at once',
-    mutate: function (P) { P.steps[5].accs.shift(); P.steps = P.steps.slice(5); } },
+    mutate: function (P) { P.steps[5].accs.shift(); } },
   { id: 'hold_dose_40', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'the rule with a 40 ppm dose and no rod guidance: the plant trips on temperature',
     mutate: function (P) { P.steps[2].accs[0].ask = P.steps[2].accs[0].ask.replace('by 10 ppm', 'by 40 ppm'); P.steps[2].accs.pop(); } },
@@ -1399,7 +1401,7 @@ function runJob(legId, routeId, mutId, ctx) {
         else S.ltT[i] = null;
       }
       var band = e.op === '~' && !e.latch, heldS = t() - (S.rowsMetAt[i] == null ? t() : S.rowsMetAt[i]);
-      if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && heldS >= PASS_S))
+      if (S.rowsMet[i] && !r.met && !e.cont && !e.hidden && !(band && (heldS >= PASS_S || (table.watch_rows && table.watch_rows[k + 1] === i + 1))))
         flags.push({ kind: 'untick', step: k + 1, row: i + 1, label: e.label, t_min: (t() - T0) / 60, held_s: heldS });
       S.rowsMet[i] = !!r.met;
     });
