@@ -1165,11 +1165,10 @@
         break;
       case 'break_close':    if (eng.brk) eng.brk.open = false; break;
       case 'instrument_fail':
-        /* value: {id, mode, value?, range?} — mode: stuck | low | high | noisy | drift | dead;
-         * range narrows the rails to the gauge's own (#899); value freezes a
+        /* value: {id, mode, value?} — mode: stuck | low | high | noisy | drift | dead; value freezes a
          * STUCK channel at it (#507 wave 3). Throws on a misspelling, because a failure
          * that silently does nothing reads like a plant surviving it. */
-        IN.fail(eng.ins, value.id, value.mode, value.value, value.range); break;
+        IN.fail(eng.ins, value.id, value.mode, value.value); break;
       case 'instrument_restore':
         /* value: a channel id, or null/true for ALL */
         IN.restore(eng.ins, typeof value === 'string' ? value : null); break;

@@ -116,14 +116,6 @@
     var sp = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.instruments;
     return !!(sp && typeof id === 'string' && sp[id]);
   }
-  /* The range a FAILED channel rails in: the gauge's own, narrowed to the plant channel's where
-   * there is one (#899). Both layers rail here, so the board pegs where protection does. */
-  function failRange(e, id) {
-    var sp = boardNumericChannel(id) ? root.RD.PWR_CONFIG.instruments[id].range : undefined;
-    var ch = e.ins.channels[id], cr = ch && ch.spec.range;
-    if (!sp || !cr) return sp || cr;
-    return [Math.max(sp[0], cr[0]), Math.min(sp[1], cr[1])];
-  }
   /* WHICH CASUALTY THE OPEN BREAK IS, by catalog id, or null (#895). One reader for the detector,
    * the injection door and the clear, so the three cannot disagree about what is open. The node
    * settles it: rcp is a seal leak (#507 wave 3), sg_primary a tube rupture (wave 5). On the cold
@@ -135,12 +127,22 @@
          : e.brk.node === 'sg_primary' ? 'sgtr'
          : (e.brk.injected_id || 'primary_leak');
   }
+  /* The two cold-leg ids are ONE casualty to a clear: a save from before the #671 tag
+   * reports its LOCA as `primary_leak`, and must still answer to its own clear. */
+  function sameBreak(a, b) {
+    function coldLeg(id) { return id === 'primary_leak' || id === 'large_loca'; }
+    return a === b || (coldLeg(a) && coldLeg(b));
+  }
   /* ONE BREAK AT A TIME, AND SAID SO (#895). The engine has one break slot, so a second casualty
    * used to REPLACE the first: a seal leak shrank an open LOCA 417 times over and the plant
    * refilled, with both still listed. Re-injecting the SAME id is the severity slider and passes. */
   function refuseSecondBreak(e, id) {
     var cur = openBreakId(e);
     if (cur === null || cur === id) return;
+    /* An untagged cold-leg break (a save from before #671) IS the catalog's LOCA, so that row's
+     * slider may move it. Not the reverse: a bare primary_leak over a listed LOCA would resize it
+     * and drop its tag, which is the defect this door closes. */
+    if (cur === 'primary_leak' && id === 'large_loca') return;
     var defs = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection && root.RD.PWR_CONFIG.protection.failures;
     var def = defs && defs[cur];
     throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
@@ -1007,7 +1009,7 @@
        * derivation, the measurement and what is deliberately still refused: boardNumericChannel
        * above. porv_indicator is one of these, not a special case any more. */
       if (!e.ins.channels[id] && boardNumericChannel(id)) return;
-      EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val, range: failRange(e, id) });
+      EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val });
     },
     clear_instrument_failure: function (e, c) {
       var cid = c.instrument_id !== undefined ? c.instrument_id : c.instrument;
@@ -1277,11 +1279,8 @@
       else if (c.failure_id === 'primary_leak' || c.failure_id === 'large_loca' ||
                c.failure_id === 'rcp_seal_leak' || c.failure_id === 'sgtr') {
         /* only the break that IS open closes (#895): clearing a tube rupture nobody injected used
-         * to shut a LOCA. The two cold-leg ids stay interchangeable here, because a save from
-         * before the #671 tag reports its LOCA as `primary_leak`. */
-        var cur = openBreakId(e);
-        function coldLeg(id) { return id === 'primary_leak' || id === 'large_loca'; }
-        if (cur === c.failure_id || (coldLeg(cur) && coldLeg(c.failure_id))) EN.command(e, 'break_close', true);
+         * to shut a LOCA. */
+        if (sameBreak(openBreakId(e), c.failure_id)) EN.command(e, 'break_close', true);
       }
       else if (c.failure_id === 'loss_of_feedwater') {
         EN.command(e, 'feed_pump_a_avail', 1); EN.command(e, 'feed_pump_b_avail', 1);
@@ -2387,7 +2386,8 @@
    * ONE DEFINITION PER FAILURE (#899). Applying it twice gave two different faults: `noisy` was
    * x12 on one sigma and x5 on another, and protection's pressure swung 305 psi behind a gauge
    * that moved 29. So where the plant has its own transmitter for the channel, THAT is the
-   * failure and the gauge shows its reading (`failed_readings` in _instrExtras); what this
+   * failure and the gauge shows its reading, pegged at the end of its own scale
+   * (`failed_readings` in _instrExtras); what this
    * mirror sets is then only the board's "failed" flag. It still owns the board-only channels
    * (rcs_flow, boron_analyzer, porv_indicator...), which have no twin to read. */
   PWR2Engine.prototype._mirrorInstr = function (cmd) {
@@ -2402,7 +2402,7 @@
       else if (mode === 'fail_low' || mode === 'fail_high') {
         /* a board-only channel rails on its own spec (#899): it used to have no range here, so
          * fail_low / fail_high froze it at its healthy reading */
-        var fr = failRange(this.eng, id);
+        var fr = boardNumericChannel(id) ? root.RD.PWR_CONFIG.instruments[id].range : undefined;
         sIns.setFailure(id, 'stuck', fr && fr[mode === 'fail_low' ? 0 : 1]);
       } else sIns.setFailure(id, 'stuck', mval);
     } else if (a === 'clear_instrument_failure') {

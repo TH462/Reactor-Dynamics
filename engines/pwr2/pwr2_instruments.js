@@ -207,17 +207,16 @@
    * units/s — decades/s on a log channel — defaulting to DRIFT_SPAN_PER_MIN of the span; the offset
    * accumulates in sim time (HR6) and rides the save as plain state. 'dead' rails the
    * channel at range[0], the current engine's bottoms-out semantic. For 'noisy', `value` is
-   * the sigma multiplier. `range` (#899) is the GAUGE's range: while failed the channel rails at
-   * the narrower of the two, so the board and protection peg at the same number. */
-  function fail(ins, id, mode, value, range) {
+   * the sigma multiplier. A failed channel rails at ITS OWN range, never the gauge's narrower
+   * one: steam flow's gauge tops out at 1.2 and its safety-injection setpoint is 1.55, so a
+   * display range here would disable protection (HR1). */
+  function fail(ins, id, mode, value) {
     if (!ins.channels[id]) throw new Error('pwr2_instruments: no channel "' + id + '"');
     if (['stuck', 'low', 'high', 'noisy', 'drift', 'dead'].indexOf(mode) < 0) {
       throw new Error('pwr2_instruments: no failure mode "' + mode + '"');
     }
     var c = ins.channels[id].spec, given = value !== undefined && value !== null && isFinite(+value);
-    var lo = range ? Math.max(c.range[0], range[0]) : c.range[0];
-    var hi = range ? Math.min(c.range[1], range[1]) : c.range[1];
-    var f = { mode: mode, lo: lo, hi: hi };
+    var lo = c.range[0], hi = c.range[1], f = { mode: mode };
     if (mode === 'drift') {
       f.offset = 0;
       f.rate = given ? +value : DRIFT_SPAN_PER_MIN * (c.log ? Math.log10(hi / lo) : hi - lo) / 60;
@@ -302,7 +301,6 @@
         else if (f.mode === 'drift') { f.offset += f.rate * dt; value = c.log ? sensed * Math.pow(10, f.offset) : sensed + f.offset; }
         else if (f.mode === 'dead') value = c.range[0];
         /* 'noisy' already applied through sig */
-        if (f.lo !== undefined) value = clip(value, f.lo, f.hi);   /* absent on a pre-#899 save */
       }
       ins.reading[c.id] = clip(value, c.range[0], c.range[1]);
     });

@@ -213,7 +213,7 @@ function runSuite(IN, rec, quiet) {
       sy > 0.15 * IN.NOISY_MULT * 0.6 && sy < 0.15 * IN.NOISY_MULT * 1.5,
       'sigma ' + sy.toFixed(3) + ' vs healthy 0.15');
   /* THE MULTIPLIER IS THE CALLER'S (#899) — the panel's box used to be ignored — and a failed
-   * channel rails in the GAUGE's range where the caller names one. */
+   * channel rails at its own range ends. */
   function sdNoisy(id, mult) {
     var k = IN.createInstruments({}), t = baseTs(), a = []; t.sr_counts_cps = 1000;
     IN.fail(k, id, 'noisy', mult);
@@ -228,9 +228,9 @@ function runSuite(IN, rec, quiet) {
       'pressure x10/x1 = ' + (sd10 / sd1).toFixed(3) + '; source range ' + sdSR.toFixed(3) + ' decades');
   var insR = quietIns(), tsR = baseTs(); run(insR, tsR, 5);
   var railR = ['low', 'high', 'dead'].map(function (m) {
-    IN.fail(insR, 'tavg', m, undefined, [30, 343]); IN.stepInstruments(insR, DT, tsR); return insR.reading.tavg; });
-  ckT('...and a failed channel rails inside the gauge range it is handed, not the wider one of its own (#899)',
-      railR.join() === '30,343,30', railR.join(' / '));
+    IN.fail(insR, 'steam_flow', m); IN.stepInstruments(insR, DT, tsR); return insR.reading.steam_flow; });
+  ckT('...and a failed channel rails at ITS OWN range ends (steam flow 2.5, past the gauge and the 1.55 SI setpoint)',
+      railR.join() === '0,2.5,0', railR.join(' / '));
   /* DRIFT and DEAD (#507 wave 6) — the current engine's other two modes, now honest here */
   var insD = quietIns(), tsD = baseTs();
   run(insD, tsD, 10);
@@ -363,8 +363,9 @@ var MUTATIONS = [
    'DRIFT_SPAN_PER_MIN * (c.log ? Math.log10(hi / lo) : hi - lo) / 60;', '0.5;'],
   ['the noisy multiplier is ignored -- #899',
    'f.mult = given ? +value : NOISY_MULT;', 'f.mult = NOISY_MULT;'],
-  ['a failed channel rails on its own range, not the gauge range -- #899',
-   '        if (f.lo !== undefined) value = clip(value, f.lo, f.hi);', ''],
+  ['a failed channel rails short, at the gauge range (a display property disables protection) -- #899',
+   "        else if (f.mode === 'high') value = c.range[1];",
+   "        else if (f.mode === 'high') value = c.id === 'steam_flow' ? 1.2 : c.range[1];"],
   ['DEAD rails HIGH instead of bottoming out -- #507 wave 6',
    "        else if (f.mode === 'dead') value = c.range[0];",
    "        else if (f.mode === 'dead') value = c.range[1];"],

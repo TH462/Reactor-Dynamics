@@ -646,7 +646,10 @@ function runSuite(SH, rec, quiet, only) {
    * The gauge must show what protection reads (HR1). Each layer used to apply the failure itself:
    * `noisy` swung protection's pressure 305 psi behind a gauge that moved 29, `stuck` froze at two
    * readings, the rails differed. Asserted EVERY step, not at the end, because two noisy channels
-   * can agree at one instant. All twins failed at once: the plant trips, the claim stands. */
+   * can agree at one instant. All twins failed at once: the plant trips, the claim stands.
+   * The gauge = the plant's channel PEGGED AT THE GAUGE'S SCALE, and one way only: the scale must
+   * never reach back into the plant. The first form of this check asked for plain equality and so
+   * pinned a defect: steam flow narrowed to its gauge's 1.2 could not reach the 1.55 SI setpoint. */
   (function () {
     var IC2 = globalThis.RD.PWR_CONFIG, IN2 = globalThis.RD.pwr2.instruments, worst = [], cells = 0;
     ['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].forEach(function (mode) {
@@ -656,14 +659,25 @@ function runSuite(SH, rec, quiet, only) {
       ids.forEach(function (id) { was[id] = e.instruments.reading[id];
         e.applyCommand({ action: 'set_instrument_failure', instrument_id: id, mode: mode }); });
       for (i = 0; i < 100; i++) { e.step(0.02);
-        ids.forEach(function (id) { gap[id] = Math.max(gap[id] || 0, Math.abs(e.eng.ins.reading[id] - e.instruments.reading[id])); }); }
+        ids.forEach(function (id) { gap[id] = Math.max(gap[id] || 0, Math.abs(
+          Math.max(IC2.instruments[id].range[0], Math.min(IC2.instruments[id].range[1], e.eng.ins.reading[id])) -
+          e.instruments.reading[id])); }); }
       ids.forEach(function (id) { cells++;
         if (!(gap[id] === 0)) worst.push(id + '/' + mode + ' ' + gap[id]);
         if (mode === 'stuck' && e.instruments.reading[id] !== was[id]) worst.push(id + '/stuck moved off the gauge'); });
     });
-    ck('#899: a failed channel reads the SAME on the gauge as in protection, every step, in all six modes; ' +
+    ck('#899: a failed channel reads on the gauge what protection reads, pegged at the gauge scale, every step, in all six modes; ' +
        'a blank `stuck` holds the reading the gauge showed', cells >= 100 && worst.length === 0,
        cells + ' cells' + (worst.length ? '; apart: ' + worst.slice(0, 8).join(', ') : ''));
+
+    var si = [['fail_high'], ['stuck', 2.0]].map(function (m) {
+      var eS = new SH.PWR2Engine({});
+      for (var q = 0; q < 100; q++) eS.step(0.02);
+      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_flow', mode: m[0], value: m[1] });
+      for (q = 0; q < 500; q++) eS.step(0.02);
+      return eS.eng.pt.si_cause + '@gauge ' + eS.instruments.reading.steam_flow; });
+    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still starts safety ' +
+       'injection while its gauge pegs at 1.2', si.join() === 'hi_hi_steam_flow@gauge 1.2,hi_hi_steam_flow@gauge 1.2', si.join(', '));
 
     var eM = new SH.PWR2Engine({}), refused = 0, still;
     for (var j = 0; j < 50; j++) eM.step(0.02);
@@ -1051,6 +1065,11 @@ function runSuite(SH, rec, quiet, only) {
     ck('#895: a second break is REFUSED by name and changes nothing — plant, engine list and layer list',
        s0 === 'large_loca / large_loca / 0.002' && s1 === s0 &&
        r.every(function (x) { return x && /BLOCKED.*Small-break LOCA/.test(x.threw || ''); }), s0 + '  ->  ' + s1);
+    /* a save from before the #671 tag: the open LOCA reads `primary_leak`, and its own slider still moves it */
+    delete eB.eng.brk.injected_id;
+    var rOld = send({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+    ck('...and an untagged LOCA from an old save still answers to its own severity slider',
+       !(rOld && rOld.threw) && state() === s0, (rOld && rOld.threw) || state());
     send({ action: 'clear_failure', failure_id: 'sgtr' });
     var s2 = state();
     send({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.5 });
@@ -1560,14 +1579,14 @@ function runSuite(SH, rec, quiet, only) {
     for (i = 0; i < 100; i++) eD.step(0.02);
     eD.applyCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });
     /* 240 s, not 30 (#901): the drift is 1 % of span a minute now, so the overtemperature trip
-     * and the dump opening behind it arrive at about +165 s, not +20 s */
+     * and the dump opening behind it arrive at about +134 s, not +20 s */
     for (i = 0; i < 12000; i++) eD.step(0.02);
     var tsD = eD.getTrueState();
     var offI = eD.eng.ins.reading.tavg - tsD.tavg_c, offS = eD.instruments.reading.tavg - tsD.tavg_c;
-    ck('tavg_sensor_failure: BOTH layers drift off truth together at 1 % of span a minute (3.1 degC) — ' +
+    ck('tavg_sensor_failure: BOTH layers drift off truth together at 1 % of span a minute (4 degC) — ' +
        'and the lying channel drags the TRUE plant down through the dump controller ' +
-       '(measured 304.6 -> 279.1 degC true in 240 s)',
-       Math.abs(offI - 12.5) < 2 && offS === offI && tsD.tavg_c < 290,
+       '(measured 304.6 -> 275.4 degC true in 240 s)',
+       Math.abs(offI - 16) < 2 && offS === offI && tsD.tavg_c < 290,
        'internal +' + offI.toFixed(1) + ', board +' + offS.toFixed(1) + ' over a true ' +
        tsD.tavg_c.toFixed(1) + ' degC');
 
@@ -3324,8 +3343,10 @@ var MUTATIONS = [
    "        if (e.brk) e.brk.injected_id = 'large_loca';", '', { grp: 'E' }],
   ['a second break replaces the first again (#895)',
    '    if (cur === null || cur === id) return;', '    return;', { grp: 'E' }],
+  ['an untagged LOCA from an old save refuses its own severity slider (#895)',
+   "    if (cur === 'primary_leak' && id === 'large_loca') return;", '', { grp: 'E' }],
   ['any break clear closes whichever break is open (#895)',
-   'if (cur === c.failure_id || (coldLeg(cur) && coldLeg(c.failure_id))) EN.', 'EN.', { grp: 'E' }],
+   'if (sameBreak(openBreakId(e), c.failure_id)) EN.', 'EN.', { grp: 'E' }],
   ['a REFUSED command is silently swallowed (reads exactly like a plant that survived it)',
    "    if (REFUSED[a] !== undefined) {\n      throw new Error('pwr2_shell: \"' + a + '\" REFUSED — ' + REFUSED[a]);\n    }",
    '    if (REFUSED[a] !== undefined) { return { ok: true, action: a }; }', { grp: 'A' }],
@@ -3443,8 +3464,11 @@ var MUTATIONS = [
    "if (['stuck', 'drift', 'noisy', 'dead', 'fail_low', 'fail_high'].indexOf(c.mode) < 0) {", 'if (false) {', { grp: 'D3' }],
   ['a blank stuck freezes protection at its own reading, not the gauge reading (#899)',
    '    cmd = this._freezeAtGauge(cmd);', '', { grp: 'D3' }],
-  ['a failed channel rails past the end of the gauge (#899)',
-   'value: val, range: failRange(e, id) });', 'value: val });', { grp: 'D3' }],
+  ['the plant channel is narrowed to the gauge scale while failed (#899: SI never starts)',
+   "EN.command(e, 'instrument_fail', { id: id, mode: mode, value: val });",
+   "var gR = root.RD.PWR_CONFIG.instruments[id].range; EN.command(e, 'instrument_fail', " +
+   "mode === 'high' ? { id: id, mode: 'stuck', value: gR[1] } : { id: id, mode: mode, " +
+   "value: mode === 'stuck' && typeof val === 'number' ? Math.min(val, gR[1]) : val });", { grp: 'D3' }],
   ['a board-only channel has no rail (#899)',
    "fr && fr[mode === 'fail_low' ? 0 : 1]);", 'undefined);', { grp: 'D3' }],
   ['the mirror-only path is hard-coded to porv_indicator again (35 of the 50 panel rows throw)',

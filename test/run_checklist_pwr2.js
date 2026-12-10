@@ -4602,7 +4602,7 @@ if (!only && RUN_LIVE) {
    *   porv_indicator_stuck_closed  porv_indicator  stuck @ 'closed'   <- a WALKTHROUGH injects it
    *   tavg_sensor_failure          tavg            drift  @ 1 % of span a minute (#901). 2ag.3, 2ag.6 and
    *       2ah.4 re-inject at 0.5 degC/s, the default they were measured on: what they ask is what a
-   *       FAR-drifted gauge does, and at the new rate the sensor needs about 12 minutes to peg.
+   *       FAR-drifted gauge does, and at the new rate the sensor needs about 10 minutes to peg.
    *   pzr_level_sensor_stuck       pzr_level       stuck  @ the reading at injection
    *   pzr_level_sensor_low         pzr_level       stuck  @ 20.0 %
    *
