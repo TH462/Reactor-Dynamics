@@ -715,6 +715,7 @@
        * either, the row goes unavailable (never silently static). */
       { id: 'ot_delta_t', name: 'Overtemperature delta-T', kind: 'rps', dir: +1,
         sp: OTDT.k1, unit: 'frac', read: 'delta_t_frac', delay: DELAY.ot_delta_t,
+        modes12: true,
         spFn: function (d) {
           if (typeof d.tavg_c !== 'number' || !isFinite(d.tavg_c)) return undefined;
           return OTDT.k1 + OTDT.k2_per_psi * (d.pressure_mpa * PSIA_PER_MPA - OTDT.p_ref_psia)
@@ -722,6 +723,7 @@
         } },
       { id: 'op_delta_t', name: 'Overpower delta-T', kind: 'rps', dir: +1,
         sp: OTDT.k4, unit: 'frac', read: 'delta_t_frac', delay: DELAY.op_delta_t,
+        modes12: true,
         spFn: function (d) {
           if (typeof d.tavg_c !== 'number' || !isFinite(d.tavg_c)) return undefined;
           return OTDT.k4 - OTDT.k6_per_f * ((d.tavg_c * 9 / 5 + 32) - OTDT.t_ref_f);
@@ -792,6 +794,8 @@
        * the board's START starts pumps directly). */
       si_t: 0, afas_t: 0, fwi_t: 0,
       si_rearm_block: false, afas_rearm_block: false, fwi_rearm_block: false,
+      afas_tavg_block: false,               /* #906; a save without it reads falsy, the old law */
+      afas_sig: 0,                          /* #906: last step's start signals, as bits */
       ll_y: null, ll_u: null                /* lead/lag state for low steam pressure */
     };
   }
@@ -984,6 +988,19 @@
          * P-10 does not transfer; gating the ASSERTION also zeroes the hold timer below, so
          * nothing stale accumulates while inactive. */
         if (f.atPower && drivers.power_frac < P7.frac) { asserted = false; gated = true; }
+        /* THE DELTA-T PAIR IS A MODE 1-2 PAIR (#846) [sourced applicability — Ginna TS Bases
+         * B 3.3.1 Functions 5 and 6 (ML20339A221): "In MODE 3, 4, 5, or 6, this trip Function
+         * is not required to be OPERABLE because the reactor is not operating and there is
+         * insufficient heat production to be concerned about fuel overheating and fuel damage"].
+         * With no pump and no RHR the two legs drift apart and the rows read that as power:
+         * MEASURED, Mode 4 at 0.0 % power, a trip + feedwater isolation + both AFW pumps at
+         * 5423 s. "Not operating" is read off the INTERMEDIATE RANGE under its P-6 reset — the
+         * plant's own instrument for it. [DECLARED DEPARTURE: the quote is an APPLICABILITY — when
+         * the trip must be operable — and NOT a disarm. WTSM 12.2 Table 12.2-1 gives the real pair
+         * "No Interlocks"; a real crew gets this by the Mode, P-6 is this plant's stand-in.] No reading or a FAILED one gates nothing. */
+        if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {
+          asserted = false; gated = true;
+        }
       }
 
       /* THE DELAY IS A CONTINUOUS HOLD, not an elapsed-time-since-first-seen. A function that
@@ -1086,10 +1103,10 @@
      * that missing shrink-driven start; remove it if the SG ever reproduces the shrink.
      * BOTH pumps, as the low-low start it stands in for (MEASURED #818: the motor-driven pump
      * alone, 0.333 of full AFW flow, let the level fall 35.6 -> 17.8 % by 30 plant-minutes). */
-    if (pr.fwi_lo_tavg && !pr.afas_mdafw && !pr.afas_rearm_block) {
+    if (pr.fwi_lo_tavg && !pr.afas_mdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {
       pr.afas_mdafw = true; pr.afas_mdafw_cause = 'fwi_lo_tavg';
     }
-    if (pr.fwi_lo_tavg && !pr.afas_tdafw && !pr.afas_rearm_block) {
+    if (pr.fwi_lo_tavg && !pr.afas_tdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {
       pr.afas_tdafw = true; pr.afas_tdafw_cause = 'fwi_lo_tavg';
     }
 
@@ -1133,9 +1150,26 @@
      * hold, cleared the block, and the still-present signal re-latched SI 2.0 s later with TRUE
      * containment 3.83-3.99 psig on the way down (MEASURED, fixture, sigma 0.001 MPa, 5 seeds).
      * Closing the breakers on a standing signal restarts SI next step — the source's own
-     * warning ("Otherwise ... the actuation sequence restarts"). AFAS/FWI/CSE keep the old law. */
+     * warning ("Otherwise ... the actuation sequence restarts"). AFAS/FWI/CSE keep the old law, with
+     * ONE exception: */
     if (!pr.reactor_trip) pr.si_rearm_block = false;
-    if (!pr.afas_mdafw_live && !pr.afas_tdafw_live) pr.afas_rearm_block = false;
+    /* THE LOW-TAVG AUX FEED START IS SPENT BY A RESET, UNTIL P-4 CLEARS (#906). Post-trip Tavg
+     * settles ON the 554 degF setpoint, so under the old law one noise sample above it cleared
+     * the re-arm block and the same signal restarted both pumps 4.6 s after an accepted STOP.
+     * P-4 is this signal's own coincidence, so a new reactor trip arms it again. */
+    if (pr.afas_rearm_block) pr.afas_tavg_block = true;
+    if (!pr.reactor_trip) pr.afas_tavg_block = false;
+    /* ...AND THE OTHER STARTS RE-ARM WITHOUT IT (#906 review, HIGH-1). The low-Tavg signal stands
+     * solidly after an ordinary trip, so while it counted here the block never cleared: MEASURED,
+     * full power, manual trip, one accepted STOP, hands off — level through 17 % at 956 s, 0 % at
+     * 1500 s, no pump. The block holds off the signal the operator reset, no other: it clears when
+     * every other start signal is gone, or when one that was NOT standing arrives. A STOP pressed
+     * into a standing low-low still holds (Manuals/03 17.4). A save without afas_sig sees no
+     * arrival on its first step. */
+    var aSig = (sgLolo ? 1 : 0) | (pr.si ? 2 : 0) | (drivers.main_feed_lost ? 4 : 0) |
+               (drivers.loss_of_offsite ? 8 : 0);
+    if (!aSig || (aSig & ~(pr.afas_sig === undefined ? aSig : pr.afas_sig))) pr.afas_rearm_block = false;
+    pr.afas_sig = aSig;
     if (!pr.fwi_live) pr.fwi_rearm_block = false;
     if (!pr.cse_live) pr.cse_rearm_block = false;
 
@@ -1182,7 +1216,7 @@
     var dtNear = false;
     for (var oi = 0; oi < out.length; oi++) {
       var of = out[oi];
-      if ((of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.available &&
+      if ((of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.armed &&
           of.value >= of.setpoint - (pr.dtApproach ? 0.035 : 0.03)) dtNear = true;
     }
     pr.dtApproach = dtNear;

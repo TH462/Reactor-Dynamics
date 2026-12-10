@@ -1125,6 +1125,83 @@ function runSuite(P, rec, quiet) {
       pSR.si_rearm_block === false && rSR3.si === true && rSR3.si_cause === 'si_hi_ctmt_press',
       'block ' + pSR.si_rearm_block + ', si ' + rSR3.si + ' (' + rSR3.si_cause + ')');
 
+  /* ---- THE DELTA-T PAIR WITH THE REACTOR NOT OPERATING (#846) ------------------------------ */
+  head('DELTA-T, MODE 1-2 ONLY  [Ginna B 3.3.1 Fn 5/6: not required in MODE 3-6 (#846)]');
+  function stagnant846(ir) {
+    var s = withReading('delta_t_frac', 1.6); s.power_frac = 0; s.tavg_c = 120; s.flow_frac = 0;
+    if (ir !== undefined) s.ir_amps = ir;
+    return s;
+  }
+  var r846 = ride(P.createProtection({ blockLoPress: true, blockSI: true }), stagnant846(1e-11), 60);
+  ckT('legs apart with the reactor not operating (IR under the P-6 reset): no trip, no rod stop, no runback',
+      fn(r846, 'op_delta_t').would_assert === true && r846.reactor_trip === false &&
+      r846.rod_stop_causes.delta_t === false && r846.runback === false && fn(r846, 'op_delta_t').armed === false,
+      'trip ' + r846.trip_cause + ', rod stop ' + r846.rod_stop_causes.delta_t);
+  var up846 = stagnant846(1e-9), fl846 = stagnant846(1e-11); fl846.ir_failed = true;
+  ckT('...and with the intermediate range ABOVE it, FAILED, or ABSENT the pair still trips',
+      [up846, fl846, stagnant846()].every(function (d) {
+        return /_delta_t$/.test(ride(P.createProtection({}), d, 60).trip_cause || ''); }), '');
+
+  /* ---- THE AUX FEED STOP SURVIVES A TAVG SAMPLE OVER THE SETPOINT (#906) --------------------
+   * Post-trip Tavg settles ON the 554 degF low-Tavg setpoint, so the signal flickers. One sample
+   * above it used to clear the re-arm block, and the next re-started both pumps. The reset below
+   * is written as pwr2_engine's `reset_afas` door writes it. */
+  head('AUX FEED RESET  [a flickering low-Tavg signal does not undo an accepted STOP (#906)]');
+  var tLo906 = P.p4FwiSetpointC() - 1, tHi906 = P.p4FwiSetpointC() + 1;
+  function scrammed906(t) { var s = withReading('tavg_c', t); s.power_frac = 0.05; return s; }
+  var p906 = atPower(); p906.reactor_trip = true; p906.trip_cause = 'manual';
+  ride(p906, scrammed906(tLo906), 2);
+  var lat906 = p906.afas_mdafw && p906.afas_tdafw && p906.afas_mdafw_cause === 'fwi_lo_tavg';
+  p906.afas_mdafw = p906.afas_tdafw = false;                              /* the reset door */
+  p906.afas_mdafw_cause = p906.afas_tdafw_cause = null; p906.afas_rearm_block = true;
+  ride(p906, scrammed906(tLo906), 1);
+  P.stepProtection(p906, DT, scrammed906(tHi906));                        /* one sample over */
+  var r906 = ride(p906, scrammed906(tLo906), 60);
+  ckT('after an aux feed reset, ONE Tavg sample over the setpoint does not restart the pumps (60 s)',
+      lat906 === true && r906.afas_mdafw === false && r906.afas_tdafw === false,
+      'latched ' + lat906 + ', then motor ' + r906.afas_mdafw + ', turbine ' + r906.afas_tdafw);
+  var lolo906 = scrammed906(tLo906); lolo906.sg_level_frac = 0.05;
+  var rL906 = ride(p906, lolo906, 10);
+  ckT('...while a low-low steam generator level still starts both (only the Tavg start is spent)',
+      rL906.afas_mdafw === true && rL906.afas_tdafw === true && rL906.afas_mdafw_cause === 'sg_lolo_level',
+      String(rL906.afas_mdafw_cause));
+  /* HIGH-1 of the #906 review: that sample over the setpoint is what re-armed the low-low start.
+   * Here Tavg is SOLIDLY low, as after an ordinary trip, and nothing flickers. */
+  function reset906(p) {                                                  /* the reset door */
+    p.afas_mdafw = p.afas_tdafw = false; p.afas_mdafw_cause = p.afas_tdafw_cause = null;
+    p.afas_rearm_block = true;
+  }
+  function solid906() {
+    var p = atPower(); p.reactor_trip = true; p.trip_cause = 'manual';
+    ride(p, scrammed906(tLo906), 2); reset906(p); return p;
+  }
+  var sL = solid906(), sHold = ride(sL, scrammed906(tLo906), 60).afas_mdafw, rS = ride(sL, lolo906, 10);
+  ckT('Tavg solidly low, no flicker: the STOP holds, and a low-low level still starts both',
+      sHold === false && rS.afas_mdafw === true && rS.afas_tdafw === true &&
+      rS.afas_mdafw_cause === 'sg_lolo_level', 'held ' + !sHold + ', then ' + rS.afas_mdafw_cause);
+  reset906(sL);
+  var rH = ride(sL, lolo906, 120);
+  ckT('...a STOP pressed INTO a standing low-low holds (Manuals/03 17.4), 120 s',
+      rH.afas_mdafw === false && rH.afas_tdafw === false, String(rH.afas_mdafw_cause));
+  var loop906 = scrammed906(tLo906); loop906.loss_of_offsite = true;
+  var sO = solid906(); ride(sO, scrammed906(tLo906), 5);
+  var rO = ride(sO, loop906, 1);
+  ckT('...a loss of offsite power after a STOP starts both',
+      rO.afas_mdafw === true && rO.afas_tdafw === true && rO.afas_mdafw_cause === 'loss_of_offsite_power',
+      String(rO.afas_mdafw_cause));
+  reset906(sO);
+  var oHold = ride(sO, loop906, 60).afas_mdafw;
+  var loopLolo = scrammed906(tLo906); loopLolo.loss_of_offsite = true; loopLolo.sg_level_frac = 0.05;
+  ckT('...and with that bus still dead: the STOP holds, and a low-low ARRIVING starts both',
+      oHold === false && ride(sO, loopLolo, 10).afas_mdafw === true && sO.afas_tdafw === true,
+      'held ' + !oHold);
+  var q906 = atPower(); q906.reactor_trip = true;
+  q906.afas_rearm_block = true; ride(q906, scrammed906(tLo906), 1);
+  q906.reactor_trip = false; ride(q906, scrammed906(tHi906), 1);          /* P-4 clears */
+  q906.reactor_trip = true;
+  ckT('...and once P-4 clears, the next reactor trip arms the low-Tavg start again',
+      ride(q906, scrammed906(tLo906), 1).afas_mdafw === true, '');
+
   /* ---- REFUSALS ---------------------------------------------------------------------------- */
   head('REFUSALS  [this layer will not report a plant un-tripped on a reading it never had]');
   ['pressure_mpa', 'power_frac', 'flow_frac'].forEach(function (k) {
@@ -1401,6 +1478,26 @@ var MUTATIONS = [
   ['the SI re-arm clears on the DELAYED live signal again (the noise-dip re-actuation)',
    '    if (!pr.reactor_trip) pr.si_rearm_block = false;',
    '    if (!pr.si_live) pr.si_rearm_block = false;'],
+  ['one Tavg sample over the setpoint undoes an aux feed STOP again (#906)',
+   '    if (pr.afas_rearm_block) pr.afas_tavg_block = true;', ''],
+  ['the delta-T pair trips a plant that is not operating again (#846)',
+   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {', 'if (false) {'],
+  ['a FAILED intermediate range disarms the delta-T pair (#846 over-reach)',
+   'if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {',
+   'if (f.modes12 && irOk && irA < P6.reset_amps) {'],
+  ['the delta-T approach signal ignores the mode gate (#846)',
+   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.armed &&",
+   "(of.id === 'ot_delta_t' || of.id === 'op_delta_t') && of.available &&"],
+  ['the low-Tavg aux feed start stays spent after P-4 clears (#906)',
+   '    if (!pr.reactor_trip) pr.afas_tavg_block = false;', ''],
+  ['a standing low-Tavg signal holds the aux feed re-arm block forever (#906 HIGH-1, the old line)',
+   '    if (!aSig || (aSig &', '    if ((!pr.afas_mdafw_live && !pr.afas_tdafw_live) || (false &'],
+  ['an ARRIVING start signal no longer clears the aux feed re-arm block',
+   '    if (!aSig || (aSig &', '    if (!aSig || (0 &'],
+  ['an aux feed STOP into a standing signal no longer holds',
+   '    if (!aSig || (aSig &', '    if (true || (aSig &'],
+  ['an aux feed reset spends the low-low level start too (#906 over-reach)',
+   "    if (sgLolo && !pr.afas_mdafw && !pr.afas_rearm_block) {", "    if (sgLolo && !pr.afas_mdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {"],
   ['the SI re-arm never clears (a reset disables automatic SI for ever)',
    '    if (!pr.reactor_trip) pr.si_rearm_block = false;', '']
 ];

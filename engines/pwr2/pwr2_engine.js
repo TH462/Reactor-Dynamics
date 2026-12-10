@@ -595,7 +595,9 @@
       sys: sys, pz: pz, rx: rx, sg: sg, tb: tb,
       rl: RL.createRelief({}),
       cd: CD.createCondenser({}),
-      dc: DC.createDumpCtl({}),
+      /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
+       * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
+      dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),
       /* THE COLD LINEUP BOOTS WITH THE ORIFICES OUT (#624 item 25, 2026-09-04). Mode 4 and
        * Mode 5 are the same RHR-held plant one step apart, and the source puts low-pressure
        * letdown on the RHR cross-connect in that regime, not on the orifices:
@@ -1388,8 +1390,13 @@
       var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
-       * outward motion is refused — inward is always allowed (it HELPS). One step old. */
-      if (eng._rodStopSig && move > 0) move = 0;
+       * outward motion is refused — inward is always allowed (it HELPS). One step old.
+       * THE STOP CANCELS THE WITHDRAWAL DEMAND, it does not only pause it (#907): with the
+       * latched target left standing, the bank withdrew ITSELF again in every gap the signal
+       * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
+       * press rode the bank to full out through 67 assertions. More outward motion is a new
+       * operator press, which rodDriveDoor refuses while the stop stands. */
+      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is

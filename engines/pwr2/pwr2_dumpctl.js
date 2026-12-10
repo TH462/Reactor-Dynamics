@@ -11,7 +11,14 @@
  * written for him; PWR2_VALIDATION.md §42)*. The criterion is met FOR THE SOURCED REASON, not
  * by tuning: dispatch-rate load changes never satisfy the C-7 arming interlock, so the dumps
  * stay SHUT and cannot become the parallel heat sink that pinned the old engine's power at
- * 76 % across a 15 MWe span (#489). The dump only acts when its sources say it should — a
+ * 76 % across a 15 MWe span (#489). ⚠ THAT IS A STATEMENT ABOUT DISPATCH-RATE CHANGES ONLY
+ * (#881): the board's load dial cuts in ONE step, so a cut of more than 10 % arms C-7, and with the
+ * rods left alone (manual, by owner directive: DESIGN_COMPANION 8.36) the dump stays open until the
+ * operator inserts them (Manuals/03 §14.3). OPEN, NOT RULED (#881): this plant ships the source's
+ * sensitive C-7 arm with an AUTO-clear, where the source's "remains armed until the loss-of-load
+ * signal is manually reset by a control room operator" (WTSM 11.2, ML11223A294). DESIGN_COMPANION
+ * 8.30, written for the retired engine, forbids exactly that half: "do not build ... the sensitive
+ * arm without the reset". The dump only acts when its sources say it should — a
  * load rejection beyond the rod system's design capability, a turbine trip, or the operator's
  * pressure mode.
  *

@@ -4905,14 +4905,21 @@ if (!only && RUN_LIVE) {
       'pwr_heatup:1:tavg_c': 1,                                // < 93.05 (below 200 degF); drifted 343 degC on a true 50 (2026-09-25)
       'pwr_lower_power:2:tavg_c': 1, 'pwr_lower_power:3:tavg_c': 1,   /* #825: renumbered -1 (old step 3 merged into 2) */
       'pwr_lower_power:4:tavg_c': 1, 'pwr_lower_power:5:tavg_c': 1,
+      /* + raise-power 4, and in DRIFT_TICK 4 -> 8 (#885, 2026-12-09). low_power used to boot with
+       * C-7 latched, so the DRIFTING gauge opened the dumps 5 s in and chilled the true plant to
+       * 540 degF before the trip. Now they stay shut: the truth holds ~550 degF, inside step 4's
+       * band, while the gauge leaves it (strand); and the gauge passes 302.1 degC at the 30-tick
+       * mark (was 296.7), inside step 8's 573-583 degF and past step 4's. MEASURED both ways. */
+      'pwr_raise_power:4:tavg_c': 1,
     };
     var DRIFT_TICK = {
       /* the gauge satisfies a criterion the plant has NOT met */
       'pwr_heatup:10:saw:tavg_c': 1, 'pwr_heatup:10:tavg_c': 1,
-      'pwr_raise_power:4:tavg_c': 1, 'pwr_raise_power:5:tavg_c': 1,
+      'pwr_raise_power:5:tavg_c': 1, 'pwr_raise_power:8:tavg_c': 1,   /* #885, see DRIFT_STRAND */
       'pwr_raise_power:6:tavg_c': 1, 'pwr_raise_power:7:tavg_c': 1,
       /* 'pwr_raise_power:8:tavg_c' left 2026-09-26 (workbench-a, layman pass 6 S-7): its band narrowed
-       * 563-592 -> 573-583 degF; the drifting gauge no longer false-ticks it (measured: not seen). */
+       * 563-592 -> 573-583 degF; the drifting gauge no longer false-ticks it (measured: not seen).
+       * BACK 2026-12-09 (#885), above: the gauge now stands in that band at a mark. */
       'pwr_raise_power:9:tavg_c': 1,
     };
     (function () {
