@@ -1704,34 +1704,19 @@
     }
   };
 
-  /* WHEN THE ACTIVE STEP'S OWN CLOCK NEXT RUNS OUT, in sim seconds, or null (#912). This layer is
-   * stepped once per BROADCAST, and a broadcast is 6 plant-s at 60x and 360 at 3600x, so the two
-   * step clocks above, declared in sim seconds, only ever expired on a broadcast boundary: an
-   * `act_pause_s: 30` hold landed at 60 s at 600x and 360 s at 3600x. The service ends a long
-   * broadcast here instead (`tick`). An event owed on the next tick, and an ask whose clock a
-   * command started, answer LONGEST_GRADE_S from now, the broadcast a 10x player already gets. */
-  var LONGEST_GRADE_S = 1;
-  InstructorLayer.LONGEST_GRADE_S = LONGEST_GRADE_S;
-  InstructorLayer.prototype.nextStepClock = function (simTime) {
-    var c = this.checklist, st = c && !c.complete && !c.paused ? c.proc.steps[c.idx] : null;
-    if (!st) return null;
-    var soon = simTime + LONGEST_GRADE_S, due = null;
-    function owe(t) { if (t != null && (due === null || t < due)) due = t; }
-    [['i', st.inject], ['c', st.clear]].forEach(function (L) {
-      (L[1] || []).forEach(function (e, i) {
-        var spec = (typeof e === 'string') ? { failure: e } : e;
-        if (!spec || !spec.failure || (c.fired || []).indexOf(L[0] + i + ':' + spec.failure) >= 0) return;
-        var at = (c.enterT == null ? simTime : c.enterT) + (+st.inject_delay_s || 0) + (+spec.delay_s || 0);
-        if (at > simTime + 1e-9) owe(at);
-        else if (!(spec.when && spec.when.p)) owe(soon);   // a `when` waits on the plant, not on a clock
-      });
-    });
-    var ask = c.actHold ? null : this._actAsk(c, st);
-    if (ask) {
-      var mine = c.actAsk && c.actAsk.key === ask.key && c.actAsk.t0 != null;
-      owe(mine ? Math.max(c.actAsk.t0 + ask.n, simTime) : soon);
-    }
-    return due;
+  /* ONE GRADING OF THE RUNNING WALKTHROUGH BETWEEN BROADCASTS (#912) — `step()`'s checklist half,
+   * called by the service inside its step loop. True when the service has to act at this instant:
+   * the step changed or lit, an event fired, or a pause or checkpoint is asked for. */
+  InstructorLayer.prototype.gradeWalkthrough = function (snapshot, simTime) {
+    var c = this.checklist;
+    if (!c || c.complete) return false;
+    var idx = c.idx, lit = c.awaitingAck, n = c.fired.length;
+    this._lastSimTime = simTime;
+    this._lastSnapshot = snapshot;
+    this._oneOverMTick(snapshot);
+    this._stepChecklist(snapshot);
+    return c.idx !== idx || !!c.awaitingAck !== !!lit || c.fired.length !== n ||
+           !!this._pauseRequested || !!this._checkpointRequested;
   };
 
   /* A STEP MAY FIRE FAILURES BEHIND THE SCENES (#670 Phase 1, incident walkthroughs).

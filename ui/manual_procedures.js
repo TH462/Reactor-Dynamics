@@ -6445,7 +6445,7 @@
             knew: 'The auxiliary pumps were running. Nobody had checked whether the water was getting past the valves.',
             did: 'An operator found the two block valves shut and opened them.' },
           cmd: { action: 'set_afw_block', open: true }, hold: 3900,
-          wait_est_s: 600, wait_est_from: 'cmd',   // MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
+          wait_est_s: 400, wait_est_from: 'cmd',   // 600 -> 400 (#912): MEASURED from the click 5.8 plant-min at 10x, 7.7 at 600x, once the debounce ran on plant time at speed. Before: MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
           acc: { p: 'sg_level_pct', op: '>', v: 5 },
           hl: ['AFW — Block Valve'], hl_watch: ['AFW', 'SG Level'] },
         /* 9 — 05:13:37. Old steps 15, 16 and 17. App. II.1 E99 (loop B), E111 (loop A), E119. ONE

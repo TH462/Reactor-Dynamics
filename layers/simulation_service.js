@@ -65,6 +65,7 @@
   // pays +1.4 ms, **+0.4 %**. Evaluating every step would be +42 % and buys nothing —
   // instrument lag is coarser than 0.1 s.
   var PROTECTION_DT = 0.1;
+  var GRADE_S = 1;                 // plant-s between walkthrough gradings inside a longer broadcast (#912)
 
   // ------------------------------------------------- TWO PACING TIERS (#625, 2026-09-04)
   // PLAY (1x..60x) steps the plant at PHYSICS_DT and is bit-identical at every speed
@@ -424,15 +425,14 @@
     var _perfT0 = this._perfNow();
     var dt = this._stepDt();           // the TIER's step (#625), finer on WARP while inventory is being lost
     var steps = this._stepsPerBroadcast(dt);
-    /* END A LONG BROADCAST AT THE WALKTHROUGH STEP'S OWN CLOCK (#912): an injection delay or an
-     * act-pause is declared in plant seconds, and the instructor that keeps it runs once per
-     * broadcast. Only broadcasts longer than 10x's one plant-second are cut, so 1x to 10x are
-     * exactly as they were; the plant is the same plant, only the broadcast instant moves. */
-    var longest = RD.InstructorLayer ? RD.InstructorLayer.LONGEST_GRADE_S : Infinity;
-    if (steps * dt > longest + 1e-9 && this.instructor.nextStepClock) {
-      var due = this.instructor.nextStepClock(this.simTime);
-      if (due !== null) steps = Math.max(1, Math.min(steps, Math.ceil((due - this.simTime) / dt - 1e-6)));
-    }
+    /* A RUNNING WALKTHROUGH IS GRADED ONCE PER PLANT-SECOND (#912). The instructor is stepped once
+     * per broadcast, 6 plant-s at 60x and 360 at 3600x, so its five-in-a-row acceptance debounce
+     * and its step clocks (`inject_delay_s`, `act_pause_s`) ran on broadcasts, not plant time:
+     * Continue lit 28 plant-minutes late. GRADE_S is 10x's own broadcast, so 1x to 10x never enter
+     * this path. The broadcast ends where the grading needs the service, which is why the plant
+     * is the same plant: only the broadcast instant moves. */
+    var gradeEvery = steps * dt > GRADE_S + 1e-9 && this.instructor.gradeWalkthrough ? GRADE_S : 0;
+    var sinceGrade = 0, graded = false;
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
@@ -521,6 +521,11 @@
           if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
       }
+      sinceGrade += dt;
+      if (gradeEvery && sinceGrade >= gradeEvery - 1e-9 && i < steps - 1) {
+        sinceGrade = 0;
+        if (this._gradeWalkthrough(this.simTime + stepped * dt)) { graded = true; break; }
+      }
       if (budgetMs && (i % BUDGET_CHECK_EVERY) === BUDGET_CHECK_EVERY - 1 && i < steps - 1 &&
           this._perfNow() - _perfT0 > budgetMs) break;
     }
@@ -567,7 +572,7 @@
       this._lastTickWallMs = wallNow;
     }
 
-    var snap = this._assembleWithInstructor();
+    var snap = this._assembleWithInstructor(graded);
     this._broadcast(snap);
     this._updateCadence(snap);
     this._maybeSandboxCheckpoint();
@@ -606,6 +611,15 @@
     this._pushCheckpoint();
   };
 
+  // Grade a running walkthrough at sim time `t`, inside the step loop. True = end the broadcast.
+  SimulationService.prototype._gradeWalkthrough = function (t) {
+    var c = this.instructor.checklist;
+    if (!c || c.complete) return false;
+    var was = this.simTime;
+    this.simTime = t;                  // the snapshot is stamped with the instant it is taken
+    try { return this.instructor.gradeWalkthrough(this._plantSnapshot(), t); }
+    finally { this.simTime = was; }
+  };
   SimulationService.prototype._stepsPerBroadcast = function (dt) {
     // Acceleration = more fixed-dt steps per broadcast (see deviation note). The dt is the
     // TIER's (#625): PHYSICS_DT on PLAY, WARP_DT on WARP.
@@ -805,9 +819,11 @@
 
   // Assemble the snapshot, then let the Instructor evaluate it and fold its
   // message in (its commands, if any, take effect next cycle) — §3.
-  SimulationService.prototype._assembleWithInstructor = function () {
+  // `graded`: the step loop already graded the walkthrough at this very instant (#912); grading
+  // it again would count one reading twice in the acceptance debounce.
+  SimulationService.prototype._assembleWithInstructor = function (graded) {
     var snap = this.assembleSnapshot();
-    if (this.instructor.step) this.instructor.step(snap, this.simTime);
+    if (this.instructor.step && !graded) this.instructor.step(snap, this.simTime);
     // Service the Instructor's consume-flags (no upward callbacks — M5 polls).
     // A beat-driven world rewind rebuilds the plant, so reassemble afterwards.
     if (this._serviceInstructorRequests()) snap = this.assembleSnapshot();
@@ -980,6 +996,12 @@
 
   // ------------------------------------------------------------- snapshot (§4)
   SimulationService.prototype.assembleSnapshot = function () {
+    var snap = this._plantSnapshot();
+    snap.instructor = this._instructorBlock();
+    return snap;
+  };
+  // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
+  SimulationService.prototype._plantSnapshot = function () {
     return {
       type: 'state',
       schema_version: '1.0',
@@ -1004,7 +1026,6 @@
       // instead of only the refusal you get by running into one. Not serialized: the kernel
       // owns `interlockActive` and re-latches it from instruments on restore.
       interlocks: this.layer.getInterlockState ? this.layer.getInterlockState() : [],
-      instructor: this._instructorBlock(),
     };
   };
 

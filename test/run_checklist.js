@@ -724,6 +724,10 @@ RD.MANUAL_PROCEDURES.pwr.push({
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
   ],
 });
+RD.MANUAL_PROCEDURES.pwr.push({
+  id: 'zz_debounce_probe', category: 'incident', title: 'acceptance debounce probe', from: 'hot_full_power', prereq: ['test'],
+  steps: [{ text: 'met', acc: { p: 'power_pct', op: '>', v: 1 } }, { text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
+});
 (function () {
   var svc = mkService();
   run(svc, 3);
@@ -879,6 +883,21 @@ RD.MANUAL_PROCEDURES.pwr.push({
     ck('12j. at ' + sp + 'x the 5 s delay fires at 5 s and the 3 s ask stops the clock at 3 s (#912)',
        r.fired !== null && Math.abs(r.fired - 5) <= 0.51 && r.stopped && Math.abs(r.held - 3) <= 0.51,
        'fired ' + (r.fired === null ? 'never' : r.fired.toFixed(2)) + ' s, held at ' + r.held.toFixed(2) + ' s, stopped ' + r.stopped);
+  });
+
+  /* ---- AND SO IS THE ACCEPTANCE DEBOUNCE (#912 review). Five broadcasts are 5 plant-s at 10x and
+   * 1800 at 3600x: a row met at 3600x lit Continue 28 plant-minutes late. The row is met from entry. */
+  [60, 600, 3600].forEach(function (sp) {
+    var q = mkService(), t0, guard = 0, lit = null;
+    q.configurePacing({ warp: true });
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    run(q, 3);
+    q.handleCommand({ action: 'start_checklist', procedure_id: 'zz_debounce_probe' });
+    q.handleCommand({ action: 'set_speed', value: sp });
+    t0 = q.simTime;
+    while (lit === null && guard++ < 50) { var sn = q.tick(), k = ckl(sn); if (!k || k.awaiting_ack || k.step_index > 0 || k.complete) lit = q.simTime - t0; }
+    ck('12k. at ' + sp + 'x a row met from entry lights Continue inside 6 plant-s (#912)', lit !== null && lit > 3 && lit <= 6,
+       'lit at ' + (lit === null ? 'never' : lit.toFixed(2)) + ' s, 10x takes 5');
   });
 })();
 
