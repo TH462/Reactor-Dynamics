@@ -1096,6 +1096,7 @@ function pinChannel(ch) {
   // (#816); the campaign and scenario areas are reachable only through the door.
   b = await build('dev', SHELL.replace('&mmode=free', ''));
   await b.page.click('#mainMenuBtn');
+  // engine=pwr, the retired plant, has no Scenarios; pwr2's four rows are checked below (#934)
   var tabsPlain = await menuCats(b.page);
   /* #816 (OWNER DIRECTIVE 2026-10-01): the first view is a LIST of Free Play, Walkthroughs and
    * Lessons, with no category's pane drawn — so nothing in #mpContent can be started yet. */
@@ -1104,8 +1105,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Lessons, Walkthroughs, Scenarios, Free Play and draws no pane (#816)',
-    tabsPlain.join(',') === 'lessons,walkthroughs,accidents,free' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Lessons, Walkthroughs, Free Play and draws no pane (#816)',
+    tabsPlain.join(',') === 'lessons,walkthroughs,free' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
