@@ -1185,6 +1185,55 @@ function runSuite(RD, rec, quiet) {
       hotWet.dP_psi.toFixed(2) + ' covered — #334 ran full power into an uncovered bank to ' +
       '2207 psia with the coolant 240 degC subcooled');
 
+
+  /* ---- THE OUTSURGE IS PRICED REGION BY REGION (#890) ---------------------------------------
+   * A vessel holding a little water and steam, given a pressure fall whose outsurge takes ALL of
+   * the water and a whiff of steam. The heat handed to the hot leg must be the enthalpy of what
+   * actually left; the shipped code priced the whole of it at the last region's (steam). */
+  var pzO = PZ.createPressurizer({ P: 0.83, level_frac: 0.005 }), stO = stub(0.83, 60);
+  stO.nodes[0].h = 727;                                       /* the hot leg of the #890 ride */
+  PZ.stepPressurizer(pzO, stO, DT, { heaters_manual: 0, spray_manual: 0 });   /* re-freezes the seat */
+  var mL0 = pzO.m_sub + pzO.m_sat, dPo = 0;
+  var want = null, rO = null;
+  for (var kO = 1; kO < 4000 && rO === null; kO++) {            /* the first fall that draws steam too */
+    var Po = 0.83 - kO * 1e-4, out = pzO.m_pzr - PZ.extraMassFn(pzO)(Po);
+    if (out <= mL0 * 1.0005) continue;
+    dPo = Po - pzO.P_ref;
+    var hL = (pzO.m_sub * (pzO.h_sub + pzO.v_sub * dPo) + pzO.m_sat * (pzO.h_sat + pzO.v_sat * dPo)) / mL0;
+    want = (mL0 * (hL - 727) + (out - mL0) * (pzO.h_stm + pzO.v_stm * dPo - 727)) / DT;
+    stO.P = Po;
+    rO = PZ.stepPressurizer(pzO, stO, DT, { heaters_manual: 0, spray_manual: 0 });
+  }
+  ckT('AN OUTSURGE THAT EMPTIES THE LIQUID IS PRICED BY WHAT LEFT, region by region (#890)',
+      rO !== null && Math.abs(rO.surge_heat_kW - want) < 1e-3 * Math.abs(want) + 1 &&
+      rO.surge_kgs < -mL0 / DT * 1.0001,
+      rO === null ? 'the fixture never drew steam' :
+      (rO.surge_heat_kW / 1000).toFixed(2) + ' MW delivered vs ' + (want / 1000).toFixed(2) +
+      ' MW carried out; all-as-steam would be ' + (-rO.surge_kgs * (pzO.h_stm - 727) / 1e6).toFixed(2) + ' GW');
+
+  /* ---- A SOLID VESSEL HEATED FROM BELOW OVERTURNS, IT DOES NOT STRATIFY UPSIDE DOWN (#888) ----
+   * The state the un-fixed vessel reached: hot water at the bottom, 400 kJ/kg colder water above,
+   * no steam, heaters on. Merging them in ONE step contracts the vessel's water by 0.1 m3, and in
+   * a solid plant that is the pressure solve. Assert the invariant: no step asks the loop for more
+   * than a kilogram of make-up (the instant merge asked 84). */
+  var pzI = PZ.createPressurizer({ P: 11.73 }), stI = stub(11.73, 1630);
+  stI.nodes[0].h = 1104;
+  var hfI = W.h_f(11.73);
+  pzI.m_stm = 0; pzI.m_sat = 1571; pzI.h_sat = 1015; pzI.m_sub = 1504; pzI.h_sub = hfI - 40;
+  pzI.P_ref = 11.73; pzI.v_stm = 0; pzI.v_sub = 1000 / W.rho_from_h(pzI.h_sub, 11.73);
+  pzI.v_sat = 1000 / W.rho_from_h(1015, 11.73); pzI.m_liq = 3075; pzI.m_pzr = 3075; pzI.rho_out_liq = 660;
+  for (var kI = 0; kI < 3; kI++) PZ.stepPressurizer(pzI, stI, DT, { heaters_manual: 1, spray_manual: 0 });
+  var worstI = 0, solidAll = true, gap0 = pzI.h_sub - pzI.h_sat, gapMax = gap0;
+  for (kI = 0; kI < 1200 / 0.1; kI++) {
+    var rI = PZ.stepPressurizer(pzI, stI, 0.1, { heaters_manual: 1, spray_manual: 0 });
+    worstI = Math.max(worstI, Math.abs(rI.surge_kgs) * 0.1);
+    if (pzI.m_sub > 1) gapMax = Math.max(gapMax, pzI.h_sub - pzI.h_sat);
+    if (!rI.water_solid) solidAll = false;
+  }
+  ckT('HOT WATER UNDER COLD IN A SOLID VESSEL OVERTURNS -- no step contracts by a kilogram (#888)',
+      solidAll && worstI < 1 && gapMax <= gap0 + 1e-6 && pzI.h_sat > 1015 + 50,
+      'worst make-up ' + worstI.toFixed(3) + ' kg in one step over 20 min of full heaters; bottom-to-top ' +
+      'gap ' + gap0.toFixed(0) + ' -> ' + (pzI.h_sub - pzI.h_sat).toFixed(0) + ' kJ/kg');
 }
 
 /* ---- run + injection self-test -------------------------------------------------------------- */
@@ -1328,6 +1377,12 @@ var MUTATIONS = [
   ['the stuck FRACTION is ignored (any stick is a whole valve)',
    '(pz.porvManual ? 1 : (pz.porvStuck ? stuckFrac : 0))',
    '(pz.porvManual ? 1 : (pz.porvStuck ? 1 : 0))'],
+  ['the outsurge is priced at the LAST region drawn (#890 re-armed)',
+   'surge_heat_kW = (H_out - gone * h_hot) / dt;',
+   'surge_heat_kW = gone * ((pz.m_stm > 0 && take > 0 ? pz.h_stm : pz.h_sub) - h_hot) / dt;'],
+  ['an inverted solid vessel never overturns (#888 re-armed: the layer merges in one step)',
+   'return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
+   'return false;'],
   ['the stick lever is dead (a lift never latches)',
    'else if (pz.porvOpen || pz.porvManual) pz.porvStuck = true;',
    'else if (false) pz.porvStuck = true;'],
