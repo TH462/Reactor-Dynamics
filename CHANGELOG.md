@@ -37,6 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — a Three Mile Island starting condition in Free Play (owner, 2026-12-10, #934)
+
+- **Main Menu → Free Play → Three Mile Island accident.** The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
+- **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded.
+
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
 
 - **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 582 °F (304 to 306 °C), and stays in the green band about 30 plant-minutes (was about 20). Its last step ends only at 100 MW and 577 to 583 °F (303 to 306 °C).

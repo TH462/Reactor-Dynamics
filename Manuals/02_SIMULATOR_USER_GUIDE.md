@@ -32,7 +32,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 | 1 | Press **Main Menu** in the tools row (it also opens on every load) |
 | 2 | Click **Free Play** |
 | 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session) |
-| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
+| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), **Cold Shutdown** (Mode 5), or **Three Mile Island accident** (Mode 1; §5.4) |
 | 5 | Press **Play** if paused; set speed **1×** until familiar |
 
 ---
@@ -254,7 +254,13 @@ Campaign missions and Scenarios are not offered in the Main Menu.
 | `hot_zero_power` | Hot Standby | **Mode 3, Hot Standby** | Subcritical, hot T/P, control bank in, SR on |
 | `cold_shutdown` | Cold Shutdown | **Mode 5, Cold Shutdown** | Subcritical, RCS **122 °F (50 °C) / 363 psi (2.50 MPa)**, **RCPs secured**, **RHR in service**, both banks in, the P-11 blocks taken, SR on, boron 938 ppm — the SG secondary rides at its own saturation, **1.8 psi (0.0127 MPa)** |
 
-The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states are the whole list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
+The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states and the Three Mile Island start (§5.4) are the whole list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
+
+### 5.4 The Three Mile Island start
+
+State ID `three_mile_island`. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
+
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. Five plant-seconds later the condensate polisher trips and main feedwater is lost. Below the button is a short list of what the operators did in 1979 and how to recover, with the plant time of each step. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
 ---
 
