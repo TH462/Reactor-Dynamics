@@ -37,6 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.2] — 2026-12-09
+
+### Fixed — a reactor trip from Hot Standby now drops the shutdown rods (#902, 2026-12-09)
+
+- With the control bank already at 0 (the Hot Standby start, and any restart before the first
+  control-bank step), a trip left the shutdown bank at 621 of 627 steps and added about -25 pcm
+  instead of about -3,700. The operator could then neither drive the rods in nor reset the trip.
+
 ### Changed — the owner's name comes off the home page (site, 2026-12-09)
 
 - Owner: "Remove my name from the home page." `index.html`: the footer title block's Drawn field reads "Reactor Dynamics, 2026" (was "T. Holt, 2026"), and the JSON-LD `author` is the Organization "Reactor Dynamics" (was the Person "Timothy Holt"). `legal.html`'s copyright and attribution lines are unchanged (the licences name the holder). Website-only: no version bump.

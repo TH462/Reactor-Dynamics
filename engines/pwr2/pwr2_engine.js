@@ -1353,7 +1353,10 @@
        * teleport a partially-withdrawn bank back toward 200). */
       eng.rodSteps = Math.max(0, Math.min(eng.rodSteps, BANK() * (1 - eng._scramT / SCRAM_S)));
       eng.sdSteps = Math.max(0, Math.min(eng.sdSteps, BANK() * (1 - eng._scramT / SD_SCRAM_S)));
-      if (eng.rodSteps === 0 && eng.rodTarget === 0) eng._scramT = null;
+      /* BOTH banks seated, not the control bank alone (#902): from Hot Standby the control bank is
+       * already at 0, so the drop ended after one step with the shutdown bank at 621 of 627 and
+       * -24 pcm delivered; the latched trip then refused the drive and the reset alike. */
+      if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;
     } else if (!rodDrivePowered) {
       /* THE BREAKERS ARE OPEN — neither bank moves under drive. Ahead of the runaway branch
        * on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power

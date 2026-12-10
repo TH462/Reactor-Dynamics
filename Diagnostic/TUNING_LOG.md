@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-09-develop-b (#902: the rod drop ended on the control bank alone)
+
+Audit round 2, slice 5 (#838, finding A-04). `pwr2_engine.js` cleared `_scramT` when the CONTROL
+bank was at 0; from Hot Standby it already is, so the drop lasted one 0.02 s step. MEASURED, full
+stack, `hot_zero_power`, scram: -1140 -> -1163 pcm before, -1140 -> -4815 pcm after.
+**Trap:** every existing trip probe starts with the control bank off the bottom, so all of them
+passed; the failing lineup was an IC a check already asserted ("shutdown bank OUT") but never tripped.
+
 ## Session log — 2026-12-09-develop-a (steam dump + ADV MAN, critic round 1: P-12 is not modelled and MAN reaches the gap in one click)
 
 - **P-12, the low-low Tavg interlock, is not modelled.** WTSM §11.2 (ML11223A294, ~line 375): *"If Tavg is less than 553°F in two of the four reactor coolant loops, the steam dumps will be interlocked off. To use the steam dumps for a normal cooldown below 553°F, it is necessary to bypass the low-low Tavg interlock"*, and the bypass frees only the first group of cooldown valves. `pwr2_dumpctl` has no P-12 in any mode.

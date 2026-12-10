@@ -1855,6 +1855,18 @@ function runSuite(RD, rec, quiet, only) {
       engT.rodSteps.toFixed(1) + ' steps (' + EN.ROD_SPEEDS.normal.toFixed(3) +
       '/s x 60 s, capped by the 40-step demand)');
 
+  /* THE SHUTDOWN BANK DROPS FROM THE LINEUP IT EXISTS FOR (#902): control bank at 0, shutdown bank
+   * out — Hot Standby. The drop used to end when the CONTROL bank was at 0, which here is at once. */
+  var engV = EN.createEngine({ initial_state: 'hot_zero_power' });
+  EN.step(engV, DT);
+  var sdV0 = engV.sdSteps, cV0 = engV.rodSteps;
+  EN.command(engV, 'scram');
+  run(engV, 10);
+  ckT('a trip from Hot Standby (control bank at 0, shutdown bank out) drops the SHUTDOWN bank too',
+      cV0 === 0 && sdV0 === bank() && engV.rodSteps === 0 && engV.sdSteps === 0,
+      'control ' + cV0 + ' -> ' + engV.rodSteps.toFixed(1) + ', shutdown ' + sdV0 + ' -> ' +
+      engV.sdSteps.toFixed(1) + ' (pre-fix: 627 -> 620.7)');
+
   /* THE ATWS IS WHERE THE BOTH-DIRECTIONS HALF IS OBSERVABLE — under a normal trip the rods
    * are already at 0, so in/out cannot be told apart. With the drop failed the operator can no
    * longer walk the bank back in by hand and the response is emergency boration, which is the
@@ -3305,6 +3317,9 @@ var MUTATIONS = [
   ['the control bank ignores the open trip breakers (the #545 rising-edge plant)',
    '    } else if (!rodDrivePowered) {',
    '    } else if (false) {', { grp: 'I' }],
+  ['the rod drop ends on the control bank alone, so a Hot Standby trip leaves the shutdown bank out (#902)',
+   'if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;',
+   'if (eng.rodSteps === 0 && eng.rodTarget === 0) eng._scramT = null;', { grp: 'I' }],
   ['the SHUTDOWN bank ignores them (the half a control-bank-only check cannot see)',
    'if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {',
    'if (eng._scramT === null && eng.sdSteps !== eng.sdTarget) {', { grp: 'I' }],
