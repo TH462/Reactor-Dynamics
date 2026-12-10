@@ -2790,8 +2790,10 @@ select.num-input { width: auto; }
 /* ...and the scroll cue: a fade above the pinned row plus a "scroll for more" label, shown only
    while text is hidden below the fold (`.ckl-more`, set by cklMoreCue in ui/app.js). */
 .ckl-more-cue { display: none; margin-left: auto; font-size: 11px; color: var(--muted); }
-.ckl-log.ckl-more .ckl-active .ckl-more-cue,
-.ckl-log.ckl-more .ckl-last-kept .ckl-more-cue { display: inline; }   /* the recap below a finished leg's step (#825 S-3) */
+.ckl-log.ckl-more .ckl-active .ckl-more-cue { display: inline; }
+/* the same cue for the recap at the end of a finished leg, pinned to the panel floor (the kept step's scrolls away with it) */
+.ckl-end-cue { display: none; position: sticky; bottom: 0; z-index: 3; text-align: center; padding: 4px 0; font-size: 12px; color: var(--text); background: var(--bg-elevated); }
+.ckl-log.ckl-more .ckl-end-cue { display: block; }
 .ckl-log.ckl-more .ckl-active .ckl-ack-row::before,
 .ckl-log.ckl-more .ckl-last-kept .ckl-ack-row::before {
   content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; pointer-events: none;
@@ -3655,6 +3657,7 @@ select.num-input { width: auto; }
 .ico-btns .lc-panel { width: 100%; }
 /* No keep-out-free spot at full size: the action line (and its buttons) only. */
 .instr-callout.ico-compact .ico-head, .instr-callout.ico-compact .ico-more, .instr-callout.ico-compact .ico-why { display: none; }
+.instr-callout.ico-compact.ico-hist-open .ico-head { display: flex; }   /* the link that closes the open History */
 /* The LEADER: card edge -> anchor edge. Pointer-transparent; never covers anything that matters. */
 .ico-lead { position: fixed; z-index: 54; height: 0; border-top: 1.5px solid #dfe4ea; transform-origin: 0 0; pointer-events: none;
   box-shadow: 0 0 2px rgba(0,0,0,.8); }

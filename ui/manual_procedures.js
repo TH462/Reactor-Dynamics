@@ -6595,7 +6595,7 @@
          * it). No point estimate: 3.1 to 175 plant-minutes on measured routes. */
         { text: 'Close the PORV block valve: click the valve left of the PORV, once.',
           control: 'PORV Block Valve', target: 'the PORV tailpipe temperature falling below 400 °F',
-          why: 'The first correct move of the morning: it isolates the stuck-open relief line.',
+          why: 'It isolates the stuck-open relief line: the first move of the morning that stops the leak.',
           note: 'Until it is closed, nothing recovers: the plant keeps draining through the relief line.',   // MEASURED 2026-10-14 (a06c449c, never closed): RCS INVENTORY 22 % -> 8 % over 6 plant-h, no alarm about the core
           wait_est_s: false,
           wait_hint: 'The tailpipe reads below 400 °F within about ten plant-minutes of the click. PRIMARY PRESSURE barely moves: it stays low until injection returns.',   // MEASURED 2026-10-14, routes gate + live runtime, seed 42: row ticks 9.0 / 11.0 plant-min after entry (typical / 120 s late); pressure 737 / 725 psia at the tick
@@ -6638,8 +6638,8 @@
           /* THE CORE UNCOVERS HERE, SO IT IS WATCHED AT 60x. MEASURED 2026-12-09, seed 42, 10x: 0.02 uncovered at 60 plant-min, 0.79
            * at 71, under 0.02 from 92. At 600x that is about 3 s of wall. */
           wait_speed: 60,
-          note: 'With the pumps stopped, the froth settles: the top of the core stands dry until the water returns.',
-          wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure.',   // 2026-11-12, the core heat-up physics: the time to +10 °F is now route-dependent (MEASURED 38 plant-min on the routes gate's typical route, 96 on a 1x probe pressing 3 s after each cue), so the card states none
+          note: 'It gets worse first: with the pumps stopped the froth settles, and within about ten plant-minutes up to 80 % of the core stands dry. It is covered again about 40 plant-minutes after START.',
+          wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. It can take up to 100 plant-minutes.',   // layman pass 2026-12-10, S-5: 98 there. 2026-11-12, the core heat-up physics: the time to +10 °F is now route-dependent (MEASURED 38 plant-min on the routes gate's typical route, 96 on a 1x probe pressing 3 s after each cue), so the card states none
           // KEEP-INJECTION ROUTE. MEASURED 2026-10-14, seed 42: injection already on, the step done 2.5 plant-min after the press
           route_alt: [{ overtaken: [6], wait_est_s: 30, wait_est_from: 'cmd',   /* MEASURED 2026-12-09 (#858): 0.3 plant-min from the press, the margin already above 10 °F (was 2.5) */ wait_hint: 'Injection is already on here and SUBCOOLING MARGIN is high, so the step ticks once START is pressed.', note: 'The pumps never stopped here, so the core stayed covered.' },
             // EARLY-CLOSE ROUTE. MEASURED 2026-10-14, block_valve_early, seed 42: step 11 done 45.0 plant-min after entry
@@ -6779,7 +6779,7 @@
          * the shut AFW block valves (App. II.1 E4) and the P-9 defeat (chapter 08 section 1.1). */
         { text: 'Look over the running plant, then press Continue: full power, with the auxiliary feedwater (AFW) block valves shut and tagged.',
           why: 'AFW is the standby feed for the steam generator. Its valves are shut, and a caution tag hangs over their lights.',
-          note: 'Set-up: this plant\'s turbine trip is kept from tripping the reactor, as at TMI-2.',
+          note: 'Set-up: at TMI-2 a turbine trip did not trip the reactor, so this plant\'s is kept from doing so too.',
           ahead: 'Eight seconds after Continue the feed pumps trip. Watch FEED FLOW drop and PRIMARY PRESSURE climb.',
           story: { clock: '04:00' },
           scope: false, tag: true,
@@ -6851,6 +6851,7 @@
           crew: true,
           control: 'ECCS', target: 'injection stopped with PRESSURIZER LEVEL climbing',
           why: 'They had no gauge for the water in the reactor. This board has one control for injection: STOP.',   // App. II.1 E35/E36 (chapter 08 section 3.2): valves throttled, one of three pumps stopped -- not a full stop
+          note: 'The level falls below half first, then climbs. Set the speed to 5× until it passes 65 %.',   // layman pass 2026-12-10, S-6
           ahead: 'The coolant boils. PRESSURIZER LEVEL pegs full while RCS INVENTORY keeps falling.',
           story: { clock: '04:05:07' },
           idea: 3, idea_text: 'A rising level normally means too much water, so the crew cut injection, as trained.',
@@ -7013,11 +7014,11 @@
           wait_est_s: false,   // MEASURED 2026-11-13, two live rides 23 s apart at entry: covered 1221 s and 1956 s after entry. Too route-sensitive to print a number
           accs: [{ cmd: { action: 'set_hpi', active: true }, p: 'hpi_flow_normalized', op: '>', v: 0.02, label: 'injection flowing' },
                  { p: 'clad_temp_c', op: '<', v: 371.1, label: 'Peak Clad Temp back below 700 °F' },
-                 { p: 'core_uncovered_frac', op: '<', v: 0.02, label: 'the core is covered again' }],   // MEASURED 2026-11-13, live runtime, seed 42: 700 degF 867 s after entry, covered 1221 s (20.4 plant-min); peak 3,254 degF. RE-MEASURED 2026-12-09 (#858/#859): covered 10.6 plant-min after entry, peak 3,072
+                 { p: 'core_uncovered_frac', op: '<', v: 0.02, label: 'Core Uncovered on the chart below 2 %' }],   // MEASURED 2026-11-13, live runtime, seed 42: 700 degF 867 s after entry, covered 1221 s (20.4 plant-min); peak 3,254 degF. RE-MEASURED 2026-12-09 (#858/#859): covered 10.6 plant-min after entry, peak 3,072
           hl: ['ECCS — Start'], hl_watch: ['HPI/LPI', 'Reactor Vessel'] },
       ],
       guard: { never_melted: true },
-      outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell to about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full, and they cut injection back, as trained.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, 2 hours 18 minutes in. Injection was restarted an hour later, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nTwo things differ from 1979. This plant\'s turbine trip was kept from tripping the reactor. Its relief valve is stuck three-quarters open: at a smaller leak this model\'s cladding stops heating short of damage, which understates the real plant.',
+      outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell below half, and still read above 80 % at about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full. In 1979 they cut injection back, as trained; here it was stopped outright.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, and injection put the water back.\nIn 1979 the valve was shut 2 hours 18 minutes in. Injection was restarted an hour after that, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nOne thing to know about this model: its relief valve is stuck three-quarters open, because at a smaller leak the cladding stops heating short of damage. Left dry after the damage, it cools on its own. Both understate the real plant.',
       route_alt: [{ overtaken: [9], outcome: 'You broke the chain. Closing the PORV block valve stops the leak, and injection puts the water back: either one, taken in time, keeps the core covered. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
         { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak, and injection puts water back. On this plant, injection started before the cladding passes 1,400 °F keeps it under its damage limit; after that it can come too late.' },
         { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the cladding stayed under its damage limit. At TMI-2 most of the fuel rods had burst by about the time the valve was shut. Here the water you put back, the accumulators and a fed steam generator carried off heat that nothing carried off in 1979.' }],

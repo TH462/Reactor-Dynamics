@@ -218,7 +218,14 @@ var BUB = '#instrCallout';
     var hist = await page.evaluate(function () { var h = document.querySelector('#instrCallout .ico-hist'); return h && !h.hidden ? h.querySelectorAll('.ico-h').length : -1; });
     var histWant = await page.evaluate(function (k) { var st = RD.__dev.service().instructor.checklist.proc.steps, n = 0; for (var j = 0; j <= k; j++) n += st[j].history ? st[j].history.length : (st[j].story ? 1 : 0); return n; }, actIdx);
     ck(tag + ': History lists the morning so far (every sourced beat of every step reached, folded steps included)', hist === histWant && histWant > actIdx + 1, 'entries ' + hist + ' of ' + histWant + ' for step ' + (actIdx + 1));
-    await page.click(BUB + ' [data-ico-hist]').catch(function () {});
+    /* The link is the only way to close the panel, so it must outlive the compact layout the taller card falls to
+     * (layman pass 2026-12-10, S-8). Forced compact: whether this viewport falls to it is the placement's business. */
+    var closed = await page.evaluate(function () {
+      var c = document.querySelector('#instrCallout'), b = c.querySelector('.ico-hist-btn');
+      c.classList.add('ico-compact'); var seen = b.getClientRects().length > 0; b.click();
+      return { seen: seen, shut: c.querySelector('.ico-hist').hidden };
+    });
+    ck(tag + ': the open History can be closed from a compact card', closed.seen && closed.shut, JSON.stringify(closed));
 
     // 7. THE REDESIGN: chart preset, window pin, live pair, Hard Rule 1, restore on End
     if (v === 0) {
