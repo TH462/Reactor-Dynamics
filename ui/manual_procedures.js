@@ -2791,7 +2791,7 @@
         { text: 'Set boron to the estimated critical concentration, 920 ppm.',
         why: 'Boron absorbs neutrons, so its concentration decides where the rods are when the reactor goes critical. At 920 ppm that is near step 492 of 627, with the last group of rods part-way up and plenty left above the core for a trip. Too little boron and the reactor goes critical with the rods still deep. Boron is slow and sets the starting point; rods are fast and do the fine work. Real crews never add reactivity two ways at once: the rods stay still while boron moves.',
           aim: 'The boron decides how far out the rods are when the reactor goes critical.',
-          note: 'From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 35 plant-minutes. Started from the menu it is a boration from 719 ppm, about 70.',   /* MEASURED 2026-12-09, routes harness: chain 39.0 plant-min, menu 75.0 */
+          note: 'From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 35 plant-minutes. Started from the menu it is a boration from 719 ppm, about 70.',   /* MEASURED 2026-12-10, routes harness: chain 34.3-34.6 plant-min (six seeds), menu 70.0-70.2 */
           control: 'Boron control', target: 'BORON box 920; BORON STATUS reading MIXING, then HOLD; BORON CHEM 910 to 930 ppm',
           /* 90, not 65 (#749). MEASURED end to end on the full stack: 917.6 → 718.7 ppm takes
            * 88.4 plant-minutes (850 at +28.4, 800 at +50.0, 760 at +68.4, 740 at +78.4, 725 at
@@ -2804,7 +2804,7 @@
            * from the chained 918 ppm plant it is the 90-minute wash his line names. One number is
            * right on both routes, which is why `wait_speed` can be 600 with his two-route sentence
            * as the `speed_text`. */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 4800,   /* #870: 60 -> 4800, the preset now BORATES 719 -> 920 here (75.0 plant-min MEASURED) */
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 4800,   /* #870: 60 -> 4800, the preset now BORATES 719 -> 920 here (70 plant-min MEASURED) */
           wait_speed: 600, speed_text: true,
           accs_ordered: true,
           accs: [{ p: 'boron_auto_on', op: '>', v: 0,
@@ -4610,11 +4610,12 @@
                   * A MOVE, not a level (#870 round 3): startup hands over at 540 or 542 degF, and from 540 the water is still
                   * rising on 4a's pulls when LOAD goes in, so ΔREF peaks at +2.7 degF and never sits 2 under. It FALLS on every start.
                   * The level form passed as earned on seed 42 and was relieved on 1 / 123 / 5. `overtaken` at +4 degF: a 10-step
-                  * pull before OUTPUT 15 parks ΔREF near +2 and drifts up to it in about two plant-minutes; honest peaks are +2.7. */
-                 { p: 'tavg_tref_dev_c', op: 'moves', dir: 'down', v: 0.833, window: 90, with: { p: 'load_target_mwe', op: '>=', v: 10.5 },
+                  * pull before OUTPUT 15 parks ΔREF near +2 and drifts up to it in a few plant-minutes (8 steps: 3.1, 10: 2.2); honest peaks are +2.7. */
+                 { p: 'tavg_tref_dev_c', op: 'moves', dir: 'down', v: 1.111,   /* a full 2 degF: the tile draws whole degrees, and 1.5 could tick on a one-degree change */
+                   window: 90, with: { p: 'load_target_mwe', op: '>=', v: 10.5 },
                    hl_watch: ['Tavg'],
                    ask: 'Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F: LOAD raised the program, and the water lags it.',
-                   note: 'If you pulled rods early, this takes about two plant-minutes longer.',
+                   note: 'If you pulled rods early, this takes 2 to 4 plant-minutes longer.',
                    wait_speed: 5,
                    overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 2.222,
                      label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it' },

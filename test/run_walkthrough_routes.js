@@ -689,6 +689,12 @@ var MUTATIONS = [
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
+  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 486 against a floor of 488. Not every seed's: noise
+   * carries seed 99's to 494-495, inside the band. The same insert with the card's own cue, so it is the insert it proves. */
+  { id: 'startup8_deep_insert', route: 'overshoot_8_recover_text', expect: 'plot_band',
+    why: "8a's recovery inserting to 471 instead of 485 (seed 42: the far-off count predicts low)",
+    mutate: function (P) { var n = P.steps[7].accs[0]; if (n.note.indexOf('insert to 485') < 0) throw new Error('startup8_deep_insert: 8a no longer says "insert to 485"');
+      n.note = n.note.replace('insert to 485', 'insert to 471'); } },
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -1100,7 +1106,9 @@ function runJob(legId, routeId, mutId, ctx) {
     return false;
   }
   function press(c) {
-    /* `own_row.clear_at` (#870 review M-4): the relation row must still read FALSE when the action that causes it is pressed */
+    /* HOLLOW FOR A `moves` ROW (raise 4d since 2026-12-10): `met` is hard-wired false below, because the row's own `with` ties it to the
+     * press. The check still bites on a LEVEL row (`raise_no_program_first_4` turns 4d back into one).
+     * `own_row.clear_at` (#870 review M-4): the relation row must still read FALSE when the action that causes it is pressed */
     var OWR = table.own_row;
     if (OWR && OWR.clear_at && cur === OWR.step - 1 && cmdAction(c) === OWR.clear_at && out[cur] && out[cur].own_pre === undefined) {
       var oe = proc.steps[cur].accs[OWR.row - 1], ov = (s.instruments || {})[OWR.inst];
@@ -2266,7 +2274,7 @@ function verdicts(r) {
   var st8 = (r.steps || []).filter(function (st) {
     if (st.settle == null || !st.at_done) return false;
     /* ASYMMETRIC (critic L-6): the card's own stop widens the allowance BELOW N only; above N it stays 5.4 degF */
-    var below = Math.max(5.4, st.settle_floor != null ? st.settle - st.settle_floor + 0.55 : 0)   /* +0.5: the tile draws N from N - 0.5 (#749; #870 review, band_floor done 572.8 under a tile reading 573) */, dT = st.at_done.tavg_F - st.settle;
+    var below = Math.max(5.4, st.settle_floor != null ? st.settle - st.settle_floor + 1.0 : 0)   /* +0.5 for noise: 8's row latches at 572.5 and the reading at the step's end is a later sample (load_ahead_3 MEASURED 572.4-572.8, seeds 42/1/7/123/5/99). +0.5: the tile draws N from N - 0.5 (#749; #870 review, band_floor done 572.8 under a tile reading 573) */, dT = st.at_done.tavg_F - st.settle;
     /* THE LEG-END HALF IS ASYMMETRIC TOO (#768, 2026-11-18): no more than 4.0 degF UNDER N. The card's last word on the settle is
      * 9c's trim, "until it reads 577 degF" (graded at 576.5, N - 3.5), less 0.5 degF of tile noise. The symmetric 5.4 sat on
      * the edge of the no-trim leg it exists to catch: raise_no_trim_9 ends 574.3 degF on the linear Doppler term (5.7 under,
@@ -2352,7 +2360,7 @@ function verdicts(r) {
    * 5.8 here, and nothing ever tied it to what the player does with the number. MEASURED, card unchanged, both recovery readers, seeds
    * 42/1/7/123/5/99, boron +/-0.01 %: prediction 489-494, minus the crossing -3.0 to +2.0; typical -0.9 to +2.2. Neither 15
    * plant-min of extra waiting nor inserting to 482-488 moves the low end inside the old floor with room: the recovered count has settled,
-   * and the settled count is what reads low. Step 10 takes 4.4 plant-min at 489 and 4.2-4.5 at 491-492. */
+   * and the settled count is what reads low. floor() stays rather than the bare crossing - 3: the worst seed (-2.99) would clear that by 0.01 step. Step 10 takes 4.4 plant-min at 489 and 4.2-4.5 at 491-492. */
   var pbLo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
   if (PB && (r.route === 'typical' || (MD0 && (MD0.safe_plot || MD0.band)))) {
     var pp = sp0 && sp0.pred_now;

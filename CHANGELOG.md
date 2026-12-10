@@ -64,7 +64,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Startup boron 719 → 920 ppm.** The reactor goes critical at rod position 492 of 627 (was 207, with the last rod bank still on the bottom) and reaches full power near 602 (was 309, 130 steps inside the insertion limit).
 - **The raise-power walkthrough dilutes 920 → 860 ppm** (was 719 → 660) and waits for 885 ppm at 50 MWe so the rods never reach their top stop. The insertion-limit alarms no longer come in. **Its first stage is two LOAD moves, 15 then 30 MWe**: on one 20 MWe move, a first rod pull two plant-minutes late led to a high pressurizer level trip two stages on.
-- **Raise power step 4** ticks when ΔREF has fallen 2 °F after the LOAD press (was: reads −2 °F or lower, which a start from the startup walkthrough often never reached).
+- **Raise power step 4** ticks when ΔREF has fallen 2 °F after the LOAD press. Alpha 1.9.2 waited for −4 °F or lower as OUTPUT reached 30 MW.
 - **The "At Power — power ascension" starting condition** matches: rods at 507, 917 ppm (was 222 and 719).
 - **The lower-power walkthrough** borates to 719 ppm from the full-power preset or 920 ppm coming from the climb. Manuals Rev 28.
 - A startup from the Hot Standby menu preset now spends about 70 plant-minutes borating; from the heatup walkthrough it dilutes for about 35 (was about 2 plant-hours).

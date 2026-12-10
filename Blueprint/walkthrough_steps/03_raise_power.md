@@ -100,7 +100,7 @@ Suggested time warp: 10×.
 
 ()4d. Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F: LOAD raised the program, and the water lags it.
 
-Note: If you pulled rods early, this takes about two plant-minutes longer.
+Note: If you pulled rods early, this takes 2 to 4 plant-minutes longer.
 
 Suggested time warp: 5×.
 
