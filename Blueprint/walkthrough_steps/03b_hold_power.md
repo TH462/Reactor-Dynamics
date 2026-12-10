@@ -14,7 +14,7 @@
 
 ()1b. Check AVG COOLANT TEMPERATURE reads 575 to 582 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
-()1c. Lower the boron target by 10 ppm, to 845: type it in the BORON card's box and press Enter.
+()1c. Lower the boron target by 5 ppm, to 850: type it in the BORON card's box and press Enter.
 
 Suggested time warp: 1×.
 
@@ -30,17 +30,17 @@ The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change t
 
 *A dose travels through tanks and pipes first, so it keeps arriving after BORON STATUS stops counting.*
 
-()2a. Wait for BORON CHEM to read 848 ppm or below.
+()2a. Wait for BORON CHEM to read 853 ppm or below.
 
 ()2b. Wait for BORON STATUS to read HOLD: the whole dose has arrived.
 
 Suggested time warp: 60×.
 
-Note: About 30 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises 7 to 9 °F, then the xenon pulls it down again.
+Note: About 25 plant-minutes after you set the target. AVG COOLANT TEMPERATURE rises about 4 °F, then the xenon pulls it down again.
 
 Background
 
-Xenon is a gas the fission makes, and it soaks up neutrons. The turbine still takes 100 MWe, so the water cools until colder water adds back what the xenon took. Taking out 10 ppm of boron does the same job and leaves the water warm.
+Xenon is a gas the fission makes, and it soaks up neutrons. The turbine still takes 100 MWe, so the water cools until colder water adds back what the xenon took. Taking out some boron does the same job and leaves the water warm.
 
 
 

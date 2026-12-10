@@ -651,8 +651,8 @@ var MUTATIONS = [
   { id: 'hold_row_always_overtaken_4', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
     why: 'step 4 relation row relieved whatever the rods do: it never ticks on the water warming',
     mutate: function (P) { P.steps[3].accs[0].overtaken.v = 0; P.steps.length = 4; } },
-  { id: 'hold_no_quiet_6', leg: 'pwr_hold_power', route: 'typical', expect: 'first',
-    why: 'step 6 without its three quiet plant-hours: Continue is lit on entry',
+  { id: 'hold_no_quiet_6', leg: 'pwr_hold_power', route: 'typical', expect: 'quiet',
+    why: 'step 6 without its three quiet plant-hours: the plant is called steady at once',
     mutate: function (P) { P.steps[5].accs.shift(); P.steps = P.steps.slice(5); } },
   { id: 'hold_dose_40', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'the rule with a 40 ppm dose and no rod guidance: the plant trips on temperature',
@@ -2352,6 +2352,9 @@ function verdicts(r) {
     if (pom.length) v.pom = { ok: pom.every(function (st) { return st.lit_adv_s <= 1; }),
       name: 'every pause_on_met step holds the clock while its Continue is lit (at most 1 plant-s)',
       note: pom.map(function (st) { return 'step ' + st.n + ' ' + f(st.lit_adv_s) + ' s'; }).join(', ') };
+    /* #932: the hold's last step needs three plant-hours without a dose, so it cannot take less */
+    if (r.leg === 'pwr_hold_power' && r.steps && r.steps.length) { var lq = r.steps[r.steps.length - 1];
+      v.quiet = { ok: lq.dur_min == null || lq.dur_min >= 180, name: 'the last step waits out three quiet plant-hours (#932)', note: 'step ' + lq.n + ' ' + f(lq.dur_min) + ' plant-min' }; }
     var fe = fl('first_entry'), fex = (ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm;
     v.first = { ok: fe.length === 0 && (!!fex || r.first_struct !== false), name: 'the first step carries a command and is not complete on entry: Continue waits for the player\'s first action (#823)',
       note: (!fex && r.first_struct === false ? 'step 1 carries no command (no step cmd, no cmd row); ' : '') + (fe.length ? 'step 1 lit at +' + f(fe[0].at_s) + ' s with nothing pressed' : ((ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm ? 'exempt: ' + ROUTES[r.leg.replace(/#2$/, '')].first_step_confirm : 'none')) };

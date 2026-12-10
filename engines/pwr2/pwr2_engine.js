@@ -332,7 +332,7 @@
     low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
     /* #932 THE HELD-POWER START: the plant `pwr_raise_power` hands `pwr_hold_power`, for a menu start. Full load, bank near
      * the top, almost no xenon, and a decay heat that has not built up yet, so REACTOR POWER (fission) reads about 101 %.
-     * `kin_seed` is read off the raise leg's own end state, warmed to the 580 degF program (seed 42, full stack, 2026-12-10). */
+     * `kin_seed` is read off the raise leg's own end state, (seed 42, #931, full stack, 2026-12-10). */
     full_power_fresh: { pf: 1, load_mwe: 100, ctrl_steps: 599, kin_seed: { I: 124.2, X: 9.73, H: [0.02718, 0.01726, 0.00175, 0.00087] } },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed

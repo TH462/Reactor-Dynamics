@@ -625,7 +625,7 @@ After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 %
 
 | Step | Action | Acceptance |
 |------|--------|------------|
-| 1 | With Tavg at **575 – 582 °F (301.7 – 305.6 °C)**, lower the boron target **10 ppm** | BORON STATUS reads **HOLD** again about 30 plant-minutes later |
+| 1 | With Tavg at **575 – 582 °F (301.7 – 305.6 °C)**, lower the boron target **5 ppm** | BORON STATUS reads **HOLD** again about 25 plant-minutes later |
 | 2 | Whenever Tavg reads below **579 °F (303.9 °C)** and BORON STATUS reads HOLD, lower the target another 10 ppm | Tavg 572 – 588 °F (300.0 – 308.9 °C) |
 | 3 | If Tavg leaves that band, tap the rods once a plant-minute: insert **5 steps** when hotter, withdraw **2 steps** when colder | Tavg back in band; control bank 619 steps or below |
 | 4 | Carry on until BORON STATUS has read HOLD for **3 plant-hours** | Tavg 574 – 586 °F (301.1 – 307.8 °C) at 100 MWe, about 630 ppm, one plant-day after the climb |
