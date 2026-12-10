@@ -4328,6 +4328,14 @@
     window.addEventListener('scroll', calloutPlaceSoon, true);
     return el;
   }
+  /* OPEN, THE HISTORY LINK IS THE ONLY WAY TO CLOSE IT, so the card keeps its head while it is open (`ico-hist-open`):
+   * the taller card falls to the compact layout, which hides the head (layman pass 2026-12-10, S-8). */
+  function calloutHistBtn(el) {
+    var b = el.querySelector('.ico-hist-btn');
+    b.classList.toggle('on', callout.histOpen);
+    b.textContent = callout.histOpen ? 'Close history' : 'History';
+    el.classList.toggle('ico-hist-open', !!callout.histOpen);
+  }
   function calloutSync() {
     var card = $('instructorCard');
     var on = calloutActive(), ckOn = !on && cklCalloutActive();
@@ -4394,7 +4402,7 @@
       bEl.innerHTML = btnHtml; bEl.hidden = !btnHtml.trim();
       var hist = el.querySelector('.ico-hist');
       hist.hidden = !callout.histOpen;
-      el.querySelector('[data-ico-hist]').classList.toggle('on', callout.histOpen);
+      calloutHistBtn(el);
       if (callout.histOpen) {
         var log = $('chatLog');
         hist.innerHTML = log ? log.innerHTML : '';
@@ -4889,7 +4897,7 @@
     bEl.hidden = false;
     var hist = el.querySelector('.ico-hist');
     hist.hidden = !callout.histOpen;
-    el.querySelector('[data-ico-hist]').classList.toggle('on', callout.histOpen);
+    calloutHistBtn(el);
     if (callout.histOpen) {
       var hh = '';
       for (var k = 0; k <= idx && k < pr.steps.length; k++) {
@@ -5659,6 +5667,7 @@
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
     /* a HELD step (#694 `pause`, `pause_on_met`) has stopped the clock: say so, not the rung it is "back at"
      * (review of the TMI-2 layman pass 4 fix: step 7 held read "Wait complete — back at 10×") */
+    if (a.ck.act_hold && !a.ck.complete) return 'The clock is held until you make this step\'s press.';   // `act_pause_s`: Play and the speed ladder do nothing now, so no rung is named (layman pass 2026-12-10, S-3)
     if (a.ck.paused && a.ck.awaiting_ack) return 'Wait complete — the clock is held until you press Continue.';
     if (a.ck.acc_met || a.ck.awaiting_ack) {
       return 'Wait complete — back at ' + cur + '× (this step fast-forwards at ' + rung.speed + '×).';
@@ -6806,7 +6815,7 @@
         /* `wait_hint: false` SUPPRESSES the generated line (#653 S9, layman playtest 2026-09-07):
          * the startup's criticality steps carry 240-900 s dwells, so the hint offered 60x, and
          * at 60x the reactor went 0 -> 12 % between two glances. A step may author the hint away. */
-        if (holdS >= 180 && st.wait_hint !== false && !lastShown) {   /* a finished step has nothing left to wait for (#825) */
+        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold) {   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
           /* `hold` IS THE REPLAY'S DWELL, NOT A MEASUREMENT OF THE PLAYER'S STEP (#670 operator
            * pass 2, S-1). It is how long `procedures_harness` sits on the step so the plant has
            * settled before the next command, and it has been printed to the player as "About N
@@ -6993,6 +7002,8 @@
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
       if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
+      /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
+      h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
     // Chain handoff (#244, the Mode 5 → full power → Mode 5 round trip): a finished leg
