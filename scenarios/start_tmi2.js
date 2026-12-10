@@ -24,7 +24,11 @@
       intro: 'The plant is at 97 % power, with the auxiliary feedwater (AFW) valve shut by mistake. Set the speed to 60× for the long waits.',
       parts: [
         { head: 'Recreate the accident', rows: [
-          ['10 s', 'The reactor trips.', 'The relief valve (PORV) opens first and sticks, but its lamp reads CLOSED.'],
+          // MEASURED: a turbine trip alone gives the same spike; feed lost with the turbine held on
+          // reaches the valve but never the trip. So the turbine is the cause the line names.
+          ['0 s', 'The polisher trips.', 'That stops the feed pumps, and the turbine trips with them.'],
+          ['5 s', 'Pressure spikes and the relief valve (PORV) opens.', 'With the turbine stopped, less heat leaves the reactor. The valve sticks open, but its lamp reads CLOSED.'],
+          ['9 s', 'The reactor trips on high pressure.', 'The valve alone could not hold it.'],
           ['2½ min', 'ECCS starts by itself.', 'Leave it on for now.'],
           ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN reads 0.'],
           ['11 min', 'Press STOP on the ECCS card.', 'The pressurizer was filling, and the operators feared a full one would break the plant. (1979: 4½ min.)'],
