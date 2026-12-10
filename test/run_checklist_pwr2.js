@@ -6468,6 +6468,17 @@ if (RUN_B) {
     ck('2ar.8b a save taken ARMED-AND-BLOCKED (reading back under the arm) restores armed: once the row ahead is met, the row latches overtaken',
        !!rel3 && rel3[1] === 3 && !h3.accsState[1].met && h4.accsState[1].met && h4.accsState[1].overtaken,
        'relief ' + JSON.stringify(rel3) + ' | after ' + JSON.stringify(h4.accsState.map(function (a) { return [!!a.met, !!a.overtaken]; })));
+    /* `arises` (TMI-2 meltdown 12, 2026-12-09): true at the open relieves nothing; turning true does; "read false"
+     * survives a save. INJECTIONS: the `arises` line deleted -> the first arm latches; code 4 dropped -> the load does not. */
+    function ST5(dmg) { return { metadata: { sim_time: ++t3, plant_id: 'pwr2' }, true_state: { mwe_output: 0, power_pct: dmg }, instruments: {}, control_state: {} }; }
+    var ROW5 = { text: 'g', accs: [{ p: 'power_pct', op: '<', v: -1, overtaken: { p: 'power_pct', op: '>', v: 5, arises: true, label: 'x' }, label: 'a' }] };
+    function ride5(h, v, n) { var il = Object.create(IL.prototype); for (var z = 0; z < n; z++) il._gradeAccs(h, ROW5, ST5(v)); }
+    var hOpen = {}; ride5(hOpen, 10, 20);
+    var hTurn = {}; ride5(hTurn, 0, 1); var rel5 = IL.accsRelief(hTurn.accsState);
+    var hLoad = { accsState: [IL.reliefState(false, rel5, 0)] }; ride5(hLoad, 10, 20); ride5(hTurn, 10, 20);
+    ck('2ar.8c an `arises` relief counts only a condition that turns true while the step is up, and a save keeps that it read false',
+       !hOpen.accsState[0].met && hTurn.accsState[0].overtaken && hLoad.accsState[0].overtaken,
+       'true at the open: ' + hOpen.accsState[0].met + ' | turned: ' + hTurn.accsState[0].met + ' | turned after a load (code ' + rel5 + '): ' + hLoad.accsState[0].met);
     ck('2ar.8 a save/load keeps HOW a row latched: the overtaken row and the implied row restore flagged (card keeps the ↳), an older save without `accs_relief` loads with both latched and unflagged',
        before[1].overtaken && before[2].implied && aN[1].met && aN[1].overtaken && aN[2].met && aN[2].implied &&
        aO[1].met && !aO[1].overtaken && aO[2].met && !aO[2].implied && aN[3].met === false,

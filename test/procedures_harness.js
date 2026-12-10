@@ -294,10 +294,12 @@
       var OT_N = RD.InstructorLayer.ACC_STABLE_N || 5;
       var otStreak = (st.accs || []).map(function () { return 0; }), otLatched = (st.accs || []).map(function () { return false; });
       var otArmed = (st.accs || []).map(function () { return false; });
+      var otClear = (st.accs || []).map(function () { return false; });   /* `arises` */
       function otTick(s) {
         (st.accs || []).forEach(function (en, j) {
           if (!en || !en.overtaken || !en.overtaken.p || otLatched[j] || (ordMet && ordMet[j])) return;
           var hit = pred(s, en.overtaken) || (en.overtaken.or || []).some(function (q) { return pred(s, q); });
+          if (en.overtaken.arises) { if (!hit) otClear[j] = true; else if (!otClear[j]) hit = false; }
           otStreak[j] = hit ? otStreak[j] + 1 : 0;
           var unblocked = !ordMet || ordMet.slice(0, j).every(Boolean);
           if (otStreak[j] >= OT_N) otArmed[j] = true;

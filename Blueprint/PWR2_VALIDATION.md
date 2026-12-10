@@ -11117,9 +11117,10 @@ least-supported number here and the first an evidence pass should replace.
   low for any flux above decay heat: both toward earlier dry-out.
 - **No melt progression.** The clad-melt cut-off and the fuel-melt latch are unchanged
   (§ on `pwr2_damage.js`); on the TMI-2 ride the fuel-melt latch is not reached.
-- **`core_uncovered_frac` is unchanged** — still the void proxy, so it reads 89 % with the pumps
-  running and the cladding cold. What the rods are handed is the separated fraction; the published
-  proxy and the fuel can therefore disagree while the pumps run. Not reconciled here.
+- **`core_uncovered_frac` was the void proxy**, reading 89 % with the pumps running and the cladding
+  cold. **Reconciled 2026-12-09 (#896):** it is now the fuel model's own uncovered fraction.
+  *(OWNER, 2026-12-09: "2. Yes", to the coordinator's recommendation: "use the fuel model's number
+  everywhere.")*
 - **Timing is not a claim**, for `pwr2_fuel.js`'s standing reason plus the four [open] numbers.
 
 ### 135.6 Gates
@@ -11132,3 +11133,53 @@ alternating current is withdrawn as the steam thermosiphon; the contrast is now 
 with the buses live. The other 49 `run_pwr2_*` runners and five neighbours passed unchanged on
 the tree before the level lag; the final pass is recorded in `Diagnostic/TUNING_LOG.md`.
 
+
+## 136. THE VESSEL HEAD BREATHES, AND THE PUMPS SWEEP IT (#858, #859) — 2026-12-09
+
+*(OWNER, 2026-12-09: "1. Yes.", to the coordinator's recommendation: "Vessel head (#858, #859): fix
+it. Right now a cooldown ends with a steam bubble trapped in the head ... with the mixing tied to
+the pumps, and re-time the walkthroughs it affects.")*
+
+### 136.1 What was wrong
+
+The head was a sealed volume: no flow in or out, so its mass change was booked without the enthalpy
+that came with it. A 600 s cooldown at 15 MW left **169 MJ** unaccounted for and a steam bubble in
+the head. It now exchanges with the upper plenum whatever its mass balance asks, and the pumps push
+a bypass of 1 % of loop flow through it. Residual on the same ride: **0.05 MJ**; 2.2 with the pump
+tripped.
+
+### 136.2 The 1 % is fitted, and the plant does not care
+
+Declared in `DESIGN_COMPANION.md` §8.39. Full stack, the TMI-2 rows on the player's route at 10x:
+
+| Bypass, % of loop flow | 0.1 | **1** | 3 |
+|---|---|---|---|
+| Cooldown walkthrough checks | 48/48 | **48/48** | 48/48 |
+| Head at the cooldown's end, °F (°C) | 330 (166) | **331 (166)** | 333 (167) |
+| Head steam there, by volume | 0 | **0** | 0 |
+| Small break, peak head steam by volume | 0.82 | **0.54** | 0.44 |
+| TMI-2 incident, peak cladding, °F (°C) | 904 (484) | **907 (486)** | 910 (488) |
+| TMI-2 incident, peak uncovered | 0.79 | **0.79** | 0.80 |
+| TMI-2 meltdown, peak cladding, °F (°C) | 3,080 (1,693) | **3,072 (1,689)** | 3,092 (1,700) |
+| TMI-2 meltdown, whole leg, plant-min | 109.8 | **109.9** | 111.1 |
+
+An earlier form ran the bypass in natural circulation too, and that one was sensitive: 1,799 to
+1,970 °F (982 to 1,077 °C) across the same three. Tying it to the pumps removed the sensitivity.
+
+### 136.3 What it does not fix
+
+**With the pumps off the head can still hold steam the board does not show.** Late in the incident
+walkthrough (about 155 plant-minutes) the head is 0.71 steam by volume and the hot-leg void gauge
+reads 0.00. That is #858's original symptom, outside the pump-driven scope the owner ruled.
+
+### 136.4 What moved, and two checks that measured something else
+
+- Meltdown leg 146.7 → **109.9** plant-minutes; 31 of the 37 are the head (115.6 with #858 alone).
+- The seeded head temperature is the cold leg's, where the bypass holds it.
+- `run_pwr2_reactor`'s null replay read a 28 kW heat miss. Not a leak: it equals the fuel's own
+  stored-energy rate to 0.001 kW, before and after. The fixture opened the head 31 °F (17 °C) above
+  its feed and took about 88 s to give it up. Opened at the feed temperature: 6.5 kW, bar 10.
+- `run_pwr2_engine_b`'s residual heat removal check read average temperature. Of the old 69 °F
+  (38.3 °C) gap, 57 °F (31.6 °C) was the secured plant's hot leg drying out and superheating;
+  saturation differed by 12 °F (6.7 °C). Head water now flashes into the loop and delays that. The
+  stored-energy gap, what the check is about, **grew** from 392 to 667 MJ. The check reads that.

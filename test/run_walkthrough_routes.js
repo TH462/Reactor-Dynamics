@@ -538,6 +538,8 @@ var ROUTES = {
     final: true,
     entry_met: ['#1'],
     steps: {},
+    /* step 12's pressure row: earned, not relieved by the damage this player arrives with */
+    own_row: { step: 12, row: 2 },
     mistakes: [
       /* the AFW valve opened five minutes late (TMI-2's own delay was eight): step 7 and the drain still finish.
        * NOT twenty: MEASURED 2026-11-12, opened 1200 s late the cold feed into a dry generator drops PRIMARY
@@ -555,7 +557,7 @@ var ROUTES = {
       { id: 'injection_restarted', kind: 'press early', at: '#9', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
       /* the recovery taken during the heat-up itself: step 11 is overtaken, not stranded */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_in_heatup', kind: 'press early', at: '#11', must_complete: true, max_dur: { step: 12, s: 1200 }, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
@@ -620,6 +622,12 @@ var MUTATIONS = [
   { id: 'tmi_no_press_10', leg: 'pwr_tmi2_incident', route: 'block_valve_late', expect: 'min_dur',
     why: 'step 10 graded on the effect alone, with the pre-fix pressure row (above 750 psi; the click unasked)',
     mutate: function (P) { P.steps[9].accs = [{ p: 'pressure_mpa', op: '<', v: 99, label: 'mutant: any pressure' }]; } },
+  { id: 'tmi_melt_no_relief_12', leg: 'pwr_tmi2_meltdown', route: 'block_closed_in_heatup', expect: 'max_dur',
+    why: 'step 12 pressure row without its damage relief (valve shut in the heat-up: 28-30 plant-min at 700 psi, the fuel melting)',
+    mutate: function (P) { delete P.steps[11].accs[1].overtaken; } },
+  { id: 'tmi_melt_relief_at_entry_12', leg: 'pwr_tmi2_meltdown', route: 'typical', expect: 'own_row',
+    why: 'step 12 relief without `arises`: the ordinary player arrives damaged and never owes the pressure row',
+    mutate: function (P) { delete P.steps[11].accs[1].overtaken.arises; } },
   { id: 'tmi_no_overtaken_6', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
     why: 'step 6 without its `overtaken` (Fable: six plant-hours on an unchanged card)',
     mutate: function (P) { delete P.steps[5].overtaken; } },
@@ -2236,6 +2244,13 @@ function verdicts(r) {
       v.min_dur = { ok: !!sd && sd.dur_min != null && sd.dur_min * 60 >= MD.min_dur.s,
         name: '[' + r.kind + ']: step ' + MD.min_dur.step + ' waits for the delayed press (' + MD.min_dur.s + ' plant-s) before it checks off',
         note: sd ? 'step ' + sd.n + ' ' + f(sd.dur_min) + ' plant-min, by ' + (sd.by || '-') : 'step never reached' };
+    }
+    /* `max_dur` (TMI-2 meltdown 12): the step may not hold this player past the bound */
+    if (MD && MD.max_dur) {
+      var sx = (r.steps || []).filter(function (st) { return st.n === MD.max_dur.step; })[0];
+      v.max_dur = { ok: !!sx && sx.dur_min != null && sx.dur_min * 60 <= MD.max_dur.s,
+        name: '[' + r.kind + ']: step ' + MD.max_dur.step + ' is done inside ' + MD.max_dur.s + ' plant-s',
+        note: sx ? 'step ' + sx.n + ' ' + f(sx.dur_min) + ' plant-min, by ' + (sx.by || '-') : 'step never reached' };
     }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
