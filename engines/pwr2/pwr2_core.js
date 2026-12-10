@@ -737,7 +737,7 @@
      * receiver took), on the same declared budget, and with the same reading: a step that needs it
      * was not a valid step, and the alternative is not conservation — it is a state the property
      * library cannot represent. */
-    var limiterBound = 0, limiterWithheld_kJ = 0, exchangeSkipped = 0;
+    var fillBound = 0, limiterBound = 0, limiterWithheld_kJ = 0, exchangeSkipped = 0;
     for (i = 0; i < N; i++) {
       a[i] = sys.nodes[i].h + dt * dH[i] / m_n[i];
       /* ONE LEDGER: advective inflow AND declared heat exchange. Summing them is not a
@@ -761,6 +761,36 @@
         limiterBound++;
         limiterWithheld_kJ += (a[i] - aLim) * m_n[i];
         a[i] = aLim;
+      }
+      /* A NODE FILLS NO FASTER THAN WATER CAN REACH IT (#928). `drivers.fill_kgs` (Layer 3, below half
+       * inventory; absent or 0, nothing here happens). A node of a few kilograms of steam takes its liquid
+       * donor's enthalpy in one step, and liquid at that enthalpy weighs 1,884 kg in the same volume: the
+       * node "fills" on 13 kg of inflow, its steam gone at once. The other nodes cannot supply the rest, so
+       * the pressure solve runs to 0.3 psia (2 kPa) with thousands of kilograms unplaced, and the plant freezes.
+       * So the enthalpy falls only as far as the density the delivered water allows. The cooling not yet
+       * taken is OWED, not lost (`owed_kJ` on the node, kJ): cold water that has arrived and not mixed,
+       * paid back down to 50 degF (10 degC), the coldest water this plant injects.
+       * The delay is real: WCOBRA/TRAC (ML050910161 section 9-2) suppresses condensation "caused by nitrogen
+       * injection from the accumulator or from ingestion of air from the containment". The RATE is continuity,
+       * not a condensation model. */
+      var nd = sys.nodes[i];
+      if (nd.owed_kJ > 0) {
+        var floorH = W.h_l(10, sys.P), paid = Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]));
+        a[i] -= paid / m_n[i];
+        nd.owed_kJ -= paid;
+      }
+      if (drivers.fill_kgs > 0 && a[i] < nd.h) {
+        var rhoMax = (m_n[i] + dt * drivers.fill_kgs) / nd.V;
+        if (RHO(a[i], sys.P) > rhoMax) {
+          var hA = a[i], hB = nd.h;
+          for (var kb = 0; kb < 24; kb++) {
+            var hM = 0.5 * (hA + hB);
+            if (RHO(hM, sys.P) > rhoMax) hA = hM; else hB = hM;
+          }
+          fillBound++;
+          nd.owed_kJ = (nd.owed_kJ || 0) + (hB - a[i]) * m_n[i];
+          a[i] = hB;
+        }
       }
       /* SPECIFIC VOLUME, CARRIED IN kJ/kg PER MPa — not m3/kg. dh = v*dP is a unit trap:
        * m3/kg x MPa = 10^6 J/kg = 10^3 kJ/kg, so the factor of 1000 is REQUIRED. Without it
@@ -1008,7 +1038,7 @@
        * relaxation was past its own asymptote; `limiterWithheld_kJ` is the signed energy the
        * bound did not let the fluid take. Both are 0 on every healthy step by construction, and
        * a run that reads non-zero here was leaning on the limiter rather than on the physics. */
-      limiterBound: limiterBound,
+      fillBound: fillBound, limiterBound: limiterBound,
       limiterWithheld_kJ: limiterWithheld_kJ,
       /* node-steps that HAD recorded exchanges and took the pre-check's skip (2026-09-23) — read
        * by the exactness gate so it can prove the skip actually happened, or its A/B would

@@ -314,6 +314,32 @@ function runSuite(C, rec, quiet) {
       rC1.enthalpyClamped + ' node(s) clamped; without the limiter this same fixture drives the ' +
       'node ~150,000 kJ/kg below the liquid floor');
 
+  /* ---- A NODE FILLS NO FASTER THAN WATER CAN REACH IT (#928). A few kilograms of steam, swept by cold water, beside a
+   * reservoir of steam that gives the pressure somewhere to stand. Unlimited, the node lands on liquid and weighs hundreds
+   * of kilograms on 2 kg of inflow. The bound is rebuilt here: own mass + dt x the rate, over the volume. */
+  function fillRig(rate, owed, h0) {
+    var y = C.createSystem({ nodes: [{ id: 'n0', V: 0.3, h: h0 || 2760 }, { id: 'n1', V: 0.05, h: 130 }, { id: 'n2', V: 200, h: 2760 }], P: 0.5 });
+    if (owed) y.nodes[0].owed_kJ = owed;
+    var m0 = 0.3 * VT.rho_from_h(2760, 0.5), g = { flows: owed ? [] : [{ from: 'n1', to: 'n0', mdot: 100 }] };
+    if (rate !== undefined) g.fill_kgs = rate;
+    var r = C.step(y, 0.02, g);
+    return { y: y, r: r, m0: m0, m: 0.3 * VT.rho_from_h(y.nodes[0].h, y.P), h: y.nodes[0].h, owed: y.nodes[0].owed_kJ || 0 };
+  }
+  var fNo = fillRig(), f0 = fillRig(0), f5 = fillRig(500), f1k = fillRig(1000), fMax = f5.m0 + 10;
+  ckT('a steam node swept by cold water fills no faster than the stated rate (#928)',
+      f5.r.fillBound === 1 && Math.abs(f5.m - fMax) < 0.03 * fMax && fNo.m > 10 * fMax,
+      f5.m.toFixed(1) + ' kg against ' + fMax.toFixed(1) + '; with no rate, ' + fNo.m.toFixed(0) + ' kg');
+  ckT('...and the rate is what sets it', Math.abs((f1k.m - f1k.m0) / (f5.m - f5.m0) - 2) < 0.1,
+      ((f1k.m - f1k.m0) / (f5.m - f5.m0)).toFixed(2) + ' times the fill at twice the rate');
+  ckT('...and with no rate, or a rate of zero, it is not there',
+      fNo.r.fillBound === 0 && f0.h === fNo.h && f0.owed === 0 && fNo.owed === 0, 'landed ' + f0.h.toFixed(1) + ' and ' + fNo.h.toFixed(1) + ' kJ/kg');
+  ckT('...and what it holds back is OWED: all the cooling it did not take', Math.abs(f5.owed / (f5.m0 * (f5.h - 130)) - 1) < 0.1 && f5.owed > 500,
+      f5.owed.toFixed(0) + ' kJ on ' + f5.m0.toFixed(2) + ' kg');
+  var fPay = fillRig(undefined, 200), fIdle = fillRig(undefined, 1e-9), fDeep = fillRig(undefined, 1e6, 400);
+  ckT('...and is paid back in full as soon as it can be, rate or no rate',
+      fPay.owed === 0 && Math.abs((fIdle.h - fPay.h) * fPay.m0 - 200) < 4, ((fIdle.h - fPay.h) * fPay.m0).toFixed(1) + ' kJ taken of 200');
+  ckT('...but never below cold water: the rest stays owed',
+      fDeep.r.enthalpyClamped === 0 && Math.abs(fDeep.h - 42.5) < 2 && fDeep.owed > 8e5 && fDeep.owed < 1e6, fDeep.r.enthalpyClamped + ' clamped, h ' + fDeep.h.toFixed(1) + '; ' + fDeep.owed.toFixed(0) + ' kJ still owed of 1,000,000');
 
   /* ---- THE SAME MAXIMUM PRINCIPLE ON HEAT EXCHANGE (#588, second half, 2026-09-21) ----------
    *
@@ -934,6 +960,14 @@ var MUTATIONS = [
    * nothing but an equality check on the donor can tell the two apart. */
   ['the limiter FREEZES the node instead of landing it on the donor (stable, and wrong)',
    'var aLim = chIn / cIn + dt * dHq / m_n[i];', 'var aLim = sys.nodes[i].h;'],
+  /* THE FILL RATE (#928) */
+  ['#928 re-armed: a node may fill with no water to fill it', 'if (RHO(a[i], sys.P) > rhoMax) {', 'if (false) {'],
+  ['the fill rate ignores the rate it is given', '(m_n[i] + dt * drivers.fill_kgs) / nd.V', '(m_n[i] + dt * 500) / nd.V'],
+  ['the fill rate is on when nobody asked', 'if (drivers.fill_kgs > 0 && a[i] < nd.h) {', 'if (a[i] < nd.h) {'],
+  ['the held-back cooling is thrown away, not owed', 'nd.owed_kJ = (nd.owed_kJ || 0) + (hB - a[i]) * m_n[i];', ''],
+  ['the owed cooling is never paid', '        a[i] -= paid / m_n[i];', ''],
+  ['the owed cooling is paid for ever', '        nd.owed_kJ -= paid;', ''],
+  ['the owed cooling is paid past cold water', 'Math.min(nd.owed_kJ, Math.max(0, (a[i] - floorH) * m_n[i]))', 'nd.owed_kJ'],
   /* ---- THE EXCHANGE HALF (#588, second half, 2026-09-21). Five ways to lose it, and the
    * SECOND is the one I actually built, measured and had to throw away. ---- */
   ['the exchange limiter is deleted (a heat exchange drives its fluid past the body it cools to)',

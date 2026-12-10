@@ -107,7 +107,9 @@
 
   /* THE FLOW A PRESSURE CAN DRIVE, BELOW HALF INVENTORY ONLY (#928). The junction flows are DERIVED from the
    * nodes' mass changes. At a few kilograms a node they run away (17 -> 7,600 -> 878,000 kg/s in 0.1 s), the
-   * pressure solve misses, and a large break with the station blacked out froze the plant in about one ride of six.
+   * pressure solve misses, and a large break with the station blacked out froze the plant in about one ride of six. NOT THE WHOLE
+   * CURE: with this alone the plant still froze when the blackout came 25 to 90 s after the break (5 of 48). Layer 2's
+   * fill rate (`fill_kgs`) is the other half: the two together, 0 of 48.
    *   |q| <= |loop flow| + A sqrt(2 rho P)      Bernoulli, all of the primary pressure spent on velocity head,
    * the donor's density, this plant's own narrowest pipe (Layer 1's V over L). An UPPER bound, and it models
    * nothing: it refuses a number. No mass rides on it (junction flows carry enthalpy only, Layer 2); what it
@@ -356,6 +358,9 @@
          * what keeps the metal coupled when the pumps stop. That is the regime the stored heat
          * matters in, so the fraction has to be the plant's real one, not a constant 1. */
         flowFrac: flowFrac(sys),
+        /* #928 — how fast a node can fill below half inventory: both of its pipes full of saturated water at
+         * the ceiling above. Layer 2 says why. 0 above half, where Layer 2 then does nothing. */
+        fill_kgs: sys.flowCeiling ? 2 * PIPE_AREA_M2 * Math.sqrt(2 * RHO(RD.water.h_f(sys.P), sys.P) * sys.P * 1e6) : 0,
         /* #588 — the caller's DECLARED heat exchanges, forwarded unchanged. They describe kW
          * already inside `heats`; this layer neither reads nor re-scales them. Forwarded on
          * EVERY sub-step, exactly like `heats`: the duty is constant across the sub-interval by
