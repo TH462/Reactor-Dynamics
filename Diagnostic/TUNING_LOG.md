@@ -37,6 +37,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **A second graded row on step 8 put its card in the compact layout, which hides History** (`verify_tmi_callout` red, 1366x768). One row does the same job.
 - **Injection left on outruns the leak** (inventory never below 98 %), so step 6's stand-down is now above 100 %, where it was below 80 %.
 
+## Session log — 2026-12-10-develop-b (#934: the Three Mile Island start, in Main Menu > Scenarios)
+
+- **The AFW valve is shut by its own board command, not `afw_failure`.** The failure's seat stays listed as active after the player opens the valve and feed is flowing.
+- **`condensate_polisher_trip` is `scripted_only`, so every restore without a walkthrough cleared it.** A save or Rewind lost the FAILED lamp. A scripted start now keeps it (`simulation_service.js` `_restore`).
+
 ## Session log — 2026-12-10-develop-a (#931: raise power ends mid-band)
 
 - **The pulls were asked for where the plant refuses them.** At 100 MWe fission reads 101.5-102 % and a 5-step pull's jump touches the 103 % rod stop: 8 of 8 cut to 1-2 steps (seed 42). At 95 MWe, after warming from 575 degF, none is cut (peak 100.2 %). 90 MWe does as well for pulls but takes 10 degF back, not 5, so the same landing needs 593 degF there, against the 594 degF High Tavg alarm.

@@ -1740,6 +1740,18 @@ select.num-input { width: auto; }
   color: var(--text); font-size: 12px; padding: 7px 8px 7px 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
   opacity: 0; pointer-events: none; transition: opacity .18s ease; }
 .coach-toast.show { opacity: 1; pointer-events: auto; }
+/* A scripted free-play start's list (#934): the whole of it fits the Instructor tab at 1366x768. */
+.start-list { font-size: 12px; line-height: 1.35; color: var(--text); font-style: normal; }
+.sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+.sl-go { flex: 1 1 auto; }
+.sl-start { width: 100%; font-weight: 600; }
+.sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
+.sl-x:hover { color: var(--text); }
+.sl-intro { margin: 0 0 4px; color: var(--text-2); }
+.sl-h { font-weight: 600; margin: 6px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--border); }
+.sl-t { border-collapse: collapse; width: 100%; }
+.sl-t td { padding: 1px 0; vertical-align: top; }
+.sl-time { white-space: nowrap; padding-right: 8px !important; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 

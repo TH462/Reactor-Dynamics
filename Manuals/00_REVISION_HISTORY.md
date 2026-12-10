@@ -2,7 +2,7 @@
 
 **Document set:** PWR Operator’s Manuals  
 **Plant:** Reactor⚛️Dynamics PWR  
-**Set revision:** 29 (2026-12-10)  
+**Set revision:** 30 (2026-12-10)  
 
 > **This table is NEWEST FIRST, and the revision is SET-WIDE.** Every chapter carries the
 > same `**Revision:**` as the newest row here — there is one number for the whole set, not
@@ -28,6 +28,7 @@
 
 | Rev | Date | Description | Author |
 |-----|------|-------------|--------|
+| 30 | 2026-12-10 | **No reactor trip on a turbine trip, TMI-2-size relief valves, and the Three Mile Island start (pending; extends until the next release).** **The reactor trip on a turbine trip is removed (#933, owner ruling 2026-12-10): 02 §7.2** (Armed / Fired list), **03 §12.1** and the steam generator level ladder, **04 §PWR-N07**, **06 §PWR-A16b** and **§PWR-A22**, **07 §PWR-E01** (loss-of-feed timing re-measured) and **§PWR-E03** (measured turbine-trip table), **08 §1.1**, **09 §2.0** (turbine trip and P-9 now NOT MODELLED) and its loss-of-feed AFW row. **The automatic relief valves are TMI-2's size and the high-pressure trip is 2350 psi (16.20 MPa) (same ruling): 03 §6.1** (two valve sizes), **07 §PWR-E07**, **08 §1.1**, **08 §2.0** and **08 §6.0**, **09 §2.0**, **12 §7.4**'s load-rejection sentence, and the pressure-channel table in **12 §12**, re-measured. **Generator off line from full power trips the reactor, and a raised pressure setpoint puts the trip under the relief lift: 01** (Rating), **03 §5.1a**, **03 §6.1**, **03 §12.1** (planned offline; P-14 row), **04 §PWR-N10**; **06 §PWR-A04** and **§PWR-A07** (relief valve lift and reseat figures). **Both TMI-2 walkthroughs re-timed for that valve: 08 §1.0** (the second walkthrough has twelve steps and keeps its auxiliary feed valves shut until the recovery), **08 §3.2**, **08 §4.0**, **08 §5.0** and **08 §6.0** (this plant's clocks, and why a fed generator keeps this core from damage). **02 §2.3**, **02 §3.3**, **02 §5.1 to §5.3**, new **02 §5.4** and **09 §11.0** — the Main Menu's Scenarios section and its Three Mile Island start (#934, owner ruling 2026-12-10). | Claude (agent) |
 | 29 | 2026-12-10 | **Cold boron worth, the xenon transient and the reactor vessel head (pending; extends until the next release).** **04** PWR-N01 and PWR-N03, **09 §7.5** (critical boron and boron worth tables), **09 §7.5.1**, **09 §11.0** and **12 §4.3.1** — boron is worth about 13 pcm/ppm on a cold plant, was 21 (#868). **09 §11.0** (50 % column: xenon 83 %, 724 ppm) and **12 §4.6** — xenon peaks at about 190 % of equilibrium 8.5 hours after a full-power trip (#866). **04** PWR-N01 and PWR-N05 milestone tables (reactivity at Mode 4, Mode 3 and Mode 5), PWR-N05 step 1, the PWR-N01 arrival warning, and **12 §4.3.1** (what the cold fit costs). **08 §6.0** — the vessel head and the core-uncovered reading (#858, #859, #896, owner ruling 2026-12-09): the heat-up, fuel-damage and *injection that keeps the core covered* rows re-measured. Injection left on with the pumps running now keeps the core covered; the damage latch is 2200 °F (1204.4 °C) or 17 % oxidized. Heat-up times and peaks re-measured 2026-12-10, and a rod bursting declared not modelled (**08 §6.0**). **04** PWR-N15 step 6b: the spray is shut at 45 °F (25 °C) of subcooling margin, before the vessel head boils. **02 §4.1** Speed note — WARP takes a finer step while the plant leaks, and PLAY's step below half the coolant inventory (#911, #928; owner ruling 2026-12-10). **04** PWR-N07 § Precautions — the dilution target is 855 ppm, was 860, and the last pulls are made at 95 MWe, not at 100 (#931, owner ruling 2026-12-10). **04 PWR-N09** gains *Procedure — dilution as xenon builds after a climb* (#932), **09 §11.0** a seventh column, `full_power_fresh`. | Claude (agent) |
 | 28 | 2026-12-09 | **The startup's boron and rod positions (pending; extends until the next release).** Owner rulings 2026-12-09 (#870). **04** PWR-N01's arrival note, PWR-N02 step 15 and PWR-N03 (prerequisites, worked example, one-step worth, 1/M burst table): the reference startup is **920 ppm, critical at 492 of 627 steps** (was 719 ppm and 208, below the insertion limit); PWR-N07 gains the 920 → 860 ppm dilution that leads the climb and takes 30 MWe in two moves. **12 §7.3** and **03 §12.4** — the hands-off load-raise figures re-measured at 920 ppm: the rods must follow. **05** C0, **03 §3.0** control bank row and **12** fine-step worth (5.81 pcm, 0.89 ¢) follow. **09 §7.5.1** re-worked, and **09 §11.0**'s `low_power` column moves to bank **507** and **917 ppm**. | Claude (agent) |
 | 27 | 2026-12-09 | **Manual position on both steam paths, and a dark Dump SP box in Tavg mode (pending; extends until the next release).** **(a)** **03 §12.3, 03 §18.0 and 09 §3.0** — owner rulings 2026-12-09: the steam dump OPEN row becomes **MAN** (the Dump SP box is the 0 – 100 % position in MAN, with the measured responses at hot standby and full power; C-9 still applies); the Dump SP row says the box is dark in Tavg mode; a new ATMOS DUMP (ADV) row documents AUTO / CLOSE / MAN with the 1040 psig (7.17 MPa) setpoint fixed; §18's `set_steam_dump` row takes `manual`/`pct`; 09's ADV row stops telling the player to lower a fixed setpoint. **(b)** **03 §10.0 and 03 §12.3** — critic round 1, 2026-12-09: §10.0's AUTO row names the card's **HOLDING** word (measured on the cold plant after AUTO: HOLDING, throttle 0 %, SG level 64.8 %) and says it reads RUNNING whenever the level hold is out of service; §12.3's MAN row adds that the 20 % hot-standby ride tripped the reactor on low-low SG level at 372 s (6.2 minutes), and that the low-low Tavg interlock (P-12, 553 °F (289.4 °C)) is not modelled. 2 §NIS and Physics Overlay rows, 03 §CAUTION (approach to criticality), 04 §Startup step 7, 09 §startup-range limits row and 12 §4.3 note and §4.4** — owner ruling 2026-12-09, "Remove PERIOD (Recommended)": the board's PERIOD card is deleted, startup rate (DPM) is the only rate indication; the 30 s period target and the period row are removed, the approach is judged on SUR alone, and 12 says the computed period is engine-internal and not displayed. **(d)** **03 §12.3 and 04 PWR-N01 step 5** — critic round 2, 2026-12-09: with a MAN button on the card, the steam dump status word for CLOSE is **CLOSED** (it read MANUAL, which appeared exactly when MAN was dark). | Claude |
@@ -84,19 +85,19 @@
 | Licensing / real-plant use | **Not applicable** — training software only |
 
 <!-- CONTENT-DIGESTS — maintained by tools/stamp_manual_revision.js; do not hand-edit.
-     Sealed at Rev 29 (2026-12-10). A mismatch means a chapter changed with no
+     Sealed at Rev 30 (2026-12-10). A mismatch means a chapter changed with no
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
-     01_GENERAL_DESCRIPTION.md 467958fb565baf13
-     02_SIMULATOR_USER_GUIDE.md eca52c395c744101
-     03_CONTROLS_AND_INDICATIONS.md ba692d0497bec0c2
-     04_NORMAL_OPERATIONS.md b7d4347a55c7962f
+     01_GENERAL_DESCRIPTION.md d0b966868849afa2
+     02_SIMULATOR_USER_GUIDE.md 84a0f21390ea7d66
+     03_CONTROLS_AND_INDICATIONS.md bcfe72d1c4020e2b
+     04_NORMAL_OPERATIONS.md b3014a8fd090b456
      05_MODE_TRANSITIONS.md ba7c178f9b43e275
-     06_ALARM_RESPONSE.md 4f09f9250594c03c
-     07_ABNORMAL_EMERGENCY.md 7633a52989678492
-     08_ACCIDENT_TMI.md a3feaf8c584cbf70
-     09_SETPOINTS_LIMITS.md fb481f13597a03b8
+     06_ALARM_RESPONSE.md dc47919c3cbbdf53
+     07_ABNORMAL_EMERGENCY.md 4f601b7f3f3de409
+     08_ACCIDENT_TMI.md 1adf00f6400c21ed
+     09_SETPOINTS_LIMITS.md 806ead7d334962cc
      10_GLOSSARY.md e79c77047970f5a9
      11_CAMPAIGN_CROSSWALK.md 95ba11e2aa275167
-     12_SIM_PHYSICS.md 65f7f433d323a5e8
+     12_SIM_PHYSICS.md fbac6df09b15e52e
      README.md a41568ce36642725
 -->

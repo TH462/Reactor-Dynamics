@@ -281,6 +281,9 @@
      * for the operator instead of parking on a stop. */
     hot_full_power: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
     '50_percent':   { pf: 0.5, load_mwe: 50,  ctrl_steps: 606 },
+    /* TMI-2 AT 97 % (#934): the free-play accident start's plant, hot_full_power at 97 MWe. The
+     * failures and the timed trip are not here: scenarios/start_tmi2.js, run by the service. */
+    three_mile_island: { pf: 0.97, load_mwe: 97, ctrl_steps: 606 },
     /* THE BEGINNING OF ASCENSION *(OWNER, 2026-09-04, #619 item 28 / #624: "50% power was an
      * arbitrary choice. Why don't we start at the beginning of ascension instead.")*.
      *

@@ -463,6 +463,9 @@
                               ['low_power', 'At Power — power ascension (Mode 1)'],
                               ['hot_zero_power', 'Hot Standby (Mode 3)'],
                               ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
+                 // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
+                 scenarioStarts: [['three_mile_island', 'Three Mile Island',
+                   'The 1979 accident, from 97 % power. You decide when it begins, then try to save the core.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -3749,7 +3752,7 @@
     // A confirm left standing over a plant that is now FRESH (a new load) or has no opener (another
     // IC) is stale: its "Your current plant will be lost" is false. Drop it; the offer comes back.
     if (openerConfirm && (!o || (service.isFreshPlant && service.isFreshPlant()))) openerConfirm = null;
-    return (o ? o.id : '-') + '|' + (openerConfirm || '') + '|' + flagOn('checklists');
+    return (o ? o.id : '-') + '|' + (openerConfirm || '') + '|' + flagOn('checklists') + '|' + !!startDef(latest);
   }
   function showIdleInstructor() {
     setInstrRole('Instructor');
@@ -3757,7 +3760,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (openerOfferHtml(openerFor()) + idleLauncherHtml() + IDLE_INSTR_HTML);
+    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + IDLE_INSTR_HTML);
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -3771,6 +3774,62 @@
     coachToastTick(s);
   }
 
+  /* A SCRIPTED FREE-PLAY START'S LIST (#934). `metadata.start_script` (simulation_service.js) names
+   * the start; RD.FREE_PLAY_STARTS[id].list is what this draws in the idle Instructor tab: the start
+   * button, then the clock since the trip, then the short list. Nothing here is graded. */
+  var startUi = { hiddenEpoch: null, html: null, go: null };
+  function startDef(s) {
+    var ss = s && s.metadata && s.metadata.start_script;
+    var d = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
+    return d && d.list ? d : null;
+  }
+  function startHidden(s) { return startUi.hiddenEpoch === s.metadata.timeline_epoch; }
+  function startClock(sec) {
+    sec = Math.max(0, Math.floor(sec + 1e-6));
+    var m = Math.floor(sec / 60) % 60, q = sec % 60;
+    return Math.floor(sec / 3600) + ':' + (m < 10 ? '0' : '') + m + ':' + (q < 10 ? '0' : '') + q;
+  }
+  function startGoHtml(s, list) {
+    var m = s.metadata, ss = m.start_script;
+    if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>';
+    if (!ss.fired) {
+      return '<button type="button" class="btn sl-start" disabled>Starting in ' +
+        Math.max(1, Math.ceil(ss.starts_at - m.sim_time - 1e-6)) + ' s' +
+        (m.running ? '' : ': press Play to run the clock') + '</button>';
+    }
+    return '<span class="sl-clock">' + mesc(list.since) + ' <b class="mono">' + startClock(m.sim_time - ss.starts_at) + '</b></span>';
+  }
+  function renderStartList(s) {
+    var list = startDef(s).list, cur = $('instrCurrent');
+    if (!cur) return;
+    setInstrRole(list.title);
+    if (!cur.querySelector('.start-list')) {
+      cur.classList.remove('instr-standby');
+      cur.removeAttribute('data-idle-key');
+      startUi.go = null;
+      cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
+        '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
+        (list.intro ? '<p class="sl-intro">' + mesc(list.intro) + '</p>' : '') +
+        list.parts.map(function (p) {
+          return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
+            return '<tr><td class="sl-time">' + mesc(r[0]) + '</td><td><b>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+          }).join('') + '</table>';
+        }).join('') + '</div>';
+    }
+    var go = startGoHtml(s, list);
+    if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
+  }
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest) return;
+    if (e.target.closest('[data-sl-start]')) cmd({ action: 'begin_start_script' });
+    else if (e.target.closest('[data-sl-hide]')) { startUi.hiddenEpoch = latest.metadata.timeline_epoch; showIdleInstructor(); }
+    else if (e.target.closest('[data-sl-show]')) { startUi.hiddenEpoch = null; renderStartList(latest); }
+  });
+  function startShowHtml() {
+    var d = startDef(latest);
+    return d ? '<div class="instr-launch"><button type="button" class="btn instr-launch-bar" data-sl-show="1">' +
+      mesc(d.list.show) + '</button></div>' : '';
+  }
   /* THE FREE-PLAY DEBRIEF (#818). The instructor layer writes `instructor.coach` after a trip or
    * an injected failure in free play: four short lines read off the instruments and alarms
    * (what happened, what the automatic systems did, readings worth watching, settled or still
@@ -3780,7 +3839,8 @@
    * injection or manual trip, so Retry lands on that instant). Dismiss returns the tab to its
    * usual free-play content for this event; the next event brings the debrief back. */
   var coachUi = { hidden: {}, toastSeq: 0, bound: false, html: null };
-  function coachOf(s) { return (s && s.instructor && s.instructor.coach) || null; }
+  /* none on a scripted start (#934): the debrief would replace the list the start is for */
+  function coachOf(s) { return startDef(s) ? null : (s && s.instructor && s.instructor.coach) || null; }
   function coachVisible(s) { var c = coachOf(s); return !!(c && !coachUi.hidden[c.seq]); }
   function coachRetryIdx(c) {
     var cps = (service && service.checkpoints) || [];
@@ -3962,6 +4022,7 @@
     if (lc) { syncInstrNav('lc'); msgHold.queue = []; msgHold.shown = null; setInstrRole('Instructor'); renderLevelComplete(s, lc); return; }
     syncInstrNav(ui.scenario ? 'scenario' : 'idle');
     lastLcKey = null;
+    if (startDef(s) && !startHidden(s) && !ui.scenario) { msgHold.shown = null; renderStartList(s); return; }   // #934
     var cur = $('instrCurrent');
     var msg = (s.instructor && s.instructor.message) ? s.instructor.message : null;
     if (msg && msg !== lastInstrMsg) {
@@ -8139,7 +8200,7 @@
    * closeModal releases this hold and restarts the plant when no other hold is standing. */
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
-    var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons)/.exec(location.search || '');
+    var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8276,10 +8337,9 @@
      * [NEW] next to the Walkthroughs tab in the plant and mission menu.")*. Third tuple slot,
      * so any tab can carry it and none carries it by accident.
      *
-     * PERMANENT, deliberately — there is no expiry and no markSeen() on it. The walkthroughs
-     * are the headline of the next release and the badge is meant to be seen by everyone who
-     * opens this window, not only by whoever has not opened it before. It comes off by
-     * pointing the third slot at `false` when the next release stops being about them.
+     * PERMANENT, deliberately — there is no expiry and no markSeen() on it. It MOVED to Scenarios
+     * (OWNER, 2026-12-10: "Add a scenarios section to the main menu and add a new tag to it.
+     * Remove all other new tags."); what follows is the Walkthroughs badge's history.
      *
      * BUT IT IS GATED ON THE TAB ACTUALLY HAVING THE CONTENT, not written `true` (quality pass,
      * 2026-09-11). MEASURED on the PUBLIC channel before this line existed: the tab read
@@ -8294,8 +8354,7 @@
      * column then shows the options in that category."). The tabs became this list. `msel.mode`
      * is the picked category; null is the first view (every open resets it — openMissionSelect).
      * A category with nothing to offer on this channel is NOT LISTED (it used to be a tab over a
-     * COMING SOON panel). The NEW badge is the isNew slot, and the walkthroughs row exists only
-     * when walkthroughsOffered(), so the badge still cannot outrun the flag. The Start-here card
+     * COMING SOON panel). The NEW badge is the isNew slot. The Start-here card
      * is retired: its Next mark lives in the Walkthroughs pane, its opener in the Lessons pane. */
     var cats = menuCategories();
     if (msel.mode && !cats.some(function (c) { return c.id === msel.mode; })) msel.mode = null;
@@ -8315,6 +8374,7 @@
       !msel.mode                ? '' :
       msel.mode === 'free'      ? mpFree() :
       msel.mode === 'lessons'   ? mpLessons() :
+      msel.mode === 'accidents' ? mpAccidents() :
       msel.mode === 'campaign'  ? mpCampaign() :
       msel.mode === 'scenarios' ? mpScenarios() : mpWalkthroughs();
     // Step 4 — the session footer. OUTSIDE #mpContent deliberately: that element is "the
@@ -8327,11 +8387,25 @@
      * plant to hot_full_power" under "Hot Full Power (Mode 1)"). Same lookup as the walkthrough
      * list's `ics`; the id is only the fallback for a preset with no label. */
     var rsEng = ENGINES[ui.engineKey] || {}, rsName = ui.initState;
-    (rsEng.initStates || (PROFILES[rsEng.plant] || {}).initStates || []).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
+    allStarts(rsEng).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
     setHTML($('mpSession'),
       '<div class="m-note">Reset returns the plant to ' + mesc(rsName) +
       ' and ends anything the Instructor is running.</div>' +
       '<button class="btn mp-reset" data-mreset="arm">↺ Reset the plant</button>');
+  }
+  // Every starting condition the engine can be loaded at from the menu: Free Play's, then Scenarios'.
+  function allStarts(e) {
+    return (e.initStates || (PROFILES[e.plant] || {}).initStates || []).concat(e.scenarioStarts || []);
+  }
+  /* SCENARIOS (OWNER, 2026-12-10: "Add a scenarios section to the main menu … Put the new TMI start
+   * in the scenarios.", #934). Mode id `accidents`: `scenarios` is the retired instructor-led pane
+   * below, behind the ?mmode= door and its own area flag. No flag here. */
+  function mpAccidents() {
+    return (ENGINES[msel.engine].scenarioStarts || []).map(function (s) {
+      return '<div class="wt-row"><div class="wt-main"><div class="wt-name">' + mesc(s[1]) + '</div>' +
+        '<div class="wt-desc">' + mesc(s[2]) + '</div></div>' +
+        '<button class="btn" data-mscenario="' + s[0] + '">▶ Start</button></div>';
+    }).join('');
   }
   function mpFree() {
     if (!flagOn('free_play')) return soonPanel('free_play');
@@ -8452,11 +8526,12 @@
     /* LESSONS FIRST, FREE PLAY LAST *(OWNER, 2026-10-01: "On the main menu I want you to flip the
      * order of the three blocks. Put the lesson first.")*. */
     if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
-    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'A guided startup and shutdown, one step at a time.', isNew: true });
+    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'A guided startup and shutdown, one step at a time.' });
+    if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Famous accidents to recreate yourself.', isNew: true });
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
-             { id: 'scenarios', name: 'Scenarios', desc: 'Instructor-led situations (dev door).' });
+             { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
     }
     return c;
   }
@@ -9198,7 +9273,7 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
@@ -12137,7 +12212,7 @@
         if (goEl) { if (goEl.hasAttribute('data-mreset')) { closeMissionSelect(); doReset(true); } else goEl.click(); }
         return;
       }
-      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mfree]');
+      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
       if (arm && plantHasRun() && arm.getAttribute('data-armed') !== '1') {
         // One confirm at a time: arming this one clears every other.
         clearRestartConfirm();
@@ -12172,8 +12247,14 @@
       }
       var ir = e.target.closest('[data-minit]');
       if (ir) { msel.init = ir.getAttribute('data-minit'); renderMissionSelect(); return; }
-      if (e.target.closest('[data-mfree]')) {
-        closeMissionSelect(); switchEngine(msel.engine, msel.init); return;
+      var ms = e.target.closest('[data-mscenario]');
+      if (ms || e.target.closest('[data-mfree]')) {
+        closeMissionSelect(); switchEngine(msel.engine, ms ? ms.getAttribute('data-mscenario') : msel.init);
+        if (startDef(latest)) {                       // a start with a list opens on it (#934)
+          var slTab = document.querySelector('#tabbar [data-tab="instructor"]');
+          if (slTab) slTab.click();
+        }
+        return;
       }
       var wt = e.target.closest('[data-wtstart]');
       if (wt) {
@@ -13346,6 +13427,7 @@
      * continues its transcript, and resetting it there broke the next line's board pointer
      * (verify_opener_ui, measured 53/55). */
     if (rPrev !== rSid) { restoreInstrTrend(); resetInstrFlow(); resetChat(); }
+    if (startDef(service.assembleSnapshot())) ui.initState = service.activeInitialState;   // Reset returns to the scripted start (#934)
     afterPlantChange();
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
@@ -14033,7 +14115,7 @@
     // against prof() alone let ?engine=pwr2&init=cold_shutdown pass and then be silently
     // ignored back when the engine refused that name (#502).
     var initm = /[?&]init=([a-z0-9_]+)/.exec(location.search || '');
-    var initList = startEng.initStates || prof().initStates || [];
+    var initList = allStarts(startEng);
     if (initm && initList.some(function (s) { return s[0] === initm[1]; })) ui.initState = initm[1];
     ui.series = Object.assign({}, prof().defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)

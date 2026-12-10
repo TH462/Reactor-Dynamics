@@ -37,6 +37,24 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — a Scenarios section in the Main Menu, with Three Mile Island (owner, 2026-12-10, #934)
+
+- **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
+- **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded.
+
+### Changed — a turbine trip no longer trips the reactor (owner, 2026-12-10, #933)
+
+- **The reactor trip on a turbine trip (permissive P-9) is removed.** Stopping both feed pumps at full power now lifts the pressurizer relief valve at 5 s, and the reactor trips on high pressure at 9 s (peak 2375 psi, 16.38 MPa). Before, it tripped with the turbine and pressure only fell. A turbine trip from about 90 % power or less no longer trips the reactor.
+- **Taking the generator off line (OFF, or LOAD 0) at full power trips the reactor on high pressure in about 9 s.** Reduce load first. The Shutdown walkthrough (Part 2), started on its own, now starts at 10 % power.
+- **The automatic relief valves are TMI-2's size (1/3.6 of before).** A stuck-open one now drains the plant far more slowly: with injection left on, it keeps the core covered. The OPEN button works a separate valve of the old size.
+- **The high-pressure reactor trip is 2350 psi (16.20 MPa), was 2425 (16.72).** A 50 % load rejection still does not trip.
+- **The Anticipatory Trip Failure is gone from the Failures tab**, and the TMI-2 walkthroughs no longer inject it. Old saves load.
+
+### Changed — both TMI-2 walkthroughs are re-timed for the smaller relief valve (2026-12-10, #933)
+
+- **The step-by-step one can be finished again, and the core is saved.** Step 8 waits for the AFW valves to be opened; it used to check itself off, and the core melted. The pumps come off at 76 plant-minutes (73 in 1979), and the block valve is shut when the core is half dry, at 2 hours 3 minutes (2 hours 18 in 1979). Injection covers the core again in 13 plant-minutes.
+- **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
+
 ## [Alpha 1.9.4] — 2026-12-10
 
 ### Fixed — walkthrough speed (2026-12-10)
