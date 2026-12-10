@@ -186,6 +186,16 @@ var BRIDGE = {
     id: 'SR (source range) re-energize block interlock',
     live: [/re-?energi\w*.{0,60}(block|interlock)/i, /(block|interlock).{0,60}re-?energi\w*/i]
   },
+  /* #933: removed from the plant 2026-12-10. The patterns are the sentences chapters 03-09 carried
+   * while the trip was live, so a chapter that slips back to them reddens. */
+  'turbine trip (p-9)': {
+    id: 'Reactor trip on a turbine trip',
+    live: [/turbine trip\b.{0,40}(scrams the reactor|is a reactor trip)/i, /expect an automatic reactor trip with the turbine/i]
+  },
+  'p-9': {
+    id: 'P-9 (the turbine-trip permissive)',
+    live: [/above (the )?P-9/i, /arms? P-9|P-9 (never )?arms|P-9 interlock|if \*\*≥50 % power\*\*/i]
+  },
   'hpi start (si on pzr level lo-lo)': {
     id: 'HPI (high-pressure injection) / SI (safety injection) start on PZR level lo-lo',
     live: [/SI initiates? on (pzr|pressurizer) level/i, /\bauto\s*SI\b/i, /HPI auto-actuation/i,

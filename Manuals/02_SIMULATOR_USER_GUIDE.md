@@ -304,7 +304,7 @@ in the top bar. Plant automation is not a tab — it lives on the board (§7.3).
 - Inject / clear failures for drills.
 - Severity sliders where provided (SGTR leak rate, LOCA size, rod runaway rate, etc.).
 - **Armed / Fired.** Some failures wait for a plant event before they act — a PORV that sticks
-  on its next lift, a failure to scram, a turbine trip that fails to trip the reactor,
+  on its next lift, a failure to scram,
   continuous rod withdrawal, a degraded injection or auxiliary-feed failure. Injected, they
   read **Armed — …** until the event comes, then **Fired — …**. This line is the
   instructor's console: it reads the plant itself, so it can show a valve stuck open while a

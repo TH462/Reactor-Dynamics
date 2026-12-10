@@ -114,7 +114,7 @@
    * at 300 s with ONLY these two warnings-or-above standing: safety injection at +42 s and core
    * inventory below 50 % at +4029 s, all at 3600x, zero drops. Any other standing warning or
    * critical still lights the board, so a casualty's cascade still rides; a turbine trip ALONE
-   * (below P-9, the reactor still up) is one of those. */
+   * (the reactor still up) is one of those. */
   var TRIP_OWN_TILES = { reactor_trip: true, turbine_trip: true };
   /* SAFETY INJECTION DROPS THE CLOCK ON ANY BOARD (#911), like the scram: a discrete protection
    * actuation, not a consequence the player is already working. MEASURED: scram, relief valve

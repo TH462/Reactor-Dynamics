@@ -26,7 +26,7 @@ Suggested time warp: 1×.
 
 Background
 
-OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 12 % until the scram, so the scram comes from low power with the generator unloaded.
+OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 10 % until the scram, so the scram comes from low power with the generator unloaded.
 
 [HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load, Generator Output (steady)]
 

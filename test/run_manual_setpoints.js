@@ -107,7 +107,7 @@ var ROWS = [
   /* Its own setpoint cell is "—" by design: the trip has no threshold of its own, it has a
    * PERMISSIVE, and that permissive's number is checked on the **P-9** row below. Narrative
    * here means "the figure lives one table down", not "nothing to check against". */
-  { m: /^\*\*Turbine trip \(P-9\)\*\*/,      narrative: true },
+  { m: /^\*\*Turbine trip \(P-9\)\*\*/,      absent: true, what: 'a reactor trip on turbine trip (removed, #933)' },
   /* THE SOURCE-RANGE REACTOR TRIP EXISTS SINCE 2026-09-26 (OWNER RULING, "B": a manual SR block
    * at P-6, superseding #598 item 7's auto-off) — pwr2_protection SR_TRIP, 1e5 cps, checked like
    * every other row. The history below is why the row was `absent` until then.
@@ -135,7 +135,7 @@ var ROWS = [
    * Both are exported now and both are checked. P-9's second value (8 % without steam dumps) is
    * prose in the row's Effect cell, not a figure, so `claimedNumber` takes the 50 %. */
   { m: /^\*\*P-6\*\*/,                       want: P.P6.amps,                      unit: 'A',   tol: 1e-12 },
-  { m: /^\*\*P-9\*\*/,                       want: P.P9.frac_dumps * 100,          unit: '%',   tol: 0.5 },
+  { m: /^\*\*P-9\*\*/,                       absent: true, what: 'P-9 (removed with its trip, #933)' },
   /* Ginna's numeric P-12 is in its TS proper, which is not in the corpus — the 532.4 °F here is
    * the plant's LO TAVG annunciator, and that alarm IS checked, by the §4.0 tables below. */
   { m: /^\*\*P-12\*\*/,                      narrative: true },

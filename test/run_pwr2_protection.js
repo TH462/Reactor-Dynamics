@@ -69,6 +69,8 @@ function loadFrom(src) {
  *   turbine trip to protect the turbine against excessive moisture carryover". The INSTALLED
  *   0.90 is [adopted] from the current engine's P-14 value.
  */
+/* #933 (owner, 2026-12-10): the plant departs from the source here, declared. */
+var HI_PZR_DECLARED = 2350;
 var DOC = {
   hi_pzr_psia: 2425, lo_pzr_psia: 1775,
   flux_lo: 0.35, flux_hi: 1.15,
@@ -170,7 +172,8 @@ function runSuite(P, rec, quiet) {
 
   /* ---- THE SETPOINTS ARE THE DOCUMENT'S ---------------------------------------------------- */
   head('SETPOINTS  [retyped from Ginna UFSAR ch15 Table 15.0-6, not imported]');
-  ck('high pressurizer pressure', P.RPS.hi_pzr_press_psia, DOC.hi_pzr_psia, 0, 'psia');
+  ck('high pressurizer pressure, at the DECLARED 2350 (#933; the source\'s is ' + DOC.hi_pzr_psia + ')',
+     P.RPS.hi_pzr_press_psia, HI_PZR_DECLARED, 0, 'psia');
   ck('low pressurizer pressure', P.RPS.lo_pzr_press_psia, DOC.lo_pzr_psia, 0, 'psia');
   ck('power-range high flux, low setting', P.RPS.hi_flux_lo_frac, DOC.flux_lo, 1e-12, 'frac');
   ck('power-range high flux, high setting', P.RPS.hi_flux_hi_frac, DOC.flux_hi, 1e-12, 'frac');
@@ -192,10 +195,10 @@ function runSuite(P, rec, quiet) {
    * reading is the unit trap this engine has already paid for elsewhere. */
   ck('the high-pressure setpoint converts to MPa correctly',
      P.functions().filter(function (f) { return f.id === 'hi_pzr_press'; })[0].sp,
-     DOC.hi_pzr_psia / DOC.psia_per_mpa, 1e-9, 'MPa');
+     HI_PZR_DECLARED / DOC.psia_per_mpa, 1e-9, 'MPa');
   ckT('...and it lands ABOVE the plant\'s 15.41 MPa operating pressure, or it would trip at rated',
-      DOC.hi_pzr_psia / DOC.psia_per_mpa > 15.41,
-      (DOC.hi_pzr_psia / DOC.psia_per_mpa).toFixed(3) + ' MPa against 15.41 operating');
+      HI_PZR_DECLARED / DOC.psia_per_mpa > 15.41,
+      (HI_PZR_DECLARED / DOC.psia_per_mpa).toFixed(3) + ' MPa against 15.41 operating');
 
   /* ---- THE HEALTHY PLANT DOES NOT TRIP — the direction that matters most ------------------- */
   head('A HEALTHY PLANT DOES NOT TRIP  [the failure a protection model makes first]');
@@ -230,7 +233,7 @@ function runSuite(P, rec, quiet) {
   /* ---- EVERY FUNCTION TRIPS, ONE AT A TIME ------------------------------------------------- */
   head('EVERY FUNCTION TRIPS  [and only the one perturbed — a trip nobody has seen fire is not one]');
   var CASES = [
-    ['hi_pzr_press',      'pressure_mpa',       DOC.hi_pzr_psia / DOC.psia_per_mpa + 0.5, 'rps'],
+    ['hi_pzr_press',      'pressure_mpa',       HI_PZR_DECLARED / DOC.psia_per_mpa + 0.5, 'rps'],
     ['lo_pzr_press',      'pressure_mpa',       DOC.lo_pzr_psia / DOC.psia_per_mpa - 0.5, 'rps'],
     ['hi_flux_hi',        'power_frac',         DOC.flux_hi + 0.05,                       'rps'],
     ['lo_flow',           'flow_frac',          DOC.lo_flow - 0.05,                       'rps'],
@@ -511,44 +514,23 @@ function runSuite(P, rec, quiet) {
    * is AUTOMATIC below it. A symmetric model — an operator switch that simply holds — would be a
    * DEFEATABLE REACTOR TRIP, which is what this engine's predecessor shipped and had to have
    * superseded (#295 F1/F2). Both directions are checked, and so is the revocation. */
-  /* ---- P-9: THE TURBINE TRIP IS A REACTOR TRIP ONLY ABOVE IT (TS Bases B 3.3.1 Fn 14/18d) --
-   * The permissive has TWO sourced values: ~50 % with the Steam Dump System available, ~8 %
-   * without — the setpoint IS the dumps' load-rejection capacity margin. No below-8 % no-trip
-   * case exists on this plant: under 8 % the P-10 block auto-revokes and the low-flux trip
-   * (35 % setting) fires first, which is the plant working, not a gap in this table. */
-  head('P-9  [a turbine trip trips the reactor only when the dumps cannot carry the rejection]');
+  head('P-9 REMOVED  [a turbine trip does not trip the reactor — owner, #933]');
   function withTT(power, dumps) {
     var d = healthy(); d.power_frac = power; d.turbine_tripped = true;
     if (dumps === false) d.steam_dumps_available = false;
     return d;
   }
-  var prT1 = atPower();
-  var rT1 = ride(prT1, withTT(1.0), 0.1);
-  ckT('a turbine trip at 100 % IS a reactor trip, cause turbine_trip, no delay',
-      rT1.reactor_trip === true && prT1.trip_cause === 'turbine_trip',
-      'cause ' + prT1.trip_cause);
-  var prT2 = atPower();
-  var rT2 = ride(prT2, withTT(0.40), 30);
-  ckT('at 40 % with the dumps AVAILABLE it is NOT — the dumps carry the rejection (30 s ride)',
-      rT2.reactor_trip === false, 'trip ' + rT2.reactor_trip);
-  var prT3 = atPower();
-  var rT3 = ride(prT3, withTT(0.40, false), 0.1);
-  ckT('the SAME 40 % with the dumps UNAVAILABLE trips — P-9 moves to its 8 % value',
-      rT3.reactor_trip === true && prT3.trip_cause === 'turbine_trip',
-      'cause ' + prT3.trip_cause);
-  ckT('p9_met reports the selected value: false at 40 % available, true at 40 % unavailable',
-      rT2.p9_met === false && rT3.p9_met === true, '');
-  /* THE DEFEAT (#515, owner directive 2026-08-25): the turbine-trip channel failed. The
-   * anticipatory trip reports nothing; the credited functions are untouched by it. */
-  var prT4 = atPower();
-  var d4 = withTT(1.0); d4.p9_defeated = true;
-  var rT4 = ride(prT4, d4, 30);
-  ckT('with the P-9 channel DEFEATED a turbine trip at 100 % does NOT trip the reactor (30 s)',
-      rT4.reactor_trip === false, 'trip ' + rT4.reactor_trip + ', cause ' + prT4.trip_cause);
+  /* REMOVED (#933, owner 2026-12-10): a turbine trip does not trip the reactor at any power,
+   * dumps or no dumps. The four calls are the four corners of the old two-valued permissive. */
+  [[1.0, true], [1.0, false], [0.40, true], [0.40, false]].forEach(function (c) {
+    var prT = atPower(), rT = ride(prT, withTT(c[0], c[1] ? undefined : false), 30);
+    ckT('a turbine trip at ' + (c[0] * 100) + ' %, dumps ' + (c[1] ? 'available' : 'UNAVAILABLE') + ', does NOT trip the reactor (30 s)',
+        rT.reactor_trip === false, 'cause ' + prT.trip_cause);
+  });
   var prT5 = atPower();
-  var d5 = withTT(1.0); d5.p9_defeated = true; d5.sg_level_frac = DOC.lolo_frac - 0.05;
+  var d5 = withTT(1.0); d5.sg_level_frac = DOC.lolo_frac - 0.05;
   var rT5 = ride(prT5, d5, 5);
-  ckT('...and the CREDITED SG lo-lo level trip still fires through the defeat',
+  ckT('...and the CREDITED SG lo-lo level trip still fires with the turbine tripped',
       rT5.reactor_trip === true && prT5.trip_cause === 'sg_lolo_level',
       'cause ' + prT5.trip_cause);
 
@@ -1295,23 +1277,14 @@ var MUTATIONS = [
   ['the band widens 3 % -> 30 % (the warning fires half the operating map)',
    "          of.value >= of.setpoint - (pr.dtApproach ? 0.035 : 0.03)) dtNear = true;",
    "          of.value >= of.setpoint - (pr.dtApproach ? 0.305 : 0.30)) dtNear = true;"],
-  ['the turbine-trip reactor trip is deleted (P-9 reports into a void)',
-   "    if (drivers.turbine_tripped && !drivers.p9_defeated && drivers.power_frac >= p9frac && !pr.reactor_trip) {\n      pr.reactor_trip = true; pr.trip_cause = 'turbine_trip';\n    }",
-   ''],
+  ['the turbine-trip reactor trip comes back (P-9, #933)',
+   "    if (pr.si && !pr.reactor_trip) {",
+   "    if (drivers.turbine_tripped && drivers.power_frac >= 0.50 && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = 'turbine_trip'; }\n    if (pr.si && !pr.reactor_trip) {"],
   ['the containment SI hold goes back to 0.0 s (one noise sample latches SI + trip) -- #800',
    '    si_hi_ctmt_press: 2.0,', '    si_hi_ctmt_press: 0.0,'],
   ['the SI-to-reactor-trip wire is deleted (injection runs into a critical core) -- #800',
    "    if (pr.si && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = 'safety_injection'; }",
    ''],
-  ['the P-9 defeat wire is cut (the failed channel still trips) -- #515',
-   '!drivers.p9_defeated && ',
-   ''],
-  ['P-9 ignores dump availability (the 8 % value is never selected)',
-   "    var p9frac = drivers.steam_dumps_available === false ? P9.frac_no_dumps : P9.frac_dumps;",
-   '    var p9frac = P9.frac_dumps;'],
-  ['the P-9 gate is deleted (any turbine trip trips the reactor, dumps or no dumps)',
-   'drivers.turbine_tripped && !drivers.p9_defeated && drivers.power_frac >= p9frac',
-   'drivers.turbine_tripped && !drivers.p9_defeated'],
   ['the P-7 at-power gate is deleted (the high-level trip fires during heatup)',
    '        if (f.atPower && drivers.power_frac < P7.frac) { asserted = false; gated = true; }',
    ''],
@@ -1369,7 +1342,7 @@ var MUTATIONS = [
   ['the INTERMEDIATE RANGE block request is never revoked below P-10',
    '    if (p10Revoke && pr.blockIrHigh) pr.blockIrHigh = false;', '    if (false) pr.blockIrHigh = false;'],
   ['the high-pressure setpoint moved off its sourced value',
-   '    hi_pzr_press_psia:  2425,', '    hi_pzr_press_psia:  2600,'],
+   '    hi_pzr_press_psia:  2350,', '    hi_pzr_press_psia:  2425,'],
   ['the low-pressure setpoint moved off its sourced value',
    '    lo_pzr_press_psia:  1775,', '    lo_pzr_press_psia:  1500,'],
   ['the flux settings are swapped (the startup trip becomes the at-power one)',

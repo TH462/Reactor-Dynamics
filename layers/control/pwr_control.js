@@ -160,7 +160,8 @@
       action: 'scram', condition: 'above_p9' },
   ];
 
-  // ---- Reactor Trip on Turbine Trip (P-9) — the ANTICIPATORY trip. ON. ----
+  // ---- Reactor Trip on Turbine Trip (P-9) — the ANTICIPATORY trip. ON (RETIRED `pwr` engine). ----
+  // The shipped plant (PWR2) does not have it: owner ruling 2026-12-10, #933.
   // SOURCED (#220 evidence pass; every claim below is quoted, none is recalled).
   // Real Westinghouse PWRs trip the reactor whenever the turbine trips above P-9 (~50 %
   // power) — sensed from 4/4 stop valves closed or 2/3 low autostop oil pressure, armed
@@ -1050,11 +1051,6 @@
     // show the pumps running while the shut valves deliver zero flow (TMI-2).
     afw_failure:                 { type: 'physics_parameter', category: 'safety_system', effect: 'block_afw', display: 'Auxiliary Feedwater Failure' },
     failure_to_scram:            { type: 'command_override', category: 'safety_system', intercepts: ['scram'], effect: 'block', display: 'Failure to Scram (ATWS)' },
-    // #515 (owner directive, 2026-08-25): the P-9 turbine-trip reactor-trip channel failed —
-    // the anticipatory trip reports nothing, every credited function still trips. NEW
-    // PHYSICS ENGINE ONLY (`pwr2_only`): the old engine's getProtectionConfig hides it
-    // rather than shipping a row that does nothing there (the hollow-row class, #507 wave 6).
-    anticipatory_trip_failure:   { type: 'physics_parameter', category: 'safety_system', effect: 'p9_defeat', pwr2_only: true, display: 'Anticipatory Trip (P-9) Channel Failure' },
     // THE TMI-2 INITIATOR AS A SCRIPTED EVENT *(OWNER RULING, 2026-10-10: "The condensate polisher
     // failure should be a scripted event and we can have the indicator on the condensate polisher
     // show that it has failed and we also should narrate what's going on so kind of a hybrid of
@@ -1144,9 +1140,6 @@
     failure_to_scram: { blurb: 'The reactor trip signal comes in, but the control rods do not drop.',
       armed_text: 'Armed — keeps the rods out the next time the reactor trips.',
       fired_text: 'Fired — the reactor tripped and the rods did not drop.' },
-    anticipatory_trip_failure: { blurb: 'A turbine trip no longer trips the reactor along with it.',
-      armed_text: 'Armed — takes effect the next time the turbine trips at power.',
-      fired_text: 'Fired — the turbine is tripped and did not trip the reactor.' },
     large_loca: { blurb: 'A reactor coolant pipe breaks and coolant pours into containment. Slider sets hole size.' },
     sgtr: { blurb: 'A steam generator tube breaks; reactor coolant leaks into the steam side.' },
     rcp_seal_leak: { blurb: 'The reactor coolant pump seal leaks a small, steady flow into containment.' },
@@ -1158,7 +1151,7 @@
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
-    turbine_trip: { blurb: 'The turbine trips offline. At power, the reactor trips with it.' },
+    turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
     loss_of_condenser_vacuum: { blurb: 'The condenser cooling-water pumps stop, so condenser vacuum is lost.' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },

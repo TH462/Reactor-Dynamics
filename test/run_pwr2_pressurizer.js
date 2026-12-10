@@ -735,24 +735,40 @@ function runSuite(RD, rec, quiet) {
   /* RE-EXPRESSED 2026-08-26 (#515 Build 2): the flow is ONE valve's effective area times the
    * homogeneous critical flux of what the vessel offers it, at THIS pressure — the check tests
    * the LAW, not the rated number (which the constants section pins separately). */
-  var lawOne = (PZ.reliefAreas().porv_m2 / 2) * PZ.criticalFlux(prT.relief_h, sysT.P);
+  var lawOne = (PZ.reliefAreas().auto_m2 / 2) * PZ.criticalFlux(prT.relief_h, sysT.P);
+  ckT('...which is TMI-2\'s size per MWt: one of Ginna\'s two valves over 3.6 (#933)',
+      Math.abs(PZ.RELIEF.porv_kgs / 2 / 3.6 - 1.236) < 0.01 &&
+      Math.abs(PZ.reliefAreas().auto_m2 * 3.6 - PZ.reliefAreas().porv_m2) < 1e-12,
+      (PZ.RELIEF.porv_kgs / 2 / 3.6).toFixed(3) + ' kg/s rated, 4.45 for the Ginna valve');
   ckT('the PORV sticks: ONE valve\'s area times the choked flux flows, and the tailpipe goes HOT',
       Math.abs(prT.relief_kgs - lawOne) < 1e-9 && prT.relief_kgs > 0 &&
       prT.tailpipe_temp_c > 200 && prT.porv_stuck === true,
       prT.relief_kgs.toFixed(2) + ' kg/s (one valve of two, at ' + (sysT.P * PSI).toFixed(0) +
-      ' psia; rated 4.45 at 2350), tailpipe ' + prT.tailpipe_temp_c.toFixed(0) + ' degC');
+      ' psia; rated 1.24 at 2350), tailpipe ' + prT.tailpipe_temp_c.toFixed(0) + ' degC');
   /* THE STUCK FRACTION (#408 ruled 2026-08-06, wired 2026-11-13): a numeric stick is how far
    * open the disc stuck. One step at 0.25 against the same vessel state must pass a quarter
    * of the one-valve law -- a RATIO, so it cannot pass by both being zero. Then back to a
    * whole valve, so the ride below is the ride it always was. */
+  /* THE OPERATOR'S VALVE is a second, larger one (#933): a whole Ginna PORV, on top of a stick. */
+  rideT(1, { porv_stick: true, porv_manual: true });
+  var lawM = (PZ.reliefAreas().auto_m2 / 2 + PZ.reliefAreas().porv_m2 / 2) * PZ.criticalFlux(prT.relief_h, sysT.P);
+  ckT('a MANUAL OPEN passes a whole Ginna valve, on top of the small one that stuck',
+      Math.abs(prT.relief_kgs - lawM) < 1e-9 && lawM > 4 * PZ.reliefAreas().auto_m2 / 2 * PZ.criticalFlux(prT.relief_h, sysT.P),
+      prT.relief_kgs.toFixed(2) + ' kg/s');
+  rideT(1, { porv_stick: true, porv_manual: true, block_valve: false });
+  ckT('...and the block valve isolates both', prT.relief_kgs === 0, '');
+  rideT(1, { porv_stick: true, block_valve: true });
+  ckT('...and closing it leaves the small valve stuck',
+      prT.porv_stuck === true && Math.abs(prT.relief_kgs - (PZ.reliefAreas().auto_m2 / 2) *
+      PZ.criticalFlux(prT.relief_h, sysT.P)) < 1e-9, prT.relief_kgs.toFixed(2) + ' kg/s');
   rideT(1, { porv_stick: 0.25 });
-  var lawQ = 0.25 * (PZ.reliefAreas().porv_m2 / 2) * PZ.criticalFlux(prT.relief_h, sysT.P);
+  var lawQ = 0.25 * (PZ.reliefAreas().auto_m2 / 2) * PZ.criticalFlux(prT.relief_h, sysT.P);
   ckT('a PARTLY stuck PORV passes its fraction of one valve: 0.25 stuck is a quarter of the law',
       Math.abs(prT.relief_kgs - lawQ) < 1e-9 && prT.relief_kgs > 0 && prT.porv_stuck === true,
       prT.relief_kgs.toFixed(3) + ' kg/s against ' + (4 * lawQ).toFixed(3) + ' fully stuck');
   rideT(1, { porv_stick: true });
   var invMid = 100 * sysT.M_total / M0T;
-  rideT(quiet ? 200 : 480, { porv_stick: true });   /* 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
+  rideT(1200, { porv_stick: true });   /* 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
   var invLate = 100 * sysT.M_total / M0T;
   /* ⚠ THE MEASUREMENT THIS STAGE EXISTS FOR. Measured on the first probe: from 3 to 11 minutes
    * stuck, the LEVEL reads 100 % — high-level alarm in — while INVENTORY falls 96 -> 84 %
@@ -1029,8 +1045,8 @@ function runSuite(RD, rec, quiet) {
   /* ---- 8. THE CHOKED RELIEF LAW (#515 Build 2, 2026-08-26) --------------------------------- */
   head('THE CHOKED RELIEF  [area from the rating, flux from Layer 0; steam, then flashing water]');
   var Ar = PZ.reliefAreas(), Pr = PZ.RELIEF.porv_rated_mpa;
-  ck('a stuck PORV passes EXACTLY its rated mass of saturated steam AT the rating pressure',
-     (Ar.porv_m2 / 2) * PZ.criticalFlux(W.h_g(Pr), Pr), PZ.RELIEF.porv_kgs / 2, 1e-9, 'kg/s');
+  ck('a manually opened PORV passes EXACTLY Ginna\'s rated mass of saturated steam AT the rating pressure',
+     Ar.manual_m2 * PZ.criticalFlux(W.h_g(Pr), Pr), PZ.RELIEF.porv_kgs / 2, 1e-9, 'kg/s');
   ck('...and the safeties theirs at 2500 psia',
      Ar.safety_m2 * PZ.criticalFlux(W.h_g(PZ.RELIEF.safety_rated_mpa), PZ.RELIEF.safety_rated_mpa),
      PZ.RELIEF.safety_kgs, 1e-9, 'kg/s');
@@ -1054,12 +1070,12 @@ function runSuite(RD, rec, quiet) {
   /* the SOLID vessel relieves WATER: drive the TMI vessel solid and read what leaves */
   var pzR = PZ.createPressurizer({ level_frac: 0.999999 });
   driveSolid(pzR, 330);
-  var rR = PZ.stepPressurizer(pzR, stub(at(120), 1630), DT, { porv_stick: true, porv_manual: true });
-  ckT('a SOLID vessel relieves LIQUID through the stuck valve — at the liquid flux, 2-4x the steam rate',
+  var rR = PZ.stepPressurizer(pzR, stub(at(120), 1630), DT, { porv_manual: true, setpoint_mpa: 17.0 });
+  ckT('a SOLID vessel relieves LIQUID through the open valve — at the liquid flux, 2-4x the steam rate',
       rR.relief_h < W.h_f(at(120)) + 1e-6 && rR.water_solid &&
-      rR.relief_kgs > 2 * (Ar.porv_m2 / 2) * PZ.criticalFlux(W.h_g(at(120)), at(120)),
+      rR.relief_kgs > 2 * Ar.manual_m2 * PZ.criticalFlux(W.h_g(at(120)), at(120)),
       rR.relief_kgs.toFixed(2) + ' kg/s of water at ' + rR.relief_h.toFixed(0) + ' kJ/kg vs ' +
-      ((Ar.porv_m2 / 2) * PZ.criticalFlux(W.h_g(at(120)), at(120))).toFixed(2) + ' of steam');
+      (Ar.manual_m2 * PZ.criticalFlux(W.h_g(at(120)), at(120))).toFixed(2) + ' of steam');
 
   /* ---- THE HR1 SPLIT (2026-08-20, the instrument layer's control switchover) --------------
    * CONTROL (heaters/spray/PORV ladder, level PI, 17 % cut) reads drivers.indicated_*;
@@ -1375,8 +1391,8 @@ var MUTATIONS = [
    'var backupOnLevel = levErr <= -LEVEL.backup_above_program_pct;',
    'var backupOnLevel = false;'],
   ['the stuck FRACTION is ignored (any stick is a whole valve)',
-   '(pz.porvManual ? 1 : (pz.porvStuck ? stuckFrac : 0))',
-   '(pz.porvManual ? 1 : (pz.porvStuck ? 1 : 0))'],
+   '(pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)',
+   '(pz.porvStuck ? A.auto_m2 / 2 : 0)'],
   ['the outsurge is priced at the LAST region drawn (#890 re-armed)',
    'surge_heat_kW = (H_out - gone * h_hot) / dt;',
    'surge_heat_kW = gone * ((pz.m_stm > 0 && take > 0 ? pz.h_stm : pz.h_sub) - h_hot) / dt;'],
@@ -1393,15 +1409,24 @@ var MUTATIONS = [
    'if (!stickArmed) pz.porvStuck = false;',
    'if (false) pz.porvStuck = false;'],
   ['a stuck PORV flows BOTH valves\' capacity (one valve stuck is one valve)',
-   '(pz.porvManual ? 1 : (pz.porvStuck ? stuckFrac : 0))',
-   '(pz.porvManual ? 2 : (pz.porvStuck ? 2 * stuckFrac : 0))'],
+   '(pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)',
+   '(pz.porvStuck ? stuckFrac * A.auto_m2 : 0)'],
+  ['the automatic PORVs are Ginna\'s size again (#933)',
+   'auto_area_frac: 1 / 3.6,',
+   'auto_area_frac: 1,'],
+  ['the operator\'s manual open lifts the SMALL valve (#933: last-resort feed and bleed loses the core)',
+   '_areas.manual_m2 = _areas.porv_m2 / 2;',
+   '_areas.manual_m2 = _areas.auto_m2 / 2;'],
+  ['a manual open SHADOWS the stuck valve instead of adding to it (#933)',
+   '(pz.porvManual ? A.manual_m2 : 0);',
+   '(pz.porvManual ? A.manual_m2 - (pz.porvStuck ? A.auto_m2 / 2 : 0) : 0);'],
   ['the block valve never isolates',
-   'var nPorv = !pz.blockOpen ? 0',
-   'var nPorv = false ? 0'],
+   'var A_porv = !pz.blockOpen ? 0',
+   'var A_porv = false ? 0'],
   /* #515 Build 2: the choked law */
   ['the relief flow is PRESSURE-BLIND again (the flux evaluated at the rating pressure)',
-   'var G_relief = (nPorv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;',
-   'var G_relief = (nPorv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, RELIEF.porv_rated_mpa) : 0;'],
+   'var G_relief = (A_porv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;',
+   'var G_relief = (A_porv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, RELIEF.porv_rated_mpa) : 0;'],
   ['a SOLID vessel relieves at the STEAM flux (the liquid regime, TMI\'s, denied)',
    'else if (pz.m_sat > 0) relief_h = pz.h_sat;',
    'else if (pz.m_sat > 0) relief_h = hg;'],

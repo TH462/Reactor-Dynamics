@@ -673,7 +673,7 @@ function runSuite(G, rec, quiet) {
   ride(plT, BASE);
   plT.tb.tripped = true;
   /* SCRAMMED WITH THE TRIP, as the real plant is (the turbine-trip reactor trip above P-9 —
-   * not yet in pwr2_protection, so the fixture plays the operator). An UNTRIPPED reactor
+   * removed from this plant, #933, so the fixture plays the operator). An UNTRIPPED reactor
    * against a 28 % dump is the ATWS shape: measured, the plant self-limits HOT at 595.7 degF
    * with the dump saturated — physical, and not this check's subject. */
   plT.rods = [{ steps: 0, max_steps: 228, worth: 0.04068 }];

@@ -532,7 +532,7 @@ These are separate states with separate calibrations on purpose. Combining them 
 
 ### 7.1 Pressure
 
-Pressure comes out of a **two-region energy balance**, not an integrator with per-effect gains. The vessel carries a compressed-steam region over a stratified liquid: heater joules go into the bottom of the liquid, spray condenses into the steam space, the surge line exchanges mass and enthalpy with the hot leg, and pressure is whatever state that balance lands at — there is no pressure "gain" anywhere in it to tune. One calibrated constant governs the interface: a **30 s condensation/de-superheat time constant**, declared open and fitted to a single sourced case — Ginna UFSAR Table 15.2-1 Case 2's 5.4 s ride to the 2425 psi (16.72 MPa) trip, which the model runs in 5.9 s at τ = 30 s (§12.5).
+Pressure comes out of a **two-region energy balance**, not an integrator with per-effect gains. The vessel carries a compressed-steam region over a stratified liquid: heater joules go into the bottom of the liquid, spray condenses into the steam space, the surge line exchanges mass and enthalpy with the hot leg, and pressure is whatever state that balance lands at — there is no pressure "gain" anywhere in it to tune. One calibrated constant governs the interface: a **30 s condensation/de-superheat time constant**, declared open and fitted to a single sourced case — Ginna UFSAR Table 15.2-1 Case 2's 5.4 s ride to the source's 2425 psi (16.72 MPa) trip, which the model runs in 5.9 s at τ = 30 s (§12.5).
 
 Three behaviours are worth understanding at the board:
 
@@ -758,7 +758,7 @@ So *"Tavg mode is a dump that never opens on a heating plant"* is no longer true
 
 Capacity is **40 % of rated steam flow** — the prototypical Westinghouse value, sized for a **50 % loss of load**: 40 % into the condenser plus roughly a 10 % reduction from the reactor itself. Measured on this plant, a 100 → 50 MWe rejection saturates the dump at 40 % and runs the core back toward the 50 % the secondary is asking for, with no trip and nothing lifting. (An earlier revision said the core 'settles at 89.3 %' — that figure was taken with rod control in manual, a lineup the shipped plant does not use.)
 
-Past that the dump is at its stop and the reactor has to shed the difference. A **full** load rejection from 100 % still does not scram, but the ladder runs: dump saturated, core running back to ~46 % on moderator feedback, average coolant temperature peaking near **608 °F (320 °C)**, the **PORV lifting** at 2350 psi (16.20 MPa) as the designed backstop, and the steam generator safeties just reaching their setpoint. A real plant of this class does not ride out a full rejection either — its design case is 50 % — so this is the plant telling you the truth about where its margins end.
+Past that the dump is at its stop and the reactor has to shed the difference. A **full** load rejection from 100 % trips the reactor on high pressure at about 9 s, after the relief valve lifts (measured on the shipped plant, 2026-12-10). A real plant of this class does not ride out a full rejection either — its design case is 50 % — so this is the plant telling you the truth about where its margins end.
 
 Capacity is also exactly what **cannot** save a loss-of-feed event, where the drying steam generator stops absorbing heat no matter what the dump vents.
 
@@ -937,21 +937,21 @@ Indicated subcooling margin inherits it as well (§10.2).
 
 #### What each failure direction actually costs
 
-Measured 2026-09-19, full stack (control, service and instructor layers), initial condition *hot full power*, instrument seed 7, sampled every 0.5 s. The event is the sourced overpressure case — a complete loss of steam load with **no** anticipatory reactor trip (Ginna UFSAR ch15 §15.2.2): turbine tripped, main feedwater lost, steam dump closed, the turbine-trip reactor trip failed.
+Measured 2026-12-10, full stack (control, service and instructor layers), initial condition *hot full power*, instrument seed 7, sampled every 0.5 s. The event is the sourced overpressure case — a complete loss of steam load with **no** anticipatory reactor trip (Ginna UFSAR ch15 §15.2.2): turbine tripped, main feedwater lost, steam dump closed.
 
 | Pressure channel | PORV lifts? | High-pressure reactor trip? | Code safeties? | Peak TRUE pressure |
 |---|---|---|---|---|
-| **Healthy** | yes, at **4.0 s**, then cycles | no — the PORV holds pressure below it | never lift | **2357 psi (16.25 MPa)** at 4.0 s |
-| **Dead** (rails to zero) | no | — the plant already tripped at **2.0 s** on pressurizer pressure **LOW** | never lift | **2305 psi (15.89 MPa)** at 4.0 s |
-| **Stuck** at its healthy 2238 psi (15.43 MPa) | **no** | **no** | **lift at 7.5 s**, and again at 11 s | **2497 psi (17.22 MPa)** at 16.0 s |
+| **Healthy** | yes, at **4.1 s** | **yes, at 6.6 s** | never lift | **2421 psi (16.69 MPa)** at 7.6 s |
+| **Dead** (rails to zero) | no | — the plant already tripped at **2.1 s** on pressurizer pressure **LOW** | never lift | **2300 psi (15.86 MPa)** at 3.8 s |
+| **Stuck** at its healthy 2238 psi (15.43 MPa) | **no** | **no** | **lift at 7.0 s** | **2500 psi (17.24 MPa)** at 10.4 s |
 
 **The two failure directions are not symmetric, and that is the lesson.** A channel that fails **low** is fail-safe on this plant: measured on an otherwise healthy plant at full power with no other fault, a dead pressurizer-pressure channel **trips the reactor at 2.0 s** on pressurizer pressure low, actuates **safety injection**, and **sheds the pressurizer heaters** — before anything else has happened. What the operator gets is a violent, obvious and entirely spurious event.
 
-A channel **stuck at a plausible number** is the expensive one. Nothing annunciates, the gauge reads normal, and the two automatic actions that would have answered the transient — the PORV lift and the high-pressure reactor trip — are both blind, because they are the same channel. The plant rides **140 psi (0.965 MPa)** higher than it otherwise would and parks on its code safeties. That is where a single-channel design ends up when its single channel lies, and it is exactly the single failure the Technical Specification Bases quoted above requires a real plant's logic to withstand.
+A channel **stuck at a plausible number** is the expensive one. Nothing annunciates, the gauge reads normal, and the two automatic actions that would have answered the transient — the PORV lift and the high-pressure reactor trip — are both blind, because they are the same channel. The plant rides about **80 psi (0.55 MPa)** higher than it otherwise would and parks on its code safeties. That is where a single-channel design ends up when its single channel lies, and it is exactly the single failure the Technical Specification Bases quoted above requires a real plant's logic to withstand.
 
 #### What the player sees
 
-The **PZR PRESS** gauge sits still. **PORV OPEN never annunciates**, because the valve genuinely never opens. What moves is everything that is *not* on that channel — average coolant temperature, steam pressure, pressurizer level, and the code-safety indication, which comes up at 7.5 s in the case above. **The instrument that is lying is the one that looks calmest**, and the symptom is not any single reading but the pressure, level and temperature channels ceasing to agree with one another.
+The **PZR PRESS** gauge sits still. **PORV OPEN never annunciates**, because the valve genuinely never opens. What moves is everything that is *not* on that channel — average coolant temperature, steam pressure, pressurizer level, and the code-safety indication, which comes up at 7.0 s in the case above. **The instrument that is lying is the one that looks calmest**, and the symptom is not any single reading but the pressure, level and temperature channels ceasing to agree with one another.
 
 
 

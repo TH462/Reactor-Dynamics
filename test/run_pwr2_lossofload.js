@@ -11,11 +11,14 @@
  *   Case 1 (DNBR: spray + PORVs credited, no dump): OT delta-T trip setpoint reached 11.6 s.
  *   §15.2.2.4.1 F: "Main feedwater flow to the steam generators is assumed to be lost at the
  *   time of the loss of steam load"; §15.2.2.4: "no credit taken for the direct reactor trip on
- *   turbine trip" — which on this plant is the `anticipatory_trip_failure` row (the P-9 channel).
+ *   turbine trip" — and this plant has no such trip (owner, 2026-12-10, #933).
  *
  * WHAT THIS PLANT IS NOT: the analysis starts at 2190 psia (Table 15.0-9) with BOL minimum
  * feedback and a 3 % PSV tolerance (2587 psia); this plant settles at ~2215 psia after a minute,
  * carries mid-cycle feedback (power droops ~10 % by 5 s) and nominal 2500 psia safeties. The
+ * Its relief valves and its high-pressure trip are NOT Ginna's either (#933, owner 2026-12-10:
+ * valves 1/3.6 the size, trip 2350 psia), so Case 2 runs with the ANALYSIS' 2425 put back, to keep
+ * grading the pressurizer against the source; Case 1 runs the plant as shipped.
  * BANDS below carry those corrections and are stated with them: 2425 psia at 5.4 ± 1.5 s, the
  * peak above the safety setpoint and below the analysis' 2748.5.
  *
@@ -62,9 +65,9 @@ var DT = 0.02, PSI = 145.037738;
  * inside its proportional band), then injects the case at t = 0 and watches 30 s. */
 function ride(RD, opts) {
   var SH = RD.shell, e = new SH.PWR2Engine({}), ts;
+  if (opts.trip_psia) RD.protection.RPS.hi_pzr_press_psia = opts.trip_psia;
   for (var i = 0; i < 60 / DT; i++) ts = e.step(DT);
   var P0 = ts.pressure_mpa * PSI, L0 = ts.pzr_level_pct;
-  e.applyCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
   e.applyCommand({ action: 'set_steam_dump', mode: 'closed' });          /* no dump credit */
   if (!opts.pressureControl) {
     e.applyCommand({ action: 'set_spray', pct: 0 });                      /* no spray credit */
@@ -106,8 +109,9 @@ function runSuite(RD, rec, quiet) {
   }
   function head(s) { if (!quiet) console.log('\n' + s); }
 
+  var SHIPPED = RD.protection.RPS.hi_pzr_press_psia;
   head('CASE 2  [no spray, no PORV, no dump, feed lost, no anticipatory trip — Table 15.2-1: 2425 psia at 5.4 s]');
-  var c2 = ride(RD, { pressureControl: false });
+  var c2 = ride(RD, { pressureControl: false, trip_psia: 2425 });
   if (!quiet) {
     console.log('  start ' + c2.P0.toFixed(0) + ' psia / ' + c2.L0.toFixed(1) + ' % | at 5.4 s: ' +
       c2.P54.toFixed(0) + ' psia (+' + (c2.P54 - c2.P0).toFixed(0) + '), level +' +
@@ -137,16 +141,21 @@ function runSuite(RD, rec, quiet) {
      !c2.solid, 'level max ' + c2.Lmax.toFixed(1) + ' %');
   ck('the plant stays representable through the spike (no beyond-model latch)', !c2.dead, '');
 
-  head('CASE 1  [spray + PORVs in AUTO, no dump, feed lost — the pressure control limits the spike]');
-  var c1 = ride(RD, { pressureControl: true });
+  head('CASE 1  [AS SHIPPED: spray + PORVs in AUTO, trip 2350 psia; no dump, feed lost]');
+  var c1 = ride(RD, { pressureControl: true, trip_psia: SHIPPED });
   if (!quiet) {
     console.log('  start ' + c1.P0.toFixed(0) + ' psia | 2425 indicated ' + fmt(c1.t2425) + ' | trip ' +
       fmt(c1.tTrip) + ' ' + (c1.cause || '') + ' | PORV passes ' + fmt(c1.tPORV) + ' | peak ' +
       c1.Pmax.toFixed(0) + ' psia at ' + c1.tPmax.toFixed(1) + ' s' + (c1.dead ? ' DEAD' : ''));
   }
-  ck('with the pressure control credited the high-pressure trip is NOT reached and the PORV passes',
-     c1.t2425 === null && c1.cause !== 'hi_pzr_press' && c1.tPORV !== null && !c1.dead,
-     '2425 ' + fmt(c1.t2425) + ', PORV ' + fmt(c1.tPORV) + ', peak ' + c1.Pmax.toFixed(0) + ' psia');
+  /* RE-EXPRESSED 2026-12-10 (#933): until then this asserted that the PORVs keep the trip OFF, which
+   * was the Ginna-size valves and 2425. The small valves must now LOSE, after lifting: that order is
+   * TMI-2's. Proven red against the old valves and the old setpoint, one at a time. */
+  ck('the relief valve lifts first, cannot hold it, and the reactor trips on high pressure (#933)',
+     SHIPPED === 2350 && c1.tPORV !== null && c1.cause === 'hi_pzr_press' &&
+     c1.tTrip - c1.tPORV > 1.5 && c1.tTrip < 12 && !c1.dead, '2425 ' + fmt(c1.t2425) + ', PORV ' + fmt(c1.tPORV) + ', peak ' + c1.Pmax.toFixed(0) + ' psia');
+  ck('...and the pressure control still keeps the peak under the code safeties',
+     c1.tPSV === null && c1.Pmax < 2500, c1.Pmax.toFixed(0) + ' psia');
   /* Ginna's Case 1 trips on OT delta-T at 11.6 s under MINIMUM (BOL) feedback; on this plant's
    * mid-cycle IC the power droops and delta-T falls, so OTdT cannot arrive — REPORTED, not
    * asserted (D5 §84 item 3: the BOL initial-condition option is the follow-up). */

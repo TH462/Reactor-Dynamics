@@ -4407,9 +4407,8 @@
          * step — and the pwr2 pool has no post-trip leg at all (six legs: heatup, startup,
          * raise power, lower power, shutdown, cooldown; `pwr_post_trip` is the RETIRED plant's
          * pool only). So a player whose turbine trips during the ascension had no procedure
-         * anywhere that puts it back, and the plant scrams them at 50 % on P-9, the reactor
-         * trip on turbine trip (`Manuals/09` §3.0: "Above P-9 a turbine trip scrams the reactor
-         * immediately"). MEASURED, full stack from `low_power`, rods lead / load follows to
+         * anywhere that puts it back, and the plant then scrammed them at 50 % on P-9 (that trip
+         * went with #933; the step still owns getting the MEGAWATTS back). MEASURED, full stack from `low_power`, rods lead / load follows to
          * 40.16 % and then the turbine tripped:
          *   left tripped  — power settles 24.2 % on the dumps, the player keeps pulling, and
          *                   the reactor trips `turbine_trip` at a peak of 49.19 % (t=2662 s)
@@ -4440,7 +4439,7 @@
          * checks itself off instantly when there is nothing to do and waits for the two presses
          * when there is. */
         { text: 'Make sure the turbine is on line and taking steam.',
-        why: 'A tripped turbine takes no steam, so the heat goes to the steam dumps. It also trips the reactor once REACTOR POWER passes 50 %, or 8 % with the condenser gone.',
+        why: 'A tripped turbine takes no steam, so the heat goes to the steam dumps.',
           /* THE A/B RIDE CAME OUT OF THE PLAYER TEXT (#653, both fresh-context reviews: development
            * evidence in player-facing prose). It is recorded here instead, because it is the reason
            * this step exists and deleting it would leave the claim unmeasured: from 40 %, left
@@ -5374,12 +5373,15 @@
       id: 'pwr_shutdown', category: 'shutdown', manual_ref: 'PWR-N14', next: 'pwr_cooldown',
       title: 'Mode 1, At Power → Mode 3, Hot Standby — normal shutdown',
       purpose: 'Shut the reactor down from low power: take the load off the generator, scram the reactor, and check the steam dump is carrying the heat the fuel still makes. Under 10 plant-minutes.',
-      from: 'hot_full_power',
-      prereq: ['Reactor at low power, 10 to 20 %, with the turbine on line (auto-checked).'],
+      /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
+       * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
+       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it. */
+      from: 'low_power',
+      prereq: ['Reactor at low power, 9 to 20 %, with the turbine on line (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of
        * just putting load to zero? Coolant temp spikes hard when we just put it to zero."). Only
-       * `power_pct > 10` was checked, which a 100 % plant satisfies — this leg's own `from` is
-       * `hot_full_power`, so the Walkthroughs list lets a player start it standalone at full
+       * `power_pct > 10` was checked, which a 100 % plant satisfies — this leg's own `from` was
+       * `hot_full_power` then, so the Walkthroughs list lets a player start it standalone at full
        * power. Measured (service, hot_full_power -> load 0 -> scram, full stack, `PWR2_MEASURE`
        * seed 42): standalone, AVG COOLANT TEMPERATURE runs 580.3 -> 601.3 °F (304.6 -> 316.3 °C),
        * +21.0 °F (+11.7 °C) in 29 s, 2,603 °F/hr — 54.3 °F (30.1 °C) above the 547.0 °F no-load
@@ -5410,7 +5412,7 @@
        * not stop a player who ignores it, but it does stop the SILENT case the owner hit: no
        * warning at all above 10 %. */
       precond: [
-        { p: 'power_pct', op: '>', v: 10, text: 'Reactor at power: REACTOR POWER above 10 %' },
+        { p: 'power_pct', op: '>', v: 9, text: 'Reactor at power: REACTOR POWER above 9 %' },
         { p: 'power_pct', op: '<=', v: 30, text: 'Reactor at LOW power, not full power: REACTOR POWER at or below 30 % — run "Shutdown Part 1" (it brings power down to about 15 %) first if you are at full power' },
       ],
       /* THE FORMAT (2026-09-24 port to `Blueprint/walkthrough_steps/05_shutdown.md`, the owner's
@@ -5435,7 +5437,7 @@
        * (14.6 / 15.6 / 100.1 MWe). */
       steps: [
         { text: 'Take the load off the generator before the scram.',
-        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 12 % until the scram, so the scram comes from low power with the generator unloaded.',
+        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 10 % until the scram, so the scram comes from low power with the generator unloaded.',
           aim: 'The scram is meant to come with no electricity on the generator.',
           control: 'Turbine Load', target: 'OUTPUT below 5 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, wait_hint: false,
@@ -6420,14 +6422,14 @@
        * draws a live two-channel row (the deception beats use `pair: true`, PRESSURIZER LEVEL | RCS INVENTORY). */
       steps: [
         /* 1 — 04:00:36 / 04:00:37. Old steps 1, 2 and 3. App. II.1 E1 (polisher), E2 (feed pumps), E3
-         * (turbine). FOUR INJECTIONS ON ONE PAUSE: the stuck-valve ARM must land within 21 s of the
+         * (turbine). THREE INJECTIONS ON ONE PAUSE (four until #933 retired the P-9 defeat): the stuck-valve ARM must land within 21 s of the
          * feed loss (header trap 1: 21 s latches, 22 s does not), and the pause fires the injections
          * one tick after entry and stops the clock, so the window cannot be spent reading.
          * `condensate_polisher_trip` is INDICATOR-ONLY (OWNER RULING 2026-10-10: a scripted event,
          * shown on POLISHER STATUS and narrated). `saw`, not `acc`: peak 2356 psia at t+7.4 s. */
         { text: 'No action. CONDENSATE POLISHER FAILED, main feed pumps tripping. Press Continue to start the clock, then watch FEED FLOW fall.',   // layman pass 2026-10-14 S-5: the clock is stopped here by design (pause), and a player who pressed play instead started the accident before reading step 2
           why: 'With feedwater gone, the only way out for the heat is the pressurizer relief valve.',
-          note: 'One trip channel is out of service, so this reactor trips later, on overtemperature, not with the turbine.',
+          note: 'The turbine trips, but the reactor runs on. It trips about nine seconds later, on high pressure.',
           story: { clock: '04:00:37', line: 'Water in the polisher air line shuts its valves, and both main feedwater pumps trip.',
             saw: 'Both main feedwater pumps tripped and the alarms came in a wall.',
             knew: 'A feedwater transient, which they had drilled.',
@@ -6444,7 +6446,7 @@
             { clock: '04:00:37', saw: 'The turbine tripped, "normal following trip of feedwater pumps".',
               knew: 'The expected consequence of losing feed.', did: 'They moved to the post-trip checks.' },
           ],
-          inject: [{ failure: 'anticipatory_trip_failure' }, { failure: 'condensate_polisher_trip' },
+          inject: [{ failure: 'condensate_polisher_trip' },
                    { failure: 'loss_of_feedwater' }, { failure: 'stuck_porv_open' }],
           pause: true,
           hold: 16,
@@ -6832,7 +6834,7 @@
      * uncovered and the cladding at 626 degF for six plant-hours (a tripped pump never stopped and
      * the homogeneous loop kept carrying steam through the generator). Now the pumps coast to
      * rest, the siphon is broken by steam, and the uncovered fuel heats: step 11 is graded on it.
-     * TWO DECLARED DEPARTURES: the P-9 defeat (step 1, on its card) and the relief valve stuck
+     * ONE DECLARED DEPARTURE: the relief valve stuck
      * 75 % open (step 2's injection; step 8's header has the measurements, the end card says it). */
     {
       id: 'pwr_tmi2_meltdown', category: 'incident', manual_ref: 'PWR-E08',
@@ -6861,15 +6863,14 @@
         { p: 'power_pct', op: '>', v: 90, text: 'Reactor at power: REACTOR POWER above 90 %' },
       ],
       steps: [
-        /* 1 — the plant before. The two latent conditions go in here, with the clock RUNNING (no `pause` since 2026-11-13):
-         * the shut AFW block valves (App. II.1 E4) and the P-9 defeat (chapter 08 section 1.1). */
+        /* 1 — the plant before. The latent condition goes in here, with the clock RUNNING (no `pause` since 2026-11-13):
+         * the shut AFW block valves (App. II.1 E4). */
         { text: 'Look over the running plant, then press Continue: full power, with the auxiliary feedwater (AFW) block valves shut and tagged.',
           why: 'AFW is the standby feed for the steam generator. Its valves are shut, and a caution tag hangs over their lights.',
-          note: 'Set-up: at TMI-2 a turbine trip did not trip the reactor, so this plant\'s is kept from doing so too.',
           ahead: 'Eight seconds after Continue the feed pumps trip. Watch FEED FLOW drop and PRIMARY PRESSURE climb.',
           story: { clock: '04:00' },
           scope: false, tag: true,
-          inject: [{ failure: 'afw_failure' }, { failure: 'anticipatory_trip_failure' }],
+          inject: [{ failure: 'afw_failure' }],
           hold: 2,   // NO `pause` since the 2026-11-13 playtest: the plant runs under the opening card
           trend: ['pressure', 'pzr_level', 'inventory', 'porv'], window: 1800,
           hl_watch: ['AFW', 'Feed Pumps', 'Feed Flow'] },

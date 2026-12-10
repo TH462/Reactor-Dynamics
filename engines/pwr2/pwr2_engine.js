@@ -1231,10 +1231,6 @@
         eng.tbTripFailed = !!value;
         if (value) eng.tb.tripped = true;
         break;
-      case 'p9_defeat':
-        /* #515: the P-9 turbine-trip channel failed — the anticipatory trip reports nothing
-         * (pwr2_protection); a persistent physical state, cleared only by the clear */
-        eng.p9Defeated = !!value; break;
       case 'pzr_heaters_failed':
         eng.pzDrivers.heaters_failed = value ? true : undefined; break;
       case 'spray_stick':
@@ -1481,8 +1477,8 @@
     eng._cdAvail = cr.available;
     /* TURBINE TRIP ON CONDENSER LOSS (#510 M-6) [sourced, Ginna UFSAR ch.10 §10.1.3.1 —
      * the turbine trips on "Loss of both circulating water pumps" and "Low condenser
-     * vacuum"]. Level, not edge, the same shape as the sourced main-feed trip below; P-9
-     * then decides whether the reactor follows (its own sourced clause). Availability IS
+     * vacuum"]. Level, not edge, the same shape as the sourced main-feed trip below.
+     * The reactor does not follow (#933). Availability IS
      * the vacuum at this fidelity: pwr2_condenser computes it from the saturation state,
      * and before this wire a plant at zero vacuum made 100.0000 MWe while the board lit
      * COND VAC TRIP. */
@@ -1546,8 +1542,8 @@
       power_ok: offsiteOk
     });
     /* [sourced ch10]: "If both main feedwater pumps fail, the turbine will be tripped" —
-     * level, not edge, same as the reactor-trip→turbine wiring; P-9 then decides whether
-     * the reactor trips, which is the source's own ">50% of full power" clause.
+     * level, not edge, same as the reactor-trip→turbine wiring. The source's own ">50% of full
+     * power" reactor trip is removed (owner, #933): the reactor runs on to a limit of its own.
      *
      * THE LOSS ONLY MATTERS WHERE MAIN FEED IS THE HEAT SINK (#605) [DECLARED SIMPLIFICATION,
      * UNVERIFIED — no source in any lane's corpus gives the mode conditions on this plant's
@@ -1852,12 +1848,6 @@
       sg_level_frac: rd.sg_level !== undefined ? rd.sg_level / 100 : undefined,
       pzr_level_frac: (rd.pzr_level !== undefined ? rd.pzr_level : 100 * pzr.level_frac) / 100,
       manual_trip: eng._manualTrip,
-      /* P-9's inputs [sourced, TS Bases B 3.3.1]: the turbine's own tripped flag, and dump
-       * availability = the condenser's (the dumps are condenser dumps; C-9 is the same fact
-       * on the control side). One-step lag on cr, the house convention. */
-      turbine_tripped: eng.tb.tripped,
-      steam_dumps_available: eng._cdAvail !== false,
-      p9_defeated: eng.p9Defeated === true,           /* #515: the failed channel */
       /* CONTAINMENT PRESSURE (#784) — HR1, off the instrument like every other analog driver
        * above, with truth filling in only on the pre-reading first step. The channel is
        * `containment_pressure` (tau 1.0 s, range [0, 2] MPa), which already holds both sourced

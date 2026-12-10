@@ -82,7 +82,7 @@ function watch(c, label) {
      c ? c.lines.map(function (l) { return l.kind; }).join(',') : 'none');
   s = svc.runTo(tInj + 30); c = coach(s);
   var h = line(c, 'happened'), a = line(c, 'auto');
-  ck('LOFW: names the trip and the recorded cause (the turbine trip)', /reactor tripped/.test(h) && /on the turbine trip/.test(h), h);
+  ck('LOFW: names the trip and the recorded cause (high pressure, #933)', /reactor tripped/.test(h) && /on high pressurizer pressure/.test(h), h);
   ck('LOFW: says main feedwater flow fell, from the indication', /Main feedwater flow has fallen from 100 %/.test(h), h);
   ck('LOFW: automatic actions include reactor trip and the auxiliary feedwater start', /reactor trip/.test(a) && /auxiliary feedwater pumps started/.test(a), a);
   ck('LOFW: no safety injection claimed (none ran)', !/safety injection/.test(a), a);
@@ -163,7 +163,7 @@ function watch(c, label) {
   svcAll.runTo(svcAll.simTime + 2);
   var armIds = Object.keys(svcAll.engine.getFailureArming()).sort();
   ck('every failure the engine can report as armed has armed/fired wording (derived from getFailureArming, everything injected)',
-     armIds.length >= 6 && armIds.every(function (id) { var f = cat.filter(function (x) { return x.id === id; })[0]; return f && /^Armed — /.test(f.armed_text) && /^Fired — /.test(f.fired_text); }),
+     armIds.length >= 5 && armIds.every(function (id) { var f = cat.filter(function (x) { return x.id === id; })[0]; return f && /^Armed — /.test(f.armed_text) && /^Fired — /.test(f.fired_text); }),
      armIds.join(','));
   ck('every failure on the PWR menu has a one-line description', cat.every(function (f) { return f.blurb && f.blurb.split(/\s+/).length <= 18; }),
      cat.filter(function (f) { return !f.blurb || f.blurb.split(/\s+/).length > 18; }).map(function (f) { return f.id; }).join(',') || 'all');
@@ -247,18 +247,8 @@ function watch(c, label) {
     var f = s.active_failures.filter(function (x) { return x.id === id; })[0];
     return f ? f.armed : undefined;
   }
-  ck('anticipatory trip failure at hot zero power (turbine already offline, below P-9): Armed', armedAt('hot_zero_power', 'anticipatory_trip_failure') === true);
-  ck('anticipatory trip failure at hot shutdown: Armed', armedAt('hot_shutdown', 'anticipatory_trip_failure') === true);
   ck('continuous rod withdrawal injected with the trip latched (rods in, no drive power): Armed',
      armedAt('hot_full_power', 'continuous_rod_withdrawal', function (svc) { svc.handleCommand({ action: 'scram' }); }) === true);
-  ck('anticipatory trip failure, turbine trip at full power: Fired (the reactor stays up)',
-     (function () {
-       var svc = boot(); svc.runTo(10);
-       svc.handleCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
-       svc.handleCommand({ action: 'inject_failure', failure_id: 'turbine_trip' });
-       var s = svc.runTo(svc.simTime + 3), f = s.active_failures.filter(function (x) { return x.id === 'anticipatory_trip_failure'; })[0];
-       return f && f.armed === false && !s.rps_state.scrammed;
-     })());
 })();
 
 console.log('\n' + '='.repeat(74));
