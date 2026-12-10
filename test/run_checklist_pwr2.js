@@ -4927,6 +4927,7 @@ if (!only && RUN_LIVE) {
       /* the gauge satisfies a criterion the plant has NOT met */
       'pwr_heatup:10:saw:tavg_c': 1, 'pwr_heatup:10:tavg_c': 1,
       'pwr_raise_power:5:tavg_c': 1, 'pwr_raise_power:8:tavg_c': 1,   /* #885, see DRIFT_STRAND */
+      'pwr_raise_power:4:tavg_c': 1,   /* BOTH ways since #870 met #885: its new one-sided rows (550, 553 degF or above) a rising gauge ticks, its band rows the gauge leaves */
       'pwr_raise_power:6:tavg_c': 1, 'pwr_raise_power:7:tavg_c': 1,
       /* 'pwr_raise_power:8:tavg_c' left 2026-09-26 (workbench-a, layman pass 6 S-7): its band narrowed
        * 563-592 -> 573-583 degF; the drifting gauge no longer false-ticks it (measured: not seen).

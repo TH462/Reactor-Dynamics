@@ -57,7 +57,7 @@ In Hot Standby (Mode 3) the plant is at operating temperature and pressure with 
 
 Suggested time warp: 600×.
 
-Note: From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 40 plant-minutes. Started from the menu it is a boration from 719 ppm, about 75.
+Note: From the Mode 5 to Mode 3 walkthrough this is a dilution from 938 ppm, about 35 plant-minutes. Started from the menu it is a boration from 719 ppm, about 70.
 
 
 
@@ -163,7 +163,7 @@ Closer to critical each rod step is worth more, so the line steepens and the pre
 
 ()7a. Hold CONTROL WITHDRAW until SOURCE RANGE reads 3.0e3 or more.
 
-Note: Expect it near CONTROL ROD POSITION 463 to 469.
+Note: Expect it near CONTROL ROD POSITION 463 to 470.
 
 ()7b. Wait for STARTUP RATE to read +0.03 or less, then press 1/M PLOT, then Plot point, and read the prediction again.
 

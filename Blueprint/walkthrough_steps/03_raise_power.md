@@ -122,7 +122,7 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: About 50 to 70 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
+Note: About 45 to 65 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
 
 
 
@@ -172,7 +172,7 @@ Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls wa
 
 Suggested time warp: 10×, while the dilution catches up.
 
-Note: About 13 to 18 plant-minutes, and 8 to 11 sets of taps a plant-minute apart.
+Note: About 12 to 16 plant-minutes, and 7 to 11 sets of taps a plant-minute apart.
 
 ()6b. Set LOAD to 75 MW.
 

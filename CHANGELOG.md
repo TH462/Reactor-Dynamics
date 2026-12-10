@@ -66,7 +66,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The raise-power walkthrough dilutes 920 → 860 ppm** (was 719 → 660) and waits for 885 ppm at 50 MWe so the rods never reach their top stop. The insertion-limit alarms no longer come in. **Its first stage is two LOAD moves, 15 then 30 MWe**: on one 20 MWe move, a first rod pull two plant-minutes late led to a high pressurizer level trip two stages on.
 - **The "At Power — power ascension" starting condition** matches: rods at 507, 917 ppm (was 222 and 719).
 - **The lower-power walkthrough** borates to 719 ppm from the full-power preset or 920 ppm coming from the climb. Manuals Rev 28.
-- A startup from the Hot Standby menu preset now spends about 75 plant-minutes borating; from the heatup walkthrough it dilutes for about 40 (was about 2 plant-hours).
+- A startup from the Hot Standby menu preset now spends about 70 plant-minutes borating; from the heatup walkthrough it dilutes for about 35 (was about 2 plant-hours).
 
 ## [Alpha 1.9.2] — 2026-12-09
 
