@@ -995,8 +995,9 @@
          * With no pump and no RHR the two legs drift apart and the rows read that as power:
          * MEASURED, Mode 4 at 0.0 % power, a trip + feedwater isolation + both AFW pumps at
          * 5423 s. "Not operating" is read off the INTERMEDIATE RANGE under its P-6 reset — the
-         * plant's own instrument for it. [declared: the source states a Mode applicability, not
-         * an interlock; P-6 is this plant's stand-in.] No reading or a FAILED one gates nothing. */
+         * plant's own instrument for it. [DECLARED DEPARTURE: the quote is an APPLICABILITY — when
+         * the trip must be operable — and NOT a disarm. WTSM 12.2 Table 12.2-1 gives the real pair
+         * "No Interlocks"; a real crew gets this by the Mode, P-6 is this plant's stand-in.] No reading or a FAILED one gates nothing. */
         if (f.modes12 && irOk && irA < P6.reset_amps && drivers.ir_failed !== true) {
           asserted = false; gated = true;
         }
