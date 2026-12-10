@@ -1585,8 +1585,9 @@
    * business, not an indication (Hard Rule 1 does not apply). */
   PWR2Engine.prototype.warpStepLimit = function () {
     var e = this.eng;
-    if (e.brk && e.brk.node !== 'sg_primary' && e.brk.node !== 'rcp') return 0.1;
-    if (e.brk || e._pzRelief > 0 || (e.pt && e.pt.si)) return 0.25;
+    var leak = !!(e.brk && e.brk.open);   // a CLOSED leak keeps its record until reset, and passes nothing
+    if (leak && e.brk.node !== 'sg_primary' && e.brk.node !== 'rcp') return 0.1;
+    if (leak || e._pzRelief > 0 || (e.pt && e.pt.si)) return 0.25;
     return null;
   };
   PWR2Engine.prototype.getInstruments = function () { return this.instruments.reading; };

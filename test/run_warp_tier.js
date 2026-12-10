@@ -38,6 +38,7 @@ var SRC = path.join(R, 'engines', 'pwr2');
 if (typeof global.window === 'undefined') global.window = global;
 var SVC_PATH = path.join(R, 'layers', 'simulation_service.js');
 var SVC_SRC = fs.readFileSync(SVC_PATH, 'utf8').replace(/\r\n/g, '\n');
+var SHELL_SRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r\n/g, '\n');
 
 var loadedOnce = false;
 function loadAll(svcSrc) {
@@ -300,6 +301,17 @@ function runMechanics(RD, quiet) {
   var sl = stepsTaken(function (v) { v.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); }, 60);
   ck2('WT-3m', 'WARP steps 0.5 s quiet, 0.25 s on an open relief valve, 0.1 s on a break, 3600x kept',
       sq === '0.5 @3600' && sr === '0.25 @3600' && sl === '0.1 @3600', 'quiet ' + sq + ', relief ' + sr + ', break ' + sl);
+  /* ...and a leak that has been CLOSED passes nothing, so it stops costing the finer step (#870; `eng.brk` outlives
+   * `break_close` until a reset). Read off the engine, the one owner: closed, with the relief line shut and no SI. */
+  var lk = mk(RD, 'hot_full_power'), lkLim = function (id, shut) {
+    lk.handleCommand({ action: 'inject_failure', failure_id: id, severity: 0.01 });
+    if (shut) lk.handleCommand({ action: 'clear_failure', failure_id: id });
+    return lk.engine.eng.brk && (shut === !lk.engine.eng.brk.open) ? lk.engine.warpStepLimit() : 'no leak';
+  };
+  settle(lk, 5);
+  var lkGot = [lkLim('large_loca', false), lkLim('large_loca', true), lkLim('sgtr', false), lkLim('sgtr', true)].join(',');
+  ck2('WT-3p', 'a leak open limits the WARP step (0.1 s; 0.25 s on a steam generator tube), the same leak closed does not',
+      lkGot === '0.1,,0.25,', lkGot);
   /* ...and one already riding 0.5 s changes step inside the broadcast that opens the leak */
   var mo = mk(RD, 'hot_full_power');
   settle(mo, 10);
@@ -520,6 +532,7 @@ var MUTATIONS = [
   ['safety injection is an ordinary alarm again', "{ hpi_active: true }", "{}"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
   ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
+  ['a closed leak keeps the finer step until reset', '(e.brk && e.brk.open)', '(e.brk)', 'shell'],
   ['every standing alarm is ignored (the quiet-board rule is gone)',
    "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],
   /* #631, the three ways the per-tier budget can be wrong: WARP capped at PLAY's figure (the
@@ -540,10 +553,15 @@ console.log('  INJECTION SELF-TEST — every mutation MUST redden a mechanics ch
 console.log('='.repeat(70));
 var blind = 0;
 MUT.select(MUTATIONS).forEach(function (m) {
-  if (SVC_SRC.indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
+  var shell = m[3] === 'shell';   // a mutation of engines/pwr2/pwr2_shell.js instead of the service
+  if ((shell ? SHELL_SRC : SVC_SRC).indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
   var r2;
-  try { r2 = runMechanics(loadAll(SVC_SRC.split(m[1]).join(m[2])), true); }
+  try {
+    if (shell) (0, eval)(SHELL_SRC.split(m[1]).join(m[2]));          // eslint-disable-line no-eval
+    r2 = runMechanics(loadAll(shell ? undefined : SVC_SRC.split(m[1]).join(m[2])), true);
+  }
   catch (e) { r2 = [{ id: 'threw', ok: false }]; }
+  if (shell) (0, eval)(SHELL_SRC);          // eslint-disable-line no-eval
   var red = r2.filter(function (x) { return !x.ok; });
   if (!red.length) { console.log('  BLIND     ' + m[0]); blind++; }
   else console.log('  caught    ' + m[0].padEnd(62) + red.length + ' red (' + red.map(function (x) { return x.id; }).join(' ') + ')');

@@ -601,14 +601,6 @@ function OLD_BORON_STARTUP(P) {
   st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm' || e.p === 'boron_ppm') e.v = 719; });
 }
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
-/* startup8's recovery insert, 14 steps deeper than the card's. #912 re-aimed two injections with 10 at 719 ppm; a step is worth
- * 5.81 pcm at 920 ppm (#870), was 7.76. Read off the card and THROWN when it is not there: #870 moved the number (202 -> 485) and
- * a literal replace went silently blind. */
-function deeper8(note) {
-  var out = note.replace(/insert to (\d+)/, function (_, n) { return 'insert to ' + (+n - 14); });
-  if (out === note) throw new Error('deeper8: startup 8a no longer says "insert to N"');
-  return out;
-}
 var MUTATIONS = [
   /* TMI-2 (#670 Fable pass, 2026-10-14): each new check, made to go red on the defect it was written for */
   /* NOT an injection for step 9's OFF row: MEASURED on a06c449c, removing it leaves pumps_off_late green
@@ -686,15 +678,17 @@ var MUTATIONS = [
   { id: 'startup12_always_overtaken', route: 'typical', expect: 'own_row',
     why: "12a's overtaken armed from entry (the relief would stand in for the card's own +0.15 read)",
     mutate: function (P) { P.steps[11].accs[0].overtaken.v = -1; } },
-  { id: 'startup8_rate_only_pulse', route: 'overshoot_8_recover', expect: 'plot_band',
-    why: "8b's pulse back on the pre-#824 cue, the rate alone (< 0.035): it lights on the falling count the moment the recovery INSERT stops, and the board-follower plots there (the LOW side: MEASURED 205 against 207, 'insert 10 back', and 198 at 185, on the linear Doppler plant; on 1/T (#768, 2026-11-18) seed 42 it reads 204 against the re-pointed floor 205 = floor(206.33) - 1 -- red by ONE step; #912: that one step was seed 42's noise draw, seeds 7 / 123 and every seed at 10x printed 205-207, so the recovery here inserts 10 further and reads 200 / 200 / 201 on seeds 42 / 7 / 123; the same insert on the card's own cue reads 206-209, in band)",
-    mutate: function (P) { var n = P.steps[7].accs[0]; n.note = deeper8(n.note); P.steps[7].accs[1].hl_when = { p: 'startup_rate_dpm', op: '<', v: 0.035 }; } },
+  { id: 'startup8_rate_only_pulse', route: 'overshoot_8_recover', expect: 'settled_plot',
+    /* No deeper insert (#870 round 3; it was 10 then 14 steps): at that depth the card's OWN cue also left the old band, so the
+     * red proved the insert. The count's rate at the plot is the cue's own effect: MEASURED -0.20 to -0.42 here, -0.005 to -0.009 unmutated. */
+    why: "8b's pulse back on the pre-#824 cue, the rate alone (< 0.035): it lights on the falling count the moment the recovery INSERT stops, and the board-follower plots there",
+    mutate: function (P) { P.steps[7].accs[1].hl_when = { p: 'startup_rate_dpm', op: '<', v: 0.035 }; } },
   { id: 'startup8_pulse_early', route: 'overshoot_8_recover', expect: 'plot_band',
     why: "8b's pulse widened to any rising rate (0 to +1.0): it lights the broadcast the late let-go stops, past critical, before any recovery (the HIGH, danger side: plotting at +0.11 on 202 MEASURED 211 against 207)",
     mutate: function (P) { P.steps[7].accs[1].hl_when = { p: 'startup_rate_dpm', op: '~', v: 0.5, tol: 0.5 }; } },
-  { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'plot_band',
-    why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops (the LOW side; on 1/T (#768) seed 42 MEASURED 204 against the re-pointed floor 205 -- red by one step)",
-    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); P.steps[7].accs[0].note = deeper8(P.steps[7].accs[0].note); } },   /* the deeper insert: see startup8_rate_only_pulse (#912) */
+  { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
+    why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
+    mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -863,8 +857,9 @@ var MUTATIONS = [
   /* #870 review H-1: stage 1 back to one 10 -> 30 MWe move: the sag takes PZR LEVEL through 17 %, letdown isolates, high-level trip */
   /* #870 review M-4: no bring-to-program row -- the chain reads -13.9 degF before LOAD is touched, so the lag proves nothing */
   { id: 'raise_no_program_first_4', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'own_row',
-    why: 'raise-power 4 without its 550 degF row: the delta-REF row is already true on the chain when LOAD is pressed',
-    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
+    why: 'raise-power 4 as a LEVEL (delta-REF at -2 degF or lower) with no 550 degF row: already true on the chain when LOAD is pressed',
+    mutate: function (P) { var lr = P.steps[3].accs[3]; lr.op = '<='; lr.v = -1.111; delete lr.window; delete lr.with;
+      P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
@@ -903,7 +898,7 @@ var MUTATIONS = [
     mutate: function (P) { delete P.steps[3].accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0].overtaken; } },
   { id: 'raise_row_always_overtaken_4', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
     why: 'raise-power 4 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
-    mutate: function (P) { var e = P.steps[3].accs.filter(function (x) { return x.p === 'tavg_tref_dev_c'; })[0]; e.overtaken.op = '>='; e.overtaken.v = -99; e.v = -99; } },
+    mutate: function (P) { var e = P.steps[3].accs.filter(function (x) { return x.p === 'tavg_tref_dev_c'; })[0]; e.overtaken.op = '>='; e.overtaken.v = -99; e.v = 99; } },
   /* dead_hi 7 -> 16 (#885 + #870, 2026-12-09): the fixture must hand stage 5 a plant that needs no rods.
    * low_power used to boot with C-7 latched and the dumps bled the overpull down; shut, #870's 75-step
    * pull enters stage 5 at 573.9 degF and peaks 574.8 (MEASURED), and at dead_hi 7 or 12 the player
@@ -1109,7 +1104,7 @@ function runJob(legId, routeId, mutId, ctx) {
     var OWR = table.own_row;
     if (OWR && OWR.clear_at && cur === OWR.step - 1 && cmdAction(c) === OWR.clear_at && out[cur] && out[cur].own_pre === undefined) {
       var oe = proc.steps[cur].accs[OWR.row - 1], ov = (s.instruments || {})[OWR.inst];
-      out[cur].own_pre = { v: ov, met: oe.op === '<=' ? ov <= oe.v : ov >= oe.v };
+      out[cur].own_pre = { v: ov, met: oe.op === 'moves' ? false : oe.op === '<=' ? ov <= oe.v : ov >= oe.v };   /* a `moves` row is tied to the press by its own `with` */
     }
     if (cmdAction(c) === 'plot_1m_point') return plot();
     send(typeof c === 'string' ? { action: c } : c); return true;
@@ -1646,7 +1641,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (spec.plot_on_pulse ? (pulseNow && !S.memo.plotted && !(rows2[hpRow] && rows2[hpRow].met)) :
             (hm0 && !moving() && hpRow >= 0 && !S.memo.plotted && (!S.memo.phase || S.memo.phase === 'done') && !(rows2[hpRow] && rows2[hpRow].met) && pv('startup_rate_dpm') <= 0.03 &&
              (S.memo.floor == null || pv('startup_rate_dpm') >= S.memo.floor))) {
-          if (plot()) { S.memo.plotted = true; S.acts++; out[cur].plot_bank = bank(); out[cur].plot_sr = Math.round(htile); out[cur].plot_t = t();
+          if (plot()) { S.memo.plotted = true; S.acts++; out[cur].plot_bank = bank(); out[cur].plot_sr = Math.round(htile); out[cur].plot_sur = pv('startup_rate_dpm'); out[cur].plot_t = t();
             out[cur].plot_after_rel_s = Math.round(t() - (S.memo.tRel || t())); }
         }
       }
@@ -2349,24 +2344,28 @@ function verdicts(r) {
   var sp0 = PB ? (r.steps || []).filter(function (st) { return st.n === PB; })[0] : null;
   var critL = (r.steps || []).map(function (st) { return st.crit_seen; }).filter(function (x) { return x != null; })[0];
   var critX = (r.steps || []).map(function (st) { return st.crit_x; }).filter(function (x) { return x != null; })[0];
-  /* #768 (2026-11-18, coordinator ruling (a')): THE FLOOR IS RE-POINTED, NOT RE-BANDED. Floor = floor(REAL crossing) - 1, the
-   * real crossing being `crit_x` (true reactivity interpolated in bank); top unchanged, first critical integer bank + 3.
-   * WHY: on the 1/T Doppler plant (owner ruling 2026-11-18) the core at 547 degF is 4.4 pcm more reactive than on the linear
-   * term, and the first critical integer bank no longer bounds the crossing from below by less than a step. MEASURED,
-   * overshoot_8_recover, seed 42: real crossing 206.33, panel 205 (two-point estimate 205.6; the floor of 207 was missed by
-   * 2); linear term real 206.7, panel 207; seed 7 real ~207, panel 207-208 at every recovery wait tried (2-15 plant-min,
-   * and re-approached from 196 / 199: seed 42 stayed 205 in all of them). WHY -1: the panel ROUNDS a trailing-3-point fit,
-   * so a prediction within one step of the crossing can print a whole step under its floor. LOW is the slow side: 10a stops
-   * further short and 10b pulls on -- step 10 took 3.5 plant-min against its stated 6 on the 205 route. HIGH stays the
-   * danger side (#748), so the top is untouched. */
-  var pbLo = critX != null ? Math.floor(critX) - 1 : (critL != null ? critL - 1 : null);
+  /* THE BAND IS WHAT STEP 10 TELLS THE PLAYER (#870 round 3): "The prediction is good to about three steps, so the rods stop short of
+   * it." The crossing (`crit_x`, true reactivity interpolated in bank) lies between two whole steps: the top is the upper one + 3, as
+   * it always was, and the floor is the lower one - 3. What a LOW prediction costs: 10a stops further short, or (488 or under, plotted at 485)
+   * is already ticked and the card says go to 10b, whose SLOW hold makes up the difference. HIGH stays the danger side (#748).
+   * The old floor was the lower step - 1, set at 719 ppm to absorb the panel's rounding; one step was 7.8 pcm there and is
+   * 5.8 here, and nothing ever tied it to what the player does with the number. MEASURED, card unchanged, both recovery readers, seeds
+   * 42/1/7/123/5/99, boron +/-0.01 %: prediction 489-494, minus the crossing -3.0 to +2.0; typical -0.9 to +2.2. Neither 15
+   * plant-min of extra waiting nor inserting to 482-488 moves the low end inside the old floor with room: the recovered count has settled,
+   * and the settled count is what reads low. Step 10 takes 4.4 plant-min at 489 and 4.2-4.5 at 491-492. */
+  var pbLo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
   if (PB && (r.route === 'typical' || (MD0 && (MD0.safe_plot || MD0.band)))) {
     var pp = sp0 && sp0.pred_now;
     var recRan = !(MD0 && MD0.safe_plot) || !!(sp0 && sp0.recover && sp0.recover.rel_bank != null);
     v.plot_band = { ok: recRan && pp != null && critL != null && pbLo != null && pp >= pbLo && pp <= critL + 3,
-      name: 'the step ' + PB + ' 1/M prediction sits in the band step 10 relies on: floor(real crossing) - 1 <= prediction <= first critical bank + 3 (10a stops at or below the first critical bank)',
+      name: 'the step ' + PB + ' 1/M prediction sits in the band step 10 relies on: floor(real crossing) - 3 <= prediction <= first critical bank + 3 (10a stops at or below the first critical bank)',
       note: (recRan ? '' : 'THE CARD RECOVERY NEVER RE-RELEASED | ') + 'prediction ' + pp + ' against true critical ' + critL + ' (real crossing ' + critX + ', floor ' + pbLo + ')' + (sp0 && sp0.pulse_at ? ' | plotted on the pulse ' + JSON.stringify(sp0.pulse_at) : '') +
         (sp0 && sp0.recover ? ' | recovery ' + JSON.stringify(sp0.recover) : '') + (sp0 && sp0.plot_bank != null ? ' | plot at bank ' + sp0.plot_bank + ', SR ' + sp0.plot_sr : '') };
+    /* ...and the point is taken on a count that has stopped FALLING (#870 round 3): the mirror of 8b's "+0.03 or less". This is what
+     * 8a's "climbs back to 0.00" and 8b's pulse are for. At 920 ppm the cue moves the prediction a step or none, so `plot_band` cannot
+     * prove it: MEASURED at the same insert, a falling-count plot reads the same 489-491. */
+    v.settled_plot = { ok: recRan && sp0 && sp0.plot_sur != null && sp0.plot_sur >= -0.03, name: 'the step ' + PB + ' point is plotted with STARTUP RATE at -0.03 or above (the count is no longer falling)',
+      note: 'STARTUP RATE ' + (sp0 && sp0.plot_sur != null ? f(sp0.plot_sur, 3) : '?') + ' at the plot' };
   }
   /* 10b's band on the route that pulls past +1.0: the step must not complete while STARTUP RATE reads above 1.0 */
   var r10 = (r.steps || []).filter(function (st) { return st.n === 10 && st.at_done && st.by !== 'overtaken' && r.leg === 'pwr_startup'; });

@@ -4241,6 +4241,7 @@ if (!only && RUN_LIVE) {
      * Grouped by leg because the content pass is split that way. `[SOLE]` marks a row that is
      * the only acceptance on its step, where no `implied_by` could ever reach it. */
     var STRAND_EXPECTED = {
+      'pwr_raise_power:4:tavg_tref_dev_c': 'tavg_tref_dev',   // a `moves` row (#870 round 3; a `<=` row before, which the dead gauge's -60 degC floor TICKED): a dead gauge never falls
       /* pwr_heatup [cold_shutdown] */
       'pwr_heatup:1:pump_flow_pct': 'rcs_flow',              // > 90 (SOLE until #823 folded the cold checks into its step)   dead 0.000 vs true 3.867 %
       'pwr_heatup:8:pressure_mpa': 'primary_pressure',       // > 4.585       dead 0.000 vs true 2.500 MPa
@@ -4350,7 +4351,6 @@ if (!only && RUN_LIVE) {
       'pwr_startup:12:startup_rate_dpm': 1,
       'pwr_raise_power:6:boron_ppm': 1,   /* #870: 6a's '885 ppm or below' wait, the same falling-threshold shape as step 9's */
       'pwr_raise_power:9:boron_ppm': 1,   /* 11's boron row left 2026-09-25: the dose is conditional */
-      'pwr_raise_power:4:tavg_tref_dev_c': 1,   /* relations plan 2026-10-15: a DEAD Tavg-minus-Tref gauge bottoms at -60 degC (-108 degF), which reads as Tavg far below its program -- the lag row ticks on it, as the board's ΔREF shows */
       /* #825 (2026-11-03): old step 3 merged into 2, old 4-6 renumbered 3-5 */
       'pwr_lower_power:2:power_pct': 1, 'pwr_lower_power:2:tavg_c': 1,
       'pwr_lower_power:3:power_pct': 1, 'pwr_lower_power:3:tavg_c': 1,
@@ -6409,7 +6409,7 @@ if (RUN_B) {
       if (!e.p) bad.push(p.id + ' ' + (si + 1) + ' accs[' + j + '] (overtaken on a cmd row)');
     }); }); });
     ck('2ar.6 every row-level overtaken is a legal threshold with a label the card can say; raise power 4 carries one on its relation row, after the OUTPUT row, with the chart pair TAVG / TREF',
-       bad.length === 0 && !!row && s4.accs.indexOf(row) === 3 && !row.cont && row.overtaken.op === '>=' && row.op === '<=' &&
+       bad.length === 0 && !!row && s4.accs.indexOf(row) === 3 && !row.cont && row.overtaken.op === '>=' && row.op === 'moves' && row.dir === 'down' && !!row.with && row.with.p === 'load_target_mwe' &&
        JSON.stringify(s4.pair) === '["tavg","tref"]',
        bad.length ? 'ILLEGAL: ' + bad.join('; ') : 'legal; raise power 4 row at accs[' + (s4 && row ? s4.accs.indexOf(row) : '-') + ']');
     /* --- the REPLAY grades it the same way: raise power 1-4 with the stage-4 pull made 60 steps at once (the

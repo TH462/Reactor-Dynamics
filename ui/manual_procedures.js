@@ -4607,18 +4607,18 @@
                  /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led, one
                   * graded relation per leg): the program leads, the plant lags. LOAD raises TREF at once; the water only follows
                   * when rods add heat. Graded on the board's own instrument, `tavg_tref_dev` (Hard Rule 1), ORDERED after OUTPUT 15.
-                  * MEASURED 2026-12-09, seed 42 (#870 review): at the LOAD 15 press +0.1 degF menu / 0.0 chain; minimum with rods still
-                  * until the row ticks -5.6 / -4.3. `overtaken` at +1.5 degF: honest routes peak +0.6 / +0.4, a 10-step pull before
-                  * OUTPUT 15 reaches +2.0 / +2.2 or more. */
-                 /* Its OWN drawn row since the #870 review (M-4), was a hidden `cont`: a player who pulls before OUTPUT 15 loses the lag for
-                  * a few minutes, and Continue was dark with nothing saying why. */
-                 { p: 'tavg_tref_dev_c', op: '<=', v: -1.111,   /* -2 degF: MEASURED minima -5.6 menu, -4.3 chain; at the LOAD press +0.1 / 0.0 */
+                  * A MOVE, not a level (#870 round 3): startup hands over at 540 or 542 degF, and from 540 the water is still
+                  * rising on 4a's pulls when LOAD goes in, so ΔREF peaks at +2.7 degF and never sits 2 under. It FALLS on every start.
+                  * The level form passed as earned on seed 42 and was relieved on 1 / 123 / 5. `overtaken` at +4 degF: a 10-step
+                  * pull before OUTPUT 15 parks ΔREF near +2 and drifts up to it in about two plant-minutes; honest peaks are +2.7. */
+                 { p: 'tavg_tref_dev_c', op: 'moves', dir: 'down', v: 0.833, window: 90, with: { p: 'load_target_mwe', op: '>=', v: 10.5 },
                    hl_watch: ['Tavg'],
-                   ask: 'Leave the rods alone until ΔREF on ROD CONTROL reads −2 °F or lower: LOAD raised the program, and the water lags it.',
+                   ask: 'Leave the rods alone until ΔREF on ROD CONTROL has fallen 2 °F: LOAD raised the program, and the water lags it.',
+                   note: 'If you pulled rods early, this takes about two plant-minutes longer.',
                    wait_speed: 5,
-                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 0.833,
+                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 2.222,
                      label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it' },
-                   label: 'ΔREF −2 °F or lower' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
+                   label: 'ΔREF fell 2 °F after LOAD rose' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
                  { p: 'tavg_c', op: '>=', v: 289.167,   /* 552.5 degF: the render floor of 553 */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
