@@ -618,7 +618,7 @@ checklist hands you), dialling **30 MWe** on the sourced **5 %/min** raise ramp 
 |---|---|---|
 | **lowest Tavg** | **494.5 °F (256.9 °C)**, from 550.5 °F (288.1 °C) | **536.5 °F (280.3 °C)** at 4 min |
 | **lowest indicated level** | **7.2 %** at 4 min 35 s — through the **17 %** cut at 2 min 15 s | **20.4 %** — clear of it |
-| **afterwards** | letdown shuts and stays shut, level climbs, and the reactor **trips on high level at 73 min** | Tavg 569 °F (298 °C), level 48 %, steady |
+| **afterwards** | letdown shuts and stays shut, level climbs, and the reactor **trips on high level at 73 min** | Tavg 569 °F (298.3 °C), level 48 %, steady |
 
 **The ramp buys the time; the rods use it.** At the startup's 920 ppm the moderator answers a change
 of temperature less strongly than it did at the 719 ppm this plant started from until 2026-12-09, so a

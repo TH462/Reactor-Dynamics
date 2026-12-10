@@ -110,11 +110,11 @@ Note: One plant-minute is 6 seconds at 10×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()4f. If AVG COOLANT TEMPERATURE reads below 557 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 557 °F, the middle of its green band. If it reads above 576 °F, insert 10 at a time until it reads 576 °F.
+()4f. If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.
 
 Suggested time warp: 5×.
 
-Note: About 50 to 60 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
+Note: About 50 to 70 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
 
 
 

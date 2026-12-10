@@ -523,7 +523,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
   reaches full power at **602 of 627**. Coming straight from a startup, climbing without that hold runs
   the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
-- **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289 °C) between them. Hands off, one
+- **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289.4 °C) between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
   lands on the board at once; the machine takes a minute for every 5 MWe. Trim rods against the

@@ -4596,7 +4596,26 @@
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 15 MW.',
                    wait_speed: 10, label: 'OUTPUT 15 MW' },
-                 { p: 'tavg_c', op: '>=', v: 289.167, latch: true,   /* 552.5 degF: the render floor of 553 */
+                 /* #870 review: the ΔREF row moved here from OUTPUT 30 -- in two moves the lag shows on the first, before any pull (about -5 degF as
+                  * OUTPUT reaches 15; the second starts warm and reads -0.1 to -2.5). The figures below are the one-move stage's. */
+                 /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led, one
+                  * graded relation per leg; inbox/670_redesign/relations_plan.md): the program leads, the plant lags. LOAD
+                  * raises TREF (the Tavg program, off turbine load) at once; the water only follows when rods add heat.
+                  * Graded on the board's own instrument, `tavg_tref_dev` (AVG COOLANT TEMPERATURE minus TREF; Hard Rule 1).
+                  * A `cont` of the OUTPUT row on this ORDERED step, so it is graded from entry but latches no earlier than
+                  * OUTPUT reaching 30 MW: it cannot tick on entry (entry reads -1.13 degF), and the 10x rung and letters stay.
+                  * MEASURED 2026-10-15, routes harness, live runtime, seeds 42 / 7: TREF 550.3 -> 556.9 degF as OUTPUT goes
+                  * 10 -> 30 MW (29.5 MW at 239 plant-s on every route); deviation at that instant -7.05 / -7.03 degF typical,
+                  * -5.88 / -5.85 rods_before_load, -5.55 late (Continue noticed 120 s late, seed 42); stage minimum -7.95 /
+                  * -7.63. THE ROW-LEVEL `overtaken`: a player who pulls rods AHEAD of the load holds the water 8.0-12.7 degF
+                  * ABOVE its program all stage (overpull_60 +12.6 / +12.7, hot_stage4 +8.15 / +8.03; deviation never below
+                  * -1.5 degF), so the lag never shows and the ordered step stranded on this row. Typical routes never exceed
+                  * -0.11 / -0.32 degF, 2.1 degF clear of the +2 degF arm. */
+                 { cont: true, p: 'tavg_tref_dev_c', op: '<=', v: -2.222,
+                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 1.111,
+                     label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it' },
+                   label: 'ΔREF on ROD CONTROL reads −4 °F or lower as OUTPUT reaches 15 MW: AVG COOLANT TEMPERATURE below its program' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
+                 { p: 'tavg_c', op: '>=', v: 289.167,   /* 552.5 degF: the render floor of 553 */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
                    ask: 'If AVG COOLANT TEMPERATURE reads below 553 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 553 °F.',
@@ -4614,23 +4633,6 @@
                    ask: 'Wait for OUTPUT to reach 30 MW. As it climbs, withdraw 10 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 557 °F.',
                    note: 'One plant-minute is 6 seconds at 10×.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 30 MW' },
-                 /* THE RELATIONSHIP THIS LEG TEACHES (OWNER RULING, 2026-10-14: "Change as you recommend" -- chart-led, one
-                  * graded relation per leg; inbox/670_redesign/relations_plan.md): the program leads, the plant lags. LOAD
-                  * raises TREF (the Tavg program, off turbine load) at once; the water only follows when rods add heat.
-                  * Graded on the board's own instrument, `tavg_tref_dev` (AVG COOLANT TEMPERATURE minus TREF; Hard Rule 1).
-                  * A `cont` of the OUTPUT row on this ORDERED step, so it is graded from entry but latches no earlier than
-                  * OUTPUT reaching 30 MW: it cannot tick on entry (entry reads -1.13 degF), and the 10x rung and letters stay.
-                  * MEASURED 2026-10-15, routes harness, live runtime, seeds 42 / 7: TREF 550.3 -> 556.9 degF as OUTPUT goes
-                  * 10 -> 30 MW (29.5 MW at 239 plant-s on every route); deviation at that instant -7.05 / -7.03 degF typical,
-                  * -5.88 / -5.85 rods_before_load, -5.55 late (Continue noticed 120 s late, seed 42); stage minimum -7.95 /
-                  * -7.63. THE ROW-LEVEL `overtaken`: a player who pulls rods AHEAD of the load holds the water 8.0-12.7 degF
-                  * ABOVE its program all stage (overpull_60 +12.6 / +12.7, hot_stage4 +8.15 / +8.03; deviation never below
-                  * -1.5 degF), so the lag never shows and the ordered step stranded on this row. Typical routes never exceed
-                  * -0.11 / -0.32 degF, 2.1 degF clear of the +2 degF arm. */
-                 { cont: true, p: 'tavg_tref_dev_c', op: '<=', v: -2.222,
-                   overtaken: { p: 'tavg_tref_dev_c', op: '>=', v: 1.111,
-                     label: 'the rods led the load, so AVG COOLANT TEMPERATURE ran above TREF instead of lagging it' },
-                   label: 'ΔREF on ROD CONTROL reads −4 °F or lower as OUTPUT reaches 30 MW: AVG COOLANT TEMPERATURE below its program' },   /* #825 layman S-9: TREF is no board label; the card draws ΔREF */
                  /* THE MIDDLE OF THE BAND, NOT ITS FLOOR (OWNER, 2026-11-03, #825: "when raising the temperature when
                   * pulling rods shouldnt the target temp be in the middle of the green zone not the edge of it?"). The
                   * tile's green band is TREF +/- 5.04 degF (3.5 x the rod controller's 0.8 degC deadband,
@@ -4640,8 +4642,8 @@
                   * Measured numbers for all four stages: Diagnostic/TUNING_LOG.md 2026-11-03-develop-b. */
                  { p: 'tavg_c', op: '~', v: 296.694, tol: 5.306, latch: true,   /* 556.5-575.6 degF */
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Reactor Power'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 557 °F, keep withdrawing 10 steps at MED, a plant-minute apart, until it reads 557 °F, the middle of its green band. If it reads above 576 °F, insert 10 at a time until it reads 576 °F.',   /* #768 (1/T Doppler, 2026-11-18): 25-30 -> 30-35. MEASURED routes harness, seed 42, stage-4 pull: typical 35 (linear 30), band_floor 35, double_boron 35, rewind_mid_stage3 35, hot_stage4 32, slow_climb 30 (linear 25-32) */
-                   note: 'About 50 to 60 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.',
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 557 °F, withdraw 10 steps at MED, a plant-minute apart, until it reads 557 °F. Above 576 °F, insert the same way.',
+                   note: 'About 50 to 70 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 557 and 576 °F (mid-green 557)' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
@@ -4777,7 +4779,7 @@
                    ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
                    note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, wait for REACTOR POWER under 103 %, then pull again.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 303.33, tol: 2.78, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },
+                 { cont: true, p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },   /* #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
@@ -5028,7 +5030,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 588 °F.',
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.',
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,

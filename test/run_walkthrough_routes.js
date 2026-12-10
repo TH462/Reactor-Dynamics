@@ -282,7 +282,7 @@ var ROUTES = {
     },
     /* step 4's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who pulled rods ahead of the load) */
-    own_row: { step: 4, row: 6 },
+    own_row: { step: 4, row: 3 },
     settle_check: true,   // pass 6 S-7: a step that says "settle(s) on N degF" completes within 5.4 degF of N
     mistakes: [
       { id: 'double_boron', kind: 'double press', at: 'cmd:set_auto_setpoint', set: { repeat: 2 } },
@@ -853,7 +853,7 @@ var MUTATIONS = [
   /* #870 review H-1: stage 1 back to one 10 -> 30 MWe move: the sag takes PZR LEVEL through 17 %, letdown isolates, high-level trip */
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
-    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.slice(3); } },
+    mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q !== 0 && q !== 1 && q !== 2 && q !== 3; }); } },
   { id: 'raise_no_boron_hold', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'raise-power 6 without its boron wait (the pulls outrun the dilution: the bank reaches its 627 top stop)',
     mutate: function (P) { P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; }); } },
@@ -1846,6 +1846,9 @@ function runJob(legId, routeId, mutId, ctx) {
       if (staged) {
         var ln = null; (st2.accs || []).some(function (e, q) { if (c2.accs && c2.accs[q] && c2.accs[q].met) return false;
           var xm = /reads below (\d{3}) °F/.exec(e.ask || ''); if (xm) { ln = +xm[1]; return true; } return false; });
+        /* ...and no pull before the first rod row is live: the player is watching OUTPUT reach the first LOAD */
+        var lv = (st2.accs || []).filter(function (e, q) { return !(c2.accs && c2.accs[q] && c2.accs[q].met); })[0];
+        if (lv && (st2.accs || []).indexOf(lv) < 3) return;
         if (ln != null && ln < spec.tref) spec = Object.assign({}, spec, { tref: ln });
       }
       /* `late_s` (#870 review H-1): no pull until this long after the stage's latest LOAD press */
@@ -2238,7 +2241,7 @@ function verdicts(r) {
   var st8 = (r.steps || []).filter(function (st) {
     if (st.settle == null || !st.at_done) return false;
     /* ASYMMETRIC (critic L-6): the card's own stop widens the allowance BELOW N only; above N it stays 5.4 degF */
-    var below = Math.max(5.4, st.settle_floor != null ? st.settle - st.settle_floor + 0.05 : 0), dT = st.at_done.tavg_F - st.settle;
+    var below = Math.max(5.4, st.settle_floor != null ? st.settle - st.settle_floor + 0.55 : 0)   /* +0.5: the tile draws N from N - 0.5 (#749; #870 review, band_floor done 572.8 under a tile reading 573) */, dT = st.at_done.tavg_F - st.settle;
     /* THE LEG-END HALF IS ASYMMETRIC TOO (#768, 2026-11-18): no more than 4.0 degF UNDER N. The card's last word on the settle is
      * 9c's trim, "until it reads 577 degF" (graded at 576.5, N - 3.5), less 0.5 degF of tile noise. The symmetric 5.4 sat on
      * the edge of the no-trim leg it exists to catch: raise_no_trim_9 ends 574.3 degF on the linear Doppler term (5.7 under,
