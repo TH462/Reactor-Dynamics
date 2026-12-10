@@ -395,7 +395,6 @@
           if (!th && thEn) th = { ever: thEn.cmd ? (ordMet ? !!ordMet[thI] : true) : !!(thEn.p && pred(s, thEn)) };
           /* `when` (2026-09-25, `pwr_cooldown` 11): a predicate of its own in place of `after_acc`
            * -- the card's conditional press ("if SUBCOOLING MARGIN falls below 20 degF, SPRAY OFF") */
-          if (st.replay_then.after_s != null) th = { ever: i * SEC_PER_TICK >= st.replay_then.after_s };   /* #932: so far into the step */
           if (st.replay_then.when) th = { ever: !!pred(s, st.replay_then.when) };
           if (th && th.ever) {
             var tc = JSON.parse(JSON.stringify(st.replay_then.cmd));

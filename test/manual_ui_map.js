@@ -206,10 +206,10 @@ var STEP_UI = {
   ],
   'pwr2:pwr_hold_power': [
     { i: 0, view: 'board', control: 'Boron control' },
-    { i: 2, view: 'board', control: 'Boron control' },
-    { i: 3, view: 'board', control: 'Control Bank' },
+    { i: 1, view: 'board', control: 'Control Bank' },
+    { i: 2, view: 'board', control: 'Control Bank' },
+    { i: 3, view: 'board', control: 'Boron control' },
     { i: 4, view: 'board', control: 'Boron control' },
-    { i: 5, view: 'board', control: 'Boron control' },
   ],
   /* #736 — the 75 MWe stage is TWO steps now (lower load, then trim rods), so every later
    * index shifted by one. This table is `verify_manual_follow`'s COVERAGE LIST and it iterates

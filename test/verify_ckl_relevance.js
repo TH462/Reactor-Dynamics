@@ -1349,6 +1349,41 @@ function readMenu(page) {
          shipped.wf && shipped.ws === 60 && shipped.rung === 1, JSON.stringify(shipped));
     })();
 
+    /* HOLD FULL POWER RIDES ITS WAITS (#932 critic M1). A step carrying a `cmd` is held at 1x until that press, and 2 and 3 wait
+     * ten to twenty plant-minutes before their first one: without `wait_first` they idle at 1x. Read off the live clock, nothing
+     * pressed. INJECTION-PROVEN: the same fixture with `wait_first` removed reads 1x (the CONTROL below). */
+    await (async function () {
+      async function speedAt(idx, strip) {
+        await page.goto(url + '&dev=1', { waitUntil: 'load' });
+        await page.waitForTimeout(1200);
+        await page.click('[data-mmode="free"]', { timeout: 4000 }).catch(function () {});
+        await page.waitForTimeout(200);
+        await startFreePlay(page).catch(function () {});
+        await page.waitForTimeout(1500);
+        /* a dilution on its way and the rods in (50 plant-s at MED), so neither step is already met; its rows latch */
+        await page.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false;
+          svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 560 });
+          svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
+          svc.handleCommand({ action: 'set_speed', value: 10 }); });
+        await page.waitForTimeout(9000);
+        await page.evaluate(function (a) {
+          var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_hold_power'; })[0], svc = RD.__dev.service();
+          if (a.strip) P.steps.forEach(function (st) { delete st.wait_first; });
+          svc.attentionStops = false;
+          svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' });
+          var c = svc.instructor.checklist; c.idx = a.idx; c.catchUp = false; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = false; c.predBags = {};
+        }, { idx: idx, strip: strip });
+        await page.waitForTimeout(3000);
+        return page.evaluate(function () { var svc = RD.__dev.service(), c = svc.instructor.getSnapshotBlock().checklist || {};
+          return { step: c.step_index, cmd: c.cmd_seen, ack: !!c.awaiting_ack, speed: svc.timeAcceleration, running: svc.running }; });
+      }
+      var h2 = await speedAt(1), h3 = await speedAt(2), h4 = await speedAt(3), hc = await speedAt(1, true);
+      ck('#932: hold-power steps 2 and 3 run at 60x from entry, before any rod is touched',
+         h2.step === 1 && !h2.cmd && !h2.ack && h2.speed === 60 && h3.step === 2 && !h3.cmd && !h3.ack && h3.speed === 60, JSON.stringify([h2, h3]));
+      ck('#932: ...and step 4, whose press comes first, waits at 1x', h4.step === 3 && h4.speed === 1, JSON.stringify(h4));
+      ck('#932 CONTROL: without `wait_first` step 2 sits at 1x (the reported defect)', hc.step === 1 && !hc.ack && hc.speed === 1, JSON.stringify(hc));
+    })();
+
   } catch (err) {
     ck('the gate ran to completion', false, String((err && err.message) || err).slice(0, 160));
   }

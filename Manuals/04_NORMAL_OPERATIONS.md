@@ -625,16 +625,18 @@ After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 %
 
 | Step | Action | Acceptance |
 |------|--------|------------|
-| 1 | With Tavg at **575 – 584 °F (301.7 – 306.7 °C)**, lower the boron target **5 ppm** | BORON STATUS reads **HOLD** again about 25 plant-minutes later |
-| 2 | Whenever Tavg reads below **579 °F (303.9 °C)** and BORON STATUS reads HOLD, lower the target another 10 ppm | Tavg 572 – 588 °F (300.0 – 308.9 °C) |
-| 3 | If Tavg leaves that band, tap the rods once a plant-minute: insert **5 steps** when hotter, withdraw **2 steps** when colder | Tavg back in band; control bank 619 steps or below |
-| 4 | Carry on until BORON STATUS has read HOLD for **3 plant-hours** | Tavg 574 – 586 °F (301.1 – 307.8 °C) at 100 MWe, about 630 ppm, one plant-day after the climb |
+| 1 | With Tavg at **575 – 584 °F (301.7 – 306.7 °C)**, lower the boron target **10 ppm** | BORON STATUS reads **HOLD** again about 25 plant-minutes later |
+| 2 | Each time Tavg reads above **584 °F (306.7 °C)**, insert the control bank **10 steps** | Tavg 572 – 588 °F (300.0 – 308.9 °C) |
+| 3 | Each time Tavg reads below **577 °F (302.8 °C)**, withdraw **3 steps** | Control bank back to **600 steps** or above, Tavg 580 °F (304.4 °C) or below |
+| 4 | Lower the target **20 ppm** and repeat steps 2 and 3 | One cycle about 80 plant-minutes |
+| 5 | Repeat step 4 while xenon builds | 100 MWe held |
 
 | Type | Text |
 |------|------|
-| **CAUTION** | One dose at a time. From 579 °F (303.9 °C), 20 ppm at once with no rod taps ends in an overtemperature-ΔT trip about 35 plant-minutes later. |
-| **NOTE** | Rods alone do not do it: the bank reaches the top of its travel in about an hour. |
-| **NOTE** | Dose spacing, measured: about 40 plant-minutes at first, 1 to 3 plant-hours after the first half-day. BORON CHEM about 800 ppm at 4 plant-hours, 700 ppm at 12 and about 630 ppm at 26. |
+| **CAUTION** | Keep the dilutions small while the plant is hot. Right after the climb, from 580 °F (304.4 °C), 20 ppm at once with no rod taps ends in an overtemperature-ΔT trip about 30 plant-minutes later; 15 ppm peaks at 593 °F (311.7 °C). |
+| **NOTE** | Rods alone do not do it: the bank reaches the top of its travel in about an hour. The dilution buys rod travel and the rods spend it. |
+| **NOTE** | Rods stop withdrawing above 103 % reactor power; 3-step pulls stay under it. |
+| **NOTE** | If Tavg is below 572 °F (300.0 °C) with the bank near the top, lower the target another 10 ppm. |
 
 ### Outcome
 Operator balances rods (fast) vs boron (slow) and anticipates xenon.

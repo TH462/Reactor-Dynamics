@@ -6156,8 +6156,7 @@
     var t;
     if (p.k === 'still') {
       if (el >= need) return '';   /* the wait is served; what is left is the reading, which its own line shows */
-      /* a wait of an hour or more reads in plant-minutes (#932, 10,800 plant-seconds) */
-      t = (need >= 3600 ? 'Holding still… ' + Math.floor(el / 60) + ' of ' + Math.round(need / 60) + ' plant-minutes' : 'Holding still… ' + el + ' of ' + need + ' plant-seconds') +
+      t = 'Holding still… ' + el + ' of ' + need + ' plant-seconds' +
           (restarted ? ' — started again when the ' + (en.p === 'control_bank_steps' || en.still_s > 0 ? 'rods' : 'control') + ' moved' : '');
     } else if (p.k === 'steady') {
       t = el < need ? 'Watching it settle… ' + el + ' of ' + need + ' plant-seconds of readings'
@@ -8455,7 +8454,7 @@
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
-                       desc: 'Hold full power for a plant-day while xenon builds up and cools the plant. Small boron dilutions hold the temperature.' },
+                       desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',

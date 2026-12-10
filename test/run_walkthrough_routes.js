@@ -351,29 +351,27 @@ var ROUTES = {
           'cmd:set_load_target:5': { policy: 'to_band', tref_from_text: 'floor', dead: 0, dead_hi: 5, pull: 3, dwell: 60 } } },
     ],
   },
-  /* HOLD FULL POWER (#932). The typical player is the card's own dose rule, read off its text: a look at the tile every 5 wall-s
-   * (3 at 600x), a dose when it reads under the number and BORON STATUS reads HOLD, 3b's rod taps outside its band. */
+  /* HOLD FULL POWER (#932). The typical player is the card's own rod rules, read off its text: a look at the tile every 5 wall-s at
+   * 60x, INSERT 10 above 584, WITHDRAW 3 below 577. */
   pwr_hold_power: {
-    steps: {
-      '#1': { policy: 'hold_start' },
-      '#2': { policy: 'default', bound_s: 5400 },
-      '#3': { policy: 'dose', bound_s: 36000 },
-      '#4': { policy: 'trim_taps' },
-      '#5': { policy: 'dose', bound_s: 64800 },
-      '#6': { policy: 'dose', bound_s: 108000 }
-    },
-    /* a band the player keeps the plant inside for hours: a plant a mistake took out crosses back on a noisy tile, a tick or two late */
-    watch_rows: { 3: 2, 5: 3 },
-    own_row: { step: 4, row: 1 },   // 4a ticks on the rods' own effect, never by its top-of-travel relief
+    steps: { '#1': { policy: 'hold' }, '#2': { policy: 'hold', bound_s: 7200 }, '#3': { policy: 'hold', bound_s: 14400 },
+      '#4': { policy: 'hold', bound_s: 21600 }, '#5': { policy: 'hold', bound_s: 21600 } },
+    /* the band a mistake took the plant out of: it crosses 588 back on a noisy tile. Without this `arriving_837` is red (MEASURED: un-ticks after 6 s) */
+    watch_rows: { 2: 1 },
+    own_row: { step: 3, row: 1 },   // 3a ticks on the rods' own effect, never by its top-of-travel relief
     mistakes: [
-      { id: 'late_dose', until_step: 5, kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },          // away for 90 plant-min
-      { id: 'double_dose', until_step: 4, kind: 'double press', at: '#3', must_complete: true, set: { first: 20 } },
-      { id: 'over_dose_30', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { first: 30 } },      // 30 ppm, unwatched, trips; 3b's INSERT taps carry it
-      { id: 'no_wait', until_step: 5, kind: 'press early', at: '#3', set: { nohold: true } },                            // BORON STATUS ignored: doses stack
-      { id: 'all_at_once', kind: 'overshoot', at: '#3', set: { first: 250, norods: true } },   // the whole two days' boron in one press
-      { id: 'rods_instead', until_step: 5, kind: 'wrong order', at: '#3', must_complete: true, set: { rods_first: true } },
-      { id: 'warp_3', until_step: 4, kind: 'wrong speed', at: '#3', must_complete: true, set: { at_speed: 600 } },
-      { id: 'rewind_mid_3', until_step: 4, kind: 'rewind mid-step', at: '#3', must_complete: true, set: { rewind_after: 5400 } },
+      /* critic round 1 H1: a wrong first number, or a big dilution still arriving from the climb, tripped step 2 silently */
+      { id: 'typed_835', until_step: 3, kind: 'wrong value', at: '#1', must_complete: true, set: { value: 835 } },
+      { id: 'typed_825', until_step: 3, kind: 'wrong value', at: '#1', must_complete: true, set: { value: 825 } },
+      { id: 'arriving_837', until_step: 3, kind: 'dilution under way', at: '#1', must_complete: true, set: {},
+        setup: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 837 }] },
+      { id: 'no_insert_2', until_step: 3, kind: 'ignored', at: '#2', must_complete: true, set: { norods: true } },
+      { id: 'late_pull_3', kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },        // away for 90 plant-min
+      { id: 'big_pull_3', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { wd: 25 } },
+      { id: 'no_rods_4', kind: 'ignored', at: '#4', must_complete: true, set: { norods: true } },       // the rods never move in step 4
+      { id: 'double_dose_4', kind: 'double press', at: '#4', must_complete: true, set: { value: 805 } },
+      { id: 'all_at_once', kind: 'overshoot', at: '#1', set: { value: 605 } },                             // the whole two days' boron in one press
+      { id: 'rewind_mid_4', kind: 'rewind mid-step', at: '#4', must_complete: true, set: { rewind_after: 3000 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
     ],
@@ -637,7 +635,7 @@ var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 
  * straight from the climb to the rampdown, the card's other button. */
 var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'],
   /* the climb two plant-hours late (its dawdle_8): the rods near 619, the boron target lowered; only the hold is graded here */
-  hold_late: ['pwr_raise_power', 'pwr_hold_power'] };
+  hold_late: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'] };
 function runChain(mutId, which) {
   var CHAIN = CHAINS[which || 'chain'];
   var legs = [], ctx = { chain: true }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
@@ -645,7 +643,7 @@ function runChain(mutId, which) {
     var round = CHAIN.indexOf(CHAIN[i]) < i;
     ctx.round = round;
     var r = runJob(CHAIN[i], which === 'hold_late' && i === 0 ? 'dawdle_8' : 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
-    ctx = r._ctx; delete r._ctx; r.route = 'chain'; ctx.held = ctx.held || CHAIN[i] === 'pwr_hold_power'; if (round) r.leg = CHAIN[i] + '#2'; legs.push(r);
+    ctx = r._ctx; delete r._ctx; r.route = 'chain'; if (round) r.leg = CHAIN[i] + '#2'; legs.push(r);
     if (r.result.kind !== 'complete') break;
   }
   return { leg: 'chain', route: which || 'chain', want: CHAIN.length - (which === 'hold_late' ? 1 : 0), chain: which === 'hold_late' ? legs.slice(1) : legs, result: { kind: legs[legs.length - 1].result.kind }, steps: [], flags: [] };
@@ -665,18 +663,15 @@ function OLD_BORON_STARTUP(P) {
 var OLD_BORON_TOPS = { '#5': { policy: 'pull_count', top: 80, tap_wait_s: 30 }, '#6': { policy: 'pull_count', top: 155, tap_wait_s: 30 }, '#7': { policy: 'pull_count', top: 192 } };
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
-  { id: 'hold_row_always_overtaken_4', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
-    why: 'step 4 relation row relieved whatever the rods do: it never ticks on the water warming',
-    mutate: function (P) { P.steps[3].accs[0].overtaken.v = 0; P.steps.length = 4; } },
-  { id: 'hold_no_quiet_6', leg: 'pwr_hold_power', route: 'typical', expect: 'quiet',
-    why: 'step 6 without its three quiet plant-hours: the plant is called steady at once',
-    mutate: function (P) { P.steps[5].accs.shift(); } },
-  { id: 'hold_dose_40', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
-    why: 'the rule with a 40 ppm dose and no rod guidance: the plant trips on temperature',
-    mutate: function (P) { P.steps[2].accs[0].ask = P.steps[2].accs[0].ask.replace('by 10 ppm', 'by 40 ppm'); P.steps[2].accs.pop(); } },
-  { id: 'hold_no_rods_3', leg: 'pwr_hold_power', route: 'over_dose_30', expect: 'must_complete',
-    why: "step 3 without 3b's rod taps: a 30 ppm overdose trips the reactor",
-    mutate: function (P) { P.steps[2].accs.pop(); } },
+  { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
+    why: 'step 3 relation row relieved whatever the rods do: it never ticks on the water warming',
+    mutate: function (P) { P.steps[2].accs[0].overtaken.v = 0; P.steps.length = 3; } },
+  { id: 'hold_no_insert_2', leg: 'pwr_hold_power', route: 'typed_835', expect: 'must_complete',
+    why: 'step 2 without its INSERT line (as first built): 835 typed in step 1 trips the reactor',
+    mutate: function (P) { P.steps[1].accs.shift(); } },
+  { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
+    why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
+    mutate: function (P) { P.steps[2].accs[0].ask = 'Wait.'; } },
   /* TMI-2 (#670 Fable pass, 2026-10-14): each new check, made to go red on the defect it was written for */
   /* NOT an injection for step 9's OFF row: MEASURED on a06c449c, removing it leaves pumps_off_late green
    * (60.6 plant-min) -- with SI no longer restarting by itself the cavitation alarm has no second cause on
@@ -1136,10 +1131,10 @@ function runJob(legId, routeId, mutId, ctx) {
   if (MUT && MUT.legs) MUT = MUT.legs[legId] || MUT;   // #870: one injection that touches more than one leg of the chain
   if (MUT && MUT.mutate) MUT.mutate(proc);
   var table = ROUTES[legId];
-  var DOSE = null, LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
+  var LCARRY = [], LCUT = { t: null, v: null };   /* #825: latch-through watches carried past Continue; the last LOAD cut */
   var byIdx = {};
   Object.keys(table.steps || {}).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.steps[k]; });
-  if (ctx && ctx.chain && !(ctx.held && legId === 'pwr_lower_power') && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
+  if (ctx && ctx.chain && table.chain_steps) Object.keys(table.chain_steps).forEach(function (k) {   // the literal player on the CHAINED plant
     var i = resolveKey(proc, k); if (i >= 0) byIdx[i] = table.chain_steps[k];
   });
   /* a ROUTE injection: the player the OLD card produced (a policy, not a pool edit) */
@@ -1602,7 +1597,7 @@ function runJob(legId, routeId, mutId, ctx) {
     var fn = /function cklRouteField\(obj, ck, f\) \{[\s\S]*?\n  \}\n/.exec(appSrc);
     if (fn) ret.recap = new Function(fn[0] + 'return cklRouteField;')()(proc, s.instructor.checklist, 'outcome');
   }
-  if (ctx) ret._ctx = { svc: svc, s: s, chain: true, held: ctx.held };
+  if (ctx) ret._ctx = { svc: svc, s: s, chain: true };
   return ret;
 
   /* ------------------------------ the policy vocabulary ------------------------------ */
@@ -2166,45 +2161,27 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       return;
     }
-    /* HOLD FULL POWER's rule (#932), read off the leg's own text so the text is its own injection. `first` is the size of the first
-     * dose, `nohold` a player who ignores BORON STATUS, `rods_first` one who pulls rods to the top before dosing, `norods` one
-     * who never taps. */
-    if (P === 'dose') {
-      var dl = DOSE || (DOSE = (function () {
-        var tx = proc.steps.map(function (x) { return (x.accs || []).map(function (e) { return e.ask || ''; }).join(' '); }).join(' ');
-        var m1 = /reads below (\d{3}) °F and BORON STATUS reads HOLD, lower the boron target by (\d+) ppm/.exec(tx);
-        var m2 = /leaves, tap the rods once a plant-minute: INSERT (\d+) when hotter, WITHDRAW (\d+) when colder/.exec(tx);
-        return { x: m1 ? +m1[1] : null, y: m1 ? +m1[2] : null, ins: m2 ? +m2[1] : 0, wd: m2 ? +m2[2] : 0 };
-      })());
-      if (t() - (S.memo.look == null ? -1e9 : S.memo.look) < (speedNow >= 600 ? 3 : 5) * speedNow) return;
+    /* HOLD FULL POWER's rules (#932), read off the leg's own text so the text is its own injection: the step's boron target,
+     * step 1's taps, then INSERT / WITHDRAW. `value` a wrong target, `wd` a wrong pull, `norods` a player who leaves them alone. */
+    if (P === 'hold') {
+      var hAsk = function (x) { return (x.accs || []).map(function (e) { return e.ask || ''; }).join(' '); };
+      var hAll = proc.steps.map(hAsk).join(' '), hM1 = /reads (\d{3}) to (\d{3}) °F/.exec(hAsk(st2)), hTile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
+      var hIn = /above (\d{3}) °F, hold INSERT at MED until CONTROL ROD POSITION reads (\d+) steps lower/.exec(hAll);
+      var hOut = /below (\d{3}) °F, tap WITHDRAW (\d+) times at MED/.exec(hAll);
+      var hTgt = (st2.accs || []).filter(function (e) { return e.cmd && e.cmd.channel_id === 'boron_conc'; })[0];
+      out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, hTile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, hTile);
+      if (hTgt && !S.memo.go) { S.memo.go = true; S.acts++;
+        var hBy = /boron target by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
+      var hWait = cur === 0 ? 60 : 5 * Math.max(60, speedNow);
+      if (moving() || spec.norods || t() - (S.memo.look == null ? -1e9 : S.memo.look) < hWait) return;
       S.memo.look = t();
-      var tile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
-      out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, tile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, tile);
-      var bnd = /between (\d{3}) and (\d{3}) °F/.exec((st2.accs || []).map(function (e) { return e.ask || ''; }).join(' '));
-      if (!spec.norods && bnd && !moving() && t() - (S.memo.rodT || -1e9) >= 60) {
-        if (tile > +bnd[2]) { nudge(-dl.ins, 'normal'); S.memo.rodT = t(); S.acts++; out[cur].inserted_n = (out[cur].inserted_n || 0) + dl.ins; }
-        else if ((tile < +bnd[1] || (spec.rods_first && tile < dl.x)) && bank() < 627) { nudge(Math.min(dl.wd, 627 - bank()), 'normal'); S.memo.rodT = t(); S.acts++; out[cur].withdrawn = (out[cur].withdrawn || 0) + dl.wd; }
-      }
-      if (spec.rods_first && bank() < 627 && !S.memo.topped) return;
-      S.memo.topped = true;
-      if (dl.x != null && tile < dl.x && (spec.nohold || pv('boron_status_hold') > 0)) {
-        var amt = out[cur].doses ? dl.y : (spec.first || dl.y);
-        send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - amt) });
-        S.acts++; (out[cur].doses = out[cur].doses || []).push(+((t() - T0) / 3600).toFixed(1));
-      }
-      return;
-    }
-    if (P === 'hold_start') {                            // hold power 1: reads the card, sets 850 only if the target is above it, 1b's taps
-      if (!S.memo.go) { S.memo.go = true; S.acts++; if (pv('boron_target_ppm') >= 850.5) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }); }
-      var bt = /reads (\d{3}) to (\d{3}) °F/.exec((st2.accs || []).map(function (e) { return e.ask || ''; }).join(' ')), bT = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
-      if (bt && !moving() && t() - (S.memo.rodT || -1e9) >= 60 && (bT < +bt[1] || bT > +bt[2])) { S.memo.rodT = t(); nudge(bT > +bt[2] ? -3 : 2, 'normal'); }
-      return;
-    }
-    if (P === 'trim_taps') {                             // hold power 4: 3 taps out; then back to 619 if the rods are past it
-      if (!S.memo.go) { S.memo.go = true; S.acts++; nudge(Math.min(5, 627 - bank()), 'normal'); S.memo.rodT = t(); return; }
-      if (moving()) return;
-      if (!rows2[0].met) { if (t() - S.memo.rodT >= 180 && bank() < 627) { nudge(Math.min(5, 627 - bank()), 'normal'); S.memo.rodT = t(); } return; }
-      if (bank() > 619) { nudge(619 - bank(), 'normal'); S.acts++; }
+      var hN = 0;
+      if (cur === 0) hN = hM1 && hTile > +hM1[2] ? -3 : hM1 && hTile < +hM1[1] ? 2 : 0;
+      else if (hIn && hTile > +hIn[1]) hN = -hIn[2];
+      else if (hOut && hTile < +hOut[1]) hN = Math.max(0, Math.min(spec.wd || +hOut[2], 617 - bank()));
+      var hX = /Below (\d{3}) °F with the rods near the top\? Lower the boron target another (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
+      if (hX && hTile < +hX[1] && bank() >= 610 && pv('boron_status_hold') > 0) { send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - hX[2]) }); S.acts++; }
+      if (hN) { nudge(hN, 'normal'); S.acts++; out[cur][hN < 0 ? 'ins_n' : 'wd_n'] = (out[cur][hN < 0 ? 'ins_n' : 'wd_n'] || 0) + 1; }
       return;
     }
     throw new Error('unknown policy ' + P);
@@ -2410,9 +2387,6 @@ function verdicts(r) {
     if (pom.length) v.pom = { ok: pom.every(function (st) { return st.lit_adv_s <= 1; }),
       name: 'every pause_on_met step holds the clock while its Continue is lit (at most 1 plant-s)',
       note: pom.map(function (st) { return 'step ' + st.n + ' ' + f(st.lit_adv_s) + ' s'; }).join(', ') };
-    /* #932: the hold's last step needs three plant-hours without a dose, so it cannot take less */
-    if (r.leg === 'pwr_hold_power' && r.steps && r.steps.length) { var lq = r.steps[r.steps.length - 1];
-      v.quiet = { ok: lq.dur_min == null || lq.dur_min >= 180, name: 'the last step waits out three quiet plant-hours (#932)', note: 'step ' + lq.n + ' ' + f(lq.dur_min) + ' plant-min' }; }
     var fe = fl('first_entry'), fex = (ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm;
     v.first = { ok: fe.length === 0 && (!!fex || r.first_struct !== false), name: 'the first step carries a command and is not complete on entry: Continue waits for the player\'s first action (#823)',
       note: (!fex && r.first_struct === false ? 'step 1 carries no command (no step cmd, no cmd row); ' : '') + (fe.length ? 'step 1 lit at +' + f(fe[0].at_s) + ' s with nothing pressed' : ((ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm ? 'exempt: ' + ROUTES[r.leg.replace(/#2$/, '')].first_step_confirm : 'none')) };
