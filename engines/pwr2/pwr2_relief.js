@@ -437,15 +437,21 @@
      *
      * ⚠ THE RATCHET IS THE LOAD-BEARING LINE. A pop-type safety valve snaps open and stays open
      * until blowdown; it does not modulate back down as pressure falls. Holding the lift while
-     * latched makes the flow INDEPENDENT of pressure below the setpoint, and THAT is what makes
-     * a sub-setpoint equilibrium impossible.
+     * latched makes the flow nearly INDEPENDENT of pressure below the setpoint, so on DECAY HEAT
+     * (after a trip) there is no sub-setpoint equilibrium: the bank blows down and reseats.
+     *
+     * ⚠ NOT TRUE OF A CRITICAL CORE (#871). With the rods parked the open valve is a load the
+     * reactor picks up, so flow and power balance inside the blowdown band. MEASURED, full stack,
+     * hot full power stepped to 12.8 MWe: one lift, held at 0.574, 1063-1076 psig and 66 % power
+     * for 90 min; inserting 250 steps at 40 min reseats it and takes power to 10.6 %. This file
+     * used to say "impossible" here.
      *
      * Before #542 the ramp was anchored at the RESEAT pressure, so 71.5 % of it lay below the
      * pop. Measured on the shipped plant, hot full power stepped to 12.8 MWe: the bank went from
      * shut to 98.93 kg/s = 60.2 % of rated in ONE 0.02 s step at first lift, then parked for an
      * hour at 24.2 % of rated and 1063.3 psig — 21 psi BELOW its own 1085 psig setpoint, where
      * no valve in a real bank has one — with 0 reseats and 750,078 lbm vented. Re-anchoring
-     * alone only MOVES that park; the ratchet is what abolishes it. */
+     * alone only MOVES that park; the ratchet abolishes it on decay heat (not at power, above). */
     if (!rl.stages || rl.stages.length !== SAFETY_STAGES.length) rl.stages = seedStages(rl);
     var safetyFrac = 0, anyOpen = false;
     for (var si = 0; si < SAFETY_STAGES.length; si++) {
@@ -464,8 +470,7 @@
          * that is its reference. MEASURED that the #542 behaviour survives: inside stage 1's
          * blowdown band the factor moves only 93.9 % -> 97.1 % of quoted capacity (the band
          * is 3.3 % wide and flow is linear in pressure), against the 24.2 %-vs-60.2 % swing
-         * that made the pre-#542 park possible. No sub-setpoint equilibrium; a 3 % droop
-         * where there used to be a flat line. */
+         * that made the pre-#542 park possible. A 3 % droop where there used to be a flat line. */
         safetyFrac += st.lift * S.share * flowFactor(P_mpa, pAtm, S.ref_mpa);
         anyOpen = true;
       }

@@ -1842,6 +1842,16 @@ function runSuite(SH, rec, quiet, only) {
     var refusedOpen = false, refusedBogus = false;
     try { eX.applyCommand({ action: 'set_steam_dump', mode: 'open' }); } catch (e) { refusedOpen = true; }
     try { eX.applyCommand({ action: 'set_steam_dump', mode: 'bogus' }); } catch (e) { refusedBogus = true; }
+    /* #875: the ADV selector, the same dead-command class. An unknown mode was accepted AND
+     * published as the selection. */
+    eX.applyCommand({ action: 'set_adv', mode: 'closed' });
+    var advRefused = [{ mode: 'isolated' }, { block: false }].map(function (pl) {
+      try { eX.applyCommand(Object.assign({ action: 'set_adv' }, pl)); return false; }
+      catch (e) { return /REFUSED/.test(e.message); }
+    });
+    ck('set_adv refuses an unknown mode and a payload it cannot read, and the selection stands (#875)',
+       advRefused[0] && advRefused[1] && eX.eng._advMode === 'closed',
+       'refusals ' + advRefused.join('/') + ', selection "' + eX.eng._advMode + '"');
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();
@@ -3117,6 +3127,9 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
+  ['set_adv swallows an unknown mode again (#875)',
+   "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
+   "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],
   ['the mapped stuck_porv_open command drops its fraction (the second call site)',
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', stickFrac(c)); },",
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', true); },", { grp: 'G' }],

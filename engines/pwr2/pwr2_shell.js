@@ -865,7 +865,14 @@
         }
         return;
       }
-      if (c.mode !== undefined) { e._advMode = c.mode; EN.command(e, 'adv_demand', 0); return; }
+      if (c.mode === 'auto' || c.mode === 'closed') {
+        e._advMode = c.mode; EN.command(e, 'adv_demand', 0); return;
+      }
+      /* EVERYTHING ELSE WAS SILENTLY ACCEPTED (#875) — `{mode:'isolated'}` even became the
+       * published selection. Refuse by name, as set_steam_dump does (#570). */
+      throw new Error('pwr2_shell: set_adv ' + JSON.stringify(c) + ' REFUSED — the modes are ' +
+        'auto, manual (with pct) and closed. None of them holds the valve shut against the ' +
+        '1040 psig automatic relief.');
     },
     /* the dump-mode door existed in the engine all along (dump_mode: tavg/pressure/off) —
      * the refusal predated it (#506.1). 'open' stays refused: the dump is controller-driven
