@@ -2057,9 +2057,9 @@ async function testMissionMenuShape(page) {
     }
     return out;
   });
-  if (badge.badges.length !== 1 || badge.badges[0].tab !== 'walkthroughs') {
-    throw new Error('#688: expected exactly one NEW badge and it belongs on the Walkthroughs ' +
-      'tab — got ' + JSON.stringify(badge.badges) + ' (the Walkthroughs tab reads "' +
+  if (badge.badges.length !== 1 || badge.badges[0].tab !== 'accidents') {   // moved to Scenarios (owner, 2026-12-10, #934)
+    throw new Error('#688: expected exactly one NEW badge and it belongs on the Scenarios ' +
+      'row — got ' + JSON.stringify(badge.badges) + ' (the Walkthroughs tab reads "' +
       badge.walkthroughTab + '")');
   }
   var nb = badge.badges[0];
@@ -2074,7 +2074,7 @@ async function testMissionMenuShape(page) {
     throw new Error('#688: the badge is not GREEN — computed colour ' + nb.color + '. The owner ' +
       'asked for a green [NEW], and the colour is the half a class-name check cannot see.');
   }
-  log.push('NEW badge on Walkthroughs only: ' + nb.w + 'x' + nb.h + ' px, ' + nb.color);
+  log.push('NEW badge on Scenarios only: ' + nb.w + 'x' + nb.h + ' px, ' + nb.color);
 
   var tabs = await page.$$eval('#mpModes [data-mmode]', function (els) {
     return els.map(function (e) { return e.getAttribute('data-mmode'); });

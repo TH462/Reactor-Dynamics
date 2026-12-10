@@ -37,9 +37,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Added — a Three Mile Island starting condition in Free Play (owner, 2026-12-10, #934)
+### Added — a Scenarios section in the Main Menu, with Three Mile Island (owner, 2026-12-10, #934)
 
-- **Main Menu → Free Play → Three Mile Island accident.** The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
+- **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
 - **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded.
 
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)

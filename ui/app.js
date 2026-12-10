@@ -462,8 +462,10 @@
                                * walkthrough starts from; same label as the retired plant's entry. */
                               ['low_power', 'At Power — power ascension (Mode 1)'],
                               ['hot_zero_power', 'Hot Standby (Mode 3)'],
-                              ['cold_shutdown', 'Cold Shutdown (Mode 5)'],
-                              ['three_mile_island', 'Three Mile Island accident (Mode 1)']],   // #934
+                              ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
+                 // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
+                 scenarioStarts: [['three_mile_island', 'Three Mile Island',
+                   'The 1979 accident, from 97 % power. You decide when it begins, then try to save the core.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -8180,7 +8182,7 @@
    * closeModal releases this hold and restarts the plant when no other hold is standing. */
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
-    var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons)/.exec(location.search || '');
+    var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8317,10 +8319,9 @@
      * [NEW] next to the Walkthroughs tab in the plant and mission menu.")*. Third tuple slot,
      * so any tab can carry it and none carries it by accident.
      *
-     * PERMANENT, deliberately — there is no expiry and no markSeen() on it. The walkthroughs
-     * are the headline of the next release and the badge is meant to be seen by everyone who
-     * opens this window, not only by whoever has not opened it before. It comes off by
-     * pointing the third slot at `false` when the next release stops being about them.
+     * PERMANENT, deliberately — there is no expiry and no markSeen() on it. It MOVED to Scenarios
+     * (OWNER, 2026-12-10: "Add a scenarios section to the main menu and add a new tag to it.
+     * Remove all other new tags."); what follows is the Walkthroughs badge's history.
      *
      * BUT IT IS GATED ON THE TAB ACTUALLY HAVING THE CONTENT, not written `true` (quality pass,
      * 2026-09-11). MEASURED on the PUBLIC channel before this line existed: the tab read
@@ -8335,8 +8336,7 @@
      * column then shows the options in that category."). The tabs became this list. `msel.mode`
      * is the picked category; null is the first view (every open resets it — openMissionSelect).
      * A category with nothing to offer on this channel is NOT LISTED (it used to be a tab over a
-     * COMING SOON panel). The NEW badge is the isNew slot, and the walkthroughs row exists only
-     * when walkthroughsOffered(), so the badge still cannot outrun the flag. The Start-here card
+     * COMING SOON panel). The NEW badge is the isNew slot. The Start-here card
      * is retired: its Next mark lives in the Walkthroughs pane, its opener in the Lessons pane. */
     var cats = menuCategories();
     if (msel.mode && !cats.some(function (c) { return c.id === msel.mode; })) msel.mode = null;
@@ -8356,6 +8356,7 @@
       !msel.mode                ? '' :
       msel.mode === 'free'      ? mpFree() :
       msel.mode === 'lessons'   ? mpLessons() :
+      msel.mode === 'accidents' ? mpAccidents() :
       msel.mode === 'campaign'  ? mpCampaign() :
       msel.mode === 'scenarios' ? mpScenarios() : mpWalkthroughs();
     // Step 4 — the session footer. OUTSIDE #mpContent deliberately: that element is "the
@@ -8368,11 +8369,25 @@
      * plant to hot_full_power" under "Hot Full Power (Mode 1)"). Same lookup as the walkthrough
      * list's `ics`; the id is only the fallback for a preset with no label. */
     var rsEng = ENGINES[ui.engineKey] || {}, rsName = ui.initState;
-    (rsEng.initStates || (PROFILES[rsEng.plant] || {}).initStates || []).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
+    allStarts(rsEng).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
     setHTML($('mpSession'),
       '<div class="m-note">Reset returns the plant to ' + mesc(rsName) +
       ' and ends anything the Instructor is running.</div>' +
       '<button class="btn mp-reset" data-mreset="arm">↺ Reset the plant</button>');
+  }
+  // Every starting condition the engine can be loaded at from the menu: Free Play's, then Scenarios'.
+  function allStarts(e) {
+    return (e.initStates || (PROFILES[e.plant] || {}).initStates || []).concat(e.scenarioStarts || []);
+  }
+  /* SCENARIOS (OWNER, 2026-12-10: "Add a scenarios section to the main menu … Put the new TMI start
+   * in the scenarios.", #934). Mode id `accidents`: `scenarios` is the retired instructor-led pane
+   * below, behind the ?mmode= door and its own area flag. No flag here. */
+  function mpAccidents() {
+    return (ENGINES[msel.engine].scenarioStarts || []).map(function (s) {
+      return '<div class="wt-row"><div class="wt-main"><div class="wt-name">' + mesc(s[1]) + '</div>' +
+        '<div class="wt-desc">' + mesc(s[2]) + '</div></div>' +
+        '<button class="btn" data-mscenario="' + s[0] + '">▶ Start</button></div>';
+    }).join('');
   }
   function mpFree() {
     if (!flagOn('free_play')) return soonPanel('free_play');
@@ -8493,11 +8508,12 @@
     /* LESSONS FIRST, FREE PLAY LAST *(OWNER, 2026-10-01: "On the main menu I want you to flip the
      * order of the three blocks. Put the lesson first.")*. */
     if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
-    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'A guided startup and shutdown, one step at a time.', isNew: true });
+    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'A guided startup and shutdown, one step at a time.' });
+    if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Famous accidents to recreate yourself.', isNew: true });
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
-             { id: 'scenarios', name: 'Scenarios', desc: 'Instructor-led situations (dev door).' });
+             { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
     }
     return c;
   }
@@ -12174,7 +12190,7 @@
         if (goEl) { if (goEl.hasAttribute('data-mreset')) { closeMissionSelect(); doReset(true); } else goEl.click(); }
         return;
       }
-      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mfree]');
+      var arm = e.target.closest('#mpContent [data-mopener], #mpContent [data-wtstart], #mpContent [data-mscenario], #mpContent [data-mfree]');
       if (arm && plantHasRun() && arm.getAttribute('data-armed') !== '1') {
         // One confirm at a time: arming this one clears every other.
         clearRestartConfirm();
@@ -12209,8 +12225,9 @@
       }
       var ir = e.target.closest('[data-minit]');
       if (ir) { msel.init = ir.getAttribute('data-minit'); renderMissionSelect(); return; }
-      if (e.target.closest('[data-mfree]')) {
-        closeMissionSelect(); switchEngine(msel.engine, msel.init);
+      var ms = e.target.closest('[data-mscenario]');
+      if (ms || e.target.closest('[data-mfree]')) {
+        closeMissionSelect(); switchEngine(msel.engine, ms ? ms.getAttribute('data-mscenario') : msel.init);
         if (startDef(latest)) {                       // a start with a list opens on it (#934)
           var slTab = document.querySelector('#tabbar [data-tab="instructor"]');
           if (slTab) slTab.click();
@@ -14076,7 +14093,7 @@
     // against prof() alone let ?engine=pwr2&init=cold_shutdown pass and then be silently
     // ignored back when the engine refused that name (#502).
     var initm = /[?&]init=([a-z0-9_]+)/.exec(location.search || '');
-    var initList = startEng.initStates || prof().initStates || [];
+    var initList = allStarts(startEng);
     if (initm && initList.some(function (s) { return s[0] === initm[1]; })) ui.initState = initm[1];
     ui.series = Object.assign({}, prof().defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)

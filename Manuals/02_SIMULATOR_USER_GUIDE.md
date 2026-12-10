@@ -31,8 +31,8 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 |------|--------|
 | 1 | Press **Main Menu** in the tools row (it also opens on every load) |
 | 2 | Click **Free Play** |
-| 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session) |
-| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), **Cold Shutdown** (Mode 5), or **Three Mile Island accident** (Mode 1; §5.4) |
+| 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session, or **Scenarios** for an accident) |
+| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
 | 5 | Press **Play** if paused; set speed **1×** until familiar |
 
 ---
@@ -103,7 +103,7 @@ on a card — click the component. `03_CONTROLS_AND_INDICATIONS.md` is the per-c
 | Region | Function |
 |--------|----------|
 | **Sim controls** | Play/Pause, speed 1× / 5× / 10× / 60× and the two WARP rungs 600× / 3600× with the achieved-rate readout beside them, Manual, Help, Contact, and **Board focus (⛶)** — hides this column and enlarges the board |
-| **Main Menu button** | In the tools row beside Settings: choose Free Play, a walkthrough or a lesson, and Reset (§5.0) |
+| **Main Menu button** | In the tools row beside Settings: choose a lesson, a walkthrough, a scenario or Free Play, and Reset (§5.0) |
 | **Instructor** | Scenario commentary, gates, walkthrough step grading |
 | **Tools** | **Operate · Inject Failure · Graph · Physics · Settings** (§7.0) |
 | **System Scanner** | **The inspection surface — hover anything to name it; click the block to expand it** (§3.4) |
@@ -223,11 +223,12 @@ the plant paused until you close it or start something.
 
 1. **Continue** — shown only when this browser holds an autosave; picks up where you left off.
 2. **Category** — **Lessons** (short guided sessions with the Instructor), **Walkthroughs** (a
-   guided startup and shutdown) or **Free Play**. Clicking one moves the list to a narrow left
+   guided startup and shutdown), **Scenarios** (famous accidents to recreate yourself) or
+   **Free Play**. Clicking one moves the list to a narrow left
    column and shows that category's choices beside it; click another to switch.
 3. **The choice inside it** — for Lessons, the full-power opener (about 5 minutes); for
    Walkthroughs, a part of the **Startup** or **Shutdown** (*Startup Part 1* to *Part 3*, each with
-   its starting and ending Mode; the next one to do is tagged **NEXT**); for Free Play, the
+   its starting and ending Mode; the next one to do is tagged **NEXT**); for Scenarios, **Three Mile Island** (§5.4); for Free Play, the
    starting condition and **Start Free Play**.
 
 Once the plant has run, every **Start** (and **Reset**) asks before it replaces the plant you
@@ -241,8 +242,9 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 | **Free Play** | Operator-driven; inject failures from the **Inject Failure** tab, which appears only in Free Play; the Instructor debriefs you after a trip or failure (§8.2) |
 | **Walkthroughs** | Step-graded Startup and Shutdown parts, run from authored procedures |
 | **Lessons** | Short guided sessions with the Instructor (the full-power opener) |
+| **Scenarios** | A famous accident to recreate and recover yourself, with every Free Play control (§5.4) |
 
-Campaign missions and Scenarios are not offered in the Main Menu.
+Campaign missions are not offered in the Main Menu.
 
 ### 5.3 Initial conditions (PWR Free Play) and plant MODES
 
@@ -254,11 +256,11 @@ Campaign missions and Scenarios are not offered in the Main Menu.
 | `hot_zero_power` | Hot Standby | **Mode 3, Hot Standby** | Subcritical, hot T/P, control bank in, SR on |
 | `cold_shutdown` | Cold Shutdown | **Mode 5, Cold Shutdown** | Subcritical, RCS **122 °F (50 °C) / 363 psi (2.50 MPa)**, **RCPs secured**, **RHR in service**, both banks in, the P-11 blocks taken, SR on, boron 938 ppm — the SG secondary rides at its own saturation, **1.8 psi (0.0127 MPa)** |
 
-The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states and the Three Mile Island start (§5.4) are the whole list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
+The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states are the whole Free Play list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
 
-### 5.4 The Three Mile Island start
+### 5.4 The Three Mile Island scenario
 
-State ID `three_mile_island`. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
+Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
 Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. Five plant-seconds later the condensate polisher trips and main feedwater is lost. Below the button is a short list of what the operators did in 1979 and how to recover, with the plant time of each step. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 

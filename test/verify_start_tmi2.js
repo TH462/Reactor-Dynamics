@@ -1,12 +1,12 @@
 /* verify_start_tmi2.js — the Three Mile Island free-play start in the page (#934), at 1440x900 and
- * 1366x768: the menu row starts it, the WHOLE list shows without scrolling in every state of its
+ * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the WHOLE list shows without scrolling in every state of its
  * button, the button counts down and starts the accident, the failures read ACTIVE, the free-play
  * debrief never replaces the list, the list closes and comes back, Reset puts the button back.
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
 'use strict';
 var path = require('path');
-var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1';
+var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 
@@ -17,8 +17,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     p.on('pageerror', function (e) { errs.push(e.message); });
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    var menu = await p.evaluate(function () {
+      var m = document.getElementById('mpModes'), b = [].filter.call(document.querySelectorAll('body *'), function (e) {
+        return e.children.length === 0 && /^new$/i.test(e.textContent.trim()) && e.getClientRects().length; });
+      return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
+               ch: RD.Flags.channel ? RD.Flags.channel() : '?',
+               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).color; }).join() }; });
+    ck(T + 'the public menu lists Scenarios after Walkthroughs', menu.names === 'Lessons,Walkthroughs,Scenarios,Free Play' && menu.ch === 'public', JSON.stringify(menu));
+    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
-    await p.click('[data-minit="three_mile_island"]'); await p.click('[data-mfree]');
+    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
+    await p.click('[data-mmode="accidents"]');
+    ck(T + 'Scenarios offers the one start', (await p.$$('#mpContent .btn')).length === 1 && /Three Mile Island/.test(await p.textContent('#mpContent')));
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '_scenarios.png') });
+    await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.start-list');
     // Everything on the list inside the pane that could scroll it: nothing clipped, nothing to scroll.
     var fit = function () { return p.evaluate(function () {
@@ -83,6 +96,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'a loaded save brings the list and its clock back', /Since the accident began/.test(await text('.sl-top') || ''), await text('.sl-top'));
     await p.click('#mainMenuBtn');
     ck(T + 'and Reset names this start', /Three Mile Island/.test(await text('#mpSession .m-note') || ''), await text('#mpSession .m-note'));
+    // the start asks before it replaces a plant that has run, then starts fresh
+    await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario]'); await p.waitForTimeout(200);
+    var asked = await p.isVisible('[data-mconfirm-go]') && await p.isVisible('#missionOverlay');
+    if (asked) await p.click('[data-mconfirm-go]');
+    await p.waitForTimeout(500);
+    ck(T + 'the Scenarios start asks before replacing a running plant, then starts over', asked && /^Start the accident$/.test(await text('.sl-start') || ''), asked + ' ' + await text('.sl-top'));
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();
   }

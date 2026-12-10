@@ -1104,8 +1104,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Lessons, Walkthroughs, Free Play and draws no pane (#816)',
-    tabsPlain.join(',') === 'lessons,walkthroughs,free' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Lessons, Walkthroughs, Scenarios, Free Play and draws no pane (#816)',
+    tabsPlain.join(',') === 'lessons,walkthroughs,accidents,free' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
@@ -1255,8 +1255,8 @@ function pinChannel(ch) {
   b = await build('public', WT2);
   var pubOnTxt = await openMission(b.page, 'walkthroughs');
   var pubOnBadge = await wtBadge(b.page);
-  ck('public (as shipped): the Walkthroughs tab DOES carry the green NEW badge over its live list (#722)',
-    pubOnBadge.painted && pubOnBadge.color === 'rgb(121, 210, 151)' && pubOnBadge.flag === true &&
+  ck('public (as shipped): the Walkthroughs tab lists, and carries no NEW badge (it moved to Scenarios, owner 2026-12-10) (#722)',
+    pubOnBadge.tab && !pubOnBadge.painted && pubOnBadge.flag === true &&
     !/COMING SOON/.test(pubOnTxt) && (await b.page.$$('[data-wtstart]')).length > 0,
     JSON.stringify(pubOnBadge) + ' | ' + pubOnTxt.replace(/\s+/g, ' ').slice(0, 60));
   await b.ctx.close();
@@ -1264,8 +1264,8 @@ function pinChannel(ch) {
   b = await build('dev', WT2);
   var devBadgeTxt = await openMission(b.page, 'walkthroughs');
   var devBadge = await wtBadge(b.page);
-  ck('dev: the Walkthroughs tab DOES carry the green NEW badge over its live list',
-    devBadge.painted && devBadge.color === 'rgb(121, 210, 151)' && devBadge.flag === true &&
+  ck('dev: the Walkthroughs tab lists, and carries no NEW badge (it moved to Scenarios, owner 2026-12-10)',
+    devBadge.tab && !devBadge.painted && devBadge.flag === true &&
     !/COMING SOON/.test(devBadgeTxt) && (await b.page.$$('[data-wtstart]')).length > 0,
     JSON.stringify(devBadge) + ' | ' + devBadgeTxt.replace(/\s+/g, ' ').slice(0, 60));
   await b.ctx.close();
@@ -1625,8 +1625,8 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: three categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
-    v1.cats.join() === 'lessons,walkthroughs,free' && v1.next === 'pwr_heatup' && v1.opener &&
+  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
+    v1.cats.join() === 'lessons,walkthroughs,accidents,free' && v1.next === 'pwr_heatup' && v1.opener &&
     /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
   ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
     v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&

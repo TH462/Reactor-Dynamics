@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-10-develop-b (#934: the Three Mile Island starting condition)
+## Session log — 2026-12-10-develop-b (#934: the Three Mile Island start, in Main Menu > Scenarios)
 
 - **The AFW valve is shut by its own board command, not `afw_failure`.** The failure's seat stays listed as active after the player opens the valve and feed is flowing.
 - **`condensate_polisher_trip` is `scripted_only`, so every restore without a walkthrough cleared it.** A save or Rewind lost the FAILED lamp. A scripted start now keeps it (`simulation_service.js` `_restore`).
