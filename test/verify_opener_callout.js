@@ -71,7 +71,15 @@ var BUB = '#instrCallout';
     return fired(page, id);
   }
   // The bubble's geometry against the glowing control on the board.
-  function geom(page) {
+  // AT REST FIRST: the card slides (`transition: left/top .2s`, ui/shell.css) whenever calloutPlace
+  // re-picks a spot, which a changing readout can cause at any moment. Measured mid-slide it crosses
+  // the panel (CI, 2026-12-09, twice: o6_spray overlap 154 and 230 px2, boxes off the placed spot).
+  // A card that never stops is still measured, and reddens on its own geometry.
+  async function geom(page) {
+    await page.waitForFunction(function () {
+      var b = document.querySelector('#instrCallout');
+      return !b || b.hidden || b.getAnimations().length === 0;
+    }, null, { timeout: 10000 }).catch(function () {});
     return page.evaluate(function () {
       var b = document.querySelector('#instrCallout');
       if (!b || b.hidden) return { shown: false };
