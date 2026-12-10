@@ -235,6 +235,7 @@ Blocks **auto-reinstate** when power falls below their permissive — the SR blo
 - **Raise** it toward NOP (**2235 psi (15.41 MPa)**) during a heatup — the heaters pressurize to the new target;
   **lower** it during a cooldown so spray/relief brings pressure down. Used by the Mode-transition
   missions. (The box itself is MPa-denominated regardless of the US/SI display toggle, like the load setpoint.)
+- A Press SP above about **2250 psi (15.51 MPa)** puts the relief valve's lift above the **2350 psi (16.20 MPa)** high-pressure trip: the reactor trips first.
 
 ### 5.2 PZR Heaters
 
@@ -354,6 +355,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 |------|--------|
 | **Purpose** | Power-Operated Relief Valve — rapid pressure relief |
 | **Auto** | **It follows YOUR setpoint, it is not a fixed number.** The valve lifts at **Press SP + 100 psi (0.69 MPa)** and reseats at **+85 psi (0.586 MPa)** — a 15 psi (0.103 MPa) deadband, at the top of the same error ladder the heaters and spray sit on. At the normal **2235 psi (15.41 MPa)** setpoint that is **2335 psi (16.10 MPa)** open, **2320 psi (15.996 MPa)** shut. **Lower Press SP on a cooldown and the PORV lift point comes down with it** — which is the point, and also the trap: a setpoint dropped faster than the plant depressurizes puts the relief path under the pressure you are still sitting at |
+| **High setpoint** | A Press SP above about **2250 psi (15.51 MPa)** puts the relief valve's lift above the **2350 psi (16.20 MPa)** high-pressure trip: the reactor trips first. |
 | **Two sizes** | The automatic valves are small: TMI-2's size for this plant's power, 1/3.6 of the real plant's. **Open** works a separate, larger valve, the real plant's size (about 35,000 lb/hr, 4.45 kg/s), because last-resort feed-and-bleed needs it. **Close** shuts it. A valve stuck open is a small one |
 | **Indicator** | Shows **commanded** position — can disagree with actual (TMI) |
 | **Tailpipe temp** | Hot discharge (~302 °F (150 °C) class) can reveal steam passing while light says closed |
@@ -543,7 +545,7 @@ displayed target snap to the lab number, so the next dose is computed from reali
 
 | Level | Event |
 |-------|-------|
-| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation. The reactor then trips on low-low level unless feed is restored |
+| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation. From full power the reactor then trips on high pressure, about 11 s later; from about 90 % or less it trips on low-low level unless feed is restored |
 | ≥ 88 % | SG LVL HI HI alarm |
 | ≥ 75 % | SG LVL HI alarm |
 | **65 %** | nominal |
@@ -789,7 +791,8 @@ subcritical.
 
 **A planned offline is NOT a turbine trip.** Pressing **OFF** opens the generator breaker:
 load goes to zero, but the **stop valves stay open**, and no trip latches —
-so it is fully reversible by setting a load target.
+so it is fully reversible by setting a load target. **From full power, high pressure trips the
+reactor in about 9 s; reduce load first.**
 A real turbine trip arrives by its own routes: low vacuum, the P-14 high-high SG level
 actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` failure.
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine

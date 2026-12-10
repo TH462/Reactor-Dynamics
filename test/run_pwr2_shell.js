@@ -1534,6 +1534,14 @@ function runSuite(SH, rec, quiet, only) {
       ck('#933: ' + v[0] + ' does NOT trip the reactor (60 s)', eB.eng.pt.reactor_trip === false,
          'peak ' + pB.toFixed(0) + ' psia ' + (eB.eng.pt.trip_cause || ''));
     });
+    /* ...but not the whole load: the board, Manuals/01 and 03 tell the player this. */
+    var eL0 = new SH.PWR2Engine({}), tL0 = null;
+    for (i = 0; i < 1000; i++) eL0.step(0.02);
+    eL0.applyCommand({ action: 'set_load_target', mwe: 0 });
+    for (i = 0; i < 1000 && tL0 === null; i++) { eL0.step(0.02); if (eL0.eng.pt.reactor_trip) tL0 = i * 0.02; }
+    ck('#933: LOAD 0 at 100 % trips the reactor on HIGH PRESSURE, 7 to 11 s',
+       eL0.eng.pt.trip_cause === 'hi_pzr_press' && tL0 >= 7 && tL0 <= 11,
+       eL0.eng.pt.trip_cause + ' at ' + (tL0 === null ? '-' : tL0.toFixed(1)) + ' s');
     var eRT = new SH.PWR2Engine({});
     for (i = 0; i < 100; i++) eRT.step(0.02);
     eRT.applyCommand({ action: 'scram' });

@@ -631,6 +631,7 @@ PZR in normal level band; RCP running for effective spray.
 ### Precautions
 - Low pressure erodes **subcooling**.
 - High pressure approaches the PORV — which lifts **100 psi (0.69 MPa) above your setpoint**, so **2335 psi (16.099 MPa)** at the nominal 2235 psi (15.41 MPa) — and then the safeties at a fixed **2500 psi (17.24 MPa)**.
+- A Pressure SP above about **2250 psi (15.51 MPa)** puts the relief valve's lift above the **2350 psi (16.20 MPa)** high-pressure trip: the reactor trips first.
 
 ### Procedure
 

@@ -156,7 +156,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------|---------|
 | **Setpoint** | ≥ **2300 psi (15.86 MPa)** |
 | **Means** | Primary pressure high — toward PORV. |
-| **Actions** | 1) Verify spray AUTO/manual available (RCP running). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2350 psi (16.20 MPa)**. |
+| **Actions** | 1) Verify spray AUTO/manual available (RCP running). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2335 psi (16.10 MPa)**. |
 
 ---
 
@@ -186,7 +186,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------|---------|
 | **Logic** | `porv_indicator` shows open |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
-| **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2300 psi (15.86 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
+| **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
 ---
 

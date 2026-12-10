@@ -5240,12 +5240,15 @@
       id: 'pwr_shutdown', category: 'shutdown', manual_ref: 'PWR-N14', next: 'pwr_cooldown',
       title: 'Mode 1, At Power → Mode 3, Hot Standby — normal shutdown',
       purpose: 'Shut the reactor down from low power: take the load off the generator, scram the reactor, and check the steam dump is carrying the heat the fuel still makes. Under 10 plant-minutes.',
-      from: 'hot_full_power',
-      prereq: ['Reactor at low power, 10 to 20 %, with the turbine on line (auto-checked).'],
+      /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
+       * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
+       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it. */
+      from: 'low_power',
+      prereq: ['Reactor at low power, 9 to 20 %, with the turbine on line (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of
        * just putting load to zero? Coolant temp spikes hard when we just put it to zero."). Only
-       * `power_pct > 10` was checked, which a 100 % plant satisfies — this leg's own `from` is
-       * `hot_full_power`, so the Walkthroughs list lets a player start it standalone at full
+       * `power_pct > 10` was checked, which a 100 % plant satisfies — this leg's own `from` was
+       * `hot_full_power` then, so the Walkthroughs list lets a player start it standalone at full
        * power. Measured (service, hot_full_power -> load 0 -> scram, full stack, `PWR2_MEASURE`
        * seed 42): standalone, AVG COOLANT TEMPERATURE runs 580.3 -> 601.3 °F (304.6 -> 316.3 °C),
        * +21.0 °F (+11.7 °C) in 29 s, 2,603 °F/hr — 54.3 °F (30.1 °C) above the 547.0 °F no-load
@@ -5276,7 +5279,7 @@
        * not stop a player who ignores it, but it does stop the SILENT case the owner hit: no
        * warning at all above 10 %. */
       precond: [
-        { p: 'power_pct', op: '>', v: 10, text: 'Reactor at power: REACTOR POWER above 10 %' },
+        { p: 'power_pct', op: '>', v: 9, text: 'Reactor at power: REACTOR POWER above 9 %' },
         { p: 'power_pct', op: '<=', v: 30, text: 'Reactor at LOW power, not full power: REACTOR POWER at or below 30 % — run "Shutdown Part 1" (it brings power down to about 15 %) first if you are at full power' },
       ],
       /* THE FORMAT (2026-09-24 port to `Blueprint/walkthrough_steps/05_shutdown.md`, the owner's
@@ -5301,7 +5304,7 @@
        * (14.6 / 15.6 / 100.1 MWe). */
       steps: [
         { text: 'Take the load off the generator before the scram.',
-        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 12 % until the scram, so the scram comes from low power with the generator unloaded.',
+        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 10 % until the scram, so the scram comes from low power with the generator unloaded.',
           aim: 'The scram is meant to come with no electricity on the generator.',
           control: 'Turbine Load', target: 'OUTPUT below 5 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, wait_hint: false,

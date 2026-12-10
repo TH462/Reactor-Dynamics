@@ -11396,6 +11396,8 @@ retired with the trip it failed. Deleted, not flagged off: P-9 had no other cons
 | Loss of offsite power, or blackout | low-flow trip 4.4 s, valve 3.9 s, peak 2380 psi (16.41 MPa) | trip 0.5 s; no lift |
 | SG overfeed (hi-hi level) | turbine trip 103.5 s, high-pressure trip 115 s | both trip 104 s |
 | Load cut to 50 / 30 / 20 MWe | no trip; peak 2307 / 2341 / 2346 psi | same |
+| Load cut to 10 MWe | no trip, peak **2354 psi (16.23 MPa)**: over the 2350 setpoint, and it survives only on the 2.0 s delay. It **trips at 600x and 3600x** | no trip |
+| Load cut to 5 / 0 MWe, or generator OFF | high-pressure trip 9.5 / 9.2 / 9.0 s, peak 2364 / 2374 / 2375 psi | not measured |
 
 Turbine trip at 80 and 60 MWe (reactor 90 and 88 %): **no trip**, peak 2355 and 2348 psi; at 50 %: 2337; at 10 %: 2272, no lift.
 

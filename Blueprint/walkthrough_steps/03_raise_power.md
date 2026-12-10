@@ -54,7 +54,7 @@ Note: LATCH is refused while the trip's cause remains; the card names it. After 
 
 Background
 
-A tripped turbine takes no steam, so the heat goes to the steam dumps. It also trips the reactor once REACTOR POWER passes 50 %, or 8 % with the condenser gone.
+A tripped turbine takes no steam, so the heat goes to the steam dumps.
 
 [HIGHLIGHTED: Turbine — Latch, Load Setpoint (pulsing); Turbine Load, Generator Output (steady)]
 

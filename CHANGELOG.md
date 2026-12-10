@@ -40,6 +40,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Changed — a turbine trip no longer trips the reactor (owner, 2026-12-10, #933)
 
 - **The reactor trip on a turbine trip (permissive P-9) is removed.** Stopping both feed pumps at full power now lifts the pressurizer relief valve at 5 s, and the reactor trips on high pressure at 9 s (peak 2375 psi, 16.38 MPa). Before, it tripped with the turbine and pressure only fell. A turbine trip from about 90 % power or less no longer trips the reactor.
+- **Taking the generator off line (OFF, or LOAD 0) at full power trips the reactor on high pressure in about 9 s.** Reduce load first. The Shutdown walkthrough (Part 2), started on its own, now starts at 10 % power.
 - **The automatic relief valves are TMI-2's size (1/3.6 of before).** A stuck-open one now drains the plant far more slowly: with injection left on, it keeps the core covered. The OPEN button works a separate valve of the old size.
 - **The high-pressure reactor trip is 2350 psi (16.20 MPa), was 2425 (16.72).** A 50 % load rejection still does not trip.
 - **The Anticipatory Trip Failure is gone from the Failures tab**, and the TMI-2 walkthroughs no longer inject it. Old saves load.

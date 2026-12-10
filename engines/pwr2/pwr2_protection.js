@@ -49,7 +49,7 @@
  * value is 115 %: Ginna TS Bases B 3.4.4 (ML20339A221), "The value for the accident analysis
  * setpoint of the nuclear overpower (high flux) trip is 115%", and UFSAR Table 15.0-8 gives
  * 115 % of rated as the "Maximum overpower trip point per uncertainty analysis" over a NOMINAL
- * setpoint of 108 %. This engine uses ANALYSIS values throughout (the 2425 / 1775 psia rows are
+ * setpoint of 108 %. This engine uses ANALYSIS values throughout (the 1775 psia row is
  * also "safety analysis value"), so 115 % is the consistent choice, not 108 %.
  *
  * ---------------------------------------------------------------------------------------

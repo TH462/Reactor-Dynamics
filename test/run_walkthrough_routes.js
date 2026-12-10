@@ -930,6 +930,9 @@ var MUTATIONS = [
     why: 'raise-power 4 as a LEVEL (delta-REF at -2 degF or lower) with no 545 degF row: already true on the chain when LOAD is pressed',
     mutate: function (P) { var lr = P.steps[3].accs[3]; lr.op = '<='; lr.v = -1.111; delete lr.window; delete lr.with;
       P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
+  { id: 'shutdown_from_full', leg: 'pwr_shutdown', route: 'typical', expect: 'complete',
+    why: 'pwr_shutdown started at 100 %: LOAD 0 trips the reactor before the step that scrams it',
+    mutate: function (P) { P.from = 'hot_full_power'; } },
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
@@ -1128,7 +1131,12 @@ function runJob(legId, routeId, mutId, ctx) {
     Object.keys(mistake.set).forEach(function (k) { o[k] = mistake.set[k]; });
     return o;
   }
-  var scriptsScram = IL.legScriptsScram(proc);
+  /* A leg that COMMANDS its scram still fails on a trip that comes first (2026-12-10: pwr_shutdown started at 100 %
+   * tripped on high pressure in step 1 and printed "completes (no strand, no trip)"). The whole-leg exemption is for
+   * the casualty legs, whose own rows grade the plant's trip and which send no scram. */
+  var scramSent = false;
+  var scriptsTrip = IL.legScriptsScram(proc) && !IL.legScriptsScram({ steps: proc.steps.map(function (st) {
+    return { cmd: st.cmd, accs: (st.accs || []).map(function (en) { return { cmd: en.cmd }; }) }; }) });
 
   var svc = ctx && ctx.svc;
   if (!svc) {
@@ -1156,6 +1164,7 @@ function runJob(legId, routeId, mutId, ctx) {
    * S-1): the rod drive THROWS on a latched trip, and uncaught it took the whole chain down with it
    * instead of reporting the strand the player met. Recorded on the step, then the run goes on. */
   function send(c) {
+    if (c && c.action === 'scram') scramSent = true;
     try { return svc.handleCommand(c); }
     catch (e) {
       var msg = String((e && e.message) || e).slice(0, 60);
@@ -1469,7 +1478,7 @@ function runJob(legId, routeId, mutId, ctx) {
     }
     /* --- invariant: trip / bound ------------------------------------------------------- */
     var scr = !!((s.rps_state && s.rps_state.scrammed) || (s.true_state && s.true_state.scrammed));
-    if (scr && !scriptsScram && !scrAtEntry) {
+    if (scr && !scramSent && !scriptsTrip && !scrAtEntry) {
       result = { kind: c.trip_notice ? 'trip_named' : 'trip_unnamed', step: k + 1, why: 'reactor trip, cause ' + tripCause() }; break;
     }
     if (el > S.bound && !c.awaiting_ack) {
