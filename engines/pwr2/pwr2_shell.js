@@ -2629,6 +2629,8 @@
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);
+    /* #866 MIGRATION: xenon on the old burnout scale */
+    root.RD.pwr2.kinetics.migrateState(e.rx && e.rx.kin);
     /* re-link 1: the pressurizer's seat on the conservation core */
     e.sys.extraMass = PZ.extraMassFn(e.pz);
     /* re-link 2: the internal channels' saved dynamic state onto fresh spec references */

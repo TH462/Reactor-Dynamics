@@ -57,6 +57,10 @@ where the two differ or where judgment was exercised.
 - **The 1,061 ppm step** was the envelope floor's hard corner. The fit now bends into the floor past 975 ppm, its
   last measured point.
 - **`cold_boron_ppm` 838 is a choice:** it holds the cold-shutdown preset at 938 ppm.
+- **#866: `sigma_phi` 2.0e-5 → 7.9e-5 /s**, the one unknown left in "equilibrium −2741 pcm, peak following reactor
+  trip −5200 pcm" (NRC HRTD ML11216A094, the list our 8 pcm/ppm and rod worths come from). It moves out of `OPEN`.
+- **`xenon_worth` stays 2500 pcm** although the same list says 2741: it would move full-power boron about 23 ppm.
+- **Saves:** `X` is on the burnout's own scale, so an old save is rescaled on load to the percent it was saved at.
 
 ---
 

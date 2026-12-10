@@ -1963,8 +1963,12 @@ function runSuite(RD, rec, quiet, only) {
      * 2026-09-26, "B") — unblocked, the 1e5 cps SR trip ends this ride before the IR rung */
     if (!engW.pt.blockSR && engW.rpsReport && engW.rpsReport.p6_met) EN.command(engW, 'sr_block', true);
     if (!onsetW && engW.rpsReport.rod_stop_causes.ir_high_flux) {
-      onsetW = { pwr: engW.ins.reading.power_range, steps: engW.rodSteps };
+      onsetW = { pwr: engW.ins.reading.power_range, steps: engW.rodSteps, k: kW };
     }
+    /* 20 plant-minutes past the stop, then read. This ride and the held press below used to run on for up to
+     * 2.5 plant-hours, long enough for xenon to take the power back under 20 % once it burns at the sourced
+     * rate (19.76 %, #866) -- which clears the stop the next checks need standing. The stop's own excursion is over in minutes. */
+    if (onsetW && (kW - onsetW.k) * DT > 1200) break;
     if (tsW.scrammed) break;
   }
   ckT('the IR rod stop asserts ON its sourced 20 % setpoint during a controlled withdrawal',
@@ -2005,15 +2009,16 @@ function runSuite(RD, rec, quiet, only) {
     run(e2, 120);
     EN.command(e2, 'rod_speed', speed);
     EN.command(e2, 'rod_target', bank());       /* one press, held — the board's own idiom */
-    var atStop = null, tgt = null, t = null;
+    var atStop = null, tgt = null, t = null, qStop = 0;
     for (var q = 0; q < secs / DT; q++) {
       t = EN.step(e2, DT);
       if (!e2.pt.blockSR && e2.rpsReport && e2.rpsReport.p6_met) EN.command(e2, 'sr_block', true);  /* P-6, as above */
       if (atStop === null && e2.rpsReport.rod_stop_causes.ir_high_flux) {
-        atStop = e2.rodSteps; tgt = e2.rodTarget;   /* the demand AT the stop: a scram zeroes
+        qStop = q; atStop = e2.rodSteps; tgt = e2.rodTarget;   /* the demand AT the stop: a scram zeroes
                                                      * rodTarget, so reading it afterwards reads
                                                      * the trip, not the operator */
       }
+      if (atStop !== null && (q - qStop) * DT > 1200) break;   /* #866, as above */
       if (t.scrammed) break;
     }
     return { e: e2, ts: t, atStop: atStop, tgt: tgt,

@@ -40,6 +40,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — boron worth on a cold plant, and the xenon transient (2026-12-10)
 
 - **Boron is worth about 13 pcm/ppm on a cold plant, was 21, and no longer halves at 1,061 ppm** (#868). The anchor plant publishes 11.1 (Ginna UFSAR ch. 15). Full power, hot standby and the 920 ppm startup do not move; the Mode 4 preset boots at 891 ppm (was 906), and a cold plant with all rods in is 4,990 pcm shut down (was 5,810).
+- **Xenon runs on the real clock** (#866). After a trip from full power it peaks at 190 % of equilibrium 8.5 hours later (was 114 % at 4.8) and is back at equilibrium after about 26 hours, so restarting near the peak needs dilution as well as rods. The half-power preset boots at 724 ppm (was 762); full power does not move. An old save keeps its xenon percentage.
 
 ### Fixed — audit round 2: the plant no longer freezes, and protection answers what it should (2026-12-09)
 

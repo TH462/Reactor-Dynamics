@@ -589,8 +589,8 @@ persists is either a transient in progress or a failed instrument.
 | Steam / feed flow (norm.) | 1.00 | 0.50 | 0.10 | 0 | 0 | 0 |
 | Fuel average temp °F (°C) | 1295 (701.5) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) |
 | Decay heat (%) | 6.23 | 3.11 | 0.60 | ~0 | ~0 | ~0 |
-| Xenon (% of equilibrium) | 100 | 66 | 0 | 0 | 0 | 0 |
-| Boron (ppm) | 612 | 768 | 917 | 719 | 891 | 938 |
+| Xenon (% of equilibrium) | 100 | 83 | 0 | 0 | 0 | 0 |
+| Boron (ppm) | 612 | 724 | 917 | 719 | 891 | 938 |
 | Net reactivity (pcm) | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 |
 | Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 |
 | Intermediate range (A) | ≈ 8.3e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 |

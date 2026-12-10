@@ -104,7 +104,7 @@
  *   design set, and that is an owner decision rather than something to guess. Until it lands,
  *   `drivers.fuelTemp_c` is required and this file will NOT invent one.
  *
- *   THREE CONSTANTS ARE OPEN — see `OPEN` below. They carry the old engine's `[tune]` values as
+ *   SOME CONSTANTS ARE OPEN — see `OPEN` below. They carry the old engine's `[tune]` values as
  *   PLACEHOLDERS, in a structurally separate object so they cannot be mistaken for sourced ones.
  *
  *   BORON IS LUMPED, by owner ruling 2026-08-16. `PWR2_INTERFACE.md` calls for a transported scalar
@@ -173,7 +173,16 @@
     gamma_I:  0.061,
     gamma_X:  0.003,
     lambda_I: 2.87e-5,     // s^-1  [sourced] I-135 half-life 6.57 h
-    lambda_X: 2.09e-5      // s^-1  [sourced] Xe-135 half-life 9.21 h
+    lambda_X: 2.09e-5,     // s^-1  [sourced] Xe-135 half-life 9.21 h
+    /* BURNOUT AT RATED FLUX, SOLVED from a sourced pair (#866, 2026-12-10). NRC HRTD ML11216A094
+     * lists, for a Westinghouse plant, "5. Xenon Reactivity (BOL)  Equilibrium at 100% power:
+     * -2741 pcm  Peak following reactor trip: -5200 pcm" — the peak is 1.897x equilibrium. With
+     * the yields and decay constants above fixed, that ratio has ONE unknown, and this is its
+     * root: 189.5 % at 8.5 h after a trip, back through equilibrium at 26.6 h. It was the first
+     * engine's 2.0e-5 placeholder: 113.6 % at 4.8 h.
+     * Cross-check, not used: over DOE-HDBK-1019/2-93's "2.6 x 10^6 barns" it is a flux of
+     * 3.0e13 n/cm2-s, under that book's "limited to flux levels of about 5 x 10^13". */
+    sigma_phi: 7.9e-5      // s^-1
   };
 
   /* MODERATOR — [sourced]. A least-squares fit to THREE MEASURED BEAVRS / Watts Bar Unit 1 hot
@@ -382,12 +391,7 @@
     },
     xenon_worth: {
       value: 0.025,            // dk/k at full-power equilibrium
-      why: 'Equilibrium xenon worth. ~2700 pcm is a standard figure and should be sourceable.'
-    },
-    sigma_phi: {
-      value: 2.0e-5,           // s^-1
-      why: 'Xe-135 burnout rate at rated flux. DERIVABLE from sigma_Xe (~2.6e6 b) and rated flux ' +
-           'rather than sourced — the derivation is the deliverable.'
+      why: 'Equilibrium xenon worth. ML11216A094 lists -2741 pcm (BOL); 2500 kept, moving it moves full-power boron.'
     },
     /* THE NEUTRON SOURCE (#536). Units: FRACTION OF RATED POWER PER SECOND — the same
      * normalisation P carries — so it scales with Lambda and is NOT portable between engines.
@@ -752,7 +756,16 @@
   function xenonEq(P) {
     var I_eq = XENON.gamma_I * P / XENON.lambda_I;
     return (XENON.lambda_I * I_eq + XENON.gamma_X * P) /
-           (XENON.lambda_X + OPEN.sigma_phi.value * P);
+           (XENON.lambda_X + XENON.sigma_phi * P);
+  }
+
+  /* A save made before #866 carries X on the old burnout's scale. Keep its PERCENT of equilibrium, so
+   * the reactivity it loads with is the one it saved; the rates are the new ones. */
+  function migrateState(kin) {
+    var eq = xenonEq(1.0);
+    if (!kin || !(kin.X_eq_full > 0) || Math.abs(kin.X_eq_full / eq - 1) < 1e-9) return;
+    kin.X *= eq / kin.X_eq_full;
+    kin.X_eq_full = eq;
   }
 
   function createKinetics(opts) {
@@ -952,10 +965,10 @@
     kin.C = adv.C;
     kin.rho_last = rhoNow;   /* the RAW value, so the next step's ramp estimate is honest */
 
-    /* XENON — explicit is fine: the fastest constant here is ~2.9e-5 /s against dt = 0.02. */
+    /* XENON — explicit is fine: the fastest rate here is ~1e-4 /s against dt = 0.02. */
     var dI = XENON.gamma_I * kin.P - XENON.lambda_I * kin.I;
     var dX = XENON.lambda_I * kin.I + XENON.gamma_X * kin.P
-           - XENON.lambda_X * kin.X - OPEN.sigma_phi.value * kin.P * kin.X;
+           - XENON.lambda_X * kin.X - XENON.sigma_phi * kin.P * kin.X;
     kin.I += dI * dt;
     kin.X += dX * dt;
 
@@ -1000,6 +1013,6 @@
     voidReactivity: voidReactivity, boronFactor: boronFactor, liqRho: liqRho,
     calibration: calibration,
     rodReactivity: rodReactivity, scruve: scruve, scruveSlope: scruveSlope,
-    xenonEq: xenonEq, f0: f0
+    xenonEq: xenonEq, migrateState: migrateState, f0: f0
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

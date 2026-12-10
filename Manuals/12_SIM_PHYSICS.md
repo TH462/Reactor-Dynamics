@@ -266,7 +266,7 @@ Total core heat is **prompt fission power plus the tracked decay inventory**, al
 
 ### 4.6 Xenon and iodine
 
-A standard iodine → xenon chain with burnout, normalised to equilibrium xenon at full power. Total xenon inventory is modelled; **spatial xenon oscillation is not** (§13).
+A standard iodine → xenon chain with burnout, normalised to equilibrium xenon at full power. After a trip from settled full power it peaks at **about 190 % of equilibrium at 8.5 hours**, and is back at the equilibrium value at about 26 hours; the peak is set to the Westinghouse figures in NRC HRTD ML11216A094 (−2741 pcm at equilibrium, −5200 pcm at the peak). Total xenon inventory is modelled; **spatial xenon oscillation is not** (§13).
 
 ### 4.7 Control rods
 

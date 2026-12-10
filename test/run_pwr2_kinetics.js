@@ -769,6 +769,23 @@ function runSuite(K, rec, quiet) {
   if (!quiet) console.log('\nXENON  [a slow, invisible reactivity load -- A7]');
   ck('equilibrium xenon normalises to 100 % at full power',
      K.createKinetics({ P: 1.0 }).X / K.xenonEq(1.0) * 100, 100, 1e-6, '%');
+  /* #866 (2026-12-10). ML11216A094, "Xenon Reactivity (BOL)": -2741 pcm equilibrium, -5200 pcm peak after a trip.
+   * Retyped; the ride is the engine's own stepKinetics with the fission off, 600 s a step. DOE-HDBK-1019/2-93:
+   * peak "approximately 10 hours after the shutdown"; 25 % power "more than half" of the 100 % value. */
+  (function () {
+    var kx = K.createKinetics({ P: 1.0, rho_excess: -0.2 }), px = plant(), pkX = 0, pkT = 0;
+    for (var xh = 60; xh <= 16 * 3600; xh += 60) {
+      var xr = K.stepKinetics(kx, px, 60, REF);
+      if (xr.xenon_pct_eq > pkX) { pkX = xr.xenon_pct_eq; pkT = xh / 3600; }
+    }
+    ck('the xenon peak after a full-power trip is 5200/2741 of equilibrium', pkX, 5200 / 2741 * 100, 2.0, '%');
+    ckT('...and it comes 8 to 11 plant-hours after the trip (it came at 4.8)', pkT > 8 && pkT < 11, pkT.toFixed(2) + ' h');
+    var q = K.xenonEq(0.25) / K.xenonEq(1.0);
+    ckT('equilibrium xenon at 25 % power is more than half the full-power value (it was 39.5 %)', q > 0.5, (q * 100).toFixed(1) + ' %');
+    var old = { X: 0.8 * 3.0e3, X_eq_full: 3.0e3 }; K.migrateState(old);
+    ckT('a save on the old burnout scale keeps its PERCENT of equilibrium',
+        Math.abs(old.X / old.X_eq_full - 0.8) < 1e-12 && Math.abs(old.X_eq_full - K.xenonEq(1.0)) < 1e-9, '80 % in, 80 % out');
+  })();
   ckT('xenon worth is negative reactivity', K.OPEN.xenon_worth.value > 0,
       'entered as a positive worth and subtracted');
 
@@ -799,7 +816,7 @@ function runSuite(K, rec, quiet) {
   /* 3 until #536 added the neutron source, whose DERIVATION is sourced and whose installed
    * STRENGTH is not. The count going UP is honest — a newly declared gap, not a regression —
    * and it is pinned so the entry cannot be quietly dropped or quietly promoted. */
-  ckT('the open constants are STRUCTURALLY SEPARATE from the sourced ones', openKeys.length === 4,
+  ckT('the open constants are STRUCTURALLY SEPARATE from the sourced ones', openKeys.length === 3,
       openKeys.join(', ') + ' — carried as flagged placeholders, not mixed into the sourced set');
   ckT('...and every one states the evidence work it owes',
       openKeys.every(function (k) { return K.OPEN[k].why && K.OPEN[k].why.length > 40; }),
@@ -887,6 +904,14 @@ var MUTATIONS = [
   ['the envelope floor is removed (the boron factor unbounded again)',
    'if (B_ppm <= MOD.fit_top_ppm) return g;',
    'return g;'],
+  /* #868 */
+  ['the fit is extrapolated cold again (21 pcm/ppm)',
+   'if (T_c >= MOD.cold_T_c) return modCoeff()', 'if (true) return modCoeff()'],
+  ['the boron worth steps at 1,061 ppm again',
+   'if (B_ppm <= MOD.fit_top_ppm) return g;',
+   'return Math.max(g, calibrate().g_min);'],
+  ['the cold form gets its corner back at 547 degF',
+   'L * (1 - Math.exp((D_cold - D) / L)));', '0);'],
   ['the boron-worth cap is removed (boron leaving with the water without limit)',
    'return -K * deficit + (lost < cap ? lost : cap);',
    'return -K * deficit + lost;'],
@@ -901,17 +926,11 @@ var MUTATIONS = [
   ['the BEAVRS moderator anchor moved', 'anchor_pcm_per_F: -31.43,', 'anchor_pcm_per_F: -20.00,'],
   ['a sourced rod worth moved', 'worth_control:  0.04068,', 'worth_control:  0.05000,'],
   ['xenon equilibrium loses its burnout term',
-   '(XENON.lambda_X + OPEN.sigma_phi.value * P);', '(XENON.lambda_X);'],
+   '(XENON.lambda_X + XENON.sigma_phi * P);', '(XENON.lambda_X);'],
+  ['xenon burnout back to the placeholder (#866)', 'sigma_phi: 7.9e-5', 'sigma_phi: 2.0e-5'],
+  ['an old save keeps its old xenon scale (#866)', 'kin.X *= eq / kin.X_eq_full;', ''],
   /* CONSTRUCTION */
   ['caller power ignored at construction', 'var P0 = opts.P === undefined ? 1.0 : opts.P;', 'var P0 = 1.0;'],
-  /* #868 */
-  ['the fit is extrapolated cold again (21 pcm/ppm)',
-   'if (T_c >= MOD.cold_T_c) return modCoeff()', 'if (true) return modCoeff()'],
-  ['the boron worth steps at 1,061 ppm again',
-   'if (B_ppm <= MOD.fit_top_ppm) return g;',
-   'return Math.max(g, calibrate().g_min);'],
-  ['the cold form gets its corner back at 547 degF',
-   'L * (1 - Math.exp((D_cold - D) / L)));', '0);'],
   ['caller rho_excess ignored at construction',
    '      rho_excess:   opts.rho_excess === undefined\n', '      rho_excess:   false\n'],
   /* ---- THE BORON TERM AND THE SOLVE. Both are NEW, and the reason they are worth a block of
@@ -999,7 +1018,7 @@ var MUTATIONS = [
    * rest of the string in place — so the length check still passed and the mutation was blind. It
    * has to remove the whole statement, which is what "losing its flag" would actually look like. */
   ['an open constant quietly loses its stated evidence work',
-   'why: \'Equilibrium xenon worth. ~2700 pcm is a standard figure and should be sourceable.\'',
+   'why: \'Equilibrium xenon worth. ML11216A094 lists -2741 pcm (BOL); 2500 kept, moving it moves full-power boron.\'',
    'why: \'tbd\'']
 ];
 
