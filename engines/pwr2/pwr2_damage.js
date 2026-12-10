@@ -274,6 +274,15 @@
     /* ---- THE LATCHES. Latched, never cleared: a core that has been damaged stays damaged. ---- */
     var pct_c = (LIM.pct_limit_f - 32) * 5 / 9;
     if (drivers.cladTemp_c >= pct_c) dm.fuel_damaged = true;
+    /* ...OR THE CLADDING IS 17 % OXIDISED (#892). Criterion 2 is the same barrier failing the other
+     * way: the limit is on how much of its thickness has turned to oxide, whatever temperature did
+     * it, and a core held just under 2200 degF for hours gets there. MEASURED on a total loss of
+     * heat sink with the pumps running: clad 1830-2120 degF from 3 h, 35 % oxidised at 6 h, and
+     * this flag still false. Read off the core AVERAGE, like everything here, so it is late.
+     * Criterion 3 (1 % of the hypothetical hydrogen) is NOT latched, deliberately: it limits the
+     * gas for the building's sake, not the clad's, and in this one-node model it IS the oxidation
+     * fraction, so it would call the fuel damaged at 1 % oxidised. */
+    if (w1 / w_max >= LIM.oxidation_frac) dm.fuel_damaged = true;
     if (drivers.fuelTemp_c >= TMI.uo2_melt_k - 273.15) {
       dm.melted = true;
       dm.destruction_cause = 'thermal_melt';
