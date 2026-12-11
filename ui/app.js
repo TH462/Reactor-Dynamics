@@ -640,7 +640,7 @@
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
         // The BORON card's target box (#938), the control layer's setpoint rather than a plant
         // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
-        { id: 'boron_sp', scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
+        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -885,8 +885,8 @@
         // COMMANDED positions, not readings. Plotted against everything above them, these
         // are what turn a trend into a cause: rod steps beside Tavg, spray and heater
         // beside pressure, dump beside steam flow.
-        { id: 'rod_steps',grp: 'Controls', label: 'Control Rod Steps', c: '#5ac0a0', ctl: function (c) { var g = rodGrp(c, 'control_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'control_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the control bank is, in steps withdrawn.', detail: 'The operator\'s fast reactivity control, and the only one that acts in seconds. Withdrawing adds reactivity and raises power; inserting does the reverse. Plot it against average coolant temperature and the whole rod-control loop becomes visible — the bank chasing the temperature program rather than power directly.' },
-        { id: 'sd_steps', grp: 'Controls', label: 'Shutdown Rod Steps', c: '#3a8070', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
+        { id: 'rod_steps', setting: true,grp: 'Controls', label: 'Control Rod Steps', c: '#5ac0a0', ctl: function (c) { var g = rodGrp(c, 'control_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'control_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the control bank is, in steps withdrawn.', detail: 'The operator\'s fast reactivity control, and the only one that acts in seconds. Withdrawing adds reactivity and raises power; inserting does the reverse. Plot it against average coolant temperature and the whole rod-control loop becomes visible — the bank chasing the temperature program rather than power directly.' },
+        { id: 'sd_steps', setting: true, grp: 'Controls', label: 'Shutdown Rod Steps', c: '#3a8070', ctl: function (c) { var g = rodGrp(c, 'shutdown_rods'); return g ? g.steps : null; }, range: function (s) { return [0, bankScale(s, 'shutdown_rods')]; }, fmt: function (v) { return v.toFixed(0) + ' st'; }, hint: 'where the shutdown bank is, in steps withdrawn.', detail: 'The shutdown bank is parked fully out during power operation and exists to be dropped. Its worth is the margin that makes a trip effective, which is why it is withdrawn first during a startup and why an insertion limit on the control bank is enforced separately.' },
         { id: 'heater',   grp: 'Controls', label: 'PZR Heater', c: '#d09040', ctl: function (c) { return c.heater_power_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how hard the pressurizer heaters are being driven, as a percentage.', detail: 'Heaters are the slow way UP in pressure: they boil water in the pressurizer steam space over minutes, where spray drops pressure in seconds. They also need alternating-current power, so pressure control is asymmetric in a blackout — and a safety injection or a loss of offsite power SHEDS them off the bus until you put them back — you can still spray, but you cannot heat.' },
         { id: 'spray',    grp: 'Controls', label: 'PZR Spray', c: '#50a8d0', ctl: function (c) { return c.spray_valve_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the pressurizer spray valve has been commanded open.', detail: 'Spray is the fast way DOWN in pressure: cold leg water sprayed into the steam space condenses steam and drops pressure in seconds. It is drawn from the reactor coolant pump discharge, so on a real unit it needs a running pump and a loss of offsite power takes it away — there, you depressurize with the relief valve instead. This simulator keeps the spray working without the pumps, standing in for the auxiliary spray line it has no separate control for; that stand-in is deliberately the weaker half of the trade, giving about half the condensing duty real auxiliary spray would.' },
         { id: 'dump',     grp: 'Controls', label: 'Steam Dump', c: '#a0b850', ctl: function (c) { return c.steam_dump_pct; }, range: [0, 100], fmt: function (v) { return v.toFixed(0) + '%'; }, hint: 'how far the steam dump valves have been commanded open.', detail: 'The turbine bypass: steam routed straight to the condenser instead of the turbine. It is what lets the plant survive a load rejection without tripping, and it only works while the condenser is available. Plot it against steam pressure to see the pressure control loop working.' },
@@ -898,9 +898,9 @@
         // real currency as a flat-line at 0.007 %).
         { id: 'charging', instr: 'charging_flow', grp: 'Controls', label: 'Charging Flow', c: '#7ab0d8', get: function (i) { return i.charging_flow * GPM_PER_FRAC; }, tru: function (t) { return t.charging_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
         { id: 'letdown',  instr: 'letdown_flow', grp: 'Controls', label: 'Letdown Flow', c: '#b87a90', get: function (i) { return i.letdown_flow * GPM_PER_FRAC; }, tru: function (t) { return t.letdown_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
-        { id: 'load_tgt', grp: 'Controls', label: 'Load Target MW', c: '#8898b8', ctl: function (c) { return c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the turbine has been asked to make.', detail: 'The secondary side sets the pace on a pressurized water reactor: raise this and the extra steam draw cools the primary, average temperature falls, and the negative moderator coefficient raises reactor power on its own. The reactor follows the turbine, not the other way round.' },
-        { id: 'press_sp', grp: 'Controls', label: 'Pressure Setpoint', c: '#70a070', ctl: function (c) { return c.pressure_setpoint; }, range: [0, 18], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the pressure the pressurizer control system is holding to.', detail: 'Moving this setpoint is how a cooldown is driven: the heaters and spray chase it, so lowering it walks the plant down in a controlled way instead of letting pressure fall wherever the temperature takes it. The relief and safety valve setpoints do NOT move with it.' },
-        { id: 'dump_sp',  grp: 'Controls', label: 'Dump Setpoint', c: '#a0a860', ctl: function (c) { return c.steam_dump_setpoint; }, range: [0, 10], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the steam pressure the dump valves are controlling to.', detail: 'Lowering it opens the dump and cools the secondary, which cools the primary through the tubes — this is the steam-side half of a cooldown, and the rate limit on it is what keeps the vessel inside its 100 degree Fahrenheit per hour (55.6 Celsius per hour) heatup and cooldown limit.' },
+        { id: 'load_tgt', setting: true, grp: 'Controls', label: 'Load Target MW', c: '#8898b8', ctl: function (c) { return c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the turbine has been asked to make.', detail: 'The secondary side sets the pace on a pressurized water reactor: raise this and the extra steam draw cools the primary, average temperature falls, and the negative moderator coefficient raises reactor power on its own. The reactor follows the turbine, not the other way round.' },
+        { id: 'press_sp', setting: true, grp: 'Controls', label: 'Pressure Setpoint', c: '#70a070', ctl: function (c) { return c.pressure_setpoint; }, range: [0, 18], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the pressure the pressurizer control system is holding to.', detail: 'Moving this setpoint is how a cooldown is driven: the heaters and spray chase it, so lowering it walks the plant down in a controlled way instead of letting pressure fall wherever the temperature takes it. The relief and safety valve setpoints do NOT move with it.' },
+        { id: 'dump_sp', setting: true,  grp: 'Controls', label: 'Dump Setpoint', c: '#a0a860', ctl: function (c) { return c.steam_dump_setpoint; }, range: [0, 10], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the steam pressure the dump valves are controlling to.', detail: 'Lowering it opens the dump and cools the secondary, which cools the primary through the tubes — this is the steam-side half of a cooldown, and the rate limit on it is what keeps the vessel inside its 100 degree Fahrenheit per hour (55.6 Celsius per hour) heatup and cooldown limit.' },
       ],
       // ------------------------------------------------------------ Physics tab
       // TRUE plant state — HR1's sanctioned explicit diagnostic overlay, NOT a
@@ -2581,6 +2581,20 @@
    * broadcast would otherwise overwrite a batch no frame had shown yet. The recorder consumes
    * and clears its own share on its own tick.
    */
+  /* Drop the chart's history past `t`. On the snapshot, not in the paint: a rewound plant can run
+   * past the old rows' times before a late paint compares them, and they then stay (seen as a dip
+   * to 0 MWe after rewinding to a SCRAM's own checkpoint). Rows go by when they were READ (`at`);
+   * their grid time is up to CHART_SAMPLE_SEC earlier, so one read just after the SCRAM is stamped
+   * before it. Sub-samples still waiting for a paint go too. */
+  var chartSnapSmooth = false;
+  function dropChartFuture(t) {
+    var gone = function (f) {
+      if (f) f = f.filter(function (x) { return x.t <= t + 1e-9; });
+      return f && f.length ? f : null;
+    };
+    while (chartBuf.length && chartBuf[chartBuf.length - 1].at > t + 1e-9) { chartBuf.pop(); chartSnapSmooth = true; }
+    pendingFine = gone(pendingFine); pendingTiles = gone(pendingTiles); pendingDiagFine = gone(pendingDiagFine);
+  }
   function drainFine() {
     var f = (service && service.takeFine) ? service.takeFine() : null;
     if (!f || !f.length) return;
@@ -2645,6 +2659,7 @@
      * second later, with 105 board animations running. The push was right and a stale
      * snapshot was overwriting it. */
     if (s && s.metadata && service) s.metadata.running = !!service.running;
+    if (s && s.metadata) dropChartFuture(s.metadata.sim_time);   // before drainFine: the service's own buffer restarts clean
     drainFine();
     // Perf sampling (ui/perf.js). The service measured its own physics loop and left it on
     // the instance; pair it here with the render cost so the two stages can be told apart —
@@ -2739,11 +2754,10 @@
     diagReadout();
     lastScrammed = scramInd;
 
-    // Time moved backwards (a rewind, or a walkthrough/scenario reset): drop the
-    // branch of history that no longer exists and snap the gauge smoothing —
-    // easing a display value across a time jump shows numbers that were never real.
-    if (chartBuf.length && chartBuf[chartBuf.length - 1].t > s.metadata.sim_time + 1e-9) smoothed = {};
-    while (chartBuf.length && chartBuf[chartBuf.length - 1].t > s.metadata.sim_time + 1e-9) chartBuf.pop();
+    // Time moved backwards (a rewind, or a walkthrough/scenario reset): the rows went when the
+    // snapshot arrived (dropChartFuture); snap the gauge smoothing too — easing a display value
+    // across a time jump shows numbers that were never real.
+    if (chartSnapSmooth) { smoothed = {}; chartSnapSmooth = false; }
     // Record ONE VALUE PER SERIES per sample — instrument in `v`, true state in `tv` —
     // rather than a copy of the whole instrument + true_state dicts. The chart only ever
     // reads the plotted quantities, and the buffer holds 30 min of SIM TIME, so keeping
@@ -2833,10 +2847,10 @@
         // lo/hi are the EXTREMES over the sub-interval the service folded, so a transient
         // between fine samples still leaves a mark (see CHART_SUB_MAX there). Carried onto
         // the row; drawChart bands them.
-        chartBuf.push({ t: fg, v: fr.v, tv: fr.tv, lo: fr.lo, hi: fr.hi, tlo: fr.tlo, thi: fr.thi });
+        chartBuf.push({ t: fg, at: fr.t, v: fr.v, tv: fr.tv, lo: fr.lo, hi: fr.hi, tlo: fr.tlo, thi: fr.thi });
       }
     }
-    chartBuf.push({ t: gridT, v: sv, tv: stv });
+    chartBuf.push({ t: gridT, at: s.metadata.sim_time, v: sv, tv: stv });
     var cutoff = gridT - CHART_RECORD_SEC;   // retain the widest window on offer at this speed
     while (chartBuf.length > 2 && chartBuf[0].t < cutoff) chartBuf.shift();
     // THIN THE OLD HALF rather than shortening the memory. Retention has to cover the widest
@@ -3250,7 +3264,7 @@
           (predA[a.id] ? ', predicted by walkthrough step ' + predA[a.id] : '') +
           '. Reads the instrument; ' + (unack ? 'click to acknowledge.' : 'acknowledged.') + '"' +
         ' data-scanner-detail="' + esc(alarmDetail(a)) + '"' + docAttr + '>' +
-        '<span class="bar"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +
+        '<span class="bar" role="img" aria-label="' + a.priority + '"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +
         '<span class="label">' + label +
         (predA[a.id] ? ' <span class="alarm-pred">step ' + predA[a.id] + '</span>' : '') + '</span></div>';
     }).join('');
@@ -9792,9 +9806,9 @@
       }
       // centred moving average — zero net lag, unlike an EWMA (a drifting or stuck
       // sensor survives it untouched; only the per-sample jitter goes)
-      // A commanded position carries no sensor noise either, and averaging one smears the step
-      // the player just made away from its own mark (#938: 700 ppm set read 647 for 3 s).
-      var kSmooth = ser.ctl ? 0 : smoothFor(side);
+      // What the player set carries no sensor noise, and averaging it smears the step just made
+      // away from its own mark (#938: 700 ppm set read 647 for 3 s).
+      var kSmooth = ser.setting ? 0 : smoothFor(side);
       if (kSmooth > 0 && means.length > 2 * kSmooth) {
         var sm = new Array(means.length);
         for (var m = 0; m < means.length; m++) {
@@ -10727,7 +10741,9 @@
   };
   function rodPosNow(c, when) {
     if (!c || c.action !== when) return null;
-    var g = rodGrp(service.assembleSnapshot().control_state || {}, c.group_id);
+    var sn = service.assembleSnapshot();
+    if (sn.rps_state && sn.rps_state.scrammed) return null;   // the trip moved it, not the drive
+    var g = rodGrp(sn.control_state || {}, c.group_id);
     return g ? g.steps : null;
   }
   function cmd(c) {
@@ -10751,13 +10767,17 @@
                                   : { type: 'error', code: 'COMMAND_ERROR', message: em };
     }
     var cmdT = latest && latest.metadata ? latest.metadata.sim_time : 0;
+    if (c && c.action === 'rewind' && RD.Events && !(r && r.type === 'error')) {
+      var cpNow = service.checkpoints[service.checkpoints.length - 1];   // the one landed on
+      if (cpNow) RD.Events.rewind(cpNow.metadata.sim_time, cpNow.cp_seq);
+    }
     if (c && c.action !== 'instructor_interact' && !(r && (r.type === 'blocked' || r.type === 'error'))) chartLastActSim = cmdT;   // QW3: the player acted
     diag.command(cmdT, c, !!(r && r.type === 'blocked'), !!(r && r.type === 'error'));
     // The operator half of the SOE stream (#437). Actor is KNOWN here, not inferred:
     // this is the player acting. Blocked commands are dropped inside command().
     if (RD.Events) {
       RD.Events.command(cmdT, c, !!(r && r.type === 'blocked') || !!(r && r.type === 'error'),
-                        { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop') });
+                        { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop'), seq: service.cpSeq || 0 });
     }
     TEL.command(c, !!(r && r.type === 'blocked'));
     if (c && REBASE_ON[c.action] && !(r && (r.type === 'blocked' || r.type === 'error'))) rebaseAutosave();   // #816
@@ -13584,6 +13604,7 @@
     pauseSim('reset');
     service.handleCommand({ action: 'reset', plant_id: engId(), initial_state: ui.initState, design_version: ENGINES[ui.engineKey].dv });
     rebuildPlantUI();
+    if (RD.Events) RD.Events.reset(0, ui.plant);   // a run still at T+0 has no step back in time to drop its marks on
     // Same transient hold, same release *(OWNER SELECTION, 2026-08-11, from the options
     // presented: "Fix both")*. A reset lands you on a running plant at the chosen initial
     // condition, rather than on a stopped one that needs ▶ before anything happens.

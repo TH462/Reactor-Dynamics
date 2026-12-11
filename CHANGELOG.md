@@ -42,6 +42,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A small tick on the chart's bottom edge for each control you work.** Point at it (or tap it) for the control, what you set and the plant time. Presses in a row are one tick. What the walkthrough, the instructor or an automatic system does is not marked.
 - **Boron Target** can be plotted: the BORON card's setting, on the same scale as Boron.
 - The event ribbon under the chart no longer repeats your reactor coolant pump, safety injection and auxiliary feedwater presses.
+- **Rewind clears the chart exactly.** Going back to the moment before a hand SCRAM no longer leaves the SCRAM line or a dip to 0 MWe.
+- Alarm tiles show severity by the shape of the bar as well as its colour.
 
 ### Changed — the alarm panel (owner, 2026-12-10, #939)
 

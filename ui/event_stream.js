@@ -107,7 +107,8 @@
   function openClose(v) { return v ? 'OPEN' : 'CLOSE'; }
   function rodCard(c) { return c.group_id === 'shutdown_rods' ? 'SHUTDOWN RODS' : 'CONTROL RODS'; }
   function rodDir(d) { return d === 'out' || d > 0 ? 'WITHDRAW' : 'INSERT'; }
-  var TRIP_BLOCK = { sr_high: 'SOURCE RANGE', ir_high: 'INTERMEDIATE RANGE', pr_low_setpoint: 'POWER RANGE LOW', lo_press: 'LOW PRESSURE', si_trip: 'SAFETY INJECTION' };
+  // The TRIP BLOCKS card's row names (BLOCKABLE_TRIPS in the board wiring; run_events compares them).
+  var TRIP_BLOCK = { sr_high: 'SR HIGH FLUX', ir_high: 'IR HIGH FLUX', pr_low_setpoint: 'PR HIGH (LOW SETPT)', lo_press: 'PZR PRESS LO-LO', si_trip: 'SI REACTOR TRIP' };
   var ACTS = {
     scram: function () { return ['SCRAM', '']; },
     reset_rps: function () { return ['SCRAM', 'RESET']; },
@@ -148,7 +149,7 @@
     open_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'OPEN']; }, close_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'CLOSE']; },
     open_porv_manual: function () { return ['PORV', 'OPEN']; }, close_porv: function () { return ['PORV', 'CLOSE']; },
     set_condenser_cw_temp: function (c, u) { return ['CONDENSER COOLING', u.temp(c.c), 'n']; },
-    set_trip_block: function (c) { return ['TRIP BLOCKS', (TRIP_BLOCK[c.trip_id] || c.trip_id) + (c.blocked ? ' BLOCK' : ' UNBLOCK')]; }
+    set_trip_block: function (c) { return ['TRIP BLOCKS', (TRIP_BLOCK[c.trip_id] || c.trip_id) + (c.blocked ? ' BLOCK' : ' RELEASE')]; }
   };
   // The board's own units (US); ui/app.js passes its converters, a headless caller gets these.
   var UNITS = {
@@ -228,6 +229,8 @@
     var w = ACTS[a] ? ACTS[a](c, info.units || UNITS) : null;
     var ev = this.push(t, 'cmd_' + a, tier, CMD_REF[a] || null, 'operator',
                        w ? { action: a, control: w[0], set: w[1] } : { action: a });
+    // The newest checkpoint standing when this landed — see rewind().
+    ev.seq = info.seq;
     // `act` is what actions() groups on. rod_stop is not a mark; it ends the one rod_start opened.
     if (w) ev.act = { kind: w[2] || null, wall: info.wall, pos: info.rodPos,
                       steps: a === 'rod_nudge' ? Math.abs(+c.steps || 0) : 0 };
@@ -243,30 +246,33 @@
     var out = [], cur = null, held = null;
     this.events.forEach(function (e) {
       var a = e.act;
-      if (!a) return;
+      // A trip drops the bank, so a hold across one has no travel of its own to quote.
+      if (held && /^(cmd_)?scram$/.test(e.type)) held.steps = NaN;
+      if (!a) { if (e.cut) { if (held) held.steps = NaN; cur = held = null; } return; }
       if (a.stop) {
-        // Steps come from the bank's own position at each end; a trip in between drops the
-        // bank, so a travel that is not plausibly the drive's is left unsaid.
+        // Steps come from the bank's own position at each end.
         if (held && held.control === a.stop) {
           held.t2 = Math.max(held.t2, e.t); held.wall = a.wall;
-          var moved = (a.pos - held.pos) * (held.set === 'WITHDRAW' ? 1 : -1);
+          var moved = a.pos == null ? NaN : (a.pos - held.pos) * (held.set === 'WITHDRAW' ? 1 : -1);
           if (isFinite(moved) && moved >= 0) held.steps += moved; else held.steps = NaN;
           held = null;
         }
+        if (e.cut) cur = null;
         return;
       }
       var d = e.detail;
       // Two commands from one press (CHARGING AUTO starts the pump, then hands it to AUTO).
       var same = cur && cur.control === d.control;
-      if (same && e.t === cur.t2 && !a.kind && !cur.kind) { cur.set = d.set; return; }
+      if (same && e.t === cur.t2 && e.type === 'cmd_set_cvcs_auto' && cur.type === 'cmd_set_charging_pump') { cur.set = d.set; if (e.cut) cur = null; return; }
       var near = cur && (e.t - cur.t2 <= ACT_GAP_SIM || (a.wall != null && a.wall - cur.wall <= ACT_GAP_WALL));
       if (same && near && a.kind === cur.kind && (a.kind === 'n' || d.set === cur.set)) {
         cur.n++; cur.t2 = e.t; cur.wall = a.wall; cur.set = d.set; cur.steps += a.steps;
       } else {
-        cur = { t: e.t, t2: e.t, control: d.control, set: d.set, n: 1, kind: a.kind, wall: a.wall, steps: a.steps };
+        cur = { t: e.t, t2: e.t, control: d.control, set: d.set, n: 1, type: e.type, kind: a.kind, wall: a.wall, steps: a.steps };
         out.push(cur);
       }
       if (e.type === 'cmd_rod_start') { held = cur; held.pos = a.pos; if (a.pos == null) held.steps = NaN; }
+      if (e.cut) { if (held) held.steps = NaN; cur = held = null; }   // nothing joins across a Rewind
     });
     // Still being held, or rewound into the middle of a hold: travel unknown.
     if (held) held.steps = NaN;
@@ -313,8 +319,14 @@
   /* Drop the recorded future, and forget the edge state with it — after a rewind the
    * plant's booleans are whatever they were THEN, and comparing them against readings
    * from a future that no longer happened invents an edge. Re-seeding is the point. */
-  Stream.prototype.rewind = function (t) {
-    this.events = this.events.filter(function (e) { return e.t <= t + 0.001; });
+  /* `seq`: the checkpoint rewound to. Time alone cannot place a command that shares the
+   * checkpoint's instant, and a hand SCRAM always does (the service lays its retry point just
+   * before acting), so commands go by which side of the checkpoint they were given on. */
+  Stream.prototype.rewind = function (t, seq) {
+    this.events = this.events.filter(function (e) {
+      return e.t <= t + 0.001 && !(seq != null && e.seq != null && e.seq >= seq);
+    });
+    if (this.events.length) this.events[this.events.length - 1].cut = true;
     this.rev++;
     this.last = null;
     this.lastMode = null;
