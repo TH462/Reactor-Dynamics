@@ -57,7 +57,7 @@ function ride(P, press_f, dt, noAcc) {
 var LADDER = [900, 1100, 1300, 1500, 1700, 1900, 2100];
 if (process.argv[2] === '--mutant-ride') {
   var MP = boot(true);
-  console.log('MUTANT ' + JSON.stringify(LADDER.map(function (f) { return ride(MP, f, 0.02).saved; })));
+  console.log('MUTANT ' + JSON.stringify([900, 1500].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
   process.exit(0);
 }
 
@@ -86,7 +86,9 @@ ckT('injection alone does it: accumulators ISOLATED, 900 and 1,500 degF are stil
 if (process.argv.indexOf('--no-mutations') === -1) {
   var out = cp.execFileSync(process.execPath, [__filename, '--mutant-ride'], { encoding: 'utf8' }), m = /MUTANT (.*)/.exec(out);
   var ms = m ? JSON.parse(m[1]) : null;
-  ckT('INJECTION: without the boundary term in the junction walk, the ladder goes backward', !!ms && backward(ms) !== -1, out.trim());
+  /* graded with the accumulators isolated, where the term is the whole difference: lost on six of six one-ulp-off maths libraries. Not on
+   * whether the full ladder goes backward, which is the platform's last bit (one of four such libraries went forward). */
+  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 900 and 1,500 degF are LOST', !!ms && ms.join() === 'false,false', out.trim());
 }
 console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);
