@@ -580,6 +580,11 @@ var ROUTES = {
        * the pwr2 save): STEAM GENERATOR LEVEL 60.8 -> 69 %, step 2 never lit, a strand; after, lit at 30.6 s as
        * on the first pass. */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
+      /* the block valve shut before injection ever starts, and while the level climbs (first-time player, 2026-12-10): steps 4 and 7 stand down */
+      { id: 'block_closed_on_2', kind: 'press early', at: '#2', must_complete: true, recap: /before the plant had lost much water/, set: { policy: 'when', base_spec: { policy: 'default' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
+      { id: 'block_closed_on_7', kind: 'press early', at: '#7', must_complete: true, recap: /before the plant had lost much water/, set: { policy: 'when', base_spec: { policy: 'default' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       /* AFW shut again at step 10 and the valve shut only once the fuel is lost (critic L6): the recap must say so */
       { id: 'fuel_lost', kind: 'press late', at: '#10', must_complete: true, recap: /the fuel was damaged before the water came back/, set: { on: [
         { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: false } },
@@ -615,6 +620,10 @@ var ROUTES = {
       /* ...and at once, on step 1, where the opening card outlines the valves (critic M2) */
       { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
+      /* the block valve shut on step 1 (a first-time player's stray click, 2026-12-10): the pipe stays cold on step 3, whose line says to open it again */
+      { id: 'block_closed_on_1', kind: 'press early', at: '#1', must_complete: true, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] },
+        override: { '#3': { policy: 'when', base_spec: { policy: 'observe' }, on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 30, if_text: /Click it to open it again/, cmd: { action: 'open_block_valve' } }] } } },
       /* the block valve shut on step 4, before injection starts (critic L4): steps 4 to 6 stand down rather than run 35 wall-min at 1x */
       { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You broke the chain/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
@@ -719,6 +728,15 @@ var MUTATIONS = [
   { id: 'tmi_damaged_recap_blind', leg: 'pwr_tmi2_incident', route: 'fuel_lost', expect: 'recap',
     why: 'the incident leg without its damaged recap: the fuel is lost and the card says it was saved (critic L6)',
     mutate: function (P) { P.route_alt = P.route_alt.filter(function (a) { return !a.damaged; }); } },
+  { id: 'tmi_melt_no_reopen_line_3', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_1', expect: 'invariant',
+    why: 'step 3 without the line that says to open the block valve again (the pipe never heats: a strand)',
+    mutate: function (P) { P.steps[2].accs.forEach(function (e) { delete e.note; }); } },
+  { id: 'tmi_no_skip_4', leg: 'pwr_tmi2_incident', route: 'block_closed_on_2', expect: 'invariant',
+    why: 'step 4 without its closed-relief-line skip (pressure never falls to the injection setpoint: a strand)',
+    mutate: function (P) { delete P.steps[3].overtaken; } },
+  { id: 'tmi_no_skip_7', leg: 'pwr_tmi2_incident', route: 'block_closed_on_7', expect: 'invariant',
+    why: 'step 7 without its closed-relief-line skip (the coolant never boils: a strand)',
+    mutate: function (P) { delete P.steps[6].overtaken; } },
   { id: 'tmi_no_relief_10', leg: 'pwr_tmi2_incident', route: 'block_valve_at_entry', expect: 'invariant',
     why: 'step 10 wait row without its relief (the valve shut at entry: the core never uncovers, a strand)',
     mutate: function (P) { delete P.steps[9].accs[0].overtaken; } },

@@ -6509,6 +6509,9 @@
            * this leg expects its reactor trip (it arrives out of the feed loss on high pressure, nine
            * seconds in, before this step's injection). Old step 7 carried it; without it the leg drew the
            * #709 unexpected-trip notice and `run_checklist_pwr2` 2ai.1 went red. */
+          /* The block valve shut this early stops the accident, and this step would wait for ever (first-time player, 2026-12-10). */
+          overtaken: { p: 'block_valve_open', op: '<', v: 1, label: 'the relief line is closed', on_card: true,
+            text: 'Skipped: you closed the PORV block valve, so the leak has stopped.' },
           accs: [{ p: 'hpi_active', op: '>', v: 0, label: 'ECCS START lit: safety injection running' },
                  { p: 'scrammed', op: '>', v: 0, label: 'the reactor has tripped' }],
           hl_watch: ['ECCS', 'HPI/LPI'] },
@@ -6583,6 +6586,9 @@
           hold: 540,
           pause_on_met: true,   // S-1 (layman pass 4): held lit 15 wall-s at 1x ran 14 plant-s
           wait_est_s: 510,   // RE-MEASURED 2026-12-10 (#933): the level pegs 11.7 plant-min in (was 3.5)
+          /* The block valve shut this early stops the accident, and this step would wait for ever (first-time player, 2026-12-10). */
+          overtaken: { p: 'block_valve_open', op: '<', v: 1, label: 'the relief line is closed', on_card: true,
+            text: 'Skipped: you closed the PORV block valve, so the leak has stopped.' },
           accs: [{ p: 'pzr_level_pct', op: '>=', v: 99, label: 'PRESSURIZER LEVEL pegged at the top of its scale' },
                  { p: 'subcooling_c', op: '<=', v: 0.56, label: 'SUBCOOLING MARGIN at or below 1 °F' },
                  { p: 'rcp_cavitating', op: '>', v: 0, label: 'the pump cavitation alarm is standing' }],
@@ -6714,7 +6720,8 @@
           note: 'An uncovered core is covered again about 15 plant-minutes after START.',
           wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. The refill takes an hour or more.',
           /* MEASURED 2026-12-10 (#933): keep_injection 5.1 plant-min after the press; block_valve_early 19.6 from the press */
-          route_alt: [{ overtaken: [6], wait_est_s: 300, wait_est_from: 'cmd', wait_hint: 'Injection is already on here, so SUBCOOLING MARGIN is back within a few plant-minutes of START.', note: 'The pumps never stopped here, so the core stayed covered.' },
+          route_alt: [{ overtaken: [7], wait_est_s: 120, wait_est_from: 'cmd', wait_hint: 'Little water was lost here, so SUBCOOLING MARGIN is high already and the step ends soon after START.', note: 'The pumps never stopped here, so the core stayed covered.' },   // block valve shut by step 7: 2.0 plant-min, routes gate (2026-12-10)
+            { overtaken: [6], wait_est_s: 300, wait_est_from: 'cmd', wait_hint: 'Injection is already on here, so SUBCOOLING MARGIN is back within a few plant-minutes of START.', note: 'The pumps never stopped here, so the core stayed covered.' },
             { overtaken: [9], wait_est_s: 1170, wait_est_from: 'cmd', wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. Here it takes about twenty plant-minutes to reach +10 °F.', note: 'The pumps never stopped here, so the core stayed covered.' }],
           story: { clock: '07:20:37', line: 'They start an injection pump by hand.',
             saw: 'Pressure low enough to justify starting the emergency systems by hand.',
@@ -6756,6 +6763,7 @@
        * at the overtake (11.2 plant-min), 109.9 % by 25 with the block valve shut; 1,360 psi, where the injection pump stops pushing. */
       /* `damaged` with no `overtaken` (#933 critic L6): any route whose fuel was lost. Needs the AFW valves shut again: a fed generator keeps this core whole. */
       route_alt: [{ damaged: true, outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 % while the plant emptied.\n5. The core stood dry. Its cladding overheated and the fuel was damaged before the water came back.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it.' },
+        { overtaken: [7], outcome: 'You closed the block valve early, before the plant had lost much water. The leak stopped, and the core never uncovered.\nIn 1979 the block valve stayed open for more than two hours, the fuel bundles boiled more than half dry, and serious core damage began.' },
         { overtaken: [6], outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 %. You kept injection on anyway, and it outran the leak: RCS INVENTORY climbed past 100 %.\n5. The pumps kept running, and the core stayed covered.\n6. Closing the block valve stopped the leak, and pressure climbed until injection could push no more in.\nIn 1979 the crew cut injection here, the fuel bundles boiled more than half dry, and serious core damage began. Left on, as you left it, injection kept the core covered (chapter 08, section 6.0).' },
         /* THE EARLY-CLOSE RECAP (step 9 overtaken on the closed relief line). MEASURED 2026-12-10, routes gate block_valve_early: shut at
          * 17.5 plant-min, inventory 93 % at its lowest, core covered throughout. Shut any later in step 9 it is above 60 %. */
@@ -6873,6 +6881,8 @@
           accs: [{ p: 'scrammed', op: '>', v: 0, label: 'the reactor has tripped', say: 'The reactor trips on high pressure.',
                    hl_watch: ['Reactor Power'] },
                  { p: 'porv_tailpipe_temp_c', op: '>', v: 115.56, label: 'the pipe leaving the PORV is above 240 °F',
+                   /* the block valve shut on steps 1 to 3 keeps the pipe cold, and Rewind goes back only to step 2's start, with the valve as it was then (2026-12-10) */
+                   note: 'Still cold? The block valve, left of the PORV, is shut. Click it to open it again.',
                    say: 'The lamp reads CLOSED. The pipe leaving the valve is hot: steam is still passing.',
                    hl_watch: ['PORV Status', 'Relief Valve (PORV)'] }],
           hl_watch: ['PORV Status', 'Relief Valve (PORV)', 'Plant Pressure', 'Reactor Power'] },
