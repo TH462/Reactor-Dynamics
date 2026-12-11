@@ -70,6 +70,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var t = document.getElementById('coachToast');
       return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_running.png') });
+    // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
+    // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
+    var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
+    await p.evaluate(function () { document.querySelector('.start-list').removeAttribute('data-fit'); });
+    await p.waitForTimeout(1000);
+    f = await fit();
+    var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
+    ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
+    await wide.evaluate(function (e) { e.remove(); });
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400);
     ck(T + 'the list closes to the idle tab with a button to bring it back', !(await text('.start-list')) && !!(await text('[data-sl-show]')));
     await p.click('[data-sl-show]'); await p.waitForTimeout(300);

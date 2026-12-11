@@ -3917,6 +3917,21 @@
     }
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
+    fitStartList(cur.querySelector('.start-list'));
+  }
+  /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
+   * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
+   * until it fits. Re-fitted when the tab's size or the list's head changes (a run of digits does not count). */
+  function fitStartList(el) {
+    var log = $('instrLog');
+    if (!el || !log || !log.offsetHeight) return;
+    var key = log.offsetWidth + 'x' + log.offsetHeight + ' ' + (startUi.go || '').replace(/\d+/g, '0');
+    if (el.getAttribute('data-fit') === key) return;
+    el.setAttribute('data-fit', key);
+    for (var px = 12; px >= 10; px -= 0.5) {
+      el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
+      if (log.scrollHeight <= log.clientHeight) break;
+    }
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;

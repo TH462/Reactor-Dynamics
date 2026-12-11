@@ -37,11 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.10.0-rc1] — 2026-12-11
+## [Alpha 1.10.0-rc2] — 2026-12-11
 
 ### Changed — Atomic Sandbox v0.1.0 (site, 2026-12-11)
 
-- `lab/` replaced with Atomic Sandbox v0.1.0 (TH462/RD-Atomic-Sandbox 97232bf1, not yet tagged), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files, 3.0 MB. Every checksum matches the lab's. Supersedes ib-10. No network calls in the bundle. Not in the offline download. Website-only: the version stays rc1.
+- `lab/` replaced with Atomic Sandbox v0.1.0 (TH462/RD-Atomic-Sandbox 97232bf1, not yet tagged), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files, 3.0 MB. Every checksum matches the lab's. Supersedes ib-10. No network calls in the bundle. Not in the offline download. Website-only: no version bump.
 
 ### Added — your control actions marked on the chart, and the boron setting as a trace (owner, 2026-12-10, #938)
 
@@ -60,7 +60,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Added — a Scenarios section in the Main Menu, with Three Mile Island (owner, 2026-12-10, #934)
 
 - **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
-- **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded.
+- **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded. Where the system font is wide, the type steps down (12 to 10 px at least) until the list fits.
 - **The PAUSED button no longer covers a control.** At 1440x900 it lay on the AFW valve: a click there resumed the clock and the valve stayed shut.
 - **ECCS START lights when it is pressed.** After a STOP it left STOP lit and MODE on STANDBY until water flowed. MODE now reads ARMED while the pumps run above 1,390 psi (9.58 MPa), where they cannot push water in, and DISCG reads the pumps' pressure.
 - **Turning the reactor coolant pumps off no longer logs false starts and stops.** The chart's events read the loop flow, not the pump.

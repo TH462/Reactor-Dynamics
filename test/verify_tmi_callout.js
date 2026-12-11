@@ -257,7 +257,8 @@ var BUB = '#instrCallout';
          pairIdx.length >= 2 && pairBad.length === 0 && !np, pairBad.join(' | ') || (pairIdx.length + ' pair steps'));
       await jump(page, pairIdx[0]);
       await page.evaluate(function () { RD.__dev.setDiagMode('realistic'); });
-      await page.waitForTimeout(900);
+      // the effect, not a fixed sleep: CI's clock let the old 900 ms read the card before its next paint (run 48755309394)
+      await page.waitForFunction(function () { var p = document.querySelector('#instrCallout .ico-pair'); return p && !/RCS INVENTORY \d/.test(p.textContent); }, null, { timeout: 10000 }).catch(function () {});
       var pReal = await page.evaluate(function () { var p = document.querySelector('#instrCallout .ico-pair'); return p ? p.textContent : null; });
       await page.evaluate(function () { RD.__dev.setDiagMode('learning'); });
       // ...and points at the strip chart, which the preset makes trace RCS INVENTORY in both modes
