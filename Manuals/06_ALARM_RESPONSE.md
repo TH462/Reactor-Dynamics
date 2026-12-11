@@ -2,7 +2,7 @@
 
 **Document:** PWR-ARP-01  
 **Title:** Annunciator Response — PWR  
-**Revision:** 29  
+**Revision:** 31  
 
 ---
 
@@ -21,7 +21,7 @@ Provide operator response for each modeled PWR annunciator. Alarms read **instru
 | **Caution** | Off-normal; may not need immediate action | Monitor; correct if trend worsens |
 | **Status** | System state change (e.g. HPI running) | Verify expected vs unexpected |
 
-**Status annunciators arrive already acknowledged.** A Status tile reports a *lineup*, not a demand for action, so the board acknowledges it for you: it comes in lit and steady rather than flashing with an ACK outstanding, it is not counted in the Alarms header, and it does not drop fast-forward back to real time. It is still on the board, still shows its real reading, and still clears itself when the condition goes away. Only Critical, Warning and Caution require your acknowledgment.
+**Status annunciators arrive already acknowledged.** A Status tile reports a *lineup*, not a demand for action, so the board acknowledges it for you: it comes in lit and steady rather than waiting to be acknowledged, it is not counted in the Alarms header, and it does not drop fast-forward back to real time. It is still on the board, still shows its real reading, and still clears itself when the condition goes away. Only Critical, Warning and Caution require your acknowledgment.
 
 If a Status tile's condition stops being the planned state of the plant — you heat up past Mode 4, or a pump you had secured actually trips — the annunciator **escalates back to its normal priority and un-acknowledges itself**, flashing as a new alarm. An acknowledgment *you* made is never taken back.
 
@@ -29,7 +29,7 @@ If a Status tile's condition stops being the planned state of the plant — you 
 
 Some conditions are a **casualty at power and the planned lineup when shut down**. A cold plant *is* cold, *is* depressurized, and its reactor coolant pumps *are* stopped — annunciating that as a depressurization with tripped pumps would bury a normal Mode 5 board under critical alarms and train the crew to ignore them.
 
-The board therefore **reclassifies** these alarms rather than removing them. The annunciator still comes in and still shows the real reading; its **priority drops to Status** and its text changes to say why. A reclassified tile reads, e.g., `status (normally critical)`. Because it is now Status-class, it also arrives **acknowledged** — a healthy Mode 5 spawn presents five standing annunciators and asks nothing of you.
+The board therefore **reclassifies** these alarms rather than removing them. The annunciator still comes in and still shows the real reading; its **priority drops to Status** and its text changes to say why. Point at a reclassified tile and the Scanner says, e.g., `status (normally critical)`. Because it is now Status-class, it also arrives **acknowledged** — a healthy Mode 5 spawn presents five standing annunciators and asks nothing of you.
 
 | Annunciator | Reclassified to Status when | Reads |
 |-------------|------------------------------|-------|
@@ -156,7 +156,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------|---------|
 | **Setpoint** | ≥ **2300 psi (15.86 MPa)** |
 | **Means** | Primary pressure high — toward PORV. |
-| **Actions** | 1) Verify spray AUTO/manual available (RCP running). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2350 psi (16.20 MPa)**. |
+| **Actions** | 1) Verify spray AUTO/manual available (RCP running). 2) Reduce heat input (rods in / power). 3) Check load rejection / loss of steam demand. 4) Expect PORV auto-open near **2335 psi (16.10 MPa)**. |
 
 ---
 
@@ -186,7 +186,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------|---------|
 | **Logic** | `porv_indicator` shows open |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
-| **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2300 psi (15.86 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
+| **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
 ---
 
@@ -316,8 +316,8 @@ equivalent annunciator.
 |-------|---------|
 | **Setpoint** | ≥ **88 %** (alarm); **P-14 protection at 90 %** |
 | **Means** | Overfeed / level swell approaching the moisture-carryover limit. |
-| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding), and a **reactor trip** if **≥50 % power** (P-9). |
-| **Actions** | 1) Expect turbine trip + feed isolation + SCRAM. 2) Verify feed isolated and AFW carrying the heat sink. 3) Restore main feed only after level is controlled. → **PWR-E03 / PWR-E01** |
+| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding). From full power the reactor trips on high pressure about 12 s later; from lower power it stays up. |
+| **Actions** | 1) Expect turbine trip + feed isolation. 2) **SCRAM** — at power, AFW alone cannot hold level. 3) Verify feed isolated and AFW carrying the heat sink. 4) Restore main feed only after level is controlled. → **PWR-E03 / PWR-E01** |
 
 ---
 
@@ -356,7 +356,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Logic** | `hpi_active` true — the SAFETY INJECTION SIGNAL, not delivered flow. The signal latches when any of the three actuation channels asserts: low pressurizer pressure (1715 psi), low steam-line pressure (327.7 psi), or high-high steam flow. It stays latched until you reset it. |
-| **Means** | The plant has fired its emergency core cooling. Both injection pumps are running. **You may see no flow**: above the pump shutoff heads — 1389 psi (9.58 MPa) high-head, 215 psi (1.48 MPa) low-head — the pumps run against shut check valves and deliver nothing. Zero flow is not "it did not happen". Read the ECCS mode: **ARMED** is actuated-and-not-delivering; HHSI / LHSI / BOTH is actuated and injecting. |
+| **Means** | The plant has fired its emergency core cooling. Both injection pumps are running. **You may see no flow**: above the pump shutoff heads — 1389 psi (9.58 MPa) high-head, 215 psi (1.48 MPa) low-head — the pumps run against shut check valves and deliver nothing. Zero flow is not "it did not happen". Read the ECCS mode: **ARMED** is pumps running and not delivering, whether this signal or your START started them; HHSI / LHSI / BOTH is actuated and injecting. |
 | **Actions** | 1) Establish WHY — check pressurizer pressure, steam-line pressure and steam flow against the three setpoints above. 2) If expected (low pressure / LOCA): leave running; monitor subcooling and inventory. 3) If SPURIOUS — the commonest cause on this plant is crossing the P-11 permissive during a heatup with the steam generator still cold, which re-arms the blocked low-steam-pressure channel onto a standing condition — stabilise, then secure injection per PWR-E14. 4) The pressurizer heaters shed on this signal (**PWR-A43**) and will not come back on their own. 5) Do not secure early on rising PZR level alone during a LOCA. |
 | **Note** | Prevention for the heatup case: stage the pressurization. Hold the Pressure SP at its 1700 psig floor until the secondary is bottled up at the no-load anchor, then complete to 2235 psi — the P-11 crossing then happens onto a clear plant. Measured on this plant: staged, the steam generator is at 1040 psi when P-11 is crossed against a 327.7 psi setpoint; dialled straight to 2235 it is at 78 psi and safety injection actuates. |
 
@@ -378,8 +378,8 @@ equivalent annunciator.
 |-------|---------|
 | **Logic** | `steam_demand_low` true |
 | **Means** | Turbine not accepting load / tripped. |
-| **Actions** | 1) **Above 50 % power (P-9), expect an automatic REACTOR TRIP with the turbine trip** — confirm it and go to the post-trip response. 2) Below P-9, expect reactor power/Tavg response and match or scram as conditions require. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
-| **NOTE** | A **planned offline** (generator **OFF**) is not a turbine trip and does not arm P-9. |
+| **Actions** | 1) **The reactor does not trip with the turbine.** From full power it trips on high pressure at about 9 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
+| **NOTE** | A **planned offline** (generator **OFF**) is not a turbine trip. |
 
 ---
 

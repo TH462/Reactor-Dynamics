@@ -11380,3 +11380,33 @@ Worst solve miss, 48 rides: 1,986 kg with the ceiling only, 101 kg or less with 
 - **Not the cause.** Accumulator flow, about 220 kg/s, matches Ginna UFSAR §15.6 (about 36 s for a full dump). Steam drawn back
   through a 14–20 cm² break is at most 1.5 kg/s. Nitrogen arrives after the dip.
 - **A rate, not a proof** (#588): 0 of 207. The pressure solve itself (#929) is unchanged.
+
+## 141. #933 — NO TRIP ON A TURBINE TRIP, A TMI-2-SIZE RELIEF VALVE, A 2350 PSI PRESSURE TRIP — 2026-12-10
+
+Owner's words: `RULINGS.md`; the departures: `DESIGN_COMPANION.md` §8.42, §8.43. §83's `anticipatory_trip_failure` is
+retired with the trip it failed. Deleted, not flagged off: P-9 had no other consumer. Full stack, hands off, seeds 42 and
+7 agree to 2 psi and 1 s. Pressures absolute.
+
+| From 100 % | Now | Before |
+|---|---|---|
+| Turbine trip | relief valve 5.1 s, high-pressure trip 9.0 s, peak 2375 psi (16.375 MPa) | trip 0.5 s, peak 2249 psi (15.51 MPa) |
+| Vacuum lost | valve 4.3 s, trip 6.9 s, peak 2425 psi (16.72 MPa) | trip 0.5 s |
+| Both feed pumps stopped | valve 5.1 s, trip 8.7-9.1 s, peak 2375 psi; SG never under 34 % | trip 0.5 s; SG never under 35 % |
+| Same, aux feed failed | water-solid 47 min, safeties 60 min | water-solid 54 min |
+| Loss of offsite power, or blackout | low-flow trip 4.4 s, valve 3.9 s, peak 2380 psi (16.41 MPa) | trip 0.5 s; no lift |
+| SG overfeed (hi-hi level) | turbine trip 103.5 s, high-pressure trip 115 s | both trip 104 s |
+| Load cut to 50 / 30 / 20 MWe | no trip; peak 2307 / 2341 / 2346 psi | same |
+| Load cut to 10 MWe | no trip, peak **2354 psi (16.23 MPa)**: over the 2350 setpoint, and it survives only on the 2.0 s delay. It **trips at 600x and 3600x** | no trip |
+| Load cut to 5 / 0 MWe, or generator OFF | high-pressure trip 9.5 / 9.2 / 9.0 s, peak 2364 / 2374 / 2375 psi | not measured |
+
+Turbine trip at 80 and 60 MWe (reactor 90 and 88 %): **no trip**, peak 2355 and 2348 psi; at 50 %: 2337; at 10 %: 2272, no lift.
+
+- **Why 2350.** The valve lifts at 2335 indicated. 2340 trips at 7.4 s but leaves 2 psi over a vacuum loss from 50 % and 0 over a load
+  cut to 20 MWe. 2350 leaves 17, 12 and 8 psi over the turbine trip from 50 %, that vacuum loss and that load cut, five seeds
+  alike. 2345 gains 0.3 s. At 90 % power the trip is a near miss (peak over the setpoint, under the 2.0 s delay).
+- **The stuck valve.** 100 % stuck, aux feed and injection on, 1 h: lowest inventory **98 %** (was 53). Blackout with it
+  armed: uncovers at 73 min, no damage in 90 (was 27 and 54). Armed, it still latches on any lift.
+- **Failure to scram:** peak 2501 psi (17.24 MPa), on the safeties, the four initiators ridden.
+- **Cold plant, charging flat out with letdown shut:** peak 1821 psi (12.56 MPa) against 1823; a wide-open vessel is bounded by
+  the same lift point, not by valve size.
+- A pressure setpoint raised past about 2250 psi (15.51 MPa) puts the relief valve's lift above the trip.

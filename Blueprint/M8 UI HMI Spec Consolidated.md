@@ -429,6 +429,8 @@ Bottom-right of the plant-control area, fixed width, stretching vertically. **Th
 surface** — there is no ticker bar (§20). It is **normally blank**: an empty panel is itself information
 (nothing is alarming). When alarms fire, they appear as a **vertical stack** of tiles.
 
+**Superseded in part, 2026-12-10 (#939, owner):** a tile is the time it alarmed and its name on one line, the bar color is the priority, and the panel is as wide as its columns. The text below is the v1 design.
+
 Renders `snapshot.alarms`. The blank-normal model is a deliberate response to limited screen real estate
 and is fully compatible with HR1 — see §8.4.
 

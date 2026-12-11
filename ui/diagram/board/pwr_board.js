@@ -46,7 +46,6 @@
   var ports = {};        // "itemId/port" -> port record (world coords)
   var nudge = {};        // itemId -> {dx,dy}
   var pipeFlow = [];     // [{fromKey,toKey,flowEl,dir,dur}]
-  var pipeTempEls = [];  // [{id, phase, boreEl, flowEl}] — pipes whose fluid color tracks live temp
   var ro = null, scanTimer = null, lastSnap = null;
   var releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
   var scrollGuard = null;      // #717 backstop — force the board wrap's scrollport back to origin
@@ -147,34 +146,52 @@
   // They live on .app (not inside the diagram) because they straddle two grid tracks.
   function ensureSplitters(app) {
     if (!splitV) {
-      splitV = h('div', { className: 'bd-split bd-split-v', title: 'Drag to resize the simulator panel — double-click to reset' });
+      splitV = h('div', { className: 'bd-split bd-split-v', title: 'Drag to resize the diagram. Double-click to reset.' });
       splitV.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'v'); });
       splitV.addEventListener('dblclick', function () { resetSplit(app, 'v'); });
       app.appendChild(splitV);
     }
     if (!splitH) {
-      splitH = h('div', { className: 'bd-split bd-split-h', title: 'Drag to resize the trend / alarm strip — double-click to reset' });
+      splitH = h('div', { className: 'bd-split bd-split-h', title: 'Drag to resize the diagram. Double-click to reset.' });
       splitH.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'h'); });
       splitH.addEventListener('dblclick', function () { resetSplit(app, 'h'); });
       app.appendChild(splitH);
+      hintSplitters();
     }
   }
 
+  /* Each handle fills the gap at the diagram's edge: right of it to the simulator panel, below it to the
+   * Scanner. The vertical one still runs the window's height; its pill sits at the diagram's middle. */
   function positionSplitters(app) {
     if (!splitV || !splitH) return;
-    var ar = app.getBoundingClientRect();
-    var right = app.querySelector('.right-col');
-    if (right) {
-      var rr = right.getBoundingClientRect();
-      splitV.style.left = (rr.left - ar.left - 4.5) + 'px';
+    var ar = app.getBoundingClientRect(), view = app.querySelector('.view-area');
+    if (!view) return;
+    var va = view.getBoundingClientRect();
+    var right = app.querySelector('.right-col'), plant = app.querySelector('.plant-area');
+    if (right && plant) {
+      splitV.style.left = (va.right - ar.left) + 'px';
+      splitV.style.width = Math.max(9, right.getBoundingClientRect().left - va.right) + 'px';
+      splitV.style.setProperty('--grip-x', ((plant.getBoundingClientRect().right - va.right) / 2) + 'px');
+      splitV.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
-    var bottom = app.querySelector('.plant-area > .bottom-row');
-    if (bottom) {
-      var br = bottom.getBoundingClientRect();
-      splitH.style.top = (br.top - ar.top - 4.5) + 'px';
-      splitH.style.left = (br.left - ar.left) + 'px';
-      splitH.style.width = br.width + 'px';
+    var below = app.querySelector('#scannerPanel') || app.querySelector('.plant-area > .bottom-row');
+    if (below) {
+      splitH.style.top = (va.bottom - ar.top) + 'px';
+      splitH.style.height = Math.max(9, below.getBoundingClientRect().top - va.bottom) + 'px';
+      splitH.style.left = (va.left - ar.left) + 'px';
+      splitH.style.width = va.width + 'px';
     }
+  }
+  function hintSplitters() {
+    try { if (localStorage.getItem('RD_SPLIT_HINT')) return; } catch (e) { return; }
+    function seen() {
+      var menu = document.getElementById('missionOverlay');
+      if (menu && !menu.hidden) return;
+      document.removeEventListener('pointermove', seen);
+      [splitV, splitH].forEach(function (el) { el.classList.add('bd-hint'); });
+      try { localStorage.setItem('RD_SPLIT_HINT', '1'); } catch (e) {}
+    }
+    document.addEventListener('pointermove', seen);
   }
 
   function beginDrag(e, app, axis) {
@@ -229,7 +246,9 @@
     if (manual.simW != null) {
       var w = Math.max(320, Math.min(SIMCOL_DRAG_MAX, manual.simW));
       if (w !== manual.simW) { manual.simW = w; saveManual(); }
-      app.style.setProperty('--simcol-w', w + 'px');
+      /* A width saved in a large window can be most of a small one (900 px left a 900 px window's board 1 px
+       * wide). Capped for this window only, never saved, so the large window keeps its size. */
+      app.style.setProperty('--simcol-w', Math.max(320, Math.min(w, window.innerWidth - 540)) + 'px');
     }
     if (manual.bottomH != null) {
       var hgt = Math.max(BOTTOM_MIN, Math.min(BOTTOM_MAX, manual.bottomH));
@@ -271,7 +290,7 @@
       if (plant.style.width) { plant.style.width = ''; r = wrap.getBoundingClientRect(); }
       var app = plant.closest('.app.pwr-synoptic');
       if (!(typeof window.matchMedia === 'function' &&
-            window.matchMedia('(max-width: 1200px)').matches)) {   // not the stacked template
+            window.matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10)').matches)) {   // not the stacked template
         ensureSplitters(app);
         applyManual(app);
         fitColumns(app, r, b);
@@ -911,7 +930,6 @@
     if (!window.StdPipe) return;
     RD.BoardH.clear(underSvg);
     pipeFlow = [];
-    pipeTempEls = [];
     pipeParts = [];
     function endItem(e) { return typeof e === 'string' ? e.split('/')[0] : null; }
     var K = window.StdPipe.createKit(RD.BoardH.h);
@@ -946,87 +964,88 @@
       if (b.junction) { var jb = K.junction({ x: b.x, y: b.y, d: d, fluid: fluidArg }); underSvg.appendChild(jb); part.els.push(jb); }
       pipeParts.push(part);
       var flowEl = el.lastChild && el.lastChild.getAttribute && el.lastChild.getAttribute('stroke-dasharray') ? el.lastChild : null;
-      pipeFlow.push({
+      var rec = {
         id: p.id || null,
         fromKey: typeof p.from === 'string' ? p.from : null,
         toKey: typeof p.to === 'string' ? p.to : null,
-        flowEl: flowEl
-      });
-      // A pipe with an id whose driver supplies a live temp gets its fluid color
-      // (bore = static fill, flow = moving line) repainted each snapshot. bore is the
-      // 2nd stacked-stroke polyline (case, bore, flow) — see StdPipe.pipe().
-      if (p.id && p.phase) {
-        var boreEl = el.childNodes && el.childNodes[1] ? el.childNodes[1] : null;
-        if (boreEl) pipeTempEls.push({ id: p.id, phase: p.phase, boreEl: boreEl, flowEl: flowEl });
-      }
+        boreEl: el.childNodes[1] || null,   // stacked strokes: case, bore, flow (StdPipe.pipe)
+        flowEl: flowEl,
+        phase: p.phase || null,             // authored; only a pipe that has one is repainted live
+        joins: []
+      };
+      if (rec.boreEl) rec.bore = rec.boreEl.getAttribute('stroke');
+      if (flowEl) rec.flow = flowEl.getAttribute('stroke');
+      pipeFlow.push(rec);
+      joinFittings(rec, pts);
     });
-    updatePipeFlowStates(lastSnap);
-    if (lastSnap) updatePipeTemps(lastSnap);
+    updatePipes(lastSnap);
     if (focus && focus.dim) focusApplyPipes();   // a rescan rebuilds the pipes under a standing scope
   }
 
-  // Repaint live-temperature pipes: driver.pipeTemp(id, s) → °C → StdPipe color ramp.
-  //
-  // The PHASE can also be live (#350 item 6): a pipe whose driver reports one takes it over
-  // the authored `p.phase`, so the PORV relief run paints steam while the pressurizer has a
-  // bubble and water once it goes solid. Falls back to the authored phase, so a pipe with no
-  // live phase behaves exactly as before.
-  function updatePipeTemps(s) {
-    if (!s || !pipeTempEls.length || !window.StdPipe || !window.StdPipe.phaseTempColor) return;
-    var d = driver();
-    if (!d || !d.pipeTemp) return;
-    for (var i = 0; i < pipeTempEls.length; i++) {
-      var rec = pipeTempEls[i];
-      var t = d.pipeTemp(rec.id, s);
-      if (t == null || isNaN(t)) continue;
-      var lf = (d.pipeFlow && rec.id) ? d.pipeFlow(rec.id, s) : null;
-      var phase = (lf && lf.phase) ? lf.phase : rec.phase;
-      var c = window.StdPipe.phaseTempColor(phase, t);
-      if (rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
-      if (rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
-    }
+  // A fitting draws each leg from the pipe at that leg (comp_tee.js): tell it which end of the pipe it has.
+  function joinFittings(rec, pts) {
+    if (!rec.flowEl) return;
+    var t = parseFloat(rec.flowEl.getAttribute('data-dash-t')) || 0;
+    var drawn = parseFloat(rec.flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
+    var len = 0, i;
+    for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    // StdPipe draws a run that starts out leftward or upward from its other end
+    var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
+    var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
+    [rec.fromKey, rec.toKey].forEach(function (key, end) {
+      var id = key && key.split('/')[0], inst = id && comps[id] && comps[id].inst;
+      if (!inst || !inst.joinPipe) return;
+      inst.joinPipe(key.split('/')[1], { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back });
+      rec.joins.push({ inst: inst, leg: key.split('/')[1] });
+    });
   }
 
-  // Stop/start a pipe's dashes with animation-PLAY-STATE. Since 2026-08-31 there is no CSS
-  // animation behind it — StdPipe's shared ~24 Hz clock reads this inline style as the
-  // per-line hold flag (and pipeFlowState() below reads it back), so the property is still
-  // the one true switch. Pausing leaves the dashes where they stopped; resuming rejoins the
-  // SHARED clock, so a resumed line lands back on the #233 world grid rather than a private
-  // phase. The board-wide freeze (.bd-frozen) holds the whole clock instead.
-  //
-  // Since #350 a pipe can ALSO be stilled, re-timed or reversed by its own driver entry
-  // (`pipeFlow`), independently of the components at its ends. The two gates are ANDed: a
-  // line is only running when both ends are active AND its own system is carrying flow.
-  // That is what closes items 9 and 14 — the AFW-tee-to-SG segment and the circulating-water
-  // runs both sit between two ports that report active while the train behind them is dead,
-  // so the port gate alone could never still them.
-  function updatePipeFlowStates(s) {
+  /* Every pipe's live state, and the fittings that share it. Written to the page only when something it
+   * draws has changed: these two loops rewrote ~240 unchanged attributes a broadcast.
+   *
+   * COLOUR: driver.pipeTemp(id, s) -> degC -> the StdPipe ramp. The PHASE can be live too (#350 item 6):
+   * a pipe whose driver reports one takes it over the authored `p.phase`. A repaint waits for half a
+   * degree, so instrument noise does not redraw a standing plant ten times a second.
+   *
+   * MOTION: stop/start with animation-PLAY-STATE, StdPipe's per-line hold flag (and what pipeFlowState()
+   * reads back). The driver's `pipeFlow` entry is that line's OWN measured flow, so it REPLACES the port
+   * gate rather than joining it: with the RCPs stopped the pump art pulls its ports down while `rcs_flow`
+   * still measures 4.5 % through those same pipes (#350 items 9, 14, 18). */
+  var PIPE_TEMP_STEP_C = 0.5;
+  function updatePipes(s) {
     var d = driver();
-    var live = !!(d && d.pipeFlow && s);
+    var paint = window.StdPipe && window.StdPipe.phaseTempColor;
     pipeFlow.forEach(function (rec) {
-      if (!rec.flowEl) return;
-      var active = (!rec.fromKey || portActive(rec.fromKey)) && (!rec.toKey || portActive(rec.toKey));
-      var lf = (live && rec.id) ? d.pipeFlow(rec.id, s) : null;
-      if (lf) {
-        // AUTHORITATIVE, not merely ANDed with the port gate. The driver's entry is that
-        // line's OWN measured flow (one system per run — see PIPE_SYSTEM), which is strictly
-        // better evidence than "the fitting at each end thinks it is passing something".
-        // It has to replace the port gate rather than join it, because item 18 is exactly the
-        // case where they disagree and the driver is right: with the RCPs stopped the pump art
-        // correctly reads STOPPED and pulls its ports down, while `rcs_flow` still measures
-        // 4.5 % of buoyancy-driven flow through those same pipes.
-        active = !!lf.active;
-        // Re-time only when the band actually moved. setFlowSpeed rewrites the delay, and
-        // doing that every snapshot on an unchanged speed would re-seat the phase ~10x a
-        // second — cheap, but it makes the dashes stand still under time acceleration.
-        var key = lf.speed + '|' + (lf.dir < 0 ? 'r' : 'f');
-        if (key !== rec.flowKey) {
-          rec.flowKey = key;
-          if (lf.speed > 0) window.StdPipe.setFlowSpeed(rec.flowEl, lf.speed, lf.dir < 0);
+      var lf = (d && d.pipeFlow && s && rec.id) ? d.pipeFlow(rec.id, s) : null;
+      if (s && paint && rec.id && rec.phase && d && d.pipeTemp) {
+        var tc = d.pipeTemp(rec.id, s), ph = (lf && lf.phase) || rec.phase;
+        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
+          rec.drawnPhase = ph; rec.drawnTemp = tc;
+          var c = paint(ph, tc);
+          if (c.bore !== rec.bore && rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
+          if (c.flow !== rec.flow && rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
+          rec.bore = c.bore; rec.flow = c.flow;
         }
       }
-      rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
-      rec.flowEl.style.opacity = active ? 0.92 : 0.25;
+      if (!rec.flowEl) return;
+      var active = lf ? !!lf.active : (!rec.fromKey || portActive(rec.fromKey)) && (!rec.toKey || portActive(rec.toKey));
+      if (lf && lf.speed > 0 && (lf.speed !== rec.speed || lf.dir !== rec.dir)) {
+        rec.speed = lf.speed; rec.dir = lf.dir;
+        window.StdPipe.setFlowSpeed(rec.flowEl, lf.speed, lf.dir < 0, lf.sys);
+      }
+      if (active !== rec.active) {
+        rec.active = active;
+        rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
+        rec.flowEl.style.opacity = active ? 0.92 : 0.25;
+      }
+      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir].join('|');
+      if (key !== rec.joinKey) {
+        rec.joinKey = key;
+        rec.joins.forEach(function (j) {
+          j.inst.paintLeg(j.leg, { bore: rec.bore, flow: rec.flow, moving: active, speed: rec.speed || 0,
+            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25 });
+        });
+      }
     });
   }
 
@@ -1258,7 +1277,7 @@
    * EXCLUSIVE TO THE INSTRUCTOR (OWNER RULING 2026-09-28: "we should give the instructor exclusive
    * control"). Nothing here reacts to the plant: an alarm does not break through the dimming and a
    * trip does not lift it. Content lifts it with `scope: null` in a beat. */
-  var FOCUS_PX = { gap: 2.5, band: 2.2, blur: 3.5 };   // SCREEN px
+  var FOCUS_PX = { gap: 2.5, band: 2.7, blur: 4.2 };   // SCREEN px
   // The pointer's life: the CSS animation (bdPointer) runs POINT_MS; the element is removed a
   // little after by a TIMER — not on animationend — so it expires under reduced motion too, where
   // there is no animation to end.
@@ -1751,7 +1770,7 @@
     if (host) host.innerHTML = '';
     host = null; wrap = null; stage = null; underSvg = null; pausedEl = null;
     comps = {}; tiles = {}; valueEls = {}; buttonEls = {}; numberEls = {}; scramEls = {};
-    ports = {}; nudge = {}; pipeFlow = []; pipeTempEls = []; lastSnap = null;
+    ports = {}; nudge = {}; pipeFlow = []; lastSnap = null;
     haloBox = {}; haloEls = {}; halosMeasured = false;
     if (focus.undimTimer) clearTimeout(focus.undimTimer);
     Object.keys(focus.ptrs).forEach(function (id) { clearTimeout(focus.ptrs[id].timer); });
@@ -1936,8 +1955,7 @@
       });
       if (d.afterRender) d.afterRender(s);
     }
-    updatePipeFlowStates(s);
-    updatePipeTemps(s);
+    updatePipes(s);
   }
 
   RD.PwrBoard = {
@@ -1963,6 +1981,22 @@
         }
       }
       return null;
+    },
+    // Every place a pipe meets a fitting, with what each side DRAWS (read off the page). For board_check.
+    pipeJoints: function () {
+      var out = [];
+      function look(bore, f) {
+        var state = f.style.animationPlayState;   // the speed and direction of a line that is stopped show nowhere
+        return [bore.getAttribute('stroke'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
+          [f.getAttribute('data-dash-cyc'), f.getAttribute('data-dash-sign')]).join(' ');
+      }
+      pipeFlow.forEach(function (rec) {
+        rec.joins.forEach(function (j) {
+          var L = j.inst.legEls(j.leg);
+          out.push({ pipe: rec.id, leg: j.leg, pipeDraws: look(rec.boreEl, rec.flowEl), legDraws: look(L.bore, L.flow) });
+        });
+      });
+      return out;
     },
     lastSnapshot: function () { return lastSnap; },
     // A mounted component's own instance, for harnesses that need to drive one directly

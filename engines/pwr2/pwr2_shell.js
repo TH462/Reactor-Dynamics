@@ -1229,7 +1229,6 @@
         e._afwFailureInjected = true;
       }
       else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', true);
-      else if (c.failure_id === 'anticipatory_trip_failure') EN.command(e, 'p9_defeat', true);
       else if (c.failure_id === 'failed_pzr_heaters') EN.command(e, 'pzr_heaters_failed', true);
       else if (c.failure_id === 'stuck_open_spray') EN.command(e, 'spray_stick', true);
       else if (c.failure_id === 'continuous_rod_withdrawal') {
@@ -1268,6 +1267,9 @@
       /* INDICATOR ONLY (owner ruling 2026-10-10, pwr_control.js): no polisher model, so the
        * engine has nothing to break. The board reads the control layer's active_failures. */
       else if (c.failure_id === 'condensate_polisher_trip') { /* accepted; no plant effect */ }
+      /* RETIRED (#933): it failed the turbine-trip reactor trip, which no longer exists. An old
+       * script's inject is accepted and does nothing. */
+      else if (c.failure_id === 'anticipatory_trip_failure') { /* accepted; no plant effect */ }
       else throw new Error('pwr2_shell: failure "' + c.failure_id + '" REFUSED — not in ' +
         'PWR2\'s failure set yet (PORV stick, primary leak, instrument failures exist)');
     },
@@ -1324,7 +1326,6 @@
         e._afwFailureInjected = false;
       }
       else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', false);
-      else if (c.failure_id === 'anticipatory_trip_failure') EN.command(e, 'p9_defeat', false);
       else if (c.failure_id === 'failed_pzr_heaters') EN.command(e, 'pzr_heaters_failed', false);
       else if (c.failure_id === 'stuck_open_spray') EN.command(e, 'spray_stick', false);
       else if (c.failure_id === 'continuous_rod_withdrawal') EN.command(e, 'rod_runaway', 0);
@@ -1393,7 +1394,9 @@
          * interlock, which is why it is worth the two lines to keep the array explicit.
          * PWR1 is deliberately untouched: it needs no such instrument, because on that plant
          * the kernel's own `config.trips` loop supplies this refusal. */
-        status: (this.instruments.specs.status || []).concat(['no_trip_signal_standing'])
+        status: (this.instruments.specs.status || []).filter(function (k) {
+          return k !== 'above_p9';   /* PWR2 has no P-9 (#933); the shared list is the retired engine's */
+        }).concat(['no_trip_signal_standing'])
       });
       /* reset() PRIMES the lag buffers from truth — update() alone leaves the linear-lag
        * branch integrating from undefined (measured: every reading NaN) */
@@ -1448,8 +1451,7 @@
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
-    /* the PUMP, not the flow: ts.pump_running is mdot > 1 kg/s, which stays true on natural
-     * circulation (~5 % flow ≈ 200 kg/s) — the handswitch reads the breaker */
+    /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
     /* SECURED vs LOST is a real distinction since #507 wave 9: the operator's set_rcp OFF
      * latches secured; a trip that arrived any other way (casualty, LOOP) reads LOST */
@@ -1500,7 +1502,6 @@
      * no board change at all. See standingTrip() for why the kernel's own version is dead
      * here and why this reads `asserted`. */
     ex.no_trip_signal_standing = !standingTrip(e);
-    ex.above_p9 = !!(e.rpsReport && e.rpsReport.p9_met);
     ex.afw_block_open = e.aw.blocked !== true;      /* LIVE since #507 wave 6 made aw.blocked
                                                      * real state; the pinned `true` here kept
                                                      * the valve icon OPEN forever (#509 item 6) */
@@ -1739,7 +1740,6 @@
                       /* wave 6 (#507): the failure levers + the two instrument rows the
                        * drift mode and the mirror-only porv channel unlocked */
                       'afw_failure', 'failure_to_scram', 'failed_pzr_heaters',
-                      'anticipatory_trip_failure',   /* #515: the P-9 channel failed */
                       'stuck_open_spray', 'continuous_rod_withdrawal',
                       'tavg_sensor_failure', 'porv_indicator_stuck_closed',
                       'pzr_level_sensor_stuck', 'pzr_level_sensor_low',
@@ -2011,7 +2011,6 @@
      * exact valve). */
     if (eng._afwFailureInjected) out.push('afw_failure');
     if (eng.scramBlocked) out.push('failure_to_scram');
-    if (eng.p9Defeated) out.push('anticipatory_trip_failure');
     /* THE RCP ROW (#671, same precedent as the turbine row below). Read the SEAT (was
      * `rcp_trip` injected), not `sys.pumpTripped` — the plant reaches a tripped pump by
      * itself (LOOP, blackout, the operator's own stop_pump/set_rcp OFF), so inferring the
@@ -2027,10 +2026,10 @@
      *
      * IT READS A SEAT, NOT THE TRIP STATE, and the first draft got that wrong in a way worth
      * recording: it reported `tb.tripped && no other cause`, which is empty in the very case an
-     * instructor uses it — injecting a turbine trip at 100 % power trips the REACTOR through
-     * P-9, so "another cause" is instantly standing and the row vanishes. Inferring a casualty
+     * instructor uses it — injecting a turbine trip at 100 % power tripped the REACTOR too
+     * (until #933), so "another cause" is instantly standing and the row vanishes. Inferring a casualty
      * from a state the plant reaches by itself cannot work. Every other lever here is a seat
-     * (`porv_stick`, `overfeed`, `p9Defeated`), so this is one too: it says the trip was
+     * (`porv_stick`, `overfeed`), so this is one too: it says the trip was
      * INJECTED, which is the only thing the Failures tab is asking. */
     if (eng.tbTripFailed) out.push('turbine_trip');
     if (eng.pzDrivers.heaters_failed) out.push('failed_pzr_heaters');
@@ -2069,15 +2068,6 @@
     if (has('stuck_porv_open')) out.stuck_porv_open = !e.pz.porvStuck;
     /* the trip latch stands under an ATWS — only the rod drop is failed (pwr2_engine :1861) */
     if (has('failure_to_scram')) out.failure_to_scram = !e._lastTrip;
-    /* FIRED only while it is SUPPRESSING a trip (#818 review): the turbine is tripped, the plant is
-     * above P-9 (where a turbine trip would trip the reactor) and the reactor has not tripped.
-     * Measured before: at hot zero power and hot shutdown the turbine is offline from the start, and
-     * `!e.tb.tripped` read Fired the instant it was injected — below P-9 the anticipatory trip is
-     * blocked anyway, so the failure has nothing to defeat there. */
-    if (has('anticipatory_trip_failure')) {
-      out.anticipatory_trip_failure = !(e.tb.tripped && !e.pt.reactor_trip &&
-                                        !!(e.rpsReport && e.rpsReport.p9_met));
-    }
     if (has('afw_failure')) out.afw_failure = !(e.aw.mdafwRunning || e.aw.tdafwRunning);
     if (has('degraded_hpi')) out.degraded_hpi = !e.ec.hhsiRunning;
     /* the runaway has no travel while the bank sits fully out (the shipped full-power IC), and
@@ -2198,6 +2188,7 @@
        * two edges that are each an ACTUATION the player can see the plant take, which is what
        * the tile's own comment says NORMAL means. Read from CONTROL, never retyped, so moving
        * the ladder moves the band. */
+      pressure_trip_hi_mpa: root.RD.pwr2.protection.RPS.hi_pzr_press_psia / root.RD.pwr2.protection.PSIA_PER_MPA,   // the tile's red edge (#933)
       pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],
       /* THE LIVE LEVEL PROGRAM, % of span at the current Tavg (#500). Already computed every
        * step by pwr2_pressurizer and, until now, read by exactly one test — so the board drew
@@ -2366,6 +2357,7 @@
       governor_valve_pct: ts.governor_valve_pct !== undefined ? ts.governor_valve_pct : 0,
       hpi_active: ts.hpi_active === true,
       eccs_mode: ts.eccs_mode,
+      eccs_pumps_running: ts.eccs_pumps_running === true,
       /* LIVE since #511 — the tank and the MSIV are real machinery; the #509 item 11
        * *_fixed capability flags retired exactly as designed (an engine that grows the
        * model stops publishing the flag and the valve symbol comes back operable). */
@@ -2570,13 +2562,6 @@
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,
-        /* THE P-9 DEFEAT (#515) WAS NOT SAVED (TMI-2 layman pass 4 review, 2026-10-15): the
-         * `anticipatory_trip_failure` lever lives only here, so a Rewind into TMI-2 step 2 came
-         * back with the Failures tab still listing it and the plant without it — the reactor
-         * tripped WITH the turbine, pressure never reached the PORV, the stuck-open latch stayed
-         * armed and STEAM GENERATOR LEVEL climbed 60.8 -> 69 % instead of falling below 55 %, so
-         * Continue never lit. An old save lands on undefined: the healthy channel, as before. */
-        p9Defeated: e.p9Defeated,
         /* THE CASUALTY SEATS THAT READ NOTHING ELSE (#551, #671 — added on the #671 quality
          * pass, 2026-09-18; joined by `_lofwInjected` on #785 and `_afwFailureInjected` on #787,
          * both 2026-09-18). Every other row in `engineActiveFailures` is derived from plant

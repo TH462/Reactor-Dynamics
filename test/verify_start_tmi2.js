@@ -1,0 +1,198 @@
+/* verify_start_tmi2.js — the Three Mile Island free-play start in the page (#934), at 1440x900 and
+ * 1366x768: Main Menu > Scenarios starts it, under the menu's only NEW badge, the WHOLE list shows without scrolling in every state of its
+ * button, the button counts down and starts the accident, the failures read ACTIVE, the free-play
+ * debrief never replaces the list, the list closes and comes back, Reset puts the button back.
+ * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
+ * Run: node test/verify_start_tmi2.js */
+'use strict';
+var path = require('path');
+var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
+var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+
+(async function () {
+  var b = await require('playwright').chromium.launch({ headless: true });
+  for (var vp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    var p = await b.newPage({ viewport: vp }), T = vp.width + 'x' + vp.height + ': ', errs = [];
+    p.on('pageerror', function (e) { errs.push(e.message); });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    var menu = await p.evaluate(function () {
+      var m = document.getElementById('mpModes'), b = [].filter.call(document.querySelectorAll('body *'), function (e) {
+        return e.children.length === 0 && /^new$/i.test(e.textContent.trim()) && e.getClientRects().length; });
+      return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
+               ch: RD.Flags.channel ? RD.Flags.channel() : '?',
+               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).color; }).join() }; });
+    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, Lessons', menu.names === 'Free Play,Scenarios,Walkthroughs,Lessons' && menu.ch === 'public', JSON.stringify(menu));
+    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
+    await p.click('[data-mmode="free"]');
+    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
+    await p.click('[data-mmode="accidents"]');
+    ck(T + 'Scenarios offers the one start', (await p.$$('#mpContent .btn')).length === 1 && /Three Mile Island/.test(await p.textContent('#mpContent')));
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '_scenarios.png') });
+    await p.click('[data-mscenario="three_mile_island"]');
+    await p.waitForSelector('.start-list');
+    var lanes = function () { return p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); }); };
+    await p.waitForTimeout(700);
+    var ln = await lanes();
+    ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory, all traced', ln === 'pressure,subcool,pzr_level,inventory', ln);
+    // Everything on the list inside the pane that could scroll it: nothing clipped, nothing to scroll.
+    var fit = function () { return p.evaluate(function () {
+      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
+      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
+        var e = document.querySelector(q), r = e.getBoundingClientRect();
+        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
+      });
+      if (l.bottom > innerHeight) bad.push('window');
+      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
+    }); };
+    var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
+    var f = await fit();
+    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the button heads the list', /^Start the accident$/.test(await text('.sl-start')) &&
+       await p.evaluate(function () { return document.querySelector('.sl-start').getBoundingClientRect().bottom <= document.querySelector('.sl-h').getBoundingClientRect().top; }));
+    ck(T + 'every row of the list is drawn', await p.evaluate(function () {
+      var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
+      return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
+    ck(T + 'the six steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+      var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
+      return u === '5,6,9,10,11,12' && /^Start the recovery actions by 1 h 25 min/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+    var clk = function () { return text('#clock'); };
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_ready.png') });
+
+    // PAUSED PRESS: the countdown says it waits for the clock, and waits.
+    if (!await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
+    await p.waitForTimeout(200);
+    await p.click('[data-sl-start]'); await p.waitForTimeout(300);
+    var t1 = await text('.sl-start'); await p.waitForTimeout(700); var t2 = await text('.sl-start');
+    ck(T + 'pressed on a stopped clock it says to press Play, and holds', /press Play/.test(t1 || '') && t1 === t2, t1 + ' / ' + t2);
+    ck(T + 'a pressed button cannot be pressed again', await p.evaluate(function () { return document.querySelector('.sl-start').disabled; }));
+    f = await fit(); ck(T + 'the list still fits while it counts down', f.ok, f.note);
+    await p.click('#playBtn');
+    await p.waitForTimeout(1500); var cd = await clk();
+    await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
+    await p.waitForTimeout(500); var cs = await clk();
+    ck(T + 'the clock counts down T-, then T+ from the start of the accident, and the button goes', /^T-00:00:0[1-5]$/.test(cd || '') && /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cd + ' / ' + cs);
+    await p.waitForTimeout(6000);
+    f = await fit(); ck(T + 'the list still fits with the accident running', f.ok, f.note);
+    ck(T + 'the debrief does not replace the list, and raises no toast', await p.evaluate(function () {
+      var t = document.getElementById('coachToast');
+      return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_running.png') });
+    // THE ROWS CHECK OFF, in a light green that reads, and pointing at one lights its equipment (owner, 2026-12-11)
+    var rows = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-sl-row]'), function (r) {
+      var c = /(\d+), (\d+), (\d+)/.exec(getComputedStyle(r.cells[1]).color); return { on: r.classList.contains('sl-done'), rgb: c.slice(1).map(Number) }; }); });
+    ck(T + 'the first row is checked off in light green, the last is not', rows[0].on && !rows[rows.length - 1].on &&
+       rows[0].rgb[1] >= 220 && rows[0].rgb[1] > rows[0].rgb[0] + 40 && rows[0].rgb[0] >= 150, JSON.stringify(rows[0]));
+    var dead = await p.evaluate(function () { var out = [];
+      RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
+      return out.join(); });
+    ck(T + 'every row lights equipment that is on the board', dead === '', dead);
+    var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    await p.hover('[data-sl-row="1"]'); var on = await lit();
+    await p.hover('[data-sl-row="9"]'); var swap = await lit();
+    await p.hover('#mainMenuBtn'); var off = await lit();
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it', on === 3 && swap === 1 && off === 0, [on, swap, off].join());
+    // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
+    // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
+    var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
+    await p.evaluate(function () { document.querySelector('.start-list').removeAttribute('data-fit'); });
+    await p.waitForTimeout(1000);
+    f = await fit();
+    var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
+    ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
+    await wide.evaluate(function (e) { e.remove(); });
+    await p.click('[data-sl-hide]'); await p.waitForTimeout(400);
+    ck(T + 'the list closes to the idle tab with a button to bring it back', !(await text('.start-list')) && !!(await text('[data-sl-show]')));
+    await p.click('[data-sl-show]'); await p.waitForTimeout(300);
+    f = await fit(); ck(T + 'and comes back whole', f.ok, f.note);
+    await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
+    var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
+    ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
+    var save = await p.evaluate(function () { window.dispatchEvent(new Event('pagehide'));
+      return JSON.stringify((JSON.parse(localStorage.getItem('rd_autosave') || '{}')).snapshot || null); });
+    // RESET from the menu
+    await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
+    await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
+    ck(T + 'Reset puts the button back', /^Start the accident$/.test(await text('.sl-start') || ''), await text('.sl-top'));
+    // another start: no list
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="free"]').catch(function () {});
+    await p.click('[data-minit="hot_full_power"]'); await p.click('[data-mfree]'); await p.waitForTimeout(200);
+    if (await p.isVisible('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]');
+    await p.waitForTimeout(500);
+    ck(T + 'another starting condition shows no list', !(await text('.start-list')) && !(await text('[data-sl-show]')));
+    // a save of the running accident, loaded on that other plant: the list is back, and Reset is this start
+    await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(save) }).catch(function (e) { errs.push('load: ' + e.message); });
+    await p.waitForTimeout(800);
+    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:00:\d\d$/.test(await clk() || ''), await clk());
+    await p.click('#mainMenuBtn');
+    ck(T + 'and Reset names this start', /Three Mile Island/.test(await text('#mpSession .m-note') || ''), await text('#mpSession .m-note'));
+    // the start asks before it replaces a plant that has run, then starts fresh
+    await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario]'); await p.waitForTimeout(200);
+    var asked = await p.isVisible('[data-mconfirm-go]') && await p.isVisible('#missionOverlay');
+    if (asked) await p.click('[data-mconfirm-go]');
+    await p.waitForTimeout(500);
+    ck(T + 'the Scenarios start asks before replacing a running plant, then starts over', asked && /^Start the accident$/.test(await text('.sl-start') || ''), asked + ' ' + await text('.sl-top'));
+    // THE RECOVERY, by clicking what the list names, at 1 h 25 min: paused at 1440, running at 1366.
+    // (Paused, the PAUSED button once lay on the AFW valve and took the click.)
+    var paused = vp.width === 1440;
+    var ride = function (min) { return p.evaluate(function (min) {
+      var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      while (s.simTime < min * 60 + 5) s.advanceCycles(1);
+      s.timeAcceleration = 1; s.start();
+      var q = s.assembleSnapshot(), t = q.true_state;
+      return { blk: t.block_valve_open, afwShut: t.afw_blocked, afw: t.afw_flow_normalized, eccs: t.hpi_flow_normalized,
+               dry: t.core_uncovered_frac, clad: t.clad_temp_c, hurt: t.fuel_damaged, psi: t.pressure_mpa * 145.038 }; }, min); };
+    var board = async function (id) {
+      var at = await p.evaluate(function (id) { var r = document.querySelector('[data-item="' + id + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
+      await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
+    var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
+    await p.click('[data-sl-start]');
+    await ride(11); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP
+    await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
+    await ride(85); await p.waitForTimeout(400); await setPaused(paused);
+    if (paused) {
+      var coveredBy = function () { return p.evaluate(function () {
+        var v = document.getElementById('pausedVeil'), bad = [];
+        if (!v || !v.classList.contains('on')) return 'no PAUSED veil';
+        document.querySelectorAll('#viewArea .bd-btn, #viewArea .vlv-hit').forEach(function (e) {
+          var r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (h && h.closest('#pausedVeil')) bad.push((e.closest('[data-item]') || e).getAttribute('data-item')); });
+        return bad.join(); }); };
+      var covered = await coveredBy();
+      ck(T + 'the PAUSED button covers no control on the board', covered === '', covered);
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var wide = await coveredBy();
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var back = await coveredBy();
+      ck(T + 'nor with the side panel hidden, nor brought back', wide === '' && back === '', wide + ' / ' + back);
+      if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
+    }
+    await board('imrppb3kuav'); await board('imrpp2g2m8k'); await board('imrldymb837');
+    var still = !await p.evaluate(function () { return RD.__dev.service().running; });
+    ck(T + 'the three recovery clicks leave the clock as it was', still === paused);
+    await setPaused(false); await p.waitForTimeout(800);
+    var r1 = await ride(86);
+    ck(T + 'each recovery click lands: PORV block valve shut, AFW valve open and flowing', r1.blk === false && r1.afwShut === false && r1.afw > 0.5, JSON.stringify(r1));
+    await p.waitForTimeout(400);
+    var lit = await p.evaluate(function () {
+      var b = function (id) { return document.querySelector('[data-item="' + id + '"] .bd-btn'); };
+      return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, psi: parseFloat(document.querySelector('[data-item="ims3w1lj7n6"]').textContent.replace(/,/g, '')), start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
+    ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.psi > 1350 && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
+    var r2 = await ride(105);
+    ck(T + 'the core is covered and cooling 20 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
+    await p.waitForTimeout(600);
+    var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    await p.click('#graphWindow [data-win]:last-child').catch(function () {}); await p.waitForTimeout(600);
+    tips += await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    var rcp = await p.evaluate(function () { return RD.Events.all().filter(function (e) { return /^rcp_/.test(e.type); }).map(function (e) { return e.type + ' ' + Math.round(e.t); }).join(); });
+    ck(T + 'the record has the pumps stopped once, when they were, and never started', /^rcp_stop 4(38|39|40)\d$/.test(rcp), rcp);
+    ck(T + "the chart's event tips name alarms in words, never an internal id", /Alarm: /.test(tips) && !/_/.test(tips), tips.slice(0, 300));
+    ck(T + 'no page errors', !errs.length, errs[0]);
+    await p.close();
+  }
+  await b.close();
+  console.log('\n' + pass + '/' + (pass + fail));
+  process.exit(fail ? 1 : 0);
+})();

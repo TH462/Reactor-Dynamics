@@ -259,6 +259,137 @@ head('TR-7  the watch table names fields and labels that exist');
     Object.keys(RD.Events.CMD_TIER).every(function (k) { return [1, 2, 3].indexOf(RD.Events.CMD_TIER[k]) !== -1; }));
 }());
 
+// ================================================= TR-9: the chart's control marks (#938)
+head('TR-9  the player\'s control actions become marks, in the board\'s words');
+(function () {
+  function stream() { var e = RD.Events.create(); e.reset(0, 'pwr'); return e; }
+  function texts(e) { return e.actions().map(function (m) { return m.text; }).join(' | '); }
+  // THE BOARD IS THE LIST: every command a board control sends is a mark, or is named here as
+  // not one. A control added to the board without a word for its mark reddens this.
+  var wiring = fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board_wiring.js'), 'utf8');
+  var NOT_A_MARK = { rod_stop: 'ends the mark rod_start opened' };
+  var sent = {};
+  (wiring.match(/cmd\(\{ action: [^,}]+/g) || []).forEach(function (s) {
+    (s.match(/'[a-z_]+'/g) || []).forEach(function (q) { sent[q.slice(1, -1)] = true; });
+  });
+  var unnamed = Object.keys(sent).filter(function (a) { return !RD.Events.ACTS[a] && !NOT_A_MARK[a]; });
+  ck('every command the board sends has a mark', Object.keys(sent).length > 30 && unnamed.length === 0,
+    Object.keys(sent).length + ' commands' + (unnamed.length ? ', unnamed: ' + unnamed.join(',') : ''));
+
+  var e = stream(), i;
+  for (i = 0; i < 10; i++) e.command(20 + i * 0.5, { action: 'rod_nudge', group_id: 'control_rods', steps: -1 }, false, { wall: 1000 + i * 500 });
+  ck('ten rod taps are one mark, with the steps', e.actions().length === 1 && texts(e) === 'CONTROL RODS INSERT, 10 steps', texts(e));
+  ck('...running from the first tap to the last', e.actions()[0].t === 20 && e.actions()[0].t2 === 24.5);
+  ck('...while the event record keeps all ten', e.count() === 10);
+  e.command(25, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }, false, { wall: 6000 });
+  ck('...and the other direction is its own mark', e.actions().length === 2 && /WITHDRAW, 1 step$/.test(texts(e)), texts(e));
+
+  e = stream();
+  for (i = 0; i < 5; i++) e.command(i * 60, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }, false, { wall: 1000 + i * 1000 });
+  ck('taps a second apart at 60x (a plant-minute each) are still one mark', e.actions().length === 1, texts(e));
+  e.command(900, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }, false, { wall: 60000 });
+  ck('...a tap much later is another', e.actions().length === 2);
+
+  e = stream();
+  e.command(10, { action: 'rod_start', group_id: 'control_rods', direction: 1 }, false, { wall: 0, rodPos: 500 });
+  ck('a button still held says the direction and no count', texts(e) === 'CONTROL RODS WITHDRAW', texts(e));
+  e.command(16, { action: 'rod_stop', group_id: 'control_rods' }, false, { wall: 6000, rodPos: 512 });
+  ck('a held rod button is one mark from press to release, with the travel',
+    e.actions().length === 1 && e.actions()[0].t2 === 16 && texts(e) === 'CONTROL RODS WITHDRAW, 12 steps', texts(e));
+  e.rewind(12);
+  ck('a rewind into the hold keeps the mark and drops what it no longer knows', texts(e) === 'CONTROL RODS WITHDRAW' && e.actions()[0].t2 === 10, texts(e));
+  e.rewind(5);
+  ck('a rewind past it drops the mark', e.actions().length === 0);
+
+  e = stream();
+  e.command(1, { action: 'set_charging_pump', running: true }, false, { wall: 0 });
+  e.command(1, { action: 'set_cvcs_auto', active: true }, false, { wall: 1 });
+  ck('a press that sends two commands is one mark', texts(e) === 'CHARGING AUTO', texts(e));
+  e.command(30, { action: 'set_load_target', mwe: 90 }, false, { wall: 50000 });
+  e.command(32, { action: 'set_load_target', mwe: 85 }, false, { wall: 52000 });
+  e.command(60, { action: 'set_rcp', running: false }, false, { wall: 80000 });
+  e.command(61, { action: 'set_rcp', running: true }, false, { wall: 81000 });
+  ck('a number dialled is one mark at its last value; OFF then ON is two', texts(e) === 'CHARGING AUTO | LOAD 85 MW | RCP OFF | RCP ON', texts(e));
+
+  e = stream();
+  e.command(0, { action: 'set_rcp', running: false }, false, { wall: 0 });
+  e.command(0, { action: 'set_rcp', running: true }, false, { wall: 900 });
+  ck('OFF then ON while paused are both there', texts(e) === 'RCP OFF | RCP ON', texts(e));
+
+  e = stream();
+  e.command(10, { action: 'rod_start', group_id: 'control_rods', direction: -1 }, false, { wall: 0, rodPos: 605 });
+  e.push(11, 'scram', 1, 'SCRAM', 'plant', null);
+  e.command(12, { action: 'rod_stop', group_id: 'control_rods' }, false, { wall: 2000, rodPos: 0 });
+  ck('a hold a trip falls inside quotes no steps', texts(e) === 'CONTROL RODS INSERT', texts(e));
+  e = stream();
+  e.command(10, { action: 'rod_start', group_id: 'control_rods', direction: -1 }, false, { wall: 0, rodPos: 605 });
+  e.command(12, { action: 'rod_stop', group_id: 'control_rods' }, false, { wall: 2000, rodPos: null });   // released by the trip, before the stream has seen it
+  ck('...nor one the trip itself let go', texts(e) === 'CONTROL RODS INSERT', texts(e));
+
+  var tb = /var BLOCKABLE_TRIPS = \[[\s\S]*?\n  \];/.exec(wiring)[0], rows = [], rm, re = /id: '(\w+)', label: '([^']+)'/g;
+  while ((rm = re.exec(tb))) rows.push(rm);
+  var wrong = rows.filter(function (r) {
+    return RD.Events.ACTS.set_trip_block({ trip_id: r[1], blocked: true })[1] !== r[2] + ' BLOCK' ||
+           RD.Events.ACTS.set_trip_block({ trip_id: r[1], blocked: false })[1] !== r[2] + ' RELEASE';
+  });
+  ck('a trip block is named as its TRIP BLOCKS row names it', rows.length === 5 && !wrong.length, rows.length + ' rows; ' + wrong.map(function (r) { return r[2]; }).join(','));
+
+  /* THE CHECKPOINT A HAND SCRAM LAYS shares its sim time with the SCRAM and with anything set
+   * just before it. Driven on the real service: one is undone by going back to it, one is not. */
+  var svc = new RD.SimulationService({ seed: 4660 });
+  svc.selectPlant('pwr', 'hot_full_power');
+  svc.running = true; svc.attentionStops = false;
+  for (i = 0; i < 40; i++) svc.tick();
+  e = stream();
+  function give(c, wall) { svc.handleCommand(c); e.command(svc.simTime, c, false, { wall: wall, seq: svc.cpSeq || 0 }); }
+  function back() { svc.handleCommand({ action: 'rewind', steps: 1, exact: true }); var cp = svc.checkpoints[svc.checkpoints.length - 1]; e.rewind(cp.metadata.sim_time, cp.cp_seq); return cp; }
+  give({ action: 'set_load_target', mwe: 95 }, 0);
+  var tS = svc.simTime;
+  give({ action: 'scram' }, 100);
+  svc.tick();
+  var cp = back();
+  ck('the SCRAM\'s own checkpoint is at the SCRAM\'s instant', cp.metadata.sim_time === tS, cp.metadata.sim_time + ' / ' + tS);
+  ck('...and going back to it undoes the SCRAM and keeps what was set just before', texts(e) === 'LOAD 95 MW' && e.all().length === 1, texts(e));
+  svc.running = true;
+  for (i = 0; i < 20; i++) svc.tick();
+  give({ action: 'set_load_target', mwe: 80 }, 2000);
+  ck('...and nothing given after joins a mark from before', e.actions().length === 2 && e.actions()[0].t2 === tS, texts(e));
+  give({ action: 'scram' }, 3000);
+  back();
+  give({ action: 'scram' }, 4000);
+  ck('...and a second SCRAM is one, at its own time', e.actions().filter(function (m) { return m.control === 'SCRAM' && m.t === m.t2; }).length === 1, texts(e));
+
+  e = stream();
+  ['set_speed', 'play', 'acknowledge_all_alarms', 'rewind', 'start_checklist', 'inject_failure', 'instructor_continue', 'begin_start_script'].forEach(function (a) { e.command(5, { action: a }, false); });
+  e.push(6, 'porv_open', 2, null, 'plant', null);
+  ck('the clock, alarms, walkthrough buttons, injected failures and the plant\'s own events are not marks', e.actions().length === 0, texts(e));
+  e.command(7, { action: 'set_rcp', running: true }, true);
+  ck('a refused command is not a mark', e.actions().length === 0);
+  e.command(8, { action: 'scram' }, false);
+  e.reset(0, 'pwr');
+  ck('a reset clears them', e.actions().length === 0);
+  // HR1 / #918: the mark may only say what was commanded.
+  ck('no mark reads plant state', !/true_state|instruments/.test(Object.keys(RD.Events.ACTS).map(function (k) { return String(RD.Events.ACTS[k]); }).join('')));
+}());
+(function () {
+  // THE WALKTHROUGH'S OWN COMMANDS reach the service without passing cmd(), the only caller.
+  var app = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8');
+  ck('app.js reports commands to the stream from one place, cmd()', (app.match(/RD\.Events\.command\(/g) || []).length === 1);
+  // The boron target as the fine sampler sees it and as the snapshot carries it must agree,
+  // or the plotted step lands twice.
+  var svc = new RD.SimulationService({ seed: 4660 });
+  svc.selectPlant('pwr', 'hot_full_power');
+  svc.running = true; svc.attentionStops = false; svc.timeAcceleration = 10;
+  svc.handleCommand({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: true });
+  svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 777 });
+  var seen = [];
+  svc.setFineSampler(function (ins, truth, ctl, sps) { seen.push(sps && sps.boron_conc); return { v: [0], tv: [0] }; });
+  var snap = svc.tick();
+  var ch = snap.automation.channels.filter(function (c) { return c.id === 'boron_conc'; })[0];
+  ck('the fine sampler is handed the boron target the snapshot carries', seen.length > 0 && seen.every(function (v) { return v === 777; }) && ch.setpoint === 777,
+    seen.length + ' samples, snapshot ' + (ch && ch.setpoint));
+}());
+
 // ============================================================ TR-8: the ring is bounded
 head('TR-8  the ring is bounded');
 (function () {

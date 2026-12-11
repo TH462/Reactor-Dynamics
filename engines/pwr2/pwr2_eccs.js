@@ -278,7 +278,7 @@
         acc_valve_open: ac0 ? ac0.valve_open === true : false,
         hhsi_shutoff: P * PSI_PER_MPA >= ECCS.hhsi_shutoff_psia,
         lhsi_shutoff: P * PSI_PER_MPA >= ECCS.lhsi_shutoff_psia,
-        held: true,
+        held: true, running: false,
         sources: []
       };
     }
@@ -329,6 +329,7 @@
        * not a failure and must not read like one. */
       hhsi_shutoff: P * PSI_PER_MPA >= ECCS.hhsi_shutoff_psia,
       lhsi_shutoff: P * PSI_PER_MPA >= ECCS.lhsi_shutoff_psia,
+      running: powered && (ec.hhsiRunning || ec.lhsiRunning),   // a pump is turning, flow or not
       sources: srcs
     };
   }

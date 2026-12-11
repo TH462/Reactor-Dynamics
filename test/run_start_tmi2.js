@@ -1,0 +1,149 @@
+/* run_start_tmi2.js — the "Three Mile Island" free-play start (#934), FULL STACK (service + control
+ * layer + instructor + the shipped engine). What it gates: the lineup it starts with, a plant that
+ * holds still until the player presses, the 5-plant-second countdown at any speed, and that the
+ * accident starts exactly once through Rewind, save/load, Reset and a change of start.
+ * The list on the Instructor tab is verify_start_tmi2.js's. Run: node test/run_start_tmi2.js */
+'use strict';
+var path = require('path');
+var ROOT = path.join(__dirname, '..');
+global.window = global;
+require(path.join(ROOT, 'engines', 'load_mode.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_config.js'));
+require(path.join(ROOT, 'layers', 'control', 'control_kernel.js'));
+require(path.join(ROOT, 'layers', 'control', 'pwr_control.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
+['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',
+ 'pwr2_fuel', 'pwr2_reactor', 'pwr2_sources', 'pwr2_sg', 'pwr2_turbine', 'pwr2_relief',
+ 'pwr2_condenser', 'pwr2_cvcs', 'pwr2_eccs', 'pwr2_afw', 'pwr2_damage', 'pwr2_protection',
+ 'pwr2_pressurizer', 'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr',
+ 'pwr2_true_state', 'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine', 'pwr2_shell'
+].forEach(function (f) { require(path.join(ROOT, 'engines', 'pwr2', f + '.js')); });
+require(path.join(ROOT, 'layers', 'simulation_service.js'));
+require(path.join(ROOT, 'layers', 'instructor_layer.js'));
+['scenarios/start_tmi2.js', 'scenarios/opener_pwr2_hfp.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+var RD = globalThis.RD;
+var IC = 'three_mile_island', pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+function boot(ic) { var s = new RD.SimulationService({ seed: 42 }); s.selectPlant('pwr2', ic || IC, null); return s; }
+function press(s) { return s.handleCommand({ action: 'begin_start_script' }); }
+function to(s, t) { var sn = null; while (s.simTime < t - 1e-6) sn = s.advanceCycles(1); return sn || s.assembleSnapshot(); }
+function ids(s) { return s.layer.getActiveFailures().map(function (f) { return f.id; }).sort(); }
+function fired(s) { var a = ids(s); return a.indexOf('loss_of_feedwater') >= 0 && a.indexOf('condensate_polisher_trip') >= 0; }
+function ss(s) { return s.assembleSnapshot().metadata.start_script; }
+// the sim time the accident starts at, or null if it has not by `until`
+function firesAt(s, until) { while (s.simTime < until - 1e-6) { s.advanceCycles(1); if (fired(s)) return s.simTime; } return null; }
+
+/* 1. THE LINEUP, AND A PLANT THAT WAITS */
+var s = boot(), sn = to(s, 0.1);   // one step: the valve's indication is read after it
+ck('boots with the stuck relief valve and its stuck lamp already selected, and nothing else',
+   ids(s).join() === 'porv_indicator_stuck_closed,stuck_porv_open', ids(s).join());
+ck('boots with the AFW block valve shut', sn.true_state.afw_blocked === true && sn.instruments.afw_block_open === false);
+ck('boots at 97 % power and 97 MWe', Math.abs(sn.true_state.power_pct - 97) < 0.5 && Math.abs(sn.true_state.mwe_output - 97) < 0.5,
+   sn.true_state.power_pct.toFixed(2) + ' %, ' + sn.true_state.mwe_output.toFixed(2) + ' MWe');
+ck('reads ready: not pressed, nothing fired', ss(s).armed_at === null && ss(s).starts_at === null && ss(s).fired === 0);
+var t0 = sn.true_state, worst = { power_pct: 0, tavg_c: 0, pressure_mpa: 0 }, alarms = {};
+s.timeAcceleration = 60;
+while (s.simTime < 3600) {
+  sn = s.advanceCycles(1);
+  Object.keys(worst).forEach(function (k) { worst[k] = Math.max(worst[k], Math.abs(sn.true_state[k] - t0[k])); });
+  sn.alarms.forEach(function (a) { if (a.state !== 'clear') alarms[a.id] = 1; });
+}
+// MEASURED: 0.5 % power, 0.2 degF (0.1 degC), 14 psi (0.10 MPa) over the hour, no alarm
+ck('an hour of waiting moves nothing: power within 1 %, Tavg within 1 degF, pressure within 25 psi, no alarm',
+   worst.power_pct < 1 && worst.tavg_c < 0.56 && worst.pressure_mpa < 0.172 && !Object.keys(alarms).length,
+   worst.power_pct.toFixed(2) + ' %, ' + (worst.tavg_c * 1.8).toFixed(2) + ' degF, ' + (worst.pressure_mpa * 145.038).toFixed(1) + ' psi ' + Object.keys(alarms));
+ck('and the accident does not start on its own', !fired(s) && !sn.rps_state.scrammed && ss(s).fired === 0);
+
+/* 2. THE PRESS */
+s.handleCommand({ action: 'set_speed', value: 60 });
+var tp = s.simTime; press(s);
+ck('the press drops the clock to real time', s.timeAcceleration === 1);
+var bl = press(s);
+ck('a second press is refused and changes nothing', !!bl && bl.type === 'blocked' && ss(s).armed_at === tp);
+s.advanceCycles(1);
+ck('a paused clock holds the countdown', (function () { var w = s.running; s.stop(); for (var i = 0; i < 50; i++) s.tick(); var ok = s.simTime < tp + 1 && !fired(s); if (w) s.running = true; return ok; })());
+var f1 = firesAt(s, tp + 20);
+ck('the accident starts 5 plant seconds after the press', f1 != null && Math.abs(f1 - tp - 5) < 0.03, f1 == null ? 'never' : (f1 - tp).toFixed(2) + ' s');
+ck('the press is refused once it has started', press(s).type === 'blocked');
+[60, 3600].forEach(function (x) {
+  var q = boot(); q.configurePacing({ warp: true }); to(q, 2); press(q); q.handleCommand({ action: 'set_speed', value: x });
+  var f = firesAt(q, 400);
+  ck('the player putting the clock back to ' + x + 'x still gets it at 5 plant seconds', f != null && f - 2 >= 4.99 && f - 2 < 5.6, f == null ? 'never' : (f - 2).toFixed(2) + ' s');
+});
+ck('opening the AFW valve by its own control feeds the steam generator, shut 8 minutes it fed nothing, with no failure left to clear', (function () {
+  s.attentionStops = false; s.timeAcceleration = 60; var y = to(s, s.simTime + 480), shut = y.true_state.afw_flow_normalized;
+  s.handleCommand({ action: 'set_afw_block', open: true }); var z = to(s, s.simTime + 60);
+  return shut === 0 && z.true_state.afw_flow_normalized > 0.1 && ids(s).indexOf('afw_failure') < 0;
+})());
+
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident, 9-12 the recovery. */
+(function () {
+  var q = boot(); to(q, 2); q.attentionStops = false;
+  var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
+  ck('nothing is checked off before the accident begins', done() === '', done());
+  press(q); to(q, 8);
+  ck('the first row checks off as the accident begins, and no other', done() === '0', done());
+  to(q, 30); ck('the relief valve and the reactor trip check off by 30 s', done() === '0,1,2', done());
+  q.timeAcceleration = 60; to(q, 200); ck('safety injection checks off when it starts', done() === '0,1,2,3', done());
+  to(q, 660); ck('boiling checks off by 11 minutes; the stop row waits for the player', done() === '0,1,2,3,4', done());
+  q.handleCommand({ action: 'set_hpi', active: false }); to(q, 720);
+  ck('stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,4,5', done());
+  var sv = JSON.parse(JSON.stringify(q.saveState()));
+  to(q, 4380); q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
+  ck('pumps off and the core uncovering check off', done() === '0,1,2,3,4,5,6,7', done());
+  q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
+  to(q, 5000); ck('the three recovery rows check off as they are done; the fuel and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,9,10,11', done());
+  q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,9,10,11,12', done());
+  q.handleCommand({ action: 'open_block_valve' }); to(q, 5060);
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,9,11,12', done());
+  q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,5', done());
+  delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
+  ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
+})();
+
+/* 3. REWIND */
+var r = boot(); to(r, 30); r.checkpoints = []; press(r);
+ck('the press lays a Rewind point', r.checkpoints.length === 1);
+to(r, 33); r._pushCheckpoint(); to(r, 60); r._pushCheckpoint();
+ck('it has started by 60 s', fired(r));
+r.handleCommand({ action: 'clear_failure', failure_id: 'loss_of_feedwater' });
+r.handleCommand({ action: 'rewind', steps: 1, exact: true });
+r.handleCommand({ action: 'clear_failure', failure_id: 'loss_of_feedwater' }); to(r, 90);
+ck('Rewind to after the start does not start it again', ids(r).indexOf('loss_of_feedwater') < 0 && ids(r).indexOf('condensate_polisher_trip') >= 0, ids(r).join());
+r.handleCommand({ action: 'rewind', steps: 2, exact: true });
+ck('Rewind into the countdown: not started yet, still armed', !fired(r) && ss(r).armed_at != null && r.simTime < 34);
+var f2 = firesAt(r, 60);
+ck('and it starts at the same moment as the first time', f2 != null && Math.abs(f2 - 35) < 0.12, f2);
+r.handleCommand({ action: 'rewind', steps: r.checkpoints.length, exact: true });
+ck('Rewind to before the press brings the button back', ss(r).armed_at === null && !fired(r));
+to(r, 90); ck('and nothing starts until it is pressed', !fired(r));
+press(r); ck('a new press starts it', firesAt(r, 100) != null);
+
+/* 4. SAVE AND LOAD, into a fresh page */
+function reload(from) { var n = new RD.SimulationService({ seed: 42 }); n.selectPlant('pwr2', 'hot_full_power', null); n.loadState(JSON.parse(JSON.stringify(from.saveState()))); return n; }
+var a = boot(); to(a, 10); var a0 = reload(a);
+ck('a save before the press loads ready', ss(a0) && ss(a0).armed_at === null && press(a0).type !== 'blocked');
+press(a); to(a, 12); var a1 = reload(a), f3 = firesAt(a1, 40);
+ck('a save in the countdown resumes it', f3 != null && Math.abs(f3 - 15) < 0.12, f3);
+var a2 = reload(a1);
+ck('a save after it keeps the polisher failed and does not start it again', fired(a2) && ss(a2).fired === 1 && press(a2).type === 'blocked');
+var old = JSON.parse(JSON.stringify(boot('hot_full_power').saveState())); delete old.metadata.start_script;
+var o = boot('hot_full_power'); o.loadState(old);
+ck('a save from before this start loads with no script', ss(o) === null);
+
+/* 5. LEAVING IT */
+var l = boot(); press(l); to(l, 20);
+l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC });
+ck('Reset returns to the start, ready', l.simTime === 0 && ss(l).armed_at === null && !fired(l) && ids(l).length === 2);
+press(l); l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); to(l, 20);
+ck('another starting condition cancels a countdown and carries no failure', ss(l) === null && !ids(l).length);
+l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC }); press(l);
+l.handleCommand({ action: 'start_checklist', procedure_id: RD.MANUAL_PROCEDURES.pwr2[0].id }); to(l, 20);
+ck('a walkthrough started on it cancels the countdown', ss(l) === null && !fired(l));
+l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC }); press(l);
+l.handleCommand({ action: 'start_opener', opener_id: 'opener_pwr2_hfp' });
+ck('so does the guided opener', ss(l) === null && !ids(l).length);
+
+console.log('\nSTART: ' + (pass + fail) + ' checks, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

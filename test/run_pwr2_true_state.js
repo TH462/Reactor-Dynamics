@@ -374,8 +374,11 @@ function runSuite(TS, rec, quiet) {
      ts.condenser_vacuum_kpa.toFixed(2) + ' kPa');
   ck('condenser availability traces to the condenser\'s own C-9 read, not re-derived',
      ts.condenser_cooling_available === B.cnd.available, '');
-  ck('ECCS at full power (above both shutoff heads) reports standby, not fabricated flow',
-     ts.hpi_active === false && ts.eccs_mode === 'standby',
+  /* This fixture's pumps RUN with no safety-injection signal, as after a hand START: 'armed', not
+   * the quiet plant's 'standby' (#934). The same plant with them off is 'standby'. */
+  var tsQuiet = TS.buildTrueState({ sys: B.sys, eccs: RD.eccs.stepECCS(RD.eccs.createECCS({}), { P: 15.41 }, 0.02) });
+  ck('ECCS at full power (above both shutoff heads) reports no flow: standby with the pumps off, armed with them running by hand',
+     ts.hpi_active === false && ts.eccs_mode === 'armed' && ts.hpi_flow_normalized === 0 && tsQuiet.eccs_mode === 'standby',
      'both HHSI (9.58 MPa) and LHSI (1.48 MPa) shutoff sit BELOW 15.41 MPa -- zero flow is the ' +
      'lesson pwr2_eccs.js exists to teach, not a wiring gap');
 
@@ -423,7 +426,7 @@ function runSuite(TS, rec, quiet) {
    * reachable for the first time. */
   ck('hpi_discharge_pressure_mpa is SUPPLIED: dead-head against a shut check valve here',
      Math.abs(tsLow.hpi_discharge_pressure_mpa - 9.58) < 1e-9 &&
-     ts.hpi_discharge_pressure_mpa === 0,
+     tsQuiet.hpi_discharge_pressure_mpa === 0,
      tsLow.hpi_discharge_pressure_mpa.toFixed(2) + ' MPa injecting-side, 0 on the healthy ' +
      'plant whose pumps are in standby');
   /* THE DEAD-HEADED ACTUATION, the MIRROR of the check below (added on the #782 quality pass,
@@ -461,6 +464,16 @@ function runSuite(TS, rec, quiet) {
      '  discharge=' + tsRestored.hpi_discharge_pressure_mpa.toFixed(2) + ' MPa -- gating the ' +
      'gauge on the SI SIGNAL instead of pump operation reads 0 MPa here beside real flow, the ' +
      'impossible pair measured on the board 2026-09-18');
+  // #934: the ECCS pumps and the RCP, as themselves
+  var tsHand = TS.buildTrueState({ sys: Object.assign({}, B.sys, { mdot_loop: 200, pumpTripped: true }), eccs: RD.eccs.stepECCS(
+      RD.eccs.createECCS({ hhsiRunning: true, lhsiRunning: true }), { P: 15.41 }, 0.02), rhr: { valve_open: true }, pump_running: false, mdot_rated: 1630 });
+  ck('hand-started ECCS pumps above their shutoff head show the dead-head pressure, stopped ones none',
+     Math.abs(tsHand.hpi_discharge_pressure_mpa - 9.58) < 1e-9 && tsQuiet.hpi_discharge_pressure_mpa === 0,
+     tsHand.hpi_discharge_pressure_mpa + ' / ' + tsQuiet.hpi_discharge_pressure_mpa);
+  ck('eccs_pumps_running follows the pumps, even with RHR holding the mode word',
+     tsHand.eccs_pumps_running === true && tsHand.eccs_mode === 'rhr' && tsQuiet.eccs_pumps_running === false, tsHand.eccs_mode);
+  ck('pump_running is the RCP, not the loop flow: a tripped pump over 200 kg/s of natural circulation is stopped',
+     tsHand.pump_running === false && tsHand.pump_flow_pct > 10 && ts.pump_running === true, tsHand.pump_flow_pct);
   ck('AFW pump-running and flow-normalized are SUPPLIED once a train is lined up',
      ts.afw_pump_running === true && ts.afw_active === true &&
      ts.afw_flow_normalized !== undefined && ts.afw_flow_normalized > 0,
@@ -1085,10 +1098,10 @@ var MUTATIONS = [
    * half-gauge: delivered flow alone blanks the dead-headed actuation, the SI signal alone
    * blanks the operator-restored injection. Both were shipped states of this line. */
   ['the discharge gauge is gated on DELIVERED FLOW alone -- a dead-headed actuation reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        pumpKgs > 0 ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   ['the discharge gauge is gated on the SI SIGNAL alone -- an operator-restored injection reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        ts.hpi_active === true ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   /* #786, four: the AFW discharge gauge's three branches and its gate. Each is a form this
    * field has actually worn -- the first IS the shipped defect, restored. */

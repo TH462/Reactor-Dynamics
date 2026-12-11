@@ -56,7 +56,7 @@ function ck(name, ok, detail) {
       var br = document.querySelector('.bottom-row').getBoundingClientRect();
       var ap = document.querySelector('.app.pwr-synoptic');
       return { scale: m && m !== 'none' ? parseFloat(m.match(/matrix\(([^,]+)/)[1]) : null,
-               rowH: Math.round(br.height), quiet: ap.classList.contains('alarms-quiet'),
+               rowH: Math.round(br.height),
                tiles: document.querySelectorAll('#alarmStack .alarm-tile').length,
                lanes: document.querySelectorAll('#chartFloats .lane-chrome').length };
     });
@@ -79,7 +79,7 @@ function ck(name, ok, detail) {
                scale: m && m !== 'none' ? parseFloat(m.match(/matrix\(([^,]+)/)[1]) : null,
                rowH: Math.round(document.querySelector('.bottom-row').getBoundingClientRect().height),
                chartW: Math.round(document.querySelector('.bottom-row > .strip-chart').getBoundingClientRect().width),
-               quiet: ap.classList.contains('alarms-quiet'),
+               title: document.getElementById('alarmTitle').textContent, panelW: Math.round(document.querySelector('.alarm-panel').getBoundingClientRect().width),
                tiles: document.querySelectorAll('#alarmStack .alarm-tile').length,
                lanes: document.querySelectorAll('#chartFloats .lane-chrome').length,
                panelH: document.querySelector('.alarm-panel').getBoundingClientRect().height };
@@ -103,20 +103,108 @@ function ck(name, ok, detail) {
     if (vi === 0) await shot(s.page, 'qw1_alarm');
     await s.page.evaluate(function () { RD.__dev.cmd({ action: 'clear_instrument_failure', instrument_id: 'pzr_level' }); });
     await s.page.waitForFunction(function () { return document.querySelectorAll('#alarmStack .alarm-tile').length === 0; }, null, { timeout: 30000 }).catch(function () {});
-    await s.page.waitForTimeout(9500);   // past the 8 s quiet hold
+    await s.page.waitForTimeout(600);
     var g2 = await geom(s.page);
     if (vi === 0) await shot(s.page, 'qw1_quiet');
-    ck('QW1 ' + tag + ' the strip folds, expands on an alarm, and folds again (class quiet->off->quiet, tiles shown)',
-       g0.quiet && !g1.quiet && g1.tiles > 0 && g2.quiet && g2.tiles === 0, 'quiet ' + g0.quiet + '->' + g1.quiet + '->' + g2.quiet + ', tiles ' + g1.tiles);
+    ck('QW1 ' + tag + ' the alarm panel stands one column wide with no alarm up, and keeps it (owner, 2026-12-11)',
+       g0.panelW === 242 && g1.panelW === 242 && g2.panelW === 242 && g1.tiles > 0 && g2.tiles === 0 && g0.title === 'Alarms (0)' && g1.title === 'Alarms (' + g1.tiles + ')',
+       [g0.panelW, g1.panelW, g2.panelW, g0.title, g1.title].join());
     var dmax = Math.max(drift(g0, g1), drift(g1, g2), drift(g0, g2));
     ck('QW1 ' + tag + ' the plant area, board stage and a board control do not move or rescale across the cycle (0.0 px)',
        dmax === 0 && g0.scale === g1.scale && g1.scale === g2.scale, 'max drift ' + dmax.toFixed(1) + ' px, scale ' + g0.scale + '/' + g1.scale + '/' + g2.scale);
-    ck('QW1 ' + tag + ' the fold gives its room to the chart (chart wider folded than expanded; row height unchanged)',
-       g2.chartW > g1.chartW && g2.rowH === g1.rowH, 'chart ' + g1.chartW + ' -> ' + g2.chartW + ' px, row ' + g1.rowH + '/' + g2.rowH);
-    ck('QW1 ' + tag + ' folded: the alarm panel is a one-line strip (<= 34 px) and the chart draws >= 3 trace lanes',
-       g2.panelH <= 34 && g2.lanes >= 3, g2.panelH + ' px, lanes ' + g2.lanes);
+    ck('QW1 ' + tag + ' the chart keeps its width and its three lanes across the cycle', g2.chartW === g1.chartW && g2.lanes >= 3, g1.chartW + ' -> ' + g2.chartW + ' px, lanes ' + g2.lanes);
     await s.ctx.close();
   }
+
+  // ---- QW1c: THE ALARM PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
+  // how many columns it needs ... All we really need is the time it alarmed and the name right?"). The first N alarms of
+  // the real registry are forced active at the layer's getAlarms; every third one acknowledged.
+  async function alarmRig(vp) {
+    var r = await session(vp);
+    await r.page.evaluate(function () {
+      var svc = RD.__dev.service(), L = svc.layer, o = L.getAlarms, hc = svc.handleCommand;
+      window.__n = 0; window.__acks = [];
+      L.getAlarms = function () { return o.call(this).map(function (a, i) {
+        a.state = i < window.__n ? (i % 3 === 2 ? 'active_acknowledged' : 'active_unacknowledged') : 'clear'; return a; }); };
+      svc.handleCommand = function (c) { if (c && c.action === 'acknowledge_alarm') window.__acks.push(c.alarm_id); return hc.apply(this, arguments); };
+      window.__all = L.getAlarms().length;
+    });
+    r.set = async function (n, ms) { await r.page.evaluate(function (n) { window.__n = n; }, n); await r.page.waitForTimeout(ms || 900); };
+    r.get = function () {
+      return r.page.evaluate(function () {
+        function bb(el) { var b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }
+        var row = document.querySelector('.bottom-row'), st = document.getElementById('alarmStack');
+        var side = [row, document.querySelector('.alarm-panel'), st].concat([].slice.call(st.querySelectorAll('.alarm-col, .alarm-tile')))
+          .filter(function (e) { return e.scrollWidth > e.clientWidth + 1; }).length;
+        var sev = { crit: 0, warn: 1, caut: 2 }, last = 0, ordered = true, hidden = [];
+        [].forEach.call(st.querySelectorAll('.alarm-tile'), function (t) {
+          var k = ['crit', 'warn', 'caut'].filter(function (c) { return t.classList.contains(c); })[0], v = k ? sev[k] : 3;
+          if (v < last) ordered = false; last = v;
+          var c = t.parentNode;   // reach it the way a wheel can: only a column that scrolls may be scrolled
+          if (/auto|scroll/.test(getComputedStyle(c).overflowY)) c.scrollTop += t.getBoundingClientRect().top - c.getBoundingClientRect().top - 20;
+          var b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+          if (!hit || !t.contains(hit)) hidden.push(t.getAttribute('data-ack'));
+        });
+        return { plant: bb(document.querySelector('.plant-area')), stage: bb(document.querySelector('.pwr-board-stage')),
+                 item: bb(document.querySelector('.pwr-board-stage [data-item]')), rowW: row.clientWidth,
+                 panelW: Math.round(document.querySelector('.alarm-panel').getBoundingClientRect().width),
+                 chartW: Math.round(document.querySelector('.strip-chart').getBoundingClientRect().width),
+                 cols: st.querySelectorAll('.alarm-col').length, tiles: st.querySelectorAll('.alarm-tile').length,
+                 all: window.__all, side: side, ordered: ordered, hidden: hidden };
+      });
+    };
+    return r;
+  }
+  function wd(g) { return g.cols + ' col / ' + g.panelW + ' px / chart ' + g.chartW; }
+  var AV = [{ width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }];
+  for (var ai = 0; ai < AV.length; ai++) {
+    var at = AV[ai].width + 'x' + AV[ai].height, ar = await alarmRig(AV[ai]);
+    await ar.set(1); var q1 = await ar.get();
+    await ar.set(14); var q14 = await ar.get();
+    await shot(ar.page, 'qw1c_14_' + at);
+    await ar.set(99); var qA = await ar.get();
+    ck('QW1c ' + at + ' one alarm: one narrow column; 14: more columns, a wider panel and a narrower chart',
+       q1.cols === 1 && q1.panelW < q1.rowW * 0.35 && q14.tiles === 14 && q14.cols > 1 && q14.panelW > q1.panelW + 200 && q14.chartW < q1.chartW - 200, wd(q1) + ' -> ' + wd(q14));
+    ck('QW1c ' + at + ' every alarm the plant has: the chart keeps 39 % of the row, nothing overflows sideways, worst first, every tile reachable',
+       qA.tiles === qA.all && qA.tiles > 40 && qA.chartW >= qA.rowW * 0.39 - 8 && q14.side + qA.side === 0 && qA.ordered && qA.hidden.length === 0,
+       qA.tiles + '/' + qA.all + ', ' + wd(qA) + ' of ' + qA.rowW + ', sideways ' + (q14.side + qA.side) + ', ordered ' + qA.ordered + ', unreachable ' + qA.hidden.length);
+    ck('QW1c ' + at + ' the board does not move as the panel grows (0.0 px)', drift(q1, q14) === 0 && drift(q1, qA) === 0, Math.max(drift(q1, q14), drift(q1, qA)).toFixed(1) + ' px');
+    if (ai === 1) {
+      // Chatter across a column's edge for 5 s: the width must not follow it down.
+      var narrow = 0;
+      for (var ci = 0; ci < 5; ci++) { await ar.set(1, 500); if ((await ar.get()).panelW !== qA.panelW) narrow++; await ar.set(14, 500); }
+      await ar.set(1, 1000); var qs = await ar.get();
+      await ar.set(1, 9000); var qd = await ar.get();
+      ck('QW1c ' + at + ' alarms chattering at a column edge do not flap the width, and it shrinks back after they clear (8 s)',
+         narrow === 0 && qs.panelW === qA.panelW && qd.panelW === q1.panelW && qd.chartW === q1.chartW && drift(q1, qd) === 0, 'narrowed ' + narrow + '/5 in chatter; ' + qs.panelW + ' -> ' + qd.panelW + ' px');
+      await ar.set(6);
+      var tl = await ar.page.evaluate(function () {
+        var ts = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile'));
+        var u = ts.filter(function (t) { return t.classList.contains('unack'); })[0], k = ts.filter(function (t) { return !t.classList.contains('unack'); })[0];
+        function look(t) { if (!t) return ''; var c = getComputedStyle(t); return c.borderTopColor + '|' + c.color + '|' + getComputedStyle(t.querySelector('.label')).fontWeight; }
+        function bar(t) { return getComputedStyle(t.querySelector('.bar')).backgroundColor; }
+        var by = {}; ts.forEach(function (t) { by[t.className.replace(/alarm-tile|unack|\s/g, '')] = bar(t); });
+        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ·|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
+                 hints: ts.filter(function (t) { return !/(critical|warning|caution|status).* alarm \(/.test(t.getAttribute('data-scanner-hint')); }).length,
+                 same: !u || !k || look(u) === look(k), bars: Object.keys(by).map(function (b) { return by[b]; }), id: (u || k).getAttribute('data-ack'), n: ts.length };
+      });
+      ck('QW1c a tile is the time and the name only; priority and family are in its Scanner text; unacknowledged looks different; the bar colour tells severities apart',
+         tl.n === 6 && tl.bad.length === 0 && tl.hints === 0 && !tl.same && tl.bars.length > 1 && tl.bars.filter(function (b, i) { return tl.bars.indexOf(b) !== i; }).length === 0, JSON.stringify(tl));
+      await ar.page.click('#alarmStack .alarm-tile[data-ack="' + tl.id + '"]');
+      var acks = await ar.page.evaluate(function () { return window.__acks; });
+      ck('QW1c clicking a tile acknowledges that alarm', acks.length === 1 && acks[0] === tl.id && await ar.page.evaluate(function (id) { return RD.__dev.service().layer.getAlarms().some(function (a) { return a.id === id; }); }, tl.id), JSON.stringify(acks));
+    }
+    await ar.ctx.close();
+  }
+  var ph = await alarmRig({ width: 390, height: 844 });
+  ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
+    var lit = function (t, on) { return RD.PwrBoardDriver.buttonActuated({ id: 'bdMfwRestore' }, { metadata: { sim_time: t }, control_state: { fwi_actuated: on } }); };
+    return lit(61, true) && lit(80, false) && !lit(1, false) && !lit(61, false) && !lit(75, false);
+  }));
+  ck('QW1c phone 390x844: the chart keeps three lanes above the alarms', await ph.page.evaluate(function () { return document.querySelectorAll('#chartFloats .lane-chrome').length; }) >= 3);
+  await ph.set(14); var qp = await ph.get();
+  ck('QW1c phone 390x844: 14 alarms, nothing overflows sideways, every tile reachable', qp.tiles === 14 && qp.side === 0 && qp.hidden.length === 0, wd(qp) + ', sideways ' + qp.side + ', unreachable ' + qp.hidden.join(','));
+  await ph.ctx.close();
 
   // ---- QW1b: THE SCANNER SITS UNDER THE DIAGRAM (owner, in-sim report 2026-11-05: "Move the scanner bar up to be
   // tween the diagram and the strip chart/alarms panel so it sits right under the diagram."). Geometry, not source:
@@ -169,7 +257,7 @@ function ck(name, ok, detail) {
   await p.page.evaluate(function () { document.querySelector('.app.pwr-synoptic').style.setProperty('--bottomrow-h', '260px'); });
   await p.page.waitForTimeout(600);
   var pin = await geom(p.page);
-  ck('QW1 a dragged (pinned) strip height is honoured while folded', pin.quiet && pin.rowH === 260, JSON.stringify({ quiet: pin.quiet, rowH: pin.rowH }));
+  ck('QW1 a dragged (pinned) strip height is honoured', pin.rowH === 260, pin.rowH);
   await p.ctx.close();
 
   // ---- QW2 (REMOVED, owner 2026-11-03, #825: the at-cursor popup blocked vital instruments; the bottom
@@ -225,6 +313,15 @@ function ck(name, ok, detail) {
   var v = await session({ width: 1366, height: 768 });
   var v0 = await veil(v.page);
   ck('QW4 a running plant has no veil', v0.running && !v0.on, JSON.stringify(v0));
+  function litRungs(page) {
+    return page.evaluate(function () {
+      var s = RD.__dev.service();
+      return { running: !!s.running, speed: s.timeAcceleration,
+               lit: [].map.call(document.querySelectorAll('#speed [data-speed].on'), function (b) { return b.getAttribute('data-speed'); }).join(',') };
+    });
+  }
+  var rBoot = await litRungs(v.page);
+  ck('QW4 the 1x button is lit once the opening menu closes', rBoot.running && rBoot.speed === 1 && rBoot.lit === '1', JSON.stringify(rBoot));
   await v.page.click('[data-open-tour]');
   await v.page.waitForTimeout(500);
   var vt = await veil(v.page);
@@ -249,8 +346,18 @@ function ck(name, ok, detail) {
   await v.page.waitForTimeout(300);
   var vp = await veil(v.page);
   ck('QW4 the player pausing with Play shows it too', !vp.running && vp.on, JSON.stringify(vp));
+  /* THE 1x RUNG IS LIT WHENEVER THE PLANT RUNS AT 1x (OWNER, 2026-12-10: "Sometimes the 1x speed button is
+   * not lit. It happens especially at the start"). A control used while held repainted the bar dark at
+   * "1x"; the resume is 1x too, so nothing repainted it. Two routes: paused by hand, and under the Main Menu. */
+  await v.page.keyboard.press('a');                 // Ack All: a command, so a held render
+  await v.page.click('#speed [data-speed="1"]');    // ... and a rung picked while held (no new speed)
+  await v.page.waitForTimeout(200);
+  var rHeld = await litRungs(v.page);
+  ck('QW4 no speed button is lit while the plant is held', !rHeld.running && rHeld.lit === '', JSON.stringify(rHeld));
   await v.page.click('#playBtn');
-  await v.page.waitForTimeout(300);
+  await v.page.waitForTimeout(600);
+  var rGo = await litRungs(v.page);
+  ck('QW4 resuming at 1x lights the 1x button, after a command given while held', rGo.running && rGo.speed === 1 && rGo.lit === '1', JSON.stringify(rGo));
   await v.page.click('#settingsBtn');
   await v.page.waitForTimeout(500);
   var vm = await veil(v.page);
@@ -528,6 +635,259 @@ function ck(name, ok, detail) {
   ck('QW10 ...and once the board stops matching (turbine tripped) the line turns amber, says so, and stays in view', ogBad.warn && /does not match/.test(ogBad.text || '') && ogBad.inView && !ogBad.recap, JSON.stringify(ogBad));
   await og.ctx.close();
 
+
+  // ---- QW11: THE PLAYER'S CONTROL MARKS + BORON TARGET (#938) ------------------------------------
+  var cm = await session({ width: 1440, height: 900 }, '?engine=pwr2&dev=1');
+  await cm.page.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); });
+  function cmMarks() {
+    return cm.page.evaluate(function () {
+      var p = document.querySelector('#chartCanvas .ctl-marks'), tip = document.getElementById('ctlTip');
+      return { xs: p ? p.getAttribute('d').match(/M[\d.]+/g).map(function (m) { return +m.slice(1); }) : [],
+               tip: tip.hidden ? null : tip.innerText, line: !!document.querySelector('#chartCanvas .ctl-mark-hit'),
+               ribbonYou: [].filter.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (m) { return /you/.test(m.title); }).length,
+               t: RD.__dev.service().simTime };
+    });
+  }
+  async function cmAt(i, y) {   // pointer on mark i, y px above the lanes' bottom edge
+    var pt = await cm.page.evaluate(function (a) {
+      var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), r = document.getElementById('chartCanvas').getBoundingClientRect();
+      return { x: r.x + (+d[a.i].slice(1)) / 400 * r.width, y: r.bottom - a.y };
+    }, { i: i, y: y });
+    await cm.page.mouse.move(pt.x, pt.y); await cm.page.waitForTimeout(250);
+    return pt;
+  }
+  await cm.page.waitForTimeout(3000);
+  ck('QW11 a run nobody has touched has no marks', (await cmMarks()).xs.length === 0);
+  for (var ct = 0; ct < 10; ct++) { await cm.page.locator('.pwr-board-stage [data-item="imrpk79mwng"]').first().click({ force: true }); await cm.page.waitForTimeout(80); }
+  await cm.page.waitForTimeout(3000);
+  var cbox = cm.page.locator('.pwr-board-stage [data-item="imro8rmka2y"] input').first();
+  await cbox.fill('95'); await cbox.press('Enter');
+  await cm.page.waitForTimeout(1500);
+  await cm.page.locator('.pwr-board-stage [data-item="imrsjy59pnu"]').first().click({ force: true });   // RCP OFF
+  await cm.page.waitForTimeout(4000);
+  var m1 = await cmMarks();
+  ck('QW11 ten rod taps, a typed load and RCP OFF are three marks', m1.xs.length === 3, JSON.stringify(m1));
+  ck('QW11 ...with no label until one is pointed at', m1.tip === null && !m1.line);
+  ck('QW11 ...and the RCP press is not drawn a second time on the event ribbon', m1.ribbonYou === 0, m1.ribbonYou + ' ribbon marks');
+  await cm.page.evaluate(function () { document.querySelector('#graphWindow [data-win="300"]').click(); });   // a window that stays put
+  await cm.page.waitForTimeout(300);
+  await cmAt(0, 4);
+  var m2 = await cmMarks();
+  ck('QW11 pointing at the first names the control, the steps and the plant time', !!m2.tip && /^CONTROL RODS INSERT, 10 steps\s+T\+\d\d:\d\d:\d\d/.test(m2.tip) && m2.line, m2.tip);
+  await cm.page.waitForTimeout(2500);
+  ck('QW11 ...and it stays named while the chart scrolls under a still pointer', (await cmMarks()).tip === m2.tip);
+  await cmAt(0, 70);
+  ck('QW11 ...but reading the traces above it raises nothing', (await cmMarks()).tip === null);
+  var cpt = await cmAt(1, 4), m3 = await cmMarks();
+  ck('QW11 the typed load reads as typed', !!m3.tip && /^LOAD 95 MW/.test(m3.tip), m3.tip);
+  await cm.page.mouse.click(cpt.x, cpt.y); await cm.page.waitForTimeout(400);
+  var m4 = await cmMarks();
+  ck('QW11 a click on a mark does not rewind the plant', m4.t >= m3.t && m4.xs.length === 3, m3.t + ' -> ' + m4.t);
+  await shot(cm.page, 'qw11_marks');
+  /* THE LABEL FITS THE CHART AT ITS NARROWEST (#938 meets #939): every alarm up at 1366x768 leaves the chart 337 px, and the
+   * longest label ran 95 px off the left edge of the page, under the plant area's clip. INJECTION: the clamp in drawActTip removed. */
+  var tf = await session({ width: 1366, height: 768 });
+  await tf.page.evaluate(function () {
+    var L = RD.__dev.service().layer, o = L.getAlarms, b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click();
+    L.getAlarms = function () { return o.call(this).map(function (a) { a.state = 'active_unacknowledged'; return a; }); };
+    RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: false });
+  });
+  await tf.page.waitForTimeout(2500);
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
+  await tf.page.waitForTimeout(700);
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }); });
+  await tf.page.waitForTimeout(1500);
+  var tfit = [];
+  for (var ti = 0; ti < 3; ti++) {
+    var tp = await tf.page.evaluate(function (i) { var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), r = document.getElementById('chartCanvas').getBoundingClientRect(); return { x: r.x + (+d[i].slice(1)) / 400 * r.width, y: r.bottom - 4 }; }, ti);
+    await tf.page.mouse.move(tp.x, tp.y); await tf.page.waitForTimeout(300);
+    tfit.push(await tf.page.evaluate(function () { var e = document.getElementById('ctlTip'), t = e.getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect();
+      return { tip: e.hidden ? null : e.innerText, left: Math.round(t.left - c.left), right: Math.round(c.right - t.right), chart: Math.round(c.width) }; }));
+  }
+  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 400; }) && tfit.some(function (f) { return /PR HIGH \(LOW SETPT\) RELEASE/.test(f.tip); }), JSON.stringify(tfit));
+  await tf.ctx.close();
+  // Walkthrough and instructor commands go to the service, not through the player's door.
+  await cm.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 90 }); });
+  await cm.page.waitForTimeout(700);
+  ck('QW11 a command the player did not give leaves no mark', (await cmMarks()).xs.length === 3);
+  // A finger.
+  await cm.page.mouse.move(700, 20);
+  await cm.page.evaluate(function () {
+    var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), pl = document.querySelector('.chart-plot');
+    var r = document.getElementById('chartCanvas').getBoundingClientRect(), o = { bubbles: true, clientX: r.x + (+d[0].slice(1)) / 400 * r.width - 11, clientY: r.bottom - 30 };
+    pl.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ pointerType: 'touch' }, o)));
+    pl.dispatchEvent(new MouseEvent('mousemove', o));
+  });
+  await cm.page.waitForTimeout(250);
+  var mT = await cmMarks();
+  ck('QW11 a fingertip near a mark names it', !!mT.tip && /CONTROL RODS/.test(mT.tip), mT.tip);
+  await cm.page.evaluate(function () { document.querySelector('.chart-plot').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' })); document.querySelector('.chart-plot').dispatchEvent(new MouseEvent('mouseleave')); });
+
+  // Boron Target: its own lane, on Boron's scale, off the card's box.
+  await cm.page.click('#chartOptsBtn'); await cm.page.waitForTimeout(400);
+  for (var bk = 0; bk < 2; bk++) {
+    await cm.page.locator('#chartOverlay .cs-name', { hasText: bk ? /^Boron Target$/ : /^Boron$/ }).first().evaluate(function (e) { (e.closest('.cs-row') || e.parentElement).querySelector('input,button').click(); });
+  }
+  await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Output MW$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
+  await cm.page.keyboard.press('Escape');
+  var cbor = cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] input').first();
+  await cbor.fill('700'); await cbor.press('Enter');
+  await cm.page.waitForTimeout(3000);
+  function cmBor() {
+    return cm.page.evaluate(function () {
+      function rng(id) { var l = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"] .lane-rng'); return l ? l.textContent : null; }
+      var names = [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (l) { return l.getAttribute('data-ser'); });
+      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { return l.textContent; });
+      var csv = RD.__dev.buildCsv().trim().split('\n'), col = csv[0].split(',').map(function (h) { return h === 'boron_sp'; }).indexOf(true);
+      return { a: rng('boron'), b: rng('boron_sp'), val: vals[names.indexOf('boron_sp')], csv: col < 0 ? null : +csv[csv.length - 1].split(',')[col], box: document.querySelector('.pwr-board-stage [data-item="imrpq29jo7t"] input').value };
+    });
+  }
+  var b1 = await cmBor();
+  ck('QW11 Boron Target traces what the BORON card\'s box says', b1.val === '700 ppm' && b1.csv === 700 && +b1.box === 700, JSON.stringify(b1));
+  ck('QW11 ...on the same ppm scale as Boron', !!b1.a && b1.a === b1.b && +b1.a.match(/(\d+) ppm$/)[1] >= 700, b1.a + ' / ' + b1.b);
+  await shot(cm.page, 'qw11_boron');
+  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON OFF
+  await cm.page.waitForTimeout(1200);
+  var b2 = await cmBor();
+  ck('QW11 ...and with BORON OFF it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
+
+  // Rewind, save + load, Reset.
+  var keep = await cm.page.evaluate(function () { return { n: RD.Events.actions().length, cps: RD.__dev.service().checkpoints.map(function (c) { return c.metadata.sim_time; }), save: RD.__dev.service().saveState(), acts: RD.Events.actions().map(function (m) { return m.t; }) }; });
+  var rs = keep.cps.length - 1, rt = keep.cps[rs];
+  await cm.page.evaluate(function (n) { RD.__dev.cmd({ action: 'rewind', steps: n, exact: true }); }, 0);
+  await cm.page.waitForTimeout(900);
+  var rAfter = await cm.page.evaluate(function () { return RD.Events.actions().map(function (m) { return m.t; }); });
+  var rWant = keep.acts.filter(function (t) { return t <= rt + 0.001; }).length;
+  ck('QW11 Rewind keeps the marks before the moment and drops the ones after it', rWant < keep.n && rAfter.length === rWant, keep.n + ' -> ' + rAfter.length + ' at T+' + rt);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'set_rcp', running: true }); RD.__dev.cmd({ action: 'set_load_target', mwe: 88 }); });
+  await cm.page.waitForTimeout(800);
+  var had = (await cmMarks()).xs.length;
+  await cm.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(keep.save)) });
+  await cm.page.waitForTimeout(2500);
+  ck('QW11 loading a save starts a clean chart: no marks from the plant it replaced', had > 0 && (await cmMarks()).xs.length === 0, had + ' before');
+  // Back to the checkpoint a hand SCRAM lays, which shares its sim instant.
+  await cm.ctx.close();
+  cm = await session({ width: 1366, height: 768 }, '?engine=pwr2&dev=1');
+  cm.page.on('dialog', function (d) { d.accept(); });
+  await cm.page.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); });
+  await cm.page.waitForTimeout(3000);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'set_pressure_setpoint', mpa: 15.5 }); RD.__dev.cmd({ action: 'scram' }); });
+  await cm.page.waitForTimeout(1500);
+  var sr = await cm.page.evaluate(function () {
+    function st() { return { marks: RD.Events.actions().map(function (m) { return m.text; }), you: document.querySelectorAll('#chartCanvas .soe-t1[stroke-dasharray]').length }; }
+    var b = st(); RD.__dev.cmd({ action: 'rewind', steps: 1, exact: true }); for (var k = 0; k < 25; k++) RD.__dev.service().tick();   // past the old rows' times before any paint
+    return { b: b, a: st() };
+  });
+  await cm.page.waitForTimeout(1500);
+  var sr2 = await cm.page.evaluate(function () {
+    var csv = RD.__dev.buildCsv().trim().split('\n'), h = csv[0].split(','), col = h.map(function (x) { return /^mwe|^output|^mw\b/i.test(x); }).indexOf(true), all = RD.__dev.service();
+    return { you: document.querySelectorAll('#chartCanvas .soe-t1[stroke-dasharray]').length, head: h, col: col, min: Math.min.apply(null, csv.slice(1).map(function (r) { return +r.split(',')[col]; })), scrammed: all.assembleSnapshot().rps_state.scrammed };
+  });
+  ck('QW11 Rewind to the checkpoint a SCRAM laid takes the SCRAM off the chart and keeps the press before it',
+     sr.b.marks.length === 2 && sr.b.you === 1 && sr.a.marks.length === 1 && /^PZR PRESSURE/.test(sr.a.marks[0]) && sr2.you === 0 && !sr2.scrammed, JSON.stringify(sr));
+  ck('QW11 ...and no sample read after the SCRAM is left on the traces', sr2.col > 0 && sr2.min > 50, JSON.stringify(sr2));
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }); });
+  await cm.page.waitForTimeout(700);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'scram' }); });
+  await cm.page.waitForTimeout(4000);
+  var hs = await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_stop', group_id: 'control_rods' }); return RD.Events.actions().map(function (m) { return m.text; }); });
+  ck('QW11 a rod button held through a SCRAM quotes no steps', hs.indexOf('CONTROL RODS INSERT') >= 0 && !/step/.test(hs.join()), hs.join(' | '));
+  var rz = await cm.page.evaluate(function () {
+    var b = document.createElement('button'); b.setAttribute('data-act', 'reset'); document.body.appendChild(b);
+    b.click(); var t0 = RD.__dev.service().simTime; RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); var n0 = RD.Events.actions().length;
+    b.click(); return { t0: t0, n0: n0, t: RD.__dev.service().simTime, n: RD.Events.actions().length };
+  });
+  ck('QW11 Reset drops what was set at T+0', rz.t0 === 0 && rz.t === 0 && rz.n0 === 1 && rz.n === 0, JSON.stringify(rz));
+  await cm.ctx.close();
+
+
+  // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
+  // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
+  // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
+  var qwOpen = async function (w, h, proc) {
+    var c = await browser.newContext({ viewport: { width: w, height: h } }), p = await c.newPage();
+    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public');
+    await p.waitForSelector('#mainMenuBtn');
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="walkthroughs"]');
+    var menu = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-wtrow]'), function (r) { return r.textContent; }); });
+    await p.click('[data-wtstart="' + proc + '"]');
+    await p.waitForTimeout(1500);
+    return { c: c, p: p, menu: menu };
+  };
+  for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false], [1200, 1000, true]]) {
+    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');
+    if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
+    var nr = await nq.p.evaluate(function () {
+      var d = document.querySelector('#viewArea').getBoundingClientRect(), c = document.querySelector('#instructorCard').getBoundingClientRect();
+      function look(el) { if (!el) return null; el.scrollIntoView({ block: 'center' }); var r = el.getBoundingClientRect();
+        var h = document.elementFromPoint(r.left + 20, r.top + Math.min(10, r.height / 2)); return { h: Math.round(r.height), hit: !!h && (el.contains(h) || h.contains(el)) }; }
+      var cont = [].filter.call(document.querySelectorAll('#instructorCard button'), function (b) { return /^Continue/.test(b.textContent.trim()); })[0];
+      return { log: Math.round(document.getElementById('cklLog').getBoundingClientRect().height), beside: c.left >= d.right - 1,
+               step: look(document.querySelector('.ckl-step .ckl-txt') || document.querySelector('.ckl-step')), cont: look(cont) };
+    });
+    ck('QW12 ' + nt + ': the walkthrough step and Continue can be read and reached, ' + (nw[2] ? 'under' : 'beside') + ' the board',
+       nr.log > 250 && nr.step && nr.step.hit && nr.cont && nr.cont.hit && nr.beside === !nw[2], JSON.stringify(nr));
+    await nq.c.close();
+  }
+  var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
+  await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });
+  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
+  await qsp.waitForSelector('.pwr-board-stage [data-item]'); await qsp.waitForTimeout(800);
+  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; });
+  ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
+  await qs.close();
+  // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
+  var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
+  await qm.waitForSelector('#mainMenuBtn');
+  if (await qm.isVisible('#missionOverlay')) await qm.keyboard.press('Escape');
+  var lp = await qm.context().newPage();
+  await lp.route('**/manual_md.js*', function (r) { setTimeout(function () { r.continue(); }, 5000); });
+  await lp.goto(qm.url(), { waitUntil: 'commit' }); await lp.waitForSelector('#manualBtn'); await lp.waitForTimeout(1500);
+  await lp.evaluate(function () { document.getElementById('manualBtn').click(); });
+  var early = (await lp.textContent('#manualContent')).slice(0, 40); await lp.waitForTimeout(6000);
+  ck('QW14 the manual says it is loading until its script arrives, then fills', /Loading the manual/.test(early) && (await lp.textContent('#manualContent')).length > 500, early);
+  await lp.close();
+  await qm.click('#manualBtn'); await qm.click('[data-msec="04_normal_operations"]');
+  var got = await Promise.all([qm.waitForEvent('popup', { timeout: 10000 }).catch(function () { return null; }), qm.click('#manualTab')]), tab = got[0], mtab = null;
+  if (tab) { await tab.waitForSelector('main section'); await tab.waitForTimeout(400);
+    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-04_normal_operations').getBoundingClientRect(), bad = [];
+      document.querySelectorAll('a[href^="#"]').forEach(function (a) { if (!document.getElementById(a.getAttribute('href').slice(1))) bad.push(a.getAttribute('href')); });
+      return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
+    await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
+  ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
+     !!mtab && mtab.n === 14 && mtab.nav === 14 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 14, JSON.stringify(mtab));
+  await qm.context().close();
+  // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
+  // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
+  for (var gv of VPS) {
+    var gs = await session(gv), gt = gv.width + 'x' + gv.height;
+    var gb = function () { return gs.page.evaluate(function () {
+      function r(q) { var x = document.querySelector(q).getBoundingClientRect(); return [x.left, x.top, x.right, x.bottom].map(Math.round); }
+      function o(q) { var c = getComputedStyle(document.querySelector(q), '::after'); return +c.opacity * Math.min(parseFloat(c.width), parseFloat(c.height)); }
+      return { view: r('#viewArea'), v: r('.bd-split-v'), h: r('.bd-split-h'), scan: r('#scannerPanel'), side: r('.right-col'), ov: o('.bd-split-v'), oh: o('.bd-split-h'), strip: r('.bottom-row') }; }); };
+    var g0 = await gb();
+    ck('QW15 ' + gt + ': both drag bars show, in the gaps beside the diagram', g0.ov >= 1.5 && g0.oh >= 1.5 && g0.v[0] >= g0.view[2] && g0.v[2] <= g0.side[0] + 1 &&
+       g0.h[1] >= g0.view[3] && g0.h[3] <= g0.scan[1] + 1 && g0.h[3] - g0.h[1] >= 8, JSON.stringify(g0));
+    var drag = async function (x, y, dx, dy) { await gs.page.mouse.move(x, y); await gs.page.mouse.down(); await gs.page.mouse.move(x + dx, y + dy, { steps: 4 }); await gs.page.mouse.up(); await gs.page.waitForTimeout(300); };
+    await drag((g0.h[0] + g0.h[2]) / 2, (g0.h[1] + g0.h[3]) / 2, 0, 50);
+    var g1 = await gb();
+    await drag((g1.v[0] + g1.view[2] + 8) / 2, (g1.view[1] + g1.view[3]) / 2, -60, 0);
+    var g2 = await gb();
+    ck('QW15 ' + gt + ': dragging the bottom bar down 50 px makes the diagram taller, the right bar left 60 px makes it narrower', Math.abs(g1.view[3] - g0.view[3] - 50) < 3 && Math.abs(g2.view[2] - g1.view[2] + 60) < 4,
+       JSON.stringify([g0.view, g1.view, g2.view]));
+    await gs.ctx.close();
+  }
+  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits 12 to 16 plant-minutes before the
+  // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
+  var qg = await qwOpen(1440, 900, 'pwr_raise_power');
+  var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
+    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for BORON CHEM to read 885/.test(st.accs[0].ask)) k = i; }); c.idx = k; return k; });
+  await qg.p.waitForTimeout(2500);
+  var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
+  ck('QW13 raise power: the dilution wait before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
+  await qg.c.close();
 
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));

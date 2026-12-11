@@ -257,7 +257,9 @@
       put('core_inventory_pct', 100 * sys.M_total / ctx.M_nominal);
     }
     if (typeof sys.mdot_loop === 'number') {
-      put('pump_running',  sys.mdot_loop > 1);
+      // The PUMP (its breaker). `mdot_loop > 1` was natural circulation: the events read RCP stop and
+      // start with no one at the switch (#934). The flow is pump_flow_pct.
+      put('pump_running', ctx.pump_running !== undefined ? ctx.pump_running === true : sys.pumpTripped !== true);
       if (typeof ctx.mdot_rated === 'number' && ctx.mdot_rated > 0) {
         put('pump_flow_pct', 100 * sys.mdot_loop / ctx.mdot_rated);
         /* Natural circulation: flowing, but far below forced flow. The threshold is the CALLER'S
@@ -411,6 +413,7 @@
        * moving and from where"; this one answers "has the plant fired", which is a different
        * question and the one the operator is asking. */
       put('hpi_active', pt.si === true);
+      put('eccs_pumps_running', ec.running === true);   // the pumps themselves: started by hand or by SI, flowing or not (#934)
       if (RD.eccs) {
         var hpiRated = RD.eccs.hhsiFlow(0) + RD.eccs.lhsiFlow(0);     /* nameplate, both trains */
         if (hpiRated > 0) put('hpi_flow_normalized', pumpKgs / hpiRated);
@@ -426,7 +429,8 @@
        * and `ui/app.js`'s colour rule exempts 'standby' by name — so 'armed' correctly lights
        * caution there rather than reading as an idle system. */
       var mode = 'standby';
-      if (pt.si === true) mode = 'armed';
+      // ...or the player pressed START above the shutoff head: the pumps run, so never 'standby' (#934)
+      if (pt.si === true || ec.running === true) mode = 'armed';
       if (ec.hhsi_kgs > 0 && ec.lhsi_kgs > 0) mode = 'both';
       else if (ec.hhsi_kgs > 0) mode = 'hhsi';
       else if (ec.lhsi_kgs > 0) mode = 'lhsi';
@@ -759,12 +763,10 @@
      * (0 psia) where the pre-#782 gate published the sourced 9.58 MPa (1390 psia) dead-head —
      * a running pump with no discharge head, which is exactly the shut-check-valve branch the
      * paragraph at the top of this block exists to model. `hpi_active` (the SI signal) is the
-     * only "the pumps have been started and latch in" reading this shim can see — the ECCS
-     * step RESULT carries no run flags — so the two together answer "is a pump running":
-     * actuated, or delivering. DECLARED GAP: pumps hand-started with SI reset AND the RCS back
-     * above the shutoff head still read 0; that case read 0 before #782 as well. */
+     * only "the pumps have been started and latch in" reading this shim can see — the step
+     * result's `running` (#934) adds pumps started by hand above the shutoff head. */
     put('hpi_discharge_pressure_mpa',
-        (pumpKgs > 0 || ts.hpi_active === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
+        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
     /* ⚠ AFW: GATED ON A TURNING SHAFT, AND IT READS SHUTOFF WHEN THE PATH IS SHUT (#786).
      * This line was `ts.afw_active === true ? Math.min(8.3, SG pressure) : 0`, and `afw_active`
      * is `total_kgs > 0` — DELIVERED flow. That is the same delivery gate on a discharge gauge

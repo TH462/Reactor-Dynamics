@@ -37,6 +37,103 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.10.1] — 2026-12-11
+
+### Changed — Three Mile Island and the panels around the board (owner, 2026-12-11)
+
+- **The scenario list** has the 1979 recovery in time order: AFW valve 8 min, PORV block valve 2 h 18 min, ECCS 3 h 20 min, reactor coolant pumps 15 h 50 min. Player actions are underlined. Measured: the AFW valve opened at 8 min keeps the core covered; the first three at 1 h 25 min cover it within 20 min with no fuel damage.
+- **The clock** shows T- in the countdown, then T+ from the accident. Alarm and chart times follow; exported data stays plant time.
+- **The alarm panel** is one column with no alarm up, two at most, then scrolls. Its title counts every alarm standing. The quiet-board fold is gone.
+- **Time Warp** labels the speed row; the clock is larger. "Walkthrough sets time warp" shows only in a walkthrough.
+
+### Changed — speed (#935, owner 2026-12-11: "make 60x really 60x")
+
+- **60x runs at 59x, was 52x** (4x-slow computer: 45x, was 30x). On PLAY the wait between ticks is less what the last tick took. WARP is unchanged, and so is every plant number.
+- A step with a damaged core costs 46 µs, was 134, and the steam tables build in about 40 ms at startup, was 250. Bit-identical in six scenarios.
+- The diagram's animation clock costs 17 to 21 % less of an idle board.
+
+### Changed — page load (#935)
+
+- The deployed site's scripts carry no comments: 2,410 -> 1,084 KB compressed. The repository and the offline file keep theirs.
+- The packed manual loads after the board, and the retired plant's 27 scenario files are not downloaded.
+
+### Changed — the plant diagram: steam, tees, flashing, fuel, pressurizer, cooling tower (2026-12-11)
+
+- **Tees** draw each leg from the pipe it joins: same colour, speed, direction, and stopped when it is stopped.
+- **The vessel outlet** is steam when the hot leg is.
+- **Less flashing in transients:** the surge line, pumps, turbine, valves and vapor no longer restart or stop and start on noise. The steam dump line now runs on the steam it is passing, not its valve position.
+- **The pressurizer** carries its normal level band, the same one as the PRESSURIZER LEVEL tile.
+- **Damaged fuel rods** bend and slump. Undamaged rods are unchanged.
+- **The cooling tower's vapor** follows the heat the condenser rejects, and is gone when that is zero.
+
+## [Alpha 1.10.0] — 2026-12-11
+
+### Changed — Atomic Sandbox v0.1.0 (site, 2026-12-11)
+
+- `lab/` replaced with Atomic Sandbox v0.1.0 (TH462/RD-Atomic-Sandbox 97232bf1, not yet tagged), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files, 3.0 MB. Every checksum matches the lab's. Supersedes ib-10. No network calls in the bundle. Not in the offline download. Website-only: no version bump.
+
+### Added — your control actions marked on the chart, and the boron setting as a trace (owner, 2026-12-10, #938)
+
+- **A small tick on the chart's bottom edge for each control you work.** Point at it (or tap it) for the control, what you set and the plant time. Presses in a row are one tick. What the walkthrough, the instructor or an automatic system does is not marked.
+- **Boron Target** can be plotted: the BORON card's setting, on the same scale as Boron.
+- The event ribbon under the chart no longer repeats your reactor coolant pump, safety injection and auxiliary feedwater presses.
+- **Rewind clears the chart exactly.** Going back to the moment before a hand SCRAM no longer leaves the SCRAM line or a dip to 0 MWe.
+- Alarm tiles show severity by the shape of the bar as well as its colour.
+
+### Changed — the alarm panel (owner, 2026-12-10, #939)
+
+- **An alarm is one line: the time it alarmed and its name.** 20 px tall, was 54; a long name wraps to two lines. The bar's color is the priority; an outline and bold name mean unacknowledged. Priority, system and state moved to the Scanner. A walkthrough-predicted alarm keeps a small "step N" tag (#818).
+- **The panel is as wide as its columns.** One 242 px column, then another each time one fills, up to the old 61 % of the row; the chart takes the rest. At 1440x900 with five alarms the chart goes from 414 to 788 px. It narrows 8 s after alarms clear; the board never moves.
+- **Between 700 and 1200 px wide** the chart and alarms sit side by side: the chart keeps 176 px of height with an alarm up, was 74.
+
+### Added — a Scenarios section in the Main Menu, with Three Mile Island (owner, 2026-12-10, #934)
+
+- **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
+- **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded. Where the system font is wide, the type steps down (12 to 10 px at least) until the list fits.
+- **The list checks itself off** (owner, 2026-12-11). A step turns light green with a tick once it has happened; reopening a valve un-checks its step. Pointing at a step lights its equipment on the board.
+- **The Three Mile Island start seeds its chart** (owner, 2026-12-11): pressure, subcooling, pressurizer level, coolant inventory.
+- **Drag bars** (owner, 2026-12-11): a grey bar in the gap at the diagram's right and bottom edges shows where to drag its size.
+- **The manual opens in a new tab** (owner, 2026-12-11): every chapter on one page, beside the running plant.
+- **The Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons**, each with a new one-line description (owner, 2026-12-11).
+- **The cyan highlight rings are bolder** (owner, 2026-12-11): the press pulse 1.4 to 2.2 px (was 1 to 1.6), the watch ring 2.6 px (was 2).
+- **The PAUSED button no longer covers a control.** At 1440x900 it lay on the AFW valve: a click there resumed the clock and the valve stayed shut.
+- **ECCS START lights when it is pressed.** After a STOP it left STOP lit and MODE on STANDBY until water flowed. MODE now reads ARMED while the pumps run above 1,390 psi (9.58 MPa), where they cannot push water in, and DISCG reads the pumps' pressure.
+- **Turning the reactor coolant pumps off no longer logs false starts and stops.** The chart's events read the loop flow, not the pump.
+- **The chart's event tips name alarms as the alarm panel does**, not by internal ids.
+
+### Changed — a turbine trip no longer trips the reactor (owner, 2026-12-10, #933)
+
+- **The reactor trip on a turbine trip (permissive P-9) is removed.** Stopping both feed pumps at full power now lifts the pressurizer relief valve at 5 s, and the reactor trips on high pressure at 9 s (peak 2375 psi, 16.38 MPa). Before, it tripped with the turbine and pressure only fell. A turbine trip from about 90 % power or less no longer trips the reactor.
+- **Taking the generator off line (OFF, or LOAD 0) at full power trips the reactor on high pressure in about 9 s.** Reduce load first. The Shutdown walkthrough (Part 2), started on its own, now starts at 10 % power.
+- **The automatic relief valves are TMI-2's size (1/3.6 of before).** A stuck-open one now drains the plant far more slowly: with injection left on, it keeps the core covered. The OPEN button works a separate valve of the old size.
+- **The high-pressure reactor trip is 2350 psi (16.20 MPa), was 2425 (16.72).** A 50 % load rejection still does not trip.
+- **The Anticipatory Trip Failure is gone from the Failures tab**, and the TMI-2 walkthroughs no longer inject it. Old saves load.
+
+### Changed — both TMI-2 walkthroughs are re-timed for the smaller relief valve (2026-12-10, #933)
+
+- **The step-by-step one can be finished again, and the core is saved.** Step 8 waits for the AFW valves to be opened; it used to check itself off, and the core melted. The pumps come off at 76 plant-minutes (73 in 1979), and the block valve is shut when the core is half dry, at 2 hours 3 minutes (2 hours 18 in 1979). Injection covers the core again in 13 plant-minutes.
+- **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
+- **A save made inside the old meltdown walkthrough may open on a different step.** Start it again.
+
+### Fixed — the 1x speed button (owner, 2026-12-10)
+
+- **1x is lit whenever the plant runs at 1x.** It stayed dark after the opening menu closed, and after a
+  control was used while paused: the hold was painted as "1x", so the resume to 1x repainted nothing.
+
+### Fixed — walkthroughs in a narrow window, and a stuck wait (2026-12-11)
+
+- **A walkthrough's steps can be read in a window 1200 px wide or less.** The step text was drawn 0 px tall on phones, tablets and half-screen windows. A window clearly wider than tall, 900 px and up, keeps the walkthrough beside the board; narrower ones stack it under.
+- **Raise power step 6 runs its boron wait at 10x.** It sat at 1x for about 12 minutes of the player's time.
+- **The Main Menu says how long each walkthrough takes** (owner, 2026-12-11).
+
+### Fixed — the loop flow reading (2026-12-10)
+
+- **A stalled loop reads STAGNANT, in red.** It read NATURAL CIRC with no flow.
+
+### Fixed — a finished walkthrough's warning (2026-12-10)
+
+- **The finish line turns amber when the plant moves off the walkthrough's finish.** With no reactor trip to redraw the card, a turbine trip left it green.
+
 ## [Alpha 1.9.4] — 2026-12-10
 
 ### Fixed — walkthrough speed (2026-12-10)

@@ -232,7 +232,7 @@ checklists and manuals may not be complete. Check the actual engine to see what 
 
 **The T family was invisible to the first pass** and it is the one that matters most here:
 **PWR-T06, the post-trip response**, is documented and is where PWR-E03 explicitly sends the
-operator after a turbine trip above P-9 — with **no runnable checklist**. A reactor trip is the most
+operator after a turbine trip — with **no runnable checklist**. A reactor trip is the most
 common significant event on any plant, and recovering from one is not an authored evolution.
 
 **Engine-side, 63 commands exist and 17 are named by no authored content.** Most are correctly
@@ -329,7 +329,7 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 
 | Casualty | Tier A coupling it stresses | Response | Runnable? |
 |---|---|---|---|
-| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; P-9; power must go somewhere | 40 % dump + 10 % rod step | **yes** — `pwr_turbine_trip` |
+| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; the reactor does not trip with the turbine (#933); power must go somewhere | 40 % dump + 10 % rod step | **yes** — `pwr_turbine_trip` |
 | Loss of main feedwater (E01) | **A5/A9** — the SG is the only heat sink; AFW auto-start | yes | yes |
 | RCP trip / loss of flow (E02) | **A1** — flow → DNB margin; the P-7 gating | partial | yes |
 | Small RCS leak, seal leak (E23) | **A4** — CVCS holds it, and *charging flow* is the cue, not level | yes (#262) | **yes** — `pwr_seal_leak` |

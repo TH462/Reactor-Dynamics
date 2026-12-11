@@ -485,6 +485,12 @@
      * 1520 -> 300 MWt. */
     porv_kgs:   2 * 179000 * LB_HR * (300 / 1520),    /* 8.90 kg/s, both valves — the RATING */
     safety_kgs: 2 * 288000 * LB_HR * (300 / 1520),    /* 14.33 kg/s, both valves — the RATING */
+    /* ⚠ DECLARED DEPARTURE (#933, owner 2026-12-10; DESIGN_COMPANION §8.43): the automatic pair
+     * above is fitted at 1/3.6 of Ginna's area, TMI-2's size per MWt, so a stuck valve and a
+     * turbine trip play out as they did there. `porv_kgs` stays the sourced rating, and is what
+     * the operator's MANUAL valve is cut from: a separate, larger valve (one Ginna PORV, 4.45
+     * kg/s), because last-resort feed and bleed needs that much. */
+    auto_area_frac: 1 / 3.6,
     /* THE RATINGS ARE AT THE LIFT POINT, and the flow is CHOKED (#515 Build 2, 2026-08-26 —
      * OWNER RULING 2026-08-25: "A. Then choked porv then void term."). "179,000 lb/hr at 2335
      * psig" is the mass a valve passes of saturated STEAM at 2335 psig; the constant flow this
@@ -598,7 +604,9 @@
       porv_m2:   RELIEF.porv_kgs   / criticalFlux(W.h_g(RELIEF.porv_rated_mpa),   RELIEF.porv_rated_mpa),
       safety_m2: RELIEF.safety_kgs / criticalFlux(W.h_g(RELIEF.safety_rated_mpa), RELIEF.safety_rated_mpa)
     };
-    return _areas;    /* both valves of each pair; a stuck PORV is half porv_m2 */
+    _areas.auto_m2 = _areas.porv_m2 * RELIEF.auto_area_frac;
+    _areas.manual_m2 = _areas.porv_m2 / 2;
+    return _areas;    /* porv_m2: Ginna's pair. auto_m2: the pair fitted here; stuck is half of it */
   }
 
   /* ---- construction ------------------------------------------------------------------------ */
@@ -1130,9 +1138,9 @@
      *                        opened the valve itself, so the plant never had to lift it and the
      *                        pressure transient that lifts it was never part of the casualty.
      *                        Half the two-valve capacity, because one valve stuck is one valve.
-     *   drivers.porv_manual  the operator's open demand on ONE PORV (the feed-and-bleed lift;
-     *                        Ginna's control switches are per valve). Half capacity; closing it
-     *                        is ineffective while the latch holds. Was routed through the stick
+     *   drivers.porv_manual  the operator's open demand. It opens a SEPARATE, larger valve (one
+     *                        Ginna PORV, RELIEF.auto_area_frac's note); closing it shuts that
+     *                        one, and a small valve it latched stays stuck. Was routed through the stick
      *                        lever until 2026-08-25, which is why "open PORV" used to be a
      *                        failure injection.
      *   drivers.block_valve  the motor-operated isolation upstream of the PORVs — the operator
@@ -1168,13 +1176,15 @@
     else if (pz.m_sub > 0) relief_h = pz.h_sub;
     else relief_h = hg;
     /* THE FLOW IS AREA x CHOKED FLUX (#515 Build 2): each valve's effective area comes from its
-     * sourced rating through the same law (reliefAreas), so a stuck PORV passes its rated 4.45
-     * kg/s of steam AT the rating pressure and proportionally less below it — and 2-4x more
-     * when the vessel is solid and it passes water. */
-    var nPorv = !pz.blockOpen ? 0 : (pz.porvOpen ? 2 : (pz.porvManual ? 1 : (pz.porvStuck ? stuckFrac : 0)));
-    var G_relief = (nPorv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;
+     * rating through the same law (reliefAreas), so it passes less below the rating pressure —
+     * and 2-4x more when the vessel is solid and it passes water. The automatic pair and the
+     * operator's valve are separate and add (#933); the block valve isolates both. */
     var A = reliefAreas();
-    var porv_kgs = nPorv * (A.porv_m2 / 2) * G_relief;
+    var A_porv = !pz.blockOpen ? 0 :
+      (pz.porvOpen ? A.auto_m2 : (pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)) +
+      (pz.porvManual ? A.manual_m2 : 0);
+    var G_relief = (A_porv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;
+    var porv_kgs = A_porv * G_relief;
     var relief_kgs = porv_kgs + (pz.safetyOpen ? A.safety_m2 * G_relief : 0);
 
     /* ---- 3b. THE TAILPIPE — the TMI indication. A pipe-metal temperature: heats toward the

@@ -2057,9 +2057,9 @@ async function testMissionMenuShape(page) {
     }
     return out;
   });
-  if (badge.badges.length !== 1 || badge.badges[0].tab !== 'walkthroughs') {
-    throw new Error('#688: expected exactly one NEW badge and it belongs on the Walkthroughs ' +
-      'tab — got ' + JSON.stringify(badge.badges) + ' (the Walkthroughs tab reads "' +
+  if (badge.badges.length !== 1 || badge.badges[0].tab !== 'accidents') {   // moved to Scenarios (owner, 2026-12-10, #934)
+    throw new Error('#688: expected exactly one NEW badge and it belongs on the Scenarios ' +
+      'row — got ' + JSON.stringify(badge.badges) + ' (the Walkthroughs tab reads "' +
       badge.walkthroughTab + '")');
   }
   var nb = badge.badges[0];
@@ -2074,7 +2074,7 @@ async function testMissionMenuShape(page) {
     throw new Error('#688: the badge is not GREEN — computed colour ' + nb.color + '. The owner ' +
       'asked for a green [NEW], and the colour is the half a class-name check cannot see.');
   }
-  log.push('NEW badge on Walkthroughs only: ' + nb.w + 'x' + nb.h + ' px, ' + nb.color);
+  log.push('NEW badge on Scenarios only: ' + nb.w + 'x' + nb.h + ' px, ' + nb.color);
 
   var tabs = await page.$$eval('#mpModes [data-mmode]', function (els) {
     return els.map(function (e) { return e.getAttribute('data-mmode'); });
@@ -3895,7 +3895,7 @@ async function testWalkthroughWarpTogglePref(page) {
     return await page.evaluate(function () {
       var row = document.getElementById('cklWarpPrefRow');
       var box = document.getElementById('cklWarpPrefBox');
-      return { hidden: row ? row.hidden : null, checked: box ? box.checked : null };
+      return { hidden: row ? !row.getClientRects().length : null, checked: box ? box.checked : null };
     });
   }
   async function startLeg() {
@@ -6159,12 +6159,12 @@ async function testOneOverMGeometry(page) {
   if (al.worst.d > 1) {
     throw new Error('#713 pass 2: alarm label "' + al.worst.txt + '" overflows its tile by ' + al.worst.d +
       'px at a ' + al.panelW + 'px alarm panel (' + al.tileW + 'px columns). Either the panel gave up too ' +
-      'much width to the 1/M dock, or the .alarm-stack track minimum is below this label min-content.');
+      'much width, or the tile no longer wraps its name (#939).');
   }
   if (al.stackOver > 1 || al.panelOver > 1) {
     throw new Error('#713 pass 2: the alarm panel overflows HORIZONTALLY with ' + al.n + ' alarms up ' +
       '(stack +' + al.stackOver + 'px, panel +' + al.panelOver + 'px) at ' + al.panelW + 'px wide — the ' +
-      'two-column stack is meant to fall back to one column, not scroll sideways.');
+      'columns are meant to scroll vertically at the cap, never sideways (#939).');
   }
   log.push(al.n + ' live alarms, ' + al.nLabels + ' registry labels + ' + al.nComposed +
     ' composed reactor_trip strings swept through a tile: none overflow at a ' +

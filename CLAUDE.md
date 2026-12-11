@@ -275,7 +275,7 @@ global-namespace file into `globalThis.RD`.
 
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
-node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/5 --list
+node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/6 --list
 node test/run_pwr.js [name]     # PWR scenario suite; also run_scenarios, run_campaign(+_b,_c),
                                 #   run_autoctl, run_ops (FAILs = tuning targets), run_m4..m7,
                                 #   run_contract, run_procedures[_stack], run_meltdown [MD-5],
@@ -290,7 +290,7 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
   `BASELINES` entry in the same change. Drift is symmetric: scoring better than baseline also
   fails; acknowledge it (update `BASELINES`, close the issue).
 - Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
-  runner (~14 min). CI is a 5-way `--shard=i/5` matrix whose fan-in job is named exactly
+  runner (~14 min). CI is a 6-way `--shard=i/6` matrix whose fan-in job is named exactly
   `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why

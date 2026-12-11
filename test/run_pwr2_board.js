@@ -269,6 +269,15 @@ function runSuite(quietRec) {
     'running ' + (pRhr && pRhr.running) + ', speed ' + (pRhr && pRhr.speed) +
     ', hpi_flow ' + hpiRhr + ', eccs_mode ' + (sRhr.control_state || {}).eccs_mode);
 
+  /* #934: RHR holds the mode word, so the ECCS lamps and lines must not read it. */
+  wRhr.cmd({ action: 'set_hpi', active: true }); wRhr.tick(20);
+  var sSt = wRhr.snap(), on = function (id) { return D.buttonActive({ id: id }, sSt); };
+  q('START with RHR aligned lights START, not STOP, and draws the injection, with MODE still rhr',
+    on('imrldymb837') === true && on('imrldz0wqds') === false && sSt.instruments.hpi_flow > 1e-4 &&
+    D.compProps({ id: 'ims3x01kvp4' }, sSt).legC === 'in' && sSt.control_state.eccs_mode === 'rhr',
+    'START ' + on('imrldymb837') + ', STOP ' + on('imrldz0wqds') + ', hpi_flow ' + sSt.instruments.hpi_flow + ', ' + sSt.control_state.eccs_mode);
+  wRhr.cmd({ action: 'set_hpi', active: false }); wRhr.tick(10);
+
   wRhr.cmd({ action: 'inject_failure', failure_id: 'station_blackout' }); wRhr.tick(30);
   var sBo = wRhr.snap(), pBo = D.compProps({ id: 'imrobnzlha1' }, sBo);
   q('...and it STOPS on a dead bus, with the suction valve still showing OPEN (the discriminator)',
@@ -516,6 +525,9 @@ function runSuite(quietRec) {
     Math.abs(pr.normHi - (spPsi + PZC.spray_start_psi)) < 0.1,
     pr && ('normLo/normHi ' + pr.normLo.toFixed(1) + '/' + pr.normHi.toFixed(1) +
       ' psia about a ' + spPsi.toFixed(1) + ' psia setpoint'));
+  q('the red edge is the running plant\'s high-pressure trip, not the retired 2384 psi (#933)',
+    pr && Math.abs(pr.tripHi - globalThis.RD.pwr2.protection.RPS.hi_pzr_press_psia) < 0.1,
+    pr && ('red from ' + pr.tripHi.toFixed(1) + ' psia'));
   /* THE DISCRIMINATOR. Width, not position — the previous check would still pass if the band
    * were centred right and 30/50 wide, because both edges move with the setpoint. This one
    * fails on exactly that, and it is the shipped defect's own signature: SYMMETRIC at the
@@ -2143,9 +2155,9 @@ var MUTS = [
   ['Stop leaves the scripted failure standing (stale FAILED in free play)', IPATH, ISRC,
    "    this._clearScriptedFailures();\n    this.checklist = null;", "    this.checklist = null;"],
   ['a restore keeps a walkthrough-only failure with no walkthrough to own it (orphan FAILED lamp)', SVCPATH, SVCSRC,
-   "    if (this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
+   "    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
   ['TMI-2 step 1 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
-   "{ failure: 'anticipatory_trip_failure' }, { failure: 'condensate_polisher_trip' },", "{ failure: 'anticipatory_trip_failure' },"],
+   "inject: [{ failure: 'condensate_polisher_trip' },", "inject: ["],
   /* THE WORLD SEAM (#738 quality pass). Without the reset at onMount the message state from the
    * previous plant is compared against the new one, which raised two false "RELEASED BY THE PLANT"
    * messages and a flashing button on a brand-new plant. Reachable from the RESET button. */
@@ -2277,6 +2289,9 @@ var MUTS = [
    SHPATH, SHSRC,
    '      pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],',
    '      pressure_band_psi: undefined,'],
+  ['the plant stops publishing its high-pressure trip (the tile\'s red edge reverts to 2384 psi, #933)',
+   SHPATH, SHSRC,
+   '      pressure_trip_hi_mpa: root.RD', '      pressure_trip_hi_unused: root.RD'],
   /* #516 item 11: the plant stops publishing its charging ceiling, so the setpoint box falls
    * back on the RETIRED engine's 60 gpm against PWR2's 26.31 (#679; was 30.14) — the exact
    * shipped defect, and

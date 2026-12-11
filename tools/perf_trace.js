@@ -994,31 +994,15 @@ async function main() {
      * intercepting pointer events long past a fixed sleep, and the FIRST symptom is the speed
      * button timing out 30 s later with "missionOverlay intercepts pointer events" — i.e. the
      * cell dies in an unrelated place. */
-    /* WAIT FOR THE CLOCK FIRST, THEN DISMISS — and it took three failed attempts to learn that
-     * order, which is worth writing down because verify_e2e_ui.js does it the other way round
-     * and is green.
-     *
-     * The Plant & Mission window OPENS ASYNCHRONOUSLY, after boot. At 1x it is already up when
-     * the page settles, so "goto, then dismiss" works and the gate never sees anything else.
-     * Under `--throttle=4` it is NOT up yet: measured (inbox/613/diag.js) —
-     *   after goto   hidden:true  display:none  rects:0
-     *   after loop   hidden:true  display:none  rects:0     <- a dismiss loop finds nothing
-     *   after clock  hidden:false display:flex  rects:1     <- and NOW it opens
-     * so a dismiss that runs first is a no-op, and the failure surfaces 30 s later on the
-     * UNRELATED speed button as "missionOverlay intercepts pointer events". Three of four
-     * throttled cells died that way.
-     *
-     * The plant runs behind the window, so the clock is a valid wait either way. After it,
-     * poll until the overlay has actually gone, dispatching the close button's OWN click (the
-     * app's real handler) rather than `page.click`, whose actionability wait the overlay's own
-     * interception defeats. */
-    await page.waitForFunction(function () {
-      var c = document.getElementById('clock');
-      return !!c && /^T\+\d/.test(c.textContent || '') && c.textContent !== 'T+00:00:00';
-    }, { timeout: 60000, polling: 100 });
-
+    /* DISMISS FIRST, THEN WAIT FOR THE CLOCK (perf plan item 10). The old order — wait for the
+     * clock, then dismiss — was right while the plant ran behind the window. The clock is now held
+     * by the `modal` hold until the window closes, so waiting first timed out at 60 s with the
+     * window still open. The window opens ASYNCHRONOUSLY after boot (under --throttle=4 it is not
+     * up when goto returns), so the loop below polls for it rather than assuming it is there, and
+     * clicks the close button's OWN handler (page.click's actionability wait is defeated by the
+     * overlay's own interception). */
     var t_ov = Date.now(), seen = false;
-    while (Date.now() - t_ov < 45000) {
+    while (Date.now() - t_ov < 60000) {
       var vis = await page.evaluate(function () {
         var o = document.getElementById('missionOverlay');
         if (!o) return 'absent';
@@ -1028,13 +1012,18 @@ async function main() {
         return 'clicked';
       });
       if (vis === 'clicked') seen = true;
-      if (vis !== 'clicked' && (seen || Date.now() - t_ov > 10000)) break;
+      if (vis !== 'clicked' && (seen || Date.now() - t_ov > 45000)) break;
       await page.waitForTimeout(300);
     }
     if (!seen) out.overlay_warning = 'the Plant & Mission window was never seen open — dismissal unverified';
     if (await page.evaluate(function () { var o = document.getElementById('missionOverlay'); return !!(o && !o.hidden && o.getClientRects().length); })) {
       out.overlay_warning = 'the Plant & Mission window never closed — this cell is suspect';
     }
+
+    await page.waitForFunction(function () {
+      var c = document.getElementById('clock');
+      return !!c && /^T\+\d/.test(c.textContent || '') && c.textContent !== 'T+00:00:00';
+    }, { timeout: 60000, polling: 100 });
 
     /* Time acceleration — the shipped segment, not a service poke, so the cell exercises the
      * same path a player does. See the ?ff= trap in the header: ?ff is NOT this. */

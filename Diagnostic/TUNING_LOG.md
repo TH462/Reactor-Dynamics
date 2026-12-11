@@ -29,6 +29,22 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-10-develop-d (#933: the two TMI-2 walkthroughs re-timed for the smaller relief valve)
+
+- **Why both stranded at 1186489c.** Step-by-step: step 8's `SG LEVEL > 10 %` was already true (the generator holds 15 % on the slower accident), so it checked off with the AFW valves shut, pressure went to 2300 psi (15.9 MPa), injection could not enter and the core melted. Meltdown: with AFW open at 12 plant-min the cladding never reaches 2200 °F (1204 °C).
+- **With AFW open this core cannot be damaged.** Nine rides, pumps off at 73 to 121 plant-min, dump in average-temperature or pressure mode, block valve shut at 138 to 170 or never: peak 1536 to 1858 °F (836 to 1014 °C), no damage in 4 plant-hours. With AFW shut: 69 plant-min pumps off, damage at 91 (fully stuck), 93 and 115 (75 %). So the meltdown leg keeps AFW shut to the recovery, a declared departure; §8.40 in `DESIGN_COMPANION.md` has the same understatement.
+- **The RCP FLOW tile is an elbow tap: the square root of mass flow.** 70 % on the tile is 48 % of mass flow; first thresholds taken on true flow landed the pump stop at 121 plant-min.
+- **A second graded row on step 8 put its card in the compact layout, which hides History** (`verify_tmi_callout` red, 1366x768). One row does the same job.
+- **Injection left on outruns the leak** (inventory never below 98 %), so step 6's stand-down is now above 100 %, where it was below 80 %.
+
+## Session log — 2026-12-10-develop-b (#934: the Three Mile Island start, in Main Menu > Scenarios)
+
+- **The AFW valve is shut by its own board command, not `afw_failure`.** The failure's seat stays listed as active after the player opens the valve and feed is flowing.
+- **`condensate_polisher_trip` is `scripted_only`, so every restore without a walkthrough cleared it.** A save or Rewind lost the FAILED lamp. A scripted start now keeps it (`simulation_service.js` `_restore`).
+- **A paused click on the AFW valve pressed Resume.** The PAUSED button (282x95 px) was centred on the board, over the valve; the next click, ECCS START, landed. So the recovery ran without AFW: 2,092 psi, no injection, no error. With the valve open it works: clicks at 1 h 25 min inject from about 1 h 34 min and cover the core by 1 h 45 min, peak cladding about 1,460 degF. The existing check sampled one board point, (60, 200).
+- **`hpi_active` is the safety-injection signal, not the pumps** (#603), so a hand START above the shutoff head changed nothing on the card. `eccs_mode` now reads `armed` whenever a pump turns; the lamps read the new `eccs_pumps_running`, because RHR takes the mode word.
+- **`true_state.pump_running` was `mdot_loop > 1`, which is natural circulation** (~200 kg/s). OFF at 1 h 13 min logged nothing, then "RCP stop" and "RCP start" 14 minutes later as the loop voided. Now the breaker. The Indications row could never have read NATURAL CIRC before.
+
 ## Session log — 2026-12-10-develop-a (#931: raise power ends mid-band)
 
 - **The pulls were asked for where the plant refuses them.** At 100 MWe fission reads 101.5-102 % and a 5-step pull's jump touches the 103 % rod stop: 8 of 8 cut to 1-2 steps (seed 42). At 95 MWe, after warming from 575 degF, none is cut (peak 100.2 %). 90 MWe does as well for pulls but takes 10 degF back, not 5, so the same landing needs 593 degF there, against the 594 degF High Tavg alarm.

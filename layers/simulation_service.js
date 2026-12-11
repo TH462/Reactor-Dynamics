@@ -114,7 +114,7 @@
    * at 300 s with ONLY these two warnings-or-above standing: safety injection at +42 s and core
    * inventory below 50 % at +4029 s, all at 3600x, zero drops. Any other standing warning or
    * critical still lights the board, so a casualty's cascade still rides; a turbine trip ALONE
-   * (below P-9, the reactor still up) is one of those. */
+   * (the reactor still up) is one of those. */
   var TRIP_OWN_TILES = { reactor_trip: true, turbine_trip: true };
   /* SAFETY INJECTION DROPS THE CLOCK ON ANY BOARD (#911), like the scram: a discrete protection
    * actuation, not a consequence the player is already working. MEASURED: scram, relief valve
@@ -373,6 +373,7 @@
     // hot_full_power, so a rewind or a file load re-scaled a plant started anywhere else.
     this.activeInitialState = initialState || 'hot_full_power';
     this.activeDesignVersion = designVersion || null;
+    this.startScript = null;           // any reset cancels the old start's script (#934)
     this.simTime = 0;
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
@@ -405,11 +406,67 @@
      * opener, and by a restore or rewind; set only here, AFTER the lineup above, whose own
      * commands would otherwise clear it. Instructed content (noDefaults) is never fresh. */
     this.plantFresh = !(opts && opts.noDefaults);
+    if (!(opts && opts.noDefaults)) this._beginStartScript();
 
     // Assemble + broadcast the initial snapshot so the UI renders the start state.
     var snap = this._assembleWithInstructor();
     this._broadcast(snap);
     return snap;
+  };
+
+  /* A SCRIPTED FREE-PLAY START (#934): `RD.FREE_PLAY_STARTS[initial_state]` (scenarios/start_*.js)
+   * gives a starting condition a lineup (`setup`) and timed plant commands (`events`, `at` in plant
+   * seconds after the player's `begin_start_script`). Nothing fires until that command.
+   * `startScript` is { id, armed_at (sim time of the press, or null), fired (events gone) }. It
+   * rides the save, so a rewind or a load puts back the countdown, the press and what has fired. */
+  function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice() } : null; }
+  SimulationService.prototype._startDef = function (id, plantId) {
+    var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
+    return d && d.plant_id === plantId ? d : null;
+  };
+  SimulationService.prototype._beginStartScript = function () {
+    var def = this._startDef(this.activeInitialState, this.activePlantId);
+    if (!def) return;
+    this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
+    for (var i = 0; i < (def.setup || []).length; i++) this.layer.handleCommand(def.setup[i]);
+  };
+  // Fire every event due at sim time `t`, in order. True = something fired (the broadcast ends there).
+  SimulationService.prototype._stepStartScript = function (t) {
+    var ss = this.startScript, def = this._startDef(ss.id, this.activePlantId), fired = false;
+    var evs = (def && def.events) || [];
+    while (ss.fired < evs.length && t >= ss.armed_at + evs[ss.fired].at - 1e-9) {
+      var cmds = evs[ss.fired++].commands;          // counted before it runs: a throw never repeats it
+      for (var i = 0; i < cmds.length; i++) this.layer.handleCommand(cmds[i]);
+      fired = true;
+    }
+    return fired;
+  };
+  /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
+   * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
+   * the plant that checked it. */
+  SimulationService.prototype._checkStartRows = function (ts) {
+    var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
+    if (!def || !ss.fired || !def.list) return;
+    var done = ss.done || (ss.done = []), ids = {}, n = 0;
+    def.list.parts.forEach(function (part) {
+      part.rows.forEach(function (row) {
+        var d = row[3] && row[3].done, i = n++, at = done.indexOf(i);
+        if (!d) return;
+        var x = ts[d.p], ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) &&
+          (d.min != null ? x >= d.min : d.max != null ? x <= d.max : x === d.v);
+        if (ok && at < 0) done.push(i);
+        else if (!ok && at >= 0 && d.live) done.splice(at, 1);
+        if (d.id && (ok || at >= 0)) ids[d.id] = true;
+      });
+    });
+  };
+  // What the snapshot says about it: null, or the script with the plant seconds left to its first event.
+  SimulationService.prototype._startScriptBlock = function () {
+    var ss = this.startScript;
+    if (!ss) return null;
+    var def = this._startDef(ss.id, this.activePlantId), b = copyScript(ss);
+    b.starts_at = ss.armed_at == null ? null : ss.armed_at + def.events[0].at;
+    return b;
   };
 
   // ----------------------------------------------------------- the step loop (§3)
@@ -476,6 +533,8 @@
       if (this.layer.stepAutomation) this.layer.stepAutomation(dt);
       this.engine.step(dt);
       stepped = i + 1;
+      // A scripted start's timed event (#934), on plant time at any speed. Ends the broadcast.
+      if (this.startScript && this.startScript.armed_at != null && this._stepStartScript(this.simTime + stepped * dt)) break;
       // Protection is on a SIM-time cadence, not a per-broadcast one (#153): the
       // reactor gets the same protection at 3600× as at 1×. The last step is left
       // to the post-loop call below so the evaluation the snapshot is assembled
@@ -494,7 +553,8 @@
       if (subEvery && sinceSub >= subEvery - 1e-9) {
         acc = foldExtremes(acc, this._fineSampler(
           this.engine.getInstruments(), this.engine.getTrueState(),
-          this.engine.getControlState ? this.engine.getControlState() : null));
+          this.engine.getControlState ? this.engine.getControlState() : null,
+          this.layer.getSetpoints ? this.layer.getSetpoints() : null));
         sinceSub = 0;
       }
       if (fineEvery && acc && sinceFine >= fineEvery - 1e-9 && i < steps - 1) {
@@ -940,7 +1000,11 @@
   var REWIND_CAP = 32;
   SimulationService.prototype._pushCheckpoint = function () {
     if (!this.engine) return;
-    this.checkpoints.push(this.saveState());
+    var cp = this.saveState();
+    // Which side of the checkpoint a command fell on, when both carry the same sim time: a hand
+    // SCRAM lays one in the instant before it acts. Counts up for the session, never back.
+    cp.cp_seq = this.cpSeq = (this.cpSeq || 0) + 1;
+    this.checkpoints.push(cp);
     if (this.checkpoints.length > REWIND_CAP) this.checkpoints.shift();
     this._rewindCursor = null;         // new progress resets the repeated-press walk-back
   };
@@ -1003,6 +1067,8 @@
   };
   // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
   SimulationService.prototype._plantSnapshot = function () {
+    var trueState = this.engine.getTrueState();
+    this._checkStartRows(trueState);   // before the block below copies what is checked
     return {
       type: 'state',
       schema_version: '1.0',
@@ -1015,8 +1081,9 @@
         plant_id: this.activePlantId,
         design_version: this.activeDesignVersion,
         timeline_epoch: this.timelineEpoch,      // bumps on reset / IC / file load, never on Rewind
+        start_script: this._startScriptBlock(),   // #934: a scripted free-play start
       },
-      true_state: this.engine.getTrueState(),
+      true_state: trueState,
       instruments: this.engine.getInstruments(),
       control_state: this.engine.getControlState(),
       rps_state: this.layer.getRpsState(),
@@ -1330,6 +1397,21 @@
         if (this.instructor.setRegister) this.instructor.setRegister(command.value);
         if (this.layer) this.layer.handleCommand(command);
         return null;
+      /* THE PLAYER STARTS A SCRIPTED START (#934, OWNER 2026-12-10: "put a button ... that says
+       * start the accident. Five seconds after pressing the button it starts it."). A checkpoint
+       * first, so Rewind reaches the instant before the press; then real time, so a fast clock
+       * does not run through the opening seconds. A paused clock stays paused. */
+      case 'begin_start_script': {
+        if (!this.startScript || this.startScript.armed_at != null) {
+          return { type: 'blocked', code: 'NOT_AVAILABLE', message: 'Nothing is waiting to be started.' };
+        }
+        this._pushCheckpoint();
+        this.startScript.armed_at = this.simTime;
+        this._setSpeed(1, false);
+        var sssnap = this._assembleWithInstructor();
+        this._broadcast(sssnap);
+        return sssnap;
+      }
       // ---- scenario lifecycle (M6 §2): reset to the scenario's plant/state,
       // then hand the scenario to the Instructor. Beats fire on later ticks.
       case 'start_scenario': {
@@ -1404,6 +1486,7 @@
         if (!cproc || !this.instructor.loadChecklist) {
           return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown procedure_id', received: command };
         }
+        this.startScript = null;         // a walkthrough on this plant is not the scripted start (#934)
         this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey });
         var cksnap = this._assembleWithInstructor();
         this._broadcast(cksnap);
@@ -1477,16 +1560,23 @@
   };
   // Self-rescheduling timer so a cadence change takes effect on the next tick.
   // (Browser/Node both have setTimeout; tests drive tick() directly instead.)
+  /* 60x IS 60x *(OWNER, 2026-12-11: "make 60x really 60x")*. On PLAY the wait is broadcastMs LESS the time since the last
+   * tick began: it was broadcastMs on top of the tick's own cost, which made 60x about 50x. Never under broadcastMs less
+   * the step budget, so a slow machine still gets time to draw. Not on WARP, whose 70 ms budget would starve the page. */
   SimulationService.prototype._reschedule = function () {
     if (!this.running) return;
     if (this._timer != null) clearTimeout(this._timer);
-    var self = this;
+    var self = this, delay = this.broadcastMs, now = this._perfNow();
+    if (now != null && this._fireMs != null && this._tier !== 'warp') {
+      delay = Math.max(8, delay - Math.min(now - this._fireMs, this.pacing.stepBudgetMs || 0));
+    }
     this._timer = setTimeout(function () {
+      self._fireMs = self._perfNow();
       // The step budget and the achieved-rate figure exist for THIS path only (#625).
       self._budgetArmed = true;
       try { self.tick(); } finally { self._budgetArmed = false; }
       self._reschedule();
-    }, this.broadcastMs);
+    }, delay);
   };
 
   // ----------------------------------------------------------- broadcast (§10)
@@ -1537,6 +1627,7 @@
         plant_id: this.activePlantId, design_version: this.activeDesignVersion,
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
+        start_script: copyScript(this.startScript),   // #934; absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -1604,7 +1695,12 @@
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
-    if (this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
+    var ss = m.start_script;
+    this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
+      { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
+        done: Array.isArray(ss.done) ? ss.done.slice() : [] } : null;
+    /* ...and with a scripted start (#934), whose own failures are part of the starting condition */
+    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
 
     this.activePlantId = m.plant_id;
     this.activeInitialState = m.initial_state || 'hot_full_power';   // #563 item 3

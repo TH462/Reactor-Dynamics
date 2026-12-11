@@ -451,7 +451,7 @@ function runSuite(RD, rec, quiet, only) {
   EN.command(eng, 'porv_manual', false);
   var tHeld = run(eng, 1);
   var PZL = globalThis.RD.pwr2.pressurizer;
-  var lawHeld = (PZL.reliefAreas().porv_m2 / 2) * PZL.criticalFlux(eng._pzr.relief_h, eng.sys.P);
+  var lawHeld = (PZL.reliefAreas().auto_m2 / 2) * PZL.criticalFlux(eng._pzr.relief_h, eng.sys.P);
   ckT('a manual close does NOT move a latched valve (one valve still passing, at the choked law)',
       tHeld.porv_stuck === true && tHeld.porv_open === true &&
       Math.abs(eng._pzr.relief_kgs - lawHeld) < 1e-9 && eng._pzr.relief_kgs > 0,
@@ -639,6 +639,7 @@ function runSuite(RD, rec, quiet, only) {
   var engQ3 = EN.createEngine({});
   run(engQ3, 30);
   EN.command(engQ3, 'turbine_trip', true);
+  EN.command(engQ3, 'scram', true);   /* the trip carried the scram until #933: the same ride as before */
   var dumpQ = 0, steamQ = 0, tsQ = null;
   for (var q3 = 0; q3 < 30 / DT; q3++) {
     tsQ = EN.step(engQ3, DT);
@@ -978,11 +979,10 @@ function runSuite(RD, rec, quiet, only) {
   }
 
   if (grp('B')) {
-  /* ---- 2c. P-9 THROUGH THE DOOR --------------------------------------------------------------
-   * The setpoint logic (50 %/8 % by dump availability, the no-trip band) is gated at the
-   * protection layer's own gate; THIS check is the wiring claim — turbine_tripped and dump
-   * availability actually reach the RPS from the facade. */
-  head('P-9 THROUGH THE DOOR  [a commanded turbine trip at power IS a reactor trip]');
+  /* ---- 2c. A TURBINE TRIP THROUGH THE DOOR ---------------------------------------------------
+   * The P-9 reactor trip was removed (owner, 2026-12-10, #933): the turbine goes, the reactor
+   * stays at power. */
+  head('A TURBINE TRIP THROUGH THE DOOR  [the turbine trips, the reactor does not]');
   var eng4 = EN.createEngine({});
   run(eng4, quiet ? 60 : 120);   /* the boron/xenon regime settle. (An older note here said
                                   * the margin check needed this to ride OUT the startup ring
@@ -1007,8 +1007,8 @@ function runSuite(RD, rec, quiet, only) {
 
   EN.command(eng4, 'turbine_trip', true);
   var ts4 = run(eng4, 5);
-  ckT('the turbine trip reaches the RPS and the reactor trips with it (TS Bases B 3.3.1 Fn 14)',
-      ts4.scrammed === true && eng4.pt.trip_cause === 'turbine_trip',
+  ckT('a turbine trip at 100 % leaves the reactor up, 5 s on (#933)',
+      eng4.tb.tripped === true && ts4.scrammed === false && eng4.pt.reactor_trip !== true,
       'cause ' + eng4.pt.trip_cause + ', scrammed ' + ts4.scrammed);
   /* ---- 2d. HARD RULE 1'S PAYOFF: THE RPS BELIEVES THE INSTRUMENTS ---------------------------
    * Fail the pressure channel LOW on a HEALTHY plant: the RPS must trip and inject on the
@@ -1017,7 +1017,7 @@ function runSuite(RD, rec, quiet, only) {
    * FAIL the channel — a healthy instrument is indistinguishable from truth (#220's lesson,
    * and the reads-truth mutation is exactly the wiring this check exists to red). */
   head('THE LYING CHANNEL  [a failed-low pressure channel trips a healthy plant]');
-  /* a FRESH plant — eng4 is post-trip by now, and this check's whole point is that the
+  /* a FRESH plant — eng4's turbine is tripped by now, and this check's whole point is that the
    * PLANT is healthy while the channel lies */
   var eng5 = EN.createEngine({});
   run(eng5, quiet ? 20 : 60);
@@ -1061,6 +1061,7 @@ function runSuite(RD, rec, quiet, only) {
   run(eng6, quiet ? 20 : 60);
   EN.command(eng6, 'instrument_fail', { id: 'tavg', mode: 'stuck' });
   EN.command(eng6, 'turbine_trip', true);
+  EN.command(eng6, 'scram', true);   /* the trip carried the scram until #933: the same ride as before */
   var ts6 = run(eng6, quiet ? 180 : 240);
   ckT('a STUCK Tavg channel makes the dumps OVERCOOL the true plant far past the program',
       (ts6.tavg_c * 1.8 + 32) < 500 && ts6.steam_dump_valve_pct > 30,
@@ -1505,16 +1506,16 @@ function runSuite(RD, rec, quiet, only) {
       'SG mass ' + engB.sg.mass.toFixed(0) + ' kg (the pre-fix windup refilled to 17,033)');
   /* BOTH PUMPS: the sourced chain whole — "the turbine will be tripped and the MDAFW will
    * start automatically. If the reactor is operating above 50% of full power at this time,
-   * the reactor will trip" — turbine trip, P-9 reactor trip, MDAFW on the loss. */
+   * the reactor will trip" — turbine trip and MDAFW on the loss; the reactor trip is removed on
+   * this plant (owner, #933). */
   var engC = EN.createEngine({});
   run(engC, quiet ? 60 : SETTLE);
   EN.command(engC, 'feed_pump_a', false); EN.command(engC, 'feed_pump_b', false);
   var tsC = run(engC, 5);
-  ckT('loss of BOTH pumps: turbine trips, P-9 trips the reactor, the MDAFW starts on the loss',
-      engC.tb.tripped === true && engC.pt.reactor_trip === true &&
-      engC.pt.trip_cause === 'turbine_trip' &&
+  ckT('loss of BOTH pumps: turbine trips, the reactor does NOT (#933), the MDAFW starts on the loss',
+      engC.tb.tripped === true && engC.pt.reactor_trip !== true &&
       engC.pt.afas_mdafw === true && engC.pt.afas_mdafw_cause === 'loss_of_main_feed',
-      'the whole ch10 sentence, executed');
+      'the ch10 sentence, less its reactor trip');
   /* ...AND THE SAME LINEUP ON RHR IS NOT A CASUALTY (#605). The check above drives the operator's
    * SELECTORS, deliberately: no real breaker-position signal can tell a securing from a failure,
    * so at power both must fire the chain. What decides it is whether main feed is the heat sink.
@@ -3405,12 +3406,9 @@ var MUTATIONS = [
   ['the manual-trip pushbutton wire is cut before the RPS',
    'manual_trip: eng._manualTrip',
    'manual_trip: false', { grp: 'A' }],
-  ['the turbine flag never reaches the RPS (P-9 watches a wire that is not connected)',
-   /* the SAME line exists in the dumpctl drivers EARLIER in the file, and a bare anchor cut
-    * THAT one for two sessions while the full-suite replay's side effects hid it — the
-    * scoped replay exposed the mis-anchor. Two-line anchor, unique to the RPS block. */
-   "turbine_tripped: eng.tb.tripped,\n      steam_dumps_available: eng._cdAvail !== false,",
-   "turbine_tripped: false,\n      steam_dumps_available: eng._cdAvail !== false,", { grp: 'B' }],
+  ['a turbine trip trips the reactor through the facade again (#933)',
+   'manual_trip: eng._manualTrip',
+   'manual_trip: eng._manualTrip || eng.tb.tripped', { grp: 'B' }],
   ['the runback never reaches the turbine (the RPS warns into a void)',
    "        eng.tb.load_target_mwe = Math.max(0,\n          eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);",
    '', { grp: 'C' }],

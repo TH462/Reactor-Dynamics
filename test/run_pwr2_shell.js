@@ -176,9 +176,9 @@ function runSuite(SH, rec, quiet, only) {
   var statMiss = STAT.filter(function (k) { return rd[k] === undefined; });
   ck('all ' + STAT.length + ' STATUS passthroughs are populated at power (the extras dict)',
      statMiss.length === 0 && rd.rcp_running === true && rd.condensate_pump_running === true &&
-     rd.rps_scrammed === false && rd.msiv_open === true && rd.above_p9 === true,
+     rd.rps_scrammed === false && rd.msiv_open === true,
      statMiss.length ? 'undefined: ' + statMiss.slice(0, 6).join(', ')
-                     : STAT.length + ' populated, rcp_running/above_p9 true at power');
+                     : STAT.length + ' populated, rcp_running/msiv_open true at power');
   /* the deviation gauge measures against PWR2's OWN program line (extras.level_program_fn) —
    * against the old engine's program it read a standing +6.4 % on a settled on-program plant.
    * Asserted as CONSISTENCY (dev == level − PWR2's program at the INDICATED tavg) because it
@@ -316,13 +316,13 @@ function runSuite(SH, rec, quiet, only) {
      globalThis.RD.PWR_CONFIG.protection.channels.filter(function (ch) { return ch.id === 'afw_level'; }).length === 0 &&
      pc.interlocks.length === 0 && pc.runbacks.length === 0 &&
      alarmsOk &&
-     /* 22 menu rows + the TMI-2 polisher (2026-10-10), which is scripted-only: in the table
+     /* 21 menu rows + the TMI-2 polisher (2026-10-10), which is scripted-only: in the table
       * so the walkthrough can inject it, not on the menu */
-     Object.keys(pc.failures).length === 23 &&
+     Object.keys(pc.failures).length === 22 &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
-     /* #515 — the P-9 channel failure (pwr2_only: the old engine's catalog hides it) */
-     !!pc.failures.anticipatory_trip_failure &&
+     /* #933 — retired with the trip it failed */
+     !pc.failures.anticipatory_trip_failure &&
      !!pc.failures.loss_of_feedwater &&
      /* #507 wave 3 — the rows existing machinery honestly injects */
      !!pc.failures.sg_overfeed && !!pc.failures.loss_of_offsite_power &&
@@ -932,10 +932,6 @@ function runSuite(SH, rec, quiet, only) {
   (function () {
     var eL = new SH.PWR2Engine({ initial_state: '50_percent' });
     for (i = 0; i < 9000; i++) eL.step(0.02);
-    /* P-9 defeated so the turbine trip does not take the reactor with it — above P-9 a turbine
-     * trip IS a reactor trip [sourced], and P-9 is met at the 50 % IC too, so this menu row is
-     * the only way to reach a turbine trip on a critical plant. */
-    eL.applyCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
     eL.applyCommand({ action: 'trip_turbine' });
     for (i = 0; i < 6000; i++) eL.step(0.02);
     var tsL = eL.getTrueState();
@@ -1505,24 +1501,64 @@ function runSuite(SH, rec, quiet, only) {
        eH.getActiveFailures().indexOf('failed_pzr_heaters') !== -1,
        kw0.toFixed(0) + ' kW -> 0');
 
-    /* anticipatory_trip_failure (#515) — the P-9 turbine-trip channel failed: a turbine
-     * trip at 100 % leaves the reactor running; the clear re-arms the trip, which then fires
-     * on the next step because the turbine is still tripped above P-9 — the wire both ways. */
-    var eA = new SH.PWR2Engine({});
-    for (i = 0; i < 100; i++) eA.step(0.02);
-    eA.applyCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
-    eA.applyCommand({ action: 'inject_failure', failure_id: 'turbine_trip' });
-    for (i = 0; i < 100; i++) eA.step(0.02);
-    var noTripA = eA.eng.pt.reactor_trip === false && eA.eng.tb.tripped === true &&
-                  eA.getActiveFailures().indexOf('anticipatory_trip_failure') !== -1;
-    eA.applyCommand({ action: 'clear_failure', failure_id: 'anticipatory_trip_failure' });
-    eA.step(0.02);
-    ck('anticipatory_trip_failure (#515): with the P-9 channel failed a turbine trip at 100 % ' +
-       'leaves the reactor RUNNING (2 s), the row reports active, and the clear re-arms the ' +
-       'trip — which fires on the next step, turbine still tripped above P-9',
-       noTripA && eA.eng.p9Defeated === false && eA.eng.pt.reactor_trip === true &&
-       eA.getActiveFailures().indexOf('anticipatory_trip_failure') === -1,
-       'no-trip ' + noTripA + ', trip after clear ' + eA.eng.pt.reactor_trip);
+    /* A TURBINE TRIP DOES NOT TRIP THE REACTOR (#933, owner 2026-12-10) — by hand, by the menu
+     * row and by losing both feed pumps, at 100 %. What does trip it is PRESSURE, some seconds
+     * later, after the relief valve has opened. The wiring the other way stays: a reactor trip
+     * still takes the turbine. */
+    [['the TRIP button', { action: 'trip_turbine' }],
+     ['the turbine_trip row', { action: 'inject_failure', failure_id: 'turbine_trip' }],
+     ['both feed pumps lost', { action: 'inject_failure', failure_id: 'loss_of_feedwater' }]].forEach(function (v) {
+      var eA = new SH.PWR2Engine({});
+      for (i = 0; i < 100; i++) eA.step(0.02);
+      eA.applyCommand(v[1]);
+      for (i = 0; i < 250; i++) eA.step(0.02);
+      ck('#933: ' + v[0] + ' at 100 % trips the turbine and NOT the reactor (5 s)',
+         eA.eng.tb.tripped === true && eA.eng.pt.reactor_trip === false,
+         'turbine ' + eA.eng.tb.tripped + ', reactor ' + eA.eng.pt.reactor_trip + ' ' + (eA.eng.pt.trip_cause || ''));
+      var tL = null, tR = null, pk = 0, ts9;
+      for (i = 250; i < 750; i++) { ts9 = eA.step(0.02); pk = Math.max(pk, ts9.pressure_mpa * 145.0377);
+        if (tL === null && ts9.porv_open) tL = i * 0.02;
+        if (tR === null && eA.eng.pt.reactor_trip) tR = i * 0.02; }
+      ck('#933: ...then the reactor trips on HIGH PRESSURE, 7 to 11 s, under the safeties',
+         eA.eng.pt.trip_cause === 'hi_pzr_press' && tR >= 7 && tR <= 11 && pk < 2450,
+         eA.eng.pt.trip_cause + ' at ' + (tR === null ? '-' : tR.toFixed(1)) + ' s, valve ' + (tL === null ? 'before 5' : tL.toFixed(1)) + ' s, peak ' + pk.toFixed(0) + ' psia');
+    });
+    /* ...and the plant still rides out what the sourced one does: Ginna UFSAR 10.7.1
+     * (ML20339A040), "a 50% load rejection without inducing a reactor trip". */
+    [['a 50 % load rejection from 100 %', {}, { action: 'set_load_target', mwe: 50 }],
+     ['a turbine trip from 50 %', { initial_state: '50_percent' }, { action: 'trip_turbine' }]].forEach(function (v) {
+      var eB = new SH.PWR2Engine(v[1]), pB = 0;
+      for (i = 0; i < 1000; i++) eB.step(0.02);
+      eB.applyCommand(v[2]);
+      for (i = 0; i < 3000; i++) pB = Math.max(pB, eB.step(0.02).pressure_mpa * 145.0377);
+      ck('#933: ' + v[0] + ' does NOT trip the reactor (60 s)', eB.eng.pt.reactor_trip === false,
+         'peak ' + pB.toFixed(0) + ' psia ' + (eB.eng.pt.trip_cause || ''));
+    });
+    /* ...but not the whole load: the board, Manuals/01 and 03 tell the player this. */
+    var eL0 = new SH.PWR2Engine({}), tL0 = null;
+    for (i = 0; i < 1000; i++) eL0.step(0.02);
+    eL0.applyCommand({ action: 'set_load_target', mwe: 0 });
+    for (i = 0; i < 1000 && tL0 === null; i++) { eL0.step(0.02); if (eL0.eng.pt.reactor_trip) tL0 = i * 0.02; }
+    ck('#933: LOAD 0 at 100 % trips the reactor on HIGH PRESSURE, 7 to 11 s',
+       eL0.eng.pt.trip_cause === 'hi_pzr_press' && tL0 >= 7 && tL0 <= 11,
+       eL0.eng.pt.trip_cause + ' at ' + (tL0 === null ? '-' : tL0.toFixed(1)) + ' s');
+    var eRT = new SH.PWR2Engine({});
+    for (i = 0; i < 100; i++) eRT.step(0.02);
+    eRT.applyCommand({ action: 'scram' });
+    for (i = 0; i < 100; i++) eRT.step(0.02);
+    ck('#933: ...and a REACTOR trip still trips the turbine (P-4)',
+       eRT.eng.pt.reactor_trip === true && eRT.eng.tb.tripped === true, 'turbine ' + eRT.eng.tb.tripped);
+    /* THE RETIRED ROW. An old script's inject, and an old save that carries the seat, must load
+     * and do nothing: same plant as a clean one, listed nowhere. */
+    var eO = new SH.PWR2Engine({}), eC = new SH.PWR2Engine({});
+    eO.applyCommand({ action: 'inject_failure', failure_id: 'anticipatory_trip_failure' });
+    var svO = JSON.parse(JSON.stringify(eO.saveState())); svO.state.p9Defeated = true;
+    eO.loadState(svO); eC.loadState(JSON.parse(JSON.stringify(eC.saveState())));
+    for (i = 0; i < 100; i++) { eO.step(0.02); eC.step(0.02); }
+    eO.applyCommand({ action: 'clear_failure', failure_id: 'anticipatory_trip_failure' });
+    ck('#933: the retired anticipatory_trip_failure loads and injects as a no-op — plant identical, listed nowhere',
+       eO.getActiveFailures().length === 0 && eO.getTrueState().power_pct === eC.getTrueState().power_pct &&
+       eO.eng.pt.reactor_trip === false, JSON.stringify(eO.getActiveFailures()));
 
     /* stuck_open_spray — the porv_stick twin; the plant depressurizes against its heaters */
     var eP = new SH.PWR2Engine({});
@@ -3346,8 +3382,7 @@ var MUTATIONS = [
    "      if (fns[i].kind === 'rps' && fns[i].asserted) return fns[i];",
    '', { grp: 'E' }],
   ['the instrument is published but never named in the status list (it reads undefined)',
-   "        status: (this.instruments.specs.status || []).concat(['no_trip_signal_standing'])",
-   '        status: (this.instruments.specs.status || [])', { grp: 'E' }],
+   "}).concat(['no_trip_signal_standing'])", '})', { grp: 'E' }],
   /* DROPS the row rather than inverting it: an inverted direction blocks EVERY reset, which
    * reds the clean-recovery check for the opposite reason and would pass as "caught" while
    * proving nothing. Dropped, the FACADE still refuses and only the kernel path — the caption's

@@ -655,11 +655,22 @@ var TOOLKIT = [
 
   var up = null;
   if (down) {
+    // The board must PAINT the blocks before the plant revokes them: on CI no frame came between (run 48786391682, rerun).
+    await page.waitForFunction(function () {
+      var t = ((RD.PwrBoard.lastSnapshot() || {}).rps_state || {}).trip_block_status || {};
+      return t.lo_press && t.lo_press.blocked && t.si_trip && t.si_trip.blocked;
+    }, null, { timeout: 15000 }).catch(function () {});
     await page.evaluate(function () { window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 15.4 }); });
-    for (var ui = 0; ui < 30 && !up; ui++) {
-      var uq = await page.evaluate(function () { return window.__c.adv(30, 60); });
-      if (uq.st.lo_press && uq.st.lo_press.blocked === false) up = uq;
-    }
+    /* On well clear of P-11, in ONE turn so the board paints nothing on the way. The permissive blips back for a
+     * sample while pressure is within noise of it (MEASURED 7 s after the revoke, at 1979 psia, the blip cleared
+     * both messages), and a slow CI machine was still reading the board by then (runs 48786391682, 48794272927). */
+    up = await page.evaluate(function () {
+      for (var i = 0; i < 100; i++) {
+        var q = window.__c.adv(10, 60);
+        if (q.st.lo_press && q.st.lo_press.blocked === false && q.mpa > 13.9) return q;
+      }
+      return null;
+    });
     await page.evaluate(function () { window.__c.adv(6, 1); });
   }
   /* ⚠ +320 ms BEFORE THE FIRST COLOUR READ TOO, and this one was MISSED in the first cut of this
@@ -670,7 +681,9 @@ var TOOLKIT = [
    * mid-transition colour read a plausible-looking false red. `bdMsgFlash` animates OPACITY only
    * (pwr_board.css), so the colour is a constant #ffd166 once the transition lands and this wait
    * cannot land on the wrong half of a flash. */
+  // polled, not only slept: CI's slow page was still mid-transition at 320 ms (run 48786391682, rgb(245, 207, 117))
   await page.waitForTimeout(320);
+  for (var qi = 0; qi < 40 && await page.evaluate(function (a) { return window.__c.button(a).color + RD.PwrBoardDriver.tripBlockMessages().filter(function (m) { return /P-11/.test(m.msg || ''); }).length; }, TB_BTN) !== AMBER + 2; qi++) await page.waitForTimeout(150);
   var real = await page.evaluate(function (a) {
     return { btn: window.__c.button(a.TB),
              msgs: RD.PwrBoardDriver.tripBlockMessages(), unacked: RD.PwrBoardDriver.tripBlockUnacked() };
@@ -741,7 +754,7 @@ var TOOLKIT = [
   var clr0 = await page.evaluate(function () {
     var o = {}; [].slice.call(document.querySelectorAll('.bd-pop button[data-trip]')).forEach(function (b) {
       o[b.getAttribute('data-trip')] = b.parentNode.getBoundingClientRect().y; });
-    window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 13.31 });   // 1930 psia, the pass-7 reading
+    window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 13.1 });   // 1900 psia: at 13.31 it settles at 1935 itself, and a slow machine never read under it
     return o;
   });
   var perm = null, low = null, lastOut = null;
@@ -833,10 +846,10 @@ var TOOLKIT = [
    * assert that it never moved across the sweep rather than trusting that. */
   var wMoved = rows.filter(function (r) {
     return !r.watch.ring || !r.watch.bloom ||
-      r.watch.ring.spread !== 2 || r.watch.ring.alpha !== 0.9 ||
-      r.watch.bloom.blur !== 16 || r.watch.bloom.spread !== 4 || r.watch.bloom.alpha !== 0.42;
+      r.watch.ring.spread !== 2.6 || r.watch.ring.alpha !== 0.98 ||
+      r.watch.bloom.blur !== 21 || r.watch.bloom.spread !== 6 || r.watch.bloom.alpha !== 0.56;
   });
-  ck('the WATCH ring holds the approved 2.00 px @ 0.90 (bloom 16/4 @ 0.42), flat, every sample',
+  ck('the WATCH ring holds its 2.60 px @ 0.98 (bloom 21/6 @ 0.56; owner 2026-12-11, bolder), flat, every sample',
     rows.length > 0 && wMoved.length === 0,
     rows.length ? (wMoved.length ? wMoved.length + '/' + rows.length + ' samples differ, first at ' +
       wMoved[0].t + ' ms: ' + JSON.stringify(wMoved[0].watch)

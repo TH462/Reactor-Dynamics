@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-01  
 **Title:** Operating Limits and Protection Setpoints — PWR  
-**Revision:** 29  
+**Revision:** 31  
 **Source:** the as-built plant; normal values captured from the live engine  
 
 **NOTE:** Values are trainer setpoints (SI). Real US plant Tech Specs differ.
@@ -48,12 +48,12 @@
 | Power range (high) | high | **115 %** | Full-power high flux. The accident-analysis setpoint (Ginna TS Bases B 3.4.4; the UFSAR's 118 % is a conservative bound for rod ejection only). The 103 % rod stop (§2.0) sits below it, so the stop acts first |
 | Power range (low setpoint) | high | **35 %** | Startup; blockable above P-10 |
 | Tavg | high | **NOT MODELLED** | A real plant trips on high average coolant temperature. This one does not — the overtemperature ΔT trip below covers the same ground here, on the sourced Table 15.0-7 equation. Kept so the contrast is visible, not because the plant will act on it |
-| Primary pressure | high | **2425 psi (16.72 MPa)** | |
+| Primary pressure | high | **2350 psi (16.20 MPa)** | 15 psi (0.10 MPa) above the relief valve's lift. Lower than the real plant's 2425 psi (16.72 MPa, Ginna UFSAR Table 15.0-6), so it ends a loss of feed or of the turbine here, as at TMI-2 |
 | Primary pressure | low | **1775 psi (12.24 MPa)** | |
 | PZR level | low | **NOT MODELLED** | A real plant trips the reactor on low pressurizer level. This one does not: the 17 % letdown-isolation and heater cut (§6.0, annunciated **PZR LTDN ISOL**) is the only low-level action, and the plant will keep running below it. Kept so the contrast is visible |
 | SG level | low | **17 %** | Lo-lo; the same signal auto-starts AFW (single-signal, as in the real plant) |
-| SG level (P-14) | high | **90 %** | High-high; reactor trip via P-9, condition **≥50 % power** |
-| **Turbine trip (P-9)** | turbine tripped | — | **Reactor trip on turbine trip**, condition **≥50 % power** (P-9). Above P-9 a turbine trip scrams the reactor *immediately* — it is not a ride-out. Below P-9 there is no reactor trip and the steam dump carries the transient. A **planned offline** (generator OFF / `disconnect_grid`) is **not** a turbine trip and never arms this — see `03` §12.1 |
+| SG level (P-14) | high | **90 %** | High-high: turbine trip and main-feed isolation. **Not a reactor trip** — **PWR-E03** |
+| **Turbine trip (P-9)** | turbine tripped | **NOT MODELLED** | A real plant trips the reactor on a turbine trip above about 50 % power. This one does not (**07** PWR-E03). Kept so the contrast is visible |
 | RCS loop flow | low | **87 % of rated** | Low-flow trip; reads the `loop_flow` elbow-tap channel. Blockable below **P-7 (8 % power)**, auto-reinstates above. Real Westinghouse setpoint. **One channel, not 2-of-3** — see `12` §10.7 for that departure and what it costs |
 | Source range | high | **1e5 cps** | Reactor trip, **blockable at P-6** (IR ≥ 1e-10 A) on the Trip Blocks panel's SR HIGH FLUX row; the block also switches the detector off, and clears itself below **5e-11 A**. Sourced — WTSM 9.1 (ML11223A263): the source range *"HIGH FLUX LEVEL REACTOR TRIP setpoint (10^5 cps)"*. Until 2026-09-26 this plant had no such trip — the channel switched itself off at 1e5 cps (owner directive 2026-09-01, superseded by the owner's ruling of 2026-09-26) |
 | Intermediate range | high | **25 % (2.08e-3 A)** | Startup; blockable above P-10, and the SAME press clears the 20 % rod stop below. **This row used to read 1.67e-3 A / “~20 %”** — the retired plant’s number, and it was the ROD STOP’s setpoint written into the TRIP’s row. Same channel, two setpoints: the stop at 20 % acts first, this trip at 25 % is what happens if it does not hold. Sourced: WTSM 12.2 §12.2.3.3 (ML11223A301) — *“the current output from at least one of the two intermediate range channels indicates greater than the equivalent of 25% power”*. Ginna publishes no number for this Function (UFSAR ch15 §B: *“a pre-selected, manually adjustable setpoint”*), so the generic Westinghouse figure is the sourced one |
@@ -67,7 +67,7 @@
 | Name | Value | Effect |
 |------|-------|--------|
 | **P-6** | IR ≥ **1e-10 A** | **Permits the manual source-range block** — the SR HIGH FLUX row on the Trip Blocks panel, which blocks the source-range trip and switches the detector off (one control here; a real plant uses two pushbuttons). **Resets below 5E-11 A**: on the way down the block clears itself and the detector re-energizes. Also the bottom of the **INTER RANGE in-use band** on the NIS card. Sourced — Ginna Technical Specification Bases B 3.3.1 (ML20339A221): *"actuated when any NIS intermediate range channel goes approximately one decade (1 E-10 amps) above the minimum channel reading"*. **The 5E-11 A in the same passage is a different point** — the reset, *"on decreasing power, the P-6 interlock automatically energizes the NIS source range detectors and enables the Source Range Neutron Flux reactor trip at 5E-11 amps"* — and the engine used to carry it as P-6 |
-| **P-9** | Power ≥ **50 %** | Arms the **reactor trip on turbine trip** and the P-14 reactor trip; also gates the loss-of-MFW AFW start |
+| **P-9** | — | **NOT MODELLED.** On a real plant it arms the reactor trip on turbine trip above about 50 % power. Kept so the contrast is visible |
 | **P-7** | Power ≥ **8 %** | Arms the **low-flow reactor trip** and the high pressurizer level trip; below it neither is active (RCPs are secured in Mode 5, where RHR provides circulation) and both re-arm above. **8 %, not 10 %** — the anchor plant puts P-7 and P-10 at the same crossing: Ginna Technical Specification Bases B 3.3.1 (ML20339A221), *“generate a reactor trip above approximately 8% RTP (P-7 setpoint)”*. The engine carried the generic Westinghouse 10 % (WTSM 10.3 §10.3.4.3) until then, and at 10 % this permissive CHATTERED: the power-range channel at the 9.6 % initial condition spans 8.7 to 10.5 %, so `p7_met` took 92 transitions in 600 s and both trips armed and disarmed with it |
 | **P-10** | Power ≥ **8 %** | Allows IR/PR low-setpoint trip blocks, and revokes a standing block below. **The same crossing as P-7** (they used to be 8 % and 10 %). The block is graded against the INDICATED power-range channel, which carries about ±0.3 % of noise with no 2-of-4 coincidence behind it, so a block pressed just over 8 % is revoked within seconds: measured survival of one press is 1 s at 8.19 % power, 4 s at 8.72 %, 105 s at 9.10 % and indefinite from 9.36 % — which is why `04` PWR-T03 asks for a comfortable 10 % before you press |
 | **P-11** | Pressure ≥ **1973 psi (13.6 MPa)** | Below it the SI trip may be blocked; auto-reinstates above |
@@ -163,7 +163,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | **H₂ flammability alarm** | ctmt_h2_pct | high | **4.1 % vol** | The sourced lower flammability limit of hydrogen in air (NUREG-1431 Bases). Alarm only (PWR-A40) — nothing actuates on it; the response is at the core |
 | **H₂ ignition (the burn)** | true concentration | high | **NOT MODELLED** | `ctmt_h2_burned` is declared static zero: hydrogen reaches the flammability limit on this plant and **does not ignite**. Formerly documented as a one-time deflagration at **8.0 % vol** — a bracketed template value corroborated by TMI-2's estimated 7.9 % (GEND-061). The alarm above still tells you the mixture got there, which is the operator-relevant half |
 | AFW start | sg_level | low | **17 %** | Same signal as the lo-lo reactor trip (single-signal). **There is no arm to set** — the actuation is inside the engine, no operator command disarms it, and the board AUTO button is a lamp (**03 §17.4**) |
-| AFW start (loss of MFW, PI-4) | fw_flow | low | **0.10** normalized | Above P-9 (≥50 % power) |
+| AFW start (loss of MFW) | both main feed pumps lost | — | — | Above 5 % power |
 | MFW isolation + AFW start (P-4) | tavg | low | **554.0 °F (290.0 °C)** indicated | **Condition: reactor tripped (P-4).** Shuts main feed after a trip so it cannot overcool the plant. **Not latched** — it stands while the trip is in and indicated Tavg is below the line, and clears when either goes; it has no reset of its own. **Logic sourced**: WTSM 12.3.6.1 (ML11223A310), *"Low Tavg (564°F) coincident with a reactor trip (permissive P-4)"*; WTSM 12.2 (ML11223A301) seals P-4's isolation in only for SI and high level. **Setpoint derived**: the source sets it 7 °F (3.9 °C) above its 557 °F (291.7 °C) no-load Tavg (WAT 05, ML11216A094); this plant's no-load Tavg is 547 °F (286.1 °C). Ginna, the anchor plant, has no such function (TS Bases B 3.3.2 Function 5). ⚠ **Starting both AFW pumps on it is a DECLARED DEPARTURE.** The source plant gets AFW from the SG low-low level start, which its trip reaches because the SG level *shrinks*. **This plant's SG level swells on a trip instead** — 64.7 % to 70.6 % in the first 30 s — so on the sourced logic alone the isolated generator boiled down to the 17 % low-low start about 16 minutes after the trip. Measured, manual trip from full power: Tavg passes the line about 40 s after the trip, main feed isolates and both AFW pumps start; AFW flow begins near 9 minutes, when SG level has fallen to the AFW level hold, and level settles near 35 %. Tavg bottoms near 548 °F (286.7 °C) — no overcooling |
 | SR re-energize assist | intermediate_range | low | **1e-10 A** | Actuation path as configured |
 | Open SG safety | steam_pressure | high | **1099 psi (7.58 MPa)** | Reseat **1063 psi (7.33 MPa)**. The pop is Ginna's first-lift main steam safety valve, 1085 psig (UFSAR ch 10 §10.3.2.4), and the plant models that section's **staggered bank** — one valve there and three at 1140 psig (**1155 psi / 7.96 MPa**), each reaching full lift at its own +3 % accumulation, so the upper stage does not lift on a plain turbine trip. **The bank's full-lift capacity, 0.84× rated steam flow, is NOT a sourced figure** — corrected 2026-09-08. It is Ginna's ratio *after* its uprate, while the same chapter's stated design basis sizes the bank at **100 % of design steam flow**; the scale is under review and the per-valve shares are unaffected |
@@ -511,7 +511,7 @@ Commercial practice keeps boron sufficient for at least **1 % Δk/k** (WTSM 19.2
 ## 11.0 Normal values by initial condition
 
 Expected readings at each named engine initial condition, captured from the live engine after
-settling **70 s at 10x, the same for every column** — the low-power states are still walking their pressure up at 6 s, which is how the old table came to quote a hot-standby pressure 9 psi (0.06 MPa) light. **These seven are the whole list** and the engine refuses any other name, but only **five** are on the Free Play picker: `hot_full_power`, `50_percent`, `low_power` (listed as *At Power — power ascension*, added 2026-09-28), `hot_zero_power` and `cold_shutdown`. `hot_shutdown` is **engine-only** — real, loadable by the gates, not offered to the player. `full_power_fresh`, the plant the climb to full power leaves with almost no xenon, is **engine-only** too; left alone it cools about 17 °F (9.4 °C) an hour, so its column is a reading 12 plant-minutes in, not a steady state.
+settling **70 s at 10x, the same for every column** — the low-power states are still walking their pressure up at 6 s, which is how the old table came to quote a hot-standby pressure 9 psi (0.06 MPa) light. **These eight are the whole list** and the engine refuses any other name. `three_mile_island` is the **Main Menu → Scenarios** start (**02 §5.4**). Of the other seven, only **five** are on the Free Play picker: `hot_full_power`, `50_percent`, `low_power` (listed as *At Power — power ascension*, added 2026-09-28), `hot_zero_power` and `cold_shutdown`. `hot_shutdown` is **engine-only** — real, loadable by the gates, not offered to the player. `full_power_fresh`, the plant the climb to full power leaves with almost no xenon, is **engine-only** too; left alone it cools about 17 °F (9.4 °C) an hour, so its column is a reading 12 plant-minutes in, not a steady state.
 
 > **`low_power` is where the startup walkthrough hands you the plant**. Its control bank sits at **507 of 627 steps** (bank D at 111), which is what the startup actually hands over. A real plant holds bank D *"below about 120 steps at 10% power"* (North Anna 1-OP-1.5 Rev 60, p. 35 of 48, ML042330022). It is also **xenon-free**, like the plant the startup hands over — a core that went critical minutes ago, not one that has run at 10 % for days: its boron reads **917 ppm** (within 3 ppm of the startup's own) and its xenon **0 %**. Xenon then starts building the moment you load the plant, over about two days. *(Until 2026-12-09 it was 222 steps and 719 ppm, from a startup that went critical below the 0 %-power insertion limit.)*
 >
@@ -573,38 +573,38 @@ evolutions. At steady state the **indicated** values track these true values thr
 instrument's lag and noise (see `03_CONTROLS_AND_INDICATIONS.md` §16.0) — a mismatch that
 persists is either a transient in progress or a failed instrument.
 
-| Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` |
-|---|---|---|---|---|---|---|---|
-| Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** |
-| Reactor power (%) | 99.6 | 100.9 | 49.6 | 9.6 | ~0 (source) | ~0 (source) | ~0 (source) |
-| Generator output (MWe) | 100.0 | 100.0 | 50.0 | 10.0 | 0 | 0 | 0 |
-| Control bank (steps of 627) | 606 | **599** | 606 | **507** | 0 | 0 | 0 |
-| Tavg °F (°C) | 580.4 (304.7) | 578.4 (303.5) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) |
-| T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 607.9 / 548.9 (319.9 / 287.2) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) |
-| Primary pressure psi (MPa) | 2247 (15.493) | 2239 (15.438) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) |
-| Subcooling margin °F (°C) | 43 (23.7) | 44 (24.5) | 73 (40.5) | 99 (54.9) | 105 (58.5) | 186 (103.6) | 313 (174.2) |
-| PZR level (%) | 62 | 60 | 44 | 29 | 25 | 25 | 25 |
-| SG level (%) | 65 | 65 | 65 | 65 | 37 | 65 | 66 |
-| SG / steam pressure psi (MPa) | 827 (5.702) | 813 (5.605) | 921 (6.349) | 999 (6.887) | 1020 (7.03) | 30 (0.207) | 1.8 (0.0127) |
-| Steam / feed flow (norm.) | 1.00 | 1.00 | 0.50 | 0.10 | 0 | 0 | 0 |
-| Fuel average temp °F (°C) | 1295 (701.5) | 1292 (700.0) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) |
-| Decay heat (%) | 6.23 | 4.87 | 3.11 | 0.60 | ~0 | ~0 | ~0 |
-| Xenon (% of equilibrium) | 100 | 2 | 83 | 0 | 0 | 0 | 0 |
-| Boron (ppm) | 612 | 857 | 724 | 917 | 719 | 891 | 938 |
-| Net reactivity (pcm) | 0 | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 |
-| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 |
-| Intermediate range (A) | ≈ 8.3e-3 | ≈ 8.4e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 |
-| SR detector | OFF | OFF | OFF | OFF | Energized | Energized | Energized |
-| Condenser vacuum (kPa) | 93.2 | 93.2 | 98.0 | 99.8 | 100.1 | 100.1 | 100.1 |
-| Turbine | Latched, on line | Latched, on line | Latched, on line | Latched, on line | Latched, off line | **TRIPPED** | **TRIPPED** |
-| Turbine speed (RPM) | 1800 | 1800 | 1800 | 1800 | 0 | 0 | 0 |
-| Main feed pumps | Both running | Both running | Both running | Both running | Both running | **Both secured** | **Both secured** |
-| Feed control mode | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | **MANUAL, 0 %** | **MANUAL, 0 %** |
-| Pressurizer heaters | AUTO | AUTO | AUTO | AUTO | AUTO | **OFF** | **OFF** |
-| Pressurizer spray | AUTO | AUTO | AUTO | AUTO | AUTO | **MANUAL, shut** | **MANUAL, shut** |
-| MSIV | Open | Open | Open | Open | Open | Open | Open |
-| RHR | Out of service | Out of service | Out of service | Out of service | Out of service | **In service** | **In service** |
-| ECCS mode indicator | standby | standby | standby | standby | standby | **RHR** | **RHR** |
+| Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` | `three_mile_island` |
+|---|---|---|---|---|---|---|---|---|
+| Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** | At Power (1) |
+| Reactor power (%) | 99.6 | 100.9 | 49.6 | 9.6 | ~0 (source) | ~0 (source) | ~0 (source) | 96.6 |
+| Generator output (MWe) | 100.0 | 100.0 | 50.0 | 10.0 | 0 | 0 | 0 | 97.0 |
+| Control bank (steps of 627) | 606 | **599** | 606 | **507** | 0 | 0 | 0 | 606 |
+| Tavg °F (°C) | 580.4 (304.7) | 578.4 (303.5) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) | 579.2 (304.0) |
+| T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 607.9 / 548.9 (319.9 / 287.2) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) | 607.9 / 550.6 (319.9 / 288.1) |
+| Primary pressure psi (MPa) | 2247 (15.493) | 2239 (15.438) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) | 2247 (15.489) |
+| Subcooling margin °F (°C) | 43 (23.7) | 44 (24.5) | 73 (40.5) | 99 (54.9) | 105 (58.5) | 186 (103.6) | 313 (174.2) | 45 (24.8) |
+| PZR level (%) | 62 | 60 | 44 | 29 | 25 | 25 | 25 | 61 |
+| SG level (%) | 65 | 65 | 65 | 65 | 37 | 65 | 66 | 65 |
+| SG / steam pressure psi (MPa) | 827 (5.702) | 813 (5.605) | 921 (6.349) | 999 (6.887) | 1020 (7.03) | 30 (0.207) | 1.8 (0.0127) | 832 (5.733) |
+| Steam / feed flow (norm.) | 1.00 | 1.00 | 0.50 | 0.10 | 0 | 0 | 0 | 0.97 |
+| Fuel average temp °F (°C) | 1295 (701.5) | 1292 (700.0) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) | 1269 (687.3) |
+| Decay heat (%) | 6.23 | 4.87 | 3.11 | 0.60 | ~0 | ~0 | ~0 | 6.04 |
+| Xenon (% of equilibrium) | 100 | 2 | 83 | 0 | 0 | 0 | 0 | 99 |
+| Boron (ppm) | 612 | 857 | 724 | 917 | 719 | 891 | 938 | 619 |
+| Net reactivity (pcm) | 0 | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 | 0 |
+| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 | 0 (de-energized) |
+| Intermediate range (A) | ≈ 8.3e-3 | ≈ 8.4e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 | ≈ 8.0e-3 |
+| SR detector | OFF | OFF | OFF | OFF | Energized | Energized | Energized | OFF |
+| Condenser vacuum (kPa) | 93.2 | 93.2 | 98.0 | 99.8 | 100.1 | 100.1 | 100.1 | 93.6 |
+| Turbine | Latched, on line | Latched, on line | Latched, on line | Latched, on line | Latched, off line | **TRIPPED** | **TRIPPED** | Latched, on line |
+| Turbine speed (RPM) | 1800 | 1800 | 1800 | 1800 | 0 | 0 | 0 | 1800 |
+| Main feed pumps | Both running | Both running | Both running | Both running | Both running | **Both secured** | **Both secured** | Both running |
+| Feed control mode | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | **MANUAL, 0 %** | **MANUAL, 0 %** | AUTO (three-element) |
+| Pressurizer heaters | AUTO | AUTO | AUTO | AUTO | AUTO | **OFF** | **OFF** | AUTO |
+| Pressurizer spray | AUTO | AUTO | AUTO | AUTO | AUTO | **MANUAL, shut** | **MANUAL, shut** | AUTO |
+| MSIV | Open | Open | Open | Open | Open | Open | Open | Open |
+| RHR | Out of service | Out of service | Out of service | Out of service | Out of service | **In service** | **In service** | Out of service |
+| ECCS mode indicator | standby | standby | standby | standby | standby | **RHR** | **RHR** | standby |
 
 Notes:
 

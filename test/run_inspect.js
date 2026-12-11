@@ -458,8 +458,11 @@ test('app wiring', function (ck) {
        details + ' details for ' + rowKeys.length + ' rows');
     // The renderer has to actually emit them, or the copy is dead text — the same
     // orphan-detail failure the shell tier checks for, one file over.
-    ck('buildPhysics emits the scanner attributes',
-       /data-scanner-hint[\s\S]{0,200}data-scanner-detail/.test(app.slice(app.indexOf('function buildPhysics'))));
+    // indRowHtml, not buildPhysics: that has been an empty stub since #439 merged the rows into the Indications
+    // list, and an unbounded slice from it matched the ALARM TILE until #939 lengthened the tile's hint.
+    var rowFn = /function indRowHtml\(s, dup\) \{[\s\S]*?\n  \}\n/.exec(app);
+    ck('the indication row emits the scanner attributes',
+       !!rowFn && /data-scanner-hint=/.test(rowFn[0]) && /data-scanner-detail=/.test(rowFn[0]) && /\+ attrs \+/.test(rowFn[0]));
   }
 });
 
@@ -524,6 +527,7 @@ test('every plant indication has a chart series', function (ck) {
   // `instruments.status` is an ARRAY of channel names, not a map of specs — status booleans
   // carry no lag/noise/range, so there is nothing to key. Object.keys on it returns "0".."33".
   var status = Array.isArray(cfg.status) ? cfg.status.slice() : Object.keys(cfg.status || {});
+  status = status.filter(function (k) { return k !== 'above_p9'; });   // the retired engine's; PWR2 has no P-9 (#933)
   var channels = analog.concat(status);
   ck('instrument set loaded from config', channels.length > 50,
      analog.length + ' analog + ' + status.length + ' status');

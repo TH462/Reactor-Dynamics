@@ -196,7 +196,9 @@
       if (spd !== lastSpd) {
         lastSpd = spd;
         var spinDur = spd < 2 ? 0 : Math.max(0.35, 2.8 - (spd / 100) * 2.45);
-        var anim = spinDur > 0 ? 'rcpSpin ' + spinDur.toFixed(2) + 's linear infinite' : '';
+        /* one duration, and the speed as a rate on the shared clock (std_pipe tickAnimations): see `__animRate` */
+        var anim = spinDur > 0 ? 'rcpSpin 1s linear infinite' : '';
+        impellerG.__animRate = spinDur > 0 ? 1 / spinDur : 1;
         if (anim !== lastAnim) { lastAnim = anim; impellerG.style.animation = anim; }
         var on = spd > 2;
         if (on !== lastOn) {
@@ -228,7 +230,7 @@
         bodyG.style.display = cav ? '' : 'none';
       }
 
-      var temp = props.temp;
+      var temp = props.temp != null && Math.abs(props.temp - lastTemp) < 0.5 ? lastTemp : props.temp;   // not on noise
       var contents = props.contents === 'steam' ? 'steam' : 'water';
       if (temp !== lastTemp || contents !== lastContents) {
         lastTemp = temp; lastContents = contents;

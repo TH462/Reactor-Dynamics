@@ -256,8 +256,11 @@ var BUB = '#instrCallout';
       ck(tag + ': the deciding beats (steps ' + pairIdx.map(function (k) { return k + 1; }).join(', ') + ') draw PRESSURIZER LEVEL | RCS INVENTORY with the reason inline; step 2 draws no pair',
          pairIdx.length >= 2 && pairBad.length === 0 && !np, pairBad.join(' | ') || (pairIdx.length + ' pair steps'));
       await jump(page, pairIdx[0]);
-      await page.evaluate(function () { RD.__dev.setDiagMode('realistic'); });
-      await page.waitForTimeout(900);
+      await page.evaluate(function () { RD.__dev.service().stop(); RD.__dev.setDiagMode('realistic'); });
+      /* The dev hook only sets the mode; the next broadcast repaints the card, and a step that has stopped the clock
+       * sends none. On CI's slower page it stopped before the hook ran, so the card kept its old text for 10 s (runs
+       * 48755309394, 48775455552). The line above stops it every time; this restarts it, as jump() does. */
+      await page.waitForFunction(function () { var sv = RD.__dev.service(), p = document.querySelector('#instrCallout .ico-pair'); if (!sv.running) sv.start(); return p && !/RCS INVENTORY \d/.test(p.textContent); }, null, { timeout: 10000 }).catch(function () {});
       var pReal = await page.evaluate(function () { var p = document.querySelector('#instrCallout .ico-pair'); return p ? p.textContent : null; });
       await page.evaluate(function () { RD.__dev.setDiagMode('learning'); });
       // ...and points at the strip chart, which the preset makes trace RCS INVENTORY in both modes
@@ -365,7 +368,7 @@ var BUB = '#instrCallout';
     return { idx: RD.__dev.service().instructor.checklist.idx, tips: tips };
   });
   ck('keep-injection route: step 7\'s card says why step 6 was overtaken and that injection is still on (not "Injection stays off")',
-     kc.idx === 6 && kc.tips.some(function (t) { return /^Skipped step 6 \(injection left on: RCS INVENTORY below 80 % anyway\)$/.test(t); }) &&
+     kc.idx === 6 && kc.tips.some(function (t) { return /^Skipped step 6 \(injection left on: it is outrunning the leak\)$/.test(t); }) &&
      kc.tips.some(function (t) { return /Injection is still on\.$/.test(t); }) && !kc.tips.some(function (t) { return /Injection stays off/.test(t); }), JSON.stringify(kc));
   async function recap(by) {
     await K.page.evaluate(function (b) { var c = RD.__dev.service().instructor.checklist; c.doneBy[5] = b; c.complete = true; }, by);
@@ -526,11 +529,10 @@ var BUB = '#instrCallout';
   await G.ctx.close();
 
   // ---------------------------------------------------------------- 11. AN IMPLIED TICK IS DRAWN AS ONE (#670 review, 2026-10-14)
-  /* Step 9's relation row carries `implied_by: 'subcooling_c'` for the late-AFW player (routes afw_late: the drain
-   * happened on step 8; MEASURED there, the row latches by implication at 17.75 plant-min with PRESSURIZER LEVEL
-   * reading 74 %). The card drew a plain ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more". Here the
-   * RUNTIME takes the implied latch for real: the SUBCOOLING MARGIN row's threshold is opened so it latches at
-   * once, and the relation row (600 s window) cannot latch on its own in the seconds this waits.
+  /* Step 9's relation row carries `implied_by: 'pump_flow_pct'` for the late-AFW player (routes afw_late: the drain
+   * happened on step 8; until #933 the sibling was SUBCOOLING MARGIN). The card drew a plain ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more". Here the
+   * RUNTIME takes the implied latch for real: the RCP FLOW row's threshold is opened so it latches at
+   * once, and the relation row (1200 s window) cannot latch on its own in the seconds this waits.
    * INJECTION (2026-10-14): delete the `if (r.implied) return ...` line in cklCalloutFill -> this check red
    * (the row draws '✓ RCS INVENTORY...'). */
   var M = await session({ width: 1366, height: 768 });
@@ -544,9 +546,9 @@ var BUB = '#instrCallout';
     return { idx: c.idx, rows: rows };
   });
   var r0 = mi.rows[0] || {};
-  ck('step 9: a row latched by its implied_by sibling draws as covered (↳ + "Covered by SUBCOOLING MARGIN..."), not a plain ✓',
+  ck('step 9: a row latched by its implied_by sibling draws as covered (↳ + "Covered by RCP FLOW..."), not a plain ✓',
      mi.idx === 8 && /\bimplied\b/.test(r0.cls || '') && /^↳ RCS INVENTORY/.test(r0.txt || '') &&
-     /Covered by SUBCOOLING MARGIN pegged at -50 °F — not checked on its own\.$/.test(r0.txt || '') &&
+     /Covered by RCP FLOW below 70 % — not checked on its own\.$/.test(r0.txt || '') &&
      !mi.rows.some(function (r) { return /^✓ RCS INVENTORY/.test(r.txt); }), JSON.stringify(mi));
   await M.ctx.close();
 
@@ -575,8 +577,8 @@ var BUB = '#instrCallout';
    * below TREF"), and the old finder matched nothing (rc10 aggregate, 32/33, row: ""). The assertion is unchanged.
    * Again 2026-12-09: #870 re-bounded it to −2 °F and gave it its own letter, so the drawn text opens "4d↳". 2026-12-10: "has fallen 2 °F". */
   var orow = ot.rows.filter(function (t) { return /ΔREF on ROD CONTROL has fallen 2 °F/.test(t); })[0] || '';
-  ck('raise power 4: a row stood down by its own overtaken draws ↳ and names the condition ("Overtaken: the rods led the load..."), never a plain ✓',
-     ot.idx === 3 && ot.ot && /^(4[a-z])?↳ /.test(orow) && /Overtaken: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(orow) &&
+  ck('raise power 4: a row stood down by its own overtaken draws ↳ and names the condition ("Skipped: the rods led the load..."), never a plain ✓',
+     ot.idx === 3 && ot.ot && /^(4[a-z])?↳ /.test(orow) && /Skipped: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(orow) &&
      !ot.rows.some(function (t) { return /^(4[a-z])?✓ .*ΔREF on ROD CONTROL has fallen 2 °F/.test(t); }), JSON.stringify({ idx: ot.idx, ot: ot.ot, row: orow }));
   await O.ctx.close();
 

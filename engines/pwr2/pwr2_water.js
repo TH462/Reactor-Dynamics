@@ -180,9 +180,12 @@
    * fit is a second source of truth for one physical curve and they drift. Bisection rather
    * than Newton: T_sat is monotone in P, so a bracket always exists and cannot fail to
    * converge, and this is not a hot-path function. */
+  var _psT = NaN, _psV = 0;   /* one-entry memo: the table build asks for the same T several times in a row */
   function P_sat(T_c) {
+    if (T_c === _psT) return _psV;
     var T = clip(T_c, 0.0, T_CRIT), lo = 1.0e-5, hi = P_CRIT, mid = lo;
     for (var i = 0; i < 80; i++) { mid = 0.5 * (lo + hi); if (T_sat(mid) < T) lo = mid; else hi = mid; }
+    _psT = T_c; _psV = mid;
     return mid;
   }
 
@@ -400,10 +403,13 @@
                5.3131506636e-3, 1.1332349322e-3, 8.0195031536e-5];
   var C_TAU = [4.2072652161e+0, 3.8403466941e-2, 2.2181762860e-2, -2.7561663290e-2,
                -4.6904672003e-3, 3.3362527709e-4, 4.6443667845e-5];
+  var _shP = NaN, _shV = null;
   function shParams(P_MPa) {
+    if (P_MPa === _shP) return _shV;
     var lp = Math.log(clip(P_MPa, P_MIN, P_MAX));
-    return { ci: poly(C_CI, lp), g: poly(C_G, lp),
+    _shV = { ci: poly(C_CI, lp), g: poly(C_G, lp),
              cs: Math.exp(poly(C_CS, lp)), tau: Math.exp(poly(C_TAU, lp)) };
+    _shP = P_MPa; return _shV;
   }
   /* THE FITTED BRANCH, T_sat..TV_MAX — untouched, and BIT-IDENTICAL below the ceiling by
    * construction: both functions below clip to TV_MAX exactly as they always did, and the
@@ -566,7 +572,21 @@
        * ideal-gas branch would invert to a temperature pinned at the validated ceiling — which
        * is precisely the pin the extension exists to lift. */
       var lo = Ts, hi = TV_EXT_MAX, mid = Ts;
-      for (var k = 0; k < 60; k++) { mid = 0.5 * (lo + hi); if (h_v(mid, P_MPa) < h_kJkg) lo = mid; else hi = mid; }
+      var p = shParams(P_MPa), TsF = T_sat(P_MPa), hgF = h_g(P_MPa);
+      var dTt = Math.max(0, TV_MAX - TsF);
+      var hTop = hgF + p.ci * dTt + 0.5 * p.g * dTt * dTt + (p.cs - p.ci) * p.tau * (1 - Math.exp(-dTt / p.tau));
+      var cpTop = p.ci + p.g * dTt + (p.cs - p.ci) * Math.exp(-dTt / p.tau);
+      for (var k = 0; k < 60; k++) {
+        mid = 0.5 * (lo + hi);
+        var hv;
+        if (mid <= TV_MAX) {
+          var dTm = Math.max(0, clip(mid, 0, TV_MAX) - TsF);
+          hv = hgF + p.ci * dTm + 0.5 * p.g * dTm * dTm + (p.cs - p.ci) * p.tau * (1 - Math.exp(-dTm / p.tau));
+        } else {
+          hv = hTop + cpTop * (clip(mid, 0, TV_EXT_MAX) - TV_MAX);
+        }
+        if (hv < h_kJkg) lo = mid; else hi = mid;
+      }
       return mid;
     }
     var T = clip(h_kJkg / 4.2, 0.0, T_MAX), i, f, dfdT;         // subcooled: Newton on h_l

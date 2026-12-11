@@ -264,7 +264,7 @@ function runSuite(rec, quiet, only) {
     /* the MENU, not the table: a `scripted_only` row (the TMI-2 polisher, 2026-10-10) is in
      * the table for the walkthrough and skipped by getFailureCatalog */
     var menu = Object.keys(cfg.failures).filter(function (id) { return !cfg.failures[id].scripted_only; });
-    ck('pre-menu-size', 'the shipped casualty menu is 22 rows', menu.length === 22,
+    ck('pre-menu-size', 'the shipped casualty menu is 21 rows', menu.length === 21,
        menu.length + ' rows');
     /* THE ROW THAT MAKES THE DIFFERENTIAL MEAN ANYTHING. If the retired table ever stops
      * typing these seven as command_override, band 1 becomes an assertion about nothing —
@@ -296,8 +296,8 @@ function runSuite(rec, quiet, only) {
     ck('pre-menu-fields', 'all 7 stripped rows keep display + category (the Failures tab reads them)',
        lost.length === 0, lost.length ? 'lost: ' + lost.join(',') : 'intact');
     var cat = new RD.ControlLayer(probe, cfg).getFailureCatalog();
-    ck('pre-catalog', 'getFailureCatalog still publishes all 22 rows with a display name',
-       cat.length === 22 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
+    ck('pre-catalog', 'getFailureCatalog still publishes all 21 rows with a display name',
+       cat.length === 21 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
     ck('pre-porv-slider', 'stuck_porv_open keeps its severity slider metadata',
        !!(cfg.failures.stuck_porv_open && cfg.failures.stuck_porv_open.severity_meta));
   }
@@ -310,7 +310,7 @@ function runSuite(rec, quiet, only) {
    * (control_kernel.js:378) — so no physics changes underfoot and the comparison is clean.
    * Band 2 then runs the REAL menu path with the real plant, which is the claim that matters. */
   if (grp('D')) {
-    head('1 -- THE DIFFERENTIAL: 22 casualty rows x ' + ACTIONS.length + ' board actions');
+    head('1 -- THE DIFFERENTIAL: 21 casualty rows x ' + ACTIONS.length + ' board actions');
     var w = mkWorld();
     var eng = w.svc.engine, real = eng.applyCommand.bind(eng), arrived = [];
     eng.applyCommand = function (c) { arrived.push(JSON.stringify(c)); return real(c); };

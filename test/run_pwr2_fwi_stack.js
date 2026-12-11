@@ -142,6 +142,9 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
   svc.timeAcceleration = 1;
   svc.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater' });
   svc.runTo(66);
+  /* #933: the reactor trips at 9 s, not 0.2, so the low-Tavg signal that starts the turbine-driven
+   * pump comes at about 71 s. Stop them the moment both run, as before. */
+  while (svc.simTime < 120 && !(e.aw.mdafwRunning && e.aw.tdafwRunning)) svc.tick();
   var auto = e.aw.mdafwRunning === true && e.aw.tdafwRunning === true;
   var r = tryCmd(svc, { action: 'set_afw', active: false });
   svc.runTo(svc.simTime + 1);

@@ -319,9 +319,9 @@
    * departure gives the saturated-liquid enthalpy, whose T is the 1-D table's own index),
    * so the table and the direct inverse cannot disagree about the physics — only by the
    * grid's interpolation error. Two-phase is T_sat(P), a polynomial, verbatim the direct
-   * rule ("two-phase: T IS T_sat"). Superheat stays on the direct bisection: no engine hot
-   * path reads a superheated node's temperature every step, and a second copy of that curve
-   * would be a second source of truth for nothing. */
+   * rule ("two-phase: T IS T_sat"). Superheat stays on the direct bisection, with its pressure terms
+   * hoisted out of the loop (a damaged core reads superheated nodes every step); a second copy of
+   * that curve would be a second source of truth for nothing. */
   function T_from_h(h, P) {
     if (!built) build();
     var s = satPair(P);

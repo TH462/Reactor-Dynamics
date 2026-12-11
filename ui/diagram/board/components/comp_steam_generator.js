@@ -348,10 +348,9 @@
         if (!el.__anim) {
           el.style.animation = 'sgBubbleRise ' + dur + 's linear infinite';
           el.style.animationDelay = delay + 's';
-          el.__anim = true;
-        } else if (el.style.animationDuration !== dur + 's') {
-          el.style.animationDuration = dur + 's';
+          el.__anim = +dur;
         }
+        el.__animRate = el.__anim / dur;   // std_pipe tickAnimations: a new duration would jump the bubble
         el.style.setProperty('--sg-rise', rise.toFixed(1) + 'px');
       }
       while (bubbleGroup.childNodes.length > want) bubbleGroup.removeChild(bubbleGroup.lastChild);
@@ -489,7 +488,9 @@
       // generator drains into the bundle, and only then does it step. Keying on the raw
       // levelY instead (the old `levelY / 3`) rebuilt continuously on any moving level,
       // which is most of a transient.
-      var bubbleKey = Math.round(boil / 5) + '|' + Math.round(Math.max(0, levelY - bendY) / 12);
+      // ...and the step is held until `boil` moves 4 past it, or noise on a step edge rebuilds the field at will.
+      if (last.boilStep == null || Math.abs(boil - last.boilStep * 5) > 4) last.boilStep = Math.round(boil / 5);
+      var bubbleKey = last.boilStep + '|' + Math.round(Math.max(0, levelY - bendY) / 12);
       if (bubbleKey !== last.bubbleKey) {
         rebuildBubbles(boil / 100, levelY);
         last.bubbleKey = bubbleKey;

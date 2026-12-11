@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reactor Dynamics: Atomic Sandbox</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="./assets/main-CEQFL3PT.css">
+<link rel="stylesheet" href="./assets/main-AVRFF7NR.css">
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -75,11 +75,12 @@
       <div class="b-rail-head">Place</div>
       <button class="b-tool" data-tool="source" id="b-tool-source" title="Click to place a neutron source. Key S">Source<kbd>S</kbd></button>
       <button class="b-tool" data-tool="rod" id="b-tool-rod" title="Drag, or click once and type. Key K">Rod<kbd>K</kbd></button>
-      <button class="b-tool" data-tool="detector" id="b-tool-detector" title="Click to place a neutron counter. Key D">Detector<kbd>D</kbd></button>
+      <button class="b-tool" data-tool="detector" id="b-tool-detector" title="Click to place a detector: a neutron counter, a Geiger counter or a dose meter (its Meter, in Properties). Key D">Detector<kbd>D</kbd></button>
     </div>
     <div class="b-rail-head">Material</div>
     <button class="b-tool b-material-pick" id="b-material-pick"><span class="b-chip"></span><span class="b-swatch-name"></span></button>
   </nav>
+  <div class="b-version">v0.1.0 · 97232bf1</div>
   <div class="b-material-menu" id="b-material-menu" hidden>
     <div id="b-role-tabs" role="tablist" aria-label="Material roles"></div>
     <input id="b-palette-search" type="search" placeholder="Search materials" aria-label="Search materials" hidden>
@@ -116,11 +117,17 @@
       <div class="b-row"><label class="b-toggle" id="b-xenon-builds-wrap"><input type="checkbox" id="b-xenon-builds">Xenon builds</label></div>
       <div class="b-row"><label class="b-toggle" id="b-fuel-breeds-wrap"><input type="checkbox" id="b-fuel-breeds">Fuel breeds</label></div>
       <div class="b-row" id="b-speed-up-wrap"><span class="b-row-label">Speed-up</span><input type="range" id="b-speed-up"><span class="b-value" id="b-speed-up-value"></span></div>
+      <div class="b-row" id="b-rad-maps-wrap"><span class="b-row-label">Radiation</span><span id="b-rad-maps" class="b-maps-more"></span></div>
+      <div class="b-row" id="b-rad-filter-wrap"><span class="b-row-label">Up close</span><span id="b-rad-filter" class="b-maps-more"></span></div>
+      <div class="b-row" id="b-tracks-wrap"><span class="b-row-label">Tracks</span><span id="b-tracks" class="b-maps-more"></span></div>
+      <div class="b-row" id="b-chamber-wrap" hidden><span class="b-row-label">Field</span><input type="range" id="b-chamber-field"><span class="b-value" id="b-chamber-field-value"></span></div>
+      <div class="b-row"><label class="b-toggle" id="b-gamma-paths-wrap"><input type="checkbox" id="b-gamma-paths">Gamma paths</label></div>
     </div></details>
     <details class="b-section" open><summary>Groups</summary><div id="c-groups"></div></details>
     <details class="b-section" open><summary>Selected</summary><div id="b-selected"></div></details>
     <details class="b-section" open><summary>Composition</summary><div id="b-composition"></div></details>
     <details class="b-section" open><summary>Ratios</summary><div id="b-ratios"></div></details>
+    <details class="b-section" open><summary>Neutrons</summary><div id="b-neutrons"></div></details>
     <details class="b-section" open><summary>World edges</summary><div id="b-edges"></div></details>
     <details class="b-section" open><summary id="b-warnings-title">Warnings</summary><div id="b-warnings"></div></details>
   </aside>
@@ -186,6 +193,7 @@
     <div class="b-rail-head">Material</div>
     <button class="b-tool b-material-pick" id="f-material-pick"><span class="b-chip"></span><span class="b-swatch-name"></span></button>
   </nav>
+  <div class="b-version">v0.1.0 · 97232bf1</div>
   <div class="b-material-menu" id="f-material-menu" hidden>
     <div id="f-role-tabs" role="tablist" aria-label="Material roles"></div>
     <input id="f-palette-search" type="search" placeholder="Search materials" aria-label="Search materials" hidden>
@@ -206,6 +214,7 @@
     <details class="b-section" open><summary>Rods</summary><div id="f-rods"></div></details>
     <details class="b-section" open><summary>Groups</summary><div><div id="c-groups"></div><div class="b-row" id="f-hold-row"><label class="b-toggle" id="f-power-hold-wrap"><input type="checkbox" id="f-power-hold">Power hold</label><span class="f-rod-value" id="f-power-hold-state" role="status"></span></div></div></details>
     <details class="b-section" open><summary>Power</summary><div><canvas id="f-power-chart"></canvas></div></details>
+    <details class="b-section" open><summary>Radiation</summary><div class="b-row" id="f-rad-maps-wrap"><span class="b-row-label">Map</span><span id="f-rad-maps" class="b-maps-more"></span></div></details>
     <details class="b-section" open><summary>Fuel</summary><div id="f-fuel"><div class="b-row"><label class="b-toggle" id="f-fuel-breeds-wrap"><input type="checkbox" id="f-fuel-breeds">Fuel breeds</label></div><div class="b-row"><label class="b-toggle" id="f-fuel-melts-wrap"><input type="checkbox" id="f-fuel-melts">Fuel melts</label></div></div></details>
     <details class="b-section" open><summary>Water</summary><div><div id="f-water"></div><div class="b-row"><label class="b-toggle" id="f-coolant-boils-wrap"><input type="checkbox" id="f-coolant-boils">Coolant boils</label></div></div></details>
     <details class="b-section" open><summary>Gas</summary><div><div class="b-row"><label class="b-toggle" id="f-gas-density-wrap"><input type="checkbox" id="f-gas-density">Gas thins when hot</label></div></div></details>
@@ -234,6 +243,6 @@
     <span id="f-jump-group"><input class="b-num b-jump" id="f-jump-ticks" type="text" list="f-jump-picks" autocomplete="off" aria-label="Jump forward by this many ticks"><datalist id="f-jump-picks"></datalist><button class="b-btn" id="f-jump">Jump</button></span>
   </div>
 </template>
-<script type="module" src="./assets/main-HSULDCBL.js"></script>
+<script type="module" src="./assets/main-MGIIVCZK.js"></script>
 </body>
 </html>
