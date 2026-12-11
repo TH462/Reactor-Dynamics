@@ -128,7 +128,7 @@
                  // restore / rewind — the plant would come back from a checkpoint with a
                  // controller mid-transient in a way nothing recorded.
                  trimSlow: null,
-                 concMode: 'hold', concBasis: null, concLastSp: null, concSampleSeq: null };
+                 concMode: 'hold', concBasis: null, concLastSp: null };
       this.channels.push(ch);
       this.byId[chDefs[ci].id] = ch;
     }
@@ -1506,9 +1506,8 @@
       c.spEff = c.sp;
       c.I = def.init ? (def.init(ctx) || 0) : 0;
       c.lastAct = null; c.lastSent = null; c.bangMode = 'idle'; c.concMode = 'hold';
-      // conc: open the books at the captured target — no dose pending on engage;
-      // sample seq re-latches on the first evaluation (a stale result must not fire).
-      c.concBasis = c.sp; c.concLastSp = c.sp; c.concSampleSeq = null;
+      // conc: open the books at the captured target — no dose pending on engage.
+      c.concBasis = c.sp; c.concLastSp = c.sp;
       /* AND STOP THE PANEL (#653, layman playtest 2026-09-07). Re-engaging an ENGAGED conc
        * channel mid-dose re-captured the target and zeroed the books above — but the last
        * `set_boron_adjust` it had sent stayed standing in the engine, because only the
@@ -1964,31 +1963,6 @@
       }
       c.concLastSp = sp;
     }
-    // Fresh lab RESULT (take_boron_sample, exposed as instruments.boron_sample/_seq —
-    // like set_boron_adjust above, a conc-kind plant coupling): while IDLE, a new
-    // result re-baselines the channel — books AND target snap to the lab number, so
-    // the next dose is computed from reality without starting one now (the operator
-    // dials the change from an honest baseline). Mid-dose results are latched but
-    // not applied (the totalizer is already counting honest injection).
-    var seq = ctx.instruments ? ctx.instruments.boron_sample_seq : null;
-    if (seq != null) {
-      if (c.concSampleSeq == null) c.concSampleSeq = seq;
-      else if (seq !== c.concSampleSeq) {
-        c.concSampleSeq = seq;
-        var lab = ctx.instruments.boron_sample;
-        // ...unless the lab AGREES with the books to within its own resolution (def.sampleDeadband,
-        // ppm; 0 = always snap). The result is whole ppm, so a dose that landed at 719.3 posts as
-        // 719 or 720 on rounding alone, and snapping the operator's typed 719 to 720 is noise
-        // presented as chemistry (#807 review: it un-met a walkthrough row graded on the box).
-        if (c.concMode === 'hold' && lab != null && isFinite(lab) &&
-            !(def.sampleDeadband && c.concBasis != null && Math.abs(lab - c.concBasis) <= def.sampleDeadband)) {
-          c.concBasis = lab;
-          c.sp = def.sp ? clip(lab, def.sp.min, def.sp.max) : lab;
-          c.concLastSp = c.sp;
-          sp = c.sp;
-        }
-      }
-    }
     var remaining = sp - c.concBasis;   // + → borate; the totalizer stop is |remaining| ≈ 0
     if (paused) {
       if (c.concMode !== 'hold') { this._sendInternal({ action: 'set_boron_adjust', rate: 0 }); c.concMode = 'hold'; }
@@ -2000,8 +1974,8 @@
     if (want === 'hold' && c.concMode !== 'hold') {
       c.concBasis = sp;   // dose delivered — square the books
       // Confirmatory chemistry: draw the post-dose sample automatically, the way a
-      // real crew samples after every planned boron change (result posts after the
-      // lab turnaround and re-baselines above — normally a no-op confirmation).
+      // real crew samples after every planned boron change. The result is a reading: it never
+      // moves the target, which belongs to the player (#936).
       this._sendInternal({ action: 'take_boron_sample' });
     }
     var note = want === 'hold' ? 'idle'
@@ -2094,8 +2068,7 @@
       ch[c.def.id] = { engaged: c.engaged, sp: c.sp, spEff: c.spEff, I: c.I, lastAct: c.lastAct, trimSlow: c.trimSlow,
                        spPrev: c.spPrev, spRate: c.spRate,
                        lastSent: c.lastSent, note: c.note, standDown: c.standDown, sat: c.sat, bangMode: c.bangMode, pvF: c.pvF, rate: c.rate,
-                       concMode: c.concMode, concBasis: c.concBasis, concLastSp: c.concLastSp,
-                       concSampleSeq: c.concSampleSeq };
+                       concMode: c.concMode, concBasis: c.concBasis, concLastSp: c.concLastSp };
     }
     return { t: this._autoT, acc: this._autoAcc, channels: ch, esf: Object.assign({}, this.esfAuto),
              action_locks: Object.assign({}, this.actionLocks),
@@ -2139,11 +2112,10 @@
         c.concMode = sv.concMode || 'hold';
         c.concBasis = sv.concBasis != null ? sv.concBasis : c.sp;
         c.concLastSp = sv.concLastSp != null ? sv.concLastSp : c.sp;
-        c.concSampleSeq = sv.concSampleSeq != null ? sv.concSampleSeq : null;   // null → latch on first evaluation
       } else {
         c.engaged = false; c.sp = null; c.spEff = null; c.I = 0; c.lastAct = null;
         c.lastSent = null; c.note = ''; c.standDown = null; c.sat = null; c.bangMode = 'idle'; c.pvF = null; c.rate = null;
-        c.concMode = 'hold'; c.concBasis = null; c.concLastSp = null; c.concSampleSeq = null;
+        c.concMode = 'hold'; c.concBasis = null; c.concLastSp = null;
       }
       c.pvNow = null;
     }

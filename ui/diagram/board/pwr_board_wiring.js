@@ -944,8 +944,7 @@
     //     DESIGN_CRITERIA question-4 orphan. The tile goes via DOC_REMOVE, not from here.
     //
     //     THE ENGINE COMMAND `take_boron_sample` STAYS AND IS NOT ORPHANED: control_kernel.js
-    //     auto-issues it after every completed dose to re-baseline the totalizer, so deleting
-    //     the action would break the dose re-anchor. Remove the button, not the action. ---
+    //     auto-issues it after every completed dose (the chart's Boron Sample series). ---
   };
 
   // Driver-supplied tiles NOT in the generated board_data.js. EMPTY as of the V2 diagram

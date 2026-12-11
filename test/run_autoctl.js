@@ -178,6 +178,21 @@ test('PWR · boron_conc delivers a metered dose and STOPS (#154)', function (ck)
   ck('no scram', scrammed(r), !scrammed(r), 'false');
 });
 
+/* THE TARGET BOX IS THE PLAYER'S (#936). The lab result of dose 1 posts while dose 2 is still in the
+ * makeup path; the kernel copied it into the box. MEASURED before: 594, 574 typed, box 580.
+ * INJECTION: the kernel's lab snap restored reads 580 here. */
+test('PWR · a lab result never moves the typed boron target (#936)', function (ck) {
+  var r = rig('pwr2', 'hot_full_power', null, true);
+  r.run(60); r.setSp('boron_conc', 594);
+  r.run(900); r.setSp('boron_conc', 574);
+  r.run(2700);
+  var i = r.snap().instruments;
+  ck('the second lab result is in, and reads away from 574', i.boron_sample, i.boron_sample_seq >= 2 && Math.abs(i.boron_sample - 574) > 2, '> 2 ppm off (else this proves nothing)');
+  ck('the box still reads 574', r.chan('boron_conc').setpoint, r.chan('boron_conc').setpoint === 574, '574 (defect: 580)');
+  r.run(1800);
+  ck('and the plant gets there', ts(r).boron_ppm.toFixed(1), near(ts(r).boron_ppm, 574, 3), '574 ±3 ppm');
+});
+
 /* A SECOND ON PRESS MID-DOSE STOPS THE PANEL (#653, layman playtest 2026-09-07). The engage
  * branch of `_toggleChannel` re-captured the target and zeroed the dose books but never sent
  * `set_boron_adjust rate 0` — only the disengage branch did — so the last dilute demand stood
