@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — your control actions marked on the chart, and the boron setting as a trace (owner, 2026-12-10, #938)
+
+- **A small tick on the chart's bottom edge for each control you work.** Point at it (or tap it) for the control, what you set and the plant time. Presses in a row are one tick. What the walkthrough, the instructor or an automatic system does is not marked.
+- **Boron Target** can be plotted: the BORON card's setting, on the same scale as Boron.
+- The event ribbon under the chart no longer repeats your reactor coolant pump, safety injection and auxiliary feedwater presses.
+
 ## [Alpha 1.9.4] — 2026-12-10
 
 ### Fixed — walkthrough speed (2026-12-10)

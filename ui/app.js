@@ -635,6 +635,9 @@
         // 2026-07-24 (owner request); the board itself still shows boron via the
         // chemistry SAMPLE mechanic, not a live boronometer.
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
+        // The BORON card's target box (#938), the control layer's setpoint rather than a plant
+        // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
+        { id: 'boron_sp', scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -2284,7 +2287,7 @@
   function seriesLive(s, snap) {
     try {
       if (s.get && snap.instruments) return s.fmt(s.get(snap.instruments));
-      if (s.ctl && snap.control_state) return s.fmt(s.ctl(snap.control_state));
+      if (s.ctl && snap.control_state) return s.fmt(s.ctl(snap.control_state, setpointsOf(snap)));
       if (s.tru && snap.true_state) return s.fmt(s.tru(snap.true_state));
     } catch (e) { /* a channel this plant does not publish */ }
     return null;
@@ -2797,7 +2800,7 @@
       if (chartDrawKey() !== chartDrawnKey) drawChart();
       return;
     }
-    var one = chartSample(rawIns, s.true_state, s.control_state);
+    var one = chartSample(rawIns, s.true_state, s.control_state, setpointsOf(s));
     var sv = one.v, stv = one.tv;
     // NO SEEDED HISTORY. A fresh buffer starts EMPTY and fills from the right — the #237
     // flat seed and the 30-minute background pre-seed run that replaced it were both removed
@@ -2869,7 +2872,14 @@
   // rather than on `!= null`. A `ctl` series lands in `v` alone — a demanded valve position
   // has no instrument-vs-truth split to preserve, and `seriesTruth` returns false for it
   // because it declares no `tru`.
-  function chartSample(rawIns, trueState, ctlState) {
+  // { channel id: setpoint } off a snapshot — the same shape the service's fine sampler is
+  // handed (ControlLayer.getSetpoints), for the `ctl` series that read one.
+  function setpointsOf(snap) {
+    var o = {}, ch = (snap && snap.automation && snap.automation.channels) || [];
+    for (var i = 0; i < ch.length; i++) o[ch[i].id] = ch[i].setpoint;
+    return o;
+  }
+  function chartSample(rawIns, trueState, ctlState, setpoints) {
     // RAW instruments — no display smoothing on the chart. This used to clone the dict per
     // sample to graft `xenon_pct_eq` in, which was propping up a `get` on a series that has
     // no instrument; the series dropped its `get` (see there) and `seriesTruth` already
@@ -2880,7 +2890,7 @@
     v.fill(NaN); tv.fill(NaN);
     prof().series.forEach(function (ser, i) {
       if (ser.ctl) {
-        if (ctlState) { try { var c = ser.ctl(ctlState); if (c != null) v[i] = c; } catch (e0) { /* NaN */ } }
+        if (ctlState) { try { var c = ser.ctl(ctlState, setpoints); if (c != null) v[i] = c; } catch (e0) { /* NaN */ } }
         return;
       }
       if (ser.get) { try { var a = ser.get(chartIns); if (a != null) v[i] = a; } catch (e) { /* NaN */ } }
@@ -4753,7 +4763,7 @@
       try {
         if (side === 'phys' && ser.tru && s.true_state) v = ser.tru(s.true_state);
         else if (ser.get && s.instruments) v = ser.get(s.instruments);
-        else if (ser.ctl) v = ser.ctl(s.control_state || {});
+        else if (ser.ctl) v = ser.ctl(s.control_state || {}, setpointsOf(s));
       } catch (e) { v = null; }
       return (v == null || !isFinite(v)) ? null : +v;
     }
@@ -9360,7 +9370,7 @@
       // For a 'both' lane that is the instrument, which is also the prototypical answer:
       // alarms read instruments (HR1), so a channel showing both sides lights on the one
       // the protection system is actually watching.
-      if (ser.ctl) v = ser.ctl(latest.control_state || {});
+      if (ser.ctl) v = ser.ctl(latest.control_state || {}, setpointsOf(latest));
       else if (sideSolid(sideOf(ser, true)) === 'phys' && latest.true_state) v = ser.tru(latest.true_state);
       else if (ser.get) v = ser.get(latest.instruments);
     } catch (e) { v = null; }
@@ -9541,7 +9551,7 @@
   var chartDrawnKey = '';
   function chartDrawKey() {
     return chartBuf.length + ':' + (chartBuf.length ? chartBuf[chartBuf.length - 1].t : -1) +
-           ':' + (chartBuf.length ? chartWindowEff(chartBuf[chartBuf.length - 1].t) : ui.window) + ':' + (RD.Events ? RD.Events.count() : 0) +
+           ':' + (chartBuf.length ? chartWindowEff(chartBuf[chartBuf.length - 1].t) : ui.window) + ':' + (RD.Events ? RD.Events.rev : 0) +
            ':' + (ui.rewindPick ? 1 : 0);
   }
   function drawChart() {
@@ -9551,6 +9561,7 @@
     var active = prof().series.filter(function (s) { return ui.series[s.id]; });
     if (chartBuf.length < 2) {
       chartRange = {};   // no data → forget held ranges so the next fit starts clean
+      drawActTip([]);
       // Nothing plotted yet: name the pinned channels in their lanes so the stack reads as
       // "waiting" rather than as empty. Their declared range stands in for the fitted one.
       setHTML($('chartLegend'), '');
@@ -9596,7 +9607,7 @@
     var startI = 0;
     while (startI < chartBuf.length - 1 && chartBuf[startI].t < t0) startI++;
     var NB = Math.max(2, Math.round(PW));   // one bucket per plot pixel
-    var ranges = {}, seriesMeans = {}, seriesDash = {};
+    var ranges = {}, extents = {}, seriesMeans = {}, seriesDash = {};
     // Realistic traces the raw instrument, so it still carries sensor noise. Bucket
     // averaging alone thins out at short windows (fewer samples per bucket), so smooth
     // over a FIXED TIME width instead — the trace reads the same at 1 min and 30 min.
@@ -9637,7 +9648,9 @@
       }
       // centred moving average — zero net lag, unlike an EWMA (a drifting or stuck
       // sensor survives it untouched; only the per-sample jitter goes)
-      var kSmooth = smoothFor(side);
+      // A commanded position carries no sensor noise either, and averaging one smears the step
+      // the player just made away from its own mark (#938: 700 ppm set read 647 for 3 s).
+      var kSmooth = ser.ctl ? 0 : smoothFor(side);
       if (kSmooth > 0 && means.length > 2 * kSmooth) {
         var sm = new Array(means.length);
         for (var m = 0; m < means.length; m++) {
@@ -9674,6 +9687,17 @@
       if (dashMeans) grow(dashMeans);
       seriesMeans[ser.id] = means;
       seriesDash[ser.id] = dashMeans;
+      extents[ser.id] = [vmin, vmax];
+    });
+    // Two passes, because a series drawn on another's scale (`scaleOf`) widens the fit of one
+    // the first pass has already been through.
+    active.forEach(function (ser) {
+      if (ser.scaleOf && extents[ser.scaleOf]) return;   // takes its mate's range, below
+      var vmin = extents[ser.id][0], vmax = extents[ser.id][1];
+      active.forEach(function (o) {
+        if (o.scaleOf !== ser.id) return;
+        vmin = Math.min(vmin, extents[o.id][0]); vmax = Math.max(vmax, extents[o.id][1]);
+      });
       // STABLE auto-range. The old model eased lo/hi toward the data every frame, which
       // re-projected the WHOLE trace every frame — history that had already been drawn
       // kept sliding and changing shape. The axis now sits on a 1-2-5 ladder and is HELD:
@@ -9683,7 +9707,7 @@
       var full = Math.abs(sr[1] - sr[0]) || 1;
       // Minimum zoom, so a dead-flat line doesn't fill the plot with rounding: a tenth
       // of full scale, and a fortieth for the slow-moving boron trend.
-      var minSpan = full * ((ser.id === 'boron') ? 0.025 : 0.1);
+      var minSpan = full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
         ranges[ser.id] = h ? [h.lo, h.hi] : [sr[0], sr[1]];
@@ -9712,6 +9736,7 @@
       chartRange[ser.id] = h;
       ranges[ser.id] = [h.lo, h.hi];
     });
+    active.forEach(function (ser) { if (!ranges[ser.id]) ranges[ser.id] = ranges[ser.scaleOf]; });
     // NO LEGEND BLOCK (#440, spec §8). It carried a swatch, a name and the fitted range
     // for every trace — exactly the three things that now sit INSIDE each lane, where they
     // name the trace they belong to instead of asking the eye to match a colour. Removing
@@ -9909,9 +9934,52 @@
               '" y2="' + H + '" stroke="#8fa0ae" stroke-width="1" stroke-opacity="0.55"' +
               ' stroke-dasharray="6,3" vector-effect="non-scaling-stroke"/>';
     }
+    /* THE PLAYER'S CONTROL MARKS (#938, owner 2026-12-10: "add markers to the chart for controls
+     * … subtle and when you mouse over them they highlight"). A short tick on the bottom edge of
+     * the lanes for each thing the player set (RD.Events.actions() decides what counts and runs
+     * a string of taps together); one path for all of them, however many. Pointing at one turns
+     * the cursor into its full-height line and names it. A click does nothing: the event ribbon's
+     * marks rewind the plant, and a phone has no other way to point. */
+    var acts = (RD.Events && !ui.rewindPick) ? RD.Events.actions() : [];
+    var actPt = plotPx ? H / plotPx : 1;             // one screen pixel, in viewBox units
+    var actW = canvasEl && canvasEl.clientWidth ? canvasEl.clientWidth / W : 1;   // screen px per viewBox x
+    var actD = '', actShown = [];
+    acts.forEach(function (m) {
+      // A press just made is up to one sample newer than the newest row; held at the edge.
+      if (m.t2 < t0 || m.t > t1 + CHART_SAMPLE_SEC) return;
+      var x1 = Math.min(PW, Math.max(0, (m.t - t0) / span * PW)), x2 = Math.min(PW, Math.max(x1, (m.t2 - t0) / span * PW));
+      actShown.push({ m: m, x1: x1, x2: x2 });
+      actD += 'M' + x1.toFixed(1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
+              (x2 - x1 > 1 ? 'H' + x2.toFixed(1) : '');
+    });
+    if (actD) html += '<path class="ctl-marks" d="' + actD + '" vector-effect="non-scaling-stroke"/>';
+    var actHit = [], foot = laneH / actPt;             // px, bottom of the lanes
+    // The marks scroll under a still pointer (6 px a second on the 1-minute window), so a mark
+    // once pointed at stays named until the pointer moves.
+    var actKey = function (a) { return a.m.t + a.m.control; };
+    if (!chartCursor.moved && chartCursor.acts) actHit = actShown.filter(function (a) { return chartCursor.acts[actKey(a)]; });
+    else if (actShown.length && chartCursor.frac != null && chartCursor.y != null) {
+      var reach = chartCursor.touch ? 14 : 6;            // px
+      var cxPx = chartCursor.frac * PW * actW;
+      if (chartCursor.y >= foot - (chartCursor.touch ? 40 : 18) && chartCursor.y <= foot + 2) {
+        var off = function (a) { return Math.max(a.x1 * actW - cxPx, cxPx - a.x2 * actW, 0); };
+        var dMin = Infinity, aNear = null;
+        actShown.forEach(function (a) { var d = off(a); if (d <= reach && d <= dMin) { dMin = d; aNear = a; } });
+        // Marks too close to point at separately are named together.
+        if (aNear) actHit = actShown.filter(function (a) { return a === aNear || Math.abs(a.x1 - aNear.x1) * actW <= 3; });
+      }
+    }
+    chartCursor.moved = false; chartCursor.acts = null;
+    actHit.forEach(function (a) { (chartCursor.acts = chartCursor.acts || {})[actKey(a)] = true; });
+    drawActTip(actHit, W, foot, plotPx);
+    if (actHit.length) {
+      var hx = actHit[0].x1, hx2 = actHit[actHit.length - 1].x2;
+      html += '<path class="ctl-mark-hit" d="M' + hx.toFixed(1) + ' 0V' + laneH.toFixed(1) +
+              (hx2 - hx > 1 ? 'H' + hx2.toFixed(1) : '') + '" vector-effect="non-scaling-stroke"/>';
+    }
     // ONE line across every lane. Lanes are pixel-aligned on x by construction — they share
     // this viewBox and the same t0/span — so a single full-height line IS the shared cursor.
-    if (chartCursor.frac != null) {
+    if (chartCursor.frac != null && !actHit.length) {
       var cx = (chartCursor.frac * PW).toFixed(1);
       html += '<line class="cursor-line" x1="' + cx + '" y1="0" x2="' + cx + '" y2="' + H +
               '" stroke="rgba(255,255,255,.30)" stroke-width="1" vector-effect="non-scaling-stroke"/>';
@@ -9947,6 +10015,26 @@
     drawSoe(soe, t0, span);
   }
 
+  // The pointed-at control mark's label: what was set and when, as plant time. Sits beside
+  // the line, on whichever side of it has room.
+  var ACT_TIP_ROWS = 4;
+  function drawActTip(hit, W, foot, plotPx) {
+    var el = $('ctlTip'); if (!el) return;
+    el.hidden = !hit.length;
+    if (!hit.length) return;
+    var rows = hit.slice(-ACT_TIP_ROWS).map(function (a) {
+      var m = a.m, end = Math.floor(m.t2) > Math.floor(m.t) ? ' to ' + hms(m.t2) : '';
+      return '<div><b>' + esc(m.text) + '</b> <span>T+' + hms(m.t) + end + '</span></div>';
+    });
+    if (hit.length > ACT_TIP_ROWS) rows.unshift('<div><span>' + (hit.length - ACT_TIP_ROWS) + ' more</span></div>');
+    setHTML(el, rows.join(''));
+    var pct = hit[0].x1 / W * 100, right = pct > 50;
+    el.style.left = right ? '' : 'calc(' + pct.toFixed(2) + '% + 5px)';
+    el.style.right = right ? 'calc(' + (100 - pct).toFixed(2) + '% + 5px)' : '';
+    // Over the time axis, so it hides no trace; above a fingertip on a phone.
+    el.style.bottom = (chartCursor.touch ? plotPx - foot + 44 : -21).toFixed(0) + 'px';
+  }
+
   /* THE SOE RIBBON (#442, spec §8) — tier-2 component events on the shared time axis.
    *
    * CLUSTERING IS THE FEATURE, not a refinement. A trip cascade fires a dozen events inside
@@ -9966,7 +10054,8 @@
   var CLUSTER_PX = 6;                    // marks closer than this collapse into one badge
   function drawSoe(events, t0, span) {
     var host = $('soeRibbon'); if (!host) return;
-    var t2 = events.filter(function (e) { return e.tier === 2; });
+    // A control the player worked is a mark on the chart itself (#938), so it is not drawn twice.
+    var t2 = events.filter(function (e) { return e.tier === 2 && !e.act; });
     if (!t2.length) { setHTML(host, ''); return; }
     var w = host.clientWidth || 400;
     var plotW = w * CHART_PLOT_FRAC;
@@ -10477,6 +10566,20 @@
     m = m.replace(/\s*\[sourced[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
     return ui.register === 'industry' ? m : spellCodes(m);
   }
+  // For the chart's control marks (#938): numbers as the board draws them, and the bank's own
+  // position at each end of a held rod button (a fresh snapshot: the last broadcast is 6 s of
+  // plant time old at 60x). Once per press.
+  var ACT_UNITS = {
+    press: function (v) { return Math.round(conv(v, 'pressure')) + ' ' + unit('pressure'); },
+    temp: function (v) { return Math.round(conv(v, 'temp')) + ' ' + unit('temp'); },
+    charging: function (f) { return Math.round(f * GPM_PER_FRAC) + ' gpm'; },
+    feed: function (pct) { return Math.round(pct * 10) + ' gpm'; }        // board: GPM_FEED_PER_PCT
+  };
+  function rodPosNow(c, when) {
+    if (!c || c.action !== when) return null;
+    var g = rodGrp(service.assembleSnapshot().control_state || {}, c.group_id);
+    return g ? g.steps : null;
+  }
   function cmd(c) {
     // A chat interaction click (e.g. the maintenance tag) is the player acting —
     // release the transcript's reading dwell so the exchange answers promptly.
@@ -10487,7 +10590,7 @@
     // so the handler unwound silently: no record, no message, and the SECOND command of a
     // two-command press (charging AUTO, generator MAN) was never sent. Caught here it
     // becomes the service's own error shape and flows through every consumer below.
-    var r;
+    var r, rodPos0 = rodPosNow(c, 'rod_start');   // where the bank was BEFORE a hold moved it
     try { r = service.handleCommand(c); }
     catch (e) {
       var em = String(e && e.message || e);
@@ -10502,7 +10605,10 @@
     diag.command(cmdT, c, !!(r && r.type === 'blocked'), !!(r && r.type === 'error'));
     // The operator half of the SOE stream (#437). Actor is KNOWN here, not inferred:
     // this is the player acting. Blocked commands are dropped inside command().
-    if (RD.Events) RD.Events.command(cmdT, c, !!(r && r.type === 'blocked') || !!(r && r.type === 'error'));
+    if (RD.Events) {
+      RD.Events.command(cmdT, c, !!(r && r.type === 'blocked') || !!(r && r.type === 'error'),
+                        { wall: Date.now(), units: ACT_UNITS, rodPos: rodPos0 != null ? rodPos0 : rodPosNow(c, 'rod_stop') });
+    }
     TEL.command(c, !!(r && r.type === 'blocked'));
     if (c && REBASE_ON[c.action] && !(r && (r.type === 'blocked' || r.type === 'error'))) rebaseAutosave();   // #816
     // The command was blocked or refused, not executed — show why. Instructor gates focus
@@ -12308,15 +12414,18 @@
         pending = true;
         requestAnimationFrame(function () { pending = false; if (chartBuf.length > 1) drawChart(); });
       }
+      // A finger covers the mark it is aimed at, so it gets a wider reach (see drawChart).
+      plot.addEventListener('pointerdown', function (e) { chartCursor.touch = e.pointerType === 'touch'; });
       plot.addEventListener('mousemove', function (e) {
         var r = plot.getBoundingClientRect();
         var f = (e.clientX - r.left) / (r.width * CHART_PLOT_FRAC);
         chartCursor.frac = (f < 0 || f > 1) ? null : f;
+        chartCursor.y = e.clientY - r.top; chartCursor.moved = true;
         schedule();
       });
       plot.addEventListener('mouseleave', function () {
         if (chartCursor.frac == null) return;
-        chartCursor.frac = null; schedule();
+        chartCursor.frac = null; chartCursor.moved = true; schedule();
       });
     }());
     // System Scanner / inspection block — hover OR tap (touch devices have no
@@ -13986,7 +14095,7 @@
     // (CHART_FINE_MAX per broadcast) and a sampler that comes and goes would leave gaps in
     // the history whenever the chart tab was closed.
     if (service.setFineSampler) {
-      service.setFineSampler(function (ins, truth, ctl) { return chartSample(ins, truth, ctl); });
+      service.setFineSampler(function (ins, truth, ctl, sps) { return chartSample(ins, truth, ctl, sps); });
     }
     /* PACING (#625): the control room opts into the per-broadcast step budget and the WARP
      * tier; every headless runner keeps the full-count, PLAY-only service it always had.

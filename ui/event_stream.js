@@ -94,6 +94,74 @@
     set_load: 'Turbine Load', set_steam_dump_setpoint: 'Steam Dump', set_pressure_setpoint: 'Pressure SP'
   };
 
+  /* THE PLAYER'S CONTROL ACTIONS (#938) — which commands are a control being worked, in the
+   * words printed on the board's cards and buttons. The chart marks these and nothing else:
+   * the clock, acknowledging an alarm, Rewind, the walkthrough buttons and Inject Failure are
+   * the player too, but none of them is a hand on the plant. Reads the COMMAND only, never
+   * plant state, so a mark cannot say whether the valve moved (HR1, #918).
+   *
+   * An entry returns [control, setting, kind]. `kind` 'n' is a number being dialled: presses
+   * in a row are one mark carrying the last value. Null is "not a mark".
+   * `u` formats numbers the way the board draws them. */
+  function onOff(v) { return v ? 'ON' : 'OFF'; }
+  function openClose(v) { return v ? 'OPEN' : 'CLOSE'; }
+  function rodCard(c) { return c.group_id === 'shutdown_rods' ? 'SHUTDOWN RODS' : 'CONTROL RODS'; }
+  function rodDir(d) { return d === 'out' || d > 0 ? 'WITHDRAW' : 'INSERT'; }
+  var TRIP_BLOCK = { sr_high: 'SOURCE RANGE', ir_high: 'INTERMEDIATE RANGE', pr_low_setpoint: 'POWER RANGE LOW', lo_press: 'LOW PRESSURE', si_trip: 'SAFETY INJECTION' };
+  var ACTS = {
+    scram: function () { return ['SCRAM', '']; },
+    reset_rps: function () { return ['SCRAM', 'RESET']; },
+    rod_start: function (c) { return [rodCard(c), rodDir(c.direction), 'rod']; },
+    rod_nudge: function (c) { return [rodCard(c), rodDir(c.direction != null ? c.direction : c.steps), 'rod']; },
+    set_auto_channel: function (c) {
+      return c.channel_id === 'boron_conc' ? ['BORON', onOff(c.engaged)]
+        : c.channel_id === 'feed_sg' ? ['SG FEED', c.engaged ? 'AUTO' : 'MAN'] : null;
+    },
+    set_auto_setpoint: function (c) { return c.channel_id === 'boron_conc' ? ['BORON', Math.round(c.value) + ' ppm', 'n'] : null; },
+    set_load_target: function (c) { return ['LOAD', Math.round(c.mwe) + ' MW', 'n']; },
+    latch_turbine: function () { return ['TURBINE', 'LATCH']; },
+    trip_turbine: function () { return ['TURBINE', 'TRIP']; },
+    disconnect_grid: function () { return ['TURBINE', 'UNLOAD']; },
+    set_rcp: function (c) { return ['RCP', onOff(c.running)]; },
+    set_hpi: function (c) { return ['ECCS', c.active ? 'START' : 'STOP']; },
+    set_afw: function (c) { return ['AUX FEED WATER', c.active ? 'AUTO' : 'STOP']; },   // the board's AUTO button starts the pump, then arms it
+    set_esf_auto: function (c) { return c.system === 'hpi' ? ['ECCS', c.auto ? 'AUTO' : 'MANUAL'] : null; },
+    set_afw_block: function (c) { return ['AFW BLOCK VALVE', openClose(c.open)]; },
+    set_rhr: function (c) { return ['RHR', c.active ? 'ALIGN' : 'ISOLATE']; },
+    set_rhr_hx: function (c) { return ['RHR HX SPLIT', Math.round(c.pct) + ' %', 'n']; },
+    set_charging_pump: function (c) { return ['CHARGING', onOff(c.running)]; },
+    set_cvcs_auto: function (c) { return ['CHARGING', c.active ? 'AUTO' : 'MANUAL']; },
+    set_charging_flow: function (c, u) { return ['CHARGING', u.charging(c.normalized), 'n']; },
+    set_letdown_orifices: function (c) { return ['LETDOWN', c.a && c.b ? 'A+B' : c.a ? 'A' : c.b ? 'B' : 'CLOSE']; },
+    set_spray: function (c) { return c.auto ? ['SPRAY', 'AUTO'] : +c.pct > 0 ? ['SPRAY', Math.round(c.pct) + ' %', 'n'] : ['SPRAY', 'OFF']; },
+    set_heater: function (c) { return c.auto ? ['HEATER', 'AUTO'] : +c.power_pct > 0 ? ['HEATER', Math.round(c.power_pct) + ' %', 'n'] : ['HEATER', 'OFF']; },
+    set_pressure_setpoint: function (c, u) { return ['PZR PRESSURE', u.press(c.mpa), 'n']; },
+    set_steam_dump: function (c) { return c.mode === 'manual' ? ['STEAM DUMP', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['STEAM DUMP', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
+    set_steam_dump_setpoint: function (c, u) { return ['DUMP SETPOINT', u.press(c.mpa), 'n']; },
+    set_adv: function (c) { return c.mode === 'manual' ? ['ATMOS DUMP', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['ATMOS DUMP', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
+    set_adv_setpoint: function (c, u) { return ['ADV SP', u.press(c.mpa), 'n']; },
+    set_feed_coupled: function (c) { return ['SG FEED', c.active ? 'AUTO' : 'MAN']; },
+    set_feed_pump_speed: function (c, u) { return c.pct > 0 ? ['SG FEED', 'MAN ' + u.feed(c.pct), 'n'] : ['SG FEED', 'OFF']; },
+    isolate_feedwater: function (c) { return c.active === false ? ['SG FEED', 'RESTORE'] : null; },
+    open_msiv: function () { return ['MSIV', 'OPEN']; }, close_msiv: function () { return ['MSIV', 'CLOSE']; },
+    open_block_valve: function () { return ['PORV BLOCK VALVE', 'OPEN']; }, close_block_valve: function () { return ['PORV BLOCK VALVE', 'CLOSE']; },
+    open_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'OPEN']; }, close_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'CLOSE']; },
+    open_porv_manual: function () { return ['PORV', 'OPEN']; }, close_porv: function () { return ['PORV', 'CLOSE']; },
+    set_condenser_cw_temp: function (c, u) { return ['CONDENSER COOLING', u.temp(c.c), 'n']; },
+    set_trip_block: function (c) { return ['TRIP BLOCKS', (TRIP_BLOCK[c.trip_id] || c.trip_id) + (c.blocked ? ' BLOCK' : ' UNBLOCK')]; }
+  };
+  // The board's own units (US); ui/app.js passes its converters, a headless caller gets these.
+  var UNITS = {
+    press: function (mpa) { return Math.round(mpa * 145.038) + ' psi'; },
+    temp: function (c) { return Math.round(c * 9 / 5 + 32) + ' °F'; },
+    charging: function (f) { return Math.round(f * 450000) + ' gpm'; },
+    feed: function (pct) { return Math.round(pct * 10) + ' gpm'; }
+  };
+  /* ONE MARK PER THING THE PLAYER DID, not per command: the same control the same way, with
+   * nothing else touched between, inside 10 s of plant time (a tap every second at 1x) or 4 s
+   * of the player's own (the same taps at 60x are a minute of plant time apart). */
+  var ACT_GAP_SIM = 10, ACT_GAP_WALL = 4000;
+
   function Stream() { this.reset(0, 'pwr'); }
 
   Stream.prototype.reset = function (t, plant) {
@@ -101,6 +169,7 @@
     this.events = [];
     this.last = null;           // previous boolean readings, by field
     this.lastMode = null;
+    this.rev = (this.rev || 0) + 1;   // bumped on every change; actions() caches on it
     this.alarmOn = {};          // alarm ids this stream has seen annunciate — see fromRecorder
     this.t0 = t || 0;
     return this;
@@ -110,6 +179,7 @@
     var ev = { t: t, type: type, tier: tier || TIER.MINOR, ref: ref || null,
                actor: actor || 'plant', detail: detail || null };
     this.events.push(ev);
+    this.rev++;
     if (this.events.length > MAX_EVENTS) this.events.shift();
     return ev;
   };
@@ -150,11 +220,63 @@
 
   /* An operator command that landed. Blocked commands are NOT events: the plant did not
    * change, and a timeline that marks refused actions reads as though they happened. */
-  Stream.prototype.command = function (t, c, blocked) {
+  Stream.prototype.command = function (t, c, blocked, info) {
     if (!c || blocked) return null;
     var a = c.action;
     var tier = CMD_TIER[a] || TIER.MINOR;
-    return this.push(t, 'cmd_' + a, tier, CMD_REF[a] || null, 'operator', { action: a });
+    info = info || {};
+    var w = ACTS[a] ? ACTS[a](c, info.units || UNITS) : null;
+    var ev = this.push(t, 'cmd_' + a, tier, CMD_REF[a] || null, 'operator',
+                       w ? { action: a, control: w[0], set: w[1] } : { action: a });
+    // `act` is what actions() groups on. rod_stop is not a mark; it ends the one rod_start opened.
+    if (w) ev.act = { kind: w[2] || null, wall: info.wall, pos: info.rodPos,
+                      steps: a === 'rod_nudge' ? Math.abs(+c.steps || 0) : 0 };
+    else if (a === 'rod_stop') ev.act = { stop: rodCard(c), wall: info.wall, pos: info.rodPos };
+    return ev;
+  };
+
+  /* The player's control actions, grouped: [{ t, t2, control, set, n }]. DERIVED from the
+   * events rather than kept beside them, so a Rewind, a load or a Reset that drops events
+   * drops or shortens the marks with no second record to keep in step. */
+  Stream.prototype.actions = function () {
+    if (this._actRev === this.rev) return this._acts;
+    var out = [], cur = null, held = null;
+    this.events.forEach(function (e) {
+      var a = e.act;
+      if (!a) return;
+      if (a.stop) {
+        // Steps come from the bank's own position at each end; a trip in between drops the
+        // bank, so a travel that is not plausibly the drive's is left unsaid.
+        if (held && held.control === a.stop) {
+          held.t2 = Math.max(held.t2, e.t); held.wall = a.wall;
+          var moved = (a.pos - held.pos) * (held.set === 'WITHDRAW' ? 1 : -1);
+          if (isFinite(moved) && moved >= 0) held.steps += moved; else held.steps = NaN;
+          held = null;
+        }
+        return;
+      }
+      var d = e.detail;
+      // Two commands from one press (CHARGING AUTO starts the pump, then hands it to AUTO).
+      var same = cur && cur.control === d.control;
+      if (same && e.t === cur.t2 && !a.kind && !cur.kind) { cur.set = d.set; return; }
+      var near = cur && (e.t - cur.t2 <= ACT_GAP_SIM || (a.wall != null && a.wall - cur.wall <= ACT_GAP_WALL));
+      if (same && near && a.kind === cur.kind && (a.kind === 'n' || d.set === cur.set)) {
+        cur.n++; cur.t2 = e.t; cur.wall = a.wall; cur.set = d.set; cur.steps += a.steps;
+      } else {
+        cur = { t: e.t, t2: e.t, control: d.control, set: d.set, n: 1, kind: a.kind, wall: a.wall, steps: a.steps };
+        out.push(cur);
+      }
+      if (e.type === 'cmd_rod_start') { held = cur; held.pos = a.pos; if (a.pos == null) held.steps = NaN; }
+    });
+    // Still being held, or rewound into the middle of a hold: travel unknown.
+    if (held) held.steps = NaN;
+    out.forEach(function (m) {
+      var st = Math.round(m.steps);
+      m.text = m.control + (m.set ? ' ' + m.set : '') +
+        (m.kind === 'rod' && st > 0 ? ', ' + st + (st === 1 ? ' step' : ' steps') : '');
+    });
+    this._acts = out; this._actRev = this.rev;
+    return out;
   };
 
   /* Edges the recorder already owns (alarm transitions, scram, trip cause). Wired through
@@ -193,6 +315,7 @@
    * from a future that no longer happened invents an edge. Re-seeding is the point. */
   Stream.prototype.rewind = function (t) {
     this.events = this.events.filter(function (e) { return e.t <= t + 0.001; });
+    this.rev++;
     this.last = null;
     this.lastMode = null;
     // Rebuild "which alarms are up" from what SURVIVED the truncation, rather than
@@ -227,5 +350,6 @@
   RD.Events.WATCH = WATCH;
   RD.Events.CMD_TIER = CMD_TIER;
   RD.Events.CMD_REF = CMD_REF;
+  RD.Events.ACTS = ACTS;
   RD.Events.MAX_EVENTS = MAX_EVENTS;
 }(typeof globalThis !== 'undefined' ? globalThis : this));

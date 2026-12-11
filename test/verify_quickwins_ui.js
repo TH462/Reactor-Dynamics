@@ -529,6 +529,116 @@ function ck(name, ok, detail) {
   await og.ctx.close();
 
 
+  // ---- QW11: THE PLAYER'S CONTROL MARKS + BORON TARGET (#938) ------------------------------------
+  var cm = await session({ width: 1440, height: 900 }, '?engine=pwr2&dev=1');
+  await cm.page.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); });
+  function cmMarks() {
+    return cm.page.evaluate(function () {
+      var p = document.querySelector('#chartCanvas .ctl-marks'), tip = document.getElementById('ctlTip');
+      return { xs: p ? p.getAttribute('d').match(/M[\d.]+/g).map(function (m) { return +m.slice(1); }) : [],
+               tip: tip.hidden ? null : tip.innerText, line: !!document.querySelector('#chartCanvas .ctl-mark-hit'),
+               ribbonYou: [].filter.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (m) { return /you/.test(m.title); }).length,
+               t: RD.__dev.service().simTime };
+    });
+  }
+  async function cmAt(i, y) {   // pointer on mark i, y px above the lanes' bottom edge
+    var pt = await cm.page.evaluate(function (a) {
+      var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), r = document.getElementById('chartCanvas').getBoundingClientRect();
+      return { x: r.x + (+d[a.i].slice(1)) / 400 * r.width, y: r.bottom - a.y };
+    }, { i: i, y: y });
+    await cm.page.mouse.move(pt.x, pt.y); await cm.page.waitForTimeout(250);
+    return pt;
+  }
+  await cm.page.waitForTimeout(3000);
+  ck('QW11 a run nobody has touched has no marks', (await cmMarks()).xs.length === 0);
+  for (var ct = 0; ct < 10; ct++) { await cm.page.locator('.pwr-board-stage [data-item="imrpk79mwng"]').first().click({ force: true }); await cm.page.waitForTimeout(80); }
+  await cm.page.waitForTimeout(3000);
+  var cbox = cm.page.locator('.pwr-board-stage [data-item="imro8rmka2y"] input').first();
+  await cbox.fill('95'); await cbox.press('Enter');
+  await cm.page.waitForTimeout(1500);
+  await cm.page.locator('.pwr-board-stage [data-item="imrsjy59pnu"]').first().click({ force: true });   // RCP OFF
+  await cm.page.waitForTimeout(4000);
+  var m1 = await cmMarks();
+  ck('QW11 ten rod taps, a typed load and RCP OFF are three marks', m1.xs.length === 3, JSON.stringify(m1));
+  ck('QW11 ...with no label until one is pointed at', m1.tip === null && !m1.line);
+  ck('QW11 ...and the RCP press is not drawn a second time on the event ribbon', m1.ribbonYou === 0, m1.ribbonYou + ' ribbon marks');
+  await cm.page.evaluate(function () { document.querySelector('#graphWindow [data-win="300"]').click(); });   // a window that stays put
+  await cm.page.waitForTimeout(300);
+  await cmAt(0, 4);
+  var m2 = await cmMarks();
+  ck('QW11 pointing at the first names the control, the steps and the plant time', !!m2.tip && /^CONTROL RODS INSERT, 10 steps\s+T\+\d\d:\d\d:\d\d/.test(m2.tip) && m2.line, m2.tip);
+  await cm.page.waitForTimeout(2500);
+  ck('QW11 ...and it stays named while the chart scrolls under a still pointer', (await cmMarks()).tip === m2.tip);
+  await cmAt(0, 70);
+  ck('QW11 ...but reading the traces above it raises nothing', (await cmMarks()).tip === null);
+  var cpt = await cmAt(1, 4), m3 = await cmMarks();
+  ck('QW11 the typed load reads as typed', !!m3.tip && /^LOAD 95 MW/.test(m3.tip), m3.tip);
+  await cm.page.mouse.click(cpt.x, cpt.y); await cm.page.waitForTimeout(400);
+  var m4 = await cmMarks();
+  ck('QW11 a click on a mark does not rewind the plant', m4.t >= m3.t && m4.xs.length === 3, m3.t + ' -> ' + m4.t);
+  await shot(cm.page, 'qw11_marks');
+  // Walkthrough and instructor commands go to the service, not through the player's door.
+  await cm.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 90 }); });
+  await cm.page.waitForTimeout(700);
+  ck('QW11 a command the player did not give leaves no mark', (await cmMarks()).xs.length === 3);
+  // A finger.
+  await cm.page.mouse.move(700, 20);
+  await cm.page.evaluate(function () {
+    var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), pl = document.querySelector('.chart-plot');
+    var r = document.getElementById('chartCanvas').getBoundingClientRect(), o = { bubbles: true, clientX: r.x + (+d[0].slice(1)) / 400 * r.width - 11, clientY: r.bottom - 30 };
+    pl.dispatchEvent(new PointerEvent('pointerdown', Object.assign({ pointerType: 'touch' }, o)));
+    pl.dispatchEvent(new MouseEvent('mousemove', o));
+  });
+  await cm.page.waitForTimeout(250);
+  var mT = await cmMarks();
+  ck('QW11 a fingertip near a mark names it', !!mT.tip && /CONTROL RODS/.test(mT.tip), mT.tip);
+  await cm.page.evaluate(function () { document.querySelector('.chart-plot').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' })); document.querySelector('.chart-plot').dispatchEvent(new MouseEvent('mouseleave')); });
+
+  // Boron Target: its own lane, on Boron's scale, off the card's box.
+  await cm.page.click('#chartOptsBtn'); await cm.page.waitForTimeout(400);
+  for (var bk = 0; bk < 2; bk++) {
+    await cm.page.locator('#chartOverlay .cs-name', { hasText: bk ? /^Boron Target$/ : /^Boron$/ }).first().evaluate(function (e) { (e.closest('.cs-row') || e.parentElement).querySelector('input,button').click(); });
+  }
+  await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Output MW$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
+  await cm.page.keyboard.press('Escape');
+  var cbor = cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] input').first();
+  await cbor.fill('700'); await cbor.press('Enter');
+  await cm.page.waitForTimeout(3000);
+  function cmBor() {
+    return cm.page.evaluate(function () {
+      function rng(id) { var l = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"] .lane-rng'); return l ? l.textContent : null; }
+      var names = [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (l) { return l.getAttribute('data-ser'); });
+      var vals = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (l) { return l.textContent; });
+      var csv = RD.__dev.buildCsv().trim().split('\n'), col = csv[0].split(',').map(function (h) { return h === 'boron_sp'; }).indexOf(true);
+      return { a: rng('boron'), b: rng('boron_sp'), val: vals[names.indexOf('boron_sp')], csv: col < 0 ? null : +csv[csv.length - 1].split(',')[col], box: document.querySelector('.pwr-board-stage [data-item="imrpq29jo7t"] input').value };
+    });
+  }
+  var b1 = await cmBor();
+  ck('QW11 Boron Target traces what the BORON card\'s box says', b1.val === '700 ppm' && b1.csv === 700 && +b1.box === 700, JSON.stringify(b1));
+  ck('QW11 ...on the same ppm scale as Boron', !!b1.a && b1.a === b1.b && +b1.a.match(/(\d+) ppm$/)[1] >= 700, b1.a + ' / ' + b1.b);
+  await shot(cm.page, 'qw11_boron');
+  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON OFF
+  await cm.page.waitForTimeout(1200);
+  var b2 = await cmBor();
+  ck('QW11 ...and with BORON OFF it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
+
+  // Rewind, save + load, Reset.
+  var keep = await cm.page.evaluate(function () { return { n: RD.Events.actions().length, cps: RD.__dev.service().checkpoints.map(function (c) { return c.metadata.sim_time; }), save: RD.__dev.service().saveState(), acts: RD.Events.actions().map(function (m) { return m.t; }) }; });
+  var rs = keep.cps.length - 1, rt = keep.cps[rs];
+  await cm.page.evaluate(function (n) { RD.__dev.cmd({ action: 'rewind', steps: n, exact: true }); }, 0);
+  await cm.page.waitForTimeout(900);
+  var rAfter = await cm.page.evaluate(function () { return RD.Events.actions().map(function (m) { return m.t; }); });
+  var rWant = keep.acts.filter(function (t) { return t <= rt + 0.001; }).length;
+  ck('QW11 Rewind keeps the marks before the moment and drops the ones after it', rWant < keep.n && rAfter.length === rWant, keep.n + ' -> ' + rAfter.length + ' at T+' + rt);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'set_rcp', running: true }); RD.__dev.cmd({ action: 'set_load_target', mwe: 88 }); });
+  await cm.page.waitForTimeout(800);
+  var had = (await cmMarks()).xs.length;
+  await cm.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(keep.save)) });
+  await cm.page.waitForTimeout(2500);
+  ck('QW11 loading a save starts a clean chart: no marks from the plant it replaced', had > 0 && (await cmMarks()).xs.length === 0, had + ' before');
+  await cm.ctx.close();
+
+
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
