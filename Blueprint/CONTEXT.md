@@ -565,7 +565,7 @@ physical-quantity vocabulary.
                                       //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
     "block_valve_open": bool,         // PORV block (isolation) valve position — the memory-free isolation-grading
                                       //   hook for scenarios; shutting it is what stops a stuck-open PORV
-    "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "eccs_pumps_running": bool, "afw_active": bool,   // eccs_pumps_running (PWR2, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
+    "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // eccs_pumps_running (bool, PWR2 only, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
     "hpi_discharge_pressure_mpa": float,   // HPI/charging pump discharge head — RCS pressure + the pump margin,
                                       //   clamped to shutoff head; 0 when no pump is running
     "pzr_heaters_shed": bool,         // PRESSURIZER HEATERS OFF THE BUS — the ESF load shed (#447). Latched on
