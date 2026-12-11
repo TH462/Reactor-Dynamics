@@ -352,6 +352,8 @@
     inner.style.fontFamily = it.mono === false ? SANS : MONO;
     inner.style.fontSize = (it.fontSize || 16) + 'px';
     inner.style.fontWeight = String(it.weight || 600);
+    // `vertical`: reads bottom to top, the way a label runs up a pipe (the code-safety mark beside its 18 px valve).
+    if (it.vertical) { inner.style.writingMode = 'vertical-rl'; inner.style.transform = 'rotate(180deg)'; }
     el.appendChild(inner);
     return el;
   }
@@ -1154,6 +1156,7 @@
     if (!ss || !ss.scale) return false;
     var sc = ss.scale;
     haloBox = {};
+    var drvD = driver(), drvHaloWith = (drvD && drvD.haloWith && drvD.haloWith()) || {};
     Object.keys(tiles).forEach(function (id) {
       var el = tiles[id];
       if (!el || !el.getBoundingClientRect) return;
@@ -1197,6 +1200,17 @@
         if (ot > t) t = ot;
         if (orr > r) r = orr;
         if (ob > b) b = ob;
+      }
+      /* A RING THAT ALSO TAKES IN ITS OWN INDICATION (driver `haloWith`, 2026-12-11): the PORV's status word moved off
+       * the valve art to make room for the SAFETY word under it, and #684 §B asks for the PORV highlight to be "around
+       * the PORV and the PORV CLOSED indication". The named tiles are unioned in like overhanging art. */
+      var hw = drvHaloWith[id];
+      for (var j = 0; hw && j < hw.length; j++) {
+        var xe = tiles[hw[j]];
+        var xr = xe && xe.getBoundingClientRect();
+        if (!xr || (!xr.width && !xr.height)) continue;
+        l = Math.max(l, tr.left - xr.left); t = Math.max(t, tr.top - xr.top);
+        r = Math.max(r, xr.right - tr.right); b = Math.max(b, xr.bottom - tr.bottom);
       }
       if (l > HALO_EPS || t > HALO_EPS || r > HALO_EPS || b > HALO_EPS) {
         haloBox[id] = { l: l / sc, t: t / sc, r: r / sc, b: b / sc };
