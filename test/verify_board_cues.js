@@ -661,10 +661,16 @@ var TOOLKIT = [
       return t.lo_press && t.lo_press.blocked && t.si_trip && t.si_trip.blocked;
     }, null, { timeout: 15000 }).catch(function () {});
     await page.evaluate(function () { window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 15.4 }); });
-    for (var ui = 0; ui < 30 && !up; ui++) {
-      var uq = await page.evaluate(function () { return window.__c.adv(30, 60); });
-      if (uq.st.lo_press && uq.st.lo_press.blocked === false) up = uq;
-    }
+    /* On well clear of P-11, in ONE turn so the board paints nothing on the way. The permissive blips back for a
+     * sample while pressure is within noise of it (MEASURED 7 s after the revoke, at 1979 psia, the blip cleared
+     * both messages), and a slow CI machine was still reading the board by then (runs 48786391682, 48794272927). */
+    up = await page.evaluate(function () {
+      for (var i = 0; i < 100; i++) {
+        var q = window.__c.adv(10, 60);
+        if (q.st.lo_press && q.st.lo_press.blocked === false && q.mpa > 13.9) return q;
+      }
+      return null;
+    });
     await page.evaluate(function () { window.__c.adv(6, 1); });
   }
   /* ⚠ +320 ms BEFORE THE FIRST COLOUR READ TOO, and this one was MISSED in the first cut of this
