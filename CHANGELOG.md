@@ -37,6 +37,39 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.9.4] — 2026-12-10
+
+### Fixed — walkthrough speed (2026-12-10)
+
+- **The speed comes back after the rods stop moving.** A player who pressed a speed button before moving rods stayed at 5× (startup step 8, live in 1.9.3).
+
+### Fixed — the vessel drawing (2026-12-10)
+
+- **The reactor vessel drains in one fall.** The drawn level used two readings, the hot-leg void above the fuel and the uncovery below it, and dropped the gap between them in one frame (blackout with a stuck relief valve: 66.5 to 49.7 of 100). The space above now empties as the core reaches uncovery. Owner, 2026-12-10.
+
+### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
+
+- **It warms the plant to 586 °F (308 °C) at 95 MWe, then takes the last 5 MWe.** The old card pulled rods at full load, where the 103 % rod stop cut each pull to 1 or 2 steps. It ended near 577 °F (303 °C); it now ends at 580 to 582 °F (304 to 306 °C), and stays in the green band about 30 plant-minutes (was about 20). Its last step ends only at 100 MW and 577 to 583 °F (303 to 306 °C).
+- **Its dilution target is 855 ppm**, was 860.
+- **A slow player no longer runs out of rods.** The card says to lower the boron target 20 ppm if CONTROL ROD POSITION reaches 619.
+
+### Fixed — the freeze in a large break with a blackout (owner, 2026-12-10, #928)
+
+- **A large break with station blackout froze the plant about 6 minutes in; none of 207 test rides now does.** The same rides froze 32 times before. Below half inventory, internal loop flow is capped at what the pressure could drive, and cold water fills a steam space no faster than the pipes could bring it. The pressure solve that starts it (#929) is not fixed.
+- **Fast-forward slows below half inventory.** WARP takes 0.02 s steps there, about 89× on the test machine, and the line under the speed buttons says why.
+
+### Fixed — boron worth on a cold plant, and the xenon transient (2026-12-10)
+
+- **Boron is worth about 13 pcm/ppm on a cold plant, was 21, and no longer halves at 1,061 ppm** (#868). The anchor plant publishes 11.1 (Ginna UFSAR ch. 15). Full power, hot standby and the 920 ppm startup do not move; the Mode 4 preset boots at 891 ppm (was 906), and a cold plant with all rods in is 4,990 pcm shut down (was 5,810).
+- **Xenon runs on the real clock** (#866). After a trip from full power it peaks at 190 % of equilibrium 8.5 hours later (was 114 % at 4.8) and is back at equilibrium after about 26 hours, so restarting near the peak needs dilution as well as rods. The half-power preset boots at 724 ppm (was 762); full power does not move. An old save keeps its xenon percentage.
+
+### Fixed — the reactor vessel head, injection, and one number for an uncovered core (owner, 2026-12-09, #858, #859, #896)
+
+- **The vessel head trades water with the loop, and the pumps sweep it.** With the pumps off the head can still hold steam, as at TMI-2, and no gauge shows it. The cooldown walkthrough now shuts the spray at 45 °F (25 °C) of margin, before the head boils.
+- **Water injected into a stalled loop reaches the core.** It was carried backward to the steam generator, so whether a late restart saved the fuel depended on a few kilograms in the downcomer.
+- **Core uncovered is the fuel model's own number** on the chart, the vessel drawing and the walkthroughs. Froth moved by the pumps counts as a covered core.
+- **The TMI-2 walkthroughs are re-timed.** The meltdown leg takes about 130 plant-minutes, was 135, and its ending says what carried the heat off.
+
 ## [Alpha 1.9.3] — 2026-12-10
 
 ### Fixed — audit round 2: two freezes fixed, and protection answers what it should (2026-12-09)

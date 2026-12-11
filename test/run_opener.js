@@ -224,10 +224,9 @@ var ROUTE_PATH = {
    * dump SHUT (0 %) when the watch decides (~40 s in), so "the steam dump stays a little open" would be false (linear term: 82.6 %, dump 11 %) */
   partial_rods: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   stop20: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help_more', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
-  // no o5_settled: at 31 steps power is 84.3 % when the watch decides (the line says near 82; band 80-84), so it is rightly not said.
-  // MEASURED #768: 84.1-84.8 % over the watch on the 1/T Doppler plant (86.1-86.7 % on the linear term against the old 82-86 band) --
-  // the same 0.3-point margin to the band top the route had before
-  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  // o5_settled IS said here since 1.9.4: 31 steps now settle at 83.9 % (84.3 % before the vessel-head change), dump still open,
+  // so the line's 80-84 band holds. A route 0.1 point inside a band: if it flips again, check the line is true, then move this.
+  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   show_me_wrong: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_wrong', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
 };
 /* WHEN each help arrived, in sim seconds after its ask (#811, 2026-10-09). Show me: within a few

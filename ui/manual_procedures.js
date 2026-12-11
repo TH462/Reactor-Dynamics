@@ -42,7 +42,8 @@
  *   Procedure-level `story_year` (e.g. 1979) labels each step's `story.clock` so it does not read as the sim's.
  *   accs[].overtaken  OPTIONAL {p, op, v, label} on a predicate row — the plant condition (armed after
  *           ACC_STABLE_N gradings while the row is blocked) under which the row latches as stood down; the card draws
- *           ↳ and `label`. Distinct from the step-level `overtaken` above.
+ *           ↳ and `label`. Distinct from the step-level `overtaken` above. `arises: true`: only a condition that
+ *           TURNS true while the step is up counts; one already true when the card opened relieves nothing.
  *   (THE DEBT #694 LEFT IS PAID (#755): all 24 names on that line are documented below. MEASURED
  *   on the built pool rather than counted by hand — which is how this note came to claim 12 of
  *   19, then 20 — 22 of them are in use; `clear` and `wrong` are implemented and unused. A step
@@ -322,14 +323,15 @@
  *           instructor sees that command's family (`cklActionPending`, ui/app.js: "speed the wait, not the
  *           action"); this opts a step out, for one whose wait comes before its press (`pwr_tmi2_incident` 9)
  *           or whose action is a tap that is one step at any rung on a steady plant (`pwr_startup` 12, #825).
- *   moving_speed OPTIONAL number, `pwr_startup` 8 ONLY — THE RUNG WHILE THE CONTROL BANK IS MOVING
+ *   moving_speed OPTIONAL number, `pwr_startup` 8 and `pwr_hold_power` 2-5 (#932: the player holds INSERT
+ *           for 10 steps on a 60x clock, 48 steps a wall-second without it) — THE RUNG WHILE THE CONTROL BANK IS MOVING
  *           *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*. Auto plays
  *           this rung while the control rod group reports `moving` NOW, and the step's own rung
  *           (`wait_speed`) the moment it stops — not merely once the rods have moved, which is what
  *           `cmd_seen` already tells auto. Step 8's stop is 205, the last point before criticality;
  *           MED is 0.8 steps a plant-second, so a hold let go half a wall-second late lands 4 steps
- *           past it at 10× and 2 at 5×. Steps 5-7 stay at 10× (his 2026-09-25 ruling). Scoped to
- *           one step on purpose: not a general rule.
+ *           past it at 10× and 2 at 5×. Steps 5-7 stay at 10× (his 2026-09-25 ruling). Named steps
+ *           only: not a general rule.
  *   overtaken OPTIONAL {p,op,v[,tol],text[,industry]} — the plant condition under which
  *           this step NO LONGER APPLIES (#641): graded like `acc` while the step is active,
  *           and when it holds the live checklist checks the step off as 'overtaken', posts
@@ -2042,7 +2044,7 @@
         why: 'SET PZR PRESSURE already reads 1700 psi, its lowest, so the heaters run full until near it. Pressure stops there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.',
           predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first.',
           control: 'Pressurizer Heaters (PZR)', target: 'AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
-          cmd: { action: 'set_heater', auto: true }, hold: 2700, wait_hint: false,
+          cmd: { action: 'set_heater', auto: true }, hold: 3000, wait_hint: false,
           accs: [
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split
              * (carried over); 9a is the press, 1x. */
@@ -4317,7 +4319,7 @@
       outcome: 'Reactor critical in Mode 1, At Power, OUTPUT 10 MWe, SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) all blocked. Ready for the power ascension.',
     },
     {
-      id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_lower_power',
+      id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
       purpose: 'Take the plant from low power to full power in stages. The turbine leads, rods follow: raise LOAD, then withdraw rods to bring AVG COOLANT TEMPERATURE back into its band. About 1 plant-hour.',
       from: 'low_power',
@@ -4475,11 +4477,11 @@
            * plant-min and 660.5 at 25.2 after the press (MEASURED, seed 42, 10x).
            * ⚠ 2026-11-03 (#825): ON THE ROUTES HARNESS'S PLAYER, 663 ppm LANDS 44 TO 48 PLANT-MIN AFTER THE PRESS
            * (step 9's 9c row), not 24 -- the 24.1 above was the replay's pace and is not the player's. */
-          control: 'Boron control', target: 'BORON target reads 860 ppm, ON lit',
+          control: 'Boron control', target: 'BORON target reads 855 ppm, ON lit',
           /* `wait_hint` ("The dilution keeps working between stages. Start it now.") dropped
            * 2026-09-24: 3a's note already says it in his words, and a string hint would print a
            * second speed line under 3a's own "Suggested time warp: 1×". */
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, hold: 30,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, hold: 30,
           /* THE STEP NOTHING CHECKED (#683). This carried `acc: ""` — no acceptance of any
            * kind — so a player who never touched the BORON card advanced straight past it, and
            * boron is the ONLY thing that decides where this leg ends up. Measured on the
@@ -4508,10 +4510,10 @@
                  /* cmd + `p` (the #697 shape): graded on the TARGET the press produces, 660 in the box
                   * (the box draws whole ppm, as pwr_startup 2b), so 3a's lamp sibling — met at boot —
                   * is not read as the press's own state by the #697 sweep. */
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }, p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5,
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, p: 'boron_target_ppm', op: '~', v: 855, tol: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target to 860 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
-                   label: 'BORON target reads 860 ppm' }],
+                   ask: 'Set the boron target to 855 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
+                   label: 'BORON target reads 855 ppm' }],
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* THE "DRAW A SAMPLE" STEP WAS DELETED HERE, 2026-09-11 *(OWNER RULING, 2026-09-10,
          * option B, #698)*. It read "Press SAMPLE on the BORON card…" and was graded
@@ -4734,7 +4736,7 @@
                  { cont: true, p: 'tavg_c', op: '~', v: 300, tol: 7.5, label: 'AVG COOLANT TEMPERATURE still between 558 and 585 °F' }],
           hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Boron Concentration', 'Control Rod Position', 'Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power'] },
         { text: 'Take the fourth stage to 90 MWe with a smaller pull.',
-        why: 'Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so small pulls keep you clear.',
+        why: 'Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so the pulling is done below it.',
           aim: 'Near full power the 103 % rod stop is close, so pulls get smaller.',
           control: 'Control Bank', target: 'OUTPUT 90 MWe; AVG COOLANT TEMPERATURE in the middle of its band, 576 °F',
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 480, wait_hint: false,
@@ -4758,116 +4760,74 @@
            * the plant ran the turbine back because the coolant was too hot. Hold INSERT until AVG
            * COOLANT TEMPERATURE is back in its band" — and `hl` offered no INSERT target. */
           hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output'] },
-        { text: 'Take the last stage to full load and settle the temperature near 580 °F.',
-        why: 'REACTOR POWER runs up to 103 % while the water warms, then settles near 101 %. The rods end almost fully out, near 600 of 627, where a power plant runs: boron carried the climb, and the rods are left a little travel to trim with.',
-          aim: '580 °F is this plant\'s full-power program temperature.',
-          predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low'],   /* #870, MEASURED on the chain: 2149 psia as LOAD comes on */   /* critic M-1 (e4949322): tavg_full_c 304.5 = 580.1 degF, pwr2_dumpctl.js; no ruling on 578 */
+        /* #931 (OWNER RULING, 2026-12-10, "Yes" to "warm the plant before the last load increase and finish mid-band, leaving the 103% limit
+         * alone"). The old card pulled at 100 MWe, where fission reads about 101.5 % and a pull's prompt jump touches the 103 % stop: MEASURED,
+         * 3, 5 and 10 step pulls all moved 2-3 steps. At 95 MWe every 5-step pull completes (peak 100.2 %), and the last 5 MWe takes about
+         * 5 degF back: 586 in, 581 to 583 out ten plant-minutes later. Numbers and the 90 MWe alternative: TUNING_LOG, #931. */
+        { text: 'Warm the plant at 95 MWe, then take the last stage to full load.',
+        why: 'At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 MWe. The last 5 MWe cools the water about 5 °F, which brings it down near 580 °F, the full-power program temperature.',
+          aim: 'Going in warm means no pulls at full load.',
+          predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],   /* heatup_rate_high: MEASURED at 590 degF on the 95 MWe pulls */
           control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE near 580 °F',
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 900, wait_hint: false,
-          /* 10 -> 5 STEPS SINCE LAYMAN PASS 7 (2026-09-26): the old cmd-kind 8b was satisfied by a bare
-           * press the replay issued on its own, and without it the 10-step pull ended the hold at 583.4 degF,
-           * over the 573-583 degF band. MEASURED: no pull 578.1 degF here but 574.4 degF at 11-12 (their band
-           * floor is 574.5); 5 steps lands between. */
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' } },
+          replay_then: { after_acc: 2, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },
           accs_ordered: true,
-          accs: [{ cmd: { action: 'set_load_target', mwe: 100 },
+          accs: [{ cmd: { action: 'set_load_target', mwe: 95 },
+                   hl: ['Load Setpoint'],
+                   ask: 'Set LOAD to 95 MW.',
+                   wait_speed: 1, label: 'LOAD set to 95 MW' },
+                 { p: 'mwe_output', op: '>=', v: 94.5,
+                   hl_watch: ['Generator Output', 'Tavg'],
+                   ask: 'Wait for OUTPUT to reach 95 MW.',
+                   wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 95 MW' },
+                 /* the dilution has to be in before the warm-up is judged: what is left of it lands on the plant afterwards */
+                 { p: 'boron_ppm', op: '<', v: 860.5,   /* "860" as BORON CHEM draws it */
+                   hl_watch: ['Boron Concentration'],
+                   ask: 'Wait for BORON CHEM to read 860 ppm or below.',
+                   wait_speed: 10, label: 'BORON CHEM 860 ppm or below' },
+                 { p: 'tavg_c', op: '>=', v: 307.5,   /* 585.5 degF, the render floor of 586 */
+                   /* the player who took LOAD straight to 100: pulls at full load are what this row exists to avoid, so step 9 recovers it */
+                   overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
+                   ask: 'If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.',
+                   note: 'Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short.',
+                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 586 °F or above' },
+                 { cmd: { action: 'set_load_target', mwe: 100 }, p: 'load_target_mwe', op: '>=', v: 97.5,
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 100 MW.',
                    wait_speed: 1, label: 'LOAD set to 100 MW' },
-                 /* LAYMAN PASS 6 (2026-09-26, AGENT-DRAFTED) S-7: 563-592 degF let a player who stops at
-                  * the first tick hand step 10 a plant at 567-570 degF, 11 degF under the 578 this step
-                  * asks for, and step 10 then graded 574.5-585.3. 573-583 degF (578 +/- 5, the tile's
-                  * own half-band at full load) makes "settle on 578" mean 578. */
-                 /* v 302.78 -> 303.33 (layman pass 7, 2026-09-26): 302.78 degC is 577.0 degF, so the band was
-                  * 572-582 degF, not the 573-583 its label and pass 6 named; a slow pull ticked at 572.4. */
                  { p: 'mwe_output', op: '>=', v: 99.5,
                    hl_watch: ['Generator Output', 'Tavg'],
-                   ask: 'Wait for OUTPUT to reach 100 MW. As it climbs, withdraw 5 steps at MED each plant-minute AVG COOLANT TEMPERATURE reads below 573 °F.',
+                   ask: 'Wait for OUTPUT to reach 100 MW.',
                    wait_speed: 10, speed_text: '10×, while OUTPUT climbs.', label: 'OUTPUT 100 MW' },
-                 { p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, latch: true,   /* 572.5 degF, as the cont below */
-                   hl: ['Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'If AVG COOLANT TEMPERATURE reads below 573 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 573 °F or more, 5 to 15 steps. Otherwise leave the rods.',
-                   note: 'Stop at 573 °F: the last of the boron warms it further, and step 9 finishes the job. If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',
-                   wait_speed: 5, label: 'AVG COOLANT TEMPERATURE between 573 and 583 °F (near 580)' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 303.194, tol: 2.916, label: 'AVG COOLANT TEMPERATURE still between 573 and 583 °F' },   /* #870 review: 572.5 degF, the floor of what the tile draws as 573 (#749); 572.99 went dark under a tile reading 573 */
                  /* #870: was `< 600`, which the ruled full-power point (606) fails. The ceiling is C-11, the bank D
                   * withdrawal stop, "demanded bank D position > 223 steps" (WTSM 8.1 §8.1.7.3, ML11223A252) = BOU 619. */
                  { p: 'control_bank_steps', op: '<', v: 620,
                    hl_watch: ['Control Rod Position'],
-                   ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim.',
+                   ask: 'Check CONTROL ROD POSITION reads 619 or below, so the rods have room to trim. If it reads above 619, tap INSERT until it does.',
                    label: 'CONTROL ROD POSITION 619 or below' }],
-          hl: ['Load Setpoint', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Control Rod Position'] },
-        /* THE VERIFY STEP NOW VERIFIES THE TWO THINGS THAT DECIDE THE NEXT SIXTEEN HOURS (#683).
-         * It graded on `power_pct > 96` ALONE — one bound, on the one quantity that is fine in
-         * the failure. Measured on the continuous Mode 5 -> Mode 1 chain: this step passed at
-         * 100.5 % power on a plant that then walked 105 degF (58 degC) down over sixteen hours
-         * and tripped, with pressurizer level pinned on its 25 % floor from hour six.
-         *
-         * THE TWO NEW ROWS ARE THE CAUSE AND THE EFFECT.
-         *
-         * BORON `< 680`, derived: the setpoint two steps up is 660 ppm, and the measured PIN
-         * POINT is 670 ppm — the concentration at which average coolant temperature settles on
-         * the 547.0 degF no-load knot and the pressurizer level program clamps at 25 %
-         * (measured at full power, boron pinned, 4 plant-hours to settle: 660 ppm -> 555.0 degF
-         * / 33.7 % level; 670 ppm -> 547.1 degF / 25.0 %; 700 ppm -> 518.5 degF / 25.1 %). 680
-         * is the setpoint plus 20 ppm of settling slack, and this leg reaches it with xenon
-         * still at 18.6 %, so the true margin here is far wider than the 10 ppm the equilibrium
-         * numbers suggest. It is deliberately NOT tighter: the dilution is still running under
-         * this step and a tight bound would grade chemistry rather than the operator.
-         *
-         * TAVG two-sided on the same band step 8 uses. Step 8's band can be satisfied on the way
-         * past; this one is the plant's settled state at the load it will hold. Both are `~`, so
-         * both re-grade rather than latch — see the note in instructor_layer's _gradeAccs. */
-        { text: 'Confirm full power, with the boron dilution done.',
-        why: 'Full power, with almost no xenon yet. The last of the dilution warms the plant and the rods finish the trim. As xenon builds over the next two days the plant needs less boron still, with the rods staying near the top.',
-          aim: 'The climb is not finished until the dilution has fully arrived.',
-          control: 'Boron control', target: 'BORON CHEM 863 ppm or below',
-          note: 'This walkthrough ends here. Xenon, which cools the plant over two plant-days, gets its own walkthrough, still to come.',
-          hold: 600,   /* rc8f pass 10: the replay graded 9b at 663.22 ppm when step 5's pull moved 15 -> 20 and stages 6-8 met sooner; the player waits 21-27 plant-min here (below), so the replay waits too */
-          wait_speed: 5, speed_text: true,   // 1 -> 5 (#807 item 2, 2026-09-26): 9b waits 21-27 plant-min for BORON on the holdup plant (route seeds 42/7/123)
+          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Boron Concentration', 'Control Rod Position'] },
+        /* #931: was 'Confirm full power, with the boron dilution done.', with a pull to 577 degF at 100 MWe that the 103 % rod stop cut
+         * (9c). The boron wait moved to step 8. The leg now ends on the settled temperature. */
+        { text: 'Confirm full power, with the temperature settled near 580 °F.',
+        why: 'REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not built up yet, so fission covers the difference.',
+          aim: 'The climb is finished when the temperature holds with the rods still.',
+          control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 577 to 583 °F',
+          note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer.',
+          hold: 600,
+          wait_speed: 5, speed_text: true,
+          accs_ordered: true,   /* 9b waits for 100 MW again after its own drop to 95, where the reading passes its edge and un-ticked */
           accs: [{ p: 'power_pct', op: '>', v: 96,
                    hl_watch: ['Reactor Power', 'Generator Output'],
                    ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
-                   note: 'It settles near 101 % about 8 plant-minutes after the last pull.',   /* #870 L-1, MEASURED: 102.7 at the end of the leg, 101.6 at +4, 101.2 at +8, 101.0 at +16 plant-min */
                    label: 'REACTOR POWER near 100 %' },
-                 { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
-                 /* A WAIT, NOT A CHECK (OWNER, 2026-11-03, #825: "mode 3-1 step 9 it wasnt below 663 ppm from before").
-                  * The dilution set in step 3 (target 660) is still arriving when stage 8 ends: MEASURED, routes
-                  * harness, this row ticks 13.9 to 25.7 plant-min into step 9 over seven routes (typical 22.4, seed 7 23.8), 44 to 48 plant-min
-                  * after the step 3 press. "Check"
-                  * told the player the number should already be there; it never is on any measured route. */
-                 { p: 'boron_ppm', op: '<', v: 863.5,   /* critic L-9: BORON CHEM draws whole ppm (String(r0(v)), pwr_board_wiring ims2jva1ff5), so "663" is [662.5, 663.5); `< 663` refused half of it */
-                   hl_watch: ['Boron Concentration'],
-                   ask: 'Wait for BORON CHEM to fall to 863 ppm or below.', note: 'The dilution gets there about 40 to 45 plant-minutes after the target was set.',   /* the timing moved to a note: the ask is capped at 30 words (run_checklist_pwr2_b) */   /* #825 layman S-5, MEASURED 663 ppm at 44.2 / 45.1 / 45.0 plant-min after step 3 (typical / chain / slow chain): 22.4, 23.3, 0.1 min into this step; ends 580.1 / 580.7 / 573.4 degF; critic L-2, all raise mistake routes: 663 ppm 43.8-46.3 plant-min after step 3, 17.3-25.8 into this step (band_floor 21.9, hot_stage4 19.9), ends 579.8-580.5 degF */
-                   label: 'BORON CHEM 863 ppm or below' },
-                 /* THE TRIM FOR A SLOW CLIMB (critic M-2 on c39b21cc, 2026-11-04). A climb that took about 45 plant-min reaches step 9 with
-                  * the dilution already in and AVG COOLANT TEMPERATURE parked at step 8's 573 degF stop, 6.6 degF under the 580 program
-                  * (MEASURED, slow chain 573.4). A crew trims Tavg onto its program: this row. A brisk climb meets it without a press, as the
-                  * boron still arriving carries the plant past 577 (conditional by design, the way 8c is). Measured numbers: run_walkthrough_routes
-                  * route slow_climb (574.3 -> 577.9 degF in 10 steps, leg end 577.9; OTdT margin min 0.318 against 0.22-0.25 on the brisk
-                  * routes), and the step-9 policy, which reads its threshold, pull and target off this ask. Graded at 577, so the ask stops
-                  * at 577: an ask saying 580 over a row that lights Continue at 577 would be the #749 shape. */
-                 { p: 'tavg_c', op: '>=', v: 302.5,   /* 576.5 degF: the FLOOR of what the whole-degree tile draws as 577 (critic L-8, the #749 trap; 302.778 = 577.0 refused half of "577") */
-                   hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Boron Concentration'],
-                   ask: 'If BORON CHEM reads 863 ppm or below and AVG COOLANT TEMPERATURE under 577 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 577 °F.',
-                   note: 'If CONTROL ROD POSITION stops during a pull, the 103 % rod stop cut it: tap WITHDRAW once a plant-minute instead.',   /* critic L-7: slow_climb's pulls reach 103.5 %, the rod stop refuses a step (bank 9 of 10) */
-                   label: 'AVG COOLANT TEMPERATURE 577 °F or above' },
-                 { p: 'tavg_c', op: '~', v: 303.2, tol: 8,
-                   hl: ['Insert'], hl_watch: ['Tavg'],
-                   ask: 'Hold INSERT 3 steps at a time whenever AVG COOLANT TEMPERATURE rises above its band, until it holds between 563 and 592 °F.',
-                   label: 'AVG COOLANT TEMPERATURE between 563 and 592 °F' }],
-          /* ⚠ NOTHING CHANGED HERE AND THAT IS THE POINT — THE THIRD STEP OF THE 2026-09-15
-           * RING RULING IS FIXED IN `ui/app.js`, NOT IN THIS FILE *(OWNER RULING, 2026-09-15:
-           * "Move them to the watch ring")*. This step authors no `hl`, so `stepHlLabels` fell
-           * back to its `control` — 'Boron control', the BORON card — and pulsed the ACT-ON-THIS
-           * ring on a step that carries no `cmd` and whose whole instruction is "Verify". It is
-           * the ONE step in the shipped pwr2 pool that reached the fallback without asking for a
-           * press (measured 2026-09-20 over both pwr pools: 51 fallback steps, 11 of them
-           * press-free, 10 in the retired pool). The fallback now asks `stepAsksForPress` first,
-           * so the card is no longer ringed at all and the four readings below keep their steady
-           * rings. Do not "restore" a `hl` here to get the card back: `hl` IS the pulse. */
-          /* #807 item 2 (2026-09-26): 9c's conditional INSERT is a press the card asks for, so INSERT pulses (press_expected, the contingency-press case); the card itself stays unringed. */
-          hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'Boron Concentration'] },
+                 { cont: true, p: 'mwe_output', op: '~', v: 100, tol: 1, label: 'OUTPUT 100 MW' },   /* `~`, so it re-grades: a `>=` latched on entry and the drop to 95 finished the leg there (critic M-1). 1: the tile's 99 to 101, past the reading's noise (99.3 to 100.5 MW at the ticks of the routes) */
+                 { p: 'tavg_c', op: '~', v: 304.444, tol: 1.944, still_s: 300,   /* 576.5-583.5 degF, the whole-degree tile's 577 to 583, with the rods still 5 plant-min. Capped at 583, not the tile's 585 (critic M-2): ends of 584.5 and 585.4 lit High Tavg in lower power 2, 582.9 and 583.8 did not */
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg'],
+                   ask: 'Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.',
+                   note: 'Above 583 °F after that: tap INSERT 3 times each plant-minute until it reads 583 °F. Below 577 °F: set LOAD to 95 MW, warm to 586 °F as in step 8, then set LOAD to 100 MW.',
+                   label: 'AVG COOLANT TEMPERATURE 577 to 583 °F, rods still 5 plant-minutes' }],
+          hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Reactor Power', 'Generator Output', 'Tavg'] },
         /* STEPS 10-12 REMOVED 2026-09-26 (workbench-e) *(OWNER DIRECTIVE, 2026-09-26: "I don't think
          * dealing with xenon should be a part of these walkthroughs. That's for a different
          * walkthrough."; then OWNER RULING, same day, selected option "C" — option text, not verbatim:
@@ -4879,7 +4839,139 @@
          * in git history and in `Blueprint/walkthrough_steps/03_raise_power.md`'s records. */
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power with almost no xenon: BORON CHEM near 860 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; a separate xenon walkthrough, still to come, covers what an operator does about it. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; diluting the boron holds it warm. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+    },
+    {
+      /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
+       * Step file, measurements and the dose rule's derivation: Blueprint/walkthrough_steps/03b_hold_power.md. */
+      id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power',
+      title: 'Mode 1, At Power — hold full power',
+      purpose: 'Hold 100 MWe while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature. About 8 minutes at the speeds the steps give.',
+      from: 'full_power_fresh',
+      unlisted_if_gated: true,   /* not even in the Manual's procedure list while its flag is off (owner, 2026-12-10) */
+      prereq: ['Full load: OUTPUT 100 MW (auto-checked).', 'Just up from the climb: BORON CHEM above 800 ppm (auto-checked).'],
+      precond: [
+        { p: 'mwe_output', op: '>=', v: 98.5, text: 'Full load: OUTPUT 100 MW' },
+        { p: 'boron_ppm', op: '>', v: 800, text: 'BORON CHEM above 800 ppm: this walkthrough follows the climb to full power, not the full-power preset' },
+      ],
+      /* THREE DILUTIONS, THE RODS BY HAND *(OWNER, 2026-12-10: "12 dilutions is still a huge number of steps. Is there any way to
+       * just do it in a few dilutions and just follow it with the rods?")*. MEASURED numbers: Blueprint/walkthrough_steps/03b_hold_power.md.
+       * Replay: a `rod_nudge` ramp re-sends every 10th tick, so its points are a PULL RATE, not a position. */
+      steps: [
+        { text: 'Read the plant at full power, then start the first dilution.',
+        why: 'REACTOR POWER counts fission only. Part of the core\'s heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.\n\nThe turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts.',
+          aim: 'Xenon, a gas the fission makes, is about to cool the plant. Boron takes half a plant-hour to answer, so start now.',
+          control: 'Boron control', target: 'BORON target lowered 10 ppm',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 }, hold: 60, wait_hint: false,
+          wait_speed: 1, speed_text: true,
+          accs: [{ p: 'power_pct', op: '>', v: 97,
+                   hl_watch: ['Reactor Power', 'Generator Output'],
+                   ask: 'Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.',
+                   label: 'REACTOR POWER near 100 %' },
+                 { cont: true, p: 'mwe_output', op: '>=', v: 99.5, label: 'OUTPUT 100 MW' },
+                 { p: 'tavg_c', op: '~', v: 304.167, tol: 2.778,   /* 574.5-584.5 degF: 575 to 584 as the tile draws them */
+                   overtaken: { p: 'control_bank_steps', op: '>=', v: 620, label: 'the rods are near the top of their travel, so boron has to do this' },
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg'],
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.',
+                   label: 'AVG COOLANT TEMPERATURE 575 to 584 °F' },
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 845 },   /* graded on the press, not the number: a late climb (#931) arrives with the target already lower */
+                   hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
+                   ask: 'Lower the boron target by 10 ppm: type the new number in the BORON card\'s box and press Enter.',
+                   label: 'BORON target lowered 10 ppm' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'Boron Status', 'Boron Concentration'] },
+        { text: 'Push the rods in as the dilution warms the water.',
+        why: 'Xenon soaks up neutrons. The turbine still takes 100 MWe, so as xenon builds, the water cools. You could pull rods to warm it, but only about 25 steps are left above you.\n\nLess boron also warms the water. So dilute more than you need yet, and push the rods in to cancel it. Every step you push in is one you can pull out later.',
+          aim: 'The dilution takes about 25 plant-minutes to arrive.',
+          control: 'Control Bank', target: 'BORON STATUS reads HOLD, AVG COOLANT TEMPERATURE 588 °F or below',
+          cmd: { action: 'rod_nudge', group_id: 'control', steps: -10, speed: 'normal' }, hold: 2400, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.1, -0.1, 0] }],
+          wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ p: 'control_bank_steps', op: 'moves', dir: 'down', v: 8, window: 600, with: { p: 'tavg_c', op: '>', v: 200 },   /* the press: `with` is idle, the op requires one */
+                   overtaken: { p: 'boron_status_hold', op: '>', v: 0, label: 'the dilution arrived and the plant did not need it' },
+                   hl: ['Rod Speed — Normal', 'Insert'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads 584 °F or below.',
+                   label: 'CONTROL ROD POSITION 8 or more steps lower' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Boron Status', 'Tavg', 'Control Rod Position'],
+                   ask: 'Keep doing that until BORON STATUS reads HOLD: the whole dilution has arrived.',
+                   note: 'Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 309.167,   /* 588.5 degF. Hot side only: a cold plant is warmed by step 4's dilution, so it never strands here */
+                   label: 'AVG COOLANT TEMPERATURE 588 °F or below' }],
+          hl: ['Insert', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
+        { text: 'Pull the rods back out as the xenon cools the water.',
+        why: 'The boron bought you rod travel. Now the xenon spends it: left alone, the water cools about 17 °F an hour, and each 3-step pull holds it for about 6 plant-minutes. When the rods are back near the top, it is time to buy more.',
+          aim: 'Rods act in about a plant-minute, but they run out of travel.',
+          control: 'Control Bank', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'rod_nudge', group_id: 'control', steps: 3, speed: 'normal' }, hold: 4200, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, 0, 0.5, 0.02, 0.04, 0.04, 0.04, 0.04, 0.04, 0.04] }],
+          trend: ['tavg', 'tref', 'power'], window: 1800,
+          wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 0.39, window: 90, with: { p: 'control_bank_steps', dir: 'up', v: 2 },
+                   overtaken: { p: 'control_bank_steps', op: '>=', v: 600, label: 'the rods are already near the top of their travel' },
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more.',
+                   note: 'The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.',
+                   label: 'AVG COOLANT TEMPERATURE up 1 °F as the rods came out' },
+                 { p: 'control_bank_steps', op: '>=', v: 600,
+                   hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'Do the same each time it falls below 577 °F, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.',
+                   label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 304.722,   /* 580.5 degF: room above for the next dilution. One-sided: a cold plant needs that dilution */
+                   label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
+          hl: ['Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Reactor Power'] },
+        { text: 'Dilute again: rods in, then back out.',
+        why: 'Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.',
+          aim: 'Boron buys the rod travel; the rods spend it holding the temperature.',
+          control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 }, hold: 6000, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
+          wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 825 },
+                   hl: ['Boron Target'], hl_watch: ['Boron Status'],
+                   ask: 'Lower the boron target by 20 ppm.',
+                   label: 'BORON target lowered 20 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
+                   ask: 'Above 584 °F, INSERT 10 steps, as before, until BORON STATUS reads HOLD.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { p: 'control_bank_steps', op: '>=', v: 600,
+                   hl: ['Rod Speed — Normal', 'Withdraw'], press_expected: true, hl_watch: ['Tavg', 'Control Rod Position'],
+                   ask: 'Below 577 °F, WITHDRAW 3 steps, as before, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.',
+                   label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '<', v: 304.722, label: 'AVG COOLANT TEMPERATURE 580 °F or below' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
+        { text: 'One more time, by yourself.',
+        why: 'Xenon stops building when it is used up as fast as it is made. It is nine tenths of the way there a plant-day after the climb. Until then this is the whole job: boron for the long haul, rods for the moment.',
+          aim: 'A dilution, rods in, rods out, and the plant is where it started.',
+          control: 'Boron control', target: 'CONTROL ROD POSITION 600 or more',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, hold: 5200, wait_hint: false,
+          ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.12, -0.12, 0, 0.05, 0.1, 0.1, 0.1, 0.1] }],
+          wait_speed: 60, moving_speed: 5, speed_text: '60×; it drops to 5× while the rods move.',
+          accs_ordered: true,
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 },
+                   hl: ['Boron Target'], hl_watch: ['Boron Status'],
+                   ask: 'Lower the boron target by 20 ppm again.',
+                   label: 'BORON target lowered 20 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0,
+                   hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
+                   ask: 'Use the rods as before until BORON STATUS reads HOLD, CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.',
+                   note: 'Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.',
+                   label: 'BORON STATUS reads HOLD' },
+                 { cont: true, p: 'control_bank_steps', op: '>=', v: 600, label: 'CONTROL ROD POSITION 600 or more' },
+                 { cont: true, p: 'tavg_c', op: '~', v: 303.333, tol: 3.611, label: 'AVG COOLANT TEMPERATURE 572 to 584 °F' },
+                 { p: 'mwe_output', op: '>=', v: 99.5,
+                   hl_watch: ['Generator Output', 'Reactor Power'],
+                   ask: 'Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.',
+                   label: 'OUTPUT 100 MW' },
+                 { cont: true, p: 'power_pct', op: '>', v: 97, label: 'REACTOR POWER near 100 %' }],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status', 'Generator Output', 'Reactor Power'] },
+      ],
+      guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
+      outcome: 'Full power, held: OUTPUT 100 MW, AVG COOLANT TEMPERATURE near 580 °F, and the rods back near the top of their travel after three dilutions. The xenon keeps building, nine tenths of the way to its final level a plant-day after the climb, and the same thing keeps working: dilute, push the rods in, pull them back out. The trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
@@ -4939,7 +5031,7 @@
                   * row grades either (instructor_layer boron_target_descent_err_ppm: the number for the plant BORON CHEM shows). */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm from the full-power preset, 920 ppm coming from the climb.',
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.',
                    label: 'BORON target reads 719 ppm, or 920 ppm from the climb' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
@@ -5040,7 +5132,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.',
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.',
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
@@ -6030,7 +6122,7 @@
            * at 30 degF): 32 plant-min into the step; step still 141 min; the cooldown ends at 240
            * psia and the second heatup keeps SUBCOOLING MARGIN above 196 degF. Shut at the step's
            * START instead, pressure climbs to 593 psia, past the RHR limit, and step 15 strands. */
-          replay_then: { when: { p: 'subcooling_c', op: '<', v: 16.7 }, cmd: { action: 'set_spray', open: false } },
+          replay_then: { when: { p: 'subcooling_c', op: '<', v: 25 }, cmd: { action: 'set_spray', open: false } },
           /* `< 93` (199.4 °F, printed "199") -> `< 92.5` (198.5 °F, the floor of "198"). */
           /* LAYMAN PASS 8 (2026-09-26) S-11: `speed_text: true` dropped — 11a and 11b each print their own
            * line, and the step-level one printed "600×." a second time under 11b. */
@@ -6059,14 +6151,18 @@
                   * "32" at 32.5 °F. `< 17.78` (32.0 °F) left the row dark for the upper half of the
                   * band while the tile already read what the text asks for; `< 18.0555` (32.4999 °F)
                   * ticks on the first "32". */
-                 { p: 'subcooling_c', op: '<', v: 18.0555,
+                 /* 30 -> 45 °F, 32 -> 47 (2026-12-10, PWR2_VALIDATION section 137.5): the vessel head now cools with the
+                  * plant, so the spray boils it near 120 psi, just under 40 °F of margin. Shut at 30, the bubble re-collapses: level
+                  * 54 -> 18 %, 89 psi, SUBCOOLING LOW. 40 sat on the boiling point itself. `< 26.388` is 47.4984 °F, the first "47". */
+                 { p: 'subcooling_c', op: '<', v: 26.388,
                    hl_watch: ['Subcooling Margin', 'Pressurizer Spray (PZR)'],
-                   ask: 'Wait for SUBCOOLING MARGIN to fall to 32 °F.',
-                   note: 'Shut the spray much earlier than 30 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
-                   wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 32 °F' },
+                   ask: 'Wait for SUBCOOLING MARGIN to fall to 47 °F.',
+                   note: 'Shut the spray much earlier than 45 °F and pressure climbs back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.',
+                   wait_speed: 60, speed_text: '60×: at 600× the margin can fall 10 °F between two glances.', label: 'SUBCOOLING MARGIN down to 47 °F' },
                  { p: 'spray_flow_pct', op: '<', v: 1,
                    hl: ['Pressurizer Spray — Off'], hl_watch: ['Subcooling Margin'],
-                   ask: 'When SUBCOOLING MARGIN reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   ask: 'When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.',
+                   note: 'Near 40 °F the top of the reactor vessel boils: PRESSURIZER LEVEL jumps up, then drops when you press OFF.',
                    wait_speed: 60, label: 'OFF lit under SPRAY' },
                  { p: 'tavg_c', op: '<', v: 92.5,
                    hl_watch: ['Tavg'],
@@ -6076,10 +6172,11 @@
         /* THE SPRAY COMES OFF HERE, NOT AT THE RCP STEP — see the note on that step. The plant
          * is cold by now, so the pressurizer shell has almost nothing left to give: MEASURED,
          * shutting the spray at 274.7 degF put pressure up 33 psi/min and cost the leg its RHR;
-         * shutting it at Mode 5 moves pressure +1 psi per 5 plant-minutes. */
+         * shutting it at Mode 5 moves pressure +1 psi per 5 plant-minutes. Since 2026-12-10 step 11 shuts it at 45 °F of
+         * margin, so pressure is still climbing here: MEASURED 1 psi a plant-minute, seed 42. */
         { text: 'Shut the spray now that the plant is cold.',
-        why: 'Shut the spray and pressure sits where it is. This is the Cold Shutdown preset\'s lineup: heaters off, spray in hand and shut.',
-          aim: 'The pressurizer shell has given up its stored heat, so the spray has nothing left to remove.',
+        why: 'With the spray shut, pressure climbs about 1 psi a plant-minute. This is the Cold Shutdown preset\'s lineup: heaters off, spray in hand and shut.',
+          aim: 'The pressurizer shell has given up most of its stored heat, so the spray has little left to remove.',
           control: 'Pressurizer Spray (PZR)', target: 'OFF lit under SPRAY',
           cmd: { action: 'set_spray', open: false }, hold: 60,
           wait_speed: 1, speed_text: true,
@@ -6108,11 +6205,13 @@
          * It follows when 11b's spray comes off — re-measure if that step changes.
          * RE-MEASURED 2026-10-02 (#818 package H, after package G took HX SPLIT 9 -> 8 %): run_walkthrough_routes
          * pwr_cooldown typical, seed 42, 176 psia at step 13; the --all chain 277 psia; the layman read 267
-         * (its own HX SPLIT 8 -> 6 deviation aside). "about 150" was under both, so the note gives the span. */
+         * (its own HX SPLIT 8 -> 6 deviation aside). "about 150" was under both, so the note gives the span.
+         * RE-MEASURED 2026-12-10 (spray off at 45 °F of margin), leg end about 9 plant-min later: typical 328 to 365 psia, a
+         * slow reader 297, the chain 370 to 376; seeds 42, 7, 123 and 1. */
         { text: 'Confirm the plant is in Mode 5, Cold Shutdown.',
         why: 'Cold shutdown: water below 199 °F, pumps off, RHR carrying the heat, pressure low with the spray shut. The heatup walkthrough takes it back up.',
           wait_speed: 1, speed_text: true,
-          note: 'PRIMARY PRESSURE reads about 170 to 280 psi.',
+          note: 'PRIMARY PRESSURE reads about 290 to 370 psi, climbing about 1 psi a plant-minute.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
                    ask: 'Check AVG COOLANT TEMPERATURE reads below 199 °F.',
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
@@ -6499,8 +6598,10 @@
             knew: 'The auxiliary pumps were running. Nobody had checked whether the water was getting past the valves.',
             did: 'An operator found the two block valves shut and opened them.' },
           cmd: { action: 'set_afw_block', open: true }, hold: 3900,
-          wait_est_s: 400, wait_est_from: 'cmd',   // 600 -> 400 (#912): MEASURED from the click 5.8 plant-min at 10x, 7.7 at 600x, once the debounce ran on plant time at speed. Before: MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
-          acc: { p: 'sg_level_pct', op: '>', v: 5 },
+          wait_est_s: 450, wait_est_from: 'cmd',   // 400 -> 450 (2026-12-09, #858): MEASURED from the click 6.9 plant-min at 10x, 8.7 at 600x; the head's steam slows the fall of the header. 600 -> 400 (#912): MEASURED from the click 5.8 plant-min at 10x, 7.7 at 600x, once the debounce ran on plant time at speed. Before: MEASURED 2026-10-15, from the click: browser typical route 541 / 540 s (9.0 plant-min, two runs), routes gate typical 11.5 plant-min; 600 sits between
+          /* An `accs` row because a row LATCHES and a bare `acc` does not (2026-12-10): the clock can slow just as the level
+           * crosses 5 %, and the gauge's noise then lit Continue and put it out again (1 s and 4 s, routes gate). */
+          accs: [{ p: 'sg_level_pct', op: '>', v: 5, label: 'STEAM GENERATOR LEVEL back above 5 %' }],
           hl: ['AFW — Block Valve'], hl_watch: ['AFW', 'SG Level'] },
         /* 9 — 05:13:37. Old steps 15, 16 and 17. App. II.1 E99 (loop B), E111 (loop A), E119. ONE
          * HANDSWITCH on this board (header trap 4); RCP FLOW does not move at the press (trap 5).
@@ -6513,15 +6614,12 @@
           why: 'They are cavitating. Stopping them also removes the only thing stirring the core.',
           wait_hint: 'SUBCOOLING MARGIN reaches the bottom of its scale about an hour into the accident. That is the reading to wait for before securing the pumps.',   // MEASURED 2026-10-14, live runtime: 61.0 / 63.8 / 67.7 plant-min (typical / slow / warp)
           wait_first: true,   // the wait comes BEFORE the press — see cklActionPending (ui/app.js)
-          /* THE CORE UNCOVERS ON THIS STEP, SO IT IS WATCHED AT 60x (layman pass 2026-10-14, S-1). At the
-           * 600x rung `CklSpeedHint(3900)` gave it, the boil-down ran in about 5 s of wall time and a player
-           * learned "93 % uncovered" only from the recap. MEASURED, live runtime, seed 42, attention stops
-           * on: at 60x the step lasts 437 broadcasts (about 44 s of wall) from 13.5 plant-min, core
-           * uncovered 0.00 -> 0.92 and RCS INVENTORY 80 -> 22 % inside it; entered 120 plant-s late per
-           * step, 31 s of wall from 0.20 to 0.92. At 600x it was 53 broadcasts. The chart adds Core
-           * Uncovered from here, and the note points at the two places it shows. */
+          /* WATCHED AT 60x FOR THE DRAIN. The relation this leg grades, RCS INVENTORY 84 -> 22 % under a full PRESSURIZER LEVEL, takes
+           * 46 plant-min: 46 s of wall here, under 5 s at the 600x rung `CklSpeedHint(3900)` gives. On time, the CORE does not
+           * uncover on this step since #896 (the pumps hold froth over it): that is step 11. Pressed 100 plant-min late, 10 s of wall
+           * at 600x, it does: 0.46 uncovered before OFF (MEASURED 2026-12-09). */
           wait_speed: 60,
-          note: 'SUBCOOLING MARGIN sits at 0 °F for about 35 plant-minutes, then drops to -50 °F in about five. Watch RCS INVENTORY on the chart, and the vessel drawing: the water drops out of the core (the middle), while the outer ring stays full and PRESSURIZER LEVEL still reads high.',   // layman pass 4 S-2 (MEASURED browser typical: 0/-1 °F T+13.2 to about T+50, then -9 -> -50 °F T+51.2 to T+56.3) and S-3 (the green the player read as water is the downcomer)
+          note: 'SUBCOOLING MARGIN sits at 0 °F for about 40 plant-minutes, then drops to -50 °F in about six. Watch RCS INVENTORY on the chart fall past half while PRESSURIZER LEVEL reads 100 %. The vessel drawing empties only above the core: the pumps keep froth moving through it.',   // RE-MEASURED 2026-12-09 (#858/#896), routes gate at 10x, seed 42: uncovered 0.00 until OFF, then 0.02 at 2.4 plant-min and 0.79 at about 14   // layman pass 4 S-2 (MEASURED browser typical: 0/-1 °F T+13.2 to about T+50, then -9 -> -50 °F T+51.2 to T+56.3) and S-3 (the green the player read as water is the downcomer)
           pair: true,
           trend: ['pressure', 'pzr_level', 'inventory', 'uncovered', 'porv'],
           window: 10800,
@@ -6583,10 +6681,10 @@
          * it). No point estimate: 3.1 to 175 plant-minutes on measured routes. */
         { text: 'Close the PORV block valve: click the valve left of the PORV, once.',
           control: 'PORV Block Valve', target: 'the PORV tailpipe temperature falling below 400 °F',
-          why: 'The first correct move of the morning: it isolates the stuck-open relief line.',
+          why: 'It isolates the stuck-open relief line: the first move of the morning that stops the leak.',
           note: 'Until it is closed, nothing recovers: the plant keeps draining through the relief line.',   // MEASURED 2026-10-14 (a06c449c, never closed): RCS INVENTORY 22 % -> 8 % over 6 plant-h, no alarm about the core
           wait_est_s: false,
-          wait_hint: 'The tailpipe reads below 400 °F about ten plant-minutes after the click. PRIMARY PRESSURE barely moves: it holds near 730 psi until injection returns.',   // MEASURED 2026-10-14, routes gate + live runtime, seed 42: row ticks 9.0 / 11.0 plant-min after entry (typical / 120 s late); pressure 737 / 725 psia at the tick
+          wait_hint: 'The tailpipe reads below 400 °F within about ten plant-minutes of the click. PRIMARY PRESSURE barely moves: it stays low until injection returns.',   // MEASURED 2026-10-14, routes gate + live runtime, seed 42: row ticks 9.0 / 11.0 plant-min after entry (typical / 120 s late); pressure 737 / 725 psia at the tick
           /* RE-GRADED (#670 Fable pass, 2026-10-14). The old rows were PRIMARY PRESSURE above 750 psi AND the
            * tailpipe below 400 °F. MEASURED on a06c449c, live runtime, seed 42, typical route: the close at
            * 719 psia, then pressure 735 / 741 / 744 psia at 3 / 24 / 70 plant-min after it, never 750 in 6
@@ -6598,7 +6696,7 @@
            * click at 46.3, PRIMARY PRESSURE 377 -> 2004 psia by 54.3. With the valve never closed (WR_OVERRIDE
            * '#10' observe) the core first uncovers at 168 plant-min, 122 min after entry; maximum 74 %. */
           route_alt: [{ overtaken: [6],
-            note: 'Injection is keeping up for now. Left open, the relief line drains the plant: the core starts to uncover about two plant-hours on.',
+            note: 'Injection is keeping up for now. Left open, the relief line outruns it again about ten plant-minutes on.',
             wait_hint: 'The tailpipe reads below 400 °F within about ten plant-minutes of the click. With injection on, PRIMARY PRESSURE climbs to near 2,000 psi in about eight.' },
             /* THE EARLY-CLOSE ROUTE (step 9 overtaken on the closed relief line; keep-injection matches the entry above first).
              * MEASURED 2026-10-14, routes gate block_valve_early, seed 42: closed at 17.2 plant-min, step 10 done 10.0 plant-min
@@ -6623,11 +6721,15 @@
         { text: 'Press START on the ECCS card to restart injection.',
           control: 'ECCS', target: 'SUBCOOLING MARGIN back above 10 °F',
           why: 'Injection puts the water back. With it off, RCS INVENTORY barely moves.',   // MEASURED 2026-10-14 (a06c449c): 21.6 -> 20.5 % over 80 plant-min with the block valve shut and injection off; nothing restarts it by itself. Early-close route (block_valve_early): 73.5 -> 75.7 % over 10 plant-min. Was 'stays near 20 %', false on that route (quality pass)
-          wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure.',   // 2026-11-12, the core heat-up physics: the time to +10 °F is now route-dependent (MEASURED 38 plant-min on the routes gate's typical route, 96 on a 1x probe pressing 3 s after each cue), so the card states none
+          /* THE CORE UNCOVERS HERE, SO IT IS WATCHED AT 60x. MEASURED 2026-12-09, seed 42, 10x: 0.02 uncovered at 60 plant-min, 0.79
+           * at 71, under 0.02 from 92. At 600x that is about 3 s of wall. */
+          wait_speed: 60,
+          note: 'It gets worse first: with the pumps stopped the froth settles, and within about ten plant-minutes up to 80 % of the core stands dry. It is covered again about 40 plant-minutes after START.',
+          wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. It can take up to 100 plant-minutes.',   // layman pass 2026-12-10, S-5: 98 there. 2026-11-12, the core heat-up physics: the time to +10 °F is now route-dependent (MEASURED 38 plant-min on the routes gate's typical route, 96 on a 1x probe pressing 3 s after each cue), so the card states none
           // KEEP-INJECTION ROUTE. MEASURED 2026-10-14, seed 42: injection already on, the step done 2.5 plant-min after the press
-          route_alt: [{ overtaken: [6], wait_est_s: 150, wait_est_from: 'cmd',   /* MEASURED 2026-10-15, routes gate keep_injection: 2.5 plant-min from the press */ wait_hint: 'Injection is already on here and SUBCOOLING MARGIN is high, so the step ticks once START is pressed.' },
+          route_alt: [{ overtaken: [6], wait_est_s: 30, wait_est_from: 'cmd',   /* MEASURED 2026-12-09 (#858): 0.3 plant-min from the press, the margin already above 10 °F (was 2.5) */ wait_hint: 'Injection is already on here and SUBCOOLING MARGIN is high, so the step ticks once START is pressed.', note: 'The pumps never stopped here, so the core stayed covered.' },
             // EARLY-CLOSE ROUTE. MEASURED 2026-10-14, block_valve_early, seed 42: step 11 done 45.0 plant-min after entry
-            { overtaken: [9], wait_est_s: 2580, wait_est_from: 'cmd',   /* MEASURED 2026-10-15, routes gate block_valve_early: 43.0 plant-min from the press */ wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. Here it takes about three-quarters of an hour of plant time to reach +10 °F.' }],
+            { overtaken: [9], wait_est_s: 2580, wait_est_from: 'cmd',   /* MEASURED 2026-10-15, routes gate block_valve_early: 43.0 plant-min from the press */ wait_hint: 'Watch SUBCOOLING MARGIN, not the pressure. Here it takes about three-quarters of an hour of plant time to reach +10 °F.', note: 'The pumps never stopped here, so the core stayed covered.' }],
           story: { clock: '07:20:37', line: 'They start an injection pump by hand.',
             saw: 'Pressure low enough to justify starting the emergency systems by hand.',
             knew: 'The tank the injection water comes from had alarmed low, so injection felt like something to spend carefully.',
@@ -6660,6 +6762,14 @@
           hl: ['RCP — On'], hl_watch: ['RCP ON/OFF', 'Subcooling Margin'] },
       ],
       guard: { never_melted: true },
+      /* 1979, THE TOP OF THE CORE: NUREG/CR-1250 Vol. II Pt 2, first uncovered 'between 1 hour 42 minutes and 1 hour 52 minutes', and 'The
+       * top of the core remained uncovered until about 3 hours 20 minutes'. The recap states no duration for this plant: more than half
+       * dry for 13 plant-min on the typical route, 42 with the block valve half an hour late, undamaged on both. */
+      /* RE-MEASURED 2026-12-09 (#858, #859, #896), routes gate at 10x, seed 42: inventory under 50 % at 31.5 min, 22 % at the
+       * pump stop with the level at 90 %; uncovered 0 until then, max 0.79, more than half for 13 min (67-79), under 2 % from
+       * 92; cladding peak 907 degF, 1,908 with the block valve left open half an hour. Injection kept ON and the block valve
+       * never shut: uncovered 0 for 6.8 plant-hours, inventory low of 33.4 % at 4 plant-hours. The pre-#896 numbers below read
+       * the void proxy, which called a core wet by pumped froth uncovered. */
       /* RE-MEASURED 2026-10-14 after a06c449c and the Fable re-grade (live runtime, seed 42; typical / every press and
        * Continue 120 s late): inventory at STOP 98.1 / 95.2 %; below 50 % at 32 / 35 min; at the pump press 22.4 / 22.1 %,
        * PRESSURIZER LEVEL 90.3 / 89.6 % (Fable's route, pressed at the first -50 degF reading on 228d1a73: 84.0 %, hence
@@ -6677,7 +6787,7 @@
        * 43.7-176.7 min (138 / 132 / 133 min); clad 587-592 degF at 93 % uncovered; inventory 105.9 /
        * 106.1 / 106.4 % at 250-254 min. 1979: NUREG/CR-1250 Vol. I p. 18, 'serious core damage
        * begins ... until the 12-foot fuel bundles are more than half uncovered.' */
-      outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 % within two minutes.\n5. With the valve open and injection off, inventory fell below 50 % about half an hour in and to about 20 % by the time the pumps came off, while PRESSURIZER LEVEL still read above 70 %. More than 90 % of the core was uncovered.\n6. Closing the block valve stopped the leak, and injection put the water back.\nMore than half the core sat uncovered for 45 minutes or more, with decay heat still coming. In 1979 that is what wrecked the core: the fuel bundles boiled more than half dry and serious core damage began. Here the cladding started to heat once the pumps stopped, and stayed under the 2,200 °F damage limit: the accumulators on this plant dump into the loop when pressure dips, and re-wet the core.\nOne difference to keep: on this plant, injection left on would have kept the core covered for nearly three hours, even with the relief valve open. Only after that does about 70 % of the core uncover (chapter 08, section 6.0).',
+      outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 % within two minutes.\n5. With the valve open and injection off, inventory fell below 50 % about half an hour in and to about 22 % by the time the pumps came off, while PRESSURIZER LEVEL still read above 70 %. Until then the pumps kept froth moving through the core. Once they stopped, more than 70 % of it uncovered.\n6. Closing the block valve stopped the leak, and injection put the water back.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it. Here the core uncovered too, and the cladding heated until the water came back.\nOne difference to keep: on this plant, injection left on with the pumps running keeps the core covered, even with the relief valve open (chapter 08, section 6.0).',
       /* THE KEEP-INJECTION RECAP (step 6 overtaken). MEASURED 2026-10-14, routes gate keep_injection, seed 42: RCS
        * INVENTORY 79.9 % at the overtake (23.4 plant-min), aux feed restored at 24.5, pressure 1029 -> 378 psia and
        * inventory 78.4 -> 116.2 % by 44 plant-min, core uncovered 0 % throughout; block valve at 46.3, solid at 2486-2499
@@ -6687,7 +6797,7 @@
        * three; at the pump press 22.5 / 18.0 / 22.5 %, PRESSURIZER LEVEL 90.5 / 74.5 / 90.5 %, uncovered 91.9 / 93.4 /
        * 91.9 %; at least half uncovered 57 / 69 / 78 min; clad peak after 10 plant-min 584 / 610 / 604 degF;
        * inventory above 100 % 91 / 91 / 92 min after START. */
-      route_alt: [{ overtaken: [6], outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 % while the plant emptied. You kept injection on, and RCS INVENTORY still fell below 80 %: the open relief valve drained faster than injection refilled.\n5. Once aux feed was back, the loop cooled and its pressure fell, injection delivered more, and inventory climbed past 100 % with the core still covered.\n6. Closing the block valve stopped the leak. With injection still on, the plant filled solid and pressure climbed to about 2,500 psi.\nIn 1979 the crew cut injection here, the fuel bundles boiled more than half dry, and serious core damage began.\nOne difference to keep: on this plant, injection left on kept the core covered because the block valve was closed in time. Had it stayed open, the core would have started to uncover after nearly three hours, and about 70 % of it would have uncovered (chapter 08, section 6.0).' },
+      route_alt: [{ overtaken: [6], outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within two minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 % while the plant emptied. You kept injection on, and RCS INVENTORY still fell below 80 %: the open relief valve drained faster than injection refilled.\n5. Once aux feed was back, the loop cooled and its pressure fell, injection delivered more, and inventory climbed past 100 % with the core still covered.\n6. Closing the block valve stopped the leak. With injection still on, the plant filled solid and pressure climbed to about 2,500 psi.\nIn 1979 the crew cut injection here, the fuel bundles boiled more than half dry, and serious core damage began.\nOne difference to keep: on this plant, injection left on with the pumps running keeps the core covered, even with the relief valve open (chapter 08, section 6.0).' },
         /* THE EARLY-CLOSE RECAP (step 9 overtaken on the closed relief line). MEASURED 2026-10-14, routes gate block_valve_early,
          * seed 42: block valve closed at 17.2 plant-min (RCS INVENTORY about 73 %), minimum inventory 73.2 %, core uncovered 0 %
          * throughout; START at 27.5, inventory above 100 % by about 62 (about 35 plant-min after START). */
@@ -6728,7 +6838,7 @@
       id: 'pwr_tmi2_meltdown', category: 'incident', manual_ref: 'PWR-E08',
       story_year: 1979,
       title: 'Three Mile Island Unit 2 — the chain of events to core damage',
-      purpose: 'The chain of events that uncovered the core at Three Mile Island Unit 2, link by link, from the feed pump trip to core damage, then the two actions that ended it. Each card says what happens next. The failures arrive by themselves; you take the crew\'s actions. About 135 plant-minutes.',
+      purpose: 'The chain of events that uncovered the core at Three Mile Island Unit 2, link by link, from the feed pump trip to core damage, then the two actions that ended it. Each card says what happens next. The failures arrive by themselves; you take the crew\'s actions. About 110 plant-minutes.',
       from: 'hot_full_power',
       /* OWNER PLAYTEST 2026-11-13 (fields: instructor_layer.js / ui/app.js field-doc blocks). `step_kinds`: every card
        * wears a Watch or Your-action chip. `scope: []`: the board dims except each step's ringed targets; a step's own
@@ -6755,7 +6865,7 @@
          * the shut AFW block valves (App. II.1 E4) and the P-9 defeat (chapter 08 section 1.1). */
         { text: 'Look over the running plant, then press Continue: full power, with the auxiliary feedwater (AFW) block valves shut and tagged.',
           why: 'AFW is the standby feed for the steam generator. Its valves are shut, and a caution tag hangs over their lights.',
-          note: 'Set-up: this plant\'s turbine trip is kept from tripping the reactor, as at TMI-2.',
+          note: 'Set-up: at TMI-2 a turbine trip did not trip the reactor, so this plant\'s is kept from doing so too.',
           ahead: 'Eight seconds after Continue the feed pumps trip. Watch FEED FLOW drop and PRIMARY PRESSURE climb.',
           story: { clock: '04:00' },
           scope: false, tag: true,
@@ -6827,6 +6937,7 @@
           crew: true,
           control: 'ECCS', target: 'injection stopped with PRESSURIZER LEVEL climbing',
           why: 'They had no gauge for the water in the reactor. This board has one control for injection: STOP.',   // App. II.1 E35/E36 (chapter 08 section 3.2): valves throttled, one of three pumps stopped -- not a full stop
+          note: 'The level falls below half first, then climbs. Set the speed to 5× until it passes 65 %.',   // layman pass 2026-12-10, S-6
           ahead: 'The coolant boils. PRESSURIZER LEVEL pegs full while RCS INVENTORY keeps falling.',
           story: { clock: '04:05:07' },
           idea: 3, idea_text: 'A rising level normally means too much water, so the crew cut injection, as trained.',
@@ -6876,7 +6987,9 @@
          *   Stuck fraction against the outcome, dump in PRESS, accumulators IN SERVICE: 36 % holds 1,015-
          *   1,190 psi and stalls at 1,450-1,620 degF, no damage in 3.5 h; 50 % 1,845 degF; 62 % 1,906 degF;
          *   75 % latches damage; 100 % latches it sooner. 75 % is the smallest that reaches the 1979
-         *   outcome. The stall below it is the fuel model's, and is owed its own look. */
+         *   outcome. The stall below it is the fuel model's, and is owed its own look.
+         * RE-MEASURED 2026-12-09 (#858/#859), same route: 36 % peaks 2,004 degF, no damage in 4.5 h; 50 and 62 % now
+         * latch, at 129 and 111 plant-min. 75 % stays: it is what the leg is timed on. */
         { text: 'Press AUTO on the STEAM DUMP card: its status changes from TAVG to STM PRESS.',
           why: 'With the turbine tripped, AUTO holds steam pressure. Left following coolant temperature, the dump would later read the overheated coolant and blow the steam generator down.',
           ahead: 'Fifty plant-minutes of drain follow, fast-forwarded. The pumps keep froth moving through the core.',   // MEASURED 2026-11-13: the drain step lasts 49.5 plant-min on the typical route
@@ -6936,7 +7049,7 @@
           trend: ['clad_temp', 'uncovered', 'inventory', 'pzr_level', 'porv'],
           hold: 2700,   // 1500 -> 2700 (2026-11-13): the latch is 2079 s after entry on the typical route. // the REPLAY's dwell: it grades at the end of the hold, and on its own clocks (pumps off at 70 plant-min) the latch comes 18 min later and the core is part-quenched by 125 min (MEASURED 2026-11-12)
           wait_speed: 60,
-          wait_est_s: 2080,   // MEASURED 2026-11-13, live runtime, seed 42, typical route, 75 % stuck, accumulators in service: 1,200 °F 930 s after entry (15.5 plant-min), the damage latch 2079 s (34.7)
+          wait_est_s: 1600,   // RE-MEASURED 2026-12-09 (#858/#859): the latch 1600 s after entry, seeds 42, 7 and 123. Before: MEASURED 2026-11-13, live runtime, seed 42, typical route, 75 % stuck, accumulators in service: 1,200 °F 930 s after entry (15.5 plant-min), the damage latch 2079 s (34.7)
           /* THE TWO RECOVERIES, TAKEN HERE (critic round 1): the leak isolated or injection restarted -- the heat-up stops */
           overtaken: { p: 'block_valve_open', op: '<', v: 1, or: [{ p: 'hpi_flow_normalized', op: '>', v: 0.02 }],
             label: 'the leak is isolated or injection is back on', on_card: true,
@@ -6948,7 +7061,8 @@
         /* 12 — THE RECOVERY, 06:18:37 (App. II.1 E122/E124, chapter 08 section 5.0). Added 2026-11-13 on the
          * owner's playtest ("add the recovery actions that the crews took after meltdown"). MEASURED 2026-11-13,
          * full stack, 75 % stuck, valve closed one plant-min after the latch: PRIMARY PRESSURE 507 psi at the
-         * close, 814 two plant-min later, 998 at four; the cladding still peaks at 3,074 degF, 27.7 % oxidised. */
+         * close, 814 two plant-min later, 998 at four; the cladding still peaks at 3,074 degF, 27.7 % oxidised.
+         * RE-MEASURED 2026-12-09 (#858/#859): the row met 4.4 plant-min after entry, peak 3,072 degF, 24.8 %. */
         { text: 'Close the PORV block valve: click the valve symbol in the relief line.',
           control: 'PORV Block Valve', target: 'the relief line isolated',
           why: 'The block valve sits upstream of the stuck valve. It was available from the first minute.',
@@ -6961,7 +7075,13 @@
           trend: ['pressure', 'clad_temp', 'uncovered', 'inventory', 'porv'],
           cmd: { action: 'close_block_valve' }, hold: 300,
           accs: [{ cmd: { action: 'close_block_valve' }, p: 'block_valve_open', op: '<', v: 1, label: 'PORV block valve closed' },   // press OR position: the symbol toggles
-                 { p: 'pressure_mpa', op: '>', v: 6.205, label: 'PRIMARY PRESSURE back above 900 psi' }],
+                 { p: 'pressure_mpa', op: '>', v: 6.205, label: 'PRIMARY PRESSURE back above 900 psi',
+                   /* THE PLAYER WHO SHUT THE VALVE DURING THE HEAT-UP (#858/#859). Their pressure sits near 700 psi, just over
+                    * the accumulators, while the fuel heats through damage: 28-30 plant-min on this row (seeds 42, 7; 123 never).
+                    * NOTHING REACHES THIS NOW (2026-12-10, PWR2_VALIDATION section 137): accumulator water gets to the core, so that
+                   * player's fuel survives. Kept as a backstop, and so a save taken here still reads.
+                   * Damage ends the wait. `arises`: the ordinary player opens this card already damaged and owes the row. */
+                   overtaken: { p: 'fuel_damaged', op: '>', v: 0, arises: true, label: 'the fuel was damaged first: injection is what it needs now' } }],
           hl: ['PORV Block Valve'], hl_watch: ['Plant Pressure', 'Reactor Vessel'] },
         /* 13 — 07:20:37 (E167, "ESF manually initiated. Makeup pump MU-P1C starts."; "Rapid quenching probably
          * caused major fuel damage."). MEASURED 2026-11-13, same ride, START five plant-min after the valve:
@@ -6980,13 +7100,20 @@
           wait_est_s: false,   // MEASURED 2026-11-13, two live rides 23 s apart at entry: covered 1221 s and 1956 s after entry. Too route-sensitive to print a number
           accs: [{ cmd: { action: 'set_hpi', active: true }, p: 'hpi_flow_normalized', op: '>', v: 0.02, label: 'injection flowing' },
                  { p: 'clad_temp_c', op: '<', v: 371.1, label: 'Peak Clad Temp back below 700 °F' },
-                 { p: 'core_uncovered_frac', op: '<', v: 0.02, label: 'the core is covered again' }],   // MEASURED 2026-11-13, live runtime, seed 42: 700 degF 867 s after entry, covered 1221 s (20.4 plant-min); peak 3,254 degF
+                 { p: 'core_uncovered_frac', op: '<', v: 0.02, label: 'Core Uncovered on the chart below 2 %' }],   // MEASURED 2026-11-13, live runtime, seed 42: 700 degF 867 s after entry, covered 1221 s (20.4 plant-min); peak 3,254 degF. RE-MEASURED 2026-12-09 (#858/#859): covered 10.6 plant-min after entry, peak 3,072
           hl: ['ECCS — Start'], hl_watch: ['HPI/LPI', 'Reactor Vessel'] },
       ],
       guard: { never_melted: true },
-      outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell to about a quarter.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full, and they cut injection back, as trained.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, 2 hours 18 minutes in. Injection was restarted an hour later, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nTwo things differ from 1979. This plant\'s turbine trip was kept from tripping the reactor. Its relief valve is stuck three-quarters open: at a smaller leak this model\'s cladding stops heating short of damage, which understates the real plant.',
+      outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell below half, and still read above 80 % at about a fifth.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full. In 1979 they cut injection back, as trained; here it was stopped outright.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. Shaking, they were stopped. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, and injection put the water back.\nIn 1979 the valve was shut 2 hours 18 minutes in. Injection was restarted an hour after that, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nOne thing to know about this model: its relief valve is stuck three-quarters open, because at a smaller leak the cladding stops heating short of damage. Left dry after the damage, it cools on its own. Both understate the real plant.',
       route_alt: [{ overtaken: [9], outcome: 'You broke the chain. Closing the PORV block valve stops the leak, and injection puts the water back: either one, taken in time, keeps the core covered. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
-        { overtaken: [11], outcome: 'You broke the chain at its last link. Isolating the leak stops the drain, and injection puts water back. Neither is instant: with the valve shut and no injection, the cladding here climbs for about ten more plant-minutes before it turns, and the core is covered again about an hour after the valve is shut. In 1979 the block valve was closed 2 hours 18 minutes in, after the damage had begun.' }],   // MEASURED 2026-11-13 (critic M-4), full stack, valve shut at 78 plant-min with the cladding near 1,000 degF and injection off: 1,118 degF at 80, 1,912 at 90, 1,224 at 95, no damage latch, core covered again at 135
+        { overtaken: [11], damaged: true, outcome: 'You took the recovery during the heat-up, and the fuel was damaged all the same. Shutting the block valve stops the leak, and injection puts water back. On this plant, injection started before the cladding passes 1,400 °F keeps it under its damage limit; after that it can come too late.' },
+        { overtaken: [11], outcome: 'You took the recovery the crew reached too late, and the cladding stayed under its damage limit. At TMI-2 most of the fuel rods had burst by about the time the valve was shut. Here the water you put back, the accumulators and a fed steam generator carried off heat that nothing carried off in 1979.' }],
+      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
+       * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
+       *   RE-MEASURED 2026-12-10, after injected water could reach a dry downcomer (PWR2_VALIDATION section 137), seeds 42, 7, 123 each:
+       *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,400: rods burst at
+       *   "1500±100°F" (NUREG/CR-1250 Vol. II Pt 2), which is not modelled (DESIGN_COMPANION 8.40).
+       *   Before it the result alternated, lost and saved, from 900 up. */
     },
   ];
 

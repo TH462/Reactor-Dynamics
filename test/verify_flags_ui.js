@@ -1657,12 +1657,30 @@ function pinChannel(ch) {
   await s2.ctx.close();
 
   var s3 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'],
-    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
+    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
   var v3 = await sh(s3.page);
   ck('#816 dev: everything done -> no part is marked NEXT, every cycle part carries its ✓',
-    v3.next === null && v3.legs.length >= 6 &&
-    v3.names.slice(0, 6).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
+    v3.next === null && v3.legs.length >= 7 &&
+    v3.names.slice(0, 7).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
+
+  /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
+   * the climb's finished card, on both channels: no trace in public, both doors in preview. */
+  for (var hc = 0; hc < 2; hc++) {
+    var hch = hc ? 'preview' : 'public', hs = await menuPage(hch), hv = await sh(hs.page);
+    var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
+    await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
+    await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
+    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
+    /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
+    await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
+    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
+    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Run the plant at full power/.test(hm);
+    ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
+      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1 ▸'),
+      JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));
+    await hs.ctx.close();
+  }
 
   /* #816 REVIEW FIXES. The old "a just-loaded plant is NOT autosaved" passed only because the
    * BOOT path never set the autosave base at all — the boot plant could never autosave. These
@@ -1851,6 +1869,11 @@ function pinChannel(ch) {
   await p4.waitForSelector('.ckl-next', { timeout: 10000 });
   var nxt = await p4.evaluate(function () { return document.querySelector('.ckl-next').textContent; });
   ck('#816: the finished card offers "Next: Startup Part 2 ▸"', nxt === 'Next: Startup Part 2 ▸', nxt);
+  // #932: the climb's finished card offers two ways on.
+  await p4.evaluate(function () { var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
+  var two = await p4.waitForFunction(function () { return document.querySelectorAll('.ckl-next').length === 2; }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
+  var alts = await p4.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '); });
+  ck('#932: the finished climb offers Hold Full Power, or straight to the rampdown', two && alts === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸', alts);
   /* A reload here would autosave on pagehide over the corrupt value (that is the pagehide save
    * working), so the corrupt save is seeded into a FRESH device instead. */
   await s4.ctx.close();

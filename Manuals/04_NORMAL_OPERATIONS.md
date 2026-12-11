@@ -2,7 +2,7 @@
 
 **Document:** PWR-NOP-01  
 **Plant:** Pressurized Water Reactor (PWR)  
-**Revision:** 28  
+**Revision:** 29  
 
 ---
 
@@ -81,7 +81,7 @@ Heat and pressurize the RCS from **Mode 5, Cold Shutdown** through **Mode 4, Hot
 | Type | Text |
 |------|------|
 | **CAUTION** | Do **not** withdraw the **control** bank or dilute. Hot Standby is hot **and** subcritical. The **shutdown** bank is a different matter — it is withdrawn at step 2a, and withdrawing it is not a step toward criticality but a prerequisite for one. |
-| **WARNING** | **The shutdown bank is IN when you arrive, and it is worth 3676 pcm.** Measured on this engine: Mode 5 holds ρ = **−5809 pcm** on **938 ppm** with both banks inserted; withdrawing the shutdown bank alone takes that to roughly **−2100 pcm** and the plant is still deeply subcritical — but you have just spent most of the margin that was buying you time against an unattended dilution. Withdraw it deliberately, verify shutdown margin first, and do not leave a dilution running. |
+| **WARNING** | **The shutdown bank is IN when you arrive, and it is worth 3676 pcm.** Measured on this engine: Mode 5 holds ρ = **−4990 pcm** on **938 ppm** with both banks inserted; withdrawing the shutdown bank alone takes that to roughly **−1300 pcm** and leaves the plant about **100 ppm from critical** — you have just spent most of the margin that was buying you time against an unattended dilution. Withdraw it deliberately, verify shutdown margin first, and do not leave a dilution running. |
 | **CAUTION** | Keep the steam generator **bottled** — turbine off, dumps shut — **for the climb, and only for the climb**. Opening dump early removes pump heat faster than the pumps can put it in: a small demand (about 5 %) is roughly ten times pump-heat generation, and it does not trim the heatup — it reverses it, measured at **−263 °F/hr (−146 °C/hr)** anywhere above about 302 °F (150 °C). Below roughly **219.2 °F (104 °C)** the same 5 % only *arrests* the climb; the secondary has too little steam to carry more. **Once the secondary reaches the 1020 psi (7.03 MPa) no-load anchor the bottle has to be handed to the dumps** — that is step 8b, and skipping it leaves the atmospheric dump valve as the heat sink (see the WARNING below). |
 | **WARNING** | **Place the steam dumps in AUTO at the top of the ride (step 8b), or the plant's heat sink is an overpressure relief valve.** The dumps hold the secondary at the **1020 psi (7.03 MPa)** no-load anchor only in **steam-pressure mode**, and the cold plant boots with the dump controller **out of service** — pressing AUTO is what selects that mode, because the turbine is tripped (**03** §12.3). Miss it and the secondary climbs past the anchor until the **atmospheric dump valve** relieves at **1042 psig**, and *that* valve becomes the heat sink for the rest of the heatup: measured on this plant, Tavg parks at **551.6 °F (288.7 °C)** with the valve modulating **7–9 %** — **4.4 °F (2.4 °C) above the no-load band, venting to atmosphere** — against **547.2 °F (286.2 °C)** and 1005 psig with AUTO in, the valve shut and the condenser dumps carrying **0.4–2.9 %**. Nothing alarms; the plant simply runs hot on a relief. And if that valve ever carries *more* than pump heat (measured, forced to 100 % during the pressurization): the RCS contracts, pressurizer level falls **25.0 → 14.2 % in 2.5 min**, the **17 %** low-level cut sheds the heaters **157.8 → 0 kW**, and pressure falls **1687 → 1598 psi** and never reaches setpoint. |
 | **CAUTION** | Rate control at these powers: **secure the RCP** to slow or hold the heatup — measured, the rate falls to **0.004 °F/hr (0.002 °C/hr)**, i.e. the heatup simply stops. This plant models one lumped RCP (see **PWR-N13** scope note), so securing it removes *all* forced flow and uncouples the steam generator; on a multi-loop plant you would secure one pump of four. Do not use the dump as a fine throttle. |
@@ -151,15 +151,15 @@ the heaters shed (157.8 kW → 0) and the pressurization parks at **~1922 psi (1
 
 | Milestone | Plant time | Notes |
 |-----------|-----------|--------|
-| Start, Mode 5, Cold Shutdown | 0 | **122.0 °F (50.0 °C)**, **363 psi (2.50 MPa)**, **938.2 ppm**, ρ = **−5807 pcm**, both banks fully inserted |
+| Start, Mode 5, Cold Shutdown | 0 | **122.0 °F (50.0 °C)**, **363 psi (2.50 MPa)**, **938.2 ppm**, ρ = **−4990 pcm**, both banks fully inserted (calculated 2026-12-10, not re-ridden) |
 | Shutdown bank out at 627 / 627 | **~0.16 plant-h** | 9.3 plant-minutes at Fast from a single click (step 2a) |
 | Heaters and spray in AUTO — **stage 1 begins** | ~0.20 plant-h | No dial to turn: the Pressure SP box is already on its 1700 psi (11.72 MPa) floor |
-| **Mode 4 entry** (199.4 °F (93 °C)) | **~0.85 plant-h** | 648 psi (4.47 MPa), ρ = **−2312 pcm**. The retired table said 18 plant-minutes; it is **51** |
+| **Mode 4 entry** (199.4 °F (93 °C)) | **~0.85 plant-h** | 648 psi (4.47 MPa), ρ = **−1698 pcm** (calculated 2026-12-10, not re-ridden). The retired table said 18 plant-minutes; it is **51** |
 | Accumulator window **OPENS** — 665 psi (4.585 MPa) cover gas | **~0.91 plant-h** | 205.2 °F (96.2 °C). The clock drops itself to 1× here and holds until the valve is open |
 | …passes 1000 psi (6.895 MPa), the LCO 3.5.1 point | ~1.61 plant-h | 263.4 °F (128.6 °C) |
 | Accumulator window **CLOSES** — 1600 psig valve-power lock | **~2.23 plant-h** | 1616 psi (11.14 MPa), 313.4 °F (156.3 °C). **The window is ~79 plant-minutes wide** — the "about 14 plant-minutes" in older revisions was the single-stage ride and does not apply |
 | Stage 1 tops out on the box floor | ~2.30 plant-h | 1700 psi (11.72 MPa), 319.7 °F (159.8 °C); pressure then sits there for the rest of the climb |
-| **Mode 3 entry** (350 °F (176.7 °C)) | **~2.69 plant-h** | 1727 psi (11.91 MPa), ρ = **−2948 pcm**. Still deeply subcritical |
+| **Mode 3 entry** (350 °F (176.7 °C)) | **~2.69 plant-h** | 1727 psi (11.91 MPa), ρ = **−2529 pcm** (calculated 2026-12-10, not re-ridden). Still deeply subcritical |
 | Ride step's target, **541.4 °F (283 °C)** | **~5.83 plant-h** | 1713 psi (11.81 MPa), steam header 973 psi (6.71 MPa), ρ = **−3602 pcm** |
 | Steam dumps to AUTO (step 8b) | **~5.83 plant-h** on the player's route | Tavg first reaches the 546.8 °F (286.0 °C) no-load figure at ~5.95 plant-h. **This replay held on instead of pressing AUTO**, so it shows what skipping step 8b costs: Tavg climbed to **551.6 °F (288.7 °C)** on the atmospheric dump valve by ~6.1 plant-h and sat there for six plant-hours; pressing AUTO pulled it back to **547.2 °F (286.2 °C)** on the condenser dumps. Both endpoints measured in this one run |
 | **Stage 2** — Pressure SP to 2235 psi, NOP reached | **+21 plant-minutes** | 1713 → 2176 psi (11.81 → 15.00 MPa) at full heaters (157.8 kW); the second half of the pressurization is *fast*, not slow |
@@ -203,7 +203,7 @@ Verify the unit is correctly lined up in **Mode 3, Hot Standby** before any appr
 |------|------|
 | **CAUTION** | Do not withdraw rods until this checklist is complete. |
 | **CAUTION** | **Boron is a prerequisite, not an observation.** Step 8 samples it and step 15 adjusts it. A plant that arrived here from **PWR-N01** is at cold-shutdown boron (**~938 ppm**) and is *not* ready to start — see step 15. |
-| **NOTE** | **Dilute HOT, never cold.** This is the whole reason the dilution lives here in Mode 3 and not at the end of the heatup: critical boron with the bank inserted is **832 ppm at 122 °F** but only **620 ppm at 546.8 °F** (**09 §7.5**), so a figure that is comfortably subcritical hot is critical cold. Reaching the no-load temperature *before* you dilute is what makes the dilution safe. |
+| **NOTE** | **Dilute HOT, never cold.** This is the whole reason the dilution lives here in Mode 3 and not at the end of the heatup: critical boron with the bank inserted is **829 ppm at 122 °F** but only **620 ppm at 546.8 °F** (**09 §7.5**), so a figure that is comfortably subcritical hot is critical cold. Reaching the no-load temperature *before* you dilute is what makes the dilution safe. |
 | **NOTE** | Speed for the following approach should allow SUR to be followed (typically 1×–10×). |
 
 ### Procedure
@@ -519,10 +519,13 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 ### Precautions
 - Turbine **leads** up; rods **follow**: raise Turbine Load, then withdraw to bring Tavg back to program (**01** §6.0).
 - Avoid SUR alarms; let Tavg and xenon follow.
-- **Coming from a startup, boron leads the climb.** Start the dilution **920 → 860 ppm** before the
+- **Coming from a startup, boron leads the climb.** Start the dilution **920 → 855 ppm** before the
   first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
-  reaches full power at **602 of 627**. Coming straight from a startup, climbing without that hold runs
+  reaches full power at **597 to 607 of 627**. Coming straight from a startup, climbing without that hold runs
   the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
+- **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
+  jump touches the **103 %** rod stop, which cuts it to a step or two. Warm Tavg to **586 °F (307.8 °C)** at
+  95 MWe; the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
 - **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289.4 °C) between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
@@ -615,6 +618,25 @@ Charging pump available.
 | 2 | Use time acceleration only if the board remains manageable | No surprise trip |
 | 3 | Compensate rising xenon with rods out or dilute if staying at power | Power holds |
 | 4 | After peak, xenon decays — insert rods or borate to avoid power rise | No unplanned power increase |
+
+### Procedure — dilution as xenon builds after a climb
+
+After the climb to 100 MWe the core holds almost no xenon. It reaches about 90 % of its final level in the next plant-day. Left alone, the plant cools about 17 °F (9.4 °C) an hour and trips on safety injection in about 4 plant-hours. Dilution holds it.
+
+| Step | Action | Acceptance |
+|------|--------|------------|
+| 1 | With Tavg at **575 – 584 °F (301.7 – 306.7 °C)**, lower the boron target **10 ppm** | BORON STATUS reads **HOLD** again about 25 plant-minutes later |
+| 2 | Each time Tavg reads above **584 °F (306.7 °C)**, insert the control bank **10 steps** | Tavg 572 – 588 °F (300.0 – 308.9 °C) |
+| 3 | Each time Tavg reads below **577 °F (302.8 °C)**, withdraw **3 steps** | Control bank back to **600 steps** or above, Tavg 580 °F (304.4 °C) or below |
+| 4 | Lower the target **20 ppm** and repeat steps 2 and 3 | One cycle about 80 plant-minutes |
+| 5 | Repeat step 4 while xenon builds | 100 MWe held |
+
+| Type | Text |
+|------|------|
+| **CAUTION** | Keep the dilutions small while the plant is hot. Right after the climb, from 580 °F (304.4 °C), 20 ppm at once with no rod taps ends in an overtemperature-ΔT trip about 30 plant-minutes later; 15 ppm peaks at 593 °F (311.7 °C). |
+| **NOTE** | Rods alone do not do it: the bank reaches the top of its travel in about an hour. The dilution buys rod travel and the rods spend it. |
+| **NOTE** | Rods stop withdrawing above 103 % reactor power; 3-step pulls stay under it. |
+| **NOTE** | If Tavg is below 572 °F (300.0 °C) with the bank near the top, lower the target another 10 ppm. |
 
 ### Outcome
 Operator balances rods (fast) vs boron (slow) and anticipates xenon.
@@ -808,7 +830,7 @@ After **PWR-N14** or any hot, subcritical plant.
 
 | Step | MODE | Action | Control | Acceptance |
 |------|------|--------|---------|------------|
-| 1 | Mode 3 | Borate to the cold-shutdown boron — **920 ppm** on this plant, which is the figure the walkthrough's own BORON command types. It was chosen to close the operating cycle when the `cold_shutdown` initial condition booted at 917.8 ppm; since the Doppler change of 2026-11-18 (**12** §4.3) that preset boots at **938.2 ppm**, so a cooldown that ends at 920 ppm hands the next **PWR-N01** heatup **18 ppm less** boron than the preset carries. Measured full stack from `hot_zero_power`, **718.9 → 920 ppm takes ~67 plant-minutes** at a flat **3.0 ppm/min** make-up rate (measured twice — a scripted ride and the walkthrough replay, both 67 min; **boration and dilution are NOT the same rate on this plant** — dilution runs ~2.2 ppm/min). **What 920 ppm buys, cold:** critical boron at 122 °F (50 °C) with the control bank in and the shutdown bank out is **832 ppm** (**09 §7.5**), so 920 ppm is **88 ppm** above it; measured full stack at 122 °F (50 °C) in that rod configuration, 920 ppm holds **ρ = −1748 pcm**. The walkthrough's own cold end measures **ρ = −2018 pcm** at 197.2 °F (91.8 °C) in that rod configuration (re-measured 2026-11-18). **That is the boron's contribution alone — it is not the SHUTDOWN MARGIN**, which is computed with all rods assumed inserted (**09 §7.5.3**). If you got here through PWR-N14 the trip also dropped the shutdown bank, worth another **3676 pcm**, so the plant you arrive at in Mode 5 sits deeply shut down. (**857 ppm** stood here until 2026-09-18 and was the RETIRED engine's cooldown target; so did a **806 ppm** cold critical figure that this plant has never had.) | CVCS Borate | Boron at **920 ppm** before any cooling |
+| 1 | Mode 3 | Borate to the cold-shutdown boron — **920 ppm** on this plant, which is the figure the walkthrough's own BORON command types. It was chosen to close the operating cycle when the `cold_shutdown` initial condition booted at 917.8 ppm; since the Doppler change of 2026-11-18 (**12** §4.3) that preset boots at **938.2 ppm**, so a cooldown that ends at 920 ppm hands the next **PWR-N01** heatup **18 ppm less** boron than the preset carries. Measured full stack from `hot_zero_power`, **718.9 → 920 ppm takes ~67 plant-minutes** at a flat **3.0 ppm/min** make-up rate (measured twice — a scripted ride and the walkthrough replay, both 67 min; **boration and dilution are NOT the same rate on this plant** — dilution runs ~2.2 ppm/min). **What 920 ppm buys, cold:** critical boron at 122 °F (50 °C) with the control bank in and the shutdown bank out is **838 ppm**, so 920 ppm is **82 ppm** above it; at 122 °F (50 °C) in that rod configuration, 920 ppm holds **ρ = −1070 pcm** (calculated 2026-12-10, not re-ridden). The walkthrough's own cold end reads **ρ = −1410 pcm** at 197.2 °F (91.8 °C) in that rod configuration (calculated 2026-12-10, not re-ridden). **That is the boron's contribution alone — it is not the SHUTDOWN MARGIN**, which is computed with all rods assumed inserted (**09 §7.5.3**). If you got here through PWR-N14 the trip also dropped the shutdown bank, worth another **3676 pcm**, so the plant you arrive at in Mode 5 sits deeply shut down. (**857 ppm** stood here until 2026-09-18 and was the RETIRED engine's cooldown target; so did a **806 ppm** cold critical figure that this plant has never had.) | CVCS Borate | Boron at **920 ppm** before any cooling |
 | 1a | Mode 3 | **Block SI at the Trip Blocks panel** — `si_trip`. See the WARNING. It is refused above **P-11**, so the pressure setpoint (step 1b) comes down first. **Taking HPI/LPI to OFF is NOT this step**: there is no ESF arm on this plant (**03 §17.4**), so switching the pumps off leaves the actuation live and it will start them again at 1715 psi (11.824 MPa) | Trip Blocks | SI actuation BLOCKED |
 | 1b | Mode 3 | Lower the **Pressure SP to 1900 psi (13.10 MPa)** — the figure the walkthrough types, and it is chosen to put you inside the **P-11** permissive (below 1972 psi / 13.60 MPa), which is what makes 1c/1d possible at all. Measured, the plant crosses P-11 at **1.45 plant-h** and the blocks go in at **1.50**. *(The **1901 psi** that stood here until 2026-09-18 was derived as saturation plus 63 °F (35 °C) off the RETIRED engine's 566.6 °F Mode 3; this plant's Mode 3 is 547 °F and the same arithmetic gives ~1640 psi, below the box's own 1700 psi floor — so the derivation never applied here. Subcooling on this route is not "held" at a margin either: measured, it runs **83.6 °F (46.4 °C) at the start of the walk to 286.2 °F (159.0 °C) at the end of it** and only collapses to 13.7 °F (7.6 °C) at the cold end, because the pressure walk deliberately lags the temperature walk — step 3.)* | Pressure SP | Pressure below 1972 psi (13.60 MPa) |
 | 1c | Mode 3 | **Block the low-pressure reactor trip** (1775 psi / 12.24 MPa) | Trip Blocks | Trip BLOCKED |
@@ -818,7 +840,7 @@ After **PWR-N14** or any hot, subcritical plant.
 | 4 | Mode 4 | **Close accumulator discharge.** The window is narrow and it is bounded at BOTH ends: power is removed from the valve operator above **1600 psig** (≈1615 psi / 11.133 MPa — TS Bases B 3.5.1, and the engine refuses the click by name), and the tanks discharge once pressure falls through their **665 psi (4.585 MPa)** cover gas. Measured on the shipped route: the lock clears at **4.60 plant-h**, 1000 psi passes **3.7 plant-minutes** later and cover gas **8.6 plant-minutes** later — so **the whole window is about 8.6 plant-minutes wide** and the walkthrough shuts the valve inside it at ~1030 psi. The 1000 psi figure that stood here alone is the LCO 3.5.1 OPERABILITY point, not the interlock | Accumulator valve | Valve shut; SIT fill holds at 100 % |
 | 5 | Mode 4 | Below the **440 psi (3.03 MPa)** RHR block-open interlock: **set the HX split to ~7 % FIRST**, then place **RHR On**. The split arrives at 100 % from the at-power lineup and 100 % onto a 379.4 °F (193 °C) plant is a **−1517.4 °F/hr (−843 °C/hr)** shock *(that figure is inherited and was not re-measured in the 2026-09-18 pass)*. **The live walkthrough does it the other way round — ALIGN, then trim to 7 % — and gets away with it because both commands land in the same instant and the plant is at 341.8 °F (172.1 °C) by then, not 379 °F: measured, the worst single minute after alignment is −133.3 °F/hr (−74.1 °C/hr).** A human cannot press two buttons in the same instant, so **split-first is still the instruction here**; the walkthrough's order is not a licence to align at 100 % and go looking for the HX card | RHR HX / RHR | RHR active; rate still on programme |
 | 6 | 4 → 5 | **Secure RCPs** once RHR carries heat — but **LEAVE THE PRESSURIZER SPRAY RUNNING.** With the heaters off and the Pressure SP dial already on its 1700 psi floor, spray is the only pressure control left, and the pressurizer shell is still hot metal: measured, shutting it at 274.7 °F (134.8 °C) gave back **181 kW** into a 425 °F (218.3 °C) fluid and drove pressure **+33 psi/min** until the 585 psig RHR autoclosure shut the suction valve at 610 psig, which the 425 psig open permissive then refused to re-open. From here the **HX split is the rate control** — walk it **7 → 12 %**: 25 % measures **−193 °F/hr (−107 °C/hr)**, over the 100 °F/hr limit, while 12 % holds **−95 °F/hr (−53 °C/hr)** worst and **−74 °F/hr (−41 °C/hr)** average | RCP Stop / RHR HX | Flow to RHR path; spray still on; rate inside 100 °F/hr |
-| 6b | Mode 5 | **Then** shut the spray, once the plant is cold. Measured: at Mode 5 shutting it moves pressure **+1 psi per 5 plant-minutes**, against +33 psi/min at 274.7 °F (134.8 °C) | Spray | SPRAY OFF; pressure steady and low |
+| 6b | 4 → 5 | **Then** shut the spray when subcooling margin reads below **45 °F (25 °C)**, on this route at about 305 °F (151.7 °C). Left running to about 40 °F (22.2 °C), the vessel head boils, near 120 psi (0.83 MPa): pressurizer level jumps 25 → 54 %, then drops to 18 % when the spray stops, and Low Subcooling Margin comes in (measured 2026-12-10, spray shut at 30 °F (16.7 °C)). Shut while the plant is still hot, it sends pressure past the RHR autoclosure (step 6) | Spray | SPRAY OFF; pressure climbs, about 2 psi per plant-minute at first and 1 psi once cold, to about 365 psi (2.52 MPa) at Mode 5 |
 | 7 | Mode 5 | Arrive cold (≤ ~199.4 °F (93 °C)), depressurized, RHR in service, accumulators isolated | (observe) | Mode 5 |
 
 > **Step 2 is one entry because a step on the setpoint itself is a burst** — the primary follows
@@ -853,12 +875,12 @@ to **1.08**, so a player who advances on the tile arrives at every row below up 
 | Boration to the cold-shutdown boron complete, **920 ppm** | **~1.11 plant-h** | 3.0 ppm/min, 67 plant-minutes; ρ = **−3414 pcm**. **Cooling does not start until this is done** |
 | SI blocked, both low-pressure reactor trips blocked | **~1.50 plant-h** | Inside **P-11**, which the plant reaches at **1.45 plant-h** / 1972 psi (13.60 MPa); Tavg still 547 °F |
 | Dump-SP walk begins — Tavg starts down | **~1.51 plant-h** | *Replay of 2026-09-18:* four legs, **1020 → 641 → 400 → 241 → 120 psi**, walk to **4.17 plant-h**. **Since 2026-09-28 it is ONE entry of 120 psi, paced by the controller at 60 °F/hr (33.3 °C/hr)** — measured on the typical route, that walk alone takes **202.7 plant-minutes** (3.4 plant-h), so every row below it runs about **0.7 plant-h later** than written here. The rows below were NOT re-measured |
-| **Mode 4 entry** (350 °F (176.7 °C)) | **~4.11 plant-h** | 1925 psi (13.27 MPa), ρ = **−2634 pcm** (re-measured 2026-11-18 on the current walkthrough route) |
+| **Mode 4 entry** (350 °F (176.7 °C)) | **~4.11 plant-h** | 1925 psi (13.27 MPa), ρ = **−2298 pcm** (calculated 2026-12-10, not re-ridden) |
 | Heaters off, spray to MANUAL 50 % | ~4.59 plant-h | The Pressure SP box is already on its **1700 psi (11.72 MPa)** floor; spray is the only pressure control left |
 | Isolate accumulators — window **8.6 plant-minutes** wide | **~4.60 – 4.74 plant-h** | Opens when the **1600 psig** valve-power lock clears (1615 psi / 11.133 MPa) at 4.60, shuts before the **665 psi (4.585 MPa)** cover gas at 4.74; Tavg 341.6 °F (172.0 °C), SIT inventory still 100 % |
 | RHR permissive reached, **440 psi (3.03 MPa)** | **~4.82 plant-h** | Tavg **341.9 °F (172.2 °C)** — close to the commercial ~350 °F / ~350 psig practice in the NOTE above |
 | RHR aligned at 7 % HX split, RCPs secured | **~5.00 plant-h** | RHR carries the heat from here; the split then walks 7 → 12 % |
-| Cold end, **Mode 5** (199.4 °F (93 °C)) | **~6.99 plant-h** | **15 psi (0.10 MPa)**, boron **919.6 ppm**, ρ = **−2025 pcm** (re-measured 2026-11-18 on the current walkthrough route), accumulators **100 % full and isolated**, RHR on at 12 % split, RCPs off, shutdown bank out at 627/627 and the control bank in at 0 |
+| Cold end, **Mode 5** (199.4 °F (93 °C)) | **~6.99 plant-h** | **15 psi (0.10 MPa)**, boron **919.6 ppm**, ρ = **−1420 pcm** (calculated 2026-12-10, not re-ridden), accumulators **100 % full and isolated**, RHR on at 12 % split, RCPs off, shutdown bank out at 627/627 and the control bank in at 0 |
 | Walkthrough ends | ~7.04 plant-h | 197.2 °F (91.8 °C), 14 psi (0.10 MPa), 13.7 °F (7.6 °C) of subcooling. **It does NOT end on the `cold_shutdown` preset's 363 psi (2.50 MPa)** — that claim stood here until 2026-09-18 and is 349 psi wrong; this route depressurizes essentially to atmospheric |
 
 Measured rate, over 60-second windows binned by quarter plant-hour:

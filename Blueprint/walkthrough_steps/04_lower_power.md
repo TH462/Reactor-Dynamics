@@ -23,7 +23,7 @@
 
 ()1a. Check ON is lit on the BORON card. If not, press ON.
 
-()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm from the full-power preset, 920 ppm coming from the climb.
+()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.
 
 Suggested time warp: 1×.
 
@@ -48,7 +48,7 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 ()   OUTPUT settled near 75 MW.
 ()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 590 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.
 
 ()2b. After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.
 

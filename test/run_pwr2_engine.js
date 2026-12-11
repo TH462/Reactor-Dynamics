@@ -947,12 +947,21 @@ function runSuite(RD, rec, quiet, only) {
     if (engRS.sys.beyond_model) break;
   }
   var rhrGap = tsRS.tavg_c - tsR.tavg_c;
+  /* THE GAP IS THE PLANT'S STORED ENERGY, WATER AND METAL, NOT Tavg (#858/#859, 2026-12-09).
+   * The old 25 degC Tavg bar was mostly reading HOT-LEG SUPERHEAT: on the plant with no vessel
+   * head flow the secured leg's hot leg dries at ~155 s and reads 253.5 degC against a
+   * saturated 190.5 degC cold leg at 200 s, while the aligned leg's exchanger keeps it saturated. The two
+   * plants' saturation temperatures were only 6.7 degC apart; 31.6 of the 38.3 was half the
+   * superheat. The head's water now flashes into the loop, so the secured hot leg stays
+   * saturated to ~190 s (207.6 against 198.2) and the Tavg gap reads 11.7 with MORE heat gone.
+   * Measured: 392 MJ apart on the old plant, 667 on this one, and 0 with the merge dropped. */
+  var uGapMJ = (RD.core.internalEnergy(engRS.sys) - RD.core.internalEnergy(engR.sys)) / 1000;
   ckT('aligned below the permissive: valve open, mode rhr, real energy removed, and the plant ' +
-      'is COOLER THAN THE SAME PLANT SECURED -- the merge reaching stepPlant, not the ledger',
+      'HOLDS LESS HEAT THAN THE SAME PLANT SECURED -- the merge reaching stepPlant, not the ledger',
       alignedR && engR.rh.valve_open === true && tsR.eccs_mode === 'rhr' &&
-      engR.rh.removed_kJ > 50000 && rhrGap > 25,
-      'tavg ' + tsR.tavg_c.toFixed(1) + ' degC aligned against ' + tsRS.tavg_c.toFixed(1) +
-      ' secured at t=200, gap ' + rhrGap.toFixed(1) + ' degC (bar 25); removed ' +
+      engR.rh.removed_kJ > 50000 && uGapMJ > 200 && rhrGap > 0,
+      'stored energy ' + uGapMJ.toFixed(0) + ' MJ below secured at t=200 (bar 200); tavg ' +
+      tsR.tavg_c.toFixed(1) + ' degC against ' + tsRS.tavg_c.toFixed(1) + '; removed ' +
       (engR.rh.removed_kJ / 1000).toFixed(0) + ' MJ, mode ' + tsR.eccs_mode);
   /* the door refuses an at-power align (the 425 psig permissive), and the autoclose is the
    * valve hardware: a valve forced open above 585 psig shuts on the next step */
@@ -1942,7 +1951,7 @@ function runSuite(RD, rec, quiet, only) {
    * (blocking the request would have cleared the stop too — that is the #601 pairing):
    *   the stop asserts at 20.08 % / 88.1 steps, the bank goes 88.1 -> 88.2 (the one-step lag)
    *   and STAYS there for 1200 s — the hold is real — while the flux coasts up to a peak of
-   *   28.24 % and settles at 27.13 %.
+   *   28.24 % and reads 27.13 % at the end of those 20 plant-minutes.
    * So on THIS core the stop holds the rods and does not hold the power, and the 25 % trip is
    * what ends a held press. That is the sources' own framing rather than a defect — Ginna TS
    * Bases B 3.3.1 Fn 3: limiting further withdrawal *"MAY terminate the transient and eliminate
@@ -1963,8 +1972,13 @@ function runSuite(RD, rec, quiet, only) {
      * 2026-09-26, "B") — unblocked, the 1e5 cps SR trip ends this ride before the IR rung */
     if (!engW.pt.blockSR && engW.rpsReport && engW.rpsReport.p6_met) EN.command(engW, 'sr_block', true);
     if (!onsetW && engW.rpsReport.rod_stop_causes.ir_high_flux) {
-      onsetW = { pwr: engW.ins.reading.power_range, steps: engW.rodSteps };
+      onsetW = { pwr: engW.ins.reading.power_range, steps: engW.rodSteps, k: kW };
     }
+    /* 20 plant-minutes past the stop, then read. This ride and the held press below used to run on for up to
+     * 2.5 plant-hours, long enough for xenon to take the power back under 20 % once it burns at the sourced
+     * rate (19.76 %, #866) -- which clears the stop the next checks need standing. The stop's own excursion is over in minutes. What these two
+     * checks prove is the 20 minutes: over hours xenon pulls the power down, and nothing here reads that. */
+    if (onsetW && (kW - onsetW.k) * DT > 1200) break;
     if (tsW.scrammed) break;
   }
   ckT('the IR rod stop asserts ON its sourced 20 % setpoint during a controlled withdrawal',
@@ -1975,7 +1989,7 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and in its OWN regime the plant rides it out UNTRIPPED — the stop earns its keep',
       tsW.scrammed === false && engW.pt.reactor_trip === false &&
       engW.ins.reading.power_range > 20 && engW.ins.reading.power_range < 25,
-      'settled ' + engW.ins.reading.power_range.toFixed(2) + ' % under the 25 % ' +
+      '20 plant-minutes after the stop, ' + engW.ins.reading.power_range.toFixed(2) + ' % under the 25 % ' +
       'intermediate-range trip, bank at ' + engW.rodSteps.toFixed(1) + ' steps');
   var thrW = null;
   try { EN.command(engW, 'rod_target', bank()); } catch (eW) { thrW = eW.message; }
@@ -2005,15 +2019,16 @@ function runSuite(RD, rec, quiet, only) {
     run(e2, 120);
     EN.command(e2, 'rod_speed', speed);
     EN.command(e2, 'rod_target', bank());       /* one press, held — the board's own idiom */
-    var atStop = null, tgt = null, t = null;
+    var atStop = null, tgt = null, t = null, qStop = 0;
     for (var q = 0; q < secs / DT; q++) {
       t = EN.step(e2, DT);
       if (!e2.pt.blockSR && e2.rpsReport && e2.rpsReport.p6_met) EN.command(e2, 'sr_block', true);  /* P-6, as above */
       if (atStop === null && e2.rpsReport.rod_stop_causes.ir_high_flux) {
-        atStop = e2.rodSteps; tgt = e2.rodTarget;   /* the demand AT the stop: a scram zeroes
+        qStop = q; atStop = e2.rodSteps; tgt = e2.rodTarget;   /* the demand AT the stop: a scram zeroes
                                                      * rodTarget, so reading it afterwards reads
                                                      * the trip, not the operator */
       }
+      if (atStop !== null && (q - qStop) * DT > 1200) break;   /* #866, as above */
       if (t.scrammed) break;
     }
     return { e: e2, ts: t, atStop: atStop, tgt: tgt,
@@ -2031,7 +2046,7 @@ function runSuite(RD, rec, quiet, only) {
       hpSlow.held && hpSlow.tgt === bank() && hpSlow.ts.scrammed === false &&
       hpSlow.pw > 20 && hpSlow.pw < 25,
       'bank frozen at ' + (hpSlow.atStop === null ? '--' : hpSlow.atStop.toFixed(1)) +
-      ' of a demanded ' + bank() + ', settled ' + hpSlow.pw.toFixed(1) +
+      ' of a demanded ' + bank() + ', 20 plant-minutes on ' + hpSlow.pw.toFixed(1) +
       ' % under the 25 % trip — the stop earns its keep at this rate');
   /* #907: THE STOP CANCELS THE WITHDRAWAL DEMAND. Clear the stop (the operator's own P-10 block)
    * with no rod command at all: the bank must stay where the stop put it. Before the fix the

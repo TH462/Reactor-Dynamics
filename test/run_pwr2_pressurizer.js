@@ -752,7 +752,7 @@ function runSuite(RD, rec, quiet) {
       prT.relief_kgs.toFixed(3) + ' kg/s against ' + (4 * lawQ).toFixed(3) + ' fully stuck');
   rideT(1, { porv_stick: true });
   var invMid = 100 * sysT.M_total / M0T;
-  rideT(quiet ? 160 : 480, { porv_stick: true });
+  rideT(quiet ? 200 : 480, { porv_stick: true });   /* 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
   var invLate = 100 * sysT.M_total / M0T;
   /* ⚠ THE MEASUREMENT THIS STAGE EXISTS FOR. Measured on the first probe: from 3 to 11 minutes
    * stuck, the LEVEL reads 100 % — high-level alarm in — while INVENTORY falls 96 -> 84 %

@@ -965,10 +965,8 @@
         //
         // Two of the four are new true_state (`core_uncovered_frac`, `zirc_heat_pct`) —
         // they were locals inside `stepCladding` and had no instrument, no board readout
-        // and no way to be plotted. MEASURED on a 0.8 large LOCA: uncovery reaches 100 %
-        // by 50 s and the oxidation term climbs 0.077 → 0.943 % of rated between 50 s and
-        // 400 s while the decay tail is FALLING, which is the whole #238 point and was
-        // invisible.
+        // and no way to be plotted. The oxidation term climbs
+        // while the decay tail is FALLING, which is the whole #238 point and was invisible.
         { title: 'Core damage', rows: [
           // FIRST in the group because it is first in the CHAIN: the core exit is where
           // inadequate core cooling becomes visible, before the cladding node has moved.
@@ -1013,7 +1011,7 @@
             cls: nzCls('core_superheat_c') },
           { k: 'Core uncovered', ser: 'uncovered',
             hint: 'the fraction of the core the model treats as steam-cooled rather than water-cooled.',
-            detail: 'Zero while the Reactor Coolant System (RCS) inventory keeps the core covered. It ramps up as inventory falls past the top of the active fuel and reaches 100 % at significant uncovery. It is the first link in the damage chain: uncovery, then zirconium oxidation heat, then a cladding temperature excursion.',     v: function (t) { return pctOf(t.core_uncovered_frac, 1); }, cls: nzCls('core_uncovered_frac') },
+            detail: 'Zero while the Reactor Coolant System (RCS) inventory keeps the core covered. Pumps running, it stays at zero even when the water is mostly steam, because moving froth still wets the fuel. Once the flow stops, the water settles and the top of the core stands in steam. It is the first link in the damage chain: uncovery, then zirconium oxidation heat, then a cladding temperature excursion.',     v: function (t) { return pctOf(t.core_uncovered_frac, 1); }, cls: nzCls('core_uncovered_frac') },
           { k: 'Zr oxidation heat', ser: 'zirc',
             hint: 'heat released by zirconium–steam oxidation of the cladding, as a percentage of rated and in megawatts thermal (MWt).',
             detail: 'Above roughly 2200 °F (1200 °C) the zirconium cladding reacts with steam, producing zirconium dioxide, hydrogen and a great deal of heat. It is the reason a damaged core ACCELERATES: the reaction rate rises with temperature while the decay tail is falling, so the core heats itself faster and faster once it starts. The hydrogen is the other product, and it is what exploded at Three Mile Island Unit 2 and at Fukushima.',  v: function (t) { return t.zirc_heat_pct.toFixed(2) + ' % · ' + mwtOf(t.zirc_heat_pct).toFixed(2) + ' MWt'; },
@@ -3385,6 +3383,11 @@
         text = (text ? text.replace(/\.?$/, '. ') : '') + 'This computer can only run the plant at about ' + budgetNote.shown + '× here.';
       }
     }
+    /* WARP RIDING PLAY'S STEP (#928): below half the coolant inventory 600x and 3600x both run at about 89x, and an
+     * amber badge was the only sign. The engine's own step says so; nothing here reads the inventory. */
+    if (pcB && pcB.tier === 'warp' && pcB.physics_dt <= 0.02) {
+      text = (text ? text.replace(/\.?$/, '. ') : '') + 'WARP is slow here: the plant needs small steps.';
+    }
     if (el.textContent !== text) el.textContent = text;
     el.hidden = !text;
     var want = 'warp-info mono' + (cls ? ' ' + cls : '');
@@ -4330,6 +4333,14 @@
     window.addEventListener('scroll', calloutPlaceSoon, true);
     return el;
   }
+  /* OPEN, THE HISTORY LINK IS THE ONLY WAY TO CLOSE IT, so the card keeps its head while it is open (`ico-hist-open`):
+   * the taller card falls to the compact layout, which hides the head (layman pass 2026-12-10, S-8). */
+  function calloutHistBtn(el) {
+    var b = el.querySelector('.ico-hist-btn');
+    b.classList.toggle('on', callout.histOpen);
+    b.textContent = callout.histOpen ? 'Close history' : 'History';
+    el.classList.toggle('ico-hist-open', !!callout.histOpen);
+  }
   function calloutSync() {
     var card = $('instructorCard');
     var on = calloutActive(), ckOn = !on && cklCalloutActive();
@@ -4396,7 +4407,7 @@
       bEl.innerHTML = btnHtml; bEl.hidden = !btnHtml.trim();
       var hist = el.querySelector('.ico-hist');
       hist.hidden = !callout.histOpen;
-      el.querySelector('[data-ico-hist]').classList.toggle('on', callout.histOpen);
+      calloutHistBtn(el);
       if (callout.histOpen) {
         var log = $('chatLog');
         hist.innerHTML = log ? log.innerHTML : '';
@@ -4891,7 +4902,7 @@
     bEl.hidden = false;
     var hist = el.querySelector('.ico-hist');
     hist.hidden = !callout.histOpen;
-    el.querySelector('[data-ico-hist]').classList.toggle('on', callout.histOpen);
+    calloutHistBtn(el);
     if (callout.histOpen) {
       var hh = '';
       for (var k = 0; k <= idx && k < pr.steps.length; k++) {
@@ -5356,13 +5367,15 @@
    * (`done_by`), the alternate's field replaces the authored one. MEASURED (routes gate, seed 42):
    * on the keep-injection route the static step 7 note ("Injection stays off") and the recap
    * ("Injection was stopped") were false — injection ran the whole leg and the plant ended solid
-   * near 2,500 psi. Read at the draw sites (note, wait_hint, outcome), never folded into the step. */
+   * near 2,500 psi. `damaged: true|false` narrows an entry to a run whose fuel was (not) damaged by
+   * the leg's end. Read at the draw sites (note, wait_hint, outcome), never folded into the step. */
   function cklRouteField(obj, ck, f) {
     var alts = obj && obj.route_alt, by = ck && ck.done_by;
     if (alts && by) for (var i = 0; i < alts.length; i++) {
       var a = alts[i];
       if (a[f] !== undefined && a.overtaken && a.overtaken.length &&
-          a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; })) return a[f];
+          a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; }) &&
+          (a.damaged === undefined || a.damaged === !!ck.damaged)) return a[f];
     }
     return obj ? obj[f] : undefined;
   }
@@ -5607,7 +5620,21 @@
      * yours. An override still survives the pause, because it is remembered separately (`over`)
      * rather than by this latch. */
     if (idle) { cklAuto.key = null; return; }
-    if (cklAuto.over === key) return;        // the player took this step's clock; it is theirs
+    /* ---- ...BUT A `moving_speed` DROP IS PUT BACK (#932 critic round 2, M1) ----
+     * The rod rung is a key of its own, so auto drops a clock the player had set; when the bank stops the key is the player's
+     * again and this returned, leaving it at 5x for the rest of the step. `back` is the speed from before the bank moved. */
+    var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
+    if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
+      if (cklAuto.back && !moved) {
+        var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
+        cklAuto.back = 0; cklAuto.key = key;   /* ...so the NEXT rod move is a change of key again */
+        if (ours && back !== cur) {
+          try { service.handleCommand({ action: 'set_speed', value: back }); } catch (e) { return; }
+          if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
+        }
+      }
+      return;
+    }
     /* ---- A BRIEF-SWING DROP IS PUT BACK (TMI-2 layman pass 2026-10-14, S-2) ----
      * The service's in-loop WARP watch drops the clock to 60x on a half-second pressure or power
      * rate and reports it as a `transient` speed_snap. When that rate is gone by the next
@@ -5633,6 +5660,7 @@
       }
       return;
     }
+    cklAuto.back = (moved && want === +a.st.moving_speed && cklAuto.over) ? cur : 0;
     cklAuto.key = key;
     cklAuto.set = want;
     cklAuto.drop = null; cklAuto.rearms = 0;
@@ -5659,6 +5687,7 @@
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
     /* a HELD step (#694 `pause`, `pause_on_met`) has stopped the clock: say so, not the rung it is "back at"
      * (review of the TMI-2 layman pass 4 fix: step 7 held read "Wait complete — back at 10×") */
+    if (a.ck.act_hold && !a.ck.complete) return 'The clock is held until you make this step\'s press.';   // `act_pause_s`: Play and the speed ladder do nothing now, so no rung is named (layman pass 2026-12-10, S-3)
     if (a.ck.paused && a.ck.awaiting_ack) return 'Wait complete — the clock is held until you press Continue.';
     if (a.ck.acc_met || a.ck.awaiting_ack) {
       return 'Wait complete — back at ' + cur + '× (this step fast-forwards at ' + rung.speed + '×).';
@@ -6806,7 +6835,7 @@
         /* `wait_hint: false` SUPPRESSES the generated line (#653 S9, layman playtest 2026-09-07):
          * the startup's criticality steps carry 240-900 s dwells, so the hint offered 60x, and
          * at 60x the reactor went 0 -> 12 % between two glances. A step may author the hint away. */
-        if (holdS >= 180 && st.wait_hint !== false && !lastShown) {   /* a finished step has nothing left to wait for (#825) */
+        if (holdS >= 180 && st.wait_hint !== false && !lastShown && !ck.act_hold) {   /* the held line below says why the clock stopped */   /* a finished step has nothing left to wait for (#825) */
           /* `hold` IS THE REPLAY'S DWELL, NOT A MEASUREMENT OF THE PLAYER'S STEP (#670 operator
            * pass 2, S-1). It is how long `procedures_harness` sits on the step so the plant has
            * settled before the next command, and it has been printed to the player as "About N
@@ -6993,11 +7022,15 @@
       /* the recap; titled by `.ckl-complete-head` above the kept step (#825 S-3). On a failed guard the recap's claim is
        * withheld here and the warning is the head line's (critic L-4). */
       if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
+      /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
+      h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
     // Chain handoff (#244, the Mode 5 → full power → Mode 5 round trip): a finished leg
     // offers the next one by name, so the whole evolution is guided end to end.
     var nextPr = nextLegFor(pr, ck.complete);
+    /* a finished leg can offer TWO ways on (#932: hold full power, or straight to the rampdown) */
+    var altPr = nextLegFor(pr && { next: pr.next_alt }, ck.complete);
     /* THE BUTTON ROW IS RENDERED OUTSIDE THIS CARD (#687 item 2, OWNER 2026-09-09: "Put 'End
      * Walkthrough' at the very bottom of the space"). It used to be appended to `h` and so ended
      * up the last child of `#cklRun` — which is only the FIRST child of `.instr-body`, with
@@ -7015,6 +7048,8 @@
     if (btnsEl) {
       var bh = (nextPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(nextPr.id) + '">Next: ' +
                          mesc(legName(ui.engineKey, nextPr)) + ' ▸</button>' : '') +
+        (altPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(altPr.id) + '">' + (nextPr ? 'Or: ' : 'Next: ') +
+                         mesc(legName(ui.engineKey, altPr)) + ' ▸</button>' : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -8438,6 +8473,8 @@
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+    pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
+                       desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
@@ -8449,7 +8486,7 @@
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
     var p = pr && legPart(engKey, pr.id);
-    return p ? p.group + ' Part ' + p.part : (pr ? pr.title : '');
+    return p ? (p.name || p.group + ' Part ' + p.part) : (pr ? pr.title : '');
   }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
@@ -8511,6 +8548,8 @@
     var GROUPS = msel.engine === 'pwr2' ? [
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
+      { title: 'Full Power', note: 'Run the plant at full power.',
+        ids: ['pwr_hold_power'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',
@@ -13043,7 +13082,7 @@
   }
 
   function mProcedures(p) {
-    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident'; });
+    var procs = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.category !== 'accident' && !(x.unlisted_if_gated && !flagOn('procedure:' + x.id)); });   /* a gated leg's prose stays readable (#241), except one ruled out of public sight (#932) */
     if (!procs.length) return '<p class="muted">No procedures authored for this plant yet.</p>';
     var order = ['startup', 'power', 'control', 'shutdown', 'emergency'];
     procs = procs.slice().sort(function (a, b) { return order.indexOf(a.category) - order.indexOf(b.category); });

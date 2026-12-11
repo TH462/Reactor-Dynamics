@@ -42,6 +42,10 @@ var H0 = { downcomer: 1240, lower_plenum: 1245, core: 1290, upper_plenum: 1300, 
            sg_primary: 1270, crossover: 1245, rcp: 1245, cold_leg: 1240,
            vessel_heads: 1280 };
 
+/* THE VESSEL HEAD'S LONG RIDES run in the clean pass and in the mutations marked 'head', which nothing else here
+ * catches. In every replay they took this runner from 84 to 342 s (#858, #859; cut 2026-12-10). */
+var RIDES = true;
+
 function runSuite(L, rec, quiet) {
   function ck(name, got, want, tol, unit) {
     var d = Math.abs(got - want), ok = d <= tol && isFinite(got);
@@ -84,11 +88,51 @@ function runSuite(L, rec, quiet) {
    * same name was a 3.5453 m3 double count. `vessel_heads` is the whole off-loop set now, and
    * the check still has to see that it is CARRIED (in sys.nodes, in the mass ledger) and NOT
    * transported (no junction names it) — which the flow-list scan below is what proves. */
-  ckT('off-loop volumes are CARRIED but not transported',
+  ckT('off-loop volumes are CARRIED, and are not on the ring',
       totV > ringV && L.OFF_LOOP.length === 1 && L.OFF_LOOP[0] === 'vessel_heads' &&
       L.OFF_LOOP.indexOf('pressurizer') === -1,
       'ring ' + (ringV * 35.3147).toFixed(1) + ' ft3 of ' + (totV * 35.3147).toFixed(1) +
       ' ft3 total; off-loop = ' + L.OFF_LOOP.join(', '));
+
+  /* ---- THE VESSEL HEAD'S BYPASS AND ITS BREATHING (#858, #859) ------------------------------ */
+  if (!quiet) console.log('\nTHE VESSEL HEAD  [swept by the pump, breathing always]');
+  function headRide(mdot, forced, secs, duty, hmap) {
+    var s4 = L.createLoop({ h: hmap || H0, P: 15.41, mdot: mdot, dryWalls: true });
+    var U0 = C.internalEnergy(s4), M0 = C.totalMass(s4), hd0 = node(s4, 'vessel_heads').h;
+    for (var i4 = 0; i4 < secs / 0.02; i4++) {
+      L.stepLoop(s4, 0.02, { heats: duty ? { sg_primary: -duty } : {}, forced: forced });
+    }
+    return { s: s4, hd0: hd0, hd: node(s4, 'vessel_heads').h, dc: node(s4, 'downcomer').h,
+             resid: (C.internalEnergy(s4) - U0) + duty * secs, dM: C.totalMass(s4) - M0 };
+  }
+  if (RIDES) {                                       /* four rides of 400-500 s: most of this file's cost */
+  var swept = headRide(1630, 1, 400, 0);
+  ckT('a pump sweeps the head to the downcomer (at 400 s, over four turnovers)',
+      Math.abs(swept.hd0 - swept.dc) > 10 && Math.abs(swept.hd - swept.dc) < 2,
+      'head ' + swept.hd0.toFixed(0) + ' -> ' + swept.hd.toFixed(1) + ', downcomer ' + swept.dc.toFixed(1) + ' kJ/kg');
+  }
+  /* 1 % of 1630 is 16.3 kg/s: exactly, at the two ends and in between */
+  var b4 = mk(), bAt = function (f) { return L.headBypass(b4, f); };
+  ckT('the bypass is HEAD_BYPASS_FRAC of the loop flow times the forced share, and nothing with no pump',
+      Math.abs(bAt(1) - 16.3) < 0.01 && Math.abs(bAt(0.5) - 8.15) < 0.01 && bAt(0) === 0,
+      [1, 0.5, 0].map(function (f) { return bAt(f).toFixed(2); }).join(' / ') + ' kg/s at 1, 0.5 and 0');
+  if (RIDES) {
+  var still = headRide(100, 0, 400, 0);
+  ckT('...so on natural circulation the head is NOT swept', Math.abs(still.hd - still.hd0) < 2 &&
+      Math.abs(still.hd - still.dc) > 10, 'head ' + still.hd0.toFixed(0) + ' -> ' + still.hd.toFixed(1));
+  }
+  var dcV = mk({ P: 5 }); node(dcV, 'downcomer').h = RD.water.h_g(5);
+  ckT('...and a downcomer full of steam pushes nothing through the holes', L.headBypass(dcV, 1) < 0.01,
+      L.headBypass(dcV, 1).toFixed(3) + ' kg/s at void 1');
+  /* THE LEDGERS, over a ride that makes the head breathe: 15 MW removed, pressure falling, the
+   * head flashing against a cold ring with no pump (the case #859 destroyed 2 % of the heat in). */
+  if (RIDES) [[0, 'no pump'], [1, 'pump on']].forEach(function (c4) {
+    var rd = headRide(c4[0] ? 1630 : 100, c4[0], 500, 15000);
+    ckT('MASS AND ENERGY CLOSE while the head breathes, ' + c4[1] + ' (#859)',
+        Math.abs(rd.resid) < 15000 * 500 * 1e-3 && Math.abs(rd.dM) < 1 && rd.s.P < 10 && !rd.s.beyond_model,
+        'energy off by ' + (rd.resid / 1000).toFixed(2) + ' MJ of 7500, mass by ' + rd.dM.toFixed(3) +
+        ' kg, pressure 15.41 -> ' + rd.s.P.toFixed(2) + ' MPa');
+  });
 
   /* ---- THE METAL WALLS ARE WIRED ON (#574) --------------------------------------------------
    * This is the layer where the dark wire was. Layer 1 has shipped `wallLumps` on every
@@ -214,6 +258,74 @@ function runSuite(L, rec, quiet) {
   }
   ckT('...and ring closure is a LIVE diagnostic, not a hard-wired zero', sawClosure > 1e-6,
       'peak ' + sawClosure.toExponential(2) + ' kg/s during a 200 MW transient');
+
+  /* ---- 2c. THE CEILING ON A DERIVED FLOW, BELOW HALF INVENTORY (#928). Steam-water at 50 psia (0.34 MPa) with
+   * 200 MW across it: the derived flows ask for four times what the pressure can drive. The expected ceiling is
+   * rebuilt here from Layer 1's cold leg and the state BEFORE the step, so a wrong area or pressure cannot agree
+   * with itself. `of` is the fraction of rated inventory the fixture stands at; undefined is a plant with none. */
+  var capV = 0;
+  GEO.NODES.forEach(function (n) { if (n.id === 'cold_leg') capV = n.V; });
+  var capQ = 10 + capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.water.rho_from_h(620, 0.35) * 0.35e6);
+  function capRide(of) {
+    var s = mk({ h: 620, P: 0.35, mdot: 10, dryWalls: true });
+    if (of) s.M_rated = s.M_total / of;
+    var told, was = C.step;
+    C.step = function (y, d, g) { told = g.fill_kgs; return was(y, d, g); };
+    var r;
+    try { r = L.stepLoop(s, 0.02, { heats: { core: 2e5, sg_primary: -2e5 } }); } finally { C.step = was; }
+    return { r: r, fill: told,
+             top: Math.max.apply(null, L.RING.map(function (id) { return Math.abs(r.junctionFlow[id]); })) };
+  }
+  var capFill = 2 * capV / GEO.LOOP.cold_leg.L * Math.sqrt(2 * RD.vtable.rho_from_h(RD.water.h_f(0.35), 0.35) * 0.35e6);
+  var capLo = capRide(0.4), capHi = capRide(0.6), capNo = capRide();
+  ckT('below half inventory no junction flow passes what the pressure could drive through this plant\'s pipe (#928)',
+      capLo.top < capQ * 1.02 && capLo.top > capQ * 0.9, capLo.top.toFixed(0) + ' kg/s against ' + capQ.toFixed(0));
+  ckT('...and the step says it bound and how much it refused',
+      capLo.r.flowRatio > 2 && capLo.r.flowCutKg > 10, capLo.r.flowRatio.toFixed(1) + ' times the ceiling, ' + capLo.r.flowCutKg.toFixed(0) + ' kg refused');
+  ckT('...and Layer 2 is told how fast a node can fill: two pipes of water at that pressure, and only below half',
+      Math.abs(capLo.fill / capFill - 1) < 1e-6 && capHi.fill === 0 && capNo.fill === 0,
+      capLo.fill.toFixed(0) + ' kg/s against ' + capFill.toFixed(0) + '; above half ' + capHi.fill);
+  ckT('...and above half, or with no rated inventory to compare, it is not there at all',
+      capHi.top > capQ * 2 && capNo.top === capHi.top && capHi.r.flowCutKg === 0 && capNo.r.flowCutKg === 0,
+      capHi.top.toFixed(0) + ' and ' + capNo.top.toFixed(0) + ' kg/s');
+  /* it comes on below 0.50 and stays on to 0.55, so a plant sitting at the threshold cannot chatter */
+  var capS = mk(), capM = capS.M_total, capSeq = [0.60, 0.51, 0.49, 0.51, 0.54, 0.56, 0.51].map(function (f) {
+    capS.M_rated = capM / f; L.stepLoop(capS, 0.02, {}); return capS.flowCeiling ? 'on' : 'off'; }).join(' ');
+  ckT('...and it comes on below 0.50 and off above 0.55, not at one number', capSeq === 'off off on on on off off', capSeq);
+
+  /* ---- 2b. THE BOUNDARY IS IN THE BALANCE (2026-12-10). Every node's mass balance must close on the junction flows the
+   * walk leaves behind: out = in + what crosses the boundary into it - dm/dt. The walk omitted the boundary term, so injection
+   * landed with the wrong sign on cold leg -> downcomer. Asserted per NODE, not on the total, because the ring's total gap
+   * was reported all along and nobody could see which junction it was sitting on. */
+  function worstNode(o) {
+    var y = L.createLoop({ h: H0, P: 15.41, mdot: 1630, extraMass: o.pz ? function (P) { return 4000 + 60 * (P - 15); } : undefined });
+    var src = [{ node: 'cold_leg', mdot: 12, h: 120 }, { node: 'crossover', mdot: -3, h: 1245 }], w = 0, who = '';
+    for (var q = 0; q < 50; q++) {
+      var rr = L.stepLoop(y, 0.02, { heats: { core: 90000, sg_primary: -60000 }, sources: src }), dm = {}, s1 = {};
+      rr.junction.forEach(function (j) { dm[j.id] = j.dm_dt; });
+      src.forEach(function (x) { s1[x.node] = x.mdot; });
+      L.RING.forEach(function (id, i) {
+        if (o.pz && id === 'hot_leg') return;                         /* the surge line: the one flow not listed above */
+        var inn = y.junctionFlow[L.RING[(i + 8) % 9]], e = inn + (s1[id] || 0) - dm[id] - y.junctionFlow[id];
+        if (id === 'upper_plenum') e -= dm.vessel_heads || 0;
+        if (Math.abs(e) > w) { w = Math.abs(e); who = id; }
+      });
+    }
+    return { w: w, who: who };
+  }
+  var wn = worstNode({}), wp = worstNode({ pz: true });
+  ck('every node balances with injection and letdown in the loop', wn.w, 0, 0.5, 'kg/s, worst at ' + wn.who);   /* no pressurizer here to take it: the solve's own 2 g residual over 0.02 s is 0.1 kg/s */
+  ck('...and with a pressurizer taking its share at the hot leg', wp.w, 0, 1e-6, 'kg/s, worst at ' + wp.who);
+  /* the consequence, on the state that exposed it: a stalled loop of steam, water going in at the cold leg */
+  var dryH = {}; Object.keys(H0).forEach(function (k) { dryH[k] = 2860; });
+  var stl = L.createLoop({ h: dryH, P: 5, mdot: 0.5 }), lo = 1e9;
+  for (var qs = 0; qs < 1500; qs++) {
+    L.stepLoop(stl, 0.02, { heats: { core: 4000 }, sources: [{ node: 'cold_leg', mdot: 3.4, h: 120 }] });
+    lo = Math.min(lo, stl.junctionFlow.cold_leg);
+  }
+  var dcV = RD.water.voidFraction(node(stl, 'downcomer').h, stl.P);
+  ckT('water injected into a stalled, steam-filled loop reaches the DOWNCOMER, not the generator', dcV < 0.999 && lo > -0.5,
+      'downcomer void ' + dcV.toFixed(4) + ', lowest cold-leg-to-downcomer flow ' + lo.toFixed(2) + ' kg/s, ' + stl.P.toFixed(2) + ' MPa');
 
   /* ---- 3. TRANSPORT GOES THE RIGHT WAY ROUND THE REAL LOOP --------------------------- */
   if (!quiet) console.log('\nDIRECTIONAL THROUGH THE REAL TOPOLOGY  [conservation cannot localise]');
@@ -618,10 +730,31 @@ var MUTATIONS = [
     * it. Same mutation — Layer 3 inventing volumes instead of reading Layer 1. */
    'var node = { id: id, V: g.V,', 'var node = { id: id, V: 2.0,'],
   ['junction flows no longer derived (revert to specified)',
-   'carry = carry - (dmdt[id] || 0);', 'carry = carry - 0;'],
+   'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', 'carry = carry - 0;'],
+  ['#859 re-armed: the head trades mass with the ring and no energy crosses',
+   "mdot: (sys.headFlow || 0) - by });", "mdot: -by });", 'head'],
+  ['...or the ring is never told what the head took',
+   "if (id === 'upper_plenum') carry -= dmdt.vessel_heads || 0;", ''],
+  ['#858 re-armed: no bypass', 'var by = headBypass(sys, drivers.forced);', 'var by = 0;', 'head'],
+  ['the bypass runs on any flow, pump or not',
+   'forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);', '1;'],
+  ['the bypass blows steam through a voided downcomer',
+   ' * (1 - RD.water.voidFraction(dc.h, sys.P))', ''],
+  ['the bypass is not taken off the three vessel junctions (it is made of nothing)',
+   'for (i = 0; i < 3; i++) flows[i].mdot -= by;', '', 'head'],
   ['the driving flow stops being re-imposed at the head',
    'sys.junctionFlow[RING[0]] = sys.mdot_loop;', ''],
-  ['ring closure silently zeroed', 'r.ringClosure = carry - sys.mdot_loop;', 'r.ringClosure = 0;'],
+  ['#928 re-armed: no ceiling on a derived flow', 'if (Math.abs(carry) > cap) {', 'if (false) {'],
+  ['the ceiling is ten times the pipe', 'return Math.abs(sys.mdot_loop) + PIPE_AREA_M2 *', 'return Math.abs(sys.mdot_loop) + 10 * PIPE_AREA_M2 *'],
+  ['the ceiling is on at every inventory', 'if (sys.flowCeiling) {', 'if (true) {'],
+  ['the ceiling never comes on', 'if (inv < CEIL_ON) sys.flowCeiling = true; else', ''],
+  ['the fill rate never reaches Layer 2', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?'],
+  ['the fill rate is on at every inventory', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: true ?'],
+  ['the fill rate is ten times the pipe', '2 * PIPE_AREA_M2 * Math.sqrt(2 * RHO', '20 * PIPE_AREA_M2 * Math.sqrt(2 * RHO'],
+  ['the ceiling chatters at one threshold', 'CEIL_OFF = 0.55', 'CEIL_OFF = 0.50'],
+  ['the ceiling forgets the pressure is in MPa', 'sys.P * 1e6);', 'sys.P * 1e3);'],
+  ['the ceiling does not say it bound', 'flowCutKg += (Math.abs(carry) - cap) * h;', ''],
+  ['ring closure silently zeroed', 'r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;', 'r.ringClosure = 0;'],
   ['off-loop volumes dropped from the ledger',
    'if (opts.includeOffLoop !== false) ids = ids.concat(OFF_LOOP);', ''],
   ['transit time computed on the whole plant, not the ring',
@@ -676,10 +809,15 @@ var MUTATIONS = [
    'r.courantOK = dt <= r.courantLimit_s;',
    'r.courantOK = (dt / nSub) <= r.courantLimit_s;'],
   ['the junction flows are NOT re-derived between sub-steps (sub-stepping a frozen flow set)',
-   '      carry = sys.mdot_loop;\n      for (var k = 0; k < RING.length; k++) {',
-   '      carry = sys.mdot_loop;\n      for (var k = 0; k < RING.length && s === 0; k++) {'],
+   'for (var k = 1; k < RING.length; k++) {', 'for (var k = 1; k < RING.length && s === 0; k++) {'],
   ['courantOK always true (the instability goes back to being silent)',
    'r.courantOK = dt <= r.courantLimit_s;', 'r.courantOK = true;'],
+  ['the boundary term dropped from the junction walk (injection carried backward -- the 2026-12-10 defect)',
+    'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', 'carry = carry - (dmdt[id] || 0);'],
+  ['the walk starts at the downcomer INLET again (its own mass change lost from its inflow)',
+    'for (var k = 1; k < RING.length; k++)', 'for (var k = 0; k < RING.length; k++)'],
+  ['the pressurizer surge left out of the walk',
+    'bnd.hot_leg = (bnd.hot_leg || 0) - unaccounted;', ''],
   ['extraMass NOT forwarded to Layer 2 (the pressurizer seat is unreachable)',
    'extraMass: opts.extraMass });', '});']];
 
@@ -721,6 +859,7 @@ var blind = 0;
 MUT.select(MUTATIONS).forEach(function (m) {
   if (NULLS.is(m[0])) {
     if (SRC.indexOf(m[1]) === -1) { NULLS.score(m[0], { anchorMiss: true }); return; }
+    RIDES = false;
     var mutatedN = SRC.split(m[1]).join(m[2]);
     var recN = [], crashedN = false;
     try { runSuite(loadFrom(mutatedN), recN, true); } catch (e) { crashedN = true; }
@@ -729,6 +868,7 @@ MUT.select(MUTATIONS).forEach(function (m) {
   }
   if (SRC.indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
   var r2 = [];
+  RIDES = m[3] === 'head';
   try { runSuite(loadFrom(SRC.split(m[1]).join(m[2])), r2, true); }
   catch (e) { r2.push({ name: 'threw', ok: false }); }
   var f2 = r2.filter(function (r) { return !r.ok; }).length;

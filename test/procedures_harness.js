@@ -294,10 +294,12 @@
       var OT_N = RD.InstructorLayer.ACC_STABLE_N || 5;
       var otStreak = (st.accs || []).map(function () { return 0; }), otLatched = (st.accs || []).map(function () { return false; });
       var otArmed = (st.accs || []).map(function () { return false; });
+      var otClear = (st.accs || []).map(function () { return false; });   /* `arises` */
       function otTick(s) {
         (st.accs || []).forEach(function (en, j) {
           if (!en || !en.overtaken || !en.overtaken.p || otLatched[j] || (ordMet && ordMet[j])) return;
           var hit = pred(s, en.overtaken) || (en.overtaken.or || []).some(function (q) { return pred(s, q); });
+          if (en.overtaken.arises) { if (!hit) otClear[j] = true; else if (!otClear[j]) hit = false; }
           otStreak[j] = hit ? otStreak[j] + 1 : 0;
           var unblocked = !ordMet || ordMet.slice(0, j).every(Boolean);
           if (otStreak[j] >= OT_N) otArmed[j] = true;
@@ -356,7 +358,7 @@
       for (var i = 0; i < ticks; i++) {
         if (st.ramp && (i % RAMP_EVERY === 0)) {
           var f = i / Math.max(1, ticks - 1);
-          st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = rampValue(r.points, f); issue(c); });
+          st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = rampValue(r.points, f); issue(c); });
         }
         var s = svc.tick();
         if (!s) continue;
@@ -419,8 +421,22 @@
       // Land the ramp exactly on its last point: `f` never quite reaches 1 when
       // `ticks` is not a multiple of RAMP_EVERY, and a leg that stops a few tenths of
       // a psi short would leave the next leg's `from` wrong.
-      if (st.ramp) st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = r.points[r.points.length - 1]; issue(c); });
+      if (st.ramp) st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = r.points[r.points.length - 1]; issue(c); });
       if (!lastSnap) lastSnap = svc._assembleWithInstructor();
+      /* A STEP WITH NO `hold` AND A BAND ROW IS GRADED AS LIVE GRADES IT (2026-12-10, #868/#866): the row
+       * held ACC_STABLE_N broadcasts in a row, not the one frame the replay happened to arrive on. The case:
+       * `pwr_startup` 1d on the preset's frame 0, STARTUP RATE +0.025 against a +/-0.025 band, then -0.012
+       * one tick later and inside 0.005 from tick 2 (measured, seeds 42/1/2). The player is never asked to
+       * act on frame 0. Runs only when a band row misses on arrival, so every other step keeps its clock;
+       * at most twice the streak, and a band the plant really sits outside still fails. */
+      var bandRows = (st.hold ? [] : (st.accs || [])).filter(function (en) { return en && en.p && en.op === '~' && !en.latch; });
+      if (bandRows.some(function (en) { return !pred(lastSnap, en); })) {
+        for (var bt = 0, bs = 0; bt < 2 * LAT_N && bs < LAT_N; bt++) {
+          var bSnap = svc.tick(); if (!bSnap) continue;
+          lastSnap = bSnap; observe(bSnap);
+          bs = bandRows.every(function (en) { return pred(bSnap, en); }) ? bs + 1 : 0;
+        }
+      }
       sawList.forEach(function (sw, k) {
         checks.push({ d: 'step ' + curStep + ' saw ' + sw.p + ' ' + sw.op + ' ' + sw.v, pass: !!sawHits[k], obs: !!sawHits[k] });
       });
@@ -519,7 +535,7 @@
             ordUnissued.push({ i: oi, done: !!ordMet[oi] });
           }
           var bad = ordUnissued.filter(function (e) { return !e.done; });
-          checks.push({ d: 'step ' + curStep + ' ordered accs: every cmd entry reached inside the hold',
+          if (ordUnissued.length) checks.push({ d: 'step ' + curStep + ' ordered accs: every cmd entry reached inside the hold',
             pass: bad.length === 0,
             obs: bad.length ? 'never issued: [' + bad.map(function (e) { return e.i; }).join(',') + '] of ' +
                               st.accs.length + ' (met ' + ordMet.map(function (m) { return m ? 1 : 0; }).join('') + ')'

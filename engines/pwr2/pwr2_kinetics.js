@@ -104,7 +104,7 @@
  *   design set, and that is an owner decision rather than something to guess. Until it lands,
  *   `drivers.fuelTemp_c` is required and this file will NOT invent one.
  *
- *   THREE CONSTANTS ARE OPEN — see `OPEN` below. They carry the old engine's `[tune]` values as
+ *   SOME CONSTANTS ARE OPEN — see `OPEN` below. They carry the old engine's `[tune]` values as
  *   PLACEHOLDERS, in a structurally separate object so they cannot be mistaken for sourced ones.
  *
  *   BORON IS LUMPED, by owner ruling 2026-08-16. `PWR2_INTERFACE.md` calls for a transported scalar
@@ -173,7 +173,16 @@
     gamma_I:  0.061,
     gamma_X:  0.003,
     lambda_I: 2.87e-5,     // s^-1  [sourced] I-135 half-life 6.57 h
-    lambda_X: 2.09e-5      // s^-1  [sourced] Xe-135 half-life 9.21 h
+    lambda_X: 2.09e-5,     // s^-1  [sourced] Xe-135 half-life 9.21 h
+    /* BURNOUT AT RATED FLUX, SOLVED from a sourced pair (#866, 2026-12-10). NRC HRTD ML11216A094
+     * lists, for a Westinghouse plant, "5. Xenon Reactivity (BOL)  Equilibrium at 100% power:
+     * -2741 pcm  Peak following reactor trip: -5200 pcm" — the peak is 1.897x equilibrium. With
+     * the yields and decay constants above fixed, that ratio has ONE unknown, and this is its
+     * root: 189.5 % at 8.5 h after a trip, back through equilibrium at 26.6 h. It was the first
+     * engine's 2.0e-5 placeholder: 113.6 % at 4.8 h.
+     * Cross-check, not used: over DOE-HDBK-1019/2-93's "2.6 x 10^6 barns" it is a flux of
+     * 3.0e13 n/cm2-s, under that book's "limited to flux levels of about 5 x 10^13". */
+    sigma_phi: 7.9e-5      // s^-1
   };
 
   /* MODERATOR — [sourced]. A least-squares fit to THREE MEASURED BEAVRS / Watts Bar Unit 1 hot
@@ -207,7 +216,40 @@
      * degC — a dilution-accident regime no initial condition occupies (HZP 719, HFP ~700, Mode 4
      * 999 ppm). Flooring it would halve the sourced anchor at 0 ppm. [open], with the numbers. */
     mtc_max_pcm_per_F: 5.0,
-    envelope_T_c: 330.0          // the hot end of the acceptance sweep (T_sat(15.5) = 344.8)
+    envelope_T_c: 330.0,         // the hot end of the acceptance sweep (T_sat(15.5) = 344.8)
+    /* ---- WHERE THE FIT STOPS (#868, 2026-12-10) --------------------------------------------
+     * The three BEAVRS points sit at ONE temperature (557 degF / 291.67 degC) and end at 975 ppm.
+     * Both ends were extrapolated, and both ends were wrong:
+     *
+     * COLD. The fit's boron half is K/986 = 0.0376 pcm per ppm per kg/m3; the water is ~300 kg/m3
+     *   denser cold, so it added 11.3 pcm/ppm to the direct 10 and the plant carried 21.3 pcm/ppm
+     *   at 122 degF. Boron dissolved in the water can gain no more than the water does (x 1.39,
+     *   13.9 pcm/ppm), and the anchor plant publishes LESS: Ginna UFSAR 15.4.4.4.8.1 (ML20339A101)
+     *   "Boron worth at cold shutdown is 90 ppm/(% delta k)/k" = 11.1 pcm/ppm. The three BEAVRS
+     *   points were taken at three ROD positions as well (all out, D in, C in), so part of what the
+     *   fit calls boron is rods — harmless at the fit's own state, not 300 kg/m3 away from it.
+     *   So the boron half grows with density in full down to `cold_T_c`, this plant's no-load Tavg
+     *   and the coldest state it goes critical in (worth 11.4), and colder than that it saturates
+     *   over `cold_span_kgm3`, topping out near 13: between Ginna's 11.1 and the 13.9 ceiling.
+     *   The span is the coefficient's, not the worth's: 40 gives -8.3 pcm/degF at 500 degF and
+     *   500 ppm and -13.7 at 0 ppm, where WTSM 2.1 §2.1.6.2 (ML11223A207) reads off its Fig 2.1-8
+     *   "an initial temperature of 500 F, a 1 F increase adds -8 pcm" and "using the 0 ppm curve ...
+     *   -17 pcm"; the extrapolated fit had -15 at 500 ppm.
+     *   ⚠ THE PRICE, at high boron: at 920 ppm the coefficient now STRENGTHENS as the plant cools
+     *   below no-load, -2.5 / -3.8 / -3.9 pcm/degF at 547 / 500 / 480 degF (was -2.5 / -2.1 / -2.0),
+     *   because g(B) slides from 0.067 toward g(838) = 0.150. The figure's curves weaken cold. Disclosed, not re-fitted (PWR2_VALIDATION §138).
+     *   A shorter span reads nearer Ginna and flattens that coefficient. No full-power or
+     *   hot-standby state moves.
+     * Well below that the moderator coefficient no longer depends on boron, so it takes the value
+     *   at `cold_boron_ppm`: 838 ppm, where the cold plant is critical on its shutdown bank.
+     *   Chosen so the cold shutdown and Mode 4 boron do not move; [derived], a declared choice.
+     * HIGH BORON. The floor above was a hard corner at B_cap, so the density half of the worth
+     *   vanished in one step at 1,061 ppm: 21.3 -> 10.0 pcm/ppm cold, 11.4 -> 10.0 hot, inside a
+     *   normal boration. Past the last measured point the line now bends into the floor. */
+    cold_T_c:       286.11,      // 547 degF, Ginna's no-load Tavg
+    cold_span_kgm3: 40.0,        // kg/m3
+    cold_boron_ppm: 838.0,
+    fit_top_ppm:    975.0        // the highest-boron BEAVRS point
   };
 
   /* BORON — [sourced]. 10 pcm/ppm, verbatim and independently in TWO NRC primaries, one of them
@@ -353,12 +395,7 @@
     },
     xenon_worth: {
       value: 0.025,            // dk/k at full-power equilibrium
-      why: 'Equilibrium xenon worth. ~2700 pcm is a standard figure and should be sourceable.'
-    },
-    sigma_phi: {
-      value: 2.0e-5,           // s^-1
-      why: 'Xe-135 burnout rate at rated flux. DERIVABLE from sigma_Xe (~2.6e6 b) and rated flux ' +
-           'rather than sourced — the derivation is the deliverable.'
+      why: 'Equilibrium xenon worth. ML11216A094 lists -2741 pcm (BOL); 2500 kept, moving it moves full-power boron.'
     },
     /* THE NEUTRON SOURCE (#536). Units: FRACTION OF RATED POWER PER SECOND — the same
      * normalisation P carries — so it scales with Lambda and is NOT portable between engines.
@@ -587,18 +624,25 @@
   }
   function modCoeff() { return calibrate().K; }              /* the argument it once took is ignored */
   function calibration() { return calibrate(); }
-  /* the fit, floored by the envelope: 1 - B/986 down to g_min (about -0.076 -> B_cap ~1,061 ppm) */
+  /* The fit, 1 - B/986, up to its last measured point; past it an exponential into the envelope
+   * floor g_min (about -0.076). Slope-continuous at the join, so the boron worth has no step (#868). */
   function boronFactor(B_ppm) {
-    var g = 1 - B_ppm / MOD.boron_zero_ppm, gm = calibrate().g_min;
-    return g < gm ? gm : g;
+    var g = 1 - B_ppm / MOD.boron_zero_ppm;
+    if (B_ppm <= MOD.fit_top_ppm) return g;
+    var gm = calibrate().g_min, span = (1 - MOD.fit_top_ppm / MOD.boron_zero_ppm) - gm;
+    return gm + span * Math.exp((MOD.fit_top_ppm - B_ppm) / (MOD.boron_zero_ppm * span));
   }
 
   /* BORON APPEARS TWICE and porting one half is wrong: the direct worth term, and the density
    * coupling inside the moderator term. Their sum is the differential worth an operator sees, and
-   * it is larger cold than at power. The reference is LIQUID at T_ref at the CURRENT pressure. */
+   * it is larger cold than at power (13 pcm/ppm against 10, #868). The reference is LIQUID at T_ref at the CURRENT pressure. */
   function moderatorReactivity(T_c, T_ref_c, B_ppm, P_mpa) {
-    var dD = liqRho(T_c, P_mpa) - liqRho(T_ref_c, P_mpa);
-    return modCoeff() * boronFactor(B_ppm) * dD;
+    var D = liqRho(T_c, P_mpa), D_ref = liqRho(T_ref_c, P_mpa);
+    if (T_c >= MOD.cold_T_c) return modCoeff() * boronFactor(B_ppm) * (D - D_ref);
+    /* colder than no-load the boron half saturates, so the worth tops out near 13 pcm/ppm (#868) */
+    var D_cold = liqRho(MOD.cold_T_c, P_mpa), L = MOD.cold_span_kgm3, g_cold = boronFactor(MOD.cold_boron_ppm);
+    return modCoeff() * (boronFactor(B_ppm) * (D_cold - D_ref) + g_cold * (D - D_cold) +
+                         (boronFactor(B_ppm) - g_cold) * L * (1 - Math.exp((D_cold - D) / L)));
   }
 
   /* voidReactivity(h_core, P_mpa, B_ppm) — THE OTHER HALF OF THE DENSITY COUPLING, and it was
@@ -716,7 +760,16 @@
   function xenonEq(P) {
     var I_eq = XENON.gamma_I * P / XENON.lambda_I;
     return (XENON.lambda_I * I_eq + XENON.gamma_X * P) /
-           (XENON.lambda_X + OPEN.sigma_phi.value * P);
+           (XENON.lambda_X + XENON.sigma_phi * P);
+  }
+
+  /* A save made before #866 carries X on the old burnout's scale. Keep its PERCENT of equilibrium, so
+   * the reactivity it loads with is the one it saved; the rates are the new ones. */
+  function migrateState(kin) {
+    var eq = xenonEq(1.0);
+    if (!kin || !(kin.X_eq_full > 0) || Math.abs(kin.X_eq_full / eq - 1) < 1e-9) return;
+    kin.X *= eq / kin.X_eq_full;
+    kin.X_eq_full = eq;
   }
 
   function createKinetics(opts) {
@@ -832,10 +885,9 @@
    * wrong, and nothing was red: the plant was self-consistent, critical, and stable at the wrong
    * place. A zero-power function used at power fails QUIETLY, which is why the argument is now
    * explicit and this comment is this long. */
-  /* 2026-08-26 (#515 Build 3): reactivity in boron is PIECEWISE linear now — the envelope floor
-   * puts a kink at B_cap (~1,061 ppm) — so the two-point chord is exact only for roots below it
-   * (today's roots: 970-993 ppm, the shutdown IC's 70 ppm from the kink). A bracketed bisection
-   * replaces it: rho(B) is strictly decreasing (dRho/dB = -w_B - K*dD/B0 <= -5.5 pcm/ppm over
+  /* 2026-08-26 (#515 Build 3): reactivity in boron is not a straight line — the factor bends into
+   * the envelope floor past 975 ppm — so a two-point chord is not exact. A bracketed bisection
+   * replaces it: rho(B) is strictly decreasing (dRho/dB <= -5.5 pcm/ppm over
    * 100-345 degC), so the root is unique; NaN if the plant cannot go critical at any boron.
    * Called at initial-condition construction only. */
   function criticalBoron(kin, T_c, P_mpa, rodGroups, xeFrac, T_fuel_c) {
@@ -917,10 +969,10 @@
     kin.C = adv.C;
     kin.rho_last = rhoNow;   /* the RAW value, so the next step's ramp estimate is honest */
 
-    /* XENON — explicit is fine: the fastest constant here is ~2.9e-5 /s against dt = 0.02. */
+    /* XENON — explicit is fine: the fastest rate here is ~1e-4 /s against dt = 0.02. */
     var dI = XENON.gamma_I * kin.P - XENON.lambda_I * kin.I;
     var dX = XENON.lambda_I * kin.I + XENON.gamma_X * kin.P
-           - XENON.lambda_X * kin.X - OPEN.sigma_phi.value * kin.P * kin.X;
+           - XENON.lambda_X * kin.X - XENON.sigma_phi * kin.P * kin.X;
     kin.I += dI * dt;
     kin.X += dX * dt;
 
@@ -965,6 +1017,6 @@
     voidReactivity: voidReactivity, boronFactor: boronFactor, liqRho: liqRho,
     calibration: calibration,
     rodReactivity: rodReactivity, scruve: scruve, scruveSlope: scruveSlope,
-    xenonEq: xenonEq, f0: f0
+    xenonEq: xenonEq, migrateState: migrateState, f0: f0
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

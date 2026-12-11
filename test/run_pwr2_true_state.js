@@ -630,28 +630,28 @@ function runSuite(TS, rec, quiet) {
   ck('...and zirc_heat_pct is a REAL number there, not the healthy zero',
      tsHot.zirc_heat_pct > ts.zirc_heat_pct,
      tsHot.zirc_heat_pct.toExponential(2) + ' % against ' + ts.zirc_heat_pct.toExponential(2));
-  /* THE SIXTH FIELD, AND ITS REASON IS THE POINT. It is not "no damage model" any more -- there
-   * is one. It is that a LEVEL needs a free surface this engine has no phase separation to give,
-   * and that machinery belongs to another lane. The gate checks the reason NAMES that lane, the
-   * same way it does for the pressurizer. */
-  /* TURNED AROUND (stage B1): a DECLARED HEM PROXY now — D4 sec 8 UPHELD this field as a
-   * proxy, meaning A/B divergence here is predicted, not feared. The homogeneous model has no
-   * free surface; sustained high core void is the nearest honest stand-in, and the earned pair
-   * below proves it can read nonzero. */
-  ck('core_uncovered_frac is SUPPLIED as the declared HEM proxy: zero on a covered core',
-     ts.core_uncovered_frac === 0, 'void ' + (ts.core_void_fraction * 100).toFixed(1) + ' %');
+  /* CORE UNCOVERED IS THE FUEL'S NUMBER (#896, owner ruling 2026-12-09). It was a void proxy, so
+   * it read 86 % while the pumps moved froth through a cold-clad core. Asserted three ways: zero on
+   * the healthy plant; a void-1 core whose fuel says covered reads COVERED; and the fuel's own
+   * number comes through unchanged. */
+  ck('core_uncovered_frac is zero on a covered core', ts.core_uncovered_frac === 0,
+     'void ' + (ts.core_void_fraction * 100).toFixed(1) + ' %');
   var sysVoid = { P: 7.0, M_total: 1, expansion: [], simTime: 0,
     nodes: B.sys.nodes.map(function (n) {
-      return { id: n.id, V: n.V, h: n.id === 'core' ? RD.water.h_g(7.0) - 50 : n.h };
+      return { id: n.id, V: n.V, h: n.id === 'core' ? RD.water.h_g(7.0) + 50 : n.h };
     }), mdot_loop: B.sys.mdot_loop };
-  var tsVoid = TS.buildTrueState({ sys: sysVoid });
-  ck('...and reads NONZERO on a high-void core, so the zero above is earned',
-     tsVoid.core_uncovered_frac > 0 && tsVoid.core_uncovered_frac <= 1,
-     (tsVoid.core_uncovered_frac * 100).toFixed(0) + ' % at near-saturated-steam core enthalpy');
+  function uncAt(u) { return TS.buildTrueState({ sys: sysVoid,
+    reactor: Object.assign({}, B.r, { core_uncovered: u }) }); }
+  var tsFroth = uncAt(0), tsPart = uncAt(0.37), tsVoid = tsPart;
+  ck('...and zero on an all-steam core the fuel model calls covered (pumps moving froth, #896)',
+     tsFroth.core_void_fraction === 1 && tsFroth.core_uncovered_frac === 0,
+     'core void ' + tsFroth.core_void_fraction + ', published ' + tsFroth.core_uncovered_frac);
+  ck('...and otherwise the fuel model\'s own fraction, unscaled', tsPart.core_uncovered_frac === 0.37,
+     'fuel 0.37, published ' + tsPart.core_uncovered_frac);
 
-  /* ---- SUPERHEAT: THE PROXY NO LONGER SATURATES (#517) --------------------------------------
+  /* ---- SUPERHEAT (#517) --------------------------------------
    * The defect this pair pins is not that the proxy was wrong — it is that it STOPPED CARRYING
-   * INFORMATION. Measured on a 5 cm2 unmitigated break: `core_uncovered_frac` reached 100 % at
+   * INFORMATION. Measured on a 5 cm2 unmitigated break: the old uncovery proxy reached 100 % at
    * 580 s and then reported the identical number for 1,220 s, while the core dried from 0 to
    * 131 degC of superheat and the clad climbed 555 -> 677 degF. Two cores 200 kJ/kg apart in
    * dryness are the same reading to every consumer, which is what the drying half fixes. */
@@ -688,12 +688,6 @@ function runSuite(TS, rec, quiet) {
      tsDrier.core_superheat_c - tsDry.core_superheat_c > 100,
      'void 1.0 both; superheat ' + tsDry.core_superheat_c.toFixed(0) + ' -> ' +
      tsDrier.core_superheat_c.toFixed(0) + ' degC');
-  ck('...and core_uncovered_frac SEPARATES them instead of pinning at 100 %',
-     tsDrier.core_uncovered_frac > tsDry.core_uncovered_frac &&
-     tsDrier.core_uncovered_frac <= 1 && tsDry.core_uncovered_frac >= 0.9,
-     (tsDry.core_uncovered_frac * 100).toFixed(1) + ' % -> ' +
-     (tsDrier.core_uncovered_frac * 100).toFixed(1) + ' % — both were 100.0 % before #517');
-
   /* ---- THE HELD PLANT SAYS SO (#517) --------------------------------------------------------
    * `sys.beyond_model` lived on `sys` and NOTHING published it: no true_state key matched, and
    * `grep beyond_model ui layers` returned zero hits. The player got a plausible, internally
@@ -986,13 +980,11 @@ var MUTATIONS = [
   ['the SG level map is DELETED (a drained SG reads the healthy nominal)',
    "      put('sg_level_wide_pct', clip(wide, 0, 100));",
    "      put('sg_level_wide_pct', 59.25);"],
-  ['the core-uncovery proxy is pinned to zero (an uncovered core reads covered)',
-   "    put('core_uncovered_frac',\n        clip(0.9 * (aCore - 0.5) / 0.5, 0, 0.9) + clip(0.1 * shCore / 150, 0, 0.1));",
-   "    put('core_uncovered_frac', 0);"],
-  /* ---- #517, the superheat wing + the held plant ---- */
-  ['the uncovery proxy SATURATES again — the drying half deleted (the pre-#517 blind spot)',
-   "clip(0.9 * (aCore - 0.5) / 0.5, 0, 0.9) + clip(0.1 * shCore / 150, 0, 0.1));",
-   "clip((aCore - 0.5) / 0.5, 0, 1));"],
+  ['core_uncovered_frac is pinned to zero (an uncovered core reads covered)',
+   "    put('core_uncovered_frac', rx.core_uncovered);", "    put('core_uncovered_frac', 0);"],
+  ['#896 re-armed: core_uncovered_frac is the void proxy again',
+   "    put('core_uncovered_frac', rx.core_uncovered);",
+   "    put('core_uncovered_frac', clip((ts.core_void_fraction - 0.5) / 0.5, 0, 1));"],
   ['core_superheat_c always reports 0 (void 1 is all a consumer can ever see)',
    "      return n ? W.superheat_c(n.h, sys.P) : undefined;",
    "      return n ? 0 : undefined;"],

@@ -98,10 +98,10 @@ function runProcedure(prof, proc) {
     for (var i = 0; i < n; i++) {
       if (st.ramp && (i % every === 0)) {
         var f = i / Math.max(1, n - 1);
-        st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = rampValue(r.points, f); e.applyCommand(c); });
+        st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = rampValue(r.points, f); e.applyCommand(c); });
       }
       e.step(0.02); tick(); sawList.forEach(function (sw, k) { if (pred(e.getTrueState(), sw)) sawHits[k] = true; }); }
-    if (st.ramp) st.ramp.forEach(function (r) { var c = { action: r.action }; c[r.arg] = r.points[r.points.length - 1]; e.applyCommand(c); });
+    if (st.ramp) st.ramp.forEach(function (r) { var c = Object.assign({ action: r.action }, r.with); c[r.arg] = r.points[r.points.length - 1]; e.applyCommand(c); });
     sawList.forEach(function (sw, k) {
       checks.push({ d: 'step ' + (idx + 1) + ' saw ' + sw.p + ' ' + sw.op + ' ' + sw.v, pass: !!sawHits[k], obs: !!sawHits[k] });
     });

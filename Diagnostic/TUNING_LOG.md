@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-10-develop-a (#931: raise power ends mid-band)
+
+- **The pulls were asked for where the plant refuses them.** At 100 MWe fission reads 101.5-102 % and a 5-step pull's jump touches the 103 % rod stop: 8 of 8 cut to 1-2 steps (seed 42). At 95 MWe, after warming from 575 degF, none is cut (peak 100.2 %). 90 MWe does as well for pulls but takes 10 degF back, not 5, so the same landing needs 593 degF there, against the 594 degF High Tavg alarm.
+- **The old leg started cold-drift at once.** On the new xenon its end was 576.5 degF and it left 575 degF 20-23 plant-min after the leg ended (seeds 42/7/123). Now 580.6-582 degF at the end (band_floor 584), and 33-37 min (54).
+- **Boron 855, not lower.** 850 cancels xenon for about 20 plant-min with the tail of the dilution (in band to +59), but the bank ends at 592, outside the ruled 606 +/- 13. 855 ends at 598-600.
+- **3-step pulls, not 5, for the warm-up.** A 5-step pull is worth 2.9 degF at 95 MWe, so the landing spread 580.1-584.4 degF over routes; a target of 587 with 5 steps would run past the band. 586 lands 580.6-581.6 on every seed and the chain; 587 cost lower power 2 its 590 degF (310 degC) peak (592.3), too near the 594 degF alarm.
+- **A latching row ends a leg in the wrong state if the card's own recovery leaves it.** Step 9's OUTPUT `>= 99.5` ticked on entry, the recovery dropped LOAD to 95, and dawdlers finished at 95.0 MW. It re-grades now (`~` 100), and the step is ordered, so the temperature row cannot tick (and un-tick) at 95. The top is 583 degF (306 degC), was 585: a 584.5 degF end peaks 594.2 degF in lower power 2.
+- **A dawdler runs out of rods before 586 degF.** The line is 20 ppm lower, then up to 40 plant-min. MEASURED (seed 42 unless said; 7 agrees): late at 90 MWe by 75 / 90 / 120 / 180 plant-min takes 1 / 1 / 2 / 3 doses and ends 581.8-582.8 degF; late then straight to 100 MW by 60 / 75 / 90 / 120 / 180 takes 1 / 1 / 1 / 2 / 3 and ends 582.6-583.0, bank 619. Waiting for BORON CHEM to read the target instead cost a tail near 10 plant-min and tripped 180 late on seed 7. Without the line, 120 late ends in a safety-injection trip.
+- **Two 20 ppm doses a minute apart outrun 3 INSERT taps per 5 plant-min.** 90 plant-min late, seeds 42 and 7: overtemperature delta-T trip at 599.6-600.4 degF (315 degC). At 3 taps each plant-minute both complete, peak 590-591 degF (310-311 degC).
+- **At 100 MWe, decay heat is still building** after a fresh startup: fission 101.3 % with core heat at 100. That is the card's "reads near 101 %".
+
 ## Session log — 2026-12-10-workbench-a (#870 round 3: the raise lag row, the 1/M band, the closed leak)
 
 - **A level row on a moving baseline is a seed lottery.** Raise power 4's "ΔREF −2 °F or lower" graded where the water sat. Startup hands over at 540 °F (282 °C) on seeds 42 / 1 / 123 / 5 and 542 °F on 7 / 99; from 540 the water is still rising from 4a's pulls at the LOAD press, ΔREF peaks +2.0 to +2.7 °F (+1.1 to +1.5 °C), and the row passed only by its relief. It is a `moves` row now (a full 2 °F fall with LOAD up, so the whole-degree tile agrees). MEASURED, seeds 42 / 1 / 7 / 123 / 5 / 99, menu and chain: earned on all twelve. Cost: 10 steps pulled before OUTPUT 15 waits about 2.2 plant-min for the relief (+4 °F), and the row says so.

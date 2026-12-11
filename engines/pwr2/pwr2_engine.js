@@ -198,13 +198,12 @@
     var Tm = tavg_c === undefined ? TREF : tavg_c;
     var dT = dt_c === undefined ? DT0_C : dt_c;
     var Pm = P_mpa === undefined ? P0 : P_mpa;
-    var hH = W.h_l(Tm + dT / 2, Pm), hC = W.h_l(Tm - dT / 2, Pm),
-        hA = W.h_l(Tm, Pm);
+    var hH = W.h_l(Tm + dT / 2, Pm), hC = W.h_l(Tm - dT / 2, Pm);
     /* TEN nodes since #583 — there is no `pressurizer` key because there is no pressurizer
      * NODE; the vessel is Layer 5's and seeds itself in createPressurizer. */
     return { downcomer: hC, lower_plenum: hC, core: hH, upper_plenum: hH, hot_leg: hH,
              sg_primary: hC, crossover: hC, rcp: hC, cold_leg: hC,
-             vessel_heads: hA };
+             vessel_heads: hC };   /* downcomer-fed (#858): seeded where the bypass holds it */
   }
 
   /* THE INITIAL CONDITIONS (#507 §F, wave 7). Each is a SETTLED construction — the #502
@@ -331,6 +330,10 @@
      * Decay heat is still seeded at the 10 % equilibrium (0.60 %); the handover carried 0.29 % when
      * last measured (2026-09-24) -- left. */
     low_power:      { pf: 0.09604, load_mwe: 10, ctrl_steps: 507, xenon_free: true },
+    /* #932 THE HELD-POWER START: the plant `pwr_raise_power` hands `pwr_hold_power`, for a menu start. Full load, bank near
+     * the top, almost no xenon, and a decay heat that has not built up yet, so REACTOR POWER (fission) reads about 101 %.
+     * `kin_seed` is read off the raise leg's own end state, (seed 42, #931, full stack, 2026-12-10). */
+    full_power_fresh: { pf: 1, load_mwe: 100, ctrl_steps: 599, kin_seed: { I: 124.2, X: 9.73, H: [0.02718, 0.01726, 0.00175, 0.00087] } },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed
      * hold's own level, not main feed's 65 % program: mass fraction 0.7338 reads 36.7 % narrow
@@ -470,6 +473,7 @@
       ? { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), omega: 0, pumpTripped: true, mdot: 0,
           dryWalls: opts.dryWalls }
       : { h: hmap, P: icP, extraMass: PZ.extraMassFn(pz), dryWalls: opts.dryWalls });
+    sys.M_rated = ratedInventory();      /* #928: what the loop's flow ceiling calls half of */
     /* completeness is structural: a node the map misses falls back to Layer 3's 1250 kJ/kg
      * silently — refuse to build a plant with a mis-seeded node instead */
     sys.nodes.forEach(function (n) {
@@ -514,6 +518,7 @@
      * cannot drift apart. The no-load and cold ICs have dT0 = 0 and are byte-identical. */
     var rx = R.createReactor({ P: powf, coolTemp_c: tLeg(sys, 'core'),
                                I: ic.xenon_free ? 0 : undefined, X: ic.xenon_free ? 0 : undefined });
+    if (ic.kin_seed) { rx.kin.I = ic.kin_seed.I; rx.kin.X = ic.kin_seed.X; rx.kin.H = ic.kin_seed.H.slice(); }
     /* TWO BANKS (#506.3, 2026-08-22): control + shutdown, worths from the kinetics module's
      * own gated pair (WTSM 2.2 Table 2.2-1: 4068 / 3676 pcm — the citation, ML11216A051, is
      * NOT in the corpus; the figures are cited-but-uncorroborated, recorded in
@@ -541,11 +546,9 @@
     /* boron trimmed AT the IC's own moderator temperature and rod lineup; the subcritical
      * margin is +100 ppm ON TOP of critical-with-rods-in, so criticality arrives partway up
      * the bank — a real startup. THE DECLARATION, CORRECTED (#510 M-14): the +100 ppm was
-     * converted from "1,000 pcm" at the module's NOMINAL 10 pcm/ppm, but the LOCAL cold
-     * worth at the shutdown point is 43.48 pcm/ppm (the moderator-density coupling adds to
-     * the direct term), so the margin actually delivered is ~4,348 pcm — conservative, and
-     * the ppm figure is what the construction holds; the old 1,000 pcm claim was the
-     * nominal-worth arithmetic, not a measurement. */
+     * converted from "1,000 pcm" at the module's NOMINAL 10 pcm/ppm; the local worth is 11.4
+     * hot and 13 cold (#868, was 21.3), so the margin it buys is ~1,140 pcm hot and ~1,300
+     * cold. The ppm figure is what the construction holds. */
     var boron0 = RD.kinetics.criticalBoron(rx.kin, tavg0, icP, rodBank,
       rx.kin.X / rx.kin.X_eq_full, rx.fuel.T_fuel_c);
     if (ic.subcritical) boron0 += 0.01 / RD.kinetics.BORON.worth_per_ppm;
@@ -566,7 +569,7 @@
      * OWN reactivity, and that is not known until the boron trim (which reads `rx.kin`) and the
      * #468 bank order above have both settled. Measured at the two subcritical initial
      * conditions: hot zero power -1137.2 pcm -> 1.93e-9 (502 cps), Mode 4 hot shutdown
-     * -5634.9 pcm -> 3.90e-10 (101 cps). The rebuild also re-seeds the precursors, xenon and the
+     * -4896 pcm -> 4.49e-10 (116 cps; 2026-12-10, #868). The rebuild also re-seeds the precursors, xenon and the
      * decay-heat ladder at that power, which is why it is a construction rather than an
      * assignment — a hand-set kin.P with the OLD precursor inventory jumps on the first step. */
     if (ic.subcritical) {

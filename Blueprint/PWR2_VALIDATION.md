@@ -114,7 +114,7 @@ most meaningful scenarios.
 | A4 | Level is not inventory | Level rises on load rejection, inventory flat | **May diverge** — pressurizer is #472's rebuild |
 | A5 | SG is the only heat sink | Loss of feed → Tavg climbs | Reproduce |
 | A6 | Decay heat | Post-scram tail | Reproduce — formulation unchanged |
-| A7 | Xenon | 100.0 → 104.9 %, peak 4–5 h | Reproduce — formulation unchanged |
+| A7 | Xenon | 100.0 → 104.9 %, peak 4–5 h; now 108.7 %, peak 6.5–7 h (2026-12-10) | Formulation unchanged; burnout re-solved at #866 (§139) |
 | A8 | Boron vs rods | Bank pegs 912/912 in ten minutes | **Expected to diverge** — boron becomes a transported scalar, so its lag is loop transit rather than a fitted first-order mixing constant |
 | A9 | SG shrink/swell | −2.45 % at t+10 s | Reproduce exactly — it is an **instrument** effect and PWR2 does not change the instrument layer |
 
@@ -11117,9 +11117,10 @@ least-supported number here and the first an evidence pass should replace.
   low for any flux above decay heat: both toward earlier dry-out.
 - **No melt progression.** The clad-melt cut-off and the fuel-melt latch are unchanged
   (§ on `pwr2_damage.js`); on the TMI-2 ride the fuel-melt latch is not reached.
-- **`core_uncovered_frac` is unchanged** — still the void proxy, so it reads 89 % with the pumps
-  running and the cladding cold. What the rods are handed is the separated fraction; the published
-  proxy and the fuel can therefore disagree while the pumps run. Not reconciled here.
+- **`core_uncovered_frac` was the void proxy**, reading 89 % with the pumps running and the cladding
+  cold. **Reconciled 2026-12-09 (#896):** it is now the fuel model's own uncovered fraction.
+  *(OWNER, 2026-12-09: "2. Yes", to the coordinator's recommendation: "use the fuel model's number
+  everywhere.")*
 - **Timing is not a claim**, for `pwr2_fuel.js`'s standing reason plus the four [open] numbers.
 
 ### 135.6 Gates
@@ -11132,3 +11133,250 @@ alternating current is withdrawn as the steam thermosiphon; the contrast is now 
 with the buses live. The other 49 `run_pwr2_*` runners and five neighbours passed unchanged on
 the tree before the level lag; the final pass is recorded in `Diagnostic/TUNING_LOG.md`.
 
+
+## 136. THE VESSEL HEAD BREATHES, AND THE PUMPS SWEEP IT (#858, #859) — 2026-12-09
+
+*(OWNER, 2026-12-09: "1. Yes.", to the coordinator's recommendation: "Vessel head (#858, #859): fix
+it. Right now a cooldown ends with a steam bubble trapped in the head ... with the mixing tied to
+the pumps, and re-time the walkthroughs it affects.")*
+
+### 136.1 What was wrong
+
+The head was a sealed volume: no flow in or out, so its mass change was booked without the enthalpy
+that came with it. A 600 s cooldown at 15 MW left **169 MJ** unaccounted for and a steam bubble in
+the head. It now exchanges with the upper plenum whatever its mass balance asks, and the pumps push
+a bypass of 1 % of loop flow through it. Residual on the same ride: **0.05 MJ**; 2.2 with the pump
+tripped.
+
+### 136.2 The 1 % is fitted, and the walkthroughs are insensitive to it
+
+Declared in `DESIGN_COMPANION.md` §8.39. Full stack, the TMI-2 rows on the player's route at 10x:
+
+| Bypass, % of loop flow | 0.1 | **1** | 3 |
+|---|---|---|---|
+| Cooldown walkthrough checks | 48/48 | **48/48** | 48/48 |
+| Head at the cooldown's end, °F (°C) | 330 (166) | **331 (166)** | 333 (167) |
+| Head steam there, by volume | 0 | **0** | 0 |
+| Small break, peak head steam by volume | 0.82 | **0.54** | 0.44 |
+| TMI-2 incident, peak cladding, °F (°C) | 904 (484) | **907 (486)** | 910 (488) |
+| TMI-2 incident, peak uncovered | 0.79 | **0.79** | 0.80 |
+| TMI-2 meltdown, peak cladding, °F (°C) | 3,080 (1,693) | **3,072 (1,689)** | 3,092 (1,700) |
+| TMI-2 meltdown, whole leg, plant-min | 109.8 | **109.9** | 111.1 |
+
+An earlier form ran the bypass in natural circulation too, and that one was sensitive: 1,799 to
+1,970 °F (982 to 1,077 °C) across the same three. Tying it to the pumps removed the sensitivity.
+
+### 136.3 What it does not fix
+
+**With the pumps off the head can still hold steam the board does not show.** Late in the incident
+walkthrough (about 155 plant-minutes) the head is 0.71 steam by volume and the hot-leg void gauge
+reads 0.00. That is #858's original symptom, outside the pump-driven scope the owner ruled.
+
+### 136.4 What moved, and two checks that measured something else
+
+- Meltdown leg 146.7 → **109.9** plant-minutes; 31 of the 37 are the head (115.6 with #858 alone).
+- The seeded head temperature is the cold leg's, where the bypass holds it.
+- `run_pwr2_reactor`'s null replay read a 28 kW heat miss. Not a leak: it equals the fuel's own
+  stored-energy rate to 0.001 kW, before and after. The fixture opened the head 31 °F (17 °C) above
+  its feed and took about 88 s to give it up. Opened at the feed temperature: 6.5 kW, bar 10.
+- `run_pwr2_engine_b`'s residual heat removal check read average temperature. Of the old 69 °F
+  (38.3 °C) gap, 57 °F (31.6 °C) was the secured plant's hot leg drying out and superheating;
+  saturation differed by 12 °F (6.7 °C). Head water now flashes into the loop and delays that. The
+  stored-energy gap, what the check is about, **grew** from 392 to 667 MJ. The check reads that.
+
+## 137. WATER INJECTED INTO A STALLED LOOP REACHES THE CORE — 2026-12-10
+
+### 137.1 What was wrong
+
+On the TMI-2 meltdown walkthrough, restarting injection at 1,112 °F (600 °C) lost the fuel and at
+1,292 °F (700 °C) saved it. The same alternation came out of the engine alone, with no instructor.
+
+Layer 3 derives each junction flow from the node before it. The walk **left out what crosses the
+plant boundary**, so injection, charging, letdown, break and surge flow all landed, with the wrong
+sign, on the last junction: cold leg to downcomer. Measured: 3.40 kg/s injected, that junction wrong
+by −3.92. The water was carried backward to the steam generator. Whether any reached the core turned
+on a few kilograms an accumulator burst had left in the downcomer. Drying only the downcomer at the
+press lost 5 of 5 saved cases; wetting it saved 4 of 4 lost ones.
+
+Ginna Technical Specification Bases (ML20339A221): injection goes *"into the cold legs, flows into
+the downcomer, fills the lower plenum, and refloods the core"*.
+
+### 137.2 The fix has no constant in it
+
+`pwr2_loop.js`: each node's boundary flow joins its balance; the pressurizer's share leaves at the hot
+leg; the walk starts at the downcomer's outlet, where `mdot_loop` is imposed. Every node then balances
+exactly (0.000 kg/s; was −3.92). A gravity-drain model was considered and is not needed.
+
+### 137.3 The edge, and that it does not move with the step
+
+| injection restarted at | 0.02 s | 0.01 s | 0.005 s |
+|---|---|---|---|
+| 1,400 to 1,900 °F (760 to 1,038 °C) | saved | saved | saved |
+| 2,000 °F (1,093 °C) | lost | saved, peak 2,099 °F | lost |
+| 2,100 °F (1,149 °C) | lost | lost | lost |
+
+On the walkthrough at 10x, seeds 42, 7 and 123: saved through 1,900, damaged at 2,000. The card quotes
+1,400, inside the burst range above. With no press
+the fuel is still damaged. Accumulators isolated: saved to 1,800, lost at 1,900.
+
+### 137.4 Breaks, before and after (engine-direct, 40 minutes)
+
+| ride | peak cladding °F (°C) before → after | other |
+|---|---|---|
+| large break | 681 (361) → **700 (371)** | lowest inventory 1.1 → 1.0 % |
+| large break + station blackout | damaged both times | **665 → 897 s** to the latch |
+| half-size small break | 586 (308) → 592 (311) | |
+| half-size small break, no injection | 826 (441) → 863 (462) | |
+| one-fifth small break, tube rupture, blackout alone | within 1 °F | |
+
+**Why a large break runs hotter and a blacked-out one lasts longer.** On a cold-leg break, water the
+break had already taken was still being pushed on to the downcomer, because the walk never subtracted
+it; that cooling was not real. In the blackout nothing injects but the accumulators, and their water
+was stranded in the cold leg; now it reaches the core.
+
+**Emergency-cooling bypass is not modelled, and this does not add perfect refill.** Injection mixes
+into the cold leg, and a cold-leg break takes that mixture. Ginna UFSAR §15.6.4.2: accumulator water
+before the end of bypass *"is lost out the cold leg break"*.
+
+### 137.5 What moved
+
+- Meltdown walkthrough, whole leg: 109.9 → **about 130** plant-minutes; peak 3,072 → 3,293 °F.
+- **The block valve alone now saves the fuel on this plant, and did not at TMI-2.** Engine-direct, shut at
+  600 to 1,600 °F (316 to 871 °C), accumulators in service: no damage in two hours, peaks 1,869 to
+  2,012 °F (1,021 to 1,100 °C). With the accumulators isolated, 932 and 1,200 °F are damaged at about 20
+  minutes. What carries the heat off is accumulator water, then steam circulating to a fed steam
+  generator. Neither was there in 1979: `DESIGN_COMPANION.md` §8.40.
+- **A rod bursting is not modelled.** The recap speaks of the damage limit, not of saving the core:
+  NUREG/CR-1250 Vol. II Pt 2 has rods bursting at *"1500±100°F"*, which §137.3's saved rides pass.
+- **The small-break dwell, `run_pwr2_endurance`:** 32 → 63 s, all of it the accumulators dumping (isolated, 0.0 s
+  before and after). The limit is re-derived, 60 → **85 s**: healthy rides read 58 to 68 s, and steam-generator heat
+  transfer x0.2 reads 104 and goes red. Blind spot: x0.35 reads 83 and passes. Counting only the time they are not discharging was
+  refused, since x0.2 then reads 0.0 s.
+- **The cooldown's step 11 now flashes the vessel head** (the head, not this fix: the same with fix/head alone,
+  absent on `816a5acc`). With spray on 50 %, the 342 °F (172 °C) head boils near 120 psi (0.83 MPa), pushing pressurizer level
+  25 → 54 %. Shutting the spray at 30 °F (16.7 °C) of margin re-collapses it: level 18 %, 89 psi (0.61 MPa), and
+  SUBCOOLING LOW. Shut at 45 °F (25 °C), it never flashes, so the card now says 45 (40 sat on the boiling point). A player who still shuts it at 30 gets the
+  alarm, finishes the cooldown at about 86 psia (0.59 MPa), and on the chain the next heatup completes.
+
+## 138. #868 — BORON WORTH WAS THE HOT FIT, READ 300 kg/m3 OUTSIDE ITS DATA — 2026-12-10
+
+| Tavg | boron worth, was | now | moderator coefficient at 700 ppm, was | now |
+|---|---|---|---|---|
+| 122 °F (50 °C) | 21.3 pcm/ppm | 13.1 | −2.7 pcm/°F | −1.4 |
+| 250 °F (121 °C) | 19.6 | 13.1 | −4.8 | −2.5 |
+| 500 °F (260 °C) | 13.0 | 12.4 | −9.1 | −6.2 |
+| 547 °F (286 °C) | 11.4 | 11.4 | −10.9 | −10.9 |
+| 580 °F (304 °C) | 10.0 | 10.0 | −12.9 | −12.9 |
+
+Source: Ginna UFSAR §15.4.4.4.8.1 (ML20339A101), "Boron worth at cold shutdown is 90 ppm/(% delta k)/k" = 11.1
+pcm/ppm. Cold, all rods in, 938 ppm: −5,807 → −4,990 pcm. Mode 4 preset 906 → 891 ppm. The other presets and the
+920 ppm / 492-step startup are unchanged. A cooldown below no-load at 613 ppm buys back less: the rated-sink
+fixture in `run_pwr2_reactor` recovers 2,750 pcm of a 4,068 pcm scram in 50 s and no longer returns to critical.
+
+**Disclosed, not re-fitted: near 920 ppm the coefficient strengthens as the plant cools below no-load.** The
+source's curves (WTSM 2.1 Fig 2.1-8, ML11223A207) weaken cold.
+
+| at 920 ppm | 547 °F (286 °C) | 500 °F (260 °C) | 480 °F (249 °C) |
+|---|---|---|---|
+| was | −2.5 pcm/°F | −2.1 | −2.0 |
+| now | −2.5 | −3.8 | −3.9 |
+
+It shows on a fast cooldown at power. From the `low_power` preset (9.6 %), steam dump and atmospheric valves at
+100 %, full stack: the old plant reaches 22 % and trips on low pressurizer pressure at 80 s; this one peaks at
+33.6 %, 500 °F (260 °C), does not trip, and holds 33 %.
+
+## 139. #866 — XENON BURNOUT WAS A PLACEHOLDER AT A QUARTER OF THE RATE — 2026-12-10
+
+| | was | now | source |
+|---|---|---|---|
+| Peak after a full-power trip | 113.6 % at 4.8 h | 189.6 % at 8.5 h | 5200/2741 = 189.7 % (ML11216A094); about 10 h (DOE-HDBK-1019/2-93) |
+| Back at equilibrium | 11.5 h | 26.6 h | "about 20 hours", for some reactors (DOE) |
+| Peak after a trip, second source | | 8.5 h | "The peak occurs about 8 or 9 hours after shutdown" (ML11223A207 §2.1) |
+| Equilibrium at 25 % power | 39.5 % | 61.4 % | "more than half", for many reactors (DOE) |
+| Equilibrium at 50 % power | 66 % | 83 % | none |
+| Peak after 100 → 80 % power | 102.3 % at 4.2 h | 109 % at 4.6 h | "roughly 7 to 8 hours" for 100 → 50 (DOE); ours is 5.4 h |
+
+The partial-load peak stays earlier than the handbook's; the equations, not this constant, set it.
+
+## 140. #928 — A LARGE BREAK WITH A BLACKOUT FROZE THE PLANT: A FLOW CEILING AND A FILL RATE BELOW HALF INVENTORY — 2026-12-10
+
+### 140.1 What happens
+
+Below about 290 psia (2.0 MPa) the accumulators put some 200 kg/s of cold water into a nearly empty loop. The
+junction flows, which are derived from each node's mass change, run away: 17 → 7,600 → 878,000 kg/s in about
+0.1 s. The pressure solve misses by up to 3,000 kg, the next root is megapascals off, and the jump guard holds
+the plant. Before: 4 of 24 rides held at 1x; Alpha 1.9.2, 2 of 3 with WARP and 0 of 12 at 1x.
+
+### 140.2 What was built, and against which ruling
+
+`pwr2_loop.js`: |flow| ≤ |loop flow| + A √(2ρP), A = 0.133 m² (1.43 ft²), the cold leg's volume over its length.
+**On below 0.50 of rated inventory, off above 0.55.** There, WARP steps at 0.02 s.
+
+It is a clip. *(OWNER RULING, 2026-08-26: "Canary + sub-step")* (#518) passed over a bound on the derived
+flows. The owner was told, and ruled: *(OWNER RULING, 2026-12-10: "Do 1. Leave a note that we should do 3
+later.")* **The cap supersedes #518's choice below half inventory only.** 3, for later (#929), is the cause: the pressure
+solve losing its root when a node flips from steam to water.
+
+### 140.3 Measured, the ceiling alone
+
+**Every ride in this table cut the power within seconds of the break, or never, so it overstated the cure.** With
+the blackout 25 to 90 s after the break, an independent review held 8 of 36 rides (§140.5).
+
+| | rides | held |
+|---|---|---|
+| 1x, severity 0.7–1, most with blackout | 73 | 0 |
+| player WARP | 28 | 0 |
+| WARP never allowed to drop out | 14 | 0 |
+
+A rate, not a proof: these rides are chaotic, and one ulp picks the branch (#588).
+
+- **Nothing changes above half inventory.** 135 walkthrough legs, every node enthalpy, pressure and mass hashed
+  each step: all 135 identical above half, 126 identical throughout. The other 9 are TMI-2 legs on WARP; the
+  ceiling never bound in any leg, and they differ only by the finer step. Their typical route ends at the same
+  minute, 2 psi (14 kPa) apart; auxiliary feedwater pressed late finishes at 204 minutes, was 209.
+- **Why not at every inventory.** An ungated ceiling bound in the cooldown: with spray left on, the head's steam
+  collapses in one step and draws 47,000 kg/s.
+- **Size.** On one ride ×0.5, ×1 and ×2 of the area all survive, refusing 6,493, 3,870 and 2,743 kg.
+- **Energy.** Mass is untouched; flows carry enthalpy only. Enthalpy that does not close, worst sub-step: 406 → 32 MJ.
+  Over the ride, 1,643 MJ (to 371 s, where it froze) and 1,435 MJ (to 472 s): the ceiling adds no new leak.
+- **The step matters.** Held at a constant 0.1 s, 6 of 14 rides still froze with the ceiling.
+- **Form.** Clipping each junction separately froze 4 of 28; the clipped value carried on round the ring, 0 of 28.
+  That difference is measured, not explained.
+
+### 140.4 What is still wrong
+
+- **The primary falls below containment** as the accumulators run down, by up to 68 psi (0.47 MPa) for about ten
+  seconds at 1x. Perfectly mixed nodes condense their steam at once. This was called separate and
+  harmless; it was the route to the remaining freezes. §140.5 takes 68 psi to 54 (0.37 MPa) and no ride freezes; the dip itself stays.
+- PWR2_PHYSICS §26.3's *"Declare it; do not engineer around it"* is superseded by the ceiling, not the fill rate, below half inventory only.
+- A tighter pressure solve alone does not fix it: 12 of 51 rides held.
+
+### 140.5 The delayed blackout, and a fill rate
+
+A node of a few kilograms of steam, swept by accumulator water, takes the water's enthalpy in one step. Liquid at
+that enthalpy weighs 1,884 kg in the same volume, so the node "fills" on 13 kg of inflow. Nothing else can supply
+the mass, and the one shared pressure runs to 0.3 psia (2 kPa). That is the freeze, and it starts as §140.4's dip.
+
+**Built** (`pwr2_core.js`, `fill_kgs` from `pwr2_loop.js`): below half inventory only, a node's density may not
+pass what it holds plus what two pipes of saturated water, 2 A √(2ρP), bring in one step. The cooling not yet
+taken is **owed** (`owed_kJ`) and paid later, so no energy is lost: 38 MJ owed at most on one traced ride, 0 at the end;
+an independent review saw 52 MJ on another.
+
+His ruling covers the cap. The fill rate was added afterwards, when a delayed blackout
+still froze the plant; reported to him 2026-12-10, not ruled.
+
+| rides, the same on each | parent | ceiling only | with the fill rate |
+|---|---|---|---|
+| blackout 25–90 s after the break, 1x and 600x | 5 of 48 | 5 of 48 | **0 of 48** |
+| the same, new seeds, with four rides the review found | 5 of 44 | | **0 of 44** |
+| §140.3's 115 | 22 of 115 | 0 of 115 | **0 of 115** |
+
+Worst solve miss, 48 rides: 1,986 kg with the ceiling only, 101 kg or less with both.
+
+- **Precedent, not a source for this:** a vendor code also slows condensation, for a different reason (gas in the pipe).
+  Neither the delay nor its rate here is sourced. WCAP-16009-NP-A (ML050910161 §9-2), the vendor's best-estimate loss-of-coolant
+  code, models *"the suppression of the condensation rates in the PIPE caused by nitrogen injection from the accumulator
+  or from ingestion of air from the containment"*. The rate here is continuity.
+- **Not the cause.** Accumulator flow, about 220 kg/s, matches Ginna UFSAR §15.6 (about 36 s for a full dump). Steam drawn back
+  through a 14–20 cm² break is at most 1.5 kg/s. Nitrogen arrives after the dip.
+- **A rate, not a proof** (#588): 0 of 207. The pressure solve itself (#929) is unchanged.

@@ -1,0 +1,92 @@
+/* run_pwr2_refill.js -- INJECTION REACHES THE CORE, AND EARLIER IS NEVER WORSE (2026-12-10).
+ *
+ * The plant is the TMI-2 meltdown's, saved with the pumps off and the core about to uncover
+ * (test/fixtures/pwr2_stalled_meltdown.json). Injection is restarted as the cladding passes each of
+ * a ladder of temperatures, the block valve shut ten seconds later, and the fuel either survives or
+ * does not. Engine-direct: no instructor, no speed, so what is graded is the plant.
+ *
+ * THE INVARIANT IS MONOTONICITY, not a number: a press EARLIER than one that saves the fuel is never
+ * lost. Before the boundary term was put into Layer 3's junction walk it was lost, saved, lost, saved:
+ * 900 lost, 1,000 saved, 1,100 and 1,200 lost, 1,300 saved, 1,400 lost, 1,500 saved. With the
+ * accumulators isolated every press from 932 up was lost.
+ *
+ * The EDGE (1,900 saved, 2,100 lost) is the model's and is not a claim about a real plant. It is
+ * asserted at two time steps because an edge that moves with the step is not a property of anything.
+ *
+ * Run: node test/run_pwr2_refill.js  [--no-mutations]
+ */
+'use strict';
+var fs = require('fs'), path = require('path'), cp = require('child_process');
+var ROOT = path.join(__dirname, '..');
+var ANCHOR = 'carry = carry + (bnd[id] || 0) - (dmdt[id] || 0);', MUTANT = 'carry = carry - (dmdt[id] || 0);';
+
+function boot(mutate) {
+  ['engines/load_mode', 'engines/pwr/pwr_config', 'layers/control/control_kernel', 'layers/control/pwr_control',
+   'engines/pwr/pwr_instruments'].forEach(function (f) { require(path.join(ROOT, f + '.js')); });
+  ['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics', 'pwr2_fuel', 'pwr2_reactor',
+   'pwr2_sources', 'pwr2_sg', 'pwr2_turbine', 'pwr2_relief', 'pwr2_condenser', 'pwr2_cvcs', 'pwr2_eccs', 'pwr2_afw',
+   'pwr2_damage', 'pwr2_protection', 'pwr2_pressurizer', 'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr',
+   'pwr2_true_state', 'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine', 'pwr2_shell'].forEach(function (f) {
+    var p = path.join(ROOT, 'engines', 'pwr2', f + '.js');
+    if (f !== 'pwr2_loop' || !mutate) { require(p); return; }
+    var s = fs.readFileSync(p, 'utf8');
+    if (s.indexOf(ANCHOR) === -1) { console.log('ANCHOR MISSING'); process.exit(3); }
+    (0, eval)(s.split(ANCHOR).join(MUTANT));
+  });
+  return globalThis.RD.pwr2;
+}
+var FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pwr2_stalled_meltdown.json'), 'utf8')).engine;
+
+/* press_f null = never pressed. -> { saved, peak, pressed } */
+function ride(P, press_f, dt, noAcc) {
+  var e = new P.shell.PWR2Engine({ initial_state: 'hot_full_power' });
+  e.loadState(JSON.parse(JSON.stringify(FIX)));
+  if (noAcc) e.eng.ec.acc.valve_open = false;
+  var t0 = e.eng.sys.simTime, t = 0, press = null, shut = false, mx = 0, mt = 0;
+  while (t < 5400) {
+    var c = e._ts.clad_temp_c * 1.8 + 32;
+    if (press === null && press_f !== null && c > press_f) { e.applyCommand({ action: 'set_hpi', active: true }); press = t; }
+    if (press !== null && !shut && t - press >= 10) { e.applyCommand({ action: 'close_block_valve' }); shut = true; }
+    e.step(dt); t = e.eng.sys.simTime - t0; c = e._ts.clad_temp_c * 1.8 + 32;
+    if (c > mx) { mx = c; mt = t; }
+    if (e._ts.fuel_damaged) return { saved: false, peak: mx, pressed: press !== null };
+    if (press !== null && t - press > 240 && mt < t - 240 && c < mx - 150 && c < 1400) break;
+  }
+  return { saved: true, peak: mx, pressed: press !== null };
+}
+var LADDER = [900, 1100, 1300, 1500, 1700, 1900, 2100];
+if (process.argv[2] === '--mutant-ride') {
+  var MP = boot(true);
+  console.log('MUTANT ' + JSON.stringify(LADDER.map(function (f) { return ride(MP, f, 0.02).saved; })));
+  process.exit(0);
+}
+
+var P = boot(false), pass = 0, fail = 0;
+function ckT(name, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + '  -- ' + note); }
+function backward(saves) {          /* index of a lost press that a LATER press saves, or -1 */
+  for (var i = 0; i < saves.length; i++) if (!saves[i] && saves.slice(i + 1).some(Boolean)) return i;
+  return -1;
+}
+function show(R) { return R.map(function (r, i) { return LADDER[i] + (r.saved ? ' saved (' + r.peak.toFixed(0) + ')' : ' LOST'); }).join(', '); }
+
+console.log('\nINJECTION RESTARTED IN THE HEAT-UP  [peak cladding, degF]');
+var A = LADDER.map(function (f) { return ride(P, f, 0.02); }), sv = A.map(function (r) { return r.saved; });
+ckT('every press was made (the cladding did reach each temperature)', A.every(function (r) { return r.pressed; }), show(A));
+ckT('NO EARLIER PRESS IS LOST WHERE A LATER ONE SAVES', backward(sv) === -1, backward(sv) === -1 ? 'one edge' : LADDER[backward(sv)] + ' degF lost below a saved press');
+ckT('...and waiting longer never leaves the cladding cooler at its peak',
+    A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
+ckT('presses up to 1,900 degF (1,038 degC) save the fuel and 2,100 does not', sv.join() === 'true,true,true,true,true,true,false', show(A));
+var never = ride(P, null, 0.02);
+ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
+var h1 = ride(P, 1700, 0.01), h2 = ride(P, 2100, 0.01);
+ckT('the edge is the same at HALF the time step, to within one rung either side of it', h1.saved && !h2.saved, '0.01 s: 1,700 ' + (h1.saved ? 'saved' : 'LOST') + ', 2,100 ' + (h2.saved ? 'saved' : 'lost'));
+var n1 = ride(P, 900, 0.02, true), n2 = ride(P, 1500, 0.02, true);
+ckT('injection alone does it: accumulators ISOLATED, 900 and 1,500 degF are still saved', n1.saved && n2.saved, 'peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
+
+if (process.argv.indexOf('--no-mutations') === -1) {
+  var out = cp.execFileSync(process.execPath, [__filename, '--mutant-ride'], { encoding: 'utf8' }), m = /MUTANT (.*)/.exec(out);
+  var ms = m ? JSON.parse(m[1]) : null;
+  ckT('INJECTION: without the boundary term in the junction walk, the ladder goes backward', !!ms && backward(ms) !== -1, out.trim());
+}
+console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
+process.exit(fail ? 1 : 0);

@@ -298,9 +298,10 @@ function runMechanics(RD, quiet) {
   }
   var sq = stepsTaken(function () {}, 360);
   var sr = stepsTaken(function (v) { v.handleCommand({ action: 'open_porv_manual' }); }, 360);
-  var sl = stepsTaken(function (v) { v.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); }, 60);
-  ck2('WT-3m', 'WARP steps 0.5 s quiet, 0.25 s on an open relief valve, 0.1 s on a break, 3600x kept',
-      sq === '0.5 @3600' && sr === '0.25 @3600' && sl === '0.1 @3600', 'quiet ' + sq + ', relief ' + sr + ', break ' + sl);
+  var sl = stepsTaken(function (v) { v.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.1 }); }, 60);
+  var sh = stepsTaken(function (v) { v.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); }, 60);
+  ck2('WT-3m', 'WARP steps 0.5 s quiet, 0.25 s on an open relief valve, 0.1 s on a break and 0.02 s on one past half inventory (#928), 3600x kept',
+      sq === '0.5 @3600' && sr === '0.25 @3600' && sl === '0.1 @3600' && sh === '0.02 @3600', 'quiet ' + sq + ', relief ' + sr + ', break ' + sl + ', full break ' + sh);
   /* ...and a leak that has been CLOSED passes nothing, so it stops costing the finer step (#870; `eng.brk` outlives
    * `break_close` until a reset). Read off the engine, the one owner: closed, with the relief line shut and no SI. */
   var lk = mk(RD, 'hot_full_power'), lkLim = function (id, shut) {
@@ -312,6 +313,13 @@ function runMechanics(RD, quiet) {
   var lkGot = [lkLim('large_loca', false), lkLim('large_loca', true), lkLim('sgtr', false), lkLim('sgtr', true)].join(',');
   ck2('WT-3p', 'a leak open limits the WARP step (0.1 s; 0.25 s on a steam generator tube), the same leak closed does not',
       lkGot === '0.1,,0.25,', lkGot);
+  /* ...and below half the rated inventory it is 0.02 s whatever let the water out (#928): nothing is open here, and
+   * the 0.02 belongs to the loop's own flag, so it holds to 0.55 on the way back up. */
+  var lkE = lk.engine.eng, lkM = lkE.sys.M_total, lkAt = function (f) {
+    lkE.sys.M_total = f * lkE.M_nominal; RD.pwr2.loop.stepLoop(lkE.sys, 1e-6, {}); lkE.sys.M_total = lkM;
+    return lk.engine.warpStepLimit(); };
+  var lkLow = [lkAt(0.51), lkAt(0.49), lkAt(0.51), lkAt(0.56)].join(',');
+  ck2('WT-3q', 'below half the inventory limits it to 0.02 s with nothing open, and hands it back above 0.55', lkLow === ',0.02,0.02,', lkLow);
   /* ...and one already riding 0.5 s changes step inside the broadcast that opens the leak */
   var mo = mk(RD, 'hot_full_power');
   settle(mo, 10);
@@ -532,6 +540,7 @@ var MUTATIONS = [
   ['safety injection is an ordinary alarm again', "{ hpi_active: true }", "{}"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
   ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
+  ['low inventory alone does not limit the step', 'if (e.sys.flowCeiling) return 0.02;', '', 'shell'],
   ['a closed leak keeps the finer step until reset', '(e.brk && e.brk.open)', '(e.brk)', 'shell'],
   ['every standing alarm is ignored (the quiet-board rule is gone)',
    "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],

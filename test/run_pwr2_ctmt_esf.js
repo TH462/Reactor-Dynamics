@@ -105,7 +105,8 @@ function probe(engDir) {
               spray_kgs_max: 0, fan_kW_max: 0, spray_mass: 0, fan_energy: 0,
               demand_no_delivery_s: 0, floored: false, clamped: false,
               si_row: null, hihi_row: null, si_blocked_but_armed: null };
-    var N = Math.round((opts.secs || 300) / 0.1);
+    var N = Math.round((opts.secs || 300) / 0.1), tailA = [], tailB = [];
+    function mean(a) { return a.reduce(function (x, y) { return x + y; }, 0) / a.length; }
     for (k = 0; k < N; k++) {
       svc.tick();
       var ts = svc.engine.getTrueState(), t = svc.simTime, eng = svc.engine.eng;
@@ -132,13 +133,68 @@ function probe(engDir) {
       /* the #200 split, MEASURED as a duration rather than sampled once */
       if (ts.ctmt_spray_demand === true && ts.ctmt_spray_active === false) o.demand_no_delivery_s += 0.1;
       o.at_end = p; o.at_end_T = ts.containment_temp_c; o.end_t = t;
+      if (k >= N - 500) tailA.push(p);
     }
+    /* THE TAIL, for `eff-turns-over` alone: nothing above is sampled past `secs`, so every other check reads
+     * the ride it always did. 50 s means, 0.1 s samples. CTMT_SHORT: a mutation that does not name it skips it. */
+    if (opts.tail && !process.env.CTMT_SHORT) {
+      for (; k < Math.round(opts.tail / 0.1); k++) {
+        svc.tick();
+        if (k >= Math.round(opts.tail / 0.1) - 500) tailB.push(svc.engine.getTrueState().containment_pressure_mpa);
+      }
+      o.early = mean(tailA); o.late = mean(tailB);
+    }
+    o.held = svc.engine.getTrueState().model_held === true ? String(svc.engine.getTrueState().model_held_why) : null;
+    o.held_t = svc.simTime;
     var rows = (svc.engine.eng.rpsReport || {}).functions || [];
     rows.forEach(function (r) {
       if (r.id === 'si_hi_ctmt_press') o.si_row = { sp: r.setpoint, avail: r.available, armed: r.armed };
       if (r.id === 'ctmt_hihi_press') o.hihi_row = { sp: r.setpoint, avail: r.available, armed: r.armed };
     });
     return o;
+  }
+
+  /* THE INVARIANT under those rides: below half inventory no node takes on more mass in a step than two pipes of saturated
+   * water bring, 2 A sqrt(2 rho P). Read off the state before and after every step and rebuilt here from Layer 1, not off the
+   * engine's own count. Read at the OLD pressure, with the step's V dP work taken back out: the fill happens there, and what
+   * the new pressure then does to a node's density is not filling. `o.fill` is the worst ride's multiple of that rate. */
+  function watchFill(o) {
+    var C = P2.core, was = C.step, V = 0;
+    P2.geometry.NODES.forEach(function (n) { if (n.id === 'cold_leg') V = n.V; });
+    var area = V / P2.geometry.LOOP.cold_leg.L, rho = P2.vtable.rho_from_h;
+    C.step = function (y, dt, g) {
+      if (!y.flowCeiling) return was(y, dt, g);
+      var P = y.P, m = y.nodes.map(function (n) { return n.V * rho(n.h, P); }), r = was(y, dt, g);
+      var can = dt * 2 * area * Math.sqrt(2 * rho(P2.water.h_f(P), P) * P * 1e6);
+      y.nodes.forEach(function (n, i) {
+        o.fill = Math.max(o.fill, (n.V * rho(n.h - 1000 * n.V * (y.P - P) / m[i], P) - m[i]) / can);
+      });
+      return r;
+    };
+    return function () { C.step = was; };
+  }
+  /* #928 — THE DELAYED BLACKOUT. Three rides at 1x that froze without Layer 2's fill rate (severity, break at,
+   * seconds to the blackout, seed). WHICH rides freeze is a branch (#543, #588); that NONE does is the claim. */
+  function delayed(sev, at, gap, seed) {
+    var svc = new RD.SimulationService({ seed: seed });
+    svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
+    svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
+    for (var k = 0; k < 20; k++) svc.tick();
+    var t0 = svc.simTime, broke = false, dark = false, inv = 1, o = { fill: 0 }, unwatch = watchFill(o);
+    while (svc.simTime - t0 < 480 && !svc.engine.eng.sys.beyond_model) {
+      var t = svc.simTime - t0;
+      if (!broke && t >= at) { broke = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: sev }); }
+      if (!dark && t >= at + gap) { dark = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); }
+      svc.running = true; svc.tick();
+      inv = Math.min(inv, svc.engine.eng.sys.M_total / svc.engine.eng.sys.M_rated);
+    }
+    unwatch();
+    return { held: svc.engine.eng.sys.beyond_model ? svc.simTime - t0 : null, inv: inv, fill: o.fill };
+  }
+  if (process.env.CTMT_DELAYED) {
+    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: [delayed(0.75, 41.3, 45, 306), delayed(0.8, 30, 45, 124),
+      delayed(0.85, 30.5, 25, 313)] }) + '\n');
+    return;
   }
 
   var out = {
@@ -187,11 +243,9 @@ function probe(engDir) {
       });
       return m;
     })(),
-    /* ⚠ 450 s ON THE LOCA IS NOT PADDING. The mitigated ride TURNS OVER at ~403 s and the
-     * unmitigated one is still climbing at 600; a 300 s window measures both mid-climb and
-     * `eff-turns-over` cannot be asked at all. The other two rides are cut to what their own
-     * checks need so the total sim time stays under the 300 s version's. */
-    loca: ride({ inject: [{ id: 'large_loca', sev: 1.0 }], secs: 450 }),
+    /* ⚠ 450 s ON THE LOCA IS NOT PADDING, and nor is the tail. At 450 s the mitigated ride is only 0-1 psi under
+     * its peak, inside the 1-3 psi (7-20 kPa) the pressure wobbles, so the turnover is read to 1,150 s. */
+    loca: ride({ inject: [{ id: 'large_loca', sev: 1.0 }], secs: 450, tail: 1150 }),
     sbo: ride({ inject: [{ id: 'large_loca', sev: 1.0 }, { id: 'station_blackout', sev: 1.0 }], secs: 150 }),
     healthy: ride({ secs: 60 })
   };
@@ -359,10 +413,20 @@ if (NO_MUT) {
      P.both < P.fans - 0.5 && P.both < P.spray - 0.5 && P.fans < P.none && P.spray < P.none,
      'both ' + P.both.toFixed(2) + ' < fans ' + P.fans.toFixed(2) + ' and < spray ' +
      P.spray.toFixed(2) + ' < neither ' + P.none.toFixed(2) + ' psig');
+  /* RESTATED 2026-12-10, and RED ON PURPOSE ON fix/batch2. The old form compared the single highest sample with
+   * the end of a 450 s ride; the 1-3 psi (7-20 kPa) wobble decides that. Now a change of 50 s means, 400-450 s to
+   * 1,100-1,150 s, psi:      both   spray   fans   neither
+   *   816a5acc              -10.4   -5.0   +4.7    +13.6
+   *   f90718c0              -10.1   -3.5   +5.0    +15.4
+   *   fix/batch2             -8.9   -4.6   +6.2    FROZEN at about 315 s
+   * The second half is against the fans-only ride, because fans alone also rise: without it, fans quietly
+   * running in the unmitigated ride would pass. NOT YET FIXED: on fix/batch2 (f90718c0 + the #868 cold boron) the unmitigated
+   * ride's primary falls from 2.0 to 0.009 MPa in 15 s and the engine latches model_held. Do not re-band it. */
+  var dB = turn(B), dN = turn(LEGS.none), dF = turn(LEGS.fans);
   ck('eff-turns-over', 'with both running the ride TURNS OVER; with neither it is still climbing',
-     B.loca.peak_t < B.loca.end_t - 5 && LEGS.none.loca.peak_t > LEGS.none.loca.end_t - 5,
-     'mitigated peak at ' + B.loca.peak_t.toFixed(0) + ' s of ' + B.loca.end_t.toFixed(0) +
-     '; unmitigated peak at ' + LEGS.none.loca.peak_t.toFixed(0) + ' s');
+     turnsOver(dB, dN, dF),
+     'mitigated ' + dB.toFixed(1) + ' psi, unmitigated ' + dN.toFixed(1) + ', fans alone ' + dF.toFixed(1) +
+     ' (mean of 400-450 s to mean of 1,100-1,150 s)');
 }
 
 /* ------------------------------------------- band 3: the AC gate and the #200 demand/delivery */
@@ -410,6 +474,45 @@ ck('p11-ctmt-exempt', '...and does NOT reach the containment row, which stays ar
    B.blockSI.si_cause === 'si_hi_ctmt_press',
    'armed ' + (BK.si_hi_ctmt_press || {}).armed + ', latched ' + B.blockSI.si +
    ' by ' + B.blockSI.si_cause);
+
+/* ------------------------------------------------------------------------ band 6: no frozen ride */
+var HELD = heldRides(LEGS || { plant: B });
+ck('no-ride-held', 'no ride in this file ends with the engine HELD (model_held)', HELD.length === 0,
+   HELD.length ? HELD.join('; ') : Object.keys(LEGS || { plant: B }).length * 3 + ' rides, none held');
+
+function delayedRides(engDir) {
+  process.env.CTMT_DELAYED = '1';
+  var r = runProbe(engDir);
+  delete process.env.CTMT_DELAYED;
+  return r;
+}
+/* under 5 % of rated inventory: the ride really emptied, so "not held" is not a ride that never got there */
+function delayedOk(r) { return !!r.rides && r.rides.every(function (x) { return x.held === null && x.inv < 0.05; }); }
+var DEL = delayedRides(path.join(ROOT, 'engines', 'pwr2'));
+ck('delayed-blackout', 'a large break whose blackout comes 25-45 s later freezes on none of three rides (#928)', delayedOk(DEL),
+   DEL.rides ? DEL.rides.map(function (x) { return x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' % inventory' : 'HELD at ' + x.held.toFixed(0) + ' s'; }).join('; ') : DEL.error);
+/* NOT held / not held: with the bound off WHICH ride freezes is the platform's last bit (all three here, none on GitHub's
+ * Linux, run on 0255b76f). With it the worst step sits ON the rate, 1.00; without it, 10 to 303 times over,
+ * frozen or not: these rides on this Mac, four one-ulp-off maths libraries and three pressure nudges (two libraries froze none
+ * of the three, as Linux did). Two-sided: below 0.9 the bound was never reached and the ride proves nothing. */
+function fillOk(r) { return !!r.rides && r.rides.every(function (x) { return x.fill > 0.9 && x.fill < 1.1; }); }
+function fillSays(r) { return r.rides ? r.rides.map(function (x) { return x.fill.toFixed(2); }).join(', ') + ' times the rate' : r.error; }
+ck('fill-rate-kept', '...and on all three no node fills faster than two pipes could bring the water (#928)', fillOk(DEL), fillSays(DEL));
+
+function turn(pb) { return pb && pb.loca && pb.loca.late != null ? psig(pb.loca.late) - psig(pb.loca.early) : NaN; }
+function turnsOver(both, none, fans) { return both < -3 && none > 3 && none - fans > 3; }
+/* every ride of a set of probes that ended with the model HELD: a frozen plant has a flat, quiet trace that most
+ * of this file's checks would pass. */
+function heldRides(set) {
+  var out = [];
+  Object.keys(set).forEach(function (k) {
+    ['loca', 'sbo', 'healthy'].forEach(function (n) {
+      if (!set[k] || !set[k][n]) out.push(k + '/' + n + ' did not run');
+      else if (set[k][n].held) out.push(k + '/' + n + ': ' + set[k][n].held);
+    });
+  });
+  return out;
+}
 
 function fmt(t) { return t === null || t === undefined ? 'never' : t.toFixed(2) + ' s'; }
 
@@ -484,7 +587,12 @@ var MUTATIONS = [
   ['the two rows no longer share ONE bistable (the high-high gets its own latch)',
    'pwr2_protection.js', "if (anyCse && !pr.cse && !pr.cse_rearm_block) { pr.cse = true;",
    "if (false && anyCse && !pr.cse && !pr.cse_rearm_block) { pr.cse = true;",
-   ['act-hihi-msiv', 'act-hihi-spray', 'eff-ordered']]
+   ['act-hihi-msiv', 'act-hihi-spray', 'eff-ordered']],
+  ['the engine latches held mid-ride and every later frame repeats', 'pwr2_engine.js',
+   'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
+   ['no-ride-held']],
+  ['#928 re-armed: a node fills with no water to fill it', 'pwr2_loop.js', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?',
+   ['fill-rate-kept']]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -506,6 +614,13 @@ var caught = 0, blind = 0;
 MUTATIONS.forEach(function (m) {
   var d = mutate([[m[2], m[3]]], m[1]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
+  if (m[4][0] === 'fill-rate-kept') {
+    var dr = delayedRides(d.dir);
+    if (!dr.rides || !fillOk(dr)) { console.log('  caught ' + m[0] + '  -- red: fill-rate-kept, ' + fillSays(dr)); caught++; }
+    else { console.log('  BLIND  ' + m[0] + '  -- nothing went red'); blind++; }
+    return;
+  }
+  if (m[4].indexOf('eff-turns-over') < 0) process.env.CTMT_SHORT = '1'; else delete process.env.CTMT_SHORT;
   var r = runProbe(d.dir);
   if (r.error) { console.log('  caught (THREW) ' + m[0]); caught++; return; }
   /* re-grade ONLY the checks this mutation names, on the mutated probe */
@@ -513,8 +628,16 @@ MUTATIONS.forEach(function (m) {
   if (reds.length) { console.log('  caught ' + m[0] + '  -- red: ' + reds.join(', ')); caught++; }
   else { console.log('  BLIND  ' + m[0] + '  -- nothing went red'); blind++; }
 });
+/* THE OTHER HALF OF `eff-turns-over`: a system quietly running in the UNMITIGATED ride (or neither in the
+ * mitigated one). Each leg is a ride already taken, so swapping it in costs nothing. */
+var SWAPS = [['spray quietly runs in the unmitigated ride', B, LEGS.spray], ['the fan coolers quietly run in it', B, LEGS.fans],
+             ['both quietly run in it', B, B], ['neither runs in the mitigated ride', LEGS.none, LEGS.none]];
+SWAPS.forEach(function (w) {
+  if (!turnsOver(turn(w[1]), turn(w[2]), turn(LEGS.fans))) { console.log('  caught ' + w[0] + '  -- red: eff-turns-over'); caught++; }
+  else { console.log('  BLIND  ' + w[0]); blind++; }
+});
 console.log('\n  ' + NAME + ': ' + pass + ' passed, ' + fail + ' failed  (' + rec.length +
-            ' checks)   mutations ' + caught + '/' + MUTATIONS.length +
+            ' checks)   mutations ' + caught + '/' + (MUTATIONS.length + SWAPS.length) +
             (blind ? '  BLIND ' + blind : '  no blind spots'));
 try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (e) { /* temp */ }
 process.exit(fail || blind ? 1 : 0);
@@ -540,6 +663,7 @@ function regrade(r, ids) {
                       Math.abs(L2.fan_demand - L2.si) < 0.3 && L2.fan_demand < L2.cross_hihi);
   no('eff-spray-mass', L2.spray_mass > 100);
   no('eff-fan-energy', L2.fan_energy > 1e5 && L2.fan_kW_max > 1000);
+  no('no-ride-held', heldRides({ m: r }).length === 0);
   no('sbo-no-delivery', S2.spray === null && S2.fan === null);
   no('sbo-demand-stands', S2.spray_demand !== null && S2.demand_no_delivery_s > 50);
   no('sbo-msiv-still-shuts', S2.msiv !== null && S2.cross_hihi !== null && S2.msiv > S2.cross_hihi);
@@ -556,7 +680,7 @@ function regrade(r, ids) {
     var pf = psig(LEGS.fans.loca.at_end), ps = psig(LEGS.spray.loca.at_end),
         pb = psig(L2.at_end);
     no('eff-ordered', pb < pf - 0.5 && pb < ps - 0.5);
-    no('eff-turns-over', L2.peak_t < L2.end_t - 5);
+    no('eff-turns-over', turnsOver(turn(r), turn(LEGS.none), turn(LEGS.fans)));
   }
   return out;
 }

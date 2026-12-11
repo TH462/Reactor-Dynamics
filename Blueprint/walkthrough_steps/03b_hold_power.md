@@ -1,0 +1,118 @@
+# Hold full power
+
+**Walkthrough id: `pwr_hold_power`  ·  5 steps** (#932, 2026-12-10)
+
+> Same format as `03_raise_power.md`. Starts where the climb ends.
+
+---
+
+1. Read the plant at full power, then start the first dilution.
+
+*Xenon, a gas the fission makes, is about to cool the plant. Boron takes half a plant-hour to answer, so start now.*
+
+()1a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
+
+()1b. Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
+
+()1c. Lower the boron target by 10 ppm: type the new number in the BORON card's box and press Enter.
+
+Suggested time warp: 1×.
+
+Background
+
+REACTOR POWER counts fission only. Part of the core's heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.
+
+The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts.
+
+
+
+2. Push the rods in as the dilution warms the water.
+
+*The dilution takes about 25 plant-minutes to arrive.*
+
+()2a. When AVG COOLANT TEMPERATURE reads above 584 °F, hold INSERT at MED until CONTROL ROD POSITION reads 10 steps lower. Repeat every 5 plant-minutes until it reads 584 °F or below.
+
+()2b. Keep doing that until BORON STATUS reads HOLD: the whole dilution has arrived.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
+
+Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
+
+Background
+
+Xenon soaks up neutrons. The turbine still takes 100 MWe, so as xenon builds, the water cools. You could pull rods to warm it, but only about 25 steps are left above you.
+
+Less boron also warms the water. So dilute more than you need yet, and push the rods in to cancel it. Every step you push in is one you can pull out later.
+
+
+
+3. Pull the rods back out as the xenon cools the water.
+
+*Rods act in about a plant-minute, but they run out of travel.*
+
+()3a. When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more.
+
+()3b. Do the same each time it falls below 577 °F, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
+
+Note: The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
+
+Background
+
+The boron bought you rod travel. Now the xenon spends it: left alone, the water cools about 17 °F an hour, and each 3-step pull holds it for about 6 plant-minutes. When the rods are back near the top, it is time to buy more.
+
+
+
+4. Dilute again: rods in, then back out.
+
+*Boron buys the rod travel; the rods spend it holding the temperature.*
+
+()4a. Lower the boron target by 20 ppm.
+
+()4b. Above 584 °F, INSERT 10 steps, as before, until BORON STATUS reads HOLD.
+
+()4c. Below 577 °F, WITHDRAW 3 steps, as before, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
+
+Background
+
+Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.
+
+
+
+5. One more time, by yourself.
+
+*A dilution, rods in, rods out, and the plant is where it started.*
+
+()5a. Lower the boron target by 20 ppm again.
+
+()5b. Use the rods as before until BORON STATUS reads HOLD, CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
+
+()5c. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
+
+Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
+
+Background
+
+Xenon stops building when it is used up as fast as it is made. It is nine tenths of the way there a plant-day after the climb. Until then this is the whole job: boron for the long haul, rods for the moment.
+
+---
+
+## Agent notes
+
+- **Owner, 2026-12-10:** "12 dilutions is still a huge number of steps. Is there any way to just do it in a few dilutions and just follow it with the rods?" Three dilutions, rods by hand; it ends at about 4 plant-hours, not a plant-day. The earlier build took 21 to 22.
+- **Start.** Initial condition `full_power_fresh`: the plant the climb (#931) leaves, 580.7–582.3 °F, bank 598–601, boron target 855 ppm on seeds 42/7/123. A late player arrives with the bank near 619 and a lower target, the dilution still arriving (route `chain:hold_late`). The dilution rows grade the press, not the number, so that player still makes all three.
+- **Typical ride** (routes harness, a look every 5 wall-seconds at 60×): 3 dilutions, 4 to 5 INSERT and 14 to 18 WITHDRAW presses, 574–588 °F, done at 4.0 to 4.2 plant-hours on seeds 42/7/123.
+- **The first dilution is 10 ppm because xenon has hardly started.** Hands off from 580 °F right after the climb: 12 ppm peaks at 589, 16 ppm at 593, 21 ppm trips on overtemperature-ΔT at 0.5 h. Later ones are safer: 20 ppm hands off in step 4 peaks at 590, no trip.
+- **Missed pulls:** 90 plant-minutes away in step 3 comes back to 557 °F and finishes; after the third dilution nothing is touched for 5.5 h and the plant is at 506 °F, still running.
+- **INSERT 10, WITHDRAW 3:** a 5-step pull is cut to 3 or 4 by the 103 % rod stop. 15-step inserts save two presses and dip the plant to 582 in one go.
+- **600 is the trigger** because the bank starts at 599. 605 and 610 cost 5 and 15 more plant-minutes.
+- **2, 3 and 4 grade the hot side only** so a cold plant is never stranded: the next dilution is what warms it (route `cold_start`: 563 °F, bank 620).
+- **2a grades the rods moving in** (8 steps in 10 plant-minutes), relieved by BORON STATUS at HOLD. It used to grade 572–588 °F, which was green on entry, so a player could finish with no INSERT.
+- **5× while the rods move** (`moving_speed`): MED is 0.8 steps a plant-second, 48 a wall-second at 60×.
+- **Left alone** (from 577 °F, no dilution): 563 °F at 1 h, 542 at 2 h, 516 at 3 h; safety injection trip at 4.2 h.
+- **Xenon and iodine as taught:** DOE-HDBK-1019/2-93, Vol 2 ("5% of xenon comes directly from fission and 95% comes from the decay of iodine").

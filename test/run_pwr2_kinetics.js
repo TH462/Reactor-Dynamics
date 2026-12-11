@@ -491,7 +491,11 @@ function runSuite(K, rec, quiet) {
    * two-phase reference (today +6,688 / +9,761 pcm at 5 / 0.5 MPa; liquid +901 / +2,489) */
   var m5 = K.moderatorReactivity(RD.water.T_sat(5), 304.5, 700, 5) * 1e5;
   var m05 = K.moderatorReactivity(RD.water.T_sat(0.5), 304.5, 700, 0.5) * 1e5;
-  var want5 = K.modCoeff() * K.boronFactor(700) * (RD.water.rho_l(RD.water.T_sat(5), 5) - RD.water.rho_l(304.5, 5)) * 1e5;
+  /* RECOMPUTED for the cold form (#868): the fit in full down to 286.11 degC, then the 838 ppm
+   * coefficient plus a boron half saturating over 40 kg/m3. Retyped, off Layer 0's own rho_l. */
+  var wC = RD.water.rho_l(286.11, 5), wR = RD.water.rho_l(304.5, 5), wT = RD.water.rho_l(RD.water.T_sat(5), 5);
+  var want5 = K.modCoeff() * ((1 - 700 / 986) * (wC - wR) + (1 - 838 / 986) * (wT - wC) +
+              (838 - 700) / 986 * 40 * (1 - Math.exp(-(wT - wC) / 40))) * 1e5;
   ckT('saturated legs at 5 and 0.5 MPa read the LIQUID cooldown insertion (0..1,500 / 0..3,500 pcm) ' +
       '— the two-phase reference read +6,688 / +9,761',
       m5 > 0 && m5 < 1500 && m05 > 0 && m05 < 3500 && Math.abs(m5 - want5) < 1,
@@ -661,10 +665,43 @@ function runSuite(K, rec, quiet) {
      (rhoAt(1000) - rhoAt(0)) * 1e5 / 1000, -10.0, 1e-9, 'pcm/ppm');
   ckT('boron is a POISON — more boron is always less reactivity',
       rhoAt(2000) < rhoAt(975) && rhoAt(975) < rhoAt(0), '');
-  ckT('differential worth is LARGER COLD, because both halves grow',
-      Math.abs(rhoAt(1000, 150) - rhoAt(0, 150)) > Math.abs(rhoAt(1000) - rhoAt(0)) * 1.3,
-      ((rhoAt(1000, 150) - rhoAt(0, 150)) * 1e5 / 1000).toFixed(2) + ' pcm/ppm at 150 degC ' +
-      'against -10.00 at rated — the operator sees the sum of both mechanisms');
+  /* #868 (2026-12-10): was "> 1.3x at 150 degC", which the extrapolated fit passed at 1.94x. The ceiling is the
+   * claim: boron dissolved in the water cannot gain more worth than the water gains density. */
+  var wr = (rhoAt(1000, 150) - rhoAt(0, 150)) / (rhoAt(1000) - rhoAt(0));
+  var dr = RD.water.rho_l(150, 15.41) / RD.water.rho_l(304.5, 15.41);
+  ckT('differential worth is LARGER COLD, and by no more than the water is denser',
+      wr > 1.1 && wr <= dr, wr.toFixed(3) + 'x at 150 degC against a density ratio of ' + dr.toFixed(3));
+  if (!quiet) console.log('\nCOLD BORON WORTH  [#868: the hot fit ends at 547 degF and 975 ppm]');
+  function worthAt(B, T, P) {
+    return (K.reactivity(kRef, T, T, B + 0.5, null, P) - K.reactivity(kRef, T, T, B - 0.5, null, P)) * -1e5;
+  }
+  /* Ginna UFSAR 15.4.4.4.8.1 (ML20339A101): "90 ppm/(% delta k)/k" = 11.1 pcm/ppm at cold shutdown. */
+  var w122 = worthAt(938, 50, 2.5), w250 = worthAt(938, 121.1, 2.51);
+  var ceil122 = 10 * RD.water.rho_l(50, 2.5) / RD.water.rho_l(304.5, 15.5),
+      ceil250 = 10 * RD.water.rho_l(121.1, 2.51) / RD.water.rho_l(304.5, 15.5);
+  ckT('cold boron worth sits between Ginna\'s 11.1 pcm/ppm and the density ceiling (it was 21.3 at 122 degF, 19.6 at 250)',
+      w122 >= 11.1 && w122 <= ceil122 && w250 >= 11.1 && w250 <= ceil250,
+      w122.toFixed(2) + ' at 122 degF (ceiling ' + ceil122.toFixed(1) + '), ' + w250.toFixed(2) + ' at 250 degF (' + ceil250.toFixed(1) + ')');
+  var jump = 0, jumpAt = '';
+  [[50, 2.5], [121.1, 2.51], [286.11, 15.5], [304.5, 15.5]].forEach(function (tp) {
+    for (var bw = 5; bw < 2500; bw += 5) {
+      var j = Math.abs(worthAt(bw + 5, tp[0], tp[1]) - worthAt(bw, tp[0], tp[1]));
+      if (j > jump) { jump = j; jumpAt = bw + ' ppm, ' + tp[0] + ' degC'; }
+    }
+  });
+  ckT('boron worth has NO STEP in boron: under 0.2 pcm/ppm across any 5 ppm, 0-2500 (it halved at 1,061)',
+      jump < 0.2, 'largest ' + jump.toFixed(3) + ' pcm/ppm at ' + jumpAt);
+  var corner = 0;
+  for (var tq = 270; tq < 300; tq += 0.5) {
+    var m1 = K.moderatorReactivity(tq + 0.25, 304.5, 700, 15.5) - K.moderatorReactivity(tq - 0.25, 304.5, 700, 15.5),
+        m2 = K.moderatorReactivity(tq + 0.75, 304.5, 700, 15.5) - K.moderatorReactivity(tq + 0.25, 304.5, 700, 15.5);
+    corner = Math.max(corner, Math.abs(m2 - m1) * 2e5 * 5 / 9);          /* pcm/degF, per 0.5 degC */
+  }
+  ckT('the moderator coefficient has NO CORNER where the cold form takes over at 547 degF (700 ppm)',
+      corner < 0.5, 'largest change ' + corner.toFixed(3) + ' pcm/degF per 0.9 degF');
+  ck('at 547 degF and hotter the term is the fit exactly, so no hot state moved',
+     K.moderatorReactivity(286.2, 304.5, 719, 15.5),
+     K.modCoeff() * (1 - 719 / 986) * (RD.water.rho_l(286.2, 15.5) - RD.water.rho_l(304.5, 15.5)), 1e-8, 'dk/k');
 
   /* ---- rho_excess IS A SOLVE, AND THIS IS WHERE IT IS PINNED ------------------------------
    * It has no direct observable, so the only check possible is that it lands the plant critical
@@ -732,6 +769,23 @@ function runSuite(K, rec, quiet) {
   if (!quiet) console.log('\nXENON  [a slow, invisible reactivity load -- A7]');
   ck('equilibrium xenon normalises to 100 % at full power',
      K.createKinetics({ P: 1.0 }).X / K.xenonEq(1.0) * 100, 100, 1e-6, '%');
+  /* #866 (2026-12-10). ML11216A094, "Xenon Reactivity (BOL)": -2741 pcm equilibrium, -5200 pcm peak after a trip.
+   * Retyped; the ride is the engine's own stepKinetics with the fission off, 600 s a step. DOE-HDBK-1019/2-93:
+   * peak "approximately 10 hours after the shutdown"; 25 % power "more than half" of the 100 % value. */
+  (function () {
+    var kx = K.createKinetics({ P: 1.0, rho_excess: -0.2 }), px = plant(), pkX = 0, pkT = 0;
+    for (var xh = 60; xh <= 16 * 3600; xh += 60) {
+      var xr = K.stepKinetics(kx, px, 60, REF);
+      if (xr.xenon_pct_eq > pkX) { pkX = xr.xenon_pct_eq; pkT = xh / 3600; }
+    }
+    ck('the xenon peak after a full-power trip is 5200/2741 of equilibrium', pkX, 5200 / 2741 * 100, 2.0, '%');
+    ckT('...and it comes 8 to 11 plant-hours after the trip (it came at 4.8)', pkT > 8 && pkT < 11, pkT.toFixed(2) + ' h');
+    var q = K.xenonEq(0.25) / K.xenonEq(1.0);
+    ckT('equilibrium xenon at 25 % power is more than half the full-power value (it was 39.5 %)', q > 0.5, (q * 100).toFixed(1) + ' %');
+    var old = { X: 0.8 * 3.0e3, X_eq_full: 3.0e3 }; K.migrateState(old);
+    ckT('a save on the old burnout scale keeps its PERCENT of equilibrium',
+        Math.abs(old.X / old.X_eq_full - 0.8) < 1e-12 && Math.abs(old.X_eq_full - K.xenonEq(1.0)) < 1e-9, '80 % in, 80 % out');
+  })();
   ckT('xenon worth is negative reactivity', K.OPEN.xenon_worth.value > 0,
       'entered as a positive worth and subtracted');
 
@@ -762,7 +816,7 @@ function runSuite(K, rec, quiet) {
   /* 3 until #536 added the neutron source, whose DERIVATION is sourced and whose installed
    * STRENGTH is not. The count going UP is honest — a newly declared gap, not a regression —
    * and it is pinned so the entry cannot be quietly dropped or quietly promoted. */
-  ckT('the open constants are STRUCTURALLY SEPARATE from the sourced ones', openKeys.length === 4,
+  ckT('the open constants are STRUCTURALLY SEPARATE from the sourced ones', openKeys.length === 3,
       openKeys.join(', ') + ' — carried as flagged placeholders, not mixed into the sourced set');
   ckT('...and every one states the evidence work it owes',
       openKeys.every(function (k) { return K.OPEN[k].why && K.OPEN[k].why.length > 40; }),
@@ -838,18 +892,26 @@ var MUTATIONS = [
    'var Q_total = kin.P * (1 - f0()) + Hsum;', 'var Q_total = kin.P + Hsum;'],
   ['decay heat stops accumulating', 'kin.H[j] += (DECAY.H0[j] * DECAY.lambda[j] * kin.P - DECAY.lambda[j] * kin.H[j]) * dt;', ''],
   ['the moderator coefficient loses its boron scaling',
-   'return modCoeff() * boronFactor(B_ppm) * dD;',
-   'return modCoeff() * dD;'],
+   'return modCoeff() * boronFactor(B_ppm) * (D - D_ref);',
+   'return modCoeff() * (D - D_ref);'],
   ['the moderator reads a fixed density instead of Layer 0',
-   'var dD = liqRho(T_c, P_mpa) - liqRho(T_ref_c, P_mpa);',
-   'var dD = (T_ref_c - T_c) * 1.5;'],
+   'var D = liqRho(T_c, P_mpa), D_ref = liqRho(T_ref_c, P_mpa);',
+   'var D = (T_ref_c - T_c) * 1.5, D_ref = 0;'],
   /* #515 Build 3 */
   ['the liquid branch reverts to the enthalpy round trip (a two-phase REFERENCE below 9.145 MPa)',
    'return W.rho_l_sat(T) * (1 + (P_mpa - PSAT(T)) / W.bulk_modulus(T));',
    'return RHO_W(W.h_l(T, P_mpa), P_mpa);'],
   ['the envelope floor is removed (the boron factor unbounded again)',
-   'return g < gm ? gm : g;',
+   'if (B_ppm <= MOD.fit_top_ppm) return g;',
    'return g;'],
+  /* #868 */
+  ['the fit is extrapolated cold again (21 pcm/ppm)',
+   'if (T_c >= MOD.cold_T_c) return modCoeff()', 'if (true) return modCoeff()'],
+  ['the boron worth steps at 1,061 ppm again',
+   'if (B_ppm <= MOD.fit_top_ppm) return g;',
+   'return Math.max(g, calibrate().g_min);'],
+  ['the cold form gets its corner back at 547 degF',
+   'L * (1 - Math.exp((D_cold - D) / L)));', '0);'],
   ['the boron-worth cap is removed (boron leaving with the water without limit)',
    'return -K * deficit + (lost < cap ? lost : cap);',
    'return -K * deficit + lost;'],
@@ -864,7 +926,9 @@ var MUTATIONS = [
   ['the BEAVRS moderator anchor moved', 'anchor_pcm_per_F: -31.43,', 'anchor_pcm_per_F: -20.00,'],
   ['a sourced rod worth moved', 'worth_control:  0.04068,', 'worth_control:  0.05000,'],
   ['xenon equilibrium loses its burnout term',
-   '(XENON.lambda_X + OPEN.sigma_phi.value * P);', '(XENON.lambda_X);'],
+   '(XENON.lambda_X + XENON.sigma_phi * P);', '(XENON.lambda_X);'],
+  ['xenon burnout back to the placeholder (#866)', 'sigma_phi: 7.9e-5', 'sigma_phi: 2.0e-5'],
+  ['an old save keeps its old xenon scale (#866)', 'kin.X *= eq / kin.X_eq_full;', ''],
   /* CONSTRUCTION */
   ['caller power ignored at construction', 'var P0 = opts.P === undefined ? 1.0 : opts.P;', 'var P0 = 1.0;'],
   ['caller rho_excess ignored at construction',
@@ -954,7 +1018,7 @@ var MUTATIONS = [
    * rest of the string in place — so the length check still passed and the mutation was blind. It
    * has to remove the whole statement, which is what "losing its flag" would actually look like. */
   ['an open constant quietly loses its stated evidence work',
-   'why: \'Equilibrium xenon worth. ~2700 pcm is a standard figure and should be sourceable.\'',
+   'why: \'Equilibrium xenon worth. ML11216A094 lists -2741 pcm (BOL); 2500 kept, moving it moves full-power boron.\'',
    'why: \'tbd\'']
 ];
 

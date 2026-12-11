@@ -462,6 +462,7 @@
     }
 
     var r = LOOP.stepLoop(sys, dt, { heats: heats, sources: drivers.sources, mdot: sys.mdot_loop,
+                                     forced: sys.omega / PUMP.w_rated,   /* #858 — the head bypass */
                                      exchanges: exch });
     r.omega = sys.omega;
     r.rpm = sys.omega * 60 / (2 * Math.PI);

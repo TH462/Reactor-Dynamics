@@ -2572,8 +2572,10 @@ function runSuite(SH, rec, quiet, only) {
   /* ...and a pre-#862 save, which carries its own boot mass, does not bring it back */
   var old862 = JSON.parse(JSON.stringify(s4));
   old862.state.scalars.M_nominal = 19889.4;
+  delete old862.state.sys.M_rated;                         /* nor (#928) the loop's copy of it */
   var m862 = new SH.PWR2Engine({}); m862.loadState(old862);
-  ck('...and an old save does not bring its own denominator back', m862.eng.M_nominal === hfpNominal,
+  ck('...and an old save does not bring its own denominator back, and its loop gets the rated one (#928)',
+     m862.eng.M_nominal === hfpNominal && m862.eng.sys.M_rated === hfpNominal,
      m862.eng.M_nominal.toFixed(1) + ' kg');
 
   /* the whole restore, end to end: the same save, run forward in both plants. Feed-valve

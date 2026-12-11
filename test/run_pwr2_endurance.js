@@ -348,13 +348,19 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
    * (#524/#543: a threshold set just above the measurement is a fixture on a cliff). The dwell
    * statistic was re-measured across the perturbation class `tools/perturb_sweep.js` uses and
    * the fixture's own free parameter: break area 4.5 cm2 -> 23.00 s, 5.0 -> 25.20 s, 5.5 ->
-   * 25.16 s; SG U x0.97 -> 27.28 s. So the healthy plant's dwell floor is 23-27 s, and 60 s
-   * sits at 2.2x the worst of it.
+   * 25.16 s; SG U x0.97 -> 27.28 s. 60 s sat at 2.2x the worst of it, until 2026-12-10.
    *
-   * WHAT THE DWELL FORM STILL CATCHES, by injection (same ride, sg.U scaled at the break — the
-   * SG's ability to hold the primary, broken directly): x0.5 -> 31.1 s (passes), x0.35 -> 43.6 s
-   * (passes), x0.2 -> 105.1 s (REDS), x0.05 -> 115.2 s (REDS). The detection floor is therefore
-   * a ~4x loss of steam-generator heat transfer; a 65 % loss passes, and that is DECLARED, not
+   * 60 -> 85 s, 2026-12-10 (PWR2_VALIDATION section 137.5). 60 was this file's own figure; the ruling fixed the
+   * FORM. Accumulator water now reaches a dry downcomer, and the healthy ride moved. The whole table, from which 85 is
+   * taken (between the worst healthy ride and the x0.2 break, 17 s over one and 19 s under the other):
+   *   healthy   area 4.5 cm2 58.0 s, 5.0 63.8, 5.5 68.2; U x0.97 65.7
+   *   broken    U x0.5 74.4 (passes), x0.35 83.2 (passes), x0.2 104.0 (REDS), x0.1 146.8, x0.05 156.1
+   * BLIND SPOT, stated: a 65 % loss of steam-generator heat transfer reads 83 s and passes, as it did at 60.
+   * COUNTING ONLY TIME THE ACCUMULATORS ARE SHUT DOES NOT WORK: x0.2 reads 0.0 s, and x0.05 only 44.7.
+   *
+   * WHAT IT CATCHES, by injection (sg.U scaled at the break -- the SG's ability to hold the primary, broken
+   * directly): the table above; the 2026-09-22 numbers at 60 s were x0.5 31.1, x0.35 43.6, x0.2 105.1, x0.05 115.2.
+   * The detection floor is a 65 to 80 % loss of steam-generator heat transfer, and that is DECLARED, not
    * hidden. (x0.01 -> 0.00 s: with the tubes effectively gone the SG never pulls the primary
    * down at all, so leg A's one-directional claim is not violated — leg B and the inventory
    * checks are what stand there.)
@@ -366,7 +372,7 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
   var eng = EN.createEngine({});
   ride(eng, 10);
   EN.command(eng, 'break_open', { area_m2: 0.0005, node: 'cold_leg' });
-  var DWELL_MAX_S = 60;
+  var DWELL_MAX_S = 85;
   var ts = null, worstGap = 0, worstAt = 0, sgM0 = eng.sg.mass, minSgM = 1e18, held = false;
   var dwellS = 0, runNow = 0, runMax = 0, firstLow = null, lastLow = null;
   for (var t = 0; t < 1800; t += DT) {
@@ -397,8 +403,8 @@ head('THE WEDGES  [each ride extends past where the old gate stopped]');
      'single episode ' + runMax.toFixed(2) + ' s' +
      (firstLow === null ? '' : ', ' + firstLow.toFixed(1) + '-' + lastLow.toFixed(1) + ' s') +
      '); worst (P_rcs - P_sg) after 120 s ' + worstGap.toFixed(1) + ' psi at ' +
-     worstAt.toFixed(1) + ' s (healthy floor 23-27 s; -25.7 psi / 0.00 s with the #588 film ' +
-     'term severed; 105 s at a 5x SG-U loss)');
+     worstAt.toFixed(1) + ' s (23-27 s healthy before 2026-12-10; 58-68 s since; -25.7 psi / 0.00 s with the #588 film ' +
+     'term severed; 104 s at a 5x SG-U loss)');
   ck('loca-small-break-plateau-legB',
      'the heat sink is still a heat sink: the secondary is NOT drained through the tubes ' +
      '(CA-20b leg B — the retired engine pulled the SG to 202 psi through the 5 % reverse path)',

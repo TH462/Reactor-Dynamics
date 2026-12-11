@@ -240,15 +240,15 @@
   InstructorLayer.ACC_STABLE_N = ACC_STABLE_N;
   /* SAVE FORMAT, `accs_relief` (2026-10-15): per entry 0 = latched on its own grading (or unmet), 1 = by
    * `implied_by`, 2 = by its row-level `overtaken`, 3 = ARMED but still blocked (not met); optional, absent on older
-   * saves (restores 0). An overtaken row restores ARMED, so a re-grade after the load keeps it standing down;
+   * saves (restores 0), 4 = an `arises` relief's condition read FALSE on this step. An overtaken row restores ARMED, so a re-grade after the load keeps it standing down;
    * code 3 keeps a save/rewind inside the fallen-back-below-the-arm stretch from stranding the row. */
   function accsRelief(st) {
-    return st ? st.map(function (a) { return a.overtaken ? 2 : a.implied ? 1 : a.otArmed ? 3 : 0; }) : null;
+    return st ? st.map(function (a) { return a.overtaken ? 2 : a.implied ? 1 : a.otArmed ? 3 : a.otClear ? 4 : 0; }) : null;
   }
   function reliefState(m, rel, i) {
     var r = (rel && rel[i]) | 0;
     return { streak: 0, met: !!m, obs: null, graded_by: null, implied: !!m && r === 1,
-             overtaken: !!m && r === 2, otArmed: r === 3 || (!!m && r === 2), otStreak: 0 };
+             overtaken: !!m && r === 2, otArmed: r === 3 || (!!m && r === 2), otClear: r === 4, otStreak: 0 };
   }   /* the row-level `overtaken` debounce, read by test/procedures_harness.js */
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
@@ -1270,6 +1270,9 @@
     // #715 — re-graded every tick the banner is shown, not once at the step-off:
     // the board can be read at any time while the walkthrough sits complete, and
     // the claim it draws should track the live plant, same as `precond` below.
+    /* WAS THE FUEL DAMAGED ON THIS RUN -- what a `route_alt` recap's `damaged` reads. Followed until the leg is
+     * complete, then frozen: a plant damaged afterwards does not rewrite the recap of a run that saved it. */
+    if (!c.complete || c.damaged == null) c.damaged = !!(snapshot && snapshot.true_state && snapshot.true_state.fuel_damaged);
     if (c.complete) {
       c.outcomeVerified = this._gradeOutcomeGuard(c.proc);
       /* THE TRIP NOTICE DIES WITH THE RUN (#709), and THIS is the site that matters — the one
@@ -2102,13 +2105,13 @@
       return c && c.setpoint != null && isFinite(c.setpoint) ? +c.setpoint : undefined;
     },
     /* #870: how far the target box is from the number `pwr_lower_power` 1b asks for, ppm. The card names two and the route
-     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920); 790, between
-     * 719 and 861, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
+     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920), or 755 and up from the hold (#932: wants 920); 740, between
+     * 719 and 755, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
     boron_target_descent_err_ppm: function (s) {
       var c = boronChan(s);
       var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
       if (!c || c.setpoint == null || !isFinite(c.setpoint) || b == null || !isFinite(b)) return undefined;
-      return Math.abs(+c.setpoint - (b < 790 ? 719 : 920));
+      return Math.abs(+c.setpoint - (b < 740 ? 719 : 920));
     }
   };
   function rodParam(snapshot, p) {
@@ -2830,6 +2833,11 @@
       if (en && en.overtaken && en.overtaken.p && !ax.met) {
         var selfO = this, otRow = this._grade(snapshot, en.overtaken).met ||
           (en.overtaken.or || []).some(function (q) { return selfO._grade(snapshot, q).met; });
+        /* `arises: true` -- the condition has to TURN true while this step is up; one that was already
+         * true when the card opened relieves nothing. TMI-2 meltdown step 12: the ordinary player arrives
+         * with the fuel already damaged and still owes the pressure row. Until a grading reads false the
+         * condition does not count; "read false" is saved (`accs_relief` 4). */
+        if (en.overtaken.arises) { if (!otRow) ax.otClear = true; else if (!ax.otClear) otRow = false; }
         ax.otStreak = otRow ? (ax.otStreak || 0) + 1 : 0;
         if (ax.otStreak >= ACC_STABLE_N) ax.otArmed = true;
         if (ax.otArmed && !blocked) { ax.met = true; ax.overtaken = true; }
@@ -3506,6 +3514,7 @@
         // every tick off the leg's optional `outcome_guard` (see `_gradeOutcomeGuard`). null
         // while the checklist is still running (the question does not apply yet); true when
         // no guard is authored, so every leg but the one this fixed is unaffected.
+        damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
