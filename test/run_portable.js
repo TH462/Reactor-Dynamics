@@ -202,6 +202,11 @@ if (buildErr) {
   check('BUNDLE', 'dist', 'no unescaped </script inside an inlined body',
     /<\/script(?!>\s*(?:<|$))/.test(built.html.replace(/<\/script>/g, '')) ? null : 'escaped');
 
+  // The retired engine's scenarios (kept as authored content) must not ride into the bundle.
+  var retired = scripts.concat(built.js.map(String)).filter(function (h) { return /scenarios\/pwr_/.test(h); });
+  check('BUNDLE', 'dist', 'no retired scenarios/pwr_* script (' + retired.length + ')',
+    retired.length === 0 ? 'clean' : null);
+
   // Sentinels: cheap proof the bundle is the whole plant, not a truncated write. These
   // are the REAL global names — checked against the sources, not guessed. The first cut
   // guessed `RD.PwrEngine` and `RD.ControlKernel`; both are wrong (`RD.PWREngine`,

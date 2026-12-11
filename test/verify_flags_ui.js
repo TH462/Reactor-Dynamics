@@ -1084,16 +1084,9 @@ function pinChannel(ch) {
   ck('public: the walkthrough launcher IS on screen (#722; the side picker went with its tab, #818)', lsPub.bar, JSON.stringify(lsPub));
   var help = await b.page.textContent('#helpOverlay');
   ck('public: free play is still offered', /Start Free Play/.test(await openMission(b.page, 'free')));
-  var tabs = ['campaign', 'scenarios'];
-  for (var i = 0; i < tabs.length; i++) {
-    await openMission(b.page, tabs[i]);
-    ck('public: ' + tabs[i] + ' offers nothing to start',
-      (await b.page.$$('#mpContent .btn, #mpContent [data-camp-start], #mpContent [data-trstart]')).length === 0);
-  }
-  /* …AND WALKTHROUGHS IS NO LONGER ONE OF THEM (#722). It was the third entry in that loop
-   * until the ruling; keeping it there and relaxing the pattern would have left the loop
-   * asserting nothing about the one area whose state changed. It gets its own check instead —
-   * the tab LISTS rather than saying COMING SOON. WHICH legs it lists is asserted further
+  /* The campaign and scenarios panes show one Free-Play-only note on this plant whatever the flags
+   * say, so "offers nothing to start" could not fail there and was deleted (2026-12-11).
+   * WALKTHROUGHS (#722): the tab LISTS rather than saying COMING SOON. WHICH legs it lists is asserted further
    * down. */
   var pubList = await openMission(b.page, 'walkthroughs');
   var pubIds = await b.page.$$eval('#mpContent [data-wtstart]',

@@ -94,6 +94,14 @@ check('BUILD', 'site/build_site.js', 'reports ' + (bustM ? bustM[1] : '<no>') +
   bustM && +bustM[1] > 0 && bustM[2] === STAMP
     ? 'a non-zero count, stamped with the version this build declares' : null);
 
+// ---- the retired engine's scenario content stays out (owner, 2026-12-11: "Delete the retired
+// PWR engine"). Those files are kept as authored content but target a plant that is gone.
+var shellOut = path.join(OUT, 'ui', 'shell.html');
+var retiredTags = fs.existsSync(shellOut)
+  ? (fs.readFileSync(shellOut, 'utf8').match(/src="[^"]*scenarios\/pwr_[^"]*"/g) || []) : ['no shell.html in the build'];
+check('RETIRED', 'ui/shell.html', 'no scenarios/pwr_* script tag (' + retiredTags.length + ')',
+  retiredTags.length === 0 ? 'the public build loads no retired-engine scenario' : null);
+
 // ---------------------------------------------------------------- what is in the output
 // THE DECLARED SET. Every html in the output must be one of:
 //   - a page build_site.js declares in PAGES (parsed from its source, as run_site_meta does)
