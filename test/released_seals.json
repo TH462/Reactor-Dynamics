@@ -3,8 +3,8 @@
   "manual_sealed_rev": 30,
   "versions": {
     "Alpha 1.10.0": {
-      "md": "6698f858688c4c8a",
-      "html": "f8b02cb51795a2cc"
+      "md": "a9490dbebad1047c",
+      "html": "34123b23e2d06198"
     },
     "Alpha 1.9.4": {
       "md": "b6d83c2692bbae62",
@@ -162,6 +162,6 @@
     "27": "3c3c608388f6f4dd",
     "28": "93c5637fcbd494ab",
     "29": "a72e706343f04ce5",
-    "30": "4298aa177aa210b1"
+    "30": "6b35faf5fc884676"
   }
 }

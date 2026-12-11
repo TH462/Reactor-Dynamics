@@ -62,6 +62,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
 - **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded. Where the system font is wide, the type steps down (12 to 10 px at least) until the list fits.
 - **The list checks itself off** (owner, 2026-12-11). A step turns light green with a tick once it has happened; reopening a valve un-checks its step. Pointing at a step lights its equipment on the board.
+- **The Three Mile Island start seeds its chart** (owner, 2026-12-11): pressure, subcooling, pressurizer level, coolant inventory.
+- **Drag bars** (owner, 2026-12-11): a grey bar in the gap at the diagram's right and bottom edges shows where to drag its size.
 - **The manual opens in a new tab** (owner, 2026-12-11): every chapter on one page, beside the running plant.
 - **The Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons**, each with a new one-line description (owner, 2026-12-11).
 - **The cyan highlight rings are bolder** (owner, 2026-12-11): the press pulse 1.4 to 2.2 px (was 1 to 1.6), the watch ring 2.6 px (was 2).

@@ -849,6 +849,26 @@ function ck(name, ok, detail) {
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
      !!mtab && mtab.n === 14 && mtab.nav === 14 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 14, JSON.stringify(mtab));
   await qm.context().close();
+  // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
+  // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
+  for (var gv of VPS) {
+    var gs = await session(gv), gt = gv.width + 'x' + gv.height;
+    var gb = function () { return gs.page.evaluate(function () {
+      function r(q) { var x = document.querySelector(q).getBoundingClientRect(); return [x.left, x.top, x.right, x.bottom].map(Math.round); }
+      function o(q) { var c = getComputedStyle(document.querySelector(q), '::after'); return +c.opacity * Math.min(parseFloat(c.width), parseFloat(c.height)); }
+      return { view: r('#viewArea'), v: r('.bd-split-v'), h: r('.bd-split-h'), scan: r('#scannerPanel'), side: r('.right-col'), ov: o('.bd-split-v'), oh: o('.bd-split-h'), strip: r('.bottom-row') }; }); };
+    var g0 = await gb();
+    ck('QW15 ' + gt + ': both drag bars show, in the gaps beside the diagram', g0.ov >= 1.5 && g0.oh >= 1.5 && g0.v[0] >= g0.view[2] && g0.v[2] <= g0.side[0] + 1 &&
+       g0.h[1] >= g0.view[3] && g0.h[3] <= g0.scan[1] + 1 && g0.h[3] - g0.h[1] >= 8, JSON.stringify(g0));
+    var drag = async function (x, y, dx, dy) { await gs.page.mouse.move(x, y); await gs.page.mouse.down(); await gs.page.mouse.move(x + dx, y + dy, { steps: 4 }); await gs.page.mouse.up(); await gs.page.waitForTimeout(300); };
+    await drag((g0.h[0] + g0.h[2]) / 2, (g0.h[1] + g0.h[3]) / 2, 0, 50);
+    var g1 = await gb();
+    await drag((g1.v[0] + g1.view[2] + 8) / 2, (g1.view[1] + g1.view[3]) / 2, -60, 0);
+    var g2 = await gb();
+    ck('QW15 ' + gt + ': dragging the bottom bar down 50 px makes the diagram taller, the right bar left 60 px makes it narrower', Math.abs(g1.view[3] - g0.view[3] - 50) < 3 && Math.abs(g2.view[2] - g1.view[2] + 60) < 4,
+       JSON.stringify([g0.view, g1.view, g2.view]));
+    await gs.ctx.close();
+  }
   // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits 12 to 16 plant-minutes before the
   // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');

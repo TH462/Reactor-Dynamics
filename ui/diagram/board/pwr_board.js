@@ -147,34 +147,52 @@
   // They live on .app (not inside the diagram) because they straddle two grid tracks.
   function ensureSplitters(app) {
     if (!splitV) {
-      splitV = h('div', { className: 'bd-split bd-split-v', title: 'Drag to resize the simulator panel — double-click to reset' });
+      splitV = h('div', { className: 'bd-split bd-split-v', title: 'Drag to resize the diagram. Double-click to reset.' });
       splitV.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'v'); });
       splitV.addEventListener('dblclick', function () { resetSplit(app, 'v'); });
       app.appendChild(splitV);
     }
     if (!splitH) {
-      splitH = h('div', { className: 'bd-split bd-split-h', title: 'Drag to resize the trend / alarm strip — double-click to reset' });
+      splitH = h('div', { className: 'bd-split bd-split-h', title: 'Drag to resize the diagram. Double-click to reset.' });
       splitH.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'h'); });
       splitH.addEventListener('dblclick', function () { resetSplit(app, 'h'); });
       app.appendChild(splitH);
+      hintSplitters();
     }
   }
 
+  /* Each handle fills the gap at the diagram's edge: right of it to the simulator panel, below it to the
+   * Scanner. The vertical one still runs the window's height; its pill sits at the diagram's middle. */
   function positionSplitters(app) {
     if (!splitV || !splitH) return;
-    var ar = app.getBoundingClientRect();
-    var right = app.querySelector('.right-col');
-    if (right) {
-      var rr = right.getBoundingClientRect();
-      splitV.style.left = (rr.left - ar.left - 4.5) + 'px';
+    var ar = app.getBoundingClientRect(), view = app.querySelector('.view-area');
+    if (!view) return;
+    var va = view.getBoundingClientRect();
+    var right = app.querySelector('.right-col'), plant = app.querySelector('.plant-area');
+    if (right && plant) {
+      splitV.style.left = (va.right - ar.left) + 'px';
+      splitV.style.width = Math.max(9, right.getBoundingClientRect().left - va.right) + 'px';
+      splitV.style.setProperty('--grip-x', ((plant.getBoundingClientRect().right - va.right) / 2) + 'px');
+      splitV.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
-    var bottom = app.querySelector('.plant-area > .bottom-row');
-    if (bottom) {
-      var br = bottom.getBoundingClientRect();
-      splitH.style.top = (br.top - ar.top - 4.5) + 'px';
-      splitH.style.left = (br.left - ar.left) + 'px';
-      splitH.style.width = br.width + 'px';
+    var below = app.querySelector('#scannerPanel') || app.querySelector('.plant-area > .bottom-row');
+    if (below) {
+      splitH.style.top = (va.bottom - ar.top) + 'px';
+      splitH.style.height = Math.max(9, below.getBoundingClientRect().top - va.bottom) + 'px';
+      splitH.style.left = (va.left - ar.left) + 'px';
+      splitH.style.width = va.width + 'px';
     }
+  }
+  function hintSplitters() {
+    try { if (localStorage.getItem('RD_SPLIT_HINT')) return; } catch (e) { return; }
+    function seen() {
+      var menu = document.getElementById('missionOverlay');
+      if (menu && !menu.hidden) return;
+      document.removeEventListener('pointermove', seen);
+      [splitV, splitH].forEach(function (el) { el.classList.add('bd-hint'); });
+      try { localStorage.setItem('RD_SPLIT_HINT', '1'); } catch (e) {}
+    }
+    document.addEventListener('pointermove', seen);
   }
 
   function beginDrag(e, app, axis) {

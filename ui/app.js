@@ -4095,6 +4095,7 @@
     syncPacingUI(s);
     renderHighlight(s);
     renderScope(s);
+    applyStartChart(s);   // before the two that borrow the chart from it
     applyInstrTrend(s);   // after the highlight: it adds its own glow, which that pass would clear
     applyCklChart(s);     // a walkthrough step's chart preset (#670)
     instrGateOpen(s);     // a step that blocks progress opens the card, once per beat (#439)
@@ -7990,6 +7991,27 @@
       b.classList.toggle('on', idx != null ? i === idx : +b.getAttribute('data-win') === win);
     });
     return was;
+  }
+  /* A SCRIPTED START'S CHART CHANNELS *(OWNER, 2026-12-11: "On the three mile island scenario I want the
+   * strip chart to start with relevant channels selected.")*: RD.FREE_PLAY_STARTS[id].chart, put on once
+   * when the start is picked or loaded. The player's own changes after that stand. Leaving the start
+   * puts back what it replaced, unless the player changed the set (every plant pick also reseeds it). */
+  var startChart = { id: null, saved: null, key: null };
+  function seriesKey() { return Object.keys(ui.series).filter(function (k) { return ui.series[k]; }).sort().join(); }
+  function applyStartChart(s) {
+    var ss = s && s.metadata && s.metadata.start_script, id = (ss && ss.id) || null;
+    if (id === startChart.id) return;
+    var sv = startChart.saved, mine = sv && seriesKey() === startChart.key;
+    startChart = { id: id, saved: null, key: null };
+    if (mine) { ui.series = sv.series; ui.seriesSide = sv.side; }
+    var want = id && ((RD.FREE_PLAY_STARTS || {})[id] || {}).chart;
+    if (want) {
+      startChart.saved = { series: Object.assign({}, ui.series), side: Object.assign({}, ui.seriesSide) };
+      ui.series = {}; ui.seriesSide = {};
+      want.forEach(function (k) { if (seriesById(k)) ui.series[k] = true; });
+      startChart.key = seriesKey();
+    }
+    if (mine || want) instrTrendRedraw();
   }
   function restoreCklChart() {
     var sv = cklChart.saved;
@@ -13373,7 +13395,7 @@
     'code,.mdoc-code{font:13px ui-monospace,Consolas,monospace;background:#1b212a;border:1px solid #2a313b;border-radius:3px;padding:0 4px}' +
     '.mdoc-code{padding:8px 10px;overflow-x:auto;white-space:pre}.mdoc-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13.5px}' +
     'th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #2a313b}th{color:#b6c0cc}' +
-    '@media(max-width:760px){nav{position:static;width:auto;border:0}main{margin:0;padding:10px 16px}}@media print{nav{display:none}main{margin:0;max-width:none}body{background:#fff;color:#000}}';
+    '@media(max-width:760px){nav{position:static;width:auto;border:0}main{margin:0;padding:10px 16px}}@media print{nav{display:none}th,blockquote{color:#000;background:none}main{margin:0;max-width:none}body{background:#fff;color:#000}}';
   function manualTabHtml(mm) {
     var box = document.createElement('div');
     box.innerHTML = mm.docs.map(function (d) { return '<section id="doc-' + mesc(d.id) + '">' + RD.mdToHtml(d.md) + '</section>'; }).join('');
@@ -13662,6 +13684,7 @@
     ui.scenario = null; ui.follow = null;   // a manual plant switch ends instructed content
     ui.series = Object.assign({}, prof().defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
+    startChart = { id: null, saved: null, key: null };   // picking the start again seeds its chart again
     pauseSim('plant_change');
     service.handleCommand({ action: 'reset', plant_id: (e.engine || e.plant), initial_state: ui.initState, design_version: e.dv });
     rebuildPlantUI();
@@ -13717,6 +13740,7 @@
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the
      * same beat in the same page left the chart on the defaults under a line naming its traces. */
     if (instrTrend) instrTrend.rev = null;
+    startChart = { id: null, saved: null, key: null };
     rebuildPlantUI();
   }
 

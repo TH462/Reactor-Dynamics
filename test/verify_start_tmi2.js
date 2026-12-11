@@ -33,6 +33,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '_scenarios.png') });
     await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.start-list');
+    var lanes = function () { return p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); }); };
+    await p.waitForTimeout(700);
+    var ln = await lanes();
+    ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory, all traced', ln === 'pressure,subcool,pzr_level,inventory', ln);
     // Everything on the list inside the pane that could scroll it: nothing clipped, nothing to scroll.
     var fit = function () { return p.evaluate(function () {
       var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
