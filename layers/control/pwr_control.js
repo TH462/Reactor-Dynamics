@@ -1829,10 +1829,7 @@
       // reAnchorPpm: a new target re-samples the analyzer for the dose books only
       // when they've drifted beyond this (e.g. ECCS boration) — beyond noise (±2σ≈4),
       // below any dose worth caring about.
-      // sampleDeadband: the confirmatory lab result is WHOLE ppm; a result within 1 ppm of the
-      // books is a confirmation, not a correction, and leaves the operator's target alone
-      // (#807 review, 2026-09-26: 894 -> 719 posted 720 and re-typed the target box to 720).
-      rate: 0.05, reAnchorPpm: 15, sampleDeadband: 1, pvTau: 5.0, period: 2.0 },
+      rate: 0.05, reAnchorPpm: 15, pvTau: 5.0, period: 2.0 },
 
     { id: 'pzr_pressure', kind: 'mode', group: 'Primary',
       label: 'Pressurizer pressure (heaters + spray)',

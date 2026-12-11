@@ -881,12 +881,8 @@ if (!only && RUN_LIVE) {
     ck('...and the channel still reports the 719 the operator set, not a re-anchored shortfall',
        !!ch && Math.abs(ch.setpoint - 719) <= 3 && /idle/.test(ch.note || ''),
        ch ? 'setpoint ' + ch.setpoint.toFixed(0) + ' [' + ch.note + ']' : 'no boron_conc channel');
-    /* ...and the confirmatory sample that posted in those 2.5 hours CONFIRMED rather than re-typed
-     * it (#807 review, 2026-09-26): the result is whole ppm, a dose landing at 719.3 posts as 719
-     * or 720 on rounding alone, and the kernel snapped the box to it — which un-met the Mode 3 to
-     * Mode 1 step 2 row graded on the box (719 +/- 0.5). `sampleDeadband: 1` leaves a result within
-     * 1 ppm of the books alone. INJECTION — the deadband removed — reads 720 here. */
-    ck('...and the post-dose lab sample leaves the typed 719 alone (whole-ppm result, not a correction)',
+    /* A lab result never moves the target (#936); the two-dose case is in run_autoctl. */
+    ck('...and the post-dose lab sample leaves the typed 719 alone',
        !!ch && Math.abs(ch.setpoint - 719) < 0.5,
        ch ? 'setpoint ' + ch.setpoint.toFixed(2) + ', plant ' + s.true_state.boron_ppm.toFixed(1) + ' ppm' : 'no boron_conc channel');
   })();

@@ -85,16 +85,13 @@ var ALLOWED = {
 
   // --- the boron cluster: the `bang` and `conc` channel kinds ------------------
   // These two automation-channel kinds ARE PWR boron machinery living in the
-  // kernel — they issue set_boron_adjust/take_boron_sample and read the boron
-  // sample instruments directly. The kernel's own comment (:1024-1025) calls this
+  // kernel — they issue set_boron_adjust/take_boron_sample directly. The kernel's own comment (:1024-1025) calls this
   // "a conc-kind plant coupling", i.e. it was accepted; this list is where that
   // acceptance stops being a passing remark. Genuinely generalising it means
   // giving `conc` a plant-supplied command/instrument binding, the way the pump
   // gate got `pausedWhen` in #156.
   set_boron_adjust: 'conc/bang channel kinds are PWR boron machinery — accepted coupling',
   take_boron_sample: 'conc/bang channel kinds are PWR boron machinery — accepted coupling',
-  boron_sample: 'conc channel re-baselines from the PWR lab sample — accepted coupling',
-  boron_sample_seq: 'conc channel re-baselines from the PWR lab sample — accepted coupling',
 
   set_trip_block: 'kernel verb; only the PWR also names it, because its protection is in the engine',
 

@@ -2605,7 +2605,7 @@
       // at the same fraction of span (0.5 %), noise_ref at 3.3 %.
       charging_flow:     { lag: 2.0, noise: 1.3e-6, range: [0, 2.67e-4], noise_ref: 8.9e-6 },   // true CVCS charging (≠ setpoint under AUTO)
       letdown_flow:      { lag: 2.0, noise: 1.3e-6, range: [0, 2.67e-4], noise_ref: 8.9e-6 },   // true CVCS letdown
-      steam_pressure:    { lag: 0.5, noise: 0.0034,  range: [0, 8.5] },   // SG secondary pressure, MPa (top of range = pop 7.58 + margin — narrowed from 10.5 with the #419 wave-3 ladder; run_reachability guards every threshold inside range)
+      steam_pressure:    { lag: 0.5, noise: 0.0034,  range: [0, 8.5], noise_ref: 0.2 },   // noise_ref (#917): at the 0.012 MPa cold point a full sigma swung SG TEMP 80-145 °F   // SG secondary pressure, MPa (top of range = pop 7.58 + margin — narrowed from 10.5 with the #419 wave-3 ladder; run_reachability guards every threshold inside range)
       boron_analyzer:    { lag: 45,  noise: 0.3,   range: [0, 2500] },   // chemistry sample — slow (Realistic-only boron readout)
       governor_valve:    { lag: 0.3, noise: 0.3,   range: [0, 100], noise_ref: 5 },    // turbine admission valve %
       hpi_flow:          { lag: 1.0, noise: 0.001, range: [0, 1.2], noise_ref: 0.02 },    // merged HPI/LPI injection line, normalized to combined rated (renamed in place from lpi_flow — PRNG order preserved)

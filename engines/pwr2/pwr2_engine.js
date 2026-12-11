@@ -1486,6 +1486,8 @@
      * and before this wire a plant at zero vacuum made 100.0000 MWe while the board lit
      * COND VAC TRIP. */
     if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;
+    /* HR1: the dump AND the ADV's automatic demand read this gauge; the safeties are springs on true. */
+    var pSteamInd = eng.ins.reading.steam_pressure !== undefined ? eng.ins.reading.steam_pressure : eng.sg.P;
     var dcr = DC.stepDumpCtl(eng.dc, dt, Object.assign({
       /* HR1 (2026-08-20): the dump controller's Tavg and steam pressure are INSTRUMENT
        * channels (one step old); the state signals stay direct. */
@@ -1493,14 +1495,14 @@
       load_frac: eng.tb.tripped ? 0 : eng.tb.load_target_mwe / MWE_RATED,
       turbine_tripped: eng.tb.tripped,
       condenser_available: cr.available,
-      steam_pressure_mpa: eng.ins.reading.steam_pressure !== undefined
-                          ? eng.ins.reading.steam_pressure : eng.sg.P
+      steam_pressure_mpa: pSteamInd
     }, eng.dcDrivers));
     var rr = RL.stepRelief(eng.rl, eng.sg.P, dt, {
       rated_steam_kgs: eng.rated_steam,
       dump_demand: dcr.dump_demand,
       condenser_available: cr.available,
       adv_demand: eng.advDemand,
+      adv_press_mpa: pSteamInd,
       adv_block: eng.advBlock,
       /* THE DUMPS' DOWNSTREAM PRESSURE (#633). Every relief capacity is quoted at a stated
        * upstream pressure and pwr2_relief now normalises to it, which makes the pressure the

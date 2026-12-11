@@ -31,7 +31,8 @@
   function gpm2m3h(g) { return g * 0.2271247; }
   function m3h2gpm(q) { return q / 0.2271247; }
   function sameUnit(v) { return v; }
-  function satTempC(pMPa) { return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; } // Tsat approx, 0.1–10 MPa
+  // The plant's own saturation curve (#917), held at its floor: a gauge can read 0 in a cold generator.
+  function satTempC(pMPa) { var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }
   // Feedwater temperature proxy (no direct instrument): the final-feedwater temperature is
   // set by the FW-heater train, which is heated by turbine extraction steam — so it scales
   // with LOAD, from condensate (~40 °C, no load) to ~220 °C at full power. Tying it to steam
@@ -944,8 +945,7 @@
     //     DESIGN_CRITERIA question-4 orphan. The tile goes via DOC_REMOVE, not from here.
     //
     //     THE ENGINE COMMAND `take_boron_sample` STAYS AND IS NOT ORPHANED: control_kernel.js
-    //     auto-issues it after every completed dose to re-baseline the totalizer, so deleting
-    //     the action would break the dose re-anchor. Remove the button, not the action. ---
+    //     auto-issues it after every completed dose (the chart's Boron Sample series). ---
   };
 
   // Driver-supplied tiles NOT in the generated board_data.js. EMPTY as of the V2 diagram
@@ -1450,7 +1450,8 @@
     imsgteavgid: function (s) {
       var v = IN(s).rcs_flow;
       if (v == null || isNaN(v)) return { text: '—', color: '#7f95a5' };
-      var sp = tripSp('rcs_flow', 'low', 90);
+      var sp = tripRows(s, 'rcs_flow').map(function (r) { return r.setpoint; })[0];
+      if (sp == null) return { text: v.toFixed(0), color: BD_OK };
       var col = v <= sp ? '#ff6a4d' : (v < sp + 5 ? BD_WARN : BD_OK);
       return { text: v.toFixed(0), color: col };
     },
@@ -2276,35 +2277,28 @@
 
   // ================================================== vital-parameter tile bands
   // The Indicator Panel paints seven regions (trip | alarm | acceptable | NORMAL |
-  // acceptable | alarm | trip) behind the trace and across the gauge. Those bounds are
-  // PLANT TRUTH, not decoration: they are read out of the live protection tables
-  // (RD.PWR_CONTROL.protection) so a retune of a trip or alarm moves the tile with it,
-  // and the tile agrees with what the annunciator is doing. Literals are fallbacks only,
-  // for a load order where the control module hasn't attached yet.
+  // acceptable | alarm | trip) behind the trace and across the gauge. The red edges are the
+  // running plant's armed trips (tripEdges) and the alarm edges are its alarm rows, named here by
+  // id and read live (bandsFor), so no number on a tile is typed twice (#916).
   //
   // Bounds are in the tile's DISPLAY unit (US), so SI setpoints convert here.
   // A one-sided parameter collapses its unused side by pinning those bounds to min/max —
   // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
-  // FIRST match in table order. Fine where a parameter has exactly one trip on that side;
-  // where it has more than one, use tripBackstop() instead — `power_range high` carries two
-  // (120 % and the 25 % low setpoint) and this quietly returned whichever was authored first.
-  function tripSp(instrument, direction, fallback) {
-    var t = _PROT.trips || [], i;
-    for (i = 0; i < t.length; i++) if (t[i].instrument === instrument && t[i].direction === direction) return t[i].setpoint;
-    return fallback;
+  // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
+  function tripRows(s, instrument) {
+    return ((s && s.rps_state && s.rps_state.trip_setpoints) || []).filter(function (r) { return r.instrument === instrument; });
   }
-  // The LEAST limiting trip on a side — the backstop that is always armed. Order-independent,
-  // so re-authoring the protection table cannot silently move a tile's static band.
-  function tripBackstop(instrument, direction, fallback) {
-    var t = _PROT.trips || [], out = null, i;
-    for (i = 0; i < t.length; i++) {
-      if (t[i].instrument !== instrument || t[i].direction !== direction || t[i].setpoint == null) continue;
-      if (out == null) { out = t[i].setpoint; continue; }
-      out = (direction === 'low') ? Math.min(out, t[i].setpoint) : Math.max(out, t[i].setpoint);
-    }
-    return out == null ? fallback : out;
+  // The armed ones become the tile's red edges; a side with none armed collapses onto the meter's end.
+  function tripEdges(s, instrument, b) {
+    b.tripLo = b.min; b.tripHi = b.max;
+    tripRows(s, instrument).forEach(function (r) {
+      if (!r.armed) return;
+      if (r.direction === 'low') b.tripLo = Math.max(b.tripLo, r.setpoint);
+      else b.tripHi = Math.min(b.tripHi, r.setpoint);
+    });
   }
+  // (NIS readouts only.)
   // The most limiting trip on a side that is ARMED RIGHT NOW — blocked trips excluded.
   // Returns null when the snapshot carries no RPS section (load order, or a plant with no
   // control layer attached), so a caller can fall back to the authored band rather than
@@ -2400,48 +2394,36 @@
   // literals below were authored in °F/psi, which is what made the board US-only.
   var TILE_BANDS = {
     // Reactor power, % rated — unit-neutral. High side only: any power below rated is a
-    // legitimate state. tripHi is the BACKSTOP (120 %); the 25 % power-range low setpoint
-    // is armed during a startup and overrides it live — see powerBand().
-    imrzl4b7g9m: { min: 0, max: 130, digits: 1,
-      tripLo: 0, alarmLo: 0, normLo: 0,
-      normHi: 100, alarmHi: alarmSp('high_flux', 108), tripHi: tripBackstop('power_range', 'high', 120) },
+    // legitimate state. The low power-range trip is armed during a startup: see powerBand().
+    imrzl4b7g9m: { instrument: 'power_range', min: 0, max: 130, digits: 1, alarmLo: 0, normLo: 0,
+      normHi: 100, alarmHi: 'high_flux' },
     // Tavg, °C. normHi is the top of the at-power Tavg program (307.2 °C / 585 °F); below
     // that covers every mode down to cold shutdown, so the low side collapses. The meter
     // bottom is 10 °C (50 °F) — the F2C() form is deliberate, so the US display it has
     // always shown round-trips back to exactly 50 rather than to a converted approximation.
-    ims2immk7ks: { min: F2C(50), max: F2C(660), digits: 0,
-      tripLo: F2C(50), alarmLo: alarmSp('low_tavg', 289), normLo: F2C(50),
-      normHi: F2C(585), alarmHi: alarmSp('high_tavg', 312.2), tripHi: tripSp('tavg', 'high', 335) },
+    ims2immk7ks: { instrument: 'tavg', min: F2C(50), max: F2C(660), digits: 0,
+      alarmLo: 'low_tavg', normLo: F2C(50), normHi: F2C(585), alarmHi: 'high_tavg' },
     // Subcooling margin, °C — a DIFFERENCE, so the `tempd` family (no 32° offset). More is
     // better: the high side collapses and the danger is all at the bottom, ending at
     // 0 = coolant boiling.
     ims2immxl2s: { min: Fd2C(-20), max: Fd2C(150), digits: 0,
-      tripLo: alarmSp('subcooling_lost', 0), alarmLo: alarmSp('subcooling_low', 11.1), normLo: Fd2C(40),
+      tripLo: 'subcooling_lost', alarmLo: 'subcooling_low', normLo: Fd2C(40),
       normHi: Fd2C(150), alarmHi: Fd2C(150), tripHi: Fd2C(150) },
     // Primary pressure, MPa. NORMAL is the pressurizer control band itself — heaters come on
     // below setpoint, spray above — so the green band is exactly where the controller holds it.
-    ims2immsvn6: { min: 0, max: psi2MPa(2600), digits: 0,
-      tripLo: tripSp('primary_pressure', 'low', 12.41),
-      alarmLo: alarmSp('pzr_pressure_low', 14.82),
+    ims2immsvn6: { instrument: 'primary_pressure', min: 0, max: psi2MPa(2600), digits: 0,
+      alarmLo: 'pzr_pressure_low',
       /* the AUTHORED fallback — the retired plant's -30/+50 psi. pressureBand() overrides it
        * from the running plant's own published ladder where there is one (#576c). */
       normLo: P_SET - (_PZ.heater_band_mpa || 0.207),
       normHi: P_SET + (_PZ.spray_band_mpa || 0.345),
-      alarmHi: alarmSp('pzr_pressure_high', 15.86),
-      tripHi: tripSp('primary_pressure', 'high', 16.44) },
-    // Pressurizer level, %. THE AUTHORED ROW IS THE RETIRED PLANT'S and is now a fallback only —
-    // pzrLevelBand() arms it against the running plant (#556). The old comment here read "No
-    // high-level trip exists, so the top region collapses at 100", which was already false when
-    // written (pwr_control's own pzr_hi_level scrams at 97) and is false twice over on PWR2,
-    // which scrams at 87 % and carries no low-level trip at all.
-    ims2immon9z: { min: 0, max: 100, digits: 0,
-      tripLo: tripSp('pzr_level', 'low', 12), alarmLo: alarmSp('pzr_level_low', 25), normLo: 40,
-      normHi: 70, alarmHi: alarmSp('pzr_level_high', 75),
-      tripHi: tripSp('pzr_level', 'high', 100) },
+      alarmHi: 'pzr_pressure_high' },
+    // Pressurizer level, %; pzrLevelBand() moves it with the level program.
+    ims2immon9z: { instrument: 'pzr_level', min: 0, max: 100, digits: 0,
+      alarmLo: 'pzr_level_low', normLo: 40, normHi: 70, alarmHi: 'pzr_level_high' },
     // SG narrow-range level, %. Trips both ways: lo-lo scram and the P-14 high-level trip.
-    ims2imn1nny: { min: 0, max: 100, digits: 0,
-      tripLo: tripSp('sg_level', 'low', 17), alarmLo: alarmSp('sg_level_low', 30), normLo: 45,
-      normHi: 80, alarmHi: 85, tripHi: 90 }
+    ims2imn1nny: { instrument: 'sg_level', min: 0, max: 100, digits: 0,
+      alarmLo: 'sg_level_low', normLo: 45, normHi: 75, alarmHi: 'sg_level_high' }
   };
   // How much of a tile's width each TRIP (red) region is allowed to occupy. The authored
   // scales were the parameter's full physical range, which is honest but useless to read:
@@ -2481,19 +2463,9 @@
   //     being cooled down, so the band becomes "cold-shutdown cold" instead.
   //   - Primary pressure follows the LIVE pressurizer setpoint, not the rated one, so a
   //     Mode 5 plant held at 2.8 MPa shows its own control band rather than the at-power one.
-  //   - Reactor power follows WHAT IS ARMED — the startup low-flux setting when it is armed,
-  //     the 120 % backstop otherwise, and the engine's own setpoint where it publishes one.
-  //   - Pressurizer level follows the RUNNING PLANT'S OWN protection rows (#556). It was in the
-  //     "does not move" list below until PWR2 shipped, and that is exactly what went wrong: the
-  //     list's reasoning — "their references are the protection setpoints, which is what
-  //     TILE_BANDS already reads" — was true of the reference and false of the READING, because
-  //     TILE_BANDS reads ONE plant's table, captured at script load, for whatever plant is
-  //     running. A tile whose band never moves with the MODE can still need to move with the
-  //     PLANT.
-  // The other two do NOT move, and that is deliberate: subcooling margin and SG narrow-range
-  // level are held to the same band in every mode this board can reach, and neither has been
-  // MEASURED against PWR2's own table — which is a measurement owed, not a claim that they are
-  // right. Their authored edges stand until someone takes that measurement.
+  //   - Reactor power shows the block window while the low power-range trip is armed.
+  //   - Pressurizer level follows the level program (#556).
+  // The other two do not move with the mode.
   var _CTL = (typeof RD !== 'undefined' && RD.PWR_CONTROL) || {};
   // Band edges are QUANTISED to a whole step of the DISPLAY unit. They are recomputed every
   // render from live signals (load for Tavg, the setpoint for pressure), and the tile rebuilds
@@ -2513,13 +2485,12 @@
   }
   // Everything the mode-aware helpers below return is in the tile's BASE unit and
   // UNQUANTISED — bandsFor() converts and quantises the merged set in one place.
-  function tavgBand(s) {
+  function tavgBand(s, b) {
     var mode = (s.true_state && s.true_state.plant_mode) || null;
-    var b = TILE_BANDS.ims2immk7ks;
     if (mode != null && mode >= 5) {
-      // Mode 5/6: no Tavg program. Normal is "cold" — RHR territory, below 200 °F. The
+      // Mode 5/6: no Tavg program, and LO TAVG is reclassified "expected". Normal is "cold" — RHR territory, below 200 °F. The
       // window closes down with it, or a cold plant reads against an at-power scale.
-      return { normLo: b.min, normHi: F2C(200), alarmHi: F2C(250), winLo: b.min, winHi: F2C(350) };
+      return { alarmLo: b.min, normLo: b.min, normHi: F2C(200), alarmHi: F2C(250), winLo: b.min, winHi: F2C(350) };
     }
     var out = { winLo: F2C(540), winHi: F2C(645) };   // the hot operating window, not the whole meter
     if (!_CTL.trefProgram) { out.normLo = b.normLo; out.normHi = b.normHi; return out; }
@@ -2536,76 +2507,27 @@
   }
   // Reactor power — the band follows WHICH POWER TRIP IS ARMED (#267).
   //
-  // `power_range high` carries TWO trips: the 120 % backstop, and the 25 % POWER-RANGE LOW
-  // SETPOINT, which is armed at every startup initial condition and blockable only above
-  // P-10 (10 %). MEASURED on engine+M4 from `5_percent`: with the low setpoint armed,
-  // 26 % scrams (`power_range high`) and 24 % does not; blocked, 26 % is clear and 121 %
-  // scrams. The tile showed 120 % in every one of those cases, because tripSp() took the
-  // first table match — so the operator climbing out of Mode 3 saw green all the way to a
-  // scram at a fifth of the indicated trip.
+  // The LOW power-range trip (35 %) is armed at every startup and blockable above P-10; until #267
+  // the tile read the at-power trip all the way up to a scram at a fifth of it.
   //
   // Armed, the tile reads as the startup ladder the plant actually enforces:
-  //   green to P-10 (8 % on PWR2, read live) | amber P-10 → 25 % — block HERE | red above.
+  //   green to P-10 (8 %, read live) | amber P-10 → 35 % — block HERE | red above.
   // The amber band is not decoration: it is the window in which blocking is permitted, so
   // its width is the operator's margin. Blocking the trip collapses it and the tile reopens
   // to the at-power scale; dropping back below P-10 auto-reinstates the block and the band
-  // returns with it. displayScale() then rescales 0–131.9 % → 0–27.5 %, which is what makes
+  // returns with it. displayScale() then rescales the meter, which is what makes
   // the low-power ascent legible on a linear meter at all.
-  function powerBand(s) {
-    var b = TILE_BANDS.imrzl4b7g9m;
-    var lim = limitingArmedTrip('power_range', 'high', s);
-    if (!lim || !(lim.setpoint < b.tripHi)) return null;   // backstop only → authored bands stand
-    /* THE ENGINE'S OWN PERMISSIVE WINS, same rule as the setpoint above (#753). `_PROT` is the
-     * RETIRED plant's table and its `trip_block_permissive` is 10 %; PWR2 opens the block window
-     * at P-10 = 8 %, so the amber band — which IS the operator's margin — was drawn 2 points
-     * narrow on the shipped plant, and the tile invited the press later than the board accepts
-     * it. `permissive_pct` is published per blockable row through `trip_block_status`
-     * (pwr2_shell.js:1693); a row without one leaves the static datum standing, bit-identical
-     * for the retired engine and every old recording. */
-    var tbsPerm = s && s.rps_state && s.rps_state.trip_block_status;
-    var p10 = (tbsPerm && lim.id && tbsPerm[lim.id] && typeof tbsPerm[lim.id].permissive_pct === 'number')
-      ? tbsPerm[lim.id].permissive_pct
-      : (_PROT.trip_block_permissive || {}).setpoint;
-    if (p10 == null || !isFinite(p10) || !(p10 < lim.setpoint)) p10 = lim.setpoint;
+  function powerBand(s, b) {
+    if (!tripRows(s, 'power_range').some(function (r) { return r.id === 'hi_flux_lo' && r.armed; })) return null;
+    var p10 = ((s.rps_state.trip_block_status || {}).pr_low_setpoint || {}).permissive_pct;
+    if (!(p10 < b.tripHi)) p10 = b.tripHi;
     // normHi === alarmHi collapses the grey "acceptable" band to nothing, so the region
-    // above P-10 reads amber rather than as more headroom.
-    // The note names the limit. Only shown while a lower trip is armed — at power the tile
-    // is working to its authored 120 % band and has nothing exceptional to say.
-    return { normHi: qz(p10), alarmHi: qz(p10), tripHi: qz(lim.setpoint),
-             note: 'TRIP ' + qz(lim.setpoint) + '%' };
+    // above P-10 reads amber rather than as more headroom. The note names the limit.
+    return { normHi: p10, alarmHi: p10, note: 'TRIP ' + qz(b.tripHi) + '%' };
   }
-  /* PRESSURIZER LEVEL — the fourth live-armed tile (#556), and the first to take its trip line
-   * from the ENGINE'S OWN published protection rather than from a static table.
-   *
-   * WHAT WAS WRONG. TILE_BANDS is built once from `_PROT` = the retired plant's protection
-   * table. On PWR2 that made this tile say three untrue things at once. MEASURED on the shipped
-   * board: the reactor scrammed at indicated 87.70 % on `hi_pzr_level` while the tile put 87.7 in
-   * its AMBER region with its red edge 12.3 points further up at 100 — the operator watches a
-   * scram arrive out of a caution band with apparent headroom. Below, it painted red from the
-   * meter bottom to 12 % for a low-level scram PWR2 does not carry, so a player defends a limit
-   * the plant does not have during any drain or shrink transient. And its low alarm edge sat at
-   * the retired table's 25 % while PWR2's own annunciator fires at 17 % (#500).
-   *
-   * THE RULE. A red edge is drawn only where the running plant publishes an ARMED row. `armed`
-   * is the protection module's own flag, not a permissive re-tested here — re-testing P-7 on the
-   * board would be the second copy of a threshold, which is the defect this whole change is
-   * about. An unarmed high row (below the at-power permissive P-7, 8 % power — #753) has no line to
-   * draw, so the top region collapses at the meter top.
-   *
-   * NO NOTE, deliberately. pressureBand's "LO TRIP BLKD" is right there because an OPERATOR
-   * blocked that trip; P-7 is a permissive nobody set, and its own comment records why claiming
-   * "a bypass nobody set" is worse than saying nothing. The collapsed band is the indication.
-   *
-   * ABSENT ≠ NONE. `trip_setpoint_instruments` is what makes the low side readable: only when the
-   * running plant says it speaks for `pzr_level` does a missing low row mean "this plant has no
-   * low-level trip". Without that list — the retired engine, an old recording — the authored
-   * trip edges stand untouched and only the alarm edges go live. */
-  function pzrLevelBand(s) {
-    var b = TILE_BANDS.ims2immon9z;
-    /* The alarm edges are live on EVERY plant: they come from the running protection config,
-     * which the retired engine and PWR2 both have, and they are what #500's override moved. */
-    var out = { alarmLo: liveAlarmSp('pzr_level_low', b.alarmLo),
-                alarmHi: liveAlarmSp('pzr_level_high', b.alarmHi) };
+  /* PRESSURIZER LEVEL — alarm and normal edges follow the level program (#556). */
+  function pzrLevelBand(s, b) {
+    var out = { alarmHi: b.alarmHi };
     /* ⚠ THE LOW ALARM IS PROGRAM-RELATIVE SINCE #500 (2026-08-29) and this tile's scale is
      * ABSOLUTE, so its setpoint is a DEVIATION and drawing it as a level would paint a red
      * edge at -20 %. Where the plant publishes its live level program, the edge is drawn where
@@ -2655,23 +2577,11 @@
       out.normLo = qz(prog - 5);
       out.normHi = qz(prog + 5);
     }
-    if (!s || !s.rps_state) return out;
-    var rows = s.rps_state.trip_setpoints;
-    var speaks = s.rps_state.trip_setpoint_instruments;
-    if (!rows || !speaks || speaks.indexOf('pzr_level') < 0) return out;
-    var hi = null, lo = null, i;
-    for (i = 0; i < rows.length; i++) {
-      if (rows[i].instrument !== 'pzr_level') continue;
-      if (rows[i].direction === 'high') hi = rows[i]; else lo = rows[i];
-    }
-    out.tripHi = (hi && hi.armed) ? qz(hi.setpoint) : b.max;
-    out.tripLo = (lo && lo.armed) ? qz(lo.setpoint) : b.min;
     return out;
   }
   // Primary pressure — the low side follows WHAT IS ARMED, same rule as power (#270).
   //
-  // `primary_pressure low` carries two reactor trips (`lo_press` 12.41 MPa / 1800 psi and
-  // `si_trip` 12.4 MPa) and BOTH are blocked at a depressurized initial condition by the P-11
+  // The low-pressure trip and the SI signal are BOTH blocked at a depressurized start by the P-11
   // permissive, auto-reinstating above 13.6 MPa (1972 psi) during the heatup. The tile painted
   // the red band anyway, and the consequences were worse than a stale band. MEASURED at
   // `cold_shutdown` before this fix, with the plant correctly holding 363 psi:
@@ -2751,8 +2661,7 @@
       return [psi2MPa(Math.abs(pb[0])), psi2MPa(Math.abs(pb[1]))];
     return [(_PZ.heater_band_mpa || 0.207), (_PZ.spray_band_mpa || 0.345)];
   }
-  function pressureBand(s) {
-    var b = TILE_BANDS.ims2immsvn6;
+  function pressureBand(s, b) {
     var sp = CS(s).pressure_setpoint;
     if (sp == null || !isFinite(sp)) sp = P_SET;
     var hw = pressBandMpa(s);
@@ -2760,51 +2669,23 @@
       normLo: sp - hw[0],
       normHi: sp + hw[1]
     };
-    /* THE RED EDGE IS THE RUNNING PLANT'S TRIP (#933). The authored one is the retired engine's
-     * 2384 psi, so this plant, tripping at 2350, scrammed with the tile still amber. */
-    var hiT = CS(s).pressure_trip_hi_mpa;
-    if (hiT != null && isFinite(hiT)) out.tripHi = hiT;
-    if (!s || !s.rps_state) return out;                                // no RPS section → authored
-    if (limitingArmedTrip('primary_pressure', 'low', s)) return out;   // armed → authored, red intact
-    out.tripLo = b.min;
+    if (!tripRows(s, 'primary_pressure').length || b.tripLo > b.min) return out;   // unknown, or a low trip armed
     out.alarmLo = b.min;
     out.winLo = b.min;
     out.winHi = out.normHi + 0.15 * (out.normHi - b.min);
     // `ok`, not `trip`: bypassed-for-the-mode is a status indication, and a red note here would
     // say the opposite of what the reclassified alarms say.
     //
-    // "BLKD" only when the trip EXISTS in the live kernel and is blocked (#506.7): on an
-    // engine whose kernel carries no trips (PWR2 — its low-pressure trip lives in the
-    // engine's own RPS) the word would claim a bypass nobody set. The absent case gets the
-    // widened window with NO note.
-    var tbsP = s.rps_state.trip_block_status;
-    var lowExists = !tbsP || ('lo_press' in tbsP) || ('si_trip' in tbsP);
-    if (lowExists) { out.note = 'LO TRIP BLKD'; out.noteKind = 'ok'; }
+    out.note = 'LO TRIP BLKD'; out.noteKind = 'ok';
     return out;
   }
+  var BAND_FN = { ims2immk7ks: tavgBand, ims2immsvn6: pressureBand, imrzl4b7g9m: powerBand, ims2immon9z: pzrLevelBand };
   function bandsFor(id, s) {
-    var b = TILE_BANDS[id];
-    var mv = id === 'ims2immk7ks' ? tavgBand(s)
-           : (id === 'ims2immsvn6' ? pressureBand(s)
-           : (id === 'imrzl4b7g9m' ? powerBand(s)
-           : (id === 'ims2immon9z' ? pzrLevelBand(s) : null)));
-    if (!mv) return toDisplayBands(id, b);
-    var out = {}; for (var k in b) out[k] = b[k];
-    if (mv.normLo != null) out.normLo = mv.normLo;
-    if (mv.normHi != null) out.normHi = mv.normHi;
-    if (mv.alarmHi != null) out.alarmHi = mv.alarmHi;
-    // alarmLo was missing here until #270 — the only mode-aware helper that existed set alarmHi
-    // and never its opposite, so a helper collapsing the LOW alarm silently kept the authored
-    // one and the clamp below then dragged the normal band up to it.
-    if (mv.alarmLo != null) out.alarmLo = mv.alarmLo;
-    // A live trip bound moves the RED edge, so it must move the display window with it —
-    // displayScale() derives the window from tripLo/tripHi.
-    if (mv.tripHi != null) out.tripHi = mv.tripHi;
-    if (mv.tripLo != null) out.tripLo = mv.tripLo;
-    if (mv.note != null) out.note = mv.note;
-    if (mv.noteKind != null) out.noteKind = mv.noteKind;
-    if (mv.winLo != null) out.winLo = mv.winLo;
-    if (mv.winHi != null) out.winHi = mv.winHi;
+    var b = TILE_BANDS[id], out = {}, k;
+    for (k in b) out[k] = (k !== 'instrument' && typeof b[k] === 'string') ? liveAlarmSp(b[k]) : b[k];
+    if (b.instrument) tripEdges(s, b.instrument, out);
+    var mv = BAND_FN[id] ? BAND_FN[id](s, out) : null;
+    for (k in mv) out[k] = mv[k];
     // A moving normal band must stay inside its own alarm/trip envelope, or a setpoint the
     // operator typed could paint green over red.
     if (out.normLo < out.alarmLo) out.normLo = out.alarmLo;
@@ -3296,11 +3177,9 @@
   // relieves STEAM; it only passes water once the pressurizer goes SOLID, which is the
   // condition the operator has to recognise and is the reason the relief is worth watching.
   //
-  // Solid is read off the INDICATED level against the going-solid trip setpoint, the same
-  // number the protection uses, rather than a board-local literal.
+  // Solid is read off the INDICATED level.
   function pzrSolid(s) {
-    var sp = tripSp('pzr_level', 'high', 97);
-    return (IN(s).pzr_level || 0) >= sp - 3;
+    return (IN(s).pzr_level || 0) >= 94;
   }
   var PIPE_PHASE = {
     pms3tda86bw: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
@@ -3371,26 +3250,20 @@
   /* A PERCENT-OF-RATED setpoint (the flux trips), and it prints NOTHING when the plant did not
    * publish one — no fallback figure at all.
    *
-   * ⚠ THE FALLBACK IS THE TRAP HERE, not the lookup. `_PROT`'s flux rows cannot supply it: the
-   * retired plant's intermediate-range trip is authored in AMPS on a different instrument, and
-   * its `power_range high` has TWO rows (the 120 % and the 25 % startup setting) which is the
-   * first-match trap `tripBackstop` exists for. Hard-coding this plant's 35/25 as the fallback
-   * would print PWR2's numbers over the retired engine the preview channel still boots — which
-   * is the #557 defect wearing the fix's clothes. A caption with no number is honest; a caption
-   * with the wrong plant's number is what #600 was filed about. */
+   * A caption with no number is honest; one with the wrong plant's number is what #600 was filed about. */
   function spPct(s, id) {
     var v = blockSp(s, id);
     return v == null ? '' : v.toFixed(0) + '% · ';
   }
-  /* A PRESSURE setpoint, in the board's display unit. `fb` is in MPa, like the table. */
-  function spPress(s, id, fb) {
+  /* A PRESSURE setpoint, in the board's display unit; nothing when the plant published none. */
+  function spPress(s, id) {
     var v = blockSp(s, id);
-    return dP(v == null ? fb : v) + ' ' + uStr('press', 'psi');
+    return v == null ? '' : dP(v) + ' ' + uStr('press', 'psi');
   }
 
   var BLOCKABLE_TRIPS = [
     { id: 'lo_press', label: 'PZR PRESS LO-LO',
-      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press', tripSp('primary_pressure', 'low', 12.41)) + ' (P-11 PERMISSIVE)'; } },
+      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press') + ' (P-11 PERMISSIVE)'; } },
     // The startup net, in the order the ascension takes it (#601): the intermediate-range trip
     // arrives first, the power-range low setting second. Both are P-10 and both are the
     // operator's — WTSM 12.2's P-10 list, items 1 and 2, are two separate operator actions,
@@ -5863,8 +5736,7 @@
     __dev: function () {
       return { ctx: ctxRef, BD_OK, BD_WARN, BUTTONS, COMPPROPS, CONTROL_LABEL_MAP, DOC_PATCHES, EXTRA_ITEMS,
         ITEM_CHANNEL, NIS_IDLE_COLOR, NIS_TRIP_COLOR, NUMBERS, PIPE_TEMP, SR_HANDOFF_COLOR, SR_NORMAL_COLOR,
-        TILE_BANDS, VALUES, feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm,
-        tripBackstop };
+        TILE_BANDS, VALUES, feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm };
     }
   };
 })();

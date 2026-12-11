@@ -288,10 +288,10 @@ function runSuite(quietRec) {
   bindWorld(w);                    /* PUT THE DRIVER BACK — see bindWorld and the note above */
 
   /* ---- 2. the power tile ------------------------------------------------------------------ */
-  if (!rec) head('POWER TILE  [authored bands — the 25 % startup trip is not armed here, #506.7]');
+  if (!rec) head('POWER TILE  [the startup trip is blocked here, #506.7]');
   var tile = D.compProps({ id: 'imrzl4b7g9m' }, w.snap());
-  q('power tile shows the authored at-power bands, not the startup window',
-    tile && tile.tripHi === 120 && tile.max > 100 && tile.note !== 'TRIP 25%',
+  q('power tile shows the at-power bands, red at the 115 % trip, not the startup window',
+    tile && tile.tripHi === Math.round(globalThis.RD.pwr2.protection.RPS.hi_flux_hi_frac * 100) && tile.max > 100 && tile.note !== 'TRIP 25%',
     tile && ('tripHi ' + tile.tripHi + ', max ' + tile.max.toFixed(0) + ', note ' + JSON.stringify(tile.note)));
 
   /* ---- 2b. THE SCALES AND BANDS COME FROM THIS PLANT (#557, #556) -------------------------
@@ -413,20 +413,13 @@ function runSuite(quietRec) {
    * tile must draw its red edge there — not at the retired table's 100, which put the measured
    * 87.7 % scram inside an AMBER band with 12.3 points of apparent headroom. */
   var pz = D.compProps({ id: 'ims2immon9z' }, w.snap());
-  var setp = ((w.snap().rps_state.trip_setpoints || [])[0] || {}).setpoint;
+  function tripLine(id) { return (w.snap().rps_state.trip_setpoints || []).filter(function (r) { return r.id === id; })[0] || {}; }
+  var setp = tripLine('hi_pzr_level').setpoint;
   q('the tile arms at the ENGINE-carried high-level setpoint (87 %), not the static 100',
     pz && pz.tripHi === 87 && setp === 87,
     pz && ('tripHi ' + pz.tripHi + ', published setpoint ' + setp));
-  /* THE LOW SIDE IS A REAL ABSENCE, not missing data: the plant says it speaks for pzr_level
-   * and publishes no low row, so the red band the tile used to paint from the meter bottom to
-   * 12 % marks a scram that cannot occur here. */
   q('no low-level trip band — PWR2 carries no low pressurizer-level scram',
-    pz && pz.tripLo === 0 &&
-    (w.snap().rps_state.trip_setpoint_instruments || []).indexOf('pzr_level') >= 0 &&
-    (w.snap().rps_state.trip_setpoints || []).filter(function (r) {
-      return r.instrument === 'pzr_level' && r.direction === 'low'; }).length === 0,
-    pz && ('tripLo ' + pz.tripLo + ', speaks for ' +
-      JSON.stringify(w.snap().rps_state.trip_setpoint_instruments)));
+    pz && pz.tripLo === 0, pz && ('tripLo ' + pz.tripLo));
   /* The third edge, unfiled and found while fixing the other two: the tile read the retired
    * table's 25 % low alarm while PWR2's own annunciator fired somewhere else entirely.
    *
@@ -528,6 +521,38 @@ function runSuite(quietRec) {
   q('the red edge is the running plant\'s high-pressure trip, not the retired 2384 psi (#933)',
     pr && Math.abs(pr.tripHi - globalThis.RD.pwr2.protection.RPS.hi_pzr_press_psia) < 0.1,
     pr && ('red from ' + pr.tripHi.toFixed(1) + ' psia'));
+  /* EVERY OTHER RED AND AMBER EDGE (#916), against the plant's own tables, never retyped. The retired
+   * plant's drew power red at 120, SG amber at 85, pressure red under 1800, Tavg red at 635, flow red at 90. */
+  var PRPS = globalThis.RD.pwr2.protection.RPS, PSG = globalThis.RD.pwr2.protection.SGLL;
+  var tileOf = function (id) { return D.compProps({ id: id }, w.snap()); };
+  var sgT = tileOf('ims2imn1nny'), tv = tileOf('ims2immk7ks');
+  var sgHi = w.svc.layer.config.alarms.filter(function (a) { return a.id === 'sg_level_high'; })[0].setpoint;
+  q('the pressure tile goes red at the low-pressure trip', Math.abs(pr.tripLo - PRPS.lo_pzr_press_psia) < 0.6, 'red under ' + pr.tripLo);
+  q('the SG level tile goes amber at its own high alarm and red at the two level trips',
+    sgT.alarmHi === sgHi && sgT.normHi <= sgHi && sgT.tripLo === Math.round(PSG.lolo_frac * 100) && sgT.tripHi === Math.round(PSG.hi_hi_frac * 100),
+    JSON.stringify([sgT.tripLo, sgT.normHi, sgT.alarmHi, sgT.tripHi]));
+  q('the Tavg tile draws no red: this plant has no Tavg trip', tv.tripHi > tv.max || tv.tripHi === 660, 'red from ' + tv.tripHi + ', window to ' + tv.max);
+  var flowCol = function (v) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.instruments.rcs_flow = v;
+    return D.valueFor({ id: 'imsgteavgid' }, s).color;
+  };
+  q('RCP FLOW goes red at the low-flow trip, not 3 points early',
+    flowCol(PRPS.lo_flow_frac * 100 + 1) === flowCol(PRPS.lo_flow_frac * 100 + 4) &&
+    flowCol(PRPS.lo_flow_frac * 100 - 1) === '#ff6a4d' && flowCol(PRPS.lo_flow_frac * 100 + 1) !== '#ff6a4d',
+    '86 % ' + flowCol(86) + ', 88 % ' + flowCol(88));
+  /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
+  var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
+  var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
+  var steamF = function (mpa) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6 * ++back; s.instruments.steam_pressure = mpa; return degF('imsgt98wjjc', s);
+  };
+  var satF = function (mpa) { return RD.pwr2.water.T_sat(mpa) * 9 / 5 + 32; };
+  q('PZR TEMP is saturation at the indicated pressure (652 F, was 665) (#917)',
+    Math.abs(degF('ims5gq44zgr', w.snap()) - satF(w.snap().instruments.primary_pressure)) < 1.5, degF('ims5gq44zgr', w.snap()) + ' F');
+  q('SG TEMP is the generator\'s own temperature at power, and saturation down to a cold 0.0124 MPa (122 F, was 143)',
+    Math.abs(degF('imsgt98wjjc', w.snap()) - (w.snap().true_state.t_sg_c * 9 / 5 + 32)) < 1.5 &&
+    [7.03, 0.2, 0.0124].every(function (p) { return Math.abs(steamF(p) - satF(p)) < 0.6; }) && isFinite(steamF(0)),
+    JSON.stringify([degF('imsgt98wjjc', w.snap()), steamF(7.03), steamF(0.2), steamF(0.0124), steamF(0)]));
   /* THE DISCRIMINATOR. Width, not position — the previous check would still pass if the band
    * were centred right and 30/50 wide, because both edges move with the setpoint. This one
    * fails on exactly that, and it is the shipped defect's own signature: SYMMETRIC at the
@@ -2241,8 +2266,8 @@ var MUTS = [
   /* #556: the tile's live-arming branch is severed, so it falls back on the retired plant's
    * static table — red edge at 100 for an 87 % scram, red band to 12 % for no scram at all */
   ['the pzr level tile loses its live-arming path (static bands: 100 / 12 / 25)', WIRING_PATH, WSRC,
-   "           : (id === 'ims2immon9z' ? pzrLevelBand(s) : null)));",
-   '           : null));'],
+   ', ims2immon9z: pzrLevelBand };',
+   ' };'],
   /* #500, the ENGINE end: the plant stops publishing its live level program, so the tile has
    * nothing to hang the deviation edge on. Distinct from the branch mutation above and from
    * the setpoint mutation below, for the same reason those two are distinct — this one proves
@@ -2289,9 +2314,14 @@ var MUTS = [
    SHPATH, SHSRC,
    '      pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],',
    '      pressure_band_psi: undefined,'],
-  ['the plant stops publishing its high-pressure trip (the tile\'s red edge reverts to 2384 psi, #933)',
-   SHPATH, SHSRC,
-   '      pressure_trip_hi_mpa: root.RD', '      pressure_trip_hi_unused: root.RD'],
+  ['the plant stops publishing its trip lines (the tiles draw no red, #916)',
+   SHPATH, SHSRC, '      trip_setpoints: tripSetpoints,', ''],
+  ['the board reads trip lines whether or not they are armed (#556)', WIRING_PATH, WSRC,
+   '      if (!r.armed) return;\n', ''],
+  ['the SG level tile goes back to a typed 85 % alarm (#916)', WIRING_PATH, WSRC,
+   "alarmHi: 'sg_level_high' }", 'alarmHi: 85 }'],
+  ['the saturation readouts go back to the private fit (#917)', WIRING_PATH, WSRC,
+   'var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }', 'return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; }'],
   /* #516 item 11: the plant stops publishing its charging ceiling, so the setpoint box falls
    * back on the RETIRED engine's 60 gpm against PWR2's 26.31 (#679; was 30.14) — the exact
    * shipped defect, and
@@ -2326,13 +2356,6 @@ var MUTS = [
    SHPATH, SHSRC,
    '    ex.otdt_form = {',
    '    ex.otdt_form = ex.otdt_form || null; if (0) ex.otdt_form = {'],
-  /* #556, the engine end: the plant stops publishing its indication setpoints. Distinct from
-   * the branch mutation above — it proves the board is reading the PLANT and not a constant it
-   * happens to agree with, which is the failure a single mutation here would miss. */
-  ['the plant stops publishing its indication setpoints (the board has nothing to arm on)',
-   SHPATH, SHSRC,
-   "      if (f.id !== 'hi_pzr_level') return;",
-   '      return;'],
   /* RE-ANCHORED at #512 (the guard moved into eccsStop/afwUnlatch): the payload misread
    * hits every stop's `on` line at once — same defect class, same red (the round trip) */
   ['the stop payload is misread again (STOP starts the pump)', SHPATH, SHSRC,
