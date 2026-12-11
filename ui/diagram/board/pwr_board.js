@@ -2069,10 +2069,15 @@
           tag = h('div', { className: 'bd-maint-tag bd-mono' }, 'TAGGED');
           host.appendChild(tag);
         }
-        var compact = !!(opts && opts.compact);
-        if (tag.classList.contains('bd-tag-compact') !== compact) {
-          tag.classList.toggle('bd-tag-compact', compact);
-          tag.textContent = compact ? 'CAUTION' : 'TAGGED';
+        /* `opts.tip` — the TMI start's tag (owner, 2026-12-11): full size over the valve, and a click
+         * lifts it (ui/app.js sends remove_start_tag; the tag covers the valve's own click target). */
+        var mode = opts && opts.compact ? 'compact' : opts && opts.tip ? 'lift' : 'full';
+        if (tag.getAttribute('data-mode') !== mode) {
+          tag.setAttribute('data-mode', mode);
+          tag.classList.toggle('bd-tag-compact', mode === 'compact');
+          tag.classList.toggle('bd-tag-lift', mode === 'lift');
+          tag.textContent = mode === 'compact' ? 'CAUTION' : 'TAGGED';
+          tag.title = mode === 'lift' ? opts.tip : '';
         }
         tag.style.display = '';
       } else if (tag) {

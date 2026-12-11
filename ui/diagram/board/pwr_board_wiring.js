@@ -2044,6 +2044,13 @@
     /* CAVITATION (owner 2026-11-13: "a vibration effect or maybe like a cartoon indication around the RCP"). The plant's own flag,
      * and only while the pump is actually turning -- a stopped pump cannot gulp steam, and the flag can outlive the rotor by a tick. */
     pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;
+    /* HOW HARD IT SHAKES (owner 2026-12-11: "several levels of shake ... different severities of the little symbology").
+     * The pump gulps more steam as the cold leg voids: 1 cavitating, 2 at 20 % cold-leg void, 3 at 50 %; each steps down
+     * 5 points lower, so a void sitting on a threshold cannot flick the marks. MEASURED, TMI start, seed 42, ECCS stopped
+     * at 11 min: 1 from 8 min, 2 from 29 min (void 0.21 at 30), 3 from 62 min (0.47 at 60, 0.55 at 65); HFP never voids. */
+    var cv = ((s && s.true_state) || {}).cold_leg_void_fraction || 0;
+    rcpShake = !pr.cavitating ? 0 : cv >= 0.5 || (rcpShake === 3 && cv >= 0.45) ? 3 : cv >= 0.2 || (rcpShake >= 2 && cv >= 0.15) ? 2 : 1;
+    pr.shake = rcpShake;
     /* WHAT THE PUMP IS PUMPING (owner 2026-11-13: "the RCP does not show steam"). The cold-leg pipes' own latch (coldLegPhase), so the
      * casing and the run it sits in can never disagree; steam takes the steam colour, not the temperature ramp (STEAM_PIPE_C). */
     pr.contents = coldLegPhase(s);
@@ -2265,6 +2272,7 @@
     }
   }
   function hotLegPhase(s)  { legSync(s); return legContents((s && s.true_state || {}).primary_void_fraction, 'hot'); }
+  var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
   function coldLegPhase(s) { legSync(s); return legContents((s && s.true_state || {}).cold_leg_void_fraction, 'cold'); }
   function legPipeTemp(phaseFn, tempFn) { return function (s) { return phaseFn(s) === 'steam' ? STEAM_PIPE_C : tempFn(s); }; }
   function coldLeg(s, legs) {
@@ -2899,7 +2907,9 @@
     //   The tailpipe is the one honest tell in the TMI-2 sequence (~82 °C seated → ~150 °C
     // passing), so it tracks the instrument rather than sitting at an authored red (#105 #6).
     pms3tda86bw: function (s) { return satTempC(IN(s).primary_pressure); }, // pressurizer ↔ block valve
-    pms3tcop5ni: function (s) { return satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
+    // A SHUT block valve cuts this leg off the pressurizer: it then holds what the tailpipe holds (owner, 2026-12-11:
+    // "With the PORV block valve closed the line above it still showed water the same temperature as the line below it").
+    pms3tcop5ni: function (s) { return blockShut(s) ? IN(s).porv_tailpipe_temp : satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
     pms3tdwi5n9: function (s) { return IN(s).porv_tailpipe_temp; },         // PORV → quench drain (tailpipe)
     // --- secondary condensate / feedwater loop. Feed pump and both its pipes carry the same
     // feedwater — one fwTemp so the pump's fluid colour matches the pipes into/out of it
@@ -3182,10 +3192,12 @@
   function pzrSolid(s) {
     return (IN(s).pzr_level || 0) >= 94;
   }
+  // Downstream of a shut PORV block valve the relief line is vented to the quench tank, not the pressurizer.
+  function blockShut(s) { return CS(s).porv_block_open === false; }
   var PIPE_PHASE = {
     pms3tda86bw: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
-    pms3tcop5ni: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
-    pms3tdwi5n9: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
+    pms3tcop5ni: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
+    pms3tdwi5n9: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
     // RCS runs: steam once the leg is voided past the hysteresis band (owner playtest 13).
     // Hot leg + surge read the hot-leg node's void, the cold-leg runs the cold-leg void.
     pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,
@@ -3857,7 +3869,9 @@
     'Charging Pump (CVCS)': 'imrmslginf9', 'CVCS Inventory Control': 'imrmslginf9',
     'Letdown Orifices (CVCS)': 'imrmslvu2c0',
     'Pressurizer Heaters (PZR)': 'imro94kec8b', 'Pressurizer Spray (PZR)': 'imro8ymb0jw',
-    'Reactor Coolant Pumps (RCP)': 'imrobpq4a70',
+    // The card, not the pump's own box (owner, 2026-12-11: "Whenver highlighting the RCP have it highlight
+    // the card that contains the RCP and the controls"): the pump item's halo is 86x66, wider than anything drawn.
+    'Reactor Coolant Pumps (RCP)': 'imrsjyqoq6t',
     'Relief Valve (PORV)': 'porv', 'PORV Block Valve': 'imrppb3kuav',
     /* THE PORV'S OWN STATUS READOUT — A VOCABULARY HOLE, NOT AN AUTHORING MISS (#684 §B).
      * `ims2jf7fv7m` is the value tile that prints OPEN / CLOSED for the relief valve

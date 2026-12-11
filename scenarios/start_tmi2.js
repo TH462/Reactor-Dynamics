@@ -14,6 +14,9 @@
     /* The strip chart's starting channels (owner, 2026-12-11), top lane first: the spike, the boil, then
      * the two that part company: PRESSURIZER LEVEL fills while the water really in the system runs out. */
     chart: ['pressure', 'subcool', 'pzr_level', 'inventory'],
+    /* A repair tag hung over the AFW valve (the board's tag prop) until the player lifts it (owner, 2026-12-11). Display only.
+     * Quote: NUREG/CR-1250 Vol. I (Rogovin), the narrative of the first minutes. */
+    tag: { tip: 'A repair tag hangs over this valve\'s lamp. Click to lift it. In 1979 an operator "flips up a tag which is hiding the panel light for the second 12 valve and exclaims, \'They are both closed.\'" (NUREG/CR-1250, Vol. I)' },
     setup: [fail('stuck_porv_open'), fail('porv_indicator_stuck_closed'),
             { action: 'set_afw_block', open: false }],
     events: [{ at: 5, commands: [fail('condensate_polisher_trip'), fail('loss_of_feedwater')] }],

@@ -422,7 +422,7 @@ snapshot = {
         "plant_id":          string,   // "pwr" | "rbmk" | "bwr"
         "design_version":    string,   // "pre_chernobyl" | "post_chernobyl" | null
         "timeline_epoch":    number,   // bumps on a reset / new initial condition / save-FILE load, never on Rewind (a new history vs the same one rewound; the 1/M plot clears on it)
-        "start_script":      object,   // null, or a scripted free-play start (#934): { id, armed_at (sim s of the press, or null), starts_at (sim s of its first event, or null), fired (events gone), done (numbers of the list rows checked off, counted down the list) }
+        "start_script":      object,   // null, or a scripted free-play start (#934): { id, armed_at (sim s of the press, or null), starts_at (sim s of its first event, or null), fired (events gone), done (numbers of the list rows checked off, counted down the list), tag_off (the start's panel tag taken down) }
     },
     "true_state":      { ... },        // plant-specific, §6.3 — TRUE physics (never the operator's primary reading)
     "instruments":     { ... },        // keyed by instrument_id — lagged, noisy, possibly-failed readings (what the UI shows, what trips/alarms read)
