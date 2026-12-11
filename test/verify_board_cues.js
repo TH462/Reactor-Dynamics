@@ -670,7 +670,9 @@ var TOOLKIT = [
    * mid-transition colour read a plausible-looking false red. `bdMsgFlash` animates OPACITY only
    * (pwr_board.css), so the colour is a constant #ffd166 once the transition lands and this wait
    * cannot land on the wrong half of a flash. */
+  // polled, not only slept: CI's slow page was still mid-transition at 320 ms (run 48786391682, rgb(245, 207, 117))
   await page.waitForTimeout(320);
+  for (var qi = 0; qi < 20 && await page.evaluate(function (a) { return window.__c.button(a).color; }, TB_BTN) !== AMBER; qi++) await page.waitForTimeout(150);
   var real = await page.evaluate(function (a) {
     return { btn: window.__c.button(a.TB),
              msgs: RD.PwrBoardDriver.tripBlockMessages(), unacked: RD.PwrBoardDriver.tripBlockUnacked() };
