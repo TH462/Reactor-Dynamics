@@ -51,7 +51,7 @@
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
         // 1979's times (NUREG/CR-1250). MEASURED: at 8 min the AFW keeps the core covered; done late, at
         // 1 h 25 min, the first three cover the core within 20 min with no fuel damage.
-        { head: 'Recover: what the operators did', rows: [
+        { head: 'Recovery', rows: [
           ['8 min', 'Open the AFW valve:', 'click the valve above the AFW card. This early, it stops the meltdown.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
@@ -60,7 +60,7 @@
             { act: true, done: { p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
-      end: 'Start the recovery actions by 1 h 25 min to save the core.'
+      end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));
