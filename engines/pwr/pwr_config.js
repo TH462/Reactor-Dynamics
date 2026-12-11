@@ -2722,6 +2722,10 @@
       // STRICTLY inside the range (run_reachability Part A). Appended LAST after
       // core_exit_temp, noise 0 + noise_failure, the standing PRNG rule.
       ctmt_h2:                 { lag: 30.0, noise: 0, noise_failure: 0.1,   range: [0, 10] },
+      // RCP seal injection, delivered (PWR2: CVCS seal_kgs; gpm / 450,000 like charging_flow). The
+      // CHARGING card's seal-injection readout; the number box there is DEMAND and read 0 on a
+      // plant taking 5 gpm (WTSM 4.1). Appended LAST, noise 0 (no PRNG draw), the standing rule.
+      seal_injection_flow:     { lag: 2.0, noise: 0, noise_failure: 1e-6,    range: [0, 4.4e-5] },
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
       subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED

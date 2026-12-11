@@ -1675,6 +1675,20 @@ function runSuite(RD, rec, quiet, only) {
   var tsB3 = run(engB, 2);
   ckT('...and restoring the buses resumes it at the standing lineup',
       tsB3.hpi_flow_normalized > 0.05, 'flow ' + tsB3.hpi_flow_normalized.toFixed(2));
+  /* THE OPERATOR'S CHARGING PUMP OFF STOPS SEAL INJECTION (2026-12-11, critic H2). The shell latched
+   * `_chargingPumpOn` and the lamp read it, but the engine never passed it to stepCVCS, so OFF stopped
+   * the pump in name only: measured 5 gpm entering with the pump off for 300 cycles. */
+  var engP = EN.createEngine({});
+  var tsP0 = run(engP, 5);
+  engP._chargingPumpOn = false;
+  var tsP1 = run(engP, 5);
+  engP._chargingPumpOn = true;
+  var tsP2 = run(engP, 5);
+  ckT('the operator stopping the charging pump stops seal injection, and starting it restores it',
+      Math.abs(tsP0.seal_injection_flow_actual * 450000 - 5) < 0.05 && tsP1.seal_injection_flow_actual === 0 &&
+      Math.abs(tsP2.seal_injection_flow_actual * 450000 - 5) < 0.05,
+      'running ' + (tsP0.seal_injection_flow_actual * 450000).toFixed(2) + ' gpm, stopped ' +
+      (tsP1.seal_injection_flow_actual * 450000).toFixed(2) + ', restarted ' + (tsP2.seal_injection_flow_actual * 450000).toFixed(2));
   }
 
   if (grp('H')) {
@@ -3541,8 +3555,10 @@ var MUTATIONS = [
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
   /* anchor re-pointed #510 batches 1-3: the CVCS call grew rhr_letdown_ok + the SI boron pair */
   ['the CVCS and ECCS vital-bus wires are cut (charging and SI survive the blackout)',
-   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });",
+   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });",
    '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt);', { grp: 'G' }],
+  ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
+   'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
    '      ac_available: acAvail,\n      offsite_ok: offsiteOk\n    }, eng.pzDrivers));',
    '    }, eng.pzDrivers));', { grp: 'G' }],

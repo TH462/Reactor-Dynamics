@@ -1511,6 +1511,43 @@ function runSuite(quietRec) {
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
     bindWorld(w);
   })();
+  /* ---- RCP SEAL INJECTION ON THE CHARGING CARD (2026-12-11) -----------------------------------
+   * 5 gpm enters the cold leg whenever the charging pump is powered and CVCS is not isolated, and
+   * the card's number box is DEMAND: the card read 0 gpm on a plant taking 5. The readout reads the
+   * INSTRUMENT seal_injection_flow (HR1). Demand is driven to 0 so a readout wired to the demand box
+   * (the mutation) reads 0 where the plant delivers 5 — that is the discriminator. */
+  w.cmd({ action: 'set_cvcs_auto', active: false }); w.cmd({ action: 'set_charging_flow', normalized: 0 }); w.tick(10);
+  var sealOn = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  /* the OFF button stops the pump, and with it the seal injection; AUTO restarts the pump and restores it */
+  w.cmd({ action: 'set_charging_pump', running: false }); w.tick(10);
+  var sealPumpOff = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  w.cmd({ action: 'set_charging_pump', running: true }); w.cmd({ action: 'set_cvcs_auto', active: true }); w.tick(10);
+  var sealRestart = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  q('the charging OFF button stops seal injection (it stopped the pump in name only) and AUTO restores it',
+    !!sealPumpOff && sealPumpOff.text === '0' && !!sealRestart && sealRestart.text === '5',
+    'OFF: "' + (sealPumpOff && sealPumpOff.text) + '"; AUTO: "' + (sealRestart && sealRestart.text) + '"');
+  w.cmd({ action: 'set_cvcs_auto', active: false }); w.cmd({ action: 'set_charging_flow', normalized: 0 }); w.tick(10);
+  w.svc.engine.eng.cv.isolated = true; w.tick(10);                      /* CVCS isolated: the plant stops it */
+  var sealOff = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  w.svc.engine.eng.cv.isolated = false; w.cmd({ action: 'set_cvcs_auto', active: true }); w.tick(10);
+  q('the CHARGING card reads the 5 gpm of seal injection at zero charging demand, and 0 with CVCS isolated',
+    !!sealOn && sealOn.text === '5' && sealOn.unit === 'gpm' && !!sealOff && sealOff.text === '0',
+    'demand 0: "' + (sealOn && sealOn.text) + '"; CVCS isolated: "' + (sealOff && sealOff.text) + '"');
+  /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
+   * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
+  w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
+  var rLdA = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  var rLdB = w.cmd({ action: 'set_letdown_flow', normalized: 12 / 450000 });
+  var rLdX = w.cmd({ action: 'set_letdown_orifices', a: false, b: false });
+  var stillIso = w.svc.engine.eng.cv.letdownIsolated === true;
+  w.svc.engine.eng.pz.lowLevelCut = false;
+  var rLdOk = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
+    rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
+    rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
+    rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
+    'A+B under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
+    '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
   q('charging OFF lands and the lamp field follows (was refused; field was a constant)',
     w.snap().control_state.charging_pump_running === false,
@@ -2593,6 +2630,12 @@ var MUTS = [
    "      return typeof m === 'string' ? (m !== 'tavg' && m !== 'pressure' ? 1 : 0) : undefined;"],
   ['the ADV MAN press latches no selection (the box stays a dark setpoint)', SHPATH, SHSRC,
    "e._advMode = 'manual';", "e._advMode = null;"],
+  ['the seal-injection readout reads the charging DEMAND again (0 gpm on a plant taking 5)',
+   WIRING_PATH, WSRC,
+   "    var f = IN(s).seal_injection_flow;", "    var f = CS(s).charging_flow_normalized;"],
+  ['the letdown commands stop refusing under the 17 % cut (accepted, silently does nothing)',
+   SHPATH, SHSRC,
+   "    if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;", "    return;"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",

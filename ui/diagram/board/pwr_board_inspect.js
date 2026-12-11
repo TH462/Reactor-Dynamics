@@ -769,6 +769,18 @@
       'trap: the lamp still reads AUTO, but the pump is against a stop with no authority left to ' +
       'correct with, so level keeps going the way it is already going. Hover any feed control for ' +
       'the full sentence.', CI, '14.1'),
+    bdSealInjection: e('Seal injection',
+      'Water the charging pump is forcing into the reactor coolant pump seals, which enters the primary.',
+      'About 5 gpm (0.32 kg/s) per pump (5 gpm on this one-pump plant) flows whenever the charging pump ' +
+      'is powered and the chemical and volume control system is not isolated, whatever the charging demand box above says: the box is ' +
+      'what you ASKED for, this is what is arriving through the seals. It reads 0 only when the ' +
+      'supply is lost (charging pump OFF, no power to it, or the chemical and volume control system isolated) — ' +
+      'the case to watch, because seal injection is what keeps hot coolant out of the seals.',
+      CI, '4.2'),
+    bdSealInjectionLabel: e('Seal injection caption',
+      'The label for the seal injection reading beside it.',
+      'See the SEAL INJ reading: the flow actually entering the reactor coolant pump seals, as opposed ' +
+      'to the charging demand you typed above it.', CI, '4.2'),
     bdLetdownStatus: e('Letdown status',
       'Whether letdown is flowing: NORMAL, SHUT, or ISOLATED by the automatic low-level cut.',
       'NORMAL (green) means coolant is leaving the primary through the letdown path — which is not ' +

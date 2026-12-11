@@ -507,6 +507,11 @@ function runSuite(TS, rec, quiet) {
      })(),
      'charging reads ' + (ts.charging_flow_actual * 450000).toFixed(1) + ' gpm, letdown ' +
      (ts.letdown_flow_actual * 450000).toFixed(1) + ' gpm on the consumers own conversion');
+  /* RCP SEAL INJECTION (2026-12-11): delivered, same currency, and never inferred from the charging
+   * field (which is demand-driven and reads 0 gpm at zero demand while 5 gpm enters). */
+  ck('seal injection is published in the #408 currency and recovers the sourced 5 gpm (WTSM 4.1)',
+     B.ctx.cvcs.seal_kgs > 0 && Math.abs(ts.seal_injection_flow_actual * 450000 - 5) < 0.05,
+     'reads ' + (ts.seal_injection_flow_actual * 450000).toFixed(2) + ' gpm; cvcs.seal_kgs ' + B.ctx.cvcs.seal_kgs);
   ck('...and the normal point sits BELOW the 36 gpm annunciator (the standing CHG FLOW HI cleared)',
      ts.charging_flow_actual < 8.0e-5 && ts.letdown_flow_actual < 8.0e-5,
      'a healthy plant cannot exceed it: max charging is the sourced-scaled 26.3 gpm (#679)');
@@ -987,6 +992,9 @@ var MUTATIONS = [
   ['the CVCS currency conversion is dropped (kg/s published as the #408 fraction again)',
    "    put('charging_flow_actual', cv.charging_kgs * FRAC_PER_KGS);",
    "    put('charging_flow_actual', cv.charging_kgs);"],
+  ['the seal-injection currency conversion is dropped (kg/s published as the #408 fraction)',
+   "    put('seal_injection_flow_actual', cv.seal_kgs * FRAC_PER_KGS);",
+   "    put('seal_injection_flow_actual', cv.seal_kgs);"],
   ['the LEAK currency conversion is dropped (#550 — the gauge pegs at 27,000 gpm for any break)',
    "    put('leak_flow', (br.mdot_kgs || 0) * FRAC_PER_KGS);",
    "    put('leak_flow', br.mdot_kgs || 0);"],

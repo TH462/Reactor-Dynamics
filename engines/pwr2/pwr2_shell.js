@@ -148,6 +148,16 @@
     throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
       (def ? def.display : 'primary leak') + '. Clear that failure first.');
   }
+  function refuseLetdownUnderCut(e, opening) {
+    if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;
+    var rd = e.ins && e.ins.reading && e.ins.reading.pzr_level;
+    var cfg = root.RD.pwr2.pressurizer.LEVEL;
+    throw new Error('LETDOWN BLOCKED: the pressurizer low-level cut (' + cfg.low_cut_pct + ' %) is holding ' +
+      'letdown isolated. You can ' +
+      'open letdown again once pressurizer level is above ' + cfg.low_cut_restore_pct + ' %' +
+      (rd !== undefined && isFinite(rd) ? ' (indicating ' + rd.toFixed(1) + ' %)' : '') +
+      '. Raise level with charging first.');
+  }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status
    * readout renders). The commanded DRIVER wins — `dcDrivers.mode` is forwarded into the
@@ -681,13 +691,19 @@
       var on = c.active !== undefined ? c.active : c.enabled;
       e._plcsAuto = on === false ? false : true;
     },
+    /* THE LETDOWN COMMANDS REFUSE OUT LOUD WHILE THE 17 % LOW-LEVEL CUT STANDS. The engine's
+     * `letdown` command re-lines only above the cut (pwr2_engine.js), and used to swallow the press
+     * with {ok:true}: the lamps stayed dark and nothing said why. Closing (a zero demand) is never
+     * refused. Quotes the INDICATED level (HR1), the way the RHR refusal quotes indicated pressure. */
     set_letdown_flow:  function (e, c) {
       var gpmL = (c.normalized !== undefined ? c.normalized : c.value) * 450000;
+      refuseLetdownUnderCut(e, gpmL > 0);
       var ratedL = RD.cvcs.CVCS.charging_normal_gpm() + RD.cvcs.sealInjectionGpm();
       EN.command(e, 'letdown', gpmL / ratedL);
     },
     set_letdown_orifices: function (e, c) {
       var n = (c.a ? 1 : 0) + (c.b ? 1 : 0);                /* two-orifice lineup -> fraction */
+      refuseLetdownUnderCut(e, n > 0);
       e._letdownAB = { a: !!c.a, b: !!c.b };                /* the PAIR, latched for the lamps —
                                                              * the engine keeps only the fraction,
                                                              * so A-only and B-only are the same

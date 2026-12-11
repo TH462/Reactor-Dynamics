@@ -100,6 +100,8 @@
     // monitor. Appended LAST, noise 0 + noise_failure, same rule as everything
     // in this tail: no PRNG draw, stream byte-identical.
     ctmt_h2: 'ctmt_h2_pct',
+    // RCP seal injection, delivered (PWR2 true_state field; absent on the retired engine). Appended LAST, noise 0.
+    seal_injection_flow: 'seal_injection_flow_actual',
   };
 
   function PWRInstruments(config, seed) {
@@ -446,6 +448,9 @@
         val = clip(Math.pow(10, this.lagged[id] + this._noise(id, spec, dt, trueVal)), spec.range[0], spec.range[1]);
       } else {
         // First-order lag (§8.1).
+        // A MISSING lag (an instrument added after a save was written; the log branch above has the
+        // same guard) is seeded from the true value. Without it `undefined + ...` is NaN for good.
+        if (this.lagged[id] == null || !isFinite(this.lagged[id])) this.lagged[id] = trueVal;
         var alpha = dt / (spec.lag + dt);
         this.lagged[id] += alpha * (trueVal - this.lagged[id]);
 

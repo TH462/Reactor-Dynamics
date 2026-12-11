@@ -352,8 +352,12 @@
       ? CVCS.charging_normal_gpm() / CVCS.charging_max_gpm()
       : Math.max(0, Math.min(1, cv.chargingDemand));
     var charging = (cv.isolated || !powered) ? 0 : gpmToKgs(demand * CVCS.charging_max_gpm(), 1000);
-    /* SEAL INJECTION runs with the charging pumps and is not commanded. Only isolation stops it. */
-    var seal = (cv.isolated || !powered) ? 0 : gpmToKgs(sealInjectionGpm(), 1000);
+    /* SEAL INJECTION runs with the charging pump and is not commanded: isolation, a dead bus, or the
+     * operator stopping the pump (drivers.pump_running === false; absent means running, the
+     * ac_available convention) stops it. It came from the same pump suction all along (above);
+     * the OFF lamp used to stop the pump in name only while 5 gpm kept entering. */
+    var pumpRunning = !drivers || drivers.pump_running !== false;
+    var seal = (cv.isolated || !powered || !pumpRunning) ? 0 : gpmToKgs(sealInjectionGpm(), 1000);
 
     /* THE PROTECTIVE ISOLATE (#624 items 14/25). One flag, both paths — see createCVCS. It is
      * NOT the operator's lineup: `letdownOpen` stays exactly where the player put it. */

@@ -409,6 +409,12 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 
 - Injects inventory into cold leg.  
 - Raises PZR level / inventory; carries boron concentration change when adjusting.  
+- **The number box is your DEMAND, not everything entering.** The reactor coolant pump seals take
+  **5 gpm (0.32 kg/s)** of seal injection from the same charging pump, whatever the demand box
+  says (it is not a commanded flow). It runs while the pump is running, powered and the chemical
+  and volume control system is not isolated: the **OFF** button, a lost bus or an isolation each
+  stop it, and **AUTO** or **MANUAL** starts the pump and restores it. The **SEAL INJ** readout at
+  the bottom of the CHARGING card shows the delivered flow.  
 
 ### 7.3 Letdown Orifices (A / B)
 
@@ -441,6 +447,10 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   status word reads **ISOLATED**. There is **no automatic restoration**: past **20 %** the latch
   clears, and letdown stays shut until you re-select an orifice by hand, which lights the lamp
   again — see **06** PWR-A13a.  
+- **Pressing an orifice under the cut is refused, with the reason.** While the 17 % cut stands, the
+  A, B and A+B buttons (and a letdown flow demand) return **LETDOWN BLOCKED: … You can open letdown again once
+  pressurizer level is above 20 %** instead of being accepted and doing nothing; raise level with charging first.
+  CLOSE is never refused.  
 - **Status word (bottom of the card):** **NORMAL** while letdown is delivering (including on the
   RHR cross-connect with both orifices out), **SHUT** when it is not and nothing is holding it
   shut but your own lineup, **ISOLATED** on the 17 % cut.  
@@ -1043,6 +1053,7 @@ meter can still cross the 115 % trip.
 | condenser_vacuum | inHg (kPa) | 0 – 30.1 (0 – 102) | 5 s | Turbine health | COND VAC LO / TRIP |
 | boron_sample (CHEM) | ppm | 0 – 2500 | 30 min lab | Chemistry grab sample — the boron reference | — |
 | charging_flow / letdown_flow | norm | 0 – 0.12 | 2 s | CVCS lineup | — |
+| seal_injection_flow | norm | 0 – 0.00004 | 2 s | RCP seal injection delivered (5 gpm), the SEAL INJ readout | — |
 | hpi_flow | norm | 0 – 1.2 | 1 s | ECCS delivery | (HPI ACTIVE status) |
 | hpi_discharge_pressure | psi (MPa) | 0 – 2611 (0 – 18) | 0.5 s | Pump vs RCS head | — |
 | afw_flow | norm | 0 – 1.2 | 1 s | AFW delivery | — |

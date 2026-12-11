@@ -591,6 +591,14 @@ function runSuite(C, rec, quiet, only) {
   ckT('a dead vital bus stops charging AND seal injection at full demand',
       rSbo.charging_kgs === 0 && rSbo.seal_kgs === 0,
       'demand stands (the #200 split) -- restored power gives the pump back');
+  /* THE OPERATOR'S OFF (2026-12-11): seal injection comes from the same pump suction, so stopping the
+   * pump stops it; absent pump_running means running (the ac_available convention). */
+  var rOff = C.stepCVCS(C.createCVCS({}), plant(), 0.02, { pump_running: false });
+  var rOn = C.stepCVCS(C.createCVCS({}), plant(), 0.02, { pump_running: true });
+  ckT('a stopped charging pump stops seal injection; a running one (or no driver) delivers it',
+      rOff.seal_kgs === 0 && Math.abs(GPM(rOn.seal_kgs) - C.sealInjectionGpm()) < 1e-6 &&
+      Math.abs(GPM(C.stepCVCS(C.createCVCS({}), plant(), 0.02).seal_kgs) - C.sealInjectionGpm()) < 1e-6,
+      'pump stopped: ' + GPM(rOff.seal_kgs).toFixed(2) + ' gpm; running: ' + GPM(rOn.seal_kgs).toFixed(2) + ' gpm');
   ckT('...while LETDOWN keeps flowing (an orifice, not a motor load -- declared)',
       rSbo.letdown_kgs > 0, rSbo.letdown_kgs.toFixed(3) + ' kg/s out with the bus dead');
   ckT('absent drivers mean POWERED -- every fixture above holds (acAvailable convention)',
@@ -666,8 +674,11 @@ var MUTATIONS = [
    * pumps -- so the mutations are that it vanishes, that it gets scaled after all, and that
    * letdown stops carrying it. */
   ['seal injection dropped entirely (letdown then over-drains the plant)',
-   'var seal = (cv.isolated || !powered) ? 0 : gpmToKgs(sealInjectionGpm(), 1000);',
+   'var seal = (cv.isolated || !powered || !pumpRunning) ? 0 : gpmToKgs(sealInjectionGpm(), 1000);',
    'var seal = 0;', { grp: 'B' }],
+  ['the operator-stopped pump keeps injecting seal water (OFF stops the pump in name only)',
+   'var pumpRunning = !drivers || drivers.pump_running !== false;',
+   'var pumpRunning = true;', { grp: 'E' }],
   ['the charging power gate is severed (a blacked-out pump keeps charging) -- #507 wave 4',
    'var powered = !drivers || drivers.ac_available !== false;',
    'var powered = true;', { grp: 'E' }],
