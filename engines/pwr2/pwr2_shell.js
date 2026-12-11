@@ -153,9 +153,10 @@
     var rd = e.ins && e.ins.reading && e.ins.reading.pzr_level;
     var cfg = root.RD.pwr2.pressurizer.LEVEL;
     throw new Error('LETDOWN BLOCKED: the pressurizer low-level cut (' + cfg.low_cut_pct + ' %) is holding ' +
-      'letdown isolated. It re-opens above ' + cfg.low_cut_restore_pct + ' % pressurizer level' +
+      'letdown isolated. You can ' +
+      'open letdown again once pressurizer level is above ' + cfg.low_cut_restore_pct + ' %' +
       (rd !== undefined && isFinite(rd) ? ' (indicating ' + rd.toFixed(1) + ' %)' : '') +
-      '. Raise level with charging first, then select an orifice.');
+      '. Raise level with charging first.');
   }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status

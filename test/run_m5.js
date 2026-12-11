@@ -738,6 +738,21 @@ T.push(test('Restore — the save records WHICH initial condition the plant was 
   ck('a pre-fix save with no initial_state still loads', r && r.type, !r || r.type !== 'error', 'not an error');
   ck('...and falls back to hot_full_power, the pre-fix behaviour', s3.activeInitialState,
     s3.activeInitialState === 'hot_full_power', 'hot_full_power');
+  // an instrument ADDED after a save was written has no lag/reading in it. It must seed from the true
+  // value, not turn NaN for good (critic H1, 2026-12-11: seal_injection_flow read [null,null,null]
+  // after 50/100/150 cycles on every old save).
+  var sOld = svc({});
+  sOld.advanceCycles(10);
+  var oldSave = JSON.parse(JSON.stringify(sOld.saveState()));
+  delete oldSave.engine.state.shellIns.lagged.seal_injection_flow;
+  delete oldSave.engine.state.shellIns.reading.seal_injection_flow;
+  var sNew = new RD.SimulationService({ seed: 42 });
+  sNew.selectPlant('pwr2', 'hot_full_power', null);
+  sNew.loadState(oldSave);
+  var snapOld = sNew.advanceCycles(50);
+  var gpmOld = snapOld.instruments.seal_injection_flow * 450000;
+  ck('a save written before an instrument existed loads with that instrument seeded from truth, not NaN',
+    gpmOld, isFinite(gpmOld) && Math.abs(gpmOld - 5) < 0.2, '5 gpm seal injection, finite');
 }));
 
 // -------- report --------

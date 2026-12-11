@@ -482,9 +482,9 @@
    * true_state. The retired engine has no such channel: a dash, never an invented zero. */
   function sealInjectionText(s) {
     var f = IN(s).seal_injection_flow;
-    if (f == null || !isFinite(f)) return { text: 'SEAL INJ  \u2014', color: '#9fb3c4' };
+    if (f == null || !isFinite(f)) return { text: '\u2014', unit: '', color: '#9fb3c4' };
     var g = Math.max(0, f * GPM_CHARGING);
-    return { text: 'SEAL INJ ' + g.toFixed(0) + ' gpm', color: g > 0.5 ? BD_OK : BD_WARN };
+    return { text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN };
   }
   // ---- core ΔT margin (#311 observability) -----------------------------------------
   // Reports the BINDING limit — whichever of OTΔT / OPΔT is closest to zero — and names it.
@@ -1262,11 +1262,16 @@
       // rAnchor, so `left` is the RIGHT edge: card right (1435) minus 5. `top` is the card's
       // new bottom (780) minus 25, i.e. the band the height patch below adds.
       left: 1430, top: 755, value: '—', color: '#5aad7c', fontSize: 12, rAnchor: true },
-    /* THE CHARGING CARD'S SEAL-INJECTION READOUT, in the card's bottom band (card 605-780, number
-     * box ends ~760). Same idiom as `bdLetdownStatus` on the sibling card. */
+    /* THE CHARGING CARD'S SEAL-INJECTION READOUT: a grey caption and a green value on the SAME
+     * baseline as the LETDOWN card's status word beside it (top 755, 12 px). The AUTO / MANUAL /
+     * OFF buttons and the demand group are lifted a few px (DOC_PATCHES below) to give it the band.
+     * `bdSealInjectionLabel` is the caption; the value is right-anchored on the card's inner edge. */
+    { id: 'bdSealInjectionLabel', kind: 'text',
+      name: 'RCP seal injection caption',
+      left: 1255, top: 759, text: 'SEAL INJ', color: '#6b8598', fontSize: 8, weight: 600, mono: true },
     { id: 'bdSealInjection', kind: 'value',
       name: 'RCP seal injection, delivered  \u00b7  sim: instruments.seal_injection_flow',
-      left: 1335, top: 767, value: '\u2014', color: '#5aad7c', fontSize: 9, rAnchor: true },
+      left: 1335, top: 755, value: '\u2014', unit: 'gpm', color: '#5aad7c', fontSize: 12, rAnchor: true },
     /* THE RESIDUAL HEAT REMOVAL COOLDOWN RATE *(OWNER RULING, 2026-09-10, option A, #700:
      * relabel the typed box and put "a live readout of instruments.tavg_rate beside it in
      * °F/hr", so the player sees the CONSEQUENCE of the number they type)*. The complaint the
@@ -4984,6 +4989,13 @@
       // pipe — occupies 1345-1435 x 755-780. A patch, not a builder edit: pwr_board_data.js is
       // REGENERATED, so the same change made in the builder is lost at the next re-export.
       imrmslvu2c0: { props: { height: 175 } },
+      // CHARGING card: AUTO / MANUAL / OFF and the demand group lifted (632 / 658 / 684, 24 px tall,
+      // 2 px apart; demand 635 -> 711) so the SEAL INJ readout has the bottom band at LETDOWN's
+      // status baseline (755). Was 635 / 665 / 695 at 25 px, demand at 725.
+      imrmtg3r8ez: { props: { top: 632, height: 24 } },
+      imrprbi6ui1: { props: { top: 658, height: 24 } },
+      imrqn630s3b: { props: { top: 684, height: 24 } },
+      imrpq48hn3t: { props: { top: 711 } },
       // REACTOR/ROD CONTROL card title, shortened. A patch and not a builder edit for the
       // same reason as the SG FEED one above — pwr_board_data.js is REGENERATED.
       //
