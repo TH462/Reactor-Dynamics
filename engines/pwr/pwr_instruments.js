@@ -100,6 +100,8 @@
     // monitor. Appended LAST, noise 0 + noise_failure, same rule as everything
     // in this tail: no PRNG draw, stream byte-identical.
     ctmt_h2: 'ctmt_h2_pct',
+    // RCP seal injection, delivered (PWR2 true_state field; absent on the retired engine). Appended LAST, noise 0.
+    seal_injection_flow: 'seal_injection_flow_actual',
   };
 
   function PWRInstruments(config, seed) {

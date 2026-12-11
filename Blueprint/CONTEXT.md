@@ -636,6 +636,7 @@ physical-quantity vocabulary.
     "stop_valve_pct": number,         // trip stop (throttle) valves — spring-shut on a trip, 0–100 % (#373)
     "charging_flow_actual": float,    // TRUE CVCS charging (0 with pump off; AUTO-modulated) — feeds instruments.charging_flow, ≠ setpoint
     "letdown_flow_actual": float,     // TRUE CVCS letdown — feeds instruments.letdown_flow
+    "seal_injection_flow_actual": float, // TRUE RCP seal injection (gpm/450,000; 0 with charging pump unpowered or CVCS isolated) — feeds instruments.seal_injection_flow (PWR2 only)
     "leak_flow": float,               // primary break flow, normalized (LOCA/SGTR) — feeds instruments.primary_leak_flow
     "steam_dump_valve_pct": number,   // steam-dump/bypass valve position, 0–100 % — feeds instruments.steam_dump_valve
     "adv_valve_pct": number,          // atmospheric dump valve position, 0–100 % — feeds instruments.adv_valve (#371)
