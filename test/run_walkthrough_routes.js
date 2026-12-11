@@ -580,10 +580,15 @@ var ROUTES = {
        * the pwr2 save): STEAM GENERATOR LEVEL 60.8 -> 69 %, step 2 never lit, a strand; after, lit at 30.6 s as
        * on the first pass. */
       { id: 'rewind_3_to_2', kind: 'rewind back a step', at: '#3', set: { rewind_on_lit: true } },
+      /* AFW shut again at step 10 and the valve shut only once the fuel is lost (critic L6): the recap must say so */
+      { id: 'fuel_lost', kind: 'press late', at: '#10', must_complete: true, recap: /the fuel was damaged before the water came back/, set: { on: [
+        { p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: false } },
+        { p: 'fuel_damaged', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } },
+        { p: 'fuel_damaged', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
     ],
   },
   /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; twelve steps since #933): the chain to
-   * core damage and the two recovery actions, right column. Step 1 runs the clock (no `pause`); steps 2-6
+   * core damage and the three recovery actions, right column. Step 1 runs the clock (no `pause`); steps 2-6
    * hold it when Continue lights; steps 5, 8, 10, 11 and 12 stop it on a late press (`act_pause_s`). The
    * harness resumes on Continue and after a press that released a hold, as ui/app.js does. */
   pwr_tmi2_meltdown: {
@@ -605,8 +610,14 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
       /* ...and the third, the one the crew DID make (#933): the AFW valves opened during the drain. A fed generator keeps this core under
        * 2,200 degF, so the heat-up step would wait for ever without its own overtake. */
-      { id: 'afw_opened_in_drain', kind: 'press early', at: '#7', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'afw_opened_in_drain', kind: 'press early', at: '#7', must_complete: true, max_dur: { step: 7, s: 60 }, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
+      /* ...and at once, on step 1, where the opening card outlines the valves (critic M2) */
+      { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
+      /* the block valve shut on step 4, before injection starts (critic L4): steps 4 to 6 stand down rather than run 35 wall-min at 1x */
+      { id: 'block_closed_on_4', kind: 'press early', at: '#4', must_complete: true, max_dur: { step: 4, s: 60 }, recap: /You broke the chain/, set: { policy: 'when', base_spec: { policy: 'observe' },
+          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
        * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
        * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
@@ -699,6 +710,15 @@ var MUTATIONS = [
   { id: 'tmi_melt_no_afw_9', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_in_drain', expect: 'invariant',
     why: 'step 9 without the fed-generator cause of its overtake (2,200 degF never comes: a strand)',
     mutate: function (P) { P.steps[8].overtaken.or.pop(); } },
+  { id: 'tmi_melt_fed_unnamed_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
+    why: 'the fed-generator recap gone: a player who fed it on step 1 is told they broke the chain another way (critic M2)',
+    mutate: function (P) { delete P.steps[7].overtaken; } },
+  { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
+    why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
+    mutate: function (P) { delete P.steps[3].overtaken; } },
+  { id: 'tmi_damaged_recap_blind', leg: 'pwr_tmi2_incident', route: 'fuel_lost', expect: 'recap',
+    why: 'the incident leg without its damaged recap: the fuel is lost and the card says it was saved (critic L6)',
+    mutate: function (P) { P.route_alt = P.route_alt.filter(function (a) { return !a.damaged; }); } },
   { id: 'tmi_no_relief_10', leg: 'pwr_tmi2_incident', route: 'block_valve_at_entry', expect: 'invariant',
     why: 'step 10 wait row without its relief (the valve shut at entry: the core never uncovers, a strand)',
     mutate: function (P) { delete P.steps[9].accs[0].overtaken; } },
