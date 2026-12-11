@@ -1054,17 +1054,18 @@ function runSuite(RD, rec, quiet, only) {
    * cannot discriminate here (OTdT trips on the same railed channel within 2 s and the C-8
    * controller then opens the dumps with or without the Tavg wire; the pre-trip window is
    * shorter than C-7's arming). A STUCK channel through a turbine trip is the clean case:
-   * C-8 chases the stuck 578 degF reading and drags the TRUE plant to 406 degF — 150 degF
-   * past the no-load program, an instrument-driven overcooling casualty — where the wire-cut
-   * mutant walks honestly to ~555 and closes the dumps. */
+   * C-8 chases the stuck 578 degF reading and drags the TRUE plant below the no-load program
+   * until P-12 (#893), which reads the leg gauges, shuts the dump at 543 degF (it ran on to 406
+   * before) — where the wire-cut mutant walks honestly to ~555 and P-12 has nothing to hold. */
   var eng6 = EN.createEngine({});
   run(eng6, quiet ? 20 : 60);
   EN.command(eng6, 'instrument_fail', { id: 'tavg', mode: 'stuck' });
   EN.command(eng6, 'turbine_trip', true);
   EN.command(eng6, 'scram', true);   /* the trip carried the scram until #933: the same ride as before */
-  var ts6 = run(eng6, quiet ? 180 : 240);
-  ckT('a STUCK Tavg channel makes the dumps OVERCOOL the true plant far past the program',
-      (ts6.tavg_c * 1.8 + 32) < 500 && ts6.steam_dump_valve_pct > 30,
+  var ts6, heldP12 = false;
+  for (var i6 = 0; i6 < 24; i6++) { ts6 = run(eng6, 10); heldP12 = heldP12 || !!eng6._dcr.p12; }
+  ckT('a STUCK Tavg channel drives the dumps until P-12, on the leg gauges, shuts them (#893)',
+      heldP12 && (ts6.tavg_c * 1.8 + 32) > 530 && (ts6.tavg_c * 1.8 + 32) < 550,
       /* #646: the note used to name a literal 557 program. Read the constant — #508 moved it. */
       'true Tavg ' + (ts6.tavg_c * 1.8 + 32).toFixed(1) + ' degF vs the ' +
       (DC.DUMP.tavg_noload_c * 1.8 + 32).toFixed(0) + ' program, dumps ' +
@@ -3439,8 +3440,10 @@ var MUTATIONS = [
    'indicated_pressure_mpa: eng.ins.reading.primary_pressure,',
    '', { grp: 'B' }],
   ['the dump controller wire is cut (a lying Tavg can no longer open the dumps)',
-   "      tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,\n      load_frac:",
-   '      tavg_c: tavg,\n      load_frac:', { grp: 'B' }],
+   "      tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,\n      loop_tavg_c:",
+   '      tavg_c: tavg,\n      loop_tavg_c:', { grp: 'B' }],
+  ['P-12 reads the failed Tavg gauge instead of the hot and cold legs (#893)',
+   '(eng.ins.reading.thot + eng.ins.reading.tcold) / 2,   /* P-12', 'eng.ins.reading.tavg,   /* P-12', { grp: 'B' }],
   ['the loop delta-T never reaches the RPS (both delta-T trips silently unavailable)',
    /* the first version replaced only the ternary CONDITION, leaving the truth branch live —
     * it built a truth-wire, not an absence, and nothing can see a truth-wire at steady state */

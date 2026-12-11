@@ -2356,6 +2356,7 @@
       /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
+      steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */

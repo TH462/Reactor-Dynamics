@@ -1586,6 +1586,7 @@
         if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
         return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       }
+      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
@@ -3388,13 +3389,13 @@
     return dP(v == null ? fb : v) + ' ' + uStr('press', 'psi');
   }
 
-  var BLOCKABLE_TRIPS = [
   /* The power a block waits to be under, where the plant publishes one (#842). */
   function maxPower(s, id) {
     var r = ((s && s.rps_state && s.rps_state.trip_block_status) || {})[id];
     return r && typeof r.max_power_pct === 'number' ? ' · ONLY BELOW ' + r.max_power_pct.toFixed(0) + '% POWER' : '';
   }
 
+  var BLOCKABLE_TRIPS = [
     { id: 'lo_press', label: 'PZR PRESS LO-LO',
       sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press', tripSp('primary_pressure', 'low', 12.41)) + ' (P-11 PERMISSIVE)' + maxPower(s, 'lo_press'); } },
     // The startup net, in the order the ascension takes it (#601): the intermediate-range trip

@@ -1389,6 +1389,17 @@ function runSuite(quietRec) {
       CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
       (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
       'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    /* P-12 (#893): hot standby, the dump in TAVG, the Tavg gauge stuck at 608 degF asking for all of it. Five
+     * plant-minutes on, the plant has not been cooled away and the card says what is holding the dump. */
+    var wL = mkWorld('hot_zero_power'), loSeen = null;
+    wL.cmd({ action: 'set_steam_dump', mode: 'tavg' });
+    wL.cmd({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'stuck', value: 320 });
+    for (var iL = 0; iL < 300; iL++) { wL.tick(1); var wdL = D.valueFor(WORD, wL.snap()); if (wdL && wdL.text === 'LO TAVG') loSeen = wdL; }
+    var tL = wL.snap().true_state.tavg_c;
+    q('a Tavg gauge stuck high cannot cool the plant away on the dump: P-12 holds it and the word reads LO TAVG in amber (#893)',
+      tL > 270 && tL < 287 && loSeen && loSeen.color === '#d8a657',
+      'true Tavg ' + (tL * 1.8 + 32).toFixed(1) + ' degF, word ' + JSON.stringify(loSeen));
+    bindWorld(wP);
     /* CRITIC ROUND 1 (2026-12-09). (a) The checklist's "CLOSE lit" rows grade the CLOSED mode, not
      * "not auto": MAN is also not auto. Read through the grader's own resolver. */
     var IL = RD.InstructorLayer;
@@ -2463,6 +2474,9 @@ var MUTS = [
    "    if (item.id === 'ims31tq7mgc') return false;"],
   ['AUTO/CLOSED stop zeroing the manual dump demand (a stale position waits in MAN)', SHPATH, SHSRC,
    "        EN.command(e, 'dump_manual_frac', 0);\n      }", "      }"],
+  ['the dump status word stops saying P-12 holds it shut (#893)', WIRING_PATH, WSRC,
+   "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
+  ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,

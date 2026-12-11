@@ -35,7 +35,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 |-------------|------------------------------|-------|
 | PZR PRESS LO (**A05**) | Mode 4 or 5 | *Pressurizer Pressure Low — expected, plant depressurized* |
 | PZR PRESS LO LO (**A06**) | Mode 4 or 5 | *Pressurizer Pressure Very Low — expected, plant depressurized* |
-| LO TAVG / P-12 (**A29**) | Mode 4 or 5 | *Coolant Temperature Low — expected, plant is cold* |
+| LO TAVG (**A29**) | Mode 4 or 5 | *Coolant Temperature Low — expected, plant is cold* |
 | TURB TRIP (**A22**) | Mode 4 or 5 | *Turbine Secured — no steam demand* |
 | RCP TRIP (**A19**) | pumps stopped **by the RCP handswitch** | *Reactor Coolant Pumps Secured* |
 
@@ -97,7 +97,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A26 | COND VAC TRIP | warning | B |
 | PWR-A27 | RCP CAVITATION | warning | B |
 | PWR-A28 | LOAD IMBAL | caution | B |
-| PWR-A29 | LO TAVG (P-12) | warning | A |
+| PWR-A29 | LO TAVG | warning | A |
 | PWR-A30 | CHG FLOW HI | caution | A |
 | PWR-A31 | PZR LVL DEV LO | caution | A |
 | PWR-A32 | SI ACCUM ALIGNED &lt; 1000 PSI | caution | B |
@@ -443,13 +443,13 @@ equivalent annunciator.
 
 ---
 
-## PWR-A29 — Low Coolant Temperature (LO TAVG / P-12)
+## PWR-A29 — Low Coolant Temperature (LO TAVG)
 
 | Field | Content |
 |-------|---------|
-| **Setpoint** | Tavg ≤ **532.4 °F** (278 °C) — the **P-12** line, ~14.4 °F (8 °C) below the **547 °F (286.1 °C)** no-load Tavg program anchor (2026-09-11 — corrects a stray 566.6 °F anchor this row was never updated to follow when the no-load Tavg moved to Ginna's programmed value) |
+| **Setpoint** | Tavg ≤ **532.4 °F** (278 °C), ~14.4 °F (8 °C) below the **547 °F (286.1 °C)** no-load Tavg program anchor (2026-09-11 — corrects a stray 566.6 °F anchor this row was never updated to follow when the no-load Tavg moved to Ginna's programmed value) |
 | **Means** | The primary is below the hot operating band. At power or at hot standby this is an **overcooling** transient: excess steam demand, a stuck-open dump or relief path, or an overfed steam generator. Moderator feedback adds positive reactivity as the primary cools, so an unattended overcool raises power. |
-| **Deliberately not a trip** | A PWR does not scram on low Tavg. The real cold-side protections are this permissive and low-temperature overpressure protection — neither is a reactor trip. |
+| **Deliberately not a trip** | A PWR does not scram on low Tavg. The real cold-side protections are the low-low Tavg interlock (P-12), which shuts the steam dumps below 543 °F (283.9 °C), and low-temperature overpressure protection — neither is a reactor trip. |
 | **Actions** | 1) Find the steam path that is taking too much heat: steam dump position, PORV / SG safeties, turbine load against reactor power (**A28**). 2) Isolate or close it. 3) Watch power — Tavg falling with power *rising* is the overcool feeding itself. 4) Cross-check pressure and subcooling; a cooling primary shrinks and drops pressurizer level. |
 | **In Mode 4 or 5** | **Expected.** A cooldown is meant to take Tavg here, so the annunciator reclassifies to **Status** and reads *"expected, plant is cold"* (§2.0). |
 
