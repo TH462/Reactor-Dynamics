@@ -1753,7 +1753,6 @@ select.num-input { width: auto; }
 .sl-start { width: 100%; font-weight: 600; }
 .sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
 .sl-x:hover { color: var(--text); }
-.sl-intro { margin: 0 0 4px; color: var(--text-2); }
 .sl-h { font-weight: 600; margin: 6px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--border); }
 .sl-t { border-collapse: collapse; width: 100%; }
 .sl-t td { padding: 1px 0; vertical-align: top; }

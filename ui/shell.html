@@ -906,6 +906,7 @@
   <script src="../layers/instructor_layer.js"></script>
   <script src="../layers/simulation_service.js"></script>
   <!-- M6 scenarios (authored content — each registers into RD.SCENARIOS) -->
+  <!-- DEV-ONLY-START — the retired plant's scenarios: no public or offline menu reaches one -->
   <script src="../scenarios/pwr_hook.js"></script>
   <script src="../scenarios/pwr_tmi.js"></script>
   <script src="../scenarios/pwr_tmi2_common.js"></script>
@@ -933,6 +934,7 @@
   <script src="../scenarios/pwr_mode5_to_mode3.js"></script>
   <script src="../scenarios/pwr_mode3_to_mode5.js"></script>
   <script src="../scenarios/pwr_return_to_mode1.js"></script>
+  <!-- DEV-ONLY-END -->
   <script src="../scenarios/opener_pwr2_hfp.js"></script>
   <script src="../scenarios/start_tmi2.js"></script>
   <!-- rbmk_*/bwr_* scenarios: removed with their engines (#514) — see the note above -->
@@ -942,7 +944,6 @@
   <script src="manual_data.js"></script>
   <script src="manual_procedures.js"></script>
   <script src="md_render.js"></script>
-  <script src="manual_md.js"></script>
   <!-- PWR learning board — data-driven synoptic (Claude Design import); mounted by app.js when plant_id === 'pwr' -->
   <script src="chart_math.js"></script>      <!-- RD.ChartMath: the held-axis policy, shared by the chart and the vital tiles (#393) -->
   <script src="highlight_bus.js"></script>   <!-- RD.Highlight: the one highlight bus (#444) -->
@@ -971,5 +972,6 @@
   <script src="diag_recorder.js"></script>  <!-- session recorder behind the bug report; app.js constructs one at load -->
   <script src="event_stream.js"></script>   <!-- RD.Events: the sequence-of-events stream (#437) -->
   <script src="app.js"></script>
+  <script async src="manual_md.js"></script>  <!-- 0.85 MB, read only when the manual opens: the board does not wait for it -->
 </body>
 </html>

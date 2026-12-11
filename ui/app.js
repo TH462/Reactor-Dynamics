@@ -3892,7 +3892,6 @@
       var rowN = 0;
       cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
-        (list.intro ? '<p class="sl-intro">' + mesc(list.intro) + '</p>' : '') +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
             return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
@@ -13405,6 +13404,7 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
+    if (document.readyState !== 'complete') window.addEventListener('load', renderManual, { once: true });   // manual_md.js loads async
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
     var p = manualProfile(); if (!p || p.reference_only) return;
     $('manualTitle').textContent = "Operator’s Manual — " + p.name;
