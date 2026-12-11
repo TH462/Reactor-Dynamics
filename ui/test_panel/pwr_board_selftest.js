@@ -44,6 +44,8 @@
     ck('driver: every ITEM_CHANNEL target is a live channel', (function () {
       var have = {};
       ((s.automation && s.automation.channels) || []).forEach(function (c) { have[c.id] = 1; });
+      // PWR2 runs its feed controller in the engine and publishes `feed_coupled` in place of a channel.
+      if (s.control_state && s.control_state.feed_coupled !== undefined) have.feed_sg = 1;
       var miss = Object.keys(ITEM_CHANNEL).filter(function (k) { return !have[ITEM_CHANNEL[k]]; });
       return miss.length === 0 ? true : miss.join(',');
     })() === true);
