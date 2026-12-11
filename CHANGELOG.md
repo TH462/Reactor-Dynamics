@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.10.0-rc1] — 2026-12-11
 
+### Changed — Atomic Sandbox v0.1.0 (site, 2026-12-11)
+
+- `lab/` replaced with Atomic Sandbox v0.1.0 (TH462/RD-Atomic-Sandbox 97232bf1, not yet tagged), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files, 3.0 MB. Every checksum matches the lab's. Supersedes ib-10. No network calls in the bundle. Not in the offline download. Website-only: the version stays rc1.
+
 ### Added — your control actions marked on the chart, and the boron setting as a trace (owner, 2026-12-10, #938)
 
 - **A small tick on the chart's bottom edge for each control you work.** Point at it (or tap it) for the control, what you set and the plant time. Presses in a row are one tick. What the walkthrough, the instructor or an automatic system does is not marked.
