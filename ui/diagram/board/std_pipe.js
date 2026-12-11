@@ -226,21 +226,27 @@
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
     var list;
     try { list = document.getAnimations(); } catch (e) { return; }
+    // Read every animation, THEN write: a read after a write makes the browser recompute styles, once per animation.
+    var todo = [];
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
       var cn = a.constructor && a.constructor.name;
       if (cn === 'CSSTransition') continue;
       var st = a.playState;
       if (st === 'finished' || st === 'idle') continue;
-      if (st === 'running') { try { a.pause(); } catch (e) { continue; } }
+      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0 });
+    }
+    todo.forEach(function (r) {
+      var a = r.a;
+      if (r.running) { try { a.pause(); } catch (e) { return; } }
       var el = a.effect && a.effect.target;
-      if (el && el.style && el.style.animationPlayState === 'paused') continue;
-      if (frozen && el && frozen.contains(el)) continue;
+      if (el && el.style && el.style.animationPlayState === 'paused') return;
+      if (frozen && el && frozen.contains(el)) return;
       /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
        * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
        * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
-      try { a.currentTime = (a.currentTime || 0) + dt * ((el && el.__animRate) || 1); } catch (e) {}
-    }
+      try { a.currentTime = r.t + dt * ((el && el.__animRate) || 1); } catch (e) {}
+    });
   }
 
   /* THE DECORATIVE CLOCK YIELDS WHEN THE FRAME BUDGET IS GONE (#613, owner playtest

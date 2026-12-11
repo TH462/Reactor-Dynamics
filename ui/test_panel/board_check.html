@@ -64,6 +64,7 @@
   <script src="../diagram/board/components/comp_indicator_panel.js"></script>
   <script src="../diagram/board/pwr_board_inspect.js"></script>
   <script src="../diagram/board/pwr_board_wiring.js"></script>
+  <script src="pwr_board_selftest.js"></script>
   <script src="../diagram/board/pwr_board.js"></script>
   <!-- The live walkthrough pool. Loaded for the trip-block row-glow checks (#727): the glow
        resolves the active step out of RD.MANUAL_PROCEDURES by the checklist's `profile_key`,
@@ -374,9 +375,7 @@
         })();
       })();
 
-      if (RD.PwrBoardDriver && RD.PwrBoardDriver.selfTest) {
-        RD.PwrBoardDriver.selfTest(ck, svc, sentCommands);
-      }
+      RD.PwrBoardDriver.selfTest(ck, svc, sentCommands);   // pwr_board_selftest.js; if it did not load, the page fails here
 
       // ---- functional: click real board controls, confirm the engine responds ----
       function clickBtn(id) { var b = document.querySelector('[data-item="' + id + '"] button'); if (b) b.click(); return !!b; }
