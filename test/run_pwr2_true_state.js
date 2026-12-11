@@ -374,8 +374,11 @@ function runSuite(TS, rec, quiet) {
      ts.condenser_vacuum_kpa.toFixed(2) + ' kPa');
   ck('condenser availability traces to the condenser\'s own C-9 read, not re-derived',
      ts.condenser_cooling_available === B.cnd.available, '');
-  ck('ECCS at full power (above both shutoff heads) reports standby, not fabricated flow',
-     ts.hpi_active === false && ts.eccs_mode === 'standby',
+  /* This fixture's pumps RUN with no safety-injection signal, as after a hand START: 'armed', not
+   * the quiet plant's 'standby' (#934). The same plant with them off is 'standby'. */
+  var tsQuiet = TS.buildTrueState({ sys: B.sys, eccs: RD.eccs.stepECCS(RD.eccs.createECCS({}), { P: 15.41 }, 0.02) });
+  ck('ECCS at full power (above both shutoff heads) reports no flow: standby with the pumps off, armed with them running by hand',
+     ts.hpi_active === false && ts.eccs_mode === 'armed' && ts.hpi_flow_normalized === 0 && tsQuiet.eccs_mode === 'standby',
      'both HHSI (9.58 MPa) and LHSI (1.48 MPa) shutoff sit BELOW 15.41 MPa -- zero flow is the ' +
      'lesson pwr2_eccs.js exists to teach, not a wiring gap');
 
