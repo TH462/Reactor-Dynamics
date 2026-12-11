@@ -131,7 +131,7 @@ jobs:
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
     # so the budget is set for the TAIL and not for the third. Re-budget after #637 Phase E
     # splits that runner: measured per-shard wall x the 1.51 runner-class spread + margin.
-    timeout-minutes: 35
+    timeout-minutes: 50
 
     steps:
       # ACTION MAJORS ARE ON THE NODE 24 RUNTIME (#389, 2026-08-06). All four were on `@v4`,
@@ -235,7 +235,7 @@ jobs:
         # replay-scoping/split work; 2x the runner-class spread gives ~35 — see the job note
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
-        timeout-minutes: 30
+        timeout-minutes: 45
         run: node test/run_all.js --shard=${{ matrix.shard }}/6
 
       - name: Upload diagnostic reports

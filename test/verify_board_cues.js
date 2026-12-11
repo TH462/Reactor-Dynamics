@@ -754,7 +754,7 @@ var TOOLKIT = [
   var clr0 = await page.evaluate(function () {
     var o = {}; [].slice.call(document.querySelectorAll('.bd-pop button[data-trip]')).forEach(function (b) {
       o[b.getAttribute('data-trip')] = b.parentNode.getBoundingClientRect().y; });
-    window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 13.31 });   // 1930 psia, the pass-7 reading
+    window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 13.1 });   // 1900 psia: at 13.31 it settles at 1935 itself, and a slow machine never read under it
     return o;
   });
   var perm = null, low = null, lastOut = null;
