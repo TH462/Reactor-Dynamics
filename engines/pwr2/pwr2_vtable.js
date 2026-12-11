@@ -229,12 +229,18 @@
 
   /* Linear read on the enthalpy grid. Returns the index fraction so several arrays share one
    * search — the grid is uniform in T, so h is monotone but not evenly spaced. */
+  /* ONE SHARED SLOT, NOT A FRESH OBJECT PER CALL (#935 item 7): rho_sub and T_from_h make three
+   * of these calls a step. Every caller reads the slot (through lin) before it calls hIndex again,
+   * so the reuse is safe; a caller that kept an index across a second call would read the later
+   * one — do not. */
+  var IX = { i: 0, t: 0 };
   function hIndex(hs) {
     var lo = 0, hi = NH - 1, mid;
-    if (hs <= HL[0]) return { i: 0, t: 0 };
-    if (hs >= HL[NH - 1]) return { i: NH - 2, t: 1 };
+    if (hs <= HL[0]) { IX.i = 0; IX.t = 0; return IX; }
+    if (hs >= HL[NH - 1]) { IX.i = NH - 2; IX.t = 1; return IX; }
     while (hi - lo > 1) { mid = (lo + hi) >> 1; if (HL[mid] <= hs) lo = mid; else hi = mid; }
-    return { i: lo, t: (hs - HL[lo]) / (HL[hi] - HL[lo]) };
+    IX.i = lo; IX.t = (hs - HL[lo]) / (HL[hi] - HL[lo]);
+    return IX;
   }
   function lin(arr, ix) { return arr[ix.i] + (arr[ix.i + 1] - arr[ix.i]) * ix.t; }
 
@@ -290,25 +296,30 @@
   }
 
   /* h_f / h_g by linear read off the P grid — no polynomial, no Math.pow, no iteration. */
-  function satPair(P) {
+  /* Same one-slot rule as hIndex: the internal callers read hf/hg at once, before any further
+   * call. The EXPORTED satPair hands back a fresh object (a caller outside may keep it). */
+  var SP = { hf: 0, hg: 0 };
+  function satPairSlot(P) {
     if (!built) build();
     var lp = Math.log(P < P_MIN ? P_MIN : (P > P_MAX ? P_MAX : P));
     var fi = (lp - lnPmin) / (lnPmax - lnPmin) * (NP1 - 1);
     var i = fi | 0; if (i < 0) i = 0; if (i > NP1 - 2) i = NP1 - 2;
     var t = fi - i; if (t < 0) t = 0; if (t > 1) t = 1;
-    return { hf: HF[i] + (HF[i + 1] - HF[i]) * t, hg: HG[i] + (HG[i + 1] - HG[i]) * t };
+    SP.hf = HF[i] + (HF[i + 1] - HF[i]) * t; SP.hg = HG[i] + (HG[i + 1] - HG[i]) * t;
+    return SP;
   }
+  function satPair(P) { var s = satPairSlot(P); return { hf: s.hf, hg: s.hg }; }
 
   function rho_from_h(h, P) {
     if (!built) build();
-    var s = satPair(P);
+    var s = satPairSlot(P);
     if (h < s.hf) return rho_sub(h, P);          /* analytic in P -- see the note above */
     var hfg = s.hg - s.hf;
     return 1 / v_from_x((h - s.hf) / (hfg <= 0 ? 1e-9 : hfg), P);
   }
   function v_from_h(h, P) {
     if (!built) build();
-    var s = satPair(P), hfg = s.hg - s.hf;
+    var s = satPairSlot(P), hfg = s.hg - s.hf;
     return v_from_x((h - s.hf) / (hfg <= 0 ? 1e-9 : hfg), P);
   }
 
@@ -324,7 +335,7 @@
    * that curve would be a second source of truth for nothing. */
   function T_from_h(h, P) {
     if (!built) build();
-    var s = satPair(P);
+    var s = satPairSlot(P);
     if (h >= s.hf) {
       if (h <= s.hg) return W.T_sat(P);
       return W.T_from_h(h, P);

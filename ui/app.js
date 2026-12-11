@@ -3912,20 +3912,33 @@
   }
   document.addEventListener('mouseover', startRowGlow);
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
-  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list')); });   // paused, nothing else refits it
+  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
    * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
-   * until it fits. Re-fitted when the tab's size or the list's head changes (a run of digits does not count). */
-  function fitStartList(el) {
+   * until it fits. Re-fitted when the list's head changes (a run of digits does not count) and when the
+   * tab's size changes: the paint keys on CONTENT only, so it reads no layout (offsetWidth/Height forced
+   * one every paint, #935 item 8), and the window `resize` listener plus a ResizeObserver on #instrLog
+   * pass `force`. */
+  var fitObserved = false, fitBusy = false;
+  function fitStartList(el, force) {
     var log = $('instrLog');
-    if (!el || !log || !log.offsetHeight) return;
-    var key = log.offsetWidth + 'x' + log.offsetHeight + ' ' + (startUi.go || '').replace(/\d+/g, '0');
-    if (el.getAttribute('data-fit') === key) return;
+    if (!el || !log) return;
+    if (!fitObserved && typeof ResizeObserver === 'function') {
+      fitObserved = true;
+      new ResizeObserver(function () {
+        if (!fitBusy) fitStartList(document.querySelector('.start-list'), true);
+      }).observe(log);
+    }
+    var key = (startUi.go || '').replace(/\d+/g, '0');
+    if (!force && el.getAttribute('data-fit') === key) return;
+    if (!log.offsetHeight) return;   // not laid out (the tab is hidden): no key is set, so the next paint or the observer tries again
     el.setAttribute('data-fit', key);
+    fitBusy = true;
     for (var px = 12; px >= 10; px -= 0.5) {
       el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
       if (log.scrollHeight <= log.clientHeight) break;
     }
+    fitBusy = false;
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;

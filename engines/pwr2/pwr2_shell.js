@@ -1450,14 +1450,47 @@
    * STANDBY. 21 of the 35 names are contract fields the B1 shim already emits — those pass
    * through verbatim. The rest are computed here from the same sources the class's other
    * surfaces use, or are honest constants for hardware PWR2 does not model. */
+  /* THE CONSTANT HALF OF THE EXTRAS (#935 item 7). The two setpoint equations and the level
+   * program never change, and were rebuilt as three fresh closures plus an object every physics
+   * step. Built once, on first use (the protection module is loaded by then, as it always was at
+   * call time); `delta_t_rated_c` is still read from the sources each call. Every reader
+   * (pwr_instruments' _levelDev / _deltaTChannels) calls these and keeps nothing. */
+  var _otdtForm = null;
+  function levelProgramPct(tavg_c) {
+    return 100 * root.RD.pwr2.pressurizer.levelProgram(tavg_c);
+  }
+  function otdtForm() {
+    if (!_otdtForm) {
+      var OT = root.RD.pwr2.protection.OTDT, PSIA = root.RD.pwr2.protection.PSIA_PER_MPA;
+      _otdtForm = {
+        delta_t_rated_c: 0,
+        otSp: function (tavg_c, p_mpa) {
+          return OT.k1 + OT.k2_per_psi * (p_mpa * PSIA - OT.p_ref_psia)
+                       - OT.k3_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
+        },
+        opSp: function (tavg_c) {
+          return OT.k4 - OT.k6_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
+        }
+      };
+    }
+    _otdtForm.delta_t_rated_c = root.RD.pwr2.sources.DESIGN.dt_c;
+    return _otdtForm;
+  }
+
   PWR2Engine.prototype._instrExtras = function () {
-    var e = this.eng, ts = this._ts, ex = {};
+    /* ONE EXTRAS DICT AND ONE FAILED-READINGS DICT PER ENGINE, refilled in full every call (#935
+     * item 7). Safe because the layer reads `extras` inside the call that was handed it and keeps
+     * only `failed_readings`, which it re-takes on the next update; a status name the true state
+     * lacks is written as undefined, which `_copyStatus` reads exactly as an absent key. */
+    var e = this.eng, ts = this._ts, ex = this._exScratch || (this._exScratch = {});
     /* the readings of FAILED plant transmitters, for the gauges to show (#899) */
-    var fr = {};
-    Object.keys(e.ins.failure).forEach(function (id) { if (e.ins.failure[id]) fr[id] = e.ins.reading[id]; });
+    var fr = this._frScratch || (this._frScratch = {}), k;
+    if (this._frHas) { for (k in fr) delete fr[k]; this._frHas = false; }
+    var fl = e.ins.failure;
+    for (k in fl) if (Object.prototype.hasOwnProperty.call(fl, k) && fl[k]) { fr[k] = e.ins.reading[k]; this._frHas = true; }
     ex.failed_readings = fr;
     var st = this.instruments.specs.status;
-    for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
+    for (var i = 0; i < st.length; i++) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
     /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
@@ -1544,9 +1577,7 @@
     /* …and the program LINE itself, so the deviation gauge measures against the plant's own
      * sourced 25..61.5 % program rather than the old engine's — still evaluated at the
      * INDICATED Tavg inside _levelDev (HR1). Measured: +6.4 % standing dev without this. */
-    ex.level_program_fn = function (tavg_c) {
-      return 100 * root.RD.pwr2.pressurizer.levelProgram(tavg_c);
-    };
+    ex.level_program_fn = levelProgramPct;
     /* …and the OVERTEMPERATURE / OVERPOWER SETPOINT EQUATION (#561), for the same reason and by
      * the same route. The reused instrument layer drew its delta-T margin gauge from the retired
      * plant's fitted DNB surface on a 33.0 degC rated split, while THIS plant's trip is the
@@ -1561,17 +1592,7 @@
      * actually was: the retired engine's `delta_T_rated`, and the number THIS engine's own
      * `PUMP.mdot_rated` was derived from. The 31.1 was the outlier all along, and this comment
      * had the two figures side by side for nine days without either of us seeing it. */
-    var OT = root.RD.pwr2.protection.OTDT, PSIA = root.RD.pwr2.protection.PSIA_PER_MPA;
-    ex.otdt_form = {
-      delta_t_rated_c: root.RD.pwr2.sources.DESIGN.dt_c,
-      otSp: function (tavg_c, p_mpa) {
-        return OT.k1 + OT.k2_per_psi * (p_mpa * PSIA - OT.p_ref_psia)
-                     - OT.k3_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
-      },
-      opSp: function (tavg_c) {
-        return OT.k4 - OT.k6_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
-      }
-    };
+    ex.otdt_form = otdtForm();
     ex.power_rate = this._pwrRate || 0;
     return ex;
   };
