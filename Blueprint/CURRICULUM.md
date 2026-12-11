@@ -392,7 +392,7 @@ failure Q2 exists to catch. It returns to Core when #140 builds it.
 The four **instrument** drills are Covered rather than Core by the owner's own ruling that
 instrument deception is not a major focus (Tier A) — they ship, they are injectable, they are
 documented, and they simply owe no mission. **Large LOCA (E09)** is declared **Tier D-adjacent**:
-it is meltdown-path material and `run_meltdown` already covers it.
+it is meltdown-path material and `run_pwr2_coredamage_stack` covers it.
 
 **Promotion needs a Q0 pass.** What was measured here is the bookkeeping — 24 injectables, 24
 procedures, 3 runnable — **not** whether each Covered casualty produces a distinguishable,

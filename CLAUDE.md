@@ -195,7 +195,7 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 | Know what changed recently | `CHANGELOG.md` → `Blueprint/BUILD_DECISIONS.md` |
 | Operate the plant; look up a setpoint or procedure | `Manuals/README.md` |
 | Continue tuning or bug-fixing; known issues | **`Diagnostic/TUNING_LOG.md` first** (status, toolbox, worklog, backlog), then `Diagnostic/*`, `Manuals/ISSUES_AND_FINDINGS.md` |
-| Tune plant behaviour | `[tune]` constants in `engines/<plant>/<plant>_config.js`; setpoints in `layers/control/<plant>_control.js`; validate with `run_pwr2_engine` and the `run_pwr2_*` suite of the module |
+| Tune plant behaviour | the module in `engines/pwr2/`; setpoints in `pwr2_protection.js` there (not `pwr_config`/`pwr_control`); validate with `run_pwr2_engine` and the `run_pwr2_*` suite of the module |
 | Which layer a gate runs at; take a number | skill `gate-layers` |
 | File, label or claim an issue | skill `issue-workflow` |
 | Edit a manual chapter | skill `manual-edit` |

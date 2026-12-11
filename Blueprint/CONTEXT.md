@@ -767,6 +767,7 @@ physical-quantity vocabulary.
     "charging_flow_normalized": float,   // CVCS charging SETPOINT (command) — under AUTO the true flow (instruments.charging_flow) modulates away from this
     "letdown_flow_normalized": float,    // CVCS letdown setpoint
     "feed_pump_speed_pct": float,        // PWR feed pump commanded speed (three-element channel / coupling / manual)
+    "feed_demand_pct": float, "feed_asked_pct": float,   // PWR2: feed the running pumps are called on for (0 on a dead train) / feed asked for before the pumps limit it (#358)
     "feedwater_flow_pct": float, "steam_demand_mwe": float,   // feedwater_flow_pct: deprecated PWR mirror of pump delivery
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
     "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
