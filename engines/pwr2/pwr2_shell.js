@@ -2460,6 +2460,12 @@
     if (!cmd || !cmd.action) throw new Error('pwr2_shell: a command needs an action');
     cmd = this._freezeAtGauge(cmd);
     var a = cmd.action;
+    /* `lineup` IS A START'S, NOT A COMMAND'S (critic round 2, 2026-12-11): honoured only while the service applies a
+     * free-play start's `setup` (simulation_service `_beginStartScript` opens `_startSetupOpen` around that loop). From
+     * the instructor, a mission or the console it is stripped, so the 1600 psig lock still refuses the close. */
+    if (cmd.lineup !== undefined && this._startSetupOpen !== true) {
+      var cl = {}; for (var kk in cmd) if (kk !== 'lineup') cl[kk] = cmd[kk]; cmd = cl;
+    }
     if (MAPPED[a])  {
       MAPPED[a](this.eng, cmd);
       if (MIRRORED[a]) this._mirrorInstr(cmd);

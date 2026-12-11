@@ -426,7 +426,11 @@
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
     this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
-    for (var i = 0; i < (def.setup || []).length; i++) this.layer.handleCommand(def.setup[i]);
+    /* the window a start's `lineup` commands need (pwr2_shell applyCommand); closed whatever a setup row throws */
+    var eng = this.engine;
+    if (eng) eng._startSetupOpen = true;
+    try { for (var i = 0; i < (def.setup || []).length; i++) this.layer.handleCommand(def.setup[i]); }
+    finally { if (eng) eng._startSetupOpen = false; }
   };
   // Fire every event due at sim time `t`, in order. True = something fired (the broadcast ends there).
   SimulationService.prototype._stepStartScript = function (t) {

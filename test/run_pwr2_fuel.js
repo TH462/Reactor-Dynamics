@@ -403,6 +403,22 @@ function runSuite(F, rec, quiet) {
   ckT('SIX HOURS adiabatic: cladding at its melt point and fuel at UO2\'s, neither higher',
       uMelt.fx.T_clad_hot_c === 1850 && uMelt.fx.T_fuel_hot_c <= 3100 - 273.15 + 1e-9 && uMelt.fx.T_fuel_hot_c > 2826,
       'cladding ' + uMelt.fx.T_clad_hot_c.toFixed(1) + ' degC, fuel ' + uMelt.fx.T_fuel_hot_c.toFixed(2) + ' degC after 6 h at 1.2 % of rated');
+  /* THE DEBRIS (critic round 2 H1, 2026-12-11). Past UO2's melt point the heat is KEPT (fuel.debris_kJ), not handed to a dry
+   * core's steam, which left the property range on the plant. (1) Dry for six hours, the rods keep what they make. (2) With
+   * water back on half the core it leaves, no faster than DEBRIS_QUENCH_KW (1.0 MW/m2 DECLARED, 963 kW here). */
+  var made6 = Q_RATED * 0.012 * F.OPEN.q_to_fuel.value * 21600;
+  ckT('SIX HOURS dry: the heat past the melt point is kept as debris heat, nothing reaches the steam',
+      uMelt.fx.debris_kJ > 0 && uMelt.kept_kJ / made6 > 0.999,
+      (100 * uMelt.kept_kJ / made6).toFixed(3) + ' % kept; debris ' + (uMelt.fx.debris_kJ / 1e6).toFixed(2) + ' GJ');
+  var fxR = uMelt.fx, oR = null, relR = 0, maxOut = 0;
+  for (var qr = 0; qr < 30000; qr++) {
+    oR = F.stepFuel(fxR, 0.02, { Q_core_kW: Q_RATED * 0.012, coolTemp_c: T_COOL, flowFrac: 0, voidFrac: 0.6, superheat_c: 0, P_MPa: 7.0, uncovered: 0.5, steamFrac: 0.002 });
+    relR += oR.debris_out_kW * 0.02; if (oR.debris_out_kW > maxOut) maxOut = oR.debris_out_kW;
+  }
+  var capR = F.DEBRIS_QUENCH_KW * 600;
+  ckT('water back on half the core: the debris heat leaves at the quench bound, no faster',
+      maxOut <= F.DEBRIS_QUENCH_KW * (1 + 1e-9) && relR > 0.999 * capR,
+      (relR / 1e3).toFixed(0) + ' MJ in 600 s against a bound of ' + (capR / 1e3).toFixed(0) + ' MJ (' + F.DEBRIS_QUENCH_KW.toFixed(0) + ' kW)');
   /* ...and on the covered length: steam-blanketed (flow 0, all void, nothing uncovered) with oxidation heat in the clad, the
    * regime where the plant MEASURED 3,620 degF on it. 10 MW: the reaction at full run on this core. One hour. */
   var uMeltW = rideU(null, Q_RATED * 0.012, 180000, { voidFrac: 1, flowFrac: 0, steamFrac: 0, Q_ox_kW: 10000 });
@@ -775,11 +791,17 @@ var MUTATIONS = [
   ['the molten-cladding hold removed from the covered length',
    '      if (T_cnew > cladMeltC) { T_new', '      if (false) { T_new'],
   ['the molten-cladding hold removed: the hot node heats as one lump without end',
-   '      holdMelt();', ''],
+   '      stored += holdMelt();', ''],
   ['the clad\'s excess thrown away instead of joining the fuel',
    '        fuel.T_fuel_hot_c += CcladAll * (fuel.T_clad_hot_c - cladMeltC) / CcapAll; fuel.T_clad_hot_c = cladMeltC;', '        fuel.T_clad_hot_c = cladMeltC;'],
+  ['the debris quench unbounded: all of it leaves in one step',
+   '      debrisOut = Math.min(debris, DEBRIS_QUENCH_KW * dt);', '      debrisOut = debris;'],
+  ['the debris heat leaves a DRY core too (into its steam)',
+   '    if (debris > 0 && u1 < 1 && dt > 0) {', '    if (debris > 0 && dt > 0) {'],
+  ['the heat past the melt point thrown to the coolant instead of kept',
+   '      fuel.T_fuel_hot_c = uo2MeltC; fuel.debris_kJ = (fuel.debris_kJ || 0) + d;', '      fuel.T_fuel_hot_c = uo2MeltC; d = 0;'],
   ['the fuel\'s UO2 hold removed',
-   '      if (fuel.T_fuel_hot_c > uo2MeltC) fuel.T_fuel_hot_c = uo2MeltC;', ''],
+   '      if (!(fuel.T_fuel_hot_c > uo2MeltC)) return 0;', '      return 0;'],
   ['the numerical floor becomes a heat path (10 W/m2K)',
    '  var H_NUMERIC_FLOOR = 1e-3;', '  var H_NUMERIC_FLOOR = 10;'],
   ['the uncovered length is credited with the loop flow instead of the boil-off steam',

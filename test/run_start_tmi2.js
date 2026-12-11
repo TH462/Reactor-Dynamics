@@ -72,13 +72,13 @@ ck('the press is refused once it has started', press(s).type === 'blocked');
 });
 /* THE CORE FLOOD TANKS ARE VALVED OFF (2026-12-11; Rogovin, "the core flood tanks had been valved off"), by a LINEUP the
  * operator's own press cannot make at power. INJECTION: drop the start's close_accumulator_valve row -> the first goes red;
- * honour `lineup` without checking it is true -> the second does. */
+ * drop the shell's `_startSetupOpen` strip -> the second does. */
 ck('the start finds the core flood tanks valved off, where a plain full-power start has them open', (function () {
   var q = boot(); q.advanceCycles(1); var h = boot('hot_full_power'); h.advanceCycles(1);
   return q.engine.getTrueState().accumulator_valve_open === false && h.engine.getTrueState().accumulator_valve_open === true; })());
-ck('the player\'s own close at power is still refused by the 1600 psig lock (a lineup is not a press)', (function () {
+ck('a `lineup` close sent through the service at power, outside a start\'s setup, is still refused by the 1600 psig lock', (function () {
   var h = boot('hot_full_power'), r = null; h.advanceCycles(1);
-  try { h.handleCommand({ action: 'close_accumulator_valve', lineup: 'yes' }); } catch (x) { r = x; }
+  try { h.handleCommand({ action: 'close_accumulator_valve', lineup: true }); } catch (x) { r = x; }
   h.advanceCycles(1); return h.engine.getTrueState().accumulator_valve_open === true; })());
 ck('opening the AFW valve by its own control feeds the steam generator, shut 8 minutes it fed nothing, with no failure left to clear', (function () {
   s.attentionStops = false; s.timeAcceleration = 60; var y = to(s, s.simTime + 480), shut = y.true_state.afw_flow_normalized;
@@ -100,6 +100,22 @@ ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 
     if (ts.fuel_damaged) dmg = t;
   }
   return unc !== null && unc <= 6600 && dmg !== null && dmg <= 9600;
+})());
+
+/* A MELTED CORE STAYS INSIDE THE PROPERTY RANGE (critic round 2 H1, 2026-12-11). The crew's actions with the AFW never opened melt
+ * the fuel; heat past UO2's melt point handed to the dry core's steam then superheated it ~4,920 degF and froze the plant
+ * (`model_held` at 148.4 min). It is kept as debris heat now. MEASURED: melt 126.2 min, no hold to 6 h, Tavg peak 676 degF.
+ * INJECTION: pwr2_fuel's debris kept -> thrown to the coolant: red (held). */
+ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs on to 3 h without leaving its property range', (function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, melt = null, held = null;
+  var ev = [[660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  for (var t = 60; t <= 10800 && held === null; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    var ts = to(q, t0 + t).true_state;
+    if (melt === null && ts.melted) melt = t;
+    if (ts.model_held) held = t;
+  }
+  return melt !== null && held === null;
 })());
 
 /* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-13 the recovery. */

@@ -7012,10 +7012,10 @@
           scope: ['primary'],
           act_pause_s: 60,
           /* THE FED GENERATOR (#933 critic M2): opened before the pumps stop. Since 2026-12-11 it does NOT keep this core whole once the pumps
-           * stop (damage about 70 plant-min after the stop, see the note after step 6); the skip leaves them running. This skip is also what picks the fed
+           * stop (damage 28.5 to 68 plant-min after a stop at 121 to 73 min, see the note after step 6); the skip leaves them running. This skip is also what picks the fed
            * recap below (`route_alt` overtaken [8]): no other cause overtakes this step. */
           overtaken: { p: 'afw_blocked', op: '<', v: 1, label: 'the steam generator is fed', on_card: true,
-            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes, so the next steps leave the pumps running. The crew stopped theirs. Stopped here, even a fed core is damaged about 70 plant-minutes later.' },
+            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes, so the next steps leave the pumps running. The crew stopped theirs. Stopped here, even a fed core is damaged, within about 30 to 70 plant-minutes.' },
           cmd: { action: 'set_rcp', running: false }, hold: 120,
           accs: [{ cmd: { action: 'set_rcp', running: false }, p: 'rcp_running', op: '<', v: 1, label: 'the reactor coolant pumps are OFF' },   // press OR the handswitch lamp (#697)
                  { p: 'rcp_cavitating', op: '<', v: 1, label: 'the pump cavitation alarm clears' }],
@@ -7031,7 +7031,7 @@
           idea: 5, idea_text: 'Shut down, the fuel still makes heat. With no water on it, nothing takes that heat away.',
           scope: ['primary', 'pressurizer'],
           trend: ['clad_temp', 'uncovered', 'inventory', 'pzr_level', 'porv'],
-          hold: 1300,   // the REPLAY's dwell: 1800 until 2026-12-11; the molten-cladding hold (pwr2_fuel.js) brings the UO2 melt latch ~6 plant-min sooner, and at 1800 the replay's recovery came after it
+          hold: 1300,   // the REPLAY's dwell: 1800 until 2026-12-11. The cladding no longer soaks up heat past its melt point (pwr2_fuel.js), so the UO2 melt latch comes ~3 plant-min sooner (126.2 min, was 129.4), and RE-TRIED 2026-12-11 with the debris heat kept, 1800 still lands the replay's recovery after it (guard never_melted red). Not a frozen plant any more: a recovery after the melt now runs on
           wait_speed: 60,
           wait_est_s: 1300,   // MEASURED 2026-12-10 (#933), routes gate, seeds 42 and 7
           /* THE RECOVERIES, TAKEN HERE (critic round 1): the leak isolated, injection restarted, or the generator fed (#933: fed with the

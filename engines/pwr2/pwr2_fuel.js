@@ -109,6 +109,10 @@
   var MDOT_RATED_KGS = 1630;
   /* [numerical] see the uncovered branch of stepFuel: a divide guard, not a heat path. */
   var H_NUMERIC_FLOOR = 1e-3;     /* W/m2K */
+  /* THE DEBRIS QUENCH BOUND (see stepFuel): 1.0 MW/m2 [DECLARED, unsourced] over the core's cross-section, the
+   * 21 assemblies at their lattice pitch (17 x 0.496 in): 0.963 m2. */
+  var DEBRIS_QUENCH_MW_M2 = 1.0;
+  var DEBRIS_QUENCH_KW = DEBRIS_QUENCH_MW_M2 * 1000 * 21 * Math.pow(17 * 0.496 * 0.0254, 2);
   var OPEN = {
     h_gap: {
       value: 3000,                 /* W/m2K — SOLVED, see below */
@@ -649,12 +653,16 @@
     var dmgT = root.RD.pwr2 && root.RD.pwr2.damage && root.RD.pwr2.damage.TMI;
     var cladMeltC = dmgT && dmgT.clad_melt_c !== undefined ? dmgT.clad_melt_c : 1850;   /* [UNVERIFIED] — pwr2_damage TMI */
     var uo2MeltC = (dmgT && dmgT.uo2_melt_k !== undefined ? dmgT.uo2_melt_k : 3100) - 273.15;   /* [sourced] — pwr2_damage TMI */
-    /* the hot region's hold, per unit of its length: the clad's excess into the fuel, then the fuel's excess (only) leaves */
+    /* the hot region's hold: the clad's excess into the fuel, the fuel's excess into DEBRIS heat (kJ, whole core),
+     * returned so the caller counts it as stored -- none of it reaches the coolant here */
     function holdMelt() {
       if (fuel.T_clad_hot_c > cladMeltC) {
         fuel.T_fuel_hot_c += CcladAll * (fuel.T_clad_hot_c - cladMeltC) / CcapAll; fuel.T_clad_hot_c = cladMeltC;
       }
-      if (fuel.T_fuel_hot_c > uo2MeltC) fuel.T_fuel_hot_c = uo2MeltC;
+      if (!(fuel.T_fuel_hot_c > uo2MeltC)) return 0;
+      var d = u1 * CcapAll * (fuel.T_fuel_hot_c - uo2MeltC);
+      fuel.T_fuel_hot_c = uo2MeltC; fuel.debris_kJ = (fuel.debris_kJ || 0) + d;
+      return d;
     }
 
     /* ---- THE SPLIT. `u` is the uncovered fraction of the fuel's length this step. Length that
@@ -714,7 +722,10 @@
       /* the same hold on the covered length (see MOLTEN CLADDING LEAVES below): with the core near dry its froth film is
        * thin too, and MEASURED it reached 3,620 degF (1,993 degC) while the uncovered region sat held at 3,362. */
       if (T_cnew > cladMeltC) { T_new += Cclad * (T_cnew - cladMeltC) / Ccap; T_cnew = cladMeltC; }
-      if (T_new > uo2MeltC) T_new = uo2MeltC;
+      if (T_new > uo2MeltC) {
+        var dW = (1 - u1) * Ccap * (T_new - uo2MeltC);
+        T_new = uo2MeltC; fuel.debris_kJ = (fuel.debris_kJ || 0) + dW; stored += dW;
+      }
       stored += (1 - u1) * (Ccap * (T_new - T_f_old) + Cclad * (T_cnew - T_c_old));
     }
     fuel.T_fuel_c = T_new;
@@ -778,11 +789,12 @@
        * areas". So the cladding is held at its melt point, TMI.clad_melt_c (pwr2_damage), 1,850 degC (3,362 degF),
        * [UNVERIFIED], and what it would gain above it joins the FUEL it melts onto (the debris), so no heat moves
        * to the coolant and the plant is the one it was. The fuel is held in turn at UO2's melt point (3,100 K,
-       * sourced in pwr2_damage), where the melt latch fires; only above THAT does heat go to the coolant.
+       * sourced in pwr2_damage), where the melt latch fires; above THAT the heat is kept as DEBRIS heat
+       * (`fuel.debris_kJ`, see THE DEBRIS below), never handed to a dry core's steam.
        * FIRST TRY, REJECTED (measured): handing the clad's excess to the coolant superheated a dry core node to
        * 793 degF Tavg at 1,676 psia and stranded the meltdown walkthrough's recovery above the injection head.
        * DECLARED: no melt pool, crust or latent heat. */
-      holdMelt();
+      stored += holdMelt();
       stored += u1 * (CcapAll * (fuel.T_fuel_hot_c - hF0) + CcladAll * (fuel.T_clad_hot_c - hC0));
     } else { fuel.T_fuel_hot_c = fuel.T_fuel_c; fuel.T_clad_hot_c = fuel.T_clad_c; }
 
@@ -791,6 +803,18 @@
      * nodes' own energy CHANGE rather than from UA*(T_c - T_cool) at either endpoint, so both
      * sides balance exactly and no node can gain or lose energy through the integrator:
      *     Q_out * dt = (Q_fuel + Q_ox) * dt - SUM over regions of share * (C_f*dT_f + C_c*dT_c) */
+    /* THE DEBRIS (2026-12-11, critic round 2 H1). Heat made in fuel already at UO2's melt point is kept here, not
+     * handed to the coolant: handed to a DRY core node it superheated the steam ~4,920 degF past saturation and the
+     * plant left the property range (`model_held`, TMI start, 148 min). It leaves only while water is in the core
+     * (some length covered), and no faster than DEBRIS_QUENCH_KW: a molten mass quenched from above boils off what it
+     * gives up, so the steam leaving it is the bound. ⚠ DECLARED, UNSOURCED: 1.0 MW/m2 over the core's cross-section
+     * (the order of pool-boiling critical heat flux; no debris-quench rate is in the corpus). Saved with the fuel; an
+     * old save has none (0). */
+    var debris = fuel.debris_kJ || 0, debrisOut = 0;
+    if (debris > 0 && u1 < 1 && dt > 0) {
+      debrisOut = Math.min(debris, DEBRIS_QUENCH_KW * dt);
+      fuel.debris_kJ = debris - debrisOut; stored -= debrisOut;
+    }
     var Q_out  = dt > 0 ? (Q_fuel + Q_ox) - stored / dt : Q_fuel + Q_ox;
     var T_fuel_peak = u1 > 0 ? Math.max(fuel.T_fuel_hot_c, fuel.T_fuel_c) : fuel.T_fuel_c;
     var T_clad_peak = u1 > 0 ? Math.max(fuel.T_clad_hot_c, fuel.T_clad_c) : fuel.T_clad_c;
@@ -812,6 +836,7 @@
       /* THE PEAK, which is what the contract's `clad_temp_c` and the 2200 degF criterion mean:
        * the uncovered region's while any length is uncovered, the one node's otherwise. */
       T_clad_c: T_clad_peak,
+      debris_kJ: fuel.debris_kJ || 0, debris_out_kW: dt > 0 ? debrisOut / dt : 0,
       T_clad_rise_c: T_clad_peak - drivers.coolTemp_c,
       T_clad_f: T_clad_peak * 9 / 5 + 32,
       T_fuel_peak_c: T_fuel_peak,
@@ -847,7 +872,7 @@
     RHO_ZR: RHO_ZR, CP_ZR: CP_ZR,
     cp_uo2: cp_uo2, k_uo2: k_uo2,
     deriveGeometry: deriveGeometry, conductance: conductance,
-    MDOT_RATED_KGS: MDOT_RATED_KGS, H_NUMERIC_FLOOR: H_NUMERIC_FLOOR,
+    MDOT_RATED_KGS: MDOT_RATED_KGS, H_NUMERIC_FLOOR: H_NUMERIC_FLOOR, DEBRIS_QUENCH_KW: DEBRIS_QUENCH_KW,
     filmCoefficient: filmCoefficient, uncoveredFrac: uncoveredFrac, superheatFactor: superheatFactor, advance2: advance2,
     steadyFuelTemp: steadyFuelTemp, steadyCladTemp: steadyCladTemp,
     createFuel: createFuel, stepFuel: stepFuel
