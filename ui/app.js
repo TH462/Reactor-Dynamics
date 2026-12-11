@@ -10257,11 +10257,16 @@
     rcp_start: 'RCP start', rcp_stop: 'RCP stop', afw_start: 'AFW start', afw_stop: 'AFW stop',
     rhr_in_service: 'RHR in service', rhr_secured: 'RHR secured',
     ctmt_spray_start: 'Containment spray', ctmt_spray_stop: 'Containment spray off',
-    condenser_lost: 'Condenser lost', alarm: 'Alarm', alarm_clear: 'Alarm clear'
+    condenser_lost: 'Condenser lost', cmd_inject_failure: 'Failure injected', cmd_clear_failure: 'Failure cleared',
+    cmd_start_checklist: 'Walkthrough started', cmd_start_follow: 'Walkthrough started', cmd_start_scenario: 'Scenario started',
+    alarm: 'Alarm', alarm_clear: 'Alarm clear'
   };
   function soeLabel(ev) {
     var w = SOE_WORDS[ev.type] || (ev.type.indexOf('cmd_') === 0 ? ev.type.slice(4).replace(/_/g, ' ') : ev.type);
-    if (ev.type === 'alarm' && ev.detail && ev.detail.id) w = 'Alarm: ' + ev.detail.id;
+    if (ev.type === 'alarm' && ev.detail && ev.detail.id) {
+      var al = ((latest && latest.alarms) || []).filter(function (a) { return a.id === ev.detail.id; })[0];
+      w = 'Alarm: ' + ((al && al.tile_label) || ev.detail.id.replace(/_/g, ' '));
+    }
     if (ev.type === 'mode_change' && ev.detail) w = 'Mode ' + ev.detail.from + ' → ' + ev.detail.to;
     return hms(Math.max(0, ev.t)) + '  ' + w + (ev.actor === 'operator' ? '  (you)' : '');
   }
@@ -10536,8 +10541,29 @@
       area.appendChild(el);
     }
     var plain = Object.keys(pauseWhy).every(function (k) { return k === 'user'; });
-    el.classList.toggle('on', !service.running && plain && !tourOn);
+    var was = el.classList.contains('on'), on = !service.running && plain && !tourOn;
+    el.classList.toggle('on', on);
+    if (on && !was) placePausedVeil();
   }
+  /* The PAUSED button goes to the nearest spot to the middle of the board that covers no control.
+   * Dead centre it lay on the AFW valve (1440x900): a click there pressed Resume, the valve stayed
+   * shut, and the Three Mile Island recovery failed without a word (#934, 2026-12-10). */
+  function placePausedVeil() {
+    var btn = $('pausedVeilBtn'), area = $('viewArea'); if (!btn || !area || !btn.offsetParent) return;
+    btn.style.transform = '';
+    var b = btn.getBoundingClientRect(), A = area.getBoundingClientRect(), pad = 6, best = null;
+    var hits = [].filter.call(area.querySelectorAll('button, input, select, [style*="cursor: pointer"]'), function (e) { return e !== btn; })
+      .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
+    for (var dy = -Math.floor(A.height / 2); dy <= A.height / 2; dy += 6) {
+      for (var dx = -Math.floor(A.width / 2); dx <= A.width / 2; dx += 6) {
+        var l = b.left + dx - pad, r = b.right + dx + pad, t = b.top + dy - pad, m = b.bottom + dy + pad, d = dx * dx + dy * dy;
+        if ((best && d >= best.d) || l < A.left || r > A.right || t < A.top || m > A.bottom) continue;
+        if (!hits.some(function (h) { return h.left < r && h.right > l && h.top < m && h.bottom > t; })) best = { d: d, x: dx, y: dy };
+      }
+    }
+    if (best) btn.style.transform = 'translate(' + best.x + 'px,' + best.y + 'px)';
+  }
+  window.addEventListener('resize', function () { requestAnimationFrame(placePausedVeil); });
   function pauseSim(reason) {
     pauseWhy[reason || 'user'] = true;
     if (service.running) service.stop();

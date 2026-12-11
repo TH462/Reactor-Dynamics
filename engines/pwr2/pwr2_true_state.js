@@ -426,7 +426,8 @@
        * and `ui/app.js`'s colour rule exempts 'standby' by name — so 'armed' correctly lights
        * caution there rather than reading as an idle system. */
       var mode = 'standby';
-      if (pt.si === true) mode = 'armed';
+      // ...or the player pressed START above the shutoff head: the pumps run, so never 'standby' (#934)
+      if (pt.si === true || ec.running === true) mode = 'armed';
       if (ec.hhsi_kgs > 0 && ec.lhsi_kgs > 0) mode = 'both';
       else if (ec.hhsi_kgs > 0) mode = 'hhsi';
       else if (ec.lhsi_kgs > 0) mode = 'lhsi';

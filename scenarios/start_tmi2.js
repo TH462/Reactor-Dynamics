@@ -38,7 +38,7 @@
         { head: 'Recover: start by 1 h 25 min to save the core', rows: [
           ['1', 'Close the PORV block valve:', 'click the valve left of the PORV. (1979: 2 h 18 min.)'],
           ['2', 'Open the AFW valve:', 'click the valve above the AFW card. (1979: 8 min.)'],
-          ['3', 'Press START on the ECCS card.', 'Water covers the core within 20 minutes.']] }]
+          ['3', 'Press START on the ECCS card.', 'It cannot push water in above 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.']] }]
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));
