@@ -377,7 +377,7 @@ var ROUTES = {
     ],
   },
   pwr_lower_power: {
-    chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }] } },   // #870: from the climb the card's number is 920
+    chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'chem+30' }] } },   // #879: from the climb the card's number is 30 ppm above BORON CHEM
     forbid_raise: { '#2': LP_FORBID, '#3': LP_FORBID, '#4': LP_FORBID, '#5': LP_FORBID },   /* 5 steps since #825 (old step 3 merged into 2) */
     /* step 2's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
@@ -398,14 +398,14 @@ var ROUTES = {
        * whenever the tile reads above 577 degF; the alarms that one 25 MW cut raised are forbidden */
       '#2': { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 },
       /* OWNER RULING 2026-09-26 ("Walk them too"): 4-6 walk LOAD the same way, 5 MW a plant-minute,
-       * 3-step inserts whenever the tile reads above the band top the step's c row names, and the
+       * 5-step inserts (3 until #879) whenever the tile reads above the band top the step's c row names, and the
        * inserts go on after the last cut until it reads under it (c). The OLD one-cut routes are
        * the injections `lower_load_step4/5/6` below (retired 2026-09-27: one cut is harmless on the TAVG-mode chain). */
       /* #825: the old step 3 (the trim after the 75 MW stair) is 2b now -- '#2's load_stair already goes on inserting
        * while the tile reads above 577 degF after the last cut -- so 4-6 renumber to 3-5. */
-      '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 3, dwell: 60 },
-      '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 3, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60 },
+      '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
+      '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 8, dwell: 60 },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -420,20 +420,22 @@ var ROUTES = {
        * runs on to a safety injection on low steam pressure, an honest trip the invariant cannot tell apart. */
       /* #825 (owner 2026-11-03: "it saw the temperature was below 577 and check it off before it raised above 577"):
        * the player cuts one plant-minute apart and only starts the trim a further plant-minute after the last cut. */
-      { id: 'slow_cut', kind: 'late trim', no_peak: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 3, dwell: 60, trim_after_s: 60 },
+      { id: 'slow_cut', kind: 'late trim', no_peak: true, no_forbid: true /* he skips the taps that hold SG PRESS HIGH off (#879) */, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 3, dwell: 60, trim_after_s: 60 },
         override: {
-          '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 3, dwell: 60, trim_after_s: 60 },
-          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 3, dwell: 60, trim_after_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, trim_after_s: 60 } } },
+          '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60, trim_after_s: 60 },
+          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60 },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 8, dwell: 60, trim_after_s: 60 } } },
       /* #825 critic round 1: the SLOW CUTTER -- cuts 180 plant-s apart, the card's taps after each cut. The `mwe_output steady`
        * rows of 96fbe70f ticked the trim 10-11 s after such a cut; `stopped` on the LOAD target holds it 120 s. */
-      { id: 'slow_cut_180', kind: 'slow cuts', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
+      { id: 'slow_cut_180', kind: 'slow cuts', must_complete: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
         override: {
           /* `delay_s`: this player reads the new card a plant-minute before the first cut, so the carried watch sees the
            * previous step's last-cut heat arrive on its own */
-          '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 3, dwell: 60, delay_s: 60 },
-          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 3, dwell: 60, delay_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 3, dwell: 60, delay_s: 60 } } },
+          '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
+          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60 },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 8, dwell: 60, delay_s: 60 } } },
+      /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
+      { id: 'overinsert_5', kind: 'overshoot', at: '#5', set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
        * At 570 on the 1/T plant the water cooled faster (568.8 degF at 3.5 min vs 571.5 linear), so the inserts stopped one pull
        * early (bank 536 vs 526) and the LAST cut, 80 -> 75 MW at 4.27 min, landed on still rods: power -4.2 points with Tavg
@@ -1111,6 +1113,10 @@ var MUTATIONS = [
   { id: 'lower_no_row_overtaken_2', leg: 'pwr_lower_power', route: 'rods_lead_2', expect: 'invariant',
     why: 'lower-power 2 relation row without its row-level overtaken (rods led the load, the water cooled): strand',
     mutate: function (P) { delete P.steps[1].accs.filter(function (e) { return e.op === 'moves'; })[0].overtaken; } },
+  /* #879 (owner, 2026-12-11): the boron target he retired. The slow cutter ends the leg under the band and the floor row holds it open. */
+  { id: 'lower_boron_719', leg: 'pwr_lower_power', route: 'slow_cut_180', expect: 'must_complete',
+    why: 'lower-power 1 back at 719 ppm: the slow cutter ends below the band (539 degF), so 5b\'s floor row never ticks',
+    mutate: function (P) { var e = P.steps[0].accs[1]; P.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5; } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
     mutate: function (P) { var e = P.steps[1].accs.filter(function (x) { return x.op === 'moves'; })[0]; e.overtaken.op = '<'; e.overtaken.v = 999; e.v = 999; } },
@@ -1744,7 +1750,8 @@ function runJob(legId, routeId, mutId, ctx) {
       S.memo.q = S.memo.q || 0;
       if (S.memo.q < list.length) {
         if (spec.gap_s && S.memo.q > 0 && t() - S.memo.qt < spec.gap_s) return;   // gap_s: the player reads before the next press (#809)
-        press(list[S.memo.q++]); S.memo.qt = t(); S.acts++; return;
+        var qc = list[S.memo.q++], qm = /^chem\+(\d+)$/.exec(qc && qc.value);   // #879: 'chem+30' is the BORON CHEM tile plus 30 ppm
+        press(qm ? Object.assign({}, qc, { value: Math.round(s.instruments.boron_analyzer) + +qm[1] }) : qc); S.memo.qt = t(); S.acts++; return;
       }
       pressRows(st2, c2);                                // recovery: keep following the step
       if (!spec.cmds) return;
@@ -2150,6 +2157,10 @@ function runJob(legId, routeId, mutId, ctx) {
       var trimOk = spec.trim_after_s == null || (S.memo.lsp <= spec.to && t() - S.memo.lat >= spec.trim_after_s);
       if (trimOk && spec.ins_above != null && !moving() && pv('tavg_c') * 9 / 5 + 32 > spec.ins_above && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
         nudge(-(spec.pull || 3), 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + (spec.pull || 3);
+      }
+      /* `wd_below` (#879): the final step's recovery, 3 taps of WITHDRAW a plant-minute apart while the tile reads under it */
+      if (trimOk && spec.wd_below != null && !moving() && Math.round(pv('tavg_c') * 9 / 5 + 32) < spec.wd_below && t() - (S.memo.lastPull || -1e9) >= 60) {
+        nudge(3, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].withdrawn = (out[cur].withdrawn || 0) + 3;
       }
       return;
     }

@@ -5000,23 +5000,22 @@
        * to the step's rung), and c is 5×. No predicate or threshold moved. */
       steps: [
         { text: 'Start adding boron before any load comes off.',
-        why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries most of it out; rods trim the rest.',
+        why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries part of it out; rods take the rest.',
           aim: 'Shedding power hands reactivity back, so slow boron has to be working already.',
-          control: 'Boron control', target: 'BORON target 719 ppm (preset) or 920 ppm (from the climb), ON lit',
-          /* MEASURED (#753, full stack from this leg's own initial condition): 612.3 ppm to 719 is
-           * 106.7 ppm at a flat 3.00 ppm/min: 35.3 plant-minutes to 718 ppm and 35.6 to the 719 the
-           * step sets, not "about half" of a plant-hour. Same
+          control: 'Boron control', target: 'BORON target 680 ppm, or 30 ppm above BORON CHEM from the climb, ON lit',
+          /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
+           * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
            * taper the way dilution does. Nothing grades on it (the step holds 30 s and carries no
            * acceptance on boron), so the number is the player's planning figure only. */
-          /* THE AUTHORED `wait_hint` (the 36-minute planning figure above) CAME OUT in the
+          /* THE AUTHORED `wait_hint` (a planning figure) CAME OUT in the
            * 2026-09-24 port: it was agent prose, not in the owner's step file, and 1a now prints
            * its own speed line. The GRADING IS UNCHANGED: the step graded on SEEING this command
            * (a bare `cmd`, no acceptance); the cmd-kind entry below is that same observation,
            * family-matched the same way, given the owner's substep text. MEASURED, live runtime,
            * `hot_full_power`, seed 42: not met at step entry, met 2 s after the press. */
           wait_hint: false,
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, hold: 30,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, hold: 30,
           /* #807 item 2 (2026-09-26, the Mode 3 to Mode 1 template): the note's "Check ON is lit ...
            * first" was an instruction inside a Note; it is its own check-off now, 1a, graded on the
            * ON lamp exactly as `pwr_raise_power` 3a (the channel is defaultOn: met on entry, a
@@ -5026,13 +5025,15 @@
                    hl: ['Boron ON'],
                    ask: 'Check ON is lit on the BORON card. If not, press ON.',
                    label: 'ON is lit on the BORON card' },
-                 /* #870: two routes, two numbers. From `hot_full_power` (612 ppm, equilibrium xenon) the move is to
-                  * 719; from the climb (about 861 ppm, almost no xenon) it is back to the startup's 920. One
-                  * row grades either (instructor_layer boron_target_descent_err_ppm: the number for the plant BORON CHEM shows). */
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
+                 /* #870: two routes, two numbers; one row grades either (instructor_layer boron_target_descent_err_ppm).
+                  * 680 from `hot_full_power` (OWNER, 2026-12-11, #879: "yes"; was 719, where a player cutting 180 plant-s
+                  * apart ended at 539 degF). From the climb or the hold the startup's 920 was worse: that player tripped on
+                  * PZR level (after the climb) or ended at 472 degF (after the hold). +30 ppm over BORON CHEM ends
+                  * 555-556 degF, cutting 60 / 180 / 300 plant-s apart, on every way in (2026-12-11, seeds 42 / 7). */
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.',
-                   label: 'BORON target reads 719 ppm, or 920 ppm from the climb' }],
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 740, or 30 ppm above BORON CHEM if it reads more.',
+                   label: 'BORON target reads 680 ppm, or 30 ppm above BORON CHEM from the climb' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
@@ -5209,7 +5210,7 @@
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
           /* OUTPUT +/-2 (was +/-5), as step 2: at +/-5 the 55 MW stair tread (54.8 on the gauge) met
            * the row and the next reading (55.07) un-ticked it, MEASURED on the walked route. */
-          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 3 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 50 MW' },
@@ -5223,7 +5224,7 @@
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.',
+                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.',
                    note: 'If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 569 °F' },
@@ -5250,7 +5251,7 @@
            * 0 (the replay's full wait) to 45-46 (a player who inserts as soon as 5a ticks, seeds 42/7/99).
            * SUPERSEDED 2026-09-26 (walked card): 15-21 steps, 04_lower_power.md Notes. */
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
-          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 3 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 5 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 30 MW' },
@@ -5264,8 +5265,8 @@
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
-                   note: 'About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
+                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
+                   note: 'About 10 to 45 taps in all, the ones after each cut included: fewest with slow cuts. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 562 °F' },
                  { p: 'power_pct', op: '<', v: 45, ask: 'Check REACTOR POWER has followed the load down below 45 %.',
@@ -5324,7 +5325,7 @@
           accs: [/* TWO-SIDED (#736): 15.00 at the end of this hold, 30.00 at its entry, 0 on a
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 3 times.',
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 8 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
@@ -5338,10 +5339,14 @@
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
-                   note: 'About 9 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, leave the rods: the boron is still cooling the water.',
+                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 8 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
+                   note: 'About 15 to 40 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, tap WITHDRAW 3 times a plant-minute apart until it reads 547 °F or more.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
+                 /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
+                  * The band's bottom at 15 MW, graded where the tile reads 547. */
+                 { cont: true, p: 'tavg_c', op: '>=', v: 285.84,
+                   label: 'AVG COOLANT TEMPERATURE 547 °F or more' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way
                   * discrimination run. Band top at the measured 0.1495 steam flow is 291.60 degC;
                   * authored 291.6, 557 degF. MEASURED at the end of this hold: authored route
@@ -5360,7 +5365,7 @@
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant stable at 15 MWe, REACTOR POWER near 12 %, AVG COOLANT TEMPERATURE in its band. The shutdown walkthrough takes it to Mode 3.',
+      outcome: 'Plant at 15 MWe, REACTOR POWER near 12 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, xenon cools the plant below its band in 10 to 20 plant-minutes.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the

@@ -569,7 +569,7 @@ function ck(name, ok, detail) {
   await lp2.page.waitForTimeout(800);
   function lpState() { return lp2.page.evaluate(function () { var s = RD.__dev.service(), w = document.getElementById('warpInfo');
     return { step: s.instructor.checklist.idx, speed: s.timeAcceleration, info: w && !w.hidden ? w.textContent : '' }; }); }
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }); });
   await lp2.page.waitForTimeout(2500);
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2500);
