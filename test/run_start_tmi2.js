@@ -76,7 +76,7 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
   return shut === 0 && z.true_state.afw_flow_normalized > 0.1 && ids(s).indexOf('afw_failure') < 0;
 })());
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-12 the recovery. */
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-13 the recovery. */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -92,11 +92,15 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
   to(q, 4380); q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
   ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,4,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
-  to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
+  to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,12', done());
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,13', done());
+  q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
+  ck('stopping the restarted ECCS checks the stop row and un-checks the start row', done() === '0,1,2,3,4,5,6,7,8,10,12,13', done());
+  q.handleCommand({ action: 'set_hpi', active: true }); to(q, 5055);
+  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, 5060);
-  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12', done());
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,13', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
@@ -128,6 +132,15 @@ press(a); to(a, 12); var a1 = reload(a), f3 = firesAt(a1, 40);
 ck('a save in the countdown resumes it', f3 != null && Math.abs(f3 - 15) < 0.12, f3);
 var a2 = reload(a1);
 ck('a save after it keeps the polisher failed and does not start it again', fired(a2) && ss(a2).fired === 1 && press(a2).type === 'blocked');
+/* THE AFW VALVE'S TAG (owner, 2026-12-11): hung at boot, lifted by its command, the valve untouched; a save
+ * and a Rewind carry which side of the lift they are on. INJECTION: drop tag_off from copyScript -> 2 red. */
+var g = boot(); to(g, 5); g._pushCheckpoint(); to(g, 8);
+var g0 = ss(g).tag_off, gr = g.handleCommand({ action: 'remove_start_tag' }), gs = g.assembleSnapshot();
+ck('the tag hangs at boot, and lifting it leaves the AFW valve shut', g0 === false && gr.type !== 'blocked' && ss(g).tag_off === true && gs.true_state.afw_blocked === true, g0 + ' ' + ss(g).tag_off);
+ck('a save keeps it lifted', reload(g).startScript.tag_off === true);
+g.handleCommand({ action: 'rewind', steps: 1, exact: true });
+ck('a Rewind to before the lift hangs it again', ss(g).tag_off === false);
+ck('another starting condition has no tag to lift', boot('hot_full_power').handleCommand({ action: 'remove_start_tag' }).type === 'blocked');
 var old = JSON.parse(JSON.stringify(boot('hot_full_power').saveState())); delete old.metadata.start_script;
 var o = boot('hot_full_power'); o.loadState(old);
 ck('a save from before this start loads with no script', ss(o) === null);

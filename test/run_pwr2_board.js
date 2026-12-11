@@ -1141,13 +1141,20 @@ function runSuite(quietRec) {
   var pm = buildPump();
   q('the pump component builds in the fake DOM (the harness itself)', !!pm && !!pm.arcs && !!pm.ring && !!pm.svg, pm ? 'ok' : 'component missing');
   if (pm) {
-    var up = function (cav, run) { pm.inst.update({ running: run, speed: 1, temp: 290, cavitating: cav }); return { cls: pm.svg.attrs['class'], arcs: pm.arcs.style.display, ring: pm.ring.style.display }; };
+    var up = function (cav, run, lv) { pm.inst.update({ running: run, speed: 1, temp: 290, cavitating: cav, shake: lv }); return { cls: pm.svg.attrs['class'], arcs: pm.arcs.style.display, ring: pm.ring.style.display }; };
     var aOn = up(true, true), aOff = up(false, true), aStop = up(true, false);
     q('the pump art draws the rcp-cav class, shake ring and vibration arcs when cavitating, and clears them after',
-      aOn.cls === 'rcp-cav' && aOn.arcs === '' && aOn.ring === '' && aOff.cls === '' && aOff.arcs === 'none' && aOff.ring === 'none',
+      aOn.cls === 'rcp-cav lv1' && aOn.arcs === '' && aOn.ring === '' && aOff.cls === '' && aOff.arcs === 'none' && aOff.ring === 'none',
       JSON.stringify(aOn) + ' / ' + JSON.stringify(aOff));
     q('a stopped pump never draws cavitation even if told to', aStop.cls === '' && aStop.arcs === 'none', JSON.stringify(aStop));
+    var a2 = up(true, true, 2).cls, a3 = up(true, true, 3).cls;
+    q('the shake level reaches the art as its severity class', a2 === 'rcp-cav lv2' && a3 === 'rcp-cav lv3', a2 + ' / ' + a3);
   }
+  /* THREE LEVELS OF SHAKE (owner 2026-12-11), off the cold-leg void, stepping down 5 points lower than they step up.
+   * INJECTION: drop the hysteresis terms in the wiring -> the 0.47 and 0.17 steps read 2 and 1 and this goes red. */
+  var shk = function (cav, v) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(cav, true, 100, v)).shake; };
+  var lvls = [shk(false, 0.6), shk(true, 0.05), shk(true, 0.25), shk(true, 0.6), shk(true, 0.47), shk(true, 0.44), shk(true, 0.17), shk(true, 0.14), shk(false, 0.3)].join();
+  q('RCP shake: none without cavitation, 1 / 2 / 3 at 5 / 25 / 60 % void, held at 47 and 17 %, down at 44 and 14 %', lvls === '0,1,2,3,3,2,2,1,0', lvls);
 
 
   /* ---- THE RCP SHOWS WHAT IT PUMPS; THE VESSEL SHOWS WHAT FILLS IT; THE LEAK SHOWS (owner 2026-11-13) ------------------------
@@ -1222,6 +1229,16 @@ function runSuite(quietRec) {
   q('relief line and quench tank pass ONLY when the valve is truly open AND the block valve is open (lamp reads CLOSED throughout)',
     rl[0].pipe === true && rl[0].tank === true && !rl[1].pipe && rl[1].tank === false && !rl[2].pipe && rl[2].tank === false && !rl[3].pipe && rl[3].tank === false,
     JSON.stringify(rl));
+  /* A SHUT BLOCK VALVE CUTS THE LINE ABOVE IT OFF THE PRESSURIZER (owner 2026-12-11: "With the PORV block valve closed the
+   * line above it still showed water the same temperature as the line below it"). Solid pressurizer, valve stuck open: the
+   * leg below reads water at saturation, the leg above and the tailpipe read steam at the tailpipe temperature.
+   * INJECTION: drop blockShut from the pms3tcop5ni temperature and phase -> red. */
+  var solidSnap = function (blockOpen) { var sn = reliefSnap(true, blockOpen), ins = {}; Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; });
+    ins.pzr_level = 100; ins.porv_tailpipe_temp = 60; ins.primary_pressure = 15; sn.instruments = ins; return sn; };
+  var blk = [false, true].map(function (o) { var sn = solidSnap(o); return ['pms3tda86bw', 'pms3tcop5ni', 'pms3tdwi5n9'].map(function (id) {
+    return (D.pipeFlow(id, sn) || {}).phase + '@' + Math.round(D.pipeTemp(id, sn)); }).join(' '); });
+  q('PORV block valve shut: the leg above it and the tailpipe hold steam at the tailpipe temperature; open, the solid pressurizer\'s water',
+    /^water@342 steam@60 steam@60$/.test(blk[0]) && /^water@342 water@342 water@60$/.test(blk[1]), blk.join(' / '));
   var rtB = RD.BoardComps['Relief Tank'];
   if (rtB) {
     var rtN = rtB.build({}, { h: fakeH, uid: function (b) { return b; } });
@@ -2144,9 +2161,9 @@ var MUTS = [
    "pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;",
    "pr.cavitating = turning;"],
   ['the pump art ignores the cavitating prop (no class, ring or arcs)', PMPATH, PMSRC,
-   "var cav = props.cavitating === true && spd > 2;", "var cav = false;"],
+   "var cav = props.cavitating === true && spd > 2 ? (props.shake || 1) : 0;", "var cav = 0;"],
   ['the pump art draws cavitation on a stopped rotor (speed gate dropped)', PMPATH, PMSRC,
-   "var cav = props.cavitating === true && spd > 2;", "var cav = props.cavitating === true;"],
+   "var cav = props.cavitating === true && spd > 2 ? (props.shake || 1) : 0;", "var cav = props.cavitating === true ? (props.shake || 1) : 0;"],
 
   /* ============ OWNER PLAYTEST 11/13/14 (2026-11-13): the RCS shows steam, steam is not on the ramp,
    * the SG draws no water when empty. One mutation per claim. ============ */

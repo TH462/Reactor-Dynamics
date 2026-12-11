@@ -83,12 +83,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   (owner, 2026-10-02): clear it, say so, carry on. Re-check before your first commit.
 - On a positive, **warn and ask — do not move on your own** (owner, 2026-07-29). Investigate in
   place; no edits, probe files or commits until he answers — absent a reply, stay read-only.
-- **NEVER MERGE INTO `develop` UNLESS THE OWNER SAYS SO** (owner, 2026-07-31) — fast-forwards
-  included; a clean tree is not permission. "Committed on the lane, gated, waiting" is the correct
-  end state. **PWR2 (#479) carries a standing hold on top** (owner, 2026-08-14): the bar is the
-  whole engine finished, tested and validated — do not propose a merge at each milestone, and no
-  "just the docs" carve-outs.
-  A lane accumulating commits is the intended state; manage conflicts, do not merge.
+- **Merge into `develop` as needed** (owner, 2026-12-11; supersedes 2026-07-31's "never merge"
+  and the PWR2 hold): finished, gated lane work only; re-run the touched gates on the merged tree.
 - **NEVER PUSH UNTIL HE SAYS SO** (owner, 2026-09-14). Ending a session with nothing pushed is
   correct. A push is what triggers the aggregate gate (below).
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub

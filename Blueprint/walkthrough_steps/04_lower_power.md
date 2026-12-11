@@ -43,13 +43,13 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 
 *The reactor follows the turbine: load comes off first, rods follow.*
 
-()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.
+()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
 ()   On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises.
 ()   OUTPUT settled near 75 MW.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.
 
-()2b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.
+()2b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
 
 ()2c. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F.
 
@@ -73,11 +73,11 @@ Less steam drawn leaves the heat nowhere to go: the water warms, and warmer wate
 
 *Each drop is the same pair of moves: turbine first, rods second.*
 
-()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.
+()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.
 
-()3b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.
+()3b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
 
 ()3c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F.
 
@@ -101,11 +101,11 @@ STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEE
 
 *The band walks down with the load, so the rods keep following.*
 
-()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 5 times.
+()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
-()4b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 5 times.
+()4b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
 ()4c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.
 
@@ -129,17 +129,18 @@ The band is walking back down toward 547 °F. A plant left hot at low load sends
 
 *15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.
+()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
-()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 5 times.
+()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.
 
 ()5c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.
 
 Note: About 20 to 40 taps in all, the ones after each cut included.
 
-()5d. Tap WITHDRAW 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (RHR card) reads between −30 and +30 °F/hr.
+()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.
+()   AVG COOLANT TEMPERATURE 547 °F or more.
 ()   COOLDOWN RATE between −30 and +30 °F/hr.
 
 Suggested time warp: 10×.
@@ -222,6 +223,8 @@ The layman finished at 9.0 and 9.6 % power under 15 MWe; AVG COOLANT TEMPERATURE
 MEASURED, routes harness, preset / after the climb / after the hold, cuts 1, 2, 3 plant-minutes apart, seeds 42, 7, 123, 1 (36 runs), then 5 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card on any; worst rate tile -95 °F/hr (preset, 1-minute cuts; was -107 with the alarm); end power 11.8 to 14.8 %; step 5 taps 20 to 40. SG PRESS HIGH in step 5: none. PZR PRESS LOW still comes in during step 5 after the climb at 2- and 3-minute cuts (2149-2150 psia against 2150), and after the hold at 3-minute cuts on seed 7: the slow player, not the 1-minute one. The shutdown walkthrough straight on (chain): completes, 14.5 % at its start, no trip before its scram. The gate: verdict `after` on every lower-power route and the new `climb` chain; injection `lower_last_step_unsettled` (the old 10-tap, no-wait card) reds it with COOLDOWN RATE HI at +109 s.
 
 **Review round 3, same day.** 5e's Tavg `steady` row (1.5 °F a plant-minute) ticked with the plant still cooling at -91 to -96 °F/hr. 5d and 5e merged into one check graded on the COOLDOWN RATE readout (RHR card, the channel the alarm acts on, new param `tavg_rate_ind_c_per_hr`): WITHDRAW until 547 °F or more and COOLDOWN RATE between −30 and +30 °F/hr. MEASURED, three ways in, cuts 45 s / 1 / 2 / 3 plant-minutes apart, seeds 42 / 7 / 3 / 123, inserts every plant-minute (48 runs), 10 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card; end power 11.1 to 16.3 %. With cuts 45 s apart COOLDOWN RATE HI still comes in during step 5 on the preset and has cleared by the last tick. Tavg 10 plant-minutes after: preset 538 to 549 °F, after the climb 545 to 560, after the hold 547 to 553. **No card text holds 547 °F for 10 untouched plant-minutes:** every way in drifts 0.5 to 1 °F a plant-minute after the card, the players who finished at 555 °F included; on the preset xenon climbs from 107 to 111 % of equilibrium over those 10 minutes (boron flat at 680 ppm). The outcome line already says so. A player tapping every 30 s, against the card's minute, raises COOLDOWN RATE HI during step 5 on most preset runs and some climb and hold runs, and spends up to 55 withdraws recovering. PZR LEVEL DEV HIGH in step 2 after the climb (590 °F, cleared in 4 s) is the climb's seam, caution only; not forbidden.
+
+**Confirming layman pass, same day (text).** COOLDOWN RATE is the readout under the ECCS card, not in the RHR column; each insert trigger reads "N °F or more" against its "below N °F" stop (577, 569, 562, 557); 5d draws both conditions as rows, says "If both already hold, go on". A 60 s mean on the readout (it jumped -71 -> -20 -> -44 °F/hr) was measured and NOT kept: it ticked earlier, on readings from before the last taps (after the climb, seeds 7 / 123: complete at 4.4 plant-min, then PZR PRESS LOW and COOLDOWN RATE HI after the card). Shutdown Part 2's "REACTOR POWER stays near 10 %" now reads "about 10 to 16 %": 9.6 % from its own start (`low_power`), 11 to 16 % from this card.
 
 ### Owner rulings — 2026-09-24 (workbench-j), no text change
 

@@ -417,7 +417,7 @@
    * seconds after the player's `begin_start_script`). Nothing fires until that command.
    * `startScript` is { id, armed_at (sim time of the press, or null), fired (events gone) }. It
    * rides the save, so a rewind or a load puts back the countdown, the press and what has fired. */
-  function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice() } : null; }
+  function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice(), tag_off: !!ss.tag_off } : null; }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
     return d && d.plant_id === plantId ? d : null;
@@ -1410,6 +1410,14 @@
         this._broadcast(sssnap);
         return sssnap;
       }
+      // The start's panel tag (`tag` in scenarios/start_*.js) taken down: display only, the plant is untouched.
+      case 'remove_start_tag': {
+        if (!this.startScript) return { type: 'blocked', code: 'NOT_AVAILABLE', message: 'No tag is hung.' };
+        this.startScript.tag_off = true;
+        var tgsnap = this._assembleWithInstructor();
+        this._broadcast(tgsnap);
+        return tgsnap;
+      }
       // ---- scenario lifecycle (M6 §2): reset to the scenario's plant/state,
       // then hand the scenario to the Instructor. Beats fire on later ticks.
       case 'start_scenario': {
@@ -1696,7 +1704,7 @@
     var ss = m.start_script;
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
-        done: Array.isArray(ss.done) ? ss.done.slice() : [] } : null;
+        done: Array.isArray(ss.done) ? ss.done.slice() : [], tag_off: !!ss.tag_off } : null;
     /* ...and with a scripted start (#934), whose own failures are part of the starting condition */
     if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
 

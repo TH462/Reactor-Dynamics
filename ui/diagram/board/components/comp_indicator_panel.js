@@ -124,7 +124,7 @@
     var seeded = false; // has build()'s untimed placeholder sample been dropped? (see update())
     // Held vertical axis + its zoom-in dwell counter. Null means "re-fit on the next
     // paint" — which is also how a band change, a rewind and reset() invalidate it.
-    var held = null, shrinkFor = 0;
+    var held = null, shrinkFor = 0, trend = 0;
     var winS = WINDOW_S;   // the trace window — fixed at every speed, see WINDOW_S
     var unitKey = null;    // display unit the buffer was recorded in
 
@@ -167,7 +167,7 @@
     } }, labelEl, noteEl);
 
     var valEl = h('span', { style: {
-      fontFamily: "'IBM Plex Sans',system-ui,sans-serif", fontSize: valueSize + 'px',
+      textAlign: 'right', fontFamily: "'IBM Plex Sans',system-ui,sans-serif", fontSize: valueSize + 'px',
       fontWeight: 700, lineHeight: 0.9, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums'
     } }, '—');
     var unitEl = h('span', { style: {
@@ -435,6 +435,9 @@
        * comment names this exact trap; the tile component was doing the cheap thing four files
        * away and nothing compared the two. Math.round(-0.18) is -0 and String(-0) is "0". */
       txt(valEl, st.decimals > 0 ? cur.toFixed(st.decimals) : String(Math.round(cur)));
+      // THE NUMBER HOLDS ITS WIDTH (owner, 2026-12-11, "strobing"): sized to the scale's widest reading and
+      // right-aligned, so a digit gained or lost no longer throws the unit 10-14 px sideways (MEASURED at 60x).
+      sty(valEl, 'minWidth', Math.max(Math.abs(st.min), Math.abs(st.max)).toFixed(st.decimals).length + (st.min < 0 ? 1 : 0) + 'ch');
       txt(unitEl, st.unit);
       sty(accentBar, 'background', 'linear-gradient(90deg,transparent,' + curColor + ',transparent)');
       areaEl.setAttribute('fill', curColor);
@@ -512,8 +515,11 @@
       function avg(arr) { var s = 0; for (var q = 0; q < arr.length; q++) s += arr[q].v; return s / (arr.length || 1); }
       var ra = avg(recent), oa = older.length ? avg(older) : ra;
       var slope = (ra - oa) / ((hi - lo) || 1);
-      if (slope > 0.03) { txt(trendEl, '▲'); sty(trendEl, 'color', '#6fe0a8'); }
-      else if (slope < -0.03) { txt(trendEl, '▼'); sty(trendEl, 'color', '#e8975a'); }
+      // Hysteresis: an arrow lights past 3 % of the band and goes out under 1 %, so noise on the
+      // threshold no longer flaps it orange/grey (MEASURED: SG level, 7 flaps in 8 s at 60x, TMI).
+      trend = slope > 0.03 ? 1 : slope < -0.03 ? -1 : (Math.abs(slope) < 0.01 || trend * slope < 0) ? 0 : trend;
+      if (trend > 0) { txt(trendEl, '▲'); sty(trendEl, 'color', '#6fe0a8'); }
+      else if (trend < 0) { txt(trendEl, '▼'); sty(trendEl, 'color', '#e8975a'); }
       else { txt(trendEl, '–'); sty(trendEl, 'color', '#5c7182'); }
     }
 
