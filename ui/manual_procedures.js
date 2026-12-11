@@ -5002,7 +5002,7 @@
         { text: 'Start adding boron before any load comes off.',
         why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries part of it out; rods take the rest.',
           aim: 'Shedding power hands reactivity back, so slow boron has to be working already.',
-          control: 'Boron control', target: 'BORON target 680 ppm, or 30 ppm above BORON CHEM from the climb, ON lit',
+          control: 'Boron control', target: 'BORON target 680 ppm, or BORON CHEM plus 30 ppm at 650 or more, ON lit',
           /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
            * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
@@ -5032,8 +5032,8 @@
                   * 555-556 degF, cutting 60 / 180 / 300 plant-s apart, on every way in (2026-12-11, seeds 42 / 7). */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 650, or 30 ppm above BORON CHEM if it reads more.',
-                   label: 'BORON target reads 680 ppm, or 30 ppm above BORON CHEM from the climb' }],
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.',
+                   label: 'BORON target reads 680 ppm, or BORON CHEM plus 30 ppm at 650 or more' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
@@ -5266,7 +5266,7 @@
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
-                   note: 'About 5 to 50 taps in all, the ones after each cut included: fewest with slow cuts. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
+                   note: 'If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 562 °F' },
                  { p: 'power_pct', op: '<', v: 45, ask: 'Check REACTOR POWER has followed the load down below 45 %.',
@@ -5274,9 +5274,9 @@
                    label: 'REACTOR POWER below 45 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
-        why: 'A scram from full power is a thermal shock. At about 12 % the trip is gentle, and the steam generator still has steam to dump afterwards.',
-          aim: '15 MWe, about 12 % power, is where the shutdown walkthrough trips the reactor.',
-          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER near 12 %',
+        why: 'A scram from full power is a thermal shock. At 10 to 14 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
+          aim: '15 MWe, 10 to 14 % power, is where the shutdown walkthrough trips the reactor.',
+          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER 10 to 14 %',
           cmd: { action: 'set_load_target', mwe: 15 }, hold: 900, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 15. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [30, 25, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15] }],
@@ -5325,7 +5325,7 @@
           accs: [/* TWO-SIDED (#736): 15.00 at the end of this hold, 30.00 at its entry, 0 on a
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 12 times.',
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
@@ -5339,13 +5339,16 @@
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
                  { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 12 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
-                   note: 'About 25 to 50 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, tap WITHDRAW 3 times a plant-minute apart until it reads 547 °F or more.',
+                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 10 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
+                   note: 'About 20 to 40 taps in all, the ones after each cut included.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
                  /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
                   * The band's bottom at 15 MW, graded where the tile reads 547. */
-                 { cont: true, p: 'tavg_c', op: '>=', v: 285.84,
+                 { p: 'tavg_c', op: '>=', v: 285.84,
+                   hl: ['Withdraw'], hl_watch: ['Tavg'],
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 3 times a plant-minute apart until it does.',
+                   wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE 547 °F or more' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way
                   * discrimination run. Band top at the measured 0.1495 steam flow is 291.60 degC;
@@ -5365,7 +5368,7 @@
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant at 15 MWe, REACTOR POWER near 12 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, xenon cools the plant below its band in 10 to 20 plant-minutes.',
+      outcome: 'Plant at 15 MWe, REACTOR POWER 10 to 14 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the

@@ -23,7 +23,7 @@
 
 ()1a. Check ON is lit on the BORON card. If not, press ON.
 
-()1b. Set the boron target in the BORON card's box and press Enter: 680 ppm if BORON CHEM reads below 650, or 30 ppm above BORON CHEM if it reads more.
+()1b. Set the boron target in the BORON card's box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.
 
 Suggested time warp: 1×.
 
@@ -106,7 +106,7 @@ Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
 ()4b. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.
 
-Note: About 5 to 50 taps in all, the ones after each cut included: fewest with slow cuts. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
+Note: If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
 
 ()4c. Check REACTOR POWER has followed the load down below 45 %.
 
@@ -124,19 +124,20 @@ The band is walking back down toward 547 °F. A plant left hot at low load sends
 
 5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE back into its band.
 
-*15 MWe, about 12 % power, is where the shutdown walkthrough trips the reactor.*
+*15 MWe, 10 to 14 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 12 times.
+()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.
 ()   No LOAD cut for 2 plant-minutes.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
-()5b. Keep tapping INSERT 12 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.
-()   AVG COOLANT TEMPERATURE 547 °F or more.
+()5b. Keep tapping INSERT 10 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.
 
-Note: About 25 to 50 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, tap WITHDRAW 3 times a plant-minute apart until it reads 547 °F or more.
+Note: About 20 to 40 taps in all, the ones after each cut included.
 
-()5c. Check REACTOR POWER reads below 40 %.
+()5c. Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 3 times a plant-minute apart until it does.
+
+()5d. Check REACTOR POWER reads below 40 %.
 
 Suggested time warp: 10×.
 
@@ -144,7 +145,7 @@ Suggested time warp: 10×.
 
 Background
 
-A scram from full power is a thermal shock. At about 12 % the trip is gentle, and the steam generator still has steam to dump afterwards.
+A scram from full power is a thermal shock. At 10 to 14 % power the trip is gentle, and the steam generator still has steam to dump afterwards.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
@@ -207,7 +208,7 @@ wall clock at 5×.
 
 ### 2026-12-09 — two routes, two boron targets (#870)
 
-*(OWNER RULING, 2026-12-11, #879: asked to lower the target from 719 to 680 ppm, "yes")* 680 from the preset; from the climb or the hold 920 becomes BORON CHEM plus 30 (agent, measured). Steps 3 and 4 tap 5 at a time, step 5 taps 12 (at 5 and 8 it raised SG PRESS HIGH on the climb's plant), and 5b gains a 547 °F floor with a WITHDRAW recovery.
+*(OWNER RULING, 2026-12-11, #879: asked to lower the target from 719 to 680 ppm, "yes")* 680 from the preset; from the climb or the hold 920 becomes BORON CHEM plus 30 (agent, measured). Steps 3 and 4 tap 5 at a time, step 5 taps 10 (at 5 and 8 it raised SG PRESS HIGH on the climb's plant), and 5c is a 547 °F floor with a WITHDRAW recovery.
 
 *(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* 1b takes 719 from the preset and 920 from the climb; the row grades the number for the plant BORON CHEM shows. Peaks re-measured (the 920 ppm plant answers temperature less). The insertion-limit note is gone: bank 519-582 against a limit of 55-210, MEASURED on no route.
 
