@@ -146,6 +146,15 @@ and a quote.
   is that if we adjust this relief size that people will be able to organically re-create three Mile
   Island, much more easily."; then "Change the PORV to the smaller size".)* §8.43.
 
+- **The retired PWR engine is deleted, and 60x runs at 60x.** *(OWNER RULING, 2026-12-11: "Delete the
+  retired PWR engine." / "Yes, make 60x really 60x.")* The first covers the engine, not the old PWR
+  missions (`scenarios/pwr_*.js`); the second paces PLAY only (#935).
+- **Five bug rulings** *(OWNER RULING, 2026-12-11, answering a numbered list: "1. Yes. 2. Leave it to the
+  operator. 3.yes 4. Yes 5. Yes.")*: **1** refuse the low-pressure trip block above 8 % power (#842);
+  **2** a boron dose keeps running after a trip (#904); **3** the power-reduction walkthrough targets
+  680 ppm, was 719 (#879, over #870's number); **4** the steam dump shuts itself when the plant gets
+  too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
+
 ## What binds, and document hygiene
 
 - **Four rules decide what is law.** *(OWNER RULING, 2026-07-27: "I think we have too many
