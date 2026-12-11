@@ -1929,6 +1929,19 @@ function runSuite(RD, rec, quiet, only) {
       sV0.toFixed(1) + ' -> ' + engV.rodSteps.toFixed(1) + ' steps in 120 s at 5.0/s ' +
       '(unheld it caps at 200)');
 
+  /* #898: the ADV's automatic demand reads the GAUGE. Both directions, at power, true steam 827 psia. */
+  var engAdv = EN.createEngine({});
+  run(engAdv, 5);
+  EN.command(engAdv, 'instrument_fail', { id: 'steam_pressure', mode: 'stuck', value: 7.6 });
+  var advHi = run(engAdv, 60).adv_valve_pct;
+  EN.command(engAdv, 'instrument_fail', { id: 'steam_pressure', mode: 'stuck', value: 5.0 });
+  EN.command(engAdv, 'dump_mode', 'off');
+  EN.command(engAdv, 'turbine_trip', true);
+  var tsAdv = run(engAdv, 60), advLo = tsAdv.adv_valve_pct;
+  ckT('the ADV opens on a steam gauge stuck at 1102 psia and stays shut on one stuck at 725, the safeties lifting on true (#898)',
+      advHi > 99 && advLo === 0 && tsAdv.steam_pressure_mpa > 7.28 && tsAdv.sg_safety_open === true,
+      advHi.toFixed(1) + ' % then ' + advLo.toFixed(1) + ' % at true ' + (tsAdv.steam_pressure_mpa * 145.038).toFixed(0) + ' psia');
+
   }
 
   if (grp('J')) {
@@ -3554,6 +3567,8 @@ var MUTATIONS = [
    'h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mPz * eng._pzReliefH) / ctIn }',
    'h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH }',
    { grp: 'H' }],
+  ['the ADV auto demand reads TRUE steam pressure again (#898)',
+   '      adv_press_mpa: pSteamInd,', '', { grp: 'I' }],
   /* THE FAILURE LEVERS (#507 wave 6) */
   ['the ATWS gate is severed (a blocked scram drops the rods anyway)',
    'if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) {\n      eng.rodTarget = 0; eng._scramT = 0; eng.runaway = null;\n    }',
