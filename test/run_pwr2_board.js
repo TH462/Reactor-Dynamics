@@ -2514,7 +2514,7 @@ var MUTS = [
    "      return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;",
    "      return typeof m === 'string' ? (m !== 'tavg' && m !== 'pressure' ? 1 : 0) : undefined;"],
   ['the ADV MAN press latches no selection (the box stays a dark setpoint)', SHPATH, SHSRC,
-   "        e._advMode = 'manual';\n", "        e._advMode = null;\n"],
+   "e._advMode = 'manual';", "e._advMode = null;"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",

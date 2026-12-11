@@ -429,7 +429,7 @@ planning.
 | B | Bank worth at the last known critical condition | same table |
 | C | **C = A − B** | |
 | D | Power defect at the last known critical condition, × (−1) | §11.0 by initial condition |
-| E | Present boron | CHEM SAMPLE (there is no live boron meter) |
+| E | Present boron | BORON CHEM |
 | F | Boron at the last known critical condition | records |
 | G | Differential boron worth **at your present Tavg** | §7.5 boron-worth table |
 | H | **H = (E − F) × G** | |

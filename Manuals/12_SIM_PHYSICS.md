@@ -872,7 +872,7 @@ The indicator shows **commanded** state. A stuck-open PORV with a "closed" indic
 
 ### 10.4 Automatic controls sense through instruments too
 
-The AFW level-hold valve, the CVCS charging servo and its level program, and the steam-dump Tavg program all read **indications**, one step old. A failed transmitter mis-programs the automatics exactly as it misleads the operator.
+The AFW level-hold valve, the CVCS charging servo and its level program, the steam-dump Tavg program and the atmospheric dump valve's automatic relief all read **indications**, one step old. A failed transmitter mis-programs the automatics exactly as it misleads the operator.
 
 ### 10.5 Shrink and swell — NOT MODELLED
 

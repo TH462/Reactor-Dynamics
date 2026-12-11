@@ -41,6 +41,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The corner reads NO FLOW** in a station blackout or loss of feedwater with feed in AUTO, and **ISOLATED** when feedwater is isolated. Both read HOLDING. The OFF and MAN lamps follow the selection, and in MANUAL the box keeps the number you typed.
 
+### Fixed — seven fixes from the open list (2026-12-11)
+
+- **The low-pressure reactor trip can't be blocked above 8 % power** (#842), and the plant takes a standing block back as power rises past it. At 50 % the block let the core boil in 18 minutes.
+- **The steam dump shuts itself below 543 °F (283.9 °C)** and reads LO TAVG (#893). A failed temperature gauge used to cool the plant to 271 °F (133 °C).
+- **Shutdown Part 1** uses less boron and more rods (#879), so a slower player no longer ends too cold or trips.
+- **CLOSE holds the atmospheric dump valve shut** until AUTO or MAN (#875), and its automatic relief reads the pressure gauge (#898).
+- **The boron target stays where you set it** (#936). A lab result from an earlier dose used to overwrite it.
+- **PZR TEMP and SG TEMP read true saturation** (#917): 652 °F (344 °C) at full power, was 665 °F (352 °C).
+- **Vital tiles change color at this plant's own trips and alarms** (#916).
+
 ### Removed — the retired PWR engine (owner, 2026-12-11: "Delete the retired PWR engine.")
 
 - The old physics, its test page and the tests that only ran it: about 25,000 lines. The shipped plant is unchanged. A save made on the old engine is refused by name.
