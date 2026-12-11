@@ -6,15 +6,9 @@
  *   node test/run_m6ph.js
  */
 'use strict';
-var path = require('path');
-function load(p) { require(path.join(__dirname, '..', p)); }
-[
-  'engines/load_mode.js',
-  'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
-  'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
-].forEach(load);
+require('./load_pwr2.js');
+require('../layers/instructor_layer.js');
+require('../layers/simulation_service.js');
 var RD = globalThis.RD;
 
 function test(name, fn) {
@@ -66,7 +60,7 @@ T.push(test('Register tracking + save/restore', function (ck) {
 // ---- integration: M5 auto-selects M6·PH for the slot; free-play unchanged ----
 function svc(seed) {
   var s = new RD.SimulationService({ seed: seed != null ? seed : 42 });
-  s.selectPlant('pwr', 'hot_full_power', null);
+  s.selectPlant('pwr2', 'hot_full_power', null);
   return s;
 }
 
@@ -86,14 +80,16 @@ T.push(test('Integration — commands still descend the full stack (HR5)', funct
   ck('rod_nudge reached the engine through the placeholder', s.engine.getControlState().rod_groups[0].steps, s.engine.getControlState().rod_groups[0].steps === before - 10, String(before - 10));
 }));
 
-T.push(test('Integration — interception below the placeholder still works', function (ck) {
+T.push(test('Integration — a failure below the placeholder still bites', function (ck) {
   var s = svc();
   s.advanceCycles(1);
-  s.handleCommand({ action: 'open_porv' });
-  s.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open' });
-  s.handleCommand({ action: 'close_porv' });   // M4 intercepts → open_porv (not the Instructor's concern)
-  var snap = s.advanceCycles(1);
-  ck('stuck PORV stays open (M4 interception, not gating)', snap.true_state.porv_open, snap.true_state.porv_open === true, true);
+  s.handleCommand({ action: 'open_porv_manual' });
+  s.advanceCycles(5);
+  s.handleCommand({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 });
+  s.advanceCycles(5);
+  s.handleCommand({ action: 'close_porv' });
+  var snap = s.advanceCycles(20);
+  ck('stuck PORV stays open (the plant, not gating)', snap.true_state.porv_open, snap.true_state.porv_open === true, true);
 }));
 
 T.push(test('Integration — set_register reaches the placeholder + M4 alarm labels', function (ck) {
@@ -112,7 +108,7 @@ T.push(test('Swap invariant — M6·PH free-play is identical to the fallback', 
   // built-in DefaultInstructor injected — the physics-relevant snapshot must match.
   function run(instr) {
     var s = new RD.SimulationService({ seed: 321, instructor: instr });
-    s.selectPlant('pwr', 'hot_full_power', null);
+    s.selectPlant('pwr2', 'hot_full_power', null);
     s.advanceCycles(3);
     s.handleCommand({ action: 'scram' });
     s.advanceCycles(5);

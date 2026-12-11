@@ -1,12 +1,12 @@
 /*
- * run_ops.js — Node CLI runner for the external OPERATIONS suites (ops_pwr /
- * ops_rbmk / ops_bwr on the ops_harness): realistic plant evolutions and
+ * run_ops.js — Node CLI runner for the external OPERATIONS suites (ops_rbmk /
+ * ops_bwr on the ops_harness): realistic plant evolutions and
  * player-abuse sequences, run with the engine UNDER the real Control & Failure
- * Layer (M4). Distinct from the engine acceptance suites (run_pwr etc.).
+ * Layer (M4). Distinct from the engine acceptance suites (run_rbmk etc.).
  *
  *   node test/run_ops.js                 run everything
- *   node test/run_ops.js pwr             one plant (pwr | rbmk | bwr)
- *   node test/run_ops.js pwr ops_sgtr_managed    one test
+ *   node test/run_ops.js rbmk            one plant (rbmk | bwr)
+ *   node test/run_ops.js rbmk <test id>          one test
  *   node test/run_ops.js --json <path>   also dump results JSON (default
  *                                        Diagnostic/ops_results.json)
  */
@@ -17,15 +17,6 @@ function load(p) { require(path.join(__dirname, '..', p)); }
 
 [
   'engines/load_mode.js',
-  // PWR
-  'engines/pwr/pwr_config.js',
-  'layers/control/pwr_control.js',
-  'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
-  'engines/pwr/pwr_primary.js',
-  'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js',
-  'engines/pwr/pwr_engine.js',
   // RBMK (protection before config so forVersion() can stitch protection in)
   'layers/control/rbmk_control.js',
   'engines/rbmk/rbmk_config.js',
@@ -45,13 +36,12 @@ function load(p) { require(path.join(__dirname, '..', p)); }
   // M4 + harness + suites
   'layers/control/control_kernel.js',
   'test/ops_harness.js',
-  'test/ops_pwr.js',
   'test/ops_rbmk.js',
   'test/ops_bwr.js',
 ].forEach(load);
 
 var RD = globalThis.RD;
-var SUITES = { pwr: RD.OpsTestsPWR, rbmk: RD.OpsTestsRBMK, bwr: RD.OpsTestsBWR };
+var SUITES = { rbmk: RD.OpsTestsRBMK, bwr: RD.OpsTestsBWR };
 
 var args = process.argv.slice(2).filter(function (a) { return a !== '--json'; });
 var wantJson = process.argv.indexOf('--json') !== -1;

@@ -312,12 +312,10 @@
     // line, and measuring its level against THIS plant's program read a standing +6.4 %
     // deviation on a plant sitting exactly on its own program. HR1 is kept either way — the
     // program is still evaluated at the INDICATED Tavg, so a stuck transmitter corrupts it
-    // here exactly as before. The current engine passes nothing and is unchanged.
+    // here exactly as before.
     var exFn = (extras || {}).level_program_fn;
-    var lb = RD.pwrPressurizer && RD.pwrPressurizer.levelProgram;
-    if (!exFn && !lb) return 0;
-    var prog = exFn ? exFn(this.reading.tavg)
-                    : lb({ tavg_c: this.reading.tavg, _tavg_fp: (extras || {}).tavg_fp }, this.cfg);
+    if (!exFn) return 0;
+    var prog = exFn(this.reading.tavg);
     var spec = this.specs.pzr_level_dev, dev = this.reading.pzr_level - prog;
     return spec ? clip(dev, spec.range[0], spec.range[1]) : dev;
   };

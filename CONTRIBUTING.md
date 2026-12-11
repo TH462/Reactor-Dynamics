@@ -49,16 +49,16 @@ note two conventions that are easy to break:
 ### Running it
 
 Open `index.html`, or serve the folder with any static server (`npx serve .`). The
-control room is `ui/shell.html?engine=pwr`.
+control room is `ui/shell.html?engine=pwr2`.
 
 ### Running the tests
 
 Tests are plain Node CLI runners (no framework, no `package.json`):
 
 ```
-node test/run_pwr.js         # PWR scenario suite
-node test/run_scenarios.js   # all scenarios
-node test/run_campaign.js    # training-campaign gate
+node test/run_pwr2_engine.js   # PWR engine suite
+node test/run_m5.js            # full-stack service suite
+node test/run_campaign.js      # training-campaign gate
 ```
 
 Please make sure the suites relevant to your change still pass before opening a PR.

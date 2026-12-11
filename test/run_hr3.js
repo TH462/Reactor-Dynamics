@@ -34,19 +34,15 @@
 'use strict';
 var fs = require('fs');
 var path = require('path');
+require('./load_pwr2.js');
 function load(p) { require(path.join(__dirname, '..', p)); }
 [
-  'engines/load_mode.js',
-  'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
   'engines/rbmk/rbmk_config.js', 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_kinetics.js',
   'engines/rbmk/rbmk_thermal.js', 'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js',
   'engines/rbmk/rbmk_engine.js',
   'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js',
   'engines/bwr/bwr_recirculation.js', 'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js',
   'engines/bwr/bwr_engine.js',
-  'layers/control/control_kernel.js',
 ].forEach(load);
 var RD = globalThis.RD;
 
@@ -100,6 +96,8 @@ var ALLOWED = {
   boron_sample: 'conc channel re-baselines from the PWR lab sample — accepted coupling',
   boron_sample_seq: 'conc channel re-baselines from the PWR lab sample — accepted coupling',
 
+  set_trip_block: 'kernel verb; only the PWR also names it, because its protection is in the engine',
+
   // --- known leaks, allowed ONLY so this gate can go green on today's code -----
   // Found BY this gate and filed, not fixed. Delete the entry when the issue closes —
   // that is what makes the gate notice the fix.
@@ -118,7 +116,7 @@ var VOCAB = {};          // token -> { plant: true }
 function add(tok, plant) { (VOCAB[tok] = VOCAB[tok] || {})[plant] = true; }
 
 var ENGINES = [
-  ['pwr', new RD.PWREngine({ initial_state: 'hot_full_power' })],
+  ['pwr', new RD.pwr2.shell.PWR2Engine({ initial_state: 'hot_full_power' })],
   ['rbmk', new RD.RBMKEngine({ design_version: 'pre_chernobyl' })],
   ['bwr', new RD.BWREngine({ initial_state: 'full_power' })],
 ];
@@ -128,11 +126,15 @@ ENGINES.forEach(function (e) {
   Object.keys(eng.getControlState()).forEach(function (k) { add(k, plant); });
   Object.keys(eng.getTrueState()).forEach(function (k) { add(k, plant); });
 });
+// PWR2 publishes its command registries; the other two need them read out of the source.
+['MAPPED', 'REHOMED', 'REFUSED'].forEach(function (r) {
+  Object.keys(RD.pwr2.shell[r]).forEach(function (k) { add(k, 'pwr'); });
+});
 // Command names: every `case 'x':` in each plant's engine dispatcher. Same trick
 // run_campaign.js's commandVocab() uses — over-permissive (a non-command switch
 // case slips in) but never wrong for this purpose, since a false entry can only
 // make the scan look for a token that is not plant-specific anyway.
-['pwr', 'rbmk', 'bwr'].forEach(function (plant) {
+['rbmk', 'bwr'].forEach(function (plant) {
   var src = fs.readFileSync(path.join(__dirname, '..', 'engines', plant, plant + '_engine.js'), 'utf8');
   var m, re = /case '([a-z0-9_]+)':/g;
   while ((m = re.exec(src))) add(m[1], plant);

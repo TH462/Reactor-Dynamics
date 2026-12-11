@@ -1,6 +1,6 @@
 /*
  * ops_harness.js — shared harness for the external OPERATIONS test suites
- * (test/ops_pwr.js, ops_rbmk.js, ops_bwr.js; run via test/run_ops.js).
+ * (test/ops_rbmk.js, ops_bwr.js; run via test/run_ops.js).
  *
  * These suites are distinct from each engine's §14/§18/§19 acceptance gate:
  * the engine suites prove the physics in isolation (engine-direct, no layers);
@@ -26,8 +26,7 @@
  * omits it silently certifies a plant with no hold at all. This harness omitted it at
  * both stepping call sites until 2026-08-09. Measured: an alarm whose condition clears
  * cleared at 0.1 s without the dt and at 2.0 s with it. Same class as #153 above — the
- * suite certifying a plant no player produces — and `ops_alarm_dropout_hold` in
- * ops_pwr.js is the probe that now keeps it honest.
+ * suite certifying a plant no player produces.
  *
  * Recorder: every sample interval (0.5 sim-s default) the harness updates
  * min/max for every numeric true_state field, captures first-activation times
@@ -44,7 +43,6 @@
   var PROTECTION_DT = 0.1;      // M5 PROTECTION_DT — protection's sim-time cadence cap (#153)
 
   function engineCtor(plant) {
-    if (plant === 'pwr') return RD.PWREngine;
     if (plant === 'rbmk') return RD.RBMKEngine;
     if (plant === 'bwr') return RD.BWREngine;
     throw new Error('unknown plant: ' + plant);

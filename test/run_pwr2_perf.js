@@ -9,14 +9,10 @@
  * #514 took the step to ~85 us (the vtable actually wired everywhere, T_from_h/P_sat
  * tabulated, two solves warm-started); this gate is what keeps it there.
  *
- * RATIO, NOT ABSOLUTE — run_pwr2_vtable's reasoning, verbatim: run_all executes 10-way
- * parallel and an absolute wall-clock threshold reddens under contention. Both engines
- * slow down together, so PWR2-step / PWR1-step survives load. The absolute numbers are
- * REPORTED for the record, never asserted.
- *
- * THE BOUND: PWR2 <= 8x the old engine per step. Measured 2026-08-25 after #514: 4.0x
- * (85 vs 21.5 us). 8 is two-fold headroom over that — far under the 51x defect class this
- * exists to catch, far over machine-to-machine noise.
+ * RATIOS, NOT ABSOLUTES: run_all executes in parallel and a wall-clock threshold reddens under
+ * contention, so costs are compared inside one process and the absolutes are only REPORTED. The
+ * original bound, PWR2 <= 8x the old engine per step (4.0x measured), went with that engine on
+ * 2026-12-11: nothing now bounds the steady-power step itself, only the damaged-core ratio.
  *
  * Run: node test/run_pwr2_perf.js
  */
@@ -53,11 +49,8 @@ ckT('…and the first call builds it', VT.GRID.P[0] > 0,
  'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr', 'pwr2_true_state',
  'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine'
 ].forEach(function (f) { require(path.join(E, f + '.js')); });
-['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
- 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js',
- 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js',
- 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js',
- 'engines/pwr/pwr_engine.js', 'engines/pwr2/pwr2_shell.js', 'layers/control/control_kernel.js',
+['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
+ 'engines/pwr2/pwr2_shell.js', 'layers/control/control_kernel.js',
  'layers/simulation_service.js', 'layers/instructor_layer.js',
  'scenarios/start_tmi2.js', 'scenarios/opener_pwr2_hfp.js', 'ui/manual_procedures.js'
 ].forEach(function (f) { require(path.join(ROOT, f)); });
@@ -107,26 +100,16 @@ function usPerCallPair(fnA, batchA, fnB, batchB, reps) {
   return [Math.min.apply(null, a), Math.min.apply(null, b)];
 }
 
-/* ---- 3. THE RATIO ----------------------------------------------------------------------
- * Both plants settled at hot full power, both stepped at the service's own PHYSICS_DT. */
+/* ---- 3. THE ENGINE, settled at hot full power, stepped at the service's own PHYSICS_DT. */
 var eng2 = EN.createEngine({});
 for (var i = 0; i < 120 / DT; i++) EN.step(eng2, DT);
-var eng1 = new RD.PWREngine();
-for (i = 0; i < 120 / DT; i++) eng1.step(DT);
 
 var G1_BOUND = 2.5;
-var step2 = function () { EN.step(eng2, DT); }, step1 = function () { eng1.step(DT); };
-usPerCall(step2, 300, 3);                                   /* warm both paths */
-usPerCall(step1, 1000, 3);
-var pair = usPerCallPair(step2, 500, step1, 2000, 7);       /* #519 — same weather, both engines */
-var us2 = pair[0], us1 = pair[1];
-var ratio = us2 / us1;
-
+var step2 = function () { EN.step(eng2, DT); };
+usPerCall(step2, 300, 3);                                   /* warm the path */
+var us2 = usPerCall(step2, 500, 7);
 console.log('        REPORTED (contention-sensitive, never asserted): pwr2 ' + us2.toFixed(1) +
-  ' us/step, pwr1 ' + us1.toFixed(1) + ' us/step; 60x fast-forward = ' +
-  (us2 * 300 / 1000).toFixed(1) + ' ms of a 100 ms broadcast');
-ckT('pwr2 steps within 8x of the engine it replaces (was 51x before #514)', ratio <= 8,
-    ratio.toFixed(1) + 'x  (' + us2.toFixed(1) + ' vs ' + us1.toFixed(1) + ' us)');
+  ' us/step; 60x fast-forward = ' + (us2 * 300 / 1000).toFixed(1) + ' ms of a 100 ms broadcast');
 
 /* ---- 3b. THE STEP COST OF A DAMAGED CORE (G1, #935) ---------------------------------------
  * A damaged core carries superheated steam nodes, and every one is inverted for its temperature
@@ -153,19 +136,17 @@ ckT('a damaged core steps within ' + G1_BOUND + 'x of steady power (was 4.9x bef
     ratioD <= G1_BOUND, ratioD.toFixed(2) + 'x  (' + pairD[0].toFixed(1) + ' vs ' + pairD[1].toFixed(1) + ' us)');
 
 /* ---- 4. INJECTION SELF-TEST ------------------------------------------------------------
- * A perf gate can go vacuous two ways: the harness mismeasures (a batch too small to see
- * the work), or the bound drifts meaningless. Prove the harness would CATCH the defect
- * class this file exists for: wrap the step in ~10 old-engine-steps of busy work — the
- * pre-#514 deficit's scale — and require the measured ratio to blow the same bound. */
-var burn = Math.max(1, Math.round(us1 * 10));
+ * Prove the harness would CATCH a regression: hang 2x the step's own cost on it and require
+ * the measured ratio to blow the damaged-core bound. */
+var burn = Math.max(1, Math.round(us2 * 2));
 function slowedStep() {
   EN.step(eng2, DT);
   var end = process.hrtime.bigint() + BigInt(burn * 1000);
   while (process.hrtime.bigint() < end) { /* the injected regression */ }
 }
 var usSlow = usPerCall(slowedStep, 100, 3);
-ckT('injection self-test: a 51x-class regression reads over the bound', usSlow / us1 > 8,
-    (usSlow / us1).toFixed(1) + 'x with ' + burn + ' us of injected work');
+ckT('injection self-test: a 3x regression reads over the bound', usSlow / us2 > G1_BOUND,
+    (usSlow / us2).toFixed(1) + 'x with ' + burn + ' us of injected work');
 
 /* ---- 5. THE INTERLEAVE ITSELF IS TESTED (#519) -------------------------------------------
  * The fix above is a claim about SAMPLING, so it needs its own evidence — and a real load

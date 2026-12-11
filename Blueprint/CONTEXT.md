@@ -206,8 +206,8 @@ Authority runs one way, highest first:
    only if explicitly ruled on, recorded with the reason, and declared as a simplification
    where they understate reality. An identity claim that cannot point at its ruling is an
    unexamined default, and prototypicality wins.
-3. **The behaviour catalog and physics acceptance suites** (`run_behavior`, `run_pwr`,
-   `run_ops`) — they *encode* 1 and 2, which is what earns them the right to arbitrate.
+3. **The behaviour catalog and physics acceptance suites** (the `run_pwr2_*`
+   suites) — they *encode* 1 and 2, which is what earns them the right to arbitrate.
 4. **Control and protection setpoints.**
 5. **Authored content** — missions, procedures, checklists, manual prose.
 6. **Gate expectations for that content** — `run_campaign`, `run_procedures*`, `run_checklist`.
@@ -291,8 +291,8 @@ right; HR12 says an unmeasured assertion is not evidence of anything at all.
   class only — a wrong claim about what a control **does** is still on you.
 
 **Guard:** none possible — a rule about honesty in prose cannot be gated, same as HR10, and
-saying so is better than implying a green run covers it. `run_pwr` / `run_behavior` /
-`run_ops` are where measured dynamics get pinned once a claim is worth keeping.
+saying so is better than implying a green run covers it. the `run_pwr2_*`
+suites are where measured dynamics get pinned once a claim is worth keeping.
 
 ---
 
@@ -588,15 +588,9 @@ physical-quantity vocabulary.
                                       //   SHUTOFF when demanded into a blocked discharge, 0 when not demanded.
                                       //   Deadheaded-at-shutoff is the tell that separates afw_blocked from afw_active=false.
     "afw_flow_normalized": float,     // TRUE delivered AFW flow (capacity × throttle; 0 when blocked or unpowered).
-                                      //   WHERE THE LEVEL HOLD LIVES DIFFERS BY ENGINE, and this line used to say
-                                      //   "capacity × throttle × level hold" for both, which was FALSE of PWR2 for
-                                      //   the whole time it was the plant the site runs (#562): PWR2 had neither
-                                      //   term, so a loss of offsite power reached 861.7 % of nominal inventory in
-                                      //   five hours. The retired engine holds level INSIDE the engine
-                                      //   (pwr_steam_generator, target pwr_config afw_level_target). PWR2 holds it
-                                      //   in the CONTROL LAYER, as the `afw_level` automation channel the operator
-                                      //   can take to MANUAL — because throttling auxiliary feed is the operator's
-                                      //   own post-trip task (WAT 05 Transients, ML11216A094). Either way the
+                                      //   The level hold is the CONTROL LAYER's `afw_level` automation channel,
+                                      //   which the operator can take to MANUAL — throttling auxiliary feed is the
+                                      //   operator's own post-trip task (WAT 05 Transients, ML11216A094). The
                                       //   number here is DELIVERED FLOW; the valve position is control_state's
                                       //   afw_throttle_pct, and the two disagreeing is a diagnosis, not a bug.
     "condensate_flow_normalized": float,   // TRUE main-feed / condensate flow (main feed only — excludes AFW)
@@ -613,7 +607,7 @@ physical-quantity vocabulary.
                                       //   a plain LOOP KEEPS it (the diesels pick the 1E buses up). Every ac load reads THIS,
                                       //   not the casualty flag: RCPs, pressurizer heaters, the CVCS charging pump (and with it
                                       //   letdown and borate/dilute), the ECCS injection pump. AFW is turbine-driven and the
-                                      //   accumulators are passive N2, so both deliberately survive it. See pwr_engine step 0a.
+                                      //   accumulators are passive N2, so both deliberately survive it.
     "turbine_rpm": float, "condenser_vacuum_kpa": number,
     "turbine_tripped": bool,          // turbine trip LATCHED. Does not trip the reactor (#933); it is what the
                                       //   board's lit states key on. A planned `disconnect_grid` is NOT a trip (#230).
@@ -655,7 +649,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. The RETIRED engine says "HPI"|"LPI"|"RHR"|"off"; PWR2 says "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
@@ -689,6 +683,25 @@ physical-quantity vocabulary.
     "ctmt_recomb_demand": bool,       // recombiners demanded (auto-start actuation row or command; AUTO-ONLY
                                       //   build, no board control). Demand persists through a blackout.
     "ctmt_recomb_active": bool,       // …and delivering (AC-gated) — what the removal term and A42 read
+    "sim_time_s": number,             // plant time since the initial condition (s)
+    "tref_c": number,                 // reference Tavg at this load — what the rods and the steam dump hold to
+    "rod_steps": number,              // control bank position (steps withdrawn)
+    "rod_stop": bool,                 // automatic rod-withdrawal stop standing (overtemperature/overpower approach or high flux)
+    "runback_signal": bool, "runback_active": bool,   // turbine runback called for / running the load down
+    "dump_controller": string,        // which steam-dump controller is in service (e.g. "loss_of_load")
+    "dump_armed": bool, "dump_c7": bool, "dump_c9": bool,   // steam dump armed; C-7 loss of load; C-9 condenser available
+    "adv_flow_kgs": number, "sg_safety_kgs": number,   // steam to atmosphere through the relief (ADV) and the code safeties (kg/s)
+    "pzr_surge_kgs": number,          // surge-line flow (kg/s)
+    "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it
+    "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
+    "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive); `pump_flow_pct` is mass flow
+    "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
+    "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
+    "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
+    "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges
+    "water_regime": string,           // whether the water state is inside the property tables: "ok" … "out"
+    "model_held": bool, "model_held_why": string,   // the engine froze the plant past what it models, and why ("none")
+    "speed_hold": string|null,        // why fast-forward is held at 1x (the accumulator window), or null
 }
 ```
 
@@ -754,6 +767,7 @@ physical-quantity vocabulary.
     "charging_flow_normalized": float,   // CVCS charging SETPOINT (command) — under AUTO the true flow (instruments.charging_flow) modulates away from this
     "letdown_flow_normalized": float,    // CVCS letdown setpoint
     "feed_pump_speed_pct": float,        // PWR feed pump commanded speed (three-element channel / coupling / manual)
+    "feed_demand_pct": float, "feed_asked_pct": float,   // PWR2: feed the running pumps are called on for (0 on a dead train) / feed asked for before the pumps limit it (#358)
     "feedwater_flow_pct": float, "steam_demand_mwe": float,   // feedwater_flow_pct: deprecated PWR mirror of pump delivery
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
     "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
@@ -965,9 +979,8 @@ Save/load:        JSON downloaded/uploaded via browser file APIs
 reactor_dynamics/
 ├── index.html
 ├── engines/                                                                  // no shared engine module
-│   ├── pwr/      { pwr_engine.js, pwr_config.js, pwr_instruments.js,         ← M1
-│   │              pwr_thermal.js, pwr_pressurizer.js, pwr_primary.js,
-│   │              pwr_steam_generator.js }
+│   ├── pwr2/     { pwr2_engine.js, pwr2_shell.js, pwr2_*.js }                ← M1
+│   ├── pwr/      { pwr_config.js, pwr_instruments.js }   (shared with pwr2)
 │   ├── rbmk/     { rbmk_engine.js, rbmk_config.js, rbmk_instruments.js,      ← M2
 │   │              rbmk_kinetics.js, rbmk_thermal.js, rbmk_rods.js }
 │   └── bwr/      { bwr_engine.js, bwr_config.js, bwr_instruments.js,         ← M3
@@ -980,13 +993,11 @@ reactor_dynamics/
 │   │   └── bwr_control.js      (BWR)
 │   ├── simulation_service.js   (step loop, snapshot assembly, save/restore)  ← M5
 │   ├── instructor_layer.js     (M6·PH pass-through stub now; real M6 later)  ← M6·PH → M6
-│   └── test_runner.js          (dev only)                                    ← M7
 ├── scenarios/   { pwr_tmi.js, rbmk_chernobyl.js, bwr_fukushima.js }          ← M6 (real, with the engine)
 └── ui/          { app.js, diagram/, panels/, test_panel/ }                   ← M8
 ```
 
-Each engine carries `*ScenarioTests` alongside its engine (e.g. `PWRScenarioTests` in
-`pwr_engine.js`). Diagrams are hand-authored SVGs delivered separately; the UI is built
+The RBMK and BWR engines carry `*ScenarioTests` beside them; PWR tests live in `test/`. Diagrams are hand-authored SVGs delivered separately; the UI is built
 around a fixed placeholder region and a component manifest (see M8). **Deployment** is
 copying the static files to any web host (CDN, GitHub Pages, any static host).
 
@@ -1117,7 +1128,7 @@ scenario tests. There is no shared engine module and no shared engine code.
 | **M5** | `layers/simulation_service` | The step loop, snapshot assembly, lifecycle (play/pause/reset/speed), plant selection, and save/restore — including the per-engine instrument state (lag buffers, failure state, PRNG seed) for exact-fidelity restore and determinism. |
 | **M6·PH** | `layers/instructor_layer.js` | **Placeholder Instructor — temporary scaffold.** A transparent pass-through occupying the Instructor's slot so the stack can be wired and tested before the real Instructor is designed. Passes commands straight down (no gating), runs no beats, emits no commentary, tracks the selected register, and writes an empty `instructor` block (`message: null`). Same interface the real M6 implements, so M6 replaces it with no changes above or below. Built right after M5. |
 | **M6** | `layers/instructor` + `scenarios` | **The real Instructor (design pending).** The scenario engine (beats, triggers, branching, gating, two-register commentary) and the three flagship scenarios. Surfaces the **[tell user]** simplification acknowledgments. Drops into M6·PH's slot when ready. |
-| **M7** | `layers/test_runner` | The full-stack validation harness and its specific checks (the protection-boundary checks above being the most important). Runs against the assembled stack with M6·PH in place. Dev only. |
+| **M7** | `test/` | The full-stack validation harness and its specific checks (the protection-boundary checks above being the most important). Runs against the assembled stack with M6·PH in place. Dev only. |
 | **M8** | `ui` | The control-room UI: the fixed screen layout, the plant diagram (placeholder + component manifest strategy), gauges (with trend + optional true-state overlay), the two-panel alarm annunciator, the controls, the two registers, simulation/time controls, and the dev Test Panel. Runs against the stack with M6·PH (free-play) until the real M6 lands. |
 
 **Build order** (the acceptance gate makes physics provable in isolation before assembly):
@@ -1213,8 +1224,8 @@ scenario tests. There is no shared engine module and no shared engine code.
   true value in the **same on-screen format** as the indicated one, so indicated-vs-true stays a
   like-for-like comparison.
 - **Tuning:** values labeled `[tune]` in a module's math are starting points; the **physics
-  acceptance suites** are the final arbiter — `run_pwr` / `run_rbmk` / `run_bwr`,
-  `run_behavior`, `run_ops`, which state intended plant behaviour independently of any story.
+  acceptance suites** are the final arbiter — the `run_pwr2_*` suites, `run_rbmk`,
+  `run_bwr` and `run_ops`, which state intended plant behaviour independently of any story.
   **Campaign missions, procedures and checklists are NOT arbiters of tuning** (HR9): they
   observe the plant, and when one breaks after a plant change the presumption is that the
   content is stale. Values not labeled are fixed constants — do not change them.

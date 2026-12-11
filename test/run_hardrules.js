@@ -157,7 +157,7 @@ walk('layers/control', /\.js$/).forEach(function (rel) {
 // forbids, and this gate said OK for as long as the leak existed.
 //
 // So every `condition:` key gating a trip, actuation or alarm must be DECLARED here with
-// where its value comes from. Four kinds:
+// where its value comes from. Five kinds:
 //   instrument — derived from an instrument reading. CHECKED, not just declared: the
 //                defining line inside the engine's _instrExtras() must reach through
 //                `_ins_*` or `instruments.reading`. This is the kind that would have
@@ -166,11 +166,12 @@ walk('layers/control', /\.js$/).forEach(function (rel) {
 //                there is no transducer to fool, and the position IS the indication.
 //   latch      — a fact the control layer itself owns (the RPS trip latch), never a
 //                measurement. Reading your own state back is not sensing.
+//   unread     — a table row no shipped plant evaluates.
 //   hold       — RBMK/BWR, ON HOLD. Recorded so the gate is honest rather than silent;
 //                not assessed either way, same convention as HR1_DEBT above.
 var HR1_CONDITION = {
-  'pwr:above_p9': { kind: 'instrument',
-    why: 'P-9, ~50 % power. Real one is "determined by two-out-of-four NIS power range detectors" (NUREG-1431 Rev 4 Bases B 3.3.1, ML12100A228), so it is a nuclear-instrument reading and nothing else. Gates two reactor trips + the loss-of-main-feed AFW start. Read truth until #220; probe TR-1f pins the behaviour.' },
+  'pwr:above_p9': { kind: 'unread',
+    why: 'P-9, the retired engine\'s. Its rows stay in the pwr_control.js table the reference is generated from; PWR2 has no P-9 and hands the kernel no trips (run_pwr2_shell), so nothing evaluates the key.' },
   'pwr:sr_energized': { kind: 'lineup',
     why: 'source-range detector handswitch position. The switch IS the indication — de-energised detectors do not read low, they read nothing, which is why the SR high-flux trip is conditioned on the switch rather than on the count rate.' },
   'pwr:rcp_secured': { kind: 'lineup',

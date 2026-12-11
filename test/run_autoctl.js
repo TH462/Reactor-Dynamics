@@ -14,17 +14,14 @@
  */
 'use strict';
 var path = require('path');
+require('./load_pwr2.js');
 function load(p) { require(path.join(__dirname, '..', p)); }
 [
-  'engines/load_mode.js',
-  'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
   'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js',
   'engines/rbmk/rbmk_thermal.js', 'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js', 'engines/rbmk/rbmk_engine.js',
   'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js',
   'engines/bwr/bwr_recirculation.js', 'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js',
-  'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
+  'layers/instructor_layer.js', 'layers/simulation_service.js',
 ].forEach(load);
 var RD = globalThis.RD;
 
@@ -61,10 +58,6 @@ function rig(plant, initState, dv, keepDefaults) {
   service.selectPlant(plant, initState, dv || null);
   if (!keepDefaults) {
     service.handleCommand({ action: 'set_auto_channel', channel_id: 'all', engaged: false });
-    // A neutral baseline for isolating automation dynamics: undo the free-play preset
-    // letdown alignment (Orifice A) too — with CVCS make-up stood down there is no
-    // charging to balance it, and an open letdown would drain the primary on its own.
-    if (plant === 'pwr') service.handleCommand({ action: 'set_letdown_orifices', a: false, b: false });
   }
   var sent = [];
   var hook = function () {
@@ -159,177 +152,14 @@ function autoCmdRate(r) {
 }
 
 // ================================================================== PWR
-test('PWR · all-auto holds hot full power (10 min)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['rods_tavg', 'boron_trim', 'pzr_pressure', 'cvcs_makeup', 'feed_sg', 'steam_dump', 'grid_follow']);
-  var sp = r.chan('rods_tavg').setpoint;
-  r.run(600);
-  var i = inst(r), t = ts(r);
-  ck('no scram', scrammed(r), !scrammed(r), 'false');
-  // In load-follow the absolute power level is weakly anchored (draw tracks
-  // power); rods hold Tavg, so a slow physical drift of a few % is expected.
-  ck('power ~100%', t.power_pct.toFixed(1), near(t.power_pct, 100, 6), '100±6');
-  ck('tavg at setpoint', i.tavg.toFixed(2) + ' vs sp ' + sp.toFixed(2), near(i.tavg, sp, 1.0), 'sp±1.0');
-  ck('pressure in band', t.pressure_mpa.toFixed(2), near(t.pressure_mpa, 15.41, 0.35), '15.41±0.35');
-  ck('SG level at setpoint', i.sg_level.toFixed(1), near(i.sg_level, r.chan('feed_sg').setpoint, 3), 'sp±3');
-  ck('sparse commands', autoCmdRate(r).toFixed(1) + '/min', autoCmdRate(r) < 30, '<30 auto commands per sim-minute');
-});
-
-test('PWR · all-auto except grid: demand swing 1000→700→1000', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['rods_tavg', 'boron_trim', 'pzr_pressure', 'cvcs_makeup', 'feed_sg', 'steam_dump']);
-  // grid stays manual (load follow OFF = the user's slider)
-  var sp = r.chan('rods_tavg').setpoint;
-  r.cmd({ action: 'set_steam_demand', mwe: 70 });
-  r.run(800);
-  var pDown = meanPower(r, 100);
-  var t = ts(r), i = inst(r);
-  ck('no scram at 70 MW', scrammed(r), !scrammed(r), 'false');
-  // Pressure-compensated governor (EHC load control): delivered steam tracks
-  // the demand nearly 1:1 at any SG pressure — a 70 MW ask settles ~70%
-  // mean (power breathes a few % inside the rod channel's Tavg deadband).
-  ck('power followed demand down (mean)', pDown.toFixed(1), near(pDown, 71, 5), '71±5 (compensated governor delivers the ask)');
-  // Sliding Tavg program (SS-2): Tref slides DOWN with load, and the rods walk Tavg
-  // down to it — the old flat "tavg restored to the engage value" was the P4 defect.
-  var spDown = r.chan('rods_tavg').setpoint;
-  // Shallow program (297→304): a 30 % load drop slides Tref ~2.1 °C — assert > 1.5.
-  ck('Tref slid down with load', spDown.toFixed(2) + ' vs full-load ' + sp.toFixed(2), spDown < sp - 1.5, '< full-load − 1.5 °C');
-  ck('tavg tracked the program down', i.tavg.toFixed(2) + ' vs Tref ' + spDown.toFixed(2), near(i.tavg, spDown, 1.5), 'Tref±1.5');
-  ck('SG level held', i.sg_level.toFixed(1), near(i.sg_level, r.chan('feed_sg').setpoint, 4), 'sp±4');
-  r.cmd({ action: 'set_steam_demand', mwe: 100 });
-  r.run(800);
-  var pUp = meanPower(r, 100);
-  i = inst(r);
-  ck('no scram back at 100 MW', scrammed(r), !scrammed(r), 'false');
-  ck('power followed demand up (mean)', pUp.toFixed(1), near(pUp, 100, 6), '100±6');
-  var spUp = r.chan('rods_tavg').setpoint;
-  ck('tavg back on program at full load', i.tavg.toFixed(2) + ' vs Tref ' + spUp.toFixed(2), near(i.tavg, spUp, 1.5), 'Tref±1.5');
-});
-
-test('PWR · secondary-on-auto while the operator moves rods', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['feed_sg', 'steam_dump', 'pzr_pressure', 'cvcs_makeup']);
-  r.cmd({ action: 'rod_nudge', group_id: 'control_rods', steps: -60, speed: 'normal' });
-  r.run(300);
-  var i = inst(r);
-  ck('no scram', scrammed(r), !scrammed(r), 'false');
-  ck('SG level held through the power dip', i.sg_level.toFixed(1), near(i.sg_level, r.chan('feed_sg').setpoint, 4), 'sp±4');
-  ck('pressure held', ts(r).pressure_mpa.toFixed(2), near(ts(r).pressure_mpa, 15.41, 0.4), '15.41±0.4');
-});
-
-test('PWR · rod auto: T-ref on the load program, deadband lockup, manual motion → MAN', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.run(10);
-  var tavgAtEngage = inst(r).tavg;
-  r.engage(['rods_tavg']);
-  var c = r.chan('rods_tavg');
-  // Tref is programmed on load (SS-2), not captured; at full power the program value
-  // equals the operating Tavg, so engaging here holds the plant where it sits.
-  ck('T-ref = full-power program point ≈ operating Tavg', c.setpoint.toFixed(2) + ' vs tavg ' + tavgAtEngage.toFixed(2),
-    near(c.setpoint, tavgAtEngage, 1.0), 'tavg ±1.0');
-  // Steady plant inside the ±0.8 °C deadband: the channel locks up (no nudges).
-  var before = r.sent.filter(function (x) { return x.action === 'rod_nudge'; }).length;
-  r.run(120);
-  var during = r.sent.filter(function (x) { return x.action === 'rod_nudge'; }).length - before;
-  ck('deadband lockup — no rod motion at steady state', during, during <= 2, '≤2 nudges in 120 s');
-  // Manual rod motion takes the channel to MAN (a rod command on its group).
-  r.cmd({ action: 'rod_nudge', group_id: 'control_rods', steps: -8, speed: 'slow' });
-  c = r.chan('rods_tavg');
-  ck('manual rod motion disengaged the channel', c.engaged, c.engaged === false, 'false');
-  ck('note says manual control taken', c.note, /manual/.test(c.note), 'mentions manual');
-  // Motion on a DIFFERENT group must NOT disengage it.
-  r.engage(['rods_tavg']);
-  r.cmd({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -4, speed: 'slow' });
-  ck('other-group motion leaves it engaged', r.chan('rods_tavg').engaged, r.chan('rods_tavg').engaged === true, 'true');
-});
-
-test('PWR · rod channel disengages itself on scram', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['rods_tavg']);
-  r.run(10);
-  r.cmd({ action: 'scram' });
-  r.run(30);
-  var c = r.chan('rods_tavg');
-  ck('scrammed', scrammed(r), scrammed(r), 'true');
-  ck('rod channel off', c.engaged, !c.engaged, 'false');
-  ck('note explains why', c.note, /scram/.test(c.note), 'mentions scram');
-});
-
-// ---------------------------------------------------------------------------
-// DISCRIMINATING per-channel probes (#154 item 10).
-//
-// The suite above engages SEVEN channels at once and asserts aggregate plant
-// state — power, Tavg, pressure, SG level. Any one of those bands can be held by
-// a channel that is not the one under test, so a dead channel hides. MEASURED by
-// injection on 2026-07-31: with the kernel neutered so a channel reports
-// `engaged` and does nothing, `cvcs_makeup`, `boron_trim`, `grid_follow`,
-// `boron_conc` and (on the ENGAGE direction) `steam_dump` were each a complete
-// no-op at a green 24/24. `boron_conc` is `defaultOn`, so it ships inert in every
-// free-play preset lineup.
-//
-// Each probe below therefore engages ONE channel — plus only what it `requires` —
-// and asserts an effect nothing else in the lineup can produce. Every check was
-// verified to go RED against the neutered kernel; the dead-channel number is
-// quoted beside each band so a future edit can tell a real regression from a
-// re-fit. The expected values are what the plant does, not what the suite wanted:
-// where automation cannot fully win (cvcs against both letdown orifices) the
-// probe uses the case it can.
-//
-// If you repeat that injection, neuter the ENGAGE direction ONLY. Blanking a
-// `mode` channel's disengage as well makes the probe LIE: the rig stands every
-// channel down at t=0, and it is that disengage which puts the plant into manual,
-// so blanking both leaves it in whatever AUTO the initial condition shipped with
-// and the plant holds itself. Measured — with both directions blanked, the
-// steam_dump and pzr_pressure probes below pass against a completely dead
-// channel; with only engage blanked they fail on four and two checks.
-test('PWR · cvcs_makeup HOLDS primary inventory against letdown (#154)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['cvcs_makeup']);
-  // One orifice is a deficit automatic make-up can actually carry; both together
-  // exceed max charging and the level falls either way (55 → 44 auto / 16.9 dead),
-  // which would assert "falls slower", not "holds".
-  r.cmd({ action: 'set_letdown_orifices', a: true, b: false });
-  var l0 = inst(r).pzr_level, lo = l0;
-  for (var k = 0; k < 60; k++) { r.run(15); if (inst(r).pzr_level < lo) lo = inst(r).pzr_level; }
-  ck('charging went to AUTO on engage', r.snap().control_state.cvcs_auto,
-    r.snap().control_state.cvcs_auto === true, 'true');
-  // Measured: 54.9 % held with the channel, 22.5 % with it dead.
-  ck('level held against an open letdown orifice', inst(r).pzr_level.toFixed(1),
-    near(inst(r).pzr_level, l0, 3), l0.toFixed(1) + ' ±3 % (dead channel: 22.5)');
-  ck('and never dipped on the way', lo.toFixed(1), lo > l0 - 3, '> ' + (l0 - 3).toFixed(1) + ' %');
-  ck('no scram', scrammed(r), !scrammed(r), 'false');
-});
-
-test('PWR · boron_trim buys back rod travel at the top of the bank (#154)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['rods_tavg', 'boron_trim']);
-  // Borate gently by hand (0.05 ppm/s — the tuned makeup rate; 0.5 is a firehose
-  // that scrams the plant) until the auto rods have walked out past `hi` = 96 %.
-  // From the HFP lineup they start at 92.0 %, so this is ~3 plant-minutes.
-  r.cmd({ action: 'set_boron_adjust', rate: 0.05 });
-  var guard = 0;
-  while (rodPos(r) < 96 && guard++ < 60 && !scrammed(r)) r.run(60);
-  r.cmd({ action: 'set_boron_adjust', rate: 0 });
-  var posHigh = rodPos(r);
-  ck('rods driven out past the dilute threshold', posHigh.toFixed(1), posHigh >= 96, '≥ 96 %');
-  r.run(2400);
-  var dilutes = r.sent.filter(function (c) { return c.action === 'set_boron_adjust' && c.rate < 0; });
-  ck('the channel answered with a DILUTE', dilutes.length, dilutes.length >= 1, '≥ 1 dilute command');
-  // Measured: rods recover to 88.6 % (inside hiStop = 90). With the channel dead
-  // they keep going and park at 100.0 — out of travel, which is the exact loss of
-  // control authority this channel exists to prevent.
-  ck('rods walked back into band', rodPos(r).toFixed(1), rodPos(r) <= 90, '≤ 90 % (dead channel: 100.0)');
-  ck('channel reports in band', JSON.stringify(r.chan('boron_trim').note),
-    /in band/.test(r.chan('boron_trim').note), 'in band');
-  ck('no scram', scrammed(r), !scrammed(r), 'false');
-});
-
+// PWR2 holds its automatic loops inside the engine; its kernel channels are `boron_conc` and
+// `afw_level` (run_pwr2_shell owns the latter's level hold).
 test('PWR · boron_conc delivers a metered dose and STOPS (#154)', function (ck) {
   // Mode 5, not at power: this is where a plant actually meters batch boron, and
   // at power the dose is a reactivity event rather than a chemistry one. Measured
   // with the control bank in manual (this channel does not engage the rods), even
   // a 10 ppm ask trips the plant — the test would then be asserting the trip.
-  var r = rig('pwr', 'cold_shutdown');
+  var r = rig('pwr2', 'cold_shutdown');
   r.engage(['boron_conc']);
   var b0 = ts(r).boron_ppm, target = Math.round(b0) + 40;
   r.setSp('boron_conc', target);
@@ -356,16 +186,17 @@ test('PWR · boron_conc delivers a metered dose and STOPS (#154)', function (ck)
  * told the player to press exactly that ("set 719 and press ON") on a channel that boots ON.
  * INJECTION: with the engage-branch stop removed, the last check reads a boron still moving. */
 test('PWR · boron_conc: a second ON press mid-dose STOPS the makeup panel (#653)', function (ck) {
-  var r = rig('pwr', 'cold_shutdown');
+  var r = rig('pwr2', 'cold_shutdown');
   r.engage(['boron_conc']);
   var b0 = ts(r).boron_ppm, target = Math.round(b0) - 120;
   r.setSp('boron_conc', target);
   r.run(300);
   var b1 = ts(r).boron_ppm;
   ck('the dose is running: boron fell in the first 5 min', (b0 - b1).toFixed(1) + ' ppm',
-    b0 - b1 > 2, '> 2 ppm');
+    b0 - b1 > 1, '> 1 ppm');
   r.engage(['boron_conc']);                      // the re-press, mid-dose
-  r.run(60);
+  // Boron already metered takes about half an hour to mix in on this plant; let it land.
+  r.run(1800);
   var b2 = ts(r).boron_ppm;
   var c = r.chan('boron_conc');
   ck('the re-press re-captured the target and left no dose pending', String(c && c.dose_remaining),
@@ -374,109 +205,6 @@ test('PWR · boron_conc: a second ON press mid-dose STOPS the makeup panel (#653
   ck('…and the panel STOPPED: boron holds for the next 30 min', (b2 - ts(r).boron_ppm).toFixed(1) + ' ppm moved',
     Math.abs(b2 - ts(r).boron_ppm) < 1, '< 1 ppm (defect: kept diluting at the dose rate)');
   ck('no scram', scrammed(r), !scrammed(r), 'false');
-});
-
-test('PWR · grid_follow walks turbine demand off the pinned full-load ask (#154)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['grid_follow']);
-  ck('load mode is FOLLOW', r.snap().control_state.load_mode,
-    r.snap().control_state.load_mode === 'follow', 'follow');
-  r.cmd({ action: 'rod_nudge', group_id: 'control_rods', steps: -40, speed: 'normal' });
-  r.run(900);
-  var demand = r.snap().control_state.steam_demand_mwe, power = ts(r).power_pct;
-  // In MANUAL the demand is a setpoint the operator owns: it sits at EXACTLY the
-  // 100 MWe it was left at however far power falls (measured 100.0 with the
-  // channel dead, against 96.2 in follow). A bigger insertion separates them
-  // further but takes the manual case to a trip on the overcool, which would let
-  // this pass for the wrong reason.
-  ck('demand came off the full-load ask', demand.toFixed(1), demand < 99, '< 99 MWe (dead channel: 100.0)');
-  ck('demand tracks reactor power', demand.toFixed(1) + ' vs power ' + power.toFixed(1),
-    near(demand, power, 1.0), 'power ±1.0');
-  ck('no scram', scrammed(r), !scrammed(r), 'false');
-});
-
-test('PWR · steam_dump carries a turbine trip off the code safeties (#154)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['steam_dump']);
-  r.run(30);
-  r.cmd({ action: 'inject_failure', failure_id: 'turbine_trip' });
-  var peak = 0, dmax = 0, liftSamples = 0;
-  for (var k = 0; k < 600; k++) {
-    r.run(1);
-    var t = ts(r), c = r.snap().control_state;
-    if (t.steam_pressure_mpa > peak) peak = t.steam_pressure_mpa;
-    if ((c.steam_dump_pct || 0) > dmax) dmax = c.steam_dump_pct;
-    if (t.sg_safety_open) liftSamples++;
-  }
-  ck('dump went to AUTO on engage', r.snap().control_state.steam_dump_auto,
-    r.snap().control_state.steam_dump_auto === true, 'true');
-  ck('dump opened for the rejection', dmax.toFixed(1), dmax > 20, '> 20 % (Ginna cap 28)');
-  // RE-DERIVED at #419 wave 3 (the Ginna ladder). The plant's honest trip burst
-  // (~1.9 MPa above operating) now EQUALS the real operating→pop margin
-  // (825 → 1085 psig), so the bare-channel rig — dump alone, 28 % — rides a
-  // knife-edge the SHIPPED plant does not (full stack the auto-ADV drives to
-  // 100 % and the peak holds at 7.52, settling ~6.95 under the 7.33 reseat;
-  // measured 2026-08-07). What the CHANNEL can honestly claim on a bare rig is
-  // a GRAZE, not a park: a momentary lift-and-reseat is tolerated, sustained
-  // cycling is the dead-channel signature, and the ride must END settled under
-  // the reseat with the safeties shut.
-  var tEnd = ts(r);
-  // Measured 34/600 on the Ginna ladder (a few early reseat cycles, then clean);
-  // the dead channel parks cycling for the rest of the ride — order-of-magnitude apart.
-  ck('the safeties saw at most a graze, never a park (< 10 % of samples)',
-    liftSamples + '/600 lift samples, peak ' + peak.toFixed(2) + ' MPa',
-    liftSamples < 60, '< 60 (dead channel: parks cycling)');
-  ck('and the ride ends settled under the reseat, safeties shut',
-    tEnd.steam_pressure_mpa.toFixed(2) + ' MPa, safety ' + String(!!tEnd.sg_safety_open),
-    tEnd.steam_pressure_mpa < RD.PWR_CONFIG.steam_generator.sg_safety_reseat_mpa
-      && !tEnd.sg_safety_open, '< reseat (config), shut');
-});
-
-test('PWR · pzr_pressure returns the plant to its pressure setpoint (#154)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  // Manual spray is a fire-hose: any opening drops indicated pressure to ~7.5 MPa
-  // and trips the plant on low pressure, so this is deliberately the POST-TRIP
-  // pressure-restoration case rather than an at-power one.
-  r.cmd({ action: 'set_spray', pct: 40 });
-  // THE TROUGH, not a sample point (2026-08-04, #337). This read pressure once, at 90 s, and
-  // called it the dip. Since #337 safety injection drives a pressurizer INSURGE, so the blast
-  // no longer runs away: SI actuates and ARRESTS the fall at its own setpoint, then refills the
-  // plant. Measured on this rig — trough **12.32 MPa (1787 psi)** at ~44 s, SI in at ~48 s, and
-  // by the 90 s sample pressure is back UP at 15.89 MPa (2305 psi) with the pressurizer solid.
-  // The old single sample was only ever the trough because injection could not push back.
-  //
-  // RE-BANDED 12.0 → 13.0 MPa, and that IS a loosening — say so rather than imply it is neutral
-  // (HR10). The plant can no longer be sprayed below ~12.3 MPa at power, because SI catches it;
-  // 13.0 still guarantees the ~350 psi of depressurization this probe needs for its recovery
-  // check to mean anything, and it passes on the pre-#337 engine, which troughs near 7.5 MPa.
-  var dip = ts(r).pressure_mpa;
-  for (var d = 0; d < 90; d++) { r.run(1); if (ts(r).pressure_mpa < dip) dip = ts(r).pressure_mpa; }
-  r.cmd({ action: 'set_spray', pct: 0 });
-  // SECURE SI BEFORE HANDING THE PLANT TO THE CHANNEL (2026-08-04, #347). The blast trips
-  // safety injection, and injection into a tripped plant fills the pressurizer SOLID — level
-  // pegged at 100 %, inventory 106.4 %. A solid pressurizer has no steam bubble, and spray
-  // controls pressure by CONDENSING that bubble, so the `pzr_pressure` channel is being asked
-  // to regulate with its actuator disconnected from the physics: measured, it parks at
-  // 16.14 MPa (2340 psi) and cannot come down. That is the plant being right, not the channel
-  // being wrong — losing pressure control when you go solid is the real behaviour, declared at
-  // `Manuals/12` §12.4c — so the probe now does what an operator does at this point and
-  // terminates injection (E-1 SI termination) before grading the channel.
-  //
-  // It is a BETTER TEST, not a re-band: with SI secured the plant comes off solid (level
-  // 92.2 %) and the channel lands on 15.41 MPa — EXACTLY the setpoint, tighter than the
-  // ±0.15 band — and it does so on the pre-#347 engine too, where spray worked solid or not.
-  // The old form only passed because the actuator was credited with authority it did not have.
-  r.cmd({ action: 'set_hpi', active: false });
-  r.engage(['pzr_pressure']);
-  r.run(900);
-  ck('spray blast dropped pressure', dip.toFixed(2) + ' MPa', dip < 13.0, '< 13.0 MPa');
-  ck('heaters and spray both in AUTO', r.snap().control_state.heater_auto + '/' + r.snap().control_state.spray_auto,
-    r.snap().control_state.heater_auto === true && r.snap().control_state.spray_auto === true, 'true/true');
-  // Measured 15.41 MPa (2235 psi) — exactly the setpoint. With the channel dead the
-  // plant self-repressurizes past it to 16.02 MPa (2323 psi) with nothing checking
-  // the rise.
-  ck('pressure recovered to setpoint', ts(r).pressure_mpa.toFixed(2) + ' MPa',
-    near(ts(r).pressure_mpa, 15.41, 0.15), '15.41 ±0.15 MPa (dead channel: 16.02)');
 });
 
 // ================================================================== RBMK
@@ -589,19 +317,6 @@ test('BWR · feed-level auto keeps level while the operator trims recirc', funct
 });
 
 // ============================================================ cross-cutting
-test('Automation reads instruments, not truth (HR1 probe)', function (ck) {
-  // Stick the SG-level instrument HIGH: the feed controller must throttle back
-  // even though the TRUE level then falls — fooled exactly like an operator.
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['feed_sg']);
-  r.run(30);
-  var before = ts(r).sg_level_pct;
-  r.cmd({ action: 'set_instrument_failure', instrument_id: 'sg_level', mode: 'stuck', value: 80 });
-  r.run(240);
-  var t = ts(r);
-  ck('controller chased the lying instrument (true level fell)', t.sg_level_pct.toFixed(1) + ' from ' + before.toFixed(1), t.sg_level_pct < before - 3, 'true level drops >3%');
-});
-
 // ---------------------------------------------------------------- RPS reset (#228)
 // The kernel has always SENT `reset_rps` and only the PWR engine had a handler. It also
 // DISCARDED the engine's response and reached RODS_NOT_INSERTED by inference from
@@ -613,7 +328,7 @@ test('Automation reads instruments, not truth (HR1 probe)', function (ck) {
 // Run for ALL THREE plants deliberately. The defect was invisible for months precisely
 // because every test that touched reset_rps was PWR-only (ops_pwr.js), which is the same
 // wrong-layer/wrong-plant blind spot CLAUDE.md warns about.
-[['pwr', 'hot_full_power', null], ['rbmk', '50_percent', 'post_chernobyl'], ['bwr', 'full_power', null]]
+[['pwr2', 'hot_full_power', null], ['rbmk', '50_percent', 'post_chernobyl'], ['bwr', 'full_power', null]]
 .forEach(function (P) {
   test(P[0].toUpperCase() + ' · RPS reset works, and refuses for the RIGHT reason (#228)', function (ck) {
     var r = rig(P[0], P[1], P[2]);
@@ -661,42 +376,18 @@ test('Automation reads instruments, not truth (HR1 probe)', function (ck) {
   });
 });
 
-// A stand-down note is the ONLY statement of why a channel switched itself off, and
-// #214 put it on screen (the System Scanner). That makes its lifetime load-bearing:
-// stepAutomation skips disengaged channels, so before this the note was write-once and
-// went on asserting a condition that had since cleared. MEASURED on the old code —
-// isolate feedwater, restore it, and feed_sg still read 'off — main feedwater isolated
-// (AFW has the SGs)' forever. These assert the note is retired with its cause, and that
-// clearing it does NOT quietly re-engage the channel: standing back up is the operator's
-// call, which is the entire point of a stand-down.
-test('A stand-down note is retired when its cause clears (#214)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['feed_sg']);
-  r.run(30);
-  var c = function () { return r.snap().automation.channels.filter(function (x) { return x.id === 'feed_sg'; })[0]; };
-  ck('engaged before the isolation', c().engaged, c().engaged === true, 'true');
-
-  r.cmd({ action: 'isolate_feedwater', active: true });
-  r.run(15);
-  var iso = c();
-  ck('isolation stands the channel down', iso.engaged, iso.engaged === false, 'false');
-  ck('…and says why', JSON.stringify(iso.note), /main feedwater isolated/.test(iso.note), 'names the isolation');
-
-  r.cmd({ action: 'isolate_feedwater', active: false });
-  r.run(15);
-  var back = c();
-  // The claim under test. Without the standDown bookkeeping this string persists.
-  ck('note is retired once feedwater is restored', JSON.stringify(back.note), back.note === '', '""');
-  ck('but the channel stays OFF — re-engaging is the operator\'s call', back.engaged, back.engaged === false, 'false');
-
-  // A manual takeover is NOT a plant condition: nothing clears it but the operator.
-  r.cmd({ action: 'set_auto_channel', channel_id: 'feed_sg', engaged: true });
+// A stand-down note is the ONLY statement of why a channel switched itself off, and #214 put it
+// on screen. A manual takeover is not a plant condition: nothing clears it but the operator.
+test('A manual takeover notes itself and does not time out (#214)', function (ck) {
+  var r = rig('pwr2', 'hot_full_power');
+  r.engage(['afw_level']);
   r.run(10);
-  r.cmd({ action: 'set_feed_pump_speed', pct: 100 });   // what the board's MAN button issues
+  ck('engaged before the takeover', r.chan('afw_level').engaged, r.chan('afw_level').engaged === true, 'true');
+  r.cmd({ action: 'set_afw_flow', pct: 40 });
   r.run(30);
-  var man = c();
-  ck('manual takeover notes itself', JSON.stringify(man.note), /manual control taken/.test(man.note), 'names the takeover');
-  ck('…and does not time out on its own', man.engaged, man.engaged === false, 'false');
+  var c = r.chan('afw_level');
+  ck('the takeover notes itself', JSON.stringify(c.note), /manual control taken/.test(c.note), 'names the takeover');
+  ck('…and the channel stays OFF', c.engaged, c.engaged === false, 'false');
 });
 
 test('Instructed content gets a clean board + its authored preset (M5)', function (ck) {
@@ -720,10 +411,6 @@ function fastHold(ck, plant, init, dv, channels, powerSp, tol) {
   ck('no scram at 3600×', scrammed(r), !scrammed(r), 'false');
   ck('power in band at 3600×', t.power_pct.toFixed(1), near(t.power_pct, powerSp, tol), powerSp + '±' + tol);
 }
-test('PWR · all-auto survives 30 min at 3600×', function (ck) {
-  fastHold(ck, 'pwr', 'hot_full_power', null,
-    ['rods_tavg', 'boron_trim', 'pzr_pressure', 'cvcs_makeup', 'feed_sg', 'steam_dump', 'grid_follow'], 100, 6);
-});
 test('RBMK · all-auto survives 30 min at 3600× (xenon drift)', function (ck) {
   fastHold(ck, 'rbmk', '50_percent', 'post_chernobyl',
     ['rods_power', 'ar_recenter', 'feed_drum', 'grid_follow', 'steam_dump'], 50, 6);
@@ -751,49 +438,42 @@ test('3600× keeps the PID engaged — no plant-side handoff (feed stays uncoupl
 });
 
 // ============================================================ save / rewind
-// The free-setpoint half of this test lived on feed_sg (setSp 70) until #355 put the
-// channel on the 65 % level program — a player setpoint on a programmed channel is
-// overwritten by design on the next evaluation, so it stopped being free state. The
-// programmed channel now asserts its setpoint RE-DERIVES to the program after load;
-// the round-trip of an operator-chosen setpoint moves to boron_conc, the remaining
-// sp channel without a program.
 test('Automation state survives save/load (engaged + setpoint + dynamics)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['feed_sg', 'rods_tavg', 'boron_conc']);
-  r.setSp('boron_conc', 720);   // ≠ the analyzer capture (~705) — a fresh capture would erase it
+  var r = rig('pwr2', 'cold_shutdown');
+  r.engage(['boron_conc']);
+  var target = Math.round(ts(r).boron_ppm) + 40;
+  r.setSp('boron_conc', target);
   r.run(120);
-  var save = r.service.saveState();
-  var iSaved = save.control_failure.automation.channels.feed_sg.I;
+  var save = JSON.parse(JSON.stringify(r.service.saveState()));
+  var left = r.chan('boron_conc').dose_remaining;
   ck('save carries automation state', !!save.control_failure.automation, !!save.control_failure.automation, 'present');
-  // Perturb: disengage everything, move the plant on manual.
+  ck('a dose is part-delivered at the save', left, left > 1, '> 1');
   r.cmd({ action: 'set_auto_channel', channel_id: 'all', engaged: false });
-  r.cmd({ action: 'set_feedwater_flow', pct: 40 });
   r.run(60);
-  // Restore: channels come back engaged with their setpoints and integrators.
+  ck('the channel was stood down', r.chan('boron_conc').engaged, r.chan('boron_conc').engaged === false, 'false');
   r.cmd({ action: 'load_state', state: save });
   r.rehook();   // load rebuilds the layer — re-attach the command counter
-  var c = r.chan('feed_sg');
-  ck('feed channel re-engaged', c.engaged, c.engaged === true, 'true');
-  ck('programmed setpoint re-derives (65 % level program, #355)', c.setpoint, c.setpoint === 65, '65');
-  ck('operator setpoint restored (boron_conc, no program)', r.chan('boron_conc').setpoint,
-    r.chan('boron_conc').setpoint === 720, '720');
-  ck('integrator restored', String(r.service.layer.byId.feed_sg.I), r.service.layer.byId.feed_sg.I === iSaved, String(iSaved));
-  ck('rod channel re-engaged', r.chan('rods_tavg').engaged, r.chan('rods_tavg').engaged === true, 'true');
-  r.run(120);
-  ck('holds level after restore', inst(r).sg_level.toFixed(1), near(inst(r).sg_level, 65, 4), '65±4');
+  var c = r.chan('boron_conc');
+  ck('channel re-engaged', c.engaged, c.engaged === true, 'true');
+  ck('operator setpoint restored', c.setpoint, c.setpoint === target, String(target));
+  ck('the part-delivered dose is restored, not restarted', c.dose_remaining, c.dose_remaining === left, String(left));
 });
 
-test('Rewind restores controller dynamics exactly (no integrator ghost)', function (ck) {
-  var r = rig('pwr', 'hot_full_power');
-  r.engage(['feed_sg']);
-  r.run(60);   // sandbox checkpoints exist (15 s cadence)
+test('Rewind restores controller dynamics exactly', function (ck) {
+  var r = rig('pwr2', 'cold_shutdown');
+  r.engage(['boron_conc']);
+  r.setSp('boron_conc', Math.round(ts(r).boron_ppm) + 40);
+  var at = {};
+  for (var k = 0; k < 60; k++) { r.run(1); at[r.service.simTime.toFixed(2)] = r.chan('boron_conc').dose_remaining; }
   r.cmd({ action: 'rewind', steps: 2 });
   r.rehook();  // rewind rebuilds the layer
-  var c = r.chan('feed_sg');
+  var c = r.chan('boron_conc');
   ck('channel still engaged after rewind', c.engaged, c.engaged === true, 'true');
-  r.run(5);
-  ck('stepped after rewind without throwing', 'ok', true, 'ok');
-  ck('integrator restored (not null)', String(r.service.layer.byId.feed_sg.I), r.service.layer.byId.feed_sg.I != null, 'not null');
+  ck('the dose books are the checkpoint\'s', c.dose_remaining + ' at ' + r.service.simTime.toFixed(2),
+    c.dose_remaining === at[r.service.simTime.toFixed(2)], String(at[r.service.simTime.toFixed(2)]));
+  var left = c.dose_remaining;
+  r.run(30);
+  ck('…and the dose carries on from there', r.chan('boron_conc').dose_remaining, r.chan('boron_conc').dose_remaining < left, '< ' + left);
 });
 
 report();

@@ -21,16 +21,16 @@ feed controller that replaces coupled feed as the level backbone), `cvcs_makeup`
 
 | layer | runners |
 |---|---|
-| **engine-direct** | `run_pwr`, `run_rbmk`, `run_bwr`, `run_meltdown`, `run_procedures` |
-| **engine + M4** (looks full-stack, isn't) | `run_ops`, `run_behavior`, `run_m4` |
+| **engine-direct** | the `run_pwr2_*` module suites, `run_rbmk`, `run_bwr`, `run_procedures` |
+| **engine + M4** (looks full-stack, isn't) | `run_ops`, `run_m4` |
 | **shell A/B** (two engines, one command apart) | `run_pwr2_roundtrip` — does a command move anything the player can read back? The control leg IS the test (#570) |
-| **full stack** (M4+M5+M6) | `run_procedures_stack`, `run_procedures_chain` (one CONTINUOUS plant across procedures — the seam the per-procedure IC reload cannot see), `run_m5`, `run_m6`/`run_m6ph`, `run_m7`, `run_autoctl`, `run_campaign`, `run_checklist`, `run_scenarios`, `run_e2e_controls` |
+| **full stack** (M4+M5+M6) | `run_procedures_stack`, `run_m5`, `run_m6`/`run_m6ph`, `run_autoctl`, `run_campaign`, `run_checklist`, `run_e2e_controls` |
 | **browser** | `verify_e2e_ui`, `verify_manual_follow` (never plays the sim — control-surface reachability only) |
 | **static** (source/doc/registry consistency; the plant is never stepped) | `run_hr3`, `run_hardrules`, `run_contract` (resets the engine to read its field list), `run_inspect`, `run_flags`, `run_manual_commands` (#570) |
 
 Engine-direct is right for isolated-physics acceptance; the mistake is *relying* on it for
-anything the control layer decides. Known open consequences: **#209** (`run_behavior`/`run_ops`
-certify on a lineup that never ships), **#206**/**#208** (procedures green engine-direct, broken
+anything the control layer decides. Known open consequences: **#209** (`run_ops`
+certifies on a lineup that never ships), **#206**/**#208** (procedures green engine-direct, broken
 under the stack).
 
 **Manual first, then auto** (owner, 2026-08-12 — `Blueprint/RULINGS.md`): a behaviour row that
@@ -42,7 +42,7 @@ what manual proved.
 
 ```
 node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa
-node test/measure_stack.js --plant=pwr2 --settle ...     # PWR2 since 2026-09-18 (#665)
+node test/measure_stack.js --settle ...     # PWR2 is the default plant
 ```
 
 Full stack, any IC/duration/scheduled commands, US-first units, and it stamps the LAYER into its
@@ -50,13 +50,11 @@ own output so a wrong-layer figure is visible in the artifact (#266). **Never dr
 measurement with `svc.start()`**: it arms `setTimeout(broadcastMs)` and advances in WALL time —
 measured, 5.0 s of wall bought 48.0 s of sim at 10×, which is why #266 published two
 engine-direct numbers (one 13× wrong). Driving `tick()` directly, cost is linear in sim duration.
-**Budget a long ride off a measurement**: 12 plant-hours is ~35 s on the retired engine quiet,
-but **~100 s per plant-hour on a PWR2 endgame** — an uncovered core sub-steps (#802).
-`ops_harness` and `perturb_sweep` still refuse pwr2.
+**Budget a long ride off a measurement**: **~100 s per plant-hour on a PWR2 endgame** — an uncovered core sub-steps (#802).
+`ops_harness` refuses pwr2.
 
 Other measuring tools: `node test/run_warp_tier.js` (the two pacing tiers, #625: WARP's fidelity
-band, the cliff at 1.0 s, the in-loop lockout, the step budget); `node tools/perturb_sweep.js`
-(which checks flip when a `[tune]` constant moves 2–3 %; `--suite=`, `--nudge=`, `--self-test`).
+band, the cliff at 1.0 s, the in-loop lockout, the step budget).
 
 ## What `run_all` and CI cost
 
@@ -65,8 +63,7 @@ band, the cliff at 1.0 s, the in-loop lockout, the step budget); `node tools/per
   (~35 min), the escape hatch if a runner is suspected of not being isolated. `--only a,b`,
   `--record` (print observed results as a BASELINES block), `--shard=i/5 --list` (what a CI
   shard runs — derived, never a hand list).
-- Per-runner times in a parallel run are **contention times, not costs** (`run_pwr` reads 54 s
-  where it takes 22 s alone). The `secs:` hints only nudge scheduling — never maintain them.
+- Per-runner times in a parallel run are **contention times, not costs**. The `secs:` hints only nudge scheduling — never maintain them.
 - **CI is a 5-way matrix of `run_all --shard=i/5`** (4 → 5 on 2026-10-15: run 38700124714 shard 1
   hit 30.4 min of 30; times vary ~2×); the fan-in job is named exactly `aggregate-gate` because
   `main`'s ruleset requires that context (`run_ci_shards.js` gates the shape, #637). On CI the

@@ -75,8 +75,7 @@ function probe(engDir) {
   require(path.join(ROOT, 'engines', 'pwr', 'pwr_config.js'));
   require(path.join(LAYERS, 'control', 'control_kernel.js'));
   require(path.join(LAYERS, 'control', 'pwr_control.js'));
-  ['pwr_thermal', 'pwr_pressurizer', 'pwr_pressurizer2', 'pwr_primary', 'pwr_steam_generator',
-   'pwr_instruments', 'pwr_engine'].forEach(function (f) {
+  ['pwr_instruments'].forEach(function (f) {
     require(path.join(ROOT, 'engines', 'pwr', f + '.js'));
   });
   ['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',

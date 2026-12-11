@@ -13,9 +13,7 @@ var C = '\x1b[36m', G = '\x1b[32m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m'
 require('../engines/load_mode.js');
 // Per-plant control-layer data (trips/actuations/alarms/failures) lives in
 // layers/control/<plant>_control.js; RBMK's loads before its config (forVersion).
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
- 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
+['layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
  'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js', 'engines/rbmk/rbmk_engine.js',
  'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js', 'engines/bwr/bwr_recirculation.js',
  'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js'
@@ -24,7 +22,6 @@ require('../ui/manual_procedures.js');
 var RD = globalThis.RD;
 
 var PROFILES = {
-  pwr: { ctor: RD.PWREngine, plant: 'pwr', version: null },
   rbmk_pre: { ctor: RD.RBMKEngine, plant: 'rbmk', version: 'pre_chernobyl' },
   rbmk_post: { ctor: RD.RBMKEngine, plant: 'rbmk', version: 'post_chernobyl' },
   bwr: { ctor: RD.BWREngine, plant: 'bwr', version: null },
@@ -74,8 +71,7 @@ function rampValue(points, f) {
 function runProcedure(prof, proc) {
   var P = PROFILES[prof];
   var e = new P.ctor(P.version ? { design_version: P.version } : {});
-  /* the RETIRED engine's IC vocabulary — see RD.RETIRED_ENGINE_IC's note in ui/manual_procedures.js */
-  e.reset({ plant_id: P.plant, initial_state: RD.RETIRED_ENGINE_IC(proc.from),
+  e.reset({ plant_id: P.plant, initial_state: proc.from,
            design_version: P.version });
   var checks = [];
   var gNever = (proc.guard && proc.guard.never || []).map(function (c) { return { c: c, hit: false }; });
@@ -150,9 +146,8 @@ function stackOnlyJustified(proc) {
 var suites = 0, suitesPass = 0, total = 0, passed = 0, narr = 0, xfails = 0, xpassBad = 0;
 var Y = '\x1b[33m';
 Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
-  /* pwr2 is the SHIPPED plant's pool (#526) and replays full-stack in its own runner
-   * (run_checklist_pwr2.js) — this engine-direct runner drives the RETIRED constructors
-   * and has no pwr2 row in PROFILES, so it skips the key rather than crashing on it. */
+  /* pwr2 replays full-stack in its own runner (run_checklist_pwr2.js); the `pwr` pool is the
+   * retired plant's, and its engine is gone. */
   if (!PROFILES[prof]) return;
   RD.MANUAL_PROCEDURES[prof].forEach(function (proc) {
     if (proc.narrative) { narr++; console.log(C + 'NARR' + X + '  ' + B + prof + ' · ' + proc.id + X + D + ' (' + proc.category + ' — narrative; engine flagship suite owns validation)' + X); return; }

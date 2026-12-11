@@ -43,11 +43,8 @@ var path = require('path');
 var ROOT = path.join(__dirname, '..');
 function load(p) { require(path.join(ROOT, p)); }
 
-require(path.join(ROOT, 'engines/load_mode.js'));
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js',
- 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js',
- 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
- 'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
+require('./load_pwr2.js');
+['layers/instructor_layer.js', 'layers/simulation_service.js',
  'ui/diag_recorder.js', 'ui/event_stream.js'].forEach(load);
 
 var RD = globalThis.RD;
@@ -65,7 +62,7 @@ function head(s) { console.log('\n' + BOLD + s + RST); }
 // ticked on. Anything this harness has to do that app.js does not is a wiring bug.
 function run(opts) {
   var svc = new RD.SimulationService({ seed: 4660 });
-  svc.selectPlant('pwr', opts.ic || 'hot_full_power');
+  svc.selectPlant('pwr2', opts.ic || 'hot_full_power');
   svc.running = true;
   svc.timeAcceleration = opts.accel || 1;
   svc.attentionStops = false;
@@ -149,8 +146,8 @@ head('TR-3  operator actions are distinguished from plant responses');
 (function () {
   var r = run({
     forSec: 120,
-    cmds: [{ at: 20, body: { action: 'set_rcp', running: false } },
-           { at: 40, body: { action: 'rod_nudge', steps: 5, direction: 'out' } }]
+    cmds: [{ at: 20, body: { action: 'rod_nudge', group_id: 'control_rods', steps: -5 } },
+           { at: 40, body: { action: 'set_rcp', running: false } }]
   });
   var op = r.ev.all().filter(function (e) { return e.actor === 'operator'; });
   var pl = r.ev.all().filter(function (e) { return e.actor === 'plant'; });
@@ -337,7 +334,7 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   /* THE CHECKPOINT A HAND SCRAM LAYS shares its sim time with the SCRAM and with anything set
    * just before it. Driven on the real service: one is undone by going back to it, one is not. */
   var svc = new RD.SimulationService({ seed: 4660 });
-  svc.selectPlant('pwr', 'hot_full_power');
+  svc.selectPlant('pwr2', 'hot_full_power');
   svc.running = true; svc.attentionStops = false;
   for (i = 0; i < 40; i++) svc.tick();
   e = stream();
@@ -378,7 +375,7 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   // The boron target as the fine sampler sees it and as the snapshot carries it must agree,
   // or the plotted step lands twice.
   var svc = new RD.SimulationService({ seed: 4660 });
-  svc.selectPlant('pwr', 'hot_full_power');
+  svc.selectPlant('pwr2', 'hot_full_power');
   svc.running = true; svc.attentionStops = false; svc.timeAcceleration = 10;
   svc.handleCommand({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: true });
   svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 777 });

@@ -2257,6 +2257,13 @@
        * in AUTO it is the controller's, so the box tracks the channel instead of going stale. */
       feed_demand_pct: Math.min(120, (e._fwDemandFrac !== undefined
                                       ? e._fwDemandFrac : e.fw.feed_frac) * 100),
+      /* WHAT FEED IS BEING ASKED FOR, BEFORE THE PUMPS LIMIT IT (#358). `feed_demand_pct` above
+       * is clipped to the capacity of the running pumps, so a dead feed train reads as a demand
+       * of ZERO there and "asked for, not delivered" cannot be seen. This is the controller's
+       * valve call in AUTO and the operator's own number in MANUAL, left standing (#329). Feed
+       * isolation shuts the valve in AUTO, so there it is 0: nothing is being asked. */
+      feed_asked_pct: Math.min(120, (e.fw.auto ? e.fw.valve * 2 * RD.feedwater.FW.pump_frac_each
+                                              : e.fw.manual_frac) * 100),
       feed_coupled: e.fw.auto === true,
       /* THE PER-SYSTEM LATCH LAMPS (#512, owner design): the panel's button carries an
        * ACTUATED color while its function is latched; the panel's own securing click is

@@ -279,35 +279,6 @@ async function testUnitsAndInstructor(page) {
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
 
-  /* STAYS ON THE RETIRED ENGINE, deliberately. Walkthroughs are authored against it and
-     ENGINES.pwr2 carries `freePlayOnly: true`, so ?engine=pwr2&follow=... would land on the
-     Free-Play-only note and this half would assert against a panel instead of a procedure.
-     It moves when the scenario-compatibility pass lifts that flag, not before. The engine
-     still loads in the repo's ui/shell.html — only PUBLISHED builds drop it. */
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr&follow=pwr_loss_of_feedwater', { waitUntil: 'networkidle', timeout: 90000 });
-  await dismissMission(page);
-  await page.waitForFunction(function () {
-    var el = document.getElementById('instrCurrent');
-    if (!el || /Standing by/.test(el.textContent)) return false;
-    var html = el.innerHTML;
-    return html.indexOf('when') >= 0 || html.indexOf('not yet') >= 0 || html.indexOf('met') >= 0;
-  }, { timeout: 15000 });
-  var instr = await page.locator('#instrCurrent').textContent();
-  log.push('Instructor follow text length: ' + instr.length);
-  if (instr.length < 20) throw new Error('Instructor follow did not load procedure');
-
-  var hasAcc = await page.evaluate(function () {
-    var html = document.getElementById('instrCurrent').innerHTML;
-    return html.indexOf('when') >= 0 || html.indexOf('not yet') >= 0 || html.indexOf('met') >= 0;
-  });
-  log.push('Instructor acceptance markup present: ' + hasAcc);
-  if (!hasAcc) throw new Error('Instructor missing acceptance predicate markup');
-
-  await page.click('#playBtn');
-  await page.waitForTimeout(1500);
-  var afterPlay = await page.locator('#instrCurrent').innerHTML();
-  log.push('Instructor after play (chars): ' + afterPlay.length);
-
   return log.join('\n');
 }
 
@@ -1215,12 +1186,10 @@ async function testEsfArmButtons(page) {
    * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
    * was made to work rather than deleted — the button must be on the board, captioned MAN and
    * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
-  /* pwr 0 -> 2 (critic round 1, 2026-12-09): the retired engine publishes no dump/ADV mode, so
-   * both MAN stations read dark there (absent = no machinery). */
-  var expect = { pwr: 2, pwr2: 1 };
+  var expect = { pwr2: 1 };
   var mustInclude = ['AUTO'];
-  for (var i = 0; i < 2; i++) {
-    var eng = ['pwr', 'pwr2'][i];
+  for (var i = 0; i < 1; i++) {
+    var eng = 'pwr2';
     await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + eng,
       { waitUntil: 'networkidle', timeout: 90000 });
     await dismissMission(page);

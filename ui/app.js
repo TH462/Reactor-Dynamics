@@ -373,19 +373,11 @@
   // nor do `sub` / `desc`; they are kept as the plants' own data, not as a live flag. The
   // ?engine= dev override still reaches those plants deliberately.
   //
-  // WHICH CONSTRUCTORS ACTUALLY LOADED — measured, never declared (2026-08-26). A published
-  // build carries PWR2 only: site/build_site.js deletes the retired engine's <script> tags
-  // from ui/shell.html on the `public` channel, and tools/make_portable.js deletes them from
-  // the offline download unconditionally. So this file cannot hold a list of what is
-  // available; it has to LOOK. Both remaining consumers — the boot override and the fallback —
-  // read this one probe. The THIRD one, the plant column that kept the menu from offering a card
-  // whose constructor is not in the page, went at #688 with the column itself; there is no menu
-  // left to offer a missing plant, so the probe's job is now purely the boot decision. Derived
-  // rather than written down, because for the PWR the answer differs per build.
+  // WHICH CONSTRUCTORS ACTUALLY LOADED — measured, never declared: the RBMK/BWR scripts are not
+  // in ui/shell.html (#514), so an ?engine= override can name a plant this page does not carry.
   // Deliberately a function, not a snapshot: it is called after all <script>s have run.
   function ctorPresent(key) {
     switch (key) {
-      case 'pwr':       return !!RD.PWREngine;
       case 'pwr2':      return !!(RD.pwr2 && RD.pwr2.shell);
       case 'rbmk_pre':
       case 'rbmk_post': return !!RD.RBMKEngine;
@@ -397,22 +389,8 @@
     // 50 % power, not full *(OWNER, 2026-08-08: "the plant should start with the 50% power
     // preset")* — there is somewhere to go in both directions from it. `ui.initState` above
     // carries the same value for the first render.
-    // THE RETIRED ENGINE (2026-08-26). PWR2 replaced it *(OWNER RULING, 2026-08-26: "Flip
-    // now, track the gaps")*, and a published build does not contain it at all. It has had no
-    // CARD anywhere since #688 deleted the plant column; it is reached only by ?engine=pwr on a
-    // dev or preview build, where ctorPresent('pwr') is true.
-    // It is kept reachable, not deleted, for two live reasons: it is the A/B reference
-    // test/measure_pwr2_ab.js diffs against, and it is the only engine the campaign, the
-    // scenarios and the walkthroughs are authored for, so it is where that content is
-    // vetted until the compatibility pass runs.
-    pwr:       { plant: 'pwr',  dv: null,              init: '50_percent',
-                 label: 'PWR — retired engine', sub: 'The previous physics · dev and preview builds only',
-                 desc: 'The engine PWR2 replaced. Kept as the A/B reference and as the plant the campaign, scenarios and walkthroughs were written against. Not in any published build.' },
     // THE PWR, since 2026-08-26 *(OWNER RULING, 2026-08-26: "Flip now, track the gaps")* —
-    // what every site link opens, what ?engine= defaults to, and the only engine a published
-    // build carries. Was a first-class card beside the old one from 2026-08-21 (owner: "I
-    // want to be able to go into the plant and scenario selection menu and be able to choose
-    // either PWR plant"); the retired card above now outranks nothing.
+    // what every site link opens and what ?engine= defaults to.
     // plant:'pwr' ON PURPOSE — the whole UI (profiles, PD tables, the seven ui.plant==='pwr'
     // branches) treats this as the PWR board it is; only the ENGINE differs, carried by
     // `engine:` and resolved at every selectPlant/reset call via engId(). The key stays
@@ -14443,12 +14421,9 @@
        test/verify_e2e_ui.js:26 records — so this default is what a hand-typed url and the
        offline single-file build get. */
     var startKey = em ? em[1] : 'pwr2';
-    /* An override naming an engine whose constructor is absent falls back to the shipped
-       plant instead of booting a plantless page. Two ways that happens: #514 took the
-       RBMK/BWR scripts out of the shell (dev route: test_rbmk.html / test_bwr.html), and a
-       published build has no retired PWR engine at all (dev route: any non-public build, or
-       test_pwr.html). Falling back to 'pwr' — as this did — would now be a fallback to the
-       one engine that may not be there. */
+    /* An override naming an engine whose constructor is absent falls back to the shipped plant
+       instead of booting a plantless page: the RBMK/BWR scripts left the shell at #514, and
+       ?engine=pwr named the engine deleted on 2026-12-11. */
     if (!ctorPresent(startKey)) startKey = 'pwr2';
     var startEng = ENGINES[startKey];
     ui.engineKey = startKey; ui.plant = startEng.plant; ui.initState = startEng.init;

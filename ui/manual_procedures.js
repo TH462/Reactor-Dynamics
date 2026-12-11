@@ -7253,35 +7253,6 @@
    * gates; the two share ids (same procedures, each plant's own numbers). */
   RD.MANUAL_PROCEDURES = { pwr: PWR, pwr2: PWR2, rbmk_pre: RBMK, rbmk_post: RBMK, bwr: BWR };
 
-  /* ---- `from` IS THE SHIPPED PLANT'S IC NAME. The RETIRED engine needs a translation. -------
-   * (#532, 2026-08-30.) `proc.from` is not documentation — `run_procedures.js:77` and
-   * `procedures_harness.js:105` LOAD it, which a grep of ui/ and layers/ alone does not show. So
-   * when PWR-N01's start state was corrected from `cold_shutdown` (which the shipped engine
-   * refuses by name — there is no Mode 5, #524) to `hot_shutdown`, those two harnesses went red:
-   * they drive `RD.PWREngine`, the RETIRED plant, where `cold_shutdown` is the right name and
-   * `hot_shutdown` is a different, HOT state — so the heatup started at power and tripped on
-   * overtemperature ΔT at step 9.
-   *
-   * ⚠ THE FIX IS A NAME TRANSLATION, NOT A CHANGED ASSERTION. Every harness keeps testing exactly
-   * what it tested; only the IC label is mapped for the engine that uses the other vocabulary.
-   * The alternative — reverting `from` — would have left the checklist a PLAYER RUNS declaring a
-   * state their plant refuses, so that a gate aimed at a retired engine could stay green. That is
-   * the #579 trap: a check pointed at the wrong plant defending the wrong plant's value.
-   *
-   * It lives HERE as a SIBLING of RD.MANUAL_PROCEDURES, not a property of it — that object is
-   * iterated by profile name and a function on it broke every consumer at once. Beside the
-   * procedures because both harnesses need it and there is no shared
-   * test module — and a constant written down twice is the PROTECTION_DT trap.
-   *
-   * #524 (2026-08-31): PWR-N01's `from` is `cold_shutdown` again — BOTH engines now carry
-   * that name, so the mapping below currently translates nothing. It stays, because the
-   * vocabulary gap it bridges is still real (the retired engine has no `hot_shutdown`), and
-   * deleting it re-opens the silent-red path the header describes the day any checklist
-   * starts from the Mode 4 preset. */
-  RD.RETIRED_ENGINE_IC = function (from) {
-    return from === 'hot_shutdown' ? 'cold_shutdown' : from;
-  };
-
 })(globalThis.RD || (globalThis.RD = {}));
 
  
