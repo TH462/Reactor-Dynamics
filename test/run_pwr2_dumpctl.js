@@ -210,9 +210,10 @@ function runSuite(RD, rec, quiet) {
         [warm, cold, held, back].map(function (r) { return r.dump_demand; }).join(' '));
     var pm = at(DC.createDumpCtl({ mode: 'pressure' }), F(542)),
         cd = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 0.8274 }), F(542)),
+        edge = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 6.87 }), F(542)),   /* Tsat 544.2 degF: between the block and its release, it flickered */
         mn = at(DC.createDumpCtl({ mode: 'manual' }), F(542), { manual_frac: 0.2 });
     ckT('...in pressure mode at the no-load target too, but never against a lowered target or a MAN position',
-        pm.dump_demand === 0 && pm.p12 === true && cd.dump_demand > 0 && cd.p12 === false &&
+        pm.dump_demand === 0 && pm.p12 === true && cd.dump_demand > 0 && cd.p12 === false && edge.p12 === false &&
         mn.dump_demand === 0.2 && mn.p12 === false,
         pm.dump_demand + ' ' + cd.dump_demand.toFixed(2) + ' ' + mn.dump_demand);
     ckT('...and it reports nothing when it is holding nothing (a cold plant, the dump asking for zero)',
@@ -370,9 +371,11 @@ var MUTATIONS = [
   ['P-12 reads the gauge whose failure it exists for',
    'dc.lowTavg = drivers.loop_tavg_c <', 'dc.lowTavg = drivers.tavg_c <'],
   ['P-12 blocks the operator\'s own cooldown',
-   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c)", "dc.mode === 'pressure'"],
+   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c)", "dc.mode === 'pressure'"],
   ['P-12 does not cover pressure mode at the no-load target (a steam gauge failed high)',
-   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c)", 'false'],
+   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c)", 'false'],
+  ['P-12 flickers against a target between its block and its release (990 psia)',
+   'T_sat(tgt) >= P12.tavg_c + P12.reset_c', 'T_sat(tgt) >= P12.tavg_c'],
   ['P-12 releases where it blocks (1,267 strokes an hour)',
    'reset_c: 2 / 1.8', 'reset_c: 0']
 ];

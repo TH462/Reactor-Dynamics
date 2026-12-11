@@ -221,7 +221,7 @@
 
   /* stepDumpCtl(dc, dt, drivers) — drivers:
    *   tavg_c                REQUIRED in tavg mode
-   *   loop_tavg_c           mean of the hot and cold leg gauges, for P-12; absent, P-12 never blocks
+   *   loop_tavg_c           the middle of the hot leg, cold leg and average gauges, for P-12; absent, P-12 never blocks
    *   load_frac             turbine load as a fraction of rated (the impulse-pressure proxy)
    *   turbine_tripped       C-8
    *   condenser_available   C-9 (reported; pwr2_relief enforces it on the flow)
@@ -343,7 +343,7 @@
      * instrument whose failure it exists for. `demand > 0` so it reports only when it is holding something. */
     dc.lowTavg = drivers.loop_tavg_c < P12.tavg_c + (dc.lowTavg ? P12.reset_c : 0);
     var p12 = demand > 0 && dc.lowTavg &&
-              (dc.mode === 'tavg' || (dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c));
+              (dc.mode === 'tavg' || (dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c));
 
     return {
       /* the demand the caller hands to pwr2_relief — zero unless ARMED, which is the whole

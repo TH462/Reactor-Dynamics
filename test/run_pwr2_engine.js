@@ -1055,7 +1055,7 @@ function runSuite(RD, rec, quiet, only) {
    * controller then opens the dumps with or without the Tavg wire; the pre-trip window is
    * shorter than C-7's arming). A STUCK channel through a turbine trip is the clean case:
    * C-8 chases the stuck 578 degF reading and drags the TRUE plant below the no-load program
-   * until P-12 (#893), which reads the leg gauges, shuts the dump at 543 degF (it ran on to 406
+   * until P-12 (#893), the middle of three gauges, shuts the dump at 543 degF (it ran on to 406
    * before) — where the wire-cut mutant walks honestly to ~555 and P-12 has nothing to hold. */
   var eng6 = EN.createEngine({});
   run(eng6, quiet ? 20 : 60);
@@ -1064,8 +1064,12 @@ function runSuite(RD, rec, quiet, only) {
   EN.command(eng6, 'scram', true);   /* the trip carried the scram until #933: the same ride as before */
   var ts6, heldP12 = false;
   for (var i6 = 0; i6 < 24; i6++) { ts6 = run(eng6, 10); heldP12 = heldP12 || !!eng6._dcr.p12; }
-  ckT('a STUCK Tavg channel drives the dumps until P-12, on the leg gauges, shuts them (#893)',
-      heldP12 && (ts6.tavg_c * 1.8 + 32) > 530 && (ts6.tavg_c * 1.8 + 32) < 550,
+  var eng6b = EN.createEngine({}), lowP12 = false;
+  EN.command(eng6b, 'instrument_fail', { id: 'tcold', mode: 'low' });
+  EN.command(eng6b, 'turbine_trip', true);
+  for (i6 = 0; i6 < 4; i6++) { run(eng6b, 5); lowP12 = lowP12 || !!eng6b.dc.lowTavg; }
+  ckT('a STUCK Tavg channel drives the dumps until P-12 shuts them, and one leg failed low does not (#893)',
+      heldP12 && !lowP12 && (ts6.tavg_c * 1.8 + 32) > 530 && (ts6.tavg_c * 1.8 + 32) < 550,
       /* #646: the note used to name a literal 557 program. Read the constant — #508 moved it. */
       'true Tavg ' + (ts6.tavg_c * 1.8 + 32).toFixed(1) + ' degF vs the ' +
       (DC.DUMP.tavg_noload_c * 1.8 + 32).toFixed(0) + ' program, dumps ' +
@@ -3455,8 +3459,10 @@ var MUTATIONS = [
   ['the dump controller wire is cut (a lying Tavg can no longer open the dumps)',
    "      tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,\n      loop_tavg_c:",
    '      tavg_c: tavg,\n      loop_tavg_c:', { grp: 'B' }],
-  ['P-12 reads the failed Tavg gauge instead of the hot and cold legs (#893)',
-   '(eng.ins.reading.thot + eng.ins.reading.tcold) / 2,   /* P-12', 'eng.ins.reading.tavg,   /* P-12', { grp: 'B' }],
+  ['P-12 reads the one failed Tavg gauge, not the middle of three (#893)',
+   '[eng.ins.reading.thot, eng.ins.reading.tcold, eng.ins.reading.tavg].sort(function (a, b) { return a - b; })[1]', 'eng.ins.reading.tavg', { grp: 'B' }],
+  ['P-12 reads the lowest gauge: one leg failed low shuts the dump for good (#893)',
+   'sort(function (a, b) { return a - b; })[1]', 'sort(function (a, b) { return a - b; })[0]', { grp: 'B' }],
   ['the loop delta-T never reaches the RPS (both delta-T trips silently unavailable)',
    /* the first version replaced only the ternary CONDITION, leaving the truth branch live —
     * it built a truth-wire, not an absence, and nothing can see a truth-wire at steady state */

@@ -1496,7 +1496,8 @@
       /* HR1 (2026-08-20): the dump controller's Tavg and steam pressure are INSTRUMENT
        * channels (one step old); the state signals stay direct. */
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
-      loop_tavg_c: (eng.ins.reading.thot + eng.ins.reading.tcold) / 2,   /* P-12 (#893) */
+      loop_tavg_c: [eng.ins.reading.thot, eng.ins.reading.tcold, eng.ins.reading.tavg].sort(function (a, b) { return a - b; })[1],
+      /* ^ P-12 (#893): the middle of three gauges, so no one failed gauge can block the dump or unblock it */
       load_frac: eng.tb.tripped ? 0 : eng.tb.load_target_mwe / MWE_RATED,
       turbine_tripped: eng.tb.tripped,
       condenser_available: cr.available,
