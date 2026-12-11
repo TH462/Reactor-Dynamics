@@ -56,6 +56,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
 - **A save made inside the old meltdown walkthrough may open on a different step.** Start it again.
 
+### Fixed — a finished walkthrough's warning (2026-12-10)
+
+- **The finish line turns amber when the plant moves off the walkthrough's finish.** With no reactor trip to redraw the card, a turbine trip left it green.
+
 ## [Alpha 1.9.4] — 2026-12-10
 
 ### Fixed — walkthrough speed (2026-12-10)

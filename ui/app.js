@@ -6290,7 +6290,7 @@
       (ck.steps_done || []).map(function (d) { return d ? 1 : 0; }).join(''),
       (ck.done_by || []).join(','),   // route-true text (#670) reads how each step was done
 
-      ck.step_index, ck.acc_met ? 1 : 0, ck.graded_by || '', ck.complete ? 1 : 0, pcKey, ui.register,
+      ck.step_index, ck.acc_met ? 1 : 0, ck.graded_by || '', ck.complete ? (ck.outcome_verified === false ? 2 : 1) : 0, pcKey, ui.register,   /* 2: the finish no longer matches the board (#933: a turbine trip used to redraw this by tripping the reactor) */
       // #244 additions: per-entry check-off states, the why-toggle states, and the display
       // units all change what the card shows, so they join the render key.
       /* `implied` is a THIRD state, not a second spelling of met (#749 follow-up): a row

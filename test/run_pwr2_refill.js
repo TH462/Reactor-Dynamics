@@ -33,6 +33,10 @@ function boot(mutate) {
     if (s.indexOf(ANCHOR) === -1) { console.log('ANCHOR MISSING'); process.exit(3); }
     (0, eval)(s.split(ANCHOR).join(MUTANT));
   });
+  /* THE RIG KEEPS THE RELIEF VALVE ITS FIXTURE WAS SAVED WITH (Ginna's, before #933 fitted one 1/3.6 the size): what is graded is
+   * Layer 3's junction walk under a fast heat-up. On the smaller valve the fuel fails by oxidation at 2,092 degF, so the 2,100
+   * rung is never pressed, and the injection below goes blind (measured 2026-12-10). */
+  globalThis.RD.pwr2.pressurizer.RELIEF.auto_area_frac = 1;
   return globalThis.RD.pwr2;
 }
 var FIX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'pwr2_stalled_meltdown.json'), 'utf8')).engine;
