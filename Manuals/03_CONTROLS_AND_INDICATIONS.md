@@ -387,6 +387,11 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   at **2375 psi (16.375 MPa)**. Unlike the PORV these do **not** follow Press SP: they are a fixed
   mechanical rating and they are the last line.  
 - No direct operator open/close command.  
+- **Board indication (2026-12-11):** a small valve marked **SAFETY** on the pressurizer's top
+  right, beside the PORV, and a **SAFETY** word under the PORV word reading **SHUT** or **OPEN**
+  (amber). While the valves lift the valve shows open and steam flows in its line to the relief
+  tank. It holds **OPEN** for 20 s after the last lift, so a valve chattering on a water-solid
+  pressurizer reads as lifting rather than blinking. There are no controls on it.  
 
 ---
 

@@ -1592,6 +1592,47 @@
         ck('readout: PZR HTR PWR live indication numeric', !!ht && /\d/.test(ht.textContent), ht && ht.textContent);
       })();
 
+      // ---- THE PRESSURIZER CODE SAFETIES (owner 2026-12-11, "Build it it sounds good") ------------------------------
+      // A valve marked SAFETY beside the PORV, a SAFETY word under the PORV word in its style, no controls. Pinned with a
+      // ruler, because the word went in only after the PORV pair moved left of the valve art (the first try overlapped it).
+      // INJECTIONS: give the valve its click back (`control: false` dropped in EXTRA_ITEMS) -> the no-control check reds;
+      // move bdSafetyStatus back under CLOSED's old column (left 940) -> the overlap check reds; drop safetyLifting from
+      // the word -> the OPEN render reds.
+      (function () {
+        var q = function (id) { return document.querySelector('[data-item="' + id + '"]'); };
+        var R = function (id) { var e = q(id); return e && e.getBoundingClientRect(); };
+        var porvW = R('ims2jf7fv7m'), sfW = R('bdSafetyStatus'), sfL = R('bdSafetyLbl'), porvL = R('imsgurhunn9');
+        var art = q('porv') && q('porv').querySelector('svg > g'), artR = art && art.getBoundingClientRect();
+        var hit = q('bdSafetyValve') && q('bdSafetyValve').querySelector('circle[r="46"]');
+        ck('safety: the valve, its SAFETY mark, the SAFETY word and its caption are on the board',
+          !!(q('bdSafetyValve') && q('bdSafetyMark') && sfW && sfL) && /^SAFETY$/.test(q('bdSafetyMark').textContent.trim()) && /^SHUT$/.test(q('bdSafetyStatus').textContent.trim()),
+          q('bdSafetyStatus') && q('bdSafetyStatus').textContent);
+        ck('safety: the word sits under the PORV word, right edges aligned, captions aligned, and clears the PORV art',
+          !!(porvW && sfW && artR) && sfW.top >= porvW.top + 5 && Math.abs(sfW.right - porvW.right) < 1.5 && Math.abs(sfL.left - porvL.left) < 1.5 &&
+          (sfW.right <= artR.left || sfW.bottom <= artR.top),
+          porvW && sfW && artR ? 'porv ' + porvW.right.toFixed(0) + ',' + porvW.top.toFixed(0) + ' safety ' + sfW.right.toFixed(0) + ',' + sfW.top.toFixed(0) + ' art left ' + artR.left.toFixed(0) : 'missing');
+        ck('safety: no control on the valve (no pointer, no click handler, no hover ring)',
+          !!hit && getComputedStyle(hit).cursor !== 'pointer' && !q('bdSafetyValve').querySelector('.porv-hoverring') && !hit.onclick,
+          hit ? getComputedStyle(hit).cursor : 'no hit circle');
+        var s0 = svc.assembleSnapshot(), sn = {}, ins = {}, md = {};
+        Object.keys(s0).forEach(function (k) { sn[k] = s0[k]; });
+        Object.keys(s0.instruments).forEach(function (k) { ins[k] = s0.instruments[k]; }); ins.safety_relief_active = true; ins.safety_lift_count = (ins.safety_lift_count || 0) + 1; sn.instruments = ins;
+        Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (md.sim_time || 0) + 1; sn.metadata = md;
+        RD.PwrBoard.render(sn);
+        var body = q('bdSafetyValve').querySelector('rect[rx="16"]');
+        var word = q('bdSafetyStatus').textContent.trim(), vent = q('bdSafetyValve').querySelector('polygon');
+        ck('safety: lifting, the word reads OPEN and the valve opens and vents',
+          word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none',
+          word + ' ' + (body && body.getAttribute('stroke')));
+        // a NEW snapshot object, as the service sends: the driver caches its instrument view per snapshot
+        var sn2 = {}; Object.keys(sn).forEach(function (k) { sn2[k] = sn[k]; });
+        md = {}; Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (s0.metadata.sim_time || 0) + 30; sn2.metadata = md;
+        ins = {}; Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.safety_relief_active = false; sn2.instruments = ins;
+        RD.PwrBoard.render(sn2);
+        ck('safety: 30 s after the last lift it reads SHUT again', q('bdSafetyStatus').textContent.trim() === 'SHUT', q('bdSafetyStatus').textContent);
+        RD.PwrBoard.render(svc.assembleSnapshot());
+      })();
+
       // ---- #350: the two new indications, and the flow states that are the point --------
       // These are pinned rather than trusted for the reason CLAUDE.md gives about rAnchor
       // geometry: the FIRST placement of the spray readout was authored under the spray demand

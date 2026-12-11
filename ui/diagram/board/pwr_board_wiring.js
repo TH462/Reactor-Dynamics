@@ -977,6 +977,8 @@
   // EMPTY when possible — a driver-injected tile is invisible to the builder.
   // Period sits under the REACTIVITY readout (true-state teaching quantity, same
   // family as ρ pcm). Coordinates match the authored REACTIVITY / pcm pair.
+  // The code-safety mark and the relief tank's side port the safety discharge lands on (see bdSafetyValve below).
+  var SAFETY_MARK_L = 849, SAFETY_MARK_T = 232, SAFETY_TANK_PORT_Y = 13;
   var EXTRA_ITEMS = [
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
@@ -1080,6 +1082,25 @@
      * deleted from EXTRA_ITEMS. The engine
      * still publishes `true_state.reactor_period_s` (contract unchanged); only the board stopped
      * drawing it. The NIS card's own row layout is unchanged. */
+    /* THE PRESSURIZER CODE SAFETIES (OWNER, 2026-12-11, "Build it it sounds good", approving verbatim: "On the
+     * pressurizer's top right, next to the PORV, which is where the safety valves sit on a real plant. A small valve
+     * symbol beside the PORV, marked SAFETY. It sits shut and shows open, with steam flow, while the valves are lifting.
+     * A SAFETY status word under the PORV STATUS reading, saying SHUT or OPEN, in the same style. There are no
+     * controls, because the real valves are spring-loaded with no switch.").
+     * The symbol is the PORV's own spring-bonnet art with `control: false` (no click, no pointer, no hover ring), upright
+     * on the dome's right shoulder, discharging right into the relief tank by a short pipe (`pmSafetyDisch`, DOC_PATCHES).
+     * All four pieces (symbol, pipe, tank wash, status word) read ONE signal, safetyLifting(), which holds OPEN 20 s past
+     * the last lift so a solid pressurizer's 0.3 s lifts every 14.5 s read as lifting, not as a strobe. GEOMETRY, measured
+     * in the page: the dome's right shoulder, the block valve (art x 839-851) and the PORV tailpipe (x 902) leave
+     * x 852-898 free from y 228 down to the tank (885-935 x 265-300): the mark sits in it over the symbol. The status
+     * pair is the PORV pair's second row; the PORV pair moves up and left so both rows clear the PORV body (DOC_PATCHES). */
+    { id: 'bdSafetyValve', kind: 'component', comp: 'PORV', control: false,
+      name: 'PRESSURIZER SAFETY VALVES (spring-loaded, no controls)  ·  sim: in.safety_relief_active / safety_lift_count',
+      left: 852, top: 247, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
+    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 9, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
+      left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1432,6 +1453,8 @@
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
     // the only honest tell. The schematic PORV shows true disc position; this does not.
+    // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
+    bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
       return { text: t, color: t === 'OPEN' ? BD_WARN : BD_OK };   // CLOSED must return to the authored green (TMI-2: closed looks normal)
@@ -1945,6 +1968,8 @@
     // valve isolates the line, so a stuck-open PORV keeps its disc lifted but vents
     // nothing — which is how the operator sees the block-valve isolation take effect.
     // Falls back to the indicator if a snapshot ever lacks true_state (defensive).
+    // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
+    bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
     porv: function (s) {
       var t = s.true_state || {};
       var open = t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open');
@@ -2078,7 +2103,7 @@
     imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (true porv_open AND an open block valve);
     // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
-    imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },
+    imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
     // Flow gates on the PORV actually relieving — same true-state open×blockOpen the porv
     // comp uses for its plume. The block valve is normally open, but a dead-ended relief
     // line has no flow while the PORV is seated: without the gate the pressurizer→block
@@ -2911,6 +2936,7 @@
     // "With the PORV block valve closed the line above it still showed water the same temperature as the line below it").
     pms3tcop5ni: function (s) { return blockShut(s) ? IN(s).porv_tailpipe_temp : satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
     pms3tdwi5n9: function (s) { return IN(s).porv_tailpipe_temp; },         // PORV → quench drain (tailpipe)
+    pmSafetyDisch: function (s) { return IN(s).porv_tailpipe_temp; },       // code safeties → relief tank, the same discharge header
     // --- secondary condensate / feedwater loop. Feed pump and both its pipes carry the same
     // feedwater — one fwTemp so the pump's fluid colour matches the pipes into/out of it
     // (the cool→hot transition sits upstream, at the condensate pump / FW-heater junction).
@@ -2980,6 +3006,26 @@
   var DUMP_CAP = 0.40;      // steam dump capacity, fraction of rated steam (the #220 40 %)
   var RATED_STEAM_KGS = 163;   // 300 MWt over a 1.84 MJ/kg steam-less-feed rise (359 lb/s)
   var ADV_CAP = (_SG.adv_max != null ? _SG.adv_max : 0.10);   // #371, from engine config
+  /* THE CODE SAFETIES ARE LIFTING, as the board shows it. The plant publishes the valve (`safety_relief_active`) and a
+   * count of its openings (`safety_lift_count`). The count is what reaches the board when a lift is shorter than a
+   * frame: MEASURED (TMI start, block valve shut at 20 min, seed 42) a solid pressurizer lifts 104 times between 51 and
+   * 100 min, each 0.3-0.4 s open, 14.5 s apart -- and at 60x one frame carries 10 plant steps. HOLD: OPEN stays up 20
+   * plant-seconds past the last moment seen open, so that chatter reads as one long lift instead of a lamp blinking
+   * every quarter second of wall time; lifts minutes apart still read as separate lifts. A count that moved is dated
+   * to the previous snapshot, the earliest the lift can have ended. A rewind (time goes back)
+   * or a load (a jump past a day) drops the memory, the leg latches' rule. */
+  var SAFETY_HOLD_S = 20, _sfN = null, _sfT = null, _sfLast = null;
+  function safetyLifting(s) {
+    var i = IN(s), t = (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null, n = i.safety_lift_count;
+    if (t != null && _sfT != null && (t < _sfT || t - _sfT > LEG_JUMP_S)) { _sfN = null; _sfLast = null; }
+    // A count that moved between two snapshots places the lift no later than the EARLIER one: after a fast-forward with
+    // no render between (MEASURED in the page: 1 -> 4 lifts across a 22-minute jump), the word does not light for a lift
+    // that ended long before.
+    if (typeof n === 'number') { if (_sfN != null && n !== _sfN && _sfT != null) _sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, _sfT); _sfN = n; }
+    if (t != null) _sfT = t;
+    if (i.safety_relief_active === true) { if (t != null) _sfLast = t; return true; }
+    return _sfLast != null && t != null && t - _sfLast < SAFETY_HOLD_S;
+  }
   function reliefFlowing(s) {
     var t = (s && s.true_state) || {};
     return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;
@@ -3000,6 +3046,7 @@
       surge:    surgeFrac(s),
       spray:    (c.spray_valve_pct || 0) / 100,
       relief:   porvFlowing ? 1 : 0,
+      safety:   safetyLifting(s) ? 1 : 0,   // the code safeties' discharge to the relief tank
       // SG outlet and the header up to the TCV carry EVERYTHING leaving the generator;
       // the two branches past it carry their own share.
       steam:    i.sg_steam_flow || 0,
@@ -3166,6 +3213,7 @@
     pmsgugdumjc: 'adv', pmsgum4orcr: 'adv',
     // relief path — the whole run is either passing or dead-ended
     pms3tda86bw: 'relief', pms3tcop5ni: 'relief', pms3tdwi5n9: 'relief',
+    pmSafetyDisch: 'safety',
     // condensate / feedwater
     pms2ihy5skm: 'cond', pmrr0uryodr: 'cond', pmrr0ustj2z: 'feed',
     pms31qm4iqh: 'feed', pms31qjbqhy: 'sgfeed',
@@ -3198,6 +3246,9 @@
     pms3tda86bw: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
     pms3tcop5ni: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
     pms3tdwi5n9: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
+    // The safeties' discharge: steam, shut or lifting (owner 2026-12-11: "shows open, with steam flow"). Shut, the line holds
+    // what the tailpipe holds, the shut-block-valve leg's style; lifting off a solid pressurizer the discharge flashes.
+    pmSafetyDisch: function () { return 'steam'; },
     // RCS runs: steam once the leg is voided past the hysteresis band (owner playtest 13).
     // Hot leg + surge read the hot-leg node's void, the cold-leg runs the cold-leg void.
     pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,
@@ -3816,6 +3867,7 @@
     ],
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
+      'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
@@ -4563,7 +4615,14 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, ports: [] } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, sidePortY: SAFETY_TANK_PORT_Y, ports: [] } },
+      /* THE PORV PAIR MAKES ROOM FOR THE SAFETY ROW UNDER IT (owner 2026-12-11, "A SAFETY status word under the PORV STATUS
+       * reading ... in the same style"). Under CLOSED's old column sits the PORV body (art from y 200, x 885), so both rows
+       * move left to captions at x 790 and words right-aligned at 884, clear of it (the PORV highlight takes the word in
+       * through `haloWith`, and its left edge then falls just past SAFETY's last letter, not through it): PORV up 5 (the panel above ends at
+       * 184), SAFETY 14 below, 6 px above the block-valve pipe (y 217). MEASURED in the page at 1440x900. */
+      imsgurhunn9: { props: { left: 786, top: 185 } },
+      ims2jf7fv7m: { props: { left: 884, top: 185 } },   // rAnchor: `left` is the right edge
       // STEAM DUMP readout (#235): authored left 1410 / width 65 — 4 px under the dump
       // valve tile (ends 1414) and too narrow for its own label. 1416/72 clears the valve
       // and, with the .bd-ro-label letter-spacing fix, fits "STEAM DUMP" with room.
@@ -5635,9 +5694,18 @@
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for
     // what used to be here and where each piece is authored now.
     extraItems: function () { return EXTRA_ITEMS; },
+    // Tiles a highlight ring takes in beside its own art (pwr_board.js measureHalos): the PORV ring keeps enclosing
+    // its OPEN/CLOSED word now that the word sits left of the valve, over the SAFETY word (owner #684 §B; 2026-12-11).
+    haloWith: function () { return { porv: ['ims2jf7fv7m'] }; },
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
+      /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
+       * Idempotent: a second mount finds it already there. */
+      if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
+        doc.pipes.push({ id: 'pmSafetyDisch', from: 'bdSafetyValve/out', to: 'imrsi2svtgn/safety', fluid: 'steam', phase: 'steam',
+          temp: 60, size: 'small', waypoints: [], name: 'PZR SAFETY VALVES → RELIEF TANK' });
+      }
       /* DEGREE SIGN ON BOARD TEMPERATURES (quick win 5, owner 2026-10-10): the board printed `581 F`
        * while the chart and the manual say `581 °F`. The authored doc spells the unit `F`; one pass
        * here rewrites it for every readout, number box and tile (the dynamic path goes through

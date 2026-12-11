@@ -2850,6 +2850,9 @@
                // `accumulators_discharging` goes true the tanks are already emptying.
                'accum_valve_open',
                'condenser_cooling_available', 'safety_relief_active', 'rcp_cavitating',
+               // PRESSURIZER CODE-SAFETY OPENINGS SO FAR (2026-12-11): a count, so a lift shorter than a
+               // rendered frame still reaches the board's SAFETY word. Status passthrough, no PRNG draw.
+               'safety_lift_count',
                // PRESSURIZER HEATER BREAKER POSITION (#447) — the ESF load shed on a
                // safety injection or a loss of offsite power. A status passthrough, so
                // it draws no PRNG number and the instrument stream is unchanged; a
