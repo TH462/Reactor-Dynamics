@@ -981,7 +981,11 @@
   var REWIND_CAP = 32;
   SimulationService.prototype._pushCheckpoint = function () {
     if (!this.engine) return;
-    this.checkpoints.push(this.saveState());
+    var cp = this.saveState();
+    // Which side of the checkpoint a command fell on, when both carry the same sim time: a hand
+    // SCRAM lays one in the instant before it acts. Counts up for the session, never back.
+    cp.cp_seq = this.cpSeq = (this.cpSeq || 0) + 1;
+    this.checkpoints.push(cp);
     if (this.checkpoints.length > REWIND_CAP) this.checkpoints.shift();
     this._rewindCursor = null;         // new progress resets the repeated-press walk-back
   };

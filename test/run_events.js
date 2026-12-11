@@ -312,6 +312,54 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   ck('a number dialled is one mark at its last value; OFF then ON is two', texts(e) === 'CHARGING AUTO | LOAD 85 MW | RCP OFF | RCP ON', texts(e));
 
   e = stream();
+  e.command(0, { action: 'set_rcp', running: false }, false, { wall: 0 });
+  e.command(0, { action: 'set_rcp', running: true }, false, { wall: 900 });
+  ck('OFF then ON while paused are both there', texts(e) === 'RCP OFF | RCP ON', texts(e));
+
+  e = stream();
+  e.command(10, { action: 'rod_start', group_id: 'control_rods', direction: -1 }, false, { wall: 0, rodPos: 605 });
+  e.push(11, 'scram', 1, 'SCRAM', 'plant', null);
+  e.command(12, { action: 'rod_stop', group_id: 'control_rods' }, false, { wall: 2000, rodPos: 0 });
+  ck('a hold a trip falls inside quotes no steps', texts(e) === 'CONTROL RODS INSERT', texts(e));
+  e = stream();
+  e.command(10, { action: 'rod_start', group_id: 'control_rods', direction: -1 }, false, { wall: 0, rodPos: 605 });
+  e.command(12, { action: 'rod_stop', group_id: 'control_rods' }, false, { wall: 2000, rodPos: null });   // released by the trip, before the stream has seen it
+  ck('...nor one the trip itself let go', texts(e) === 'CONTROL RODS INSERT', texts(e));
+
+  var tb = /var BLOCKABLE_TRIPS = \[[\s\S]*?\n  \];/.exec(wiring)[0], rows = [], rm, re = /id: '(\w+)', label: '([^']+)'/g;
+  while ((rm = re.exec(tb))) rows.push(rm);
+  var wrong = rows.filter(function (r) {
+    return RD.Events.ACTS.set_trip_block({ trip_id: r[1], blocked: true })[1] !== r[2] + ' BLOCK' ||
+           RD.Events.ACTS.set_trip_block({ trip_id: r[1], blocked: false })[1] !== r[2] + ' RELEASE';
+  });
+  ck('a trip block is named as its TRIP BLOCKS row names it', rows.length === 5 && !wrong.length, rows.length + ' rows; ' + wrong.map(function (r) { return r[2]; }).join(','));
+
+  /* THE CHECKPOINT A HAND SCRAM LAYS shares its sim time with the SCRAM and with anything set
+   * just before it. Driven on the real service: one is undone by going back to it, one is not. */
+  var svc = new RD.SimulationService({ seed: 4660 });
+  svc.selectPlant('pwr', 'hot_full_power');
+  svc.running = true; svc.attentionStops = false;
+  for (i = 0; i < 40; i++) svc.tick();
+  e = stream();
+  function give(c, wall) { svc.handleCommand(c); e.command(svc.simTime, c, false, { wall: wall, seq: svc.cpSeq || 0 }); }
+  function back() { svc.handleCommand({ action: 'rewind', steps: 1, exact: true }); var cp = svc.checkpoints[svc.checkpoints.length - 1]; e.rewind(cp.metadata.sim_time, cp.cp_seq); return cp; }
+  give({ action: 'set_load_target', mwe: 95 }, 0);
+  var tS = svc.simTime;
+  give({ action: 'scram' }, 100);
+  svc.tick();
+  var cp = back();
+  ck('the SCRAM\'s own checkpoint is at the SCRAM\'s instant', cp.metadata.sim_time === tS, cp.metadata.sim_time + ' / ' + tS);
+  ck('...and going back to it undoes the SCRAM and keeps what was set just before', texts(e) === 'LOAD 95 MW' && e.all().length === 1, texts(e));
+  svc.running = true;
+  for (i = 0; i < 20; i++) svc.tick();
+  give({ action: 'set_load_target', mwe: 80 }, 2000);
+  ck('...and nothing given after joins a mark from before', e.actions().length === 2 && e.actions()[0].t2 === tS, texts(e));
+  give({ action: 'scram' }, 3000);
+  back();
+  give({ action: 'scram' }, 4000);
+  ck('...and a second SCRAM is one, at its own time', e.actions().filter(function (m) { return m.control === 'SCRAM' && m.t === m.t2; }).length === 1, texts(e));
+
+  e = stream();
   ['set_speed', 'play', 'acknowledge_all_alarms', 'rewind', 'start_checklist', 'inject_failure', 'instructor_continue', 'begin_start_script'].forEach(function (a) { e.command(5, { action: a }, false); });
   e.push(6, 'porv_open', 2, null, 'plant', null);
   ck('the clock, alarms, walkthrough buttons, injected failures and the plant\'s own events are not marks', e.actions().length === 0, texts(e));

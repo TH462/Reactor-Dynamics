@@ -868,6 +868,10 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 .alarm-tile .bar { width: 4px; align-self: stretch; margin: -2px 0; border-radius: 2px 0 0 2px; background: var(--sev); flex: 0 0 auto; }
 .alarm-tile .alarm-t { flex: 0 0 auto; font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .alarm-tile .label { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; text-wrap: pretty; }
+/* Severity without its hue: solid, broken once, broken twice, hairline. */
+.alarm-tile.warn .bar { background: linear-gradient(var(--sev) 0 42%, transparent 42% 58%, var(--sev) 58%); }
+.alarm-tile.caut .bar { background: linear-gradient(var(--sev) 0 24%, transparent 24% 38%, var(--sev) 38% 62%, transparent 62% 76%, var(--sev) 76%); }
+.alarm-tile:not(.crit):not(.warn):not(.caut) .bar { background: linear-gradient(90deg, var(--sev) 2px, transparent 2px); }
 .alarm-tile.crit { --sev: var(--critical); }
 .alarm-tile.warn { --sev: var(--caution); }
 .alarm-tile.caut { --sev: color-mix(in srgb, var(--caution) 50%, var(--muted)); }

@@ -668,12 +668,12 @@ function ck(name, ok, detail) {
   await tf.page.evaluate(function () {
     var L = RD.__dev.service().layer, o = L.getAlarms, b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click();
     L.getAlarms = function () { return o.call(this).map(function (a) { a.state = 'active_unacknowledged'; return a; }); };
-    RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'ir_high', blocked: false });
+    RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: false });
   });
   await tf.page.waitForTimeout(2500);
   await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
   await tf.page.waitForTimeout(700);
-  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }); });
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }); });
   await tf.page.waitForTimeout(1500);
   var tfit = [];
   for (var ti = 0; ti < 3; ti++) {
@@ -682,7 +682,7 @@ function ck(name, ok, detail) {
     tfit.push(await tf.page.evaluate(function () { var e = document.getElementById('ctlTip'), t = e.getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect();
       return { tip: e.hidden ? null : e.innerText, left: Math.round(t.left - c.left), right: Math.round(c.right - t.right), chart: Math.round(c.width) }; }));
   }
-  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 400; }) && tfit.some(function (f) { return /INTERMEDIATE RANGE/.test(f.tip); }), JSON.stringify(tfit));
+  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 400; }) && tfit.some(function (f) { return /PR HIGH \(LOW SETPT\) RELEASE/.test(f.tip); }), JSON.stringify(tfit));
   await tf.ctx.close();
   // Walkthrough and instructor commands go to the service, not through the player's door.
   await cm.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 90 }); });
@@ -743,6 +743,39 @@ function ck(name, ok, detail) {
   await cm.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(keep.save)) });
   await cm.page.waitForTimeout(2500);
   ck('QW11 loading a save starts a clean chart: no marks from the plant it replaced', had > 0 && (await cmMarks()).xs.length === 0, had + ' before');
+  // Back to the checkpoint a hand SCRAM lays, which shares its sim instant.
+  await cm.ctx.close();
+  cm = await session({ width: 1366, height: 768 }, '?engine=pwr2&dev=1');
+  cm.page.on('dialog', function (d) { d.accept(); });
+  await cm.page.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); });
+  await cm.page.waitForTimeout(3000);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'set_pressure_setpoint', mpa: 15.5 }); RD.__dev.cmd({ action: 'scram' }); });
+  await cm.page.waitForTimeout(1500);
+  var sr = await cm.page.evaluate(function () {
+    function st() { return { marks: RD.Events.actions().map(function (m) { return m.text; }), you: document.querySelectorAll('#chartCanvas .soe-t1[stroke-dasharray]').length }; }
+    var b = st(); RD.__dev.cmd({ action: 'rewind', steps: 1, exact: true }); for (var k = 0; k < 25; k++) RD.__dev.service().tick();   // past the old rows' times before any paint
+    return { b: b, a: st() };
+  });
+  await cm.page.waitForTimeout(1500);
+  var sr2 = await cm.page.evaluate(function () {
+    var csv = RD.__dev.buildCsv().trim().split('\n'), h = csv[0].split(','), col = h.map(function (x) { return /^mwe|^output|^mw\b/i.test(x); }).indexOf(true), all = RD.__dev.service();
+    return { you: document.querySelectorAll('#chartCanvas .soe-t1[stroke-dasharray]').length, head: h, col: col, min: Math.min.apply(null, csv.slice(1).map(function (r) { return +r.split(',')[col]; })), scrammed: all.assembleSnapshot().rps_state.scrammed };
+  });
+  ck('QW11 Rewind to the checkpoint a SCRAM laid takes the SCRAM off the chart and keeps the press before it',
+     sr.b.marks.length === 2 && sr.b.you === 1 && sr.a.marks.length === 1 && /^PZR PRESSURE/.test(sr.a.marks[0]) && sr2.you === 0 && !sr2.scrammed, JSON.stringify(sr));
+  ck('QW11 ...and no sample read after the SCRAM is left on the traces', sr2.col > 0 && sr2.min > 50, JSON.stringify(sr2));
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }); });
+  await cm.page.waitForTimeout(700);
+  await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'scram' }); });
+  await cm.page.waitForTimeout(4000);
+  var hs = await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_stop', group_id: 'control_rods' }); return RD.Events.actions().map(function (m) { return m.text; }); });
+  ck('QW11 a rod button held through a SCRAM quotes no steps', hs.indexOf('CONTROL RODS INSERT') >= 0 && !/step/.test(hs.join()), hs.join(' | '));
+  var rz = await cm.page.evaluate(function () {
+    var b = document.createElement('button'); b.setAttribute('data-act', 'reset'); document.body.appendChild(b);
+    b.click(); var t0 = RD.__dev.service().simTime; RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); var n0 = RD.Events.actions().length;
+    b.click(); return { t0: t0, n0: n0, t: RD.__dev.service().simTime, n: RD.Events.actions().length };
+  });
+  ck('QW11 Reset drops what was set at T+0', rz.t0 === 0 && rz.t === 0 && rz.n0 === 1 && rz.n === 0, JSON.stringify(rz));
   await cm.ctx.close();
 
 
