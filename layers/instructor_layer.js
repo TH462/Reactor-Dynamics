@@ -70,6 +70,10 @@
        * instrument, so a threshold on it grades Tavg against Tref off what the operator reads
        * (Hard Rule 1), not off true_state. */
       tavg_tref_dev_c: 'tavg_tref_dev',
+      /* THE COOLDOWN RATE READOUT on the RHR card (2026-12-11, the rampdown's last check): `instruments.tavg_rate`, degC/hr, the
+       * channel `cooldown_rate_high` acts on. A param of its own, not `tavg_rate_c_per_hr`, which other legs grade on the engine's
+       * 60 s truth and which this map entry would have moved to the slower readout. */
+      tavg_rate_ind_c_per_hr: 'tavg_rate',
       mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow',
       /* PRESSURIZER SPRAY FLOW (#729, added 2026-09-13). `pwr_cooldown` grades the spray on
        * DELIVERED flow, not on the AUTO lamp — the leg puts the spray in MANUAL at 50 %, so no

@@ -5964,6 +5964,7 @@
     subcooling_c:           { label: 'SUBCOOLING MARGIN', dim: 'tempdiff' },
     tavg_tref_dev_c:        { label: 'TAVG − TREF', dim: 'tempdiff' },   /* the board's ΔREF, Tavg against its program (raise power 4, 2026-10-15) */
     tavg_rate_c_per_hr:     { label: 'Heatup/cooldown rate', dim: 'tempdiff', suffix: '/hr' },
+    tavg_rate_ind_c_per_hr: { label: 'COOLDOWN RATE', dim: 'tempdiff', suffix: '/hr' },   /* the RHR card's readout (rampdown 5d, 2026-12-11) */
     /* #735 / #724 item 6 — the count rate renders the way the meter writes it: "7.0e2
      * (700 counts per second)". See `sci` in fmtPredValue. */
     sr_counts_cps:          { label: 'SOURCE RANGE', u: 'counts per second', sci: true },

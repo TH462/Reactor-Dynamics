@@ -5283,9 +5283,9 @@
                    label: 'REACTOR POWER below 45 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.',
-        why: 'A scram from full power is a thermal shock. At 12 to 15 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
-          aim: '15 MWe, 12 to 15 % power, is where the shutdown walkthrough trips the reactor.',
-          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER 12 to 15 %',
+        why: 'A scram from full power is a thermal shock. At about 11 to 16 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
+          aim: '15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
+          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER about 11 to 16 %',
           cmd: { action: 'set_load_target', mwe: 15 }, hold: 900, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 15. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [30, 25, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15] }],
@@ -5357,23 +5357,19 @@
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
                  /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
                   * The band's bottom at 15 MW, graded where the tile reads 547. */
-                 /* A BAND, NOT `>=` (2026-12-11): a `>=` latches, and a plant still falling ticked it at 547 then stood under it
-                  * when 5e's wait was met (insert_x2, rods_lead_2: the floor crossed back by 0.5 to 0.7 degF). The band re-grades;
-                  * its top, 562 degF (step 4's band top), is one this step never reaches after 5c. */
+                 /* THE LAST CHECK: AT OR ABOVE THE FLOOR AND NOT COOLING (2026-12-11, layman pass, review round 3). At 10 taps a minute
+                  * the core ended at 9 to 10 % under 15 MW of load and Tavg kept falling after the card: COOLDOWN RATE HI, PZR PRESS LOW.
+                  * A Tavg `steady` row (1.5 degF a minute) still ticked on a plant cooling at -91 to -96 degF/hr against the -100 alarm,
+                  * so the row grades the COOLDOWN RATE readout itself (the channel the alarm acts on, `tavg_rate_ind_c_per_hr`).
+                  * Both are BANDS, which re-grade: a `>=` floor latched on a falling plant (insert_x2, rods_lead_2 crossed back 0.5 to
+                  * 0.7 degF). The floor's top, 562 degF (step 4's band top), is one this step never reaches after 5c. */
                  { p: 'tavg_c', op: '~', v: 290.0, tol: 4.16,
-                   hl: ['Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 5 times a plant-minute apart until it does.',
+                   hl: ['Withdraw'], hl_watch: ['Tavg', 'Residual Heat Removal (RHR)'],
+                   ask: 'Tap WITHDRAW 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (RHR card) reads between −30 and +30 °F/hr.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE 547 °F or more' },
-                 /* THE LAST TICK IS A PLANT THAT STAYS PUT (2026-12-11, layman pass). At 10 taps a minute the core ended at 9 to 10 %
-                  * under 15 MW of load: Tavg fell another 8 to 17 degF in the next 5 plant-minutes, COOLDOWN RATE HI and PZR PRESS
-                  * LOW up, the card already complete. Grades the board: about 1.5 degF a plant-minute or less (half-means 30 s apart).
-                  * 60 s, not 120: over 120 s the rise and fall after the last cut cancel and it ticked on the way down. */
-                 { p: 'tavg_c', op: 'steady', v: 0.00146, window: 60,
-                   hl: ['Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'Wait for AVG COOLANT TEMPERATURE to hold steady for a plant-minute. While it falls, tap WITHDRAW 5 times a plant-minute apart.',
-                   wait_speed: 10,
-                   label: 'AVG COOLANT TEMPERATURE steady for a plant-minute' },
+                 { cont: true, p: 'tavg_rate_ind_c_per_hr', op: '~', v: 0, tol: 16.39,   /* +/-29.5 degF/hr: the whole-degree readout's -29 to +29 */
+                   label: 'COOLDOWN RATE between −30 and +30 °F/hr' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way
                   * discrimination run. Band top at the measured 0.1495 steam flow is 291.60 degC;
                   * authored 291.6, 557 degF. MEASURED at the end of this hold: authored route
@@ -5386,12 +5382,12 @@
                   * of the two is the one that matters, and a two-sided band would still red the
                   * shipping leg. Said as "below the band" in an earlier draft, which overstated the
                   * margin fourfold (#741 quality pass). */
-                 /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says 12 to 15 %. */
+                 /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says about 11 to 16 %. */
                 ],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant at 15 MWe, REACTOR POWER 12 to 15 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
+      outcome: 'Plant at 15 MWe, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the

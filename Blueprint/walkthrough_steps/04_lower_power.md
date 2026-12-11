@@ -127,7 +127,7 @@ The band is walking back down toward 547 °F. A plant left hot at low load sends
 
 5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.
 
-*15 MWe, 12 to 15 % power, is where the shutdown walkthrough trips the reactor.*
+*15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
 ()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.
 
@@ -139,9 +139,8 @@ Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
 Note: About 20 to 40 taps in all, the ones after each cut included.
 
-()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 5 times a plant-minute apart until it does.
-
-()5e. Wait for AVG COOLANT TEMPERATURE to hold steady for a plant-minute. While it falls, tap WITHDRAW 5 times a plant-minute apart.
+()5d. Tap WITHDRAW 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (RHR card) reads between −30 and +30 °F/hr.
+()   COOLDOWN RATE between −30 and +30 °F/hr.
 
 Suggested time warp: 10×.
 
@@ -149,7 +148,7 @@ Suggested time warp: 10×.
 
 Background
 
-A scram from full power is a thermal shock. At 12 to 15 % power the trip is gentle, and the steam generator still has steam to dump afterwards.
+A scram from full power is a thermal shock. At about 11 to 16 % power the trip is gentle, and the steam generator still has steam to dump afterwards.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
@@ -218,9 +217,11 @@ wall clock at 5×.
 
 ### 2026-12-11 — the plant after the last tick (layman pass on dac2aa99)
 
-The layman finished at 9.0 and 9.6 % power under 15 MWe; AVG COOLANT TEMPERATURE fell 553 -> 545 °F in 60 to 82 s and COOLDOWN RATE HI and PZR PRESS LOW came in after the card. The route gate stopped at the last tick. Now: 10 taps only after the cuts to 25 and 20, 5 after the last cut (5b, 5c); 5e waits for a steady plant-minute (about 1.5 °F a plant-minute or less) with a WITHDRAW recovery; the 547 °F floor (5d) is a band so it cannot latch on a falling plant; the REACTOR POWER below 40 % row is gone (met on arrival, and against "12 to 15 %"). Steps 2-4 gain a lettered wait (b, "leave LOAD alone for 2 plant-minutes", with the taps), so the card never greys the row the player is doing; "the top of its green band" is dropped (the number is still grey when the row ticks).
+The layman finished at 9.0 and 9.6 % power under 15 MWe; AVG COOLANT TEMPERATURE fell 553 -> 545 °F in 60 to 82 s and COOLDOWN RATE HI and PZR PRESS LOW came in after the card. The route gate stopped at the last tick. Now: 10 taps only after the cuts to 25 and 20, 5 after the last cut (5b, 5c); 5e waits for a steady plant-minute (about 1.5 °F a plant-minute or less) with a WITHDRAW recovery; the 547 °F floor (5d) is a band so it cannot latch on a falling plant; the REACTOR POWER below 40 % row is gone (met on arrival, and against "about 11 to 16 %"). Steps 2-4 gain a lettered wait (b, "leave LOAD alone for 2 plant-minutes", with the taps), so the card never greys the row the player is doing; "the top of its green band" is dropped (the number is still grey when the row ticks).
 
 MEASURED, routes harness, preset / after the climb / after the hold, cuts 1, 2, 3 plant-minutes apart, seeds 42, 7, 123, 1 (36 runs), then 5 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card on any; worst rate tile -95 °F/hr (preset, 1-minute cuts; was -107 with the alarm); end power 11.8 to 14.8 %; step 5 taps 20 to 40. SG PRESS HIGH in step 5: none. PZR PRESS LOW still comes in during step 5 after the climb at 2- and 3-minute cuts (2149-2150 psia against 2150), and after the hold at 3-minute cuts on seed 7: the slow player, not the 1-minute one. The shutdown walkthrough straight on (chain): completes, 14.5 % at its start, no trip before its scram. The gate: verdict `after` on every lower-power route and the new `climb` chain; injection `lower_last_step_unsettled` (the old 10-tap, no-wait card) reds it with COOLDOWN RATE HI at +109 s.
+
+**Review round 3, same day.** 5e's Tavg `steady` row (1.5 °F a plant-minute) ticked with the plant still cooling at -91 to -96 °F/hr. 5d and 5e merged into one check graded on the COOLDOWN RATE readout (RHR card, the channel the alarm acts on, new param `tavg_rate_ind_c_per_hr`): WITHDRAW until 547 °F or more and COOLDOWN RATE between −30 and +30 °F/hr. MEASURED, three ways in, cuts 45 s / 1 / 2 / 3 plant-minutes apart, seeds 42 / 7 / 3 / 123, inserts every plant-minute (48 runs), 10 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card; end power 11.1 to 16.3 %. With cuts 45 s apart COOLDOWN RATE HI still comes in during step 5 on the preset and has cleared by the last tick. Tavg 10 plant-minutes after: preset 538 to 549 °F, after the climb 545 to 560, after the hold 547 to 553. **No card text holds 547 °F for 10 untouched plant-minutes:** every way in drifts 0.5 to 1 °F a plant-minute after the card, the players who finished at 555 °F included; on the preset xenon climbs from 107 to 111 % of equilibrium over those 10 minutes (boron flat at 680 ppm). The outcome line already says so. A player tapping every 30 s, against the card's minute, raises COOLDOWN RATE HI during step 5 on most preset runs and some climb and hold runs, and spends up to 55 withdraws recovering. PZR LEVEL DEV HIGH in step 2 after the climb (590 °F, cleared in 4 s) is the climb's seam, caution only; not forbidden.
 
 ### Owner rulings — 2026-09-24 (workbench-j), no text change
 

@@ -382,7 +382,7 @@ var ROUTES = {
     /* step 2's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
     own_row: { step: 2, row: 1 },   /* the relation row is 2a's HEAD since #825 (was the third row, a cont of 2b) */
-    after_s: 300,   // 2026-12-11: five plant-minutes untouched after the last tick (verdict `after`)
+    after_s: 600, after_floor_F: 547,   // 2026-12-11: ten plant-minutes untouched after the last tick (verdict `after`)
     peak_check: true,   // 2026-09-26: "under about N °F" in a step's note is graded (verdict `peak`)
     latch_check: ['tavg_c'],   // #825: a latching one-sided row on these params must not be crossed back after it ticks (verdict `latch`)
     /* #825 critic rounds 1-2: ...nor tick inside the heat-arrival window of a LOAD cut. MEASURED by the critic, Tavg peak delay
@@ -406,7 +406,7 @@ var ROUTES = {
        * while the tile reads above 577 degF after the last cut -- so 4-6 renumber to 3-5. */
       '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
       '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_fall: 5 } },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_rate: 5 } },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -425,7 +425,7 @@ var ROUTES = {
         override: {
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60, trim_after_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, trim_after_s: 60, last: { pull: 5, wd_fall: 5 } } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, trim_after_s: 60, last: { pull: 5, wd_rate: 5 } } } },
       /* #825 critic round 1: the SLOW CUTTER -- cuts 180 plant-s apart, the card's taps after each cut. The `mwe_output steady`
        * rows of 96fbe70f ticked the trim 10-11 s after such a cut; `stopped` on the LOAD target holds it 120 s. */
       { id: 'slow_cut_180', kind: 'slow cuts', must_complete: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
@@ -434,7 +434,7 @@ var ROUTES = {
            * previous step's last-cut heat arrive on its own */
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 10, dwell: 60, delay_s: 60, last: { pull: 5, wd_fall: 5 } } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 10, dwell: 60, delay_s: 60, last: { pull: 5, wd_rate: 5 } } } },
       /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
       { id: 'overinsert_5', kind: 'overshoot', at: '#5', set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
@@ -1122,8 +1122,8 @@ var MUTATIONS = [
   /* 2026-12-11: the card before the layman pass -- 10 taps after the last cut too, and no wait for a steady temperature. MEASURED,
    * seeds 42 / 7 / 123 / 1 from the preset, cuts 60 s apart: COOLDOWN RATE HI 80 to 110 plant-s after the last tick. */
   { id: 'lower_last_step_unsettled', leg: 'pwr_lower_power', route: 'typical', expect: 'after',
-    why: 'lower-power 5 without its steady row and WITHDRAW recovery: the plant goes on cooling after the card',
-    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.op !== 'steady'; }); },
+    why: 'lower-power 5 without its COOLDOWN RATE row and with 10 taps after the last cut: the plant goes on cooling after the card',
+    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.p !== 'tavg_rate_ind_c_per_hr'; }); },
     override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 } } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
@@ -1683,7 +1683,7 @@ function runJob(legId, routeId, mutId, ctx) {
       A.tlo = Math.min(A.tlo, aR.tavg_F); A.thi = Math.max(A.thi, aR.tavg_F); A.plo = Math.min(A.plo, aR.power_pct); A.prlo = Math.min(A.prlo, aR.pressure_psia);
       if (aI != null && isFinite(aI)) A.ratelo = Math.min(A.ratelo, aI * 9 / 5);
       Object.keys(activeAlarms()).forEach(function (id) { if (!aOn[id]) { aOn[id] = 1; A.raised.push(id + '@+' + f(aD, 0) + 's'); } });
-      if (Math.floor(aD / 30) > aN) { aN = Math.floor(aD / 30); A.trace.push([Math.round(aD), +aR.tavg_F.toFixed(1), +aR.power_pct.toFixed(1), Math.round(aR.pressure_psia), +(aI * 9 / 5).toFixed(0)]); }
+      if (Math.floor(aD / 30) > aN) { aN = Math.floor(aD / 30); A.trace.push([Math.round(aD), +aR.tavg_F.toFixed(1), +aR.power_pct.toFixed(1), Math.round(aR.pressure_psia), +(aI * 9 / 5).toFixed(0), +((s.true_state || {}).xenon_pct_eq || 0).toFixed(1), +((s.true_state || {}).boron_ppm || 0).toFixed(1)]); }
     }
     ret.after = A;
   }
@@ -2184,14 +2184,14 @@ function runJob(legId, routeId, mutId, ctx) {
       if (trimOk && spec.ins_above != null && !moving() && pv('tavg_c') * 9 / 5 + 32 > spec.ins_above && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
         nudge(-(spec.pull || 3), 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + (spec.pull || 3);
       }
-      /* `wd_fall` (step 5's last check, 2026-12-11): once the trim row has ticked, WITHDRAW that many times each plant-minute the
-       * whole-degree tile reads lower than a plant-minute ago, or under 547 */
-      if (spec.wd_fall && rows2[2] && rows2[2].met) {
-        var tw = Math.round(pv('tavg_c') * 9 / 5 + 32);
-        if (S.memo.wdT == null) { S.memo.wdT = t(); S.memo.wdV = tw; }
+      /* `wd_rate` (step 5's last check, 2026-12-11): once the trim row has ticked, WITHDRAW that many times each plant-minute the
+       * COOLDOWN RATE readout reads -30 degF/hr or lower, or the whole-degree Tavg tile reads under 547 */
+      if (spec.wd_rate && rows2[2] && rows2[2].met) {
+        var tw = Math.round(pv('tavg_c') * 9 / 5 + 32), rw = Math.round(((s.instruments || {}).tavg_rate || 0) * 9 / 5);
+        if (S.memo.wdT == null) S.memo.wdT = t();
         else if (t() - S.memo.wdT >= 60 && !moving()) {
-          if (tw < S.memo.wdV || tw < 547) { nudge(spec.wd_fall, 'normal'); S.acts++; out[cur].withdrawn = (out[cur].withdrawn || 0) + spec.wd_fall; }
-          S.memo.wdT = t(); S.memo.wdV = tw;
+          if (rw <= (spec.wd_rlo != null ? spec.wd_rlo : -30) || tw < (spec.wd_floor || 547)) { nudge(spec.wd_rate, 'normal'); S.acts++; out[cur].withdrawn = (out[cur].withdrawn || 0) + spec.wd_rate; }
+          S.memo.wdT = t();
         }
         return;
       }
@@ -2586,8 +2586,12 @@ function verdicts(r) {
   var AF = r.after, afm = misP && misP.no_after;
   if (AF && !afm) {
     var AFA = ['cooldown_rate_high', 'pzr_pressure_low', 'sg_press_high'], afb = AF.on.concat(AF.raised).filter(function (x) { return AFA.indexOf(x.split('@')[0]) >= 0; });
-    v.after = { ok: afb.length === 0, name: 'the plant stays put after the last tick: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH in ' + AF.s / 60 + ' plant-min untouched',
-      note: (afb.length ? afb.join('; ') + ' | ' : '') + 'Tavg ' + f(AF.tlo) + ' to ' + f(AF.thi) + ' °F, rate tile ' + f(AF.ratelo, 0) + ' °F/hr, pressure ' + f(AF.prlo, 0) + ' psia, power from ' + f(AF.plo) + ' %' };
+    /* the card's floor is REPORTED here, not graded (2026-12-11): MEASURED, every way in drifts 0.5 to 1 degF a plant-minute after
+     * the card (on the preset xenon climbs 107 -> 111 % of equilibrium in the 10 minutes), so no untouched end holds 547 degF for
+     * 10 plant-minutes; the card's own outcome says the plant cools below its band if held. */
+    var aFl = ROUTES[r.leg] && ROUTES[r.leg].after_floor_F, aFlNote = aFl != null && AF.tlo < aFl - 0.5 ? ' (under the card\'s ' + aFl + ' °F floor)' : '';
+    v.after = { ok: afb.length === 0, name: 'the plant stays put after the last tick: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH, in ' + AF.s / 60 + ' plant-min untouched',
+      note: (afb.length ? afb.join('; ') + ' | ' : '') + 'Tavg ' + f(AF.tlo) + ' to ' + f(AF.thi) + ' °F' + (aFl != null ? aFlNote : '') + ', rate tile ' + f(AF.ratelo, 0) + ' °F/hr, pressure ' + f(AF.prlo, 0) + ' psia, power from ' + f(AF.plo) + ' %' };
   }
   var epm = ROUTES[r.leg] && ROUTES[r.leg].end_psia_max;
   if (epm && res.kind === 'complete' && res.end)
