@@ -256,9 +256,11 @@ var BUB = '#instrCallout';
       ck(tag + ': the deciding beats (steps ' + pairIdx.map(function (k) { return k + 1; }).join(', ') + ') draw PRESSURIZER LEVEL | RCS INVENTORY with the reason inline; step 2 draws no pair',
          pairIdx.length >= 2 && pairBad.length === 0 && !np, pairBad.join(' | ') || (pairIdx.length + ' pair steps'));
       await jump(page, pairIdx[0]);
-      await page.evaluate(function () { RD.__dev.setDiagMode('realistic'); });
-      // the effect, not a fixed sleep: CI's clock let the old 900 ms read the card before its next paint (run 48755309394)
-      await page.waitForFunction(function () { var p = document.querySelector('#instrCallout .ico-pair'); return p && !/RCS INVENTORY \d/.test(p.textContent); }, null, { timeout: 10000 }).catch(function () {});
+      await page.evaluate(function () { RD.__dev.service().stop(); RD.__dev.setDiagMode('realistic'); });
+      /* The dev hook only sets the mode; the next broadcast repaints the card, and a step that has stopped the clock
+       * sends none. On CI's slower page it stopped before the hook ran, so the card kept its old text for 10 s (runs
+       * 48755309394, 48775455552). The line above stops it every time; this restarts it, as jump() does. */
+      await page.waitForFunction(function () { var sv = RD.__dev.service(), p = document.querySelector('#instrCallout .ico-pair'); if (!sv.running) sv.start(); return p && !/RCS INVENTORY \d/.test(p.textContent); }, null, { timeout: 10000 }).catch(function () {});
       var pReal = await page.evaluate(function () { var p = document.querySelector('#instrCallout .ico-pair'); return p ? p.textContent : null; });
       await page.evaluate(function () { RD.__dev.setDiagMode('learning'); });
       // ...and points at the strip chart, which the preset makes trace RCS INVENTORY in both modes
