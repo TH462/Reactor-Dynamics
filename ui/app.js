@@ -10173,8 +10173,14 @@
     if (hit.length > ACT_TIP_ROWS) rows.unshift('<div><span>' + (hit.length - ACT_TIP_ROWS) + ' more</span></div>');
     setHTML(el, rows.join(''));
     var pct = hit[0].x1 / W * 100, right = pct > 50;
-    el.style.left = right ? '' : 'calc(' + pct.toFixed(2) + '% + 5px)';
-    el.style.right = right ? 'calc(' + (100 - pct).toFixed(2) + '% + 5px)' : '';
+    // Kept inside the chart, which is narrower than a long label's side of the line once the
+    // alarm panel has taken its columns (#939); a label wider than the whole chart wraps.
+    var box = el.closest('.strip-chart').getBoundingClientRect(), cv = $('chartCanvas').getBoundingClientRect();
+    var host = el.offsetParent.getBoundingClientRect();
+    el.style.maxWidth = Math.floor(box.width - 6) + 'px';
+    var tw = Math.ceil(el.getBoundingClientRect().width), at = cv.left + pct / 100 * cv.width;
+    var tx = Math.max(box.left + 3, Math.min(right ? at - 5 - tw : at + 5, box.right - 3 - tw));
+    el.style.left = (tx - host.left).toFixed(1) + 'px';
     // Over the time axis, so it hides no trace; above a fingertip on a phone.
     el.style.bottom = (chartCursor.touch ? plotPx - foot + 44 : -21).toFixed(0) + 'px';
   }

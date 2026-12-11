@@ -662,6 +662,28 @@ function ck(name, ok, detail) {
   var m4 = await cmMarks();
   ck('QW11 a click on a mark does not rewind the plant', m4.t >= m3.t && m4.xs.length === 3, m3.t + ' -> ' + m4.t);
   await shot(cm.page, 'qw11_marks');
+  /* THE LABEL FITS THE CHART AT ITS NARROWEST (#938 meets #939): every alarm up at 1366x768 leaves the chart 337 px, and the
+   * longest label ran 95 px off the left edge of the page, under the plant area's clip. INJECTION: the clamp in drawActTip removed. */
+  var tf = await session({ width: 1366, height: 768 });
+  await tf.page.evaluate(function () {
+    var L = RD.__dev.service().layer, o = L.getAlarms, b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click();
+    L.getAlarms = function () { return o.call(this).map(function (a) { a.state = 'active_unacknowledged'; return a; }); };
+    RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'ir_high', blocked: false });
+  });
+  await tf.page.waitForTimeout(2500);
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
+  await tf.page.waitForTimeout(700);
+  await tf.page.evaluate(function () { RD.__dev.cmd({ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }); });
+  await tf.page.waitForTimeout(1500);
+  var tfit = [];
+  for (var ti = 0; ti < 3; ti++) {
+    var tp = await tf.page.evaluate(function (i) { var d = document.querySelector('#chartCanvas .ctl-marks').getAttribute('d').match(/M[\d.]+/g), r = document.getElementById('chartCanvas').getBoundingClientRect(); return { x: r.x + (+d[i].slice(1)) / 400 * r.width, y: r.bottom - 4 }; }, ti);
+    await tf.page.mouse.move(tp.x, tp.y); await tf.page.waitForTimeout(300);
+    tfit.push(await tf.page.evaluate(function () { var e = document.getElementById('ctlTip'), t = e.getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect();
+      return { tip: e.hidden ? null : e.innerText, left: Math.round(t.left - c.left), right: Math.round(c.right - t.right), chart: Math.round(c.width) }; }));
+  }
+  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 400; }) && tfit.some(function (f) { return /INTERMEDIATE RANGE/.test(f.tip); }), JSON.stringify(tfit));
+  await tf.ctx.close();
   // Walkthrough and instructor commands go to the service, not through the player's door.
   await cm.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 90 }); });
   await cm.page.waitForTimeout(700);

@@ -458,8 +458,11 @@ test('app wiring', function (ck) {
        details + ' details for ' + rowKeys.length + ' rows');
     // The renderer has to actually emit them, or the copy is dead text — the same
     // orphan-detail failure the shell tier checks for, one file over.
-    ck('buildPhysics emits the scanner attributes',
-       /data-scanner-hint[\s\S]{0,200}data-scanner-detail/.test(app.slice(app.indexOf('function buildPhysics'))));
+    // indRowHtml, not buildPhysics: that has been an empty stub since #439 merged the rows into the Indications
+    // list, and an unbounded slice from it matched the ALARM TILE until #939 lengthened the tile's hint.
+    var rowFn = /function indRowHtml\(s, dup\) \{[\s\S]*?\n  \}\n/.exec(app);
+    ck('the indication row emits the scanner attributes',
+       !!rowFn && /data-scanner-hint=/.test(rowFn[0]) && /data-scanner-detail=/.test(rowFn[0]) && /\+ attrs \+/.test(rowFn[0]));
   }
 });
 

@@ -312,7 +312,7 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   ck('a number dialled is one mark at its last value; OFF then ON is two', texts(e) === 'CHARGING AUTO | LOAD 85 MW | RCP OFF | RCP ON', texts(e));
 
   e = stream();
-  ['set_speed', 'play', 'acknowledge_all_alarms', 'rewind', 'start_checklist', 'inject_failure', 'instructor_continue'].forEach(function (a) { e.command(5, { action: a }, false); });
+  ['set_speed', 'play', 'acknowledge_all_alarms', 'rewind', 'start_checklist', 'inject_failure', 'instructor_continue', 'begin_start_script'].forEach(function (a) { e.command(5, { action: a }, false); });
   e.push(6, 'porv_open', 2, null, 'plant', null);
   ck('the clock, alarms, walkthrough buttons, injected failures and the plant\'s own events are not marks', e.actions().length === 0, texts(e));
   e.command(7, { action: 'set_rcp', running: true }, true);

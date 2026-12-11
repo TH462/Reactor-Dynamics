@@ -675,7 +675,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .ctl-tip {
   position: absolute; z-index: 3; pointer-events: none;
   padding: 2px 5px; border: 1px solid var(--border); background: var(--bg-strip);
-  font-size: 10px; line-height: 1.35; color: var(--text-2); white-space: nowrap;
+  font-size: 10px; line-height: 1.35; color: var(--text-2); width: max-content; box-sizing: border-box;
 }
 .ctl-tip b { color: var(--text); font-weight: 600; }
 

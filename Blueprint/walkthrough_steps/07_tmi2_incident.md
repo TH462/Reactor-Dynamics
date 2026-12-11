@@ -17,15 +17,15 @@ Verify the plant is at full power: REACTOR POWER near 100 % with the TURBINE-GEN
 - **Knew:** Nothing was wrong with the reactor.
 - **Did:** They carried on with the polisher.
 
-Note: The failures arrive on their own. The defeated trip is real on this plant and is defeated only here.
+Note: The failures arrive on their own.
 
 Background
 
-One protection channel is out of service before this begins: the reactor trip that fires when the turbine trips. Without it, pressure reaches the relief valve before the reactor trips — the order that morning went in.
+A turbine trip does not trip the reactor on this plant, as at Three Mile Island. Pressure reaches the relief valve before the reactor trips — the order that morning went in.
 
 [HIGHLIGHTED: Reactor Power, Turbine Load (steady)]
 
-_(behind the scenes: fires: anticipatory_trip_failure)_
+_(behind the scenes: nothing fires on this step)_
 
 
 ## Step 2
