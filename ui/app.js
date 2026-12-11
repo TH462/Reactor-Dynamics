@@ -599,7 +599,7 @@
       // feed → turbine and output → and finally the controls that drive all of it.
       series: [
         // ---------------------------------------------------------------- reactor core
-        { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], minSpan: 2, dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
         // quantity, and this is the same number over time.
@@ -3482,8 +3482,12 @@
     var cls = '', text = '';
     if (req > 1 && ach != null) {
       var ratio = ach / req;
-      cls = straining ? 'bad' : ratio < 0.9 ? 'warn' : 'ok';
-      text = 'actual ' + (ach >= 100 ? Math.round(ach / 10) * 10 : Math.round(ach)).toLocaleString() + '×';
+      /* NO FLICKER (owner, 2026-12-11: "still some strobing ... time controls"). MEASURED headless, 10 s: at 600x
+       * the ratio sat on 0.90 and the colour flapped green/amber 13 times; at 60x the figure flipped 58/59/60 23 times.
+       * Amber now goes out only at 95 %, and a rate within 5 % of the request reads as the request. */
+      cls = straining ? 'bad' : (ratio < 0.9 || (ratio < 0.95 && el.classList.contains('warn'))) ? 'warn' : 'ok';
+      var shown = Math.abs(ratio - 1) <= 0.05 ? req : ach;
+      text = 'actual ' + (shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown)).toLocaleString() + '×';
     }
     var key = cls + '|' + text + '|' + (p.warp_available ? 1 : 0) + '|' + (p.warp_lock || '');
     if (key === _lastPacingKey) return;   // (syncWarpInfo above has its own change guard)
@@ -3668,7 +3672,9 @@
                        chat.interactions[tagId].granted);
       /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
       var cklTagA = tagId ? null : cklActiveStep(s);
+      var startTag = !tagId && startDef(s) && startDef(s).tag;   // a scripted start's tag, until the player lifts it
       if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      else if (startTag) pwrDisp.setTag('start', !s.metadata.start_script.tag_off, { tip: startTag.tip });
       else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }
   }
@@ -3918,6 +3924,7 @@
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('[data-sl-start]')) cmd({ action: 'begin_start_script' });
+    else if (e.target.closest('.bd-tag-lift')) cmd({ action: 'remove_start_tag' });
     else if (e.target.closest('[data-sl-hide]')) { startUi.hiddenEpoch = latest.metadata.timeline_epoch; showIdleInstructor(); }
     else if (e.target.closest('[data-sl-show]')) { startUi.hiddenEpoch = null; renderStartList(latest); }
   });
@@ -7569,6 +7576,7 @@
     labels.forEach(function (lab) {
       var el = hlTarget(lab);
       if (el) el.classList.add('ckl-glow');
+      if (/^RCP — /.test(lab) && (el = hlTarget('RCP ON/OFF'))) el.classList.add('ckl-glow');   // an RCP button lights its card too (owner, 2026-12-11)
     });
   }
   function clearHoverGlow() {
@@ -9899,7 +9907,9 @@
       var full = Math.abs(sr[1] - sr[0]) || 1;
       // Minimum zoom, so a dead-flat line doesn't fill the plot with rounding: a tenth
       // of full scale, and a fortieth for the slow-moving boron trend.
-      var minSpan = full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
+      // A series may name its own floor: power's tenth (12 %) hid a rod trim — 5 steps out
+      // at 100 % moves power +0.8 % (MEASURED 2026-12-11, owner: "I cant see small changes").
+      var minSpan = ser.minSpan || full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
         ranges[ser.id] = h ? [h.lo, h.hi] : [sr[0], sr[1]];
@@ -9946,6 +9956,11 @@
     // shrinking every lane until none of them reads.
     var canvasEl = $('chartCanvas');
     var plotPx = (canvasEl && canvasEl.clientHeight) || 0;
+    /* FULL-HEIGHT MARKS ON WHOLE SCREEN PIXELS (owner, 2026-12-11: "still some strobing ... mostly the strip
+     * chart"). A viewBox unit is 1.3 screen px, so a 1 px mark at a fractional x lit two half-bright columns,
+     * and as the chart scrolled each mark flashed between one bright line and two dim ones. */
+    var pxX = canvasEl && canvasEl.clientWidth ? canvasEl.clientWidth / W : 1;
+    var snapX = function (x) { return ((Math.floor(x * pxX) + 0.5) / pxX).toFixed(2); };
     var split = laneSplit(active.length, plotPx);
     // The lanes get the space the numeric rows do NOT take. In viewBox units, since that is
     // what the trace geometry is in.
@@ -10085,7 +10100,7 @@
       service.checkpoints.forEach(function (cp) {
         var t = cp.metadata.sim_time;
         if (t < t0 || t > t1) return;
-        var x = ((t - t0) / span * PW).toFixed(1);
+        var x = snapX((t - t0) / span * PW);
         html += '<line class="cp-mark" x1="' + x + '" y1="0" x2="' + x + '" y2="' + H + '" stroke="#7ab0ff" stroke-width="1" stroke-dasharray="3,3" vector-effect="non-scaling-stroke"/>' +
                 '<circle cx="' + x + '" cy="6" r="2.5" fill="#7ab0ff"/>';
       });
@@ -10096,7 +10111,7 @@
     var soe = (RD.Events && RD.Events.inWindow(t0, t1)) || [];
     soe.forEach(function (ev) {
       if (ev.tier !== 1) return;
-      var x = ((ev.t - t0) / span * PW).toFixed(1);
+      var x = snapX((ev.t - t0) / span * PW);
       var col = ev.actor === 'operator' ? '#5BB3C4' : '#D9A441';
       html += '<line class="soe-t1" x1="' + x + '" y1="0" x2="' + x + '" y2="' + H +
               '" stroke="' + col + '" stroke-width="1" stroke-opacity="0.55"' +
@@ -10122,7 +10137,7 @@
     if (t0 <= clockZero && t1 >= clockZero) {   // T+0 on the player's clock
       var zx = ((clockZero - t0) / span * PW);
       zeroPct = zx / W * 100;
-      html += '<line class="run-start" x1="' + zx.toFixed(1) + '" y1="0" x2="' + zx.toFixed(1) +
+      html += '<line class="run-start" x1="' + snapX(zx) + '" y1="0" x2="' + snapX(zx) +
               '" y2="' + H + '" stroke="#8fa0ae" stroke-width="1" stroke-opacity="0.55"' +
               ' stroke-dasharray="6,3" vector-effect="non-scaling-stroke"/>';
     }
@@ -10141,7 +10156,7 @@
       if (m.t2 < t0 || m.t > t1 + CHART_SAMPLE_SEC) return;
       var x1 = Math.min(PW, Math.max(0, (m.t - t0) / span * PW)), x2 = Math.min(PW, Math.max(x1, (m.t2 - t0) / span * PW));
       actShown.push({ m: m, x1: x1, x2: x2 });
-      actD += 'M' + x1.toFixed(1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
+      actD += 'M' + snapX(x1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
               (x2 - x1 > 1 ? 'H' + x2.toFixed(1) : '');
     });
     if (actD) html += '<path class="ctl-marks" d="' + actD + '" vector-effect="non-scaling-stroke"/>';

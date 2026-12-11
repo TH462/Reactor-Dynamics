@@ -128,6 +128,15 @@ press(a); to(a, 12); var a1 = reload(a), f3 = firesAt(a1, 40);
 ck('a save in the countdown resumes it', f3 != null && Math.abs(f3 - 15) < 0.12, f3);
 var a2 = reload(a1);
 ck('a save after it keeps the polisher failed and does not start it again', fired(a2) && ss(a2).fired === 1 && press(a2).type === 'blocked');
+/* THE AFW VALVE'S TAG (owner, 2026-12-11): hung at boot, lifted by its command, the valve untouched; a save
+ * and a Rewind carry which side of the lift they are on. INJECTION: drop tag_off from copyScript -> 2 red. */
+var g = boot(); to(g, 5); g._pushCheckpoint(); to(g, 8);
+var g0 = ss(g).tag_off, gr = g.handleCommand({ action: 'remove_start_tag' }), gs = g.assembleSnapshot();
+ck('the tag hangs at boot, and lifting it leaves the AFW valve shut', g0 === false && gr.type !== 'blocked' && ss(g).tag_off === true && gs.true_state.afw_blocked === true, g0 + ' ' + ss(g).tag_off);
+ck('a save keeps it lifted', reload(g).startScript.tag_off === true);
+g.handleCommand({ action: 'rewind', steps: 1, exact: true });
+ck('a Rewind to before the lift hangs it again', ss(g).tag_off === false);
+ck('another starting condition has no tag to lift', boot('hot_full_power').handleCommand({ action: 'remove_start_tag' }).type === 'blocked');
 var old = JSON.parse(JSON.stringify(boot('hot_full_power').saveState())); delete old.metadata.start_script;
 var o = boot('hot_full_power'); o.loadState(old);
 ck('a save from before this start loads with no script', ss(o) === null);

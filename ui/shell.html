@@ -197,7 +197,10 @@
              glyph measured 128 px to the LEFT of the button it names — see the note in
              shell.css and aimMainMenuTip() in app.js. -->
         <div class="mm-tip" id="mainMenuTip" hidden><span class="mm-arrow" aria-hidden="true">▲</span>Reopen it here any time</div>
-        <div class="warp-label">Time Warp</div>
+        <!-- The achieved-rate readout sits on the label line, right of the words (owner, 2026-12-11:
+             "The changing digits of the actual time warp indication keeps causing the time warp
+             buttons to shift. move this indication to the right of the TIME WARP label."). -->
+        <div class="warp-label">Time Warp <span class="ff-rate mono" id="ffRate" hidden title="Achieved rate — the plant-time actually passing per second of wall clock"></span></div>
         <div class="sim-row">
           <button class="play paused attention" id="playBtn" data-scanner-hint="Play / Pause — starts or stops the simulation. Separate from the speed selector."
               data-scanner-detail="Paused, the plant is frozen but the board stays live and controls still queue commands. Pausing clears the lit speed button — a stopped plant is not accelerating at any rate — and pressing play again always resumes at 1×, never the speed that was showing when you paused (#691).">▶</button>
@@ -215,7 +218,6 @@
                  every reader of [data-speed] sorts or looks up by value, so the order is free. -->
             <button class="on" data-speed="1">1×</button><button data-speed="5">5×</button><button data-speed="10">10×</button><button data-speed="60">60×</button><button class="warp" data-speed="600" title="WARP — coarser physics step; long quiet evolutions only">600×</button><button class="warp" data-speed="3600" title="WARP — coarser physics step; long quiet evolutions only">3600×</button>
           </div>
-          <span class="ff-rate mono" id="ffRate" hidden title="Achieved rate — the plant-time actually passing per second of wall clock"></span>
 
         </div>
         <div class="warp-info mono" id="warpInfo" aria-live="polite"></div>

@@ -30,6 +30,8 @@
       '@keyframes rcpArcPulse{0%,100%{opacity:.45}50%{opacity:1}}' +
       '.rcp-cav .rcp-body{animation:rcpShake .11s linear infinite}' +
       '.rcp-cav .rcp-cav-arcs{animation:rcpArcPulse .5s ease-in-out infinite}' +
+      // three severities (owner 2026-12-11): one pair of marks and a slow tremble, two pairs, three pairs and a fast one
+      '.rcp-cav.lv1 .l2,.rcp-cav.lv1 .l3,.rcp-cav.lv2 .l3{display:none}.rcp-cav.lv1 .rcp-body{animation-duration:.2s}.rcp-cav.lv3 .rcp-body{animation-duration:.07s}' +
       '@media (prefers-reduced-motion: reduce){.rcp-cav .rcp-body,.rcp-cav .rcp-cav-arcs{animation:none!important}.rcp-cav .rcp-cav-arcs{opacity:1}}';
     (document.head || document.documentElement).appendChild(s);
   }
@@ -138,10 +140,10 @@
     // arcs = the cartoon vibration marks (hidden until cavitating)
     function arc(r, a0, a1, key) {
       var p = function (a) { var t = a * Math.PI / 180; return (cx + r * Math.cos(t)).toFixed(1) + ',' + (cy + r * Math.sin(t)).toFixed(1); };
-      return h('path', { key: key, d: 'M' + p(a0) + ' A' + r + ' ' + r + ' 0 0 1 ' + p(a1), fill: 'none', stroke: '#f0a53b', strokeWidth: 3.2, strokeLinecap: 'round' });
+      return h('path', { key: key, 'class': r > 60 ? 'l' + (r - 50) / 10 : undefined, d: 'M' + p(a0) + ' A' + r + ' ' + r + ' 0 0 1 ' + p(a1), fill: 'none', stroke: '#f0a53b', strokeWidth: 3.2, strokeLinecap: 'round' });
     }
     var arcsG = h('g', { key: 'rcpCavArcs', 'class': 'rcp-cav-arcs', 'data-rcp-cav-arcs': '1', style: { display: 'none' } }, [
-      arc(60, -28, 28, 'a1'), arc(70, -24, 24, 'a2'), arc(60, 118, 158, 'b1'), arc(70, 122, 154, 'b2')]);
+      arc(60, -28, 28, 'a1'), arc(70, -24, 24, 'a2'), arc(80, -20, 20, 'a3'), arc(60, 118, 158, 'b1'), arc(70, 122, 154, 'b2'), arc(80, 126, 150, 'b3')]);
 
     // ---- control box (rendered state comes only from update() props) ----
     var tglRect = null, tglText = null, sliderInput = null, valText = null;
@@ -222,10 +224,10 @@
       }
 
       // cavitation reads only while the rotor is turning (the wiring gates it too)
-      var cav = props.cavitating === true && spd > 2;
+      var cav = props.cavitating === true && spd > 2 ? (props.shake || 1) : 0;   // the shake level, 0 to 3
       if (cav !== lastCav) {
         lastCav = cav;
-        svg.setAttribute('class', cav ? 'rcp-cav' : '');
+        svg.setAttribute('class', cav ? 'rcp-cav lv' + cav : '');
         arcsG.style.display = cav ? '' : 'none';
         bodyG.style.display = cav ? '' : 'none';
       }
