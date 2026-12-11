@@ -476,6 +476,14 @@ function runSuite(R, rec, quiet) {
         return rtp > 0.035 && rtp < 0.05;
       })(), 'capacity x h_fg at the setpoint, over 300 MWt');
   var rlA = R.createRelief({});
+  (function () {
+    var rl = R.createRelief({}), at = function (frac) { return step(rl, 7, { adv_press_mpa: R.RELIEF.adv_setpoint_mpa + frac * R.RELIEF.adv_band_mpa }).adv_frac; };
+    rl.adv_p = R.RELIEF.adv_setpoint_mpa + 0.30 * R.RELIEF.adv_band_mpa;
+    var a = at(0.30), b = a; for (var i = 0; i < 200; i++) b = at(0.315);
+    var c = b; for (i = 0; i < 20000; i++) c = at(0.40);
+    ckT('the ADV positioner ignores gauge noise inside its deadband and still follows a real move (#898)',
+        Math.abs(a - 0.30) < 1e-9 && b === a && c > 0.37, [a, b, c].map(function (x) { return x.toFixed(3); }).join(' '));
+  })();
   var below = step(rlA, R.RELIEF.adv_setpoint_mpa - 0.05);
   var mid = step(rlA, R.RELIEF.adv_setpoint_mpa + R.RELIEF.adv_band_mpa / 2);
   var full = step(rlA, R.RELIEF.adv_setpoint_mpa + R.RELIEF.adv_band_mpa + 0.02);
@@ -644,6 +652,7 @@ var MUTATIONS = [
   ['the ADV auto function is dead (overpressure rides straight to the safeties)',
    'var advAuto = (advP - RELIEF.adv_setpoint_mpa) / RELIEF.adv_band_mpa;',
    'var advAuto = 0 * (advP - RELIEF.adv_setpoint_mpa) / RELIEF.adv_band_mpa;'],
+  ['the ADV positioner has no deadband: gauge noise jitters the valve (#898)', 'adv_dead:            0.02,', 'adv_dead:            0,'],
   ['the ADV is gated on the condenser (function (b) deleted)',
    'var advFrac = advBlock ? Math.max(advAuto, advMan) : 0;',
    'var advFrac = advBlock && avail ? Math.max(advAuto, advMan) : 0;'],
