@@ -1239,6 +1239,44 @@ function runSuite(quietRec) {
     return (D.pipeFlow(id, sn) || {}).phase + '@' + Math.round(D.pipeTemp(id, sn)); }).join(' '); });
   q('PORV block valve shut: the leg above it and the tailpipe hold steam at the tailpipe temperature; open, the solid pressurizer\'s water',
     /^water@342 steam@60 steam@60$/.test(blk[0]) && /^water@342 water@342 water@60$/.test(blk[1]), blk.join(' / '));
+  /* THE PRESSURIZER CODE SAFETIES (owner 2026-12-11, "Build it it sounds good": a valve symbol marked SAFETY beside the
+   * PORV, shut, open with steam flow while lifting; a SAFETY SHUT/OPEN word under the PORV word; no controls).
+   * One signal drives all four pieces. The frames below are a 60x ride's: a lift shorter than a frame shows only as the
+   * plant's opening count moving (1050), and OPEN holds 20 plant-seconds past the last moment seen open.
+   * INJECTIONS: drop the count, the hold or the rewind reset in safetyLifting -> the word sequence goes red; stop the shell
+   * publishing safety_lift_count -> the live-plant check goes red. */
+  var sfLive = w.snap();
+  var sfSnap = function (t, on, n, acc) { var sn = {}; Object.keys(sfLive).forEach(function (k) { sn[k] = sfLive[k]; });
+    var ins = {}; Object.keys(sfLive.instruments).forEach(function (k) { ins[k] = sfLive.instruments[k]; });
+    ins.safety_relief_active = on; ins.safety_lift_count = n; sn.instruments = ins;
+    var md = {}; Object.keys(sfLive.metadata || {}).forEach(function (k) { md[k] = sfLive.metadata[k]; }); md.sim_time = t; md.time_acceleration = acc || 10; sn.metadata = md; return sn; };
+  var sfWord = function (sn) { return D.valueFor({ id: 'bdSafetyStatus' }, sn); };
+  q('the healthy plant publishes its safety-valve opening count, 0, and the SAFETY word reads SHUT in the PORV word\'s green',
+    IN0(sfLive).safety_lift_count === 0 && IN0(sfLive).safety_relief_active === false && sfWord(sfLive).text === 'SHUT' && sfWord(sfLive).color === '#5aad7c',
+    JSON.stringify({ n: IN0(sfLive).safety_lift_count, w: sfWord(sfLive) }));
+  var sfSeq = [[1000, false, 0], [1010, true, 1], [1020, false, 1], [1029, false, 1], [1031, false, 1], [1037, false, 2], [1050, false, 2], [1058, false, 2],
+    [1200, false, 3], [900, false, 3]]
+    .map(function (x) { return sfWord(sfSnap(x[0], x[1], x[2])).text; }).join();
+  q('SAFETY word at 10x: OPEN while lifting and 20 s after; a lift between two updates lights it; not after a jump; a rewind clears it',
+    sfSeq === 'SHUT,OPEN,OPEN,OPEN,SHUT,OPEN,OPEN,SHUT,SHUT,SHUT', sfSeq);
+  /* 3600x: one update is 360 plant-s, so every lift falls between two (critic M2). Held 2.5 updates (900 s); a 2700 s jump
+   * with no update between lights nothing; a count that FALLS (a load) lights nothing. */
+  var sfFast = [[20000, false, 3], [20360, false, 4], [21000, false, 4], [21300, false, 4], [24000, false, 5], [24360, false, 2]]
+    .map(function (x) { return sfWord(sfSnap(x[0], x[1], x[2], 3600)).text; }).join();
+  q('SAFETY word at 3600x: a lift between two updates lights it and holds 900 s; a jump and a falling count do not',
+    sfFast === 'SHUT,OPEN,OPEN,SHUT,SHUT,SHUT', sfFast);
+  var sfOn = sfSnap(2000, true, 3), sfOff = sfSnap(2100, false, 3), sfPipe = function (sn) { var f = D.pipeFlow('pmSafetyDisch', sn) || {}; return (f.active ? 'flow' : 'still') + ' ' + f.phase; };
+  var sfOnAll = [sfWord(sfOn).text, sfWord(sfOn).color, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOn)), sfPipe(sfOn), D.compProps({ id: 'imrsi2svtgn' }, sfOn).receiving].join(' ');
+  var sfOffAll = [sfWord(sfOff).text, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOff)), sfPipe(sfOff), D.compProps({ id: 'imrsi2svtgn' }, sfOff).receiving].join(' ');
+  q('lifting: the word reads OPEN in amber, the valve opens and vents, its line to the relief tank flows steam, the tank receives (PORV shut)',
+    sfOnAll === 'OPEN #d8a657 {"open":true,"flowing":true} flow steam true', sfOnAll);
+  q('reseated: SHUT, the valve shut and still, the line still steam, the tank quiet', sfOffAll === 'SHUT {"open":false,"flowing":false} still steam false', sfOffAll);
+  /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
+   * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
+  var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
+  sfIns.pzr_level = 100; sfIns.porv_tailpipe_temp = 140; sfSolid.instruments = sfIns;
+  var sfSolidPipe = sfPipe(sfSolid) + '@' + Math.round(D.pipeTemp('pmSafetyDisch', sfSolid));
+  q('lifting off a solid pressurizer the safety line flows water at the tailpipe temperature, the PORV tailpipe\'s colour', sfSolidPipe === 'flow water@140', sfSolidPipe);
   var rtB = RD.BoardComps['Relief Tank'];
   if (rtB) {
     var rtN = rtB.build({}, { h: fakeH, uid: function (b) { return b; } });
@@ -2147,6 +2185,29 @@ var MUTS = [
   ['the quench tank follows the LAMP, not the valve', WIRING_PATH, WSRC,
    "    return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;\n  }\n  function lineFrac",
    "    return (IN(s).porv_indicator === 'open') && CS(s).porv_block_open !== false;\n  }\n  function lineFrac"],
+  /* the pressurizer code safeties (owner 2026-12-11): one mutation per claim of the SAFETY checks */
+  ['the SAFETY word ignores the opening count (a lift between two frames never shows)', WIRING_PATH, WSRC,
+   "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (false) {"],
+  ['a jump is taken for an ordinary update (a fast-forward lights the word for a lift long over)', WIRING_PATH, WSRC,
+   "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);", "_sfLast = t;"],
+  ['every lift is dated to the earlier update (above 200x the word never lights)', WIRING_PATH, WSRC,
+   "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);", "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, _sfT);"],
+  ['a falling count (a load) lights the word', WIRING_PATH, WSRC,
+   "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (_sfN != null && n !== _sfN && _sfT != null && t != null) {"],
+  ['the hold does not grow with speed (an OPEN lasts one update at 3600x)', WIRING_PATH, WSRC,
+   "function safetyHoldS(s) { return Math.max(SAFETY_HOLD_S, 2.5 * snapStepS(s)); }", "function safetyHoldS(s) { return SAFETY_HOLD_S; }"],
+  ['the SAFETY word has no hold (a 0.3 s lift strobes the lamp)', WIRING_PATH, WSRC,
+   "return _sfLast != null && t != null && t - _sfLast < hold;", "return false;"],
+  ['a rewind leaves the SAFETY hold standing', WIRING_PATH, WSRC,
+   "if (t != null && _sfT != null && (t < _sfT || t - _sfT > LEG_JUMP_S)) { _sfN = null; _sfLast = null; }", ""],
+  ['the plant stops publishing safety_lift_count', SHPATH, SHSRC,
+   "    ex.safety_lift_count = e.pz.safetyLifts || 0;", ""],
+  ['the safety line never takes the tailpipe phase (grey steam while a solid pressurizer lifts it)', WIRING_PATH, WSRC,
+   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },", "    pmSafetyDisch: function (s) { return 'steam'; },"],
+  ['the relief tank ignores the safeties', WIRING_PATH, WSRC,
+   "receiving: reliefFlowing(s) || safetyLifting(s),", "receiving: reliefFlowing(s),"],
+  ['the safety discharge line never flows', WIRING_PATH, WSRC,
+   "      safety:   safetyLifting(s) ? 1 : 0,", "      safety:   0,"],
   ['the quench tank art never shows its receiving treatment', PORVPATH, PORVSRC,
    "var recv = props.receiving === true, contents", "var recv = false, contents"],
 

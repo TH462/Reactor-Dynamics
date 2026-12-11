@@ -364,6 +364,20 @@
       'into the relief line. The schematic shows TRUE disc position; the PORV status light beside it ' +
       'shows the COMMAND. At Three Mile Island Unit 2 (TMI-2) those two disagreed for over two hours — a stuck-open valve with a ' +
       'light reading closed drained the core.', CI, '6.1'),
+    bdSafetyValve: e('Pressurizer Safety Valves',
+      'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
+      'They open at 2500 psi (17.24 MPa), the 2485 psig nominal setpoint, and reseat 5 % lower, ' +
+      'about 2375 psi (16.375 MPa). Unlike the power-operated relief valve (PORV) they do not follow Press SP, ' +
+      'the block valve does not isolate them, and nothing on the board opens, shuts or blocks them. Their discharge ' +
+      'joins the PORV\'s, to the relief tank (the flow is modelled, not the tank\'s level). Shown open, with steam ' +
+      'in the line, while they lift and for 20 s after the last lift, so a valve chattering on a water-solid ' +
+      'pressurizer reads as lifting, not as a blinking lamp.', CI, '6.3'),
+    bdSafetyStatus: e('Pressurizer Safety Valve Status',
+      'SHUT, or OPEN while the code safeties are lifting.',
+      'Reads the valves themselves, not a command: they have none. OPEN means primary pressure reached ' +
+      '2500 psi (17.24 MPa) and coolant is going to the relief tank. It holds OPEN for 20 s past the last lift. ' +
+      'On a healthy plant, a reactor trip or a turbine trip it stays SHUT; the power-operated relief valve (PORV) ' +
+      'and the high-pressure trip act first.', CI, '6.3'),
     ims2jf7fv7m: e('Power-Operated Relief Valve (PORV) Status',
       'The PORV position light — it shows the COMMANDED position, not the disc.',
       'It reports what the valve was told to do, not what the disc did. A valve that fails to reseat ' +
@@ -1191,6 +1205,8 @@
     imrr1gttt2l: 'imsgupfprkp',         // "STEAM"
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
+    bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
+    bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading
   };

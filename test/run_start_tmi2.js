@@ -115,7 +115,13 @@ ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 720);
   ck('stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,4,6', done());
   var sv = JSON.parse(JSON.stringify(q.saveState()));
-  to(q, 4380); q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
+  to(q, 4380);
+  /* THE CODE SAFETIES LIFT ON THE SOLID PRESSURIZER, AND THE BOARD'S COUNT SAYS SO (owner 2026-12-11, the SAFETY indication).
+   * MEASURED on this ride: the first lift at 70.3 min, open 12 s; the count is what the SAFETY word reads.
+   * INJECTION: drop the `safetyLifts` increment in pwr2_pressurizer.js -> red. */
+  var sfN = q.assembleSnapshot().instruments.safety_lift_count;
+  ck('the pressurizer safeties have lifted by 73 min with no AFW, and the plant counts it for the board', sfN >= 1, sfN);
+  q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
   ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,4,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
   to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
