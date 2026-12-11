@@ -3465,7 +3465,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3484,9 +3484,13 @@
       var ratio = ach / req;
       /* NO FLICKER (owner, 2026-12-11: "still some strobing ... time controls"). MEASURED headless, 10 s: at 600x
        * the ratio sat on 0.90 and the colour flapped green/amber 13 times; at 60x the figure flipped 58/59/60 23 times.
-       * Amber now goes out only at 95 %, and a rate within 5 % of the request reads as the request. */
+       * Amber now goes out only at 95 %. A rate within 2 % of the request reads as the request (60x must mean
+       * 60x, owner 2026-12-11), and the figure moves only when the rate leaves the shown one by more than 3 %
+       * (review: at 600x it flipped 540/550 22 times in 10 s). */
       cls = straining ? 'bad' : (ratio < 0.9 || (ratio < 0.95 && el.classList.contains('warn'))) ? 'warn' : 'ok';
-      var shown = Math.abs(ratio - 1) <= 0.05 ? req : ach;
+      var shown = Math.abs(ratio - 1) <= 0.02 ? req
+        : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
+      _shownRate = shown; _shownReq = req;
       text = 'actual ' + (shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown)).toLocaleString() + '×';
     }
     var key = cls + '|' + text + '|' + (p.warp_available ? 1 : 0) + '|' + (p.warp_lock || '');
