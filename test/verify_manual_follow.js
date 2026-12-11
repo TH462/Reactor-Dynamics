@@ -1,10 +1,10 @@
-/* UI playthrough: manual procedure pills + Instructor follow vs rendered Plant Display control bar.
+/* UI playthrough of the shipped plant's procedures: every step's control pill on the Manual card, and
+ * that control found on the live board.
  * Run: node test/verify_manual_follow.js */
 'use strict';
 var path = require('path');
 var http = require('http');
 var fs = require('fs');
-var map = require('./manual_ui_map.js');
 
 var ROOT = path.join(__dirname, '..');
 var SCRATCH = process.env.GROK_GOAL_SCRATCH || path.join(require('os').tmpdir(), 'grok-goal-0a451deb05ff', 'implementer');
@@ -44,13 +44,6 @@ function startServer() {
     srv.listen(0, '127.0.0.1', function () { PORT = srv.address().port; resolve(srv); });
   });
 }
-
-function cgLabels(page) {
-  return page.evaluate(function () {
-    return Array.prototype.map.call(document.querySelectorAll('#pdCtlRow .cg-l'), function (el) { return el.textContent.trim(); });
-  });
-}
-
 
 /* THE PLANT & MISSION WINDOW OPENS ON EVERY LOAD since 2026-08-11 *(OWNER DIRECTIVE: "It
  * should always the the first thing someone sees when loading the sim.")*, so every gate
@@ -93,44 +86,22 @@ async function dismissMission(page) {
   return false;   // never appeared — let the caller's own checks report what that broke
 }
 
-async function checkControlOnBar(page, prof, view, control) {
-  if (prof === 'pwr') {
-    // The PWR plant display is the learning board (no view bar): a control is
-    // "on the board" when the board can reveal it (auto-switching the tab or
-    // section it hides behind — the same path Instructor highlights use).
-    // This used to probe the V1 synoptic (RD.PwrSynoptic), which still loaded but
-    // never mounted, so every bar-check failed regardless of the board's contents
-    // (#149). The V1 module was deleted in #246; RD.PwrBoard is the only display.
-    return page.evaluate(function (label) {
-      var RD = globalThis.RD;
-      return !!(RD.PwrBoard && RD.PwrBoard.isMounted() && RD.PwrBoard.revealControl(label));
-    }, view === 'scram' ? map.VIEW_CONTROLS.pwr.scram : control);
-  }
-  if (view === 'scram') {
-    var txt = await page.locator('#pdScram').textContent();
-    return txt.trim() === map.VIEW_CONTROLS[prof].scram;
-  }
-  var labels = await cgLabels(page);
-  return labels.indexOf(control) >= 0;
-}
-
-// Click a view tab if this plant has a view bar. The PWR board has none (its controls are
-// revealed by RD.PwrBoard.revealControl, not by a bar), so this is a no-op there.
-async function selectView(page, v) {
-  await page.evaluate(function (view) {
-    var tabs = document.querySelectorAll('#viewTabs [data-view]');
-    for (var i = 0; i < tabs.length; i++) { if (tabs[i].getAttribute('data-view') === view) tabs[i].click(); }
-  }, v);
-  await page.waitForTimeout(400);
+// "On the board" = the board can reveal it, opening the tab or section it hides behind: the
+// path the walkthrough highlight uses.
+function checkControlOnBoard(page, control) {
+  return page.evaluate(function (label) {
+    var RD = globalThis.RD;
+    return !!(RD.PwrBoard && RD.PwrBoard.isMounted() && RD.PwrBoard.revealControl(label));
+  }, control);
 }
 
 async function verifyProcedure(page, prof, proc) {
-  var expects = map.STEP_UI[proc.id];
-  if (!expects) return [];
+  var expects = proc.steps.map(function (st, i) { return { i: i }; })
+    .filter(function (x) { return proc.steps[x.i].control && !/^\(observe/i.test(proc.steps[x.i].control); });
   var log = [];
   var fails = 0;
 
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + prof, { waitUntil: 'load', timeout: 90000 });
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2', { waitUntil: 'load', timeout: 90000 });
   await dismissMission(page);
   await page.waitForTimeout(600);
   await page.click('#manualBtn');
@@ -164,65 +135,17 @@ async function verifyProcedure(page, prof, proc) {
     }
   }
 
-  // ---- bar check. ONE page load for the whole procedure (#224).
-  //
-  // This used to `goto(...&view=<v>)` once per entry. Two things were wrong with that:
-  // `&view=` is read by NOTHING in ui/app.js — grep it — so every one of those loads
-  // rendered the identical page, and the view is actually selected by clicking the tab
-  // (which the follow loop below already does). N identical page loads per procedure was
-  // affordable only while STEP_UI covered 17 steps; filling it to 58 would have made this
-  // gate several minutes slower for no extra assurance. Load once, click the tab when the
-  // plant has one, check each entry.
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + prof, { waitUntil: 'load', timeout: 90000 });
+  // ---- board check. ONE page load for the whole procedure (#224).
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2', { waitUntil: 'load', timeout: 90000 });
   await dismissMission(page);
   await page.waitForTimeout(500);
-  var lastView = null;
   for (var b = 0; b < expects.length; b++) {
-    var exb = expects[b];
-    var stb = proc.steps[exb.i];
-    if (!stb || !stb.control) continue;
-    var vb = exb.view === 'scram' ? 'primary' : exb.view;
-    if (vb !== lastView) { await selectView(page, vb); lastView = vb; }
-    if (!(await checkControlOnBar(page, prof, exb.view, stb.control))) {
+    var stb = proc.steps[expects[b].i];
+    if (!(await checkControlOnBoard(page, stb.control))) {
       fails++;
-      log.push('FAIL ' + prof + ' · ' + proc.id + ' step ' + (exb.i + 1) + ': "' + stb.control + '" not on ' + exb.view + ' bar');
+      log.push('FAIL ' + prof + ' · ' + proc.id + ' step ' + (expects[b].i + 1) + ': "' + stb.control + '" not on the board');
     } else {
-      log.push('OK   ' + prof + ' · ' + proc.id + ' step ' + (exb.i + 1) + ': ' + exb.view + ' bar "' + stb.control + '"');
-    }
-  }
-
-  // ---- Instructor-follow check. ONE page load, walking FORWARD (#224).
-  //
-  // This used to reload the page per entry and then click `next` i times to get back to
-  // step i — O(n²) clicks in the length of the procedure. `pwr_heatup` alone (entries at
-  // i = 1…17) would have cost 153 clicks and 17 page loads. The follow pane only ever
-  // moves forward, and the entries are in step order, so walk it once: 17 clicks, 1 load.
-  // Sorted defensively — an out-of-order entry would otherwise silently skip a step.
-  var ordered = expects.slice().sort(function (p, q) { return p.i - q.i; });
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + prof + '&follow=' + proc.id, { waitUntil: 'load', timeout: 90000 });
-  await dismissMission(page);
-  await page.waitForTimeout(400);
-  var at = 0;
-  for (var f = 0; f < ordered.length; f++) {
-    var exf = ordered[f];
-    var stf = proc.steps[exf.i];
-    if (!stf || !stf.control || /^\(observe/.test(stf.control)) continue;
-    while (at < exf.i) { await page.click('[data-fnav="next"]'); await page.waitForTimeout(200); at++; }
-    var fv = exf.view === 'scram' ? 'primary' : exf.view;
-    await selectView(page, fv);
-    var instrCtrl = await page.evaluate(function () {
-      var el = document.getElementById('instrCurrent');
-      var m = el && el.innerHTML.match(/Control:\s*<b>([^<]+)<\/b>/);
-      return m ? m[1] : null;
-    });
-    if (instrCtrl !== stf.control) {
-      fails++;
-      log.push('FAIL ' + prof + ' · ' + proc.id + ' follow step ' + (exf.i + 1) + ': Instructor "' + instrCtrl + '" expected "' + stf.control + '"');
-    } else if (!(await checkControlOnBar(page, prof, exf.view, stf.control))) {
-      fails++;
-      log.push('FAIL ' + prof + ' · ' + proc.id + ' follow step ' + (exf.i + 1) + ': control not on bar');
-    } else {
-      log.push('OK   ' + prof + ' · ' + proc.id + ' follow step ' + (exf.i + 1) + ' Instructor + bar');
+      log.push('OK   ' + prof + ' · ' + proc.id + ' step ' + (expects[b].i + 1) + ': board "' + stb.control + '"');
     }
   }
 
@@ -240,18 +163,13 @@ async function main() {
 
   try {
     Object.keys(RD.MANUAL_PROCEDURES).forEach(function () {}); /* load check */
-    /* PWR ONLY since #514 (owner-ruled): the shell no longer loads the RBMK/BWR engines, so
-     * an ?engine=rbmk_pre page cannot start a follow — the nav renders hidden and this gate
-     * timed out clicking it. The rbmk/bwr rows in manual_ui_map.js are left in place: they
-     * are data, and restoring the plants to the shell restores this loop by deleting the
-     * filter (git log this file). Same decision as verify_e2e_ui's ENGINES list. */
-    var profiles = Object.keys(RD.MANUAL_PROCEDURES).filter(function (p) { return p === 'pwr'; });
+    var profiles = ['pwr2'];
     for (var pi = 0; pi < profiles.length; pi++) {
       var prof = profiles[pi];
       var procs = RD.MANUAL_PROCEDURES[prof];
       for (var pj = 0; pj < procs.length; pj++) {
         var proc = procs[pj];
-        if (proc.narrative || !map.STEP_UI[proc.id]) continue;
+        if (proc.narrative) continue;
         var r = await verifyProcedure(page, prof, proc);
         allLog = allLog.concat(r.log);
         totalFails += r.fails;

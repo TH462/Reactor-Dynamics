@@ -11,7 +11,7 @@ WebAssembly, no framework, no build step** — so it works even in locked-down
 institutional environments.
 
 **▶ Play it:** open `index.html`, or go straight to the control room at
-`ui/shell.html?engine=pwr`.
+`ui/shell.html?engine=pwr2`.
 
 > ⚠️ **This is an educational simulation — not engineering software.** It must never be
 > used to operate, design, train for, or make any decision about a real nuclear
@@ -74,7 +74,7 @@ python3 -m http.server
 ```
 
 The control-room UI lives at `ui/shell.html` (the PWR card on the landing page
-deep-links to `ui/shell.html?engine=pwr`).
+deep-links to `ui/shell.html?engine=pwr2`).
 
 ### Offline, in one file
 

@@ -206,8 +206,8 @@ Authority runs one way, highest first:
    only if explicitly ruled on, recorded with the reason, and declared as a simplification
    where they understate reality. An identity claim that cannot point at its ruling is an
    unexamined default, and prototypicality wins.
-3. **The behaviour catalog and physics acceptance suites** (`run_behavior`, `run_pwr`,
-   `run_ops`) — they *encode* 1 and 2, which is what earns them the right to arbitrate.
+3. **The behaviour catalog and physics acceptance suites** (the `run_pwr2_*`
+   suites) — they *encode* 1 and 2, which is what earns them the right to arbitrate.
 4. **Control and protection setpoints.**
 5. **Authored content** — missions, procedures, checklists, manual prose.
 6. **Gate expectations for that content** — `run_campaign`, `run_procedures*`, `run_checklist`.
@@ -291,8 +291,8 @@ right; HR12 says an unmeasured assertion is not evidence of anything at all.
   class only — a wrong claim about what a control **does** is still on you.
 
 **Guard:** none possible — a rule about honesty in prose cannot be gated, same as HR10, and
-saying so is better than implying a green run covers it. `run_pwr` / `run_behavior` /
-`run_ops` are where measured dynamics get pinned once a claim is worth keeping.
+saying so is better than implying a green run covers it. the `run_pwr2_*`
+suites are where measured dynamics get pinned once a claim is worth keeping.
 
 ---
 
@@ -978,9 +978,8 @@ Save/load:        JSON downloaded/uploaded via browser file APIs
 reactor_dynamics/
 ├── index.html
 ├── engines/                                                                  // no shared engine module
-│   ├── pwr/      { pwr_engine.js, pwr_config.js, pwr_instruments.js,         ← M1
-│   │              pwr_thermal.js, pwr_pressurizer.js, pwr_primary.js,
-│   │              pwr_steam_generator.js }
+│   ├── pwr2/     { pwr2_engine.js, pwr2_shell.js, pwr2_*.js }                ← M1
+│   ├── pwr/      { pwr_config.js, pwr_instruments.js }   (shared with pwr2)
 │   ├── rbmk/     { rbmk_engine.js, rbmk_config.js, rbmk_instruments.js,      ← M2
 │   │              rbmk_kinetics.js, rbmk_thermal.js, rbmk_rods.js }
 │   └── bwr/      { bwr_engine.js, bwr_config.js, bwr_instruments.js,         ← M3
@@ -993,13 +992,11 @@ reactor_dynamics/
 │   │   └── bwr_control.js      (BWR)
 │   ├── simulation_service.js   (step loop, snapshot assembly, save/restore)  ← M5
 │   ├── instructor_layer.js     (M6·PH pass-through stub now; real M6 later)  ← M6·PH → M6
-│   └── test_runner.js          (dev only)                                    ← M7
 ├── scenarios/   { pwr_tmi.js, rbmk_chernobyl.js, bwr_fukushima.js }          ← M6 (real, with the engine)
 └── ui/          { app.js, diagram/, panels/, test_panel/ }                   ← M8
 ```
 
-Each engine carries `*ScenarioTests` alongside its engine (e.g. `PWRScenarioTests` in
-`pwr_engine.js`). Diagrams are hand-authored SVGs delivered separately; the UI is built
+The RBMK and BWR engines carry `*ScenarioTests` beside them; PWR tests live in `test/`. Diagrams are hand-authored SVGs delivered separately; the UI is built
 around a fixed placeholder region and a component manifest (see M8). **Deployment** is
 copying the static files to any web host (CDN, GitHub Pages, any static host).
 
@@ -1130,7 +1127,7 @@ scenario tests. There is no shared engine module and no shared engine code.
 | **M5** | `layers/simulation_service` | The step loop, snapshot assembly, lifecycle (play/pause/reset/speed), plant selection, and save/restore — including the per-engine instrument state (lag buffers, failure state, PRNG seed) for exact-fidelity restore and determinism. |
 | **M6·PH** | `layers/instructor_layer.js` | **Placeholder Instructor — temporary scaffold.** A transparent pass-through occupying the Instructor's slot so the stack can be wired and tested before the real Instructor is designed. Passes commands straight down (no gating), runs no beats, emits no commentary, tracks the selected register, and writes an empty `instructor` block (`message: null`). Same interface the real M6 implements, so M6 replaces it with no changes above or below. Built right after M5. |
 | **M6** | `layers/instructor` + `scenarios` | **The real Instructor (design pending).** The scenario engine (beats, triggers, branching, gating, two-register commentary) and the three flagship scenarios. Surfaces the **[tell user]** simplification acknowledgments. Drops into M6·PH's slot when ready. |
-| **M7** | `layers/test_runner` | The full-stack validation harness and its specific checks (the protection-boundary checks above being the most important). Runs against the assembled stack with M6·PH in place. Dev only. |
+| **M7** | `test/` | The full-stack validation harness and its specific checks (the protection-boundary checks above being the most important). Runs against the assembled stack with M6·PH in place. Dev only. |
 | **M8** | `ui` | The control-room UI: the fixed screen layout, the plant diagram (placeholder + component manifest strategy), gauges (with trend + optional true-state overlay), the two-panel alarm annunciator, the controls, the two registers, simulation/time controls, and the dev Test Panel. Runs against the stack with M6·PH (free-play) until the real M6 lands. |
 
 **Build order** (the acceptance gate makes physics provable in isolation before assembly):
@@ -1226,8 +1223,8 @@ scenario tests. There is no shared engine module and no shared engine code.
   true value in the **same on-screen format** as the indicated one, so indicated-vs-true stays a
   like-for-like comparison.
 - **Tuning:** values labeled `[tune]` in a module's math are starting points; the **physics
-  acceptance suites** are the final arbiter — `run_pwr` / `run_rbmk` / `run_bwr`,
-  `run_behavior`, `run_ops`, which state intended plant behaviour independently of any story.
+  acceptance suites** are the final arbiter — the `run_pwr2_*` suites, `run_rbmk`,
+  `run_bwr` and `run_ops`, which state intended plant behaviour independently of any story.
   **Campaign missions, procedures and checklists are NOT arbiters of tuning** (HR9): they
   observe the plant, and when one breaks after a plant change the presumption is that the
   content is stale. Values not labeled are fixed constants — do not change them.
