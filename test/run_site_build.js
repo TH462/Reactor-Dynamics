@@ -472,7 +472,7 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 });
 // G2 (perf plan section 7): bytes are deterministic, so this does not flake. The caps sit about 10 % above
 // the measured values; lower them when item 5 (retired-plant scenarios) lands.
-var G2_BYTES = 3750 * 1024, G2_REQUESTS = 117;
+var G2_BYTES = 3500 * 1024, G2_REQUESTS = 85;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
 while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
 var shipped = Buffer.byteLength(pubHtml);

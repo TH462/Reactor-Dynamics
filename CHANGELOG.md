@@ -37,6 +37,20 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.10.1-rc1] — 2026-12-11
+
+### Changed — Three Mile Island and the panels around the board (owner, 2026-12-11)
+
+- **The scenario list** has the 1979 recovery in time order: AFW valve 8 min, PORV block valve 2 h 18 min, ECCS 3 h 20 min, reactor coolant pumps 15 h 50 min. Player actions are underlined. Measured: the AFW valve opened at 8 min keeps the core covered; the first three at 1 h 25 min cover it within 20 min with no fuel damage.
+- **The clock** shows T- in the countdown, then T+ from the accident. Alarm and chart times follow; exported data stays plant time.
+- **The alarm panel** is one column with no alarm up, two at most, then scrolls. Its title counts every alarm standing. The quiet-board fold is gone.
+- **Time Warp** labels the speed row; the clock is larger. "Walkthrough sets time warp" shows only in a walkthrough.
+
+### Changed — page load (#935)
+
+- The deployed site's scripts carry no comments: 2,410 -> 1,084 KB compressed. The repository and the offline file keep theirs.
+- The packed manual loads after the board, and the retired plant's 27 scenario files are not downloaded.
+
 ### Changed — the plant diagram: steam, tees, flashing, fuel, pressurizer, cooling tower (2026-12-11)
 
 - **Tees** draw each leg from the pipe it joins: same colour, speed, direction, and stopped when it is stopped.
