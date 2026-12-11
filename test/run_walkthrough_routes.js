@@ -1123,7 +1123,7 @@ var MUTATIONS = [
    * seeds 42 / 7 / 123 / 1 from the preset, cuts 60 s apart: COOLDOWN RATE HI 80 to 110 plant-s after the last tick. */
   { id: 'lower_last_step_unsettled', leg: 'pwr_lower_power', route: 'typical', expect: 'after',
     why: 'lower-power 5 without its COOLDOWN RATE row and with 10 taps after the last cut: the plant goes on cooling after the card',
-    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.p !== 'tavg_rate_ind_c_per_hr'; }); },
+    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.p !== 'tavg_rate_ind_c_per_hr'; }); P.steps[4].accs[3].cont = false; P.steps[4].accs[3].ask = 'x'; },
     override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 } } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
@@ -2181,7 +2181,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var lastCut = S.memo.lsp <= spec.to;
       if (lastCut && spec.last) spec = Object.assign({}, spec, spec.last);   /* `last`: what changes once the last cut is in */
       var trimOk = spec.trim_after_s == null || (S.memo.lsp <= spec.to && t() - S.memo.lat >= spec.trim_after_s);
-      if (trimOk && spec.ins_above != null && !moving() && pv('tavg_c') * 9 / 5 + 32 > spec.ins_above && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
+      if (trimOk && spec.ins_above != null && !moving() && (spec.ins_raw ? pv('tavg_c') * 9 / 5 + 32 > spec.ins_above : Math.round(pv('tavg_c') * 9 / 5 + 32) >= spec.ins_above) && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
         nudge(-(spec.pull || 3), 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + (spec.pull || 3);
       }
       /* `wd_rate` (step 5's last check, 2026-12-11): once the trim row has ticked, WITHDRAW that many times each plant-minute the
