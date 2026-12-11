@@ -3949,9 +3949,12 @@ async function testWalkthroughWarpTogglePref(page) {
 
   var j1 = await jumpToRungStep();
   await setSpeed1();
-  await page.waitForTimeout(3000);   // #743's own margin: the WARP tier can take a few
-                                      // broadcasts to settle before a 600×/3600× rung lands
-  var onAccel = await accel();
+  var onAccel = 0;                    // #743: the WARP tier can take a few broadcasts to settle before a rung lands;
+  for (var ow = 0; ow < 20; ow++) {   // up to 20 s, not a fixed 3: a loaded CI machine is slower (run 48671883840)
+    await page.waitForTimeout(1000);
+    onAccel = await accel();
+    if (onAccel === j1.speed) break;
+  }
   if (onAccel !== j1.speed) {
     throw new Error('#807: with the box ON the walkthrough must still raise the clock to ' + j1.speed + '× — read ' + onAccel + '×');
   }
@@ -4634,8 +4637,13 @@ async function testHeldNotePauseResume(page) {
     var out = svc._assembleWithInstructor();   // the rising edge: stamps speed_snap, drops to 1x
     svc._broadcast(out);
   });
-  await page.waitForTimeout(400);
-  var afterHold = await read();
+  /* wait on the state, not the wall: 400 ms was too short on a loaded CI machine (run 48671867895) */
+  var afterHold = null;
+  for (var hw = 0; hw < 40; hw++) {
+    await page.waitForTimeout(400);
+    afterHold = await read();
+    if (!afterHold.warpHidden && /Held at real time/.test(afterHold.warp || '')) break;
+  }
   if (afterHold.warpHidden || !/Held at real time/.test(afterHold.warp || '') || afterHold.accel !== 1) {
     throw new Error('#710 fixture: the standing hold did not print under the speed bar — ' + JSON.stringify(afterHold));
   }
