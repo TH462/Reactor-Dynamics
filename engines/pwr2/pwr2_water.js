@@ -180,9 +180,12 @@
    * fit is a second source of truth for one physical curve and they drift. Bisection rather
    * than Newton: T_sat is monotone in P, so a bracket always exists and cannot fail to
    * converge, and this is not a hot-path function. */
+  var _psT = NaN, _psV = 0;   /* one-entry memo: the table build asks for the same T several times in a row */
   function P_sat(T_c) {
+    if (T_c === _psT) return _psV;
     var T = clip(T_c, 0.0, T_CRIT), lo = 1.0e-5, hi = P_CRIT, mid = lo;
     for (var i = 0; i < 80; i++) { mid = 0.5 * (lo + hi); if (T_sat(mid) < T) lo = mid; else hi = mid; }
+    _psT = T_c; _psV = mid;
     return mid;
   }
 
