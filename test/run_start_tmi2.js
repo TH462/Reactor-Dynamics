@@ -70,10 +70,36 @@ ck('the press is refused once it has started', press(s).type === 'blocked');
   var f = firesAt(q, 400);
   ck('the player putting the clock back to ' + x + 'x still gets it at 5 plant seconds', f != null && f - 2 >= 4.99 && f - 2 < 5.6, f == null ? 'never' : (f - 2).toFixed(2) + ' s');
 });
+/* THE CORE FLOOD TANKS ARE VALVED OFF (2026-12-11; Rogovin, "the core flood tanks had been valved off"), by a LINEUP the
+ * operator's own press cannot make at power. INJECTION: drop the start's close_accumulator_valve row -> the first goes red;
+ * honour `lineup` without checking it is true -> the second does. */
+ck('the start finds the core flood tanks valved off, where a plain full-power start has them open', (function () {
+  var q = boot(); q.advanceCycles(1); var h = boot('hot_full_power'); h.advanceCycles(1);
+  return q.engine.getTrueState().accumulator_valve_open === false && h.engine.getTrueState().accumulator_valve_open === true; })());
+ck('the player\'s own close at power is still refused by the 1600 psig lock (a lineup is not a press)', (function () {
+  var h = boot('hot_full_power'), r = null; h.advanceCycles(1);
+  try { h.handleCommand({ action: 'close_accumulator_valve', lineup: 'yes' }); } catch (x) { r = x; }
+  h.advanceCycles(1); return h.engine.getTrueState().accumulator_valve_open === true; })());
 ck('opening the AFW valve by its own control feeds the steam generator, shut 8 minutes it fed nothing, with no failure left to clear', (function () {
   s.attentionStops = false; s.timeAcceleration = 60; var y = to(s, s.simTime + 480), shut = y.true_state.afw_flow_normalized;
   s.handleCommand({ action: 'set_afw_block', open: true }); var z = to(s, s.simTime + 60);
   return shut === 0 && z.true_state.afw_flow_normalized > 0.1 && ids(s).indexOf('afw_failure') < 0;
+})());
+
+/* THE 1979 ACTIONS STILL DAMAGE THE FUEL WITH THE AFW OPENED AT 8 MINUTES (2026-12-11, lane/tmi-core). The list's rows 8 and 9,
+ * the meltdown walkthrough's step 8/11 text and Manuals/08 section 6.0 all say so. Before the uncovered-steam bound the fed core
+ * parked at 1,603 degF for hours. MEASURED seeds 42 and 7: uncovered 104.2 min, damaged 149.4 min.
+ * INJECTION: pwr2_fuel's steam bound replaced by the old stagnant floor -> red (no damage in the window). */
+ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 50 min and the fuel is damaged by 2 h 40 min', (function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, unc = null, dmg = null;
+  var ev = [[480, { action: 'set_afw_block', open: true }], [660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  for (var t = 60; t <= 9600 && dmg === null; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    var ts = to(q, t0 + t).true_state;
+    if (unc === null && ts.core_uncovered_frac > 0.001) unc = t;
+    if (ts.fuel_damaged) dmg = t;
+  }
+  return unc !== null && unc <= 6600 && dmg !== null && dmg <= 9600;
 })());
 
 /* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-13 the recovery. */

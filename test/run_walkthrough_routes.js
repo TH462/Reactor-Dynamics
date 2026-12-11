@@ -616,8 +616,9 @@ var ROUTES = {
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
       { id: 'injection_restarted', kind: 'press early', at: '#7', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* ...and the third, the one the crew DID make (#933): the AFW valves opened during the drain. A fed generator keeps this core under
-       * 2,200 degF, so the heat-up step would wait for ever without its own overtake. */
+      /* ...and the third, the one the crew DID make (#933): the AFW valves opened during the drain. Fed, with the pumps left running (step 8 is
+       * skipped), the core holds for hours, so the heat-up step would wait for ever without its own overtake. Since 2026-12-11 a fed
+       * core whose pumps are stopped IS damaged (run_start_tmi2's 1979-actions ride). */
       { id: 'afw_opened_in_drain', kind: 'press early', at: '#7', must_complete: true, max_dur: { step: 7, s: 60 }, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
       /* ...and at once, on step 1, where the opening card outlines the valves (critic M2) */

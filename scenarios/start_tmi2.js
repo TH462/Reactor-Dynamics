@@ -17,8 +17,11 @@
     /* A repair tag hung over the AFW valve (the board's tag prop) until the player lifts it (owner, 2026-12-11). Display only.
      * Quote: NUREG/CR-1250 Vol. I (Rogovin), the narrative of the first minutes. */
     tag: { tip: 'A repair tag hangs over this valve\'s lamp. Click to lift it. In 1979 an operator "flips up a tag which is hiding the panel light for the second 12 valve and exclaims, \'They are both closed.\'" (NUREG/CR-1250, Vol. I)' },
+    /* THE CORE FLOOD TANKS (accumulators) ARE VALVED OFF, as in 1979: "At some time before this incident occurred,
+     * the core flood tanks had been valved off." (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 324). `lineup`:
+     * a valve found shut, so the 1600 psig lock on the operator's press does not apply (pwr2_shell.js). */
     setup: [fail('stuck_porv_open'), fail('porv_indicator_stuck_closed'),
-            { action: 'set_afw_block', open: false }],
+            { action: 'set_afw_block', open: false }, { action: 'close_accumulator_valve', lineup: true }],
     events: [{ at: 5, commands: [fail('condensate_polisher_trip'), fail('loss_of_feedwater')] }],
     /* Plant times are MEASURED full stack from the press, seeds 42 and 7 (#934); 1979 times are
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
@@ -58,6 +61,8 @@
         // uncovers (1 h 44 min) and the fuel is damaged (2 h 29 min); the block valve closed and ECCS started
         // at 1 h 25 min keep it covered. With the AFW never opened (1 h 19 min, 1 h 34 min), the AFW valve
         // opened with those two at 1 h 25 min re-covers the core by 1 h 46 min, cladding peak 2,136 degF (1,169 degC).
+        // Re-ridden with the core flood tanks valved off (2026-12-11): every time above is unchanged. With them in service they
+        // first discharged at 3 h 28 min, after the damage; isolated, pressure falls to 371 psia (2.56 MPa) and nothing enters.
         { head: 'Post-Accident Recovery', rows: [
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],

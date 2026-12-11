@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-11-develop-e (lane/tmi-core: an uncovered core cooled itself on steam it did not have; molten cladding held; TMI start re-timed)
+
+- **The trap: an unsourced 10 W/m²K floor (`h_stagnant`) on 606 m² of dry cladding is 6.06 kW/K to a saturated node** — it parked a dry TMI core at 1,603 °F (873 °C) for hours with no steam to carry the heat. Now `pwr2_fuel.js` bounds the uncovered length by the boil-off steam (effectiveness-NTU on Layer 0 `cp_v`); none boiling, adiabatic (Ginna UFSAR ch15 §15.6.4.2.3.4). `run_pwr2_fuel` 91 checks, 54/54 mutations.
+- **Second trap, found by the critic: adiabatic and one lump, the hot node climbed without end** — 8,719 °F (4,826 °C) at 6 h on the TMI start. Now held at the cladding melt point, 3,362 °F (1,850 °C, [UNVERIFIED]); the excess joins the fuel (GEND-061 relocation), and the fuel is held at UO₂'s 3,100 K. The covered length needed the same hold: steam-blanketed with the reaction running it reached 3,620 °F (1,993 °C). **First try rejected:** excess to the coolant superheated the dry core node (Tavg 793 °F, 1,676 psia) and stranded the meltdown walkthrough at step 11 in 6 routes. Melt latch now 123.3 min (was 129.6) with feed shut, 190.4 (was 194.2) fed; the replay's step 9 dwell 1800 → 1300 s to recover before it.
+- **TMI start, 1979 actions, seeds 42 and 7** (MEASURED, full stack): AFW at 8 min → uncovered 104.2 min, damage 149.4 min (was: never damaged, peak 1,622 °F). AFW never opened → 79.4 / 93.6 min. Core flood tanks valved off (Rogovin) changes none of these: in service they first discharged at 208 min, after the damage. 6 h peak 3,362 °F both ways.
+- **A fed generator only delays it** (was "with AFW open this core cannot be damaged", the entry below): AFW 12.5 min, pumps off 73/101/121 → damage 141.0/141.5/149.5 min. Pumps left running → uncovered at 193 min, peak 898 °F (481 °C), no damage in 4 h.
+- **Stuck-fraction sweep** (seed 42, injection off 4 min, pumps off 73): feed shut → 20 % stuck damages at 93.7 min, 36 % at 99.3, 50 % at 103.0. Feed opened at 12.5 → 20/36/50 % never uncover in 4 h. The 2026-11-13 "75 % is the smallest fraction that reaches damage" is superseded.
+- **Small-break LOCA, HPI failed:** 100 % (20 cm², 3.1 in²) damage at 25.9 min, 40 % at 35.3 (were: never). With HPI: unchanged (656 °F at 40 %, 1,242 °F at 100 %).
+- **Refill edge** (`run_pwr2_refill`, engine-direct): injection at 700 / 900 °F saves, 1,100 and above lose, at 0.02 and 0.01 s — pinned. The meltdown walkthrough's 1,900/2,000 °F ladder is dated, not re-measured.
+
 ## Session log — 2026-12-10-develop-d (#933: the two TMI-2 walkthroughs re-timed for the smaller relief valve)
 
 - **Why both stranded at 1186489c.** Step-by-step: step 8's `SG LEVEL > 10 %` was already true (the generator holds 15 % on the slower accident), so it checked off with the AFW valves shut, pressure went to 2300 psi (15.9 MPa), injection could not enter and the core melted. Meltdown: with AFW open at 12 plant-min the cladding never reaches 2200 °F (1204 °C).

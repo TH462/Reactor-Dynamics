@@ -391,6 +391,24 @@ function runSuite(F, rec, quiet) {
   ckT('a core uncovered end to end with nothing boiling below it heats ADIABATICALLY: the rods keep what they make',
       uAdi.kept_kJ / madeAdi > 0.999,
       (100 * uAdi.kept_kJ / madeAdi).toFixed(3) + ' % kept over 300 s at 1.2 % of rated; cladding ' + uAdi.out.T_clad_c.toFixed(0) + ' degC');
+  /* MOLTEN CLADDING LEAVES (critic round 1 H1, 2026-12-11). Adiabatic at decay heat, the hot node's cladding used to climb
+   * without end (8,719 degF at 6 h on the TMI start). Invariants: (1) the cladding never passes its melt point, 1,850 degC
+   * [UNVERIFIED, pwr2_damage TMI.clad_melt_c], and what it would gain joins the fuel, so the rods still keep what they make;
+   * (2) the fuel never passes UO2's, 3,100 K (2,826.85 degC, sourced): only past that does heat leave. Both bounds bind. */
+  var uM45 = rideU(1, Q_RATED * 0.012, 135000, { voidFrac: 1, flowFrac: 0, steamFrac: 0 }), made45 = Q_RATED * 0.012 * F.OPEN.q_to_fuel.value * 2700;
+  ckT('45 min adiabatic: the cladding is held at its melt point, the fuel takes the excess, and the rods still keep what they make',
+      uM45.fx.T_clad_hot_c === 1850 && uM45.fx.T_fuel_hot_c > 2000 && uM45.kept_kJ / made45 > 0.999,
+      'cladding ' + uM45.fx.T_clad_hot_c.toFixed(1) + ' degC, fuel ' + uM45.fx.T_fuel_hot_c.toFixed(0) + ' degC, ' + (100 * uM45.kept_kJ / made45).toFixed(3) + ' % kept');
+  var uMelt = rideU(1, Q_RATED * 0.012, 1080000, { voidFrac: 1, flowFrac: 0, steamFrac: 0 });
+  ckT('SIX HOURS adiabatic: cladding at its melt point and fuel at UO2\'s, neither higher',
+      uMelt.fx.T_clad_hot_c === 1850 && uMelt.fx.T_fuel_hot_c <= 3100 - 273.15 + 1e-9 && uMelt.fx.T_fuel_hot_c > 2826,
+      'cladding ' + uMelt.fx.T_clad_hot_c.toFixed(1) + ' degC, fuel ' + uMelt.fx.T_fuel_hot_c.toFixed(2) + ' degC after 6 h at 1.2 % of rated');
+  /* ...and on the covered length: steam-blanketed (flow 0, all void, nothing uncovered) with oxidation heat in the clad, the
+   * regime where the plant MEASURED 3,620 degF on it. 10 MW: the reaction at full run on this core. One hour. */
+  var uMeltW = rideU(null, Q_RATED * 0.012, 180000, { voidFrac: 1, flowFrac: 0, steamFrac: 0, Q_ox_kW: 10000 });
+  ckT('an hour steam-blanketed with the reaction running: the COVERED length is held too, cladding and fuel',
+      uMeltW.fx.T_clad_c <= 1850 && uMeltW.fx.T_clad_c > 1849 && uMeltW.fx.T_fuel_c <= 3100 - 273.15 + 1e-9,
+      'cladding ' + uMeltW.fx.T_clad_c.toFixed(1) + ' degC, fuel ' + uMeltW.fx.T_fuel_c.toFixed(0) + ' degC');
   var WT = (function () { var r = { RD: { pwr2: {} } };
     new Function('RD_ROOT', fs.readFileSync(path.join(E, 'pwr2_water.js'), 'utf8')
       .replace("(typeof globalThis !== 'undefined' ? globalThis : this)", '(RD_ROOT)'))(r); return r.RD.pwr2.water; })();
@@ -754,6 +772,14 @@ var MUTATIONS = [
    '      hDry = Math.max(hV, OPEN.h_stagnant.value);'],
   ['the steam\'s cp taken as a constant instead of Layer 0\'s cp_v',
    '      var C_s = mSteam * 1000 * W.cp_v(T_film, P_dry);', '      var C_s = mSteam * 1000 * 2.0;'],
+  ['the molten-cladding hold removed from the covered length',
+   '      if (T_cnew > cladMeltC) { T_new', '      if (false) { T_new'],
+  ['the molten-cladding hold removed: the hot node heats as one lump without end',
+   '      holdMelt();', ''],
+  ['the clad\'s excess thrown away instead of joining the fuel',
+   '        fuel.T_fuel_hot_c += CcladAll * (fuel.T_clad_hot_c - cladMeltC) / CcapAll; fuel.T_clad_hot_c = cladMeltC;', '        fuel.T_clad_hot_c = cladMeltC;'],
+  ['the fuel\'s UO2 hold removed',
+   '      if (fuel.T_fuel_hot_c > uo2MeltC) fuel.T_fuel_hot_c = uo2MeltC;', ''],
   ['the numerical floor becomes a heat path (10 W/m2K)',
    '  var H_NUMERIC_FLOOR = 1e-3;', '  var H_NUMERIC_FLOOR = 10;'],
   ['the uncovered length is credited with the loop flow instead of the boil-off steam',

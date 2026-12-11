@@ -87,12 +87,13 @@ ckT('NO EARLIER PRESS IS LOST WHERE A LATER ONE SAVES', backward(sv) === -1, bac
 ckT('...and waiting longer never leaves the cladding cooler at its peak',
     A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
 var e0 = sv.indexOf(false);
-ckT('ONE edge, inside the ladder: the earliest press saves the fuel and the latest does not', sv[0] && !sv[sv.length - 1] && backward(sv) === -1, show(A));
+/* PINNED to the measured pattern (critic round 1 M1, 2026-12-11): "any one edge" let the edge wander two rungs unseen. */
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 and 900 degF saved, 1,100 and above lost', sv.join() === 'true,true,false,false,false,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var fLo = LADDER[Math.max(0, e0 - 2)], fHi = LADDER[Math.min(LADDER.length - 1, e0 + 1)];
+var fLo = 900, fHi = 1100;   /* pinned: the two rungs either side of the 0.02 s edge (M1) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
-ckT('the edge is the same at HALF the time step, to within one rung either side of it', e0 > 0 && h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+ckT('the edge is the same at HALF the time step: 900 degF saved, 1,100 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
 var n1 = ride(P, LADDER[0], 0.02, true), n2 = ride(P, LADDER[e0 - 1], 0.02, true);
 ckT('injection alone does it: accumulators ISOLATED, every press below the edge is still saved', n1.saved && n2.saved, LADDER[0] + ' and ' + LADDER[e0 - 1] + ' degF: peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
 

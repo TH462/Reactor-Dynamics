@@ -646,6 +646,16 @@
      * zero by default: oxidation is a separate Layer 5 file and this layer will not invent a
      * reaction it cannot see. */
     var Q_ox     = drivers.Q_ox_kW === undefined ? 0 : drivers.Q_ox_kW;
+    var dmgT = root.RD.pwr2 && root.RD.pwr2.damage && root.RD.pwr2.damage.TMI;
+    var cladMeltC = dmgT && dmgT.clad_melt_c !== undefined ? dmgT.clad_melt_c : 1850;   /* [UNVERIFIED] — pwr2_damage TMI */
+    var uo2MeltC = (dmgT && dmgT.uo2_melt_k !== undefined ? dmgT.uo2_melt_k : 3100) - 273.15;   /* [sourced] — pwr2_damage TMI */
+    /* the hot region's hold, per unit of its length: the clad's excess into the fuel, then the fuel's excess (only) leaves */
+    function holdMelt() {
+      if (fuel.T_clad_hot_c > cladMeltC) {
+        fuel.T_fuel_hot_c += CcladAll * (fuel.T_clad_hot_c - cladMeltC) / CcapAll; fuel.T_clad_hot_c = cladMeltC;
+      }
+      if (fuel.T_fuel_hot_c > uo2MeltC) fuel.T_fuel_hot_c = uo2MeltC;
+    }
 
     /* ---- THE SPLIT. `u` is the uncovered fraction of the fuel's length this step. Length that
      * changes sides carries its temperature with it (a mass-weighted mix into the region it
@@ -701,6 +711,10 @@
                              UA_fc / Ccap, UA_fc / Cclad, UA_cw / Cclad, dt);
       T_new   = T_eq + adv[0];
       T_cnew  = T_c_eq + adv[1];
+      /* the same hold on the covered length (see MOLTEN CLADDING LEAVES below): with the core near dry its froth film is
+       * thin too, and MEASURED it reached 3,620 degF (1,993 degC) while the uncovered region sat held at 3,362. */
+      if (T_cnew > cladMeltC) { T_new += Cclad * (T_cnew - cladMeltC) / Ccap; T_cnew = cladMeltC; }
+      if (T_new > uo2MeltC) T_new = uo2MeltC;
       stored += (1 - u1) * (Ccap * (T_new - T_f_old) + Cclad * (T_cnew - T_c_old));
     }
     fuel.T_fuel_c = T_new;
@@ -757,6 +771,18 @@
                           hUA_fc / CcapAll, hUA_fc / CcladAll, hUA_cw / CcladAll, dt);
       fuel.T_fuel_hot_c = hT_eq + hAdv[0];
       fuel.T_clad_hot_c = hT_c_eq + hAdv[1];
+      /* MOLTEN CLADDING LEAVES (2026-12-11, critic round 1 H1 on 9ae382cc). With no steam to carry it, the hot
+       * node is adiabatic, and as one lump its CLADDING climbed without end: TMI start, AFW never opened,
+       * 5,517 degF at 2.3 h and 8,719 degF at 6 h, past UO2's own melt point. [sourced, mechanism] GEND-061 §4.3,
+       * "Zircaloy melting and relocation to generally colder regions and resulting reduced exposed-surface
+       * areas". So the cladding is held at its melt point, TMI.clad_melt_c (pwr2_damage), 1,850 degC (3,362 degF),
+       * [UNVERIFIED], and what it would gain above it joins the FUEL it melts onto (the debris), so no heat moves
+       * to the coolant and the plant is the one it was. The fuel is held in turn at UO2's melt point (3,100 K,
+       * sourced in pwr2_damage), where the melt latch fires; only above THAT does heat go to the coolant.
+       * FIRST TRY, REJECTED (measured): handing the clad's excess to the coolant superheated a dry core node to
+       * 793 degF Tavg at 1,676 psia and stranded the meltdown walkthrough's recovery above the injection head.
+       * DECLARED: no melt pool, crust or latent heat. */
+      holdMelt();
       stored += u1 * (CcapAll * (fuel.T_fuel_hot_c - hF0) + CcladAll * (fuel.T_clad_hot_c - hC0));
     } else { fuel.T_fuel_hot_c = fuel.T_fuel_c; fuel.T_clad_hot_c = fuel.T_clad_c; }
 

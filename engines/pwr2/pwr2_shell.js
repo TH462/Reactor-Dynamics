@@ -499,7 +499,15 @@
     open_msiv:        function (e, c) { EN.command(e, 'msiv', true); },
     close_msiv:       function (e, c) { EN.command(e, 'msiv', false); },
     open_accumulator_valve:  function (e, c) { accValve(e, true); },
-    close_accumulator_valve: function (e, c) { accValve(e, false); },
+    /* `lineup: true` — A STANDING LINEUP, NOT AN OPERATOR STROKE (2026-12-11). The lock above refuses
+     * the player's press at power; a start's `setup` (scenarios/start_tmi2.js) describes valves found
+     * shut before the clock starts, as TMI-2's were: "At some time before this incident occurred, the
+     * core flood tanks had been valved off" (NUREG/CR-1250 Vol. II Pt 2, Section II.A). Isolate only:
+     * there is no lineup door for OPEN. No board control sends the key. */
+    close_accumulator_valve: function (e, c) {
+      if (c && c.lineup === true) { EN.command(e, 'accumulator_valve', false); return; }
+      accValve(e, false);
+    },
     scram:            function (e, c) { EN.command(e, 'scram', true); },
     /* THE RESET NEEDS THE RODS IN, ON EVERY PATH (#545). The engine's `reset_protection` door
      * clears the latch unconditionally, and until this guard the kernel's RODS_NOT_INSERTED

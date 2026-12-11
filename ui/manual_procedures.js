@@ -6795,7 +6795,7 @@
       outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 %.\n5. With the valve open and injection off, inventory had fallen to two-thirds or less when the pumps came off, while PRESSURIZER LEVEL still read 100 %. Until then the pumps kept froth moving through the core. Once they stopped, the froth settled, and only the water that was left could keep the fuel wet.\n6. Closing the block valve stopped the leak, and injection put the water back before the fuel was damaged.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it.\nOn this plant, injection left on outruns this leak and the core never uncovers (chapter 08, section 6.0).',
       /* THE KEEP-INJECTION RECAP (step 6 overtaken). MEASURED 2026-12-10, routes gate keep_injection: inventory 98.4 % at its lowest, 101 %
        * at the overtake (11.2 plant-min), 109.9 % by 25 with the block valve shut; 1,360 psi, where the injection pump stops pushing. */
-      /* `damaged` with no `overtaken` (#933 critic L6): any route whose fuel was lost. Needs the AFW valves shut again: a fed generator keeps this core whole. */
+      /* `damaged` with no `overtaken` (#933 critic L6): any route whose fuel was lost. Needs the AFW valves shut again (#933; since 2026-12-11 a fed generator only delays the damage, by about 50 plant-min). */
       route_alt: [{ damaged: true, outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 % while the plant emptied.\n5. The core stood dry. Its cladding overheated and the fuel was damaged before the water came back.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it.' },
         { overtaken: [7], outcome: 'You closed the block valve early, before the plant had lost much water. The leak stopped, and the core never uncovered.\nIn 1979 the block valve stayed open for more than two hours, the fuel bundles boiled more than half dry, and serious core damage began.' },
         { overtaken: [6], outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 %. You kept injection on anyway, and it outran the leak: RCS INVENTORY climbed past 100 %.\n5. The pumps kept running, and the core stayed covered.\n6. Closing the block valve stopped the leak, and pressure climbed until injection could push no more in.\nIn 1979 the crew cut injection here, the fuel bundles boiled more than half dry, and serious core damage began. Left on, as you left it, injection kept the core covered (chapter 08, section 6.0).' },
@@ -6972,9 +6972,11 @@
                  { p: 'subcooling_c', op: '<=', v: 0.56, label: 'SUBCOOLING MARGIN at or below 1 °F' }],
           hl_watch: ['Pressurizer Level', 'Pressurizer', 'Subcooling Margin', 'Reactor Vessel'] },
         /* THE AFW AND STEAM-DUMP CARDS THAT STOOD HERE (#933, 2026-12-10). With the relief valve at TMI-2's size, a FED steam generator
-         * keeps this model's core whole whatever else is done. MEASURED, full stack, seed 42, valve fully stuck, injection off at 4
-         * plant-min: AFW opened at 12.5 min, pumps off at 73, 101 or 121 -> core dry by 170 min, cladding peak 1,536-1,858 degF, no
-         * damage in 4 h, the block valve shut at 138, 150, 165 or 170 min or never (nine rides). AFW left shut -> pumps off at 69 min, damage at 91.
+         * kept this model's core whole -- a model error (uncovered rods cooled on steam they did not have), FIXED 2026-12-11 (lane/tmi-core,
+         * pwr2_fuel.js). RE-MEASURED 2026-12-11, full stack, seeds 42 and 7, valve fully stuck, injection off at 4 plant-min, AFW opened at
+         * 12.5 min: pumps off at 73 / 101 / 121 -> core uncovered 97 / 108 / 128 min, fuel damaged 141 / 142 / 150 min, block valve never
+         * shut. AFW left shut -> damage about 50 plant-min sooner (91-94 min). Pumps left running -> the core holds (critic: uncovered at
+         * 3 h 21 min, peak 862 degF, no damage in 4 h).
          * So the AFW valves stay shut until the recovery (step 11), which is where opening them is load-bearing: the dry loop
          * sits at 1,600 psi, above the injection pump. The dump card went with the fed generator it protected. DECLARED on step 11 and the end card. */
         /* 7 — 04:10:37 (E56, first pump vibration alarm) to 05:13:37 (E99: "increasing vibration and
@@ -7009,10 +7011,11 @@
           idea: 4, idea_text: 'The shaking pumps are moving froth, and froth carries heat off the fuel. With the pumps stopped, the fuel stands in steam.',
           scope: ['primary'],
           act_pause_s: 60,
-          /* THE FED GENERATOR (#933 critic M2): opened before the pumps stop, it keeps this core whole. This skip is also what picks the fed
+          /* THE FED GENERATOR (#933 critic M2): opened before the pumps stop. Since 2026-12-11 it does NOT keep this core whole once the pumps
+           * stop (damage about 70 plant-min after the stop, see the note after step 6); the skip leaves them running. This skip is also what picks the fed
            * recap below (`route_alt` overtaken [8]): no other cause overtakes this step. */
           overtaken: { p: 'afw_blocked', op: '<', v: 1, label: 'the steam generator is fed', on_card: true,
-            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does.' },
+            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes, so the next steps leave the pumps running. The crew stopped theirs. Stopped here, even a fed core is damaged about 70 plant-minutes later.' },
           cmd: { action: 'set_rcp', running: false }, hold: 120,
           accs: [{ cmd: { action: 'set_rcp', running: false }, p: 'rcp_running', op: '<', v: 1, label: 'the reactor coolant pumps are OFF' },   // press OR the handswitch lamp (#697)
                  { p: 'rcp_cavitating', op: '<', v: 1, label: 'the pump cavitation alarm clears' }],
@@ -7028,11 +7031,11 @@
           idea: 5, idea_text: 'Shut down, the fuel still makes heat. With no water on it, nothing takes that heat away.',
           scope: ['primary', 'pressurizer'],
           trend: ['clad_temp', 'uncovered', 'inventory', 'pzr_level', 'porv'],
-          hold: 1800,
+          hold: 1300,   // the REPLAY's dwell: 1800 until 2026-12-11; the molten-cladding hold (pwr2_fuel.js) brings the UO2 melt latch ~6 plant-min sooner, and at 1800 the replay's recovery came after it
           wait_speed: 60,
           wait_est_s: 1300,   // MEASURED 2026-12-10 (#933), routes gate, seeds 42 and 7
-          /* THE RECOVERIES, TAKEN HERE (critic round 1): the leak isolated, injection restarted, or the generator fed (#933: a fed
-           * generator never reaches 2,200 degF, so without its own cause this step would strand) */
+          /* THE RECOVERIES, TAKEN HERE (critic round 1): the leak isolated, injection restarted, or the generator fed (#933: fed with the
+           * pumps running, as step 8's skip leaves them, the core holds for hours, so without its own cause this step would strand) */
           overtaken: { p: 'block_valve_open', op: '<', v: 1, or: [{ p: 'hpi_flow_normalized', op: '>', v: 0.02 }, { p: 'afw_blocked', op: '<', v: 1 }],
             label: 'the leak is isolated, injection is back on, or the steam generator is fed', on_card: true,
             text: 'Skipped: you have already started the recovery. The next steps finish it.' },
@@ -7043,12 +7046,12 @@
         /* 10 — THE RECOVERY, 06:18:37 (App. II.1 E122/E124, chapter 08 section 5.0). Added 2026-11-13 on the
          * owner's playtest ("add the recovery actions that the crews took after meltdown"). MEASURED 2026-12-10
          * (#933, typical route): closed at 94 plant-min with PRIMARY PRESSURE 1649 psi, 1635 six minutes later; the
-         * cladding still peaks near 3,590 degF. */
+         * cladding still peaked near 3,590 degF. Since 2026-12-11 it stops at 3,362 degF (1,850 degC), the molten-cladding hold (pwr2_fuel.js). */
         { text: 'Close the PORV block valve: click the valve symbol in the relief line.',
           control: 'PORV Block Valve', target: 'the relief line isolated',
           why: 'The block valve sits upstream of the stuck valve. It was available from the first minute.',
           note: 'If it is already closed, do not click it again: a second click reopens it.',
-          route_alt: [{ overtaken: [8], note: 'You fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does.' }],
+          route_alt: [{ overtaken: [8], note: 'You fed the steam generator early, as the crew did at eight minutes, and the pumps are still running, so the core is still covered.' }],
           ahead: 'The leak stops. Pressure is still too high for injection to push water in.',
           story: { clock: '06:18:37' },
           idea: 5, idea_text: 'This stops the leak. It puts no water back.',
@@ -7066,7 +7069,7 @@
         { text: 'Open the AFW block valves: click the valve symbol above the AFW card.',
           control: 'AFW', target: 'PRIMARY PRESSURE below 1,380 psi',
           why: 'Injection cannot push water in above about 1,380 psi. Feedwater cools the steam generator, and pressure falls.',
-          note: 'In 1979 these were opened at eight minutes. Opened that early here, the core is never damaged.',
+          note: 'In 1979 these were opened at eight minutes. That alone did not save the core, then or here: with the pumps stopped, a fed core is damaged too, about 50 plant-minutes later.',
           ahead: 'Pressure is low enough for injection.',
           idea: 5, idea_text: 'Feedwater gives the heat a way out again.',
           scope: ['secondary', 'feed', 'pressurizer'], tag: true,
@@ -7104,10 +7107,12 @@
       outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell below half, and still read above 85 % with about a quarter of the water left. The steam generator had boiled dry by then: pressure climbed again and drove out most of that water.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full. In 1979 they cut injection back, as trained; here it was stopped outright.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. They shook, so the crew stopped them. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, feedwater brought the pressure down, and injection put the water back.\nIn 1979 the valve was shut 2 hours 18 minutes in. Injection was restarted an hour after that, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nIn this model the AFW block valves stay shut until the end. The 1979 crew opened them eight minutes in. With them open, this model\'s core is not damaged. The real plant\'s was.',
       /* FIRST MATCH WINS: damaged, then fed early (step 8 is overtaken by nothing else), then a drain broken early, then the heat-up. */
       route_alt: [{ overtaken: [9], damaged: true, outcome: 'You started the recovery, and the fuel was damaged all the same. Shutting the block valve stops the leak, but injection cannot push water in until the pressure falls below about 1,380 psi, and by then it was too late.' },
-        { overtaken: [8], outcome: 'You fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does. The generator carried the heat away, the block valve stopped the leak, and injection put the water back.' },
+        { overtaken: [8], outcome: 'You fed the steam generator early, as the crew did at eight minutes, and kept the pumps running. The generator carried the heat away, the pumps kept froth over the core, the block valve stopped the leak, and injection put the water back. In 1979 the crew stopped the pumps, and the fuel was damaged; on this plant a fed core with the pumps stopped is damaged too.' },
         { overtaken: [7], outcome: 'You broke the chain. Closing the block valve stopped the leak, feedwater gave the heat a way out, and injection put the water back. Closing the valve alone only delays it: with the steam generator dry, the water still boils away. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
         { overtaken: [9], outcome: 'You took the recovery the crew reached too late, and the cladding stayed under its damage limit. At TMI-2 most of the fuel rods had burst by about the time the valve was shut. Here the water you put back, the accumulators and a fed steam generator carried off heat that nothing carried off in 1979.' }],
-      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
+      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. DATED: the ladder below is
+       * from BEFORE the uncovered-steam bound of 2026-12-11 (critic L2) and was not re-measured on the route; the engine-direct refill
+       * gate (run_pwr2_refill.js) now measures 900 degF saved, 1,100 lost. MEASURED 2026-12-09,
        * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
        *   RE-MEASURED 2026-12-10, after injected water could reach a dry downcomer (PWR2_VALIDATION section 137), seeds 42, 7, 123 each:
        *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,400: rods burst at
