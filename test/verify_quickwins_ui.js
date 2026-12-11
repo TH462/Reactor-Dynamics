@@ -812,7 +812,7 @@ function ck(name, ok, detail) {
     await p.waitForTimeout(1500);
     return { c: c, p: p, menu: menu };
   };
-  for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false]]) {
+  for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false], [1200, 1000, true]]) {
     var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');
     if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
     var nr = await nq.p.evaluate(function () {
@@ -827,6 +827,13 @@ function ck(name, ok, detail) {
        nr.log > 250 && nr.step && nr.step.hit && nr.cont && nr.cont.hit && nr.beside === !nw[2], JSON.stringify(nr));
     await nq.c.close();
   }
+  var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
+  await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });
+  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
+  await qsp.waitForSelector('.pwr-board-stage [data-item]'); await qsp.waitForTimeout(800);
+  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; });
+  ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
+  await qs.close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');

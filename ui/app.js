@@ -3939,6 +3939,8 @@
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
   }
   document.addEventListener('mouseover', startRowGlow);
+  document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
+  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list')); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
    * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
    * until it fits. Re-fitted when the tab's size or the list's head changes (a run of digits does not count). */

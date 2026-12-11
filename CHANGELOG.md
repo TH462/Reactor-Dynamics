@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.10.0-rc2] — 2026-12-11
+## [Alpha 1.10.0] — 2026-12-11
 
 ### Changed — Atomic Sandbox v0.1.0 (site, 2026-12-11)
 
@@ -91,7 +91,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — walkthroughs in a narrow window, and a stuck wait (2026-12-11)
 
-- **A walkthrough's steps can be read in a window 1200 px wide or less.** The step text was drawn 0 px tall on phones, tablets and half-screen windows. A window wider than tall, 900 px and up, keeps the walkthrough beside the board; narrower ones stack it under.
+- **A walkthrough's steps can be read in a window 1200 px wide or less.** The step text was drawn 0 px tall on phones, tablets and half-screen windows. A window clearly wider than tall, 900 px and up, keeps the walkthrough beside the board; narrower ones stack it under.
 - **Raise power step 6 runs its boron wait at 10x.** It sat at 1x for about 12 minutes of the player's time.
 - **The Main Menu says how long each walkthrough takes** (owner, 2026-12-11).
 

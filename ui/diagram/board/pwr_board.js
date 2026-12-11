@@ -229,7 +229,9 @@
     if (manual.simW != null) {
       var w = Math.max(320, Math.min(SIMCOL_DRAG_MAX, manual.simW));
       if (w !== manual.simW) { manual.simW = w; saveManual(); }
-      app.style.setProperty('--simcol-w', w + 'px');
+      /* A width saved in a large window can be most of a small one (900 px left a 900 px window's board 1 px
+       * wide). Capped for this window only, never saved, so the large window keeps its size. */
+      app.style.setProperty('--simcol-w', Math.max(320, Math.min(w, window.innerWidth - 540)) + 'px');
     }
     if (manual.bottomH != null) {
       var hgt = Math.max(BOTTOM_MIN, Math.min(BOTTOM_MAX, manual.bottomH));
@@ -271,7 +273,7 @@
       if (plant.style.width) { plant.style.width = ''; r = wrap.getBoundingClientRect(); }
       var app = plant.closest('.app.pwr-synoptic');
       if (!(typeof window.matchMedia === 'function' &&
-            window.matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 1/1)').matches)) {   // not the stacked template
+            window.matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10)').matches)) {   // not the stacked template
         ensureSplitters(app);
         applyManual(app);
         fitColumns(app, r, b);

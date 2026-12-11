@@ -4,7 +4,7 @@
 **Trainer:** Reactor⚛️Dynamics educational plant simulator  
 **Document set:** Commercial-style operating manuals for training use  
 **Revision:** 30  
-**Date:** 2026-12-10  
+**Date:** 2026-12-11  
 
 ---
 
