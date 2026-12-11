@@ -197,6 +197,11 @@ function ck(name, ok, detail) {
     await ar.ctx.close();
   }
   var ph = await alarmRig({ width: 390, height: 844 });
+  ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
+    var lit = function (t, on) { return RD.PwrBoardDriver.buttonActuated({ id: 'bdMfwRestore' }, { metadata: { sim_time: t }, control_state: { fwi_actuated: on } }); };
+    return lit(61, true) && lit(80, false) && !lit(1, false) && !lit(61, false) && !lit(75, false);
+  }));
+  ck('QW1c phone 390x844: the chart keeps three lanes above the alarms', await ph.page.evaluate(function () { return document.querySelectorAll('#chartFloats .lane-chrome').length; }) >= 3);
   await ph.set(14); var qp = await ph.get();
   ck('QW1c phone 390x844: 14 alarms, nothing overflows sideways, every tile reachable', qp.tiles === 14 && qp.side === 0 && qp.hidden.length === 0, wd(qp) + ', sideways ' + qp.side + ', unreachable ' + qp.hidden.join(','));
   await ph.ctx.close();
@@ -837,6 +842,13 @@ function ck(name, ok, detail) {
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
   await qm.waitForSelector('#mainMenuBtn');
   if (await qm.isVisible('#missionOverlay')) await qm.keyboard.press('Escape');
+  var lp = await qm.context().newPage();
+  await lp.route('**/manual_md.js*', function (r) { setTimeout(function () { r.continue(); }, 5000); });
+  await lp.goto(qm.url(), { waitUntil: 'commit' }); await lp.waitForSelector('#manualBtn'); await lp.waitForTimeout(1500);
+  await lp.evaluate(function () { document.getElementById('manualBtn').click(); });
+  var early = (await lp.textContent('#manualContent')).slice(0, 40); await lp.waitForTimeout(6000);
+  ck('QW14 the manual says it is loading until its script arrives, then fills', /Loading the manual/.test(early) && (await lp.textContent('#manualContent')).length > 500, early);
+  await lp.close();
   await qm.click('#manualBtn'); await qm.click('[data-msec="04_normal_operations"]');
   var got = await Promise.all([qm.waitForEvent('popup', { timeout: 10000 }).catch(function () { return null; }), qm.click('#manualTab')]), tab = got[0], mtab = null;
   if (tab) { await tab.waitForSelector('main section'); await tab.waitForTimeout(400);

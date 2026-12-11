@@ -647,12 +647,14 @@
   /* The feedwater isolation signal on low Tavg has no reset deadband in the engine: MEASURED after a full-power trip it
    * came and went 46 times in 10 minutes, and RESTORE's pulsing amber lit and went dark with it. The lamp holds for
    * LAMP_HOLD_S of plant time after the signal goes, and goes dark at once when the player presses it. */
-  var LAMP_HOLD_S = 30, _lampT = {};
+  var LAMP_HOLD_S = 30, _lampT = {}, _lampNow = 0;
   function lampOn(id, on, s) {
     if (id !== 'bdMfwRestore') return on;
     var t = (s && s.metadata && s.metadata.sim_time) || 0;
+    if (t < _lampNow) _lampT = {};   // reset or rewind: an older run's signal is not this one's
+    _lampNow = t;
     if (on) { _lampT[id] = t; return true; }
-    return _lampT[id] != null && t >= _lampT[id] && t - _lampT[id] < LAMP_HOLD_S;
+    return _lampT[id] != null && t - _lampT[id] < LAMP_HOLD_S;
   }
   // Buttons that press an AUTOMATION CHANNEL by id — disabled when the running engine's
   // kernel carries no such channel (#506: the boron panel and rod AUTO on PWR2, whose

@@ -142,7 +142,7 @@
     var last = {};
     function update(props) {
       props = props || {};
-      var heat = Math.round(clampN(num(props.heatFrac, num(props.heatLoad, 70) / 100), 0, 1) * 50) / 50;   // 2 % steps
+      var heat = Math.round(clampN(num(props.heatFrac, 0.7), 0, 1) * 50) / 50;   // 2 % steps
       var coolingFlow = clampN(num(props.coolingFlow, 80), 0, 100);
       var showFlow = props.showFlow !== false;
       var glowOn = props.glow !== false;

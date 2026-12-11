@@ -268,9 +268,7 @@ body {
     grid-template-areas: "diagram";
   }
   /* Chart and alarms stay side by side down to 700 px, now that the panel is one narrow column (#939): above
-     each other in this 176 px row they left the chart 74 px. ONE height in both alarm
-     states (review 2026-10-15): `auto` collapsed the row to its 150 px floor, two chart lanes, once the
-     quiet rule stopped forcing 176 px. 176 px is THREE 36 px lanes (LANE_FLOOR_PX); the splitters are
+     each other in this 176 px row they left the chart 74 px. 176 px is THREE 36 px lanes (LANE_FLOOR_PX); the splitters are
      hidden at this width, so nothing else writes the variable here. */
   .app.pwr-synoptic { --bottomrow-h: 176px; }
   .app.pwr-synoptic .plant-area > .bottom-row { flex: 0 0 var(--bottomrow-h); }
@@ -281,7 +279,8 @@ body {
 /* phone: no width for two panels, so the chart sits above the alarms */
 @media (max-width: 700px) {
   .app.pwr-synoptic .plant-area > .bottom-row { flex-direction: column; }
-  .app.pwr-synoptic .plant-area > .bottom-row > .alarm-panel { flex: 1.55 1 0; max-width: none; }
+  .app.pwr-synoptic { --bottomrow-h: clamp(176px, 33vh, 280px); }   /* three chart lanes over the alarms, on a phone held upright */
+  .app.pwr-synoptic .plant-area > .bottom-row > .alarm-panel { flex: 0 0 102px; max-width: none; }
 }
 
 /* generic panel chrome */

@@ -3110,8 +3110,8 @@
   }
   /* THE PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
    * how many columns it needs"). Tiles fill a column top to bottom in priority order; when the column
-   * reaches the panel's floor the next one opens and the chart gives up its width. Columns stop at
-   * ALARM_SHARE of the room the chart and the panel divide -- the fixed share the panel used to have, so
+   * reaches the panel's floor the next one opens and the chart gives up its width. Columns stop at two,
+   * and at ALARM_SHARE of the room the chart and the panel divide -- the fixed share the panel used to have, so
    * the chart is never narrower than it was -- and past that the LAST column scrolls. Growing is instant;
    * shrinking waits ALARM_SHRINK_HOLD_MS and then goes to the widest need seen in that window, so one
    * alarm chattering at a column's edge cannot flap the chart. Only the split of the bottom row changes:
@@ -11399,7 +11399,7 @@
     var ro = diag && diag.readout && diag.readout();
     if (ro && ro.samples) {
       txt($('fbAttachSum'),
-        'Attached: ' + String(ro.plant || '').toUpperCase() + ' session — T+' + hms(ro.t) +
+        'Attached: ' + String(ro.plant || '').toUpperCase() + ' session — ' + hms(ro.t) +
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
         ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
         'or your device. Untick it to send just your message.');
@@ -13404,9 +13404,14 @@
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
-    if (document.readyState !== 'complete') window.addEventListener('load', renderManual, { once: true });   // manual_md.js loads async
+    if (document.readyState !== 'complete') {   // manual_md.js loads async
+      $('manualContent').innerHTML = '<p>Loading the manual…</p>';
+      window.addEventListener('load', function () { if (!$('manualOverlay').hidden) renderManual(); }, { once: true });
+      return;
+    }
     $('manualTab').hidden = true;   // the generated reference has no chapters to open
-    var p = manualProfile(); if (!p || p.reference_only) return;
+    var p = manualProfile();
+    if (!p || p.reference_only) { closeManual(); showToast('Manual data not loaded.', 'error'); return; }
     $('manualTitle').textContent = "Operator’s Manual — " + p.name;
     $('manualNav').innerHTML = MANUAL_SECTIONS.map(function (s) {
       return '<button data-msec="' + s.id + '" class="' + (ui.manualSection === s.id ? 'on' : '') + '">' + s.label + '</button>';
