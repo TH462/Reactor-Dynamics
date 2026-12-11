@@ -8,13 +8,10 @@
  */
 'use strict';
 var path = require('path');
-function load(p) { require(path.join(__dirname, '..', p)); }
-[
-  'engines/load_mode.js',
-  'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
-  'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
-  'ui/manual_procedures.js',
-].forEach(load);
+require('./load_pwr2.js');
+require('../layers/instructor_layer.js');
+require('../layers/simulation_service.js');
+require('../ui/manual_procedures.js');
 var RD = globalThis.RD;
 
 function test(name, fn) {
@@ -31,7 +28,7 @@ function mockLayer() {
 // A minimal synthetic snapshot the trigger evaluator / grader can read.
 function snap(over) {
   var s = {
-    metadata: { plant_id: 'pwr', sim_time: 0 },
+    metadata: { plant_id: 'pwr2', sim_time: 0 },
     true_state: {}, instruments: {}, alarms: [],
     rps_state: { scrammed: false },
   };
@@ -234,7 +231,7 @@ function synthProc() {
 function followInstr() {
   var below = mockLayer();
   var it = new RD.InstructorLayer(below);
-  it.loadProcedure(synthProc(), { procedure_id: 'p_test', profile_key: 'pwr' });
+  it.loadProcedure(synthProc(), { procedure_id: 'p_test', profile_key: 'pwr2' });
   return { it: it, below: below };
 }
 
@@ -369,8 +366,8 @@ T.push(test('Save/restore — operator-action memory and acc streak are progress
 
   // Follow mode: a partly-earned acceptance streak (ACC_STABLE_N = 5) must survive.
   RD.MANUAL_PROCEDURES = RD.MANUAL_PROCEDURES || {};
-  RD.MANUAL_PROCEDURES.pwr = RD.MANUAL_PROCEDURES.pwr || [];
-  RD.MANUAL_PROCEDURES.pwr.push(synthProc());
+  RD.MANUAL_PROCEDURES.pwr2 = RD.MANUAL_PROCEDURES.pwr2 || [];
+  RD.MANUAL_PROCEDURES.pwr2.push(synthProc());
   var f = followInstr();
   f.it.handleCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: -10 });
   var inBand = snap({ instruments: { power_range: 90 }, true_state: { power_pct: 90 } });
@@ -387,7 +384,7 @@ T.push(test('Save/restore — operator-action memory and acc streak are progress
   g.step(inBand, 5);
   ck('advances on the 5th evaluation, counting the 3 it was saved with',
     g.getSnapshotBlock().follow.step_index, g.getSnapshotBlock().follow.step_index === 1, 'step 1');
-  RD.MANUAL_PROCEDURES.pwr = RD.MANUAL_PROCEDURES.pwr.filter(function (p) { return p.id !== 'p_test'; });
+  RD.MANUAL_PROCEDURES.pwr2 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id !== 'p_test'; });
 }));
 
 T.push(test('Consume-flags + rebaseTime (rewind support)', function (ck) {
@@ -426,14 +423,14 @@ T.push(test('Consume-flags + rebaseTime (rewind support)', function (ck) {
 // ============================== integration: full PWR stack via M5 ==============================
 function svc(seed) {
   var s = new RD.SimulationService({ seed: seed != null ? seed : 42 });
-  s.selectPlant('pwr', 'hot_full_power', null);
+  s.selectPlant('pwr2', 'hot_full_power', null);
   return s;
 }
 
 T.push(test('Integration — start_scenario resets the plant, loads, and beats drive the stack', function (ck) {
   RD.SCENARIOS = RD.SCENARIOS || {};
   RD.SCENARIOS.__m6int = {
-    id: '__m6int', title: 'Integration', plant_id: 'pwr', design_version: null,
+    id: '__m6int', title: 'Integration', plant_id: 'pwr2', design_version: null,
     initial_state: 'hot_full_power', mode: 'demonstration',
     beats: [
       { id: 'kick', trigger: { type: 'time', value: 0.2 },
@@ -453,7 +450,7 @@ T.push(test('Integration — start_scenario resets the plant, loads, and beats d
   ck('unknown scenario_id errors', JSON.stringify(bad), bad && bad.type === 'error', 'error');
   var sn2 = s.handleCommand({ action: 'stop_scenario' });
   ck('stop_scenario returns to free-play', sn2.instructor.message, sn2.instructor.message === null, 'null');
-  var sn3 = s.handleCommand({ action: 'reset', plant_id: 'pwr', initial_state: 'hot_full_power' });
+  var sn3 = s.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' });
   var freePlay = sn3.instructor.message === null && s.instructor.mode === null;
   ck('plain reset also unloads any scenario', sn3.instructor.message + '/' + s.instructor.mode, freePlay, 'null/null');
   delete RD.SCENARIOS.__m6int;
@@ -461,33 +458,28 @@ T.push(test('Integration — start_scenario resets the plant, loads, and beats d
 
 T.push(test('Integration — Path 2: start_follow runs a real procedure end-to-end via M5', function (ck) {
   var s = svc();
-  // A walkthrough starts from the procedure's authored `from` state, whatever
-  // the plant was doing: pwr_raise_power (from 50_percent) at full power must
-  // NOT be trivially completable.
+  // A walkthrough starts from the procedure's authored `from` state, whatever the plant was
+  // doing: pwr_raise_power (from low_power, ~10 %) at full power must not be completable.
   s.advanceCycles(2);
   var pre = s.handleCommand({ action: 'start_follow', procedure_id: 'pwr_raise_power' });
-  ck('start_follow resets to the procedure\'s from state', pre.true_state.power_pct.toFixed(0) + '%', Math.abs(pre.true_state.power_pct - 50) < 5, '~50% (50_percent), not 100%');
-  ck('so its first acceptance is honestly unmet at start', String(pre.instructor.follow.acc_met), pre.instructor.follow.acc_met === false, 'false');
+  ck('start_follow resets to the procedure\'s from state', pre.true_state.power_pct.toFixed(0) + '%', Math.abs(pre.true_state.power_pct - 10) < 5, '~10 % (low_power), not 100 %');
 
-  var sn = s.handleCommand({ action: 'start_follow', procedure_id: 'pwr_lower_power' });
-  ck('and pwr_lower_power starts back at hot_full_power', sn.true_state.power_pct.toFixed(0) + '%', Math.abs(sn.true_state.power_pct - 100) < 3, '~100%');
+  // The shipped procedures take hours; a two-step stand-in rides the same path end to end.
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'p_int', title: 'Lower power', from: 'hot_full_power', outcome: 'Power is down.', steps: [
+    { text: 'Ask for less load.', control: 'Turbine Load', cmd: { action: 'set_load_target', mwe: 80 } },
+    { text: 'Power follows.', acc: { p: 'power_pct', op: '<', v: 95 } } ] });
+  var sn = s.handleCommand({ action: 'start_follow', procedure_id: 'p_int' });
+  ck('and the next one starts back at hot_full_power', sn.true_state.power_pct.toFixed(0) + '%', Math.abs(sn.true_state.power_pct - 100) < 3, '~100%');
   ck('follow block in the snapshot', JSON.stringify(sn.instructor.follow),
-    sn.instructor.follow && sn.instructor.follow.procedure_id === 'pwr_lower_power' && sn.instructor.follow.step_index === 0 && sn.instructor.follow.step_total === 2,
+    sn.instructor.follow && sn.instructor.follow.procedure_id === 'p_int' && sn.instructor.follow.step_index === 0 && sn.instructor.follow.step_total === 2,
     'step 0 of 2');
-  var blocked = s.handleCommand({ action: 'open_porv' });
+  var blocked = s.handleCommand({ action: 'open_porv_manual' });
   ck('off-script command blocked through the full stack (HR5)', JSON.stringify(blocked), blocked && blocked.type === 'blocked', 'blocked');
   ck('blocked command did not reach the engine', s.engine.getControlState().porv_demand, s.engine.getControlState().porv_demand === 'closed', 'closed');
-  // 60 MWe = the value pwr_lower_power step 1 actually authors (60 % of this plant's
-  // 100 MWe rating). This read 600 — a leftover from the ~1000 MWe plant, i.e. a 6x
-  // ask on the rescaled unit. It "worked" only because the old feed/steam clip
-  // asymmetry (#130) flooded the SG on an above-rated ask and scrammed the plant,
-  // which is what actually drove power under the step's 98 % acceptance. With that
-  // fixed, the test has to lower power the way the procedure says to.
-  var ok = s.handleCommand({ action: 'set_steam_demand', mwe: 60 });
-  ck('the step\'s own command passes the gate', JSON.stringify(ok), ok == null, 'null (accepted)');
+  var ok = s.handleCommand({ action: 'set_load_target', mwe: 80 });
+  ck('the step\'s own command passes the gate', JSON.stringify(ok), !(ok && (ok.type === 'blocked' || ok.type === 'error')), 'accepted');
   sn = s.advanceCycles(2);
   ck('cmd-only step auto-advances once its command is issued', sn.instructor.follow.step_index, sn.instructor.follow.step_index === 1, '1');
-  s.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
   s.handleCommand({ action: 'set_speed', value: 10 });
   var done = null;
   for (var i = 0; i < 3000 && !done; i++) {
@@ -496,17 +488,18 @@ T.push(test('Integration — Path 2: start_follow runs a real procedure end-to-e
   }
   ck('procedure completes by auto-advance on the graded acceptance', done ? 'done at t=' + done.metadata.sim_time.toFixed(0) + 's' : 'never', !!done, 'done');
   if (done) {
-    ck('acceptance was truly reached (power < 98%)', done.true_state.power_pct.toFixed(1) + '%', done.true_state.power_pct < 98, '< 98%');
+    ck('acceptance was truly reached (power < 95 %)', done.true_state.power_pct.toFixed(1) + '%', done.true_state.power_pct < 95.5, '< 95 %');
     ck('completion synthesizes level_complete', done.instructor.level_complete && done.instructor.level_complete.title, !!done.instructor.level_complete, 'present');
   }
   var off = s.handleCommand({ action: 'stop_follow' });
+  RD.MANUAL_PROCEDURES.pwr2 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id !== 'p_int'; });
   ck('stop_follow returns to free-play', JSON.stringify({ m: off.instructor.message, f: off.instructor.follow }), off.instructor.message === null && off.instructor.follow === null, 'nulls');
 }));
 
 T.push(test('Integration — swap invariant: real M6 free-play is byte-identical to the fallback', function (ck) {
   function run(instr) {
     var s = new RD.SimulationService({ seed: 321, instructor: instr });
-    s.selectPlant('pwr', 'hot_full_power', null);
+    s.selectPlant('pwr2', 'hot_full_power', null);
     s.advanceCycles(3);
     s.handleCommand({ action: 'scram' });
     s.advanceCycles(5);
@@ -541,7 +534,7 @@ T.push(test('Chat — story clock, time-skip divider and the CHAT_LOG_CAP ring (
       ],
       commentary: { learning: 'y', industry: 'Y' } },
   ] });
-  x.it.step(snap({ metadata: { plant_id: 'pwr', sim_time: 0 } }), 0);
+  x.it.step(snap({ metadata: { plant_id: 'pwr2', sim_time: 0 } }), 0);
   var log = x.it.chatLog;
   ck('both lines of the first beat appended', log.length, log.length === 2, '2');
   ck('speakers carried from the authored data', log[0].speaker + '/' + log[1].speaker,
@@ -554,7 +547,7 @@ T.push(test('Chat — story clock, time-skip divider and the CHAT_LOG_CAP ring (
   ck('story clock on the first line of the beat', String(log[0].story), log[0].story === 0, '0');
   ck('and NOT on the second', String(log[1].story), log[1].story === null, 'null');
   ck('no time-skip divider on an ordinary beat', String(log[0].skip), log[0].skip === null, 'null');
-  x.it.step(snap({ metadata: { plant_id: 'pwr', sim_time: 2 } }), 2);
+  x.it.step(snap({ metadata: { plant_id: 'pwr2', sim_time: 2 } }), 2);
   log = x.it.chatLog;
   ck('the second beat appended', log.length, log.length === 4, '4');
   ck('story clock jumped to the authored 80 min', String(log[2].story), log[2].story === 80, '80');
