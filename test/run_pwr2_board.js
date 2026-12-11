@@ -269,6 +269,15 @@ function runSuite(quietRec) {
     'running ' + (pRhr && pRhr.running) + ', speed ' + (pRhr && pRhr.speed) +
     ', hpi_flow ' + hpiRhr + ', eccs_mode ' + (sRhr.control_state || {}).eccs_mode);
 
+  /* #934: RHR holds the mode word, so the ECCS lamps and lines must not read it. */
+  wRhr.cmd({ action: 'set_hpi', active: true }); wRhr.tick(20);
+  var sSt = wRhr.snap(), on = function (id) { return D.buttonActive({ id: id }, sSt); };
+  q('START with RHR aligned lights START, not STOP, and draws the injection, with MODE still rhr',
+    on('imrldymb837') === true && on('imrldz0wqds') === false && sSt.instruments.hpi_flow > 1e-4 &&
+    D.compProps({ id: 'ims3x01kvp4' }, sSt).legC === 'in' && sSt.control_state.eccs_mode === 'rhr',
+    'START ' + on('imrldymb837') + ', STOP ' + on('imrldz0wqds') + ', hpi_flow ' + sSt.instruments.hpi_flow + ', ' + sSt.control_state.eccs_mode);
+  wRhr.cmd({ action: 'set_hpi', active: false }); wRhr.tick(10);
+
   wRhr.cmd({ action: 'inject_failure', failure_id: 'station_blackout' }); wRhr.tick(30);
   var sBo = wRhr.snap(), pBo = D.compProps({ id: 'imrobnzlha1' }, sBo);
   q('...and it STOPS on a dead bus, with the suction valve still showing OPEN (the discriminator)',

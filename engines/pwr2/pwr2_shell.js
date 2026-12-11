@@ -1451,8 +1451,7 @@
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
-    /* the PUMP, not the flow: ts.pump_running is mdot > 1 kg/s, which stays true on natural
-     * circulation (~5 % flow ≈ 200 kg/s) — the handswitch reads the breaker */
+    /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
     /* SECURED vs LOST is a real distinction since #507 wave 9: the operator's set_rcp OFF
      * latches secured; a trip that arrived any other way (casualty, LOOP) reads LOST */
@@ -2358,6 +2357,7 @@
       governor_valve_pct: ts.governor_valve_pct !== undefined ? ts.governor_valve_pct : 0,
       hpi_active: ts.hpi_active === true,
       eccs_mode: ts.eccs_mode,
+      eccs_pumps_running: ts.eccs_pumps_running === true,
       /* LIVE since #511 — the tank and the MSIV are real machinery; the #509 item 11
        * *_fixed capability flags retired exactly as designed (an engine that grows the
        * model stops publishing the flag and the valve symbol comes back operable). */

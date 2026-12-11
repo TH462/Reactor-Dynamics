@@ -121,14 +121,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
     await ride(85); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {
-      var covered = await p.evaluate(function () {
+      var coveredBy = function () { return p.evaluate(function () {
         var v = document.getElementById('pausedVeil'), bad = [];
         if (!v || !v.classList.contains('on')) return 'no PAUSED veil';
         document.querySelectorAll('#viewArea .bd-btn, #viewArea .vlv-hit').forEach(function (e) {
           var r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           if (h && h.closest('#pausedVeil')) bad.push((e.closest('[data-item]') || e).getAttribute('data-item')); });
-        return bad.join(); });
+        return bad.join(); }); };
+      var covered = await coveredBy();
       ck(T + 'the PAUSED button covers no control on the board', covered === '', covered);
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var wide = await coveredBy();
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var back = await coveredBy();
+      ck(T + 'nor with the side panel hidden, nor brought back', wide === '' && back === '', wide + ' / ' + back);
       if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
     }
     await board('imrppb3kuav'); await board('imrpp2g2m8k'); await board('imrldymb837');
@@ -140,14 +144,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(400);
     var lit = await p.evaluate(function () {
       var b = function (id) { return document.querySelector('[data-item="' + id + '"] .bd-btn'); };
-      return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
-    ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
+      return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, psi: parseFloat(document.querySelector('[data-item="ims3w1lj7n6"]').textContent.replace(/,/g, '')), start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
+    ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.psi > 1350 && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
     var r2 = await ride(105);
     ck(T + 'the core is covered and cooling 20 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
     await p.waitForTimeout(600);
     var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
     await p.click('#graphWindow [data-win]:last-child').catch(function () {}); await p.waitForTimeout(600);
     tips += await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    var rcp = await p.evaluate(function () { return RD.Events.all().filter(function (e) { return /^rcp_/.test(e.type); }).map(function (e) { return e.type + ' ' + Math.round(e.t); }).join(); });
+    ck(T + 'the record has the pumps stopped once, when they were, and never started', /^rcp_stop 4(38|39|40)\d$/.test(rcp), rcp);
     ck(T + "the chart's event tips name alarms in words, never an internal id", /Alarm: /.test(tips) && !/_/.test(tips), tips.slice(0, 300));
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();

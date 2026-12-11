@@ -1074,10 +1074,10 @@
             hint: 'coolant flow through the loop as a percentage of rated, and whether it is pumped or buoyancy-driven.',
             detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
             v: function (t) {
-              var mode = t.pump_running ? 'FORCED' : (t.natural_circulation ? 'NATURAL CIRC' : 'STAGNANT');
+              var mode = t.pump_running ? 'FORCED' : t.natural_circulation ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
               return t.pump_flow_pct.toFixed(0) + ' % · ' + mode;
             },
-            cls: function (t) { return t.pump_running ? 'q-ok' : (t.natural_circulation ? 'q-caution' : 'q-alarm'); } },
+            cls: function (t) { return t.pump_running ? 'q-ok' : (t.natural_circulation || t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },
           // The pressurizer's OWN water mass (#385). Level is what the board shows and it is
           // a geometry function of three separate terms (mass, void credit, Tavg); this is
           // the mass term alone, which is the one an inventory loss actually moves.
@@ -10539,6 +10539,8 @@
         '<span class="pv-word">PAUSED</span><span class="pv-go">▶ Resume</span></button>';
       el.querySelector('button').addEventListener('click', function () { if (!service.running) $('playBtn').click(); });
       area.appendChild(el);
+      // The board refits to its own ResizeObserver, after any resize event; one frame later it has.
+      new ResizeObserver(function () { requestAnimationFrame(placePausedVeil); }).observe(area);
     }
     var plain = Object.keys(pauseWhy).every(function (k) { return k === 'user'; });
     var was = el.classList.contains('on'), on = !service.running && plain && !tourOn;
@@ -10552,18 +10554,24 @@
     var btn = $('pausedVeilBtn'), area = $('viewArea'); if (!btn || !area || !btn.offsetParent) return;
     btn.style.transform = '';
     var b = btn.getBoundingClientRect(), A = area.getBoundingClientRect(), pad = 6, best = null;
-    var hits = [].filter.call(area.querySelectorAll('button, input, select, [style*="cursor: pointer"]'), function (e) { return e !== btn; })
-      .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
-    for (var dy = -Math.floor(A.height / 2); dy <= A.height / 2; dy += 6) {
-      for (var dx = -Math.floor(A.width / 2); dx <= A.width / 2; dx += 6) {
-        var l = b.left + dx - pad, r = b.right + dx + pad, t = b.top + dy - pad, m = b.bottom + dy + pad, d = dx * dx + dy * dy;
-        if ((best && d >= best.d) || l < A.left || r > A.right || t < A.top || m > A.bottom) continue;
-        if (!hits.some(function (h) { return h.left < r && h.right > l && h.top < m && h.bottom > t; })) best = { d: d, x: dx, y: dy };
-      }
+    function rects(q) {
+      return [].filter.call(document.querySelectorAll(q), function (e) { return e !== btn && !btn.contains(e); })
+        .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
     }
+    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"], #instrCallout');
+    // Off the board altogether where there is room (a phone); else clear of the controls.
+    [controls.concat(rects('#viewArea [data-item]')), controls].forEach(function (hits) {
+      if (best) return;
+      for (var dy = -Math.floor(A.height / 2); dy <= A.height / 2; dy += 6) {
+        for (var dx = -Math.floor(A.width / 2); dx <= A.width / 2; dx += 6) {
+          var l = b.left + dx - pad, r = b.right + dx + pad, t = b.top + dy - pad, m = b.bottom + dy + pad, d = dx * dx + dy * dy;
+          if ((best && d >= best.d) || l < A.left || r > A.right || t < A.top || m > A.bottom) continue;
+          if (!hits.some(function (h) { return h.left < r && h.right > l && h.top < m && h.bottom > t; })) best = { d: d, x: dx, y: dy };
+        }
+      }
+    });
     if (best) btn.style.transform = 'translate(' + best.x + 'px,' + best.y + 'px)';
   }
-  window.addEventListener('resize', function () { requestAnimationFrame(placePausedVeil); });
   function pauseSim(reason) {
     pauseWhy[reason || 'user'] = true;
     if (service.running) service.stop();
