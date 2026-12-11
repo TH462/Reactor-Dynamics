@@ -352,6 +352,8 @@
     inner.style.fontFamily = it.mono === false ? SANS : MONO;
     inner.style.fontSize = (it.fontSize || 16) + 'px';
     inner.style.fontWeight = String(it.weight || 600);
+    // `vertical`: reads bottom to top, the way a label runs up a pipe (the code-safety mark beside its 18 px valve).
+    if (it.vertical) { inner.style.writingMode = 'vertical-rl'; inner.style.transform = 'rotate(180deg)'; }
     el.appendChild(inner);
     return el;
   }

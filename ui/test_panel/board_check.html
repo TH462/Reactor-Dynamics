@@ -1614,6 +1614,19 @@
         ck('safety: no control on the valve (no pointer, no click handler, no hover ring)',
           !!hit && getComputedStyle(hit).cursor !== 'pointer' && !q('bdSafetyValve').querySelector('.porv-hoverring') && !hit.onclick,
           hit ? getComputedStyle(hit).cursor : 'no hit circle');
+        // THE PORV RING SLICES NO TEXT (critic M1): every reading near it is wholly inside the ring or wholly outside.
+        // INJECTION: haloWith back to the word alone -> the SAFETY caption and the tailpipe reading are cut -> red.
+        (function () {
+          var ring = RD.PwrBoard.revealControl('Relief Valve (PORV)'), rr = ring && ring.getBoundingClientRect(), cut = [];
+          ['imsgurhunn9', 'ims2jf7fv7m', 'bdSafetyLbl', 'bdSafetyStatus', 'bdSafetyMark', 'imrsgch20pv'].forEach(function (id) {
+            var e = q(id), t = e && (e.querySelector('div') || e), b = t && t.getBoundingClientRect();
+            if (!b || !rr) { cut.push(id + ':missing'); return; }
+            var inside = b.left >= rr.left - 0.5 && b.right <= rr.right + 0.5 && b.top >= rr.top - 0.5 && b.bottom <= rr.bottom + 0.5;
+            var outside = b.right <= rr.left || b.left >= rr.right || b.bottom <= rr.top || b.top >= rr.bottom;
+            if (!inside && !outside) cut.push(id);
+          });
+          ck('safety: the PORV highlight ring cuts through no reading or caption', cut.length === 0, cut.join(' '));
+        })();
         var s0 = svc.assembleSnapshot(), sn = {}, ins = {}, md = {};
         Object.keys(s0).forEach(function (k) { sn[k] = s0[k]; });
         Object.keys(s0.instruments).forEach(function (k) { ins[k] = s0.instruments[k]; }); ins.safety_relief_active = true; ins.safety_lift_count = (ins.safety_lift_count || 0) + 1; sn.instruments = ins;
@@ -1621,8 +1634,9 @@
         RD.PwrBoard.render(sn);
         var body = q('bdSafetyValve').querySelector('rect[rx="16"]');
         var word = q('bdSafetyStatus').textContent.trim(), vent = q('bdSafetyValve').querySelector('polygon');
-        ck('safety: lifting, the word reads OPEN and the valve opens and vents',
-          word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none',
+        ck('safety: lifting, the word reads OPEN and the valve opens, lights cyan and vents',
+          word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none' &&
+          (function () { var l = q('bdSafetyValve').querySelector('rect[opacity="0.55"]'); return !!l && l.parentNode.style.display !== 'none'; })(),
           word + ' ' + (body && body.getAttribute('stroke')));
         // a NEW snapshot object, as the service sends: the driver caches its instrument view per snapshot
         var sn2 = {}; Object.keys(sn).forEach(function (k) { sn2[k] = sn[k]; });

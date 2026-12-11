@@ -978,7 +978,7 @@
   // Period sits under the REACTIVITY readout (true-state teaching quantity, same
   // family as ρ pcm). Coordinates match the authored REACTIVITY / pcm pair.
   // The code-safety mark and the relief tank's side port the safety discharge lands on (see bdSafetyValve below).
-  var SAFETY_MARK_L = 849, SAFETY_MARK_T = 232, SAFETY_TANK_PORT_Y = 13;
+  var SAFETY_MARK_L = 869, SAFETY_MARK_T = 223, SAFETY_TANK_PORT_X = 8;
   var EXTRA_ITEMS = [
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
@@ -1097,7 +1097,7 @@
     { id: 'bdSafetyValve', kind: 'component', comp: 'PORV', control: false,
       name: 'PRESSURIZER SAFETY VALVES (spring-loaded, no controls)  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 852, top: 247, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
-    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 9, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true, vertical: true },
     { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
@@ -3015,16 +3015,29 @@
    * to the previous snapshot, the earliest the lift can have ended. A rewind (time goes back)
    * or a load (a jump past a day) drops the memory, the leg latches' rule. */
   var SAFETY_HOLD_S = 20, _sfN = null, _sfT = null, _sfLast = null;
+  // The plant-seconds one broadcast carries: speed x the 0.1 s broadcast (simulation_service NORMAL_MS). 360 s at 3600x.
+  function snapStepS(s) { var a = s && s.metadata && s.metadata.time_acceleration; return (a > 0 && isFinite(a) ? a : 1) * 0.1; }
+  // The hold, in plant-seconds: 20 s, or 2.5 broadcasts where those are longer (above 80x), so at any speed an OPEN
+  // stays up for at least two updates instead of one tenth of a second of wall time.
+  function safetyHoldS(s) { return Math.max(SAFETY_HOLD_S, 2.5 * snapStepS(s)); }
   function safetyLifting(s) {
     var i = IN(s), t = (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null, n = i.safety_lift_count;
+    var hold = safetyHoldS(s);
     if (t != null && _sfT != null && (t < _sfT || t - _sfT > LEG_JUMP_S)) { _sfN = null; _sfLast = null; }
-    // A count that moved between two snapshots places the lift no later than the EARLIER one: after a fast-forward with
-    // no render between (MEASURED in the page: 1 -> 4 lifts across a 22-minute jump), the word does not light for a lift
-    // that ended long before.
-    if (typeof n === 'number') { if (_sfN != null && n !== _sfN && _sfT != null) _sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, _sfT); _sfN = n; }
+    /* A COUNT THAT ROSE since the last snapshot. Across one ordinary update (no longer than 1.5 broadcasts, or the hold)
+     * the lift is current: light it now -- at 600x and 3600x every lift falls between two updates. Across a JUMP (a
+     * fast-forward with no render between; MEASURED in the page: 1 -> 4 lifts across a 22-minute jump) the lift is dated
+     * to the earlier snapshot, so the word does not light for a lift long over. A count that FELL (a load) lights nothing. */
+    if (typeof n === 'number') {
+      if (_sfN != null && n > _sfN && _sfT != null && t != null) {
+        var normal = t - _sfT <= Math.max(1.5 * snapStepS(s), hold);
+        _sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);
+      }
+      _sfN = n;
+    }
     if (t != null) _sfT = t;
     if (i.safety_relief_active === true) { if (t != null) _sfLast = t; return true; }
-    return _sfLast != null && t != null && t - _sfLast < SAFETY_HOLD_S;
+    return _sfLast != null && t != null && t - _sfLast < hold;
   }
   function reliefFlowing(s) {
     var t = (s && s.true_state) || {};
@@ -3248,7 +3261,7 @@
     pms3tdwi5n9: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
     // The safeties' discharge: steam, shut or lifting (owner 2026-12-11: "shows open, with steam flow"). Shut, the line holds
     // what the tailpipe holds, the shut-block-valve leg's style; lifting off a solid pressurizer the discharge flashes.
-    pmSafetyDisch: function () { return 'steam'; },
+    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },   // lifting: the PORV tailpipe's rule
     // RCS runs: steam once the leg is voided past the hysteresis band (owner playtest 13).
     // Hot leg + surge read the hot-leg node's void, the cold-leg runs the cold-leg void.
     pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,
@@ -3925,6 +3938,7 @@
     // the card that contains the RCP and the controls"): the pump item's halo is 86x66, wider than anything drawn.
     'Reactor Coolant Pumps (RCP)': 'imrsjyqoq6t',
     'Relief Valve (PORV)': 'porv', 'PORV Block Valve': 'imrppb3kuav',
+    'Pressurizer Safety Valves': 'bdSafetyValve',   // the code safeties (owner 2026-12-11); the PZR Safeties Lifting row lights it
     /* THE PORV'S OWN STATUS READOUT — A VOCABULARY HOLE, NOT AN AUTHORING MISS (#684 §B).
      * `ims2jf7fv7m` is the value tile that prints OPEN / CLOSED for the relief valve
      * (wiring :1220, inspect name "Power-Operated Relief Valve (PORV) Status"), and it had
@@ -4615,7 +4629,7 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, sidePortY: SAFETY_TANK_PORT_Y, ports: [] } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, safetyPortX: SAFETY_TANK_PORT_X, ports: [] } },
       /* THE PORV PAIR MAKES ROOM FOR THE SAFETY ROW UNDER IT (owner 2026-12-11, "A SAFETY status word under the PORV STATUS
        * reading ... in the same style"). Under CLOSED's old column sits the PORV body (art from y 200, x 885), so both rows
        * move left to captions at x 790 and words right-aligned at 884, clear of it (the PORV highlight takes the word in
@@ -5696,15 +5710,17 @@
     extraItems: function () { return EXTRA_ITEMS; },
     // Tiles a highlight ring takes in beside its own art (pwr_board.js measureHalos): the PORV ring keeps enclosing
     // its OPEN/CLOSED word now that the word sits left of the valve, over the SAFETY word (owner #684 §B; 2026-12-11).
-    haloWith: function () { return { porv: ['ims2jf7fv7m'] }; },
+    haloWith: function () { return { porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
       /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
        * Idempotent: a second mount finds it already there. */
       if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
+        // Out of the valve, down past the dome's shoulder and into the tank from below (the relief tank's sparger): 50 px
+        // of run, enough for the flow dashes to read; the side wall gave 13 (critic H1).
         doc.pipes.push({ id: 'pmSafetyDisch', from: 'bdSafetyValve/out', to: 'imrsi2svtgn/safety', fluid: 'steam', phase: 'steam',
-          temp: 60, size: 'small', waypoints: [], name: 'PZR SAFETY VALVES → RELIEF TANK' });
+          temp: 60, size: 'small', waypoints: [[878, 278], [878, 307], [893, 307]], name: 'PZR SAFETY VALVES → RELIEF TANK' });
       }
       /* DEGREE SIGN ON BOARD TEMPERATURES (quick win 5, owner 2026-10-10): the board printed `581 F`
        * while the chart and the manual say `581 °F`. The authored doc spells the unit `F`; one pass

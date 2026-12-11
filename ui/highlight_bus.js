@@ -59,7 +59,7 @@
     subcool: ['Tavg', 'Plant Pressure'],
     boron: ['Boron'], mwe: ['Turbine Load'], load_tgt: ['Turbine Load'],
     steam_flow: ['Steam Flow'], fw_flow: ['Feed Flow'], sg_press: ['Steam Dump'],
-    porv: ['Relief Valve (PORV)'], relief_act: ['Relief Valve (PORV)'],
+    porv: ['Relief Valve (PORV)'], relief_act: ['Pressurizer Safety Valves'],
     msiv: ['MSIV'], rcp_run: ['Reactor Coolant Pumps (RCP)'],
     rcp_secured: ['Reactor Coolant Pumps (RCP)'], rcp_cav: ['Reactor Coolant Pumps (RCP)'],
     afw_act: ['AFW'], afw_pump: ['AFW'], afw_block: ['AFW'],

@@ -96,7 +96,13 @@
       vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), fill: '#d7dde1', opacity: 0.78,
         style: { animation: 'porvVent ' + (0.9 + (i % 3) * 0.25).toFixed(2) + 's linear infinite', animationDelay: (i * 0.16).toFixed(2) + 's', transformBox: 'fill-box' } }));
     }
-    var ventG = h('g', { key: 'vent', style: { display: 'none' } }, vent);
+    // `control: false` (the code safeties) draws at 18 px on the board, where the cyan stroke alone does not read: its
+    // plume is drawn 1.8x about the outlet, and a cyan wash lights the body and bonnet while open (critic H1, 2026-12-11).
+    var small = cfg.control === false;
+    var ventG = h('g', { key: 'vent', style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
+    var litG = small ? h('g', { key: 'lit', style: { display: 'none', pointerEvents: 'none' } }, [
+      h('rect', { key: 'lb', x: 58, y: 100, width: 54, height: 48, rx: 16, fill: CYAN, opacity: 0.55 }),
+      h('rect', { key: 'lo', x: 72, y: 40, width: 26, height: 52, rx: 6, fill: CYAN, opacity: 0.4 })]) : null;
 
     // status glow behind body when open
     var glowC = h('circle', { key: 'oglow', cx: cx, cy: 124, r: 52, fill: gGlow.paint, opacity: 0.2, style: { display: 'none' } });
@@ -150,7 +156,7 @@
         // rotated+flipped valve 180° out.
         var xf = [rq ? 'rotate(' + (rq * 90) + ' 79 81)' : '',
                   flip ? 'translate(' + (2 * cx) + ',0) scale(-1,1)' : ''].filter(Boolean).join(' ');
-        var g = h('g', { key: 'porvScene' }, [defs, ventG, glowC, bodyRect, bonnet, plugG, inFlG, outFlG, portIn, portOut, hit, hoverring].filter(Boolean));
+        var g = h('g', { key: 'porvScene' }, [defs, ventG, glowC, bodyRect, bonnet, plugG, inFlG, outFlG, litG, portIn, portOut, hit, hoverring].filter(Boolean));
         if (xf) g.setAttribute('transform', xf);
         return g;
       })());
@@ -175,6 +181,7 @@
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : '#46596a');
         plugG.style.transform = open ? 'translateY(0px)' : 'translateY(16px)';
+        if (litG) litG.style.display = open ? '' : 'none';
       }
       // Plume + status glow + downstream pipe flow track the DISCHARGE — so an
       // isolated stuck-open PORV shows its disc lifted but vents nothing.
@@ -225,8 +232,8 @@
       h('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: '#16202a', stroke: '#9fb3c4', strokeWidth: 1 }),
       wash, rim, d1, d2,
       h('circle', { cx: px, cy: 0, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }),
-      // the pressurizer code safeties' discharge, on the left wall (owner 2026-12-11), only where the board asks for it
-      cfg.sidePortY != null ? h('circle', { cx: 0, cy: cfg.sidePortY, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'left', 'data-size': 'small', 'data-out': '0' }) : null);
+      // the pressurizer code safeties' discharge, in through the bottom (owner 2026-12-11), only where the board asks for it
+      cfg.safetyPortX != null ? h('circle', { cx: cfg.safetyPortX, cy: H, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'down', 'data-size': 'small', 'data-out': '0' }) : null);
     var lastRecv = null, lastContents = null;
     function update(props) {
       props = props || {};
