@@ -5372,8 +5372,8 @@
     var alts = obj && obj.route_alt, by = ck && ck.done_by;
     if (alts && by) for (var i = 0; i < alts.length; i++) {
       var a = alts[i];
-      if (a[f] !== undefined && a.overtaken && a.overtaken.length &&
-          a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; }) &&
+      if (a[f] !== undefined &&
+          (a.overtaken && a.overtaken.length ? a.overtaken.every(function (n) { return by[n - 1] === 'overtaken'; }) : a.damaged !== undefined) &&
           (a.damaged === undefined || a.damaged === !!ck.damaged)) return a[f];
     }
     return obj ? obj[f] : undefined;

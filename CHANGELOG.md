@@ -48,6 +48,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The step-by-step one can be finished again, and the core is saved.** Step 8 waits for the AFW valves to be opened; it used to check itself off, and the core melted. The pumps come off at 76 plant-minutes (73 in 1979), and the block valve is shut when the core is half dry, at 2 hours 3 minutes (2 hours 18 in 1979). Injection covers the core again in 13 plant-minutes.
 - **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
+- **A save made inside the old meltdown walkthrough may open on a different step.** Start it again.
 
 ### Fixed — the raise-power walkthrough ends in the green band (owner, 2026-12-10, #931)
 

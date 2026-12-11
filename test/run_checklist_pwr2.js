@@ -4329,7 +4329,6 @@ if (!only && RUN_LIVE) {
       'pwr_tmi2_incident:8:sg_level_pct': 'sg_level',       // > 5 [SOLE]    dead 0.000 vs true 98.08 %
       /* pwr_tmi2_meltdown [hot_full_power] -- the same four gauges the sibling leg's rows read, none SOLE */
       'pwr_tmi2_meltdown:3:porv_tailpipe_temp_c': 'porv_tailpipe_temp',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
-      'pwr_tmi2_meltdown:5:pzr_level_pct': 'pzr_level', 'pwr_tmi2_meltdown:6:pzr_level_pct': 'pzr_level',
       /*#670 Fable pass: 'pwr_tmi2_incident:10:pressure_mpa' LEFT with the row (it stranded the typical route at ~741 psia)*/
       'pwr_tmi2_incident:12:pump_flow_pct': 'rcs_flow',      // > 80 [SOLE]   dead 0.000 vs true 100.5 %
       'pwr_tmi2_incident:11:subcooling_c': 'subcooling_margin', // > 5.56 [SOLE] dead -28.000 vs true 23.404 degC (#789)
@@ -4380,7 +4379,6 @@ if (!only && RUN_LIVE) {
        * step 19's `> 5.56` is the one direction a pinned-low floor can never clear, so it
        * strands instead (STRAND_EXPECTED above). */
       'pwr_tmi2_meltdown:2:fw_flow_normalized': 1,   // MEASURED by this gate 2026-11-13: the opening's FEED FLOW falling row, a `<` on a channel that reads 0 dead
-      'pwr_tmi2_meltdown:6:subcooling_c': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg): the same `<=` 1 degF row as the sibling's step 7
       'pwr_tmi2_incident:7:subcooling_c': 1, /*#670 Fable pass: 9:subcooling_c moved to the relieved set -- step 9 authors `overtaken` (hpi_active) now*/
       /*#670 cut: 'pwr_tmi2_incident:17:subcooling_c': 1,*/
       /* cooldown 11b (2026-09-26, #807 review item 4): "watch SUBCOOLING MARGIN fall to 32 degF", a `<`
@@ -4403,6 +4401,7 @@ if (!only && RUN_LIVE) {
       'pwr_startup:11:ir_amps': 1,            // 11a, step 11's `overtaken`
       'pwr_startup:11:startup_rate_dpm': 1,   // 11b
       'pwr_tmi2_incident:9:pump_flow_pct': 1,  // relieved by step 9's `overtaken` on hpi_active (the keep-injection branch); RCP FLOW since #933, was subcooling_c
+      'pwr_tmi2_meltdown:5:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:pzr_level_pct': 1, 'pwr_tmi2_meltdown:6:subcooling_c': 1,   // steps 4-6 stand down on a closed relief line (#933 critic L4)
       'pwr_tmi2_meltdown:7:pump_flow_pct': 1,   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg): relieved by step 9's `overtaken` (block valve position or injection flow)
       /* 'pwr_startup:11:boron_ppm' LEFT with 11c's BORON CHEM row (#809 item 10, 2026-09-27) */
     };
@@ -5183,12 +5182,12 @@ if (!only && RUN_LIVE) {
                  margin: s.instruments.subcooling_margin };
       }
       var base = drive(null), low = drive('pzr_level_sensor_low');
-      ck('2ag.8 step 15’s wait entry is off the channel the casualty freezes, and it is still a wait (#788)',
+      ck('2ag.8 TMI-2 step 9’s wait entry is off the channel the casualty freezes, and it is still a wait (#788)',
          onLevel.length === 0 && !!wait && low.old >= 150 && base.old <= 5   /* 200 -> 150 (#933): the true level itself dips to 38 % now, so the gauge is false on fewer broadcasts (189) */ &&
          low.met === 0 && base.met === 0,
-         (onLevel.length ? 'step 15 grades pzr_level on ' + onLevel.length + ' entry(ies): ' +
+         (onLevel.length ? 'step 9 grades pzr_level on ' + onLevel.length + ' entry(ies): ' +
             onLevel.map(function (e) { return e.p; }).join(', ') + '. '
-                         : 'no entry of step 15 grades pzr_level; ') +
+                         : 'no entry of step 9 grades pzr_level; ') +
          (wait ? 'the wait entry is ' + wait.p + ' ' + wait.op + ' ' + wait.v + ', met on ' +
             low.met + '/' + low.N + ' broadcasts with the casualty in and ' + base.met + '/' +
             base.N + ' without (it arrives at 76 plant-min); '
