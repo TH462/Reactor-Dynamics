@@ -1074,10 +1074,10 @@
             hint: 'coolant flow through the loop as a percentage of rated, and whether it is pumped or buoyancy-driven.',
             detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
             v: function (t) {
-              var mode = t.pump_running ? 'FORCED' : t.natural_circulation ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
+              var mode = t.pump_running ? 'FORCED' : t.natural_circulation && t.pump_flow_pct > 0.5 ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
               return t.pump_flow_pct.toFixed(0) + ' % · ' + mode;
             },
-            cls: function (t) { return t.pump_running ? 'q-ok' : (t.natural_circulation || t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },
+            cls: function (t) { return t.pump_running ? 'q-ok' : (t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },
           // The pressurizer's OWN water mass (#385). Level is what the board shows and it is
           // a geometry function of three separate terms (mass, void credit, Tavg); this is
           // the mass term alone, which is the one an inventory loss actually moves.
