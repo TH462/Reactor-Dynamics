@@ -528,6 +528,19 @@ function runSuite(quietRec) {
   q('the red edge is the running plant\'s high-pressure trip, not the retired 2384 psi (#933)',
     pr && Math.abs(pr.tripHi - globalThis.RD.pwr2.protection.RPS.hi_pzr_press_psia) < 0.1,
     pr && ('red from ' + pr.tripHi.toFixed(1) + ' psia'));
+  /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
+  var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
+  var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
+  var steamF = function (mpa) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6 * ++back; s.instruments.steam_pressure = mpa; return degF('imsgt98wjjc', s);
+  };
+  var satF = function (mpa) { return RD.pwr2.water.T_sat(mpa) * 9 / 5 + 32; };
+  q('PZR TEMP is saturation at the indicated pressure (652 F, was 665) (#917)',
+    Math.abs(degF('ims5gq44zgr', w.snap()) - satF(w.snap().instruments.primary_pressure)) < 1.5, degF('ims5gq44zgr', w.snap()) + ' F');
+  q('SG TEMP is the generator\'s own temperature at power, and saturation down to a cold 0.0124 MPa (122 F, was 143)',
+    Math.abs(degF('imsgt98wjjc', w.snap()) - (w.snap().true_state.t_sg_c * 9 / 5 + 32)) < 1.5 &&
+    [7.03, 0.2, 0.0124].every(function (p) { return Math.abs(steamF(p) - satF(p)) < 0.6; }) && isFinite(steamF(0)),
+    JSON.stringify([degF('imsgt98wjjc', w.snap()), steamF(7.03), steamF(0.2), steamF(0.0124), steamF(0)]));
   /* THE DISCRIMINATOR. Width, not position — the previous check would still pass if the band
    * were centred right and 30/50 wide, because both edges move with the setpoint. This one
    * fails on exactly that, and it is the shipped defect's own signature: SYMMETRIC at the
@@ -2289,6 +2302,8 @@ var MUTS = [
    SHPATH, SHSRC,
    '      pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],',
    '      pressure_band_psi: undefined,'],
+  ['the saturation readouts go back to the private fit (#917)', WIRING_PATH, WSRC,
+   'var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }', 'return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; }'],
   ['the plant stops publishing its high-pressure trip (the tile\'s red edge reverts to 2384 psi, #933)',
    SHPATH, SHSRC,
    '      pressure_trip_hi_mpa: root.RD', '      pressure_trip_hi_unused: root.RD'],

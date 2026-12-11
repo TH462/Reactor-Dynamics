@@ -31,7 +31,8 @@
   function gpm2m3h(g) { return g * 0.2271247; }
   function m3h2gpm(q) { return q / 0.2271247; }
   function sameUnit(v) { return v; }
-  function satTempC(pMPa) { return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; } // Tsat approx, 0.1–10 MPa
+  // The plant's own saturation curve (#917), held at its floor: a gauge can read 0 in a cold generator.
+  function satTempC(pMPa) { var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }
   // Feedwater temperature proxy (no direct instrument): the final-feedwater temperature is
   // set by the FW-heater train, which is heated by turbine extraction steam — so it scales
   // with LOAD, from condensate (~40 °C, no load) to ~220 °C at full power. Tying it to steam
