@@ -131,6 +131,17 @@
       fs(true, null, null, 100, 1.0).text === 'HOLDING', fs(true, null, null, 100, 1.0).text);
     ck('driver: a commanded-zero pump is not NO FLOW — no demand, nothing undelivered',
       fs(true, null, null, 0, 0.0).text === 'HOLDING', fs(true, null, null, 0, 0.0).text);
+    // The shape the plant publishes: no feed_sg channel, `feed_pump_speed_pct` is DELIVERED.
+    function fs2(asked, can, cond, auto, iso) {
+      return feedStatus({ automation: { channels: [] }, instruments: { condensate_flow: cond },
+        control_state: { feed_coupled: auto !== false, mfw_isolated: iso === true, feed_asked_pct: asked,
+                         feed_demand_pct: can, feed_pump_speed_pct: cond * 100 } }).text;
+    }
+    ck('driver: NO FLOW on the plant\'s own fields — asked 120 %, pumps dead, nothing delivered (#358)',
+      fs2(120, 0, 0.0) === 'NO FLOW', fs2(120, 0, 0.0));
+    ck('driver: a pump spinning up, an idle controller and an isolated train are none of them NO FLOW',
+      fs2(18, 18, 0.004) === 'HOLDING' && fs2(0, 0, 0.0) === 'HOLDING' && fs2(0, 0, 0.0, true, true) === 'ISOLATED',
+      [fs2(18, 18, 0.004), fs2(0, 0, 0.0), fs2(0, 0, 0.0, true, true)].join('/'));
     // The number-box half: the gpm DEMAND box goes amber on the same predicate, in
     // every mode including MANUAL (the LOOP case — corner reads ISOLATED while the
     // box still shows the 355 gpm the operator last had).

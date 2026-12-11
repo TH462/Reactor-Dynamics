@@ -2306,7 +2306,7 @@ var MUTS = [
    * ignore it. Falls to the old channel, which is the working fallback, so a source read sees
    * nothing wrong — the arrows just stop walking. */
   ['the SG feed box reads DELIVERED flow again (the arrows stop walking)', WIRING_PATH, WSRC,
-   "var d = c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;",
+   "var d = c.feed_asked_pct != null ? c.feed_asked_pct : c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;",
    'return (c.feed_pump_speed_pct || 0) * GPM_FEED_PER_PCT;'],
   /* #516 item 6: the vessel goes back to reading the RCS-wide mass fraction, so its water level
    * is a mass number and stops tracking uncovery — the shipped defect. */

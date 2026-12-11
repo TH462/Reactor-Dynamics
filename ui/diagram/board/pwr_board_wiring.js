@@ -397,14 +397,24 @@
   var BD_OK = '#5aad7c', BD_WARN = '#d8a657';
   /* OWNER RULING 2026-12-09, "Grey the box in Tavg (Recommended)" — the option text, verbatim. */
   var DUMP_SP_TAVG_NOTE = 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)';
+  // Feed ASKED FOR, percent. Delivered flow coasts down for a minute after OFF, so a lamp or a
+  // word keyed on delivery kept MAN lit and OFF dark on a feed train the player had secured.
+  function feedAsked(s) {
+    var cs = CS(s);
+    return (cs.feed_asked_pct != null ? cs.feed_asked_pct : cs.feed_pump_speed_pct) || 0;
+  }
   // #358: TRUE when the feed DEMAND cannot be delivered — commanded pump speed is real
   // (> 10 %) while measured MAIN-FEED flow is ~zero. Reads `condensate_flow` (main feed
   // only, CONTEXT §6.3), NOT `fw_flow`, which is main + AFW — an AFW start would mask a
   // dead feed train behind its own delivery. The demand itself stays latched (#329: never
   // write the operator's demand); this only says the plant is not doing that number.
-  // A cold pump start shows a brief honest amber (~8 s, feed_pump_tau) while flow ramps.
   function feedNoFlow(s) {
-    var pct = CS(s).feed_pump_speed_pct || 0;
+    // The plant publishes what is ASKED FOR (`feed_asked_pct`) beside what the pumps can be
+    // called on to give (`feed_demand_pct`, 0 on a dead or isolated train). `feed_pump_speed_pct`
+    // is DELIVERED flow there, so reading it as the command could never fire. The second term
+    // keeps the 1-2 s a healthy pump takes to spin up from reading NO FLOW.
+    var cs = CS(s), pct = feedAsked(s);
+    if (cs.feed_asked_pct != null && (cs.feed_demand_pct || 0) > 2) return false;
     var cond = IN(s).condensate_flow;
     return pct > 10 && cond != null && isFinite(cond) && cond < 0.02;
   }
@@ -416,13 +426,13 @@
       // so a feedwater isolation and a working AUTO looked identical (#509 item 5).
       // Same words as the kernel path, read off the engine's own published state.
       var cs = CS(s);
-      if (cs.mfw_isolated === true) return { text: 'ISOLATED', color: BD_WARN };
+      if (cs.mfw_isolated === true || IN(s).mfw_isolated === true) return { text: 'ISOLATED', color: BD_WARN };
       if (cs.feed_coupled === true) {
         return feedNoFlow(s) ? { text: 'NO FLOW', color: BD_WARN }
                              : { text: 'HOLDING', color: BD_OK };
       }
       if (cs.feed_coupled === false) {
-        return (cs.feed_pump_speed_pct || 0) <= 0
+        return feedAsked(s) <= 0
           ? { text: 'OFF', color: BD_WARN } : { text: 'MANUAL', color: BD_WARN };
       }
       return { text: '—', color: BD_WARN };   // an engine publishing neither: unknown
@@ -887,14 +897,14 @@
         if (!chan(s, 'feed_sg') && CS(s).feed_coupled !== undefined) cmd({ action: 'set_feed_coupled', active: true });
         else cmd({ action: 'set_auto_channel', channel_id: 'feed_sg', engaged: true });
       }, active: feedAutoOn },
-    imrsgjuh7l0: { press: function (s) { cmd({ action: 'set_feed_pump_speed', pct: CS(s).feed_pump_speed_pct || 100 }); }, active: function (s) { return !feedAutoOn(s) && (CS(s).feed_pump_speed_pct || 0) > 0; } },
+    imrsgjuh7l0: { press: function (s) { cmd({ action: 'set_feed_pump_speed', pct: CS(s).feed_pump_speed_pct || 100 }); }, active: function (s) { return !feedAutoOn(s) && feedAsked(s) > 0; } },
     /* OFF SECURES THE PUMPS (#605), which is what the OFF position of a three-position selector
      * means — AUTO and MAN start them, OFF stops them. `secure` is a payload flag rather than a
      * new verb so the retired engine, which knows only `pct`, is unchanged: it ignores the field
      * and still reads this as a zero demand. PWR2 needs the distinction because a zero demand
      * alone must NOT stop the pumps (the AUTO channel's demand passes through zero; see
      * feedSelect in pwr2_shell.js). */
-    imrsgjwq1q0: { press: function () { cmd({ action: 'set_feed_pump_speed', pct: 0, secure: true }); }, active: function (s) { return !feedAutoOn(s) && (CS(s).feed_pump_speed_pct || 0) === 0; } },
+    imrsgjwq1q0: { press: function () { cmd({ action: 'set_feed_pump_speed', pct: 0, secure: true }); }, active: function (s) { return !feedAutoOn(s) && feedAsked(s) === 0; } },
     // MFW RESTORE (#341 / #319 item 2). Lights while main feed IS isolated — i.e. while it
     // is the control that has something to do — and is dark the rest of the time, which is
     // the whole board's idiom for "this is the live one".
@@ -1297,7 +1307,7 @@
      * PWR2's `feed_coupled` fallback, same as every other AUTO/MAN read on this card. */
     imro8xhy2me: { set: function (v) { cmd({ action: 'set_feed_pump_speed', pct: v / GPM_FEED_PER_PCT }); }, get: function (s) {
       if (feedAutoOn(s)) return (IN(s).fw_flow || 0) * GPM_FEED;   // AUTO: measured FEED FLOW, not the jittery demand
-      var c = CS(s); var d = c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;
+      var c = CS(s); var d = c.feed_asked_pct != null ? c.feed_asked_pct : c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;
     } }, // SG Feed rate gpm
     /* PZR SPRAY: the box reads the operator's DEMAND, never the delivered flow (#564 item 1).
      * It read `spray_valve_pct` — which on PWR2 is DELIVERY, after the stuck-valve override and

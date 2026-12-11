@@ -1683,6 +1683,58 @@
            RD.PwrBoard.pipeFlowState('pms3l83etan') === 'paused', RD.PwrBoard.pipeFlowState('pms3l83etan'));
         ck('pipe: blackout -> feed tee to SG PAUSED (item 9: no main feed, no AFW)',
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
+        // The control for the two crawl checks above: the same pipe with no measured flow is still.
+        // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
+        var dead = JSON.parse(JSON.stringify(sn)); dead.instruments.rcs_flow = 0;
+        RD.PwrBoard.render(dead);
+        ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
+           RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
+        // #358 *(OWNER RULING, 2026-08-08: "Option A")*: the controller is still engaged and is
+        // asking for feed a dead train cannot give. A green HOLDING there vouches for a
+        // controller that has stopped controlling.
+        function feedCard(snap) {
+          RD.PwrBoard.render(snap);
+          var st = document.querySelector('[data-item="ims89lnqmip"]');
+          var ni = document.querySelector('[data-item="imro8xhy2me"] input');
+          return { word: st ? st.textContent.trim() : 'tile missing', amber: !!ni &&
+            (ni.style.color === 'rgb(216, 166, 87)' || ni.style.color === '#d8a657'),
+            value: ni ? Number(ni.value) : null };
+        }
+        var fc = feedCard(sn);
+        ck('func: blackout -> SG FEED corner reads NO FLOW (#358)', /NO FLOW/.test(fc.word), fc.word);
+        ck('func: blackout -> the gpm box is marked amber — asked for, not delivered (#358)',
+           fc.amber, JSON.stringify(fc));
+        // The rest of the ruling's boundary, each state driven on its own plant. `want` is the
+        // corner word; `amber` is the number's colour.
+        function fail(id) { return { action: 'inject_failure', failure_id: id }; }
+        var man80 = { action: 'set_feed_pump_speed', pct: 80 };
+        [['loss of feedwater, AUTO', 'hot_full_power', [fail('loss_of_feedwater')], 60, 'NO FLOW', true],
+         ['loss of feedwater, MANUAL: the number stands', 'hot_full_power', [man80, fail('loss_of_feedwater')], 60, 'MANUAL', true, 800],
+         ['full power', 'hot_full_power', [], 5, 'HOLDING', false],
+         ['Hot Standby', 'hot_zero_power', [], 5, 'OFF', false],
+         ['Hot Standby, the second after AUTO is pressed', 'hot_zero_power', [{ action: 'set_feed_coupled', active: true }], 1, 'HOLDING', false],
+         ['Hot Shutdown on AFW', 'hot_shutdown', [{ action: 'set_afw', active: true }], 30, 'OFF', false],
+         ['Cold Shutdown', 'cold_shutdown', [], 5, 'OFF', false],
+         ['a normal trip', 'hot_full_power', [{ action: 'scram' }], 60, 'ISOLATED', false],
+         ['feed OFF by the player', 'hot_full_power', [{ action: 'set_feed_pump_speed', pct: 0, secure: true }], 60, 'OFF', false],
+         ['feedwater isolation, AUTO', 'hot_full_power', [{ action: 'isolate_feedwater', active: true }], 60, 'ISOLATED', false]
+        ].forEach(function (r) {
+          var sv = new RD.SimulationService({ plant_id: 'pwr2', initial_state: r[1] });
+          sv.attentionStops = false; sv.running = true;
+          for (var w = 0; w < 20; w++) sv.tick();
+          r[2].forEach(function (c) { sv.handleCommand(c); });
+          for (var k = 0; k < r[3] * 10; k++) sv.tick();
+          sv.running = false;
+          var got = feedCard(sv.assembleSnapshot());
+          ck('func: SG FEED on ' + r[0] + ' reads ' + r[4] + (r[5] ? ', box amber' : ', box not amber') + ' (#358)',
+             got.word === r[4] && got.amber === r[5] && (r[6] === undefined || Math.abs(got.value - r[6]) < 1),
+             JSON.stringify(got));
+          if (/^feed OFF/.test(r[0])) {
+            var drv = RD.PwrBoardDriver, so = sv.assembleSnapshot();
+            ck('func: after feed OFF the OFF lamp is lit and MAN is dark',
+               drv.buttonActive({ id: 'imrsgjwq1q0' }, so) === true && drv.buttonActive({ id: 'imrsgjuh7l0' }, so) === false);
+          }
+        });
         RD.PwrBoard.render(svcHfp.assembleSnapshot());
       })();
 
