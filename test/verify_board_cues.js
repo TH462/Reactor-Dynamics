@@ -655,6 +655,11 @@ var TOOLKIT = [
 
   var up = null;
   if (down) {
+    // The board must PAINT the blocks before the plant revokes them: on CI no frame came between (run 48786391682, rerun).
+    await page.waitForFunction(function () {
+      var t = ((RD.PwrBoard.lastSnapshot() || {}).rps_state || {}).trip_block_status || {};
+      return t.lo_press && t.lo_press.blocked && t.si_trip && t.si_trip.blocked;
+    }, null, { timeout: 15000 }).catch(function () {});
     await page.evaluate(function () { window.__c.cmd({ action: 'set_pressure_setpoint', mpa: 15.4 }); });
     for (var ui = 0; ui < 30 && !up; ui++) {
       var uq = await page.evaluate(function () { return window.__c.adv(30, 60); });
@@ -672,7 +677,7 @@ var TOOLKIT = [
    * cannot land on the wrong half of a flash. */
   // polled, not only slept: CI's slow page was still mid-transition at 320 ms (run 48786391682, rgb(245, 207, 117))
   await page.waitForTimeout(320);
-  for (var qi = 0; qi < 20 && await page.evaluate(function (a) { return window.__c.button(a).color; }, TB_BTN) !== AMBER; qi++) await page.waitForTimeout(150);
+  for (var qi = 0; qi < 40 && await page.evaluate(function (a) { return window.__c.button(a).color + RD.PwrBoardDriver.tripBlockMessages().filter(function (m) { return /P-11/.test(m.msg || ''); }).length; }, TB_BTN) !== AMBER + 2; qi++) await page.waitForTimeout(150);
   var real = await page.evaluate(function (a) {
     return { btn: window.__c.button(a.TB),
              msgs: RD.PwrBoardDriver.tripBlockMessages(), unacked: RD.PwrBoardDriver.tripBlockUnacked() };
