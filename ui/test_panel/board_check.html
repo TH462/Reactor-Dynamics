@@ -2288,6 +2288,107 @@
         })();
       })();
 
+      // ---- THE DIAGRAM FIXES OF 2026-12-11 (owner's notes on the Three Mile Island accident) ----
+      (function () {
+        var base = JSON.parse(JSON.stringify(svcHfpSnap())), clock = base.metadata.sim_time + 100;
+        function svcHfpSnap() { return new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' }).assembleSnapshot(); }
+        function shot(mut, n) {   // n broadcasts, 1 s apart
+          var s;
+          for (var i = 0; i < (n || 30); i++) {
+            s = JSON.parse(JSON.stringify(base)); clock += 1; s.metadata.sim_time = clock; s.metadata.running = true;
+            if (mut) mut(s, i);
+            RD.PwrBoard.render(s);
+          }
+          return s;
+        }
+        function tile(id) { return document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); }
+        function voided(s) {
+          var t = s.true_state; t.primary_void_fraction = t.core_void_fraction = t.cold_leg_void_fraction = 0.95;
+          s.instruments.rcs_flow = 0; t.rcs_flow_normalized = 0;
+        }
+        function quiet(s) { var t = s.true_state; s.instruments.steam_flow = s.instruments.sg_steam_flow = 0; s.instruments.letdown_flow = 0; s.instruments.charging_flow = 0; s.instruments.feed_flow = 0; t.steam_flow_normalized = 0; }
+
+        // 3. tees
+        [['full power', null], ['steam in a stalled loop', voided], ['steam, charging, letdown and feed all stopped', quiet],
+         ['safety injection', function (s) { s.instruments.hpi_active = true; s.instruments.hpi_flow = 0.2; }],
+         ['full power again', null]].forEach(function (c) {
+          shot(c[1]);
+          var js = RD.PwrBoard.pipeJoints(), bad = js.filter(function (j) { return j.pipeDraws !== j.legDraws; });
+          ck('tees: every tee leg draws what its pipe draws (' + c[0] + ', ' + js.length + ' joints)', js.length >= 28 && !bad.length,
+            bad.slice(0, 2).map(function (j) { return j.pipe + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws; }).join('; '));
+        });
+
+        // 2. outlet
+        var out = tile('reactorVessel').querySelector('[data-role="hot-outlet"]');
+        shot(voided);
+        var steamBore = window.StdPipe.phaseTempColor('steam', 300).bore;
+        ck('vessel: the outlet is steam when the hot leg is', out.getAttribute('fill') === steamBore, out.getAttribute('fill'));
+        shot(null);
+        ck('vessel: ...and water when it is water', out.getAttribute('fill') !== steamBore, out.getAttribute('fill'));
+
+        // 4. flashing
+        function flips(id, mut, n) {
+          var seen = null, k = 0;
+          for (var i = 0; i < n; i++) { shot(function (s) { mut(s, i); }, 1); var p = RD.PwrBoard.pipeFlowState(id); if (seen != null && p !== seen) k++; seen = p; }
+          return k;
+        }
+        shot(null, 30);
+        var ll = 60, f1 = flips('pms2kupl3b2', function (s, i) { s.true_state.pzr_level_pct = (ll += 0.03 + 0.02 * Math.sin(i * 0.5)); s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
+        ck('flash: a level drifting at the surge line threshold does not start and stop it', f1 <= 1, f1 + ' flips in 90 broadcasts');
+        var lv = 60, f2 = flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); }, 20);
+        ck('flash: ...but a real 0.3 %/s outsurge still runs it', RD.PwrBoard.pipeFlowState('pms2kupl3b2') === 'running' && f2 <= 1, RD.PwrBoard.pipeFlowState('pms2kupl3b2'));
+        ck('tees: ...and reverses with it', RD.PwrBoard.pipeJoints().every(function (j) { return j.pipeDraws === j.legDraws; }));
+        shot(null, 30);
+        var mo = new MutationObserver(function () {}), n0;
+        document.querySelectorAll('.pwr-board-stage [data-port]').forEach(function (e) { mo.observe(e, { attributes: true }); });
+        var pipeEls = []; document.querySelectorAll('.pwr-board-stage svg polyline').forEach(function (e) { if (e.closest('[data-item^="ims2imm"],[data-item="imrzl4b7g9m"],[data-item="ims2imn1nny"]')) return;   // the vitals tiles' trend lines are meant to move
+          pipeEls.push(e); mo.observe(e, { attributes: true, attributeFilter: ['stroke', 'style', 'points'] }); });
+        shot(null, 5);
+        var rr = mo.takeRecords().filter(function (r) { return r.target.tagName === 'polyline'; }); n0 = rr.length; var who = rr.slice(0, 14).map(function (r) { var t = r.target.closest('[data-item]'); return (t ? t.getAttribute('data-item') : 'pipe') + '.' + r.attributeName; }).join(' '); mo.disconnect();
+        ck('flash: an unchanged plant rewrites no pipe (' + pipeEls.length + ' strokes watched)', pipeEls.length > 60 && n0 === 0, n0 + ' writes in 5 broadcasts: ' + who);
+        // the SPEED changes and the animation is NOT restarted: the rate is on the element
+        var d = RD.PwrBoardDriver, rotor = [].filter.call(tile('imrobpq4a70').querySelectorAll('g'), function (g) { return /rcpSpin/.test(g.style.animation); })[0];
+        ck('flash: the pump rotor is on one fixed duration', !!rotor && /\b1s\b/.test(rotor.style.animation) && rotor.__animRate > 0, rotor && rotor.style.animation);
+
+        // 11. normal band
+        function bandTexts() { var g = tile('pressurizer').querySelector('[data-role="pzr-normal"]'); return { t: [].map.call(g.querySelectorAll('text'), function (x) { return x.textContent; }), y: [].map.call(g.querySelectorAll('line'), function (l) { return +l.getAttribute('y1'); }) }; }
+        shot(function (s) { s.control_state.pzr_level_program_pct = 61.5; });
+        var b1 = bandTexts(), p1 = d.compProps({ id: 'ims2immon9z' }, shot(function (s) { s.control_state.pzr_level_program_pct = 61.5; }, 1));
+        ck('pressurizer: the normal band is the level tile\'s own green band', b1.t[0] === String(Math.round(p1.normLo)) && b1.t[1] === String(Math.round(p1.normHi)), b1.t.join('/') + ' vs ' + p1.normLo + '/' + p1.normHi);
+        shot(function (s) { s.control_state.pzr_level_program_pct = 25; });
+        var b2 = bandTexts();
+        ck('pressurizer: ...and follows the level program down to no-load', b2.y[0] > b1.y[0] + 60 && +b2.t[1] < +b1.t[0], JSON.stringify([b1, b2]));
+
+        // 15. fuel
+        function rods(ox, melted) {
+          shot(function (s) { var t = s.true_state; t.fuel_damaged = ox > 0; t.oxidation_frac = ox; t.melted = !!melted; t.fuel_melted = !!melted; }, 3);
+          var b = tile('reactorVessel').querySelectorAll('[data-role="bent-rod"]');
+          return [].map.call(b, function (e) {
+            if (e.getAttribute('display') === 'none' || e.style.display === 'none') return null;
+            var q = (e.getAttribute('d').match(/-?[\d.]+,-?[\d.]+/g) || []).map(function (w) { return w.split(',').map(Number); });
+            var m = q.length >> 1;   // [left edge up, tip, right edge down]
+            return { foot: (q[0][0] + q[q.length - 1][0]) / 2, tip: q[m][0], mid: q[m >> 1][0], top: Math.min.apply(null, q.map(function (z) { return z[1]; })) };
+          });
+        }
+        var r0 = rods(0), r1 = rods(0.012), r2 = rods(0.10), rm = rods(0.2, true);
+        function drift(a) { return a.reduce(function (x, r) { return x + (r ? Math.abs(r.tip - r.mid - 6.5) : 0); }, 0); }
+        ck('fuel: undamaged rods are the straight ones', r0.length === 5 && r0.every(function (x) { return x === null; }), JSON.stringify(r0));
+        ck('fuel: damaged rods bend, and more as the damage grows', r1.every(Boolean) && r2.every(Boolean) && drift(r1) > 3 && drift(r2) > drift(r1) * 1.3, drift(r1) + ' / ' + drift(r2));
+        ck('fuel: ...and sink as they go', r2[0].top > r1[0].top + 5 && rm[0].top > r2[0].top, [r1[0].top, r2[0].top, rm[0] && rm[0].top].join('/'));
+        rods(0);
+
+        // 16. cooling tower
+        function plume(steam, cw) {
+          shot(function (s) { s.true_state.steam_flow_normalized = steam; s.instruments.steam_dump_valve = 0; s.instruments.condenser_cooling_available = cw; }, 3);
+          var g = tile('coolingTower').querySelector('.ct-puff').parentNode;
+          return g.style.display === 'none' ? 0 : +/scale\(([\d.]+)/.exec(g.getAttribute('transform'))[1];
+        }
+        var pl = [plume(0, true), plume(0.1, true), plume(0.5, true), plume(1, true), plume(1, false)];
+        ck('cooling tower: the vapor grows with the heat the condenser rejects', pl[0] === 0 && pl[1] > 0 && pl[2] > pl[1] + 0.1 && pl[3] > pl[2] + 0.1, pl.join(' '));
+        ck('cooling tower: no vapor with the cooling lost', pl[4] === 0, pl[4]);
+        shot(null);
+      })();
+
       out.push('', nFail === 0 ? 'ALL ' + nPass + ' CHECKS PASS' : nFail + ' FAILURES / ' + (nPass + nFail));
       document.getElementById('out').innerHTML = out.join('\n');
       document.title = (nFail === 0 ? 'PASS ' : 'FAIL ') + '— PWR Board checks';

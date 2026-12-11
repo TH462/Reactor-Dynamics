@@ -2,7 +2,9 @@
  * Ported from inbox/design_import/Cooling Tower.dc.html per PORTING_CONTRACT.md.
  * Used with showControls:false — the HEAT LOAD / COOLING FLOW slider + readout panel is
  * NOT ported; tight viewBox crop '196 6 152 246'. No StdPipe use (matches the source).
- * update({ heatLoad, coolingFlow, showFlow, glow })
+ * update({ heatFrac, coolingFlow, showFlow, glow })
+ *   heatFrac  the heat the condenser is rejecting, 0..1 of full power (pwr_board_wiring.js). It sizes
+ *             the vapor: none at 0, taller and denser all the way to 1.
  */
 (function () {
   'use strict';
@@ -19,6 +21,8 @@
       '.flow{stroke-dasharray:9 15;animation:flowmove 1.1s linear infinite}' +
       '@keyframes raindown{to{stroke-dashoffset:-26}}' +
       '.rain{animation:raindown 1.6s linear infinite}' +
+      /* no motion: the vapor stands still at the size the heat calls for */
+      '@media (prefers-reduced-motion: reduce){.ct-puff{animation:none!important;opacity:0.55}}' +
       '@keyframes plumerise{0%{opacity:0;transform:translateY(10px) scale(0.9)}30%{opacity:1}100%{opacity:0;transform:translateY(-18px) scale(1.25)}}';
     (document.head || document.documentElement).appendChild(s);
   }
@@ -74,7 +78,7 @@
     var puffs = [[cx - 10, 54, 13], [cx + 9, 46, 15], [cx, 38, 18], [cx - 7, 28, 17], [cx + 8, 26, 15]];
     var plumeGroup = h('g', { style: { display: 'none' } }, puffs.map(function (p, i) {
       return h('ellipse', { cx: p[0], cy: p[1], rx: p[2] + 8, ry: p[2] * 0.72 + 8, fill: gPuff.paint,
-        style: { opacity: 0.2, animation: 'plumerise ' + (3.4 + i * 0.5).toFixed(1) + 's ease-in-out ' + (i * 0.6).toFixed(1) + 's infinite', transformBox: 'fill-box', transformOrigin: 'center' } });
+        'class': 'ct-puff', style: { animation: 'plumerise ' + (3.4 + i * 0.5).toFixed(1) + 's ease-in-out ' + (i * 0.6).toFixed(1) + 's infinite', transformBox: 'fill-box', transformOrigin: 'center' } });
     }));
 
     /* The halo is an ELLIPSE over the tower's bbox now, not a second copy of the shell
@@ -138,12 +142,12 @@
     var last = {};
     function update(props) {
       props = props || {};
-      var heatLoad = clampN(num(props.heatLoad, 70), 0, 100);
+      var heat = Math.round(clampN(num(props.heatFrac, num(props.heatLoad, 70) / 100), 0, 1) * 50) / 50;   // 2 % steps
       var coolingFlow = clampN(num(props.coolingFlow, 80), 0, 100);
       var showFlow = props.showFlow !== false;
       var glowOn = props.glow !== false;
-      var loadFrac = heatLoad / 100, coolFrac = coolingFlow / 100, coolOn = coolingFlow > 2;
-      var key = heatLoad + '|' + coolingFlow + '|' + showFlow + '|' + glowOn;
+      var loadFrac = heat, coolFrac = coolingFlow / 100, coolOn = coolingFlow > 2;
+      var key = heat + '|' + coolingFlow + '|' + showFlow + '|' + glowOn;
       if (key === last.key) return;
       last.key = key;
 
@@ -151,7 +155,7 @@
       var wetBulb = 24, inletTemp = 38 + loadFrac * 12;
       var coolRange = coolOn ? Math.max(2, 5 + coolFrac * 9 - loadFrac * 2) : 0.5;
       var outletTemp = Math.max(wetBulb + 2, inletTemp - coolRange);
-      var evap = Math.max(0, Math.min(1, loadFrac * 0.6 + coolFrac * 0.4 - 0.05));
+      var evap = coolOn ? heat : 0;
 
       // Basin/circulating water uses the SAME global water temperature ramp as every other
       // pipe/pool on the board (cool basin water at the outlet temperature); the falling
@@ -162,13 +166,16 @@
       waterTopStop.setAttribute('stop-color', basinC.bore);
       waterBotStop.setAttribute('stop-color', basinC.flow);
 
-      plumeGroup.style.display = evap > 0.04 ? '' : 'none';
-      var puffOpacity = 0.12 + evap * 0.22;
+      /* Size and density on the group and the fills: the keyframes own each puff's `opacity`, so the opacity this
+       * used to write on them never showed and the vapor looked the same at any load. */
+      plumeGroup.style.display = evap > 0 ? '' : 'none';
+      var k = 0.45 + 0.75 * Math.sqrt(evap);
+      plumeGroup.setAttribute('transform', 'translate(' + cx + ' ' + yTop + ') scale(' + k.toFixed(3) + ') translate(' + (-cx) + ' ' + (-yTop) + ')');
       var kids = plumeGroup.childNodes;
-      for (var i = 0; i < kids.length; i++) kids[i].style.opacity = String(puffOpacity);
+      for (var i = 0; i < kids.length; i++) kids[i].setAttribute('fill-opacity', (0.25 + 0.75 * evap).toFixed(2));
 
       gShell.setColor(hotColor);
-      shellGlow.style.display = (glowOn && evap > 0.05) ? '' : 'none';
+      shellGlow.style.display = (glowOn && evap > 0) ? '' : 'none';
       shellGlow.setAttribute('opacity', String(0.10 + evap * 0.06));
 
       haze.setAttribute('fill', hotColor);
