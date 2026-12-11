@@ -37,6 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.10.0-rc1] — 2026-12-11
+
 ### Added — your control actions marked on the chart, and the boron setting as a trace (owner, 2026-12-10, #938)
 
 - **A small tick on the chart's bottom edge for each control you work.** Point at it (or tap it) for the control, what you set and the plant time. Presses in a row are one tick. What the walkthrough, the instructor or an automatic system does is not marked.
@@ -78,6 +80,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **1x is lit whenever the plant runs at 1x.** It stayed dark after the opening menu closed, and after a
   control was used while paused: the hold was painted as "1x", so the resume to 1x repainted nothing.
+
+### Fixed — the loop flow reading (2026-12-10)
+
+- **A stalled loop reads STAGNANT, in red.** It read NATURAL CIRC with no flow.
 
 ### Fixed — a finished walkthrough's warning (2026-12-10)
 
