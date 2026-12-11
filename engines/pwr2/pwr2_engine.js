@@ -993,6 +993,10 @@
             throw new Error('pwr2_engine: low-pressure trip block REFUSED — above P-11 ' +
               '(the block is a shutdown lineup, not an at-power bypass)');
           }
+          if (eng.ins.reading.power_range >= PT.P7.frac * 100) {   /* #842: P-7, as pwr2_protection */
+            throw new Error('BLOCKED above ' + (PT.P7.frac * 100).toFixed(0) +
+              '% reactor power: the low-pressure reactor trip has to stay live.');
+          }
         }
         eng.pt.blockLoPress = !!value; break;
       case 'si_block':

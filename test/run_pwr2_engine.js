@@ -2737,6 +2737,15 @@ function runSuite(RD, rec, quiet, only) {
   catch (eP) { thrP11 = /P-11/.test(eP.message); }
   ckT('engaging either block ABOVE P-11 is REFUSED (the #295 defeatable-trip lesson)',
       thrP11 === true, '');
+  /* ...AND THE LOW-PRESSURE ONE ABOVE P-7 (#842). Pressure is under P-11 on both plants. */
+  function tryBlock(power) {
+    var e = EN.createEngine({});
+    e.ins.reading.primary_pressure = 13.0; e.ins.reading.power_range = power;
+    try { EN.command(e, 'lo_press_trip_block', true); return 'taken'; }
+    catch (eB) { return eB.message; }
+  }
+  ckT('the low-pressure trip block is REFUSED in words at 50 % power and taken at 5 % (#842)',
+      /BLOCKED above 8% reactor power/.test(tryBlock(50)) && tryBlock(5) === 'taken', tryBlock(50));
 
   /* ---- MODE 4's SECONDARY IS REAL (#539) -------------------------------------------------
    * Both checks assert the EFFECT — kilograms into the vessel, kilograms out of the valve —
@@ -3684,6 +3693,9 @@ var MUTATIONS = [
   ['the RHR hold throttle is dropped (the "held" plant cools at 560 degF/hr and drains)',
    '      eng.rh.hx_fraction = 0;',
    '      eng.rh.hx_fraction = 0.5;', { grp: 'N' }],
+  ['the low-pressure block is accepted at power again (#842)',
+   '          if (eng.ins.reading.power_range >= PT.P7.frac * 100) {',
+   '          if (false) {', { grp: 'N' }],
   ['the P-11 engage refusal is severed on the SI block (an at-power bypass)',
    "          if (pInd2 >= PT.P11.mpa) {",
    '          if (false) {', { grp: 'N' }],

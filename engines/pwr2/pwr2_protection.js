@@ -906,9 +906,14 @@
      * lo_press, then si_trip — these are the last two, each its own request. */
     var p11Below = drivers.pressure_mpa !== undefined && drivers.pressure_mpa < P11.mpa;
     if (!p11Below) {
-      if (pr.blockLoPress) pr.blockLoPress = false;
       if (pr.blockSI) pr.blockSI = false;
     }
+    /* ...AND THE LOW-PRESSURE TRIP BLOCK ONLY BELOW P-7 (#842, owner 2026-12-11) [sourced — Ginna TS
+     * Bases B 3.3.1, Pressurizer Pressure-Low: "automatically enabled on increasing power by the P-7
+     * interlock (approximately 8% RTP)"]. On P-11 alone it was accepted at 50 % power, and the core
+     * boiled untripped. Same revoke, for a plant taken back up with the block on. */
+    var loPressPermit = p11Below && !(drivers.power_frac >= P7.frac);
+    if (!loPressPermit) pr.blockLoPress = false;
     /* ⚠ NO `&& p10Met` HERE, AND THE GATE IS WHAT PROVED IT REDUNDANT. The revoke above
      * has already cleared the request whenever the permissive is not met, so an extra
      * gate could never change the answer — the injection self-test could not make a
@@ -1307,6 +1312,7 @@
         drivers.containment_pressure_mpa >= CTMT_ESF.si_mpa,
       p10_met: p10Met,
       p11_permit: p11Below,
+      lo_press_permit: loPressPermit,
       lo_press_blocked: pr.blockLoPress,
       si_blocked: pr.blockSI,
       p7_met: drivers.power_frac >= P7.frac,

@@ -1961,8 +1961,10 @@
           setpoint: spIr,
           permissive_pct: PROT_P10_PCT      /* see the row above */
         },
-        lo_press: { blocked: loB, asserted: loAsserted, permissive: p11,
-                    can_block: !loB && p11, can_clear: loB, setpoint: spLo },
+        /* below P-11 AND below P-7 (#842); the two P-7 fields are what the card's words read */
+        lo_press: { blocked: loB, asserted: loAsserted, permissive: rp.lo_press_permit === true,
+                    can_block: !loB && rp.lo_press_permit === true, can_clear: loB, setpoint: spLo,
+                    at_power: rp.p7_met === true, max_power_pct: root.RD.pwr2.protection.P7.frac * 100 },
         si_trip:  { blocked: siB, asserted: siAsserted, permissive: p11,
                     can_block: !siB && p11, can_clear: siB, setpoint: spSi },
         /* THE P-6 ROW (OWNER RULING 2026-09-26, "B"). The pwr1 board's id `sr_high`, like every

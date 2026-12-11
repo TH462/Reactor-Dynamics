@@ -729,6 +729,9 @@ function runSuite(quietRec) {
   q('...and the pressure caption reads the published setpoint, not the retired table',
     /175[0-9]|17[0-8][0-9]/.test(tbById.lo_press.sub) && !/1800/.test(tbById.lo_press.sub),
     'lo_press "' + tbById.lo_press.sub + '" — the static table would say 1800 psi');
+  q('...and it says the block waits on power as well as pressure (#842)',
+    /P-11 PERMISSIVE/.test(tbById.lo_press.sub) && / ONLY BELOW 8% POWER$/.test(tbById.lo_press.sub),
+    tbById.lo_press.sub);
   /* AND A SNAPSHOT THAT PUBLISHES NO SETPOINT PRINTS NO NUMBER — never a hard-coded fallback.
    * That path is live: the retired engine's kernel publishes trip_block_status entries with no
    * `setpoint` field, and printing this plant's 35/25 there would be the #557 defect wearing
@@ -1861,6 +1864,15 @@ function runSuite(quietRec) {
       !!(m1 && m1.msg && !/\d{3,}/.test(m1.msg)), m1 ? m1.msg : 'no message');
     q('msg: …and the button is UNACKNOWLEDGED, which is what flashes', D2.tripBlockUnacked() === true);
 
+    /* #842: the same row, taken back by POWER. The message must not blame pressure. */
+    feed({ lo_press: true });
+    var up = snapWith({ lo_press: false });
+    (up.rps_state.trip_block_status.lo_press || {}).at_power = true;
+    D2.afterRender(up);
+    var mP = msgFor('lo_press');
+    q('msg: …and a release by rising POWER names the at-power permissive instead (#842)',
+      !!(mP && /power rose/.test(mP.msg) && /P-7/.test(mP.msg)), mP ? mP.msg : 'no message');
+
     /* (3) THE ACKNOWLEDGE. Closing the card stops the flash and KEEPS the message — the row must
      * go on saying the trip is live after the player has looked at it. */
     D2.__ackTripBlocks();
@@ -2261,6 +2273,10 @@ var MUTS = [
    * with the same single click — the shipped defect exactly. Mutating the SHELL rather than the
    * board proves the warning is computed from what the plant says, not from the board agreeing
    * with itself. */
+  ['the plant stops publishing the low-pressure block\'s power limit (#842)',
+   SHPATH, SHSRC, 'max_power_pct: root.RD.pwr2.protection.P7.frac * 100', ''],
+  ['a release by power is blamed on pressure (#842)',
+   WIRING_PATH, WSRC, 'if (r && r.at_power) return', 'if (false) return'],
   ['the P-11 rows hard-code asserted:false again (the panel cannot see a release that scrams)',
    SHPATH, SHSRC,
    '        lo_press: { blocked: loB, asserted: loAsserted,',
