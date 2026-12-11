@@ -1587,6 +1587,7 @@
         if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
         return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       }
+      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
@@ -3261,9 +3262,15 @@
     return v == null ? '' : dP(v) + ' ' + uStr('press', 'psi');
   }
 
+  /* The power a block waits to be under, where the plant publishes one (#842). */
+  function maxPower(s, id) {
+    var r = ((s && s.rps_state && s.rps_state.trip_block_status) || {})[id];
+    return r && typeof r.max_power_pct === 'number' ? ' · ONLY BELOW ' + r.max_power_pct.toFixed(0) + '% POWER' : '';
+  }
+
   var BLOCKABLE_TRIPS = [
     { id: 'lo_press', label: 'PZR PRESS LO-LO',
-      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press') + ' (P-11 PERMISSIVE)'; } },
+      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press') + ' (P-11 PERMISSIVE)' + maxPower(s, 'lo_press'); } },
     // The startup net, in the order the ascension takes it (#601): the intermediate-range trip
     // arrives first, the power-range low setting second. Both are P-10 and both are the
     // operator's — WTSM 12.2's P-10 list, items 1 and 2, are two separate operator actions,
@@ -3527,7 +3534,8 @@
    * sourced 8.0 %. The revoke reads TRUE pressure; the player reads the board. Printing the
    * setpoint would teach a number their own gauge contradicts — they would watch it pass with the
    * block still on and lose it seven psi later. Name the condition and the interlock instead. */
-  function tbCause(id) {
+  function tbCause(id, r) {
+    if (r && r.at_power) return 'reactor power rose above the at-power permissive (P-7)';   /* #842 */
     if (id === 'sr_high') return 'reactor power fell below the source-range permissive reset (P-6)';
     return (id === 'ir_high' || id === 'pr_low_setpoint')
       ? 'reactor power fell below the startup permissive (P-10)'
@@ -3557,7 +3565,7 @@
         } else {
           /* (a) THE PLANT TOOK IT. This is the message. */
           tbSeq++;
-          tbMsg[id] = { seq: tbSeq, text: 'RELEASED BY THE PLANT — ' + tbCause(id) };
+          tbMsg[id] = { seq: tbSeq, text: 'RELEASED BY THE PLANT — ' + tbCause(id, r) };
           delete tbNote[id];
         }
       }

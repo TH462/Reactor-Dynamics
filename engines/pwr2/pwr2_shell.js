@@ -1949,8 +1949,10 @@
           setpoint: spIr,
           permissive_pct: PROT_P10_PCT      /* see the row above */
         },
-        lo_press: { blocked: loB, asserted: loAsserted, permissive: p11,
-                    can_block: !loB && p11, can_clear: loB, setpoint: spLo },
+        /* below P-11 AND below P-7 (#842); the two P-7 fields are what the card's words read */
+        lo_press: { blocked: loB, asserted: loAsserted, permissive: rp.lo_press_permit === true,
+                    can_block: !loB && rp.lo_press_permit === true, can_clear: loB, setpoint: spLo,
+                    at_power: rp.p7_met === true, max_power_pct: root.RD.pwr2.protection.P7.frac * 100 },
         si_trip:  { blocked: siB, asserted: siAsserted, permissive: p11,
                     can_block: !siB && p11, can_clear: siB, setpoint: spSi },
         /* THE P-6 ROW (OWNER RULING 2026-09-26, "B"). The pwr1 board's id `sr_high`, like every
@@ -2341,6 +2343,7 @@
       /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
+      steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */

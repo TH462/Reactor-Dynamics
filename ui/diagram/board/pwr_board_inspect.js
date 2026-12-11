@@ -173,7 +173,7 @@
       'high-flux trip and the 35 % power-range trip above P-10, 8 % power. The badge counts how ' +
       'many are blocked. A block is an ENABLE, not a switch: it is accepted only while the plant is ' +
       'inside that trip\'s permissive — above P-6 or P-10 for the startup trips, below P-11 for the pressure trips ' +
-      'on a cooldown — and refused anywhere else, whoever you are. That is why the reactor trips ' +
+      'on a cooldown, and below 8 % power as well for the low-pressure trip — and refused anywhere else, whoever you are. That is why the reactor trips ' +
       'cannot be switched off at power. Clearing is never refused, so clearing a block that is ' +
       'holding a trip off scrams the plant on the spot. Every block reinstates itself the moment its ' +
       'permissive drops, including one you set by hand.', CI, '4.4'),
@@ -1018,13 +1018,14 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or CLOSED.',
+      'STM PRESS, RAMPING, TAVG, MAN n%, NO VACUUM, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
       'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
       'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has no vacuum (C-9). CLOSED means CLOSE is pressed and the dump ' +
+      'condenser has no vacuum (C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
+      'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
       'The bypass valve itself — steam from the main line to the condenser.',

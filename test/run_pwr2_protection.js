@@ -398,6 +398,16 @@ function runSuite(P, rec, quiet) {
       'request that re-arms on the next cooldown is the #295 defeatable-trip shape)',
       prSD3.blockLoPress === false && prSD3.blockSI === false &&
       rSD3.p11_permit === false, '');
+  /* THE LOW-PRESSURE BLOCK'S SECOND PERMISSIVE (#842) [Ginna TS Bases B 3.3.1: enabled on
+   * increasing power by P-7]. 13.0 MPa is inside P-11; power is the only thing that differs. */
+  var prBP = atPower(); prBP.blockLoPress = true; prBP.blockSI = true;
+  var rBP = ride(prBP, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.09 }), 1);
+  var prBQ = atPower(); prBQ.blockLoPress = true;
+  var rBQ = ride(prBQ, Object.assign(healthy(), { pressure_mpa: 13.0, power_frac: 0.07 }), 1);
+  ckT('the low-pressure trip block is REVOKED above P-7 and kept below it; the SI block is P-11 alone (#842)',
+      prBP.blockLoPress === false && rBP.lo_press_permit === false && prBP.blockSI === true &&
+      prBQ.blockLoPress === true && rBQ.lo_press_permit === true,
+      'at 13.0 MPa: 9 % blocked=' + prBP.blockLoPress + ', 7 % blocked=' + prBQ.blockLoPress);
   var prLF = atPower();
   var rLF = ride(prLF, withReading('flow_frac', 0.5), 10);
   ckT('...and lo_flow still trips AT POWER (the P-7 gate blocks it only below 10 %)',
@@ -1413,8 +1423,12 @@ var MUTATIONS = [
    ''],
   /* P-11 (#507 wave 10) */
   ['the P-11 revoke is deleted (a stale block re-arms itself on the next cooldown)',
-   '    if (!p11Below) {\n      if (pr.blockLoPress) pr.blockLoPress = false;\n      if (pr.blockSI) pr.blockSI = false;\n    }',
+   '    if (!p11Below) {\n      if (pr.blockSI) pr.blockSI = false;\n    }',
    ''],
+  ['the low-pressure block forgets P-7 (#842: the trip is defeatable at 50 % power)',
+   'p11Below && !(drivers.power_frac >= P7.frac)', 'p11Below'],
+  ['...and the low-pressure half of the revoke is deleted',
+   '    if (!loPressPermit) pr.blockLoPress = false;', ''],
   ['the SI block gates nothing (a "blocked" shutdown plant injects anyway)',
    /* RE-CUT 2026-09-21 (#784): the line this names grew the `unblockable` exemption, which
     * ORPHANED the old anchor -- the "a refactor moves the line its anchor names" case, and the

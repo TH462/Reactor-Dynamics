@@ -754,6 +754,9 @@ function runSuite(quietRec) {
   q('...and the pressure caption reads the published setpoint, not the retired table',
     /175[0-9]|17[0-8][0-9]/.test(tbById.lo_press.sub) && !/1800/.test(tbById.lo_press.sub),
     'lo_press "' + tbById.lo_press.sub + '" — the static table would say 1800 psi');
+  q('...and it says the block waits on power as well as pressure (#842)',
+    /P-11 PERMISSIVE/.test(tbById.lo_press.sub) && / ONLY BELOW 8% POWER$/.test(tbById.lo_press.sub),
+    tbById.lo_press.sub);
   /* AND A SNAPSHOT THAT PUBLISHES NO SETPOINT PRINTS NO NUMBER — never a hard-coded fallback.
    * That path is live: the retired engine's kernel publishes trip_block_status entries with no
    * `setpoint` field, and printing this plant's 35/25 there would be the #557 defect wearing
@@ -1411,6 +1414,17 @@ function runSuite(quietRec) {
       CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
       (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
       'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    /* P-12 (#893): hot standby, the dump in TAVG, the Tavg gauge stuck at 608 degF asking for all of it. Five
+     * plant-minutes on, the plant has not been cooled away and the card says what is holding the dump. */
+    var wL = mkWorld('hot_zero_power'), loSeen = null;
+    wL.cmd({ action: 'set_steam_dump', mode: 'tavg' });
+    wL.cmd({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'stuck', value: 320 });
+    for (var iL = 0; iL < 300; iL++) { wL.tick(1); var wdL = D.valueFor(WORD, wL.snap()); if (wdL && wdL.text === 'LO TAVG') loSeen = wdL; }
+    var tL = wL.snap().true_state.tavg_c;
+    q('a Tavg gauge stuck high cannot cool the plant away on the dump: P-12 holds it and the word reads LO TAVG in amber (#893)',
+      tL > 270 && tL < 287 && loSeen && loSeen.color === '#d8a657',
+      'true Tavg ' + (tL * 1.8 + 32).toFixed(1) + ' degF, word ' + JSON.stringify(loSeen));
+    bindWorld(wP);
     /* CRITIC ROUND 1 (2026-12-09). (a) The checklist's "CLOSE lit" rows grade the CLOSED mode, not
      * "not auto": MAN is also not auto. Read through the grader's own resolver. */
     var IL = RD.InstructorLayer;
@@ -1886,6 +1900,15 @@ function runSuite(quietRec) {
       !!(m1 && m1.msg && !/\d{3,}/.test(m1.msg)), m1 ? m1.msg : 'no message');
     q('msg: …and the button is UNACKNOWLEDGED, which is what flashes', D2.tripBlockUnacked() === true);
 
+    /* #842: the same row, taken back by POWER. The message must not blame pressure. */
+    feed({ lo_press: true });
+    var up = snapWith({ lo_press: false });
+    (up.rps_state.trip_block_status.lo_press || {}).at_power = true;
+    D2.afterRender(up);
+    var mP = msgFor('lo_press');
+    q('msg: …and a release by rising POWER names the at-power permissive instead (#842)',
+      !!(mP && /power rose/.test(mP.msg) && /P-7/.test(mP.msg)), mP ? mP.msg : 'no message');
+
     /* (3) THE ACKNOWLEDGE. Closing the card stops the flash and KEEPS the message — the row must
      * go on saying the trip is live after the player has looked at it. */
     D2.__ackTripBlocks();
@@ -2286,6 +2309,10 @@ var MUTS = [
    * with the same single click — the shipped defect exactly. Mutating the SHELL rather than the
    * board proves the warning is computed from what the plant says, not from the board agreeing
    * with itself. */
+  ['the plant stops publishing the low-pressure block\'s power limit (#842)',
+   SHPATH, SHSRC, 'max_power_pct: root.RD.pwr2.protection.P7.frac * 100', ''],
+  ['a release by power is blamed on pressure (#842)',
+   WIRING_PATH, WSRC, 'if (r && r.at_power) return', 'if (false) return'],
   ['the P-11 rows hard-code asserted:false again (the panel cannot see a release that scrams)',
    SHPATH, SHSRC,
    '        lo_press: { blocked: loB, asserted: loAsserted,',
@@ -2470,6 +2497,9 @@ var MUTS = [
    "    if (item.id === 'ims31tq7mgc') return false;"],
   ['AUTO/CLOSED stop zeroing the manual dump demand (a stale position waits in MAN)', SHPATH, SHSRC,
    "        EN.command(e, 'dump_manual_frac', 0);\n      }", "      }"],
+  ['the dump status word stops saying P-12 holds it shut (#893)', WIRING_PATH, WSRC,
+   "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
+  ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
