@@ -36,13 +36,10 @@
 'use strict';
 var fs = require('fs');
 var path = require('path');
+require('./load_pwr2.js');
 function load(p) { require(path.join(__dirname, '..', p)); }
 
 [
-  'engines/load_mode.js',
-  'engines/pwr/pwr_config.js',
-  'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
-
   // The RBMK/BWR CONTROL modules only — for the alarm-category section at the bottom
   // (#157), which covers all three plants. Their ENGINES are deliberately not loaded:
   // the §6.3 half above is PWR-only and stays that way (see PLANTS `skip`).
@@ -60,8 +57,8 @@ var RD = globalThis.RD;
 var PLANTS = [
   {
     id: 'PWR', heading: '**PWR:**',
-    engine: function () { return new RD.PWREngine(); },
-    states: function () { return Object.keys(RD.PWR_CONFIG.initial_states); },
+    engine: function () { return new RD.pwr2.shell.PWR2Engine(); },
+    states: function () { return ['hot_full_power', '50_percent', 'three_mile_island', 'low_power', 'full_power_fresh', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown']; },
   },
   { id: 'RBMK', heading: '**RBMK:**', skip: 'on hold — block never audited (#225 scope)' },
   { id: 'BWR',  heading: '**BWR:**',  skip: 'on hold — block never audited (#225 scope)' },
@@ -127,8 +124,7 @@ PLANTS.forEach(function (p) {
   // Union over every initial condition: a field that only exists in one plant
   // state is still part of the contract.
   // NOTE the argument shape: `reset()` takes a COMMAND OBJECT, and `reset('cold_shutdown')`
-  // silently falls back to hot_full_power (pwr_engine.js:1140) — so a string here would
-  // make this loop five identical resets while claiming to cover five plant states.
+  // would make this loop the same reset over and over.
   var eng = p.engine();
   var fields = {};
   p.states().forEach(function (ic) {
@@ -182,7 +178,7 @@ PLANTS.forEach(function (p) {
 // same miscategorisation the PWR's did, which is the argument for not scoping it to PWR.
 var CATEGORIES = { reactivity: 1, coolant: 1, power: 1, instrument: 1, safety_system: 1 };
 var ALARM_SETS = [
-  ['pwr',  function () { return RD.PWR_CONTROL.protection.alarms; }],
+  ['pwr',  function () { return new RD.pwr2.shell.PWR2Engine().getProtectionConfig().alarms; }],
   ['rbmk', function () { return RD.RBMK_CONTROL.forVersion('post_chernobyl').alarms; }],
   ['bwr',  function () { return RD.BWR_CONTROL.protection.alarms; }],
 ];

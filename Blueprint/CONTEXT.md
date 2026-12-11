@@ -588,15 +588,9 @@ physical-quantity vocabulary.
                                       //   SHUTOFF when demanded into a blocked discharge, 0 when not demanded.
                                       //   Deadheaded-at-shutoff is the tell that separates afw_blocked from afw_active=false.
     "afw_flow_normalized": float,     // TRUE delivered AFW flow (capacity × throttle; 0 when blocked or unpowered).
-                                      //   WHERE THE LEVEL HOLD LIVES DIFFERS BY ENGINE, and this line used to say
-                                      //   "capacity × throttle × level hold" for both, which was FALSE of PWR2 for
-                                      //   the whole time it was the plant the site runs (#562): PWR2 had neither
-                                      //   term, so a loss of offsite power reached 861.7 % of nominal inventory in
-                                      //   five hours. The retired engine holds level INSIDE the engine
-                                      //   (pwr_steam_generator, target pwr_config afw_level_target). PWR2 holds it
-                                      //   in the CONTROL LAYER, as the `afw_level` automation channel the operator
-                                      //   can take to MANUAL — because throttling auxiliary feed is the operator's
-                                      //   own post-trip task (WAT 05 Transients, ML11216A094). Either way the
+                                      //   The level hold is the CONTROL LAYER's `afw_level` automation channel,
+                                      //   which the operator can take to MANUAL — throttling auxiliary feed is the
+                                      //   operator's own post-trip task (WAT 05 Transients, ML11216A094). The
                                       //   number here is DELIVERED FLOW; the valve position is control_state's
                                       //   afw_throttle_pct, and the two disagreeing is a diagnosis, not a bug.
     "condensate_flow_normalized": float,   // TRUE main-feed / condensate flow (main feed only — excludes AFW)
@@ -613,7 +607,7 @@ physical-quantity vocabulary.
                                       //   a plain LOOP KEEPS it (the diesels pick the 1E buses up). Every ac load reads THIS,
                                       //   not the casualty flag: RCPs, pressurizer heaters, the CVCS charging pump (and with it
                                       //   letdown and borate/dilute), the ECCS injection pump. AFW is turbine-driven and the
-                                      //   accumulators are passive N2, so both deliberately survive it. See pwr_engine step 0a.
+                                      //   accumulators are passive N2, so both deliberately survive it.
     "turbine_rpm": float, "condenser_vacuum_kpa": number,
     "turbine_tripped": bool,          // turbine trip LATCHED. Does not trip the reactor (#933); it is what the
                                       //   board's lit states key on. A planned `disconnect_grid` is NOT a trip (#230).
@@ -655,7 +649,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. The RETIRED engine says "HPI"|"LPI"|"RHR"|"off"; PWR2 says "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
@@ -689,6 +683,25 @@ physical-quantity vocabulary.
     "ctmt_recomb_demand": bool,       // recombiners demanded (auto-start actuation row or command; AUTO-ONLY
                                       //   build, no board control). Demand persists through a blackout.
     "ctmt_recomb_active": bool,       // …and delivering (AC-gated) — what the removal term and A42 read
+    "sim_time_s": number,             // plant time since the initial condition (s)
+    "tref_c": number,                 // reference Tavg at this load — what the rods and the steam dump hold to
+    "rod_steps": number,              // control bank position (steps withdrawn)
+    "rod_stop": bool,                 // automatic rod-withdrawal stop standing (overtemperature/overpower approach or high flux)
+    "runback_signal": bool, "runback_active": bool,   // turbine runback called for / running the load down
+    "dump_controller": string,        // which steam-dump controller is in service (e.g. "loss_of_load")
+    "dump_armed": bool, "dump_c7": bool, "dump_c9": bool,   // steam dump armed; C-7 loss of load; C-9 condenser available
+    "adv_flow_kgs": number, "sg_safety_kgs": number,   // steam to atmosphere through the relief (ADV) and the code safeties (kg/s)
+    "pzr_surge_kgs": number,          // surge-line flow (kg/s)
+    "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it
+    "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
+    "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive); `pump_flow_pct` is mass flow
+    "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
+    "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
+    "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
+    "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges
+    "water_regime": string,           // whether the water state is inside the property tables: "ok" … "out"
+    "model_held": bool, "model_held_why": string,   // the engine froze the plant past what it models, and why ("none")
+    "speed_hold": string|null,        // why fast-forward is held at 1x (the accumulator window), or null
 }
 ```
 

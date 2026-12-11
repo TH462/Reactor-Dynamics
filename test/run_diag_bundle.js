@@ -74,7 +74,7 @@ var psi = function (mpa) { return (mpa * 145.0377).toFixed(0); };
 // context with no sampler registered — a headless harness, or the fallback path.
 function run(opts) {
   var svc = new RD.SimulationService({ seed: 4660 });
-  svc.selectPlant('pwr', opts.ic || 'hot_full_power');
+  svc.selectPlant('pwr2', opts.ic || 'hot_full_power');
   svc.running = true;
   svc.timeAcceleration = opts.accel || 1;
   svc.attentionStops = false;          // a scram must not silently drop the clock to 1x here
