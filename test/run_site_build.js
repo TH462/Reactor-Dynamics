@@ -389,6 +389,102 @@ check('RETIRED', 'preview: engines/pwr/', 'ships ' + prev.retired.length + ' ret
 check('RETIRED', 'preview: ui/shell.html', 'references ' + prev.referenced.length +
   ' retired engine file(s)',
   prev.referenced.length === 6 ? 'so ?engine=pwr still reaches it for vetting and A/B' : null);
+/* ------------------------------------------------ STRIP: comments are removed from the DEPLOYED
+ * copy only (tools/strip_comments.js, perf plan item 2 and gate G2). Proved on the OUTPUT of both
+ * channels against the repo source: same line count, a banner, still compiles, and every removed
+ * span is whitespace or a comment (a greedy alignment written here, NOT the tokenizer's own
+ * comparison). lab/ is untouched. The portable file reads the repo, not this output, so it keeps
+ * its comments (tools/make_portable.js header). G2: shipped size and request count, on public. */
+var vm = require('vm');
+var STRIP = require(path.join(ROOT, 'tools', 'strip_comments.js'));
+function relFiles(dir) {
+  var acc = [];
+  (function w(d) {
+    fs.readdirSync(d).forEach(function (n) {
+      var p = path.join(d, n);
+      fs.statSync(p).isDirectory() ? w(p) : acc.push(path.relative(dir, p).replace(/\\/g, '/'));
+    });
+  })(dir);
+  return acc;
+}
+function onlyComments(src, out) {         // every char of src missing from out is ws or inside a comment
+  var i = 0, j = 0;
+  while (i < src.length) {
+    var two = src.substr(i, 2), isC = two === '//' || two === '/*';
+    if (isC && out.substr(j, 2) !== two) { var e = src.indexOf(two === '//' ? '\n' : '*/', i + 2); i = e < 0 ? src.length : e + (two === '//' ? 0 : 2); }
+    else if (j < out.length && src[i] === out[j]) { i++; j++; }
+    else if (/\s/.test(src[i])) i++;
+    else if (/\s/.test(out[j])) j++;        // the space or newlines a removed comment leaves
+    else return false;
+  }
+  return j === out.length;
+}
+[['public', pub], ['preview', prev]].forEach(function (p) {
+  var bad = [], n = 0;
+  ['ui', 'engines', 'layers', 'scenarios', 'site'].forEach(function (d) {
+    var dir = path.join(p[1].dir, d);
+    if (!fs.existsSync(dir)) return;
+    relFiles(dir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+      var out = fs.readFileSync(path.join(dir, f), 'utf8'), name = d + '/' + f, sp = path.join(ROOT, name);
+      n++;
+      if (!fs.existsSync(sp)) { bad.push(name + ' has no source'); return; }
+      var src = fs.readFileSync(sp, 'utf8'), body = out.slice(STRIP.BANNER.length);
+      try { new vm.Script(out, { filename: name }); } catch (e) { bad.push(name + ' does not compile'); return; }
+      if (out.indexOf(STRIP.BANNER) !== 0) bad.push(name + ' has no banner');
+      else if (out.split('\n').length !== src.split('\n').length) bad.push(name + ' line count changed');
+      else if (!onlyComments(src, body)) bad.push(name + ' lost more than comments');
+    });
+  });
+  check('STRIP', p[0] + ': deployed .js', n + ' files, ' + bad.length + ' bad ' + bad.slice(0, 3).join('; '),
+    n > 100 && !bad.length ? 'each has the licence banner and source link, compiles, keeps its line count, lost only comments and whitespace' : null);
+  var lab = relFiles(path.join(ROOT, 'lab')), labBad = lab.filter(function (f) {
+    var q = path.join(p[1].dir, 'lab', f);
+    return !fs.existsSync(q) || !fs.readFileSync(q).equals(fs.readFileSync(path.join(ROOT, 'lab', f)));
+  });
+  check('STRIP', p[0] + ': lab/', lab.length + ' files, ' + labBad.length + ' differ from the repo',
+    lab.length && !labBad.length ? 'the separately built bundle is byte-identical' : null);
+});
+// Code that reads its own text at run time would see the stripped copy. None exists today; a new one must be looked at.
+var readers = [];
+['ui', 'engines', 'layers', 'scenarios', 'site'].forEach(function (d) {
+  relFiles(path.join(pub.dir, d)).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
+    var t = fs.readFileSync(path.join(pub.dir, d, f), 'utf8');
+    if (/\bfetch\(|XMLHttpRequest|currentScript|Function\.prototype\.toString|new Function\(|\beval\(/.test(t) &&
+        d + '/' + f !== 'site/telemetry.js') readers.push(d + '/' + f);
+  });
+});
+check('STRIP', 'public: runtime source readers', readers.length ? readers.join(', ') : 'none',
+  readers.length === 0 ? 'no shipped script fetches or introspects code (site/telemetry.js only POSTs a report)' : null);
+// tokenizer fixtures: each is a way a comment scanner corrupts code. Expected text is exact.
+[
+  ['var a = "//x /* y */";', 'var a = "//x /* y */";'],
+  ["var a = '\\'//';  // c", "var a = '\\'//';"],
+  ['var t = `a // ${ "/*" + `n${1}//` } b`; /* c */', 'var t = `a // ${ "/*" + `n${1}//` } b`;'],
+  ['var r = /\\/\\*[/]x/g; // c', 'var r = /\\/\\*[/]x/g;'],
+  ['var q = a / b / c; // d', 'var q = a / b / c;'],
+  ['i++ / 2 // c\n/* x\n y */\nz()', 'i++ / 2\n\n\nz()'],
+  ['function f(){return /re\\/\\//.test(s) // c\n}', 'function f(){return /re\\/\\//.test(s)\n}'],
+  ['if (x) {\n    f(); // c\n  }', 'if (x) {\nf();\n}']
+].forEach(function (c) {
+  var got; try { got = STRIP.strip(c[0], 'fixture').slice(STRIP.BANNER.length); } catch (e) { got = 'THROW ' + e.message; }
+  check('STRIP', 'fixture ' + JSON.stringify(c[0]).slice(0, 40), JSON.stringify(got),
+    got === c[1] ? 'string, template, regex and division text survives; comments go' : null);
+});
+// G2 (perf plan section 7): bytes are deterministic, so this does not flake. The caps sit about 10 % above
+// the measured values; lower them when item 5 (retired-plant scenarios) lands.
+var G2_BYTES = 3750 * 1024, G2_REQUESTS = 117;
+var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
+while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
+var shipped = Buffer.byteLength(pubHtml);
+refs.forEach(function (r) {
+  var q = path.join(pub.dir, 'ui', r);
+  if (fs.existsSync(q)) shipped += fs.statSync(q).size;
+});
+check('STRIP', 'G2 public: bytes ui/shell.html loads', (shipped / 1024).toFixed(0) + ' KB of ' + (G2_BYTES / 1024) + ' KB',
+  shipped <= G2_BYTES ? 'under the cap (6,907 KB before stripping)' : null);
+check('STRIP', 'G2 public: requests ui/shell.html makes', refs.length + ' of ' + G2_REQUESTS,
+  refs.length <= G2_REQUESTS ? 'script and stylesheet requests under the cap' : null);
+
 [pub.dir, prev.dir].forEach(function (d) {
   try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }
 });
@@ -400,7 +496,7 @@ function report() {
   try { fs.rmSync(OUT, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }
   var byRule = {};
   findings.forEach(function (f) { (byRule[f.rule] = byRule[f.rule] || []).push(f); });
-  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'RETIRED', 'BUST', 'NOCACHE'].forEach(function (r) {
+  ['BUILD', 'PAGES', 'MANUALS', 'SITEMAP', 'LAB', 'RETIRED', 'STRIP', 'BUST', 'NOCACHE'].forEach(function (r) {
     var all = byRule[r] || [], bad = all.filter(function (f) { return !f.why; });
     if (!all.length) return;
     console.log('\n' + B + (bad.length ? R + 'FAIL' : G + 'PASS') + X + '  ' + B + r + X +
