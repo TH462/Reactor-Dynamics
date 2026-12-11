@@ -375,9 +375,7 @@
         })();
       })();
 
-      if (RD.PwrBoardDriver && RD.PwrBoardDriver.selfTest) {
-        RD.PwrBoardDriver.selfTest(ck, svc, sentCommands);
-      }
+      RD.PwrBoardDriver.selfTest(ck, svc, sentCommands);   // pwr_board_selftest.js; if it did not load, the page fails here
 
       // ---- functional: click real board controls, confirm the engine responds ----
       function clickBtn(id) { var b = document.querySelector('[data-item="' + id + '"] button'); if (b) b.click(); return !!b; }
