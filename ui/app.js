@@ -3096,8 +3096,79 @@
     var want = alarmQuietSince != null && (t - alarmQuietSince) >= ALARM_QUIET_HOLD_MS;
     if (want !== alarmQuietOn) { alarmQuietOn = want; app.classList.toggle('alarms-quiet', want); }
   }
+  /* THE PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
+   * how many columns it needs"). Tiles fill a column top to bottom in priority order; when the column
+   * reaches the panel's floor the next one opens and the chart gives up its width. Columns stop at
+   * ALARM_SHARE of the room the chart and the panel divide -- the fixed share the panel used to have, so
+   * the chart is never narrower than it was -- and past that the LAST column scrolls. Growing is instant;
+   * shrinking waits ALARM_SHRINK_HOLD_MS and then goes to the widest need seen in that window, so one
+   * alarm chattering at a column's edge cannot flap the chart. Only the split of the bottom row changes:
+   * its height, and so the board above, never does. A row laid out as a stack (phone) has no width to
+   * trade, so there the columns are only as many as fit. */
+  var ALARM_COL_W = 232, ALARM_COL_GAP = 4, ALARM_TILE_GAP = 2, ALARM_SHARE = 0.608, ALARM_SHRINK_HOLD_MS = 8000;
+  var alarmCols = 1, alarmNeed = 1, alarmShrink = null;   // alarmShrink: { since, max } while narrower than shown
+  function alarmColsChanged(panel, n, stacked) {
+    var w = (n * ALARM_COL_W + (n - 1) * ALARM_COL_GAP + 10) + 'px';   // + the stack's padding and the border
+    if (panel.style.getPropertyValue('--alarm-w') === w && alarmCols === n) return;
+    alarmCols = n;
+    panel.style.setProperty('--alarm-w', w);
+    if (!stacked) requestAnimationFrame(function () { if (latest) drawChart(); });
+  }
+  function alarmScrollTop(stack) { var c = stack.querySelectorAll('.alarm-col'); return c.length ? c[c.length - 1].scrollTop : 0; }
+  function layoutAlarms(top) {
+    var stack = $('alarmStack'), panel = stack && stack.parentNode, row = panel && panel.parentNode;
+    if (!row || !stack.clientHeight) return;
+    var tiles = [].slice.call(stack.querySelectorAll('.alarm-tile'));
+    if (top == null) top = alarmScrollTop(stack);
+    var stacked = getComputedStyle(row).flexDirection === 'column';
+    var avail = row.clientWidth;
+    [].forEach.call(row.children, function (el) {
+      if (el !== panel && !el.classList.contains('strip-chart')) avail -= el.offsetWidth;
+    });
+    var cap = Math.max(1, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
+      (ALARM_COL_W + ALARM_COL_GAP)));
+    if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
+    // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
+    var probe = document.createElement('div');
+    probe.className = 'alarm-col alarm-probe';
+    if (!stacked) probe.style.width = ALARM_COL_W + 'px';
+    tiles.forEach(function (t) { probe.appendChild(t); });
+    stack.innerHTML = ''; stack.appendChild(probe);
+    var H = stack.clientHeight - 8, hs = tiles.map(function (t) { return t.offsetHeight; });
+    var cols = [[]], y = 0;
+    tiles.forEach(function (t, i) {
+      if (y && y + hs[i] > H) { cols.push([]); y = 0; }
+      cols[cols.length - 1].push(t); y += hs[i] + ALARM_TILE_GAP;
+    });
+    alarmNeed = Math.min(cap, cols.length);
+    while (cols.length > cap) { var rest = cols.pop(); cols[cols.length - 1] = cols[cols.length - 1].concat(rest); }
+    stack.innerHTML = '';
+    cols.forEach(function (c) {
+      var el = document.createElement('div'); el.className = 'alarm-col';
+      c.forEach(function (t) { el.appendChild(t); });
+      stack.appendChild(el); el.scrollTop = top;
+    });
+    settleAlarmCols(panel, cap, stacked);
+  }
+  function settleAlarmCols(panel, cap, stacked) {
+    var now = performance.now();
+    if (alarmNeed >= alarmCols || alarmCols > cap) { alarmShrink = null; alarmColsChanged(panel, alarmNeed, stacked); return; }
+    if (!alarmShrink) alarmShrink = { since: now, max: alarmNeed };
+    else if (now - alarmShrink.since >= ALARM_SHRINK_HOLD_MS) {
+      var n = Math.max(alarmNeed, alarmShrink.max);
+      alarmShrink = null;
+      alarmColsChanged(panel, n, stacked);
+      if (alarmNeed < n) alarmShrink = { since: now, max: alarmNeed };
+    } else alarmShrink.max = Math.max(alarmShrink.max, alarmNeed);
+    if (!panel.style.getPropertyValue('--alarm-w')) alarmColsChanged(panel, alarmCols, stacked);
+  }
+  var alarmRO = null;
   function renderAlarms(s) {
     var stack = $('alarmStack');
+    if (!alarmRO && typeof ResizeObserver !== 'undefined') {   // the splitters, the window, the side panel
+      alarmRO = new ResizeObserver(function () { layoutAlarms(); });
+      alarmRO.observe(stack.parentNode.parentNode);
+    }
     var now = s.metadata ? s.metadata.sim_time : 0;
     var active = s.alarms.filter(function (a) { return a.state !== 'clear'; });
     updateAlarmQuiet(active.length);
@@ -3135,18 +3206,15 @@
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
         (a.base_priority || '') + '\u0001' + (alarmSeen[a.id] || 0);
     }).join('\u0002')) : '';
-    if (key === lastAlarmKey) return;
+    if (key === lastAlarmKey) { if (alarmShrink) settleAlarmCols(stack.parentNode, Infinity, false); return; }
     lastAlarmKey = key;
 
-    if (!active.length) { stack.innerHTML = '<div class="alarm-empty">— no active alarms —</div>'; return; }
+    if (!active.length) { stack.innerHTML = '<div class="alarm-empty">— no active alarms —</div>'; layoutAlarms(); return; }
+    var top = alarmScrollTop(stack);   // a flood being scrolled stays where it is
     stack.innerHTML = active.map(function (a) {
       var cat = alarmCategory(a);
-      var sev = a.priority === 'critical' ? 'crit' : a.priority === 'warning' ? 'warn' : '';
+      var sev = a.priority === 'critical' ? 'crit' : a.priority === 'warning' ? 'warn' : a.priority === 'caution' ? 'caut' : '';
       var unack = a.state === 'active_unacknowledged' ? ' unack' : '';
-      var glyph = a.priority === 'critical' ? '⚠' : a.priority === 'warning' ? '△' : '●';
-      // Unacknowledged tiles carry an explicit ACK chip — the whole tile is the
-      // click target, but the affordance must be visible without the scanner.
-      var chip = unack ? '<span class="ack-chip">ACK</span>' : '';
       // Reactor Trip is the one alarm whose cause the operator can't read off the
       // tile — append the first-out trip reason (why it scrammed) from the RPS state.
       var label = a.tile_label;
@@ -3154,6 +3222,7 @@
         var cause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason);
         if (cause) label += ' — ' + cause;
       }
+      // Time and name only (#939); everything else the tile used to print is in the Scanner hint.
       var stamp = alarmSeen[a.id] != null ? alarmClock(alarmSeen[a.id]) : '';
       // Mode/lineup-reclassified tile (#240): the control layer dropped this
       // alarm's urgency because the condition is the planned state of the plant.
@@ -3167,14 +3236,15 @@
       var docAttr = manualDoc('06_alarm_response')
         ? ' data-scanner-doc="06_alarm_response" data-scanner-sec="3.0"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
-        '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time. Reads the instrument; click to acknowledge."' +
+        '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
+          (predA[a.id] ? ', predicted by walkthrough step ' + predA[a.id] : '') +
+          '. Reads the instrument; ' + (unack ? 'click to acknowledge.' : 'acknowledged.') + '"' +
         ' data-scanner-detail="' + esc(alarmDetail(a)) + '"' + docAttr + '>' +
-        '<div class="bar"></div><div class="body"><div class="label">' + label +
-        '</div><div class="meta">' + cat + ' · ' + prioTxt + ' · ' + a.state.replace('active_', '') +
-        (stamp ? ' · <span class="alarm-t mono">' + stamp + '</span>' : '') +
-        (predA[a.id] ? ' <span class="alarm-pred">predicted by step ' + predA[a.id] + '</span>' : '') + '</div></div>' +
-        chip + '<div class="glyph">' + glyph + '</div></div>';
+        '<span class="bar"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +
+        '<span class="label">' + label +
+        (predA[a.id] ? ' <span class="alarm-pred">step ' + predA[a.id] + '</span>' : '') + '</span></div>';
     }).join('');
+    layoutAlarms(top);
   }
 
   // The Instructor can change time acceleration (beat `speed` — fast-forward in,

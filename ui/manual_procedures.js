@@ -100,7 +100,7 @@
  *           ONE evolution, and letting it outlive the step turns it into a permanent exemption.
  *   predicts_alarms OPTIONAL array of alarm ids — THE ALARMS THIS STEP'S OWN TEXT TELLS THE
  *           PLAYER TO EXPECT (#818). DISPLAY ONLY: while this step is active, a matching tile on
- *           the alarm panel keeps its colour and gets a small "predicted by step N" tag
+ *           the alarm panel keeps its colour and gets a small "step N" tag
  *           (ui/app.js `cklPredictedAlarms`); nothing about warp, grading or acknowledgement
  *           reads it. Deliberately NOT `expect_alarms`, which disables a fast-forward drop and
  *           so must be measured as caused: this field must instead be WRITTEN in the step's

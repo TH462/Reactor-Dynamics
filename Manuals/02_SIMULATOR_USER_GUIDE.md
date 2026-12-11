@@ -420,8 +420,9 @@ There is no display-mode, terminology or physics-overlay selector here — see �
 
 ### 8.1 Alarm panel
 
-- Alarms stack when active; color/priority coded (critical / warning / caution / status).
-- **Point** at an alarm for the Scanner account of it — including the **real setpoint**, read
+- Each alarm is one line: the **time it alarmed** and its **name**. The bar at its left edge is the priority: red critical, amber warning, dull amber caution, grey status. An outline and bold name mean it is not acknowledged yet; a critical one also flashes.
+- The worst alarms come first, newest first within a priority, filling a column from the top. When a column is full the panel widens into the chart for another, and narrows again once they clear. A long list scrolls in the last column.
+- **Point** at an alarm for the Scanner account of it — its priority and system, and the **real setpoint**, read
   from the plant's protection table in your selected units (§3.4). Pointing does not highlight
   anything on the board.
 - **Click** a tile to acknowledge that alarm; **A** acknowledges all.
