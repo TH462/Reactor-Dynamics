@@ -2,7 +2,7 @@
 
 **Document:** PWR-CI-01  
 **Title:** Control Station Inventory and Operating Instructions  
-**Revision:** 31  
+**Revision:** 32  
 
 ---
 
@@ -593,7 +593,7 @@ Level tells you what already happened; the flow mismatch tells you what is about
 | **Pumps** | **AUTO** and any non-zero **MAN** demand START the main feed pumps; **OFF** secures them. A demand of zero typed into the box is a demand, not a pump stop — only the **OFF** button secures. Mode 4, Hot Shutdown and Mode 5, Cold Shutdown boot with both pumps secured, so the first feed action of a heatup is AUTO or MAN |
 | **Character** | A **fixed-demand** device. It holds the speed you set — it has no level feedback of its own |
 | **In AUTO** | The box stops showing a demand and reads the **measured FEED FLOW** in gpm, the same number as the FEED FLOW readout below, drawn in the grey AUTO colour. The three-element controller's own demand moves every few seconds; the measured flow is what is reaching the generator. Typing a value still takes feed to **MANUAL** at that speed |
-| **NO FLOW marking** | In MANUAL, the commanded gpm turns **amber** — and the SG FEED corner reads **NO FLOW** — when the plant is delivering none of it (dead feed train: blackout, isolation). The demand stays where you left it; the colour says the plant is not doing that number. FEED FLOW below has the truth. In AUTO the box already reads the measured flow, so the amber sits on a reading near 0 gpm: the controller is asking for feed the plant is not delivering |
+| **NO FLOW marking** | In MANUAL, the commanded gpm turns **amber** when the plant is delivering none of it (dead feed train: blackout, isolation). In AUTO the SG FEED corner also reads **NO FLOW**. The demand stays where you left it; the colour says the plant is not doing that number. FEED FLOW below has the truth. In AUTO the box already reads the measured flow, so the amber sits on a reading near 0 gpm: the controller is asking for feed the plant is not delivering |
 
 **WARNING:** in MANUAL the pump does exactly what you asked and nothing else. Set it to match
 steam flow and level holds indefinitely; set it wrong and level ramps to a trip in *whichever*

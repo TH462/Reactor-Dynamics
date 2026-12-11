@@ -37,6 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the SG FEED card in a dead feed train (2026-12-11)
+
+- **The corner reads NO FLOW** in a station blackout or loss of feedwater with feed in AUTO, and **ISOLATED** when feedwater is isolated. Both read HOLDING. The OFF and MAN lamps follow the selection, and in MANUAL the box keeps the number you typed.
+
+### Removed — the retired PWR engine (owner, 2026-12-11: "Delete the retired PWR engine.")
+
+- The old physics, its test page and the tests that only ran it: about 25,000 lines. The shipped plant is unchanged. A save made on the old engine is refused by name.
+
 ## [Alpha 1.10.1] — 2026-12-11
 
 ### Changed — Three Mile Island and the panels around the board (owner, 2026-12-11)
