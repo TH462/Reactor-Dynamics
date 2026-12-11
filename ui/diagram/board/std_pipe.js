@@ -236,7 +236,10 @@
       var el = a.effect && a.effect.target;
       if (el && el.style && el.style.animationPlayState === 'paused') continue;
       if (frozen && el && frozen.contains(el)) continue;
-      try { a.currentTime = (a.currentTime || 0) + dt; } catch (e) {}
+      /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
+       * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
+       * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
+      try { a.currentTime = (a.currentTime || 0) + dt * ((el && el.__animRate) || 1); } catch (e) {}
     }
   }
 
@@ -283,7 +286,7 @@
     var now = performance.now();
     var frozen = !!document.querySelector('.pwr-board-stage.bd-frozen');
     if (!flowLastMs) flowLastMs = now;
-    if (!frozen) flowClockMs += now - flowLastMs;
+    if (!frozen) advanceClock(now - flowLastMs);
     var frameMs = flowLastMs ? now - flowLastMs : 0;
     flowLastMs = now;
     if (fromPaint === true) { tickAnimations(now); if (!frozen) writeDashes(); return; }
@@ -328,6 +331,17 @@
     if (frozen || !doTick) return;
     writeDashes();
   }
+  /* ONE RUNNING PHASE PER SYSTEM, so a change of speed does not jump the dashes (owner, 2026-12-11: "a lot of visual
+   * flashing of components when large transients happened"). A line's position used to be clock / period, and dividing
+   * a clock that has run for minutes by a NEW period lands anywhere: every line on the system hopped by up to a whole
+   * dash each time its flow crossed a speed band, which a transient does over and over. `flowPhase[sys]` integrates
+   * instead. It is keyed by system, not by element, so every pipe, fitting and valve neck on a system stays in step
+   * however late it was drawn. Elements with no system key keep the plain clock. */
+  var flowPhase = {}, flowCyc = {};
+  function advanceClock(ms) {
+    flowClockMs += ms;
+    for (var k in flowCyc) flowPhase[k] = (flowPhase[k] + ms / 1000 / flowCyc[k]) % 1;
+  }
   function writeDashes() {
     var els = document.querySelectorAll('polyline[data-dash-cyc]');
     if (!els.length) return;
@@ -352,7 +366,8 @@
       var signAttr = parseFloat(el.getAttribute('data-dash-sign'));
       var sign = isFinite(signAttr) ? signAttr : drawn;
       if (sign !== drawn) ph = (1 - ph) % 1;   // same complement setFlowSpeed's reverse used
-      var prog = (t / cyc + ph) % 1;
+      var sys = el.getAttribute('data-dash-sys');
+      var prog = ((sys && flowPhase[sys] != null ? flowPhase[sys] : t / cyc) + ph) % 1;
       el.setAttribute('stroke-dashoffset', ((sign < 0 ? DASH_PERIOD : -DASH_PERIOD) * prog).toFixed(2));
     }
   }
@@ -427,9 +442,14 @@
   // dashPhase derives t as ph/P forward and (P−ph)/P reverse: keeping the forward t on the
   // reverse keyframe would leave the line a fraction of a dash out of step with the tee it
   // hangs off, which is the #233 defect arriving through the back door.
-  function setFlowSpeed(el, speed, reverse) {
+  function setFlowSpeed(el, speed, reverse, sys) {
     if (!el || !el.style) return;
     var cyc = DASH_CYCLE_S / clampSpeed(speed);
+    if (sys) {
+      if (flowPhase[sys] == null) flowPhase[sys] = 0;
+      flowCyc[sys] = cyc;
+      el.setAttribute('data-dash-sys', sys);
+    }
     var dir0 = parseFloat(el.getAttribute('data-dash-dir'));
     if (!isFinite(dir0)) dir0 = 1;
     var dir = reverse ? -dir0 : dir0;
@@ -448,11 +468,12 @@
     if (back) { p.reverse(); dir = -dir; }
     var c0 = (horiz ? p[0][0] : p[0][1]) + (horiz ? (ox || 0) : (oy || 0));
     var ph = ((c0 % DASH_PERIOD) + DASH_PERIOD) % DASH_PERIOD;   // 0..25 along the world axis
-    // forward keyframes run 0 → -25 and reverse 0 → +25, so the reverse case needs the
-    // complement to land on the same visual phase
-    var t = (dir < 0 ? (DASH_PERIOD - ph) % DASH_PERIOD : ph) / DASH_PERIOD;
+    /* The pattern at a point s along the stroke is (s + dashoffset), so for it to read the same as the world
+     * coordinate the offset must be +ph. It was -ph, which left every joint out of step by 2*c0 mod 25 (10 px at a
+     * 30 px tee). Forward lines run the offset down (-25 * progress), reverse ones up. */
+    var t = (dir < 0 ? ph : (DASH_PERIOD - ph) % DASH_PERIOD) / DASH_PERIOD;
     // `t` is published so setFlowSpeed can re-derive the delay for a new duration.
-    return { pts: p, dir: dir, offset: -ph, delay: -(t * cycleDur), t: t };
+    return { pts: p, dir: dir, offset: ph, delay: -(t * cycleDur), t: t };
   }
   function resolveFluid(f) {
     if (f && typeof f === 'object') {

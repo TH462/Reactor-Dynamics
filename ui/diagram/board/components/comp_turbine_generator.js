@@ -154,8 +154,8 @@
     function setScroll(el, name, dur) {
       if (!el) return;
       if (dur > 0) {
-        if (!el.__bdAnim) { el.style.animation = name + ' ' + dur + 's linear infinite'; el.__bdAnim = true; }
-        else el.style.animationDuration = dur + 's'; // duration-only update: no scroll restart
+        el.__animRate = 1 / dur;   // speed as a rate on the shared clock (std_pipe tickAnimations), never a new duration
+        if (!el.__bdAnim) { el.style.animation = name + ' 1s linear infinite'; el.__bdAnim = true; }
       } else if (el.__bdAnim) { el.style.animation = ''; el.__bdAnim = false; }
     }
 

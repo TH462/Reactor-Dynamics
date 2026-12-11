@@ -37,6 +37,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the plant diagram: steam, tees, flashing, fuel, pressurizer, cooling tower (2026-12-11)
+
+- **Tees** draw each leg from the pipe it joins: same colour, speed, direction, and stopped when it is stopped.
+- **The vessel outlet** is steam when the hot leg is.
+- **Less flashing in transients:** the surge line, pumps, turbine, valves and vapor no longer restart or stop and start on noise. The steam dump line now runs on the steam it is passing, not its valve position.
+- **The pressurizer** carries its normal level band, the same one as the PRESSURIZER LEVEL tile.
+- **Damaged fuel rods** bend and slump. Undamaged rods are unchanged.
+- **The cooling tower's vapor** follows the heat the condenser rejects, and is gone when that is zero.
+
 ## [Alpha 1.10.0] — 2026-12-11
 
 ### Changed — Atomic Sandbox v0.1.0 (site, 2026-12-11)

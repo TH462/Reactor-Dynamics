@@ -200,12 +200,12 @@
           var drift = ((i % 2 ? 1 : -1) * (3 + (i % 4) * 4)) * (0.5 + f);
           p.style.setProperty('--adv-dx', drift.toFixed(1) + 'px');
           if (!p.__bdAnim) {
+            p.__bdDur = dur;
             p.style.animation = 'advPuff ' + dur.toFixed(2) + 's linear infinite';
             p.style.animationDelay = (i * (dur / NPUFF)).toFixed(2) + 's';
             p.__bdAnim = true;
-          } else {
-            p.style.animationDuration = dur.toFixed(2) + 's';
           }
+          p.__animRate = p.__bdDur / dur;   // std_pipe tickAnimations: a new duration would jump the puff
         });
       } else {
         plumeG.style.display = 'none';

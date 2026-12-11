@@ -15,7 +15,7 @@
  *            and an overheat halo grows behind them.
  *   oxFrac   fraction of the cladding thickness oxidised, 0..1. ONCE `damaged` IS SET (never
  *            before) the rods lose their shape as it approaches 0.17, the 10 CFR 50.46 embrittlement criterion the engine carries:
- *            they shorten from the top and a debris bed builds on the lower core plate.
+ *            they shorten from the top, bow and droop (owner, 2026-12-11), and a debris bed builds on the lower core plate.
  *   damaged  the engine's fuel-damage latch (cladding past 2200 degF): the halo pulses.
  *   melted   the engine's fuel-melt latch: the rods are stubs and a molten pool lies in the
  *            core and the lower plenum.
@@ -79,6 +79,7 @@
     (document.head || document.documentElement).appendChild(s);
   }
 
+  var STEAM_PIPE_C = 300;   // pwr_board_wiring.js STEAM_PIPE_C: the pipes' steam tone
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   function mixArr(a, b, t) {
     t = clamp(t, 0, 1);
@@ -286,7 +287,7 @@
       h('rect', { x: 377, y: legGapBot - 1, width: 22, height: 4, rx: 1.5, fill: '#39505f' }),
       h('rect', { x: 176, y: barrelTop - 3, width: 208, height: 8, rx: 4, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 })));
     // hot-leg throat: carries the hot-side coolant color out to the flange face
-    svgKids.push(R.hotThroat = h('rect', { x: 380, y: legGapTop, width: 42, height: legGapBot - legGapTop, stroke: '#3a2320', strokeWidth: 1 }));
+    svgKids.push(R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: 380, y: legGapTop, width: 42, height: legGapBot - legGapTop, stroke: '#3a2320', strokeWidth: 1 }));
     // downcomer channel caps
     svgKids.push(h('g', null,
       h('rect', { x: 149, y: 239, width: 35, height: 6, rx: 2.5, fill: '#2c3f4c', stroke: '#46596a', strokeWidth: 0.9 }),
@@ -355,7 +356,10 @@
     R.fuelRods = fuelXs.map(function (x) {
       return h('rect', { x: x - 7, y: coreTop, width: 14, height: coreH, rx: 3, fill: 'url(#' + ids.fuel + ')', strokeWidth: 0.6 });
     });
-    svgKids.push(h('g', null, R.fuelRods));
+    R.bentRods = fuelXs.map(function () {   // drawn in a rod's place once it has lost its shape
+      return h('path', { 'data-role': 'bent-rod', fill: 'url(#' + ids.fuel + ')', strokeWidth: 0.6, strokeLinejoin: 'round', display: 'none' });
+    });
+    svgKids.push(h('g', null, R.fuelRods, R.bentRods));
     /* the debris bed on the lower core plate and the molten pool in the lower plenum, drawn OVER the rods' feet */
     svgKids.push(R.debris = h('path', { 'class': 'rv-core-pulse', fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
     svgKids.push(R.corium = h('ellipse', { 'class': 'rv-core-pulse', cx: cx, cy: 549, rx: 0, ry: 0, fill: 'url(#' + gid + 'Corium)', stroke: '#5a1a0c', strokeWidth: 1, display: 'none', style: { pointerEvents: 'none' } }));
@@ -432,7 +436,7 @@
       R.fuel0.setAttribute('stop-color', fuelEdge);
       R.fuel1.setAttribute('stop-color', fuelMid);
       R.fuel2.setAttribute('stop-color', fuelEdge);
-      R.fuelRods.forEach(function (r) { r.setAttribute('stroke', fuelEdge); });
+      R.fuelRods.concat(R.bentRods).forEach(function (r) { r.setAttribute('stroke', fuelEdge); });
       // glow prop = master enable for Cherenkov/thermal glows (learning mode);
       // the source gated only the thermal glow — here it also gates the flux and
       // fuel halos per the board's glow semantics.
@@ -468,8 +472,8 @@
     // Downcomer + lower plenum pool = cold-leg temp (Tcold); the core channel upflow runs
     // Tcold (inlet, bottom) → Thot (core exit, top); the hot reservoir / hot-leg throat = Thot.
     function applyFluidTemp(force) {
-      if (!force && last.tcold === st.tcold && last.thot === st.thot) return;
-      last.tcold = st.tcold; last.thot = st.thot;
+      if (!force && last.throatSteam === st.steamHead && Math.abs(last.tcold - st.tcold) < 0.5 && Math.abs(last.thot - st.thot) < 0.5) return;
+      last.tcold = st.tcold; last.thot = st.thot; last.throatSteam = st.steamHead;
       var cold = env.StdPipe.phaseTempColor('water', st.tcold);
       var hot = env.StdPipe.phaseTempColor('water', st.thot);
       var mid = env.StdPipe.phaseTempColor('water', (st.tcold + st.thot) / 2);
@@ -493,7 +497,9 @@
       R.pool2.setAttribute('stop-color', cold.bore);
       // hot reservoir above the core + hot-leg throat: hot-leg water
       R.hotres.setAttribute('fill', hot.bore);
-      R.hotThroat.setAttribute('fill', hot.bore);
+      /* the outlet is the start of the hot-leg pipe, so it shows what that pipe shows: the same void latch
+       * (`steamHead`) and the pipes' one fixed steam tone. It was painted as water whatever was in it. */
+      R.hotThroat.setAttribute('fill', st.steamHead ? env.StdPipe.phaseTempColor('steam', STEAM_PIPE_C).bore : hot.bore);
       // Downcomer circulation streaks — item 12. These were a hard-coded '#7fb0dd', the one
       // water surface on the whole board that did NOT track temperature, so the cold leg read
       // pale blue whether the plant was at 68 F or 550 F while the pipe feeding it swept the
@@ -542,8 +548,10 @@
       // `max(voidFrac * 400, -subcool * 3)` (pwr_board_wiring.js), a 400x gain on void
       // fraction, so one integer is 0.0025 of void and the field flipped continuously
       // through any transient that voids the core.
+      // ...and held until it moves 6 %: a value sitting on a 5 % edge otherwise crossed it on noise,
+      // resizing the whole field each time (57 times in the Three Mile Island run).
       var bq = Math.round(clamp(st.boil, 0, 100) / 5) * 5;
-      if (!force && bq === lastBoil) return;
+      if (!force && (bq === lastBoil || (bq > 0 && lastBoil > 0 && Math.abs(st.boil - lastBoil) < 6))) return;
       lastBoil = bq;
       // POOLED, not torn down. The teardown-and-re-append was 733 childList mutations per
       // 10 s of transient and the largest single source on the board after the SG's — and a
@@ -576,10 +584,9 @@
         if (!el.__anim) {
           el.style.animation = rises[i % 3] + ' ' + dur + 's linear infinite';
           el.style.animationDelay = delay + 's';
-          el.__anim = true;
-        } else if (el.style.animationDuration !== dur + 's') {
-          el.style.animationDuration = dur + 's';
+          el.__anim = +dur;
         }
+        el.__animRate = el.__anim / dur;   // std_pipe tickAnimations: a new duration would jump the bubble
       }
       while (R.bubbleG.childNodes.length > want) R.bubbleG.removeChild(R.bubbleG.lastChild);
     }
@@ -590,6 +597,30 @@
       var ps = st.showFlow ? 'running' : 'paused';
       R.wideflow.style.animationPlayState = ps;
       (R.connFlows || []).forEach(function (l) { l.style.animationPlayState = ps; });
+    }
+    function applySpeed() {
+      if (!(st.speed > 0) || last.speed === st.speed) return;
+      last.speed = st.speed;
+      (R.connFlows || []).forEach(function (l) { K.setFlowSpeed(l, st.speed, false, 'primary'); });
+    }
+
+    /* A ROD THAT HAS SOFTENED (owner, 2026-12-11: "the rods get slightly bent/slumpy"). `s` 0..1 is the same slump the
+     * height loss uses: the rod sags into a shallow S and its top droops over to one side. It keeps its thickness, or it
+     * reads as a spike. At s = 0 it is not drawn this way at all. Each rod's lean is fixed, so a state always draws the
+     * same core; the tip's sideways travel is capped so a rod never lies across its neighbour. */
+    var LEAN = [1, -0.8, 0.9, -1, -0.75];
+    function bentRod(i, hh, s) {
+      var n = 16, w = 6.5, x = fuelXs[i], y = coreTop + coreH, L = [], Rr = [];
+      var droop = LEAN[i] * Math.min(1.5 * s, 68 / hh), sag = -LEAN[i] * Math.min(0.4 * s, 26 / hh) * (i % 4 ? 1 : 0.4);   // the outer two keep off the core barrel
+      function pt(q) { return q[0].toFixed(1) + ',' + q[1].toFixed(1); }
+      for (var j = 0; j <= n; j++) {
+        var u = j / n, th = droop * u * u * u + sag * Math.sin(Math.PI * u);
+        if (j) { x += Math.sin(th) * hh / n; y -= Math.cos(th) * hh / n; }
+        var nx = w * Math.cos(th), ny = w * Math.sin(th);
+        L.push([x - nx, y - ny]); Rr.push([x + nx, y + ny]);
+      }
+      var tip = [x + Math.sin(droop) * 5, y - Math.cos(droop) * 5];
+      return 'M' + L.map(pt).join(' L') + ' Q' + pt(tip) + ' ' + pt(Rr[n]) + ' L' + Rr.reverse().map(pt).join(' L') + ' Z';
     }
 
     /* 0 below 400 degC (normal cladding peaks near 350), 1 at 1850 degC -- the display's own scale */
@@ -618,6 +649,9 @@
         var hh = coreH * (1 - clamp(lose, 0, 0.94));
         r.setAttribute('y', String(coreBotY - hh));
         r.setAttribute('height', String(hh));
+        var bent = melted || slump > 0;
+        show(r, !bent); show(R.bentRods[i], bent);
+        if (bent) R.bentRods[i].setAttribute('d', bentRod(i, hh, melted ? 1 : slump));
       });
       /* the debris bed: a mound across the core's floor, as tall as what the rods lost on average */
       var bedH = coreH * (melted ? 0.2 : slump * 0.16);
@@ -645,6 +679,7 @@
       applyInventory(force);
       applyBubbles(force);
       applyFlow(force);
+      applySpeed();
     }
 
     // ---- scale-compensated flange + circulation group (watchScale pattern) ----
@@ -684,6 +719,7 @@
       ];
       R.connFlows.forEach(function (l) { connsG.appendChild(l); });
       applyFlow(true);
+      last.speed = null; applySpeed();
     }
 
     applyAll(true);
@@ -698,6 +734,7 @@
       if (props.shutFrac != null) st.shutFrac = clamp(props.shutFrac, 0, 1);
       if (props.power != null) st.power = clamp(props.power, 0, 1.5);
       if (props.coreInv != null) st.coreInv = clamp(props.coreInv, 0, 100);
+      if (props.speed > 0) st.speed = props.speed;
       if (props.boil != null) st.boil = clamp(props.boil, 0, 100);
       if (props.glow != null) st.glow = !!props.glow;
       if (props.showFlow != null) st.showFlow = !!props.showFlow;

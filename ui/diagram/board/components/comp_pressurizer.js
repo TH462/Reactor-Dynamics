@@ -234,6 +234,28 @@
     placeHeaters();
     var heaterBubbles = h('g', { clipPath: 'url(#' + ids.clip + ')' });
 
+    // ---- NORMAL BAND (owner, 2026-12-11), drawn like the steam generator's NR bracket: two ticks inside the left wall
+    // at the levels the plant calls normal. The wiring hands it the PRESSURIZER LEVEL tile's own green band.
+    var bandTxt = { fill: '#cfe6f5', fontSize: 18, fontWeight: 600, fontFamily: MONO, stroke: '#0b141d', strokeWidth: 3,
+      style: { paintOrder: 'stroke' } };
+    function bandLine(w) { return h('line', { stroke: '#8fb8d4', strokeWidth: w }); }
+    var bandBar = bandLine(2), bandTickLo = bandLine(2.4), bandTickHi = bandLine(2.4);
+    var bandLo = h('text', bandTxt), bandHi = h('text', bandTxt), bandMid = h('text', bandTxt, 'NORM');
+    var bandG = h('g', { 'data-role': 'pzr-normal', style: { display: 'none', pointerEvents: 'none' } },
+      bandBar, bandTickLo, bandTickHi, bandLo, bandHi, bandMid);
+    function seg(el, x1, y1, x2, y2) {
+      el.setAttribute('x1', x1); el.setAttribute('y1', y1); el.setAttribute('x2', x2); el.setAttribute('y2', y2);
+    }
+    function placeBand(lo, hi) {
+      bandG.style.display = '';
+      var yl = yForLevel(lo), yh = yForLevel(hi), x = 57;
+      seg(bandBar, x, yh, x, yl); seg(bandTickLo, x - 2, yl, x + 9, yl); seg(bandTickHi, x - 2, yh, x + 9, yh);
+      [[bandHi, yh - 5, hi], [bandMid, (yl + yh) / 2 + 6], [bandLo, yl + 18, lo]].forEach(function (r) {
+        r[0].setAttribute('x', x + (r[0] === bandMid ? 6 : 0)); r[0].setAttribute('y', r[1]);
+        if (r[2] != null) r[0].textContent = String(Math.round(r[2]));
+      });
+    }
+
     // ---- spray header + nozzle (art is static; drops/fan/glow toggle with spray) ----
     var sprayFan = h('polygon', { points: (spx - 4) + ',' + spyMouth + ' ' + (spx + 4) + ',' + spyMouth + ' ' + (spx + 30) + ',' + (spyMouth + 72) + ' ' + (spx - 30) + ',' + (spyMouth + 72), fill: '#5aa0e6', opacity: 0.1, style: { display: 'none' } });
     var sprayNozGlow = h('circle', { cx: spx, cy: spyMouth - 6, r: 27, fill: gSpray.paint, opacity: 0.3, style: { display: 'none' } });
@@ -325,6 +347,7 @@
       h('path', { d: outer, fill: 'url(#' + ids.steel + ')', stroke: '#46596a', strokeWidth: 2.4 }),
       h('path', { d: inner, fill: '#0b141d', stroke: '#1b2a36', strokeWidth: 1 }),
       h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect, surfLine),
+      bandG,
       heatGlow,
       heaterBlock,
       h('g', null, heaterRods),
@@ -396,10 +419,9 @@
         if (!el.__anim) {
           el.style.animation = 'pzrBubbleRise ' + dur + 's linear infinite';
           el.style.animationDelay = delay + 's';
-          el.__anim = true;
-        } else if (el.style.animationDuration !== dur + 's') {
-          el.style.animationDuration = dur + 's';
+          el.__anim = +dur;
         }
+        el.__animRate = el.__anim / dur;   // std_pipe tickAnimations: a new duration would jump the bubble
         el.style.setProperty('--pzr-rise', rise.toFixed(1) + 'px');
       }
       while (heaterBubbles.childNodes.length > want) heaterBubbles.removeChild(heaterBubbles.lastChild);
@@ -441,10 +463,15 @@
         placeHeaters();
         last.bubbleKey = null;          /* the bubbles hang off the top rod — re-seed them */
       }
+      if (isFinite(props.normLo) && isFinite(props.normHi) && props.normHi > props.normLo &&
+          (last.normLo == null || Math.abs(props.normLo - last.normLo) >= 0.5 || Math.abs(props.normHi - last.normHi) >= 0.5)) {   // half a point, not noise
+        last.normLo = props.normLo; last.normHi = props.normHi;
+        placeBand(props.normLo, props.normHi);
+      }
       var glowOn = props.glow !== false;
       var showFlow = props.showFlow !== false;
 
-      if (temp !== last.temp) {
+      if (!(Math.abs(temp - last.temp) < 0.5)) {   // half a degree: not on noise
         var waterC = StdPipe.phaseTempColor('water', temp);
         var steamC = StdPipe.phaseTempColor('steam', temp);
         // #350 item 20 inverted the kit: `bore` is now the fluid colour at full strength
@@ -511,7 +538,9 @@
       //
       // 5 % of heater power is well inside one bubble of the ~35 the field holds, so
       // nothing observable is lost by not redrawing between the steps.
-      var bubbleKey = Math.round(heaterPower / 5);
+      // Held until the power moves 4 past the step, so noise on a step edge does not redraw the field.
+      var bubbleKey = last.bubbleKey;
+      if (bubbleKey == null || heaterPower === 0 || Math.abs(heaterPower - bubbleKey * 5) > 4) bubbleKey = Math.round(heaterPower / 5);
       if (bubbleKey !== last.bubbleKey) {
         last.bubbleKey = bubbleKey;
         rebuildHeaterBubbles(heaterPower / 100, levelY);

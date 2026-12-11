@@ -1,246 +1,169 @@
-/* comp_tee.js — pipe tee / branch fitting, ported from the Claude Design project's
- * "Tee.dc.html" (project 6ad9a164, read 2026-07-27).
+/* comp_tee.js — pipe fittings: the tee, and the drawing the four-way cross (comp_cross.js) shares.
+ * Ported from the Claude Design project's "Tee.dc.html" (project 6ad9a164, read 2026-07-27).
  *
- * Three legs: A and B on the straight run, C on the branch. Each leg is independently
- * 'in' (feeds the fitting), 'out' (fed by it) or 'off' (isolated), so one leg can be
- * shut while the other two still carry flow.
+ * A tee has three legs: A and B on the straight run, C on the branch. Each is independently
+ * 'in' (feeds the fitting), 'out' (fed by it) or 'off' (secured: full, and still).
  *
- * Board mount is ART ONLY — the design source's LEGS cycle buttons and the rate slider
- * are editor affordances and are not ported, so the tile uses the embedded crop
- * viewBox '60 60 20 20': every port sits at R=10 from centre, which puts all three
- * flange faces exactly on the tile edges so they land on grid lines like the valves.
- * ('Tee' is registered in NUDGE_KINDS for the same reason.)
+ * EACH LEG IS DRAWN FROM THE PIPE IT JOINS (owner, 2026-12-11: "The tee couplings often do not
+ * match the pipe color and motion of the water and steam"). A fitting used to take ONE colour, speed
+ * and direction from the driver and paint all its legs with it. MEASURED over four accidents, 246
+ * snapshots: 246 of 246 wrong colour on the charging and injection branches, 60 on every loop tee
+ * (the fitting drew steam at the leg temperature, the pipes at their fixed steam tone), and 238 of
+ * 246 wrong motion on the surge branch. The board now hands every leg its pipe (`joinPipe`, once per
+ * layout) and that pipe's state whenever it changes (`paintLeg`), so the two cannot disagree. The
+ * driver props still set what the PORTS report; on a bare mount, with no pipes, they draw the legs.
  *
- * Item props on the board differ in name from the design editor's: psize (not size),
- * teeOrient (not orientation), flow (not rate). Both spellings are accepted.
+ * Board mount is ART ONLY: embedded crop viewBox '60 60 20 20', every port at R=10 from centre, so
+ * the flange faces sit on the tile edges and land on grid lines like the valves (NUDGE_KINDS).
+ *
+ * Item props differ in name from the design editor's: psize (not size), teeOrient (not orientation),
+ * flow (not rate). Both spellings are accepted.
  */
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {};
   RD.BoardComps = RD.BoardComps || {};
-  RD.BoardComps['Tee'] = { build: build };
 
   var DIRV = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
   var CX = 70, CY = 70, R = 10;
 
-  function build(cfg, env) {
-    var h = env.h;
-    var K = env.StdPipe.createKit(h);
-
-    var orient = DIRV[cfg.teeOrient] ? cfg.teeOrient : (DIRV[cfg.orientation] ? cfg.orientation : 'up');
-    var mainSize = cfg.psize || cfg.size || 'medium';
-    var branchSize = cfg.branchSize || 'medium';
-    var dM = (K.SIZES && K.SIZES[mainSize]) || 8;
-    var dB = (K.SIZES && K.SIZES[branchSize]) || 8;
-
-    function legProp(id) {
-      var p = cfg['leg' + id.toUpperCase()];
-      if (p === 'in' || p === 'out' || p === 'off') return p;
-      return id === 'a' ? 'in' : 'out';
-    }
+  // legs: [{ id, v:[x,y], size:'small|medium|large', def:'in|out|off' }], branches first so the run paints over the joint
+  function buildFitting(cfg, env, legs) {
+    var h = env.h, K = env.StdPipe.createKit(h);
+    function sense(v) { return v === 'in' || v === 'out' || v === 'off'; }
+    function prop(id) { return 'leg' + id.toUpperCase(); }
     var st = {
       contents: cfg.contents != null ? cfg.contents : 'water',
       temp: cfg.temp != null ? +cfg.temp : 290,
       rate: Math.max(0, Math.min(100, cfg.flow != null ? +cfg.flow : (cfg.rate != null ? +cfg.rate : 100))),
-      speedMul: Math.max(0.1, Math.min(4, +(cfg.speed != null ? cfg.speed : 1) || 1)),
-      a: legProp('a'), b: legProp('b'), c: legProp('c')
+      speed: Math.max(0.1, Math.min(4, +(cfg.speed != null ? cfg.speed : 1) || 1))
     };
-
-    // branch vector, and the straight run perpendicular to it
-    var bv = DIRV[orient];
-    var mv = (orient === 'up' || orient === 'down') ? [1, 0] : [0, 1];
-    var LEGS = [
-      { id: 'a', v: [-mv[0], -mv[1]], d: dM, size: mainSize, dir: mv[0] ? 'left' : 'up' },
-      { id: 'b', v: mv, d: dM, size: mainSize, dir: mv[0] ? 'right' : 'down' },
-      { id: 'c', v: bv, d: dB, size: branchSize, dir: orient }
-    ];
-    function legOf(id) { for (var i = 0; i < LEGS.length; i++) if (LEGS[i].id === id) return LEGS[i]; return null; }
-    var authoredRate = st.rate;   // the diagram's flow slider — see update()
-
-    var geomG = h('g', null);
-    var portEls = {};
-    LEGS.forEach(function (L) {
-      portEls[L.id] = h('circle', {
-        cx: CX + L.v[0] * R, cy: CY + L.v[1] * R, r: 0.75, fill: 'none',
-        'data-port': L.id, 'data-dir': L.dir, 'data-size': L.size,
-        'data-phase': st.contents, 'data-temp': String(st.temp),
-        'data-out': '0', 'data-active': '0'
-      });
+    var authoredRate = st.rate;   // the diagram's flow slider: `flowing` gates it, `flow` overrides it
+    legs.forEach(function (L) {
+      L.bore = (K.SIZES && K.SIZES[L.size]) || 8;
+      L.dir = L.v[0] ? (L.v[0] < 0 ? 'left' : 'right') : (L.v[1] < 0 ? 'up' : 'down');
+      L.st = sense(cfg[prop(L.id)]) ? cfg[prop(L.id)] : L.def;
+      /* the sense a SECURED leg still has. The board reads which way a pipe runs off these ports once, at
+       * layout; an 'off' leg used to report "not an outlet", so a steam dump or atmospheric dump that was
+       * shut at that moment drew its steam flowing BACKWARDS into the header for the rest of the session. */
+      L.way = L.st !== 'off' ? L.st : L.def;
+      L.port = h('circle', { cx: CX + L.v[0] * R, cy: CY + L.v[1] * R, r: 0.75, fill: 'none',
+        'data-port': L.id, 'data-dir': L.dir, 'data-size': L.size, 'data-out': '0', 'data-active': '0' });
     });
-
-    var svg = h('svg', {
-      viewBox: '60 60 20 20',
-      style: { position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }
-    }, geomG, portEls.a, portEls.b, portEls.c);
+    var geomG = h('g', null);
+    var svg = h('svg', { viewBox: '60 60 20 20',
+      style: { position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' } },
+      geomG, legs.slice().sort(function (a, b) { return a.id < b.id ? -1 : 1; }).map(function (L) { return L.port; }));
 
     var scale = null;
-    var livePipes = [];   // K.pipe groups whose colour repaint() may update in place
+    function moving() {   // flow only moves when something feeds the fitting AND something takes it away
+      var i = legs.some(function (L) { return L.st === 'in'; }), o = legs.some(function (L) { return L.st === 'out'; });
+      return st.rate > 2 && st.contents !== 'empty' && i && o;
+    }
+    function set(el, k, v) { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); }
 
-    function legDir(id) { return st[id] === 'out' ? 1 : (st[id] === 'in' ? -1 : 0); }
-
+    // Geometry is drawn once per scale; everything a transient moves is an attribute on it (no rebuild, so no flash).
     function rebuild() {
-      var sc = scale || 1, kP = 1 / sc;
-      var fl = K.phaseTempColor(st.contents, st.temp);
-      var isEmpty = !!fl.empty;
-      var anyIn = st.a === 'in' || st.b === 'in' || st.c === 'in';
-      var anyOut = st.a === 'out' || st.b === 'out' || st.c === 'out';
-      // flow only moves when something feeds the fitting AND something takes it away
-      var moving = st.rate > 2 && !isEmpty && anyIn && anyOut;
-      // Dash velocity tracks SPEED only. Pipes have no rate slider, so folding rate into the
-      // velocity (the design's old 0.45 + 1.1*rate/100 curve, which put a full-flow tee at
-      // 1.55x) made every fitting run at a different speed from the pipe it joins. RATE still
-      // gates whether flow moves at all, via `moving` above. (#231)
-      var speed = st.speedMul;
-      var stubFluid = { phase: st.contents, temp: st.temp };
-      // World-space dash anchor (#233). Legs are drawn at (localViewBoxUnits * sc) and the
-      // embedded crop starts at viewBox 60,60, so subtracting vbMin*sc turns a local
-      // coordinate into a canvas one — for PHASE only, not for position. Without this the
-      // fitting's dash grid starts at its own tile and every leg meets its pipe out of step.
-      var phaseX = (cfg.left || 0) - 60 * sc;
-      var phaseY = (cfg.top || 0) - 60 * sc;
-
-      function pt(L) { return [(CX + L.v[0] * R) * sc, (CY + L.v[1] * R) * sc]; }
-
-      var geom = [];
-      livePipes = [];
-      function drawLeg(id) {
-        var L = legOf(id), p = pt(L), fd = legDir(id);
-        // An 'off' leg is a SECURED branch, not a drained one — a standby AFW or charging
-        // line is water-solid. Drawing it {phase:'empty'} painted a black bore against the
-        // full pipe it joins (#509 item 2); it now keeps the run's fluid colour and only
-        // its dashes stop (flow:false skips the animated polyline in K.pipe). Genuinely
-        // drained contents still rail everything empty via phaseTempColor above.
-        var g = K.pipe({
-          x1: CX * sc, y1: CY * sc, x2: p[0], y2: p[1], d: L.d, phaseX: phaseX, phaseY: phaseY,
-          fluid: stubFluid,
-          flow: moving && fd !== 0, dir: fd >= 0 ? 1 : -1, speed: speed
-        });
-        geom.push(g);
-        livePipes.push(g);   // off legs repaint too — they carry live fluid colour now
-      }
-      // branch first so the straight run paints over the joint
-      drawLeg('c');
-      // when flow runs straight through A→B (or B→A) the run is ONE pipe, so its dashes
-      // are a single continuous pattern instead of two legs meeting out of phase
-      var thru = (st.a === 'in' && st.b === 'out') || (st.b === 'in' && st.a === 'out');
-      if (thru) {
-        var pa = pt(legOf('a')), pb = pt(legOf('b'));
-        var gr = K.pipe({
-          x1: pa[0], y1: pa[1], x2: pb[0], y2: pb[1], d: dM, phaseX: phaseX, phaseY: phaseY,
-          fluid: stubFluid, flow: moving, dir: st.a === 'in' ? 1 : -1, speed: speed
-        });
-        geom.push(gr); livePipes.push(gr);
-      } else {
-        drawLeg('a'); drawLeg('b');
-      }
-      ['c', 'a', 'b'].forEach(function (id) {
-        var L = legOf(id), p = pt(L);
-        geom.push(K.flange({ x: p[0], y: p[1], angle: L.v[0] ? 0 : 90, d: L.d }));
-      });
-
+      var sc = scale || 1, geom = [];
       RD.BoardH.clear(geomG);
-      // no junction disc: at this size the three stubs simply meet, like a plain fitting
-      geomG.appendChild(h('g', { transform: 'scale(' + kP.toFixed(4) + ')' }, geom));
+      legs.forEach(function (L) {
+        var c = [CX * sc, CY * sc], p = [(CX + L.v[0] * R) * sc, (CY + L.v[1] * R) * sc];
+        L.len = R * sc;
+        // world-space dash anchor for a leg no pipe joins: legs are drawn at (viewBox units * sc) from 60,60
+        L.g = K.pipe({ x1: c[0], y1: c[1], x2: p[0], y2: p[1], d: L.bore,
+          phaseX: (cfg.left || 0) - 60 * sc, phaseY: (cfg.top || 0) - 60 * sc,
+          fluid: { bore: '#000000', flow: '#000000' }, flow: true, dir: L.way === 'in' ? -1 : 1, speed: st.speed });
+        L.f = L.g.childNodes[2];
+        L.c = c; L.p = p;
+        geom.push(L.g);
+      });
+      legs.forEach(function (L) {
+        geom.push(K.flange({ x: L.p[0], y: L.p[1], angle: L.v[0] ? 0 : 90, d: L.bore }));
+      });
+      geomG.appendChild(h('g', { transform: 'scale(' + (1 / sc).toFixed(4) + ')' }, geom));
+      legs.forEach(function (L) { seat(L); L.key = null; });
+      paint();
+    }
 
-      LEGS.forEach(function (L) {
-        var fd = legDir(L.id);
-        portEls[L.id].setAttribute('data-phase', st.contents);
-        portEls[L.id].setAttribute('data-temp', String(st.temp));
-        portEls[L.id].setAttribute('data-out', fd > 0 ? '1' : '0');
-        // Ports follow `moving`, not just leg direction: a fitting driven to
-        // flowing:false stills its interior dashes, and the pipes joined to it must
-        // stop with it — a still tee between moving pipes showed forced circulation
-        // on a dead plant (#236). Fittings never driven with flowing/flow keep their
-        // authored rate, so moving stays true and nothing changes for them.
-        portEls[L.id].setAttribute('data-active', (isEmpty || fd === 0 || !moving) ? '0' : '1');
+    /* Seat a leg's dashes on its pipe's: drawn the same way along, and offset by the arc length to the joint, so a
+     * dash crosses the flange unbroken. Dash pattern at arc s is (s + offset); the writer's static offset is -25t on
+     * a line drawn forward and +25t on one drawn in reverse (std_pipe writeDashes). */
+    function seat(L) {
+      var j = L.join;
+      if (!j || !L.f) return;
+      var P = K.DASH_PERIOD || 25, pts = j.atEnd ? [L.p, L.c] : [L.c, L.p];
+      var off = (j.drawn < 0 ? 1 : -1) * P * j.t + (j.atEnd ? j.len : -L.len);
+      var t = ((j.drawn < 0 ? off : -off) / P) % 1;
+      L.f.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
+      L.f.setAttribute('data-dash-t', ((t + 1) % 1).toFixed(6));
+      L.f.setAttribute('data-dash-dir', String(j.drawn));
+      L.f.setAttribute('data-dash-sign', String(j.drawn));
+    }
+
+    function paintLeg(L, s) {
+      var key = [s.bore, s.flow, s.moving, s.speed, s.rev, s.sys].join('|');
+      if (key === L.key || !L.g) return;
+      L.key = key;
+      set(L.g.childNodes[1], 'stroke', s.bore);
+      if (!L.f) return;
+      set(L.f, 'stroke', s.flow);
+      if (s.speed > 0) K.setFlowSpeed(L.f, s.speed, s.rev, s.sys);
+      L.f.style.animationPlayState = s.moving ? 'running' : 'paused';
+      L.f.style.opacity = s.moving ? 0.92 : s.still;
+    }
+
+    function paint() {
+      var fl = K.phaseTempColor(st.contents, st.temp), mv = moving();
+      legs.forEach(function (L) {
+        set(L.port, 'data-phase', st.contents);
+        set(L.port, 'data-temp', st.temp);
+        set(L.port, 'data-out', L.way === 'out' ? '1' : '0');
+        // a fitting driven to flowing:false must stop the pipes joined to it as well (#236)
+        set(L.port, 'data-active', mv && L.st !== 'off' ? '1' : '0');
+        if (L.join) { if (L.state) paintLeg(L, L.state); }
+        else paintLeg(L, { bore: fl.bore, flow: fl.flow, moving: mv && L.st !== 'off', speed: st.speed, rev: false, sys: '', still: 0 });
       });
     }
 
     rebuild();
-
     var unwatch = env.StdPipe.watchScale(svg, function (s) {
       if (!scale || Math.abs(s - scale) / s > 0.015) { scale = s; rebuild(); }
     });
+    function leg(id) { for (var i = 0; i < legs.length; i++) if (legs[i].id === id) return legs[i]; return null; }
 
-    // Repaint the drawn legs' fluid colour WITHOUT touching the geometry. Live temperature
-    // arrives every snapshot, and rebuilding for it would restart the dash animation (below).
-    // A K.pipe group is [case, bore, flow] — same stacked-stroke order the board renderer
-    // relies on in updatePipeTemps().
-    function repaint() {
-      var c = K.phaseTempColor(st.contents, st.temp);
-      for (var i = 0; i < livePipes.length; i++) {
-        var kids = livePipes[i].childNodes;
-        if (kids[1]) kids[1].setAttribute('stroke', c.bore);
-        if (kids[2]) kids[2].setAttribute('stroke', c.flow);
-      }
-      LEGS.forEach(function (L) { portEls[L.id].setAttribute('data-temp', String(st.temp)); });
-    }
-
-    // Live dash VELOCITY (#350 item 10). Same no-rebuild treatment as repaint(): the speed
-    // is written straight onto the drawn flow lines, because a rebuild would restart every
-    // animation on the tile and the dashes would snap back to phase 0 (#233).
-    //
-    // The driver hands the same number to this fitting and to the pipes that meet it — it is
-    // a property of the SYSTEM, not of the element — which is what keeps the joint matched.
-    // That is the constraint #231 hit when it folded a per-element rate into the velocity.
-    function retime() {
-      for (var i = 0; i < livePipes.length; i++) {
-        var fe = livePipes[i].childNodes[2];
-        if (fe) K.setFlowSpeed(fe, st.speedMul);
-      }
-    }
-
-    // rebuild() REPLACES the geometry, which restarts every CSS animation on it. update() is
-    // called at snapshot cadence (~1/s) and one dash cycle is ~1.04s, so rebuilding
-    // unconditionally meant each leg advanced most of a dash and then snapped back to its
-    // start phase — the dashes jittered back and forth instead of flowing (#233). Temperature
-    // is the prop that moves every snapshot and it only changes COLOUR, so it goes through
-    // repaint(); only a change the geometry or the animation actually depends on rebuilds.
-    function geomDirty(props) {
-      if (props.contents != null && props.contents !== st.contents) return true;
-      var rate = st.rate;
-      if (props.flowing != null) rate = props.flowing ? authoredRate : 0;
-      if (props.flow != null) rate = Math.max(0, Math.min(100, +props.flow));
-      if (rate !== st.rate) return true;
-      for (var i = 0; i < 3; i++) {
-        var id = ['a', 'b', 'c'][i], v = props['leg' + id.toUpperCase()];
-        if ((v === 'in' || v === 'out' || v === 'off') && v !== st[id]) return true;
-      }
-      return false;
-    }
-
-    function update(props) {
-      if (!props) return;
-      var rebuildNeeded = geomDirty(props);
-      if (props.contents != null) st.contents = props.contents;
-      var tempMoved = false;
-      if (props.temp != null && isFinite(+props.temp) && +props.temp !== st.temp) {
-        st.temp = +props.temp; tempMoved = true;
-      }
-      // `flowing` gates the AUTHORED rate; `flow` overrides it outright. Prefer `flowing`:
-      // the diagram's flow sliders exist so connected components can be matched for a
-      // uniform dash speed, and a driver that writes a flat 100 throws that away. The
-      // driver knows whether the line is moving; the diagram knows how fast it should look.
-      if (props.flowing != null) st.rate = props.flowing ? authoredRate : 0;
-      if (props.flow != null) st.rate = Math.max(0, Math.min(100, +props.flow));
-      var speedMoved = false;
-      if (props.speed != null && isFinite(+props.speed)) {
-        var sp = Math.max(0.1, Math.min(4, +props.speed || 1));
-        if (sp !== st.speedMul) { st.speedMul = sp; speedMoved = true; }
-      }
-      ['a', 'b', 'c'].forEach(function (id) {
-        var v = props['leg' + id.toUpperCase()];
-        if (v === 'in' || v === 'out' || v === 'off') st[id] = v;
-      });
-      if (rebuildNeeded) rebuild();
-      else {
-        if (tempMoved) repaint();
-        if (speedMoved) retime();
-      }
-    }
-
-    function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
-
-    return { el: svg, update: update, destroy: destroy };
+    return {
+      el: svg,
+      /* joinPipe(id, {t, drawn, len, atEnd}): the pipe at this leg, as drawn — its dash phase and direction, its arc
+       * length, and whether the joint is at its far end. paintLeg(id, {bore, flow, moving, speed, rev, sys, still}). */
+      joinPipe: function (id, j) { var L = leg(id); if (L) { L.join = j; L.state = null; L.key = null; seat(L); } },
+      legEls: function (id) { var L = leg(id); return { bore: L.g.childNodes[1], flow: L.f }; },
+      paintLeg: function (id, s) { var L = leg(id); if (L) { L.state = s; paintLeg(L, s); } },
+      update: function (props) {
+        if (!props) return;
+        if (props.contents != null) st.contents = props.contents;
+        if (props.temp != null && isFinite(+props.temp)) st.temp = +props.temp;
+        if (props.flowing != null) st.rate = props.flowing ? authoredRate : 0;
+        if (props.flow != null) st.rate = Math.max(0, Math.min(100, +props.flow));
+        if (props.speed > 0) st.speed = Math.max(0.1, Math.min(4, +props.speed));
+        legs.forEach(function (L) {
+          var v = props[prop(L.id)];
+          if (sense(v)) { L.st = v; if (v !== 'off') L.way = v; }
+        });
+        paint();
+      },
+      destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
+    };
   }
+  RD.BoardFitting = buildFitting;
+
+  RD.BoardComps['Tee'] = { build: function (cfg, env) {
+    var orient = DIRV[cfg.teeOrient] ? cfg.teeOrient : (DIRV[cfg.orientation] ? cfg.orientation : 'up');
+    var main = cfg.psize || cfg.size || 'medium';
+    var mv = (orient === 'up' || orient === 'down') ? [1, 0] : [0, 1];   // the run lies across the branch
+    return buildFitting(cfg, env, [
+      { id: 'c', v: DIRV[orient], size: cfg.branchSize || 'medium', def: 'out' },
+      { id: 'a', v: [-mv[0], -mv[1]], size: main, def: 'in' },
+      { id: 'b', v: mv, size: main, def: 'out' }
+    ]);
+  } };
 })();

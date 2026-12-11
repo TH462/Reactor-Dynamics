@@ -144,6 +144,7 @@
         r.bore.setAttribute('stroke', fl.bore);
         r.flow.setAttribute('stroke', fl.flow);
         r.flow.style.display = st.wet ? '' : 'none';
+        if (st.speed > 0) K.setFlowSpeed(r.flow, st.speed, false, st.sys);   // runs with the pipe bolted to it
       });
     }
 
@@ -208,7 +209,11 @@
       if (!props) return;
       if (props.openFrac != null) st.openFrac = props.openFrac;
       if (props.contents != null) st.contents = props.contents;
-      if (props.temp != null) st.temp = props.temp;
+      if (props.temp != null && !(Math.abs(props.temp - st.temp) < 0.5)) st.temp = props.temp;   // not on noise
+      if (props.speed > 0 && props.speed !== st.speed) {
+        st.speed = props.speed; st.sys = props.sys;
+        neckRefs.forEach(function (r) { K.setFlowSpeed(r.flow, st.speed, false, st.sys); });
+      }
       if (props.flow != null) st.flow = !!props.flow;
       if (props.disabled != null) st.disabled = !!props.disabled;
       applyState(false);

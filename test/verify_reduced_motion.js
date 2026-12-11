@@ -388,6 +388,12 @@ function probeAll() {
   ck('  …and under reduced motion it is a steady outline that STILL expires, and the dimming does not fade',
     focReduce.anim === 'none' && focReduce.op > 0.8 && !/0\.45s/.test(focReduce.dimTrans) && focReduce.leftAfter5s === 0, JSON.stringify(focReduce));
 
+  /* The cooling tower's vapor (owner, 2026-12-11: it changes with the heat the condenser rejects) keeps that size
+   * and stops rising. Its own @media rule has to beat the inline animation the component writes. */
+  var puff = function () { var e = document.querySelector('.ct-puff'); return e ? getComputedStyle(e).animationName : null; };
+  var pufM = await (await load('no-preference')).evaluate(puff), pufR = await (await load('reduce')).evaluate(puff);
+  ck('the cooling tower vapor rises with motion allowed and stands still with it reduced', pufM === 'plumerise' && pufR === 'none', pufM + ' / ' + pufR);
+
   await browser.close();
   srv.close();
 

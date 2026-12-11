@@ -517,7 +517,7 @@
     if (stop == null) stop = 3.0;
     var t = s.true_state || {};
     var held = t.rod_stop === true || t.runback_active === true;
-    var col = bindVal <= 0 ? '#ff6a4d' : ((held || bindVal < stop) ? BD_WARN : BD_OK);
+    var col = bindVal <= 0 ? '#ff6a4d' : (hyst('dtm', held ? 1e3 : stop - bindVal, 1e-9, -0.5) ? BD_WARN : BD_OK);
     /* 'MGN' (#818): the tile read "OPΔT 15.7 %" — the ΔT itself, to a fresh reader. It is the
      * MARGIN to that trip line; fontSize 13 -> 12 on the item pays for the four characters
      * inside the ~110 px corner budget measured above. */
@@ -644,6 +644,16 @@
   // while the NUREG-0737 shed latch stands.
   var ACTUATED_BUTTONS = { imrle1mc0lk: 'si_actuated', imrmssr9ihq: 'afas_actuated',
                            bdMfwRestore: 'fwi_actuated', imro969lnex: 'heaters_shed' };
+  /* The feedwater isolation signal on low Tavg has no reset deadband in the engine: MEASURED after a full-power trip it
+   * came and went 46 times in 10 minutes, and RESTORE's pulsing amber lit and went dark with it. The lamp holds for
+   * LAMP_HOLD_S of plant time after the signal goes, and goes dark at once when the player presses it. */
+  var LAMP_HOLD_S = 30, _lampT = {};
+  function lampOn(id, on, s) {
+    if (id !== 'bdMfwRestore') return on;
+    var t = (s && s.metadata && s.metadata.sim_time) || 0;
+    if (on) { _lampT[id] = t; return true; }
+    return _lampT[id] != null && t >= _lampT[id] && t - _lampT[id] < LAMP_HOLD_S;
+  }
   // Buttons that press an AUTOMATION CHANNEL by id — disabled when the running engine's
   // kernel carries no such channel (#506: the boron panel and rod AUTO on PWR2, whose
   // channels list is empty). Keyed off the snapshot, like every disable here.
@@ -904,7 +914,7 @@
     // ISOLATED, the `feed_sg` channel stands down on it and refuses AUTO — all correct, and
     // all of it unfixable from the card unless the operator notices that RESTORE is the way
     // out. The refusal is right; the signposting was not.
-    bdMfwRestore: { press: function () { cmd({ action: 'isolate_feedwater', active: false }); },
+    bdMfwRestore: { press: function () { _lampT.bdMfwRestore = null; cmd({ action: 'isolate_feedwater', active: false }); },
                     warn: function (s) { return !!IN(s).mfw_isolated; } },
     // --- TRIP BLOCKS popover ---
     imrsk4xz2dm: { press: function (item, btn) { toggleTripBlocks(btn); } },
@@ -1586,7 +1596,7 @@
       if (+d === 0) d = '0.0';   /* never '-0.0' — the paired-string trap (#436) */
       /* amber outside the rod controller's own lockup band (the board's Tavg-band constant) */
       var band = (_CTL.TAVG_DEADBAND_C || 0.8);
-      return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: Math.abs(v) > band ? BD_WARN : '#9fb3c4' };
+      return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: hyst('tref', Math.abs(v), band, band * 0.8) ? BD_WARN : '#9fb3c4' };
     },
     bdDtMargin: function (s) { return dtMargin(s); },                                                  // core ΔT margin, OTΔT/OPΔT (#311)
     imrppyp0wfo: function (s) { return accN2Press(s); },   // accumulator N2 cover-gas pressure
@@ -1803,7 +1813,8 @@
   // `disabled` (optional): the running engine registers this valve as a STATIC (no
   // actuator behind the symbol) — the component drops its pointer affordance so the click
   // never happens, the #506 missing-machinery idiom instead of a refusal flash (#509 item 11).
-  function valveProps(openFrac, contents, temp, flowing, disabled) { return { openFrac: openFrac, contents: contents, temp: temp, flow: flowing !== false, disabled: disabled === true }; }
+  // sys: the valve's own system (PIPE_SYSTEM), so its necks' dashes run with the pipes bolted to them.
+  function valveProps(s, sys, openFrac, contents, temp, flowing, disabled) { return { openFrac: openFrac, contents: contents, temp: temp, flow: flowing !== false, disabled: disabled === true, speed: sysSpeed(s, sys), sys: sys }; }
 
   var COMPPROPS = {
     reactorVessel: function (s) {
@@ -1868,7 +1879,8 @@
          * froth = the pumps are turning (or the rotor is still coasting) over a mostly-void core: a two-phase mixture, not water.
          * steamHead = the hot-leg void latch the pipes use, so the plenum and the pipe it feeds cannot disagree. */
         froth: (!!IN(s).rcp_running || ((pumpRec(s, 'rcp') || {}).speed_pct || 0) > 2) && voidFrac > 0.5,
-        steamHead: hotLegPhase(s) === 'steam'
+        steamHead: hotLegPhase(s) === 'steam',
+        speed: sysSpeed(s, 'primary')   // the downcomer's dashes run with the loop they continue
       };
     },
     steamGenerator: function (s) {
@@ -1902,9 +1914,13 @@
       var hev = c.heater_elev_pct ||
         (isFinite(_PZ2.heater_elev_bot_pct) && isFinite(_PZ2.heater_elev_top_pct)
           ? [_PZ2.heater_elev_bot_pct, _PZ2.heater_elev_top_pct] : null);
-      return { level: IN(s).pzr_level, heaterPower: c.heater_power_pct, heaterElevPct: hev,
+      /* THE NORMAL BAND (owner, 2026-12-11: "Just like the SG, add a normal operating range indication to inside the PZR"):
+       * the PRESSURIZER LEVEL tile's own green band, so the vessel and the tile cannot disagree. It MOVES, because the
+       * level program does: +/-5 points of `pzr_level_program_pct`, 25 % no-load to 61.5 % at full power. */
+      var nb = bandsFor('ims2immon9z', s);
+      return { level: IN(s).pzr_level, normLo: nb.normLo, normHi: nb.normHi, heaterPower: c.heater_power_pct, heaterElevPct: hev,
         heaterOn: (c.heater_power_pct || 0) > 0 || (c.heater_auto && (IN(s).power_range || 0) > 0),
-        spray: (c.spray_valve_pct || 0) > 2, temp: satTempC(IN(s).primary_pressure),
+        spray: hyst('spray', c.spray_valve_pct, 2, 1), temp: satTempC(IN(s).primary_pressure),
         // the spray runs carry COLD-LEG water — same live temp as the external spray pipe (#237)
         sprayTemp: IN(s).tcold, glow: true, showFlow: true };
     },
@@ -1937,7 +1953,14 @@
         vacuumInHg: kPa2inHg(IN(s).condenser_vacuum) };
     },
     coolingTower: function (s) {
-      return { heatLoad: IN(s).power_range, coolingFlow: IN(s).condenser_cooling_available ? 80 : 0 };
+      /* The heat the condenser is throwing away, 0-1 of full power (owner, 2026-12-11: "the cooling tower amount of vapor
+       * above it should change with how much cooling its doing"). It was reactor power, so a tripped plant dumping steam
+       * showed no plume and a blacked-out one could. Turbine steam leaves two thirds of its heat in the condenser
+       * (100 MWe from 300 MWt, pwr2_turbine etaCycle); dumped steam does no work and leaves all of it. */
+      var t = (s && s.true_state) || {};
+      var turb = typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized : (IN(s).steam_demand_low ? 0 : IN(s).steam_flow || 0);
+      var on = !!IN(s).condenser_cooling_available;
+      return { heatFrac: on ? Math.max(0, Math.min(1, turb + 1.5 * dumpFrac(s))) : 0, coolingFlow: on ? 80 : 0 };
     },
     // flowFrac = steam admission (governor) — casing fill + steam ports stop with demand.
     // rpmFrac  = rotor speed / rated — blade scroll coasts with the plant (~40 s τ after
@@ -1992,7 +2015,7 @@
     imrobnzlha1: function (s) {
       var f = IN(s).hpi_flow || 0;
       var rhr = IN(s).rhr_running === true;
-      return pumpProps(f > 1e-4 || rhr, f > 1e-4 ? f : (rhr ? 0.6 : 0), 50);
+      return pumpProps(f > 1e-4 || rhr, f > 1e-4 ? f : (rhr ? 0.6 : 0), ECCS_T());
     },   // eccs pump (RWST — cold; also the RHR train)
     imrobph7xrq: function (s) { var f = IN(s).fw_flow || 0; return pumpProps(f > 1e-3, f, fwTemp(s)); },      // feed pump (feedwater — tracks load)
     imrobpq4a70: function (s) {
@@ -2017,8 +2040,8 @@
     // the impeller keys on running-and-powered rather than on flow magnitude. `charging_flow`
     // is the powered evidence — it is zero on a dead bus and non-zero whenever the pump is
     // actually turning, including at the low end of the make-up modulation.
-    imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, 50); },
-    imrqvzbd9hd: function (s) { var f = IN(s).condensate_flow || 0; return pumpProps(f > 1e-3, f, 40); },     // condensate pump (hotwell — cool)
+    imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, ECCS_T()); },
+    imrqvzbd9hd: function (s) { var f = IN(s).condensate_flow || 0; return pumpProps(f > 1e-3, f, condTemp(s)); },     // condensate pump (hotwell — cool)
     // valves
     // AFW block/discharge valve — INDEPENDENT of the AFW START/STOP/AUTO (pump) buttons.
     // openFrac = block valve open (operator-set); it only shows FLOW when AFW is actually
@@ -2028,10 +2051,10 @@
     // leg (ims31q71cmu legC) gates on delivery, and the two halves of one line must agree:
     // gating here on the command showed supply→valve running while valve→tee sat still
     // whenever AFW was demanded but not delivering (#236).
-    imrpp2g2m8k: function (s) { return valveProps(IN(s).afw_block_open === false ? 0 : 1, 'water', 60, (IN(s).afw_flow || 0) > 1e-4); }, // afw block valve
+    imrpp2g2m8k: function (s) { return valveProps(s, 'afw', IN(s).afw_block_open === false ? 0 : 1, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
-    imrpp99kx2y: function (s) { return valveProps(IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), (IN(s).sg_steam_flow || 0) > 0.01, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
+    imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (true porv_open AND an open block valve);
     // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },
@@ -2043,20 +2066,20 @@
     imrppb3kuav: function (s) {
       var t = s.true_state || {};
       var pOpen = t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open');
-      return valveProps(CS(s).porv_block_open ? 1 : 0, 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
+      return valveProps(s, 'relief', CS(s).porv_block_open ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
     },
     // accumulator shutoff (isolation) valve — normally OPEN/aligned, but the accumulators
     // only inject once RCS pressure falls below the 600 psi check-valve setpoint, so the
     // discharge only "flows" while accumulators_discharging (no flow into the Rx at power).
-    imrppxt2aqd: function (s) { return valveProps(CS(s).accumulator_valve_open === false ? 0 : 1, 'water', 50, IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
-    imrprmm4u5q: function (s) { return valveProps((IN(s).steam_dump_valve || 0) / 100, (IN(s).steam_dump_valve || 0) > 2 ? 'steam' : 'empty', satTempC(IN(s).steam_pressure)); }, // steam dump valve
+    imrppxt2aqd: function (s) { return valveProps(s, 'accum', CS(s).accumulator_valve_open === false ? 0 : 1, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
+    imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
     // ---- the ADV branch, SG side of the MSIV (#371) ------------------------
     // The valve is the throttling element; the Atmospheric Dump beyond it is the
     // discharge to air. Both read `adv_valve`, so the plume and the valve position
     // are the same signal — the plume cannot show steam a shut valve is not passing.
     imsgu6qi776: function (s) {
       var v = IN(s).adv_valve || 0;
-      return valveProps(v / 100, v > 2 ? 'steam' : 'empty', satTempC(IN(s).steam_pressure));
+      return valveProps(s, 'adv', v / 100, 'steam', satTempC(IN(s).steam_pressure), v > 2);
     },
     imsgujvh6iw: function (s) {
       var v = IN(s).adv_valve || 0;
@@ -2081,7 +2104,7 @@
     // TCV (turbine control valve) — only shows steam FLOW when the turbine is actually taking
     // load; a tripped/unloaded turbine (steam_demand_low) closes the governor to a crack, so
     // the turbine-inlet pipe should go still even though the valve isn't fully shut.
-    imrr45syy4v: function (s) { return valveProps((IN(s).governor_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), !IN(s).steam_demand_low && (IN(s).governor_valve || 0) > 5); },  // TCV
+    imrr45syy4v: function (s) { return valveProps(s, 'turbine', (IN(s).governor_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), !IN(s).steam_demand_low && sysSpeed(s, 'turbine') > 0); },  // TCV
 
     // ---- pipe fittings (Tee / Cross) -------------------------------------------------
     // Art only, but their fluid colour and dash animation are LIVE: each fitting takes the
@@ -2105,7 +2128,7 @@
       return coldLeg(s, { legC: CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-5 ? 'in' : 'off' });   // 1e-5 ≈ 4.5 gpm on the #408 real scale (was 1e-4, the old currency)
     },
     ims2k3q7ehq: function (s) {                       // cold-leg header; branch C = letdown out
-      return coldLeg(s, { legC: (IN(s).letdown_flow || 0) > 1e-5 ? 'in' : 'off' });   // #408 real scale
+      return coldLeg(s, { legC: (IN(s).letdown_flow || 0) > 1e-5 ? 'out' : 'off' });   // #408 real scale
     },
     ims3x2n4o2p: function (s) {                       // cold-leg header; branch C = accumulators
       return coldLeg(s, { legC: IN(s).accumulators_discharging ? 'in' : 'off' });
@@ -3051,6 +3074,7 @@
   // ladder trap: a running system painted PAUSED).
   var CHG_RATED = 30 / 450000;
   var DUMP_CAP = 0.40;      // steam dump capacity, fraction of rated steam (the #220 40 %)
+  var RATED_STEAM_KGS = 163;   // 300 MWt over a 1.84 MJ/kg steam-less-feed rise (359 lb/s)
   var ADV_CAP = (_SG.adv_max != null ? _SG.adv_max : 0.10);   // #371, from engine config
   function reliefFlowing(s) {
     var t = (s && s.true_state) || {};
@@ -3076,7 +3100,7 @@
       // the two branches past it carry their own share.
       steam:    i.sg_steam_flow || 0,
       turbine:  i.steam_demand_low ? 0 : (i.steam_flow || 0),
-      dump:     ((i.steam_dump_valve || 0) > 2) ? (i.steam_dump_valve / 100) * DUMP_CAP : 0,
+      dump:     dumpFrac(s),
       // ADV (#371) — scaled by its own capacity, which is a quarter of the condenser
       // dump's, so a fully-open ADV animates slower than a fully-open bypass. That is
       // the honest picture: it is the smaller valve.
@@ -3099,6 +3123,19 @@
     };
   }
 
+  /* Steam the condenser dump is PASSING, fraction of rated. Its valve position is a demand: late in the Three Mile Island
+   * run it stands wide open on a dry steam generator at 13 psi, and drew 40 % of rated steam down a line the header
+   * feeding it was not carrying. What leaves the generator and is not the turbine's or the atmospheric dump's. */
+  function dumpFrac(s) {
+    var i = IN(s), t = (s && s.true_state) || {};
+    if (!hyst('dump', i.steam_dump_valve, 2, 0.5)) return 0;   // a valve resting on the threshold flashed the line
+    var f = (i.steam_dump_valve / 100) * DUMP_CAP;
+    if (typeof t.steam_out_total === 'number')
+      f = Math.min(f, Math.max(0, t.steam_out_total - (t.steam_flow_normalized || 0) -
+        ((t.adv_flow_kgs || 0) + (t.sg_safety_kgs || 0)) / RATED_STEAM_KGS));
+    return f;
+  }
+
   // ---- the speed ladder ------------------------------------------------------------
   // A dash-speed change is a visual DISCONTINUITY and cannot be made otherwise — CSS
   // computes progress as ((now − delay) / duration) mod 1 and `now` grows without bound, so
@@ -3119,6 +3156,13 @@
   var FRAC_STEPS = [0, 0.02, 0.04, 0.08, 0.15, 0.25, 0.40, 0.60, 0.80, 1.00, 1.25, 1.60, 2.00];
   var BAND_HYST = 0.15;      // overshoot past a boundary, as a fraction of the step gap
   var _band = {};
+  /* A two-threshold switch for something the board shows or hides on a reading: on at `on`, off again only at `off`.
+   * A single threshold on a noisy channel flashes whenever the plant sits near it (owner, 2026-12-11). */
+  var _hyst = {};
+  function hyst(key, v, on, off) {
+    if (v == null || !isFinite(v)) return (_hyst[key] = false);
+    return (_hyst[key] = _hyst[key] ? v > off : v >= on);
+  }
   function bandOf(key, frac) {
     if (!isFinite(frac) || frac < 0) frac = 0;
     var i = FRAC_STEPS.length - 1;
@@ -3167,29 +3211,37 @@
   // a second on a plant that is merely holding level.
   var SURGE_TAU = 8;             // s — smoothing on the level derivative
   var SURGE_FULL = 0.60;         // %/s of pressurizer level that reads as a full-speed surge
-  var SURGE_DEAD = 0.012;        // %/s below which the line is STILL (level is being held)
-  var _surge = { t: null, level: null, rate: 0 };
+  /* STARTS at one rate, STOPS at a lower one, and reverses only on a real rate. One deadband of 0.012 %/s against an
+   * indicated level whose own noise is 0.3 % was 457 stops and starts in the Three Mile Island run, the commonest flash
+   * on the board; at 60x a broadcast is 6 s and the old 8 s smoothing hardly averaged it. The level is the plant's
+   * own where it is published (this is a picture of a pipe, like the vessel's water, not a gauge: HR1). */
+  var SURGE_ON = 0.03, SURGE_OFF = 0.010;
+  var _surge = { t: null, level: null, rate: 0, on: false, dir: 1 };
   function surgeRate(s) {
-    var lv = IN(s).pzr_level;
+    var ts = (s && s.true_state) || {};
+    var lv = typeof ts.pzr_level_pct === 'number' ? ts.pzr_level_pct : IN(s).pzr_level;
     var t = (s && s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null;
     if (lv == null || !isFinite(lv)) return 0;
     if (t == null || _surge.t == null || t < _surge.t) {   // fresh mount, reset or rewind
-      _surge.t = t; _surge.level = lv; _surge.rate = 0; return 0;
+      _surge.t = t; _surge.level = lv; _surge.rate = 0; _surge.on = false; return 0;
     }
     var dt = t - _surge.t;
     if (dt > 0) {
-      var raw = (lv - _surge.level) / dt;
-      _surge.rate += (raw - _surge.rate) * (dt / (SURGE_TAU + dt));
+      var tau = Math.max(SURGE_TAU, 2 * dt);
+      _surge.rate += ((lv - _surge.level) / dt - _surge.rate) * (dt / (tau + dt));
       _surge.t = t; _surge.level = lv;
+      var a = Math.abs(_surge.rate);
+      _surge.on = _surge.on ? a > SURGE_OFF : a >= SURGE_ON;
+      if (a > SURGE_OFF) _surge.dir = _surge.rate < 0 ? -1 : 1;
     }
     return _surge.rate;
   }
   function surgeFrac(s) {
-    var r = surgeRate(s);
-    return Math.abs(r) < SURGE_DEAD ? 0 : Math.abs(r) / SURGE_FULL;
+    var r = Math.abs(surgeRate(s));
+    return _surge.on ? Math.max(0.05, r / SURGE_FULL) : 0;
   }
   // +1 = insurge (the authored direction, hot leg → pressurizer), −1 = outsurge.
-  function surgeDir(s) { return surgeRate(s) < 0 ? -1 : 1; }
+  function surgeDir(s) { surgeRate(s); return _surge.dir; }
 
   // ---- pipe id → the system it belongs to ------------------------------------------
   // Same fragile contract as PIPE_TEMP: these are PIPE ids and a pipe id changes whenever
@@ -3260,7 +3312,8 @@
       speed: speedOf(frac),
       active: frac > 0,
       phase: ph ? ph(s) : null,
-      dir: dr ? dr(s) : 1
+      dir: dr ? dr(s) : 1,
+      sys: sys
     };
   }
 
@@ -5596,7 +5649,7 @@
     // (the NUREG-0737 shed latch has always cleared on the operator's heater click).
     buttonActuated: function (item, s) {
       var f = ACTUATED_BUTTONS[item.id];
-      return f ? CS(s)[f] === true : false;
+      return f ? lampOn(item.id, CS(s)[f] === true, s) : false;
     },
     // Disabled: an ESF AUTO re-arm button whose system the RUNNING ENGINE does not declare.
     // The kernel writes automation.esf keys only for config-listed systems, so a missing key
