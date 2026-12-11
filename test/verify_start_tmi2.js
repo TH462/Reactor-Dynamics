@@ -102,6 +102,53 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     if (asked) await p.click('[data-mconfirm-go]');
     await p.waitForTimeout(500);
     ck(T + 'the Scenarios start asks before replacing a running plant, then starts over', asked && /^Start the accident$/.test(await text('.sl-start') || ''), asked + ' ' + await text('.sl-top'));
+    // THE RECOVERY, by clicking what the list names, at 1 h 25 min: paused at 1440, running at 1366.
+    // (Paused, the PAUSED button once lay on the AFW valve and took the click.)
+    var paused = vp.width === 1440;
+    var ride = function (min) { return p.evaluate(function (min) {
+      var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      while (s.simTime < min * 60 + 5) s.advanceCycles(1);
+      s.timeAcceleration = 1; s.start();
+      var q = s.assembleSnapshot(), t = q.true_state;
+      return { blk: t.block_valve_open, afwShut: t.afw_blocked, afw: t.afw_flow_normalized, eccs: t.hpi_flow_normalized,
+               dry: t.core_uncovered_frac, clad: t.clad_temp_c, hurt: t.fuel_damaged, psi: t.pressure_mpa * 145.038 }; }, min); };
+    var board = async function (id) {
+      var at = await p.evaluate(function (id) { var r = document.querySelector('[data-item="' + id + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
+      await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
+    var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
+    await p.click('[data-sl-start]');
+    await ride(11); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP
+    await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
+    await ride(85); await p.waitForTimeout(400); await setPaused(paused);
+    if (paused) {
+      var covered = await p.evaluate(function () {
+        var v = document.getElementById('pausedVeil'), bad = [];
+        if (!v || !v.classList.contains('on')) return 'no PAUSED veil';
+        document.querySelectorAll('#viewArea .bd-btn, #viewArea .vlv-hit').forEach(function (e) {
+          var r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          if (h && h.closest('#pausedVeil')) bad.push((e.closest('[data-item]') || e).getAttribute('data-item')); });
+        return bad.join(); });
+      ck(T + 'the PAUSED button covers no control on the board', covered === '', covered);
+      if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
+    }
+    await board('imrppb3kuav'); await board('imrpp2g2m8k'); await board('imrldymb837');
+    var still = !await p.evaluate(function () { return RD.__dev.service().running; });
+    ck(T + 'the three recovery clicks leave the clock as it was', still === paused);
+    await setPaused(false); await p.waitForTimeout(800);
+    var r1 = await ride(86);
+    ck(T + 'each recovery click lands: PORV block valve shut, AFW valve open and flowing', r1.blk === false && r1.afwShut === false && r1.afw > 0.5, JSON.stringify(r1));
+    await p.waitForTimeout(400);
+    var lit = await p.evaluate(function () {
+      var b = function (id) { return document.querySelector('[data-item="' + id + '"] .bd-btn'); };
+      return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
+    ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
+    var r2 = await ride(105);
+    ck(T + 'the core is covered and cooling 20 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
+    await p.waitForTimeout(600);
+    var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    await p.click('#graphWindow [data-win]:last-child').catch(function () {}); await p.waitForTimeout(600);
+    tips += await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    ck(T + "the chart's event tips name alarms in words, never an internal id", /Alarm: /.test(tips) && !/_/.test(tips), tips.slice(0, 300));
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();
   }

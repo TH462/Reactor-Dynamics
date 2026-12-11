@@ -652,12 +652,15 @@
   // the running engine has no such system (pwr always publishes these; #506).
   var RHR_BUTTONS = { ims3wg27iif: 1, ims3xfeye1q: 1 };
 
+  /* `hpi_active` is the safety-injection SIGNAL, which a hand START does not raise: with that alone
+   * START after STOP left STOP lit over running pumps (#934). The mode word knows the pumps. */
+  function eccsOn(s) { return !!IN(s).hpi_active || /^(armed|hhsi|lhsi|both)$/i.test(CS(s).eccs_mode || ''); }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
     // when the ESF arm is 'auto'; ON/OFF light only while in MANUAL (arm !== 'auto').
-    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !esfAuto(s, 'hpi') && IN(s).hpi_active; } },
-    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !esfAuto(s, 'hpi') && !IN(s).hpi_active; } },
+    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !esfAuto(s, 'hpi') && eccsOn(s); } },
+    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !esfAuto(s, 'hpi') && !eccsOn(s); } },
     imrle1mc0lk: { press: function () { cmd({ action: 'set_esf_auto', system: 'hpi', auto: true }); }, active: function (s) { return esfAuto(s, 'hpi'); } },
     // --- RHR (V2 board: its own card, separate from the ECCS pump triad) ---
     // RHR has NO pump of its own — it is a suction ALIGNMENT on the shared ECCS train,
