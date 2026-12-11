@@ -6159,12 +6159,12 @@ async function testOneOverMGeometry(page) {
   if (al.worst.d > 1) {
     throw new Error('#713 pass 2: alarm label "' + al.worst.txt + '" overflows its tile by ' + al.worst.d +
       'px at a ' + al.panelW + 'px alarm panel (' + al.tileW + 'px columns). Either the panel gave up too ' +
-      'much width to the 1/M dock, or the .alarm-stack track minimum is below this label min-content.');
+      'much width, or the tile no longer wraps its name (#939).');
   }
   if (al.stackOver > 1 || al.panelOver > 1) {
     throw new Error('#713 pass 2: the alarm panel overflows HORIZONTALLY with ' + al.n + ' alarms up ' +
       '(stack +' + al.stackOver + 'px, panel +' + al.panelOver + 'px) at ' + al.panelW + 'px wide — the ' +
-      'two-column stack is meant to fall back to one column, not scroll sideways.');
+      'columns are meant to scroll vertically at the cap, never sideways (#939).');
   }
   log.push(al.n + ' live alarms, ' + al.nLabels + ' registry labels + ' + al.nComposed +
     ' composed reactor_trip strings swept through a tile: none overflow at a ' +

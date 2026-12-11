@@ -118,6 +118,91 @@ function ck(name, ok, detail) {
     await s.ctx.close();
   }
 
+  // ---- QW1c: THE ALARM PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
+  // how many columns it needs ... All we really need is the time it alarmed and the name right?"). The first N alarms of
+  // the real registry are forced active at the layer's getAlarms; every third one acknowledged.
+  async function alarmRig(vp) {
+    var r = await session(vp);
+    await r.page.evaluate(function () {
+      var svc = RD.__dev.service(), L = svc.layer, o = L.getAlarms, hc = svc.handleCommand;
+      window.__n = 0; window.__acks = [];
+      L.getAlarms = function () { return o.call(this).map(function (a, i) {
+        a.state = i < window.__n ? (i % 3 === 2 ? 'active_acknowledged' : 'active_unacknowledged') : 'clear'; return a; }); };
+      svc.handleCommand = function (c) { if (c && c.action === 'acknowledge_alarm') window.__acks.push(c.alarm_id); return hc.apply(this, arguments); };
+      window.__all = L.getAlarms().length;
+    });
+    r.set = async function (n, ms) { await r.page.evaluate(function (n) { window.__n = n; }, n); await r.page.waitForTimeout(ms || 900); };
+    r.get = function () {
+      return r.page.evaluate(function () {
+        function bb(el) { var b = el.getBoundingClientRect(); return [b.x, b.y, b.width, b.height]; }
+        var row = document.querySelector('.bottom-row'), st = document.getElementById('alarmStack');
+        var side = [row, document.querySelector('.alarm-panel'), st].concat([].slice.call(st.querySelectorAll('.alarm-col, .alarm-tile')))
+          .filter(function (e) { return e.scrollWidth > e.clientWidth + 1; }).length;
+        var sev = { crit: 0, warn: 1, caut: 2 }, last = 0, ordered = true, hidden = [];
+        [].forEach.call(st.querySelectorAll('.alarm-tile'), function (t) {
+          var k = ['crit', 'warn', 'caut'].filter(function (c) { return t.classList.contains(c); })[0], v = k ? sev[k] : 3;
+          if (v < last) ordered = false; last = v;
+          var c = t.parentNode;   // reach it the way a wheel can: only a column that scrolls may be scrolled
+          if (/auto|scroll/.test(getComputedStyle(c).overflowY)) c.scrollTop += t.getBoundingClientRect().top - c.getBoundingClientRect().top - 20;
+          var b = t.getBoundingClientRect(), hit = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+          if (!hit || !t.contains(hit)) hidden.push(t.getAttribute('data-ack'));
+        });
+        return { plant: bb(document.querySelector('.plant-area')), stage: bb(document.querySelector('.pwr-board-stage')),
+                 item: bb(document.querySelector('.pwr-board-stage [data-item]')), rowW: row.clientWidth,
+                 panelW: Math.round(document.querySelector('.alarm-panel').getBoundingClientRect().width),
+                 chartW: Math.round(document.querySelector('.strip-chart').getBoundingClientRect().width),
+                 cols: st.querySelectorAll('.alarm-col').length, tiles: st.querySelectorAll('.alarm-tile').length,
+                 all: window.__all, side: side, ordered: ordered, hidden: hidden };
+      });
+    };
+    return r;
+  }
+  function wd(g) { return g.cols + ' col / ' + g.panelW + ' px / chart ' + g.chartW; }
+  var AV = [{ width: 1366, height: 768 }, { width: 1440, height: 900 }, { width: 1920, height: 1080 }];
+  for (var ai = 0; ai < AV.length; ai++) {
+    var at = AV[ai].width + 'x' + AV[ai].height, ar = await alarmRig(AV[ai]);
+    await ar.set(1); var q1 = await ar.get();
+    await ar.set(14); var q14 = await ar.get();
+    await shot(ar.page, 'qw1c_14_' + at);
+    await ar.set(99); var qA = await ar.get();
+    ck('QW1c ' + at + ' one alarm: one narrow column; 14: more columns, a wider panel and a narrower chart',
+       q1.cols === 1 && q1.panelW < q1.rowW * 0.35 && q14.tiles === 14 && q14.cols > 1 && q14.panelW > q1.panelW + 200 && q14.chartW < q1.chartW - 200, wd(q1) + ' -> ' + wd(q14));
+    ck('QW1c ' + at + ' every alarm the plant has: the chart keeps 39 % of the row, nothing overflows sideways, worst first, every tile reachable',
+       qA.tiles === qA.all && qA.tiles > 40 && qA.chartW >= qA.rowW * 0.39 - 8 && q14.side + qA.side === 0 && qA.ordered && qA.hidden.length === 0,
+       qA.tiles + '/' + qA.all + ', ' + wd(qA) + ' of ' + qA.rowW + ', sideways ' + (q14.side + qA.side) + ', ordered ' + qA.ordered + ', unreachable ' + qA.hidden.length);
+    ck('QW1c ' + at + ' the board does not move as the panel grows (0.0 px)', drift(q1, q14) === 0 && drift(q1, qA) === 0, Math.max(drift(q1, q14), drift(q1, qA)).toFixed(1) + ' px');
+    if (ai === 1) {
+      // Chatter across a column's edge for 5 s: the width must not follow it down.
+      var narrow = 0;
+      for (var ci = 0; ci < 5; ci++) { await ar.set(1, 500); if ((await ar.get()).panelW !== qA.panelW) narrow++; await ar.set(14, 500); }
+      await ar.set(1, 1000); var qs = await ar.get();
+      await ar.set(1, 9000); var qd = await ar.get();
+      ck('QW1c ' + at + ' alarms chattering at a column edge do not flap the width, and it shrinks back after they clear (8 s)',
+         narrow === 0 && qs.panelW === qA.panelW && qd.panelW === q1.panelW && qd.chartW === q1.chartW && drift(q1, qd) === 0, 'narrowed ' + narrow + '/5 in chatter; ' + qs.panelW + ' -> ' + qd.panelW + ' px');
+      await ar.set(6);
+      var tl = await ar.page.evaluate(function () {
+        var ts = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile'));
+        var u = ts.filter(function (t) { return t.classList.contains('unack'); })[0], k = ts.filter(function (t) { return !t.classList.contains('unack'); })[0];
+        function look(t) { if (!t) return ''; var c = getComputedStyle(t); return c.borderTopColor + '|' + c.color + '|' + getComputedStyle(t.querySelector('.label')).fontWeight; }
+        function bar(t) { return getComputedStyle(t.querySelector('.bar')).backgroundColor; }
+        var by = {}; ts.forEach(function (t) { by[t.className.replace(/alarm-tile|unack|\s/g, '')] = bar(t); });
+        return { bad: ts.filter(function (t) { return !/^\d\d:\d\d:\d\d\S/.test(t.textContent) || /unacknowledged|caution|warning|critical ·|ACK/.test(t.textContent); }).map(function (t) { return t.textContent; }),
+                 hints: ts.filter(function (t) { return !/(critical|warning|caution|status).* alarm \(/.test(t.getAttribute('data-scanner-hint')); }).length,
+                 same: !u || !k || look(u) === look(k), bars: Object.keys(by).map(function (b) { return by[b]; }), id: (u || k).getAttribute('data-ack'), n: ts.length };
+      });
+      ck('QW1c a tile is the time and the name only; priority and family are in its Scanner text; unacknowledged looks different; the bar colour tells severities apart',
+         tl.n === 6 && tl.bad.length === 0 && tl.hints === 0 && !tl.same && tl.bars.length > 1 && tl.bars.filter(function (b, i) { return tl.bars.indexOf(b) !== i; }).length === 0, JSON.stringify(tl));
+      await ar.page.click('#alarmStack .alarm-tile[data-ack="' + tl.id + '"]');
+      var acks = await ar.page.evaluate(function () { return window.__acks; });
+      ck('QW1c clicking a tile acknowledges that alarm', acks.length === 1 && acks[0] === tl.id && await ar.page.evaluate(function (id) { return RD.__dev.service().layer.getAlarms().some(function (a) { return a.id === id; }); }, tl.id), JSON.stringify(acks));
+    }
+    await ar.ctx.close();
+  }
+  var ph = await alarmRig({ width: 390, height: 844 });
+  await ph.set(14); var qp = await ph.get();
+  ck('QW1c phone 390x844: 14 alarms, nothing overflows sideways, every tile reachable', qp.tiles === 14 && qp.side === 0 && qp.hidden.length === 0, wd(qp) + ', sideways ' + qp.side + ', unreachable ' + qp.hidden.join(','));
+  await ph.ctx.close();
+
   // ---- QW1b: THE SCANNER SITS UNDER THE DIAGRAM (owner, in-sim report 2026-11-05: "Move the scanner bar up to be
   // tween the diagram and the strip chart/alarms panel so it sits right under the diagram."). Geometry, not source:
   // its top is at or below the board area's bottom and its bottom at or above the bottom row's top; expanded, it
