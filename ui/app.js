@@ -465,7 +465,7 @@
                               ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
                  // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
                  scenarioStarts: [['three_mile_island', 'Three Mile Island',
-                   'The 1979 accident, from 97 % power. You decide when it begins, then try to save the core.']],
+                   'The 1979 accident, from 97 % power. You start it. A list shows what the operators did and how to recover.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -6229,7 +6229,7 @@
    * reason, never as a tick. `label` is the condition in the player's words (e.g. rods led the load). */
   function cklOvertakenSay(en) {
     var o = en && en.overtaken;
-    return 'Overtaken: ' + ((o && o.label) || 'the plant moved past this line') + ' — not checked on its own.';
+    return 'Skipped: ' + ((o && o.label) || 'the plant moved past this line') + ' — not checked on its own.';
   }
   /* The sibling an `implied_by` row was covered by, as the player sees it: its own letter when
    * the step draws letters, else its done-when line. Mirrors the out-of-turn line's derivation
@@ -6702,7 +6702,7 @@
       /* a step the plant moved past (#641) says so on the card, with the authored reason, so a
        * tick the player never earned is not read as one they did */
       if (done && ck.done_by && ck.done_by[i] === 'overtaken') {
-        h += '<div class="ckl-sub">overtaken — ' + mesc((st.overtaken && st.overtaken.label) || 'the plant moved past this step') + '</div>';
+        h += '<div class="ckl-sub">skipped — ' + mesc((st.overtaken && st.overtaken.label) || 'the plant moved past this step') + '</div>';
       }
       if (active) {
         h += '<div class="ckl-act">';

@@ -45,7 +45,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — the alarm panel (owner, 2026-12-10, #939)
 
-- **An alarm is one line: the time it alarmed and its name.** 20 px tall, was 54. The bar's color is the priority; an outline and bold name mean unacknowledged. Priority, system and state moved to the Scanner. A walkthrough-predicted alarm keeps a small "step N" tag (#818).
+- **An alarm is one line: the time it alarmed and its name.** 20 px tall, was 54; a long name wraps to two lines. The bar's color is the priority; an outline and bold name mean unacknowledged. Priority, system and state moved to the Scanner. A walkthrough-predicted alarm keeps a small "step N" tag (#818).
 - **The panel is as wide as its columns.** One 242 px column, then another each time one fills, up to the old 61 % of the row; the chart takes the rest. At 1440x900 with five alarms the chart goes from 414 to 788 px. It narrows 8 s after alarms clear; the board never moves.
 - **Between 700 and 1200 px wide** the chart and alarms sit side by side: the chart keeps 176 px of height with an alarm up, was 74.
 

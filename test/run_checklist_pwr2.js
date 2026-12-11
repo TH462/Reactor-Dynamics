@@ -854,7 +854,7 @@ if (!only && RUN_LIVE) {
        !!cs && cs.step_index === lastPlot + 1 && cs.complete !== true,
        cs && ('step_index ' + cs.step_index + ' of ' + cs.step_total + ' complete ' + cs.complete));
     ck('...and the instructor says why, naming the source range',
-       !!msg && /source range/i.test(msg) && /overtaken/i.test(msg),
+       !!msg && /source range/i.test(msg) && /skipped/i.test(msg),
        msg ? msg.slice(0, 110) : 'no instructor message');
   })();
 
@@ -3340,7 +3340,7 @@ if (!only && RUN_LIVE) {
     var landedAt = ckl() ? ckl().step_index : -1;
     var landedMsg = msg();
     ck('2ac.1 the overtaken note is DELIVERED on the step the skip lands on (#749 item 4 — the ordering half)',
-       landedAt > startedAt && !!landedMsg && /overtaken/i.test(String(landedMsg)),
+       landedAt > startedAt && !!landedMsg && /skipped/i.test(String(landedMsg)),
        'entered the overshoot on step ' + (startedAt + 1) + ', SR HIGH FLUX blocked (source range off) at bank ' +
        (securedBank == null ? '?' : securedBank.toFixed(0)) + ' and the walkthrough skipped to step ' +
        (landedAt + 1) + '; message ' + (landedMsg ? JSON.stringify(String(landedMsg).slice(0, 48) + '…') : 'NONE'));

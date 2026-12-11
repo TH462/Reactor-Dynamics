@@ -247,7 +247,7 @@ Verify SUBCOOLING MARGIN has reached zero and the pump cavitation alarm is in.
 
 **04:06:28**
 
-- **Saw:** The coolant reached saturation — nothing left between it and boiling — and four minutes later, ten minutes in, the first reactor coolant pump high-vibration alarm came in.
+- **Saw:** The coolant reached saturation, its boiling point. Four minutes later, ten minutes in, the first reactor coolant pump high-vibration alarm came in.
 - **Knew:** "Indication of voids in system. Apparently not recognized."
 - **Did:** They left the pumps running.
 
