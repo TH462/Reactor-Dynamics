@@ -198,7 +198,7 @@
     adv_setpoint_psig:   1040.0,
     adv_setpoint_mpa:    (1040.0 + 14.7) / PSI_PER_MPA,
     adv_band_mpa:        25.0 / PSI_PER_MPA,
-    adv_tau_s:           5.0,                 /* [tune] #898, see stepRelief */
+    adv_tau_s:           20.0,                /* [tune] #898, see stepRelief */
     adv_kgs:             329000.0 / 7936.64 * (300.0 / 1520.0),
     /* [sourced] THE PRESSURE THE 329,000 lb/hr WAS QUOTED AT (#633). Ginna UFSAR ch10
      * (ML20339A040) equipment table, verbatim: "Atmospheric steam dump valves ... Capacity
@@ -489,7 +489,7 @@
     var advBlock = drivers.adv_block === undefined ? true : !!drivers.adv_block;
     /* THE PRESSURE IS THE GAUGE'S (HR1, #898): Ginna UFSAR ch10 (ML20339A040) "The median steam pressure
      * signal is used as input to the atmospheric relief valve (ARV) control system." The lag is the controller's
-     * own; without it the gauge's noise drove the valve 127,000 % of travel an hour at Hot Standby (2,600 with). */
+     * own; without it the gauge's noise drove the valve 127,000 % of travel an hour at Hot Standby. */
     var advP = P_mpa, g = drivers.adv_press_mpa;
     if (g !== undefined) advP = rl.adv_p = rl.adv_p === undefined ? g : rl.adv_p + (g - rl.adv_p) * dt / (RELIEF.adv_tau_s + dt);
     var advAuto = (advP - RELIEF.adv_setpoint_mpa) / RELIEF.adv_band_mpa;
