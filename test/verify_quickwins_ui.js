@@ -310,6 +310,15 @@ function ck(name, ok, detail) {
   var v = await session({ width: 1366, height: 768 });
   var v0 = await veil(v.page);
   ck('QW4 a running plant has no veil', v0.running && !v0.on, JSON.stringify(v0));
+  function litRungs(page) {
+    return page.evaluate(function () {
+      var s = RD.__dev.service();
+      return { running: !!s.running, speed: s.timeAcceleration,
+               lit: [].map.call(document.querySelectorAll('#speed [data-speed].on'), function (b) { return b.getAttribute('data-speed'); }).join(',') };
+    });
+  }
+  var rBoot = await litRungs(v.page);
+  ck('QW4 the 1x button is lit once the opening menu closes', rBoot.running && rBoot.speed === 1 && rBoot.lit === '1', JSON.stringify(rBoot));
   await v.page.click('[data-open-tour]');
   await v.page.waitForTimeout(500);
   var vt = await veil(v.page);
@@ -334,8 +343,18 @@ function ck(name, ok, detail) {
   await v.page.waitForTimeout(300);
   var vp = await veil(v.page);
   ck('QW4 the player pausing with Play shows it too', !vp.running && vp.on, JSON.stringify(vp));
+  /* THE 1x RUNG IS LIT WHENEVER THE PLANT RUNS AT 1x (OWNER, 2026-12-10: "Sometimes the 1x speed button is
+   * not lit. It happens especially at the start"). A control used while held repainted the bar dark at
+   * "1x"; the resume is 1x too, so nothing repainted it. Two routes: paused by hand, and under the Main Menu. */
+  await v.page.keyboard.press('a');                 // Ack All: a command, so a held render
+  await v.page.click('#speed [data-speed="1"]');    // ... and a rung picked while held (no new speed)
+  await v.page.waitForTimeout(200);
+  var rHeld = await litRungs(v.page);
+  ck('QW4 no speed button is lit while the plant is held', !rHeld.running && rHeld.lit === '', JSON.stringify(rHeld));
   await v.page.click('#playBtn');
-  await v.page.waitForTimeout(300);
+  await v.page.waitForTimeout(600);
+  var rGo = await litRungs(v.page);
+  ck('QW4 resuming at 1x lights the 1x button, after a command given while held', rGo.running && rGo.speed === 1 && rGo.lit === '1', JSON.stringify(rGo));
   await v.page.click('#settingsBtn');
   await v.page.waitForTimeout(500);
   var vm = await veil(v.page);

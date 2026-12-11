@@ -73,6 +73,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The meltdown one reaches core damage again**, in 12 steps (was 13). The relief valve sticks fully open, and the AFW valves stay shut until the recovery: with them open, this model's core is never damaged. The card and the end screen say so.
 - **A save made inside the old meltdown walkthrough may open on a different step.** Start it again.
 
+### Fixed — the 1x speed button (owner, 2026-12-10)
+
+- **1x is lit whenever the plant runs at 1x.** It stayed dark after the opening menu closed, and after a
+  control was used while paused: the hold was painted as "1x", so the resume to 1x repainted nothing.
+
 ### Fixed — a finished walkthrough's warning (2026-12-10)
 
 - **The finish line turns amber when the plant moves off the walkthrough's finish.** With no reactor trip to redraw the card, a turbine trip left it green.

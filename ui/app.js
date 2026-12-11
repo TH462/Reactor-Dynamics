@@ -3584,8 +3584,14 @@
     }
     var as = s && s.metadata ? s.metadata.attention_stops : null;
     if (as != null && as !== attnStops) { attnStops = as; syncSeg('[data-attn]', as ? 'on' : 'off', 'attn'); }
-    if (v == null || v === lastSpeedSync) return;
-    lastSpeedSync = v;
+    /* THE HOLD IS HALF THE KEY (OWNER, 2026-12-10: "Sometimes the 1x speed button is not lit."). Keyed on the
+     * speed alone, a render while held painted every rung dark and remembered 1x; the resume is ALSO 1x, so
+     * nothing repainted and the bar stayed dark until a different speed was picked. `service.running` is in
+     * it because a reason left behind by a running plant must not darken the bar. */
+    var held = !(service && service.running) && Object.keys(pauseWhy).some(function (k) { return k !== 'beat'; });   // a beat (`beat_s`) is not the player pausing: the rung stays lit
+    var speedKey = v + (held ? ' held' : '');
+    if (v == null || speedKey === lastSpeedSync) return;
+    lastSpeedSync = speedKey;
     var seg = $('speed');
     /* #691, SECOND HALF (2026-09-13): NEVER LIGHT A RUNG WHILE THE PLANT IS HELD. `syncPlayBtn`
      * clears the lit rung at the moment of the pause, but pausing is not what changes
@@ -3602,7 +3608,6 @@
      * stopped — a `!service.running` test here would suppress exactly that and break the resume
      * half of the same issue. A speed picked while paused is discarded by `resumeSim`'s own
      * drop to 1x anyway, so lighting it would be a lie in the other direction. */
-    var held = Object.keys(pauseWhy).some(function (k) { return k !== 'beat'; });   // a beat (`beat_s`) is not the player pausing: the rung stays lit
     if (seg) seg.querySelectorAll('[data-speed]').forEach(function (b) { b.classList.toggle('on', !held && +b.getAttribute('data-speed') === v); });
     var fb = $('ffBadge');
     if (fb) { var fast = v >= 600; fb.style.display = fast ? 'block' : 'none'; if (fast) fb.textContent = '⚡ ' + v + '×'; }
