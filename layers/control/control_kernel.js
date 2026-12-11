@@ -2033,6 +2033,15 @@
     return result;
   };
 
+  // The channels' setpoints alone, { channel id: value } — what the strip chart samples
+  // inside the step loop (#938), where building the whole section below would cost a note
+  // per channel per sub-sample.
+  ControlLayer.prototype.getSetpoints = function () {
+    var out = {};
+    for (var i = 0; i < this.channels.length; i++) out[this.channels[i].def.id] = this.channels[i].sp;
+    return out;
+  };
+
   ControlLayer.prototype.getAutomationState = function () {
     /* The channel-less fast path must still carry the ESF arm dict: PWR2's config has
      * esf_systems and NO channels, and this early return silently dropped its arms — the

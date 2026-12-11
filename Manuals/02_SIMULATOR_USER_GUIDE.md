@@ -351,6 +351,14 @@ this plant, and since Rev 17 there is no button for one either (**03 §14.3**).
 Strip / multi-parameter trends for post-event review and slow transients (xenon, boron).
 Pick which parameters plot under **Plot parameters**.
 
+**Your control actions are marked.** Each time you work a control, the chart gets a small tick on
+its bottom edge. Point at a tick (or tap it on a phone) for the control, what you set and the plant
+time. Presses in a row on one control are one tick, drawn as long as they lasted. What the
+walkthrough, the instructor or an automatic system does is not marked.
+
+**Boron Target** plots the setting in the BORON card's box. Plot it with **Boron** and both use one
+scale. With BORON OFF it keeps the last number set, and nothing is dosed.
+
 **What the trend traces** depends on the display mode the content set (§6.0). In **Learning**
 it plots the **true physics** — sensor noise is not a lesson, and a clean trace is what makes a
 slow trend readable. In **Realistic** it plots the **instruments**, so a failed or drifting

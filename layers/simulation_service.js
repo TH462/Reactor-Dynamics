@@ -534,7 +534,8 @@
       if (subEvery && sinceSub >= subEvery - 1e-9) {
         acc = foldExtremes(acc, this._fineSampler(
           this.engine.getInstruments(), this.engine.getTrueState(),
-          this.engine.getControlState ? this.engine.getControlState() : null));
+          this.engine.getControlState ? this.engine.getControlState() : null,
+          this.layer.getSetpoints ? this.layer.getSetpoints() : null));
         sinceSub = 0;
       }
       if (fineEvery && acc && sinceFine >= fineEvery - 1e-9 && i < steps - 1) {

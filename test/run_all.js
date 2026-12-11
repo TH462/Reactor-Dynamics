@@ -953,7 +953,7 @@ var BASELINES = {
   // which is an INSTRUMENT with no true_state field behind it (TR-7). Both are observer
   // artefacts — the class of defect this runner exists for, since downstream they look like
   // a plant that did something.
-  'run_events.js':         { code: 0, score: '41checks 0failed', secs: 1 },   // 40 -> 41 (#605, 2026-09-02): the CONTROL_LABEL_MAP scan was a fixed 4,000-BYTE WINDOW off the literal's start, so a label past it read as missing and a COMMENT could red the gate without any label moving (it did). Bounded on the literal's closing brace now, plus a check that the literal parsed at all.
+  'run_events.js':         { code: 0, score: '60checks 0failed', secs: 1 },   // 41 -> 60 (#938): TR-9, the player's control marks and the boron target's two samplers. | 40 -> 41 (#605, 2026-09-02): the CONTROL_LABEL_MAP scan was a fixed 4,000-BYTE WINDOW off the literal's start, so a label past it read as missing and a COMMENT could red the gate without any label moving (it did). Bounded on the literal's closing brace now, plus a check that the literal parsed at all.
   // #393, the extracted held-axis policy. It pins the TWO original implementations verbatim
   // and replays them against the shared one — 770 niceStep inputs and a 235-frame transient
   // with 50 re-fits, matching frame for frame. The pinned copies are dead code on purpose:

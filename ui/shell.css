@@ -669,6 +669,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 }
 .lane-num.hot .lane-name, .lane-num.hot .lane-numv { color: var(--caution); }
 
+/* The player's control marks (#938): drawn in the SVG by drawChart, quiet until pointed at. */
+#chartCanvas .ctl-marks { fill: none; stroke: var(--text-2); stroke-width: 1; stroke-opacity: .8; pointer-events: none; }
+#chartCanvas .ctl-mark-hit { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .6; pointer-events: none; }
+.ctl-tip {
+  position: absolute; z-index: 3; pointer-events: none;
+  padding: 2px 5px; border: 1px solid var(--border); background: var(--bg-strip);
+  font-size: 10px; line-height: 1.35; color: var(--text-2); white-space: nowrap;
+}
+.ctl-tip b { color: var(--text); font-weight: 600; }
+
 /* ---------------- the SOE ribbon (#442, spec §8) ----------------------------
    10 px, reserved in the density budget by the reference lane. Tier-2 ticks live
    here; tier 1 draws full height across the lanes instead, because a
