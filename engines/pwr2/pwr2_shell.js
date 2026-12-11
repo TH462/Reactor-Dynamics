@@ -1828,6 +1828,13 @@
    * completed rather than reversed). `blocked` is the REQUEST — P-10 gates the effect and
    * auto-revokes the request itself below 8 % (pwr2_protection), so the toggle stays
    * symmetric. */
+  /* protection function id -> [the board reading it is drawn on, scale to that reading's unit] */
+  var DRAWN_TRIPS = {
+    hi_flux_lo: ['power_range', 100], hi_flux_hi: ['power_range', 100],
+    hi_pzr_press: ['primary_pressure', 1], lo_pzr_press: ['primary_pressure', 1], si_lo_pzr_press: ['primary_pressure', 1],
+    hi_pzr_level: ['pzr_level', 100], sg_lolo_level: ['sg_level', 100], hi_hi_sg_level: ['sg_level', 100],
+    lo_flow: ['rcs_flow', 100]
+  };
   PWR2Engine.prototype.getTripBlocks = function () {
     var e = this.eng, rp = e.rpsReport || {};
     var PROT_P10_PCT = root.RD.pwr2.protection.P10.frac * 100;
@@ -1880,39 +1887,20 @@
       if (f.id === 'si_lo_pzr_press' && typeof f.setpoint === 'number') spSi = f.setpoint;
       if (f.kind === 'esfas' && f.would_assert === true) siAsserted = true;
     });
-    /* THE INDICATION SETPOINTS (#556). `trip_block_status` above carries a setpoint only for a
-     * BLOCKABLE trip, because that is what it was built for — so a surface that draws where the
-     * protection line is could learn this plant's blockable numbers and nothing else. The
-     * pressurizer level tile is the case that exposed it: it painted its red edge at 100 % while
-     * this plant scrams at 87 %, and painted a second red band from the meter bottom to 12 % for
-     * a low-level scram this plant does not carry at all — both read out of the RETIRED plant's
-     * static table, which is the only pzr_level source a consumer had.
-     *
-     * `armed` is the protection module's own (pwr2_protection: available AND no permissive or
-     * block holding the function off) — NOT re-derived here, or this would be the second copy of
-     * P-7 rather than the cure. A consumer draws a red edge only where a row is armed.
-     *
-     * COVERAGE IS DELIBERATELY NARROW AND MUST BE READ THAT WAY: this carries the PRESSURIZER
-     * LEVEL function and nothing else. An absent instrument here means "not published", never
-     * "this plant has no trip on it" — the one negative that IS load-bearing is a pzr_level row
-     * with no `low` direction, which is why the whole instrument's rows go out together rather
-     * than only the row that exists. Widening it is a per-instrument measurement, not a loop. */
+    /* THE INDICATION SETPOINTS (#556, #916): every trip line a board tile draws, in that reading's own
+     * unit. `armed` is the protection module's own, NOT re-derived: a red edge is drawn only where it is
+     * true, and a side with no armed row draws none. */
     var tripSetpoints = [];
     (rp.functions || []).forEach(function (f) {
-      if (f.id !== 'hi_pzr_level') return;
-      tripSetpoints.push({
-        id: f.id, instrument: 'pzr_level', direction: f.dir > 0 ? 'high' : 'low',
-        /* frac -> the % the pzr_level instrument and the board both speak */
-        setpoint: typeof f.setpoint === 'number' ? f.setpoint * 100 : 87,
-        armed: f.armed === true
-      });
+      var d = DRAWN_TRIPS[f.id];
+      if (d) tripSetpoints.push({ id: f.id, instrument: d[0], direction: f.dir > 0 ? 'high' : 'low',
+                                  setpoint: f.setpoint * d[1], armed: f.armed === true });
     });
 
     return {
       trip_blocks: { sr_high: srB, pr_low_setpoint: blocked, ir_high: irB, lo_press: loB,
                      si_trip: siB },
       trip_setpoints: tripSetpoints,
-      trip_setpoint_instruments: ['pzr_level'],   /* what the list above SPEAKS FOR — see comment */
       /* `permissive` IS PUBLISHED SEPARATELY FROM `can_block`, AND THE REASON IS THAT
        * `can_block` CANNOT ANSWER IT (#716/#738, 2026-09-13).
        *
@@ -2188,7 +2176,6 @@
        * two edges that are each an ACTUATION the player can see the plant take, which is what
        * the tile's own comment says NORMAL means. Read from CONTROL, never retyped, so moving
        * the ladder moves the band. */
-      pressure_trip_hi_mpa: root.RD.pwr2.protection.RPS.hi_pzr_press_psia / root.RD.pwr2.protection.PSIA_PER_MPA,   // the tile's red edge (#933)
       pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],
       /* THE LIVE LEVEL PROGRAM, % of span at the current Tavg (#500). Already computed every
        * step by pwr2_pressurizer and, until now, read by exactly one test — so the board drew
