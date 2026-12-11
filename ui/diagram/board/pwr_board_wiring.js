@@ -3217,7 +3217,7 @@
    * indicated level whose own noise is 0.3 % was 457 stops and starts in the Three Mile Island run, the commonest flash
    * on the board; at 60x a broadcast is 6 s and the old 8 s smoothing hardly averaged it. The level is the plant's
    * own where it is published (this is a picture of a pipe, like the vessel's water, not a gauge: HR1). */
-  var SURGE_ON = 0.03, SURGE_OFF = 0.010;
+  var SURGE_ON = 0.012, SURGE_OFF = 0.006;
   var _surge = { t: null, level: null, rate: 0, on: false, dir: 1 };
   function surgeRate(s) {
     var ts = (s && s.true_state) || {};
