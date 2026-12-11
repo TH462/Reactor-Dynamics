@@ -2014,6 +2014,18 @@ function runSuite(SH, rec, quiet, only) {
     ck('set_adv refuses an unknown mode and a payload it cannot read, and the selection stands (#875)',
        advRefused[0] && advRefused[1] && eX.eng._advMode === 'closed',
        'refusals ' + advRefused.join('/') + ', selection "' + eX.eng._advMode + '"');
+    /* #875 (owner ruling 2026-12-11): CLOSED holds against the automatic relief. The gauge is stuck
+     * above the relief so the demand stands; AUTO and MAN must give the valve back. */
+    var eV = new SH.PWR2Engine({}), advAt = function (c) { if (c) eV.applyCommand(c); run(eV, 90); return eV.getTrueState().adv_valve_pct; };
+    eV.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_pressure', mode: 'stuck', value: 7.6 });
+    var vAuto = advAt(), vShut = advAt({ action: 'set_adv', mode: 'closed' });
+    var oldSave = JSON.parse(JSON.stringify(eV.saveState())); oldSave.state.scalars.advBlock = true;   /* what a save from before the ruling carries */
+    var vMan = advAt({ action: 'set_adv', mode: 'manual', pct: 30 }); advAt({ action: 'set_adv', mode: 'closed' });
+    var vBack = advAt({ action: 'set_adv', mode: 'auto' });
+    eV.loadState(oldSave); var vOld = advAt();
+    ck('ADV CLOSED holds the valve shut against the automatic relief, AUTO and MAN give it back, and an old save in CLOSED is shut (#875)',
+       vAuto > 99 && vShut === 0 && vMan > 99 && vBack > 99 && vOld === 0,
+       [vAuto, vShut, vMan, vBack, vOld].map(function (v) { return v.toFixed(0); }).join(' / ') + ' % (auto, closed, manual, auto, old save)');
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();

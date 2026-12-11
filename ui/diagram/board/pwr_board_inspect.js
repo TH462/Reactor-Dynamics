@@ -964,14 +964,14 @@
       'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
       'set a position.', CI, '12.3'),
     bdAdvClose: e('CLOSE (atmospheric dump)',
-      'Shuts the atmospheric dump valves. Takes them out of the shipped AUTO lineup.',
+      'Shuts the atmospheric dump valves and holds them shut until you press AUTO or MAN.',
       'With the valves shut the plant behaves exactly as it did before they existed — the code ' +
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', CI, '12.3'),
     bdAdvSp: e('ADV Set Point / Position',
       'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
       'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
-      'takes a position (the caption reads POS 0-100 %). The automatic relief stays in parallel: if ' +
+      'takes a position (the caption reads POS 0-100 %). In MAN the automatic relief stays in parallel: if ' +
       'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
       'Opening it cools the plant through the steam generator; watch the cooldown rate.', CI, '12.3'),
     bdAdvMan: e('MAN (atmospheric dump)',

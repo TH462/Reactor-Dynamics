@@ -5604,6 +5604,7 @@
       }
       if (item.id === 'bdAdvSp') {
         if (c.adv_mode === 'manual') return 'Manual ADV position, 0-100 % open. Auto relief at 1040 psig (7.17 MPa) still opens it further if steam pressure climbs.';
+        if (c.adv_mode === 'closed') return 'The ADV is held shut. Press AUTO for relief at 1040 psig (7.17 MPa), or MAN to set a position.';
         if (c.adv_setpoint_fixed === true) return 'Auto setpoint, 1040 psig (7.17 MPa), fixed. Press MAN to set a position instead.';
       }
       return null;

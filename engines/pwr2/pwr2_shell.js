@@ -885,11 +885,11 @@
        * it could change the pressure setpoint box to whatever setting input it needs"). Ginna TS
        * Bases B 3.7.4 (ML20339A221): the ARVs "can also be remote manually operated". `{mode:
        * 'manual'}` latches the selection (with `pct`, that position; without, the demand stands);
-       * a bare `{pct}` is manual too. AUTO and CLOSED zero the manual demand. The auto relief
-       * path (1040 psig) stays in parallel in every selection — adv_demand is max(auto, manual)
-       * in pwr2_relief — so MANUAL can open the valve further, never hold it below relief. */
+       * a bare `{pct}` is manual too. AUTO and CLOSED zero the manual demand. In MANUAL the auto relief
+       * path (1040 psig) stays in parallel (max(auto, manual) in pwr2_relief). CLOSED shuts the block
+       * valve, so it holds against that too (#875, OWNER RULING 2026-12-11). */
       if (c.mode === 'manual' || (c.mode === undefined && c.pct !== undefined)) {
-        e._advMode = 'manual';
+        e._advMode = 'manual'; EN.command(e, 'adv_block', true);
         if (c.pct !== undefined) {
           var ap = +c.pct;
           if (!isFinite(ap)) throw new Error('pwr2_shell: set_adv pct must be a number, got ' + JSON.stringify(c.pct));
@@ -898,13 +898,13 @@
         return;
       }
       if (c.mode === 'auto' || c.mode === 'closed') {
-        e._advMode = c.mode; EN.command(e, 'adv_demand', 0); return;
+        e._advMode = c.mode; EN.command(e, 'adv_demand', 0);
+        EN.command(e, 'adv_block', c.mode !== 'closed'); return;
       }
       /* EVERYTHING ELSE WAS SILENTLY ACCEPTED (#875) — `{mode:'isolated'}` even became the
        * published selection. Refuse by name, as set_steam_dump does (#570). */
       throw new Error('pwr2_shell: set_adv ' + JSON.stringify(c) + ' REFUSED — the modes are ' +
-        'auto, manual (with pct) and closed. None of them holds the valve shut against the ' +
-        '1040 psig automatic relief.');
+        'auto, manual (with pct) and closed.');
     },
     /* the dump-mode door existed in the engine all along (dump_mode: tavg/pressure/off) —
      * the refusal predated it (#506.1). 'open' stays refused: the dump is controller-driven
@@ -2630,6 +2630,7 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup
      * (valve open, full tank), which is the pre-#511 plant plus the new machinery. */
