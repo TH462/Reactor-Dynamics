@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — an uncovered core no longer cools itself on steam it does not have (2026-12-11)
+
+- **Uncovered fuel is cooled only by the steam boiled off below it, and no more than that steam can carry;** a core uncovered end to end heats with no cooling (Ginna UFSAR ch15: "near adiabatic heatup"). Before, a 10 W/m²K floor with no source coupled the dry rods to a saturated coolant and held the cladding near 1,600 °F (870 °C) for hours.
+- **Three Mile Island start, 1979 actions (AFW opened at 8 min):** the core uncovers at 1 h 44 min and the fuel is damaged at 2 h 29 min. Before, it reached 1,622 °F (883 °C) and was never damaged. In 1979 the core uncovered at 1 h 42–52 min and the rods had all burst by 2 h 54 min. The AFW step moves into the main list.
+- **Small-break LOCA with HPI failed** (20 cm², 3.1 in²) now damages the fuel at 26 min. Before, it stalled at 1,165 °F (629 °C) with the core 96 % uncovered.
+
 ### Fixed — the SG FEED card in a dead feed train (2026-12-11)
 
 - **The corner reads NO FLOW** in a station blackout or loss of feedwater with feed in AUTO, and **ISOLATED** when feedwater is isolated. Both read HOLDING. The OFF and MAN lamps follow the selection, and in MANUAL the box keeps the number you typed.

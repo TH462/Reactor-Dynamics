@@ -381,6 +381,27 @@ function runSuite(F, rec, quiet) {
   ckT('an uncovered rod is cooled by the steam boiled off below it, not by the loop\'s whole mass flow',
       uSteam.out.h_dry_W_per_m2K < uLoop.out.h_dry_W_per_m2K / 5,
       uSteam.out.h_dry_W_per_m2K.toFixed(0) + ' W/m2K on the boil-off against ' + uLoop.out.h_dry_W_per_m2K.toFixed(0) + ' if the loop flow were credited');
+  /* THE STEAM IS THE BOUND (2026-12-11, lane/tmi-core). The old floor coupled an uncovered rod to a
+   * saturated coolant at 10 W/m2K with no steam to carry the heat: measured, it parked a dry TMI core at
+   * 1,603 degF for hours. Two invariants. (1) Nothing boils below a core uncovered end to end, so the rods
+   * keep every watt they make: Ginna UFSAR ch15 §15.6.4.2.3.4, "near adiabatic heatup". (2) With some
+   * steam, the coupling is effectiveness-NTU on Layer 0's cp_v -- computed here independently. */
+  var uAdi = rideU(1, Q_RATED * 0.012, 15000, { voidFrac: 1, flowFrac: 0, steamFrac: 0 });
+  var madeAdi = Q_RATED * 0.012 * F.OPEN.q_to_fuel.value * 300;
+  ckT('a core uncovered end to end with nothing boiling below it heats ADIABATICALLY: the rods keep what they make',
+      uAdi.kept_kJ / madeAdi > 0.999,
+      (100 * uAdi.kept_kJ / madeAdi).toFixed(3) + ' % kept over 300 s at 1.2 % of rated; cladding ' + uAdi.out.T_clad_c.toFixed(0) + ' degC');
+  var WT = (function () { var r = { RD: { pwr2: {} } };
+    new Function('RD_ROOT', fs.readFileSync(path.join(E, 'pwr2_water.js'), 'utf8')
+      .replace("(typeof globalThis !== 'undefined' ? globalThis : this)", '(RD_ROOT)'))(r); return r.RD.pwr2.water; })();
+  var uNtu = rideU(0.9, Q_RATED * 0.012, 1, { flowFrac: 0.008, steamFrac: 0.002 });
+  var gN = F.createFuel({}).geom, A_N = Math.PI * gN.rod_od_m * gN.rod_length_total_m * 0.9;
+  var Cs_N = 0.002 * 1630 * 1000 * WT.cp_v(T_COOL + 2.5, 7.0);
+  var hv_N = 30000 * Math.pow(0.002, 0.8) * 0.5;
+  var hWant = Cs_N * (1 - Math.exp(-hv_N * A_N / Cs_N)) / A_N;
+  ckT('...and with steam boiling below, the coupling is the steam\'s: h*A = C_s (1 - exp(-h_v A / C_s)), never more than C_s',
+      Math.abs(uNtu.out.h_dry_W_per_m2K / hWant - 1) < 1e-9 && uNtu.out.h_dry_W_per_m2K * A_N <= Cs_N,
+      uNtu.out.h_dry_W_per_m2K.toFixed(2) + ' W/m2K against ' + hWant.toFixed(2) + ' (vapour film ' + hv_N.toFixed(0) + '; C_s ' + (Cs_N / 1000).toFixed(1) + ' kW/K)');
 
   var cooled = settleClad(1, 0, Q_RATED * 0.03);          /* decay heat, rods cooled */
   var dry    = settleClad(0, 1, Q_RATED * 0.03);          /* decay heat, stagnant and voided */
@@ -727,7 +748,14 @@ var MUTATIONS = [
   ['the swell offset is dropped (a covered, boiling core reads uncovered)',
    '    if (!(v > a0)) return 0;', '    a0 = 0;'],
   ['the uncovered length keeps the wet floor (2 % of liquid cools every rod again)',
-   '      hDry = filmCoefficient(fDry, 1, drivers.superheat_c', '      hDry = filmCoefficient(fDry, drivers.voidFrac, drivers.superheat_c'],
+   '      var mSteam = fDry', '      hV = Math.max(hV, OPEN.h_wet.value * (1 - drivers.voidFrac)); var mSteam = fDry'],
+  ['the steam bound bypassed: the rods coupled to the coolant through the old stagnant floor',
+   '      hDry = (C_s > 0 && A_unc > 0) ? C_s * (1 - Math.exp(-hV * A_unc / C_s)) / A_unc : 0;',
+   '      hDry = Math.max(hV, OPEN.h_stagnant.value);'],
+  ['the steam\'s cp taken as a constant instead of Layer 0\'s cp_v',
+   '      var C_s = mSteam * 1000 * W.cp_v(T_film, P_dry);', '      var C_s = mSteam * 1000 * 2.0;'],
+  ['the numerical floor becomes a heat path (10 W/m2K)',
+   '  var H_NUMERIC_FLOOR = 1e-3;', '  var H_NUMERIC_FLOOR = 10;'],
   ['the uncovered length is credited with the loop flow instead of the boil-off steam',
    '      if (drivers.steamFrac !== undefined && drivers.steamFrac < fDry) fDry = drivers.steamFrac;', ''],
   ['a falling level moves length into the hot region without its heat (the hot fuel does not mix)',

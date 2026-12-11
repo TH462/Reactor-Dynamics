@@ -357,7 +357,7 @@ Two of these deserve comment.
 
 The bulk fuel node averages the **whole** core. A core held *partially* uncovered — inventory between 70 % and 50 % — therefore read as fully cooled and could sit there indefinitely, while at TMI-2 exactly that condition failed the cladding and melted part of the core in under an hour.
 
-A separate node models the **peak cladding temperature of the exposed upper region**: steam-cooled only, heating at the local decay-heat rate scaled by the uncovered fraction **plus the heat of zirconium oxidation** (below), cooled weakly toward saturation. When the core re-covers it quenches back on a ~2-minute reflood timescale.
+A separate node models the **peak cladding temperature of the exposed upper region**: steam-cooled only, heating at the local decay-heat rate scaled by the uncovered fraction **plus the heat of zirconium oxidation** (below). The only coolant it has is the steam boiled off by the covered fuel below it, and it can lose no more heat than that steam can carry away; with nothing boiling below — a core uncovered end to end — it heats with no cooling at all, as the licensing analyses assume (*"the hot assembly experiences a near adiabatic heatup"*, Ginna UFSAR ch15). Radiation to the vessel's structures is not modelled, so an uncovered core here heats somewhat faster than a real one. When the core re-covers it quenches back on a ~2-minute reflood timescale.
 
 #### Zirconium-steam oxidation — the second heat source
 

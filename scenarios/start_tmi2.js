@@ -41,19 +41,21 @@
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
           ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN is 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
+          ['8 min', 'Lift the tag over the AFW valve, then click the valve.', 'It sits above the AFW card. In 1979 a tag hid the lamp that showed it closed.',
+            { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           ['11 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min.)',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
-          ['1 h 20 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
+          ['1 h 44 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
-          ['1 h 37 min', 'The fuel is damaged.', '',
+          ['2 h 29 min', 'The fuel is damaged.', '',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
-        // 1979's times (NUREG/CR-1250). MEASURED: at 8 min the AFW keeps the core covered; done late, at
-        // 1 h 25 min, the first three cover the core within 20 min with no fuel damage.
+        // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7: with the AFW opened at 8 min the core still
+        // uncovers (1 h 44 min) and the fuel is damaged (2 h 29 min); the block valve closed and ECCS started
+        // at 1 h 25 min keep it covered. With the AFW never opened (1 h 19 min, 1 h 34 min), the AFW valve
+        // opened with those two at 1 h 25 min re-covers the core by 1 h 46 min, cladding peak 2,136 degF (1,169 degC).
         { head: 'Post-Accident Recovery', rows: [
-          ['8 min', 'Open the AFW valve:', 'click the valve above the AFW card. This early, it stops the meltdown.',
-            { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',

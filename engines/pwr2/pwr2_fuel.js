@@ -104,6 +104,11 @@
   };
 
   /* ---- OPEN: unsourced, and an evidence pass owes every one of these ------------------------ */
+  /* [derived] the rated loop mass flow `steamFrac` is a fraction of -- pwr2_sources' PUMP.mdot_rated,
+   * mirrored as pwr2_reactor's MDOT_RATED is, because this layer loads before both. */
+  var MDOT_RATED_KGS = 1630;
+  /* [numerical] see the uncovered branch of stepFuel: a divide guard, not a heat path. */
+  var H_NUMERIC_FLOOR = 1e-3;     /* W/m2K */
   var OPEN = {
     h_gap: {
       value: 3000,                 /* W/m2K — SOLVED, see below */
@@ -176,7 +181,11 @@
            'floor -- measured, the floor bound for 0.0 s of a 1200 s damage ride, and sweeping ' +
            'it 5-25 moved the timeline at most ~10 %. What actually sets the low-flow film ' +
            'coefficient is h_film * flowFrac^dittus_exp * phase at that residual flow -- i.e. ' +
-           'dittus_exp, vapor_ratio and the pump density coupling, not this number.'
+           'dittus_exp, vapor_ratio and the pump density coupling, not this number. ' +
+           'SCOPE SINCE 2026-12-11: the COVERED length only (filmCoefficient). The UNCOVERED ' +
+           'length no longer takes it -- there it coupled the rods to a saturated coolant with no ' +
+           'steam to carry the heat, capping a dry TMI core at ~1,600 degF; the uncovered length is ' +
+           'bounded by the steam boiled off below it instead (stepFuel, effectiveness-NTU).'
     },
     h_wet: {
       value: 3000,                 /* W/m2K */
@@ -707,8 +716,38 @@
        * steam cooling on the rods above it, and they sat at 500-600 degF. */
       var fDry = drivers.flowFrac;
       if (drivers.steamFrac !== undefined && drivers.steamFrac < fDry) fDry = drivers.steamFrac;
-      hDry = filmCoefficient(fDry, 1, drivers.superheat_c === undefined ? 0 : drivers.superheat_c,
-                             drivers.P_MPa === undefined ? 7.0 : drivers.P_MPa);
+      if (fDry < 0) fDry = 0;
+      var P_dry = drivers.P_MPa === undefined ? 7.0 : drivers.P_MPa;
+      /* THE STEAM CAN ONLY CARRY WHAT IT CAN HOLD (2026-12-11, lane/tmi-core). This used to be
+       * filmCoefficient(fDry, 1, ...), whose h_stagnant FLOOR (10 W/m2K, UNSOURCED) coupled the
+       * rods to the core node's temperature -- SATURATED while the node holds any liquid, and
+       * held near saturation by the loop -- with no steam needed to carry the heat away. 10 W/m2K
+       * on 606 m2 is 6.06 kW/K, so 3.2 MW of decay heat parked the cladding ~950 degF above
+       * saturation for ever. MEASURED, TMI start with AFW opened at 8 min: core 100 % uncovered
+       * from 185 min, cladding level at 1,603 degF, 3.6 % oxidised at 4 h, no damage -- where
+       * 1979 had "all fuel rods had burst" by 2 h 54 min (NUREG/CR-1250 Vol. II Pt 2, II.A).
+       *
+       * Now the uncovered length is a heat exchanger on the steam boiled off below it, and the
+       * steam is the bound: [derived] effectiveness-NTU for a stream heated by a wall,
+       *     h_eff * A = C_s * (1 - exp(-h_v * A / C_s)),   C_s = m_steam * cp_v
+       * where h_v is the forced vapour film (no floor). It tends to h_v * A when the steam is
+       * plentiful and to C_s -- everything the steam can absorb -- when it is not, and to ZERO
+       * when nothing boils below: a stagnant uncovered core heats adiabatically. [sourced] Ginna
+       * UFSAR ch15 (ML20339A101) §15.6.4.2.3.4: "The core flow is nearly stagnant during this
+       * period and the hot assembly experiences a near adiabatic heatup." cp_v is Layer 0's,
+       * at the mean of the coolant and the hot cladding.
+       * ⚠ DECLARED: NO RADIATION to structures (the model has no structure node). DIRECTION:
+       * pessimistic -- a real uncovered core sheds some heat by radiation, so it heats slower. */
+      var hV = OPEN.h_film.value * Math.pow(fDry, OPEN.dittus_exp.value) * OPEN.vapor_ratio.value *
+               superheatFactor(drivers.superheat_c === undefined ? 0 : drivers.superheat_c, P_dry);
+      var mSteam = fDry * (drivers.mdot_rated_kgs === undefined ? MDOT_RATED_KGS : drivers.mdot_rated_kgs);
+      var A_unc = Math.PI * fuel.geom.rod_od_m * fuel.geom.rod_length_total_m * u1;
+      var T_film = 0.5 * (drivers.coolTemp_c + fuel.T_clad_hot_c);
+      var C_s = mSteam * 1000 * W.cp_v(T_film, P_dry);               /* W/K */
+      hDry = (C_s > 0 && A_unc > 0) ? C_s * (1 - Math.exp(-hV * A_unc / C_s)) / A_unc : 0;
+      /* NUMERICAL FLOOR ONLY: conductance() divides by h. 1e-3 W/m2K on the whole core is a time
+       * constant of ~80 days against the fuel's heat capacity (4.2 MJ/K over 0.6 W/K) -- adiabatic to any measurement. */
+      if (!(hDry > H_NUMERIC_FLOOR)) hDry = H_NUMERIC_FLOOR;
       var condH = conductance(fuel.geom, fuel.T_fuel_hot_c + 273.15, hDry);
       var hUA_fc = condH.UA_fc_W_per_K / 1000, hUA_cw = condH.UA_cw_W_per_K / 1000;
       var hT_c_eq = drivers.coolTemp_c + (Q_fuel + Q_ox) / hUA_cw;
@@ -782,6 +821,7 @@
     RHO_ZR: RHO_ZR, CP_ZR: CP_ZR,
     cp_uo2: cp_uo2, k_uo2: k_uo2,
     deriveGeometry: deriveGeometry, conductance: conductance,
+    MDOT_RATED_KGS: MDOT_RATED_KGS, H_NUMERIC_FLOOR: H_NUMERIC_FLOOR,
     filmCoefficient: filmCoefficient, uncoveredFrac: uncoveredFrac, superheatFactor: superheatFactor, advance2: advance2,
     steadyFuelTemp: steadyFuelTemp, steadyCladTemp: steadyCladTemp,
     createFuel: createFuel, stepFuel: stepFuel
