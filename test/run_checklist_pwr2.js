@@ -2011,6 +2011,18 @@ if (!only && RUN_LIVE) {
          red.length === checked && checked > 0, 'reddened steps ' + red.join(',') + ' of ' + checked);
     })();
 
+    /* #879 review M1: whatever BORON CHEM reads, the target 1b takes is a BORATION. At a 740 split, a player at 700 after
+     * a long hold was told 680, a dilution in the middle of a power cut. */
+    (function () {
+      function real(b, sp) { return RD.InstructorLayer.paramValue({ instruments: { boron_analyzer: b }, automation: { channels: [{ id: 'boron_conc', setpoint: sp }] } }, 'boron_target_descent_err_ppm'); }
+      function old(b, sp) { return b < 740 ? Math.abs(sp - 680) : real(b, sp); }
+      function diluting(err) { var bad = []; for (var b = 600; b <= 900; b++) for (var sp = b - 60; sp < b + 19; sp++) if (err(b, sp) < 0.5) { bad.push(b); break; } return bad; }
+      var now = diluting(real), was = diluting(old);
+      ck('pwr_lower_power: 1b never accepts a target less than 19 ppm above BORON CHEM, 600 to 900 ppm (#879)',
+         now.length === 0 && real(612, 680) === 0 && real(700, 730) === 0 && real(649, 680) === 0 && real(650, 680) === 0, now.slice(0, 3).join(','));
+      ck('...RED BY INJECTION: the 740 ppm split is caught', was.length > 50, 'accepted a dilution at ' + was[0] + ' to ' + was[was.length - 1] + ' ppm');
+    })();
+
     /* #879: the leg's last temperature word has a FLOOR too, the same band's bottom edge at 15 MW, where the tile reads it. */
     (function () {
       var last = lp ? lp.steps[lp.steps.length - 1] : { accs: [] };
