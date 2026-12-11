@@ -2146,7 +2146,7 @@ var MUTS = [
   ['Stop leaves the scripted failure standing (stale FAILED in free play)', IPATH, ISRC,
    "    this._clearScriptedFailures();\n    this.checklist = null;", "    this.checklist = null;"],
   ['a restore keeps a walkthrough-only failure with no walkthrough to own it (orphan FAILED lamp)', SVCPATH, SVCSRC,
-   "    if (this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
+   "    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
   ['TMI-2 step 1 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
    "inject: [{ failure: 'condensate_polisher_trip' },", "inject: ["],
   /* THE WORLD SEAM (#738 quality pass). Without the reset at onMount the message state from the
