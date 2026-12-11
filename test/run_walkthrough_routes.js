@@ -382,6 +382,7 @@ var ROUTES = {
     /* step 2's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
     own_row: { step: 2, row: 1 },   /* the relation row is 2a's HEAD since #825 (was the third row, a cont of 2b) */
+    after_s: 300,   // 2026-12-11: five plant-minutes untouched after the last tick (verdict `after`)
     peak_check: true,   // 2026-09-26: "under about N °F" in a step's note is graded (verdict `peak`)
     latch_check: ['tavg_c'],   // #825: a latching one-sided row on these params must not be crossed back after it ticks (verdict `latch`)
     /* #825 critic rounds 1-2: ...nor tick inside the heat-arrival window of a LOAD cut. MEASURED by the critic, Tavg peak delay
@@ -405,7 +406,7 @@ var ROUTES = {
        * while the tile reads above 577 degF after the last cut -- so 4-6 renumber to 3-5. */
       '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
       '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_fall: 5 } },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -424,7 +425,7 @@ var ROUTES = {
         override: {
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60, trim_after_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, trim_after_s: 60 } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, trim_after_s: 60, last: { pull: 5, wd_fall: 5 } } } },
       /* #825 critic round 1: the SLOW CUTTER -- cuts 180 plant-s apart, the card's taps after each cut. The `mwe_output steady`
        * rows of 96fbe70f ticked the trim 10-11 s after such a cut; `stopped` on the LOAD target holds it 120 s. */
       { id: 'slow_cut_180', kind: 'slow cuts', must_complete: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
@@ -433,7 +434,7 @@ var ROUTES = {
            * previous step's last-cut heat arrive on its own */
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 10, dwell: 60, delay_s: 60 } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 10, dwell: 60, delay_s: 60, last: { pull: 5, wd_fall: 5 } } } },
       /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
       { id: 'overinsert_5', kind: 'overshoot', at: '#5', set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
@@ -663,13 +664,14 @@ var CHAIN = ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_lower_power', 
  * straight from the climb to the rampdown, the card's other button. */
 var CHAINS = { chain: CHAIN, hold: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'],
   /* the climb two plant-hours late (its dawdle_8): the rods near 619, the boron target lowered; only the hold is graded here */
+  climb: ['pwr_raise_power', 'pwr_lower_power'],   /* the rampdown straight from the climb, ending there: its ride after completion (`after_s`) */
   hold_late: ['pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power'] };
 function runChain(mutId, which) {
   var CHAIN = CHAINS[which || 'chain'];
   var legs = [], ctx = { chain: true }, M = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   for (var i = 0; i < CHAIN.length; i++) {
     var round = CHAIN.indexOf(CHAIN[i]) < i;
-    ctx.round = round;
+    ctx.round = round; ctx.last = i === CHAIN.length - 1;
     var r = runJob(CHAIN[i], which === 'hold_late' && i === 0 ? 'dawdle_8' : 'typical', M && (M.leg === CHAIN[i] || (M.legs && M.legs[CHAIN[i]])) && (M.pass || 1) === (round ? 2 : 1) ? mutId : null, ctx);
     ctx = r._ctx; delete r._ctx; r.route = 'chain'; if (round) r.leg = CHAIN[i] + '#2'; legs.push(r);
     if (r.result.kind !== 'complete') break;
@@ -1115,8 +1117,14 @@ var MUTATIONS = [
     mutate: function (P) { delete P.steps[1].accs.filter(function (e) { return e.op === 'moves'; })[0].overtaken; } },
   /* #879 (owner, 2026-12-11): the boron target he retired. The slow cutter ends the leg under the band and the floor row holds it open. */
   { id: 'lower_boron_719', leg: 'pwr_lower_power', route: 'slow_cut_180', expect: 'must_complete',
-    why: 'lower-power 1 back at 719 ppm: the slow cutter ends below the band (539 degF), so 5c\'s floor row never ticks',
+    why: 'lower-power 1 back at 719 ppm: the slow cutter ends below the band (539 degF), so 5d\'s floor row never ticks',
     mutate: function (P) { var e = P.steps[0].accs[1]; P.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5; } },
+  /* 2026-12-11: the card before the layman pass -- 10 taps after the last cut too, and no wait for a steady temperature. MEASURED,
+   * seeds 42 / 7 / 123 / 1 from the preset, cuts 60 s apart: COOLDOWN RATE HI 80 to 110 plant-s after the last tick. */
+  { id: 'lower_last_step_unsettled', leg: 'pwr_lower_power', route: 'typical', expect: 'after',
+    why: 'lower-power 5 without its steady row and WITHDRAW recovery: the plant goes on cooling after the card',
+    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.op !== 'steady'; }); },
+    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 } } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
     mutate: function (P) { var e = P.steps[1].accs.filter(function (x) { return x.op === 'moves'; })[0]; e.overtaken.op = '<'; e.overtaken.v = 999; e.v = 999; } },
@@ -1663,6 +1671,22 @@ function runJob(legId, routeId, mutId, ctx) {
     var fn = /function cklRouteField\(obj, ck, f\) \{[\s\S]*?\n  \}\n/.exec(appSrc);
     if (fn) ret.recap = new Function(fn[0] + 'return cklRouteField;')()(proc, s.instructor.checklist, 'outcome');
   }
+  /* THE RIDE AFTER COMPLETION (`after_s`, 2026-12-11): the player reads the end card and touches nothing. Every check above stops at
+   * the last tick, so a plant left cooling or short of power passed (the rampdown: COOLDOWN RATE HI and PZR PRESS LOW 17 to 35
+   * plant-s after it). Not on the full chain's middle legs: the next leg is that player's ride. */
+  if (table.after_s && result.kind === 'complete' && (!ctx || ctx.last)) {
+    var aT = t(), aOn = activeAlarms(), A = { s: table.after_s, on: Object.keys(aOn), raised: [], tlo: 1e9, thi: -1e9, plo: 1e9, prlo: 1e9, ratelo: 0, trace: [] }, aN = -1;
+    setSpeed(10);
+    while (t() - aT < table.after_s) {
+      tick();
+      var aR = readings(), aD = t() - aT, aI = (s.instruments || {}).tavg_rate;
+      A.tlo = Math.min(A.tlo, aR.tavg_F); A.thi = Math.max(A.thi, aR.tavg_F); A.plo = Math.min(A.plo, aR.power_pct); A.prlo = Math.min(A.prlo, aR.pressure_psia);
+      if (aI != null && isFinite(aI)) A.ratelo = Math.min(A.ratelo, aI * 9 / 5);
+      Object.keys(activeAlarms()).forEach(function (id) { if (!aOn[id]) { aOn[id] = 1; A.raised.push(id + '@+' + f(aD, 0) + 's'); } });
+      if (Math.floor(aD / 30) > aN) { aN = Math.floor(aD / 30); A.trace.push([Math.round(aD), +aR.tavg_F.toFixed(1), +aR.power_pct.toFixed(1), Math.round(aR.pressure_psia), +(aI * 9 / 5).toFixed(0)]); }
+    }
+    ret.after = A;
+  }
   if (ctx) ret._ctx = { svc: svc, s: s, chain: true };
   return ret;
 
@@ -2154,9 +2178,22 @@ function runJob(legId, routeId, mutId, ctx) {
       if (S.memo.lsp <= spec.to) pressRows(st2, c2, null, true);
       /* `ins_above`: rods in, `pull` steps `dwell` s apart, whenever the tile reads above it.
        * `trim_after_s` (#825 slow-cut route): no inserts while the cuts go on; the trim starts that many plant-s after the last cut. */
+      var lastCut = S.memo.lsp <= spec.to;
+      if (lastCut && spec.last) spec = Object.assign({}, spec, spec.last);   /* `last`: what changes once the last cut is in */
       var trimOk = spec.trim_after_s == null || (S.memo.lsp <= spec.to && t() - S.memo.lat >= spec.trim_after_s);
       if (trimOk && spec.ins_above != null && !moving() && pv('tavg_c') * 9 / 5 + 32 > spec.ins_above && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
         nudge(-(spec.pull || 3), 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + (spec.pull || 3);
+      }
+      /* `wd_fall` (step 5's last check, 2026-12-11): once the trim row has ticked, WITHDRAW that many times each plant-minute the
+       * whole-degree tile reads lower than a plant-minute ago, or under 547 */
+      if (spec.wd_fall && rows2[2] && rows2[2].met) {
+        var tw = Math.round(pv('tavg_c') * 9 / 5 + 32);
+        if (S.memo.wdT == null) { S.memo.wdT = t(); S.memo.wdV = tw; }
+        else if (t() - S.memo.wdT >= 60 && !moving()) {
+          if (tw < S.memo.wdV || tw < 547) { nudge(spec.wd_fall, 'normal'); S.acts++; out[cur].withdrawn = (out[cur].withdrawn || 0) + spec.wd_fall; }
+          S.memo.wdT = t(); S.memo.wdV = tw;
+        }
+        return;
       }
       /* `wd_below` (#879): the final step's recovery, 3 taps of WITHDRAW a plant-minute apart while the tile reads under it */
       if (trimOk && spec.wd_below != null && !moving() && Math.round(pv('tavg_c') * 9 / 5 + 32) < spec.wd_below && t() - (S.memo.lastPull || -1e9) >= 60) {
@@ -2331,6 +2368,7 @@ Object.keys(ROUTES).forEach(function (leg) {
 });
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'chain')) jobs.push('chain:chain');
 if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || /^hold/.test(ROUTE_F))) jobs.push('chain:hold', 'chain:hold_late');
+if ((!LEG_F || LEG_F === 'chain') && (!ROUTE_F || ROUTE_F === 'climb')) jobs.push('chain:climb');
 if (!ROUTE_F && ARGV.indexOf('--no-mutations') < 0)
   MUTATIONS.filter(function (m) { return !LEG_F || LEG_F === (m.chain ? 'chain' : (m.leg || 'pwr_startup')); })
     .forEach(function (m) { jobs.push(m.chain ? 'chain:chain:' + m.id : (m.leg || 'pwr_startup') + ':' + m.route + ':' + m.id); });
@@ -2545,6 +2583,12 @@ function verdicts(r) {
   if ((r.steps || []).some(function (st) { return st.peak_max != null; }) && !(misP && misP.no_peak))
     v.peak = { ok: pkx.length === 0, name: 'a step whose note says AVG COOLANT TEMPERATURE stays "under about N °F" stays under N on the player route',
       note: pkx.length ? pkx.map(function (st) { return 'step ' + st.n + ' peaked ' + f(st.thi) + ' degF against ' + st.peak_max; }).join('; ') : 'all under' };
+  var AF = r.after, afm = misP && misP.no_after;
+  if (AF && !afm) {
+    var AFA = ['cooldown_rate_high', 'pzr_pressure_low', 'sg_press_high'], afb = AF.on.concat(AF.raised).filter(function (x) { return AFA.indexOf(x.split('@')[0]) >= 0; });
+    v.after = { ok: afb.length === 0, name: 'the plant stays put after the last tick: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH in ' + AF.s / 60 + ' plant-min untouched',
+      note: (afb.length ? afb.join('; ') + ' | ' : '') + 'Tavg ' + f(AF.tlo) + ' to ' + f(AF.thi) + ' °F, rate tile ' + f(AF.ratelo, 0) + ' °F/hr, pressure ' + f(AF.prlo, 0) + ' psia, power from ' + f(AF.plo) + ' %' };
+  }
   var epm = ROUTES[r.leg] && ROUTES[r.leg].end_psia_max;
   if (epm && res.kind === 'complete' && res.end)
     v.end_press = { ok: res.end.pressure_psia <= epm, name: 'the leg ends with PRIMARY PRESSURE under the RHR suction interlock (' + epm + ' psia)',
@@ -2707,13 +2751,13 @@ function report() {
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
   });
   results.filter(function (r) { return r.leg === 'chain' && !r.mut; }).forEach(function (cr) {
-    console.log(B + (/^hold/.test(cr.route) ? '\n  — chain ' + cr.route + ': the climb, the hold and the rampdown on ONE plant (#932) —' : '\n  — chain: the six legs on ONE plant then the heatup again, each offered by the last one\'s Next —') + X);
+    console.log(B + (cr.route === 'climb' ? '\n  — chain climb: the rampdown straight from the climb, then five plant-minutes untouched —' : /^hold/.test(cr.route) ? '\n  — chain ' + cr.route + ': the climb, the hold and the rampdown on ONE plant (#932) —' : '\n  — chain: the six legs on ONE plant then the heatup again, each offered by the last one\'s Next —') + X);
     cr.chain.forEach(function (r) {
-      var tag = (/^hold/.test(cr.route) ? cr.route + '_chain:' : 'chain:') + r.leg, v = verdicts(r);
+      var tag = (/^(hold|climb)/.test(cr.route) ? cr.route + '_chain:' : 'chain:') + r.leg, v = verdicts(r);
       stepTable(r, r.leg + ' on the chained plant, per step:');
       Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
     });
-    if (cr.chain.length < cr.want) ck((/^hold/.test(cr.route) ? cr.route + '_chain' : 'chain') + ': every leg reached', false, 'stopped after ' + cr.chain[cr.chain.length - 1].leg, 'chain:reach');
+    if (cr.chain.length < cr.want) ck((/^(hold|climb)/.test(cr.route) ? cr.route + '_chain' : 'chain') + ': every leg reached', false, 'stopped after ' + cr.chain[cr.chain.length - 1].leg, 'chain:reach');
   });
   var muts = results.filter(function (r) { return r.mut; });
   if (muts.length) console.log(B + '\n  — INJECTION PROOFS (pool mutated in the child, per leg) —' + X);

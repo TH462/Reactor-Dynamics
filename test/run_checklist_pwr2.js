@@ -199,7 +199,7 @@ if (!only) (function () {
   lp.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5;
   var bad = RD.ProceduresHarness.runProcedure('pwr2', lp, { seed: 42 }).checks.filter(function (c) { return !c.pass; });
   ck('RED BY INJECTION: pwr_lower_power at 719 ppm ends too cold and fails on its temperature floor (#879)',
-     bad.length === 1 && /tavg_c >= /.test(bad[0].d), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
+     bad.length === 1 && /tavg_c (>=|~) /.test(bad[0].d), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
 })();
 
 /* 2ai.1 — THE EXEMPT SET IS RE-DISCOVERED BY DRIVING, NOT READ OFF THE SCANNER (#709). MOVED
@@ -2029,11 +2029,11 @@ if (!only && RUN_LIVE) {
       function floorOk(accs) {
         var mwe = accs.filter(function (e) { return e.p === 'mwe_output'; })[0];
         var x = mwe && Math.round((CTL.trefProgram(mwe.v / RATED) - half) * 1.8 + 32);
-        return accs.some(function (e) { return e.p === 'tavg_c' && e.op === '>=' && Math.abs(e.v - (x - 0.5 - 32) / 1.8) < 0.02 && (e.label || '').indexOf(x + ' °F or more') >= 0; });
+        return accs.some(function (e) { var lo = e.op === '~' ? e.v - e.tol : e.v; return e.p === 'tavg_c' && (e.op === '>=' || e.op === '~') && Math.abs(lo - (x - 0.5 - 32) / 1.8) < 0.02 && (e.label || '').indexOf(x + ' °F or more') >= 0; });
       }
       ck('pwr_lower_power: the last step also has a FLOOR, the Tavg band bottom at 15 MWe (#879)', floorOk(last.accs));
       ck('...RED BY INJECTION: the step without that row is caught',
-         !floorOk(last.accs.filter(function (e) { return !(e.p === 'tavg_c' && e.op === '>='); })));
+         !floorOk(last.accs.filter(function (e) { return !(e.p === 'tavg_c' && (e.op === '>=' || e.op === '~')); })));
     })();
 
     var cd = POOL.filter(function (p) { return p.id === 'pwr_cooldown'; })[0];
@@ -4357,7 +4357,7 @@ if (!only && RUN_LIVE) {
       'pwr_lower_power:3:mwe_output': 'mwe_output',          // ~ 50
       'pwr_lower_power:4:mwe_output': 'mwe_output',          // ~ 30
       'pwr_lower_power:5:mwe_output': 'mwe_output',          // ~ 15
-      'pwr_lower_power:5:tavg_c': 'tavg',                    // >= 285.84    (#879, the 547 degF floor)
+      'pwr_lower_power:5:tavg_c': 'tavg',                    // ~ 290.0 +/- 4.16, 547-562 degF (#879 floor; a band since 2026-12-11)
       /* pwr_shutdown [hot_full_power] */
       'pwr_shutdown:3:steam_pressure_mpa': 'steam_pressure', // ~ 7.0327 (1015-1025 psi, 3c, 2026-09-25 bring-down); a dead gauge reads 0
       /* pwr_cooldown [hot_zero_power] */
@@ -4395,7 +4395,7 @@ if (!only && RUN_LIVE) {
       'pwr_lower_power:2:power_pct': 1, 'pwr_lower_power:2:tavg_c': 1,
       'pwr_lower_power:3:power_pct': 1, 'pwr_lower_power:3:tavg_c': 1,
       'pwr_lower_power:4:power_pct': 1, 'pwr_lower_power:4:tavg_c': 1,
-      'pwr_lower_power:5:power_pct': 1, 'pwr_lower_power:5:tavg_c': 1,
+      'pwr_lower_power:5:tavg_c': 1,   /* 5:power_pct left with its row (2026-12-11) */
       'pwr_shutdown:1:mwe_output': 1, 'pwr_shutdown:2:power_pct': 1, 'pwr_shutdown:3:power_pct': 1,
       'pwr_hold_power:2:tavg_c': 1, 'pwr_hold_power:3:tavg_c': 1, 'pwr_hold_power:4:tavg_c': 1,   /* #932 */
       'pwr_cooldown:2:pressure_mpa': 1, 'pwr_cooldown:4:tavg_c': 1, 'pwr_cooldown:5:pressure_mpa': 1,
@@ -4967,7 +4967,8 @@ if (!only && RUN_LIVE) {
       /* the gauge satisfies a criterion the plant has NOT met */
       'pwr_heatup:10:saw:tavg_c': 1, 'pwr_heatup:10:tavg_c': 1,
       'pwr_raise_power:5:tavg_c': 1, 'pwr_raise_power:8:tavg_c': 1,   /* #885, see DRIFT_STRAND */
-      'pwr_lower_power:5:tavg_c': 1,   /* #879: BOTH ways, its new 547 degF floor is the row a rising gauge ticks */
+      /* 'pwr_lower_power:5:tavg_c' left 2026-12-11: the 547 degF floor became a 547-562 degF band, which the gauge drifted to 343 degC
+       * (649 degF) never sits in, so it no longer false-ticks (the truth, 278 degC, still makes it a strand above) */
       'pwr_raise_power:4:tavg_c': 1,   /* BOTH ways since #870 met #885: its new one-sided rows (550, 553 degF or above) a rising gauge ticks, its band rows the gauge leaves */
       'pwr_raise_power:6:tavg_c': 1, 'pwr_raise_power:7:tavg_c': 1,
       /* 'pwr_raise_power:8:tavg_c' left 2026-09-26 (workbench-a, layman pass 6 S-7): its band narrowed

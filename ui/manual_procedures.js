@@ -5146,13 +5146,16 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  /* LAYMAN PASS 8 (2026-09-26, workbench-d) S-7, kept from the old step 3: graded at the RENDER FLOOR of 577,
                   * 302.49 degC (576.48 degF), so the tile reads 576 or less when the row ticks. */
                  { p: 'tavg_c', op: '<', v: 302.49,
                    hl_watch: ['Tavg'],
-                   ask: 'After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.',
+                   ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F.',
                    note: 'About 25 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.',   /* #825 layman S-7, MEASURED inserts in step 2: 30 from the hot_full_power preset and the fast chain (580 degF), 15 on the slow-climb chain (573 degF; the layman 12); critic L-2 mistake routes: slow_cut 21, slow_cut_180 18 (insert_x2 / rods_lead_2 are one 80-step insert, no taps) */
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 577 °F' },
@@ -5169,10 +5172,10 @@
            * all: the boration cools a plant left 12 plant-min a stage. The next cut warms it (step 5 peaks 553.1 degF). The
            * typical route ends in band (568.0 / 560.7 / 555.9 degF). Hence the b note: leave the rods, do not insert into a
            * cold plant. */
-        { text: 'Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
+        { text: 'Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.',
         why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it.',
           aim: 'Each drop is the same pair of moves: turbine first, rods second.',
-          control: 'Turbine Load', target: 'OUTPUT 50 MWe; AVG COOLANT TEMPERATURE inside its band',
+          control: 'Turbine Load', target: 'OUTPUT 50 MWe; AVG COOLANT TEMPERATURE below 569 °F',
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 720, wait_hint: false,
           /* OWNER RULING 2026-09-26 (selected "Walk them too": "5 MW per plant-minute with inserts,
            * the same pace as step 2. That is the sourced 5 %-a-minute design ramp, and it gives the
@@ -5222,9 +5225,12 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.',
+                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F.',
                    note: 'If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 569 °F' },
@@ -5232,10 +5238,10 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 70 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
+        { text: 'Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.',
         why: 'The band is walking back down toward 547 °F. A plant left hot at low load sends the difference to the condenser through the steam dump.',
           aim: 'The band walks down with the load, so the rods keep following.',
-          control: 'Turbine Load', target: 'OUTPUT 30 MWe; AVG COOLANT TEMPERATURE inside its band',
+          control: 'Turbine Load', target: 'OUTPUT 30 MWe; AVG COOLANT TEMPERATURE below 562 °F',
           cmd: { action: 'set_load_target', mwe: 30 }, hold: 600, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 30. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [50, 45, 40, 35, 30, 30, 30, 30, 30, 30, 30] }],
@@ -5263,9 +5269,12 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
+                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.',
                    note: 'If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 562 °F' },
@@ -5273,10 +5282,10 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 45 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
-        why: 'A scram from full power is a thermal shock. At 10 to 14 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
-          aim: '15 MWe, 10 to 14 % power, is where the shutdown walkthrough trips the reactor.',
-          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER 10 to 14 %',
+        { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.',
+        why: 'A scram from full power is a thermal shock. At 12 to 15 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
+          aim: '15 MWe, 12 to 15 % power, is where the shutdown walkthrough trips the reactor.',
+          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER 12 to 15 %',
           cmd: { action: 'set_load_target', mwe: 15 }, hold: 900, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 15. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [30, 25, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15] }],
@@ -5325,7 +5334,7 @@
           accs: [/* TWO-SIDED (#736): 15.00 at the end of this hold, 30.00 at its entry, 0 on a
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.',
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 10 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
@@ -5337,19 +5346,34 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 10 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
+                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.',
                    note: 'About 20 to 40 taps in all, the ones after each cut included.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
                  /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
                   * The band's bottom at 15 MW, graded where the tile reads 547. */
-                 { p: 'tavg_c', op: '>=', v: 285.84,
+                 /* A BAND, NOT `>=` (2026-12-11): a `>=` latches, and a plant still falling ticked it at 547 then stood under it
+                  * when 5e's wait was met (insert_x2, rods_lead_2: the floor crossed back by 0.5 to 0.7 degF). The band re-grades;
+                  * its top, 562 degF (step 4's band top), is one this step never reaches after 5c. */
+                 { p: 'tavg_c', op: '~', v: 290.0, tol: 4.16,
                    hl: ['Withdraw'], hl_watch: ['Tavg'],
-                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 3 times a plant-minute apart until it does.',
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more. If not, tap WITHDRAW 5 times a plant-minute apart until it does.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE 547 °F or more' },
+                 /* THE LAST TICK IS A PLANT THAT STAYS PUT (2026-12-11, layman pass). At 10 taps a minute the core ended at 9 to 10 %
+                  * under 15 MW of load: Tavg fell another 8 to 17 degF in the next 5 plant-minutes, COOLDOWN RATE HI and PZR PRESS
+                  * LOW up, the card already complete. Grades the board: about 1.5 degF a plant-minute or less (half-means 30 s apart).
+                  * 60 s, not 120: over 120 s the rise and fall after the last cut cancel and it ticked on the way down. */
+                 { p: 'tavg_c', op: 'steady', v: 0.00146, window: 60,
+                   hl: ['Withdraw'], hl_watch: ['Tavg'],
+                   ask: 'Wait for AVG COOLANT TEMPERATURE to hold steady for a plant-minute. While it falls, tap WITHDRAW 5 times a plant-minute apart.',
+                   wait_speed: 10,
+                   label: 'AVG COOLANT TEMPERATURE steady for a plant-minute' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way
                   * discrimination run. Band top at the measured 0.1495 steam flow is 291.60 degC;
                   * authored 291.6, 557 degF. MEASURED at the end of this hold: authored route
@@ -5362,13 +5386,12 @@
                   * of the two is the one that matters, and a two-sided band would still red the
                   * shipping leg. Said as "below the band" in an earlier draft, which overstated the
                   * margin fourfold (#741 quality pass). */
-                 { p: 'power_pct', op: '<', v: 40, ask: 'Check REACTOR POWER reads below 40 %.',
-                   wait_speed: 10,
-                   label: 'REACTOR POWER below 40 %' }],
+                 /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says 12 to 15 %. */
+                ],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant at 15 MWe, REACTOR POWER 10 to 14 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
+      outcome: 'Plant at 15 MWe, REACTOR POWER 12 to 15 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the
