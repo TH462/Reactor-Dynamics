@@ -707,7 +707,7 @@ function and secures the pumps even with the signal still present.
 | **On / Off** | Start/stop merged high/low pressure injection |
 | **AUTO** | **A LAMP, NOT A CONTROL — it is disabled on this plant and pressing it does nothing.** The injection actuates on low primary pressure (~**1715 psi (11.824 MPa)**) unconditionally: there is no arm to set, and nothing on the board disarms it. What the button *does* do is **light while a safety injection is latched**, so read it as SI ACTUATED. It is left in place because the contrast is the lesson — a real plant gives the operator an ESF arm here, and this one does not; what it gives you instead is the reset permissive (§17.4). |
 | **Pump curve** | **Two pumps with two very different curves, merged into one control.** The high-head set shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and rises from a trickle there to full **300 gpm** only once you are below about **515 psi (3.55 MPa)**. The low-head set shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **1200 gpm** near atmospheric. So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
-| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status |
+| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet |
 
 **Procedure — HPI on small-break LOCA / stuck PORV**
 

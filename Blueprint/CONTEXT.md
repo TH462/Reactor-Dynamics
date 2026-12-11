@@ -565,9 +565,9 @@ physical-quantity vocabulary.
                                       //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
     "block_valve_open": bool,         // PORV block (isolation) valve position — the memory-free isolation-grading
                                       //   hook for scenarios; shutting it is what stops a stuck-open PORV
-    "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
+    "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // eccs_pumps_running (bool, PWR2 only, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
     "hpi_discharge_pressure_mpa": float,   // HPI/charging pump discharge head — RCS pressure + the pump margin,
-                                      //   clamped to shutoff head; 0 when HPI is not injecting
+                                      //   clamped to shutoff head; 0 when no pump is running
     "pzr_heaters_shed": bool,         // PRESSURIZER HEATERS OFF THE BUS — the ESF load shed (#447). Latched on
                                       //   the RISING EDGE of a safety injection (hpi_active) or a loss of offsite
                                       //   power, and cleared ONLY by an operator `set_heater` — the AUTO/MANUAL/
@@ -604,7 +604,7 @@ physical-quantity vocabulary.
     "porv_tailpipe_temp_c": number,   // PORV discharge/quench-tank line temperature — warm baseline (seat leakage), hot while relief flows; feeds instruments.porv_tailpipe_temp (the TMI-2 tell)
     "fuel_damaged": bool,             // latched, never cleared. PWR2: clad past 2200 °F (1204 °C) OR 17 % of the
                                       //   cladding oxidised (10 CFR 50.46 criteria 1 and 2, #892). Scenario outcome-grading hook
-    "pump_running": bool, "pump_flow_pct": number, "station_blackout": bool,
+    "pump_running": bool, "pump_flow_pct": number, "station_blackout": bool,   // pump_running = the RCP itself (PWR2: its breaker, #934); the loop's flow, natural circulation included, is pump_flow_pct
     "natural_circulation": bool,      // buoyancy-driven flow with the RCPs stopped (#325). W = C·√ΔT closed against the
                                       //   core rise ⇒ W ∝ Q^⅓; gated to zero by loop voiding (a voided loop has no liquid
                                       //   column — the TMI-2 case). Diagnostic only: no board lamp, because a real crew
@@ -655,7 +655,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. The RETIRED engine says "HPI"|"LPI"|"RHR"|"off"; PWR2 says "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is safety injection ACTUATED with the pumps above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. The RETIRED engine says "HPI"|"LPI"|"RHR"|"off"; PWR2 says "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
@@ -756,7 +756,7 @@ physical-quantity vocabulary.
     "feed_pump_speed_pct": float,        // PWR feed pump commanded speed (three-element channel / coupling / manual)
     "feedwater_flow_pct": float, "steam_demand_mwe": float,   // feedwater_flow_pct: deprecated PWR mirror of pump delivery
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
-    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
+    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
     "afw_throttle_pct": float,                // AFW throttle position (set_afw_flow)
     "sr_energized": bool, "msiv_open": bool,  // SR detector high voltage (PWR2: OFF exactly while the P-6 SR HIGH FLUX block is taken — OWNER RULING 2026-09-26 "B"); main steam isolation valve
     "governor_valve_pct": float,     // turbine admission valve % (engine-driven; read-only readout)

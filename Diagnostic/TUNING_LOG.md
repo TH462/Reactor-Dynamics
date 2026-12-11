@@ -42,7 +42,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The AFW valve is shut by its own board command, not `afw_failure`.** The failure's seat stays listed as active after the player opens the valve and feed is flowing.
 - **`condensate_polisher_trip` is `scripted_only`, so every restore without a walkthrough cleared it.** A save or Rewind lost the FAILED lamp. A scripted start now keeps it (`simulation_service.js` `_restore`).
 - **A paused click on the AFW valve pressed Resume.** The PAUSED button (282x95 px) was centred on the board, over the valve; the next click, ECCS START, landed. So the recovery ran without AFW: 2,092 psi, no injection, no error. With the valve open it works: clicks at 1 h 25 min inject from about 1 h 34 min and cover the core by 1 h 45 min, peak cladding about 1,460 degF. The existing check sampled one board point, (60, 200).
-- **`hpi_active` is the safety-injection signal, not the pumps** (#603), so a hand START above the shutoff head changed nothing on the card. `eccs_mode` now reads `armed` whenever a pump turns.
+- **`hpi_active` is the safety-injection signal, not the pumps** (#603), so a hand START above the shutoff head changed nothing on the card. `eccs_mode` now reads `armed` whenever a pump turns; the lamps read the new `eccs_pumps_running`, because RHR takes the mode word.
+- **`true_state.pump_running` was `mdot_loop > 1`, which is natural circulation** (~200 kg/s). OFF at 1 h 13 min logged nothing, then "RCP stop" and "RCP start" 14 minutes later as the loop voided. Now the breaker. The Indications row could never have read NATURAL CIRC before.
 
 ## Session log — 2026-12-10-develop-a (#931: raise power ends mid-band)
 

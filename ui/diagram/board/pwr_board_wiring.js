@@ -653,8 +653,8 @@
   var RHR_BUTTONS = { ims3wg27iif: 1, ims3xfeye1q: 1 };
 
   /* `hpi_active` is the safety-injection SIGNAL, which a hand START does not raise: with that alone
-   * START after STOP left STOP lit over running pumps (#934). The mode word knows the pumps. */
-  function eccsOn(s) { return !!IN(s).hpi_active || /^(armed|hhsi|lhsi|both)$/i.test(CS(s).eccs_mode || ''); }
+   * START after STOP left STOP lit over running pumps (#934). Not the mode word: RHR takes it. */
+  function eccsOn(s) { return !!IN(s).hpi_active || CS(s).eccs_pumps_running === true; }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
@@ -2116,7 +2116,7 @@
     ims3yt5oyp8: function (s) {
       return coldLeg(s, {
         legC: (CS(s).spray_valve_pct || 0) > 2 ? 'out' : 'off',
-        legD: (IN(s).hpi_active && (IN(s).hpi_flow || 0) > 1e-4) ? 'in' : 'off'
+        legD: (IN(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off'
       });
     },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
@@ -2156,7 +2156,7 @@
     // Normal make-up comes from the VCT on leg B, which is gated on charging FLOW.
     ims3x01kvp4: function (s) {
       var flow = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-5;   // #408 real scale
-      var eccs = !!IN(s).hpi_active && (IN(s).hpi_flow || 0) > 1e-4;
+      var eccs = (IN(s).hpi_flow || 0) > 1e-4;
       return { temp: 50, contents: 'water', flowing: flow || eccs, speed: sysSpeed(s, 'chgsuct'),
         legB: flow ? 'in' : 'off', legC: eccs ? 'in' : 'off' };
     },
