@@ -707,8 +707,8 @@ T.push(test('Restore — loadState signals a refusal by RETURNING, and refuses w
   // ui/app.js discarded this return and toasted "State loaded" for every one of them (#553).
   var r1 = s.loadState(null);
   ck('a file with no metadata returns type error', r1 && r1.type, r1 && r1.type === 'error', 'error');
-  var r2 = s.loadState({ metadata: { plant_id: 'not_a_plant', sim_time: 0 } });
-  ck('an unknown plant_id returns type error', r2 && r2.type, r2 && r2.type === 'error', 'error');
+  var r2 = s.loadState({ metadata: { plant_id: 'pwr', sim_time: 0 } });
+  ck('a save of the retired `pwr` plant returns type error', r2 && r2.type, r2 && r2.type === 'error', 'error');
   ck('the error carries a message the UI can show', r2 && r2.message,
     !!(r2 && r2.message && r2.message.length), 'non-empty');
   ck('neither refusal replaced the engine', s.engine === engBefore, s.engine === engBefore, 'unchanged');
