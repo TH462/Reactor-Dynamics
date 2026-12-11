@@ -22,6 +22,7 @@
  */
 'use strict';
 var path = require('path');
+global.window = global;
 var E = path.join(__dirname, '..', 'engines', 'pwr2');
 var ROOT = path.join(__dirname, '..');
 
@@ -56,7 +57,9 @@ ckT('…and the first call builds it', VT.GRID.P[0] > 0,
  'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js',
  'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js',
  'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js',
- 'engines/pwr/pwr_engine.js'
+ 'engines/pwr/pwr_engine.js', 'engines/pwr2/pwr2_shell.js', 'layers/control/control_kernel.js',
+ 'layers/simulation_service.js', 'layers/instructor_layer.js',
+ 'scenarios/start_tmi2.js', 'scenarios/opener_pwr2_hfp.js', 'ui/manual_procedures.js'
 ].forEach(function (f) { require(path.join(ROOT, f)); });
 
 var RD = globalThis.RD;
@@ -111,6 +114,7 @@ for (var i = 0; i < 120 / DT; i++) EN.step(eng2, DT);
 var eng1 = new RD.PWREngine();
 for (i = 0; i < 120 / DT; i++) eng1.step(DT);
 
+var G1_BOUND = 2.5;
 var step2 = function () { EN.step(eng2, DT); }, step1 = function () { eng1.step(DT); };
 usPerCall(step2, 300, 3);                                   /* warm both paths */
 usPerCall(step1, 1000, 3);
@@ -123,6 +127,30 @@ console.log('        REPORTED (contention-sensitive, never asserted): pwr2 ' + u
   (us2 * 300 / 1000).toFixed(1) + ' ms of a 100 ms broadcast');
 ckT('pwr2 steps within 8x of the engine it replaces (was 51x before #514)', ratio <= 8,
     ratio.toFixed(1) + 'x  (' + us2.toFixed(1) + ' vs ' + us1.toFixed(1) + ' us)');
+
+/* ---- 3b. THE STEP COST OF A DAMAGED CORE (G1, #935) ---------------------------------------
+ * A damaged core carries superheated steam nodes, and every one is inverted for its temperature
+ * each step (T_from_h's superheated bisection). That cost 134 us against 27 us at steady power
+ * (4.9x) until the pressure-only terms were hoisted out of the 60-iteration loop. A RATIO inside
+ * one process, like the one above, so it survives a loaded runner; the damaged state is built by
+ * riding the shipped Three Mile Island start to the fuel-damage latch, never from a stored blob. */
+var tmi = new RD.SimulationService({ seed: 42 });
+tmi.selectPlant('pwr2', 'three_mile_island', null);
+tmi.attentionStops = false; tmi.timeAcceleration = 60;
+function rideTo(t) { while (tmi.simTime < t - 1e-6 && !tmi.engine.eng.dm.fuel_damaged) tmi.advanceCycles(1); }
+rideTo(2); tmi.handleCommand({ action: 'begin_start_script' });
+rideTo(660); tmi.handleCommand({ action: 'set_hpi', active: false });
+rideTo(4380); tmi.handleCommand({ action: 'set_rcp', running: false });
+rideTo(9000);
+var engD = tmi.engine.eng;
+ckT('the TMI ride reached the fuel-damage latch (the fixture is a damaged core)', engD.dm.fuel_damaged === true,
+    't = ' + tmi.simTime.toFixed(0) + ' s');
+var stepD = function () { EN.step(engD, DT); };
+usPerCall(stepD, 300, 3);
+var pairD = usPerCallPair(stepD, 500, step2, 500, 7);
+var ratioD = pairD[0] / pairD[1];
+ckT('a damaged core steps within ' + G1_BOUND + 'x of steady power (was 4.9x before the superheat hoist)',
+    ratioD <= G1_BOUND, ratioD.toFixed(2) + 'x  (' + pairD[0].toFixed(1) + ' vs ' + pairD[1].toFixed(1) + ' us)');
 
 /* ---- 4. INJECTION SELF-TEST ------------------------------------------------------------
  * A perf gate can go vacuous two ways: the harness mismeasures (a batch too small to see
