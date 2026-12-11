@@ -19,13 +19,8 @@ function load(p) { require(path.join(__dirname, '..', p)); }
   'engines/load_mode.js',
   // PWR
   'engines/pwr/pwr_config.js',
-  'layers/control/pwr_control.js',
-  'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
-  'engines/pwr/pwr_primary.js',
-  'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js',
-  'engines/pwr/pwr_engine.js',
+  'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
+
   // RBMK (protection before config so forVersion() can stitch protection in)
   'layers/control/rbmk_control.js',
   'engines/rbmk/rbmk_config.js',

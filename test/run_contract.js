@@ -41,13 +41,8 @@ function load(p) { require(path.join(__dirname, '..', p)); }
 [
   'engines/load_mode.js',
   'engines/pwr/pwr_config.js',
-  'layers/control/pwr_control.js',
-  'engines/pwr/pwr_thermal.js',
-  'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
-  'engines/pwr/pwr_primary.js',
-  'engines/pwr/pwr_steam_generator.js',
-  'engines/pwr/pwr_instruments.js',
-  'engines/pwr/pwr_engine.js',
+  'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
+
   // The RBMK/BWR CONTROL modules only — for the alarm-category section at the bottom
   // (#157), which covers all three plants. Their ENGINES are deliberately not loaded:
   // the §6.3 half above is PWR-only and stays that way (see PLANTS `skip`).

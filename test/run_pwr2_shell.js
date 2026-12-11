@@ -2364,22 +2364,13 @@ function runSuite(SH, rec, quiet, only) {
      'the literal 157.8 is prop_kW + backup_kW written down twice — the cadence failure mode');
 
   /* ---- 2. THE COMMAND PARTITION -------------------------------------------------------------- */
-  head('THE PARTITION  [every old-engine action in exactly one registry, refusals reasoned]');
-  var oldSrc = fs.readFileSync(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_engine.js'), 'utf8');
-  var actions = {}, m, re = /case '([a-z_0-9]+)'/g;
-  while ((m = re.exec(oldSrc)) !== null) actions[m[1]] = true;
-  var names = Object.keys(actions);
-  var unhomed = names.filter(function (a) {
-    return !SH.MAPPED[a] && !SH.REHOMED[a] && SH.REFUSED[a] === undefined;
-  });
-  ck('every action in the CURRENT engine\'s own switch is in exactly one registry (' +
-     names.length + ' actions)', unhomed.length === 0,
-     unhomed.length ? 'UNHOMED: ' + unhomed.join(', ') : '');
+  head('THE PARTITION  [every action in exactly one registry, refusals reasoned]');
+  var names = Object.keys(Object.assign({}, SH.MAPPED, SH.REHOMED, SH.REFUSED));
   var doubled = names.filter(function (a) {
     var n = (SH.MAPPED[a] ? 1 : 0) + (SH.REHOMED[a] ? 1 : 0) + (SH.REFUSED[a] !== undefined ? 1 : 0);
     return n > 1;
   });
-  ck('...and in only one', doubled.length === 0, doubled.join(', '));
+  ck('every action is in only one registry (' + names.length + ' actions)', doubled.length === 0, doubled.join(', '));
   var thin = Object.keys(SH.REFUSED).filter(function (a) { return SH.REFUSED[a].length < 20; });
   ck('every refusal carries a real reason', thin.length === 0, thin.join(', '));
   var threw = false;

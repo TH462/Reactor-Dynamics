@@ -129,10 +129,8 @@ function load(p) { require(path.join(__dirname, '..', p)); }
  * instrument contract, and `simulation_service.js` needs a plant registry to select from. Same
  * load order as `test/measure_stack.js --plant=pwr2`, copied rather than invented — load order
  * is load-bearing here (pwr2_water/pwr2_vtable first, pwr2_shell.js last). */
-['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
- 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js',
- 'engines/pwr/pwr_engine.js',
+['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
+
  'engines/pwr2/pwr2_water.js', 'engines/pwr2/pwr2_vtable.js', 'engines/pwr2/pwr2_geometry.js',
  'engines/pwr2/pwr2_core.js', 'engines/pwr2/pwr2_loop.js', 'engines/pwr2/pwr2_kinetics.js',
  'engines/pwr2/pwr2_fuel.js', 'engines/pwr2/pwr2_reactor.js', 'engines/pwr2/pwr2_sources.js',

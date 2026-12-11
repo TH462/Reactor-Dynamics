@@ -61,19 +61,9 @@
  *        --watch=power_pct,tavg_c --cmd='0s:{"action":"set_rcp","running":true}'
  *   node test/measure_stack.js --list                     # field names, by source
  *
- *   --plant=pwr|pwr2|rbmk|bwr default pwr. pwr2 is the parallel-phase engine (#479 Option B,
- *                             `RD.pwr2.shell.PWR2Engine`) — `simulation_service.js`'s
- *                             `engineCtor` already routed it; this file only lacked the
- *                             loader (#665). Full stack same as every other plant here:
- *                             M4+M5+M6 through `SimulationService`, commands via
- *                             `svc.handleCommand`, never the engine's own `applyCommand`
- *                             directly (candidate causes #3/#4 in #665 — stamped in the
- *                             header so a wrong-layer or wrong-command-path figure is
- *                             visible, not found a day later).
- *                             --nudge and --pzr2 read/patch the RETIRED pwr engine's
- *                             `PWR_CONFIG` / rebuilt pressurizer and mean nothing on pwr2's
- *                             own config — combined with --plant=pwr2 they are a HARD ERROR
- *                             (#665, the #769 silent-no-op class), not a quietly-ignored flag.
+ *   --plant=pwr2|rbmk|bwr default pwr2, the shipped PWR. Full stack for every
+ *                             plant: M4+M5+M6 through `SimulationService`, commands via
+ *                             `svc.handleCommand`, never the engine's own `applyCommand`.
  *   --version=<id>            engine design version (rbmk: pre_chernobyl / post_chernobyl)
  *   --ic=<initial_state>      default hot_full_power. An unknown name is a HARD ERROR naming
  *                             the plant's own list (each engine throws it; this file surfaces
@@ -109,11 +99,6 @@
  *                             `tavg_c` (truth) and `tavg` (the instrument) are not the same
  *                             number and HR1 is the whole reason they differ.
  *   --cmd='<t>:<json>'        schedule a command at a plant time. Repeatable.
- *   --nudge=<path*factor>     override ONE PWR config constant before anything reads it, e.g.
- *                             `--nudge=pressurizer.K_heater*0.1818`. Shares the applier with
- *                             tools/perturb_sweep.js, and the realised from→to is printed in
- *                             the header — a perturbed measurement must be visible in its own
- *                             artifact. A bad path is a HARD ERROR, never a silent no-op.
  *   --seed=<int>              instrument PRNG seed. default 4242 — every number ever taken
  *                             with this harness. NOT the probe default: OpsHarness seeds
  *                             0xC0FFEE, so a measure_stack figure and a behavior/ops figure
@@ -124,9 +109,6 @@
  *                             measurement has no operator to protect, and leaving it on is
  *                             what silently ran 11 of 22 procedures at a tenth of their
  *                             declared speed in #245)
- *   --pzr2                    take the measurement on the REBUILT pressurizer (#472) instead
- *                             of the shipped one. Stamped in the header like --nudge, and
- *                             for the same reason. Disappears at cutover.
  *   --csv                     emit CSV instead of the aligned table
  *   --quiet                   suppress the header (implies you know the layer)
  */
@@ -134,66 +116,11 @@
 var C = '\x1b[36m', G = '\x1b[32m', Y = '\x1b[33m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m', X = '\x1b[0m';
 
 require('../engines/load_mode.js');
-// --nudge=path.to.const*factor — CONFIG FIRST, then the override, then everything that
-// reads it. Scanned out of argv here rather than in the parser below because that parser
-// runs long after these require()s, and a nudge applied after the engine files have loaded
-// is a nudge that may or may not be seen. The same applier serves tools/_perturb_child.js
-// (#450/#451): one override path, so a sweep number and a measure_stack number cannot come
-// from two different plants. Realised from/to values are printed in the header.
-require('../engines/pwr/pwr_config.js');
-var NUDGE = null, NUDGED = null;
-process.argv.slice(2).forEach(function (a) {
-  var m = /^--nudge=(.*)$/.exec(a);
-  if (m) NUDGE = m[1];
-});
-// --plant=pwr2 — scanned here for the same reason as --nudge/--pzr2: the pre-load block
-// below is the only place a plant's file set can be chosen BEFORE anything reads it. #665.
-var PLANT_ARG = null;
-process.argv.slice(2).forEach(function (a) {
-  var m = /^--plant=(.*)$/.exec(a);
-  if (m) PLANT_ARG = m[1];
-});
-var IS_PWR2 = PLANT_ARG === 'pwr2';
-// --nudge targets `RD.PWR_CONFIG` (the RETIRED pwr engine's config) and --pzr2 targets that
-// engine's own rebuilt-pressurizer flag (#472) — pwr2 has neither a `PWR_CONFIG` nor a
-// `pressurizer2` toggle (its constants live inline across engines/pwr2/*.js). Combined with
-// --plant=pwr2 either flag would silently do nothing to the plant actually selected below —
-// exactly the #769 defect class this file's own header warns against — so it is a HARD ERROR
-// here, before either flag is even applied, rather than a quietly-ignored combination.
-if (IS_PWR2 && NUDGE) { console.error('\x1b[31mmeasure_stack: --nudge targets the retired pwr engine\'s PWR_CONFIG — meaningless with --plant=pwr2\x1b[0m'); process.exit(2); }
-if (IS_PWR2 && process.argv.slice(2).indexOf('--pzr2') >= 0) { console.error('\x1b[31mmeasure_stack: --pzr2 selects the retired pwr engine\'s rebuilt pressurizer (#472) — meaningless with --plant=pwr2\x1b[0m'); process.exit(2); }
-if (NUDGE) {
-  try { NUDGED = require('../tools/_config_nudge.js').applyNudge(globalThis.RD.PWR_CONFIG, NUDGE); }
-  catch (e) { console.error('\x1b[31mmeasure_stack: ' + e.message + '\x1b[0m'); process.exit(2); }
-}
-// --pzr2 — take the measurement on the REBUILT pressurizer (#472). Same pre-load slot and
-// the same reason as --nudge: pwr_pressurizer2.js reads this flag when it loads, two lines
-// below, and pwr_engine.js caches its pressurizer at load time. A nudge cannot express this
-// (applyNudge multiplies, and 0 × anything is 0), so it is its own flag rather than a
-// widening of a grammar that is load-bearing in published artifacts. Dies at cutover.
-var PZR2 = process.argv.slice(2).indexOf('--pzr2') >= 0;
-if (PZR2) globalThis.RD.PWR_CONFIG.pressurizer2.enabled = 1;
-['layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
- 'engines/rbmk/rbmk_config.js', 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
+require('./load_pwr2.js');
+[ 'engines/rbmk/rbmk_config.js', 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
  'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js', 'engines/rbmk/rbmk_engine.js',
  'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js', 'engines/bwr/bwr_recirculation.js',
  'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js',
- // PWR2 (#479 Option B) — same load order as `test/run_pwr2_shell.js`'s `loadAll()` and
- // `test/measure_pwr2_ab.js` (copied rather than invented: load order is load-bearing —
- // pwr2_water/pwr2_vtable before the rest, pwr2_shell.js last). `pwr_control.js` and
- // `pwr_instruments.js` above satisfy pwr2's REUSED-instrument-contract dependency; loading
- // `control_kernel.js` again below is a harmless re-require (Node caches it).
- 'engines/pwr2/pwr2_water.js', 'engines/pwr2/pwr2_vtable.js', 'engines/pwr2/pwr2_geometry.js',
- 'engines/pwr2/pwr2_core.js', 'engines/pwr2/pwr2_loop.js', 'engines/pwr2/pwr2_kinetics.js',
- 'engines/pwr2/pwr2_fuel.js', 'engines/pwr2/pwr2_reactor.js', 'engines/pwr2/pwr2_sources.js',
- 'engines/pwr2/pwr2_sg.js', 'engines/pwr2/pwr2_turbine.js', 'engines/pwr2/pwr2_relief.js',
- 'engines/pwr2/pwr2_condenser.js', 'engines/pwr2/pwr2_cvcs.js', 'engines/pwr2/pwr2_eccs.js',
- 'engines/pwr2/pwr2_afw.js', 'engines/pwr2/pwr2_damage.js', 'engines/pwr2/pwr2_protection.js',
- 'engines/pwr2/pwr2_pressurizer.js', 'engines/pwr2/pwr2_dumpctl.js', 'engines/pwr2/pwr2_break.js',
- 'engines/pwr2/pwr2_containment.js', 'engines/pwr2/pwr2_rhr.js', 'engines/pwr2/pwr2_true_state.js',
- 'engines/pwr2/pwr2_instruments.js', 'engines/pwr2/pwr2_feedwater.js', 'engines/pwr2/pwr2_engine.js',
- 'engines/pwr2/pwr2_shell.js',
  'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js'
 ].forEach(function (f) { require('../' + f); });
 var RD = globalThis.RD;
@@ -275,7 +202,7 @@ argv.forEach(function (a) {
 });
 if (OPT.help) { console.log(require('fs').readFileSync(__filename, 'utf8').split('*/')[0]); process.exit(0); }
 
-var PLANT = OPT.plant || 'pwr';
+var PLANT = OPT.plant || 'pwr2';
 var IC = OPT.ic || 'hot_full_power';
 var VERSION = OPT.version || null;
 var ACCEL = OPT.accel != null ? parseFloat(OPT.accel) : 60;
@@ -397,9 +324,6 @@ if (!OPT.quiet) {
   // A PERTURBED PLANT MUST BE VISIBLE IN ITS OWN ARTIFACT, same rule as the layer stamp
   // (#266). Prints the REALISED from→to, not just the spec: "K_heater*0.18" does not tell a
   // later reader what the constant actually was when the number was taken.
-  if (PZR2) console.log('  ' + Y + 'MODEL          pressurizer2 (v2, #472) — NOT THE SHIPPED PLANT' + X);
-  if (NUDGED) console.log('  ' + Y + 'nudge          ' + NUDGED.path + ' ×' + NUDGED.factor +
-    '  (' + NUDGED.from + ' → ' + NUDGED.to + ')  — NOT THE SHIPPED PLANT' + X);
   console.log('  covering       ' + (FOR / 3600).toFixed(2) + ' plant-hours, sampled every ' + (EVERY >= 60 ? (EVERY / 60).toFixed(1) + ' min' : EVERY + ' s') +
     D + '   (times below are relative to t=0 above)' + X);
   if (SCHED.length) SCHED.forEach(function (c) { console.log('  command @' + c.at + 's  ' + JSON.stringify(c.body)); });

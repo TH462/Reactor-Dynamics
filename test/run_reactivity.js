@@ -32,9 +32,7 @@ var path = require('path');
 var fs = require('fs');
 function load(p) { require(path.join(__dirname, '..', p)); }
 ['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
- 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js',
- 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js',
- 'engines/pwr/pwr_engine.js'].forEach(load);
+ 'engines/pwr/pwr_instruments.js'].forEach(load);
 /* The SHIPPED plant's kinetics, for the Manuals/09 §7.5 block at the bottom only (#618).
  * Measured safe to load alongside: pwr2 attaches under RD.pwr2 and leaves RD.PWREngine
  * intact — asserted below so a future namespace collision reddens here rather than

@@ -35,10 +35,6 @@
  *   2. BEHAVIOUR, through the shipped stack. Band 1 says the command arrives unchanged; this
  *      says the plant then does the declared thing. It rides real physics because a command
  *      that arrives and is never read is the same defect wearing a passing check.
- *   3. THE STATIC CROSS-PLANT CHECK. For every `command_override` row in every shipped
- *      protection config, both the intercepted action AND the override action must exist in
- *      that engine's command surface. This is what would have caught #547 at build time, and
- *      it holds for any future plant that reuses a table.
  *   4. BOARD VOCABULARY. No board-reachable action may land in PWR2's REFUSED registry.
  *      run_pwr2_board's no-orphan sweep is HOLLOW for this: it accepts a press whose result is
  *      "an error WITH a message", so a button that can only throw developer jargon passes it.
@@ -71,10 +67,7 @@ require(path.join(__dirname, '..', 'engines', 'load_mode.js'));
 require(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_config.js'));
 require(KPATH);
 require(CPATH);
-/* the retired engine's own physics files load too (#778 band 5 RIDES it — it is the leg of the
- * bifurcation that must FIRE, and a PWREngine cannot be constructed without them) */
-['pwr_thermal', 'pwr_pressurizer', 'pwr_pressurizer2', 'pwr_primary', 'pwr_steam_generator',
- 'pwr_instruments', 'pwr_engine'].forEach(function (f) {
+['pwr_instruments'].forEach(function (f) {
   require(path.join(__dirname, '..', 'engines', 'pwr', f + '.js'));
 });
 ['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',
@@ -194,25 +187,10 @@ var OVERRIDE_ROWS = ['stuck_porv_open', 'turbine_trip', 'loss_of_feedwater', 'sg
 
 var U = { psia: function (m) { return m * 145.038; }, F: function (c) { return c * 9 / 5 + 32; } };
 
-/* Each plant's own answer to "is this an operator command?" — PWR2's three registries, and
- * the retired engine's applyCommand switch, parsed from its source the way run_pwr2_shell
- * already partitions it (:849). Parsing beats a hand-list: a hand-list ages into a lie. */
+/* Is this an operator command on PWR2? Its own registries say. */
 function pwr2Accepts(a) {
   var SH = RD.pwr2.shell;
   return !!(SH.MAPPED[a] || SH.REHOMED[a]);
-}
-var PWR1_ACTIONS = null;
-function pwr1Accepts(a) {
-  if (!PWR1_ACTIONS) {
-    /* the switch only — the failure-effect cases further down the file are not commands */
-    var src = fs.readFileSync(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_engine.js'), 'utf8');
-    var i = src.indexOf('PWREngine.prototype.applyCommand');
-    var j = src.indexOf('PWREngine.prototype.', i + 10);
-    var body = src.slice(i, j === -1 ? src.length : j), m, re = /case '([a-z_0-9]+)'/g;
-    PWR1_ACTIONS = {};
-    while ((m = re.exec(body)) !== null) PWR1_ACTIONS[m[1]] = true;
-  }
-  return !!PWR1_ACTIONS[a];
 }
 
 function mkWorld(settle) {
@@ -506,44 +484,6 @@ function runSuite(rec, quiet, only) {
        tsS.spray_flow_pct.toFixed(1) + ' % / ' + U.psia(tsS.pressure_mpa).toFixed(1) + ' psia');
   }
 
-  /* --------------------------------------------------- band 3: static, every plant (S) */
-  if (grp('S')) {
-    head('3 -- STATIC, EVERY SHIPPED PLANT: an override may not name an action its engine lacks');
-    /* This is the build-time form of #547. It is plant-agnostic on purpose: any future plant
-     * that reuses a table inherits it, and PWR2 inherited exactly this. */
-    var PLANTS = [
-      { id: 'pwr',  cfg: RD.PWR_CONFIG.protection, has: pwr1Accepts },
-      { id: 'pwr2', cfg: new RD.pwr2.shell.PWR2Engine({ initial_state: 'hot_full_power' })
-                          .getProtectionConfig(), has: pwr2Accepts }
-    ];
-    var badS = [];
-    PLANTS.forEach(function (p) {
-      Object.keys(p.cfg.failures || {}).forEach(function (id) {
-        var d = p.cfg.failures[id];
-        if (!d || d.type !== 'command_override') return;
-        (d.intercepts || []).forEach(function (a) {
-          if (!p.has(a)) badS.push(p.id + ':' + id + ' intercepts "' + a + '" — not a command');
-        });
-        if (d.override && !p.has(d.override)) {
-          badS.push(p.id + ':' + id + ' overrides to "' + d.override + '" — not a command');
-        }
-      });
-    });
-    ck('static-override-surface',
-       'every command_override names actions its own engine accepts',
-       badS.length === 0, badS.length ? badS.join(' ; ') : 'checked pwr + pwr2');
-    /* Precondition: the check must actually be looking at something on at least one plant. */
-    var seen = 0;
-    PLANTS.forEach(function (p) {
-      Object.keys(p.cfg.failures || {}).forEach(function (id) {
-        if (p.cfg.failures[id].type === 'command_override' &&
-            (p.cfg.failures[id].intercepts || []).length) seen++;
-      });
-    });
-    ck('static-not-vacuous', 'and it had rows to check (7 on the retired plant, 0 on PWR2)',
-       seen === 7, seen + ' rows carry intercepts across both plants');
-  }
-
   /* ------------------------------------------------------- band 4: board vocabulary (V) */
   if (grp('V')) {
     head('4 -- BOARD VOCABULARY: a press must not land in the REFUSED registry');
@@ -591,17 +531,10 @@ function runSuite(rec, quiet, only) {
    * kernel holds is a DIFFERENT, EMPTY one. The WHOLE retired actuation set is inert on this
    * plant, not merely its containment half, and the next reader should not have to re-measure.
    *
-   * SHAPED AS A BIFURCATION, because an absence-assertion on its own pins a non-event — the
-   * standing trap. The SAME casualty is ridden on BOTH plants and each leg can go red:
-   *   - the retired engine FIRES (MSIV closes, spray starts). The 'C' mutation below moves
-   *     the containment setpoints out of reach and this leg reddens, which is what says the
-   *     probe can still see a firing at all.
-   *   - PWR2 is INERT under a containment pressure that goes HIGHER. The 'SH' mutation below
-   *     stops the shell emptying the array and this leg reddens.
-   * Neither leg is worth anything alone: the first alone certifies the retired plant, the
-   * second alone passes on any plant that never gets its containment anywhere. */
+   * An emptiness check alone would pin a non-event, so the same casualty is then ridden and
+   * the mitigations must fire from INSIDE the engine (`act-pwr2-fires`). */
   if (grp('A')) {
-    head('5 -- THE ACTUATION ARRAY IS PWR-ENGINE-ONLY (#778): one casualty, two plants');
+    head('5 -- THE SHARED ACTUATION TABLE IS INERT ON PWR2 (#778), and the engine mitigates');
     var baseActs = RD.PWR_CONFIG.protection.actuations || [];
     /* PRECONDITION. Without a live containment hi-hi row in the retired table the ride below
      * asserts nothing, and would keep saying so in green for ever. */
@@ -618,7 +551,7 @@ function runSuite(rec, quiet, only) {
        (p2cfg.actuations || []).length === 0 && p2cfg.actuations !== baseActs,
        (p2cfg.actuations || []).length + ' rows (retired: ' + baseActs.length + ')');
 
-    /* ONE CASUALTY, BOTH PLANTS. Full stack — `_evalActuations` only ticks under M5. */
+    /* Full stack — `_evalActuations` only ticks under M5. */
     function loca(plant, secs) {
       var svc = new RD.SimulationService({ seed: 0xB0A2D });
       svc.selectPlant(plant, 'hot_full_power', null, undefined);
@@ -639,17 +572,8 @@ function runSuite(rec, quiet, only) {
       }
       return o;
     }
-    var r1 = loca('pwr', 90), r2 = loca('pwr2', 180);
+    var r2 = loca('pwr2', 180);
     var PSIA = function (m) { return (m * 145.038).toFixed(1); };
-
-    /* LEG 1 — the firing side. If the retired engine ever stops closing its MSIV and starting
-     * spray on this casualty, this reds, and leg 2 stops meaning anything. */
-    ck('act-pwr1-fires', 'the RETIRED engine crosses containment hi-hi and the rows FIRE (MSIV shut + spray in)',
-       r1.hihi !== null && r1.msiv !== null && r1.spray !== null && r1.msiv > r1.hihi,
-       'hi-hi ' + (r1.hihi === null ? 'never' : r1.hihi.toFixed(2) + ' s') +
-       ', MSIV ' + (r1.msiv === null ? 'never' : r1.msiv.toFixed(2) + ' s') +
-       ', spray ' + (r1.spray === null ? 'never' : r1.spray.toFixed(2) + ' s') +
-       ', peak ' + PSIA(r1.peak) + ' psia');
 
     /* ⚠ LEG 2 TURNED AROUND (#784, OWNER RULING 2026-09-21: "Authorise it — auto-only"). It
      * read `act-pwr2-inert`, 'PWR2 goes FURTHER past hi-hi and fires NONE of them', and that
@@ -661,9 +585,7 @@ function runSuite(rec, quiet, only) {
      * ⚠ THE BAND'S SUBJECT IS UNCHANGED, which is why this is a turn-around and not a deletion.
      * Its claim was never "PWR2 does not mitigate" — it was "the RETIRED ACTUATION TABLE is
      * inert on this plant", and `act-pwr2-empty` / `act-pwr2-layer` above still assert the
-     * kernel holds ZERO rows. So leg 2 now says the mitigations fire WITH that table empty,
-     * i.e. from the engine, and the bifurcation stays two-sided: leg 1 is untouched and still
-     * reds if the retired engine ever stops firing.
+     * kernel holds ZERO rows: the mitigations fire WITH that table empty, from the engine.
      *
      * ⚠ THE THREE TIMINGS ARE THE SUBSTANCE, not the three booleans. One bistable drives two
      * consumers with DIFFERENT timing and a third rides a different signal entirely, so each
@@ -685,7 +607,7 @@ function runSuite(rec, quiet, only) {
        (r2.spray - r2.hihi) >= 28.5 && (r2.spray - r2.hihi) < 34.0 &&
        r2.fan < r2.hihi,
        'hi-hi ' + (r2.hihi === null ? 'never' : r2.hihi.toFixed(2) + ' s') + ', peak ' +
-       PSIA(r2.peak) + ' psia (retired ' + PSIA(r1.peak) + ')' +
+       PSIA(r2.peak) + ' psia' +
        '; MSIV ' + (r2.msiv === null ? 'never' : r2.msiv.toFixed(2) + ' s (+' +
          (r2.msiv - r2.hihi).toFixed(2) + ')') +
        ', spray ' + (r2.spray === null ? 'never' : r2.spray.toFixed(2) + ' s (+' +
@@ -895,25 +817,12 @@ var MUTS = [
    "      else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', true);",
    '', { grp: 'B1' }],
 
-  ['the retired table overrides to a name its OWN engine lacks (the #547 shape, at build time)', 'C',
-   "intercepts: ['close_porv'], override: 'open_porv',",
-   "intercepts: ['close_porv'], override: 'open_porv_that_does_not_exist',", { grp: 'S' }],
-
   ['the menu\'s PORV stick never latches the valve (the close would then really shut it)', 'SH',
    "      else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', stickFrac(c));",
    '', { grp: 'B2' }],
 
-  /* #778 — one mutation per LEG of band 5's bifurcation, so neither half can be a non-event.
-   * The first takes the containment setpoints 321x out of reach: the retired engine stops
-   * firing (act-pwr1-fires reds) and PWR2's ride is byte-identical, which is the measurement
-   * the declaration in pwr_control.js quotes. The second stops the shell emptying the array,
-   * and PWR2's kernel starts evaluating the retired plant's rows (act-pwr2-empty and
-   * act-pwr2-layer red, or the whole band throws on a verb PWR2 refuses — which is itself the
-   * reason the strip exists). */
-  ['the containment hi-hi setpoints move out of reach — the retired engine stops firing', 'C',
-   'var CTMT_SI_MPA = 0.1254, CTMT_HIHI_MPA = 0.3081;',
-   'var CTMT_SI_MPA = 99.0, CTMT_HIHI_MPA = 99.0;', { grp: 'A' }],
-
+  /* #778 — the shell stops emptying the array, and PWR2's kernel starts evaluating the shared
+   * table's rows (act-pwr2-empty and act-pwr2-layer red, or the band throws). */
   ['the shell stops emptying `actuations` — PWR2 inherits the retired plant\'s ESF rows', 'SH',
    'trips: [], actuations: [], interlocks: [], runbacks: [],',
    'trips: [], actuations: base.actuations, interlocks: [], runbacks: [],', { grp: 'A' }],
