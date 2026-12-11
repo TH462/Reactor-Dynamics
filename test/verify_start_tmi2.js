@@ -55,6 +55,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
+    ck(T + 'the six steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+      var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
+      return u === '5,6,9,10,11,12' && /^Start the recovery actions by 1 h 25 min/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+    var clk = function () { return text('#clock'); };
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_ready.png') });
 
     // PAUSED PRESS: the countdown says it waits for the clock, and waits.
@@ -66,8 +70,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'a pressed button cannot be pressed again', await p.evaluate(function () { return document.querySelector('.sl-start').disabled; }));
     f = await fit(); ck(T + 'the list still fits while it counts down', f.ok, f.note);
     await p.click('#playBtn');
-    await p.waitForFunction(function () { return !!document.querySelector('.sl-clock'); }, null, { timeout: 15000 }).catch(function () {});
-    ck(T + 'the accident starts and the button becomes the clock since', /^Since the accident began: 0:00:0\d$/.test(await text('.sl-clock') || ''), await text('.sl-clock'));
+    await p.waitForTimeout(1500); var cd = await clk();
+    await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
+    await p.waitForTimeout(500); var cs = await clk();
+    ck(T + 'the clock counts down T-, then T+ from the start of the accident, and the button goes', /^T-00:00:0[1-5]$/.test(cd || '') && /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cd + ' / ' + cs);
     await p.waitForTimeout(6000);
     f = await fit(); ck(T + 'the list still fits with the accident running', f.ok, f.note);
     ck(T + 'the debrief does not replace the list, and raises no toast', await p.evaluate(function () {
@@ -121,7 +127,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // a save of the running accident, loaded on that other plant: the list is back, and Reset is this start
     await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(save) }).catch(function (e) { errs.push('load: ' + e.message); });
     await p.waitForTimeout(800);
-    ck(T + 'a loaded save brings the list and its clock back', /Since the accident began/.test(await text('.sl-top') || ''), await text('.sl-top'));
+    ck(T + 'a loaded save brings the list and its clock back', !!(await text('.start-list')) && !(await text('.sl-start')) && /^T\+00:00:\d\d$/.test(await clk() || ''), await clk());
     await p.click('#mainMenuBtn');
     ck(T + 'and Reset names this start', /Three Mile Island/.test(await text('#mpSession .m-note') || ''), await text('#mpSession .m-note'));
     // the start asks before it replaces a plant that has run, then starts fresh

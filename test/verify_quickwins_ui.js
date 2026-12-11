@@ -56,7 +56,7 @@ function ck(name, ok, detail) {
       var br = document.querySelector('.bottom-row').getBoundingClientRect();
       var ap = document.querySelector('.app.pwr-synoptic');
       return { scale: m && m !== 'none' ? parseFloat(m.match(/matrix\(([^,]+)/)[1]) : null,
-               rowH: Math.round(br.height), quiet: ap.classList.contains('alarms-quiet'),
+               rowH: Math.round(br.height),
                tiles: document.querySelectorAll('#alarmStack .alarm-tile').length,
                lanes: document.querySelectorAll('#chartFloats .lane-chrome').length };
     });
@@ -79,7 +79,7 @@ function ck(name, ok, detail) {
                scale: m && m !== 'none' ? parseFloat(m.match(/matrix\(([^,]+)/)[1]) : null,
                rowH: Math.round(document.querySelector('.bottom-row').getBoundingClientRect().height),
                chartW: Math.round(document.querySelector('.bottom-row > .strip-chart').getBoundingClientRect().width),
-               quiet: ap.classList.contains('alarms-quiet'),
+               title: document.getElementById('alarmTitle').textContent, panelW: Math.round(document.querySelector('.alarm-panel').getBoundingClientRect().width),
                tiles: document.querySelectorAll('#alarmStack .alarm-tile').length,
                lanes: document.querySelectorAll('#chartFloats .lane-chrome').length,
                panelH: document.querySelector('.alarm-panel').getBoundingClientRect().height };
@@ -103,18 +103,16 @@ function ck(name, ok, detail) {
     if (vi === 0) await shot(s.page, 'qw1_alarm');
     await s.page.evaluate(function () { RD.__dev.cmd({ action: 'clear_instrument_failure', instrument_id: 'pzr_level' }); });
     await s.page.waitForFunction(function () { return document.querySelectorAll('#alarmStack .alarm-tile').length === 0; }, null, { timeout: 30000 }).catch(function () {});
-    await s.page.waitForTimeout(9500);   // past the 8 s quiet hold
+    await s.page.waitForTimeout(600);
     var g2 = await geom(s.page);
     if (vi === 0) await shot(s.page, 'qw1_quiet');
-    ck('QW1 ' + tag + ' the strip folds, expands on an alarm, and folds again (class quiet->off->quiet, tiles shown)',
-       g0.quiet && !g1.quiet && g1.tiles > 0 && g2.quiet && g2.tiles === 0, 'quiet ' + g0.quiet + '->' + g1.quiet + '->' + g2.quiet + ', tiles ' + g1.tiles);
+    ck('QW1 ' + tag + ' the alarm panel stands one column wide with no alarm up, and keeps it (owner, 2026-12-11)',
+       g0.panelW === 242 && g1.panelW === 242 && g2.panelW === 242 && g1.tiles > 0 && g2.tiles === 0 && g0.title === 'Alarms (0)' && g1.title === 'Alarms (' + g1.tiles + ')',
+       [g0.panelW, g1.panelW, g2.panelW, g0.title, g1.title].join());
     var dmax = Math.max(drift(g0, g1), drift(g1, g2), drift(g0, g2));
     ck('QW1 ' + tag + ' the plant area, board stage and a board control do not move or rescale across the cycle (0.0 px)',
        dmax === 0 && g0.scale === g1.scale && g1.scale === g2.scale, 'max drift ' + dmax.toFixed(1) + ' px, scale ' + g0.scale + '/' + g1.scale + '/' + g2.scale);
-    ck('QW1 ' + tag + ' the fold gives its room to the chart (chart wider folded than expanded; row height unchanged)',
-       g2.chartW > g1.chartW && g2.rowH === g1.rowH, 'chart ' + g1.chartW + ' -> ' + g2.chartW + ' px, row ' + g1.rowH + '/' + g2.rowH);
-    ck('QW1 ' + tag + ' folded: the alarm panel is a one-line strip (<= 34 px) and the chart draws >= 3 trace lanes',
-       g2.panelH <= 34 && g2.lanes >= 3, g2.panelH + ' px, lanes ' + g2.lanes);
+    ck('QW1 ' + tag + ' the chart keeps its width and its three lanes across the cycle', g2.chartW === g1.chartW && g2.lanes >= 3, g1.chartW + ' -> ' + g2.chartW + ' px, lanes ' + g2.lanes);
     await s.ctx.close();
   }
 
@@ -254,7 +252,7 @@ function ck(name, ok, detail) {
   await p.page.evaluate(function () { document.querySelector('.app.pwr-synoptic').style.setProperty('--bottomrow-h', '260px'); });
   await p.page.waitForTimeout(600);
   var pin = await geom(p.page);
-  ck('QW1 a dragged (pinned) strip height is honoured while folded', pin.quiet && pin.rowH === 260, JSON.stringify({ quiet: pin.quiet, rowH: pin.rowH }));
+  ck('QW1 a dragged (pinned) strip height is honoured', pin.rowH === 260, pin.rowH);
   await p.ctx.close();
 
   // ---- QW2 (REMOVED, owner 2026-11-03, #825: the at-cursor popup blocked vital instruments; the bottom

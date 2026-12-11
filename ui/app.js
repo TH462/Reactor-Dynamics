@@ -465,7 +465,7 @@
                               ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
                  // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
                  scenarioStarts: [['three_mile_island', 'Three Mile Island',
-                   'The 1979 accident, from 97 % power. You start it. A list shows what the operators did and how to recover.']],
+                   'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -2698,7 +2698,8 @@
     // any more (#217), so it is simply the instruments — kept as a named local
     // because the chart paths below read it a few times (#158).
     var rawIns = s.instruments;
-    txt($('clock'), 'T+' + hms(s.metadata.sim_time));
+    clockZero = (s.metadata.start_script && s.metadata.start_script.starts_at) || 0;
+    txt($('clock'), alarmClock(s.metadata.sim_time));
     $('clock').classList.toggle('running', s.metadata.running);
     $('clock').classList.toggle('accel', s.metadata.time_acceleration > 1);
 
@@ -3098,27 +3099,14 @@
   // LOST input rather than a slow one.
   // Same idiom as renderChecklist.
   var lastAlarmKey = null;
+  /* THE T CLOCK'S ZERO *(OWNER, 2026-12-11: "reset the T+ clock at the top when the incident happens. When
+   * the player clicks on the start accident button it should change the clock to the countdown and show
+   * T-, then when the accident starts swap to T+.")*. Display only: plant time itself never moves. Every
+   * clock the player reads goes through alarmClock, so they agree. */
+  var clockZero = 0;
   function alarmClock(t) {
-    t = Math.max(0, Math.floor(t));
-    var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), sec = t % 60;
-    return 'T+' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (sec < 10 ? '0' : '') + sec;
-  }
-  /* QUIET-BOARD LAYOUT (quick win 1, owner 2026-10-10: "more intuitive and easier"). With no alarm
-   * up, the alarm panel folds to a one-line strip over the chart's legend corner and the chart takes
-   * the row's width (CSS: .alarms-quiet). LAYOUT ONLY -- the alarm list and its behaviour are untouched
-   * (#822). The first alarm expands it at once; folding waits ALARM_QUIET_HOLD_MS of continuous quiet
-   * so a chattering alarm cannot flip the strip every second. THE BOARD NEVER MOVES (cycle layman pass
-   * S-1, 2026-10-15): the row keeps its height in both states, so the pointer deferral that used to
-   * hold the fold while the pointer was on the board is gone -- there is no board movement to defer. */
-  var ALARM_QUIET_HOLD_MS = 8000, alarmQuietSince = -1e9, alarmQuietOn = null;
-  function updateAlarmQuiet(activeCount) {
-    var app = document.querySelector('.app.pwr-synoptic');
-    if (!app) return;
-    var t = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-    if (activeCount) alarmQuietSince = null;
-    else if (alarmQuietSince == null) alarmQuietSince = t;
-    var want = alarmQuietSince != null && (t - alarmQuietSince) >= ALARM_QUIET_HOLD_MS;
-    if (want !== alarmQuietOn) { alarmQuietOn = want; app.classList.toggle('alarms-quiet', want); }
+    t -= clockZero;
+    return t < -1e-6 ? 'T-' + hms(Math.ceil(-t - 1e-6)) : 'T+' + hms(t + 1e-6);
   }
   /* THE PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
    * how many columns it needs"). Tiles fill a column top to bottom in priority order; when the column
@@ -3129,7 +3117,9 @@
    * alarm chattering at a column's edge cannot flap the chart. Only the split of the bottom row changes:
    * its height, and so the board above, never does. A row laid out as a stack (phone) has no width to
    * trade, so there the columns are only as many as fit. */
-  var ALARM_COL_W = 232, ALARM_COL_GAP = 4, ALARM_TILE_GAP = 2, ALARM_SHARE = 0.608, ALARM_SHRINK_HOLD_MS = 8000;
+  // Always one column, two at most *(OWNER, 2026-12-11: "have it start as one alarm column wide and can still
+  // expand to 2 wide. after 2 it goes to a scroll")*, and the title counts every alarm standing.
+  var ALARM_COL_W = 232, ALARM_COL_GAP = 4, ALARM_TILE_GAP = 2, ALARM_SHARE = 0.608, ALARM_COLS_MAX = 2, ALARM_SHRINK_HOLD_MS = 8000;
   var alarmCols = 1, alarmNeed = 1, alarmShrink = null;   // alarmShrink: { since, max } while narrower than shown
   function alarmColsChanged(panel, n, stacked) {
     var w = (n * ALARM_COL_W + (n - 1) * ALARM_COL_GAP + 10) + 'px';   // + the stack's padding and the border
@@ -3149,8 +3139,8 @@
     [].forEach.call(row.children, function (el) {
       if (el !== panel && !el.classList.contains('strip-chart')) avail -= el.offsetWidth;
     });
-    var cap = Math.max(1, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
-      (ALARM_COL_W + ALARM_COL_GAP)));
+    var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
+      (ALARM_COL_W + ALARM_COL_GAP))));
     if (!tiles.length) { alarmNeed = 1; settleAlarmCols(panel, cap, stacked); return; }
     // Heights are taken with every tile in one column of the real width: a name wraps rather than being cut.
     var probe = document.createElement('div');
@@ -3195,7 +3185,6 @@
     }
     var now = s.metadata ? s.metadata.sim_time : 0;
     var active = s.alarms.filter(function (a) { return a.state !== 'clear'; });
-    updateAlarmQuiet(active.length);
     var liveIds = {};
     active.forEach(function (a) {
       liveIds[a.id] = true;
@@ -3215,9 +3204,8 @@
       var d = prio[a.priority] - prio[b.priority];
       return d !== 0 ? d : (alarmSeen[b.id] || 0) - (alarmSeen[a.id] || 0);
     });
-    var nUnack = active.filter(function (a) { return a.state === 'active_unacknowledged'; }).length;
     var title = $('alarmTitle');
-    txt(title, nUnack ? 'Alarms (' + nUnack + ')' : 'Alarms');
+    txt(title, 'Alarms (' + active.length + ')');
 
     // Everything below this line is DOM the tile markup depends on, so the key has to
     // carry all of it: order, state, both priorities, the annunciation stamp, and the
@@ -3226,7 +3214,7 @@
     // a dirty-check trades for the flicker, so it is the thing to get right.
     var tripCause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason) || '';
     var predA = cklPredictedAlarms(s);   /* #818: "predicted by step N" tags, keyed so they come and go */
-    var key = active.length ? (tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
+    var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
         (a.base_priority || '') + '\u0001' + (alarmSeen[a.id] || 0);
     }).join('\u0002')) : '';
@@ -3883,11 +3871,6 @@
     return d && d.list ? d : null;
   }
   function startHidden(s) { return startUi.hiddenEpoch === s.metadata.timeline_epoch; }
-  function startClock(sec) {
-    sec = Math.max(0, Math.floor(sec + 1e-6));
-    var m = Math.floor(sec / 60) % 60, q = sec % 60;
-    return Math.floor(sec / 3600) + ':' + (m < 10 ? '0' : '') + m + ':' + (q < 10 ? '0' : '') + q;
-  }
   function startGoHtml(s, list) {
     var m = s.metadata, ss = m.start_script;
     if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>';
@@ -3896,7 +3879,7 @@
         Math.max(1, Math.ceil(ss.starts_at - m.sim_time - 1e-6)) + ' s' +
         (m.running ? '' : ': press Play to run the clock') + '</button>';
     }
-    return '<span class="sl-clock">' + mesc(list.since) + ' <b class="mono">' + startClock(m.sim_time - ss.starts_at) + '</b></span>';
+    return '';   // the clock at the top of the panel counts from the accident now
   }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
@@ -3912,9 +3895,9 @@
         (list.intro ? '<p class="sl-intro">' + mesc(list.intro) + '</p>' : '') +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
-        }).join('') + '</div>';
+        }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
@@ -10158,8 +10141,8 @@
      * Only when zero is actually in frame. Past the first `window` seconds of a run it
      * scrolls off the left, which is correct — it is a moment, not a permanent axis. */
     var zeroPct = null;
-    if (t0 <= 0 && t1 >= 0) {
-      var zx = ((0 - t0) / span * PW);
+    if (t0 <= clockZero && t1 >= clockZero) {   // T+0 on the player's clock
+      var zx = ((clockZero - t0) / span * PW);
       zeroPct = zx / W * 100;
       html += '<line class="run-start" x1="' + zx.toFixed(1) + '" y1="0" x2="' + zx.toFixed(1) +
               '" y2="' + H + '" stroke="#8fa0ae" stroke-width="1" stroke-opacity="0.55"' +
@@ -10254,8 +10237,8 @@
     el.hidden = !hit.length;
     if (!hit.length) return;
     var rows = hit.slice(-ACT_TIP_ROWS).map(function (a) {
-      var m = a.m, end = Math.floor(m.t2) > Math.floor(m.t) ? ' to ' + hms(m.t2) : '';
-      return '<div><b>' + esc(m.text) + '</b> <span>T+' + hms(m.t) + end + '</span></div>';
+      var m = a.m, end = Math.floor(m.t2) > Math.floor(m.t) ? ' to ' + alarmClock(m.t2).replace('T+', '') : '';
+      return '<div><b>' + esc(m.text) + '</b> <span>' + alarmClock(m.t) + end + '</span></div>';
     });
     if (hit.length > ACT_TIP_ROWS) rows.unshift('<div><span>' + (hit.length - ACT_TIP_ROWS) + ' more</span></div>');
     setHTML(el, rows.join(''));
@@ -10341,7 +10324,7 @@
       w = 'Alarm: ' + ((al && al.tile_label) || ev.detail.id.replace(/_/g, ' '));
     }
     if (ev.type === 'mode_change' && ev.detail) w = 'Mode ' + ev.detail.from + ' → ' + ev.detail.to;
-    return hms(Math.max(0, ev.t)) + '  ' + w + (ev.actor === 'operator' ? '  (you)' : '');
+    return alarmClock(Math.max(0, ev.t)).replace('T+', '') + '  ' + w + (ev.actor === 'operator' ? '  (you)' : '');
   }
 
   /* LANE CHROME — name, range and value, as HTML over the SVG (#440, spec §8).

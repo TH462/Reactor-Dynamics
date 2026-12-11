@@ -26,9 +26,7 @@
     list: {
       title: 'Three Mile Island',
       button: 'Start the accident',
-      since: 'Since the accident began:',
       show: 'Show the Three Mile Island list',
-      intro: '97 % power, with the auxiliary feedwater (AFW) valve shut by mistake. Use 60× for the long waits.',
       parts: [
         { head: 'Recreate the accident', rows: [
           // MEASURED: a turbine trip alone gives the same spike; feed lost with the turbine held on
@@ -44,20 +42,25 @@
           ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN is 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
           ['11 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min.)',
-            { done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
+            { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.',
-            { done: { p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
+            { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
           ['1 h 20 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
           ['1 h 37 min', 'The fuel is damaged.', '',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
-        { head: 'Recover: start by 1 h 25 min to save the core', rows: [
-          ['1', 'Close the PORV block valve:', 'click the valve left of the PORV. (1979: 2 h 18 min.)',
-            { done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
-          ['2', 'Open the AFW valve:', 'click the valve above the AFW card. (1979: 8 min.)',
-            { done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
-          ['3', 'Press START on the ECCS card.', 'It cannot push water in above 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
-            { done: { p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }]] }]
+        // 1979's times (NUREG/CR-1250). MEASURED: at 8 min the AFW keeps the core covered; done late, at
+        // 1 h 25 min, the first three cover the core within 20 min with no fuel damage.
+        { head: 'Recover: what the operators did', rows: [
+          ['8 min', 'Open the AFW valve:', 'click the valve above the AFW card. This early, it stops the meltdown.',
+            { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
+          ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
+            { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
+          ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
+            { act: true, done: { p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
+          ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
+            { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
+      end: 'Start the recovery actions by 1 h 25 min to save the core.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

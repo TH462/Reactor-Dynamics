@@ -3895,7 +3895,7 @@ async function testWalkthroughWarpTogglePref(page) {
     return await page.evaluate(function () {
       var row = document.getElementById('cklWarpPrefRow');
       var box = document.getElementById('cklWarpPrefBox');
-      return { hidden: row ? row.hidden : null, checked: box ? box.checked : null };
+      return { hidden: row ? !row.getClientRects().length : null, checked: box ? box.checked : null };
     });
   }
   async function startLeg() {

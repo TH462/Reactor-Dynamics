@@ -142,7 +142,7 @@ something you did *not* choose to look at.
 | Control | Effect |
 |---------|--------|
 | **Play / Pause** | Start or freeze simulated time (diagram freezes when paused) |
-| **Speed** | Two tiers. **PLAY: 1×, 5×, 10×, 60×** — the full physics at its 0.02 s step, identical at every rung. **WARP: 600×, 3600×** — the same physics at a coarser 0.5 s step, for the long quiet evolutions: xenon, decay heat, boron, a heatup or cooldown |
+| **Time Warp** | The speed buttons. Two tiers. **PLAY: 1×, 5×, 10×, 60×** — the full physics at its 0.02 s step, identical at every rung. **WARP: 600×, 3600×** — the same physics at a coarser 0.5 s step, for the long quiet evolutions: xenon, decay heat, boron, a heatup or cooldown |
 | **Achieved rate** | The badge beside the buttons reads **actual N×** — the plant-time actually passing per second of wall clock. Green: keeping up with the request. Amber: behind it — the physics cannot keep up with the request, which at 3600× is the ordinary state of most machines. Red: the page itself is stalling |
 | **NOTE** | On PLAY the physics timestep stays 0.02 s and acceleration runs more steps per wall-clock second. On WARP the step is 0.5 s: over a sim hour every channel stays inside its own instrument noise of the 0.02 s plant (see **12** §2.1), and the buttons are **dark while the plant is in a transient** — WARP is refused then, and lets go on its own. While the plant is leaking WARP takes a finer step (0.25 or 0.1 s), and with less than half the coolant left it takes PLAY's 0.02 s, so late in a large break it runs much slower than the button says |
 
@@ -265,7 +265,7 @@ The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, o
 
 Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The strip chart starts on pressure, subcooling, pressurizer level and coolant inventory. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
-Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. Five plant-seconds later the condensate polisher trips and main feedwater is lost. Below the button is a short list of what the operators did in 1979 and how to recover, with the plant time of each step. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
 ---
 
@@ -432,7 +432,7 @@ There is no display-mode, terminology or physics-overlay selector here — see �
 ### 8.1 Alarm panel
 
 - Each alarm is one line: the **time it alarmed** and its **name**. A long name wraps to two. The bar at its left edge is the priority: red critical, amber warning, dull amber caution, grey status. An outline and bold name mean it is not acknowledged yet; a critical one also flashes.
-- The worst alarms come first, newest first within a priority, filling a column from the top. When a column is full the panel widens into the chart for another, and narrows again once they clear. A long list scrolls in the last column.
+- The worst alarms come first, newest first within a priority, filling a column from the top. The panel is one column wide, and widens into the chart for a second when the first is full. A longer list scrolls in the last column. The title counts the alarms standing: **Alarms (5)**.
 - **Point** at an alarm for the Scanner account of it — its priority and system, and the **real setpoint**, read
   from the plant's protection table in your selected units (§3.4). Pointing does not highlight
   anything on the board.

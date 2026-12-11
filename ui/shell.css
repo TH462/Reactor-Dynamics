@@ -848,29 +848,6 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 .app.pwr-synoptic .alarm-stack > .alarm-col.alarm-probe { flex: 0 0 auto; width: 100%; overflow: hidden; }
 .app.pwr-synoptic .alarm-stack > .alarm-empty { flex: 1 1 auto; }
 @media (max-width: 700px) { .app.pwr-synoptic .alarm-stack > .alarm-col { flex: 1 1 0; } }
-/* QUIET BOARD (quick win 1): no alarm up -> the alarm panel becomes a one-line strip laid over the
-   chart's (always empty) legend corner and the CHART takes the row's whole width. app.js toggles
-   .alarms-quiet (8 s of quiet to fold, instant expand; never with the side panel hidden).
-   THE ROW KEEPS ITS HEIGHT (cycle layman pass S-1, 2026-10-15). This rule used to shrink the row to
-   176 px so the board took the height -- and every fold/expand then reflowed and RESCALED the board,
-   MEASURED 27 px at 1600x1000 and up to 45 px vertical / 87 px horizontal at 1366x768 and 1920x1080,
-   so a click aimed a second earlier landed on a card header. Deferring the fold while the pointer was
-   on the board did not stop it (the expand cannot wait). The board's size is now independent of the
-   alarm strip: the row is --bottomrow-h in both states, the board keeps the expanded-state room it
-   always had with an alarm up, and the fold hands the freed width to the chart. */
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .plant-area > .bottom-row {
-  position: relative;
-}
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .plant-area > .bottom-row > .alarm-panel {
-  position: absolute; left: 9px; top: 7px; z-index: 3; height: 22px; width: auto; max-width: calc(100% - 330px);
-  flex-direction: row; align-items: center; min-width: 0; overflow: hidden;
-  background: transparent; border: none;
-}
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .alarm-panel > .alarm-head { border-bottom: none; padding: 0; gap: 8px; flex: 0 0 auto; }
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .alarm-panel > .alarm-stack { padding: 0 8px; flex: 1 1 auto; min-width: 0; display: block; overflow: hidden;
-  align-self: flex-start; max-height: 22px; }   /* top-aligned: a stack caught folded shows its FIRST (highest-priority) tile, not a clipped middle one */
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .alarm-panel .alarm-empty { padding: 0; text-align: left; font-size: 11px; white-space: nowrap; }
-.app.pwr-synoptic.alarms-quiet:not(.sim-hidden) .alarm-panel .btn { padding: 1px 6px; font-size: 10px; min-height: 18px; }
 .alarm-empty { color: var(--muted); font-size: 11px; padding: 10px; text-align: center; font-style: italic; }
 /* ONE LINE: the time it alarmed and its name (#939). The bar is the severity. Unacknowledged = an edge in
    that colour, a bold name; acknowledged = no edge, quieter. Long names wrap, they are never cut. */
@@ -938,7 +915,7 @@ html[data-channel="dev"] .logo-test {
   border-radius: 999px; padding: 1px 7px;
   font-size: 9px; font-weight: 700; letter-spacing: 1.2px; white-space: nowrap;
 }
-.clock { font-size: 15px; font-weight: 600; }
+.clock { font-size: 18px; font-weight: 600; }
 /* THE RUNNING CLOCK DOES NOT FADE (#687 item 1, OWNER 2026-09-09: "Other UI elements like the
    time keep doing the same [appearing and disappearing]"). It carried
    `animation: pulse 2s ease-in-out infinite`, i.e. opacity 1.0 -> 0.6 -> 1.0 for ever while the
@@ -1003,8 +980,9 @@ html[data-channel="dev"] .logo-test {
   white-space: normal; overflow-wrap: anywhere; }   /* wraps, never truncates: the step-8 line was cut at an ellipsis (TMI-2 layman pass 4) */
 .warp-info.dropped { color: var(--danger, #ef4444); }
 /* "Walkthrough sets time warp" (#807 item 7) — directly under .warp-info, same small-print
-   register as the strip above it. [hidden] is toggled by app.js's syncWarpInfo; there is no
-   [hidden] rule here on purpose, the attribute alone suffices. */
+   register as the strip above it. app.js's syncWarpInfo toggles [hidden], which `display: flex` below
+   beats without the rule after it: the box showed in free play and scenarios (owner, 2026-12-11). */
+.ckl-warp-pref[hidden] { display: none !important; }
 .ckl-warp-pref { display: flex; align-items: center; gap: 5px; margin: 0 0 4px; padding: 1px 6px;
   font-size: 10.5px; line-height: 1.3; color: var(--text-2); cursor: pointer; user-select: none; }
 .ckl-warp-pref input { margin: 0; }
@@ -1765,7 +1743,12 @@ select.num-input { width: auto; }
 .coach-toast.show { opacity: 1; pointer-events: auto; }
 /* A scripted free-play start's list (#934): the whole of it fits the Instructor tab at 1366x768. */
 .start-list { font-size: 12px; line-height: 1.35; color: var(--text); font-style: normal; }
+.start-list { position: relative; }
 .sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
+.sl-top:has(.sl-go:empty) { position: absolute; right: 0; top: 0; margin: 0; }   /* no button left: the × sits on the first heading's line */
+.sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
+.sl-end { margin: 6px 0 0; font-weight: 600; }
+.warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
 .sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }
