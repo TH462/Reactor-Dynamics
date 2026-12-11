@@ -271,7 +271,7 @@
       if (plant.style.width) { plant.style.width = ''; r = wrap.getBoundingClientRect(); }
       var app = plant.closest('.app.pwr-synoptic');
       if (!(typeof window.matchMedia === 'function' &&
-            window.matchMedia('(max-width: 1200px)').matches)) {   // not the stacked template
+            window.matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 1/1)').matches)) {   // not the stacked template
         ensureSplitters(app);
         applyManual(app);
         fitColumns(app, r, b);

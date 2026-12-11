@@ -62,6 +62,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
 - **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded. Where the system font is wide, the type steps down (12 to 10 px at least) until the list fits.
 - **The list checks itself off** (owner, 2026-12-11). A step turns light green with a tick once it has happened; reopening a valve un-checks its step. Pointing at a step lights its equipment on the board.
+- **The manual opens in a new tab** (owner, 2026-12-11): every chapter on one page, beside the running plant.
 - **The Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons**, each with a new one-line description (owner, 2026-12-11).
 - **The cyan highlight rings are bolder** (owner, 2026-12-11): the press pulse 1.4 to 2.2 px (was 1 to 1.6), the watch ring 2.6 px (was 2).
 - **The PAUSED button no longer covers a control.** At 1440x900 it lay on the AFW valve: a click there resumed the clock and the valve stayed shut.
@@ -87,6 +88,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **1x is lit whenever the plant runs at 1x.** It stayed dark after the opening menu closed, and after a
   control was used while paused: the hold was painted as "1x", so the resume to 1x repainted nothing.
+
+### Fixed — walkthroughs in a narrow window, and a stuck wait (2026-12-11)
+
+- **A walkthrough's steps can be read in a window 1200 px wide or less.** The step text was drawn 0 px tall on phones, tablets and half-screen windows. A window wider than tall, 900 px and up, keeps the walkthrough beside the board; narrower ones stack it under.
+- **Raise power step 6 runs its boron wait at 10x.** It sat at 1x for about 12 minutes of the player's time.
+- **The Main Menu says how long each walkthrough takes** (owner, 2026-12-11).
 
 ### Fixed — the loop flow reading (2026-12-10)
 

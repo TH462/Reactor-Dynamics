@@ -798,6 +798,60 @@ function ck(name, ok, detail) {
   await cm.ctx.close();
 
 
+  // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
+  // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
+  // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
+  var qwOpen = async function (w, h, proc) {
+    var c = await browser.newContext({ viewport: { width: w, height: h } }), p = await c.newPage();
+    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public');
+    await p.waitForSelector('#mainMenuBtn');
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="walkthroughs"]');
+    var menu = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-wtrow]'), function (r) { return r.textContent; }); });
+    await p.click('[data-wtstart="' + proc + '"]');
+    await p.waitForTimeout(1500);
+    return { c: c, p: p, menu: menu };
+  };
+  for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false]]) {
+    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');
+    if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
+    var nr = await nq.p.evaluate(function () {
+      var d = document.querySelector('#viewArea').getBoundingClientRect(), c = document.querySelector('#instructorCard').getBoundingClientRect();
+      function look(el) { if (!el) return null; el.scrollIntoView({ block: 'center' }); var r = el.getBoundingClientRect();
+        var h = document.elementFromPoint(r.left + 20, r.top + Math.min(10, r.height / 2)); return { h: Math.round(r.height), hit: !!h && (el.contains(h) || h.contains(el)) }; }
+      var cont = [].filter.call(document.querySelectorAll('#instructorCard button'), function (b) { return /^Continue/.test(b.textContent.trim()); })[0];
+      return { log: Math.round(document.getElementById('cklLog').getBoundingClientRect().height), beside: c.left >= d.right - 1,
+               step: look(document.querySelector('.ckl-step .ckl-txt') || document.querySelector('.ckl-step')), cont: look(cont) };
+    });
+    ck('QW12 ' + nt + ': the walkthrough step and Continue can be read and reached, ' + (nw[2] ? 'under' : 'beside') + ' the board',
+       nr.log > 250 && nr.step && nr.step.hit && nr.cont && nr.cont.hit && nr.beside === !nw[2], JSON.stringify(nr));
+    await nq.c.close();
+  }
+  // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
+  var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+  await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
+  await qm.waitForSelector('#mainMenuBtn');
+  if (await qm.isVisible('#missionOverlay')) await qm.keyboard.press('Escape');
+  await qm.click('#manualBtn'); await qm.click('[data-msec="04_normal_operations"]');
+  var got = await Promise.all([qm.waitForEvent('popup', { timeout: 10000 }).catch(function () { return null; }), qm.click('#manualTab')]), tab = got[0], mtab = null;
+  if (tab) { await tab.waitForSelector('main section'); await tab.waitForTimeout(400);
+    mtab = await tab.evaluate(function () { var s = document.getElementById('doc-04_normal_operations').getBoundingClientRect(), bad = [];
+      document.querySelectorAll('a[href^="#"]').forEach(function (a) { if (!document.getElementById(a.getAttribute('href').slice(1))) bad.push(a.getAttribute('href')); });
+      return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
+    await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
+  ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
+     !!mtab && mtab.n === 14 && mtab.nav === 14 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 14, JSON.stringify(mtab));
+  await qm.context().close();
+  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits 12 to 16 plant-minutes before the
+  // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
+  var qg = await qwOpen(1440, 900, 'pwr_raise_power');
+  var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
+    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for BORON CHEM to read 885/.test(st.accs[0].ask)) k = i; }); c.idx = k; return k; });
+  await qg.p.waitForTimeout(2500);
+  var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
+  ck('QW13 raise power: the dilution wait before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
+  await qg.c.close();
+
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

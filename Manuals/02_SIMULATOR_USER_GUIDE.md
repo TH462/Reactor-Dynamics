@@ -103,6 +103,7 @@ on a card — click the component. `03_CONTROLS_AND_INDICATIONS.md` is the per-c
 | Region | Function |
 |--------|----------|
 | **Sim controls** | Play/Pause, speed 1× / 5× / 10× / 60× and the two WARP rungs 600× / 3600× with the achieved-rate readout beside them, Manual, Help, Contact, and **Board focus (⛶)** — hides this column and enlarges the board |
+| **Manual button** | In the tools row: this manual. **Open in new tab** puts every chapter on one page in its own browser tab, beside the running plant |
 | **Main Menu button** | In the tools row beside Settings: choose a lesson, a walkthrough, a scenario or Free Play, and Reset (§5.0) |
 | **Instructor** | Scenario commentary, gates, walkthrough step grading |
 | **Tools** | **Operate · Inject Failure · Graph · Physics · Settings** (§7.0) |

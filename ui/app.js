@@ -8691,6 +8691,12 @@
     pwr_cooldown:    { group: 'Shutdown', part: 3, modes: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown',
                        desc: 'Cool the plant down until residual heat removal (RHR) carries the heat.' }
   };
+  /* HOW LONG EACH TAKES, in minutes of the player's time *(OWNER, 2026-12-11: "does each walk-through tell
+   * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
+   * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
+   * action (an estimate), rounded up to 5. A first run can take longer. */
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_lower_power: 10,
+                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_incident: 15, pwr_tmi2_meltdown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -8768,6 +8774,8 @@
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
       var from = x.from && ics[x.from] ? ics[x.from] : null;
       var sub = part ? part.modes : (from ? 'Starts at ' + from : '');
+      var mins = msel.engine === 'pwr2' && WT_MINS[x.id];
+      if (mins) sub = 'About ' + mins + ' minutes' + (sub ? ' · ' + sub : '');
       return '<div class="wt-row' + (isNext ? ' wt-next' : '') + '" data-wtrow="' + mesc(x.id) + '"><div class="wt-main">' +
         '<div class="wt-name">' + (doneP.indexOf(x.id) !== -1 ? '✓ ' : '') + mesc(legName(msel.engine, x)) +
         (isNext ? '<span class="wt-next-tag">NEXT</span>' : '') + '</div>' +
@@ -12047,6 +12055,7 @@
     // --- Operator's Manual overlay ---
     $('manualBtn').addEventListener('click', openManual);
     $('manualClose').addEventListener('click', closeManual);
+    $('manualTab').addEventListener('click', openManualTab);
     $('manualOverlay').addEventListener('click', function (e) { if (e.target === $('manualOverlay')) closeManual(); });
     $('manualNav').addEventListener('click', function (e) { var b = e.target.closest('[data-msec]'); if (!b) return; ui.manualSection = b.getAttribute('data-msec'); renderManual(); });
     $('manualContent').addEventListener('click', function (e) {
@@ -13347,11 +13356,49 @@
   function openManual() { if (!mdManual() && !manualProfile()) { showToast('Manual data not loaded.', 'error'); return; } $('manualOverlay').hidden = false; renderManual(); }
   function closeManual() { $('manualOverlay').hidden = true; }
 
+  /* THE MANUAL IN ITS OWN TAB *(OWNER, 2026-12-11: "Add an option to the manual to open it in a new tab.")*.
+   * Every chapter on one page, so the browser's Find searches the whole set, opened at the chapter on
+   * screen. The page is built here and carries its own styles, so it works from the site, from file://
+   * and in the single-file download, and no second copy of the plant runs. The live procedures stay in
+   * the simulator: their buttons drive it. */
+  var MANUAL_TAB_CSS = 'body{margin:0;background:#0e1116;color:#e6edf3;font:15px/1.6 ui-sans-serif,"Segoe UI",Roboto,system-ui,sans-serif}' +
+    'a{color:#79d297;text-decoration:none}a:hover{text-decoration:underline}' +
+    'nav{position:fixed;top:0;bottom:0;left:0;width:250px;box-sizing:border-box;overflow:auto;padding:16px 14px;background:#151a21;border-right:1px solid #2a313b}' +
+    'nav b{display:block;margin-bottom:10px}nav a{display:block;padding:4px 0;color:#b6c0cc;font-size:13.5px}' +
+    'main{margin-left:250px;padding:10px 32px 60px;max-width:900px}section{padding:10px 0 30px;border-bottom:1px solid #2a313b}' +
+    'h1{font-size:22px}h2{font-size:18px;margin:26px 0 8px;padding-bottom:4px;border-bottom:1px solid #2a313b}h3{font-size:16px}h4,h5,h6{font-size:15px}' +
+    'blockquote{margin:0 0 10px;padding:6px 12px;border-left:3px solid #6b7683;background:#151a21;color:#b6c0cc}hr{border:0;border-top:1px solid #2a313b}' +
+    'code,.mdoc-code{font:13px ui-monospace,Consolas,monospace;background:#1b212a;border:1px solid #2a313b;border-radius:3px;padding:0 4px}' +
+    '.mdoc-code{padding:8px 10px;overflow-x:auto;white-space:pre}.mdoc-tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:13.5px}' +
+    'th,td{text-align:left;vertical-align:top;padding:5px 8px;border-bottom:1px solid #2a313b}th{color:#b6c0cc}' +
+    '@media(max-width:760px){nav{position:static;width:auto;border:0}main{margin:0;padding:10px 16px}}@media print{nav{display:none}main{margin:0;max-width:none}body{background:#fff;color:#000}}';
+  function manualTabHtml(mm) {
+    var box = document.createElement('div');
+    box.innerHTML = mm.docs.map(function (d) { return '<section id="doc-' + mesc(d.id) + '">' + RD.mdToHtml(d.md) + '</section>'; }).join('');
+    box.querySelectorAll('[data-doc]').forEach(function (a) {   // a link to another chapter goes to it on this page
+      var id = a.getAttribute('data-doc').split('/').pop().replace(/\.md$/i, '').toLowerCase();
+      if (box.querySelector('#doc-' + id)) a.setAttribute('href', '#doc-' + id); else a.removeAttribute('href');
+    });
+    var title = mesc('Operator’s Manual — ' + (mm.plant_label || 'Plant'));
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + title +
+      '</title><style>' + MANUAL_TAB_CSS + '</style></head><body><nav><b>' + title + '</b>' +
+      mm.docs.map(function (d) { return '<a href="#doc-' + mesc(d.id) + '">' + mesc(d.label) + '</a>'; }).join('') +
+      '</nav><main>' + box.innerHTML + '</main></body></html>';
+  }
+  var manualTabUrl = null;   // built once; kept for the life of the page, so a refresh of the tab still finds it
+  function openManualTab() {
+    var mm = mdManual(); if (!mm) return;
+    if (!manualTabUrl) manualTabUrl = URL.createObjectURL(new Blob([manualTabHtml(mm)], { type: 'text/html' }));
+    var id = mm.docs.some(function (d) { return d.id === ui.manualSection; }) ? ui.manualSection : mm.docs[0].id;
+    if (!window.open(manualTabUrl + '#doc-' + id, '_blank')) showToast('The browser blocked the new tab. Allow pop-ups for this page.', 'error');
+  }
+
   function renderManual() {
     // Plants with a packed markdown manual (Manuals/*.md via tools/pack_manuals.js)
     // render the real operator documents; the generated RD.MANUAL reference is
     // the fallback for plants that don't have one yet (RBMK / BWR).
     if (mdManual()) { renderManualMd(mdManual()); return; }
+    $('manualTab').hidden = true;   // the generated reference has no chapters to open
     var p = manualProfile(); if (!p || p.reference_only) return;
     $('manualTitle').textContent = "Operator’s Manual — " + p.name;
     $('manualNav').innerHTML = MANUAL_SECTIONS.map(function (s) {
@@ -13370,6 +13417,7 @@
   var mdocCache = {};   // "engineKey|docId" → rendered html
   function renderManualMd(mm) {
     $('manualTitle').textContent = "Operator’s Manual — " + (mm.plant_label || 'Plant');
+    $('manualTab').hidden = false;
     var live = [{ id: 'procedures', label: 'Procedures (live)' }, { id: 'accidents', label: 'Accident Walkthroughs (live)' }];
     var validSec = live.some(function (s) { return s.id === ui.manualSection; }) ||
       mm.docs.some(function (d) { return d.id === ui.manualSection; });
