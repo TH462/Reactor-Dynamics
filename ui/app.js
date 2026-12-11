@@ -3876,7 +3876,7 @@
   /* A SCRIPTED FREE-PLAY START'S LIST (#934). `metadata.start_script` (simulation_service.js) names
    * the start; RD.FREE_PLAY_STARTS[id].list is what this draws in the idle Instructor tab: the start
    * button, then the clock since the trip, then the short list. Nothing here is graded. */
-  var startUi = { hiddenEpoch: null, html: null, go: null };
+  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1 };
   function startDef(s) {
     var ss = s && s.metadata && s.metadata.start_script;
     var d = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
@@ -3906,19 +3906,39 @@
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
       startUi.go = null;
+      var rowN = 0;
       cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
         (list.intro ? '<p class="sl-intro">' + mesc(list.intro) + '</p>' : '') +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr><td class="sl-time">' + mesc(r[0]) + '</td><td><b>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + '</div>';
     }
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
+    var done = s.metadata.start_script.done || [];
+    cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
+      tr.classList.toggle('sl-done', done.indexOf(+tr.getAttribute('data-sl-row')) >= 0);
+    });
     fitStartList(cur.querySelector('.start-list'));
   }
+  /* POINTING AT A ROW LIGHTS WHAT IT IS ABOUT *(OWNER, 2026-12-11: "on scenarios when you mouse over a
+   * step, let's have it highlight the relevant equipment with that cayenne glow")*: the walkthrough's
+   * own hover glow, on the labels the row carries. One row's glow replaces another's. */
+  function startRowGlow(e) {
+    var tr = e.target.closest && e.target.closest('[data-sl-row]');
+    var n = tr ? +tr.getAttribute('data-sl-row') : -1;
+    if (n === startUi.lit) return;
+    var was = startUi.lit;
+    startUi.lit = n;
+    if (n < 0) { if (was >= 0) clearHoverGlow(); return; }
+    var d = startDef(latest), all = [];
+    if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
+    glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
+  }
+  document.addEventListener('mouseover', startRowGlow);
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
    * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
    * until it fits. Re-fitted when the tab's size or the list's head changes (a run of digits does not count). */
@@ -8637,12 +8657,13 @@
    * (#660 item 19) and appear only through the `?mmode=` door, as before. */
   function menuCategories() {
     var c = [];
-    /* LESSONS FIRST, FREE PLAY LAST *(OWNER, 2026-10-01: "On the main menu I want you to flip the
-     * order of the three blocks. Put the lesson first.")*. */
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor.' });
-    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'A guided startup and shutdown, one step at a time.' });
-    if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Famous accidents to recreate yourself.', isNew: true });
+    /* THE ORDER IS THE OWNER'S *(2026-12-11: "Put FreePlay first then scenarios, then walk-throughs
+     * and then the training one. Also add a concise one line description of each of these sections.")*,
+     * over 2026-10-01's "Put the lesson first." Each line fits one row at the menu's own width. */
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
+    if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
+    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: 'Long, step-by-step guides through major evolutions, such as a full startup.' });
+    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short guided sessions with the Instructor. Best if you are new.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -13034,7 +13055,7 @@
       sel: '#mainMenuBtn',
       place: 'bottom',
       title: 'Main Menu',
-      body: '<p>Lessons, guided <b>Walkthroughs</b> and Free Play, plus Reset. Walkthroughs ' +
+      body: '<p>Free Play, Scenarios, guided <b>Walkthroughs</b> and Lessons, plus Reset. Walkthroughs ' +
         'are interactive procedures that check themselves off the instruments — the best next ' +
         'step after this tour. Starting any of them restarts the plant from a clean initial state.</p>'
     },

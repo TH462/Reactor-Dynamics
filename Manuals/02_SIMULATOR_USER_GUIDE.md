@@ -222,9 +222,9 @@ the plant paused until you close it or start something.
 ### 5.1 Selection order
 
 1. **Continue** — shown only when this browser holds an autosave; picks up where you left off.
-2. **Category** — **Lessons** (short guided sessions with the Instructor), **Walkthroughs** (a
-   guided startup and shutdown), **Scenarios** (famous accidents to recreate yourself) or
-   **Free Play**. Clicking one moves the list to a narrow left
+2. **Category** — **Free Play**, **Scenarios** (famous accidents to recreate yourself),
+   **Walkthroughs** (long, step-by-step guides through major evolutions) or **Lessons** (short
+   guided sessions with the Instructor). Clicking one moves the list to a narrow left
    column and shows that category's choices beside it; click another to switch.
 3. **The choice inside it** — for Lessons, the full-power opener (about 5 minutes); for
    Walkthroughs, a part of the **Startup** or **Shutdown** (*Startup Part 1* to *Part 3*, each with
@@ -262,7 +262,7 @@ The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, o
 
 Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
-Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. Five plant-seconds later the condensate polisher trips and main feedwater is lost. Below the button is a short list of what the operators did in 1979 and how to recover, with the plant time of each step. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. Five plant-seconds later the condensate polisher trips and main feedwater is lost. Below the button is a short list of what the operators did in 1979 and how to recover, with the plant time of each step. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
 ---
 

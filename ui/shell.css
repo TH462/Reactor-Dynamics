@@ -1759,7 +1759,13 @@ select.num-input { width: auto; }
 .sl-h { font-weight: 600; margin: 6px 0 2px; padding-bottom: 1px; border-bottom: 1px solid var(--border); }
 .sl-t { border-collapse: collapse; width: 100%; }
 .sl-t td { padding: 1px 0; vertical-align: top; }
-.sl-time { white-space: nowrap; padding-right: 8px !important; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-t tr[data-sl-row]:hover td { background: rgba(90, 240, 255, 0.10); }
+/* A step that has happened checks itself off in light green *(OWNER, 2026-12-11: "Have scenario steps
+   self check off to a light green color so they are still legible")*; the tick sits in the gutter
+   beside the time, so checking a row off moves no text. 13:1 on the panel. */
+.sl-t tr.sl-done td, .sl-t tr.sl-done .sl-time { color: #a9ecc0; }
+.sl-t tr.sl-done .sl-time::after { content: "✓"; position: absolute; right: 3px; font-weight: 700; }
+.sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 
@@ -2196,7 +2202,7 @@ select.num-input { width: auto; }
    Rendered with a watch ring, a bus halo and a hover ring lit at once before this shipped
    (inbox/glowcyan/, #743). Do not narrow the bloom or drop the dash without re-rendering that. */
 .ckl-glow {
-  box-shadow: 0 0 0 1.5px rgba(90, 240, 255, 0.62), 0 0 12px 3px rgba(90, 240, 255, 0.26);
+  box-shadow: 0 0 0 2.4px rgba(90, 240, 255, 0.88), 0 0 18px 5px rgba(90, 240, 255, 0.46);
   border-radius: 6px; position: relative; z-index: 5;
 }
 /* ACKNOWLEDGE *(OWNER, 2026-09-03, #619 item 4: "this button should flash green so the user
@@ -2248,6 +2254,11 @@ select.num-input { width: auto; }
    REVERSED and the button-to-press became the heavier ring. A layman playthrough read it as "you
    cannot tell them apart" and stopped using board highlights around step 8.
 
+   THE WHOLE FAMILY STEPPED UP TOGETHER *(OWNER, 2026-12-11, of players who "had trouble finding what
+   they needed to look at": "Could we make those just a tiny bit boulder?")*: watch 2.0 -> 2.6 px, the
+   pulse 1.0-1.6 -> 1.4-2.2 px, blooms about a third wider, and the hover, check and card rings in step.
+   The #758 ordering below holds at the new sizes; the margins it lists are the old ones.
+
    THE WATCH RING DOES NOT MOVE — the owner looked at 2.00 px / 0.90 on 2026-09-14 and approved it.
    Only this keyframe moves, and it must stay strictly under the watch ring on ALL THREE channels
    (ring width, ring alpha, bloom) at EVERY instant, not only at the peak. The 0 % stop is
@@ -2267,8 +2278,8 @@ select.num-input { width: auto; }
    animation to 25 stops across the full cycle and asserts the three margins at each. Do not change
    a number here without re-running it. */
 @keyframes cklGlow {
-  0%, 100% { box-shadow: 0 0 0 1px rgba(90, 240, 255, 0.62), 0 0 10px 2px rgba(90, 240, 255, 0.30); }
-  50%      { box-shadow: 0 0 0 1.6px rgba(90, 240, 255, 0.80), 0 0 14px 3px rgba(90, 240, 255, 0.36); }
+  0%, 100% { box-shadow: 0 0 0 1.4px rgba(90, 240, 255, 0.70), 0 0 13px 3px rgba(90, 240, 255, 0.40); }
+  50%      { box-shadow: 0 0 0 2.2px rgba(90, 240, 255, 0.88), 0 0 18px 5px rgba(90, 240, 255, 0.50); }
 }
 /* PERSISTENT up-next glow *(#607 item 3 supersedes #244's "steady" call)*. The current
    step's controls PULSE with no mouseover so they stay findable; hover of a non-current
@@ -2318,7 +2329,7 @@ select.num-input { width: auto; }
    STEADY is a RULING, twice over — "Lets use pulsing for a user control and steady for an
    indication to watch" (2026-09-13 playtest) and the 2026-09-14 ruling above. */
 .ckl-watch-glow {
-  box-shadow: 0 0 0 2px rgba(90, 240, 255, 0.90), 0 0 16px 4px rgba(90, 240, 255, 0.42);
+  box-shadow: 0 0 0 2.6px rgba(90, 240, 255, 0.98), 0 0 21px 6px rgba(90, 240, 255, 0.56);
   border-radius: 6px; position: relative; z-index: 4;
 }
 /* THE ACT IS DONE, SO THE MOTION STOPS AND THE GLOW STAYS *(OWNER, 2026-09-14, #755 item 19:
@@ -2339,7 +2350,7 @@ select.num-input { width: auto; }
    already pinned, so the element's z-index behaviour is unchanged and no second entry is owed. */
 .ckl-step-glow.ckl-step-done {
   animation: none;
-  box-shadow: 0 0 0 1px rgba(90, 240, 255, 0.62), 0 0 10px 2px rgba(90, 240, 255, 0.30);
+  box-shadow: 0 0 0 1.4px rgba(90, 240, 255, 0.70), 0 0 13px 3px rgba(90, 240, 255, 0.40);
 }
 /* A BUTTON THE STEP ONLY ASKS YOU TO CHECK *(OWNER, 2026-09-27, #809 item 4: "in steps that have you
    check a button the button should have a dashed glow.")*. Dashed and still: the dash says "this is
@@ -2350,9 +2361,9 @@ select.num-input { width: auto; }
    Which elements get it is decided by what the element IS (`PwrBoardInspect.glowRole`), not
    authored per step — see `applyCklWatchGlow` in ui/app.js. */
 .ckl-check-glow {
-  outline: 1.5px dashed rgba(90, 240, 255, 0.95);
+  outline: 2px dashed rgba(90, 240, 255, 1);
   outline-offset: 2px;
-  box-shadow: 0 0 12px 3px rgba(90, 240, 255, 0.30);
+  box-shadow: 0 0 15px 4px rgba(90, 240, 255, 0.40);
   border-radius: 6px; position: relative; z-index: 4;
   /* SLOW BREATH, BRIGHTNESS ONLY *(OWNER, 2026-10-02: "i also want the dashed action glow rings to
      slowly pulse. they can have a base brightness to them so something of the glow is always
@@ -2364,8 +2375,8 @@ select.num-input { width: auto; }
   animation: cklCheckPulse 3.2s ease-in-out infinite;
 }
 @keyframes cklCheckPulse {
-  0%, 100% { outline-color: rgba(90, 240, 255, 0.50); box-shadow: 0 0 12px 3px rgba(90, 240, 255, 0.18); }
-  50%      { outline-color: rgba(90, 240, 255, 0.95); box-shadow: 0 0 12px 3px rgba(90, 240, 255, 0.34); }
+  0%, 100% { outline-color: rgba(90, 240, 255, 0.65); box-shadow: 0 0 15px 4px rgba(90, 240, 255, 0.26); }
+  50%      { outline-color: rgba(90, 240, 255, 1); box-shadow: 0 0 15px 4px rgba(90, 240, 255, 0.46); }
 }
 /* THE CARD THAT HOLDS A LIT CONTROL *(OWNER, 2026-09-27, #809 item 3: "Lets make a dimmer glow thats
    for the panel that contains the control. keep the brighter solid glow for indications.")*. So the
@@ -2374,7 +2385,7 @@ select.num-input { width: auto; }
    Derived from the board's containment, never authored — a card named in a step's `hl_watch` wears
    it too, since a card is where you look, not the reading. */
 .ckl-panel-glow {
-  box-shadow: 0 0 0 1px rgba(90, 240, 255, 0.40), 0 0 12px 2px rgba(90, 240, 255, 0.16);
+  box-shadow: 0 0 0 1.2px rgba(90, 240, 255, 0.50), 0 0 14px 3px rgba(90, 240, 255, 0.22);
   border-radius: 8px; position: relative; z-index: 3;
 }
 /* ============================================ the highlight bus (#444, spec §7)

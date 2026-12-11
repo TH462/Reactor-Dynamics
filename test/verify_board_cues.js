@@ -833,10 +833,10 @@ var TOOLKIT = [
    * assert that it never moved across the sweep rather than trusting that. */
   var wMoved = rows.filter(function (r) {
     return !r.watch.ring || !r.watch.bloom ||
-      r.watch.ring.spread !== 2 || r.watch.ring.alpha !== 0.9 ||
-      r.watch.bloom.blur !== 16 || r.watch.bloom.spread !== 4 || r.watch.bloom.alpha !== 0.42;
+      r.watch.ring.spread !== 2.6 || r.watch.ring.alpha !== 0.98 ||
+      r.watch.bloom.blur !== 21 || r.watch.bloom.spread !== 6 || r.watch.bloom.alpha !== 0.56;
   });
-  ck('the WATCH ring holds the approved 2.00 px @ 0.90 (bloom 16/4 @ 0.42), flat, every sample',
+  ck('the WATCH ring holds its 2.60 px @ 0.98 (bloom 21/6 @ 0.56; owner 2026-12-11, bolder), flat, every sample',
     rows.length > 0 && wMoved.length === 0,
     rows.length ? (wMoved.length ? wMoved.length + '/' + rows.length + ' samples differ, first at ' +
       wMoved[0].t + ' ms: ' + JSON.stringify(wMoved[0].watch)

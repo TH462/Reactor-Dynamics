@@ -419,7 +419,7 @@
    * seconds after the player's `begin_start_script`). Nothing fires until that command.
    * `startScript` is { id, armed_at (sim time of the press, or null), fired (events gone) }. It
    * rides the save, so a rewind or a load puts back the countdown, the press and what has fired. */
-  function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired } : null; }
+  function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice() } : null; }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
     return d && d.plant_id === plantId ? d : null;
@@ -427,7 +427,7 @@
   SimulationService.prototype._beginStartScript = function () {
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
-    this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0 };
+    this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
     for (var i = 0; i < (def.setup || []).length; i++) this.layer.handleCommand(def.setup[i]);
   };
   // Fire every event due at sim time `t`, in order. True = something fired (the broadcast ends there).
@@ -440,6 +440,25 @@
       fired = true;
     }
     return fired;
+  };
+  /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
+   * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
+   * the plant that checked it. */
+  SimulationService.prototype._checkStartRows = function (ts) {
+    var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
+    if (!def || !ss.fired || !def.list) return;
+    var done = ss.done || (ss.done = []), ids = {}, n = 0;
+    def.list.parts.forEach(function (part) {
+      part.rows.forEach(function (row) {
+        var d = row[3] && row[3].done, i = n++, at = done.indexOf(i);
+        if (!d) return;
+        var x = ts[d.p], ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) &&
+          (d.min != null ? x >= d.min : d.max != null ? x <= d.max : x === d.v);
+        if (ok && at < 0) done.push(i);
+        else if (!ok && at >= 0 && d.live) done.splice(at, 1);
+        if (d.id && (ok || at >= 0)) ids[d.id] = true;
+      });
+    });
   };
   // What the snapshot says about it: null, or the script with the plant seconds left to its first event.
   SimulationService.prototype._startScriptBlock = function () {
@@ -1048,6 +1067,8 @@
   };
   // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
   SimulationService.prototype._plantSnapshot = function () {
+    var trueState = this.engine.getTrueState();
+    this._checkStartRows(trueState);   // before the block below copies what is checked
     return {
       type: 'state',
       schema_version: '1.0',
@@ -1062,7 +1083,7 @@
         timeline_epoch: this.timelineEpoch,      // bumps on reset / IC / file load, never on Rewind
         start_script: this._startScriptBlock(),   // #934: a scripted free-play start
       },
-      true_state: this.engine.getTrueState(),
+      true_state: trueState,
       instruments: this.engine.getInstruments(),
       control_state: this.engine.getControlState(),
       rps_state: this.layer.getRpsState(),
@@ -1669,7 +1690,8 @@
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
     var ss = m.start_script;
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
-      { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0 } : null;
+      { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
+        done: Array.isArray(ss.done) ? ss.done.slice() : [] } : null;
     /* ...and with a scripted start (#934), whose own failures are part of the starting condition */
     if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
 

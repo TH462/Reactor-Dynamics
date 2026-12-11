@@ -61,6 +61,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Main Menu → Scenarios → Three Mile Island.** The section carries the only NEW tag in the menu; Walkthroughs loses its tag. The plant runs at 97 % power with the relief valve set to stick, its lamp stuck on CLOSED, and the AFW (auxiliary feedwater) block valve shut. Press **Start the accident** on the Instructor tab; five plant-seconds later feedwater is lost.
 - **The Instructor tab lists what the operators did and how to recover**, on one tab without scrolling. Nothing is graded. Where the system font is wide, the type steps down (12 to 10 px at least) until the list fits.
+- **The list checks itself off** (owner, 2026-12-11). A step turns light green with a tick once it has happened; reopening a valve un-checks its step. Pointing at a step lights its equipment on the board.
+- **The Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons**, each with a new one-line description (owner, 2026-12-11).
+- **The cyan highlight rings are bolder** (owner, 2026-12-11): the press pulse 1.4 to 2.2 px (was 1 to 1.6), the watch ring 2.6 px (was 2).
 - **The PAUSED button no longer covers a control.** At 1440x900 it lay on the AFW valve: a click there resumed the clock and the valve stayed shut.
 - **ECCS START lights when it is pressed.** After a STOP it left STOP lit and MODE on STANDBY until water flowed. MODE now reads ARMED while the pumps run above 1,390 psi (9.58 MPa), where they cannot push water in, and DISCG reads the pumps' pressure.
 - **Turning the reactor coolant pumps off no longer logs false starts and stops.** The chart's events read the loop flow, not the pump.

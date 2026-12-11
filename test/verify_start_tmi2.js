@@ -23,7 +23,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
                ch: RD.Flags.channel ? RD.Flags.channel() : '?',
                badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).color; }).join() }; });
-    ck(T + 'the public menu lists Scenarios after Walkthroughs', menu.names === 'Lessons,Walkthroughs,Scenarios,Free Play' && menu.ch === 'public', JSON.stringify(menu));
+    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, Lessons', menu.names === 'Free Play,Scenarios,Walkthroughs,Lessons' && menu.ch === 'public', JSON.stringify(menu));
     ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
@@ -70,6 +70,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var t = document.getElementById('coachToast');
       return !!document.querySelector('.start-list') && !document.querySelector('.coach') && !(t && t.classList.contains('show')); }));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_running.png') });
+    // THE ROWS CHECK OFF, in a light green that reads, and pointing at one lights its equipment (owner, 2026-12-11)
+    var rows = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-sl-row]'), function (r) {
+      var c = /(\d+), (\d+), (\d+)/.exec(getComputedStyle(r.cells[1]).color); return { on: r.classList.contains('sl-done'), rgb: c.slice(1).map(Number) }; }); });
+    ck(T + 'the first row is checked off in light green, the last is not', rows[0].on && !rows[rows.length - 1].on &&
+       rows[0].rgb[1] >= 220 && rows[0].rgb[1] > rows[0].rgb[0] + 40 && rows[0].rgb[0] >= 150, JSON.stringify(rows[0]));
+    var dead = await p.evaluate(function () { var out = [];
+      RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
+      return out.join(); });
+    ck(T + 'every row lights equipment that is on the board', dead === '', dead);
+    var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    await p.hover('[data-sl-row="1"]'); var on = await lit();
+    await p.hover('[data-sl-row="9"]'); var swap = await lit();
+    await p.hover('#mainMenuBtn'); var off = await lit();
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it', on === 3 && swap === 1 && off === 0, [on, swap, off].join());
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });

@@ -1258,7 +1258,7 @@
    * EXCLUSIVE TO THE INSTRUCTOR (OWNER RULING 2026-09-28: "we should give the instructor exclusive
    * control"). Nothing here reacts to the plant: an alarm does not break through the dimming and a
    * trip does not lift it. Content lifts it with `scope: null` in a beat. */
-  var FOCUS_PX = { gap: 2.5, band: 2.2, blur: 3.5 };   // SCREEN px
+  var FOCUS_PX = { gap: 2.5, band: 2.7, blur: 4.2 };   // SCREEN px
   // The pointer's life: the CSS animation (bdPointer) runs POINT_MS; the element is removed a
   // little after by a TIMER — not on animationend — so it expires under reduced motion too, where
   // there is no animation to end.
