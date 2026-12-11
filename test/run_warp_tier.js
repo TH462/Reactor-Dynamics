@@ -493,6 +493,19 @@ function runMechanics(RD, quiet) {
   runTo(q, q.simTime + 600, function () { hist[q.broadcastMs] = (hist[q.broadcastMs] || 0) + 1; });
   ck2('WT-5', '`_isRapidChange` is a rate per SIM second: quiet at 600x never flips the cadence',
       !hist[50] && hist[100] > 0, 'cadence histogram ' + JSON.stringify(hist) + ' (was {"50":all} with the wall-scaled form)');
+
+  if (!quiet) head('THE TIMER  [60x is 60x: the wait is less what the tick took, on PLAY only]');
+  var p6 = mk(RD, 'hot_full_power', { stepBudgetMs: 40, warpStepBudgetMs: 70 }), clock = 0, cost = 0, waits = [], fire = null, realST = global.setTimeout;
+  p6._perfNow = function () { return clock; };
+  p6.tick = function () { clock += cost; };   // a tick that takes `cost` ms
+  global.setTimeout = function (fn, ms) { fire = fn; waits.push(ms); return 1; };
+  try {
+    p6._timer = null; p6.running = true; p6.broadcastMs = 100; p6._reschedule();   // the first wait: nothing to take off
+    [0, 18, 90].forEach(function (c) { cost = c; fire(); });
+    p6._tier = 'warp'; cost = 70; fire();
+  } finally { global.setTimeout = realST; p6.running = false; p6._timer = null; }
+  ck2('WT-6', 'a tick of 0, 18, 90 ms waits 100, 82, 60 ms on PLAY; one of 70 ms waits the full 100 on WARP',
+      waits.join() === '100,100,82,60,100', waits.join());
   return out;
 }
 

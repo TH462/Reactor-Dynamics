@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.10.1-rc1] — 2026-12-11
+## [Alpha 1.10.1] — 2026-12-11
 
 ### Changed — Three Mile Island and the panels around the board (owner, 2026-12-11)
 
@@ -45,6 +45,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The clock** shows T- in the countdown, then T+ from the accident. Alarm and chart times follow; exported data stays plant time.
 - **The alarm panel** is one column with no alarm up, two at most, then scrolls. Its title counts every alarm standing. The quiet-board fold is gone.
 - **Time Warp** labels the speed row; the clock is larger. "Walkthrough sets time warp" shows only in a walkthrough.
+
+### Changed — speed (#935, owner 2026-12-11: "make 60x really 60x")
+
+- **60x runs at 59x, was 52x** (4x-slow computer: 45x, was 30x). On PLAY the wait between ticks is less what the last tick took. WARP is unchanged, and so is every plant number.
+- A step with a damaged core costs 46 µs, was 134, and the steam tables build in about 40 ms at startup, was 250. Bit-identical in six scenarios.
+- The diagram's animation clock costs 17 to 21 % less of an idle board.
 
 ### Changed — page load (#935)
 

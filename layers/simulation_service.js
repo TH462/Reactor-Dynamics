@@ -1560,16 +1560,23 @@
   };
   // Self-rescheduling timer so a cadence change takes effect on the next tick.
   // (Browser/Node both have setTimeout; tests drive tick() directly instead.)
+  /* 60x IS 60x *(OWNER, 2026-12-11: "make 60x really 60x")*. On PLAY the wait is broadcastMs LESS the time since the last
+   * tick began: it was broadcastMs on top of the tick's own cost, which made 60x about 50x. Never under broadcastMs less
+   * the step budget, so a slow machine still gets time to draw. Not on WARP, whose 70 ms budget would starve the page. */
   SimulationService.prototype._reschedule = function () {
     if (!this.running) return;
     if (this._timer != null) clearTimeout(this._timer);
-    var self = this;
+    var self = this, delay = this.broadcastMs, now = this._perfNow();
+    if (now != null && this._fireMs != null && this._tier !== 'warp') {
+      delay = Math.max(8, delay - Math.min(now - this._fireMs, this.pacing.stepBudgetMs || 0));
+    }
     this._timer = setTimeout(function () {
+      self._fireMs = self._perfNow();
       // The step budget and the achieved-rate figure exist for THIS path only (#625).
       self._budgetArmed = true;
       try { self.tick(); } finally { self._budgetArmed = false; }
       self._reschedule();
-    }, this.broadcastMs);
+    }, delay);
   };
 
   // ----------------------------------------------------------- broadcast (§10)
