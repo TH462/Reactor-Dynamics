@@ -60,7 +60,14 @@
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
-            { act: true, done: { p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
+            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
+          // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
+          // 8 min: STOP at 100 % comes at 4 h 36 min; with START below 80 % it holds to 16 h with no solid pressurizer,
+          // no safety lift, the core covered, peak 1144 psi. Left running it goes solid at 4 h 42 min. The 1979 crew
+          // cycled instead: "the PORV block valve and makeup pump MU-P1C were operated several times in an effort to
+          // hold a constant pressure" (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 331).
+          ['4 h 36 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 100 %.', 'More water would fill the pressurizer and lift its safety valves. If RCS INVENTORY falls below 80 %, press START again.',
+            { act: true, done: { p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

@@ -76,7 +76,7 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
   return shut === 0 && z.true_state.afw_flow_normalized > 0.1 && ids(s).indexOf('afw_failure') < 0;
 })());
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident, 9-12 the recovery. */
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident, 9-13 the recovery. */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -92,11 +92,15 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
   to(q, 4380); q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
   ck('pumps off and the core uncovering check off', done() === '0,1,2,3,4,5,6,7', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
-  to(q, 5000); ck('the three recovery rows check off as they are done; the fuel and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,9,10,11', done());
+  to(q, 5000); ck('the three recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,9,10,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,9,10,11,12', done());
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,9,10,11,13', done());
+  q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
+  ck('stopping the restarted ECCS checks the stop row and un-checks the start row', done() === '0,1,2,3,4,5,6,7,9,10,12,13', done());
+  q.handleCommand({ action: 'set_hpi', active: true }); to(q, 5055);
+  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,9,10,11,12,13', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, 5060);
-  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,9,11,12', done());
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,9,11,12,13', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,5', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
