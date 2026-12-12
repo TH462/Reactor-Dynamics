@@ -74,7 +74,23 @@
           // cycled instead: "the PORV block valve and makeup pump MU-P1C were operated several times in an effort to
           // hold a constant pressure" (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 331).
           ['4 h 36 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 100 %.', 'More water would fill the pressurizer and lift its safety valves. If RCS INVENTORY falls below 80 %, press START again.',
-            { act: true, done: { p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
+            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
+          // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
+          // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
+          // and nothing reopens it (WTSM 4.1.3.1, ML11223A214), and the orifice passes nothing below its 300 psi backpressure.
+          // MEASURED 16 h, seeds 42 and 7, this list's branch (AFW 8 min, ECCS 3 h 20 min) and the late one (AFW 2 h 50 min,
+          // ECCS 3 h): heaters AUTO with the STOP (below 20 % level the cut holds them off; they come on by themselves above it),
+          // letdown A+B above 500 psi (3.45 MPa) -> no safety lift after the STOP, never solid, level 0-40 % on the late branch
+          // and 24-80 % on this one, then held at 25 % by charging AUTO, pressure at the 2,235 psig setpoint. Without the row the late
+          // branch goes solid at about 7 h and lifts the safeties 9-12 times; letdown without the heaters goes solid at 8.5 h,
+          // and letdown opened at 20 % or 25 % level shuts again on the cut and needs a second press (500 psi comes at 35-40 %). The heaters stay shed after safety
+          // injection until touched (NUREG-0737 II.E.3.1). 1979: "A pressurizer bubble had been definitely established at 4:00
+          // a.m." and "Letdown flow was reestablished at 6:31 a.m." on March 29 (NUREG/CR-1250 Vol. II Pt 2, pp. 332-333).
+          // The ECCS STOP cue stays RCS INVENTORY 100 %: on the late branch it fires with the pressurizer at 11 % (the
+          // inventory is measured against hot mass) and charging AUTO refills it to 32-39 %; a PRESSURIZER LEVEL cue would
+          // stop ECCS on this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
+          ['4 h 36 min', 'Press AUTO on the heaters, then A and B on LETDOWN above 500 psi.', 'Letdown removes the seal injection. It needs the heaters\' pressure.',
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2' }, hl: ['Pressurizer Heater — Auto', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

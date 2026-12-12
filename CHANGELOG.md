@@ -37,6 +37,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — Three Mile Island recovery: a heaters-and-letdown row (2026-12-11)
+
+- **A row after the second ECCS STOP** in the Post-Accident Recovery list: press AUTO on the pressurizer heaters, then A and B on the LETDOWN card once pressure is above 500 psi (3.45 MPa). Owner ruling 2026-12-11.
+- **Why:** after the STOP, 5 gpm of seal injection keeps entering while the 17 % low-level cut holds letdown shut and nothing reopens it, so on a late recovery the pressurizer filled at about 7 h and the safety valves lifted 9–12 times. Letdown passes nothing below its 300 psi (2.07 MPa) backpressure, and the heaters stay shed after safety injection, so letdown alone still filled the pressurizer at 8.5 h.
+- **Measured** over 16 h, seeds 42 and 7, on the list's own times and on a late recovery (AFW at 2 h 50 min, ECCS at 3 h): no safety lift after the STOP, the pressurizer never fills, level settles at 25 % on charging AUTO, pressure at the 2235 psig (15.41 MPa) setpoint.
+- **The ECCS STOP cue stays RCS INVENTORY 100 %.** On a late recovery it fires with the pressurizer at 11 % (inventory is reckoned against hot-plant mass); charging refills it to 32–39 %.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)

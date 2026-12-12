@@ -118,7 +118,31 @@ ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs
   return melt !== null && held === null;
 })());
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-13 the recovery. */
+/* THE RECOVERY HOLDS THE PRESSURIZER IN BAND (owner ruling 2026-12-11, "2 yes": the reopen-letdown row, on condition a route is
+ * tested that keeps the pressurizer from filling). The late branch is the hard one: AFW 2 h 50 min, ECCS 3 h, the list's rows as
+ * written after that. MEASURED 16 h seeds 42 and 7 (heaters at 20 % level): no safety lift after the STOP, never solid, level 0-39 % then 25 %;
+ * this ride presses AUTO with the STOP, as the row reads (the heaters stay cut below 20 % level and come on by themselves).
+ * INJECTIONS: the letdown press skipped -> solid at about 7 h, 12 lifts (red); the heater press skipped -> red likewise. */
+var recov = (function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime;
+  var ev = [[660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }], [8280, { action: 'close_block_valve' }],
+            [10200, { action: 'set_afw_block', open: true }], [10800, { action: 'set_hpi', active: true }]];
+  var stop = null, heat = false, ld = false, lifts0 = 0, maxL = 0, z;
+  for (var t = 60; t <= 36000; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7;
+    if (stop === null && t > 10860 && ts.core_inventory_pct >= 100) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; }
+    if (stop === null) continue;
+    if (!heat) { heat = true; q.handleCommand({ action: 'set_heater', auto: true }); }
+    if (!ld && psig > 500) { ld = true; q.handleCommand({ action: 'set_letdown_orifices', a: true, b: true }); }
+    maxL = Math.max(maxL, ts.pzr_level_pct);
+  }
+  var n = z.instruments.safety_lift_count - lifts0;
+  return { ok: stop !== null && heat && ld && n === 0 && maxL < 95, note: 'stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %' };
+})();
+ck('the late recovery done as the list says: no safety lift after ECCS STOP and the pressurizer never fills, to 10 h', recov.ok, recov.note);
+
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-14 the recovery. */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -142,13 +166,14 @@ ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
   to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,13', done());
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,14', done());
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
-  ck('stopping the restarted ECCS checks the stop row and un-checks the start row', done() === '0,1,2,3,4,5,6,7,8,10,12,13', done());
-  q.handleCommand({ action: 'set_hpi', active: true }); to(q, 5055);
-  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13', done());
-  q.handleCommand({ action: 'open_block_valve' }); to(q, 5060);
-  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,13', done());
+  /* letdown is still flowing here (the 17 % cut never isolated it), so the heaters-and-letdown row checks with the stop. */
+  ck('stopping the restarted ECCS checks the stop row, and the letdown row with letdown flowing, and un-checks the start row', done() === '0,1,2,3,4,5,6,7,8,10,12,13,14', done());
+  q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
+  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13,14', done());
+  q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,13,14', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
