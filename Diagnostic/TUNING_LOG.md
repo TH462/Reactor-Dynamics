@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-i (lane/h2: the damaged core re-covers with hydrogen present; the TMI ECCS STOP cue)
+
+- **The trap: the re-cover is a steam-dump depressurization, not the gas allocator.** Three Mile Island start, 1979 actions, seed 42 (MEASURED): an 8 kg hydrogen burst at 149.5–150.5 min raises total pressure 1074 → 1221 psia (7.40 → 8.42 MPa); Tavg reads 553 → 570 °F (289 → 299 °C); the Tavg steam dump opens to 28.4 kg/s (62.6 lb/s; 6.5 without hydrogen); the secondary falls 901 → 561 psia (6.21 → 3.87 MPa); generator duty 30 MW against 3.5 MW of decay heat; the primary falls to 956 psia (6.59 MPa), the pressurizer outsurges 1.6 m³ (57 ft³), core-node liquid 117 → 522 kg (258 → 1,151 lb), loop flow 16 → 65 kg/s, uncovered 0.66 → 0.005 by 160 min. Dump blocked from 140 min: the core dips to 0.24 and climbs back to 0.47 at 180 min (0.82 without hydrogen); the residue is the burst compressing the steam.
+- **Ruled out by injection:** gas never enters the core node, head or upper plenum; a gas-inclusive generator void in the siphon and the buoyancy head, and in the primary film, left the re-cover unchanged; the −0.44 to +0.14 kg mass residual predates the gas (+0.14 kg at 5 min).
+- **The froth-flow cutoff is not the lever** (critic's candidate): the 60–87 kg/s loop flow at 150–160 min is 91–95 % liquid by mass (core-inlet quality 0.05–0.10), so judging the 3 % cutoff on liquid flow moves nothing. Not changed.
+- **The TMI start's ECCS STOP cue was unreachable with gas:** ECCS left running, this list's branch keeps 19.9 kg of gas and peaks at 87.4 % inventory, pressurizer solid from 4 h 20 min; the late branch vents to 3.1 kg and passes 100 % at 3 h 48 min. Re-cued STOP at 75 %, START below 60 %: 16 h, seeds 42 and 7, no safety lift, never solid on both branches; peak 1,146 psig (7.90 MPa) on this branch (4 restarts), 1,060 psig with Tcold to 243 °F (117 °C) on the late one. Pressurizer level rejected as the cue (the 1979 trap).
+
 ## Session log — 2026-12-11-develop-h (lane/ltop, #854: low-temperature overpressure protection, and the heatup that ran into it)
 
 - **The trap: a cold, water-solid plant had no relief below 1817.9 psia (12.53 MPa)** — the PORV ladder rides the 1700 psia setpoint floor, so a solid fill went past the RHR auto-close at 606.8 psia and on to a lift at 1817.9 psia with Tavg 123.4 °F (50.8 °C) (MEASURED, full stack, charging max, letdown off). Now LTOP lifts the PORVs at 410 psig (424.7 psia, 2.928 MPa) below 322 °F (161.1 °C), Ginna FTI 86-1234820-03 (ML17264B045); automatic (OWNER RULING, 2026-12-11: "854 = A."). Same fill: peak 436.5 psia, RHR never closes.

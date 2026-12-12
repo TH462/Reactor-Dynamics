@@ -133,7 +133,7 @@ var recov = (function () {
   for (var t = 60; t <= 36000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7, tc = ts.tcold_c * 1.8 + 32;
-    if (stop === null && t > 10860 && ts.core_inventory_pct >= 100) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; }
+    if (stop === null && t > 10860 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; }
     if (stop === null) continue;
     if (hOn !== true && psig < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
     else if (hOn === true && psig > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
@@ -161,7 +161,7 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   for (var t = 60; t <= 18000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     var ts = to(q, t0 + t).true_state;
-    if (stop === null && t > 12060 && ts.core_inventory_pct >= 100) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); }
+    if (stop === null && t > 12060 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); }
   }
   var d = function () { return ss(q).done.indexOf(13) >= 0; }, psig = ts.pressure_mpa * 145.038 - 14.7;
   ck('the list\'s own times, 5 h: letdown flowing under 1,100 psig with the heaters untouched leaves the row unchecked',

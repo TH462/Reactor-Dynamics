@@ -69,11 +69,19 @@
           ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
-          // 8 min: STOP at 100 % comes at 4 h 36 min; with START below 80 % it holds to 16 h with no solid pressurizer,
+          // 8 min, BEFORE PRIMARY HYDROGEN: STOP at 100 % came at 4 h 36 min; with START below 80 % it held to 16 h with no solid pressurizer,
           // no safety lift, the core covered, peak 1144 psi. Left running it goes solid at 4 h 42 min. The 1979 crew
           // cycled instead: "the PORV block valve and makeup pump MU-P1C were operated several times in an effort to
           // hold a constant pressure" (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 331).
-          ['4 h 36 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 100 %.', 'More water would fill the pressurizer and lift its safety valves. If RCS INVENTORY falls below 80 %, press START again.',
+          // RE-CUED 75 % / 60 % (2026-12-12, lane/h2): with primary hydrogen the gas holds about 5 m3 the water cannot fill.
+          // MEASURED seed 42, ECCS left running: this list's branch (19.9 kg of gas kept) peaks at 87.4 % inventory with the
+          // pressurizer solid from 4 h 20 min, so a 100 % cue never fires; the late branch (3.1 kg kept, the rest vented
+          // through the open PORV) passes 100 % at 3 h 48 min. STOP at 75 % fires at 4 h 6 min here (pressurizer 65-84 %)
+          // and at 3 h 35 min on the late branch (pressurizer 27 %), the core covered on both. 16 h, seeds 42 and 7, with START
+          // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
+          // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
+          // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
+          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Hydrogen holds the rest; more water would fill the pressurizer. If RCS INVENTORY falls below 60 %, press START again.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -88,11 +96,11 @@
           // ECCS 3 h), heaters MANUAL (the button's 50 %) below 950 psig and OFF above 1,050, letdown A+B above 500 psig: no safety lift after
           // the STOP, never solid; late branch 5 heater presses, pressure 954-1,052 psig, level 25 % on charging AUTO. On this
           // list's branch the coolant is saturated near 1,010 psig (the hot legs pin it; it is so without the row too) and one
-          // ECCS START below 80 % comes at about 11 h. Without the row the late branch goes solid at about 7 h and lifts the
+          // ECCS START below 80 % came at about 11 h (before primary hydrogen). Without the row the late branch goes solid at about 7 h and lifts the
           // safeties 9-12 times; letdown without heaters goes solid at 8.5 h; letdown opened at 20-25 % level shuts again on
           // the cut (500 psi comes at 35-40 %).
-          // The ECCS STOP cue stays RCS INVENTORY 100 %: on the late branch it fires with the pressurizer at 11 % (the
-          // inventory is measured against hot mass) and charging AUTO refills it; a PRESSURIZER LEVEL cue would stop ECCS on
+          // The ECCS STOP cue stays on RCS INVENTORY (75 % since primary hydrogen, above): on the late branch it fires with the
+          // pressurizer low (the inventory is measured against hot mass) and charging AUTO refills it; a PRESSURIZER LEVEL cue would stop ECCS on
           // this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
           // WHY LOW PRESSURE WHEN COLD: Ginna TS Bases B 3.4.3 (ML20339A221) limits pressure at low temperature to keep
           // "adequate margin to brittle failure". No pressure-temperature curve is in the corpus; 1,100 psig in the gate is
@@ -101,7 +109,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['4 h 36 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown removes the seal water. Cold steel is brittle, so keep pressure low.',
+          ['4 h 6 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown removes the seal water. Cold steel is brittle, so keep pressure low.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
