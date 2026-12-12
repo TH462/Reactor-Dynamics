@@ -629,11 +629,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
   font-variant-numeric: tabular-nums;
   text-shadow: 0 0 3px var(--bg-strip);
 }
-/* The value column: fixed width, tabular, right-aligned. Without all three, values
-   shift horizontally as digit counts change and the whole stack jitters. */
+/* The value column: fixed width and tabular, so its left edge never moves; each number starts at the
+   same x, beside the trace end, whatever its digit count. */
 .lane-value {
   position: absolute; right: 2px; transform: translateY(-50%);
-  min-width: 13%; text-align: right;
+  min-width: 13%; text-align: left;   /* left: the number sits against its bar, at the trace end (owner, 2026-12-11: "a large gap between the number and the start of the chart" — 55 px for 0°F at 1440 wide) */
   font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
   font-variant-numeric: tabular-nums;
   font-size: 11px; line-height: 1.15; color: var(--text);
@@ -1748,6 +1748,8 @@ select.num-input { width: auto; }
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
 .warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
+/* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
+.warp-label .ff-rate { margin-left: 6px; padding: 0 4px; font-size: 10px; line-height: 1; font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
 .sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }

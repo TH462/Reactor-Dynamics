@@ -40,7 +40,7 @@
  * critical alarms are the POINT of those.
  *
  *   node test/run_procedures_stack.js                 all procedures
- *   node test/run_procedures_stack.js pwr_startup     one by id
+ *   node test/run_procedures_stack.js bwr_startup     one by id
  *   node test/run_procedures_stack.js --lineup=bare   noDefaults (campaign) lineup
  *
  * LINEUP. Procedures are validated in the free-play default lineup by default —
@@ -54,9 +54,7 @@ var C = '\x1b[36m', G = '\x1b[32m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m'
 
 require('../engines/load_mode.js');
 // Same load order as run_procedures.js, plus the three layers above the engines.
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
- 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
+['layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
  'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js', 'engines/rbmk/rbmk_engine.js',
  'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js', 'engines/bwr/bwr_recirculation.js',
  'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js',
@@ -68,10 +66,7 @@ var RD = globalThis.RD;
 // The replay machinery — PLANTS, the casualty/scram/alarm tables, the 10× accel
 // contract (#245), ramp handling (#310), refusal capture and the stack-only
 // assertions — was EXTRACTED VERBATIM to test/procedures_harness.js
-// (2026-08-06, #395) so the continuous-chain gate (run_procedures_chain.js) can
-// replay the same steps on a plant that is NOT reloaded per procedure. This
-// runner's score is the refactor-neutrality assertion: 29/29 262/262 before
-// and after the extraction.
+// (2026-08-06, #395).
 var PH = RD.ProceduresHarness;
 var ACCEL = PH.ACCEL;
 
@@ -111,7 +106,7 @@ argv.forEach(function (a) {
 // test/procedures_harness.js since the #395 extraction.)
 
 // RD_SEED re-runs this gate on a different instrument-noise stream
-// (`RD_SEED=7 node test/run_procedures_stack.js pwr_heatup`) without touching the
+// (`RD_SEED=7 node test/run_procedures_stack.js bwr_startup`) without touching the
 // baseline — the default is unchanged, so the gate itself is unaffected. Same
 // convention as run_campaign.js.
 //
@@ -134,67 +129,6 @@ function runProcedure(profKey, proc) {
  * annotation cannot go stale silently. Same convention as run_procedures.js,
  * run_behavior.js and run_meltdown.js. */
 var KNOWN_FAILS = {
-  /* #206 (pwr_heatup) — FOUR of the original seven xfails are fixed and removed; the
-   * heatup now actually heats (Tavg 50 → 286 °C, secondary bottled to the 7.0 MPa
-   * no-load anchor, Mode 3 reached). Fixed: the procedure never blocked the startup
-   * net it walks straight into (IR HIGH scram at ~20 %); it held a standing 30 %
-   * manual feed-pump demand instead of engaging Feed AUTO; and it left the turbine in
-   * FOLLOW, so the governor took the steam and the ride stalled at 240 °C. Under all
-   * three sat a real control bug — the three-element channel read `steam_flow`
-   * (turbine only) instead of total SG draw — now fixed via `sg_steam_flow`.
-   *
-   * WHAT REMAINS (still #206, precisely characterised): across the heatup's long
-   * low-power holds the SG fills on a persistent ~0.001-normalized feed trickle
-   * against ZERO steam demand — TRUE narrow level 65.0 → 75.8 % with fw pinned at
-   * 0.001 — and keeps climbing to ~90 % during the ride. When Tavg reaches the
-   * no-load point the dump opens, the generator finally boils, and the accumulated
-   * inventory swings the other way: level collapses through the 17 % lo-lo and
-   * scrams. Nothing regulates it because the channel reports "holding" throughout —
-   * it cannot pump water OUT, so it is saturated at u=0 with level far above
-   * setpoint. The boron xfail below is downstream of that scram, not independent.
-   * NOTE it is knife-edge: this outcome flips on instrument-noise ordering alone
-   * (with sg_steam_flow at noise 0.01 the same run held 65 % and passed 19/19).
-   *
-   * RESOLVED 2026-07-26c (#210) — all three removed, pwr_heatup is 19/19 green. The
-   * "trickle" was not noise and not physics: the PID output deadband (`minDelta`)
-   * stranded the channel's LAST small pump demand. Wanting u = 0 after last sending
-   * 0.13 %, it never sent again (|0 − 0.13| < minDelta 1.0), so a 0.13 % feed stood
-   * for the rest of the run against ZERO steam draw. Fixed in control_kernel.js:
-   * minDelta no longer suppresses the step onto a rail. Measured: TRUE level now
-   * holds 65.5 % across every hold (was 65.0 → 75.8 → collapse). */
-  /* #218 (pwr_heatup) — RESOLVED 2026-07-27b, all three xfails removed.
-   *
-   * CORRECTION, same day, and worth reading before trusting any peak number here.
-   * I first reported the pre-fix peak as 49.9 % against a 50 % permissive and called
-   * it "a knife-edge sitting exactly on the setpoint", and called the procedure's
-   * "roughly 55 %" caution a stale number. Both claims were WRONG, and wrong for an
-   * instructive reason: 49.9 % was a CENSORED observation. The P-9 trip fired at
-   * 50 % and truncated the rise, so what I measured was where the protection cut the
-   * trajectory, not where it was heading. Re-measured with P-9 temporarily disabled,
-   * the free-running peak is 66.2 % (P-9 crossed at t=6045s, 16.2 points of
-   * overshoot). The caution's "roughly 55 %" was an UNDERSTATEMENT, not an error.
-   * Nor was it a knife-edge: swept across 8 seeds, the pre-fix procedure scrams on
-   * every one, and the post-fix procedure passes on every one.
-   *
-   * The lesson generalises: never read a peak off a run that a trip terminated. The
-   * trip is a censor, and the number it leaves behind is the setpoint, not the peak.
-   *
-   * Cause: step 14 diluted at a fixed 4300 s hold. Traced at 300 s resolution, Tavg
-   * reaches the no-load anchor at t~5700 — about 3800 s in — after which the dump
-   * pins temperature and the remaining ~500 s of dilution has nowhere to go but
-   * power: 6.1 % at t=5476, 19.5 % at t=5776, and on toward 66 % if nothing stops
-   * it. The step's own text already said to "secure the dilution as Tavg reaches the
-   * hot band"; the fixed hold just wasn't doing it. Hold 4300 -> 3900 stops dilution
-   * at arrival: peak 23.8 %, 26 points of margin.
-   *
-   * Verified as a COUNTERFACTUAL, not just a green gate (HR10): 8 seeds pre-fix, all
-   * 8 scram; 8 seeds post-fix, all 8 pass 19/19. RD_SEED was added to this runner to
-   * make that sweep possible — it had been pinned to seed 42, and a single-seed gate
-   * cannot see a noise-sensitive margin at all.
-   *
-   * The boron xfail was indeed downstream of the scram and cleared with it —
-   * confirmed by the gate, not assumed. */
-
   /* #208 — RBMK/BWR procedures that diverge under the stack. Those plants are ON
    * HOLD (see CLAUDE.md); these are recorded so the findings survive until they
    * reopen, NOT scheduled. Strict xfail: if one starts passing, the gate reddens
@@ -255,9 +189,9 @@ console.log(B + 'Full-stack procedure gate' + X + D + '  (lineup: ' + (BARE ? 'n
   ', ' + ACCEL + '× accel)' + X + '\n');
 
 Object.keys(RD.MANUAL_PROCEDURES).forEach(function (profKey) {
-  /* pwr2 replays in its own runner (run_checklist_pwr2.js) with the pwr2 module set —
-   * this runner loads only the retired trio, so selectPlant('pwr2') here would throw. */
-  if (profKey === 'pwr2') return;
+  /* pwr2 replays in its own runner (run_checklist_pwr2.js); the `pwr` pool is the retired
+   * plant's, and its engine is gone. */
+  if (profKey === 'pwr2' || profKey === 'pwr') return;
   RD.MANUAL_PROCEDURES[profKey].forEach(function (proc) {
     if (ONLY && proc.id !== ONLY) { skipped++; return; }
     if (proc.narrative) {

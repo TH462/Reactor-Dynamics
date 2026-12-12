@@ -55,9 +55,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
-    ck(T + 'the six steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+    ck(T + 'the seven steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '5,6,9,10,11,12' && /^Start the recovery actions by 1 h 25 min/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '5,6,7,10,11,12,13' && /^If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+    // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
+    // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
+    var tagAt = function () { return p.evaluate(function () {
+      var t = document.querySelector('[data-item="imrpp2g2m8k"] .bd-tag-lift'), v = document.querySelector('[data-item="imrpp2g2m8k"] .vlv-hit');
+      if (!t || t.style.display === 'none') return 'none';
+      var r = v.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return (h === t ? 'covers' : 'beside') + (/flips up a tag/.test(t.title) ? ' quoted' : ''); }); };
+    var tg = await tagAt();
+    ck(T + 'a tag hangs over the AFW valve, covering it, with the 1979 words on hover', tg === 'covers quoted', tg);
     var clk = function () { return text('#clock'); };
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_' + vp.width + '_ready.png') });
 
@@ -117,13 +126,13 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
-    ck(T + 'Reset puts the button back', /^Start the accident$/.test(await text('.sl-start') || ''), await text('.sl-top'));
+    ck(T + 'Reset puts the button back, and the tag', /^Start the accident$/.test(await text('.sl-start') || '') && await tagAt() === 'covers quoted', await text('.sl-top'));
     // another start: no list
     await p.click('#mainMenuBtn'); await p.click('[data-mmode="free"]').catch(function () {});
     await p.click('[data-minit="hot_full_power"]'); await p.click('[data-mfree]'); await p.waitForTimeout(200);
     if (await p.isVisible('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]');
     await p.waitForTimeout(500);
-    ck(T + 'another starting condition shows no list', !(await text('.start-list')) && !(await text('[data-sl-show]')));
+    ck(T + 'another starting condition shows no list and no tag', !(await text('.start-list')) && !(await text('[data-sl-show]')) && await tagAt() === 'none');
     // a save of the running accident, loaded on that other plant: the list is back, and Reset is this start
     await p.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(save) }).catch(function (e) { errs.push('load: ' + e.message); });
     await p.waitForTimeout(800);
@@ -169,7 +178,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       ck(T + 'nor with the side panel hidden, nor brought back', wide === '' && back === '', wide + ' / ' + back);
       if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
     }
-    await board('imrppb3kuav'); await board('imrpp2g2m8k'); await board('imrldymb837');
+    await board('imrppb3kuav'); await board('imrpp2g2m8k');
+    var tg2 = await tagAt(), shut = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().true_state.afw_blocked; });
+    ck(T + 'the first click on the AFW valve lifts the tag and leaves the valve shut', tg2 === 'none' && shut === true, tg2 + ' ' + shut);
+    await board('imrpp2g2m8k'); await board('imrldymb837');
     var still = !await p.evaluate(function () { return RD.__dev.service().running; });
     ck(T + 'the three recovery clicks leave the clock as it was', still === paused);
     await setPaused(false); await p.waitForTimeout(800);

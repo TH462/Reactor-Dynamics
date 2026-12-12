@@ -53,10 +53,10 @@ var http = require('http');
 var fs = require('fs');
 
 var INJECT = process.argv.indexOf('--inject') >= 0;
-/* The pre-#758 50 % stop, served in place of the capped one. It is the peak that inverted: a ring
- * as wide as the watch ring's, brighter, with a bloom half again as large. */
-var INJECT_FROM = '50%      { box-shadow: 0 0 0 1.6px rgba(90, 240, 255, 0.80), 0 0 14px 3px rgba(90, 240, 255, 0.36); }';
-var INJECT_TO   = '50%      { box-shadow: 0 0 0 2px rgba(90, 240, 255, 1), 0 0 20px 5px rgba(90, 240, 255, 0.55); }';
+/* An inverted 50 % stop, served in place of the capped one: a press ring wider and brighter than
+ * the watch ring's 2.6 px @ 0.98, with a larger bloom than its 21/6 @ 0.56. */
+var INJECT_FROM = '50%      { box-shadow: 0 0 0 2.2px rgba(90, 240, 255, 0.88), 0 0 18px 5px rgba(90, 240, 255, 0.50); }';
+var INJECT_TO   = '50%      { box-shadow: 0 0 0 2.8px rgba(90, 240, 255, 1), 0 0 24px 7px rgba(90, 240, 255, 0.65); }';
 
 var ROOT = path.join(__dirname, '..');
 if (INJECT && fs.readFileSync(path.join(ROOT, 'ui', 'shell.css'), 'utf8').indexOf(INJECT_FROM) < 0) {
@@ -929,7 +929,7 @@ var TOOLKIT = [
   if (INJECT) {
     var caught = nFail > 0;
     console.log((caught ? G + 'INJECTION CAUGHT' : R + 'INJECTION MISSED') + X +
-      ' — restoring the pre-#758 cklGlow peak (2px @ 1.00, bloom 20/5 @ 0.55) ' +
+      ' — an inverted cklGlow peak (2.8px @ 1.00, bloom 24/7 @ 0.65) ' +
       (caught ? 'reddened ' + nFail + ' check(s).'
               : 'changed NOTHING. Section 5 cannot see an inversion; the gate is hollow.'));
     process.exit(caught ? 0 : 1);

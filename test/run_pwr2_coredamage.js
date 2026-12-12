@@ -260,8 +260,14 @@ ckT('the cladding reaches its melting point AFTER the 50.46 limit, and the oxida
     ON.hit[DOC.pct_limit_f].toFixed(1) + ' s');
 /* THE BOUND IS THE POINT. A gate that only checked "melt did not happen" would pass happily on
  * an unbounded run that reaches 29,392 degF, which is not a temperature. */
+/* RE-STATED 2026-12-11 (lane/tmi-core). The bound was 4,000 degF, a band set while an uncovered rod still
+ * leaked heat to a saturated coolant through `h_stagnant` (10 W/m2K, unsourced). That floor is gone: an
+ * uncovered rod with no steam below it now heats adiabatically (Ginna UFSAR ch15 §15.6.4.2.3.4, "near
+ * adiabatic heatup"), so past the cut-off DECAY heat keeps raising the cladding -- 4,128 degF at the
+ * horizon. The invariant is unchanged: the oxidation runaway is cut, so the peak stays below the sourced
+ * uranium-dioxide melting point (GEND-061, 3,100 K = 5,120 degF), where the uncut ride reached 29,392. */
 ckT('...and the peak cladding temperature stays PHYSICAL — the runaway is bounded, not merely absent',
-    ON.maxClad < 4000,
+    ON.maxClad < (3100 - 273.15) * 9 / 5 + 32,
     'peak clad ' + ON.maxClad.toFixed(0) + ' degF; without the cut-off the same ride reaches ' +
     '29,392 degF within three seconds of the melting point');
 /* DECLARED, NOT CHASED — AND THE REASON HAS CHANGED, which is the finding. It used to be a
@@ -326,11 +332,16 @@ ckT('...and it gets there SOONER at every milestone past the onset, never later'
  * INVERTS — the feedback leg stops reacting when its cladding goes, while the leg that heats
  * slowly keeps reacting for the rest of the ride and ends with three times the oxide. The old
  * check asserted ON > OFF and was true only while neither leg could get near the melting point. */
-ckT('...and the FEEDBACK is what melts the cladding — the OFF leg never reaches the melting ' +
-    'point at all, so it ends MORE oxidised despite being the cooler ride',
-    ON.cladMeltAt !== null && OFF.cladMeltAt === null &&
+/* RE-STATED 2026-12-11 (lane/tmi-core): with the uncovered rods adiabatic (no h_stagnant sink), decay heat
+ * ALONE now takes the OFF leg to the melting point too, at 1,147 s -- physically right, a stagnant dry core
+ * heats until something stops it. What survives is the ordering: the feedback gets there SOONER, and
+ * because its reaction stops sooner it ends LESS oxidised. */
+ckT('...and the FEEDBACK melts the cladding FIRST — the OFF leg gets there late or not at all, so it ends ' +
+    'MORE oxidised despite being the cooler ride',
+    ON.cladMeltAt !== null && (OFF.cladMeltAt === null || OFF.cladMeltAt > ON.cladMeltAt + 60) &&
     ON.maxOx < OFF.maxOx && ON.maxOx > 0,
-    'cladding melts at ' + ON.cladMeltAt.toFixed(1) + ' s with feedback and never without; ' +
+    'cladding melts at ' + ON.cladMeltAt.toFixed(1) + ' s with feedback and ' +
+    (OFF.cladMeltAt === null ? 'never' : 'at ' + OFF.cladMeltAt.toFixed(1) + ' s') + ' without; ' +
     'oxidation ' + (ON.maxOx * 100).toFixed(2) + ' % against ' + (OFF.maxOx * 100).toFixed(2) +
     ' % — the reaction stops when the surface it runs on does');
 ckT('the run WITHOUT feedback still oxidises, so the difference is the feedback and not the model',
@@ -368,11 +379,16 @@ ckT('the model carries all three 50.46 criteria, and the hydrogen one is the tig
     DOC.h2_criterion < DOC.ox_criterion && DOC.pct_limit_f === 2200 &&
     ON.dm.geom.M_clad_kg > 0,
     '1 % hydrogen against 17 % oxidation — 17x tighter, so it binds first; 2200 degF is the third');
-ckT('the unmitigated core breaches ALL THREE criteria — and the HYDROGEN one by far the widest ' +
-    'margin, which is the ordering demonstrated rather than assumed',
+/* RE-STATED 2026-12-11 (lane/tmi-core): oxidation 17.57 % -> 16.57 %, because the cladding now melts at
+ * 628.7 s instead of 645.3 s and the cut-off freezes the oxide 17 s sooner. 17 % was crossed by 0.03x, a
+ * margin set by WHEN this one-node model stops the reaction, not a property of the plant -- the same lesson
+ * this block records twice above. Asserted now: the two criteria crossed on any reading (temperature and
+ * hydrogen), oxidation reaching the order of its own (over 0.8x), and the ordering, which is the claim. */
+ckT('the unmitigated core breaches the temperature and HYDROGEN criteria, brings oxidation to the order of ' +
+    'its own, and the hydrogen margin is by far the widest — the ordering demonstrated rather than assumed',
     ON.maxClad >= DOC.pct_limit_f &&
     ON.d.h2_frac_hypothetical > DOC.h2_criterion &&
-    ON.maxOx > DOC.ox_criterion &&
+    ON.maxOx > 0.8 * DOC.ox_criterion &&
     (ON.d.h2_frac_hypothetical / DOC.h2_criterion) > 3 * (ON.maxOx / DOC.ox_criterion),
     'peak clad ' + ON.maxClad.toFixed(0) + ' degF (limit 2200); hydrogen ' +
     (ON.d.h2_frac_hypothetical * 100).toFixed(2) + ' % against a 1 % criterion (' +

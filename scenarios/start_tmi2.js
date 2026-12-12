@@ -14,8 +14,14 @@
     /* The strip chart's starting channels (owner, 2026-12-11), top lane first: the spike, the boil, then
      * the two that part company: PRESSURIZER LEVEL fills while the water really in the system runs out. */
     chart: ['pressure', 'subcool', 'pzr_level', 'inventory'],
+    /* A repair tag hung over the AFW valve (the board's tag prop) until the player lifts it (owner, 2026-12-11). Display only.
+     * Quote: NUREG/CR-1250 Vol. I (Rogovin), the narrative of the first minutes. */
+    tag: { tip: 'A repair tag hangs over this valve\'s lamp. Click to lift it. In 1979 an operator "flips up a tag which is hiding the panel light for the second 12 valve and exclaims, \'They are both closed.\'" (NUREG/CR-1250, Vol. I)' },
+    /* THE CORE FLOOD TANKS (accumulators) ARE VALVED OFF, as in 1979: "At some time before this incident occurred,
+     * the core flood tanks had been valved off." (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 324). `lineup`:
+     * a valve found shut, so the 1600 psig lock on the operator's press does not apply (pwr2_shell.js). */
     setup: [fail('stuck_porv_open'), fail('porv_indicator_stuck_closed'),
-            { action: 'set_afw_block', open: false }],
+            { action: 'set_afw_block', open: false }, { action: 'close_accumulator_valve', lineup: true }],
     events: [{ at: 5, commands: [fail('condensate_polisher_trip'), fail('loss_of_feedwater')] }],
     /* Plant times are MEASURED full stack from the press, seeds 42 and 7 (#934); 1979 times are
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
@@ -41,26 +47,37 @@
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
           ['8 min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN is 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
+          ['8 min', 'Lift the tag over the AFW valve, then click the valve.', 'It sits above the AFW card. In 1979 a tag hid the lamp that showed it closed.',
+            { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           ['11 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min.)',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
-          ['1 h 20 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
+          ['1 h 44 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
-          ['1 h 37 min', 'The fuel is damaged.', '',
+          ['2 h 29 min', 'The fuel is damaged.', '',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
-        // 1979's times (NUREG/CR-1250). MEASURED: at 8 min the AFW keeps the core covered; done late, at
-        // 1 h 25 min, the first three cover the core within 20 min with no fuel damage.
-        { head: 'Recover: what the operators did', rows: [
-          ['8 min', 'Open the AFW valve:', 'click the valve above the AFW card. This early, it stops the meltdown.',
-            { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
+        // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7: with the AFW opened at 8 min the core still
+        // uncovers (1 h 44 min) and the fuel is damaged (2 h 29 min); the block valve closed and ECCS started
+        // at 1 h 25 min keep it covered. With the AFW never opened (1 h 19 min, 1 h 34 min), the AFW valve
+        // opened with those two at 1 h 25 min re-covers the core by 1 h 46 min, cladding peak 2,136 degF (1,169 degC).
+        // Re-ridden with the core flood tanks valved off (2026-12-11): every time above is unchanged. With them in service they
+        // first discharged at 3 h 28 min, after the damage; isolated, pressure falls to 371 psia (2.56 MPa) and nothing enters.
+        { head: 'Post-Accident Recovery', rows: [
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
-            { act: true, done: { p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
+            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
+          // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
+          // 8 min: STOP at 100 % comes at 4 h 36 min; with START below 80 % it holds to 16 h with no solid pressurizer,
+          // no safety lift, the core covered, peak 1144 psi. Left running it goes solid at 4 h 42 min. The 1979 crew
+          // cycled instead: "the PORV block valve and makeup pump MU-P1C were operated several times in an effort to
+          // hold a constant pressure" (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 331).
+          ['4 h 36 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 100 %.', 'More water would fill the pressurizer and lift its safety valves. If RCS INVENTORY falls below 80 %, press START again.',
+            { act: true, done: { p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
-      end: 'Start the recovery actions by 1 h 25 min to save the core.'
+      end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

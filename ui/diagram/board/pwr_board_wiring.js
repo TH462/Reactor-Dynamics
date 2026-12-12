@@ -31,7 +31,8 @@
   function gpm2m3h(g) { return g * 0.2271247; }
   function m3h2gpm(q) { return q / 0.2271247; }
   function sameUnit(v) { return v; }
-  function satTempC(pMPa) { return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; } // Tsat approx, 0.1–10 MPa
+  // The plant's own saturation curve (#917), held at its floor: a gauge can read 0 in a cold generator.
+  function satTempC(pMPa) { var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }
   // Feedwater temperature proxy (no direct instrument): the final-feedwater temperature is
   // set by the FW-heater train, which is heated by turbine extraction steam — so it scales
   // with LOAD, from condensate (~40 °C, no load) to ~220 °C at full power. Tying it to steam
@@ -397,14 +398,24 @@
   var BD_OK = '#5aad7c', BD_WARN = '#d8a657';
   /* OWNER RULING 2026-12-09, "Grey the box in Tavg (Recommended)" — the option text, verbatim. */
   var DUMP_SP_TAVG_NOTE = 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)';
+  // Feed ASKED FOR, percent. Delivered flow coasts down for a minute after OFF, so a lamp or a
+  // word keyed on delivery kept MAN lit and OFF dark on a feed train the player had secured.
+  function feedAsked(s) {
+    var cs = CS(s);
+    return (cs.feed_asked_pct != null ? cs.feed_asked_pct : cs.feed_pump_speed_pct) || 0;
+  }
   // #358: TRUE when the feed DEMAND cannot be delivered — commanded pump speed is real
   // (> 10 %) while measured MAIN-FEED flow is ~zero. Reads `condensate_flow` (main feed
   // only, CONTEXT §6.3), NOT `fw_flow`, which is main + AFW — an AFW start would mask a
   // dead feed train behind its own delivery. The demand itself stays latched (#329: never
   // write the operator's demand); this only says the plant is not doing that number.
-  // A cold pump start shows a brief honest amber (~8 s, feed_pump_tau) while flow ramps.
   function feedNoFlow(s) {
-    var pct = CS(s).feed_pump_speed_pct || 0;
+    // The plant publishes what is ASKED FOR (`feed_asked_pct`) beside what the pumps can be
+    // called on to give (`feed_demand_pct`, 0 on a dead or isolated train). `feed_pump_speed_pct`
+    // is DELIVERED flow there, so reading it as the command could never fire. The second term
+    // keeps the 1-2 s a healthy pump takes to spin up from reading NO FLOW.
+    var cs = CS(s), pct = feedAsked(s);
+    if (cs.feed_asked_pct != null && (cs.feed_demand_pct || 0) > 2) return false;
     var cond = IN(s).condensate_flow;
     return pct > 10 && cond != null && isFinite(cond) && cond < 0.02;
   }
@@ -416,13 +427,13 @@
       // so a feedwater isolation and a working AUTO looked identical (#509 item 5).
       // Same words as the kernel path, read off the engine's own published state.
       var cs = CS(s);
-      if (cs.mfw_isolated === true) return { text: 'ISOLATED', color: BD_WARN };
+      if (cs.mfw_isolated === true || IN(s).mfw_isolated === true) return { text: 'ISOLATED', color: BD_WARN };
       if (cs.feed_coupled === true) {
         return feedNoFlow(s) ? { text: 'NO FLOW', color: BD_WARN }
                              : { text: 'HOLDING', color: BD_OK };
       }
       if (cs.feed_coupled === false) {
-        return (cs.feed_pump_speed_pct || 0) <= 0
+        return feedAsked(s) <= 0
           ? { text: 'OFF', color: BD_WARN } : { text: 'MANUAL', color: BD_WARN };
       }
       return { text: '—', color: BD_WARN };   // an engine publishing neither: unknown
@@ -463,6 +474,17 @@
     if (f == null || !isFinite(f)) f = IN(s).letdown_flow;
     return (f != null && isFinite(f) && f > 1e-6)
       ? { text: 'NORMAL', color: BD_OK } : { text: 'SHUT', color: BD_WARN };
+  }
+  /* ---- the CHARGING card's seal-injection readout --------------------------------------
+   * The RCP seal injection (5 gpm, WTSM 4.1) enters the cold leg whenever the charging pump is
+   * powered and CVCS is not isolated, and the card's number box is the operator's DEMAND — so the
+   * card read 0 gpm on a plant taking 5. Fed by the instrument `seal_injection_flow` (HR1), not
+   * true_state. The retired engine has no such channel: a dash, never an invented zero. */
+  function sealInjectionText(s) {
+    var f = IN(s).seal_injection_flow;
+    if (f == null || !isFinite(f)) return { text: '\u2014', unit: '', color: '#9fb3c4' };
+    var g = Math.max(0, f * GPM_CHARGING);
+    return { text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN };
   }
   // ---- core ΔT margin (#311 observability) -----------------------------------------
   // Reports the BINDING limit — whichever of OTΔT / OPΔT is closest to zero — and names it.
@@ -887,14 +909,14 @@
         if (!chan(s, 'feed_sg') && CS(s).feed_coupled !== undefined) cmd({ action: 'set_feed_coupled', active: true });
         else cmd({ action: 'set_auto_channel', channel_id: 'feed_sg', engaged: true });
       }, active: feedAutoOn },
-    imrsgjuh7l0: { press: function (s) { cmd({ action: 'set_feed_pump_speed', pct: CS(s).feed_pump_speed_pct || 100 }); }, active: function (s) { return !feedAutoOn(s) && (CS(s).feed_pump_speed_pct || 0) > 0; } },
+    imrsgjuh7l0: { press: function (s) { cmd({ action: 'set_feed_pump_speed', pct: CS(s).feed_pump_speed_pct || 100 }); }, active: function (s) { return !feedAutoOn(s) && feedAsked(s) > 0; } },
     /* OFF SECURES THE PUMPS (#605), which is what the OFF position of a three-position selector
      * means — AUTO and MAN start them, OFF stops them. `secure` is a payload flag rather than a
      * new verb so the retired engine, which knows only `pct`, is unchanged: it ignores the field
      * and still reads this as a zero demand. PWR2 needs the distinction because a zero demand
      * alone must NOT stop the pumps (the AUTO channel's demand passes through zero; see
      * feedSelect in pwr2_shell.js). */
-    imrsgjwq1q0: { press: function () { cmd({ action: 'set_feed_pump_speed', pct: 0, secure: true }); }, active: function (s) { return !feedAutoOn(s) && (CS(s).feed_pump_speed_pct || 0) === 0; } },
+    imrsgjwq1q0: { press: function () { cmd({ action: 'set_feed_pump_speed', pct: 0, secure: true }); }, active: function (s) { return !feedAutoOn(s) && feedAsked(s) === 0; } },
     // MFW RESTORE (#341 / #319 item 2). Lights while main feed IS isolated — i.e. while it
     // is the control that has something to do — and is dark the rest of the time, which is
     // the whole board's idiom for "this is the live one".
@@ -934,8 +956,7 @@
     //     DESIGN_CRITERIA question-4 orphan. The tile goes via DOC_REMOVE, not from here.
     //
     //     THE ENGINE COMMAND `take_boron_sample` STAYS AND IS NOT ORPHANED: control_kernel.js
-    //     auto-issues it after every completed dose to re-baseline the totalizer, so deleting
-    //     the action would break the dose re-anchor. Remove the button, not the action. ---
+    //     auto-issues it after every completed dose (the chart's Boron Sample series). ---
   };
 
   // Driver-supplied tiles NOT in the generated board_data.js. EMPTY as of the V2 diagram
@@ -967,6 +988,8 @@
   // EMPTY when possible — a driver-injected tile is invisible to the builder.
   // Period sits under the REACTIVITY readout (true-state teaching quantity, same
   // family as ρ pcm). Coordinates match the authored REACTIVITY / pcm pair.
+  // The code-safety mark and the relief tank's side port the safety discharge lands on (see bdSafetyValve below).
+  var SAFETY_MARK_L = 869, SAFETY_MARK_T = 223, SAFETY_TANK_PORT_X = 8;
   var EXTRA_ITEMS = [
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
@@ -1070,6 +1093,25 @@
      * deleted from EXTRA_ITEMS. The engine
      * still publishes `true_state.reactor_period_s` (contract unchanged); only the board stopped
      * drawing it. The NIS card's own row layout is unchanged. */
+    /* THE PRESSURIZER CODE SAFETIES (OWNER, 2026-12-11, "Build it it sounds good", approving verbatim: "On the
+     * pressurizer's top right, next to the PORV, which is where the safety valves sit on a real plant. A small valve
+     * symbol beside the PORV, marked SAFETY. It sits shut and shows open, with steam flow, while the valves are lifting.
+     * A SAFETY status word under the PORV STATUS reading, saying SHUT or OPEN, in the same style. There are no
+     * controls, because the real valves are spring-loaded with no switch.").
+     * The symbol is the PORV's own spring-bonnet art with `control: false` (no click, no pointer, no hover ring), upright
+     * on the dome's right shoulder, discharging right into the relief tank by a short pipe (`pmSafetyDisch`, DOC_PATCHES).
+     * All four pieces (symbol, pipe, tank wash, status word) read ONE signal, safetyLifting(), which holds OPEN 20 s past
+     * the last lift so a solid pressurizer's 0.3 s lifts every 14.5 s read as lifting, not as a strobe. GEOMETRY, measured
+     * in the page: the dome's right shoulder, the block valve (art x 839-851) and the PORV tailpipe (x 902) leave
+     * x 852-898 free from y 228 down to the tank (885-935 x 265-300): the mark sits in it over the symbol. The status
+     * pair is the PORV pair's second row; the PORV pair moves up and left so both rows clear the PORV body (DOC_PATCHES). */
+    { id: 'bdSafetyValve', kind: 'component', comp: 'PORV', control: false,
+      name: 'PRESSURIZER SAFETY VALVES (spring-loaded, no controls)  ·  sim: in.safety_relief_active / safety_lift_count',
+      left: 852, top: 247, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
+    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true, vertical: true },
+    { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
+      left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1220,6 +1262,16 @@
       // rAnchor, so `left` is the RIGHT edge: card right (1435) minus 5. `top` is the card's
       // new bottom (780) minus 25, i.e. the band the height patch below adds.
       left: 1430, top: 755, value: '—', color: '#5aad7c', fontSize: 12, rAnchor: true },
+    /* THE CHARGING CARD'S SEAL-INJECTION READOUT: a grey caption and a green value on the SAME
+     * baseline as the LETDOWN card's status word beside it (top 755, 12 px). The AUTO / MANUAL /
+     * OFF buttons and the demand group are lifted a few px (DOC_PATCHES below) to give it the band.
+     * `bdSealInjectionLabel` is the caption; the value is right-anchored on the card's inner edge. */
+    { id: 'bdSealInjectionLabel', kind: 'text',
+      name: 'RCP seal injection caption',
+      left: 1255, top: 759, text: 'SEAL INJ', color: '#6b8598', fontSize: 8, weight: 600, mono: true },
+    { id: 'bdSealInjection', kind: 'value',
+      name: 'RCP seal injection, delivered  \u00b7  sim: instruments.seal_injection_flow',
+      left: 1335, top: 755, value: '\u2014', unit: 'gpm', color: '#5aad7c', fontSize: 12, rAnchor: true },
     /* THE RESIDUAL HEAT REMOVAL COOLDOWN RATE *(OWNER RULING, 2026-09-10, option A, #700:
      * relabel the typed box and put "a live readout of instruments.tavg_rate beside it in
      * °F/hr", so the player sees the CONSEQUENCE of the number they type)*. The complaint the
@@ -1297,7 +1349,7 @@
      * PWR2's `feed_coupled` fallback, same as every other AUTO/MAN read on this card. */
     imro8xhy2me: { set: function (v) { cmd({ action: 'set_feed_pump_speed', pct: v / GPM_FEED_PER_PCT }); }, get: function (s) {
       if (feedAutoOn(s)) return (IN(s).fw_flow || 0) * GPM_FEED;   // AUTO: measured FEED FLOW, not the jittery demand
-      var c = CS(s); var d = c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;
+      var c = CS(s); var d = c.feed_asked_pct != null ? c.feed_asked_pct : c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;
     } }, // SG Feed rate gpm
     /* PZR SPRAY: the box reads the operator's DEMAND, never the delivered flow (#564 item 1).
      * It read `spray_valve_pct` — which on PWR2 is DELIVERY, after the stuck-valve override and
@@ -1422,6 +1474,8 @@
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
     // the only honest tell. The schematic PORV shows true disc position; this does not.
+    // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
+    bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
       return { text: t, color: t === 'OPEN' ? BD_WARN : BD_OK };   // CLOSED must return to the authored green (TMI-2: closed looks normal)
@@ -1440,7 +1494,8 @@
     imsgteavgid: function (s) {
       var v = IN(s).rcs_flow;
       if (v == null || isNaN(v)) return { text: '—', color: '#7f95a5' };
-      var sp = tripSp('rcs_flow', 'low', 90);
+      var sp = tripRows(s, 'rcs_flow').map(function (r) { return r.setpoint; })[0];
+      if (sp == null) return { text: v.toFixed(0), color: BD_OK };
       var col = v <= sp ? '#ff6a4d' : (v < sp + 5 ? BD_WARN : BD_OK);
       return { text: v.toFixed(0), color: col };
     },
@@ -1576,6 +1631,7 @@
         if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
         return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       }
+      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return 'TAVG';
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
@@ -1586,6 +1642,7 @@
       return (CS(s).steam_dump_pct || 0) > 0 ? 'DUMPING' : 'MANUAL';
     },
     ims89lnqmip: function (s) { return feedStatus(s); },                                              // SG feed controller status (#214)
+    bdSealInjection: function (s) { return sealInjectionText(s); },                                   // seal injection delivered, gpm
     bdLetdownStatus: function (s) { return letdownStatus(s); },                                        // letdown status word (#624 item 24)
     bdTrefDev: function (s) {                                                                          // Tavg - Tref (#818)
       var v = IN(s).tavg_tref_dev;
@@ -1933,6 +1990,8 @@
     // valve isolates the line, so a stuck-open PORV keeps its disc lifted but vents
     // nothing — which is how the operator sees the block-valve isolation take effect.
     // Falls back to the indicator if a snapshot ever lacks true_state (defensive).
+    // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
+    bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
     porv: function (s) {
       var t = s.true_state || {};
       var open = t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open');
@@ -2032,6 +2091,13 @@
     /* CAVITATION (owner 2026-11-13: "a vibration effect or maybe like a cartoon indication around the RCP"). The plant's own flag,
      * and only while the pump is actually turning -- a stopped pump cannot gulp steam, and the flag can outlive the rotor by a tick. */
     pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;
+    /* HOW HARD IT SHAKES (owner 2026-12-11: "several levels of shake ... different severities of the little symbology").
+     * The pump gulps more steam as the cold leg voids: 1 cavitating, 2 at 20 % cold-leg void, 3 at 50 %; each steps down
+     * 5 points lower, so a void sitting on a threshold cannot flick the marks. MEASURED, TMI start, seed 42, ECCS stopped
+     * at 11 min: 1 from 8 min, 2 from 29 min (void 0.21 at 30), 3 from 62 min (0.47 at 60, 0.55 at 65); HFP never voids. */
+    var cv = ((s && s.true_state) || {}).cold_leg_void_fraction || 0;
+    rcpShake = !pr.cavitating ? 0 : cv >= 0.5 || (rcpShake === 3 && cv >= 0.45) ? 3 : cv >= 0.2 || (rcpShake >= 2 && cv >= 0.15) ? 2 : 1;
+    pr.shake = rcpShake;
     /* WHAT THE PUMP IS PUMPING (owner 2026-11-13: "the RCP does not show steam"). The cold-leg pipes' own latch (coldLegPhase), so the
      * casing and the run it sits in can never disagree; steam takes the steam colour, not the temperature ramp (STEAM_PIPE_C). */
     pr.contents = coldLegPhase(s);
@@ -2059,7 +2125,7 @@
     imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (true porv_open AND an open block valve);
     // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
-    imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },
+    imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
     // Flow gates on the PORV actually relieving — same true-state open×blockOpen the porv
     // comp uses for its plume. The block valve is normally open, but a dead-ended relief
     // line has no flow while the PORV is seated: without the gate the pressurizer→block
@@ -2253,6 +2319,7 @@
     }
   }
   function hotLegPhase(s)  { legSync(s); return legContents((s && s.true_state || {}).primary_void_fraction, 'hot'); }
+  var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
   function coldLegPhase(s) { legSync(s); return legContents((s && s.true_state || {}).cold_leg_void_fraction, 'cold'); }
   function legPipeTemp(phaseFn, tempFn) { return function (s) { return phaseFn(s) === 'steam' ? STEAM_PIPE_C : tempFn(s); }; }
   function coldLeg(s, legs) {
@@ -2266,35 +2333,28 @@
 
   // ================================================== vital-parameter tile bands
   // The Indicator Panel paints seven regions (trip | alarm | acceptable | NORMAL |
-  // acceptable | alarm | trip) behind the trace and across the gauge. Those bounds are
-  // PLANT TRUTH, not decoration: they are read out of the live protection tables
-  // (RD.PWR_CONTROL.protection) so a retune of a trip or alarm moves the tile with it,
-  // and the tile agrees with what the annunciator is doing. Literals are fallbacks only,
-  // for a load order where the control module hasn't attached yet.
+  // acceptable | alarm | trip) behind the trace and across the gauge. The red edges are the
+  // running plant's armed trips (tripEdges) and the alarm edges are its alarm rows, named here by
+  // id and read live (bandsFor), so no number on a tile is typed twice (#916).
   //
   // Bounds are in the tile's DISPLAY unit (US), so SI setpoints convert here.
   // A one-sided parameter collapses its unused side by pinning those bounds to min/max —
   // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
-  // FIRST match in table order. Fine where a parameter has exactly one trip on that side;
-  // where it has more than one, use tripBackstop() instead — `power_range high` carries two
-  // (120 % and the 25 % low setpoint) and this quietly returned whichever was authored first.
-  function tripSp(instrument, direction, fallback) {
-    var t = _PROT.trips || [], i;
-    for (i = 0; i < t.length; i++) if (t[i].instrument === instrument && t[i].direction === direction) return t[i].setpoint;
-    return fallback;
+  // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
+  function tripRows(s, instrument) {
+    return ((s && s.rps_state && s.rps_state.trip_setpoints) || []).filter(function (r) { return r.instrument === instrument; });
   }
-  // The LEAST limiting trip on a side — the backstop that is always armed. Order-independent,
-  // so re-authoring the protection table cannot silently move a tile's static band.
-  function tripBackstop(instrument, direction, fallback) {
-    var t = _PROT.trips || [], out = null, i;
-    for (i = 0; i < t.length; i++) {
-      if (t[i].instrument !== instrument || t[i].direction !== direction || t[i].setpoint == null) continue;
-      if (out == null) { out = t[i].setpoint; continue; }
-      out = (direction === 'low') ? Math.min(out, t[i].setpoint) : Math.max(out, t[i].setpoint);
-    }
-    return out == null ? fallback : out;
+  // The armed ones become the tile's red edges; a side with none armed collapses onto the meter's end.
+  function tripEdges(s, instrument, b) {
+    b.tripLo = b.min; b.tripHi = b.max;
+    tripRows(s, instrument).forEach(function (r) {
+      if (!r.armed) return;
+      if (r.direction === 'low') b.tripLo = Math.max(b.tripLo, r.setpoint);
+      else b.tripHi = Math.min(b.tripHi, r.setpoint);
+    });
   }
+  // (NIS readouts only.)
   // The most limiting trip on a side that is ARMED RIGHT NOW — blocked trips excluded.
   // Returns null when the snapshot carries no RPS section (load order, or a plant with no
   // control layer attached), so a caller can fall back to the authored band rather than
@@ -2390,48 +2450,36 @@
   // literals below were authored in °F/psi, which is what made the board US-only.
   var TILE_BANDS = {
     // Reactor power, % rated — unit-neutral. High side only: any power below rated is a
-    // legitimate state. tripHi is the BACKSTOP (120 %); the 25 % power-range low setpoint
-    // is armed during a startup and overrides it live — see powerBand().
-    imrzl4b7g9m: { min: 0, max: 130, digits: 1,
-      tripLo: 0, alarmLo: 0, normLo: 0,
-      normHi: 100, alarmHi: alarmSp('high_flux', 108), tripHi: tripBackstop('power_range', 'high', 120) },
+    // legitimate state. The low power-range trip is armed during a startup: see powerBand().
+    imrzl4b7g9m: { instrument: 'power_range', min: 0, max: 130, digits: 1, alarmLo: 0, normLo: 0,
+      normHi: 100, alarmHi: 'high_flux' },
     // Tavg, °C. normHi is the top of the at-power Tavg program (307.2 °C / 585 °F); below
     // that covers every mode down to cold shutdown, so the low side collapses. The meter
     // bottom is 10 °C (50 °F) — the F2C() form is deliberate, so the US display it has
     // always shown round-trips back to exactly 50 rather than to a converted approximation.
-    ims2immk7ks: { min: F2C(50), max: F2C(660), digits: 0,
-      tripLo: F2C(50), alarmLo: alarmSp('low_tavg', 289), normLo: F2C(50),
-      normHi: F2C(585), alarmHi: alarmSp('high_tavg', 312.2), tripHi: tripSp('tavg', 'high', 335) },
+    ims2immk7ks: { instrument: 'tavg', min: F2C(50), max: F2C(660), digits: 0,
+      alarmLo: 'low_tavg', normLo: F2C(50), normHi: F2C(585), alarmHi: 'high_tavg' },
     // Subcooling margin, °C — a DIFFERENCE, so the `tempd` family (no 32° offset). More is
     // better: the high side collapses and the danger is all at the bottom, ending at
     // 0 = coolant boiling.
     ims2immxl2s: { min: Fd2C(-20), max: Fd2C(150), digits: 0,
-      tripLo: alarmSp('subcooling_lost', 0), alarmLo: alarmSp('subcooling_low', 11.1), normLo: Fd2C(40),
+      tripLo: 'subcooling_lost', alarmLo: 'subcooling_low', normLo: Fd2C(40),
       normHi: Fd2C(150), alarmHi: Fd2C(150), tripHi: Fd2C(150) },
     // Primary pressure, MPa. NORMAL is the pressurizer control band itself — heaters come on
     // below setpoint, spray above — so the green band is exactly where the controller holds it.
-    ims2immsvn6: { min: 0, max: psi2MPa(2600), digits: 0,
-      tripLo: tripSp('primary_pressure', 'low', 12.41),
-      alarmLo: alarmSp('pzr_pressure_low', 14.82),
+    ims2immsvn6: { instrument: 'primary_pressure', min: 0, max: psi2MPa(2600), digits: 0,
+      alarmLo: 'pzr_pressure_low',
       /* the AUTHORED fallback — the retired plant's -30/+50 psi. pressureBand() overrides it
        * from the running plant's own published ladder where there is one (#576c). */
       normLo: P_SET - (_PZ.heater_band_mpa || 0.207),
       normHi: P_SET + (_PZ.spray_band_mpa || 0.345),
-      alarmHi: alarmSp('pzr_pressure_high', 15.86),
-      tripHi: tripSp('primary_pressure', 'high', 16.44) },
-    // Pressurizer level, %. THE AUTHORED ROW IS THE RETIRED PLANT'S and is now a fallback only —
-    // pzrLevelBand() arms it against the running plant (#556). The old comment here read "No
-    // high-level trip exists, so the top region collapses at 100", which was already false when
-    // written (pwr_control's own pzr_hi_level scrams at 97) and is false twice over on PWR2,
-    // which scrams at 87 % and carries no low-level trip at all.
-    ims2immon9z: { min: 0, max: 100, digits: 0,
-      tripLo: tripSp('pzr_level', 'low', 12), alarmLo: alarmSp('pzr_level_low', 25), normLo: 40,
-      normHi: 70, alarmHi: alarmSp('pzr_level_high', 75),
-      tripHi: tripSp('pzr_level', 'high', 100) },
+      alarmHi: 'pzr_pressure_high' },
+    // Pressurizer level, %; pzrLevelBand() moves it with the level program.
+    ims2immon9z: { instrument: 'pzr_level', min: 0, max: 100, digits: 0,
+      alarmLo: 'pzr_level_low', normLo: 40, normHi: 70, alarmHi: 'pzr_level_high' },
     // SG narrow-range level, %. Trips both ways: lo-lo scram and the P-14 high-level trip.
-    ims2imn1nny: { min: 0, max: 100, digits: 0,
-      tripLo: tripSp('sg_level', 'low', 17), alarmLo: alarmSp('sg_level_low', 30), normLo: 45,
-      normHi: 80, alarmHi: 85, tripHi: 90 }
+    ims2imn1nny: { instrument: 'sg_level', min: 0, max: 100, digits: 0,
+      alarmLo: 'sg_level_low', normLo: 45, normHi: 75, alarmHi: 'sg_level_high' }
   };
   // How much of a tile's width each TRIP (red) region is allowed to occupy. The authored
   // scales were the parameter's full physical range, which is honest but useless to read:
@@ -2471,19 +2519,9 @@
   //     being cooled down, so the band becomes "cold-shutdown cold" instead.
   //   - Primary pressure follows the LIVE pressurizer setpoint, not the rated one, so a
   //     Mode 5 plant held at 2.8 MPa shows its own control band rather than the at-power one.
-  //   - Reactor power follows WHAT IS ARMED — the startup low-flux setting when it is armed,
-  //     the 120 % backstop otherwise, and the engine's own setpoint where it publishes one.
-  //   - Pressurizer level follows the RUNNING PLANT'S OWN protection rows (#556). It was in the
-  //     "does not move" list below until PWR2 shipped, and that is exactly what went wrong: the
-  //     list's reasoning — "their references are the protection setpoints, which is what
-  //     TILE_BANDS already reads" — was true of the reference and false of the READING, because
-  //     TILE_BANDS reads ONE plant's table, captured at script load, for whatever plant is
-  //     running. A tile whose band never moves with the MODE can still need to move with the
-  //     PLANT.
-  // The other two do NOT move, and that is deliberate: subcooling margin and SG narrow-range
-  // level are held to the same band in every mode this board can reach, and neither has been
-  // MEASURED against PWR2's own table — which is a measurement owed, not a claim that they are
-  // right. Their authored edges stand until someone takes that measurement.
+  //   - Reactor power shows the block window while the low power-range trip is armed.
+  //   - Pressurizer level follows the level program (#556).
+  // The other two do not move with the mode.
   var _CTL = (typeof RD !== 'undefined' && RD.PWR_CONTROL) || {};
   // Band edges are QUANTISED to a whole step of the DISPLAY unit. They are recomputed every
   // render from live signals (load for Tavg, the setpoint for pressure), and the tile rebuilds
@@ -2503,13 +2541,12 @@
   }
   // Everything the mode-aware helpers below return is in the tile's BASE unit and
   // UNQUANTISED — bandsFor() converts and quantises the merged set in one place.
-  function tavgBand(s) {
+  function tavgBand(s, b) {
     var mode = (s.true_state && s.true_state.plant_mode) || null;
-    var b = TILE_BANDS.ims2immk7ks;
     if (mode != null && mode >= 5) {
-      // Mode 5/6: no Tavg program. Normal is "cold" — RHR territory, below 200 °F. The
+      // Mode 5/6: no Tavg program, and LO TAVG is reclassified "expected". Normal is "cold" — RHR territory, below 200 °F. The
       // window closes down with it, or a cold plant reads against an at-power scale.
-      return { normLo: b.min, normHi: F2C(200), alarmHi: F2C(250), winLo: b.min, winHi: F2C(350) };
+      return { alarmLo: b.min, normLo: b.min, normHi: F2C(200), alarmHi: F2C(250), winLo: b.min, winHi: F2C(350) };
     }
     var out = { winLo: F2C(540), winHi: F2C(645) };   // the hot operating window, not the whole meter
     if (!_CTL.trefProgram) { out.normLo = b.normLo; out.normHi = b.normHi; return out; }
@@ -2526,76 +2563,27 @@
   }
   // Reactor power — the band follows WHICH POWER TRIP IS ARMED (#267).
   //
-  // `power_range high` carries TWO trips: the 120 % backstop, and the 25 % POWER-RANGE LOW
-  // SETPOINT, which is armed at every startup initial condition and blockable only above
-  // P-10 (10 %). MEASURED on engine+M4 from `5_percent`: with the low setpoint armed,
-  // 26 % scrams (`power_range high`) and 24 % does not; blocked, 26 % is clear and 121 %
-  // scrams. The tile showed 120 % in every one of those cases, because tripSp() took the
-  // first table match — so the operator climbing out of Mode 3 saw green all the way to a
-  // scram at a fifth of the indicated trip.
+  // The LOW power-range trip (35 %) is armed at every startup and blockable above P-10; until #267
+  // the tile read the at-power trip all the way up to a scram at a fifth of it.
   //
   // Armed, the tile reads as the startup ladder the plant actually enforces:
-  //   green to P-10 (8 % on PWR2, read live) | amber P-10 → 25 % — block HERE | red above.
+  //   green to P-10 (8 %, read live) | amber P-10 → 35 % — block HERE | red above.
   // The amber band is not decoration: it is the window in which blocking is permitted, so
   // its width is the operator's margin. Blocking the trip collapses it and the tile reopens
   // to the at-power scale; dropping back below P-10 auto-reinstates the block and the band
-  // returns with it. displayScale() then rescales 0–131.9 % → 0–27.5 %, which is what makes
+  // returns with it. displayScale() then rescales the meter, which is what makes
   // the low-power ascent legible on a linear meter at all.
-  function powerBand(s) {
-    var b = TILE_BANDS.imrzl4b7g9m;
-    var lim = limitingArmedTrip('power_range', 'high', s);
-    if (!lim || !(lim.setpoint < b.tripHi)) return null;   // backstop only → authored bands stand
-    /* THE ENGINE'S OWN PERMISSIVE WINS, same rule as the setpoint above (#753). `_PROT` is the
-     * RETIRED plant's table and its `trip_block_permissive` is 10 %; PWR2 opens the block window
-     * at P-10 = 8 %, so the amber band — which IS the operator's margin — was drawn 2 points
-     * narrow on the shipped plant, and the tile invited the press later than the board accepts
-     * it. `permissive_pct` is published per blockable row through `trip_block_status`
-     * (pwr2_shell.js:1693); a row without one leaves the static datum standing, bit-identical
-     * for the retired engine and every old recording. */
-    var tbsPerm = s && s.rps_state && s.rps_state.trip_block_status;
-    var p10 = (tbsPerm && lim.id && tbsPerm[lim.id] && typeof tbsPerm[lim.id].permissive_pct === 'number')
-      ? tbsPerm[lim.id].permissive_pct
-      : (_PROT.trip_block_permissive || {}).setpoint;
-    if (p10 == null || !isFinite(p10) || !(p10 < lim.setpoint)) p10 = lim.setpoint;
+  function powerBand(s, b) {
+    if (!tripRows(s, 'power_range').some(function (r) { return r.id === 'hi_flux_lo' && r.armed; })) return null;
+    var p10 = ((s.rps_state.trip_block_status || {}).pr_low_setpoint || {}).permissive_pct;
+    if (!(p10 < b.tripHi)) p10 = b.tripHi;
     // normHi === alarmHi collapses the grey "acceptable" band to nothing, so the region
-    // above P-10 reads amber rather than as more headroom.
-    // The note names the limit. Only shown while a lower trip is armed — at power the tile
-    // is working to its authored 120 % band and has nothing exceptional to say.
-    return { normHi: qz(p10), alarmHi: qz(p10), tripHi: qz(lim.setpoint),
-             note: 'TRIP ' + qz(lim.setpoint) + '%' };
+    // above P-10 reads amber rather than as more headroom. The note names the limit.
+    return { normHi: p10, alarmHi: p10, note: 'TRIP ' + qz(b.tripHi) + '%' };
   }
-  /* PRESSURIZER LEVEL — the fourth live-armed tile (#556), and the first to take its trip line
-   * from the ENGINE'S OWN published protection rather than from a static table.
-   *
-   * WHAT WAS WRONG. TILE_BANDS is built once from `_PROT` = the retired plant's protection
-   * table. On PWR2 that made this tile say three untrue things at once. MEASURED on the shipped
-   * board: the reactor scrammed at indicated 87.70 % on `hi_pzr_level` while the tile put 87.7 in
-   * its AMBER region with its red edge 12.3 points further up at 100 — the operator watches a
-   * scram arrive out of a caution band with apparent headroom. Below, it painted red from the
-   * meter bottom to 12 % for a low-level scram PWR2 does not carry, so a player defends a limit
-   * the plant does not have during any drain or shrink transient. And its low alarm edge sat at
-   * the retired table's 25 % while PWR2's own annunciator fires at 17 % (#500).
-   *
-   * THE RULE. A red edge is drawn only where the running plant publishes an ARMED row. `armed`
-   * is the protection module's own flag, not a permissive re-tested here — re-testing P-7 on the
-   * board would be the second copy of a threshold, which is the defect this whole change is
-   * about. An unarmed high row (below the at-power permissive P-7, 8 % power — #753) has no line to
-   * draw, so the top region collapses at the meter top.
-   *
-   * NO NOTE, deliberately. pressureBand's "LO TRIP BLKD" is right there because an OPERATOR
-   * blocked that trip; P-7 is a permissive nobody set, and its own comment records why claiming
-   * "a bypass nobody set" is worse than saying nothing. The collapsed band is the indication.
-   *
-   * ABSENT ≠ NONE. `trip_setpoint_instruments` is what makes the low side readable: only when the
-   * running plant says it speaks for `pzr_level` does a missing low row mean "this plant has no
-   * low-level trip". Without that list — the retired engine, an old recording — the authored
-   * trip edges stand untouched and only the alarm edges go live. */
-  function pzrLevelBand(s) {
-    var b = TILE_BANDS.ims2immon9z;
-    /* The alarm edges are live on EVERY plant: they come from the running protection config,
-     * which the retired engine and PWR2 both have, and they are what #500's override moved. */
-    var out = { alarmLo: liveAlarmSp('pzr_level_low', b.alarmLo),
-                alarmHi: liveAlarmSp('pzr_level_high', b.alarmHi) };
+  /* PRESSURIZER LEVEL — alarm and normal edges follow the level program (#556). */
+  function pzrLevelBand(s, b) {
+    var out = { alarmHi: b.alarmHi };
     /* ⚠ THE LOW ALARM IS PROGRAM-RELATIVE SINCE #500 (2026-08-29) and this tile's scale is
      * ABSOLUTE, so its setpoint is a DEVIATION and drawing it as a level would paint a red
      * edge at -20 %. Where the plant publishes its live level program, the edge is drawn where
@@ -2645,23 +2633,11 @@
       out.normLo = qz(prog - 5);
       out.normHi = qz(prog + 5);
     }
-    if (!s || !s.rps_state) return out;
-    var rows = s.rps_state.trip_setpoints;
-    var speaks = s.rps_state.trip_setpoint_instruments;
-    if (!rows || !speaks || speaks.indexOf('pzr_level') < 0) return out;
-    var hi = null, lo = null, i;
-    for (i = 0; i < rows.length; i++) {
-      if (rows[i].instrument !== 'pzr_level') continue;
-      if (rows[i].direction === 'high') hi = rows[i]; else lo = rows[i];
-    }
-    out.tripHi = (hi && hi.armed) ? qz(hi.setpoint) : b.max;
-    out.tripLo = (lo && lo.armed) ? qz(lo.setpoint) : b.min;
     return out;
   }
   // Primary pressure — the low side follows WHAT IS ARMED, same rule as power (#270).
   //
-  // `primary_pressure low` carries two reactor trips (`lo_press` 12.41 MPa / 1800 psi and
-  // `si_trip` 12.4 MPa) and BOTH are blocked at a depressurized initial condition by the P-11
+  // The low-pressure trip and the SI signal are BOTH blocked at a depressurized start by the P-11
   // permissive, auto-reinstating above 13.6 MPa (1972 psi) during the heatup. The tile painted
   // the red band anyway, and the consequences were worse than a stale band. MEASURED at
   // `cold_shutdown` before this fix, with the plant correctly holding 363 psi:
@@ -2741,8 +2717,7 @@
       return [psi2MPa(Math.abs(pb[0])), psi2MPa(Math.abs(pb[1]))];
     return [(_PZ.heater_band_mpa || 0.207), (_PZ.spray_band_mpa || 0.345)];
   }
-  function pressureBand(s) {
-    var b = TILE_BANDS.ims2immsvn6;
+  function pressureBand(s, b) {
     var sp = CS(s).pressure_setpoint;
     if (sp == null || !isFinite(sp)) sp = P_SET;
     var hw = pressBandMpa(s);
@@ -2750,51 +2725,23 @@
       normLo: sp - hw[0],
       normHi: sp + hw[1]
     };
-    /* THE RED EDGE IS THE RUNNING PLANT'S TRIP (#933). The authored one is the retired engine's
-     * 2384 psi, so this plant, tripping at 2350, scrammed with the tile still amber. */
-    var hiT = CS(s).pressure_trip_hi_mpa;
-    if (hiT != null && isFinite(hiT)) out.tripHi = hiT;
-    if (!s || !s.rps_state) return out;                                // no RPS section → authored
-    if (limitingArmedTrip('primary_pressure', 'low', s)) return out;   // armed → authored, red intact
-    out.tripLo = b.min;
+    if (!tripRows(s, 'primary_pressure').length || b.tripLo > b.min) return out;   // unknown, or a low trip armed
     out.alarmLo = b.min;
     out.winLo = b.min;
     out.winHi = out.normHi + 0.15 * (out.normHi - b.min);
     // `ok`, not `trip`: bypassed-for-the-mode is a status indication, and a red note here would
     // say the opposite of what the reclassified alarms say.
     //
-    // "BLKD" only when the trip EXISTS in the live kernel and is blocked (#506.7): on an
-    // engine whose kernel carries no trips (PWR2 — its low-pressure trip lives in the
-    // engine's own RPS) the word would claim a bypass nobody set. The absent case gets the
-    // widened window with NO note.
-    var tbsP = s.rps_state.trip_block_status;
-    var lowExists = !tbsP || ('lo_press' in tbsP) || ('si_trip' in tbsP);
-    if (lowExists) { out.note = 'LO TRIP BLKD'; out.noteKind = 'ok'; }
+    out.note = 'LO TRIP BLKD'; out.noteKind = 'ok';
     return out;
   }
+  var BAND_FN = { ims2immk7ks: tavgBand, ims2immsvn6: pressureBand, imrzl4b7g9m: powerBand, ims2immon9z: pzrLevelBand };
   function bandsFor(id, s) {
-    var b = TILE_BANDS[id];
-    var mv = id === 'ims2immk7ks' ? tavgBand(s)
-           : (id === 'ims2immsvn6' ? pressureBand(s)
-           : (id === 'imrzl4b7g9m' ? powerBand(s)
-           : (id === 'ims2immon9z' ? pzrLevelBand(s) : null)));
-    if (!mv) return toDisplayBands(id, b);
-    var out = {}; for (var k in b) out[k] = b[k];
-    if (mv.normLo != null) out.normLo = mv.normLo;
-    if (mv.normHi != null) out.normHi = mv.normHi;
-    if (mv.alarmHi != null) out.alarmHi = mv.alarmHi;
-    // alarmLo was missing here until #270 — the only mode-aware helper that existed set alarmHi
-    // and never its opposite, so a helper collapsing the LOW alarm silently kept the authored
-    // one and the clamp below then dragged the normal band up to it.
-    if (mv.alarmLo != null) out.alarmLo = mv.alarmLo;
-    // A live trip bound moves the RED edge, so it must move the display window with it —
-    // displayScale() derives the window from tripLo/tripHi.
-    if (mv.tripHi != null) out.tripHi = mv.tripHi;
-    if (mv.tripLo != null) out.tripLo = mv.tripLo;
-    if (mv.note != null) out.note = mv.note;
-    if (mv.noteKind != null) out.noteKind = mv.noteKind;
-    if (mv.winLo != null) out.winLo = mv.winLo;
-    if (mv.winHi != null) out.winHi = mv.winHi;
+    var b = TILE_BANDS[id], out = {}, k;
+    for (k in b) out[k] = (k !== 'instrument' && typeof b[k] === 'string') ? liveAlarmSp(b[k]) : b[k];
+    if (b.instrument) tripEdges(s, b.instrument, out);
+    var mv = BAND_FN[id] ? BAND_FN[id](s, out) : null;
+    for (k in mv) out[k] = mv[k];
     // A moving normal band must stay inside its own alarm/trip envelope, or a setpoint the
     // operator typed could paint green over red.
     if (out.normLo < out.alarmLo) out.normLo = out.alarmLo;
@@ -3007,8 +2954,11 @@
     //   The tailpipe is the one honest tell in the TMI-2 sequence (~82 °C seated → ~150 °C
     // passing), so it tracks the instrument rather than sitting at an authored red (#105 #6).
     pms3tda86bw: function (s) { return satTempC(IN(s).primary_pressure); }, // pressurizer ↔ block valve
-    pms3tcop5ni: function (s) { return satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
+    // A SHUT block valve cuts this leg off the pressurizer: it then holds what the tailpipe holds (owner, 2026-12-11:
+    // "With the PORV block valve closed the line above it still showed water the same temperature as the line below it").
+    pms3tcop5ni: function (s) { return blockShut(s) ? IN(s).porv_tailpipe_temp : satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
     pms3tdwi5n9: function (s) { return IN(s).porv_tailpipe_temp; },         // PORV → quench drain (tailpipe)
+    pmSafetyDisch: function (s) { return IN(s).porv_tailpipe_temp; },       // code safeties → relief tank, the same discharge header
     // --- secondary condensate / feedwater loop. Feed pump and both its pipes carry the same
     // feedwater — one fwTemp so the pump's fluid colour matches the pipes into/out of it
     // (the cool→hot transition sits upstream, at the condensate pump / FW-heater junction).
@@ -3078,6 +3028,39 @@
   var DUMP_CAP = 0.40;      // steam dump capacity, fraction of rated steam (the #220 40 %)
   var RATED_STEAM_KGS = 163;   // 300 MWt over a 1.84 MJ/kg steam-less-feed rise (359 lb/s)
   var ADV_CAP = (_SG.adv_max != null ? _SG.adv_max : 0.10);   // #371, from engine config
+  /* THE CODE SAFETIES ARE LIFTING, as the board shows it. The plant publishes the valve (`safety_relief_active`) and a
+   * count of its openings (`safety_lift_count`). The count is what reaches the board when a lift is shorter than a
+   * frame: MEASURED (TMI start, block valve shut at 20 min, seed 42) a solid pressurizer lifts 104 times between 51 and
+   * 100 min, each 0.3-0.4 s open, 14.5 s apart -- and at 60x one frame carries 10 plant steps. HOLD: OPEN stays up 20
+   * plant-seconds past the last moment seen open, so that chatter reads as one long lift instead of a lamp blinking
+   * every quarter second of wall time; lifts minutes apart still read as separate lifts. A count that moved is dated
+   * to the previous snapshot, the earliest the lift can have ended. A rewind (time goes back)
+   * or a load (a jump past a day) drops the memory, the leg latches' rule. */
+  var SAFETY_HOLD_S = 20, _sfN = null, _sfT = null, _sfLast = null;
+  // The plant-seconds one broadcast carries: speed x the 0.1 s broadcast (simulation_service NORMAL_MS). 360 s at 3600x.
+  function snapStepS(s) { var a = s && s.metadata && s.metadata.time_acceleration; return (a > 0 && isFinite(a) ? a : 1) * 0.1; }
+  // The hold, in plant-seconds: 20 s, or 2.5 broadcasts where those are longer (above 80x), so at any speed an OPEN
+  // stays up for at least two updates instead of one tenth of a second of wall time.
+  function safetyHoldS(s) { return Math.max(SAFETY_HOLD_S, 2.5 * snapStepS(s)); }
+  function safetyLifting(s) {
+    var i = IN(s), t = (s && s.metadata && typeof s.metadata.sim_time === 'number') ? s.metadata.sim_time : null, n = i.safety_lift_count;
+    var hold = safetyHoldS(s);
+    if (t != null && _sfT != null && (t < _sfT || t - _sfT > LEG_JUMP_S)) { _sfN = null; _sfLast = null; }
+    /* A COUNT THAT ROSE since the last snapshot. Across one ordinary update (no longer than 1.5 broadcasts, or the hold)
+     * the lift is current: light it now -- at 600x and 3600x every lift falls between two updates. Across a JUMP (a
+     * fast-forward with no render between; MEASURED in the page: 1 -> 4 lifts across a 22-minute jump) the lift is dated
+     * to the earlier snapshot, so the word does not light for a lift long over. A count that FELL (a load) lights nothing. */
+    if (typeof n === 'number') {
+      if (_sfN != null && n > _sfN && _sfT != null && t != null) {
+        var normal = t - _sfT <= Math.max(1.5 * snapStepS(s), hold);
+        _sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);
+      }
+      _sfN = n;
+    }
+    if (t != null) _sfT = t;
+    if (i.safety_relief_active === true) { if (t != null) _sfLast = t; return true; }
+    return _sfLast != null && t != null && t - _sfLast < hold;
+  }
   function reliefFlowing(s) {
     var t = (s && s.true_state) || {};
     return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;
@@ -3098,6 +3081,7 @@
       surge:    surgeFrac(s),
       spray:    (c.spray_valve_pct || 0) / 100,
       relief:   porvFlowing ? 1 : 0,
+      safety:   safetyLifting(s) ? 1 : 0,   // the code safeties' discharge to the relief tank
       // SG outlet and the header up to the TCV carry EVERYTHING leaving the generator;
       // the two branches past it carry their own share.
       steam:    i.sg_steam_flow || 0,
@@ -3264,6 +3248,7 @@
     pmsgugdumjc: 'adv', pmsgum4orcr: 'adv',
     // relief path — the whole run is either passing or dead-ended
     pms3tda86bw: 'relief', pms3tcop5ni: 'relief', pms3tdwi5n9: 'relief',
+    pmSafetyDisch: 'safety',
     // condensate / feedwater
     pms2ihy5skm: 'cond', pmrr0uryodr: 'cond', pmrr0ustj2z: 'feed',
     pms31qm4iqh: 'feed', pms31qjbqhy: 'sgfeed',
@@ -3286,16 +3271,19 @@
   // relieves STEAM; it only passes water once the pressurizer goes SOLID, which is the
   // condition the operator has to recognise and is the reason the relief is worth watching.
   //
-  // Solid is read off the INDICATED level against the going-solid trip setpoint, the same
-  // number the protection uses, rather than a board-local literal.
+  // Solid is read off the INDICATED level.
   function pzrSolid(s) {
-    var sp = tripSp('pzr_level', 'high', 97);
-    return (IN(s).pzr_level || 0) >= sp - 3;
+    return (IN(s).pzr_level || 0) >= 94;
   }
+  // Downstream of a shut PORV block valve the relief line is vented to the quench tank, not the pressurizer.
+  function blockShut(s) { return CS(s).porv_block_open === false; }
   var PIPE_PHASE = {
     pms3tda86bw: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
-    pms3tcop5ni: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
-    pms3tdwi5n9: function (s) { return pzrSolid(s) ? 'water' : 'steam'; },
+    pms3tcop5ni: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
+    pms3tdwi5n9: function (s) { return pzrSolid(s) && !blockShut(s) ? 'water' : 'steam'; },
+    // The safeties' discharge: steam, shut or lifting (owner 2026-12-11: "shows open, with steam flow"). Shut, the line holds
+    // what the tailpipe holds, the shut-block-valve leg's style; lifting off a solid pressurizer the discharge flashes.
+    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },   // lifting: the PORV tailpipe's rule
     // RCS runs: steam once the leg is voided past the hysteresis band (owner playtest 13).
     // Hot leg + surge read the hot-leg node's void, the cold-leg runs the cold-leg void.
     pms2ktktnan: hotLegPhase, pms2ktjq4ma: hotLegPhase, pms2kupl3b2: hotLegPhase,
@@ -3361,26 +3349,26 @@
   /* A PERCENT-OF-RATED setpoint (the flux trips), and it prints NOTHING when the plant did not
    * publish one — no fallback figure at all.
    *
-   * ⚠ THE FALLBACK IS THE TRAP HERE, not the lookup. `_PROT`'s flux rows cannot supply it: the
-   * retired plant's intermediate-range trip is authored in AMPS on a different instrument, and
-   * its `power_range high` has TWO rows (the 120 % and the 25 % startup setting) which is the
-   * first-match trap `tripBackstop` exists for. Hard-coding this plant's 35/25 as the fallback
-   * would print PWR2's numbers over the retired engine the preview channel still boots — which
-   * is the #557 defect wearing the fix's clothes. A caption with no number is honest; a caption
-   * with the wrong plant's number is what #600 was filed about. */
+   * A caption with no number is honest; one with the wrong plant's number is what #600 was filed about. */
   function spPct(s, id) {
     var v = blockSp(s, id);
     return v == null ? '' : v.toFixed(0) + '% · ';
   }
-  /* A PRESSURE setpoint, in the board's display unit. `fb` is in MPa, like the table. */
-  function spPress(s, id, fb) {
+  /* A PRESSURE setpoint, in the board's display unit; nothing when the plant published none. */
+  function spPress(s, id) {
     var v = blockSp(s, id);
-    return dP(v == null ? fb : v) + ' ' + uStr('press', 'psi');
+    return v == null ? '' : dP(v) + ' ' + uStr('press', 'psi');
+  }
+
+  /* The power a block waits to be under, where the plant publishes one (#842). */
+  function maxPower(s, id) {
+    var r = ((s && s.rps_state && s.rps_state.trip_block_status) || {})[id];
+    return r && typeof r.max_power_pct === 'number' ? ' · ONLY BELOW ' + r.max_power_pct.toFixed(0) + '% POWER' : '';
   }
 
   var BLOCKABLE_TRIPS = [
     { id: 'lo_press', label: 'PZR PRESS LO-LO',
-      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press', tripSp('primary_pressure', 'low', 12.41)) + ' (P-11 PERMISSIVE)'; } },
+      sub: function (s) { return 'REACTOR TRIP · ' + spPress(s, 'lo_press') + ' (P-11 PERMISSIVE)' + maxPower(s, 'lo_press'); } },
     // The startup net, in the order the ascension takes it (#601): the intermediate-range trip
     // arrives first, the power-range low setting second. Both are P-10 and both are the
     // operator's — WTSM 12.2's P-10 list, items 1 and 2, are two separate operator actions,
@@ -3644,7 +3632,8 @@
    * sourced 8.0 %. The revoke reads TRUE pressure; the player reads the board. Printing the
    * setpoint would teach a number their own gauge contradicts — they would watch it pass with the
    * block still on and lose it seven psi later. Name the condition and the interlock instead. */
-  function tbCause(id) {
+  function tbCause(id, r) {
+    if (r && r.at_power) return 'reactor power rose above the at-power permissive (P-7)';   /* #842 */
     if (id === 'sr_high') return 'reactor power fell below the source-range permissive reset (P-6)';
     return (id === 'ir_high' || id === 'pr_low_setpoint')
       ? 'reactor power fell below the startup permissive (P-10)'
@@ -3674,7 +3663,7 @@
         } else {
           /* (a) THE PLANT TOOK IT. This is the message. */
           tbSeq++;
-          tbMsg[id] = { seq: tbSeq, text: 'RELEASED BY THE PLANT — ' + tbCause(id) };
+          tbMsg[id] = { seq: tbSeq, text: 'RELEASED BY THE PLANT — ' + tbCause(id, r) };
           delete tbNote[id];
         }
       }
@@ -3913,6 +3902,7 @@
     ],
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
+      'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
@@ -3947,7 +3937,7 @@
     cvcs: [
       'imrqp87ueqb' /* charging pump */, 'ims3x01kvp4', 'ims2k1rhzh3', 'ims2k3q7ehq' /* charging / letdown tees */,
       'imrmsjta95r' /* CVCS flow readouts */, 'imsgti1p0rm', 'imsgti0gnpf', 'ims3wy5oym4',
-      'imrmslginf9' /* CHARGING card */, 'imrmslvu2c0' /* LETDOWN card */, 'imrmtlyf64y' /* BORON card */, 'ims2jva1ff5', 'bdLetdownStatus',
+      'imrmslginf9' /* CHARGING card */, 'imrmslvu2c0' /* LETDOWN card */, 'imrmtlyf64y' /* BORON card */, 'ims2jva1ff5', 'bdLetdownStatus', 'bdSealInjection',
       'ims2immon9z' /* Pressurizer Level */,
     ],
     eccs: [
@@ -3966,8 +3956,11 @@
     'Charging Pump (CVCS)': 'imrmslginf9', 'CVCS Inventory Control': 'imrmslginf9',
     'Letdown Orifices (CVCS)': 'imrmslvu2c0',
     'Pressurizer Heaters (PZR)': 'imro94kec8b', 'Pressurizer Spray (PZR)': 'imro8ymb0jw',
-    'Reactor Coolant Pumps (RCP)': 'imrobpq4a70',
+    // The card, not the pump's own box (owner, 2026-12-11: "Whenver highlighting the RCP have it highlight
+    // the card that contains the RCP and the controls"): the pump item's halo is 86x66, wider than anything drawn.
+    'Reactor Coolant Pumps (RCP)': 'imrsjyqoq6t',
     'Relief Valve (PORV)': 'porv', 'PORV Block Valve': 'imrppb3kuav',
+    'Pressurizer Safety Valves': 'bdSafetyValve',   // the code safeties (owner 2026-12-11); the PZR Safeties Lifting row lights it
     /* THE PORV'S OWN STATUS READOUT — A VOCABULARY HOLE, NOT AN AUTHORING MISS (#684 §B).
      * `ims2jf7fv7m` is the value tile that prints OPEN / CLOSED for the relief valve
      * (wiring :1220, inspect name "Power-Operated Relief Valve (PORV) Status"), and it had
@@ -4658,7 +4651,14 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, ports: [] } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, safetyPortX: SAFETY_TANK_PORT_X, ports: [] } },
+      /* THE PORV PAIR MAKES ROOM FOR THE SAFETY ROW UNDER IT (owner 2026-12-11, "A SAFETY status word under the PORV STATUS
+       * reading ... in the same style"). Under CLOSED's old column sits the PORV body (art from y 200, x 885), so both rows
+       * move left to captions at x 790 and words right-aligned at 884, clear of it (the PORV highlight takes the word in
+       * through `haloWith`, and its left edge then falls just past SAFETY's last letter, not through it): PORV up 5 (the panel above ends at
+       * 184), SAFETY 14 below, 6 px above the block-valve pipe (y 217). MEASURED in the page at 1440x900. */
+      imsgurhunn9: { props: { left: 786, top: 185 } },
+      ims2jf7fv7m: { props: { left: 884, top: 185 } },   // rAnchor: `left` is the right edge
       // STEAM DUMP readout (#235): authored left 1410 / width 65 — 4 px under the dump
       // valve tile (ends 1414) and too narrow for its own label. 1416/72 clears the valve
       // and, with the .bd-ro-label letter-spacing fix, fits "STEAM DUMP" with room.
@@ -4989,6 +4989,13 @@
       // pipe — occupies 1345-1435 x 755-780. A patch, not a builder edit: pwr_board_data.js is
       // REGENERATED, so the same change made in the builder is lost at the next re-export.
       imrmslvu2c0: { props: { height: 175 } },
+      // CHARGING card: AUTO / MANUAL / OFF and the demand group lifted (632 / 658 / 684, 24 px tall,
+      // 2 px apart; demand 635 -> 711) so the SEAL INJ readout has the bottom band at LETDOWN's
+      // status baseline (755). Was 635 / 665 / 695 at 25 px, demand at 725.
+      imrmtg3r8ez: { props: { top: 632, height: 24 } },
+      imrprbi6ui1: { props: { top: 658, height: 24 } },
+      imrqn630s3b: { props: { top: 684, height: 24 } },
+      imrpq48hn3t: { props: { top: 711 } },
       // REACTOR/ROD CONTROL card title, shortened. A patch and not a builder edit for the
       // same reason as the SG FEED one above — pwr_board_data.js is REGENERATED.
       //
@@ -5721,6 +5728,7 @@
       }
       if (item.id === 'bdAdvSp') {
         if (c.adv_mode === 'manual') return 'Manual ADV position, 0-100 % open. Auto relief at 1040 psig (7.17 MPa) still opens it further if steam pressure climbs.';
+        if (c.adv_mode === 'closed') return 'The ADV is held shut. Press AUTO for relief at 1040 psig (7.17 MPa), or MAN to set a position.';
         if (c.adv_setpoint_fixed === true) return 'Auto setpoint, 1040 psig (7.17 MPa), fixed. Press MAN to set a position instead.';
       }
       return null;
@@ -5729,9 +5737,20 @@
     // No driver-injected items and no doc patching since V2 — see EXTRA_ITEMS above for
     // what used to be here and where each piece is authored now.
     extraItems: function () { return EXTRA_ITEMS; },
+    // Tiles a highlight ring takes in beside its own art (pwr_board.js measureHalos): the PORV ring keeps enclosing
+    // its OPEN/CLOSED word now that the word sits left of the valve, over the SAFETY word (owner #684 §B; 2026-12-11).
+    haloWith: function () { return { porv: ['ims2jf7fv7m', 'imsgurhunn9', 'imrsgch20pv'] }; },   // the whole PORV block: word, caption, tailpipe reading (critic M1)
     // Absolute, idempotent geometry corrections to the generated doc — see DOC_PATCHES.
     docPatches: function (doc) {
       applyDocPatches(doc);
+      /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
+       * Idempotent: a second mount finds it already there. */
+      if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
+        // Out of the valve, down past the dome's shoulder and into the tank from below (the relief tank's sparger): 50 px
+        // of run, enough for the flow dashes to read; the side wall gave 13 (critic H1).
+        doc.pipes.push({ id: 'pmSafetyDisch', from: 'bdSafetyValve/out', to: 'imrsi2svtgn/safety', fluid: 'steam', phase: 'steam',
+          temp: 60, size: 'small', waypoints: [[878, 278], [878, 307], [893, 307]], name: 'PZR SAFETY VALVES → RELIEF TANK' });
+      }
       /* DEGREE SIGN ON BOARD TEMPERATURES (quick win 5, owner 2026-10-10): the board printed `581 F`
        * while the chart and the manual say `581 °F`. The authored doc spells the unit `F`; one pass
        * here rewrites it for every readout, number box and tile (the dynamic path goes through
@@ -5853,8 +5872,7 @@
     __dev: function () {
       return { ctx: ctxRef, BD_OK, BD_WARN, BUTTONS, COMPPROPS, CONTROL_LABEL_MAP, DOC_PATCHES, EXTRA_ITEMS,
         ITEM_CHANNEL, NIS_IDLE_COLOR, NIS_TRIP_COLOR, NUMBERS, PIPE_TEMP, SR_HANDOFF_COLOR, SR_NORMAL_COLOR,
-        TILE_BANDS, VALUES, feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm,
-        tripBackstop };
+        TILE_BANDS, VALUES, feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm };
     }
   };
 })();

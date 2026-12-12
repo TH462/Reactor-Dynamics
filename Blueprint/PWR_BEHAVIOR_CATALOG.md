@@ -12,8 +12,8 @@ battery's own stamps still read v2.0, this header's tally claim ("26 pass / 0 xf
 rotted against a live **72 pass / 1 xfail**, and **39 probe IDs asserted behaviour with no
 catalog row at all** (mostly the CA-7…CA-25 pressurizer block). v4.0 absorbs them (§13,
 §14), adds the #472 rebuild acceptance rows (§13.2), and puts a **mechanical parity lock**
-on the freeze: the `CAT-1` probe in `test/run_behavior.js` fails if the catalog's row IDs
-and the battery's `COVERAGE` keys ever diverge again. Bands remain minted from this
+on the freeze (gone with the retired engine and its battery, 2026-12-11): the `CAT-1` probe in `test/run_behavior.js` failed if the catalog's row IDs
+and the battery's `COVERAGE` keys diverged. Bands remain minted from this
 plant's own tuned golden runs; changes still require an owner ruling; owner playtest
 feedback (Blueprint/PLAYTEST_CHECKLIST.md) is the standing re-tune channel.
 Companion: `Blueprint/PWR_FEEL_TUNING_PLAN.md` (v1.0, all phases complete).

@@ -3,7 +3,8 @@
  *
  * WHY THIS EXISTS (2026-10-18). Three owner rules govern what moves between trees and to GitHub:
  *   - never push until he says so            (owner, 2026-09-14 — Blueprint/RULINGS.md "Push")
- *   - never merge into `develop` unless he says so, fast-forwards included (owner, 2026-07-31)
+ *   - merging into `develop` is allowed as needed (owner, 2026-12-11, replacing 2026-07-31's never-merge);
+ *     only a reset or rebase that rewrites develop, or a force that re-points it, still asks
  *   - the overflow lanes are LOCAL: never push `workbench` / `backshop`      (owner, 2026-07-31)
  * All three lived as prose in CLAUDE.md, which is the class of rule this repo has measured
  * decaying (the lane sweep, the themes cap, the changelog roll). The Claude Code best-practices
@@ -45,10 +46,8 @@ var PUSH_RULE = 'OWNER RULE (2026-09-14): never push until he says so — "Let\'
 var LANE_RULE = 'OWNER RULE (2026-07-31): the overflow lanes are LOCAL — "I don\'t want the workbench ' +
   'or backshop trees pushed to gh. Gh should only have main and develop." A pushed lane also builds a ' +
   'public preview site. Blocked.';
-var MERGE_RULE = 'OWNER RULE (2026-07-31): never merge into develop unless he says so — "We need a ' +
-  'rule to never merge unless I say so. Develop was being worked." Applies to fast-forwards, pulls, ' +
-  'rebases and resets that move develop. PWR2 (#479) carries a standing hold on top. Approve here ' +
-  'only if he has asked for it.';
+var MERGE_RULE = 'This rewrites or re-points develop (a reset, rebase or forced branch move). Merging into ' +
+  'develop is allowed as needed (owner, 2026-12-11); rewriting it is not a merge. Approve only if he has asked.';
 var PR_RULE = 'OWNER RULE: merging a pull request moves `main` (a release) or `develop`. Both are ' +
   'owner-gated (2026-07-31 never-merge, 2026-09-14 never-push). Approve here only if he has asked.';
 
@@ -269,7 +268,6 @@ function scan(cmd, ctx) {
     }
 
     // Verbs that move develop without standing on it.
-    if (g.verb === 'fetch' && g.args.some(function (a) { return /:(refs\/heads\/)?develop$/i.test(a); })) return { d: 'ask', r: MERGE_RULE };
     if (g.verb === 'branch' && g.args.some(function (a) { return a === '-f' || a === '--force' || a === '-M' || a === '-m'; }) &&
         pos.some(function (a) { return /^develop$/i.test(a); })) return { d: 'ask', r: MERGE_RULE };
     if (g.verb === 'update-ref' && g.args.some(function (a) { return /^refs\/heads\/develop$/i.test(a); })) return { d: 'ask', r: MERGE_RULE };
@@ -290,7 +288,7 @@ function scan(cmd, ctx) {
         return { d: 'ask', r: 'Could not read the current branch of ' + dir + ' before `git ' + g.verb +
           '`. If this tree is on develop: ' + MERGE_RULE };
       }
-      if (/^develop$/i.test(br)) return { d: 'ask', r: MERGE_RULE };
+      if (/^develop$/i.test(br) && (g.verb === 'reset' || g.verb === 'rebase')) return { d: 'ask', r: MERGE_RULE };
       // On a lane (workbench/backshop/scratch): merging develop IN is the intended daily move.
     }
   }

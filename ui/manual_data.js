@@ -591,6 +591,20 @@
           ]
         },
         {
+          "id": "seal_injection_flow",
+          "name": "RCP Seal Injection Flow",
+          "measures": "Seal-injection water actually delivered to the Reactor Coolant Pump seals, as read by its flow instrument. Zero when the charging pump is stopped, power is lost or CVCS is isolated, so it reads what the seals receive, not what the charging demand asks for.",
+          "unit": "×rated",
+          "range": [
+            0,
+            0.000044
+          ],
+          "lag_s": 2,
+          "derived": false,
+          "boolean": false,
+          "alarms": []
+        },
+        {
           "id": "subcooling_margin",
           "name": "Subcooling Margin",
           "measures": "How far the coolant is from boiling (from indicated pressure & temperature). The truth-teller at TMI.",

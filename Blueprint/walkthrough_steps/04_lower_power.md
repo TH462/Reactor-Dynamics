@@ -23,7 +23,7 @@
 
 ()1a. Check ON is lit on the BORON card. If not, press ON.
 
-()1b. Set the boron target in the BORON card's box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.
+()1b. Set the boron target in the BORON card's box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.
 
 Suggested time warp: 1×.
 
@@ -33,7 +33,7 @@ Note: Press ON before setting the target: pressing ON resets the target to the c
 
 Background
 
-Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries most of it out; rods trim the rest.
+Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries part of it out; rods take the rest.
 
 [HIGHLIGHTED: Boron ON, Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 
@@ -43,18 +43,19 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 
 *The reactor follows the turbine: load comes off first, rods follow.*
 
-()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.
+()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
 ()   On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises.
 ()   OUTPUT settled near 75 MW.
-()   No LOAD cut for 2 plant-minutes.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.
+Note: The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.
 
-()2b. After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.
+()2b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
+
+()2c. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F.
 
 Note: About 25 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.
 
-()2c. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
+()2d. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
 
 Suggested time warp: 10×.
 
@@ -68,20 +69,21 @@ Less steam drawn leaves the heat nowhere to go: the water warms, and warmer wate
 
 
 
-3. Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE back into its band.
+3. Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.
 
 *Each drop is the same pair of moves: turbine first, rods second.*
 
-()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 3 times.
-()   No LOAD cut for 2 plant-minutes.
+()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.
 
-()3b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.
+()3b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
+
+()3c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F.
 
 Note: If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
 
-()3c. Check REACTOR POWER has followed the load down below 70 %.
+()3d. Check REACTOR POWER has followed the load down below 70 %.
 
 Suggested time warp: 10×.
 
@@ -95,20 +97,21 @@ STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEE
 
 
 
-4. Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE back into its band.
+4. Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.
 
-*Lower power needs smaller rod moves as the band walks down.*
+*The band walks down with the load, so the rods keep following.*
 
-()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 3 times.
-()   No LOAD cut for 2 plant-minutes.
+()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
-()4b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.
+()4b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
-Note: About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
+()4c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.
 
-()4c. Check REACTOR POWER has followed the load down below 45 %.
+Note: If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.
+
+()4d. Check REACTOR POWER has followed the load down below 45 %.
 
 Suggested time warp: 10×.
 
@@ -122,20 +125,23 @@ The band is walking back down toward 547 °F. A plant left hot at low load sends
 
 
 
-5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE back into its band.
+5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.
 
-*15 MWe, about 12 % power, is where the shutdown walkthrough trips the reactor.*
+*15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 3 times.
-()   No LOAD cut for 2 plant-minutes.
+()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
-()5b. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.
+()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.
 
-Note: About 9 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, leave the rods: the boron is still cooling the water.
+()5c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.
 
-()5c. Check REACTOR POWER reads below 40 %.
+Note: About 20 to 40 taps in all, the ones after each cut included.
+
+()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.
+()   AVG COOLANT TEMPERATURE 547 °F or more.
+()   COOLDOWN RATE between −30 and +30 °F/hr.
 
 Suggested time warp: 10×.
 
@@ -143,7 +149,7 @@ Suggested time warp: 10×.
 
 Background
 
-A scram from full power is a thermal shock. At about 12 % the trip is gentle, and the steam generator still has steam to dump afterwards.
+A scram from full power is a thermal shock. At about 11 to 16 % power the trip is gentle, and the steam generator still has steam to dump afterwards.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
@@ -206,7 +212,19 @@ wall clock at 5×.
 
 ### 2026-12-09 — two routes, two boron targets (#870)
 
+*(OWNER RULING, 2026-12-11, #879: asked to lower the target from 719 to 680 ppm, "yes")* 680 from the preset; from the climb or the hold 920 becomes BORON CHEM plus 30 (agent, measured). Steps 3 and 4 tap 5 at a time, step 5 taps 10 for the cuts to 25 and 20 MW and 5 after (10 throughout left the core short of power: AVG COOLANT TEMPERATURE fell 8 to 17 °F in the 5 plant-minutes after the card, COOLDOWN RATE HI and PZR PRESS LOW up), and 5d and 5e are a 547 °F floor and a steady plant-minute, each with a WITHDRAW recovery.
+
 *(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* 1b takes 719 from the preset and 920 from the climb; the row grades the number for the plant BORON CHEM shows. Peaks re-measured (the 920 ppm plant answers temperature less). The insertion-limit note is gone: bank 519-582 against a limit of 55-210, MEASURED on no route.
+
+### 2026-12-11 — the plant after the last tick (layman pass on dac2aa99)
+
+The layman finished at 9.0 and 9.6 % power under 15 MWe; AVG COOLANT TEMPERATURE fell 553 -> 545 °F in 60 to 82 s and COOLDOWN RATE HI and PZR PRESS LOW came in after the card. The route gate stopped at the last tick. Now: 10 taps only after the cuts to 25 and 20, 5 after the last cut (5b, 5c); 5e waits for a steady plant-minute (about 1.5 °F a plant-minute or less) with a WITHDRAW recovery; the 547 °F floor (5d) is a band so it cannot latch on a falling plant; the REACTOR POWER below 40 % row is gone (met on arrival, and against "about 11 to 16 %"). Steps 2-4 gain a lettered wait (b, "leave LOAD alone for 2 plant-minutes", with the taps), so the card never greys the row the player is doing; "the top of its green band" is dropped (the number is still grey when the row ticks).
+
+MEASURED, routes harness, preset / after the climb / after the hold, cuts 1, 2, 3 plant-minutes apart, seeds 42, 7, 123, 1 (36 runs), then 5 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card on any; worst rate tile -95 °F/hr (preset, 1-minute cuts; was -107 with the alarm); end power 11.8 to 14.8 %; step 5 taps 20 to 40. SG PRESS HIGH in step 5: none. PZR PRESS LOW still comes in during step 5 after the climb at 2- and 3-minute cuts (2149-2150 psia against 2150), and after the hold at 3-minute cuts on seed 7: the slow player, not the 1-minute one. The shutdown walkthrough straight on (chain): completes, 14.5 % at its start, no trip before its scram. The gate: verdict `after` on every lower-power route and the new `climb` chain; injection `lower_last_step_unsettled` (the old 10-tap, no-wait card) reds it with COOLDOWN RATE HI at +109 s.
+
+**Review round 3, same day.** 5e's Tavg `steady` row (1.5 °F a plant-minute) ticked with the plant still cooling at -91 to -96 °F/hr. 5d and 5e merged into one check graded on the COOLDOWN RATE readout (RHR card, the channel the alarm acts on, new param `tavg_rate_ind_c_per_hr`): WITHDRAW until 547 °F or more and COOLDOWN RATE between −30 and +30 °F/hr. MEASURED, three ways in, cuts 45 s / 1 / 2 / 3 plant-minutes apart, seeds 42 / 7 / 3 / 123, inserts every plant-minute (48 runs), 10 plant-minutes untouched: no COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH after the card; end power 11.1 to 16.3 %. With cuts 45 s apart COOLDOWN RATE HI still comes in during step 5 on the preset and has cleared by the last tick. Tavg 10 plant-minutes after: preset 538 to 549 °F, after the climb 545 to 560, after the hold 547 to 553. **No card text holds 547 °F for 10 untouched plant-minutes:** every way in drifts 0.5 to 1 °F a plant-minute after the card, the players who finished at 555 °F included; on the preset xenon climbs from 107 to 111 % of equilibrium over those 10 minutes (boron flat at 680 ppm). The outcome line already says so. A player tapping every 30 s, against the card's minute, raises COOLDOWN RATE HI during step 5 on most preset runs and some climb and hold runs, and spends up to 55 withdraws recovering. PZR LEVEL DEV HIGH in step 2 after the climb (590 °F, cleared in 4 s) is the climb's seam, caution only; not forbidden.
+
+**Confirming layman pass, same day (text).** COOLDOWN RATE is the readout under the ECCS card, not in the RHR column; each insert trigger reads "N °F or more" against its "below N °F" stop (577, 569, 562, 557); 5d draws both conditions as rows, says "If both already hold, go on". A 60 s mean on the readout (it jumped -71 -> -20 -> -44 °F/hr) was measured and NOT kept: it ticked earlier, on readings from before the last taps (after the climb, seeds 7 / 123: complete at 4.4 plant-min, then PZR PRESS LOW and COOLDOWN RATE HI after the card). Shutdown Part 2's "REACTOR POWER stays near 10 %" now reads "about 10 to 16 %": 9.6 % from its own start (`low_power`), 11 to 16 % from this card.
 
 ### Owner rulings — 2026-09-24 (workbench-j), no text change
 

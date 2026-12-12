@@ -186,7 +186,7 @@ not the decision procedure — is what blocks automation.
 
 | Criterion | What it needs to be answerable | PWR | RBMK / BWR |
 |---|---|---|---|
-| **Q0** measured | acceptance batteries + an ad-hoc measurement rig at the right layer | `run_behavior` (44 probes, catalog v2.0 frozen), `run_ops`, `measure_stack.js` | engine suites only; **no behaviour catalog** |
+| **Q0** measured | acceptance batteries + an ad-hoc measurement rig at the right layer | the `run_pwr2_*` module suites, `run_ops`, `measure_stack.js` | engine suites only; **no behaviour catalog** |
 | **Q1** prototypical | a **sourced corpus** with accession numbers | WTSM / NUREG-1431 / BEAVRS set, built by #220 | **none** — no equivalent evidence pass has been run |
 | **Q2** educational | a control + indication inventory the player can actually reach | the learning board, `CONTROL_LABEL_MAP`, `controlLabels()` | **no board** — M8 UI and the M4 control surface are PWR-only (#187) |
 | **Q3** user complexity | that same inventory, plus authored content to check orphan controls against | procedures, campaign, checklists; `run_manual_controls` | procedures exist, six diverge under the stack (#208) |
@@ -225,11 +225,11 @@ the only plant taken all the way through §1–§4, so it is the worked example 
 |---|---|
 | Evidence pass → corpus | **#220** worked end to end: ten claims verdicted against NRC primaries, each with an accession number, and the `pwr-prototypicality-sources` memory as the index. |
 | Departure register | `DESIGN_COMPANION.md` §8.18–§8.20, and §8.17 as the worked *retirement*. |
-| Behaviour catalog → battery | catalog v2.0 (frozen) → `test/behavior_pwr.js` driven by `run_behavior.js`: strict xfail convention, auto gap report, probes named to the catalog. |
-| Control layer | `layers/control/pwr_control.js` — trips, actuations, alarms and permissives are **DATA tables**; `control_kernel.js` is the shared evaluator. A new plant is mostly authoring, not new machinery. HR3 forbids plant specifics in the kernel. |
+| Behaviour catalog → battery | `PWR_BEHAVIOR_CATALOG.md`; its battery (`run_behavior`) tested the retired engine and went with it on 2026-12-11. The shape to copy is in git history: strict xfail convention, probes named to the catalog. |
+| Control layer | `engines/pwr2/pwr2_protection.js` (trips, actuations, permissives) and `layers/control/pwr_control.js` (alarms) — **DATA tables**; `control_kernel.js` is the shared evaluator. A new plant is mostly authoring, not new machinery. HR3 forbids plant specifics in the kernel. |
 | Board | `pwr_board_data.js` (GENERATED) + `pwr_board_wiring.js`, `CONTROL_LABEL_MAP` / `controlLabels()` as the control vocabulary, `ui/test_panel/board_check.html` as the geometry/state harness. |
 | Content ↔ board binding | `ui/manual_procedures.js` steps carry `control`/`hl`/`cmd`; `test/manual_ui_map.js` + `run_manual_controls` + `verify_manual_follow` keep every controlled step reachable. |
-| Gates | `run_pwr`, `run_behavior`, `run_ops`, and a `BASELINES` entry in `test/run_all.js`. |
+| Gates | `run_pwr2_engine`, the `run_pwr2_*` suites, `run_ops`, and a `BASELINES` entry in `test/run_all.js`. |
 
 **COPY THE STRUCTURE, SOURCE THE NUMBERS.** This is the one way drawing from the PWR goes wrong,
 and it is a Q1 violation wearing a helpful disguise: a setpoint, coefficient or trip threshold

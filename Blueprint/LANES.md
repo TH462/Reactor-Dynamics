@@ -113,20 +113,13 @@ and never ruled on. It also fires on the *common* false positive — your own le
 tree you just started in — while the case where guessing wrong is genuinely expensive is the
 case where the owner is present to answer in seconds.
 
-## 4. Never merge into `develop` unless the owner says so
+## 4. Merge into `develop` as needed
 
-*(OWNER DIRECTIVE, 2026-07-31: "We need a rule to never merge unless I say so. Develop was being
-worked")*
-
-**This exists because an agent talked itself into it.** On 2026-07-31 I correctly held a merge
-when `develop` had 24 uncommitted files, then merged twenty minutes later on my own reasoning
-that "my merge does not touch their file". That reasoning is not wrong so much as **not mine to
-apply**: it moves a shared branch under someone who is mid-change, and the only person who knows
-whether that is survivable is the owner. **A clean `git status` is NOT permission either** — the
-other session may simply be between commits.
-
-Applies to `git merge`, fast-forwards, and anything that moves `develop`. "Committed on the lane,
-gated, waiting" is the correct end state for a finished task.
+*(OWNER DIRECTIVE, 2026-12-11: "Let's change the rule you can merge things into develop as needed")*,
+replacing 2026-07-31's "never merge unless I say so". Merge finished, gated lane work; re-run the
+gates it touches on the merged tree. Check the other trees first: a clean `git status` elsewhere
+does not mean nobody is mid-change on `develop`. A reset or rebase that rewrites `develop` still
+asks (`tools/hook_guard_push_merge.js`). Pushing is unchanged: only when he says so (§5, CLAUDE.md).
 
 ## 5. The lanes are LOCAL — never push them
 
@@ -370,8 +363,8 @@ matches until they reach zero.
 1. **A scratch worktree is NOT a lane.** No lane tag, no `status-wip-*`, and it is invisible to
    `tools/hook_lane_status.js` — so it must never outlive the task. A stale one is a tree nobody
    is watching.
-2. **Never push it**, same as the named lanes (§5), and never merge it into `develop` yourself —
-   the coordinator merges it into the lane the work belongs to.
+2. **Never push it**, same as the named lanes (§5), and the coordinator merges it
+   into the lane the work belongs to.
 3. **Sources stay in the primary tree.** A temp tree has no `inbox/sources`, and anything written
    there dies at teardown. `tools/find_source.js` searches the three named lanes only.
 4. **Merge conflicts are the POINT.** A conflict means two agents genuinely touched one line and a

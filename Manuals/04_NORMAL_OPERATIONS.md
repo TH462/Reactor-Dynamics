@@ -2,7 +2,7 @@
 
 **Document:** PWR-NOP-01  
 **Plant:** Pressurized Water Reactor (PWR)  
-**Revision:** 31  
+**Revision:** 32  
 
 ---
 
@@ -217,7 +217,7 @@ Verify the unit is correctly lined up in **Mode 3, Hot Standby** before any appr
 | 5 | Confirm RCPs running | RCP / flow | Flow ~100 % |
 | 6 | Confirm control bank fully inserted | Rod control | Position at bottom |
 | 7 | **Confirm shutdown bank parked withdrawn.** It should already be out — **PWR-N01 step 2a** withdrew it during the heatup. If it is **in** (you arrived here by trip rather than by heatup, and the trip dropped it), verify shutdown margin and withdraw it **now**, before any control-bank motion. It is worth **3676 pcm** and PWR-N03 cannot reach criticality with it inserted | Shutdown bank | Fully out, 627 / 627 |
-| 8 | **Sample boron and record it** — there is no live meter, and the number depends on how you reached Mode 3. Two normal arrivals: **~938 ppm** from a **PWR-N01** heatup (cold-shutdown boron, undiluted — the shipped `cold_shutdown` boots at 938.2 ppm; PWR-N15 borates to 920), **~719 ppm** on a plant already lined up at Hot Standby (the `hot_zero_power` preset boots at 718.9 ppm) | CHEM SAMPLE | Result logged; it is the **E** input to the ECC (**09 §7.5.2**) |
+| 8 | **Read BORON CHEM and record it** — the number depends on how you reached Mode 3. Two normal arrivals: **~938 ppm** from a **PWR-N01** heatup (cold-shutdown boron, undiluted — the shipped `cold_shutdown` boots at 938.2 ppm; PWR-N15 borates to 920), **~719 ppm** on a plant already lined up at Hot Standby (the `hot_zero_power` preset boots at 718.9 ppm) | CHEM SAMPLE | Result logged; it is the **E** input to the ECC (**09 §7.5.2**) |
 | 9 | Confirm Source Range energized and counting | SR | SR On; hundreds of counts per second |
 | 10 | Confirm Intermediate Range available for handoff | IR | IR on scale or ready as power rises |
 | 11 | Confirm SG heat sink | SG level | ~65 %; not LO-LO |
@@ -593,7 +593,7 @@ Charging pump available.
 
 | Type | Text |
 |------|------|
-| **NOTE** | Boron is slow vs rods. Concentration is known by **chemistry sample** (a real 30-minute lab turnaround), not a live meter. |
+| **NOTE** | Boron is slow vs rods. Read it on **BORON CHEM**. |
 | **NOTE** | Charging must be **On** for borate/dilute. |
 | **CAUTION** | Boron keeps arriving after a dose stops: the last of it is still in the volume control tank and charging line. After a boration it finishes arriving in about 1 plant-minute; after a long dilution the loop keeps diluting for about 30 plant-minutes, up to about 19 ppm more, while BORON STATUS reads **MIXING**. Wait for **HOLD** before judging the result — do not chase it with a second dose. |
 
@@ -603,7 +603,7 @@ Charging pump available.
 |------|--------|------------|
 | 1 | Charging pump On; boron control engaged | Pump running |
 | 2 | Set boron **target** (higher = borate / more margin; lower = dilute / more power) | Dose delivering |
-| 3 | Watch power/Tavg; confirm with **CHEM SAMPLE** | Expected direction |
+| 3 | Watch power/Tavg; confirm on **BORON CHEM** | Expected direction |
 | 4 | Let dose complete; finish with rod trim | Stable |
 
 ### Procedure — xenon awareness

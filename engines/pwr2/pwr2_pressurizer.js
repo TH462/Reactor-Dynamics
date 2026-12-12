@@ -652,6 +652,7 @@
       backupOn: false,
       porvOpen: false,
       safetyOpen: false,
+      safetyLifts: 0,                    /* code-safety openings so far: the board's lift indication reads it (owner 2026-12-11) */
       waterSolid: false,
       emptied: false,
       heatersShed: false,
@@ -1152,7 +1153,10 @@
      * untouched, so an un-stuck PORV still cycles on its own ladder. */
     if (!pz.porvOpen && err_psi >= CONTROL.porv_open_psi) pz.porvOpen = true;
     else if (pz.porvOpen && err_psi <= RELIEF.porv_reseat_psi) pz.porvOpen = false;
-    if (!pz.safetyOpen && P >= RELIEF.safety_open_mpa) pz.safetyOpen = true;
+    /* `safetyLifts` counts the openings, so a lift shorter than a rendered frame still reaches the board: a solid
+     * pressurizer lifts for 0.3 s every 14.5 s (MEASURED, TMI start, block valve shut at 20 min), and at 60x one frame
+     * holds 10 steps. Display only; nothing in the physics reads it. Old saves lack it: `|| 0`. */
+    if (!pz.safetyOpen && P >= RELIEF.safety_open_mpa) { pz.safetyOpen = true; pz.safetyLifts = (pz.safetyLifts || 0) + 1; }
     else if (pz.safetyOpen && P <= RELIEF.safety_open_mpa * RELIEF.safety_reseat_frac) {
       pz.safetyOpen = false;
     }

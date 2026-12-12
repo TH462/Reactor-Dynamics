@@ -140,6 +140,15 @@
    * a typed 18.39 to go stale — the second-copy trap that put this constant out of step in the
    * first place, and the same reasoning as etaCycle() in pwr2_turbine. */
   DUMP.tt_full_c = DUMP.tavg_full_c - DUMP.tavg_noload_c;
+  /* P-12, THE LOW-LOW TAVG INTERLOCK (#893, owner 2026-12-11). [sourced: what it does] WTSM 11.2.2.4
+   * (ML11223A294): "provided to prevent an inadvertent cooldown of the reactor coolant due to an
+   * instrument failure. If Tavg is less than 553F in two of the four reactor coolant loops, the steam
+   * dumps will be interlocked off." [scaled: the number] 553 is 4 degF under THAT plant's 557 degF
+   * no-load Tavg; Ginna's own setpoint is in no document we hold. Same 4 degF under this plant's 547.
+   * DECLARED DEPARTURE: the real plant has a bypass switch for a normal cooldown. Here the operator
+   * asking for a colder plant IS the bypass: a pressure target under the P-12 temperature, or MAN. */
+  var P12 = { kind: '[scaled]', tavg_c: DUMP.tavg_noload_c - 4 / 1.8,
+              reset_c: 2 / 1.8 };   /* [open] releases 2 degF higher; at one number it chattered, 1,267 strokes an hour */
   var PI_PRESS = {
     kind: '[open]',                      /* the source says PI; the gains are this plant's */
     kp_per_mpa: 2.0,
@@ -212,6 +221,7 @@
 
   /* stepDumpCtl(dc, dt, drivers) — drivers:
    *   tavg_c                REQUIRED in tavg mode
+   *   loop_tavg_c           the middle of the hot leg, cold leg and average gauges, for P-12; absent, P-12 never blocks
    *   load_frac             turbine load as a fraction of rated (the impulse-pressure proxy)
    *   turbine_tripped       C-8
    *   condenser_available   C-9 (reported; pwr2_relief enforces it on the flow)
@@ -329,11 +339,17 @@
       dc.c7Armed = false;                                  /* mode 'off': disarmed, no demand */
     }
 
+    /* P-12 HOLDS THE VALVES SHUT, read off the loop leg gauges and never off `tavg_c`: that is the one
+     * instrument whose failure it exists for. `demand > 0` so it reports only when it is holding something. */
+    dc.lowTavg = drivers.loop_tavg_c < P12.tavg_c + (dc.lowTavg ? P12.reset_c : 0);
+    var p12 = demand > 0 && dc.lowTavg &&
+              (dc.mode === 'tavg' || (dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c));
+
     return {
       /* the demand the caller hands to pwr2_relief — zero unless ARMED, which is the whole
        * point of the interlock structure: a controller output with no arming signal moves
        * nothing, exactly as the source's solenoid arrangement has it. */
-      dump_demand: armed && c9 ? demand : 0,
+      dump_demand: armed && c9 && !p12 ? demand : 0,
       controller_output: demand,                           /* pre-arming, the indication WAT 05
                                                             * warns "does not necessarily mean
                                                             * that the steam dumps are opening" */
@@ -342,6 +358,7 @@
       c7: dc.c7Armed,
       c8: c8,
       c9: c9,
+      p12: p12,
       mode: dc.mode,
       tref_c: tr,
       pressure_setpoint_mpa: dc.pressure_setpoint_mpa,     /* working (ramped) */
@@ -352,7 +369,7 @@
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
   root.RD.pwr2.dumpctl = {
-    DUMP: DUMP, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP,
+    DUMP: DUMP, P12: P12, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP,
     createDumpCtl: createDumpCtl,
     stepDumpCtl: stepDumpCtl,
     tref: tref

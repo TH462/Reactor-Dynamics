@@ -20,11 +20,7 @@
   'use strict';
 
   var PLANTS = {
-    pwr: { plant: 'pwr', version: null },
-    /* THE SHIPPED PLANT (#244/#526, 2026-08-31). The runner that passes 'pwr2' must have
-     * loaded the pwr2 module set (run_checklist_pwr2.js is that runner); the pwr-only
-     * runners never name this key, so nothing changes for them. IC names pass through
-     * un-translated — RD.RETIRED_ENGINE_IC is the RETIRED engine's vocabulary shim. */
+    /* The runner that passes 'pwr2' must have loaded the pwr2 module set. */
     pwr2: { plant: 'pwr2', version: null },
     rbmk_pre: { plant: 'rbmk', version: 'pre_chernobyl' },
     rbmk_post: { plant: 'rbmk', version: 'post_chernobyl' },
@@ -133,11 +129,7 @@
     if (!svc) {
       var P = PLANTS[profKey];
       svc = new RD.SimulationService({ seed: opts.seed != null ? opts.seed : 42 });
-      /* the RETIRED engine's IC vocabulary — see RD.RETIRED_ENGINE_IC's note in
-       * ui/manual_procedures.js. pwr2 (and rbmk/bwr) take the authored name as-is. */
-      svc.selectPlant(P.plant,
-                      P.plant === 'pwr' ? RD.RETIRED_ENGINE_IC(proc.from) : proc.from,
-                      P.version, opts.bare ? { noDefaults: true } : undefined);
+      svc.selectPlant(P.plant, proc.from, P.version, opts.bare ? { noDefaults: true } : undefined);
       svc.running = true;                       // gates drive tick() directly
       svc.timeAcceleration = ACCEL;
       // …and it has to STAY at ACCEL. `_attentionStop` drops fast-forward to 1× on the

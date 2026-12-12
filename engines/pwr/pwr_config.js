@@ -2605,7 +2605,7 @@
       // at the same fraction of span (0.5 %), noise_ref at 3.3 %.
       charging_flow:     { lag: 2.0, noise: 1.3e-6, range: [0, 2.67e-4], noise_ref: 8.9e-6 },   // true CVCS charging (≠ setpoint under AUTO)
       letdown_flow:      { lag: 2.0, noise: 1.3e-6, range: [0, 2.67e-4], noise_ref: 8.9e-6 },   // true CVCS letdown
-      steam_pressure:    { lag: 0.5, noise: 0.0034,  range: [0, 8.5] },   // SG secondary pressure, MPa (top of range = pop 7.58 + margin — narrowed from 10.5 with the #419 wave-3 ladder; run_reachability guards every threshold inside range)
+      steam_pressure:    { lag: 0.5, noise: 0.0034,  range: [0, 8.5], noise_ref: 0.2 },   // noise_ref (#917): at the 0.012 MPa cold point a full sigma swung SG TEMP 80-145 °F   // SG secondary pressure, MPa (top of range = pop 7.58 + margin — narrowed from 10.5 with the #419 wave-3 ladder; run_reachability guards every threshold inside range)
       boron_analyzer:    { lag: 45,  noise: 0.3,   range: [0, 2500] },   // chemistry sample — slow (Realistic-only boron readout)
       governor_valve:    { lag: 0.3, noise: 0.3,   range: [0, 100], noise_ref: 5 },    // turbine admission valve %
       hpi_flow:          { lag: 1.0, noise: 0.001, range: [0, 1.2], noise_ref: 0.02 },    // merged HPI/LPI injection line, normalized to combined rated (renamed in place from lpi_flow — PRNG order preserved)
@@ -2722,6 +2722,10 @@
       // STRICTLY inside the range (run_reachability Part A). Appended LAST after
       // core_exit_temp, noise 0 + noise_failure, the standing PRNG rule.
       ctmt_h2:                 { lag: 30.0, noise: 0, noise_failure: 0.1,   range: [0, 10] },
+      // RCP seal injection, delivered (PWR2: CVCS seal_kgs; gpm / 450,000 like charging_flow). The
+      // CHARGING card's seal-injection readout; the number box there is DEMAND and read 0 on a
+      // plant taking 5 gpm (WTSM 4.1). Appended LAST, noise 0 (no PRNG draw), the standing rule.
+      seal_injection_flow:     { lag: 2.0, noise: 0, noise_failure: 1e-6,    range: [0, 4.4e-5] },
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
       subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED
@@ -2850,6 +2854,9 @@
                // `accumulators_discharging` goes true the tanks are already emptying.
                'accum_valve_open',
                'condenser_cooling_available', 'safety_relief_active', 'rcp_cavitating',
+               // PRESSURIZER CODE-SAFETY OPENINGS SO FAR (2026-12-11): a count, so a lift shorter than a
+               // rendered frame still reaches the board's SAFETY word. Status passthrough, no PRNG draw.
+               'safety_lift_count',
                // PRESSURIZER HEATER BREAKER POSITION (#447) — the ESF load shed on a
                // safety injection or a loss of offsite power. A status passthrough, so
                // it draws no PRNG number and the instrument stream is unchanged; a

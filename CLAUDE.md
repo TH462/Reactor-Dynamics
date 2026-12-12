@@ -83,12 +83,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   (owner, 2026-10-02): clear it, say so, carry on. Re-check before your first commit.
 - On a positive, **warn and ask — do not move on your own** (owner, 2026-07-29). Investigate in
   place; no edits, probe files or commits until he answers — absent a reply, stay read-only.
-- **NEVER MERGE INTO `develop` UNLESS THE OWNER SAYS SO** (owner, 2026-07-31) — fast-forwards
-  included; a clean tree is not permission. "Committed on the lane, gated, waiting" is the correct
-  end state. **PWR2 (#479) carries a standing hold on top** (owner, 2026-08-14): the bar is the
-  whole engine finished, tested and validated — do not propose a merge at each milestone, and no
-  "just the docs" carve-outs.
-  A lane accumulating commits is the intended state; manage conflicts, do not merge.
+- **Merge into `develop` as needed** (owner, 2026-12-11; supersedes 2026-07-31's "never merge"
+  and the PWR2 hold): finished, gated lane work only; re-run the touched gates on the merged tree.
 - **NEVER PUSH UNTIL HE SAYS SO** (owner, 2026-09-14). Ending a session with nothing pushed is
   correct. A push is what triggers the aggregate gate (below).
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub
@@ -195,7 +191,7 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 | Know what changed recently | `CHANGELOG.md` → `Blueprint/BUILD_DECISIONS.md` |
 | Operate the plant; look up a setpoint or procedure | `Manuals/README.md` |
 | Continue tuning or bug-fixing; known issues | **`Diagnostic/TUNING_LOG.md` first** (status, toolbox, worklog, backlog), then `Diagnostic/*`, `Manuals/ISSUES_AND_FINDINGS.md` |
-| Tune plant behaviour | `[tune]` constants in `engines/<plant>/<plant>_config.js`; setpoints in `layers/control/<plant>_control.js`; validate with `run_ops`/`run_behavior`; **run `node tools/perturb_sweep.js` before moving a constant** (#321) |
+| Tune plant behaviour | the module in `engines/pwr2/`; setpoints in `pwr2_protection.js` there (not `pwr_config`/`pwr_control`); validate with `run_pwr2_engine` and the `run_pwr2_*` suite of the module |
 | Which layer a gate runs at; take a number | skill `gate-layers` |
 | File, label or claim an issue | skill `issue-workflow` |
 | Edit a manual chapter | skill `manual-edit` |
@@ -260,9 +256,9 @@ pointers here, never a changelog (owner, 2026-07-27).
 
 ## Running it
 
-No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr`)
+No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr2`)
 or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Standalone
-engine pages: `test_pwr.html`, `test_rbmk.html`, `test_bwr.html`. Offline single file:
+engine pages: `test_rbmk.html`, `test_bwr.html`. Offline single file:
 `node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB);
 `tools/make_portable.cmd` wraps it (batch files stay pure ASCII — one UTF-8 em dash ends an
 `if (…)` block early). `test/run_portable.js` keeps that possible — read its header before adding
@@ -276,13 +272,10 @@ global-namespace file into `globalThis.RD`.
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
 node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/6 --list
-node test/run_pwr.js [name]     # PWR scenario suite; also run_scenarios, run_campaign(+_b,_c),
-                                #   run_autoctl, run_ops (FAILs = tuning targets), run_m4..m7,
-                                #   run_contract, run_procedures[_stack], run_meltdown [MD-5],
-                                #   run_checklist, run_e2e_controls, run_rbmk/run_bwr (on hold)
+node test/run_m4.js             # also run_m5, run_m6, run_autoctl, run_contract, run_checklist;
+                                #   on hold: run_rbmk, run_bwr, run_ops, run_procedures[_stack]
 node test/run_pwr2_engine.js --no-mutations   # four parts (bare, _b, _c, _d); --all unsplit;
                                 #   FILTERED = forced non-zero, never a baseline
-node tools/perturb_sweep.js     # which checks break if I retune this? (--suite, --nudge, --self-test)
 node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # a number, full stack
 ```
 
@@ -294,7 +287,7 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
   `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
-  `run_ops` and `run_behavior` are not full-stack (#209), CI costs, and how to take a number:
+  `run_ops` is not full-stack (#209), CI costs, and how to take a number:
   skill `gate-layers`. Never drive a measurement with `svc.start()` — it advances in wall time;
   budget a long PWR2 ride at ~100 s per plant-hour on an uncovered core (#802).
 
@@ -322,15 +315,13 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   copy voice (owner, 2026-10-13).
 - "Gate X forces Y" is a claim — grep for a ruling on Y first (owner, 2026-09-25). Kill processes
   by PID, never by filter. One doc-budget pass per block added here: cut what it costs.
-- Engine or scenario change → `run_<plant>.js`, `run_scenarios.js`. Control layer →
-  `run_autoctl.js` and `run_m4.js`; check `run_ops.js` for a PASS turning FAIL. Scenario, campaign
-  or instructor → `run_campaign.js` + `_b` + `_c` (51/51 together), `run_m6.js`,
-  `run_procedures.js`. UI → drive the flow (skill `run`), `verify_e2e_ui.js` stays PASS.
+- Engine change → the `run_pwr2_*` suites it touches. Control layer → `run_autoctl.js` and
+  `run_m4.js`. Scenario or instructor → `run_campaign.js`, `run_m6.js`, `run_start_tmi2.js`. UI → drive the flow (skill `run`), `verify_e2e_ui.js` stays PASS.
   Walkthrough → `run_walkthrough_routes.js` + parts, every number in step text measured on BOTH
   the typical-player and scripted-mistake routes, then the reviewer and its fixes, ONLY THEN one
   layman pass that confirms, never discovers (owner, 2026-09-24; 2026-09-29) — procedure: skill
   `walkthrough-change`. Save format → old saves migrate,
-  `run_m7.js`; a `true_state` field change needs its §6.3 line in `CONTEXT.md` (`run_contract.js`).
+  `run_m5.js`; a `true_state` field change needs its §6.3 line in `CONTEXT.md` (`run_contract.js`).
   `Manuals/` → skill `manual-edit` (revision row → stamp → pack, or `run_manual_rev.js` reddens).
   Then `CHANGELOG.md`, this file's status, and `BUILD_DECISIONS.md` if a decision or flag changed.
 - **Then run the build/critique loop** (owner, 2026-09-11; 2026-10-18): the `critic` subagent

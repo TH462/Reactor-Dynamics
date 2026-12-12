@@ -373,19 +373,11 @@
   // nor do `sub` / `desc`; they are kept as the plants' own data, not as a live flag. The
   // ?engine= dev override still reaches those plants deliberately.
   //
-  // WHICH CONSTRUCTORS ACTUALLY LOADED — measured, never declared (2026-08-26). A published
-  // build carries PWR2 only: site/build_site.js deletes the retired engine's <script> tags
-  // from ui/shell.html on the `public` channel, and tools/make_portable.js deletes them from
-  // the offline download unconditionally. So this file cannot hold a list of what is
-  // available; it has to LOOK. Both remaining consumers — the boot override and the fallback —
-  // read this one probe. The THIRD one, the plant column that kept the menu from offering a card
-  // whose constructor is not in the page, went at #688 with the column itself; there is no menu
-  // left to offer a missing plant, so the probe's job is now purely the boot decision. Derived
-  // rather than written down, because for the PWR the answer differs per build.
+  // WHICH CONSTRUCTORS ACTUALLY LOADED — measured, never declared: the RBMK/BWR scripts are not
+  // in ui/shell.html (#514), so an ?engine= override can name a plant this page does not carry.
   // Deliberately a function, not a snapshot: it is called after all <script>s have run.
   function ctorPresent(key) {
     switch (key) {
-      case 'pwr':       return !!RD.PWREngine;
       case 'pwr2':      return !!(RD.pwr2 && RD.pwr2.shell);
       case 'rbmk_pre':
       case 'rbmk_post': return !!RD.RBMKEngine;
@@ -397,22 +389,8 @@
     // 50 % power, not full *(OWNER, 2026-08-08: "the plant should start with the 50% power
     // preset")* — there is somewhere to go in both directions from it. `ui.initState` above
     // carries the same value for the first render.
-    // THE RETIRED ENGINE (2026-08-26). PWR2 replaced it *(OWNER RULING, 2026-08-26: "Flip
-    // now, track the gaps")*, and a published build does not contain it at all. It has had no
-    // CARD anywhere since #688 deleted the plant column; it is reached only by ?engine=pwr on a
-    // dev or preview build, where ctorPresent('pwr') is true.
-    // It is kept reachable, not deleted, for two live reasons: it is the A/B reference
-    // test/measure_pwr2_ab.js diffs against, and it is the only engine the campaign, the
-    // scenarios and the walkthroughs are authored for, so it is where that content is
-    // vetted until the compatibility pass runs.
-    pwr:       { plant: 'pwr',  dv: null,              init: '50_percent',
-                 label: 'PWR — retired engine', sub: 'The previous physics · dev and preview builds only',
-                 desc: 'The engine PWR2 replaced. Kept as the A/B reference and as the plant the campaign, scenarios and walkthroughs were written against. Not in any published build.' },
     // THE PWR, since 2026-08-26 *(OWNER RULING, 2026-08-26: "Flip now, track the gaps")* —
-    // what every site link opens, what ?engine= defaults to, and the only engine a published
-    // build carries. Was a first-class card beside the old one from 2026-08-21 (owner: "I
-    // want to be able to go into the plant and scenario selection menu and be able to choose
-    // either PWR plant"); the retired card above now outranks nothing.
+    // what every site link opens and what ?engine= defaults to.
     // plant:'pwr' ON PURPOSE — the whole UI (profiles, PD tables, the seven ui.plant==='pwr'
     // branches) treats this as the PWR board it is; only the ENGINE differs, carried by
     // `engine:` and resolved at every selectPlant/reset call via engId(). The key stays
@@ -621,7 +599,7 @@
       // feed → turbine and output → and finally the controls that drive all of it.
       series: [
         // ---------------------------------------------------------------- reactor core
-        { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'power',    instr: 'power_range', grp: 'Reactor core', label: 'Power %',  c: '#6a90b0', get: function (i) { return i.power_range; }, tru: function (t) { return t.power_pct; }, range: [0, 120], minSpan: 2, dHi: 115, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
         // quantity, and this is the same number over time.
@@ -779,7 +757,9 @@
         // their state in the row text rather than binding a separate trace. Series existed
         // for them briefly and nothing could tick any of them — a packed column each, dead.
         // `run_inspect` now fails on an unreachable series so that cannot come back quietly.
-        stat({ id: 'relief_act',  grp: 'Pressure boundary', label: 'Safety/Relief Active', c: '#d09060', ins: 'safety_relief_active', on: 'ACTIVE', off: 'no', alarm: 'on', hint: 'whether any pressurizer relief or safety valve is currently passing.', detail: 'Covers the power-operated relief valve and the spring-loaded code safeties together — anything venting the primary to the quench tank. Brief lifts during a pressure transient are the system working. A reading that stays active is a leak path out of the reactor coolant system that no break was injected to create.' }),
+        stat({ id: 'relief_act',  grp: 'Pressure boundary', label: 'PZR Safeties Lifting', c: '#d09060', ins: 'safety_relief_active', on: 'LIFTING', off: 'no', alarm: 'on', hint: 'whether the pressurizer code safety valves are open right now.', detail: 'The spring-loaded code safeties only, not the power-operated relief valve (PORV), which has its own row. They open at 2500 psi (17.24 MPa) and reseat about 2375 psi (16.375 MPa). A healthy plant, a reactor trip and a turbine trip never lift them; a water-solid pressurizer can lift them every few seconds, each lift shorter than this row can show (the PZR Safety Lifts count catches them).' }),
+        // The code safeties' opening count (2026-12-11): what lets the board's SAFETY word catch a lift shorter than a frame.
+        { id: 'safety_lifts', instr: 'safety_lift_count', grp: 'Pressure boundary', label: 'PZR Safety Lifts', c: '#e0a070', get: function (i) { return i.safety_lift_count; }, range: [0, 50], fmt: function (v) { return String(Math.round(v)); }, hint: 'how many times the pressurizer safety valves have lifted since the plant was loaded.', detail: 'The spring-loaded code safeties open at 2500 psi (17.24 MPa). A healthy plant, a reactor trip and a turbine trip never lift them; a water-solid pressurizer can lift them every few seconds. The SAFETY word on the board reads this count, so a lift shorter than a screen frame still shows.' },
         { id: 'tailpipe', instr: 'porv_tailpipe_temp', grp: 'Pressure boundary', label: 'PORV Tailpipe Temp', c: '#c86a4a', get: function (i) { return i.porv_tailpipe_temp; }, tru: function (t) { return t.porv_tailpipe_temp_c; }, range: [0, 250], dHi: 150, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'spray_flow',instr: 'pzr_spray_flow', grp: 'Pressure boundary', label: 'PZR Spray Flow', c: '#68b8e0', get: function (i) { return i.pzr_spray_flow; }, tru: function (t) { return t.spray_flow_pct; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'sg_safety',instr: 'sg_safety_open', grp: 'Pressure boundary', label: 'SG Safeties Lifting', c: '#d8a040', get: function (i) { return i.sg_safety_open ? 1 : 0; }, tru: function (t) { return t.sg_safety_open ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'LIFT' : 'seated'; }, hint: 'whether the secondary code safety valves are lifting.', detail: 'Pure spring-loaded mechanics: no signal, no power, no operator. They lift on steam pressure alone and reseat when it falls back. Lifting is not itself a fault — it means the steam generator has nowhere else to send its heat, which is normal on a loss of heat sink and is what keeps the secondary below its design pressure. The steam goes to atmosphere, so it is an inventory loss the condenser never sees.' },
@@ -898,6 +878,7 @@
         // real currency as a flat-line at 0.007 %).
         { id: 'charging', instr: 'charging_flow', grp: 'Controls', label: 'Charging Flow', c: '#7ab0d8', get: function (i) { return i.charging_flow * GPM_PER_FRAC; }, tru: function (t) { return t.charging_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
         { id: 'letdown',  instr: 'letdown_flow', grp: 'Controls', label: 'Letdown Flow', c: '#b87a90', get: function (i) { return i.letdown_flow * GPM_PER_FRAC; }, tru: function (t) { return t.letdown_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
+        { id: 'seal_inj', instr: 'seal_injection_flow', grp: 'Controls', label: 'Seal Injection', c: '#8fb8c8', get: function (i) { return i.seal_injection_flow * GPM_PER_FRAC; }, tru: function (t) { return t.seal_injection_flow_actual * GPM_PER_FRAC; }, range: [0, 20], fmt: function (v) { return v.toFixed(1) + ' gpm'; }, hint: 'the water the charging pump forces into the reactor coolant pump seals, about 5 gpm (0.32 kg/s).', detail: 'It enters the primary whenever the charging supply is powered and the chemical and volume control system is not isolated, regardless of the charging demand box. It falls to zero only if that supply is lost.' },
         { id: 'load_tgt', setting: true, grp: 'Controls', label: 'Load Target MW', c: '#8898b8', ctl: function (c) { return c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the turbine has been asked to make.', detail: 'The secondary side sets the pace on a pressurized water reactor: raise this and the extra steam draw cools the primary, average temperature falls, and the negative moderator coefficient raises reactor power on its own. The reactor follows the turbine, not the other way round.' },
         { id: 'press_sp', setting: true, grp: 'Controls', label: 'Pressure Setpoint', c: '#70a070', ctl: function (c) { return c.pressure_setpoint; }, range: [0, 18], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the pressure the pressurizer control system is holding to.', detail: 'Moving this setpoint is how a cooldown is driven: the heaters and spray chase it, so lowering it walks the plant down in a controlled way instead of letting pressure fall wherever the temperature takes it. The relief and safety valve setpoints do NOT move with it.' },
         { id: 'dump_sp', setting: true,  grp: 'Controls', label: 'Dump Setpoint', c: '#a0a860', ctl: function (c) { return c.steam_dump_setpoint; }, range: [0, 10], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the steam pressure the dump valves are controlling to.', detail: 'Lowering it opens the dump and cools the secondary, which cools the primary through the tubes — this is the steam-side half of a cooldown, and the rate limit on it is what keeps the vessel inside its 100 degree Fahrenheit per hour (55.6 Celsius per hour) heatup and cooldown limit.' },
@@ -3487,7 +3468,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3504,8 +3485,16 @@
     var cls = '', text = '';
     if (req > 1 && ach != null) {
       var ratio = ach / req;
-      cls = straining ? 'bad' : ratio < 0.9 ? 'warn' : 'ok';
-      text = 'actual ' + (ach >= 100 ? Math.round(ach / 10) * 10 : Math.round(ach)).toLocaleString() + '×';
+      /* NO FLICKER (owner, 2026-12-11: "still some strobing ... time controls"). MEASURED headless, 10 s: at 600x
+       * the ratio sat on 0.90 and the colour flapped green/amber 13 times; at 60x the figure flipped 58/59/60 23 times.
+       * Amber now goes out only at 95 %. A rate within 2 % of the request reads as the request (60x must mean
+       * 60x, owner 2026-12-11), and the figure moves only when the rate leaves the shown one by more than 3 %
+       * (review: at 600x it flipped 540/550 22 times in 10 s). */
+      cls = straining ? 'bad' : (ratio < 0.9 || (ratio < 0.95 && el.classList.contains('warn'))) ? 'warn' : 'ok';
+      var shown = Math.abs(ratio - 1) <= 0.02 ? req
+        : (_shownRate && _shownReq === req && Math.abs(ach / _shownRate - 1) <= 0.03 ? _shownRate : ach);
+      _shownRate = shown; _shownReq = req;
+      text = 'actual ' + (shown >= 100 ? Math.round(shown / 10) * 10 : Math.round(shown)).toLocaleString() + '×';
     }
     var key = cls + '|' + text + '|' + (p.warp_available ? 1 : 0) + '|' + (p.warp_lock || '');
     if (key === _lastPacingKey) return;   // (syncWarpInfo above has its own change guard)
@@ -3690,7 +3679,9 @@
                        chat.interactions[tagId].granted);
       /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
       var cklTagA = tagId ? null : cklActiveStep(s);
+      var startTag = !tagId && startDef(s) && startDef(s).tag;   // a scripted start's tag, until the player lifts it
       if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      else if (startTag) pwrDisp.setTag('start', !s.metadata.start_script.tag_off, { tip: startTag.tip });
       else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }
   }
@@ -3922,24 +3913,38 @@
   }
   document.addEventListener('mouseover', startRowGlow);
   document.documentElement.addEventListener('mouseleave', startRowGlow);   // the pointer left the window: no mouseover follows
-  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list')); });   // paused, nothing else refits it
+  window.addEventListener('resize', function () { fitStartList(document.querySelector('.start-list'), true); });   // paused, nothing else refits it
   /* The list shows whole, with nothing to scroll, whatever font the player's system draws: it clears
    * the tab by 5 px in San Francisco and overran it by 108 in Verdana (1440x900), so the type steps down
-   * until it fits. Re-fitted when the tab's size or the list's head changes (a run of digits does not count). */
-  function fitStartList(el) {
+   * until it fits. Re-fitted when the list's head changes (a run of digits does not count) and when the
+   * tab's size changes: the paint keys on CONTENT only, so it reads no layout (offsetWidth/Height forced
+   * one every paint, #935 item 8), and the window `resize` listener plus a ResizeObserver on #instrLog
+   * pass `force`. */
+  var fitObserved = false, fitBusy = false;
+  function fitStartList(el, force) {
     var log = $('instrLog');
-    if (!el || !log || !log.offsetHeight) return;
-    var key = log.offsetWidth + 'x' + log.offsetHeight + ' ' + (startUi.go || '').replace(/\d+/g, '0');
-    if (el.getAttribute('data-fit') === key) return;
+    if (!el || !log) return;
+    if (!fitObserved && typeof ResizeObserver === 'function') {
+      fitObserved = true;
+      new ResizeObserver(function () {
+        if (!fitBusy) fitStartList(document.querySelector('.start-list'), true);
+      }).observe(log);
+    }
+    var key = (startUi.go || '').replace(/\d+/g, '0');
+    if (!force && el.getAttribute('data-fit') === key) return;
+    if (!log.offsetHeight) return;   // not laid out (the tab is hidden): no key is set, so the next paint or the observer tries again
     el.setAttribute('data-fit', key);
+    fitBusy = true;
     for (var px = 12; px >= 10; px -= 0.5) {
       el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
       if (log.scrollHeight <= log.clientHeight) break;
     }
+    fitBusy = false;
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
     if (e.target.closest('[data-sl-start]')) cmd({ action: 'begin_start_script' });
+    else if (e.target.closest('.bd-tag-lift')) cmd({ action: 'remove_start_tag' });
     else if (e.target.closest('[data-sl-hide]')) { startUi.hiddenEpoch = latest.metadata.timeline_epoch; showIdleInstructor(); }
     else if (e.target.closest('[data-sl-show]')) { startUi.hiddenEpoch = null; renderStartList(latest); }
   });
@@ -5986,6 +5991,7 @@
     subcooling_c:           { label: 'SUBCOOLING MARGIN', dim: 'tempdiff' },
     tavg_tref_dev_c:        { label: 'TAVG − TREF', dim: 'tempdiff' },   /* the board's ΔREF, Tavg against its program (raise power 4, 2026-10-15) */
     tavg_rate_c_per_hr:     { label: 'Heatup/cooldown rate', dim: 'tempdiff', suffix: '/hr' },
+    tavg_rate_ind_c_per_hr: { label: 'COOLDOWN RATE', dim: 'tempdiff', suffix: '/hr' },   /* the RHR card's readout (rampdown 5d, 2026-12-11) */
     /* #735 / #724 item 6 — the count rate renders the way the meter writes it: "7.0e2
      * (700 counts per second)". See `sci` in fmtPredValue. */
     sr_counts_cps:          { label: 'SOURCE RANGE', u: 'counts per second', sci: true },
@@ -7590,6 +7596,7 @@
     labels.forEach(function (lab) {
       var el = hlTarget(lab);
       if (el) el.classList.add('ckl-glow');
+      if (/^RCP — /.test(lab) && (el = hlTarget('RCP ON/OFF'))) el.classList.add('ckl-glow');   // an RCP button lights its card too (owner, 2026-12-11)
     });
   }
   function clearHoverGlow() {
@@ -9920,7 +9927,9 @@
       var full = Math.abs(sr[1] - sr[0]) || 1;
       // Minimum zoom, so a dead-flat line doesn't fill the plot with rounding: a tenth
       // of full scale, and a fortieth for the slow-moving boron trend.
-      var minSpan = full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
+      // A series may name its own floor: power's tenth (12 %) hid a rod trim — 5 steps out
+      // at 100 % moves power +0.8 % (MEASURED 2026-12-11, owner: "I cant see small changes").
+      var minSpan = ser.minSpan || full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
         ranges[ser.id] = h ? [h.lo, h.hi] : [sr[0], sr[1]];
@@ -9967,6 +9976,11 @@
     // shrinking every lane until none of them reads.
     var canvasEl = $('chartCanvas');
     var plotPx = (canvasEl && canvasEl.clientHeight) || 0;
+    /* FULL-HEIGHT MARKS ON WHOLE SCREEN PIXELS (owner, 2026-12-11: "still some strobing ... mostly the strip
+     * chart"). A viewBox unit is 1.3 screen px, so a 1 px mark at a fractional x lit two half-bright columns,
+     * and as the chart scrolled each mark flashed between one bright line and two dim ones. */
+    var pxX = canvasEl && canvasEl.clientWidth ? canvasEl.clientWidth / W : 1;
+    var snapX = function (x) { return ((Math.floor(x * pxX) + 0.5) / pxX).toFixed(2); };
     var split = laneSplit(active.length, plotPx);
     // The lanes get the space the numeric rows do NOT take. In viewBox units, since that is
     // what the trace geometry is in.
@@ -10106,7 +10120,7 @@
       service.checkpoints.forEach(function (cp) {
         var t = cp.metadata.sim_time;
         if (t < t0 || t > t1) return;
-        var x = ((t - t0) / span * PW).toFixed(1);
+        var x = snapX((t - t0) / span * PW);
         html += '<line class="cp-mark" x1="' + x + '" y1="0" x2="' + x + '" y2="' + H + '" stroke="#7ab0ff" stroke-width="1" stroke-dasharray="3,3" vector-effect="non-scaling-stroke"/>' +
                 '<circle cx="' + x + '" cy="6" r="2.5" fill="#7ab0ff"/>';
       });
@@ -10117,7 +10131,7 @@
     var soe = (RD.Events && RD.Events.inWindow(t0, t1)) || [];
     soe.forEach(function (ev) {
       if (ev.tier !== 1) return;
-      var x = ((ev.t - t0) / span * PW).toFixed(1);
+      var x = snapX((ev.t - t0) / span * PW);
       var col = ev.actor === 'operator' ? '#5BB3C4' : '#D9A441';
       html += '<line class="soe-t1" x1="' + x + '" y1="0" x2="' + x + '" y2="' + H +
               '" stroke="' + col + '" stroke-width="1" stroke-opacity="0.55"' +
@@ -10143,7 +10157,7 @@
     if (t0 <= clockZero && t1 >= clockZero) {   // T+0 on the player's clock
       var zx = ((clockZero - t0) / span * PW);
       zeroPct = zx / W * 100;
-      html += '<line class="run-start" x1="' + zx.toFixed(1) + '" y1="0" x2="' + zx.toFixed(1) +
+      html += '<line class="run-start" x1="' + snapX(zx) + '" y1="0" x2="' + snapX(zx) +
               '" y2="' + H + '" stroke="#8fa0ae" stroke-width="1" stroke-opacity="0.55"' +
               ' stroke-dasharray="6,3" vector-effect="non-scaling-stroke"/>';
     }
@@ -10162,7 +10176,7 @@
       if (m.t2 < t0 || m.t > t1 + CHART_SAMPLE_SEC) return;
       var x1 = Math.min(PW, Math.max(0, (m.t - t0) / span * PW)), x2 = Math.min(PW, Math.max(x1, (m.t2 - t0) / span * PW));
       actShown.push({ m: m, x1: x1, x2: x2 });
-      actD += 'M' + x1.toFixed(1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
+      actD += 'M' + snapX(x1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
               (x2 - x1 > 1 ? 'H' + x2.toFixed(1) : '');
     });
     if (actD) html += '<path class="ctl-marks" d="' + actD + '" vector-effect="non-scaling-stroke"/>';
@@ -14443,12 +14457,9 @@
        test/verify_e2e_ui.js:26 records — so this default is what a hand-typed url and the
        offline single-file build get. */
     var startKey = em ? em[1] : 'pwr2';
-    /* An override naming an engine whose constructor is absent falls back to the shipped
-       plant instead of booting a plantless page. Two ways that happens: #514 took the
-       RBMK/BWR scripts out of the shell (dev route: test_rbmk.html / test_bwr.html), and a
-       published build has no retired PWR engine at all (dev route: any non-public build, or
-       test_pwr.html). Falling back to 'pwr' — as this did — would now be a fallback to the
-       one engine that may not be there. */
+    /* An override naming an engine whose constructor is absent falls back to the shipped plant
+       instead of booting a plantless page: the RBMK/BWR scripts left the shell at #514, and
+       ?engine=pwr named the engine deleted on 2026-12-11. */
     if (!ctorPresent(startKey)) startKey = 'pwr2';
     var startEng = ENGINES[startKey];
     ui.engineKey = startKey; ui.plant = startEng.plant; ui.initState = startEng.init;

@@ -70,13 +70,55 @@ ck('the press is refused once it has started', press(s).type === 'blocked');
   var f = firesAt(q, 400);
   ck('the player putting the clock back to ' + x + 'x still gets it at 5 plant seconds', f != null && f - 2 >= 4.99 && f - 2 < 5.6, f == null ? 'never' : (f - 2).toFixed(2) + ' s');
 });
+/* THE CORE FLOOD TANKS ARE VALVED OFF (2026-12-11; Rogovin, "the core flood tanks had been valved off"), by a LINEUP the
+ * operator's own press cannot make at power. INJECTION: drop the start's close_accumulator_valve row -> the first goes red;
+ * drop the shell's `_startSetupOpen` strip -> the second does. */
+ck('the start finds the core flood tanks valved off, where a plain full-power start has them open', (function () {
+  var q = boot(); q.advanceCycles(1); var h = boot('hot_full_power'); h.advanceCycles(1);
+  return q.engine.getTrueState().accumulator_valve_open === false && h.engine.getTrueState().accumulator_valve_open === true; })());
+ck('a `lineup` close sent through the service at power, outside a start\'s setup, is still refused by the 1600 psig lock', (function () {
+  var h = boot('hot_full_power'), r = null; h.advanceCycles(1);
+  try { h.handleCommand({ action: 'close_accumulator_valve', lineup: true }); } catch (x) { r = x; }
+  h.advanceCycles(1); return h.engine.getTrueState().accumulator_valve_open === true; })());
 ck('opening the AFW valve by its own control feeds the steam generator, shut 8 minutes it fed nothing, with no failure left to clear', (function () {
   s.attentionStops = false; s.timeAcceleration = 60; var y = to(s, s.simTime + 480), shut = y.true_state.afw_flow_normalized;
   s.handleCommand({ action: 'set_afw_block', open: true }); var z = to(s, s.simTime + 60);
   return shut === 0 && z.true_state.afw_flow_normalized > 0.1 && ids(s).indexOf('afw_failure') < 0;
 })());
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident, 9-12 the recovery. */
+/* THE 1979 ACTIONS STILL DAMAGE THE FUEL WITH THE AFW OPENED AT 8 MINUTES (2026-12-11, lane/tmi-core). The list's rows 8 and 9,
+ * the meltdown walkthrough's step 8/11 text and Manuals/08 section 6.0 all say so. Before the uncovered-steam bound the fed core
+ * parked at 1,603 degF for hours. MEASURED seeds 42 and 7: uncovered 104.2 min, damaged 149.4 min.
+ * INJECTION: pwr2_fuel's steam bound replaced by the old stagnant floor -> red (no damage in the window). */
+ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 50 min and the fuel is damaged by 2 h 40 min', (function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, unc = null, dmg = null;
+  var ev = [[480, { action: 'set_afw_block', open: true }], [660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  for (var t = 60; t <= 9600 && dmg === null; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    var ts = to(q, t0 + t).true_state;
+    if (unc === null && ts.core_uncovered_frac > 0.001) unc = t;
+    if (ts.fuel_damaged) dmg = t;
+  }
+  return unc !== null && unc <= 6600 && dmg !== null && dmg <= 9600;
+})());
+
+/* A MELTED CORE STAYS INSIDE THE PROPERTY RANGE (critic round 2 H1, 2026-12-11). The crew's actions with the AFW never opened melt
+ * the fuel; heat past UO2's melt point handed to the dry core's steam then superheated it ~4,920 degF and froze the plant
+ * (`model_held` at 148.4 min). It is kept as debris heat now. MEASURED: melt 126.2 min, no hold to 6 h, Tavg peak 676 degF.
+ * INJECTION: pwr2_fuel's debris kept -> thrown to the coolant: red (held). */
+ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs on to 3 h without leaving its property range', (function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, melt = null, held = null;
+  var ev = [[660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  for (var t = 60; t <= 10800 && held === null; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    var ts = to(q, t0 + t).true_state;
+    if (melt === null && ts.melted) melt = t;
+    if (ts.model_held) held = t;
+  }
+  return melt !== null && held === null;
+})());
+
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-13 the recovery. */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -87,17 +129,27 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
   q.timeAcceleration = 60; to(q, 200); ck('safety injection checks off when it starts', done() === '0,1,2,3', done());
   to(q, 660); ck('boiling checks off by 11 minutes; the stop row waits for the player', done() === '0,1,2,3,4', done());
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 720);
-  ck('stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,4,5', done());
+  ck('stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,4,6', done());
   var sv = JSON.parse(JSON.stringify(q.saveState()));
-  to(q, 4380); q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
-  ck('pumps off and the core uncovering check off', done() === '0,1,2,3,4,5,6,7', done());
+  to(q, 4380);
+  /* THE CODE SAFETIES LIFT ON THE SOLID PRESSURIZER, AND THE BOARD'S COUNT SAYS SO (owner 2026-12-11, the SAFETY indication).
+   * MEASURED on this ride: the first lift at 70.3 min, open 12 s; the count is what the SAFETY word reads.
+   * INJECTION: drop the `safetyLifts` increment in pwr2_pressurizer.js -> red. */
+  var sfN = q.assembleSnapshot().instruments.safety_lift_count;
+  ck('the pressurizer safeties have lifted by 73 min with no AFW, and the plant counts it for the board', sfN >= 1, sfN);
+  q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
+  ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,4,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
-  to(q, 5000); ck('the three recovery rows check off as they are done; the fuel and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,9,10,11', done());
+  to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,9,10,11,12', done());
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,13', done());
+  q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
+  ck('stopping the restarted ECCS checks the stop row and un-checks the start row', done() === '0,1,2,3,4,5,6,7,8,10,12,13', done());
+  q.handleCommand({ action: 'set_hpi', active: true }); to(q, 5055);
+  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, 5060);
-  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,9,11,12', done());
-  q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,5', done());
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,13', done());
+  q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
 })();
@@ -128,6 +180,15 @@ press(a); to(a, 12); var a1 = reload(a), f3 = firesAt(a1, 40);
 ck('a save in the countdown resumes it', f3 != null && Math.abs(f3 - 15) < 0.12, f3);
 var a2 = reload(a1);
 ck('a save after it keeps the polisher failed and does not start it again', fired(a2) && ss(a2).fired === 1 && press(a2).type === 'blocked');
+/* THE AFW VALVE'S TAG (owner, 2026-12-11): hung at boot, lifted by its command, the valve untouched; a save
+ * and a Rewind carry which side of the lift they are on. INJECTION: drop tag_off from copyScript -> 2 red. */
+var g = boot(); to(g, 5); g._pushCheckpoint(); to(g, 8);
+var g0 = ss(g).tag_off, gr = g.handleCommand({ action: 'remove_start_tag' }), gs = g.assembleSnapshot();
+ck('the tag hangs at boot, and lifting it leaves the AFW valve shut', g0 === false && gr.type !== 'blocked' && ss(g).tag_off === true && gs.true_state.afw_blocked === true, g0 + ' ' + ss(g).tag_off);
+ck('a save keeps it lifted', reload(g).startScript.tag_off === true);
+g.handleCommand({ action: 'rewind', steps: 1, exact: true });
+ck('a Rewind to before the lift hangs it again', ss(g).tag_off === false);
+ck('another starting condition has no tag to lift', boot('hot_full_power').handleCommand({ action: 'remove_start_tag' }).type === 'blocked');
 var old = JSON.parse(JSON.stringify(boot('hot_full_power').saveState())); delete old.metadata.start_script;
 var o = boot('hot_full_power'); o.loadState(old);
 ck('a save from before this start loads with no script', ss(o) === null);

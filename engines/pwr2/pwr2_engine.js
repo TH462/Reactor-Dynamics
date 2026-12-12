@@ -993,6 +993,10 @@
             throw new Error('pwr2_engine: low-pressure trip block REFUSED — above P-11 ' +
               '(the block is a shutdown lineup, not an at-power bypass)');
           }
+          if (eng.ins.reading.power_range >= PT.P7.frac * 100) {   /* #842: P-7, as pwr2_protection */
+            throw new Error('BLOCKED above ' + (PT.P7.frac * 100).toFixed(0) +
+              '% reactor power: the low-pressure reactor trip has to stay live.');
+          }
         }
         eng.pt.blockLoPress = !!value; break;
       case 'si_block':
@@ -1486,21 +1490,25 @@
      * and before this wire a plant at zero vacuum made 100.0000 MWe while the board lit
      * COND VAC TRIP. */
     if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;
+    /* HR1: the dump AND the ADV's automatic demand read this gauge; the safeties are springs on true. */
+    var pSteamInd = eng.ins.reading.steam_pressure !== undefined ? eng.ins.reading.steam_pressure : eng.sg.P;
     var dcr = DC.stepDumpCtl(eng.dc, dt, Object.assign({
       /* HR1 (2026-08-20): the dump controller's Tavg and steam pressure are INSTRUMENT
        * channels (one step old); the state signals stay direct. */
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
+      loop_tavg_c: [eng.ins.reading.thot, eng.ins.reading.tcold, eng.ins.reading.tavg].sort(function (a, b) { return a - b; })[1],
+      /* ^ P-12 (#893): the middle of three gauges, so no one failed gauge can block the dump or unblock it */
       load_frac: eng.tb.tripped ? 0 : eng.tb.load_target_mwe / MWE_RATED,
       turbine_tripped: eng.tb.tripped,
       condenser_available: cr.available,
-      steam_pressure_mpa: eng.ins.reading.steam_pressure !== undefined
-                          ? eng.ins.reading.steam_pressure : eng.sg.P
+      steam_pressure_mpa: pSteamInd
     }, eng.dcDrivers));
     var rr = RL.stepRelief(eng.rl, eng.sg.P, dt, {
       rated_steam_kgs: eng.rated_steam,
       dump_demand: dcr.dump_demand,
       condenser_available: cr.available,
       adv_demand: eng.advDemand,
+      adv_press_mpa: pSteamInd,
       adv_block: eng.advBlock,
       /* THE DUMPS' DOWNSTREAM PRESSURE (#633). Every relief capacity is quoted at a stated
        * upstream pressure and pwr2_relief now normalises to it, which makes the pressure the
@@ -1640,7 +1648,7 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
-    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
+    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
     /* THE STEPPED LETDOWN FLOW, for the board (#624 item 14). `letdownOpen x normal` is NOT

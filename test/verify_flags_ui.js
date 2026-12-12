@@ -23,21 +23,7 @@
 'use strict';
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
-/* ?engine=pwr — THE RETIRED ENGINE, DELIBERATELY, and it is the subject of this gate rather
- * than an oversight. What is under test is whether the control room OBEYS site/flags.js, and
- * every flag in that registry gates CONTENT: 26 scenarios, 18 procedures, the campaign, the
- * checklists. All of it is authored against the retired engine, which is why ui/app.js gives
- * ENGINES.pwr2 `freePlayOnly: true` — on the shipped plant those tabs answer with the
- * Free-Play-only note BEFORE any flag is consulted, so a run there would score the flags
- * green or red on a panel that never asked them.
- *
- * Measured 2026-08-26, when PWR2 became the default: 27/42, and all 15 failures were that
- * one substitution — including three "public: says COMING SOON" rows, which is the shape a
- * flag gate CANNOT be allowed to pass by accident.
- *
- * This moves to pwr2 when the scenario-compatibility pass lifts freePlayOnly, and not before.
- * The engine still loads from the repo tree; only PUBLISHED builds drop it. */
-var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr&mmode=free';
+var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&mmode=free';
 // `&mmode=` is the dev/screenshot door that keeps the Campaign and Scenarios tabs drawn (#660 item 19
 // removed them from the player's window); this gate probes those areas through it.
 var LANDING = 'file:///' + path.join(ROOT, 'index.html').replace(/\\/g, '/');
@@ -343,11 +329,7 @@ function pinChannel(ch) {
      *      target is therefore a two-file change, on purpose — the second file is this one.
      *
      * Driven over EVERY pool in RD.MANUAL_PROCEDURES rather than the running plant's alone.
-     * This build boots the retired engine (the `.ckl-use` check above found that out the hard
-     * way), and the pool that matters is pwr2's — 24 of its 66 steps carry a hold of 180 s or
-     * more, against 23 of the retired pool's 113 with different numbers. Both are shipped
-     * artifacts and the rule is plant-agnostic, so sweep every pool and the gate cannot be
-     * quietly aimed at the wrong plant (#579). The floor is a FLOOR, not a tally: authoring a
+     * The pool that matters is pwr2's; the rule is plant-agnostic, so sweep every pool (#579). The floor is a FLOOR, not a tally: authoring a
      * procedure must not redden this, but dropping pwr2 out of the sweep must. */
     var hint = await b.page.evaluate(function () {
       var lad = [];
@@ -383,55 +365,11 @@ function pinChannel(ch) {
       hint.pools.some(function (p) { return /^pwr2:[1-9]/.test(p); }),
       hint.bad || (hint.n + ' waiting steps [' + hint.pools.join(' ') + '], ' + hint.rungs + ' rungs'));
 
-    /* And the rendered card actually SAYS it. THIS CHECK HAD TO START ITS OWN CHECKLIST, and
-     * the first cut did not — it read whatever the picker had opened, whose step 1 holds for
-     * 2 s, so it asserted the NEGATIVE half ("a short step has no wait line") and passed while
-     * the card printed a hard-coded 2×. Injection found it: rewriting `rung.speed` to a literal
-     * left the gate green. The hollow-check trap, in a check written beside its own fix.
-     *
-     * So: pick the first procedure in the LIVE pool whose step 1 carries a hold of 180 s or
-     * more and start THAT one — data-driven, so it is `pwr_stuck_porv` on the retired engine
-     * and `pwr_cooldown` on pwr2 without either id appearing here. Then the rendered line must
-     * name the rung RD.CklSpeedHint picks. Step 1 is asserted to be the active one, because an
-     * auto-advance would put us back on a step with no wait and re-hollow the check. */
-    await openManualProcs(b.page);
-    var wait = await b.page.evaluate(function () {
-      var snap = (window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot) ? RD.PwrBoard.lastSnapshot() : null;
-      var pid = (snap && snap.metadata && snap.metadata.plant_id) || null;
-      var pool = ((window.RD || {}).MANUAL_PROCEDURES || {})[pid] || [];
-      for (var i = 0; i < pool.length; i++) {
-        if ((+pool[i].steps[0].hold || 0) < 180) continue;
-        var btn = document.querySelector('#manualContent [data-checklist="' + pool[i].id + '"]');
-        if (!btn) continue;
-        btn.click();
-        return { plant: pid, id: pool[i].id, hold: +pool[i].steps[0].hold };
-      }
-      return { plant: pid, id: null };
-    });
-    if (wait.id) await b.page.waitForSelector('.ckl-step.ckl-active .ckl-wait', { timeout: 20000 }).catch(function () {});
-    var waitLine = await b.page.evaluate(function () {
-      var a = document.querySelector('.ckl-step.ckl-active');
-      if (!a) return { idx: -1, line: null };
-      var steps = Array.prototype.slice.call(document.querySelectorAll('.ckl-step'));
-      var el = a.querySelector('.ckl-wait');
-      return { idx: steps.indexOf(a), line: el ? (el.textContent || '').trim() : null };
-    });
-    var wantRung = wait.id ? await b.page.evaluate(function (h) { return RD.CklSpeedHint(h).speed; }, wait.hold) : null;
-    ck('dev: and a waiting step\'s card names that rung (#628)',
-      !!wait.id && waitLine.idx === 0 && !!waitLine.line && waitLine.line.indexOf(wantRung + '×') >= 0,
-      wait.id ? (wait.plant + ' ' + wait.id + ' step ' + (waitLine.idx + 1) + ', hold=' + wait.hold +
-                 's, expected ' + wantRung + 'x, got ' +
-                 (waitLine.line === null ? 'no wait line' : '"' + String(waitLine.line).slice(0, 80) + '"'))
-              : 'no procedure in the ' + wait.plant + ' pool opens on a long wait');
+    /* That the rendered line SAYS it is the #686 check on the pwr2 build below. */
   } else {
     ck('dev: a checklist could be started from the picker', false, 'no Manual [data-checklist] button found');
   }
 
-  var camp = await openMission(b.page, 'campaign');
-  ck('dev: campaign lists its missions', /Act I/.test(camp) && !/COMING SOON/.test(camp), camp.slice(0, 60));
-  ck('dev: campaign missions are startable',
-    (await b.page.$$('#mpContent [data-camp-start]')).length > 20);
-  ck('dev: scenarios are listed', /Welcome to the Control Room/.test(await openMission(b.page, 'scenarios')));
   var walk = await openMission(b.page, 'walkthroughs');
   ck('dev: walkthroughs listed with Start buttons',
     /Start/.test(walk) && (await b.page.$$('#mpContent [data-wtstart]')).length > 0);
@@ -444,12 +382,8 @@ function pinChannel(ch) {
    * pool by `flagOn('procedure:' + id)`, so the Start button's presence is the only thing that
    * says what a visitor is offered.
    *
-   * ⚠ ON `?engine=pwr2`, AND THAT IS THE WHOLE CHECK. `SHELL` boots the RETIRED engine, whose
-   * pool has no incident leg at all — so run against it the dev half FAILS for the wrong reason
-   * and, worse, the public half PASSES for the wrong reason. Measured both ways at authoring:
-   * on `engine=pwr` the public assertion is green over a list that could never have contained
-   * the row. The shipped plant is pwr2 (#523) and it is the only pool this claim is about. */
-  var WT2 = SHELL.replace('engine=pwr&', 'engine=pwr2&');
+   */
+  var WT2 = SHELL;
   b = await build('dev', WT2);
   var clk = await clockOverlap(b.page);
   ck('dev (pwr2): TEST BUILD shows and the header clock is not drawn under it at 1366/1600/1920 px (#819 S-8)',
@@ -1096,7 +1030,6 @@ function pinChannel(ch) {
   // (#816); the campaign and scenario areas are reachable only through the door.
   b = await build('dev', SHELL.replace('&mmode=free', ''));
   await b.page.click('#mainMenuBtn');
-  // engine=pwr, the retired plant, has no Scenarios; pwr2's four rows are checked below (#934)
   var tabsPlain = await menuCats(b.page);
   /* #816 (OWNER DIRECTIVE 2026-10-01): the first view is a LIST of Free Play, Walkthroughs and
    * Lessons, with no category's pane drawn — so nothing in #mpContent can be started yet. */
@@ -1105,8 +1038,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Free Play, Walkthroughs, Lessons and draws no pane (#816)',
-    tabsPlain.join(',') === 'free,walkthroughs,lessons' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, Lessons and draws no pane (#816)',
+    tabsPlain.join(',') === 'free,accidents,walkthroughs,lessons' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
@@ -1151,20 +1084,10 @@ function pinChannel(ch) {
   ck('public: the walkthrough launcher IS on screen (#722; the side picker went with its tab, #818)', lsPub.bar, JSON.stringify(lsPub));
   var help = await b.page.textContent('#helpOverlay');
   ck('public: free play is still offered', /Start Free Play/.test(await openMission(b.page, 'free')));
-  var tabs = ['campaign', 'scenarios'];
-  for (var i = 0; i < tabs.length; i++) {
-    var t = await openMission(b.page, tabs[i]);
-    ck('public: ' + tabs[i] + ' says COMING SOON', /COMING SOON/.test(t), t.slice(0, 70));
-    ck('public: ' + tabs[i] + ' offers nothing to start',
-      (await b.page.$$('#mpContent .btn, #mpContent [data-camp-start], #mpContent [data-trstart]')).length === 0);
-  }
-  /* …AND WALKTHROUGHS IS NO LONGER ONE OF THEM (#722). It was the third entry in that loop
-   * until the ruling; keeping it there and relaxing the pattern would have left the loop
-   * asserting nothing about the one area whose state changed. It gets its own check instead —
-   * the tab LISTS rather than saying COMING SOON. WHICH legs it lists is asserted further
-   * down, on `?engine=pwr2`, because THIS url boots the retired engine (see the header) and
-   * its pool authors the same six ids plus eleven more; a content assertion here would be
-   * reading the wrong plant's pool for the right answer. */
+  /* The campaign and scenarios panes show one Free-Play-only note on this plant whatever the flags
+   * say, so "offers nothing to start" could not fail there and was deleted (2026-12-11).
+   * WALKTHROUGHS (#722): the tab LISTS rather than saying COMING SOON. WHICH legs it lists is asserted further
+   * down. */
   var pubList = await openMission(b.page, 'walkthroughs');
   var pubIds = await b.page.$$eval('#mpContent [data-wtstart]',
     function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
@@ -1356,83 +1279,19 @@ function pinChannel(ch) {
     chainDev.offered === 'pwr_startup' && chainDev.offeredWhileRunning === null,
     JSON.stringify(chainDev));
 
-  b = await build('public', SHELL + '&flags=%2Bcampaign');
-  /* Area and item flags are independent by design: opening the AREA alone does not open a
-   * mission that is still gated on its own entry.
-   *
-   * IT USED TO ASSERT COMING SOON, and #722 voided that premise rather than breaking the check:
-   * four campaign missions are `kind: procedure` on ids the ruling flipped public
-   * (pwr_startup, pwr_raise_power, pwr_lower_power, pwr_shutdown), so the area forced on now
-   * lists those four and campaignHtml no longer falls through to soonPanel. THE CLAIM IS
-   * UNCHANGED and is now asserted directly, which is stronger than the proxy it replaces: of
-   * the plant's 35 campaign missions the tab lists ONLY the ones whose own entry resolves on,
-   * it lists strictly fewer than all of them, and the ones it withholds are still gated.
-   *
-   * NOT A LEAK, and worth writing down because the shape is the one #241 exists to prevent: no
-   * visitor reaches this. `campaign` is stage:'preview', and on pwr2 — the plant the site runs —
-   * mpCampaign() returns the Free-Play-only note before any flag is consulted. This URL forces
-   * the area AND boots the retired engine, which a published build does not carry (#523). */
-  var campTxt = await openMission(b.page, 'campaign');
-  var campShown = await b.page.$$eval('#mpContent [data-camp-start]',
-    function (els) { return els.map(function (e) { return e.getAttribute('data-camp-start'); }); });
-  var campSplit = await b.page.evaluate(function () {
-    var c = (RD.CAMPAIGNS || {}).pwr, all = [];
-    (c.acts || []).forEach(function (a) { (a.missions || []).forEach(function (m) { all.push(m.kind + ':' + m.id); }); });
-    (c.bonus || []).forEach(function (m) { all.push(m.kind + ':' + m.id); });
-    return { total: all.length, on: all.filter(function (id) { return RD.Flags.on(id); }) };
-  });
-  /* THE "> 0" WAS A FIXTURE, NOT THE CLAIM, and the 2026-09-15 walkthrough withdrawal proved it:
-   * campaign missions are gated on the SAME procedure: ids as the walkthroughs, so gating five
-   * legs took the public mission count to 0 and reddened a check about an unrelated relation. That
-   * coupling is worth knowing and is why this comment exists. The claim here is the IDENTITY —
-   * what the area draws is exactly what the flags say is on — and it holds at zero. Non-vacuity is
-   * carried by the very next check, which forces every flag on and requires the campaign to open in
-   * full: if the area could not render a mission at all, that one goes red. */
-  ck('public + ?flags=+campaign: the area alone offers only missions whose OWN entry is public',
-    campShown.length < campSplit.total &&
-    campShown.slice().sort().join(',') === campSplit.on.slice().sort().join(',') &&
-    /* …and the COMING SOON clause becomes CONDITIONAL rather than being dropped. It was
-     * unconditional, which quietly assumed at least one mission was public — a fixture, not a
-     * claim, and the 2026-09-15 withdrawal took that set to zero. app.js:5473 returns
-     * soonPanel('campaign') when nothing is offerable, which is the DESIGNED answer for an empty
-     * area, so both halves are asserted here: offer something and the panel must list it; offer
-     * nothing and it must say COMING SOON rather than draw an empty list. Neither state can now
-     * pass by accident. */
-    (campShown.length ? !/COMING SOON/.test(campTxt) : /COMING SOON/.test(campTxt)),
-    campShown.length + ' of ' + campSplit.total + ': ' + campShown.join(','));
-  await b.ctx.close();
-
   b = await build('public', SHELL + '&flags=all');
-  var all = await openMission(b.page, 'campaign');
-  ck('public + ?flags=all: the campaign opens in full', /Act I/.test(all) && !/COMING SOON/.test(all));
   ck('public: a URL override is never persisted',
     await b.page.evaluate(function () { return localStorage.getItem('rd_flags'); }) === null);
   await b.ctx.close();
 
-  // ------------------------------------ each AREA flag, in isolation
-  // Every tab is defended twice — by its area flag and by its items — so with
-  // everything else on, only the area flag can still be closing it. Without
-  // these, deleting an area check goes unnoticed: the item gates cover for it
-  // until the day the owner vets a whole list, and then the area leaks.
-  var AREAS = [
-    { flag: 'campaign', tab: 'campaign' },
-    { flag: 'scenarios', tab: 'scenarios' },
-    { flag: 'walkthroughs', tab: 'walkthroughs' },
-  ];
-  for (var a = 0; a < AREAS.length; a++) {
-    b = await build('public', SHELL + '&flags=all,-' + AREAS[a].flag);
-    if (AREAS[a].tab === 'walkthroughs') {
-      // #816: Walkthroughs is a player category, and an unoffered category is not listed at all.
-      await b.page.click('#mainMenuBtn');
-      var acats = await menuCats(b.page);
-      ck('only walkthroughs off (everything else on): the Walkthroughs row is not listed (#816)',
-        acats.indexOf('walkthroughs') === -1 && acats.indexOf('free') !== -1, acats.join(','));
-    } else {
-      ck('only ' + AREAS[a].flag + ' off (everything else on): the tab still says COMING SOON',
-        /COMING SOON/.test(await openMission(b.page, AREAS[a].tab)));
-    }
-    await b.ctx.close();
-  }
+  // -------------------------------- the area flag, with everything else on
+  b = await build('public', SHELL + '&flags=all,-walkthroughs');
+  // #816: Walkthroughs is a player category, and an unoffered category is not listed at all.
+  await b.page.click('#mainMenuBtn');
+  var acats = await menuCats(b.page);
+  ck('only walkthroughs off (everything else on): the Walkthroughs row is not listed (#816)',
+    acats.indexOf('walkthroughs') === -1 && acats.indexOf('free') !== -1, acats.join(','));
+  await b.ctx.close();
   // checklists is not a tab: with it off, walkthroughs still list with their Start
   // buttons — only the instructor picker goes.
   b = await build('public', SHELL + '&flags=all,-checklists');
@@ -1455,20 +1314,24 @@ function pinChannel(ch) {
   await b.page.click('#featureBtn');
   ck('panel: lists every registered flag',
     (await b.page.$$('.fl-row')).length === await b.page.evaluate(function () { return RD.Flags.ids().length; }));
-  await b.page.click('[data-flid="campaign"]');
-  ck('panel: a toggle writes an override', await b.page.evaluate(function () { return RD.Flags.on('campaign'); }) === false);
+  await b.page.click('[data-flid="walkthroughs"]');
+  ck('panel: a toggle writes an override', await b.page.evaluate(function () { return RD.Flags.on('walkthroughs'); }) === false);
   await b.page.click('#featureClose');
   await closeSettings(b.page);      // Features opens from inside Settings, which is still up
-  ck('panel: the mission window follows it', /COMING SOON/.test(await openMission(b.page, 'campaign')));
+  await b.page.click('#mainMenuBtn');
+  var pcats = await menuCats(b.page);
+  ck('panel: the mission window follows it', pcats.indexOf('walkthroughs') === -1 && pcats.indexOf('free') !== -1, pcats.join(','));
   await b.page.click('#missionClose');
   await openSettings(b.page);
   await b.page.click('#featureBtn');
   await b.page.click('[data-flreset="1"]');
-  ck('panel: clearing restores the shipped answer', await b.page.evaluate(function () { return RD.Flags.on('campaign'); }) === true);
+  ck('panel: clearing restores the shipped answer', await b.page.evaluate(function () { return RD.Flags.on('walkthroughs'); }) === true);
   await b.page.click('[data-flch="public"]');
   await b.page.click('#featureClose');
   await closeSettings(b.page);
-  ck('panel: view-as public gates the campaign', /COMING SOON/.test(await openMission(b.page, 'campaign')));
+  await openMission(b.page, 'walkthroughs');
+  var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
+  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_tmi2_incident') === -1, vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');
@@ -1768,12 +1631,12 @@ function pinChannel(ch) {
 
   // ANOTHER ENGINE'S SAVE survives a visit to a different engine (not offered, not deleted).
   var c7 = await browser.newContext({ viewport: { width: 1440, height: 900 } });
-  await c7.addInitScript('try { localStorage.setItem("rd_autosave", JSON.stringify({ v: 1, savedAt: Date.now(), release: "x", engine: "pwr2", snapshot: { metadata: { plant_id: "pwr2" } } })); } catch (e) {}');
+  await c7.addInitScript('try { localStorage.setItem("rd_autosave", JSON.stringify({ v: 1, savedAt: Date.now(), release: "x", engine: "pwr", snapshot: { metadata: { plant_id: "pwr" } } })); } catch (e) {}');
   var p7 = await c7.newPage();
-  await p7.goto('file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr&dev=1');
+  await p7.goto('file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1');
   await p7.waitForSelector('#mainMenuBtn');
   var v7 = await sh(p7);
-  ck('#816: a PWR2 save is neither offered nor deleted on ?engine=pwr',
+  ck('#816: a save from the retired engine is neither offered nor deleted',
     v7.cont === '' && !!(await p7.evaluate(function () { return localStorage.getItem('rd_autosave'); })), JSON.stringify(v7));
   await c7.close();
 

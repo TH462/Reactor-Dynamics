@@ -2,7 +2,7 @@
 
 **Document set:** PWR Operator’s Manuals  
 **Plant:** Reactor⚛️Dynamics PWR  
-**Set revision:** 31 (2026-12-11)  
+**Set revision:** 32 (2026-12-11)  
 
 > **This table is NEWEST FIRST, and the revision is SET-WIDE.** Every chapter carries the
 > same `**Revision:**` as the newest row here — there is one number for the whole set, not
@@ -28,6 +28,7 @@
 
 | Rev | Date | Description | Author |
 |-----|------|-------------|--------|
+| 32 | 2026-12-11 | **The SG FEED card's NO FLOW word, plant fixes, the uncovered core, safety valves and seal injection.** **(a) 03 §9.2** (NO FLOW marking) the corner reads NO FLOW in AUTO; in MANUAL the box turns amber. **(b) 03 §4.4, 09 §2.0** the low-pressure trip block is refused above 8 % power as well as above P-11. **(c) 03 §12.3, 09 §2.0, 06 PWR-A29** the low-low temperature interlock (P-12) shuts the steam dumps below 543 °F (283.9 °C) and the status word reads LO TAVG; the LO TAVG alarm, still 532.4 °F (278 °C), is no longer called P-12. **(d) 03 §12.3, 12 §10.4** CLOSE holds the atmospheric dump valve shut, and its automatic relief reads the pressure gauge. **(e) 03 §7.5, 04 PWR-N09, 09 §7.5.2, 10** BORON CHEM is the live boron reading, and a lab result never moves the boron target. **(f) 03 §6.3** the pressurizer safety valves get a board indication: a valve marked SAFETY beside the PORV and a SAFETY SHUT/OPEN word under the PORV word, held OPEN 20 s past the last lift; no controls. **(g) 12 §5.5** uncovered fuel is cooled only by the steam boiled off below it, no more than that steam can carry; with none, it heats with no cooling (the Three Mile Island start's core now damages with the AFW opened at 8 minutes, as in 1979). **(h) 12 §5.5** molten cladding leaves: the hot node holds at 3362 °F (1850 °C); **12 §12.4e** and the board-reading note updated to match. **(i) 08 §6.0** a fed steam generator only delays the damage (the old "model's error" row is fixed); the second walkthrough's peak is the 3362 °F hold. **(j) 03 §7.2, §7.3, §16.0 (indication catalog)** the CHARGING card gains a SEAL INJ readout of the delivered reactor coolant pump seal injection (5 gpm, 0.32 kg/s, which the charging demand box never showed), and the OFF button now stops that injection with the pump (it used to stop the pump in name only); the letdown buttons are refused with a message while the 17 % pressurizer low-level cut stands, instead of being accepted and doing nothing. | Claude (agent) |
 | 31 | 2026-12-11 | **Three Mile Island clock and recovery list, alarm panel width.** **02 §4.1** the speed buttons are labelled Time Warp; **02 §5.4** the clock counts T- then T+ from the accident, and the list gives the operators' 1979 recovery steps; **02 §8.1** the alarm panel is one column, two at most, and its title counts the alarms. | Claude |
 | 30 | 2026-12-11 | **No reactor trip on a turbine trip, TMI-2-size relief valves, and the Three Mile Island start.** **The reactor trip on a turbine trip is removed (#933, owner ruling 2026-12-10): 02 §7.2** (Armed / Fired list), **03 §12.1** and the steam generator level ladder, **04 §PWR-N07**, **06 §PWR-A16b** and **§PWR-A22**, **07 §PWR-E01** (loss-of-feed timing re-measured) and **§PWR-E03** (measured turbine-trip table), **08 §1.1**, **09 §2.0** (turbine trip and P-9 now NOT MODELLED) and its loss-of-feed AFW row. **The automatic relief valves are TMI-2's size and the high-pressure trip is 2350 psi (16.20 MPa) (same ruling): 03 §6.1** (two valve sizes), **07 §PWR-E07**, **08 §1.1**, **08 §2.0** and **08 §6.0**, **09 §2.0**, **12 §7.4**'s load-rejection sentence, and the pressure-channel table in **12 §12**, re-measured. **Generator off line from full power trips the reactor, and a raised pressure setpoint puts the trip under the relief lift: 01** (Rating), **03 §5.1a**, **03 §6.1**, **03 §12.1** (planned offline; P-14 row), **04 §PWR-N10**; **06 §PWR-A04** and **§PWR-A07** (relief valve lift and reseat figures). **Both TMI-2 walkthroughs re-timed for that valve: 08 §1.0** (the second walkthrough has twelve steps and keeps its auxiliary feed valves shut until the recovery), **08 §3.2**, **08 §4.0**, **08 §5.0** and **08 §6.0** (this plant's clocks, and why a fed generator keeps this core from damage). **02 §2.3**, **02 §3.3**, **02 §5.1 to §5.3**, new **02 §5.4** and **09 §11.0** — the Main Menu's Scenarios section and its Three Mile Island start (#934, owner ruling 2026-12-10). **Alarms show the time and the name (#939, owner 2026-12-10): 02 §8.1** and **06 §2.0** — an alarm tile is one line, the time it alarmed and its name (a long name wraps to two); its priority, system and normal class are read in the Scanner; the panel widens by columns. **The chart marks what you did (#938, owner 2026-12-10): 02 §7.4** — a tick on the chart for each control you work, and **Boron Target** as a plottable series. **03 §11.0** and **06 PWR-A20** — ECCS MODE reads ARMED for pumps started by hand too (#934). **02 §5.1** and **02 §5.4** (owner, 2026-12-11) — the Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons; the Three Mile Island list checks itself off and lights the equipment a step is about. **02 §3.3**: the manual opens in a new tab. **02 §3.2, §5.4**: bars to resize the diagram; the Three Mile Island chart. | Claude (agent) |
 | 29 | 2026-12-10 | **Cold boron worth, the xenon transient and the reactor vessel head (pending; extends until the next release).** **04** PWR-N01 and PWR-N03, **09 §7.5** (critical boron and boron worth tables), **09 §7.5.1**, **09 §11.0** and **12 §4.3.1** — boron is worth about 13 pcm/ppm on a cold plant, was 21 (#868). **09 §11.0** (50 % column: xenon 83 %, 724 ppm) and **12 §4.6** — xenon peaks at about 190 % of equilibrium 8.5 hours after a full-power trip (#866). **04** PWR-N01 and PWR-N05 milestone tables (reactivity at Mode 4, Mode 3 and Mode 5), PWR-N05 step 1, the PWR-N01 arrival warning, and **12 §4.3.1** (what the cold fit costs). **08 §6.0** — the vessel head and the core-uncovered reading (#858, #859, #896, owner ruling 2026-12-09): the heat-up, fuel-damage and *injection that keeps the core covered* rows re-measured. Injection left on with the pumps running now keeps the core covered; the damage latch is 2200 °F (1204.4 °C) or 17 % oxidized. Heat-up times and peaks re-measured 2026-12-10, and a rod bursting declared not modelled (**08 §6.0**). **04** PWR-N15 step 6b: the spray is shut at 45 °F (25 °C) of subcooling margin, before the vessel head boils. **02 §4.1** Speed note — WARP takes a finer step while the plant leaks, and PLAY's step below half the coolant inventory (#911, #928; owner ruling 2026-12-10). **04** PWR-N07 § Precautions — the dilution target is 855 ppm, was 860, and the last pulls are made at 95 MWe, not at 100 (#931, owner ruling 2026-12-10). **04 PWR-N09** gains *Procedure — dilution as xenon builds after a climb* (#932), **09 §11.0** a seventh column, `full_power_fresh`. | Claude (agent) |
@@ -86,19 +87,19 @@
 | Licensing / real-plant use | **Not applicable** — training software only |
 
 <!-- CONTENT-DIGESTS — maintained by tools/stamp_manual_revision.js; do not hand-edit.
-     Sealed at Rev 31 (2026-12-11). A mismatch means a chapter changed with no
+     Sealed at Rev 32 (2026-12-11). A mismatch means a chapter changed with no
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
      01_GENERAL_DESCRIPTION.md d0b966868849afa2
      02_SIMULATOR_USER_GUIDE.md 3d56b9b2c2abc12a
-     03_CONTROLS_AND_INDICATIONS.md a1f3ef24f57b6891
-     04_NORMAL_OPERATIONS.md b3014a8fd090b456
+     03_CONTROLS_AND_INDICATIONS.md 2608b0e5bfccf841
+     04_NORMAL_OPERATIONS.md 03e1597cc6feb8e3
      05_MODE_TRANSITIONS.md ba7c178f9b43e275
-     06_ALARM_RESPONSE.md 9c9a7508ed25f466
+     06_ALARM_RESPONSE.md 0fb62f0772655191
      07_ABNORMAL_EMERGENCY.md 4f601b7f3f3de409
-     08_ACCIDENT_TMI.md 00799aebf3df18b5
-     09_SETPOINTS_LIMITS.md 806ead7d334962cc
-     10_GLOSSARY.md e79c77047970f5a9
+     08_ACCIDENT_TMI.md abdbb2d16d1f5290
+     09_SETPOINTS_LIMITS.md a4a57ed14bd2926c
+     10_GLOSSARY.md cd8372b9bb33d7ec
      11_CAMPAIGN_CROSSWALK.md 95ba11e2aa275167
-     12_SIM_PHYSICS.md fbac6df09b15e52e
+     12_SIM_PHYSICS.md f9b9d70a3d3cc4b8
      README.md a41568ce36642725
 -->

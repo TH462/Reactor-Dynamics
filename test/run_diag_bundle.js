@@ -44,9 +44,7 @@ var ROOT = path.join(__dirname, '..');
 function load(p) { require(path.join(ROOT, p)); }
 
 require(path.join(ROOT, 'engines/load_mode.js'));
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js',
- 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js', 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js',
- 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
+['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js',
  'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js',
  'ui/diag_recorder.js'].forEach(load);
 
@@ -76,7 +74,7 @@ var psi = function (mpa) { return (mpa * 145.0377).toFixed(0); };
 // context with no sampler registered — a headless harness, or the fallback path.
 function run(opts) {
   var svc = new RD.SimulationService({ seed: 4660 });
-  svc.selectPlant('pwr', opts.ic || 'hot_full_power');
+  svc.selectPlant('pwr2', opts.ic || 'hot_full_power');
   svc.running = true;
   svc.timeAcceleration = opts.accel || 1;
   svc.attentionStops = false;          // a scram must not silently drop the clock to 1x here

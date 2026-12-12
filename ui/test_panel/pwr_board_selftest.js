@@ -7,7 +7,7 @@
     var dev = RD.PwrBoardDriver.__dev();
     var { BD_OK, BD_WARN, BUTTONS, COMPPROPS, CONTROL_LABEL_MAP, DOC_PATCHES, EXTRA_ITEMS, ITEM_CHANNEL,
       NIS_IDLE_COLOR, NIS_TRIP_COLOR, NUMBERS, PIPE_TEMP, SR_HANDOFF_COLOR, SR_NORMAL_COLOR, TILE_BANDS, VALUES,
-      feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm, tripBackstop } = dev;
+      feedStatus, liveNoteFor, rodDriving, rodDrivingSpeed, surAlarmDpm, surBlockDpm } = dev;
     var s = svc.assembleSnapshot();
     ck('driver: value map covers all value items', (function () {
       var miss = [];
@@ -44,6 +44,8 @@
     ck('driver: every ITEM_CHANNEL target is a live channel', (function () {
       var have = {};
       ((s.automation && s.automation.channels) || []).forEach(function (c) { have[c.id] = 1; });
+      // PWR2 runs its feed controller in the engine and publishes `feed_coupled` in place of a channel.
+      if (s.control_state && s.control_state.feed_coupled !== undefined) have.feed_sg = 1;
       var miss = Object.keys(ITEM_CHANNEL).filter(function (k) { return !have[ITEM_CHANNEL[k]]; });
       return miss.length === 0 ? true : miss.join(',');
     })() === true);
@@ -129,6 +131,17 @@
       fs(true, null, null, 100, 1.0).text === 'HOLDING', fs(true, null, null, 100, 1.0).text);
     ck('driver: a commanded-zero pump is not NO FLOW — no demand, nothing undelivered',
       fs(true, null, null, 0, 0.0).text === 'HOLDING', fs(true, null, null, 0, 0.0).text);
+    // The shape the plant publishes: no feed_sg channel, `feed_pump_speed_pct` is DELIVERED.
+    function fs2(asked, can, cond, auto, iso) {
+      return feedStatus({ automation: { channels: [] }, instruments: { condensate_flow: cond },
+        control_state: { feed_coupled: auto !== false, mfw_isolated: iso === true, feed_asked_pct: asked,
+                         feed_demand_pct: can, feed_pump_speed_pct: cond * 100 } }).text;
+    }
+    ck('driver: NO FLOW on the plant\'s own fields — asked 120 %, pumps dead, nothing delivered (#358)',
+      fs2(120, 0, 0.0) === 'NO FLOW', fs2(120, 0, 0.0));
+    ck('driver: a pump spinning up, an idle controller and an isolated train are none of them NO FLOW',
+      fs2(18, 18, 0.004) === 'HOLDING' && fs2(0, 0, 0.0) === 'HOLDING' && fs2(0, 0, 0.0, true, true) === 'ISOLATED',
+      [fs2(18, 18, 0.004), fs2(0, 0, 0.0), fs2(0, 0, 0.0, true, true)].join('/'));
     // The number-box half: the gpm DEMAND box goes amber on the same predicate, in
     // every mode including MANUAL (the LOOP case — corner reads ISOLATED while the
     // box still shows the 355 gpm the operator last had).
@@ -263,81 +276,48 @@
       }).map(function (x) { return x.id + '=' + x.color; });
       return bad.length ? bad.join(',') : true;
     })() === true);
-    // ---- power tile follows the ARMED power trip (#267) --------------------------------
-    // The tile used to read 120 % in every state, because tripSp() took the first
-    // `power_range high` row and the table happens to author the backstop first. MEASURED
-    // on engine+M4 from `5_percent`: with pr_low_setpoint armed, 26 % scrams and 24 % does
-    // not — so the gauge was showing a limit ~5x above the one the plant enforces for the
-    // whole of a startup. These pin the three states rather than the one that was wrong.
-    function powerTile(blocks, tbs) {
-      var t = { instruments: { power_range: 5 }, control_state: {}, true_state: { plant_mode: 3 },
-                metadata: { sim_time: 100 } };
-      if (blocks) t.rps_state = { trip_blocks: blocks, scrammed: false };
-      if (blocks && tbs !== undefined) t.rps_state.trip_block_status = tbs;
-      return COMPPROPS.imrzl4b7g9m(t);
+    // ---- tile red edges are the running plant's ARMED trip lines (#267, #270, #556, #916) --------
+    // `rps_state.trip_setpoints` is the only source: a side with no armed row draws no red.
+    function tileProps(id, rows, extra) {
+      var t = { instruments: {}, control_state: {}, true_state: { plant_mode: 1 }, metadata: { sim_time: 100 },
+                rps_state: { trip_blocks: {}, scrammed: false, trip_setpoints: rows,
+                             trip_block_status: { pr_low_setpoint: { permissive_pct: 8 } } } };
+      for (var k in extra) t[k] = extra[k];
+      return COMPPROPS[id](t);
     }
-    // trip_block_status carries PRESENCE (#506.7): the pwr kernel always publishes its
-    // blockable trips there, so the honest fixtures carry it; the tbs-less call below
-    // pins the LEGACY branch (old recordings), and the empty-tbs call pins the pwr2 shape.
-    var pArmed = powerTile({}, { ir_high: { blocked: false }, pr_low_setpoint: { blocked: false } }),
-        pBlocked = powerTile({ pr_low_setpoint: true },
-                             { ir_high: { blocked: false }, pr_low_setpoint: { blocked: true } }),
-        pBare = powerTile(null),
-        pLegacy = powerTile({}),
-        pPwr2 = powerTile({}, {});
-    // Armed (every startup IC): green to P-10, amber P-10 -> 25 %, red above, and the
-    // window closes down so the low-power ascent is legible on a linear meter.
-    ck('driver: power tile trips at 25 % while pr_low_setpoint is armed',
-      pArmed.tripHi === 25 && pArmed.alarmHi === 10 && pArmed.normHi === 10, pArmed.tripHi + '/' + pArmed.alarmHi + '/' + pArmed.normHi);
-    ck('driver: power tile rescales to the armed trip', Math.round(pArmed.max) === 27, pArmed.max.toFixed(1));
-    ck('driver: power tile names the armed trip', pArmed.note === 'TRIP 25%', JSON.stringify(pArmed.note));
-    // Blocked above P-10: back to the authored at-power band, and the note clears rather
-    // than sticking at its last value.
-    ck('driver: power tile returns to 120 % when the low setpoint is blocked',
-      pBlocked.tripHi === 120 && pBlocked.alarmHi === 108 && pBlocked.normHi === 100, pBlocked.tripHi + '/' + pBlocked.alarmHi + '/' + pBlocked.normHi);
-    ck('driver: power tile clears its note when blocked', pBlocked.note === '', JSON.stringify(pBlocked.note));
-    // No RPS section (load order / no control layer): fall back to the authored band.
-    // Reading "nothing is blocked" out of an absent section would peg a full-power plant
-    // against a 27 % scale.
-    ck('driver: power tile falls back to authored bands with no rps_state',
-      pBare.tripHi === 120 && pBare.note === '', pBare.tripHi + '/' + JSON.stringify(pBare.note));
-    // A snapshot with trip_blocks but NO trip_block_status is the legacy shape — the
-    // blocked-only rule must hold bit-identical (old recordings replay unchanged).
-    ck('driver: power tile keeps the legacy armed reading without trip_block_status',
-      pLegacy.tripHi === 25 && pLegacy.note === 'TRIP 25%', pLegacy.tripHi + '/' + JSON.stringify(pLegacy.note));
-    // The pwr2 shape: rps_state present, trip_block_status EMPTY — the live kernel carries
-    // no blockable trips (protection lives inside the engine), so the static table's 25 %
-    // startup trip must NOT read as armed. Pre-fix this pegged a 99.8 % plant on a 27.5
-    // scale under "TRIP 25%" (#506.7, measured).
-    ck('driver: power tile shows authored bands when the live kernel has no blockable trips (pwr2)',
-      pPwr2.tripHi === 120 && pPwr2.note === '' && pPwr2.max > 100,
-      pPwr2.tripHi + '/' + JSON.stringify(pPwr2.note) + '/max ' + pPwr2.max);
-    // The ENGINE-owned RPS (#507 wave 7): PWR2's kernel snapshot now MERGES the engine's
-    // block surface, and its status carries the trip's OWN setpoint — the tile must arm at
-    // the engine's 35 %, never the static pwr1 table's 25 (the #506.7 shape, completed).
-    var pPwr2Armed = powerTile({}, { pr_low_setpoint: { blocked: false, setpoint: 35 } });
-    ck('driver: power tile arms at the ENGINE-carried setpoint (pwr2 startup: TRIP 35%)',
-      pPwr2Armed.tripHi === 35 && pPwr2Armed.note === 'TRIP 35%',
-      pPwr2Armed.tripHi + '/' + JSON.stringify(pPwr2Armed.note));
-    // tripBackstop must not depend on table order — the defect this fixes was order-dependent.
-    ck('driver: power backstop is order-independent',
-      tripBackstop('power_range', 'high', null) === 120, tripBackstop('power_range', 'high', null));
+    function trip(id, instrument, direction, setpoint, armed) {
+      return { id: id, instrument: instrument, direction: direction, setpoint: setpoint, armed: armed };
+    }
+    var PLO = trip('hi_flux_lo', 'power_range', 'high', 35, true), PHI = trip('hi_flux_hi', 'power_range', 'high', 115, true);
+    var pArmed = tileProps('imrzl4b7g9m', [PLO, PHI]),
+        pBlocked = tileProps('imrzl4b7g9m', [Object.assign({}, PLO, { armed: false }), PHI]),
+        pBare = tileProps('imrzl4b7g9m', [], { rps_state: undefined });
+    // Armed (every startup): green to P-10, amber to the 35 % trip, and the window closes down so
+    // the low-power ascent is legible on a linear meter.
+    ck('driver: power tile draws the armed low trip, the P-10 window, its own scale and the note',
+      pArmed.tripHi === 35 && pArmed.alarmHi === 8 && pArmed.normHi === 8 && Math.round(pArmed.max) === 38 &&
+      pArmed.note === 'TRIP 35%', JSON.stringify([pArmed.tripHi, pArmed.alarmHi, pArmed.normHi, pArmed.max, pArmed.note]));
+    ck('driver: power tile goes to the 115 % trip, and drops the note, when the low one is blocked',
+      pBlocked.tripHi === 115 && pBlocked.alarmHi === 108 && pBlocked.normHi === 100 && pBlocked.note === '',
+      JSON.stringify([pBlocked.tripHi, pBlocked.alarmHi, pBlocked.normHi, pBlocked.note]));
+    ck('driver: power tile draws no red at all with no trip lines published',
+      pBare.tripHi === 130 && pBare.note === '', pBare.tripHi + '/' + JSON.stringify(pBare.note));
 
     // ---- pressure tile follows the ARMED low trip (#270) -------------------------------
     // MEASURED at `cold_shutdown` before the fix, with the plant correctly holding 363 psi:
     // the marker sat at −192.6 % of scale and `normLo` clamped to 2149 while `normHi` tracked
     // the setpoint at 413 — an INVERTED band, so a correct reading painted TRIP RED.
-    function pressTile(spMPa, blocks) {
-      var t = { instruments: {}, control_state: { pressure_setpoint: spMPa },
-                true_state: { plant_mode: blocks ? 5 : 1 }, metadata: { sim_time: 100 } };
-      if (blocks) t.rps_state = { trip_blocks: blocks, scrammed: false };
-      else if (blocks === null) { /* no rps_state at all */ }
-      else t.rps_state = { trip_blocks: {}, scrammed: false };
-      return COMPPROPS.ims2immsvn6(t);
+    var tCold = tileProps('ims2immk7ks', [], { true_state: { plant_mode: 5 } });
+    ck('driver: Tavg tile is green up to 200 F in Mode 5 (it read amber: the LO TAVG edge clamped the band away)',
+      tCold.alarmLo === 50 && tCold.normLo === 50 && tCold.normHi === 200, JSON.stringify([tCold.alarmLo, tCold.normLo, tCold.normHi]));
+    function pressTile(spMPa, lowArmed) {
+      return tileProps('ims2immsvn6', lowArmed === null ? undefined : [
+        trip('hi_pzr_press', 'primary_pressure', 'high', 16.203, true), trip('lo_pzr_press', 'primary_pressure', 'low', 12.238, lowArmed)
+      ], { control_state: { pressure_setpoint: spMPa } });
     }
-    var qCold = pressTile(2.5, { lo_press: true, si_trip: true });
-    var qHeat = pressTile(15.41, { lo_press: true, si_trip: true });   // setpoint at NOP, still blocked
-    var qHot = pressTile(15.41, false);
+    var qCold = pressTile(2.5, false);
+    var qHeat = pressTile(15.41, false);   // setpoint at NOP, still blocked
+    var qHot = pressTile(15.41, true);
     var qBare = pressTile(15.41, null);
     // Cold: no armed low boundary, so the low regions collapse and the NORMAL band is the
     // live control band — not the at-power one clamped on top of it.
@@ -358,51 +338,17 @@
       qHeat.min === 0 && Math.round(qHeat.max) === 2628, 'window ' + qHeat.min + '..' + qHeat.max.toFixed(0));
     // Armed (at power, and through a LOCA — measured, the trips never block on the way down):
     // authored bands, red intact, no note. Pegged low IN RED is the correct LOCA reading.
-    // Rounded: these are the SI setpoints converted, so 12.41 MPa is 1799.92 psi, not 1800.
     ck('driver: pressure tile keeps its red band while the low trip is ARMED',
-      Math.round(qHot.tripLo) === 1800 && Math.round(qHot.alarmLo) === 2149 && qHot.note === '',
+      Math.round(qHot.tripLo) === 1775 && Math.round(qHot.tripHi) === 2350 && Math.round(qHot.alarmLo) === 2149 && qHot.note === '',
       qHot.tripLo.toFixed(0) + '/' + qHot.alarmLo.toFixed(0) + '/' + JSON.stringify(qHot.note));
-    ck('driver: pressure tile falls back to authored bands with no rps_state',
-      Math.round(qBare.tripLo) === 1800 && qBare.note === '',
+    ck('driver: pressure tile draws no red, and claims no block, with no trip lines published',
+      qBare.tripLo === 0 && qBare.note === '',
       qBare.tripLo.toFixed(0) + '/' + JSON.stringify(qBare.note));
-    // ---- pressurizer level: the trip line is the RUNNING plant's (#556) -------------------
-    // Three fixtures, because the tile has three distinct answers and the shipped defect
-    // looked correct in exactly one of them. An engine that publishes indication setpoints
-    // (PWR2) arms the tile at its own number and collapses the side it has no trip on; an
-    // engine that publishes none (the retired plant, and every old recording) keeps the
-    // authored edges untouched. `armed` is the plant's own flag: an unarmed row — below the
-    // at-power permissive P-7 — has no line to draw, so the top collapses at the meter top.
-    function pzrTile(rows, speaks) {
-      var t = { instruments: { pzr_level: 60 }, control_state: {},
-                true_state: { plant_mode: 1 }, metadata: { sim_time: 100 },
-                rps_state: { trip_blocks: {}, scrammed: false } };
-      if (rows !== null) { t.rps_state.trip_setpoints = rows;
-                           t.rps_state.trip_setpoint_instruments = speaks || ['pzr_level']; }
-      return COMPPROPS.ims2immon9z(t);
-    }
-    var HI87 = { id: 'hi_pzr_level', instrument: 'pzr_level', direction: 'high', setpoint: 87, armed: true };
-    var zArmed = pzrTile([HI87]);
-    var zBelowP7 = pzrTile([Object.assign({}, HI87, { armed: false })]);
-    var zLegacy = pzrTile(null);
-    ck('driver: pzr level tile arms at the ENGINE-carried high setpoint (87 %), not the static edge',
-      zArmed.tripHi === 87, 'tripHi ' + zArmed.tripHi);
-    // The load-bearing negative: the plant SAYS it speaks for pzr_level and publishes no low
-    // row, so the red band the authored table paints from the meter bottom to 12 % marks a
-    // scram that cannot occur. Absent-and-spoken-for is a real absence; absent-and-silent is
-    // not, which is what zLegacy pins.
-    ck('driver: pzr level tile collapses the low trip band when the plant carries no low trip',
-      zArmed.tripLo === 0, 'tripLo ' + zArmed.tripLo);
-    ck('driver: pzr level tile draws NO high band while the row is unarmed (below P-7)',
-      zBelowP7.tripHi === 100 && zBelowP7.tripLo === 0,
-      'tripHi ' + zBelowP7.tripHi + ', tripLo ' + zBelowP7.tripLo);
-    ck('driver: pzr level tile keeps the authored edges when the plant publishes no setpoints',
-      zLegacy.tripHi === 97 && zLegacy.tripLo === 12,
-      'tripHi ' + zLegacy.tripHi + ', tripLo ' + zLegacy.tripLo);
-    // The authored high edge is now READ from the protection table instead of hard-coded to
-    // 100 under the comment "No high-level trip exists" — which was false for this plant too:
-    // pwr_control's own pzr_hi_level scrams at 97 % (PI-8, Manuals/09 §3.0).
-    ck('driver: the authored high edge is the retired plant\'s REAL 97 % scram, not 100',
-      TILE_BANDS.ims2immon9z.tripHi === 97, 'authored tripHi ' + TILE_BANDS.ims2immon9z.tripHi);
+    var HI87 = trip('hi_pzr_level', 'pzr_level', 'high', 87, true);
+    var zArmed = tileProps('ims2immon9z', [HI87]), zBelowP7 = tileProps('ims2immon9z', [Object.assign({}, HI87, { armed: false })]);
+    ck('driver: pzr level tile draws the armed 87 % trip and no low one; below P-7, neither',
+      zArmed.tripHi === 87 && zArmed.tripLo === 0 && zBelowP7.tripHi === 100 && zBelowP7.tripLo === 0,
+      JSON.stringify([zArmed.tripHi, zArmed.tripLo, zBelowP7.tripHi, zBelowP7.tripLo]));
     // ---- NIS readouts show their thresholds (#271) --------------------------------------
     // The startup net is P-10 (10 %) < IR high (~20 %) < PR low setpoint (25 %). #267 made the
     // PR rung visible; these are the other two. Before this, SR went amber at its handoff

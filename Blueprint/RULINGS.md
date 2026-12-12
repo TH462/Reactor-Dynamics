@@ -63,8 +63,9 @@ and a quote.
   in process tag that shows which worktree it's being worked on.")*
 - **On a positive sweep, warn and ask.** *(OWNER RULING, 2026-07-29: "Maybe it shouldn't be
   automatic. The agent should warn the user and ask if they should use workbench.")*
-- **Never merge into `develop` unless the owner says so.** *(OWNER DIRECTIVE, 2026-07-31: "We need
-  a rule to never merge unless I say so. Develop was being worked")*
+- **Merge into `develop` as needed.** *(OWNER DIRECTIVE, 2026-12-11: "Let's change the rule you can
+  merge things into develop as needed")* — supersedes the two rows below it. Was: *(2026-07-31: "We
+  need a rule to never merge unless I say so. Develop was being worked")*
 - **PWR2 (#479) has a standing hold on top.** *(OWNER DIRECTIVE, 2026-08-14: "Do not merge until I
   explicitly tell you to. We are not going to merge until the new physics have been finished,
   tested and validated.")*. "Just the docs" / "just the manual fix" carve-outs were asked for and
@@ -145,6 +146,17 @@ and a quote.
   make it happen. They also don't know that they need to turn the stuck relief down to 25%. My thought
   is that if we adjust this relief size that people will be able to organically re-create three Mile
   Island, much more easily."; then "Change the PORV to the smaller size".)* §8.43.
+
+- **The retired PWR engine is deleted, and 60x runs at 60x.** *(OWNER RULING, 2026-12-11: "Delete the
+  retired PWR engine." / "Yes, make 60x really 60x.")* The first covers the engine, not the old PWR
+  missions (`scenarios/pwr_*.js`); the second paces PLAY only (#935).
+- **Five bug rulings** *(OWNER RULING, 2026-12-11, answering a numbered list: "1. Yes. 2. Leave it to the
+  operator. 3.yes 4. Yes 5. Yes.")*: **1** refuse the low-pressure trip block above 8 % power (#842);
+  **2** a boron dose keeps running after a trip (#904); **3** the power-reduction walkthrough targets
+  680 ppm, was 719 (#879, over #870's number); **4** the steam dump shuts itself when the plant gets
+  too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
+- **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
+  your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
 
 ## What binds, and document hygiene
 

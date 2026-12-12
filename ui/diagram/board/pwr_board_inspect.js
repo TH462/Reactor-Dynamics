@@ -173,7 +173,7 @@
       'high-flux trip and the 35 % power-range trip above P-10, 8 % power. The badge counts how ' +
       'many are blocked. A block is an ENABLE, not a switch: it is accepted only while the plant is ' +
       'inside that trip\'s permissive — above P-6 or P-10 for the startup trips, below P-11 for the pressure trips ' +
-      'on a cooldown — and refused anywhere else, whoever you are. That is why the reactor trips ' +
+      'on a cooldown, and below 8 % power as well for the low-pressure trip — and refused anywhere else, whoever you are. That is why the reactor trips ' +
       'cannot be switched off at power. Clearing is never refused, so clearing a block that is ' +
       'holding a trip off scrams the plant on the spot. Every block reinstates itself the moment its ' +
       'permissive drops, including one you set by hand.', CI, '4.4'),
@@ -364,6 +364,20 @@
       'into the relief line. The schematic shows TRUE disc position; the PORV status light beside it ' +
       'shows the COMMAND. At Three Mile Island Unit 2 (TMI-2) those two disagreed for over two hours — a stuck-open valve with a ' +
       'light reading closed drained the core.', CI, '6.1'),
+    bdSafetyValve: e('Pressurizer Safety Valves',
+      'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
+      'They open at 2500 psi (17.24 MPa), the 2485 psig nominal setpoint, and reseat 5 % lower, ' +
+      'about 2375 psi (16.375 MPa). Unlike the power-operated relief valve (PORV) they do not follow Press SP, ' +
+      'the block valve does not isolate them, and nothing on the board opens, shuts or blocks them. Their discharge ' +
+      'joins the PORV\'s, to the relief tank (the flow is modelled, not the tank\'s level). Shown open, with steam ' +
+      'in the line, while they lift and for 20 s after the last lift, so a valve chattering on a water-solid ' +
+      'pressurizer reads as lifting, not as a blinking lamp.', CI, '6.3'),
+    bdSafetyStatus: e('Pressurizer Safety Valve Status',
+      'SHUT, or OPEN while the code safeties are lifting.',
+      'Reads the valves themselves, not a command: they have none. OPEN means primary pressure reached ' +
+      '2500 psi (17.24 MPa) and coolant is going to the relief tank. It holds OPEN for 20 s past the last lift. ' +
+      'On a healthy plant, a reactor trip or a turbine trip it stays SHUT; the power-operated relief valve (PORV) ' +
+      'and the high-pressure trip act first.', CI, '6.3'),
     ims2jf7fv7m: e('Power-Operated Relief Valve (PORV) Status',
       'The PORV position light — it shows the COMMANDED position, not the disc.',
       'It reports what the valve was told to do, not what the disc did. A valve that fails to reseat ' +
@@ -755,6 +769,18 @@
       'trap: the lamp still reads AUTO, but the pump is against a stop with no authority left to ' +
       'correct with, so level keeps going the way it is already going. Hover any feed control for ' +
       'the full sentence.', CI, '14.1'),
+    bdSealInjection: e('Seal injection',
+      'Water the charging pump is forcing into the reactor coolant pump seals, which enters the primary.',
+      'About 5 gpm (0.32 kg/s) per pump (5 gpm on this one-pump plant) flows whenever the charging pump ' +
+      'is powered and the chemical and volume control system is not isolated, whatever the charging demand box above says: the box is ' +
+      'what you ASKED for, this is what is arriving through the seals. It reads 0 only when the ' +
+      'supply is lost (charging pump OFF, no power to it, or the chemical and volume control system isolated) — ' +
+      'the case to watch, because seal injection is what keeps hot coolant out of the seals.',
+      CI, '4.2'),
+    bdSealInjectionLabel: e('Seal injection caption',
+      'The label for the seal injection reading beside it.',
+      'See the SEAL INJ reading: the flow actually entering the reactor coolant pump seals, as opposed ' +
+      'to the charging demand you typed above it.', CI, '4.2'),
     bdLetdownStatus: e('Letdown status',
       'Whether letdown is flowing: NORMAL, SHUT, or ISOLATED by the automatic low-level cut.',
       'NORMAL (green) means coolant is leaving the primary through the letdown path — which is not ' +
@@ -823,9 +849,9 @@
       'The scale is pump speed expressed as flow: 1200 gpm (273 m³/h) is 120 % speed. Arrows step by 20 gpm (4.5 m³/h). ' +
       'Compare your setting against the STEAM FLOW indication above — matching them is what stops ' +
       'level moving. In MANUAL this number is a DEMAND, not a measurement: when it goes amber, the plant is ' +
-      'delivering none of it (dead feed train — the FEED FLOW readout below has the truth), and the ' +
-      'SG FEED corner reads NO FLOW. In AUTO the controller sets the demand and the box shows the ' +
-      'measured FEED FLOW instead; a dead feed train reads near 0 gpm there, still in amber.', CI, '9.2'),
+      'delivering none of it (dead feed train — the FEED FLOW readout below has the truth). ' +
+      'In AUTO the controller sets the demand and the box shows the measured FEED FLOW instead; a dead ' +
+      'feed train reads near 0 gpm there, still in amber, and the SG FEED corner reads NO FLOW.', CI, '9.2'),
     imrsgkz4lq0: e('Feed Flow',
       'MEASURED feedwater flow — what is actually reaching the generator.',
       'Not pump demand. Through a feed pump trip the demand stays where you left it while this falls ' +
@@ -964,14 +990,14 @@
       'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
       'set a position.', CI, '12.3'),
     bdAdvClose: e('CLOSE (atmospheric dump)',
-      'Shuts the atmospheric dump valves. Takes them out of the shipped AUTO lineup.',
+      'Shuts the atmospheric dump valves and holds them shut until you press AUTO or MAN.',
       'With the valves shut the plant behaves exactly as it did before they existed — the code ' +
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', CI, '12.3'),
     bdAdvSp: e('ADV Set Point / Position',
       'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
       'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
-      'takes a position (the caption reads POS 0-100 %). The automatic relief stays in parallel: if ' +
+      'takes a position (the caption reads POS 0-100 %). In MAN the automatic relief stays in parallel: if ' +
       'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
       'Opening it cools the plant through the steam generator; watch the cooldown rate.', CI, '12.3'),
     bdAdvMan: e('MAN (atmospheric dump)',
@@ -1018,13 +1044,14 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG, MAN n% (or NO VACUUM) or CLOSED.',
+      'STM PRESS, RAMPING, TAVG, MAN n%, NO VACUUM, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
       'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
       'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has no vacuum (C-9). CLOSED means CLOSE is pressed and the dump ' +
+      'condenser has no vacuum (C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
+      'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
       'The bypass valve itself — steam from the main line to the condenser.',
@@ -1190,6 +1217,8 @@
     imrr1gttt2l: 'imsgupfprkp',         // "STEAM"
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
+    bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
+    bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading
   };

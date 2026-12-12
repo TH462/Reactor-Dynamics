@@ -19,8 +19,7 @@
 require('../engines/load_mode.js');
 // Per-plant control-layer data (trips/actuations/alarms/failures) lives in
 // layers/control/<plant>_control.js; RBMK's loads before its config (forVersion).
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
+['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
  'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_config.js', 'engines/rbmk/rbmk_kinetics.js', 'engines/rbmk/rbmk_thermal.js',
  'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js', 'engines/rbmk/rbmk_engine.js',
  'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js', 'engines/bwr/bwr_recirculation.js',
@@ -153,6 +152,7 @@ var IND = {
   startup_rate:     { n: 'Startup Rate (SUR)', m: 'How fast power is changing, in decades per minute — positive is rising. The rate indication the approach to criticality is flown on.', u: 'DPM' },
   charging_flow:    { n: 'Charging Flow', m: 'CVCS flow being pumped INTO the primary (make-up). Balanced against letdown to hold pressurizer level.', u: '×rated' },
   letdown_flow:     { n: 'Letdown Flow', m: 'CVCS flow being drawn OUT of the primary through the letdown orifices. Balanced against charging.', u: '×rated' },
+  seal_injection_flow: { n: 'RCP Seal Injection Flow', m: 'Seal-injection water actually delivered to the Reactor Coolant Pump seals, as read by its flow instrument. Zero when the charging pump is stopped, power is lost or CVCS is isolated, so it reads what the seals receive, not what the charging demand asks for.', u: '×rated' },
   boron_analyzer:   { n: 'Boron Concentration (lab sample)', m: 'Boron concentration in the primary coolant, from a chemistry sample — NOT a live board indication. Real plants sample; they do not trust an online boronometer. Take a sample to refresh it.', u: 'ppm' },
   governor_valve:   { n: 'Turbine Governor Valve', m: 'Position of the turbine governor valve — how much steam the turbine is being allowed to take.', u: '%' },
   steam_dump_valve: { n: 'Steam Dump Valve', m: 'Position of the steam dump (turbine bypass) to the condenser — the heat sink when the turbine cannot take the steam.', u: '%' },
@@ -426,12 +426,11 @@ function buildProfile(plant, Ctor, dv) {
 // consumes outside the manual overlay: instrument display names for the
 // Failures tab's advanced-instrument picker.
 function buildPwrStub() {
-  var e = new RD.PWREngine({});
   return {
     id: 'pwr', plant: 'pwr', design_version: null,
     name: 'Pressurized Water Reactor (PWR)',
     reference_only: true,
-    indications: buildIndications(e.cfg, e.getProtectionConfig(), 'pwr'),
+    indications: buildIndications(RD.PWR_CONFIG, RD.PWR_CONFIG.protection, 'pwr'),
   };
 }
 

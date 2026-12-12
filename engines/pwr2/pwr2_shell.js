@@ -148,6 +148,16 @@
     throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
       (def ? def.display : 'primary leak') + '. Clear that failure first.');
   }
+  function refuseLetdownUnderCut(e, opening) {
+    if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;
+    var rd = e.ins && e.ins.reading && e.ins.reading.pzr_level;
+    var cfg = root.RD.pwr2.pressurizer.LEVEL;
+    throw new Error('LETDOWN BLOCKED: the pressurizer low-level cut (' + cfg.low_cut_pct + ' %) is holding ' +
+      'letdown isolated. You can ' +
+      'open letdown again once pressurizer level is above ' + cfg.low_cut_restore_pct + ' %' +
+      (rd !== undefined && isFinite(rd) ? ' (indicating ' + rd.toFixed(1) + ' %)' : '') +
+      '. Raise level with charging first.');
+  }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status
    * readout renders). The commanded DRIVER wins — `dcDrivers.mode` is forwarded into the
@@ -499,7 +509,15 @@
     open_msiv:        function (e, c) { EN.command(e, 'msiv', true); },
     close_msiv:       function (e, c) { EN.command(e, 'msiv', false); },
     open_accumulator_valve:  function (e, c) { accValve(e, true); },
-    close_accumulator_valve: function (e, c) { accValve(e, false); },
+    /* `lineup: true` — A STANDING LINEUP, NOT AN OPERATOR STROKE (2026-12-11). The lock above refuses
+     * the player's press at power; a start's `setup` (scenarios/start_tmi2.js) describes valves found
+     * shut before the clock starts, as TMI-2's were: "At some time before this incident occurred, the
+     * core flood tanks had been valved off" (NUREG/CR-1250 Vol. II Pt 2, Section II.A). Isolate only:
+     * there is no lineup door for OPEN. No board control sends the key. */
+    close_accumulator_valve: function (e, c) {
+      if (c && c.lineup === true) { EN.command(e, 'accumulator_valve', false); return; }
+      accValve(e, false);
+    },
     scram:            function (e, c) { EN.command(e, 'scram', true); },
     /* THE RESET NEEDS THE RODS IN, ON EVERY PATH (#545). The engine's `reset_protection` door
      * clears the latch unconditionally, and until this guard the kernel's RODS_NOT_INSERTED
@@ -673,13 +691,19 @@
       var on = c.active !== undefined ? c.active : c.enabled;
       e._plcsAuto = on === false ? false : true;
     },
+    /* THE LETDOWN COMMANDS REFUSE OUT LOUD WHILE THE 17 % LOW-LEVEL CUT STANDS. The engine's
+     * `letdown` command re-lines only above the cut (pwr2_engine.js), and used to swallow the press
+     * with {ok:true}: the lamps stayed dark and nothing said why. Closing (a zero demand) is never
+     * refused. Quotes the INDICATED level (HR1), the way the RHR refusal quotes indicated pressure. */
     set_letdown_flow:  function (e, c) {
       var gpmL = (c.normalized !== undefined ? c.normalized : c.value) * 450000;
+      refuseLetdownUnderCut(e, gpmL > 0);
       var ratedL = RD.cvcs.CVCS.charging_normal_gpm() + RD.cvcs.sealInjectionGpm();
       EN.command(e, 'letdown', gpmL / ratedL);
     },
     set_letdown_orifices: function (e, c) {
       var n = (c.a ? 1 : 0) + (c.b ? 1 : 0);                /* two-orifice lineup -> fraction */
+      refuseLetdownUnderCut(e, n > 0);
       e._letdownAB = { a: !!c.a, b: !!c.b };                /* the PAIR, latched for the lamps —
                                                              * the engine keeps only the fraction,
                                                              * so A-only and B-only are the same
@@ -885,11 +909,11 @@
        * it could change the pressure setpoint box to whatever setting input it needs"). Ginna TS
        * Bases B 3.7.4 (ML20339A221): the ARVs "can also be remote manually operated". `{mode:
        * 'manual'}` latches the selection (with `pct`, that position; without, the demand stands);
-       * a bare `{pct}` is manual too. AUTO and CLOSED zero the manual demand. The auto relief
-       * path (1040 psig) stays in parallel in every selection — adv_demand is max(auto, manual)
-       * in pwr2_relief — so MANUAL can open the valve further, never hold it below relief. */
+       * a bare `{pct}` is manual too. AUTO and CLOSED zero the manual demand. In MANUAL the auto relief
+       * path (1040 psig) stays in parallel (max(auto, manual) in pwr2_relief). CLOSED shuts the block
+       * valve, so it holds against that too (#875, OWNER RULING 2026-12-11). */
       if (c.mode === 'manual' || (c.mode === undefined && c.pct !== undefined)) {
-        e._advMode = 'manual';
+        e._advMode = 'manual'; EN.command(e, 'adv_block', true);
         if (c.pct !== undefined) {
           var ap = +c.pct;
           if (!isFinite(ap)) throw new Error('pwr2_shell: set_adv pct must be a number, got ' + JSON.stringify(c.pct));
@@ -898,13 +922,13 @@
         return;
       }
       if (c.mode === 'auto' || c.mode === 'closed') {
-        e._advMode = c.mode; EN.command(e, 'adv_demand', 0); return;
+        e._advMode = c.mode; EN.command(e, 'adv_demand', 0);
+        EN.command(e, 'adv_block', c.mode !== 'closed'); return;
       }
       /* EVERYTHING ELSE WAS SILENTLY ACCEPTED (#875) — `{mode:'isolated'}` even became the
        * published selection. Refuse by name, as set_steam_dump does (#570). */
       throw new Error('pwr2_shell: set_adv ' + JSON.stringify(c) + ' REFUSED — the modes are ' +
-        'auto, manual (with pct) and closed. None of them holds the valve shut against the ' +
-        '1040 psig automatic relief.');
+        'auto, manual (with pct) and closed.');
     },
     /* the dump-mode door existed in the engine all along (dump_mode: tavg/pressure/off) —
      * the refusal predated it (#506.1). 'open' stays refused: the dump is controller-driven
@@ -1442,14 +1466,47 @@
    * STANDBY. 21 of the 35 names are contract fields the B1 shim already emits — those pass
    * through verbatim. The rest are computed here from the same sources the class's other
    * surfaces use, or are honest constants for hardware PWR2 does not model. */
+  /* THE CONSTANT HALF OF THE EXTRAS (#935 item 7). The two setpoint equations and the level
+   * program never change, and were rebuilt as three fresh closures plus an object every physics
+   * step. Built once, on first use (the protection module is loaded by then, as it always was at
+   * call time); `delta_t_rated_c` is still read from the sources each call. Every reader
+   * (pwr_instruments' _levelDev / _deltaTChannels) calls these and keeps nothing. */
+  var _otdtForm = null;
+  function levelProgramPct(tavg_c) {
+    return 100 * root.RD.pwr2.pressurizer.levelProgram(tavg_c);
+  }
+  function otdtForm() {
+    if (!_otdtForm) {
+      var OT = root.RD.pwr2.protection.OTDT, PSIA = root.RD.pwr2.protection.PSIA_PER_MPA;
+      _otdtForm = {
+        delta_t_rated_c: 0,
+        otSp: function (tavg_c, p_mpa) {
+          return OT.k1 + OT.k2_per_psi * (p_mpa * PSIA - OT.p_ref_psia)
+                       - OT.k3_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
+        },
+        opSp: function (tavg_c) {
+          return OT.k4 - OT.k6_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
+        }
+      };
+    }
+    _otdtForm.delta_t_rated_c = root.RD.pwr2.sources.DESIGN.dt_c;
+    return _otdtForm;
+  }
+
   PWR2Engine.prototype._instrExtras = function () {
-    var e = this.eng, ts = this._ts, ex = {};
+    /* ONE EXTRAS DICT AND ONE FAILED-READINGS DICT PER ENGINE, refilled in full every call (#935
+     * item 7). Safe because the layer reads `extras` inside the call that was handed it and keeps
+     * only `failed_readings`, which it re-takes on the next update; a status name the true state
+     * lacks is written as undefined, which `_copyStatus` reads exactly as an absent key. */
+    var e = this.eng, ts = this._ts, ex = this._exScratch || (this._exScratch = {});
     /* the readings of FAILED plant transmitters, for the gauges to show (#899) */
-    var fr = {};
-    Object.keys(e.ins.failure).forEach(function (id) { if (e.ins.failure[id]) fr[id] = e.ins.reading[id]; });
+    var fr = this._frScratch || (this._frScratch = {}), k;
+    if (this._frHas) { for (k in fr) delete fr[k]; this._frHas = false; }
+    var fl = e.ins.failure;
+    for (k in fl) if (Object.prototype.hasOwnProperty.call(fl, k) && fl[k]) { fr[k] = e.ins.reading[k]; this._frHas = true; }
     ex.failed_readings = fr;
     var st = this.instruments.specs.status;
-    for (var i = 0; i < st.length; i++) if (ts[st[i]] !== undefined) ex[st[i]] = ts[st[i]];
+    for (var i = 0; i < st.length; i++) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
     /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
@@ -1514,6 +1571,7 @@
      * alignment button would keep spinning on a dead bus. */
     ex.rhr_running = e.rh ? e.rh.running === true : undefined;
     ex.safety_relief_active = !!e.pz.safetyOpen;
+    ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */
     /* LIVE since #507 wave 1 — the CVCS lab sample (they were pinned null/false/0 while no
@@ -1535,9 +1593,7 @@
     /* …and the program LINE itself, so the deviation gauge measures against the plant's own
      * sourced 25..61.5 % program rather than the old engine's — still evaluated at the
      * INDICATED Tavg inside _levelDev (HR1). Measured: +6.4 % standing dev without this. */
-    ex.level_program_fn = function (tavg_c) {
-      return 100 * root.RD.pwr2.pressurizer.levelProgram(tavg_c);
-    };
+    ex.level_program_fn = levelProgramPct;
     /* …and the OVERTEMPERATURE / OVERPOWER SETPOINT EQUATION (#561), for the same reason and by
      * the same route. The reused instrument layer drew its delta-T margin gauge from the retired
      * plant's fitted DNB surface on a 33.0 degC rated split, while THIS plant's trip is the
@@ -1552,17 +1608,7 @@
      * actually was: the retired engine's `delta_T_rated`, and the number THIS engine's own
      * `PUMP.mdot_rated` was derived from. The 31.1 was the outlier all along, and this comment
      * had the two figures side by side for nine days without either of us seeing it. */
-    var OT = root.RD.pwr2.protection.OTDT, PSIA = root.RD.pwr2.protection.PSIA_PER_MPA;
-    ex.otdt_form = {
-      delta_t_rated_c: root.RD.pwr2.sources.DESIGN.dt_c,
-      otSp: function (tavg_c, p_mpa) {
-        return OT.k1 + OT.k2_per_psi * (p_mpa * PSIA - OT.p_ref_psia)
-                     - OT.k3_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
-      },
-      opSp: function (tavg_c) {
-        return OT.k4 - OT.k6_per_f * ((tavg_c * 9 / 5 + 32) - OT.t_ref_f);
-      }
-    };
+    ex.otdt_form = otdtForm();
     ex.power_rate = this._pwrRate || 0;
     return ex;
   };
@@ -1828,6 +1874,13 @@
    * completed rather than reversed). `blocked` is the REQUEST — P-10 gates the effect and
    * auto-revokes the request itself below 8 % (pwr2_protection), so the toggle stays
    * symmetric. */
+  /* protection function id -> [the board reading it is drawn on, scale to that reading's unit] */
+  var DRAWN_TRIPS = {
+    hi_flux_lo: ['power_range', 100], hi_flux_hi: ['power_range', 100],
+    hi_pzr_press: ['primary_pressure', 1], lo_pzr_press: ['primary_pressure', 1], si_lo_pzr_press: ['primary_pressure', 1],
+    hi_pzr_level: ['pzr_level', 100], sg_lolo_level: ['sg_level', 100], hi_hi_sg_level: ['sg_level', 100],
+    lo_flow: ['rcs_flow', 100]
+  };
   PWR2Engine.prototype.getTripBlocks = function () {
     var e = this.eng, rp = e.rpsReport || {};
     var PROT_P10_PCT = root.RD.pwr2.protection.P10.frac * 100;
@@ -1880,39 +1933,20 @@
       if (f.id === 'si_lo_pzr_press' && typeof f.setpoint === 'number') spSi = f.setpoint;
       if (f.kind === 'esfas' && f.would_assert === true) siAsserted = true;
     });
-    /* THE INDICATION SETPOINTS (#556). `trip_block_status` above carries a setpoint only for a
-     * BLOCKABLE trip, because that is what it was built for — so a surface that draws where the
-     * protection line is could learn this plant's blockable numbers and nothing else. The
-     * pressurizer level tile is the case that exposed it: it painted its red edge at 100 % while
-     * this plant scrams at 87 %, and painted a second red band from the meter bottom to 12 % for
-     * a low-level scram this plant does not carry at all — both read out of the RETIRED plant's
-     * static table, which is the only pzr_level source a consumer had.
-     *
-     * `armed` is the protection module's own (pwr2_protection: available AND no permissive or
-     * block holding the function off) — NOT re-derived here, or this would be the second copy of
-     * P-7 rather than the cure. A consumer draws a red edge only where a row is armed.
-     *
-     * COVERAGE IS DELIBERATELY NARROW AND MUST BE READ THAT WAY: this carries the PRESSURIZER
-     * LEVEL function and nothing else. An absent instrument here means "not published", never
-     * "this plant has no trip on it" — the one negative that IS load-bearing is a pzr_level row
-     * with no `low` direction, which is why the whole instrument's rows go out together rather
-     * than only the row that exists. Widening it is a per-instrument measurement, not a loop. */
+    /* THE INDICATION SETPOINTS (#556, #916): every trip line a board tile draws, in that reading's own
+     * unit. `armed` is the protection module's own, NOT re-derived: a red edge is drawn only where it is
+     * true, and a side with no armed row draws none. */
     var tripSetpoints = [];
     (rp.functions || []).forEach(function (f) {
-      if (f.id !== 'hi_pzr_level') return;
-      tripSetpoints.push({
-        id: f.id, instrument: 'pzr_level', direction: f.dir > 0 ? 'high' : 'low',
-        /* frac -> the % the pzr_level instrument and the board both speak */
-        setpoint: typeof f.setpoint === 'number' ? f.setpoint * 100 : 87,
-        armed: f.armed === true
-      });
+      var d = DRAWN_TRIPS[f.id];
+      if (d) tripSetpoints.push({ id: f.id, instrument: d[0], direction: f.dir > 0 ? 'high' : 'low',
+                                  setpoint: f.setpoint * d[1], armed: f.armed === true });
     });
 
     return {
       trip_blocks: { sr_high: srB, pr_low_setpoint: blocked, ir_high: irB, lo_press: loB,
                      si_trip: siB },
       trip_setpoints: tripSetpoints,
-      trip_setpoint_instruments: ['pzr_level'],   /* what the list above SPEAKS FOR — see comment */
       /* `permissive` IS PUBLISHED SEPARATELY FROM `can_block`, AND THE REASON IS THAT
        * `can_block` CANNOT ANSWER IT (#716/#738, 2026-09-13).
        *
@@ -1961,8 +1995,10 @@
           setpoint: spIr,
           permissive_pct: PROT_P10_PCT      /* see the row above */
         },
-        lo_press: { blocked: loB, asserted: loAsserted, permissive: p11,
-                    can_block: !loB && p11, can_clear: loB, setpoint: spLo },
+        /* below P-11 AND below P-7 (#842); the two P-7 fields are what the card's words read */
+        lo_press: { blocked: loB, asserted: loAsserted, permissive: rp.lo_press_permit === true,
+                    can_block: !loB && rp.lo_press_permit === true, can_clear: loB, setpoint: spLo,
+                    at_power: rp.p7_met === true, max_power_pct: root.RD.pwr2.protection.P7.frac * 100 },
         si_trip:  { blocked: siB, asserted: siAsserted, permissive: p11,
                     can_block: !siB && p11, can_clear: siB, setpoint: spSi },
         /* THE P-6 ROW (OWNER RULING 2026-09-26, "B"). The pwr1 board's id `sr_high`, like every
@@ -2188,7 +2224,6 @@
        * two edges that are each an ACTUATION the player can see the plant take, which is what
        * the tile's own comment says NORMAL means. Read from CONTROL, never retyped, so moving
        * the ladder moves the band. */
-      pressure_trip_hi_mpa: root.RD.pwr2.protection.RPS.hi_pzr_press_psia / root.RD.pwr2.protection.PSIA_PER_MPA,   // the tile's red edge (#933)
       pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],
       /* THE LIVE LEVEL PROGRAM, % of span at the current Tavg (#500). Already computed every
        * step by pwr2_pressurizer and, until now, read by exactly one test — so the board drew
@@ -2257,6 +2292,13 @@
        * in AUTO it is the controller's, so the box tracks the channel instead of going stale. */
       feed_demand_pct: Math.min(120, (e._fwDemandFrac !== undefined
                                       ? e._fwDemandFrac : e.fw.feed_frac) * 100),
+      /* WHAT FEED IS BEING ASKED FOR, BEFORE THE PUMPS LIMIT IT (#358). `feed_demand_pct` above
+       * is clipped to the capacity of the running pumps, so a dead feed train reads as a demand
+       * of ZERO there and "asked for, not delivered" cannot be seen. This is the controller's
+       * valve call in AUTO and the operator's own number in MANUAL, left standing (#329). Feed
+       * isolation shuts the valve in AUTO, so there it is 0: nothing is being asked. */
+      feed_asked_pct: Math.min(120, (e.fw.auto ? e.fw.valve * 2 * RD.feedwater.FW.pump_frac_each
+                                              : e.fw.manual_frac) * 100),
       feed_coupled: e.fw.auto === true,
       /* THE PER-SYSTEM LATCH LAMPS (#512, owner design): the panel's button carries an
        * ACTUATED color while its function is latched; the panel's own securing click is
@@ -2347,6 +2389,7 @@
       /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
+      steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */
@@ -2454,6 +2497,12 @@
     if (!cmd || !cmd.action) throw new Error('pwr2_shell: a command needs an action');
     cmd = this._freezeAtGauge(cmd);
     var a = cmd.action;
+    /* `lineup` IS A START'S, NOT A COMMAND'S (critic round 2, 2026-12-11): honoured only while the service applies a
+     * free-play start's `setup` (simulation_service `_beginStartScript` opens `_startSetupOpen` around that loop). From
+     * the instructor, a mission or the console it is stripped, so the 1600 psig lock still refuses the close. */
+    if (cmd.lineup !== undefined && this._startSetupOpen !== true) {
+      var cl = {}; for (var kk in cmd) if (kk !== 'lineup') cl[kk] = cmd[kk]; cmd = cl;
+    }
     if (MAPPED[a])  {
       MAPPED[a](this.eng, cmd);
       if (MIRRORED[a]) this._mirrorInstr(cmd);
@@ -2636,6 +2685,7 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup
      * (valve open, full tank), which is the pre-#511 plant plus the new machinery. */

@@ -196,6 +196,29 @@ function runSuite(RD, rec, quiet) {
   var dcC = DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 7.03 });
   var pm = DC.stepDumpCtl(dcC, DT, { steam_pressure_mpa: 7.33, load_frac: 0,
     turbine_tripped: false, condenser_available: true });
+  /* P-12 (#893). The case it exists for: turbine tripped, the Tavg gauge stuck high, the loop cold. */
+  (function () {
+    function at(dc, loop, more) {
+      return DC.stepDumpCtl(dc, DT, Object.assign({ tavg_c: 320, loop_tavg_c: loop, load_frac: 0,
+        turbine_tripped: true, condenser_available: true, steam_pressure_mpa: 8 }, more || {}));
+    }
+    var F = function (f) { return (f - 32) / 1.8; }, dc = DC.createDumpCtl({});
+    var warm = at(dc, F(544)), cold = at(dc, F(542)), held = at(dc, F(544)), back = at(dc, F(545.5));
+    ckT('P-12 shuts the dump below 543 degF on the LOOP gauges, with the Tavg gauge reading 608, and lets go at 545',
+        warm.dump_demand === 1 && cold.dump_demand === 0 && cold.p12 === true && cold.controller_output === 1 &&
+        held.dump_demand === 0 && back.dump_demand === 1 && back.p12 === false,
+        [warm, cold, held, back].map(function (r) { return r.dump_demand; }).join(' '));
+    var pm = at(DC.createDumpCtl({ mode: 'pressure' }), F(542)),
+        cd = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 0.8274 }), F(542)),
+        edge = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 6.87 }), F(542)),   /* Tsat 544.2 degF: between the block and its release, it flickered */
+        mn = at(DC.createDumpCtl({ mode: 'manual' }), F(542), { manual_frac: 0.2 });
+    ckT('...in pressure mode at the no-load target too, but never against a lowered target or a MAN position',
+        pm.dump_demand === 0 && pm.p12 === true && cd.dump_demand > 0 && cd.p12 === false && edge.p12 === false &&
+        mn.dump_demand === 0.2 && mn.p12 === false,
+        pm.dump_demand + ' ' + cd.dump_demand.toFixed(2) + ' ' + mn.dump_demand);
+    ckT('...and it reports nothing when it is holding nothing (a cold plant, the dump asking for zero)',
+        at(DC.createDumpCtl({}), F(300), { tavg_c: F(300) }).p12 === false);
+  })();
   ckT('pressure mode: selecting it IS the arming, and over-pressure opens the dumps',
       pm.controller === 'pressure' && pm.armed === true && pm.dump_demand > 0.3,
       pm.dump_demand.toFixed(2) + ' demand at 0.3 MPa over the setpoint -- the cooldown tool');
@@ -319,8 +342,8 @@ var MUTATIONS = [
    'demand = clip((tavg - DUMP.tavg_noload_c) / DUMP.tt_full_c, 0, 1);',
    'demand = clip((tavg - tref(load)) / DUMP.tt_full_c, 0, 1);'],
   ['C-9 is ignored (the dumps actuate into an unavailable condenser)',
-   'dump_demand: armed && c9 ? demand : 0,',
-   'dump_demand: armed ? demand : 0,'],
+   'dump_demand: armed && c9 && !p12 ? demand : 0,',
+   'dump_demand: armed && !p12 ? demand : 0,'],
   /* the 2026-09-28 automatic ramp: the limiter deleted (a lowered target lands at once, the
    * pre-ruling plant), the upward exemption deleted, and the selection edge deleted */
   ['the cooldown limiter is deleted (a lowered target lands on the next step)',
@@ -340,8 +363,21 @@ var MUTATIONS = [
    'tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {',
    '(RD.water.T_sat(drivers.steam_pressure_mpa) - RD.water.T_sat(tgt)) * 1.8 > 15) {'],
   ['arming is ignored (controller output goes straight to the valves)',
-   'dump_demand: armed && c9 ? demand : 0,',
-   'dump_demand: c9 ? demand : 0,']
+   'dump_demand: armed && c9 && !p12 ? demand : 0,',
+   'dump_demand: c9 && !p12 ? demand : 0,'],
+  /* P-12 (#893) */
+  ['P-12 never blocks (the plant before #893: a failed Tavg gauge cools it to 271 degF)',
+   'dump_demand: armed && c9 && !p12 ?', 'dump_demand: armed && c9 ?'],
+  ['P-12 reads the gauge whose failure it exists for',
+   'dc.lowTavg = drivers.loop_tavg_c <', 'dc.lowTavg = drivers.tavg_c <'],
+  ['P-12 blocks the operator\'s own cooldown',
+   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c)", "dc.mode === 'pressure'"],
+  ['P-12 does not cover pressure mode at the no-load target (a steam gauge failed high)',
+   "(dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c)", 'false'],
+  ['P-12 flickers against a target between its block and its release (990 psia)',
+   'T_sat(tgt) >= P12.tavg_c + P12.reset_c', 'T_sat(tgt) >= P12.tavg_c'],
+  ['P-12 releases where it blocks (1,267 strokes an hour)',
+   'reset_c: 2 / 1.8', 'reset_c: 0']
 ];
 
 console.log('\ninjection self-test (' + MUTATIONS.length + ' mutations):');

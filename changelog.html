@@ -167,6 +167,24 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>Three Mile Island core damage, safety valves and plant fixes</h2>
+      <span class="log-ver mono">Alpha 1.10.2</span>
+      <time class="log-date mono" datetime="2026-12-11">11 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag changed">Changed</span><strong>Uncovered fuel</strong> is cooled only by the steam boiled below it. The 1979 actions now damage the core at 2 h 29 min; a fed steam generator only delays it.</li>
+      <li><span class="log-tag added">Added</span><strong>Pressurizer safety valves</strong> on the diagram: a valve beside the PORV and a SAFETY SHUT/OPEN word.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island list</strong> in 1979 order: auxiliary feed at 8 min, a tag over its valve, a Post-Accident Recovery section with an ECCS STOP step.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Reactor coolant pumps</strong> shake at three levels as their lines fill with steam; a pump step lights the pump's card.</li>
+      <li><span class="log-tag added">Added</span><strong>Seal injection</strong> reads on the CHARGING card; OFF stops it. Letdown says why it won't open below 17 % pressurizer level.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Low-pressure trip block</strong> refused above 8 % power; the steam dump shuts below 543 °F; CLOSE holds the atmospheric dump valve shut.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Boron target</strong> stays where you set it; PZR and SG TEMP read saturation; vital tiles change color at this plant's own limits.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Less flicker</strong> on the chart, tiles and clock; chart numbers sit beside the chart; the power chart zooms to 2 %.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry" open>
+    <summary class="log-head">
       <h2>Three Mile Island and plant diagram improvements</h2>
       <span class="log-ver mono">Alpha 1.10.1</span>
       <time class="log-date mono" datetime="2026-12-11">11 December 2026</time>

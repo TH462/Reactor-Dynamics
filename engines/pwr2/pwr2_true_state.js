@@ -347,6 +347,10 @@
     var FRAC_PER_KGS = 60 * 264.172 / 1000 / 450000;   /* kg/s -> gpm -> the currency */
     put('charging_flow_actual', cv.charging_kgs * FRAC_PER_KGS);
     put('letdown_flow_actual',  cv.letdown_kgs * FRAC_PER_KGS);
+    /* RCP SEAL INJECTION, delivered (same currency). It enters the cold leg whenever the charging
+     * pump is powered and CVCS is not isolated, and no other field carries it: the CHARGING card
+     * read 0 gpm on a plant taking 5 gpm of seal injection. Feeds instruments.seal_injection_flow. */
+    put('seal_injection_flow_actual', cv.seal_kgs * FRAC_PER_KGS);
 
     /* --- RHR --- */
     /* THE VALVE, like the contract and the old engine (#510 M-10): §6.3 defines the field

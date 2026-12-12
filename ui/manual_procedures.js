@@ -492,7 +492,7 @@
           control: 'RCP ON/OFF', target: 'flow ~100 %',
           cmd: { action: 'set_rcp', running: true }, hold: 30,
           acc: { p: 'pump_flow_pct', op: '>', v: 90 },
-          hl: ['Reactor Coolant Pumps (RCP)', 'RCP Run/Stop'] },
+          hl: ['Reactor Coolant Pumps (RCP)'] },
         /* ⚠ THE 912s IN THIS STEP ARE CORRECT — DO NOT "FIX" THEM TO 627 (#744). This is the
          * `pwr` pool, which runs against the RETIRED `RD.PWREngine`, and that plant's bank really
          * is 912 fine steps (`engines/pwr/pwr_config.js` rods.max_steps, subdivided x4 in
@@ -960,7 +960,7 @@
           control: 'RCP ON/OFF', target: 'pumps stopped, coasting down',
           cmd: { action: 'set_rcp', running: false }, hold: 20,
           acc: { p: 'pump_flow_pct', op: '<', v: 50 },
-          hl: ['RCP Run/Stop', 'Reactor Coolant Pumps (RCP)'] },
+          hl: ['Reactor Coolant Pumps (RCP)'] },
         { text: 'RHR-LED COOLDOWN TO MODE 5. Walk the HX flow split up from 7 % to 25 % over the next two plant-hours and let the Pressure SP settle from 395 psi to 363 psi (2.72 → 2.50 MPa). The split has to keep rising because RHR removes heat in proportion to how far above its sink you are, and that gap is closing. Mode 4, Hot Shutdown is behind you at 350 °F (176.7 °C) and Mode 5, Cold Shutdown arrives at 199.4 °F (93 °C).',
           control: 'Residual Heat Removal (RHR)', target: 'Tavg below 199.4 °F (93 °C) — Mode 5',
           note: 'Measured: Mode 4 at 3.49 plant-h from the start, Mode 5 at 4.89 plant-h, 177 °F (80.5 °C) at the end of this step. Rate -65 to -118 °F/hr (-36 to -66 °C/hr) across the leg.',
@@ -4714,7 +4714,7 @@
                   * no hold: bank 602 at 75 MWe with boron 889 ppm, 612 at 90 MWe with 874, pinned on 627 on the chain. */
                  { p: 'boron_ppm', op: '<', v: 885.5,   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
                    hl_watch: ['Boron Concentration', 'Control Rod Position'],
-                   ask: 'Wait for BORON CHEM to read 885 ppm or below. Whenever AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 5 times.',
+                   ask: 'Wait for BORON CHEM to read 885 ppm or below. Whenever AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.',
                    note: 'About 12 to 16 plant-minutes, and 4 to 11 sets of taps a plant-minute apart.',
                    wait_speed: 10, speed_text: '10×, while the dilution catches up.', label: 'BORON CHEM 885 ppm or below' },
                  { cmd: { action: 'set_load_target', mwe: 75 },
@@ -5000,23 +5000,22 @@
        * to the step's rung), and c is 5×. No predicate or threshold moved. */
       steps: [
         { text: 'Start adding boron before any load comes off.',
-        why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries most of it out; rods trim the rest.',
+        why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries part of it out; rods take the rest.',
           aim: 'Shedding power hands reactivity back, so slow boron has to be working already.',
-          control: 'Boron control', target: 'BORON target 719 ppm (preset) or 920 ppm (from the climb), ON lit',
-          /* MEASURED (#753, full stack from this leg's own initial condition): 612.3 ppm to 719 is
-           * 106.7 ppm at a flat 3.00 ppm/min: 35.3 plant-minutes to 718 ppm and 35.6 to the 719 the
-           * step sets, not "about half" of a plant-hour. Same
+          control: 'Boron control', target: 'BORON target 680 ppm, or BORON CHEM plus 30 ppm at 650 or more, ON lit',
+          /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
+           * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
            * taper the way dilution does. Nothing grades on it (the step holds 30 s and carries no
            * acceptance on boron), so the number is the player's planning figure only. */
-          /* THE AUTHORED `wait_hint` (the 36-minute planning figure above) CAME OUT in the
+          /* THE AUTHORED `wait_hint` (a planning figure) CAME OUT in the
            * 2026-09-24 port: it was agent prose, not in the owner's step file, and 1a now prints
            * its own speed line. The GRADING IS UNCHANGED: the step graded on SEEING this command
            * (a bare `cmd`, no acceptance); the cmd-kind entry below is that same observation,
            * family-matched the same way, given the owner's substep text. MEASURED, live runtime,
            * `hot_full_power`, seed 42: not met at step entry, met 2 s after the press. */
           wait_hint: false,
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, hold: 30,
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, hold: 30,
           /* #807 item 2 (2026-09-26, the Mode 3 to Mode 1 template): the note's "Check ON is lit ...
            * first" was an instruction inside a Note; it is its own check-off now, 1a, graded on the
            * ON lamp exactly as `pwr_raise_power` 3a (the channel is defaultOn: met on entry, a
@@ -5026,13 +5025,15 @@
                    hl: ['Boron ON'],
                    ask: 'Check ON is lit on the BORON card. If not, press ON.',
                    label: 'ON is lit on the BORON card' },
-                 /* #870: two routes, two numbers. From `hot_full_power` (612 ppm, equilibrium xenon) the move is to
-                  * 719; from the climb (about 861 ppm, almost no xenon) it is back to the startup's 920. One
-                  * row grades either (instructor_layer boron_target_descent_err_ppm: the number for the plant BORON CHEM shows). */
-                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 719 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
+                 /* #870: two routes, two numbers; one row grades either (instructor_layer boron_target_descent_err_ppm).
+                  * 680 from `hot_full_power` (OWNER, 2026-12-11, #879: "yes"; was 719, where a player cutting 180 plant-s
+                  * apart ended at 539 degF). From the climb or the hold the startup's 920 was worse: that player tripped on
+                  * PZR level (after the climb) or ended at 472 degF (after the hold). +30 ppm over BORON CHEM ends
+                  * 555-556 degF, cutting 60 / 180 / 300 plant-s apart, on every way in (2026-12-11, seeds 42 / 7). */
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
-                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 719 ppm if BORON CHEM reads below 740, or 920 ppm if it reads more.',
-                   label: 'BORON target reads 719 ppm, or 920 ppm from the climb' }],
+                   ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.',
+                   label: 'BORON target reads 680 ppm, or BORON CHEM plus 30 ppm at 650 or more' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
@@ -5131,8 +5132,8 @@
                  { p: 'power_pct', op: 'moves', dir: 'down', v: 3, window: 60, with: { p: 'tavg_c', dir: 'up', v: 0.278 },
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
-                   ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads above 577 °F, tap INSERT 3 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 592 °F.',
+                   ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.',
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.',
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
@@ -5145,13 +5146,16 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
                  /* LAYMAN PASS 8 (2026-09-26, workbench-d) S-7, kept from the old step 3: graded at the RENDER FLOOR of 577,
                   * 302.49 degC (576.48 degF), so the tile reads 576 or less when the row ticks. */
                  { p: 'tavg_c', op: '<', v: 302.49,
                    hl_watch: ['Tavg'],
-                   ask: 'After the last cut, keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F, the top of its green band.',
+                   ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 577 °F.',
                    note: 'About 25 taps in all, the ones after each cut included, cutting a plant-minute apart from 580 °F; slower cuts or a cooler start need fewer, down to about 15. Faster inserts sag PRIMARY PRESSURE toward the 1775 psi low-pressure trip.',   /* #825 layman S-7, MEASURED inserts in step 2: 30 from the hot_full_power preset and the fast chain (580 degF), 15 on the slow-climb chain (573 degF; the layman 12); critic L-2 mistake routes: slow_cut 21, slow_cut_180 18 (insert_x2 / rods_lead_2 are one 80-step insert, no taps) */
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 577 °F' },
@@ -5168,10 +5172,10 @@
            * all: the boration cools a plant left 12 plant-min a stage. The next cut warms it (step 5 peaks 553.1 degF). The
            * typical route ends in band (568.0 / 560.7 / 555.9 degF). Hence the b note: leave the rods, do not insert into a
            * cold plant. */
-        { text: 'Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
+        { text: 'Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.',
         why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it.',
           aim: 'Each drop is the same pair of moves: turbine first, rods second.',
-          control: 'Turbine Load', target: 'OUTPUT 50 MWe; AVG COOLANT TEMPERATURE inside its band',
+          control: 'Turbine Load', target: 'OUTPUT 50 MWe; AVG COOLANT TEMPERATURE below 569 °F',
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 720, wait_hint: false,
           /* OWNER RULING 2026-09-26 (selected "Walk them too": "5 MW per plant-minute with inserts,
            * the same pace as step 2. That is the sourced 5 %-a-minute design ramp, and it gives the
@@ -5209,7 +5213,7 @@
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
           /* OUTPUT +/-2 (was +/-5), as step 2: at +/-5 the 55 MW stair tread (54.8 on the gauge) met
            * the row and the next reading (55.07) un-ticked it, MEASURED on the walked route. */
-          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads above 569 °F, tap INSERT 3 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 50 MW' },
@@ -5221,9 +5225,12 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F, the top of its green band.',
+                 { p: 'tavg_c', op: '<', v: 298.05, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 569 °F.',
                    note: 'If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 569 °F' },
@@ -5231,10 +5238,10 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 70 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
+        { text: 'Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.',
         why: 'The band is walking back down toward 547 °F. A plant left hot at low load sends the difference to the condenser through the steam dump.',
-          aim: 'Lower power needs smaller rod moves as the band walks down.',
-          control: 'Turbine Load', target: 'OUTPUT 30 MWe; AVG COOLANT TEMPERATURE inside its band',
+          aim: 'The band walks down with the load, so the rods keep following.',
+          control: 'Turbine Load', target: 'OUTPUT 30 MWe; AVG COOLANT TEMPERATURE below 562 °F',
           cmd: { action: 'set_load_target', mwe: 30 }, hold: 600, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 30. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [50, 45, 40, 35, 30, 30, 30, 30, 30, 30, 30] }],
@@ -5250,7 +5257,7 @@
            * 0 (the replay's full wait) to 45-46 (a player who inserts as soon as 5a ticks, seeds 42/7/99).
            * SUPERSEDED 2026-09-26 (walked card): 15-21 steps, 04_lower_power.md Notes. */
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
-          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads above 562 °F, tap INSERT 3 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 30 MW' },
@@ -5262,20 +5269,23 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F, the top of its green band.',
-                   note: 'About 20 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
+                 { p: 'tavg_c', op: '<', v: 294.16, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.',
+                   note: 'If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next cut warms it.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 562 °F' },
                  { p: 'power_pct', op: '<', v: 45, ask: 'Check REACTOR POWER has followed the load down below 45 %.',
                    wait_speed: 10,
                    label: 'REACTOR POWER below 45 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE back into its band.',
-        why: 'A scram from full power is a thermal shock. At about 12 % the trip is gentle, and the steam generator still has steam to dump afterwards.',
-          aim: '15 MWe, about 12 % power, is where the shutdown walkthrough trips the reactor.',
-          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER near 12 %',
+        { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.',
+        why: 'A scram from full power is a thermal shock. At about 11 to 16 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
+          aim: '15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
+          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER about 11 to 16 %',
           cmd: { action: 'set_load_target', mwe: 15 }, hold: 900, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 15. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [30, 25, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15] }],
@@ -5324,7 +5334,7 @@
           accs: [/* TWO-SIDED (#736): 15.00 at the end of this hold, 30.00 at its entry, 0 on a
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After each cut, if AVG COOLANT TEMPERATURE reads above 557 °F, tap INSERT 3 times.',
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
@@ -5336,12 +5346,36 @@
                   * It re-grades, so a further cut re-opens the wait. NOT `mwe_output steady` (critic round 1, 96fbe70f): a
                   * half-means window reads steady ~20 s after the final cut when the previous level was held 120 s or more,
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
-                 { cont: true, p: 'load_target_mwe', op: 'stopped', v: 120,
+                 { p: 'load_target_mwe', op: 'stopped', v: 120,
+                   hl: ['Insert'], hl_watch: ['Tavg'],
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.',
+                   wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F, the top of its green band.',
-                   note: 'About 9 to 15 taps in all, the ones after each cut included. If AVG COOLANT TEMPERATURE reads below 547 °F, leave the rods: the boron is still cooling the water.',
+                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.',
+                   note: 'About 20 to 40 taps in all, the ones after each cut included.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
+                 /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
+                  * The band's bottom at 15 MW, graded where the tile reads 547. */
+                 /* THE LAST CHECK: AT OR ABOVE THE FLOOR AND NOT COOLING (2026-12-11, layman pass, review round 3). At 10 taps a minute
+                  * the core ended at 9 to 10 % under 15 MW of load and Tavg kept falling after the card: COOLDOWN RATE HI, PZR PRESS LOW.
+                  * A Tavg `steady` row (1.5 degF a minute) still ticked on a plant cooling at -91 to -96 degF/hr against the -100 alarm,
+                  * so the row grades the COOLDOWN RATE readout itself (the channel the alarm acts on, `tavg_rate_ind_c_per_hr`).
+                  * Both are BANDS, which re-grade: a `>=` floor latched on a falling plant (insert_x2, rods_lead_2 crossed back 0.5 to
+                  * 0.7 degF). The floor's top, 562 degF (step 4's band top), is one this step never reaches after 5c. */
+                 /* The head is the rate so the ask's tick stands on it; both conditions draw as their own rows below. NO `mean_s` (confirming
+                  * layman pass, 2026-12-11): a 60 s mean was tried for the readout's jumps (-71 -> -20 -> -44 degF/hr) and ticked EARLIER --
+                  * the ring fills while the row waits its turn, so the mean carried the calmer readings from before the last taps
+                  * (after the climb, seeds 7 / 123: done at 4.4 plant-min, then PZR PRESS LOW and COOLDOWN RATE HI after the card). */
+                 { p: 'tavg_rate_ind_c_per_hr', op: '~', v: 0, tol: 16.39,
+                   hl: ['Withdraw'], hl_watch: ['Tavg', 'Residual Heat Removal (RHR)'],
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.',
+                   wait_speed: 10,
+                   label: 'COOLDOWN RATE between −30 and +30 °F/hr' },
+                 { cont: true, p: 'tavg_c', op: '~', v: 290.0, tol: 4.16,
+                   label: 'AVG COOLANT TEMPERATURE 547 °F or more' },
+                 { cont: true, p: 'tavg_rate_ind_c_per_hr', op: '~', v: 0, tol: 16.39,   /* +/-29.5 degF/hr: the whole-degree readout's -29 to +29 */
+                   label: 'COOLDOWN RATE between −30 and +30 °F/hr' },
                  /* ROD TRIM GRADED (#739) — see step 4 for the derivation and the three-way
                   * discrimination run. Band top at the measured 0.1495 steam flow is 291.60 degC;
                   * authored 291.6, 557 degF. MEASURED at the end of this hold: authored route
@@ -5354,13 +5388,12 @@
                   * of the two is the one that matters, and a two-sided band would still red the
                   * shipping leg. Said as "below the band" in an earlier draft, which overstated the
                   * margin fourfold (#741 quality pass). */
-                 { p: 'power_pct', op: '<', v: 40, ask: 'Check REACTOR POWER reads below 40 %.',
-                   wait_speed: 10,
-                   label: 'REACTOR POWER below 40 %' }],
-          hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
+                 /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says about 11 to 16 %. */
+                ],
+          hl: ['Load Setpoint', 'Insert', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Residual Heat Removal (RHR)'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant stable at 15 MWe, REACTOR POWER near 12 %, AVG COOLANT TEMPERATURE in its band. The shutdown walkthrough takes it to Mode 3.',
+      outcome: 'Plant at 15 MWe, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the
@@ -5438,7 +5471,7 @@
        * (14.6 / 15.6 / 100.1 MWe). */
       steps: [
         { text: 'Take the load off the generator before the scram.',
-        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays near 10 % until the scram, so the scram comes from low power with the generator unloaded.',
+        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays where it was, about 10 to 16 %, until the scram, so the scram comes from low power with the generator unloaded.',
           aim: 'The scram is meant to come with no electricity on the generator.',
           control: 'Turbine Load', target: 'OUTPUT below 5 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, wait_hint: false,
@@ -6762,7 +6795,7 @@
       outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level rose while the plant emptied. Injection was stopped with RCS inventory still above 90 %, and the level pegged at 100 %.\n5. With the valve open and injection off, inventory had fallen to two-thirds or less when the pumps came off, while PRESSURIZER LEVEL still read 100 %. Until then the pumps kept froth moving through the core. Once they stopped, the froth settled, and only the water that was left could keep the fuel wet.\n6. Closing the block valve stopped the leak, and injection put the water back before the fuel was damaged.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it.\nOn this plant, injection left on outruns this leak and the core never uncovers (chapter 08, section 6.0).',
       /* THE KEEP-INJECTION RECAP (step 6 overtaken). MEASURED 2026-12-10, routes gate keep_injection: inventory 98.4 % at its lowest, 101 %
        * at the overtake (11.2 plant-min), 109.9 % by 25 with the block valve shut; 1,360 psi, where the injection pump stops pushing. */
-      /* `damaged` with no `overtaken` (#933 critic L6): any route whose fuel was lost. Needs the AFW valves shut again: a fed generator keeps this core whole. */
+      /* `damaged` with no `overtaken` (#933 critic L6): any route whose fuel was lost. Needs the AFW valves shut again (#933; since 2026-12-11 a fed generator only delays the damage, by about 50 plant-min). */
       route_alt: [{ damaged: true, outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 % while the plant emptied.\n5. The core stood dry. Its cladding overheated and the fuel was damaged before the water came back.\nIn 1979 the top of the core stood dry for about an hour and a half, and that wrecked it.' },
         { overtaken: [7], outcome: 'You closed the block valve early, before the plant had lost much water. The leak stopped, and the core never uncovered.\nIn 1979 the block valve stayed open for more than two hours, the fuel bundles boiled more than half dry, and serious core damage began.' },
         { overtaken: [6], outcome: 'What happened, link by link, as measured on this plant:\n1. Feed lost: the heat had nowhere to go. Pressure jumped past 2300 psi and the relief valve lifted, as designed.\n2. The valve stuck open. Its lamp read CLOSED, because the lamp shows the solenoid, while the pipe under it ran hot.\n3. Pressure fell and injection started by itself, within three minutes.\n4. Steam in the loop pushed water up into the pressurizer, so the level pegged at 100 %. You kept injection on anyway, and it outran the leak: RCS INVENTORY climbed past 100 %.\n5. The pumps kept running, and the core stayed covered.\n6. Closing the block valve stopped the leak, and pressure climbed until injection could push no more in.\nIn 1979 the crew cut injection here, the fuel bundles boiled more than half dry, and serious core damage began. Left on, as you left it, injection kept the core covered (chapter 08, section 6.0).' },
@@ -6939,9 +6972,11 @@
                  { p: 'subcooling_c', op: '<=', v: 0.56, label: 'SUBCOOLING MARGIN at or below 1 °F' }],
           hl_watch: ['Pressurizer Level', 'Pressurizer', 'Subcooling Margin', 'Reactor Vessel'] },
         /* THE AFW AND STEAM-DUMP CARDS THAT STOOD HERE (#933, 2026-12-10). With the relief valve at TMI-2's size, a FED steam generator
-         * keeps this model's core whole whatever else is done. MEASURED, full stack, seed 42, valve fully stuck, injection off at 4
-         * plant-min: AFW opened at 12.5 min, pumps off at 73, 101 or 121 -> core dry by 170 min, cladding peak 1,536-1,858 degF, no
-         * damage in 4 h, the block valve shut at 138, 150, 165 or 170 min or never (nine rides). AFW left shut -> pumps off at 69 min, damage at 91.
+         * kept this model's core whole -- a model error (uncovered rods cooled on steam they did not have), FIXED 2026-12-11 (lane/tmi-core,
+         * pwr2_fuel.js). RE-MEASURED 2026-12-11, full stack, seeds 42 and 7, valve fully stuck, injection off at 4 plant-min, AFW opened at
+         * 12.5 min: pumps off at 73 / 101 / 121 -> core uncovered 97 / 108 / 128 min, fuel damaged 141 / 142 / 150 min, block valve never
+         * shut. AFW left shut -> damage about 50 plant-min sooner (91-94 min). Pumps left running -> the core holds (critic: uncovered at
+         * 3 h 21 min, peak 862 degF, no damage in 4 h).
          * So the AFW valves stay shut until the recovery (step 11), which is where opening them is load-bearing: the dry loop
          * sits at 1,600 psi, above the injection pump. The dump card went with the fed generator it protected. DECLARED on step 11 and the end card. */
         /* 7 — 04:10:37 (E56, first pump vibration alarm) to 05:13:37 (E99: "increasing vibration and
@@ -6976,10 +7011,11 @@
           idea: 4, idea_text: 'The shaking pumps are moving froth, and froth carries heat off the fuel. With the pumps stopped, the fuel stands in steam.',
           scope: ['primary'],
           act_pause_s: 60,
-          /* THE FED GENERATOR (#933 critic M2): opened before the pumps stop, it keeps this core whole. This skip is also what picks the fed
+          /* THE FED GENERATOR (#933 critic M2): opened before the pumps stop. Since 2026-12-11 it does NOT keep this core whole once the pumps
+           * stop (damage 28.5 to 68 plant-min after a stop at 121 to 73 min, see the note after step 6); the skip leaves them running. This skip is also what picks the fed
            * recap below (`route_alt` overtaken [8]): no other cause overtakes this step. */
           overtaken: { p: 'afw_blocked', op: '<', v: 1, label: 'the steam generator is fed', on_card: true,
-            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does.' },
+            text: 'Skipped: you fed the steam generator early, as the crew did at eight minutes, so the next steps leave the pumps running. The crew stopped theirs. Stopped here, even a fed core is damaged, within about 30 to 70 plant-minutes.' },
           cmd: { action: 'set_rcp', running: false }, hold: 120,
           accs: [{ cmd: { action: 'set_rcp', running: false }, p: 'rcp_running', op: '<', v: 1, label: 'the reactor coolant pumps are OFF' },   // press OR the handswitch lamp (#697)
                  { p: 'rcp_cavitating', op: '<', v: 1, label: 'the pump cavitation alarm clears' }],
@@ -6995,11 +7031,11 @@
           idea: 5, idea_text: 'Shut down, the fuel still makes heat. With no water on it, nothing takes that heat away.',
           scope: ['primary', 'pressurizer'],
           trend: ['clad_temp', 'uncovered', 'inventory', 'pzr_level', 'porv'],
-          hold: 1800,
+          hold: 1300,   // the REPLAY's dwell: 1800 until 2026-12-11. The cladding no longer soaks up heat past its melt point (pwr2_fuel.js), so the UO2 melt latch comes ~3 plant-min sooner (126.2 min, was 129.4), and RE-TRIED 2026-12-11 with the debris heat kept, 1800 still lands the replay's recovery after it (guard never_melted red). Not a frozen plant any more: a recovery after the melt now runs on
           wait_speed: 60,
           wait_est_s: 1300,   // MEASURED 2026-12-10 (#933), routes gate, seeds 42 and 7
-          /* THE RECOVERIES, TAKEN HERE (critic round 1): the leak isolated, injection restarted, or the generator fed (#933: a fed
-           * generator never reaches 2,200 degF, so without its own cause this step would strand) */
+          /* THE RECOVERIES, TAKEN HERE (critic round 1): the leak isolated, injection restarted, or the generator fed (#933: fed with the
+           * pumps running, as step 8's skip leaves them, the core holds for hours, so without its own cause this step would strand) */
           overtaken: { p: 'block_valve_open', op: '<', v: 1, or: [{ p: 'hpi_flow_normalized', op: '>', v: 0.02 }, { p: 'afw_blocked', op: '<', v: 1 }],
             label: 'the leak is isolated, injection is back on, or the steam generator is fed', on_card: true,
             text: 'Skipped: you have already started the recovery. The next steps finish it.' },
@@ -7010,12 +7046,12 @@
         /* 10 — THE RECOVERY, 06:18:37 (App. II.1 E122/E124, chapter 08 section 5.0). Added 2026-11-13 on the
          * owner's playtest ("add the recovery actions that the crews took after meltdown"). MEASURED 2026-12-10
          * (#933, typical route): closed at 94 plant-min with PRIMARY PRESSURE 1649 psi, 1635 six minutes later; the
-         * cladding still peaks near 3,590 degF. */
+         * cladding still peaked near 3,590 degF. Since 2026-12-11 it stops at 3,362 degF (1,850 degC), the molten-cladding hold (pwr2_fuel.js). */
         { text: 'Close the PORV block valve: click the valve symbol in the relief line.',
           control: 'PORV Block Valve', target: 'the relief line isolated',
           why: 'The block valve sits upstream of the stuck valve. It was available from the first minute.',
           note: 'If it is already closed, do not click it again: a second click reopens it.',
-          route_alt: [{ overtaken: [8], note: 'You fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does.' }],
+          route_alt: [{ overtaken: [8], note: 'You fed the steam generator early, as the crew did at eight minutes, and the pumps are still running, so the core is still covered.' }],
           ahead: 'The leak stops. Pressure is still too high for injection to push water in.',
           story: { clock: '06:18:37' },
           idea: 5, idea_text: 'This stops the leak. It puts no water back.',
@@ -7033,7 +7069,7 @@
         { text: 'Open the AFW block valves: click the valve symbol above the AFW card.',
           control: 'AFW', target: 'PRIMARY PRESSURE below 1,380 psi',
           why: 'Injection cannot push water in above about 1,380 psi. Feedwater cools the steam generator, and pressure falls.',
-          note: 'In 1979 these were opened at eight minutes. Opened that early here, the core is never damaged.',
+          note: 'In 1979 these were opened at eight minutes. That alone did not save the core, then or here: with the pumps stopped, a fed core is damaged too, about 50 plant-minutes later.',
           ahead: 'Pressure is low enough for injection.',
           idea: 5, idea_text: 'Feedwater gives the heat a way out again.',
           scope: ['secondary', 'feed', 'pressurizer'], tag: true,
@@ -7071,10 +7107,12 @@
       outcome: '1. Feedwater was lost, so the reactor\'s heat stayed in the coolant and pressure rose until the relief valve opened. The valve then stuck open, and its lamp, wired to the signal and not the valve, read CLOSED.\n2. Pressure fell until the hot coolant boiled. The steam pushed water up into the pressurizer, so PRESSURIZER LEVEL read full while RCS INVENTORY fell below half, and still read above 85 % with about a quarter of the water left. The steam generator had boiled dry by then: pressure climbed again and drove out most of that water.\n3. The crew had no gauge for the water in the reactor. A full pressurizer told them the plant was full. In 1979 they cut injection back, as trained; here it was stopped outright.\n4. The pumps kept a froth of steam and water moving through the core, and that was cooling it. They shook, so the crew stopped them. Steam and water separated and the fuel stood dry.\n5. The dry cladding heated, reacted with the steam, and passed 2,200 °F: the core was damaged. Shutting the block valve stopped the leak, feedwater brought the pressure down, and injection put the water back.\nIn 1979 the valve was shut 2 hours 18 minutes in. Injection was restarted an hour after that, stopped again within minutes, and restored for good at 3 hours 56 minutes. A coolant pump was restarted 15 hours 50 minutes in.\nIn this model the AFW block valves stay shut until the end. The 1979 crew opened them eight minutes in. With them open, this model\'s core is not damaged. The real plant\'s was.',
       /* FIRST MATCH WINS: damaged, then fed early (step 8 is overtaken by nothing else), then a drain broken early, then the heat-up. */
       route_alt: [{ overtaken: [9], damaged: true, outcome: 'You started the recovery, and the fuel was damaged all the same. Shutting the block valve stops the leak, but injection cannot push water in until the pressure falls below about 1,380 psi, and by then it was too late.' },
-        { overtaken: [8], outcome: 'You fed the steam generator early, as the crew did at eight minutes. In 1979 that did not save the core; in this model it does. The generator carried the heat away, the block valve stopped the leak, and injection put the water back.' },
+        { overtaken: [8], outcome: 'You fed the steam generator early, as the crew did at eight minutes, and kept the pumps running. The generator carried the heat away, the pumps kept froth over the core, the block valve stopped the leak, and injection put the water back. In 1979 the crew stopped the pumps, and the fuel was damaged; on this plant a fed core with the pumps stopped is damaged too.' },
         { overtaken: [7], outcome: 'You broke the chain. Closing the block valve stopped the leak, feedwater gave the heat a way out, and injection put the water back. Closing the valve alone only delays it: with the steam generator dry, the water still boils away. In 1979 the valve stayed open for 2 hours 18 minutes and injection stayed throttled, and serious core damage followed.' },
         { overtaken: [9], outcome: 'You took the recovery the crew reached too late, and the cladding stayed under its damage limit. At TMI-2 most of the fuel rods had burst by about the time the valve was shut. Here the water you put back, the accumulators and a fed steam generator carried off heat that nothing carried off in 1979.' }],
-      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. MEASURED 2026-12-09,
+      /* WHICH OF THE TWO IS DRAWN IS THE PLANT'S ANSWER (`damaged`), because the press does not predict it. DATED: the ladder below is
+       * from BEFORE the uncovered-steam bound of 2026-12-11 (critic L2) and was not re-measured on the route; the engine-direct refill
+       * gate (run_pwr2_refill.js) now measures 900 degF saved, 1,100 lost. MEASURED 2026-12-09,
        * routes gate at 10x, injection restarted at this cladding temperature, block valve shut on step 12:
        *   RE-MEASURED 2026-12-10, after injected water could reach a dry downcomer (PWR2_VALIDATION section 137), seeds 42, 7, 123 each:
        *   800 / 1,100 / 1,400 / 1,700 / 1,800 / 1,900 all saved (peaks 1,165 to 2,071); 2,000 damaged. ONE EDGE. The card quotes 1,400: rods burst at
@@ -7252,35 +7290,6 @@
    * authored against PWR2 and measured on it. The pwr pool stays for the retired-engine
    * gates; the two share ids (same procedures, each plant's own numbers). */
   RD.MANUAL_PROCEDURES = { pwr: PWR, pwr2: PWR2, rbmk_pre: RBMK, rbmk_post: RBMK, bwr: BWR };
-
-  /* ---- `from` IS THE SHIPPED PLANT'S IC NAME. The RETIRED engine needs a translation. -------
-   * (#532, 2026-08-30.) `proc.from` is not documentation — `run_procedures.js:77` and
-   * `procedures_harness.js:105` LOAD it, which a grep of ui/ and layers/ alone does not show. So
-   * when PWR-N01's start state was corrected from `cold_shutdown` (which the shipped engine
-   * refuses by name — there is no Mode 5, #524) to `hot_shutdown`, those two harnesses went red:
-   * they drive `RD.PWREngine`, the RETIRED plant, where `cold_shutdown` is the right name and
-   * `hot_shutdown` is a different, HOT state — so the heatup started at power and tripped on
-   * overtemperature ΔT at step 9.
-   *
-   * ⚠ THE FIX IS A NAME TRANSLATION, NOT A CHANGED ASSERTION. Every harness keeps testing exactly
-   * what it tested; only the IC label is mapped for the engine that uses the other vocabulary.
-   * The alternative — reverting `from` — would have left the checklist a PLAYER RUNS declaring a
-   * state their plant refuses, so that a gate aimed at a retired engine could stay green. That is
-   * the #579 trap: a check pointed at the wrong plant defending the wrong plant's value.
-   *
-   * It lives HERE as a SIBLING of RD.MANUAL_PROCEDURES, not a property of it — that object is
-   * iterated by profile name and a function on it broke every consumer at once. Beside the
-   * procedures because both harnesses need it and there is no shared
-   * test module — and a constant written down twice is the PROTECTION_DT trap.
-   *
-   * #524 (2026-08-31): PWR-N01's `from` is `cold_shutdown` again — BOTH engines now carry
-   * that name, so the mapping below currently translates nothing. It stays, because the
-   * vocabulary gap it bridges is still real (the retired engine has no `hot_shutdown`), and
-   * deleting it re-opens the silent-red path the header describes the day any checklist
-   * starts from the Mode 4 preset. */
-  RD.RETIRED_ENGINE_IC = function (from) {
-    return from === 'hot_shutdown' ? 'cold_shutdown' : from;
-  };
 
 })(globalThis.RD || (globalThis.RD = {}));
 

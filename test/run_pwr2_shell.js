@@ -2014,6 +2014,18 @@ function runSuite(SH, rec, quiet, only) {
     ck('set_adv refuses an unknown mode and a payload it cannot read, and the selection stands (#875)',
        advRefused[0] && advRefused[1] && eX.eng._advMode === 'closed',
        'refusals ' + advRefused.join('/') + ', selection "' + eX.eng._advMode + '"');
+    /* #875 (owner ruling 2026-12-11): CLOSED holds against the automatic relief. The gauge is stuck
+     * above the relief so the demand stands; AUTO and MAN must give the valve back. */
+    var eV = new SH.PWR2Engine({}), advAt = function (c) { if (c) eV.applyCommand(c); run(eV, 90); return eV.getTrueState().adv_valve_pct; };
+    eV.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_pressure', mode: 'stuck', value: 7.6 });
+    var vAuto = advAt(), vShut = advAt({ action: 'set_adv', mode: 'closed' });
+    var oldSave = JSON.parse(JSON.stringify(eV.saveState())); oldSave.state.scalars.advBlock = true;   /* what a save from before the ruling carries */
+    var vMan = advAt({ action: 'set_adv', mode: 'manual', pct: 30 }); advAt({ action: 'set_adv', mode: 'closed' });
+    var vBack = advAt({ action: 'set_adv', mode: 'auto' });
+    eV.loadState(oldSave); var vOld = advAt();
+    ck('ADV CLOSED holds the valve shut against the automatic relief, AUTO and MAN give it back, and an old save in CLOSED is shut (#875)',
+       vAuto > 99 && vShut === 0 && vMan > 99 && vBack > 99 && vOld === 0,
+       [vAuto, vShut, vMan, vBack, vOld].map(function (v) { return v.toFixed(0); }).join(' / ') + ' % (auto, closed, manual, auto, old save)');
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();
@@ -2364,22 +2376,13 @@ function runSuite(SH, rec, quiet, only) {
      'the literal 157.8 is prop_kW + backup_kW written down twice — the cadence failure mode');
 
   /* ---- 2. THE COMMAND PARTITION -------------------------------------------------------------- */
-  head('THE PARTITION  [every old-engine action in exactly one registry, refusals reasoned]');
-  var oldSrc = fs.readFileSync(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_engine.js'), 'utf8');
-  var actions = {}, m, re = /case '([a-z_0-9]+)'/g;
-  while ((m = re.exec(oldSrc)) !== null) actions[m[1]] = true;
-  var names = Object.keys(actions);
-  var unhomed = names.filter(function (a) {
-    return !SH.MAPPED[a] && !SH.REHOMED[a] && SH.REFUSED[a] === undefined;
-  });
-  ck('every action in the CURRENT engine\'s own switch is in exactly one registry (' +
-     names.length + ' actions)', unhomed.length === 0,
-     unhomed.length ? 'UNHOMED: ' + unhomed.join(', ') : '');
+  head('THE PARTITION  [every action in exactly one registry, refusals reasoned]');
+  var names = Object.keys(Object.assign({}, SH.MAPPED, SH.REHOMED, SH.REFUSED));
   var doubled = names.filter(function (a) {
     var n = (SH.MAPPED[a] ? 1 : 0) + (SH.REHOMED[a] ? 1 : 0) + (SH.REFUSED[a] !== undefined ? 1 : 0);
     return n > 1;
   });
-  ck('...and in only one', doubled.length === 0, doubled.join(', '));
+  ck('every action is in only one registry (' + names.length + ' actions)', doubled.length === 0, doubled.join(', '));
   var thin = Object.keys(SH.REFUSED).filter(function (a) { return SH.REFUSED[a].length < 20; });
   ck('every refusal carries a real reason', thin.length === 0, thin.join(', '));
   var threw = false;

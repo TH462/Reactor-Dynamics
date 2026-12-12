@@ -11,11 +11,9 @@
 'use strict';
 var C = '\x1b[36m', G = '\x1b[32m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m', X = '\x1b[0m';
 
-require('../engines/load_mode.js');
-['engines/pwr/pwr_config.js', 'layers/control/pwr_control.js', 'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
- 'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js', 'engines/pwr/pwr_engine.js',
- 'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js'
-].forEach(function (f) { require('../' + f); });
+require('./load_pwr2.js');
+require('../layers/instructor_layer.js');
+require('../layers/simulation_service.js');
 require('../ui/manual_procedures.js');
 var RD = globalThis.RD;
 
@@ -27,12 +25,20 @@ function ck(desc, pass, obs) {
 }
 function head(t) { console.log('\n' + B + C + t + X); }
 
+/* Two short stand-ins for sections 1-6: the shipped legs are many steps long, and what is under
+ * test here is the checklist runtime, not their content (run_checklist_pwr2 owns that). */
+RD.MANUAL_PROCEDURES.pwr2.push(
+  { id: 'zz_lower', category: 'control', title: 'lower power', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Ask for less load.', cmd: { action: 'set_load_target', mwe: 80 } },
+    { text: 'Power follows.', acc: { p: 'power_pct', op: '<', v: 98 } } ] },
+  { id: 'zz_observe', category: 'control', title: 'two observations', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look at pressure.' }, { text: 'Look again.' } ] });
 function mkService() {
-  var svc = new RD.SimulationService({ seed: 42, plant_id: 'pwr', initial_state: 'hot_full_power' });
+  var svc = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'hot_full_power' });
   svc.running = true;                       // tests drive tick() directly
   return svc;
 }
-function run(svc, n) { var s = null; for (var i = 0; i < n; i++) s = svc.tick(); return s || svc.handleCommand({ action: 'noop' }); }
+function run(svc, n) { var s = null; for (var i = 0; i < n; i++) s = svc.tick(); return s || svc.assembleSnapshot(); }
 function ckl(snap) { return snap && snap.instructor ? snap.instructor.checklist : null; }
 function ctlGroup(svc) {
   var gs = svc.engine.getControlState().rod_groups;
@@ -48,7 +54,7 @@ ck('unknown procedure_id → error', bad && bad.type === 'error', bad && bad.cod
 
 run(svc, 5);                                 // move sim time off zero
 var t0 = svc.simTime;
-var snap = svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' });
+var snap = svc.handleCommand({ action: 'start_checklist', procedure_id: 'zz_lower' });
 var c = ckl(snap);
 ck('checklist block in snapshot', !!c, c && c.procedure_id);
 ck('step_total matches procedure', c && c.step_total === 2, c && c.step_total);
@@ -62,7 +68,7 @@ head('2. Auto-check — command family observed (step with cmd, no acc)');
 snap = run(svc, 3);
 c = ckl(snap);
 ck('step 1 waits for its command', c.step_index === 0, 'idx ' + c.step_index);
-svc.handleCommand({ action: 'set_steam_demand', mwe: 60 });
+svc.handleCommand({ action: 'set_load_target', mwe: 80 });
 snap = run(svc, 2);
 c = ckl(snap);
 /* EVERY STEP WAITS FOR CONTINUE *(OWNER, 2026-09-08, #660 item 16)*: the command satisfies the
@@ -93,7 +99,7 @@ ck('stop_checklist clears the block', ckl(snapStop) === null, 'null');
 
 // ------------------------------------------------- 4. manual tick + wrong index
 head('4. Manual tick — observation steps check by hand, active step only');
-snap = svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_pressure_control' });
+snap = svc.handleCommand({ action: 'start_checklist', procedure_id: 'zz_observe' });
 c = ckl(snap);
 ck('obs step does not auto-check', c.step_index === 0, 'idx ' + c.step_index);
 snap = svc.handleCommand({ action: 'checklist_check', index: 1 });     // not the active step
@@ -115,13 +121,13 @@ var svc2 = mkService();
 svc2.loadState(saved);
 var snap2 = svc2.tick() || svc2._assembleWithInstructor();
 var c2 = ckl(snap2);
-ck('checklist restored', !!c2 && c2.procedure_id === 'pwr_pressure_control', c2 && c2.procedure_id);
+ck('checklist restored', !!c2 && c2.procedure_id === 'zz_observe', c2 && c2.procedure_id);
 ck('progress restored (step 1 done)', c2 && c2.steps_done[0] === true && c2.step_index === 1, c2 && 'idx ' + c2.step_index);
 ck('done_by restored', c2 && c2.done_by[0] === 'manual', c2 && c2.done_by[0]);
 
 // ------------------------------------------------- 6. instructed content clears it
 head('6. Instructed content owns the card — starting a follow clears the checklist');
-var snap3 = svc2.handleCommand({ action: 'start_follow', procedure_id: 'pwr_lower_power' });
+var snap3 = svc2.handleCommand({ action: 'start_follow', procedure_id: 'zz_lower' });
 ck('follow loads', !!(snap3 && snap3.instructor && snap3.instructor.follow), snap3 && snap3.instructor && snap3.instructor.follow ? snap3.instructor.follow.procedure_id : 'none');
 ck('checklist cleared by follow', ckl(snap3) === null, 'null');
 
@@ -129,14 +135,14 @@ ck('checklist cleared by follow', ckl(snap3) === null, 'null');
 head('7. Preconditions — graded live, WARN and never block');
 // Mechanism probe with a SYNTHETIC procedure so this section does not depend on
 // which real procedures carry `precond`. Two rows: one met at hot_full_power,
-// one deliberately unmet but FIXABLE by a single command (hpi_active coerces to
+// one deliberately unmet but FIXABLE by a single command (eccs_pumps_running coerces to
 // 1/0 under the ~ op), which is what lets the live-clear path be observed.
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_precond_probe', category: 'control', title: 'precondition mechanism probe',
   from: 'hot_full_power', prereq: ['test'],
   precond: [
     { p: 'power_pct', op: '>', v: 90, text: 'reactor at power' },
-    { p: 'hpi_active', op: '~', v: 1, tol: 0.5, text: 'safety injection running (test row)' },
+    { p: 'eccs_pumps_running', op: '~', v: 1, tol: 0.5, text: 'safety injection running (test row)' },
   ],
   // TWO steps, and the second exists for the #619 item 3 checks below: the section needs a
   // state where the checklist is UNDERWAY but not complete, and a one-step probe cannot have
@@ -294,23 +300,6 @@ snap = svc3.handleCommand({ action: 'stop_checklist' });
 snap = run(svc3, 1);
 ck('stop takes the standing comment down with the banner', !(snap.instructor && snap.instructor.message), snap.instructor && String(snap.instructor.message));
 
-// ------------------------------------------------- 8. real content (#395/#396)
-head('8. Tier B content — pwr_startup\'s seam row discriminates');
-// cold_shutdown carries the SAME 857 ppm a pump-heat heatup preserves (#396's
-// seam), so starting the startup checklist there must flag the boron row — plus
-// the cold rows — while the own-IC case (measured in batch 2, all 16 rows MET on
-// their six from: ICs) stays banner-free.
-var svc4 = new RD.SimulationService({ seed: 42, plant_id: 'pwr', initial_state: 'cold_shutdown' });
-svc4.running = true;
-run(svc4, 10);
-snap = svc4.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' });
-c = ckl(snap);
-ck('startup ships 5 precondition rows', !!(c && c.preconditions && c.preconditions.length === 5), c && c.preconditions && c.preconditions.length);
-ck('the #396 boron seam row reads UNMET at ~857 ppm', pcv(c, 3).met === false && Math.abs(pcv(c, 3).obs - 857) < 15, 'obs ' + (pcv(c, 3).obs != null ? (+pcv(c, 3).obs).toFixed(1) : '—'));
-ck('the temperature row reads UNMET on a cold plant', pcv(c, 0).met === false, 'obs ' + (pcv(c, 0).obs != null ? (+pcv(c, 0).obs).toFixed(1) : '—'));
-ck('instructor comment raised for the seam', !!(snap.instructor && snap.instructor.message), 'raised');
-svc4.handleCommand({ action: 'stop_checklist' });
-
 // ------------------------------------- 9. rewind readiness (#660 items 17-18)
 head('9. "Rewind step" — lit only when this step\'s own checkpoint is on the ring');
 /* The walkthrough lays a checkpoint at every step boundary and the board's Rewind sends
@@ -329,7 +318,7 @@ head('9. "Rewind step" — lit only when this step\'s own checkpoint is on the r
  * A synthetic procedure, like section 7: four steps whose acceptance can never be met, so the
  * only thing that moves the index is an explicit `checklist_check` and the ring arithmetic is
  * exact rather than at the mercy of a step grading itself off a live plant. */
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_rewind_probe', category: 'control', title: 'rewind-ring mechanism probe',
   from: 'hot_full_power', prereq: ['test'],
   steps: [0, 1, 2, 3].map(function (i) {
@@ -414,7 +403,7 @@ head('10. Incident walkthroughs — a step fires its own failures, and carries t
  * failure, so the plant stays quiet while the probe drives it, and a mechanism check does not turn
  * into a transient. `stuck_porv_open` is the one that actually does something, which is what makes
  * the rewind check below a claim about the PLANT and not only about a bookkeeping flag. */
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_inject_probe', category: 'control', title: 'behind-the-scenes failure mechanism probe',
   from: 'hot_full_power', prereq: ['test'],
   steps: [
@@ -422,7 +411,7 @@ RD.MANUAL_PROCEDURES.pwr.push({
       inject: [{ failure: 'stuck_porv_open', severity: 1.0 }],
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
     { text: 'step 1 — the indicator fails, but only once safety injection is running',
-      inject: [{ failure: 'porv_indicator_stuck_closed', when: { p: 'hpi_active', op: '>', v: 0.5 } }],
+      inject: [{ failure: 'porv_indicator_stuck_closed', when: { p: 'eccs_pumps_running', op: '>', v: 0.5 } }],
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
     { text: 'step 2 — both are cleared',
       clear: ['stuck_porv_open', 'porv_indicator_stuck_closed'],
@@ -576,7 +565,7 @@ ck('(f) ...and `crew: true`, the tag that says the step is history rather than a
  * both plants. */
 (function () {
   var leaked = [], crewNoAction = [], incidentSteps = 0, incidentLegs = 0;
-  ['pwr', 'pwr2'].forEach(function (k) {
+  ['pwr2'].forEach(function (k) {
     (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
       if (/^zz_|^__/.test(p.id)) return;
       var isIncident = p.category === 'incident';
@@ -618,7 +607,7 @@ head('11. The walkthrough pause (#694) — the SERVICE stops itself, not just th
  * file cannot see at all — that the BROWSER's own setTimeout loop stops rescheduling and the
  * board actually paints frozen. Neither alone is the whole claim (CLAUDE.md's own trap list on
  * a check that samples only where it is already right). */
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_pause_probe', category: 'incident', title: 'walkthrough pause mechanism probe',
   from: 'hot_full_power', prereq: ['test'],
   steps: [
@@ -701,7 +690,7 @@ head('12. Step clocks — a delayed injection, and a hold for a press the player
  *   - the `simTime - c.actAsk.t0 >= ask.n` hold made `if (false)`            -> 12e (both), 12f, 12g
  *   - the release in `handleCommand` removed                                 -> 12f, 12g
  *   - `_actAsk`'s `if (st.accs_ordered) return null;` dropped                -> 12g' (then the section stops on the early hold) */
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_clock_probe', category: 'incident', title: 'step clock mechanism probe',
   from: 'hot_full_power', prereq: ['test'],
   steps: [
@@ -715,7 +704,7 @@ RD.MANUAL_PROCEDURES.pwr.push({
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
     { text: 'step 3 — an ordered step: the press is not asked for until the reading before it is met',
       cmd: { action: 'set_afw_block', open: true }, accs_ordered: true,
-      accs: [{ p: 'hpi_active', op: '<', v: 0.5, label: 'injection is off' },
+      accs: [{ p: 'eccs_pumps_running', op: '<', v: 0.5, label: 'injection is off' },
              { cmd: { action: 'set_afw_block', open: true }, act_pause_s: 2, label: 'the press' },
              { p: 'power_pct', op: '>', v: 9e9, label: 'never' }] },
     { text: 'step 4 — two events from one step, four plant-seconds apart, and the pause waits for the second',
@@ -724,11 +713,11 @@ RD.MANUAL_PROCEDURES.pwr.push({
       acc: { p: 'power_pct', op: '>', v: 9e9 } },
   ],
 });
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_hold_probe', category: 'incident', title: 'a step that never ticks', from: 'hot_full_power', prereq: ['test'],
   steps: [{ text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
 });
-RD.MANUAL_PROCEDURES.pwr.push({
+RD.MANUAL_PROCEDURES.pwr2.push({
   id: 'zz_debounce_probe', category: 'incident', title: 'acceptance debounce probe', from: 'hot_full_power', prereq: ['test'],
   steps: [{ text: 'met', acc: { p: 'power_pct', op: '>', v: 1 } }, { text: 'never', acc: { p: 'power_pct', op: '>', v: 9e9 } }],
 });

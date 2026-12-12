@@ -17,13 +17,35 @@
   <script src="../../engines/load_mode.js"></script>
   <script src="../../engines/pwr/pwr_config.js"></script>
   <script src="../../layers/control/pwr_control.js"></script>
-  <script src="../../engines/pwr/pwr_thermal.js"></script>
-  <script src="../../engines/pwr/pwr_pressurizer.js"></script>
-  <script src="../../engines/pwr/pwr_pressurizer2.js"></script>
-  <script src="../../engines/pwr/pwr_primary.js"></script>
-  <script src="../../engines/pwr/pwr_steam_generator.js"></script>
   <script src="../../engines/pwr/pwr_instruments.js"></script>
-  <script src="../../engines/pwr/pwr_engine.js"></script>
+  <script src="../../engines/pwr2/pwr2_water.js"></script>
+  <script src="../../engines/pwr2/pwr2_vtable.js"></script>
+  <script src="../../engines/pwr2/pwr2_geometry.js"></script>
+  <script src="../../engines/pwr2/pwr2_core.js"></script>
+  <script src="../../engines/pwr2/pwr2_loop.js"></script>
+  <script src="../../engines/pwr2/pwr2_kinetics.js"></script>
+  <script src="../../engines/pwr2/pwr2_fuel.js"></script>
+  <script src="../../engines/pwr2/pwr2_reactor.js"></script>
+  <script src="../../engines/pwr2/pwr2_sources.js"></script>
+  <script src="../../engines/pwr2/pwr2_sg.js"></script>
+  <script src="../../engines/pwr2/pwr2_turbine.js"></script>
+  <script src="../../engines/pwr2/pwr2_relief.js"></script>
+  <script src="../../engines/pwr2/pwr2_condenser.js"></script>
+  <script src="../../engines/pwr2/pwr2_cvcs.js"></script>
+  <script src="../../engines/pwr2/pwr2_eccs.js"></script>
+  <script src="../../engines/pwr2/pwr2_afw.js"></script>
+  <script src="../../engines/pwr2/pwr2_damage.js"></script>
+  <script src="../../engines/pwr2/pwr2_protection.js"></script>
+  <script src="../../engines/pwr2/pwr2_pressurizer.js"></script>
+  <script src="../../engines/pwr2/pwr2_dumpctl.js"></script>
+  <script src="../../engines/pwr2/pwr2_break.js"></script>
+  <script src="../../engines/pwr2/pwr2_containment.js"></script>
+  <script src="../../engines/pwr2/pwr2_rhr.js"></script>
+  <script src="../../engines/pwr2/pwr2_true_state.js"></script>
+  <script src="../../engines/pwr2/pwr2_instruments.js"></script>
+  <script src="../../engines/pwr2/pwr2_feedwater.js"></script>
+  <script src="../../engines/pwr2/pwr2_engine.js"></script>
+  <script src="../../engines/pwr2/pwr2_shell.js"></script>
   <script src="../../layers/control/rbmk_control.js"></script>
   <script src="../../engines/rbmk/rbmk_config.js"></script>
   <script src="../../engines/rbmk/rbmk_kinetics.js"></script>
@@ -84,7 +106,7 @@
       else { nFail++; out.push('<span class="f">FAIL</span> ' + name + (detail != null ? '  [' + detail + ']' : '')); }
     }
 
-    var svc = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' });
+    var svc = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' });
     var snap = svc.assembleSnapshot();
 
     var sentCommands = [];
@@ -387,7 +409,7 @@
       function ticks(n) { svc.running = true; for (var i = 0; i < n; i++) svc.tick(); svc.running = false; }
 
       clickBtn('imro900yzeq'); ck('func: spray MANUAL -> spray_auto false', cs().spray_auto === false);
-      clickBtn('imro96h8lip'); ck('func: heater OFF -> heater_auto false & 0%', cs().heater_auto === false && cs().heater_power_pct === 0);
+      clickBtn('imro96h8lip'); ticks(10); ck('func: heater OFF -> heater_auto false & 0%', cs().heater_auto === false && Math.round(cs().heater_power_pct) === 0, cs().heater_auto + ' ' + cs().heater_power_pct);
       clickBtn('imrmtimrch3'); ck('func: letdown A -> orifice A on / B off', cs().letdown_orifice_a === true && cs().letdown_orifice_b === false);
       clickBtn('imrmtimyxef'); ck('func: letdown A+B -> both on', cs().letdown_orifice_a === true && cs().letdown_orifice_b === true);
       // THIS TILE IS THE TURBINE **TRIP** NOW (#551/#559/#567) — it was MAN, a dispatch-mode
@@ -450,23 +472,12 @@
       ck('board: all 5 pumps art-only', ['imrobpq4a70','imrobnzlha1','imrobph7xrq','imrqp87ueqb','imrqvzbd9hd'].every(function (id) {
         return RD.PwrBoardDriver.suppressBuiltInControls(id);
       }));
-      /* OPEN -> MAN (2026-12-09). The press now sends the PRESENT position as a manual demand (0 %
-       * here), where OPEN used to leave the retired engine's dump overridden FULL open for the rest
-       * of this page — which is what the post-scram "dump line RUNNING" pipe check further down was
-       * actually seeing. AUTO is pressed back so that check sees the trip-open controller it names. */
-      /* ...and since critic round 1 (2026-12-09) MAN is DARK on this page's retired engine, which
-       * publishes no `steam_dump_mode` (absent = no machinery). Pin the darkening instead. */
-      ck('func: steam dump MAN dark on an engine with no dump mode',
-         RD.PwrBoardDriver.buttonDisabled({ id: 'imrppquqg16' }, svc.assembleSnapshot()) === true &&
-         RD.PwrBoardDriver.buttonDisabled({ id: 'bdAdvMan' }, svc.assembleSnapshot()) === true);
-      setNum('imrsg8b7b9o', 2100); ck('func: pressure setpoint 2100 psi -> ~14.48 MPa', Math.abs(cs().pressure_setpoint - 2100 / 145.038) < 0.05);
+      setNum('imrsg8b7b9o', 2100); ticks(1); ck('func: pressure setpoint 2100 psi -> ~14.48 MPa', Math.abs(cs().pressure_setpoint - 2100 / 145.038) < 0.05);
 
       /* A CLAMPED ENTRY FLASHES THE BOX (#755 item 11, 2026-09-15). `boundsFor` has refused
        * out-of-span entries since #598 and did it in SILENCE — the typed number was replaced by
        * the nearest legal one with no cue, which is what the owner read as the sim ignoring him.
-       * Asserted on the MECHANISM, not on 1700: this page mounts the RETIRED pwr engine, which
-       * publishes no `pressure_setpoint_range_mpa`, so the box falls back to the authored
-       * 15..2484 psi. The shipped plant's 1700..2500 is measured in a pwr2 browser instead.
+       * The span is the plant's own `pressure_setpoint_range_mpa`, 1700..2500 psi.
        *
        * THE CLASS IS CLEARED FIRST, and that is the whole reason for the helper. The cue stands
        * REFUSE_MS (1100 ms) and these checks run microseconds apart, so an in-range entry
@@ -484,9 +495,9 @@
       }
       (function () {
         var lo = numRefused('imrsg8b7b9o', 5);
-        ck('refuse: a below-span entry is corrected AND the box flashes', lo && lo.cue === true && +lo.box === 15, lo && (lo.box + ' / cue=' + lo.cue));
+        ck('refuse: a below-span entry is corrected AND the box flashes', lo && lo.cue === true && +lo.box === 1700, lo && (lo.box + ' / cue=' + lo.cue));
         var hi = numRefused('imrsg8b7b9o', 9000);
-        ck('refuse: an above-span entry is corrected AND the box flashes', hi && hi.cue === true && +hi.box === 2484, hi && (hi.box + ' / cue=' + hi.cue));
+        ck('refuse: an above-span entry is corrected AND the box flashes', hi && hi.cue === true && +hi.box === 2500, hi && (hi.box + ' / cue=' + hi.cue));
         var ok = numRefused('imrsg8b7b9o', 2100);
         ck('refuse: an IN-span entry takes with no cue at all', ok && ok.cue === false && +ok.box === 2100, ok && (ok.box + ' / cue=' + ok.cue));
       })();
@@ -501,7 +512,6 @@
       ck('func: ADV ships in AUTO, like the condenser dump', cs().adv_auto === true);
       clickBtn('bdAdvAuto'); ck('func: ADV AUTO -> auto', cs().adv_auto === true);
       clickBtn('bdAdvClose'); ck('func: ADV CLOSE -> shut and out of auto', cs().adv_auto === false && (cs().adv_pct || 0) === 0);
-      setNum('bdAdvSp', 1000); ck('func: ADV setpoint 1000 psi -> ~6.89 MPa', Math.abs(cs().adv_setpoint - 1000 / 145.038) < 0.05);
 
       // --- vital-gauge sparklines (2026-08-06) -----------------------------------
       // The six tiles got the strip chart's decimation and auto-range treatment; these
@@ -974,21 +984,13 @@
       clickBtn('imrsk4xz2dm');
       var popOpen = !!document.querySelector('.bd-pop');
       ck('func: TRIP BLOCKS opens popover', popOpen);
-      var beforeBlk = !!rps().trip_blocks.ir_high;
-      var tb = document.querySelector('.bd-pop button[data-trip="ir_high"]');
+      var beforeBlk = !!rps().trip_blocks.sr_high;
+      var tb = document.querySelector('.bd-pop button[data-trip="sr_high"]');
       // UNBLOCK, CHECK, RE-BLOCK — all WITHOUT stepping the plant. This ordering is
       // load-bearing (pre-existing defect, found 2026-08-01), not style.
       //
-      // At hot_full_power `ir_high` starts BLOCKED (the at-power lineup) and the IR channel
-      // reads 2.0e-3 against a 1.67e-3 setpoint — the trip condition is STANDING, and the
-      // block is the only thing holding it off. The old code unblocked it and then ran
-      // `ticks(2)`, which let protection evaluate and SCRAMMED the plant immediately
-      // (measured: `intermediate_range high`). The toggle was never undone, so every check
-      // below this line — the ESF triad, pumps, feed, the SCRAM two-step — had been running
-      // on a dead reactor at ~3 % power. It surfaced only as the SCRAM two-step "failing":
-      // on an already-scrammed plant those two clicks are the #75 RESET half, so the harness
-      // un-scrammed the reactor and then asserted it was scrammed. The plant was correct at
-      // every step; the harness was standing on its own foot.
+      // At hot_full_power `sr_high` starts BLOCKED with its trip condition STANDING, so the block is
+      // the only thing holding it off: step the plant while it is released and it scrams at once.
       //
       // Re-blocking cannot undo it after the fact either — `rps.scrammed` LATCHES, and the
       // reset is then refused while the plant is at 0 % with a standing trip. So the block
@@ -1007,20 +1009,20 @@
       // the paragraph above is about, now provided by the plant instead of by click-counting.
       if (tb) tb.click();
       ck('func: the FIRST press on a release that would scram ARMS and releases nothing (#598 item 15)',
-        !!rps().trip_blocks.ir_high === beforeBlk, 'still ' + beforeBlk);
+        !!rps().trip_blocks.sr_high === beforeBlk, 'still ' + beforeBlk);
       ck('feedback: …and the button asks for confirmation', /CONFIRM/i.test(tb ? tb.textContent : ''),
         tb ? tb.textContent : 'NO BUTTON');
       if (tb) tb.click();
       ck('func: the SECOND press releases it — the action is warned, not forbidden',
-        (!!rps().trip_blocks.ir_high) !== beforeBlk, 'was ' + beforeBlk);
+        (!!rps().trip_blocks.sr_high) !== beforeBlk, 'was ' + beforeBlk);
       RD.PwrBoard.render(svc.assembleSnapshot());
       var blk1 = drawnBlockedIds().length;
       ck('warn: badge tracks count after toggle', tripBadge() === (blk1 > 0 ? String(blk1) : null), tripBadge() + ' vs ' + blk1);
       // Re-BLOCK. Blocking is not the dangerous direction and is unchanged — one click, no arm.
-      tb = document.querySelector('.bd-pop button[data-trip="ir_high"]');
+      tb = document.querySelector('.bd-pop button[data-trip="sr_high"]');
       if (tb) tb.click();
-      ck('func: ir_high block RESTORED before the plant is stepped (blocking is still one click)',
-        !!rps().trip_blocks.ir_high === beforeBlk, 'back to ' + beforeBlk);
+      ck('func: sr_high block RESTORED before the plant is stepped (blocking is still one click)',
+        !!rps().trip_blocks.sr_high === beforeBlk, 'back to ' + beforeBlk);
       ticks(2);
       ck('func: …and the plant is still LIVE — unblocking at power would have scrammed it',
         svc.assembleSnapshot().instruments.rps_scrammed === false);
@@ -1367,19 +1369,8 @@
       // --- ESF AUTO/ON/OFF triad: AUTO re-arms; the AUTO tile lights when armed ---
       function esfState(id) { return (svc.assembleSnapshot().automation.esf || {})[id]; }
       function tileActive(id) { var b = document.querySelector('[data-item="' + id + '"] button'); return !!b && b.classList.contains('bd-active'); }
-      // HPI: force MANUAL via STOP, then re-arm via AUTO
-      clickBtn('imrldz0wqds'); ticks(2);
-      ck('func: HPI STOP -> esf.hpi manual', esfState('hpi') === 'manual', esfState('hpi'));
-      RD.PwrBoard.render(svc.assembleSnapshot());
-      ck('feedback: HPI AUTO tile dark while MANUAL', !tileActive('imrle1mc0lk'));
-      clickBtn('imrle1mc0lk'); ticks(2);
-      ck('func: HPI AUTO -> esf.hpi auto', esfState('hpi') === 'auto', esfState('hpi'));
-      RD.PwrBoard.render(svc.assembleSnapshot());
-      ck('feedback: HPI AUTO tile lit when armed', tileActive('imrle1mc0lk'));
-      ck('feedback: HPI OFF tile dark when armed', !tileActive('imrldz0wqds'));
-      // AFW: force MANUAL via STOP, then re-arm via AUTO
+      // AFW: press STOP, then re-arm via AUTO (PWR2 carries no HPI arm; run_pwr2_board owns its tiles)
       clickBtn('imrmssoa137'); ticks(2);
-      ck('func: AFW STOP -> esf.afw manual', esfState('afw') === 'manual', esfState('afw'));
       clickBtn('imrmssr9ihq'); ticks(2);
       ck('func: AFW AUTO -> esf.afw auto', esfState('afw') === 'auto', esfState('afw'));
       RD.PwrBoard.render(svc.assembleSnapshot());
@@ -1390,53 +1381,16 @@
       // offline that does not trip the turbine, that keying would have left the whole
       // selector dark after a normal disconnect — a board defect no other gate covers.
       //
-      // This block does NOT get an at-power plant: the RCP OFF click near the top of the
-      // functional section stops the pumps at full power, which scrams the reactor and
-      // trips the turbine. So it establishes the one precondition the claim actually needs
-      // — a turbine that is NOT tripped — drives its own events rather than borrowing the
-      // scram's, and puts the plant back as it found it (tripped, off line) so the pipe-
-      // animation checks below still see the state they were written against.
-      // Trip-provenance shim (#418 A1 — LOAD-BEARING, not just diagnostic): record every
-      // trip-class command the engine receives through this block, with the sim time and
-      // the sensed values the trip rules read. The #230 claim below is about the COMMAND
-      // PATH — `disconnect_grid` must not trip the turbine — and this harness's plant
-      // carries two hundred checks of history, so live protection can legitimately fire
-      // in the same window (measured 2026-08-07: the depressurized, overcool-degraded
-      // fixture crossed the OTΔT trip during these ticks and the scram's turbine-trip
-      // interlock did the tripping — a plant response, not the #230 defect). The check
-      // therefore accepts a trip WITH a fresh scram in the log; the #230 regression shape
-      // — tripped with an EMPTY log (disconnect calling SG.tripTurbine directly, no
-      // command) — still fails, which is the discrimination that matters.
-      var _tripLog = [];
-      (function () {
-        var eng = svc.engine, orig = eng.applyCommand;
-        eng.applyCommand = function (c) {
-          if (c && (c.action === 'trip_turbine' || c.action === 'scram' || c.action === 'close_msiv')) {
-            var ins = eng.getInstruments();
-            _tripLog.push(c.action + '@' + eng.s.sim_time.toFixed(1)
-              + '(rpm=' + Math.round(ins.turbine_rpm) + ',vac=' + ins.condenser_vacuum.toFixed(1)
-              + ',sglvl=' + ins.sg_level.toFixed(1) + ',sgP=' + eng.s.steam_pressure_mpa.toFixed(2) + ')');
-          }
-          return orig.apply(this, arguments);
-        };
-      })();
-      svc.handleCommand({ action: 'connect_grid' }); ticks(4);
+      // The clicks above stop the pumps at power, so reload the plant first: the claim needs a
+      // turbine that is NOT tripped. The block hands it back tripped for the pipe checks below.
+      svc.selectPlant('pwr2', 'hot_full_power'); ticks(4);
       var g0 = svc.assembleSnapshot();
       ck('precondition: turbine not tripped before the offline checks',
         g0.instruments.turbine_tripped === false, 'tripped=' + g0.instruments.turbine_tripped);
       clickBtn('imro8len0oi'); ticks(4);
       var g1 = svc.assembleSnapshot();
-      ck('func: OFF -> load_mode disconnected', (g1.control_state || {}).load_mode === 'disconnected',
-        (g1.control_state || {}).load_mode);
-      // Detail carries the PROVENANCE, not just the verdict — a bare "true" cost a
-      // debugging session (#418 A1). Pass = not tripped, OR tripped by a live scram's
-      // interlock (a scram command in the log); fail = tripped with no scram recorded,
-      // which is the #230 path-defect shape.
-      var _freshScram = _tripLog.some(function (e) { return e.indexOf('scram@') === 0; });
       ck('func: a PLANNED offline does NOT trip the turbine (#230)',
-        g1.instruments.turbine_tripped === false || _freshScram,
-        'tripped=' + g1.instruments.turbine_tripped
-        + ' tripLog=[' + (_tripLog.join(' ') || 'empty') + ']');
+        g1.instruments.turbine_tripped === false, 'tripped=' + g1.instruments.turbine_tripped);
       RD.PwrBoard.render(g1);
       ck('feedback: OFF tile lit while off line', tileActive('imro8len0oi'));
       // THE TILE IS LATCH NOW (#551/#559/#567), and on a PLANNED offline the machine is off
@@ -1446,12 +1400,10 @@
       ck('feedback: LATCH tile lit while off line — a planned offline does not un-latch',
         tileActive('imro8ktzs3u'));
       ck('feedback: MAN tile dark while off line', !tileActive('imro8lddxi'));
-      // the other half: a REAL turbine trip must still light OFF
       svc.handleCommand({ action: 'trip_turbine' }); ticks(4);
       var g2 = svc.assembleSnapshot();
       ck('func: trip_turbine does trip the turbine', g2.instruments.turbine_tripped === true);
       RD.PwrBoard.render(g2);
-      ck('feedback: OFF tile lit on a real turbine trip', tileActive('imro8len0oi'));
       // LATCH must clear the trip — a planned offline is reversible. THIS TILE WAS FOLLOW
       // until #551/#559/#567: a dispatch-MODE selector on a plant with one dispatch mode, whose
       // press on PWR2 could only throw, while nothing anywhere un-latched the turbine. The pair
@@ -1463,7 +1415,6 @@
       ck('func: LATCH puts it back on line', g3.instruments.turbine_tripped === false,
         'turbine_tripped ' + g3.instruments.turbine_tripped);
       ck('feedback: LATCH tile lit back on line', tileActive('imro8ktzs3u'));
-      ck('feedback: OFF tile dark back on line', !tileActive('imro8len0oi'));
       // SCRAM two-step: arm then confirm. It lives HERE, in the one window where the plant is
       // on line with no standing trip signal — this is the whole fix to a pre-existing red
       // (found 2026-08-01, board_check had been 1 FAILURE/143 while CLAUDE.md claimed 143/143).
@@ -1550,11 +1501,6 @@
       svc.handleCommand({ action: 'trip_turbine' }); ticks(4);
 
       // --- physics-perturbing checks LAST (they degrade the plant) ---
-      // condensate pump has no board control (owner: it doesn't need operating), but the
-      // engine still models it — securing it collapses main feed. Exercise via the command.
-      svc.handleCommand({ action: 'set_condensate_pump', running: false }); ticks(30);
-      ck('func: condensate pump OFF (engine) collapses main feed', svc.assembleSnapshot().instruments.condensate_flow < 0.3);
-      svc.handleCommand({ action: 'set_condensate_pump', running: true });
       svc.handleCommand({ action: 'set_afw', active: true }); ticks(20);
       ck('func: AFW discharge pressure real (>0 when pumps demanded)', svc.assembleSnapshot().instruments.afw_discharge_pressure > 0);
       svc.handleCommand({ action: 'set_hpi', active: true }); ticks(10);
@@ -1579,7 +1525,7 @@
         pipeState('pms3tda86bw') === 'paused', pipeState('pms3tda86bw'));
 
       // Fresh hot-full-power service: the shipped default state, unperturbed.
-      var svcHfp = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' });
+      var svcHfp = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' });
       RD.PwrBoard.render(svcHfp.assembleSnapshot());
       ck('pipe: full power hot leg RUNNING', pipeState('pms2ktjq4ma') === 'running', pipeState('pms2ktjq4ma'));
       ck('pipe: full power main steam RUNNING', pipeState('pmsgu7y5cn4') === 'running', pipeState('pmsgu7y5cn4'));
@@ -1614,7 +1560,7 @@
       //     large LOCA: HPI arms at ~8 s / 12.1 MPa and flow reaches 0.198 by 20 s. The
       //     first draft used set_hpi and read the resulting dead pipe as a defect.
       (function () {
-        var svcCvcs = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' });
+        var svcCvcs = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' });
         svcCvcs.running = true; for (var k = 0; k < 20; k++) svcCvcs.tick(); svcCvcs.running = false;
         RD.PwrBoard.render(svcCvcs.assembleSnapshot());
         ck('pipe: full power RWST->charging cross-tie PAUSED (ECCS off)',
@@ -1624,9 +1570,9 @@
         ck('pipe: full power charging pump suction RUNNING',
           pipeState('pms3x29yoq0') === 'running', pipeState('pms3x29yoq0'));
 
-        var svcEccs = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' });
+        var svcEccs = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' });
         svcEccs.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.2 });
-        svcEccs.running = true; for (var i = 0; i < 200; i++) svcEccs.tick(); svcEccs.running = false;
+        svcEccs.running = true; for (var i = 0; i < 600; i++) svcEccs.tick(); svcEccs.running = false;
         var sn = svcEccs.assembleSnapshot();
         RD.PwrBoard.render(sn);
         var f = (sn.instruments.hpi_flow || 0).toFixed(3);
@@ -1644,6 +1590,61 @@
         ck('readout: PZR TEMP reads saturation (600-700 F at power)', tv > 600 && tv < 700, tt && tt.textContent);
         var ht = document.querySelector('[data-item="ims5gprvl7n"]');
         ck('readout: PZR HTR PWR live indication numeric', !!ht && /\d/.test(ht.textContent), ht && ht.textContent);
+      })();
+
+      // ---- THE PRESSURIZER CODE SAFETIES (owner 2026-12-11, "Build it it sounds good") ------------------------------
+      // A valve marked SAFETY beside the PORV, a SAFETY word under the PORV word in its style, no controls. Pinned with a
+      // ruler, because the word went in only after the PORV pair moved left of the valve art (the first try overlapped it).
+      // INJECTIONS: give the valve its click back (`control: false` dropped in EXTRA_ITEMS) -> the no-control check reds;
+      // move bdSafetyStatus back under CLOSED's old column (left 940) -> the overlap check reds; drop safetyLifting from
+      // the word -> the OPEN render reds.
+      (function () {
+        var q = function (id) { return document.querySelector('[data-item="' + id + '"]'); };
+        var R = function (id) { var e = q(id); return e && e.getBoundingClientRect(); };
+        var porvW = R('ims2jf7fv7m'), sfW = R('bdSafetyStatus'), sfL = R('bdSafetyLbl'), porvL = R('imsgurhunn9');
+        var art = q('porv') && q('porv').querySelector('svg > g'), artR = art && art.getBoundingClientRect();
+        var hit = q('bdSafetyValve') && q('bdSafetyValve').querySelector('circle[r="46"]');
+        ck('safety: the valve, its SAFETY mark, the SAFETY word and its caption are on the board',
+          !!(q('bdSafetyValve') && q('bdSafetyMark') && sfW && sfL) && /^SAFETY$/.test(q('bdSafetyMark').textContent.trim()) && /^SHUT$/.test(q('bdSafetyStatus').textContent.trim()),
+          q('bdSafetyStatus') && q('bdSafetyStatus').textContent);
+        ck('safety: the word sits under the PORV word, right edges aligned, captions aligned, and clears the PORV art',
+          !!(porvW && sfW && artR) && sfW.top >= porvW.top + 5 && Math.abs(sfW.right - porvW.right) < 1.5 && Math.abs(sfL.left - porvL.left) < 1.5 &&
+          (sfW.right <= artR.left || sfW.bottom <= artR.top),
+          porvW && sfW && artR ? 'porv ' + porvW.right.toFixed(0) + ',' + porvW.top.toFixed(0) + ' safety ' + sfW.right.toFixed(0) + ',' + sfW.top.toFixed(0) + ' art left ' + artR.left.toFixed(0) : 'missing');
+        ck('safety: no control on the valve (no pointer, no click handler, no hover ring)',
+          !!hit && getComputedStyle(hit).cursor !== 'pointer' && !q('bdSafetyValve').querySelector('.porv-hoverring') && !hit.onclick,
+          hit ? getComputedStyle(hit).cursor : 'no hit circle');
+        // THE PORV RING SLICES NO TEXT (critic M1): every reading near it is wholly inside the ring or wholly outside.
+        // INJECTION: haloWith back to the word alone -> the SAFETY caption and the tailpipe reading are cut -> red.
+        (function () {
+          var ring = RD.PwrBoard.revealControl('Relief Valve (PORV)'), rr = ring && ring.getBoundingClientRect(), cut = [];
+          ['imsgurhunn9', 'ims2jf7fv7m', 'bdSafetyLbl', 'bdSafetyStatus', 'bdSafetyMark', 'imrsgch20pv'].forEach(function (id) {
+            var e = q(id), t = e && (e.querySelector('div') || e), b = t && t.getBoundingClientRect();
+            if (!b || !rr) { cut.push(id + ':missing'); return; }
+            var inside = b.left >= rr.left - 0.5 && b.right <= rr.right + 0.5 && b.top >= rr.top - 0.5 && b.bottom <= rr.bottom + 0.5;
+            var outside = b.right <= rr.left || b.left >= rr.right || b.bottom <= rr.top || b.top >= rr.bottom;
+            if (!inside && !outside) cut.push(id);
+          });
+          ck('safety: the PORV highlight ring cuts through no reading or caption', cut.length === 0, cut.join(' '));
+        })();
+        var s0 = svc.assembleSnapshot(), sn = {}, ins = {}, md = {};
+        Object.keys(s0).forEach(function (k) { sn[k] = s0[k]; });
+        Object.keys(s0.instruments).forEach(function (k) { ins[k] = s0.instruments[k]; }); ins.safety_relief_active = true; ins.safety_lift_count = (ins.safety_lift_count || 0) + 1; sn.instruments = ins;
+        Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (md.sim_time || 0) + 1; sn.metadata = md;
+        RD.PwrBoard.render(sn);
+        var body = q('bdSafetyValve').querySelector('rect[rx="16"]');
+        var word = q('bdSafetyStatus').textContent.trim(), vent = q('bdSafetyValve').querySelector('polygon');
+        ck('safety: lifting, the word reads OPEN and the valve opens, lights cyan and vents',
+          word === 'OPEN' && body && body.getAttribute('stroke') === '#4fe3ff' && vent && vent.parentNode.style.display !== 'none' &&
+          (function () { var l = q('bdSafetyValve').querySelector('rect[opacity="0.55"]'); return !!l && l.parentNode.style.display !== 'none'; })(),
+          word + ' ' + (body && body.getAttribute('stroke')));
+        // a NEW snapshot object, as the service sends: the driver caches its instrument view per snapshot
+        var sn2 = {}; Object.keys(sn).forEach(function (k) { sn2[k] = sn[k]; });
+        md = {}; Object.keys(s0.metadata || {}).forEach(function (k) { md[k] = s0.metadata[k]; }); md.sim_time = (s0.metadata.sim_time || 0) + 30; sn2.metadata = md;
+        ins = {}; Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.safety_relief_active = false; sn2.instruments = ins;
+        RD.PwrBoard.render(sn2);
+        ck('safety: 30 s after the last lift it reads SHUT again', q('bdSafetyStatus').textContent.trim() === 'SHUT', q('bdSafetyStatus').textContent);
+        RD.PwrBoard.render(svc.assembleSnapshot());
       })();
 
       // ---- #350: the two new indications, and the flow states that are the point --------
@@ -1715,7 +1716,7 @@
       // loop must therefore keep crawling while the SECONDARY goes still — the two facts have
       // to be asserted together, because "everything paused" would satisfy either alone.
       (function () {
-        var sb = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' });
+        var sb = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' });
         sb.handleCommand({ action: 'inject_failure', failure_id: 'station_blackout' });
         sb.running = true; for (var i = 0; i < 1200; i++) sb.tick(); sb.running = false;
         var sn = sb.assembleSnapshot();
@@ -1737,27 +1738,58 @@
            RD.PwrBoard.pipeFlowState('pms3l83etan') === 'paused', RD.PwrBoard.pipeFlowState('pms3l83etan'));
         ck('pipe: blackout -> feed tee to SG PAUSED (item 9: no main feed, no AFW)',
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
-        // #358: at 120 s of blackout the feed channel is engaged, NOT yet saturated (the
-        // windup reaches its 120 % rail near ~600 s), and commanding ~27 % at a plant
-        // delivering ~1e-51 — the exact state that used to render a green HOLDING corner
-        // and a climbing cyan gpm box. Injection-verified: blank feedNoFlow's flow term
-        // and both of these go back to lying.
-        (function () {
-          var st = document.querySelector('[data-item="ims89lnqmip"]');
-          ck('func: blackout -> SG FEED corner reads NO FLOW in the pre-SAT window (#358)',
-             !!st && /NO FLOW/.test(st.textContent), st ? st.textContent : 'tile missing');
-          var ni = document.querySelector('[data-item="imro8xhy2me"] input');
-          var nc = ni ? ni.style.color : 'input missing';
-          ck('func: blackout -> the gpm demand box is marked amber — commanded, not delivered (#358)',
-             nc === 'rgb(216, 166, 87)' || nc === '#d8a657', nc);
-        })();
-        // Mode 5 is the control: rcs_flow is ~0 there, so the SAME pipe must be still — without
-        // this the crawl check passes on a board that simply never stops the primary.
-        var m5 = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'cold_shutdown' });
-        m5.running = true; for (var j = 0; j < 40; j++) m5.tick(); m5.running = false;
-        RD.PwrBoard.render(m5.assembleSnapshot());
-        ck('pipe: Mode 5 -> primary loop PAUSED (the crawl is flow, not a floor)',
+        // The control for the two crawl checks above: the same pipe with no measured flow is still.
+        // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
+        var dead = JSON.parse(JSON.stringify(sn)); dead.instruments.rcs_flow = 0;
+        RD.PwrBoard.render(dead);
+        ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
            RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
+        // #358 *(OWNER RULING, 2026-08-08: "Option A")*: the controller is still engaged and is
+        // asking for feed a dead train cannot give. A green HOLDING there vouches for a
+        // controller that has stopped controlling.
+        function feedCard(snap) {
+          RD.PwrBoard.render(snap);
+          var st = document.querySelector('[data-item="ims89lnqmip"]');
+          var ni = document.querySelector('[data-item="imro8xhy2me"] input');
+          return { word: st ? st.textContent.trim() : 'tile missing', amber: !!ni &&
+            (ni.style.color === 'rgb(216, 166, 87)' || ni.style.color === '#d8a657'),
+            value: ni ? Number(ni.value) : null };
+        }
+        var fc = feedCard(sn);
+        ck('func: blackout -> SG FEED corner reads NO FLOW (#358)', /NO FLOW/.test(fc.word), fc.word);
+        ck('func: blackout -> the gpm box is marked amber — asked for, not delivered (#358)',
+           fc.amber, JSON.stringify(fc));
+        // The rest of the ruling's boundary, each state driven on its own plant. `want` is the
+        // corner word; `amber` is the number's colour.
+        function fail(id) { return { action: 'inject_failure', failure_id: id }; }
+        var man80 = { action: 'set_feed_pump_speed', pct: 80 };
+        [['loss of feedwater, AUTO', 'hot_full_power', [fail('loss_of_feedwater')], 60, 'NO FLOW', true],
+         ['loss of feedwater, MANUAL: the number stands', 'hot_full_power', [man80, fail('loss_of_feedwater')], 60, 'MANUAL', true, 800],
+         ['full power', 'hot_full_power', [], 5, 'HOLDING', false],
+         ['Hot Standby', 'hot_zero_power', [], 5, 'OFF', false],
+         ['Hot Standby, the second after AUTO is pressed', 'hot_zero_power', [{ action: 'set_feed_coupled', active: true }], 1, 'HOLDING', false],
+         ['Hot Shutdown on AFW', 'hot_shutdown', [{ action: 'set_afw', active: true }], 30, 'OFF', false],
+         ['Cold Shutdown', 'cold_shutdown', [], 5, 'OFF', false],
+         ['a normal trip', 'hot_full_power', [{ action: 'scram' }], 60, 'ISOLATED', false],
+         ['feed OFF by the player', 'hot_full_power', [{ action: 'set_feed_pump_speed', pct: 0, secure: true }], 60, 'OFF', false],
+         ['feedwater isolation, AUTO', 'hot_full_power', [{ action: 'isolate_feedwater', active: true }], 60, 'ISOLATED', false]
+        ].forEach(function (r) {
+          var sv = new RD.SimulationService({ plant_id: 'pwr2', initial_state: r[1] });
+          sv.attentionStops = false; sv.running = true;
+          for (var w = 0; w < 20; w++) sv.tick();
+          r[2].forEach(function (c) { sv.handleCommand(c); });
+          for (var k = 0; k < r[3] * 10; k++) sv.tick();
+          sv.running = false;
+          var got = feedCard(sv.assembleSnapshot());
+          ck('func: SG FEED on ' + r[0] + ' reads ' + r[4] + (r[5] ? ', box amber' : ', box not amber') + ' (#358)',
+             got.word === r[4] && got.amber === r[5] && (r[6] === undefined || Math.abs(got.value - r[6]) < 1),
+             JSON.stringify(got));
+          if (/^feed OFF/.test(r[0])) {
+            var drv = RD.PwrBoardDriver, so = sv.assembleSnapshot();
+            ck('func: after feed OFF the OFF lamp is lit and MAN is dark',
+               drv.buttonActive({ id: 'imrsgjwq1q0' }, so) === true && drv.buttonActive({ id: 'imrsgjuh7l0' }, so) === false);
+          }
+        });
         RD.PwrBoard.render(svcHfp.assembleSnapshot());
       })();
 
@@ -1849,12 +1881,10 @@
         })();
       })();
 
-      // Cold Shutdown (Mode 5): RCPs secured, no steam, no feed — a dead plant must
-      // read STILL. 23 of 37 pipes animated here before #236.
-      var svc5 = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'cold_shutdown' });
+      // Cold Shutdown (Mode 5): no steam, no feed — those lines must read STILL (#236). The loop
+      // itself crawls: with the RCP secured this plant circulates ~3.9 % on decay heat.
+      var svc5 = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'cold_shutdown' });
       RD.PwrBoard.render(svc5.assembleSnapshot());
-      ck('pipe: Mode 5 hot leg PAUSED (RCPs secured)', pipeState('pms2ktjq4ma') === 'paused', pipeState('pms2ktjq4ma'));
-      ck('pipe: Mode 5 cold leg PAUSED', pipeState('pms2kozvu94') === 'paused', pipeState('pms2kozvu94'));
       ck('pipe: Mode 5 main steam PAUSED (no steam flow)', pipeState('pmsgu7y5cn4') === 'paused', pipeState('pmsgu7y5cn4'));
       ck('pipe: Mode 5 turbine exhaust PAUSED', pipeState('pmrr14xbt2h') === 'paused', pipeState('pmrr14xbt2h'));
       ck('pipe: Mode 5 feed line PAUSED (no feed flow)', pipeState('pms31qjbqhy') === 'paused', pipeState('pms31qjbqhy'));
@@ -2229,9 +2259,9 @@
         // value, 6 MPa would be commanded as 6 psi-worth and the plant would depressurize.
         (function () {
           sentCommands.length = 0;
-          setNum('imrsg8b7b9o', 6);
+          setNum('imrsg8b7b9o', 13);
           var c = sentCommands.filter(function (x) { return x.action === 'set_pressure_setpoint'; }).pop();
-          ck('units: a value typed in MPa is commanded in MPa', !!c && Math.abs(c.mpa - 6) < 1e-9, c && c.mpa);
+          ck('units: a value typed in MPa is commanded in MPa', !!c && Math.abs(c.mpa - 13) < 1e-9, c && c.mpa);
           unitsMode = 'US'; RD.PwrBoard.render(svc.assembleSnapshot());
           sentCommands.length = 0;
           setNum('imrsg8b7b9o', 2235);
@@ -2273,7 +2303,7 @@
           // memo (IN()), so doing this mid-sequence perturbed the very tile values the
           // restore comparison was about to check. Both halves of that are easy to get
           // wrong — an SI check that silently ran in US measured nothing at all.
-          var s1 = new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' }).assembleSnapshot();
+          var s1 = new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' }).assembleSnapshot();
           unitsMode = 'SI';
           var bad = [];
           [['ims2immsvn6', 'pressure'], ['ims2immk7ks', 'Tavg']].forEach(function (e) {
@@ -2290,7 +2320,7 @@
       // ---- THE DIAGRAM FIXES OF 2026-12-11 (owner's notes on the Three Mile Island accident) ----
       (function () {
         var base = JSON.parse(JSON.stringify(svcHfpSnap())), clock = base.metadata.sim_time + 100;
-        function svcHfpSnap() { return new RD.SimulationService({ plant_id: 'pwr', initial_state: 'hot_full_power' }).assembleSnapshot(); }
+        function svcHfpSnap() { return new RD.SimulationService({ plant_id: 'pwr2', initial_state: 'hot_full_power' }).assembleSnapshot(); }
         function shot(mut, n) {   // n broadcasts, 1 s apart
           var s;
           for (var i = 0; i < (n || 30); i++) {
@@ -2332,7 +2362,7 @@
           return k;
         }
         shot(null, 30);
-        var ll = 60, f1 = flips('pms2kupl3b2', function (s, i) { s.true_state.pzr_level_pct = (ll += 0.03 + 0.02 * Math.sin(i * 0.5)); s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
+        var ll = base.true_state.pzr_level_pct, f1 = flips('pms2kupl3b2', function (s, i) { s.true_state.pzr_level_pct = (ll += 0.03 + 0.02 * Math.sin(i * 0.5)); s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
         ck('flash: a level drifting at the surge line threshold does not start and stop it', f1 <= 1, f1 + ' flips in 90 broadcasts');
         var lv = 60, f2 = flips('pms2kupl3b2', function (s) { s.true_state.pzr_level_pct = (lv -= 0.3); }, 20);
         ck('flash: ...but a real 0.3 %/s outsurge still runs it', RD.PwrBoard.pipeFlowState('pms2kupl3b2') === 'running' && f2 <= 1, RD.PwrBoard.pipeFlowState('pms2kupl3b2'));

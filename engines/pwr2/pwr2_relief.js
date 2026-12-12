@@ -198,6 +198,8 @@
     adv_setpoint_psig:   1040.0,
     adv_setpoint_mpa:    (1040.0 + 14.7) / PSI_PER_MPA,
     adv_band_mpa:        25.0 / PSI_PER_MPA,
+    adv_tau_s:           5.0,                 /* [tune] #898, see stepRelief */
+    adv_dead:            0.02,                /* [tune] #898: the valve positioner's deadband, fraction of stroke */
     adv_kgs:             329000.0 / 7936.64 * (300.0 / 1520.0),
     /* [sourced] THE PRESSURE THE 329,000 lb/hr WAS QUOTED AT (#633). Ginna UFSAR ch10
      * (ML20339A040) equipment table, verbatim: "Atmospheric steam dump valves ... Capacity
@@ -389,6 +391,7 @@
   /* stepRelief(rl, P_mpa, dt, drivers) -> the steam leaving by every path that is not the turbine.
    *
    *   drivers.rated_steam_kgs      the plant's rated steam flow; capacities are fractions of it
+   *   drivers.adv_press_mpa        the steam-pressure GAUGE, which the ADV's automatic demand reads
    *   drivers.dump_demand          0..1, COMMANDED position. This layer does not compute it.
    *   drivers.condenser_available  the dump discharges to the CONDENSER, so it is unavailable on a
    *                                loss of vacuum or a blackout. Defaults TRUE; a caller modelling
@@ -485,7 +488,15 @@
      * source; nothing here automates a cooldown). The block valve isolates both. Atmospheric
      * discharge: deliberately NOT gated on the condenser. */
     var advBlock = drivers.adv_block === undefined ? true : !!drivers.adv_block;
-    var advAuto = (P_mpa - RELIEF.adv_setpoint_mpa) / RELIEF.adv_band_mpa;
+    /* THE PRESSURE IS THE GAUGE'S (HR1, #898): Ginna UFSAR ch10 (ML20339A040) "The median steam pressure
+     * signal is used as input to the atmospheric relief valve (ARV) control system." The lag is the controller's
+     * own, and with the positioner's deadband it keeps the gauge's noise off the valve: 127,000 % of travel an hour
+     * at Hot Standby without either, about 400 with both. A longer lag instead (20 s) is as calm but lets a load cut
+     * run steam pressure 6 psi higher before the valve answers. */
+    var advP = P_mpa, g = drivers.adv_press_mpa;
+    if (g !== undefined) advP = rl.adv_p = rl.adv_p === undefined ? g : rl.adv_p + (g - rl.adv_p) * dt / (RELIEF.adv_tau_s + dt);
+    var advAuto = (advP - RELIEF.adv_setpoint_mpa) / RELIEF.adv_band_mpa;
+    if (g !== undefined) { if (Math.abs(advAuto - rl.adv_pos) <= RELIEF.adv_dead) advAuto = rl.adv_pos; rl.adv_pos = advAuto; }
     if (advAuto < 0) advAuto = 0;
     if (advAuto > 1) advAuto = 1;
     var advMan = drivers.adv_demand === undefined ? 0 : drivers.adv_demand;

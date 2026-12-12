@@ -541,10 +541,10 @@
     { id: 'high_tavg',         instrument: 'tavg',             direction: 'high',    setpoint: 312.2, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'High Coolant Temperature',        label_industry: 'HI TAVG' },
     // LOW Tavg (#233 playtest): the board had a high alarm and a high scram and NOTHING on
     // the cold side, so the tile's low region ran unbounded to the bottom of the meter and
-    // an overcooling transient annunciated nothing. 278 °C is the P-12 line — the classic
-    // low-Tavg permissive, ~8 °C below the no-load program anchor (289 until #419 wave 3
-    // moved the anchor 297 → 286; same offset, re-derived; Ginna's numeric P-12 lives in
-    // its TS proper, fetch owed) — so it is clear at hot standby (Tavg parks at ~286 after
+    // an overcooling transient annunciated nothing. 278 °C is
+    // ~8 °C below the no-load program anchor (289 until #419 wave 3 moved the anchor
+    // 297 → 286; same offset, re-derived), and below the P-12 interlock in
+    // pwr2_dumpctl, which shuts the dump (#893) — so it is clear at hot standby (Tavg parks at ~286 after
     // a trip) and comes in as soon as you are genuinely
     // cooling below the hot operating band. It stands IN through a Mode 4/5 cooldown, which
     // is correct: you are deliberately outside the band, and a real board tells you so.
@@ -554,8 +554,8 @@
     // …and once the plant is DELIBERATELY cold (Modes 4/5) it reads as the status
     // it is rather than a warning — the condition still stands in, exactly as the
     // comment above requires, but a cooldown is not a casualty (#240).
-    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG (P-12)',
-      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Coolant Temperature Low — expected, plant is cold', label_industry: 'LO TAVG (P-12) — EXPECTED' }] },
+    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG',
+      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Coolant Temperature Low — expected, plant is cold', label_industry: 'LO TAVG — EXPECTED' }] },
     // Cooldown / heatup RATE (#375, audit #297 F7): the 100 °F/hr Tech-Spec-class
     // heatup/cooldown limit. Measured before this alarm existed: one Dump SP entry
     // produced a 1939 °F/hr cooldown with no rate indication or annunciator anywhere
@@ -1829,10 +1829,7 @@
       // reAnchorPpm: a new target re-samples the analyzer for the dose books only
       // when they've drifted beyond this (e.g. ECCS boration) — beyond noise (±2σ≈4),
       // below any dose worth caring about.
-      // sampleDeadband: the confirmatory lab result is WHOLE ppm; a result within 1 ppm of the
-      // books is a confirmation, not a correction, and leaves the operator's target alone
-      // (#807 review, 2026-09-26: 894 -> 719 posted 720 and re-typed the target box to 720).
-      rate: 0.05, reAnchorPpm: 15, sampleDeadband: 1, pvTau: 5.0, period: 2.0 },
+      rate: 0.05, reAnchorPpm: 15, pvTau: 5.0, period: 2.0 },
 
     { id: 'pzr_pressure', kind: 'mode', group: 'Primary',
       label: 'Pressurizer pressure (heaters + spray)',

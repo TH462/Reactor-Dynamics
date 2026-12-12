@@ -70,6 +70,10 @@
        * instrument, so a threshold on it grades Tavg against Tref off what the operator reads
        * (Hard Rule 1), not off true_state. */
       tavg_tref_dev_c: 'tavg_tref_dev',
+      /* THE COOLDOWN RATE READOUT on the RHR card (2026-12-11, the rampdown's last check): `instruments.tavg_rate`, degC/hr, the
+       * channel `cooldown_rate_high` acts on. A param of its own, not `tavg_rate_c_per_hr`, which other legs grade on the engine's
+       * 60 s truth and which this map entry would have moved to the slower readout. */
+      tavg_rate_ind_c_per_hr: 'tavg_rate',
       mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow',
       /* PRESSURIZER SPRAY FLOW (#729, added 2026-09-13). `pwr_cooldown` grades the spray on
        * DELIVERED flow, not on the AUTO lamp — the leg puts the spray in MANUAL at 50 %, so no
@@ -2105,13 +2109,13 @@
       return c && c.setpoint != null && isFinite(c.setpoint) ? +c.setpoint : undefined;
     },
     /* #870: how far the target box is from the number `pwr_lower_power` 1b asks for, ppm. The card names two and the route
-     * decides: BORON CHEM reads 612 on the full-power preset (wants 719) and about 861 from the climb (wants 920), or 755 and up from the hold (#932: wants 920); 740, between
-     * 719 and 755, tells them apart. One row, so a wrong number on either route reads nonzero (review L-3). */
+     * decides: BORON CHEM reads 612 on the full-power preset (wants 680, #879) and about 861 from the climb or 755 and up from the hold (wants
+     * 30 ppm above BORON CHEM, give or take 10: the reading climbs while the player types). They meet at 650, so the target is always a boration. One row, so a wrong number on either route reads nonzero (review L-3). */
     boron_target_descent_err_ppm: function (s) {
       var c = boronChan(s);
       var b = s.instruments && s.instruments.boron_analyzer;   // the channel's own `pv` is withheld (pvDisplay: false)
       if (!c || c.setpoint == null || !isFinite(c.setpoint) || b == null || !isFinite(b)) return undefined;
-      return Math.abs(+c.setpoint - (b < 740 ? 719 : 920));
+      return b < 650 ? Math.abs(+c.setpoint - 680) : Math.max(0, Math.abs(+c.setpoint - b - 30) - 10);
     }
   };
   function rodParam(snapshot, p) {

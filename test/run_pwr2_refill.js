@@ -10,8 +10,15 @@
  * 900 lost, 1,000 saved, 1,100 and 1,200 lost, 1,300 saved, 1,400 lost, 1,500 saved. With the
  * accumulators isolated every press from 932 up was lost.
  *
- * The EDGE (1,900 saved, 2,100 lost) is the model's and is not a claim about a real plant. It is
- * asserted at two time steps because an edge that moves with the step is not a property of anything.
+ * The EDGE is the model's and is not a claim about a real plant: asserted only to lie INSIDE the ladder
+ * and to stay put, within a rung, at half the time step -- an edge that moves with the step is not a
+ * property of anything. MEASURED 2026-12-11 (lane/tmi-core): 900 saved, 1,100 lost, at 0.02 and 0.01 s.
+ * It was 1,900 / 2,100 while an uncovered rod still leaked heat to a saturated coolant through the
+ * unsourced 10 W/m2K floor; with that gone the rods heat ADIABATICALLY until the injected water reaches
+ * them -- [sourced] Ginna UFSAR ch15 (ML20339A101) §15.6.4.2.3.4: "The hot assembly continues to
+ * experience a nearly adiabatic heatup as the lower plenum fills with ECCS water". Measured, the cladding
+ * climbs a further ~800-1,100 degF after the press (700 -> peak 1,507; 1,000 -> 2,166) and a press at
+ * 1,100 degF reaches 2,200 nine minutes later, so the edge sits about that far below the limit.
  *
  * Run: node test/run_pwr2_refill.js  [--no-mutations]
  */
@@ -58,10 +65,10 @@ function ride(P, press_f, dt, noAcc) {
   }
   return { saved: true, peak: mx, pressed: press !== null };
 }
-var LADDER = [900, 1100, 1300, 1500, 1700, 1900, 2100];
+var LADDER = [700, 900, 1100, 1300, 1500, 1900];
 if (process.argv[2] === '--mutant-ride') {
   var MP = boot(true);
-  console.log('MUTANT ' + JSON.stringify([900, 1500].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
+  console.log('MUTANT ' + JSON.stringify([900].map(function (f) { return ride(MP, f, 0.02, true).saved; })));
   process.exit(0);
 }
 
@@ -79,20 +86,23 @@ ckT('every press was made (the cladding did reach each temperature)', A.every(fu
 ckT('NO EARLIER PRESS IS LOST WHERE A LATER ONE SAVES', backward(sv) === -1, backward(sv) === -1 ? 'one edge' : LADDER[backward(sv)] + ' degF lost below a saved press');
 ckT('...and waiting longer never leaves the cladding cooler at its peak',
     A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
-ckT('presses up to 1,900 degF (1,038 degC) save the fuel and 2,100 does not', sv.join() === 'true,true,true,true,true,true,false', show(A));
+var e0 = sv.indexOf(false);
+/* PINNED to the measured pattern (critic round 1 M1, 2026-12-11): "any one edge" let the edge wander two rungs unseen. */
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 and 900 degF saved, 1,100 and above lost', sv.join() === 'true,true,false,false,false,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var h1 = ride(P, 1700, 0.01), h2 = ride(P, 2100, 0.01);
-ckT('the edge is the same at HALF the time step, to within one rung either side of it', h1.saved && !h2.saved, '0.01 s: 1,700 ' + (h1.saved ? 'saved' : 'LOST') + ', 2,100 ' + (h2.saved ? 'saved' : 'lost'));
-var n1 = ride(P, 900, 0.02, true), n2 = ride(P, 1500, 0.02, true);
-ckT('injection alone does it: accumulators ISOLATED, 900 and 1,500 degF are still saved', n1.saved && n2.saved, 'peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
+var fLo = 900, fHi = 1100;   /* pinned: the two rungs either side of the 0.02 s edge (M1) */
+var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
+ckT('the edge is the same at HALF the time step: 900 degF saved, 1,100 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+var n1 = ride(P, LADDER[0], 0.02, true), n2 = ride(P, LADDER[e0 - 1], 0.02, true);
+ckT('injection alone does it: accumulators ISOLATED, every press below the edge is still saved', n1.saved && n2.saved, LADDER[0] + ' and ' + LADDER[e0 - 1] + ' degF: peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
 
 if (process.argv.indexOf('--no-mutations') === -1) {
   var out = cp.execFileSync(process.execPath, [__filename, '--mutant-ride'], { encoding: 'utf8' }), m = /MUTANT (.*)/.exec(out);
   var ms = m ? JSON.parse(m[1]) : null;
   /* graded with the accumulators isolated, where the term is the whole difference: lost on six of six one-ulp-off maths libraries. Not on
    * whether the full ladder goes backward, which is the platform's last bit (one of four such libraries went forward). */
-  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 900 and 1,500 degF are LOST', !!ms && ms.join() === 'false,false', out.trim());
+  ckT('INJECTION: without the boundary term in the junction walk, accumulators isolated, 900 degF (saved above) is LOST', !!ms && ms.join() === 'false', out.trim());
 }
 console.log('  run_pwr2_refill: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);

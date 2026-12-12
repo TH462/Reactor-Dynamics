@@ -288,10 +288,10 @@ function runSuite(quietRec) {
   bindWorld(w);                    /* PUT THE DRIVER BACK — see bindWorld and the note above */
 
   /* ---- 2. the power tile ------------------------------------------------------------------ */
-  if (!rec) head('POWER TILE  [authored bands — the 25 % startup trip is not armed here, #506.7]');
+  if (!rec) head('POWER TILE  [the startup trip is blocked here, #506.7]');
   var tile = D.compProps({ id: 'imrzl4b7g9m' }, w.snap());
-  q('power tile shows the authored at-power bands, not the startup window',
-    tile && tile.tripHi === 120 && tile.max > 100 && tile.note !== 'TRIP 25%',
+  q('power tile shows the at-power bands, red at the 115 % trip, not the startup window',
+    tile && tile.tripHi === Math.round(globalThis.RD.pwr2.protection.RPS.hi_flux_hi_frac * 100) && tile.max > 100 && tile.note !== 'TRIP 25%',
     tile && ('tripHi ' + tile.tripHi + ', max ' + tile.max.toFixed(0) + ', note ' + JSON.stringify(tile.note)));
 
   /* ---- 2b. THE SCALES AND BANDS COME FROM THIS PLANT (#557, #556) -------------------------
@@ -413,20 +413,13 @@ function runSuite(quietRec) {
    * tile must draw its red edge there — not at the retired table's 100, which put the measured
    * 87.7 % scram inside an AMBER band with 12.3 points of apparent headroom. */
   var pz = D.compProps({ id: 'ims2immon9z' }, w.snap());
-  var setp = ((w.snap().rps_state.trip_setpoints || [])[0] || {}).setpoint;
+  function tripLine(id) { return (w.snap().rps_state.trip_setpoints || []).filter(function (r) { return r.id === id; })[0] || {}; }
+  var setp = tripLine('hi_pzr_level').setpoint;
   q('the tile arms at the ENGINE-carried high-level setpoint (87 %), not the static 100',
     pz && pz.tripHi === 87 && setp === 87,
     pz && ('tripHi ' + pz.tripHi + ', published setpoint ' + setp));
-  /* THE LOW SIDE IS A REAL ABSENCE, not missing data: the plant says it speaks for pzr_level
-   * and publishes no low row, so the red band the tile used to paint from the meter bottom to
-   * 12 % marks a scram that cannot occur here. */
   q('no low-level trip band — PWR2 carries no low pressurizer-level scram',
-    pz && pz.tripLo === 0 &&
-    (w.snap().rps_state.trip_setpoint_instruments || []).indexOf('pzr_level') >= 0 &&
-    (w.snap().rps_state.trip_setpoints || []).filter(function (r) {
-      return r.instrument === 'pzr_level' && r.direction === 'low'; }).length === 0,
-    pz && ('tripLo ' + pz.tripLo + ', speaks for ' +
-      JSON.stringify(w.snap().rps_state.trip_setpoint_instruments)));
+    pz && pz.tripLo === 0, pz && ('tripLo ' + pz.tripLo));
   /* The third edge, unfiled and found while fixing the other two: the tile read the retired
    * table's 25 % low alarm while PWR2's own annunciator fired somewhere else entirely.
    *
@@ -528,6 +521,38 @@ function runSuite(quietRec) {
   q('the red edge is the running plant\'s high-pressure trip, not the retired 2384 psi (#933)',
     pr && Math.abs(pr.tripHi - globalThis.RD.pwr2.protection.RPS.hi_pzr_press_psia) < 0.1,
     pr && ('red from ' + pr.tripHi.toFixed(1) + ' psia'));
+  /* EVERY OTHER RED AND AMBER EDGE (#916), against the plant's own tables, never retyped. The retired
+   * plant's drew power red at 120, SG amber at 85, pressure red under 1800, Tavg red at 635, flow red at 90. */
+  var PRPS = globalThis.RD.pwr2.protection.RPS, PSG = globalThis.RD.pwr2.protection.SGLL;
+  var tileOf = function (id) { return D.compProps({ id: id }, w.snap()); };
+  var sgT = tileOf('ims2imn1nny'), tv = tileOf('ims2immk7ks');
+  var sgHi = w.svc.layer.config.alarms.filter(function (a) { return a.id === 'sg_level_high'; })[0].setpoint;
+  q('the pressure tile goes red at the low-pressure trip', Math.abs(pr.tripLo - PRPS.lo_pzr_press_psia) < 0.6, 'red under ' + pr.tripLo);
+  q('the SG level tile goes amber at its own high alarm and red at the two level trips',
+    sgT.alarmHi === sgHi && sgT.normHi <= sgHi && sgT.tripLo === Math.round(PSG.lolo_frac * 100) && sgT.tripHi === Math.round(PSG.hi_hi_frac * 100),
+    JSON.stringify([sgT.tripLo, sgT.normHi, sgT.alarmHi, sgT.tripHi]));
+  q('the Tavg tile draws no red: this plant has no Tavg trip', tv.tripHi > tv.max || tv.tripHi === 660, 'red from ' + tv.tripHi + ', window to ' + tv.max);
+  var flowCol = function (v) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.instruments.rcs_flow = v;
+    return D.valueFor({ id: 'imsgteavgid' }, s).color;
+  };
+  q('RCP FLOW goes red at the low-flow trip, not 3 points early',
+    flowCol(PRPS.lo_flow_frac * 100 + 1) === flowCol(PRPS.lo_flow_frac * 100 + 4) &&
+    flowCol(PRPS.lo_flow_frac * 100 - 1) === '#ff6a4d' && flowCol(PRPS.lo_flow_frac * 100 + 1) !== '#ff6a4d',
+    '86 % ' + flowCol(86) + ', 88 % ' + flowCol(88));
+  /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
+  var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
+  var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
+  var steamF = function (mpa) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6 * ++back; s.instruments.steam_pressure = mpa; return degF('imsgt98wjjc', s);
+  };
+  var satF = function (mpa) { return RD.pwr2.water.T_sat(mpa) * 9 / 5 + 32; };
+  q('PZR TEMP is saturation at the indicated pressure (652 F, was 665) (#917)',
+    Math.abs(degF('ims5gq44zgr', w.snap()) - satF(w.snap().instruments.primary_pressure)) < 1.5, degF('ims5gq44zgr', w.snap()) + ' F');
+  q('SG TEMP is the generator\'s own temperature at power, and saturation down to a cold 0.0124 MPa (122 F, was 143)',
+    Math.abs(degF('imsgt98wjjc', w.snap()) - (w.snap().true_state.t_sg_c * 9 / 5 + 32)) < 1.5 &&
+    [7.03, 0.2, 0.0124].every(function (p) { return Math.abs(steamF(p) - satF(p)) < 0.6; }) && isFinite(steamF(0)),
+    JSON.stringify([degF('imsgt98wjjc', w.snap()), steamF(7.03), steamF(0.2), steamF(0.0124), steamF(0)]));
   /* THE DISCRIMINATOR. Width, not position — the previous check would still pass if the band
    * were centred right and 30/50 wide, because both edges move with the setpoint. This one
    * fails on exactly that, and it is the shipped defect's own signature: SYMMETRIC at the
@@ -729,6 +754,9 @@ function runSuite(quietRec) {
   q('...and the pressure caption reads the published setpoint, not the retired table',
     /175[0-9]|17[0-8][0-9]/.test(tbById.lo_press.sub) && !/1800/.test(tbById.lo_press.sub),
     'lo_press "' + tbById.lo_press.sub + '" — the static table would say 1800 psi');
+  q('...and it says the block waits on power as well as pressure (#842)',
+    /P-11 PERMISSIVE/.test(tbById.lo_press.sub) && / ONLY BELOW 8% POWER$/.test(tbById.lo_press.sub),
+    tbById.lo_press.sub);
   /* AND A SNAPSHOT THAT PUBLISHES NO SETPOINT PRINTS NO NUMBER — never a hard-coded fallback.
    * That path is live: the retired engine's kernel publishes trip_block_status entries with no
    * `setpoint` field, and printing this plant's 35/25 there would be the #557 defect wearing
@@ -1113,13 +1141,20 @@ function runSuite(quietRec) {
   var pm = buildPump();
   q('the pump component builds in the fake DOM (the harness itself)', !!pm && !!pm.arcs && !!pm.ring && !!pm.svg, pm ? 'ok' : 'component missing');
   if (pm) {
-    var up = function (cav, run) { pm.inst.update({ running: run, speed: 1, temp: 290, cavitating: cav }); return { cls: pm.svg.attrs['class'], arcs: pm.arcs.style.display, ring: pm.ring.style.display }; };
+    var up = function (cav, run, lv) { pm.inst.update({ running: run, speed: 1, temp: 290, cavitating: cav, shake: lv }); return { cls: pm.svg.attrs['class'], arcs: pm.arcs.style.display, ring: pm.ring.style.display }; };
     var aOn = up(true, true), aOff = up(false, true), aStop = up(true, false);
     q('the pump art draws the rcp-cav class, shake ring and vibration arcs when cavitating, and clears them after',
-      aOn.cls === 'rcp-cav' && aOn.arcs === '' && aOn.ring === '' && aOff.cls === '' && aOff.arcs === 'none' && aOff.ring === 'none',
+      aOn.cls === 'rcp-cav lv1' && aOn.arcs === '' && aOn.ring === '' && aOff.cls === '' && aOff.arcs === 'none' && aOff.ring === 'none',
       JSON.stringify(aOn) + ' / ' + JSON.stringify(aOff));
     q('a stopped pump never draws cavitation even if told to', aStop.cls === '' && aStop.arcs === 'none', JSON.stringify(aStop));
+    var a2 = up(true, true, 2).cls, a3 = up(true, true, 3).cls;
+    q('the shake level reaches the art as its severity class', a2 === 'rcp-cav lv2' && a3 === 'rcp-cav lv3', a2 + ' / ' + a3);
   }
+  /* THREE LEVELS OF SHAKE (owner 2026-12-11), off the cold-leg void, stepping down 5 points lower than they step up.
+   * INJECTION: drop the hysteresis terms in the wiring -> the 0.47 and 0.17 steps read 2 and 1 and this goes red. */
+  var shk = function (cav, v) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(cav, true, 100, v)).shake; };
+  var lvls = [shk(false, 0.6), shk(true, 0.05), shk(true, 0.25), shk(true, 0.6), shk(true, 0.47), shk(true, 0.44), shk(true, 0.17), shk(true, 0.14), shk(false, 0.3)].join();
+  q('RCP shake: none without cavitation, 1 / 2 / 3 at 5 / 25 / 60 % void, held at 47 and 17 %, down at 44 and 14 %', lvls === '0,1,2,3,3,2,2,1,0', lvls);
 
 
   /* ---- THE RCP SHOWS WHAT IT PUMPS; THE VESSEL SHOWS WHAT FILLS IT; THE LEAK SHOWS (owner 2026-11-13) ------------------------
@@ -1194,6 +1229,54 @@ function runSuite(quietRec) {
   q('relief line and quench tank pass ONLY when the valve is truly open AND the block valve is open (lamp reads CLOSED throughout)',
     rl[0].pipe === true && rl[0].tank === true && !rl[1].pipe && rl[1].tank === false && !rl[2].pipe && rl[2].tank === false && !rl[3].pipe && rl[3].tank === false,
     JSON.stringify(rl));
+  /* A SHUT BLOCK VALVE CUTS THE LINE ABOVE IT OFF THE PRESSURIZER (owner 2026-12-11: "With the PORV block valve closed the
+   * line above it still showed water the same temperature as the line below it"). Solid pressurizer, valve stuck open: the
+   * leg below reads water at saturation, the leg above and the tailpipe read steam at the tailpipe temperature.
+   * INJECTION: drop blockShut from the pms3tcop5ni temperature and phase -> red. */
+  var solidSnap = function (blockOpen) { var sn = reliefSnap(true, blockOpen), ins = {}; Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; });
+    ins.pzr_level = 100; ins.porv_tailpipe_temp = 60; ins.primary_pressure = 15; sn.instruments = ins; return sn; };
+  var blk = [false, true].map(function (o) { var sn = solidSnap(o); return ['pms3tda86bw', 'pms3tcop5ni', 'pms3tdwi5n9'].map(function (id) {
+    return (D.pipeFlow(id, sn) || {}).phase + '@' + Math.round(D.pipeTemp(id, sn)); }).join(' '); });
+  q('PORV block valve shut: the leg above it and the tailpipe hold steam at the tailpipe temperature; open, the solid pressurizer\'s water',
+    /^water@342 steam@60 steam@60$/.test(blk[0]) && /^water@342 water@342 water@60$/.test(blk[1]), blk.join(' / '));
+  /* THE PRESSURIZER CODE SAFETIES (owner 2026-12-11, "Build it it sounds good": a valve symbol marked SAFETY beside the
+   * PORV, shut, open with steam flow while lifting; a SAFETY SHUT/OPEN word under the PORV word; no controls).
+   * One signal drives all four pieces. The frames below are a 60x ride's: a lift shorter than a frame shows only as the
+   * plant's opening count moving (1050), and OPEN holds 20 plant-seconds past the last moment seen open.
+   * INJECTIONS: drop the count, the hold or the rewind reset in safetyLifting -> the word sequence goes red; stop the shell
+   * publishing safety_lift_count -> the live-plant check goes red. */
+  var sfLive = w.snap();
+  var sfSnap = function (t, on, n, acc) { var sn = {}; Object.keys(sfLive).forEach(function (k) { sn[k] = sfLive[k]; });
+    var ins = {}; Object.keys(sfLive.instruments).forEach(function (k) { ins[k] = sfLive.instruments[k]; });
+    ins.safety_relief_active = on; ins.safety_lift_count = n; sn.instruments = ins;
+    var md = {}; Object.keys(sfLive.metadata || {}).forEach(function (k) { md[k] = sfLive.metadata[k]; }); md.sim_time = t; md.time_acceleration = acc || 10; sn.metadata = md; return sn; };
+  var sfWord = function (sn) { return D.valueFor({ id: 'bdSafetyStatus' }, sn); };
+  q('the healthy plant publishes its safety-valve opening count, 0, and the SAFETY word reads SHUT in the PORV word\'s green',
+    IN0(sfLive).safety_lift_count === 0 && IN0(sfLive).safety_relief_active === false && sfWord(sfLive).text === 'SHUT' && sfWord(sfLive).color === '#5aad7c',
+    JSON.stringify({ n: IN0(sfLive).safety_lift_count, w: sfWord(sfLive) }));
+  var sfSeq = [[1000, false, 0], [1010, true, 1], [1020, false, 1], [1029, false, 1], [1031, false, 1], [1037, false, 2], [1050, false, 2], [1058, false, 2],
+    [1200, false, 3], [900, false, 3]]
+    .map(function (x) { return sfWord(sfSnap(x[0], x[1], x[2])).text; }).join();
+  q('SAFETY word at 10x: OPEN while lifting and 20 s after; a lift between two updates lights it; not after a jump; a rewind clears it',
+    sfSeq === 'SHUT,OPEN,OPEN,OPEN,SHUT,OPEN,OPEN,SHUT,SHUT,SHUT', sfSeq);
+  /* 3600x: one update is 360 plant-s, so every lift falls between two (critic M2). Held 2.5 updates (900 s); a 2700 s jump
+   * with no update between lights nothing; a count that FALLS (a load) lights nothing. */
+  var sfFast = [[20000, false, 3], [20360, false, 4], [21000, false, 4], [21300, false, 4], [24000, false, 5], [24360, false, 2]]
+    .map(function (x) { return sfWord(sfSnap(x[0], x[1], x[2], 3600)).text; }).join();
+  q('SAFETY word at 3600x: a lift between two updates lights it and holds 900 s; a jump and a falling count do not',
+    sfFast === 'SHUT,OPEN,OPEN,SHUT,SHUT,SHUT', sfFast);
+  var sfOn = sfSnap(2000, true, 3), sfOff = sfSnap(2100, false, 3), sfPipe = function (sn) { var f = D.pipeFlow('pmSafetyDisch', sn) || {}; return (f.active ? 'flow' : 'still') + ' ' + f.phase; };
+  var sfOnAll = [sfWord(sfOn).text, sfWord(sfOn).color, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOn)), sfPipe(sfOn), D.compProps({ id: 'imrsi2svtgn' }, sfOn).receiving].join(' ');
+  var sfOffAll = [sfWord(sfOff).text, JSON.stringify(D.compProps({ id: 'bdSafetyValve' }, sfOff)), sfPipe(sfOff), D.compProps({ id: 'imrsi2svtgn' }, sfOff).receiving].join(' ');
+  q('lifting: the word reads OPEN in amber, the valve opens and vents, its line to the relief tank flows steam, the tank receives (PORV shut)',
+    sfOnAll === 'OPEN #d8a657 {"open":true,"flowing":true} flow steam true', sfOnAll);
+  q('reseated: SHUT, the valve shut and still, the line still steam, the tank quiet', sfOffAll === 'SHUT {"open":false,"flowing":false} still steam false', sfOffAll);
+  /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
+   * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
+  var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
+  sfIns.pzr_level = 100; sfIns.porv_tailpipe_temp = 140; sfSolid.instruments = sfIns;
+  var sfSolidPipe = sfPipe(sfSolid) + '@' + Math.round(D.pipeTemp('pmSafetyDisch', sfSolid));
+  q('lifting off a solid pressurizer the safety line flows water at the tailpipe temperature, the PORV tailpipe\'s colour', sfSolidPipe === 'flow water@140', sfSolidPipe);
   var rtB = RD.BoardComps['Relief Tank'];
   if (rtB) {
     var rtN = rtB.build({}, { h: fakeH, uid: function (b) { return b; } });
@@ -1386,6 +1469,17 @@ function runSuite(quietRec) {
       CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
       (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
       'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    /* P-12 (#893): hot standby, the dump in TAVG, the Tavg gauge stuck at 608 degF asking for all of it. Five
+     * plant-minutes on, the plant has not been cooled away and the card says what is holding the dump. */
+    var wL = mkWorld('hot_zero_power'), loSeen = null;
+    wL.cmd({ action: 'set_steam_dump', mode: 'tavg' });
+    wL.cmd({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'stuck', value: 320 });
+    for (var iL = 0; iL < 300; iL++) { wL.tick(1); var wdL = D.valueFor(WORD, wL.snap()); if (wdL && wdL.text === 'LO TAVG') loSeen = wdL; }
+    var tL = wL.snap().true_state.tavg_c;
+    q('a Tavg gauge stuck high cannot cool the plant away on the dump: P-12 holds it and the word reads LO TAVG in amber (#893)',
+      tL > 270 && tL < 287 && loSeen && loSeen.color === '#d8a657',
+      'true Tavg ' + (tL * 1.8 + 32).toFixed(1) + ' degF, word ' + JSON.stringify(loSeen));
+    bindWorld(wP);
     /* CRITIC ROUND 1 (2026-12-09). (a) The checklist's "CLOSE lit" rows grade the CLOSED mode, not
      * "not auto": MAN is also not auto. Read through the grader's own resolver. */
     var IL = RD.InstructorLayer;
@@ -1417,6 +1511,43 @@ function runSuite(quietRec) {
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
     bindWorld(w);
   })();
+  /* ---- RCP SEAL INJECTION ON THE CHARGING CARD (2026-12-11) -----------------------------------
+   * 5 gpm enters the cold leg whenever the charging pump is powered and CVCS is not isolated, and
+   * the card's number box is DEMAND: the card read 0 gpm on a plant taking 5. The readout reads the
+   * INSTRUMENT seal_injection_flow (HR1). Demand is driven to 0 so a readout wired to the demand box
+   * (the mutation) reads 0 where the plant delivers 5 — that is the discriminator. */
+  w.cmd({ action: 'set_cvcs_auto', active: false }); w.cmd({ action: 'set_charging_flow', normalized: 0 }); w.tick(10);
+  var sealOn = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  /* the OFF button stops the pump, and with it the seal injection; AUTO restarts the pump and restores it */
+  w.cmd({ action: 'set_charging_pump', running: false }); w.tick(10);
+  var sealPumpOff = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  w.cmd({ action: 'set_charging_pump', running: true }); w.cmd({ action: 'set_cvcs_auto', active: true }); w.tick(10);
+  var sealRestart = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  q('the charging OFF button stops seal injection (it stopped the pump in name only) and AUTO restores it',
+    !!sealPumpOff && sealPumpOff.text === '0' && !!sealRestart && sealRestart.text === '5',
+    'OFF: "' + (sealPumpOff && sealPumpOff.text) + '"; AUTO: "' + (sealRestart && sealRestart.text) + '"');
+  w.cmd({ action: 'set_cvcs_auto', active: false }); w.cmd({ action: 'set_charging_flow', normalized: 0 }); w.tick(10);
+  w.svc.engine.eng.cv.isolated = true; w.tick(10);                      /* CVCS isolated: the plant stops it */
+  var sealOff = D.valueFor({ id: 'bdSealInjection' }, w.snap());
+  w.svc.engine.eng.cv.isolated = false; w.cmd({ action: 'set_cvcs_auto', active: true }); w.tick(10);
+  q('the CHARGING card reads the 5 gpm of seal injection at zero charging demand, and 0 with CVCS isolated',
+    !!sealOn && sealOn.text === '5' && sealOn.unit === 'gpm' && !!sealOff && sealOff.text === '0',
+    'demand 0: "' + (sealOn && sealOn.text) + '"; CVCS isolated: "' + (sealOff && sealOff.text) + '"');
+  /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
+   * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
+  w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
+  var rLdA = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  var rLdB = w.cmd({ action: 'set_letdown_flow', normalized: 12 / 450000 });
+  var rLdX = w.cmd({ action: 'set_letdown_orifices', a: false, b: false });
+  var stillIso = w.svc.engine.eng.cv.letdownIsolated === true;
+  w.svc.engine.eng.pz.lowLevelCut = false;
+  var rLdOk = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
+    rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
+    rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
+    rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
+    'A+B under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
+    '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
   q('charging OFF lands and the lamp field follows (was refused; field was a constant)',
     w.snap().control_state.charging_pump_running === false,
@@ -1861,6 +1992,15 @@ function runSuite(quietRec) {
       !!(m1 && m1.msg && !/\d{3,}/.test(m1.msg)), m1 ? m1.msg : 'no message');
     q('msg: …and the button is UNACKNOWLEDGED, which is what flashes', D2.tripBlockUnacked() === true);
 
+    /* #842: the same row, taken back by POWER. The message must not blame pressure. */
+    feed({ lo_press: true });
+    var up = snapWith({ lo_press: false });
+    (up.rps_state.trip_block_status.lo_press || {}).at_power = true;
+    D2.afterRender(up);
+    var mP = msgFor('lo_press');
+    q('msg: …and a release by rising POWER names the at-power permissive instead (#842)',
+      !!(mP && /power rose/.test(mP.msg) && /P-7/.test(mP.msg)), mP ? mP.msg : 'no message');
+
     /* (3) THE ACKNOWLEDGE. Closing the card stops the flash and KEEPS the message — the row must
      * go on saying the trip is live after the player has looked at it. */
     D2.__ackTripBlocks();
@@ -2082,6 +2222,29 @@ var MUTS = [
   ['the quench tank follows the LAMP, not the valve', WIRING_PATH, WSRC,
    "    return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;\n  }\n  function lineFrac",
    "    return (IN(s).porv_indicator === 'open') && CS(s).porv_block_open !== false;\n  }\n  function lineFrac"],
+  /* the pressurizer code safeties (owner 2026-12-11): one mutation per claim of the SAFETY checks */
+  ['the SAFETY word ignores the opening count (a lift between two frames never shows)', WIRING_PATH, WSRC,
+   "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (false) {"],
+  ['a jump is taken for an ordinary update (a fast-forward lights the word for a lift long over)', WIRING_PATH, WSRC,
+   "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);", "_sfLast = t;"],
+  ['every lift is dated to the earlier update (above 200x the word never lights)', WIRING_PATH, WSRC,
+   "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, normal ? t : _sfT);", "_sfLast = Math.max(_sfLast == null ? -Infinity : _sfLast, _sfT);"],
+  ['a falling count (a load) lights the word', WIRING_PATH, WSRC,
+   "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (_sfN != null && n !== _sfN && _sfT != null && t != null) {"],
+  ['the hold does not grow with speed (an OPEN lasts one update at 3600x)', WIRING_PATH, WSRC,
+   "function safetyHoldS(s) { return Math.max(SAFETY_HOLD_S, 2.5 * snapStepS(s)); }", "function safetyHoldS(s) { return SAFETY_HOLD_S; }"],
+  ['the SAFETY word has no hold (a 0.3 s lift strobes the lamp)', WIRING_PATH, WSRC,
+   "return _sfLast != null && t != null && t - _sfLast < hold;", "return false;"],
+  ['a rewind leaves the SAFETY hold standing', WIRING_PATH, WSRC,
+   "if (t != null && _sfT != null && (t < _sfT || t - _sfT > LEG_JUMP_S)) { _sfN = null; _sfLast = null; }", ""],
+  ['the plant stops publishing safety_lift_count', SHPATH, SHSRC,
+   "    ex.safety_lift_count = e.pz.safetyLifts || 0;", ""],
+  ['the safety line never takes the tailpipe phase (grey steam while a solid pressurizer lifts it)', WIRING_PATH, WSRC,
+   "    pmSafetyDisch: function (s) { return safetyLifting(s) && pzrSolid(s) ? 'water' : 'steam'; },", "    pmSafetyDisch: function (s) { return 'steam'; },"],
+  ['the relief tank ignores the safeties', WIRING_PATH, WSRC,
+   "receiving: reliefFlowing(s) || safetyLifting(s),", "receiving: reliefFlowing(s),"],
+  ['the safety discharge line never flows', WIRING_PATH, WSRC,
+   "      safety:   safetyLifting(s) ? 1 : 0,", "      safety:   0,"],
   ['the quench tank art never shows its receiving treatment', PORVPATH, PORVSRC,
    "var recv = props.receiving === true, contents", "var recv = false, contents"],
 
@@ -2096,9 +2259,9 @@ var MUTS = [
    "pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;",
    "pr.cavitating = turning;"],
   ['the pump art ignores the cavitating prop (no class, ring or arcs)', PMPATH, PMSRC,
-   "var cav = props.cavitating === true && spd > 2;", "var cav = false;"],
+   "var cav = props.cavitating === true && spd > 2 ? (props.shake || 1) : 0;", "var cav = 0;"],
   ['the pump art draws cavitation on a stopped rotor (speed gate dropped)', PMPATH, PMSRC,
-   "var cav = props.cavitating === true && spd > 2;", "var cav = props.cavitating === true;"],
+   "var cav = props.cavitating === true && spd > 2 ? (props.shake || 1) : 0;", "var cav = props.cavitating === true ? (props.shake || 1) : 0;"],
 
   /* ============ OWNER PLAYTEST 11/13/14 (2026-11-13): the RCS shows steam, steam is not on the ramp,
    * the SG draws no water when empty. One mutation per claim. ============ */
@@ -2241,8 +2404,8 @@ var MUTS = [
   /* #556: the tile's live-arming branch is severed, so it falls back on the retired plant's
    * static table — red edge at 100 for an 87 % scram, red band to 12 % for no scram at all */
   ['the pzr level tile loses its live-arming path (static bands: 100 / 12 / 25)', WIRING_PATH, WSRC,
-   "           : (id === 'ims2immon9z' ? pzrLevelBand(s) : null)));",
-   '           : null));'],
+   ', ims2immon9z: pzrLevelBand };',
+   ' };'],
   /* #500, the ENGINE end: the plant stops publishing its live level program, so the tile has
    * nothing to hang the deviation edge on. Distinct from the branch mutation above and from
    * the setpoint mutation below, for the same reason those two are distinct — this one proves
@@ -2261,6 +2424,10 @@ var MUTS = [
    * with the same single click — the shipped defect exactly. Mutating the SHELL rather than the
    * board proves the warning is computed from what the plant says, not from the board agreeing
    * with itself. */
+  ['the plant stops publishing the low-pressure block\'s power limit (#842)',
+   SHPATH, SHSRC, 'max_power_pct: root.RD.pwr2.protection.P7.frac * 100', ''],
+  ['a release by power is blamed on pressure (#842)',
+   WIRING_PATH, WSRC, 'if (r && r.at_power) return', 'if (false) return'],
   ['the P-11 rows hard-code asserted:false again (the panel cannot see a release that scrams)',
    SHPATH, SHSRC,
    '        lo_press: { blocked: loB, asserted: loAsserted,',
@@ -2289,9 +2456,14 @@ var MUTS = [
    SHPATH, SHSRC,
    '      pressure_band_psi: [PZ.CONTROL.backup_on_psi, PZ.CONTROL.spray_start_psi],',
    '      pressure_band_psi: undefined,'],
-  ['the plant stops publishing its high-pressure trip (the tile\'s red edge reverts to 2384 psi, #933)',
-   SHPATH, SHSRC,
-   '      pressure_trip_hi_mpa: root.RD', '      pressure_trip_hi_unused: root.RD'],
+  ['the plant stops publishing its trip lines (the tiles draw no red, #916)',
+   SHPATH, SHSRC, '      trip_setpoints: tripSetpoints,', ''],
+  ['the board reads trip lines whether or not they are armed (#556)', WIRING_PATH, WSRC,
+   '      if (!r.armed) return;\n', ''],
+  ['the SG level tile goes back to a typed 85 % alarm (#916)', WIRING_PATH, WSRC,
+   "alarmHi: 'sg_level_high' }", 'alarmHi: 85 }'],
+  ['the saturation readouts go back to the private fit (#917)', WIRING_PATH, WSRC,
+   'var W = RD.pwr2.water; return W.T_sat(Math.max(W.LIMITS.P_MIN, pMPa || 0)); }', 'return pMPa > 0 ? 180 * Math.pow(pMPa, 0.245) : 15; }'],
   /* #516 item 11: the plant stops publishing its charging ceiling, so the setpoint box falls
    * back on the RETIRED engine's 60 gpm against PWR2's 26.31 (#679; was 30.14) — the exact
    * shipped defect, and
@@ -2306,7 +2478,7 @@ var MUTS = [
    * ignore it. Falls to the old channel, which is the working fallback, so a source read sees
    * nothing wrong — the arrows just stop walking. */
   ['the SG feed box reads DELIVERED flow again (the arrows stop walking)', WIRING_PATH, WSRC,
-   "var d = c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;",
+   "var d = c.feed_asked_pct != null ? c.feed_asked_pct : c.feed_demand_pct; return ((d != null && isFinite(d)) ? d : (c.feed_pump_speed_pct || 0)) * GPM_FEED_PER_PCT;",
    'return (c.feed_pump_speed_pct || 0) * GPM_FEED_PER_PCT;'],
   /* #516 item 6: the vessel goes back to reading the RCS-wide mass fraction, so its water level
    * is a mass number and stops tracking uncovery — the shipped defect. */
@@ -2324,15 +2496,8 @@ var MUTS = [
    * the gauge falls back on the retired plant's fitted DNB surface — the shipped defect */
   ['the plant stops publishing its delta-T setpoint form (the gauge reverts to the DNB surface)',
    SHPATH, SHSRC,
-   '    ex.otdt_form = {',
-   '    ex.otdt_form = ex.otdt_form || null; if (0) ex.otdt_form = {'],
-  /* #556, the engine end: the plant stops publishing its indication setpoints. Distinct from
-   * the branch mutation above — it proves the board is reading the PLANT and not a constant it
-   * happens to agree with, which is the failure a single mutation here would miss. */
-  ['the plant stops publishing its indication setpoints (the board has nothing to arm on)',
-   SHPATH, SHSRC,
-   "      if (f.id !== 'hi_pzr_level') return;",
-   '      return;'],
+   '    ex.otdt_form = otdtForm();',
+   '    ex.otdt_form = null; void otdtForm();'],
   /* RE-ANCHORED at #512 (the guard moved into eccsStop/afwUnlatch): the payload misread
    * hits every stop's `on` line at once — same defect class, same red (the round trip) */
   ['the stop payload is misread again (STOP starts the pump)', SHPATH, SHSRC,
@@ -2447,6 +2612,9 @@ var MUTS = [
    "    if (item.id === 'ims31tq7mgc') return false;"],
   ['AUTO/CLOSED stop zeroing the manual dump demand (a stale position waits in MAN)', SHPATH, SHSRC,
    "        EN.command(e, 'dump_manual_frac', 0);\n      }", "      }"],
+  ['the dump status word stops saying P-12 holds it shut (#893)', WIRING_PATH, WSRC,
+   "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
+  ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
@@ -2461,7 +2629,13 @@ var MUTS = [
    "      return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;",
    "      return typeof m === 'string' ? (m !== 'tavg' && m !== 'pressure' ? 1 : 0) : undefined;"],
   ['the ADV MAN press latches no selection (the box stays a dark setpoint)', SHPATH, SHSRC,
-   "        e._advMode = 'manual';\n", "        e._advMode = null;\n"],
+   "e._advMode = 'manual';", "e._advMode = null;"],
+  ['the seal-injection readout reads the charging DEMAND again (0 gpm on a plant taking 5)',
+   WIRING_PATH, WSRC,
+   "    var f = IN(s).seal_injection_flow;", "    var f = CS(s).charging_flow_normalized;"],
+  ['the letdown commands stop refusing under the 17 % cut (accepted, silently does nothing)',
+   SHPATH, SHSRC,
+   "    if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;", "    return;"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",

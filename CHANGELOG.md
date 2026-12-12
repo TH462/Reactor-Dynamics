@@ -37,6 +37,61 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.10.2] — 2026-12-11
+
+### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
+
+- **The CHARGING card reads SEAL INJ,** the 5 gpm (0.32 kg/s) of reactor coolant pump seal injection that enters whenever the charging pump runs. The card's demand box read 0 gpm while it flowed. New instrument `seal_injection_flow` and true-state field `seal_injection_flow_actual` (CONTEXT §6.3). **Migration:** an instrument missing from an old save now seeds its lag from the true value (was NaN for good).
+- **OFF stops the charging pump's seal injection too;** it used to stop the pump in name only. AUTO or MANUAL restores it.
+- **Opening letdown is refused while the pressurizer low-level cut (17 %) holds,** with the reason and the indicated level; it used to accept the press and do nothing. Closing is never refused.
+- Found on a Three Mile Island late recovery: seal injection with letdown isolated refills the plant at about 0.5 % pressurizer level a minute, solid at 7 h, then the safety valves carry it. The water balance closes; the plant was right and the board could not show why.
+
+### Added — pressurizer safety valves on the board (2026-12-11)
+
+- **A SAFETY valve beside the PORV and a SAFETY SHUT/OPEN word under the PORV word.** The valve lights and its pipe to the relief tank flows while it lifts; OPEN holds at least 20 plant-seconds, longer at high speed, so a lift between screen updates still shows. No controls. Setpoint 2,500 psia (17.24 MPa), reseat 2,375 psia (16.38 MPa). New instrument `safety_lift_count`. The Indications row is renamed PZR Safeties Lifting (it covers the code safeties only).
+
+### Changed — Three Mile Island board and list (2026-12-11)
+
+- **List:** the AFW step moves to 8 min, where the operators opened it, in chronological order; the last section is Post-Accident Recovery; an ECCS STOP row at 4 h 36 min (Rogovin p. 331). End line: "If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers."
+- **A tag covers the AFW valve indication** until you click it, as in 1979 (service command `remove_start_tag`).
+- **Board:** three levels of reactor coolant pump shake from cold-leg void; an RCP step lights the pump's card; the line above a shut PORV block valve shows steam; the chart's numbers sit next to the chart; the power lane's narrowest range is 2 %; the achieved Time Warp figure sits on the label line and holds within 3 %; less flicker on the chart, tiles and clock.
+
+### Changed — speed (#935 items 7 and 8, 2026-12-11)
+
+- Fewer objects made per physics step (about 2.5 % faster); the Three Mile Island list no longer measures its layout every paint (7.6 → 0 ms per 8 s). Plant numbers bit-identical on seven routes.
+
+### Changed — homepage (website only)
+
+- A Three Mile Island row on the homepage, linking to the Accidents menu.
+
+### Fixed — an uncovered core no longer cools itself on steam it does not have (2026-12-11)
+
+- **Uncovered fuel is cooled only by the steam boiled off below it, and no more than that steam can carry;** a core uncovered end to end heats with no cooling (Ginna UFSAR ch15: "near adiabatic heatup"). Before, a 10 W/m²K floor with no source coupled the dry rods to a saturated coolant and held the cladding near 1,600 °F (870 °C) for hours.
+- **Three Mile Island start, 1979 actions (AFW opened at 8 min):** the core uncovers at 1 h 44 min and the fuel is damaged at 2 h 29 min. Before, it reached 1,622 °F (883 °C) and was never damaged. In 1979 the core uncovered at 1 h 42–52 min and the rods had all burst by 2 h 54 min. The AFW step moves into the main list.
+- **Small-break LOCA with HPI failed** (20 cm², 3.1 in²) now damages the fuel at 26 min. Before, it stalled at 1,165 °F (629 °C) with the core 96 % uncovered.
+- **Molten cladding is held at its melt point, 3,362 °F (1,850 °C);** the heat above it goes into the fuel, which is held at UO₂'s melt point, and heat past that is kept as molten-debris heat, released only once water is back in the core, at no more than about 0.96 MW. Without the hold the dry core heated without end (8,719 °F, 4,826 °C, six hours into the TMI start). The fuel-melt latch comes about 3 min sooner.
+  - *Migration:* the fuel's new saved field `debris_kJ` is read as 0 from an older save.
+- **A fed steam generator only delays the damage** (about 50 min, with the pumps stopped); the meltdown walkthrough's text and **08** §6.0 said it saved the core. The 2026-11-13 note that 75 % is the smallest stuck fraction reaching damage is superseded: with feed shut, 20 % damages the fuel at 94 min.
+- **The Three Mile Island start finds the core flood tanks valved off,** as in 1979 (NUREG/CR-1250). The list times do not change.
+
+### Fixed — the SG FEED card in a dead feed train (2026-12-11)
+
+- **The corner reads NO FLOW** in a station blackout or loss of feedwater with feed in AUTO, and **ISOLATED** when feedwater is isolated. Both read HOLDING. The OFF and MAN lamps follow the selection, and in MANUAL the box keeps the number you typed.
+
+### Fixed — seven fixes from the open list (2026-12-11)
+
+- **The low-pressure reactor trip can't be blocked above 8 % power** (#842), and the plant takes a standing block back as power rises past it. At 50 % the block let the core boil in 18 minutes.
+- **The steam dump shuts itself below 543 °F (283.9 °C)** and reads LO TAVG (#893). A failed temperature gauge used to cool the plant to 271 °F (133 °C).
+- **Shutdown Part 1** uses less boron and more rods (#879), so a slower player no longer ends too cold or trips.
+- **CLOSE holds the atmospheric dump valve shut** until AUTO or MAN (#875), and its automatic relief reads the pressure gauge (#898).
+- **The boron target stays where you set it** (#936). A lab result from an earlier dose used to overwrite it.
+- **PZR TEMP and SG TEMP read true saturation** (#917): 652 °F (344 °C) at full power, was 665 °F (352 °C).
+- **Vital tiles change color at this plant's own trips and alarms** (#916).
+
+### Removed — the retired PWR engine (owner, 2026-12-11: "Delete the retired PWR engine.")
+
+- The old physics, its test page and the tests that only ran it: about 25,000 lines. The shipped plant is unchanged. A save made on the old engine is refused by name.
+
 ## [Alpha 1.10.1] — 2026-12-11
 
 ### Changed — Three Mile Island and the panels around the board (owner, 2026-12-11)
