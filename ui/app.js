@@ -8212,7 +8212,6 @@
       var cs = p.completed_scenarios || [];
       if (cs.indexOf(ui.scenario) === -1) cs.push(ui.scenario);
       var patch = { completed_scenarios: cs };
-      if (ui.scenario === 'pwr_hook') patch.hook_done = true;
       saveProgress(patch);
     } else if (ui.follow) {
       var cp = p.completed_procedures || [];

@@ -124,33 +124,6 @@
   // that is the vetting record. Titles are NOT duplicated here; the Features
   // panel reads them off the artifacts (single source of truth).
   var ITEMS = {
-    // ---- PWR scenarios ----
-    'scenario:pwr_hook': 'preview',
-    'scenario:pwr_tour': 'preview',
-    'scenario:pwr_chain_reaction': 'preview',
-    'scenario:pwr_feedback': 'preview',
-    'scenario:pwr_xenon': 'preview',
-    'scenario:pwr_boron': 'preview',
-    'scenario:pwr_startup_challenge': 'preview',
-    'scenario:pwr_feed_pump': 'preview',
-    'scenario:pwr_rod_auto': 'preview',
-    'scenario:pwr_load_follow': 'preview',
-    'scenario:pwr_automation': 'preview',
-    'scenario:pwr_shift_exam': 'preview',
-    'scenario:pwr_mode5_to_mode3': 'preview',
-    'scenario:pwr_mode3_to_mode5': 'preview',
-    'scenario:pwr_return_to_mode1': 'preview',
-    'scenario:pwr_protection': 'preview',
-    'scenario:pwr_esf': 'preview',
-    'scenario:pwr_lof': 'preview',
-    'scenario:pwr_slb': 'preview',
-    'scenario:pwr_msiv': 'preview',
-    'scenario:pwr_sg_flood': 'preview',
-    'scenario:pwr_tmi': 'preview',
-    'scenario:pwr_tmi2_p1': 'preview',
-    'scenario:pwr_tmi2_p2': 'preview',
-    'scenario:pwr_tmi2_p3': 'preview',
-    'scenario:pwr_qualify': 'preview',
     // ---- PWR procedures (walkthrough + checklist) ----
     /* THE SIX OPERATING-CYCLE LEGS ARE PUBLIC *(OWNER RULING, 2026-09-12: "A", on #722)*.
      *
@@ -188,20 +161,8 @@
     'procedure:pwr_raise_power': 'public',
     'procedure:pwr_hold_power': 'preview',         // #932 *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*
     'procedure:pwr_lower_power': 'public',
-    'procedure:pwr_pressure_control': 'preview',   // retired pool only — no pwr2 leg
-    'procedure:pwr_sg_level': 'preview',           // retired pool only — no pwr2 leg
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',
-    'procedure:pwr_post_trip': 'preview',
-    'procedure:pwr_loss_of_feedwater': 'preview',
-    'procedure:pwr_rcp_trip': 'preview',
-    'procedure:pwr_stuck_porv': 'preview',
-    'procedure:pwr_turbine_trip': 'preview',
-    'procedure:pwr_rod_withdrawal': 'preview',
-    'procedure:pwr_atws': 'preview',
-    'procedure:pwr_sgtr': 'preview',
-    'procedure:pwr_seal_leak': 'preview',
-    'procedure:pwr_tmi': 'preview',
     /* THE TMI-2 INCIDENT WALKTHROUGH (#670, plan R4 ruled 2026-09-08: preview-only "until a
      * layman playthrough and an operator playthrough both complete it"). An unregistered id is
      * already off in public — this row exists so the entry is VISIBLE in the Features panel and

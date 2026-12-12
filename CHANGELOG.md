@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the old PWR missions (2026-12-11)
+
+- **The 27 old PWR scenarios, the 34-mission PWR campaign, and the retired PWR walkthrough profile are deleted** (about 5,950 lines, owner ruling 2026-12-11). They were written for the retired engine and no shipped page loaded them. Nothing a player can reach changes: the PWR2 walkthroughs, Three Mile Island start and the Hot Full Power opener are untouched. The only shipped file that shrank is `ui/manual_procedures.js` (about 1,045 lines of the retired profile) plus 39 lines of `site/flags.js`.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
