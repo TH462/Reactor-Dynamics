@@ -2181,8 +2181,8 @@
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
-    /* #894: the fan coolers run in NORMAL operation too [sourced — TS Bases B 3.6.6: "During
-     * normal operation, at least two fan units are typically operating"]. AC loads like the
+    /* #894: the fan coolers run in NORMAL operation too [sourced — UFSAR ch6 §6.2.2.1.2.1 "all four
+     * CRFC units during MODES 1 and 2", owner 2026-12-12; TS Bases B 3.6.6 floor "at least two"]. AC loads like the
      * realign, so a blackout stops them; `ctmt_fan_active` stays the REALIGN's flag (A39 and the
      * board's "SI MODE" tile read it), so a normal-running fan lights nothing. */
     ctDrv.fan_normal = acAvail;

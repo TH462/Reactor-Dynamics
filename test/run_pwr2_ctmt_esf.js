@@ -321,10 +321,13 @@ ck('fan-self-limit', 'the fan-cooler term is ZERO at and below the sourced pre-a
    (B.fan_kW_at_140 / 1000).toFixed(2) + ' MW');
 /* GEND-061, verbatim: "Heat transfer from the containment atmosphere to containment sprays is
  * rapid compared to heat removal by containment coolers". The ORDERING is sourced even though
- * the fan coefficient is fitted, so it is asserted. */
+ * the fan coefficient is fitted, so it is asserted. MARGIN 1.5 -> 1.1 (2026-12-12, four units at power,
+ * owner ruling): the source says "rapid compared to", an ORDERING; 1.5 was an authored buffer, not a
+ * sourced ratio. With all four fans kept through the realign the measured ratio is 9.1/7.5 = 1.21
+ * (was 9.1/3.8 = 2.4 on two). 1.1 still reddens if the fans overtake spray. */
 ck('src-ordering', 'spray outruns the fan coolers, as the source orders them',
    B.loca.spray_kgs_max > 0 && B.loca.fan_kW_max > 0 &&
-   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.5,
+   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.1,
    'spray ~' + (B.loca.spray_kgs_max * 550 / 1000).toFixed(1) + ' MW vs fans ' +
    (B.loca.fan_kW_max / 1000).toFixed(1) + ' MW at their peaks');
 ck('rows-declared', 'both rows are in the protection table, on the containment channel',
@@ -463,10 +466,10 @@ ck('quiet-vs-fired', '...on the same plant that fired all four on band 1',
    'the absence above is one branch of a measurement, not a non-event');
 
 /* #894: the fan coolers RUN in normal operation (TS Bases B 3.6.6, "During normal operation, at least two
- * fan units are typically operating") — on the quiet plant, with the SI realign tile still dark — and a
+ * fan units are typically operating"; UFSAR 6.2.2.1.2.1 design: "all four CRFC units during MODES 1 and 2", owner 2026-12-12) — on the quiet plant, with the SI realign tile still dark — and a
  * blackout stops them like every other AC load. Paired: the same count on the healthy ride, zero on the SBO. */
 ck('normal-fans-run', 'the fan coolers run in NORMAL operation on the quiet plant, realign still dark',
-   H.fan_units_last === B.CS.crfc_units_normal && B.CS.crfc_units_normal === 2 && H.fan === null,
+   H.fan_units_last === B.CS.crfc_units_normal && B.CS.crfc_units_normal === 4 && H.fan === null,
    H.fan_units_last + ' units running, realign ' + (H.fan === null ? 'not lit' : 'LIT'));
 ck('normal-fans-ac', '...and a station blackout stops them (an AC load, like the realign)',
    B.sbo.fan_units_max === 0 && H.fan_units_last > 0,
@@ -561,7 +564,7 @@ var MUTATIONS = [
    ['act-hihi-msiv', 'sbo-msiv-still-shuts']],
   ['the fan realign stops keying on the safety injection', 'pwr2_engine.js',
    'if (ptr.si) eng.ctmtFanDemand = true;', '',
-   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same two units at the
+   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same four units at the
     * same coefficient, so the realign moves no energy of its own and `eff-fan-energy` / `eff-ordered`
     * measure the fans in EITHER mode. Measured: 5 kg/s for 1800 s, normal only vs normal + realign, 0 psi. */
    ['act-fan-on-si', 'resp-fan']],
@@ -591,6 +594,9 @@ var MUTATIONS = [
   ['the fan removal is booked and never subtracted', 'pwr2_containment.js',
    'ct.U_total_kJ -= fan_kW * dt;', '',
    ['eff-ordered']],
+  ['the fan coefficient rises 15 % (the fans overtake the sourced spray ordering; MEASURED red, 150 -> 172.5)', 'pwr2_containment.js',
+   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 172.5,',
+   ['src-ordering']],
   ['the fan term stops self-limiting at the sourced pre-accident condition', 'pwr2_containment.js',
    'var dT = T_c - f2c(CS.fan_sink_temp_f);', 'var dT = T_c - f2c(30.0);',
    ['fan-self-limit']],
@@ -682,11 +688,12 @@ function regrade(r, ids) {
                  Math.abs((L2.fan - L2.fan_demand) - DOC.crfc_response_s) < 1.0);
   no('act-fan-on-si', L2.fan_demand !== null && L2.si !== null &&
                       Math.abs(L2.fan_demand - L2.si) < 0.3 && L2.fan_demand < L2.cross_hihi);
+  no('src-ordering', L2.spray_kgs_max > 0 && L2.fan_kW_max > 0 && L2.spray_kgs_max * 550 > L2.fan_kW_max * 1.1);
   no('eff-spray-mass', L2.spray_mass > 100);
   no('eff-fan-energy', L2.fan_energy > 1e5 && L2.fan_kW_max > 1000);
   no('no-ride-held', heldRides({ m: r }).length === 0);
   no('sbo-no-delivery', S2.spray === null && S2.fan === null);
-  no('normal-fans-run', r.healthy.fan_units_last === 2 && r.healthy.fan === null);
+  no('normal-fans-run', r.healthy.fan_units_last === 4 && r.healthy.fan === null);
   no('normal-fans-ac', S2.fan_units_max === 0);
   no('sbo-demand-stands', S2.spray_demand !== null && S2.demand_no_delivery_s > 50);
   no('sbo-msiv-still-shuts', S2.msiv !== null && S2.cross_hihi !== null && S2.msiv > S2.cross_hihi);

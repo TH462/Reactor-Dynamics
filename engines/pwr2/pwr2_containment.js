@@ -148,17 +148,27 @@
      *   through the units is throttled for containment temperature control purposes by a valve on
      *   the common discharge header"*; §6.2.2.1.2.2 assumption 2: *"Normal operation atmosphere
      *   conditions are 125 F, density of 0.0717 lb/ft3, and pressure of 14.7 psia"*.
-     * TWO UNITS, the TS Bases' "at least two", not the UFSAR §6.2.2.1.2.1 design statement "all
-     * four CRFC units during MODES 1 and 2" — the same count the post-SI credit carries, so the
-     * SI realign neither adds nor removes a fan here. DECLARED: four is the higher-fidelity Mode 1
-     * count; it was measured as a variant (#894 comment) and not adopted without a ruling.
+     * FOUR UNITS (OWNER RULING 2026-12-12: "two or four at power?" - "4"), the UFSAR design
+     * statement, ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"Since all four CRFC units during MODES
+     * 1 and 2 and two CRFC units during accident conditions discharge into a common distribution
+     * header, no space in the containment is dependent on a single unit for cooling and
+     * ventilation"*. It replaces the TS Bases B 3.6.6 floor "at least two fan units are typically
+     * operating" (a minimum, not the design count). The post-SI realign still credits TWO units
+     * (`crfc_units`, the licensed post-single-failure CREDIT, kept as the constant and the
+     * `fanRemovalKW` default); the realign changes service-water flow and diverts two fans through
+     * the charcoal filters, but their coils still cool (UFSAR ch6 L3024-3027 of the Rev 29 text;
+     * two is the minimum-safeguards case, L2252-2263; L3205-3207), so the realign never drops a
+     * running fan: with AC power either signal means FOUR (TS Bases: fans "start automatically if
+     * not already running"). The coefficient is per unit and unchanged.
+     * DECLARED (2026-12-12): the UFSAR says "MODES 1 and 2"; this model runs four in EVERY mode with
+     * AC power, Mode 5 included. No effect without a break (the term is zero at the 125 F sink).
      * The throttled service water is a temperature controller holding the building at its
      * normal condition; the self-limiting term toward `fan_sink_temp_f` below IS that controller
      * (proportional, its full gain the coil's whole UA). The normal heat loss from piping it
      * removes has no model here (no source gives its size in the corpus), so with no break the
      * term is exactly zero and an intact containment is unchanged by this. AC-gated with the
      * rest: a blackout stops them. */
-    crfc_units_normal:   2,        /* TS Bases B 3.6.6 "at least two fan units are typically operating" */
+    crfc_units_normal:   4,        /* UFSAR ch6 §6.2.2.1.2.1 "all four CRFC units during MODES 1 and 2" (owner 2026-12-12) */
     /* ⚠ [fitted] — THE ONE NUMBER IN THIS BLOCK THAT IS NOT SOURCED, and it is isolated here so
      * a reader cannot mistake it for one that is. NO document in any lane's corpus gives a CRFC
      * heat-removal rate: `find_source` for "fan cooler", "Btu/hr.*fan", "heat removal rate" and
@@ -311,7 +321,7 @@
    *                         only how much water that is and what it does to the atmosphere
    *   drivers.fan_active    the fan coolers are DELIVERING in the safety realign (#784)
    *   drivers.fan_normal    the fan coolers are running in NORMAL operation (#894) — the caller
-   *                         owns the AC gate; the realign, when delivering, takes precedence
+   *                         owns the AC gate; either signal runs the same one count
    */
   function stepContainment(ct, dt, drivers) {
     drivers = drivers || {};
@@ -358,10 +368,9 @@
       ct.U_total_kJ += dms * sprayEnthalpy();
       ct.spray_mass_kg = (ct.spray_mass_kg || 0) + dms;
     }
-    /* #894: the realigned units when the realign delivers, else the normal-operation units —
-     * one term, never both, because they are the same fans. */
-    var fanUnits = drivers.fan_active ? CS.crfc_units
-                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);
+    /* #894: ONE shared count — the realign and the normal operation are the same fans, so either
+     * signal runs `crfc_units_normal` (four) and both together never add a second set. */
+    var fanUnits = (drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;
     if (fanUnits > 0) {
       fan_kW = fanRemovalKW(ct.T_c, fanUnits);
       ct.U_total_kJ -= fan_kW * dt;
