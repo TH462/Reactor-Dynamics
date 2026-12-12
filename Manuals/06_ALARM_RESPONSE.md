@@ -185,7 +185,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `porv_indicator` shows open **and low-temperature overpressure protection (LTOP) is not armed**. Armed, the same indication comes in as **A45** instead, never both |
+| **Logic** | `porv_indicator` shows open **and the low-temperature overpressure protection (LTOP) controller is not the one commanding it**. When it is, the same indication comes in as **A45** instead |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
 | **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
@@ -642,9 +642,9 @@ equivalent annunciator.
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `porv_indicator` shows open **and** LTOP is armed (`ltop_armed`, the control system's own state) |
-| **Means** | The cold, low-pressure plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a stuck valve: a normal at-power lift at **2335 psig (16.1 MPa)** still reads PORV OPEN (**A07**), and the two never show together. Arming: below **322 °F (161.1 °C)** on a cooldown, or water-solid; disarmed by drawing the bubble (**09** §2.0). Name on a real board: UNVERIFIED, the wording here is plain-language. |
-| **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) Do not go to the block valve unless the valve fails to reseat. |
+| **Logic** | `porv_indicator` shows open **and** `ltop_lift`: the low-temperature overpressure protection (LTOP) controller itself is commanding the relief valve open (LTOP armed and the controller's demand, not the operator's lever) |
+| **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed: below **322 °F (161.1 °C)** on a cooldown, or water-solid below it; disarmed by drawing the bubble (**09** §3.0). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together. The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
+| **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) If pressure keeps falling below 410 psi (2.83 MPa) after the tile clears, the valve may be stuck: check tailpipe temperature, then isolate the block valve (as **A07** steps 3 and 4). |
 | **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
 
 ---

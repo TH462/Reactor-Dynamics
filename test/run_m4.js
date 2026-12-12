@@ -877,12 +877,34 @@ T.push(test('LTOP lift annunciates as its own tile; a hot PORV lift does not (#8
      sawClosedClear > 0, '> 0 s');
   ck('the two tiles never showed together', String(bothSeen), bothSeen === false, 'false');
 }));
-T.push(test('a normal-setpoint PORV lift at power shows PORV OPEN and not the LTOP message (#854)', function (ck) {
+T.push(test('a PORV opened by hand at power shows PORV OPEN and not the LTOP message (#854)', function (ck) {
   var s = new Stack('hot_full_power');
   s.run(1);
   s.cmd({ action: 'open_porv_manual' }); s.run(3);
   ck('LTOP is not armed at power', s.ins().ltop_armed, s.ins().ltop_armed === false, false);
   ck('valve truly open', s.ts().porv_open, s.ts().porv_open === true, true);
+  ck('PORV OPEN annunciates', s.alarm('porv_open').state, s.alarm('porv_open').state !== 'clear', 'active');
+  ck('the LTOP message stays out', s.alarm('ltop_porv_lift').state, s.alarm('ltop_porv_lift').state === 'clear', 'clear');
+}));
+
+// A hand-opened PORV while LTOP is still armed is the OPERATOR's valve: PORV OPEN, not the LTOP
+// message (critic round 1, 2026-12-12: at 29 psia it read "Cold Overpressure Relief Lifted").
+T.push(test('a PORV opened by hand while LTOP is armed reads PORV OPEN, not LTOP (#854)', function (ck) {
+  var s = new Stack('cold_shutdown', 1); s.dt = 0.1;
+  s.cmd({ action: 'set_cvcs_auto', active: false });
+  s.cmd({ action: 'set_charging_flow', normalized: 400 / 450000 });
+  s.cmd({ action: 'set_letdown_orifices', params: { a: false, b: false } });
+  var t = 0; while (t < 4000 && s.ts().porv_open !== true) { s.run(5); t += 5; }
+  s.cmd({ action: 'set_charging_flow', normalized: 0 });
+  s.cmd({ action: 'set_letdown_orifices', params: { a: true, b: true } });
+  s.run(120);
+  ck('plant still armed, valve reseated, pressure well below the lift',
+     'armed ' + s.ins().ltop_armed + ', open ' + s.ts().porv_open + ', ' + (s.ins().primary_pressure * 145.04 - 14.7).toFixed(0) + ' psig',
+     s.ins().ltop_armed === true && s.ts().porv_open === false && s.ins().primary_pressure * 145.04 - 14.7 < 380, 'armed, closed, < 380 psig');
+  ck('the LTOP tile is out before the hand opens it', s.alarm('ltop_porv_lift').state, s.alarm('ltop_porv_lift').state === 'clear', 'clear');
+  s.cmd({ action: 'open_porv_manual' }); s.run(4);
+  ck('valve truly open by hand', s.ts().porv_open, s.ts().porv_open === true, true);
+  ck('ltop_lift instrument stays false', s.ins().ltop_lift, s.ins().ltop_lift === false, false);
   ck('PORV OPEN annunciates', s.alarm('porv_open').state, s.alarm('porv_open').state !== 'clear', 'active');
   ck('the LTOP message stays out', s.alarm('ltop_porv_lift').state, s.alarm('ltop_porv_lift').state === 'clear', 'clear');
 }));

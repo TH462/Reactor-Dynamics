@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Added - an alarm when cold overpressure protection lifts (2026-12-12)
 
-- **LTOP PORV OPEN** (Learning: "Cold Overpressure Relief Lifted (LTOP)") comes in on the alarm panel when the pressurizer relief valve opens on the low-temperature overpressure setpoint, 425 psi (2.93 MPa). While that protection is armed it replaces PORV OPEN, so one tile shows, not two; a normal lift at 2335 psig (16.1 MPa) still reads PORV OPEN. Owner, 2026-12-12: "What if we put a message in the alarm panel when it lifts?" The real annunciator name is unverified, so the wording is plain language.
+- **LTOP PORV OPEN** (Learning: "Cold Overpressure Relief Lifted (LTOP)") comes in on the alarm panel when the pressurizer relief valve opens on the low-temperature overpressure setpoint, 425 psi (2.93 MPa). It replaces PORV OPEN for that lift, so one tile shows, not two; a normal lift at 2335 psi (16.10 MPa), or a valve you open by hand, still reads PORV OPEN. Owner, 2026-12-12: "What if we put a message in the alarm panel when it lifts?" The real annunciator name is unverified, so the wording is plain language.
 
 ### Changed — Three Mile Island recovery: ECCS STOP at 75 % RCS inventory (2026-12-12)
 
