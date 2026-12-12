@@ -94,9 +94,15 @@
           // The ECCS STOP cue stays RCS INVENTORY 100 %: on the late branch it fires with the pressurizer at 11 % (the
           // inventory is measured against hot mass) and charging AUTO refills it; a PRESSURIZER LEVEL cue would stop ECCS on
           // this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
-          // `and`: the row checks only once the heaters have been touched (unshed) as well as letdown flowing.
-          ['4 h 36 min', 'Hold 1,000 psi with heater MANUAL and OFF; above 500 psi, A and B on LETDOWN.', 'Letdown removes the seal injection. Above 1,100 psi a cold vessel can crack.',
-            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', and: { p: 'pzr_heaters_shed', v: false } }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
+          // WHY LOW PRESSURE WHEN COLD: Ginna TS Bases B 3.4.3 (ML20339A221) limits pressure at low temperature to keep
+          // "adequate margin to brittle failure". No pressure-temperature curve is in the corpus; 1,100 psig in the gate is
+          // our margin over 1979's 1,000, not a sourced limit. 1,000 psig below 322 degF is a TMI-2 state, reachable only
+          // because the PORV block valve is shut: that defeats the low-temperature overpressure protection that arms below
+          // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
+          // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
+          // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
+          ['4 h 36 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown removes the seal water. Cold steel is brittle, so keep pressure low.',
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

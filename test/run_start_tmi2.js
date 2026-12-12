@@ -141,11 +141,34 @@ var recov = (function () {
     maxL = Math.max(maxL, ts.pzr_level_pct); minTc = Math.min(minTc, tc);
     if (tc < 322) coldP = Math.max(coldP, psig);
   }
-  var n = z.instruments.safety_lift_count - lifts0;
-  return { ok: stop !== null && ld && n === 0 && maxL < 95 && minTc < 322 && coldP < 1100,
+  var n = z.instruments.safety_lift_count - lifts0, row = ss(q).done.indexOf(13) >= 0;
+  return { row: row, ok: stop !== null && ld && n === 0 && maxL < 95 && minTc < 322 && coldP < 1100,
            note: 'stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %, peak ' + coldP.toFixed(0) + ' psig with Tcold under 322 degF (min ' + minTc.toFixed(0) + ' degF)' };
 })();
 ck('the late recovery done as the list says: no safety lift after ECCS STOP, the pressurizer never fills, and under 1,100 psig once Tcold is below 322 degF, to 10 h', recov.ok, recov.note);
+/* critic round 2: AUTO unsheds the heaters too, so the row also needs pressure under 1,100 psig and follows it live.
+ * INJECTION: heater AUTO instead of the band -> 2,234 psig and this goes red (it ticked before the pressure term). */
+ck('and the heaters-and-letdown row is checked at the end of that ride', recov.row);
+
+/* THE ROW NEEDS THE HEATER PRESS (critic rounds 1 and 2). On the list's own times letdown never isolates and pressure sits near
+ * 1,010 psig after the STOP, so letdown flowing under 1,100 psig would tick the row with the heaters still shed from safety
+ * injection. MEASURED: unchecked at 5 h with the heaters untouched, checked once MANUAL is pressed.
+ * INJECTION: drop the row's `pzr_heaters_shed` term -> the first check goes red. */
+(function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, stop = null;
+  var ev = [[480, { action: 'set_afw_block', open: true }], [660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
+            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]];
+  for (var t = 60; t <= 18000; t += 60) {
+    while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+    var ts = to(q, t0 + t).true_state;
+    if (stop === null && t > 12060 && ts.core_inventory_pct >= 100) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); }
+  }
+  var d = function () { return ss(q).done.indexOf(13) >= 0; }, psig = ts.pressure_mpa * 145.038 - 14.7;
+  ck('the list\'s own times, 5 h: letdown flowing under 1,100 psig with the heaters untouched leaves the row unchecked',
+     stop !== null && !d() && ts.letdown_flow_actual > 0 && psig < 1100 && ts.pzr_heaters_shed === true, psig.toFixed(0) + ' psig');
+  q.handleCommand({ action: 'set_heater', power_pct: 50 }); to(q, q.simTime + 120);
+  ck('and heater MANUAL checks it', d());
+})();
 
 /* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-14 the recovery. */
 (function () {
@@ -176,12 +199,15 @@ ck('the late recovery done as the list says: no safety lift after ECCS STOP, the
   /* letdown is still flowing here (the 17 % cut never isolated it), but the heaters are still shed from safety injection, so the
    * heaters-and-letdown row waits for the heater press (critic round 1). INJECTION: drop the row's `and` -> red here. */
   ck('stopping the restarted ECCS checks the stop row and un-checks the start row; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,10,12,14', done());
-  q.handleCommand({ action: 'set_heater', power_pct: 50 }); to(q, q.simTime + 2);
-  ck('heater MANUAL with letdown flowing checks the heaters-and-letdown row', done() === '0,1,2,3,4,5,6,7,8,10,12,13,14', done());
+  q.handleCommand({ action: 'set_heater', power_pct: 50 }); var hz = to(q, q.simTime + 2).true_state, hpsig = hz.pressure_mpa * 145.038 - 14.7;
+  /* MEASURED here: 2,019 psig, hot plant, letdown flowing, heaters unshed. The row also needs pressure under 1,100 psig
+   * (critic round 2), so it stays unchecked; the band ride above proves it checks. */
+  ck('heater MANUAL with letdown flowing but pressure above 1,100 psig leaves the heaters-and-letdown row unchecked',
+     hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,10,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
-  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,13,14', done());
+  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
-  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,13,14', done());
+  ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,14', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
