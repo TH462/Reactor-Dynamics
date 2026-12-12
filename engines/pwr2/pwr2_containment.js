@@ -321,7 +321,7 @@
    *                         only how much water that is and what it does to the atmosphere
    *   drivers.fan_active    the fan coolers are DELIVERING in the safety realign (#784)
    *   drivers.fan_normal    the fan coolers are running in NORMAL operation (#894) — the caller
-   *                         owns the AC gate; the realign, when delivering, takes precedence
+   *                         owns the AC gate; either signal runs the same one count
    */
   function stepContainment(ct, dt, drivers) {
     drivers = drivers || {};
@@ -368,8 +368,8 @@
       ct.U_total_kJ += dms * sprayEnthalpy();
       ct.spray_mass_kg = (ct.spray_mass_kg || 0) + dms;
     }
-    /* #894: the realigned units when the realign delivers, else the normal-operation units —
-     * one term, never both, because they are the same fans. */
+    /* #894: ONE shared count — the realign and the normal operation are the same fans, so either
+     * signal runs `crfc_units_normal` (four) and both together never add a second set. */
     var fanUnits = (drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;
     if (fanUnits > 0) {
       fan_kW = fanRemovalKW(ct.T_c, fanUnits);
