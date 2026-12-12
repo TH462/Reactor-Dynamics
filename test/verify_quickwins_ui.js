@@ -857,7 +857,7 @@ function ck(name, ok, detail) {
       return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
     await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
-     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: the committed pack still carried chapter 11 (Campaign Crosswalk), which 510905aa deleted on 2026-12-11 without re-packing; this change's re-pack for the chapter 08 edit is what drops it */, JSON.stringify(mtab));
+     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
   await qm.context().close();
   // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
   // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
