@@ -81,7 +81,7 @@
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Hydrogen holds the rest; more water would fill the pressurizer. If RCS INVENTORY falls below 60 %, press START again.',
+          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % the water goes into the pressurizer, not the loop. If RCS INVENTORY falls below 60 %, press START again.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
