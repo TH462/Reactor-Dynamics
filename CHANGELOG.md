@@ -37,6 +37,33 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.10.2] — 2026-12-11
+
+### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
+
+- **The CHARGING card reads SEAL INJ,** the 5 gpm (0.32 kg/s) of reactor coolant pump seal injection that enters whenever the charging pump runs. The card's demand box read 0 gpm while it flowed. New instrument `seal_injection_flow` and true-state field `seal_injection_flow_actual` (CONTEXT §6.3). **Migration:** an instrument missing from an old save now seeds its lag from the true value (was NaN for good).
+- **OFF stops the charging pump's seal injection too;** it used to stop the pump in name only. AUTO or MANUAL restores it.
+- **Opening letdown is refused while the pressurizer low-level cut (17 %) holds,** with the reason and the indicated level; it used to accept the press and do nothing. Closing is never refused.
+- Found on a Three Mile Island late recovery: seal injection with letdown isolated refills the plant at about 0.5 % pressurizer level a minute, solid at 7 h, then the safety valves carry it. The water balance closes; the plant was right and the board could not show why.
+
+### Added — pressurizer safety valves on the board (2026-12-11)
+
+- **A SAFETY valve beside the PORV and a SAFETY SHUT/OPEN word under the PORV word.** The valve lights and its pipe to the relief tank flows while it lifts; OPEN holds at least 20 plant-seconds, longer at high speed, so a lift between screen updates still shows. No controls. Setpoint 2,500 psia (17.24 MPa), reseat 2,375 psia (16.38 MPa). New instrument `safety_lift_count`. The Indications row is renamed PZR Safeties Lifting (it covers the code safeties only).
+
+### Changed — Three Mile Island board and list (2026-12-11)
+
+- **List:** the AFW step moves to 8 min, where the operators opened it, in chronological order; the last section is Post-Accident Recovery; an ECCS STOP row at 4 h 36 min (Rogovin p. 331). End line: "If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers."
+- **A tag covers the AFW valve indication** until you click it, as in 1979 (service command `remove_start_tag`).
+- **Board:** three levels of reactor coolant pump shake from cold-leg void; an RCP step lights the pump's card; the line above a shut PORV block valve shows steam; the chart's numbers sit next to the chart; the power lane's narrowest range is 2 %; the achieved Time Warp figure sits on the label line and holds within 3 %; less flicker on the chart, tiles and clock.
+
+### Changed — speed (#935 items 7 and 8, 2026-12-11)
+
+- Fewer objects made per physics step (about 2.5 % faster); the Three Mile Island list no longer measures its layout every paint (7.6 → 0 ms per 8 s). Plant numbers bit-identical on seven routes.
+
+### Changed — homepage (website only)
+
+- A Three Mile Island row on the homepage, linking to the Accidents menu.
+
 ### Fixed — an uncovered core no longer cools itself on steam it does not have (2026-12-11)
 
 - **Uncovered fuel is cooled only by the steam boiled off below it, and no more than that steam can carry;** a core uncovered end to end heats with no cooling (Ginna UFSAR ch15: "near adiabatic heatup"). Before, a 10 W/m²K floor with no source coupled the dry rods to a saturated coolant and held the cladding near 1,600 °F (870 °C) for hours.
