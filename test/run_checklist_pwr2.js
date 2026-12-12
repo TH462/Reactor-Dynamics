@@ -197,9 +197,18 @@ if (!only) (function () {
   var lp = JSON.parse(JSON.stringify(POOL.filter(function (p) { return p.id === 'pwr_lower_power'; })[0]));
   var e = lp.steps[0].accs[1];
   lp.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5;
+  if (process.env.RD_879_EXTRA_CMD) lp.steps[4].accs.splice(5, 0, { cmd: { action: 'rod_nudge', group_id: 'control', steps: 1 }, p: 'power_pct', op: '>', v: 0, label: 'probe' });   /* proof: a different unreached cmd row must still redden */
+  /* #881: the reset row sits after the floor in an ORDERED step, so a plant that fails the floor never issues
+   * its press. Admitted ONLY when every never-issued index is a set_steam_dump row (reviewer LOW). */
+  function resetOnly(b) {
+    var m = /^step (\d+) ordered accs: every cmd entry/.exec(b.d), n = /never issued: \[([\d,]+)\]/.exec(String(b.obs || ''));
+    if (!m || !n) return false;
+    var st = lp.steps[+m[1] - 1];
+    return n[1].split(',').every(function (i) { var e = st && st.accs[+i]; return !!(e && e.cmd && e.cmd.action === 'set_steam_dump'); });
+  }
   var bad = RD.ProceduresHarness.runProcedure('pwr2', lp, { seed: 42 }).checks.filter(function (c) { return !c.pass; });
   ck('RED BY INJECTION: pwr_lower_power at 719 ppm ends too cold and fails on its temperature floor (#879)',
-     bad.length >= 1 && bad.every(function (b) { return /tavg_c (>=|~) |tavg_rate_ind_c_per_hr ~ |steam_dump_c7 < |ordered accs: every cmd entry/.test(b.d); })   /* #881: the reset row sits after the floor in an ORDERED step, so a plant that fails the floor never reaches it */ && bad.some(function (b) { return /tavg_c (>=|~) /.test(b.d); }), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
+     bad.length >= 1 && bad.every(function (b) { return /tavg_c (>=|~) |tavg_rate_ind_c_per_hr ~ |steam_dump_c7 < /.test(b.d) || resetOnly(b); }) && bad.some(function (b) { return /tavg_c (>=|~) /.test(b.d); }), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
 })();
 
 /* 2ai.1 — THE EXEMPT SET IS RE-DISCOVERED BY DRIVING, NOT READ OFF THE SCANNER (#709). MOVED
