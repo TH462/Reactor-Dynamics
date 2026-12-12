@@ -1191,6 +1191,12 @@
             detail: 'Every pound the primary loses to the building ends up here — spilled liquid directly, flashed steam after the structures condense it back out. A climbing sump with steady pressure is the signature of a small cold leak, which is exactly the diagnosis the alarm-response procedures send you here for. Indication only: this plant models no recirculation from the sump.',
             v: function (t) { return (t.containment_sump_pct != null ? t.containment_sump_pct : 0).toFixed(1) + ' %'; },
             cls: nzCls('containment_sump_pct') },
+          // Primary hydrogen (2026-12-11, PWR2): TRUTH only — no plant gauge reads it.
+          { k: 'Primary hydrogen (truth)',
+            hint: 'hydrogen gas held inside the reactor coolant system, pounds — truth only; no real board has this gauge.',
+            detail: 'Hot cladding in steam makes hydrogen, and it collects as gas at the top of the loop: the steam-generator tubes first, then the vessel head and the hot leg. Its pressure adds to the plant pressure, and with the reactor coolant pump stopped the tubes it fills stop condensing steam. No real plant measures it directly; operators infer it from pressure that does not match the temperatures, from a weakening steam-generator heat sink, and from the core-exit thermocouples. It reaches the building only through the relief valves or a break.',
+            v: function (t) { return ((t.rcs_h2_kg || 0) * 2.20462).toFixed(1) + ' lb'; },
+            cls: function (t) { return (t.rcs_h2_kg || 0) > 0.05 ? 'q-caution' : 'q-ok'; } },
           // Hydrogen (#386 stage 3). One concentration row + a status row; the burn
           // annunciator (A41) carries the event, this is the trend the operator watches.
           { k: 'Containment hydrogen', ser: 'ctmt_h2',

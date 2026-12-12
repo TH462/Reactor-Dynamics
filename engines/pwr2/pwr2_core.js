@@ -348,6 +348,38 @@
     return H - sys.P * 1000 * sys.V_total;      // MPa*m3 -> kJ
   }
 
+  /* ---- A LUMPED NON-CONDENSABLE GAS (hydrogen, 2026-12-11) ---------------------------------------
+   * `sys.gas = { n_kmol, order: [node index, ...], cap_frac }`, set by the caller (Layer 5's engine
+   * owns the hydrogen inventory; this layer only gives it room). The gas is an IDEAL GAS at the
+   * temperature of the node it sits in, and it TAKES VOLUME: node k keeps V0_k - Vgas_k for water.
+   * It fills the listed nodes in order (highest first — gas collects at the high points), each up
+   * to `cap_frac` of its volume, and the volume is solved INSIDE the pressure root, Vgas = nRT/P, so
+   * it is implicit: an explicit (one-step-old) bubble against a water-solid loop is a gain of
+   * K*Vgas/(V*P) ~ 7 per step and diverges.
+   *
+   * WHY ONE PRESSURE STILL HOLDS. Water at the solved P sharing a region with gas of volume nRT/P
+   * is Amagat's law, identical to Dalton's (steam at its partial pressure filling the whole region,
+   * gas adding nRT/V) for ideal gases; the solved P is the TOTAL pressure every valve, gauge and
+   * break sees. What it gives up: the steam beside the gas sits at Tsat(P_total), not
+   * Tsat(P_steam), so an interface temperature reads high (DECLARED). Bulk boiling in the core does
+   * happen at the total pressure, so the core side is right.
+   *
+   * Absent or zero gas, nothing here runs and the step is bit-identical to the rigid system. */
+  var R_U = 8.31446;                           /* kJ/(kmol K) */
+  function gasAlloc(sys, P, T_K) {
+    var g = sys.gas, N = sys.nodes.length, Ve = new Array(N), i;
+    for (i = 0; i < N; i++) Ve[i] = sys.nodes[i].V0;
+    var n = g && g.n_kmol > 0 ? g.n_kmol : 0, cap = g && g.cap_frac ? g.cap_frac : 0.9;
+    for (var j = 0; g && j < g.order.length && n > 0; j++) {
+      var k = g.order[j], Vmax = cap * sys.nodes[k].V0;
+      var V = n * R_U * T_K[k] / (1000 * P);
+      if (V > Vmax) { n -= Vmax * 1000 * P / (R_U * T_K[k]); V = Vmax; } else n = 0;
+      Ve[k] = sys.nodes[k].V0 - V;
+    }
+    Ve.unplaced_kmol = n;                      /* every host full: reported, not placed */
+    return Ve;
+  }
+
   /* step(sys, dt, drivers) — one timestep.
    *   drivers.flows: [{from, to, mdot}]  mdot kg/s, donor-cell upwinding
    *   drivers.heats: {nodeId: kW}
@@ -395,6 +427,15 @@
 
     /* ---- 1. GATHER. Read the state at time n; write nothing. ---- */
     var m_n = new Array(N), a = new Array(N), v = new Array(N), dH = new Array(N);
+    /* THE GAS (see gasAlloc): on while there is gas, and for the one step that hands its room back */
+    var gasOn = !!(sys.gas && sys.gas.n_kmol > 0) || !!sys._gasVol, T_K = null;
+    if (gasOn) {
+      T_K = new Array(N);
+      for (i = 0; i < N; i++) {
+        if (sys.nodes[i].V0 === undefined) sys.nodes[i].V0 = sys.nodes[i].V;
+        T_K[i] = TFH(sys.nodes[i].h, sys.P) + 273.15;
+      }
+    }
     for (i = 0; i < N; i++) {
       m_n[i] = sys.nodes[i].V * RHO(sys.nodes[i].h, sys.P);
       dH[i] = heats[sys.nodes[i].id] || 0;                       // kW
@@ -855,6 +896,10 @@
     var M_target = sys.M_total + dt * dM;
     function F(P) {
       var s = 0;
+      if (gasOn) {
+        var Ve = gasAlloc(sys, P, T_K);
+        for (var kg = 0; kg < N; kg++) s += Ve[kg] * RHO(hClamp(a[kg] + v[kg] * (P - sys.P)), P);
+      } else
       for (var k = 0; k < N; k++) s += sys.nodes[k].V * RHO(hClamp(a[k] + v[k] * (P - sys.P)), P);
       if (sys.extraMass) s += sys.extraMass(P);
       return s - M_target;
@@ -1006,6 +1051,18 @@
     for (i = 0; i < N; i++) sys.nodes[i].h = h_next[i];   /* #518 — adopt, now that it is safe */
     var P_prev = sys.P;
     sys.P = sol.P;
+    var gasReport = null;
+    if (gasOn) {
+      var VeN = gasAlloc(sys, sol.P, T_K), gV = 0, gasV = {};
+      for (i = 0; i < N; i++) {
+        sys.nodes[i].V = VeN[i];
+        var gi = sys.nodes[i].V0 - VeN[i];
+        if (gi > 0) { gasV[sys.nodes[i].id] = gi; gV += gi; }
+      }
+      sys._gasVol = gV > 0;
+      gasReport = { V_m3: gV, byNode: gasV, unplaced_kmol: VeN.unplaced_kmol };
+      sys._gasReport = gasReport;              /* read by Layer 5 (the blanket, the vent share) */
+    } else if (sys._gasReport) sys._gasReport = null;
     sys.M_total = M_target;
     sys.simTime += dt;                                    // EXACTLY dt. Always.
 
@@ -1027,6 +1084,7 @@
       enthalpyClamped: clampedNodes,                       // nodes outside the property envelope
       enthalpyDiscarded_kJ: discardedKJ,                   // energy the clamp threw away, kJ
       residual: F(sol.P),                                  // kg, after the solve
+      gas: gasReport,                                      // the hydrogen's room, or null
       junction: junction,
       transfers: flows.length + sources.length,            // vacuity guard, D5 §1
       /* #574 — net kW the METAL gave the fluid this step. REPORTED so a consumer can see

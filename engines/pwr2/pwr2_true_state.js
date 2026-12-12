@@ -824,11 +824,17 @@
        * ruler for a model with no sump geometry (pwr2_containment.js names the absence) */
       put('containment_sump_pct', clip(100 * ct.m_sump_kg / ctx.M_nominal, 0, 100));
     }
+    /* THE HYDROGEN IN THE PRIMARY (2026-12-11), TRUTH ONLY: no plant gauge reads it. The player
+     * sees it through what it does — total pressure, a hot leg above saturation, the core-exit
+     * thermocouples. kg, from the engine's H2 block; a caller with no hydrogen ledger has none. */
+    put('rcs_h2_kg', ctx.h2 ? ctx.h2.rcs_kmol * 2.016 : 0);
     if (dg.oxidation_frac !== undefined && ct.m_air !== undefined) {
-      /* Zr + 2 H2O -> ZrO2 + 2 H2: oxidized clad (M_clad 2136 kg, pwr2_damage.js sec header)
-       * gives kmol H2 = ox * 2136 / 91.224 * 2; mole fraction against the tracked air +
-       * vapour atmosphere. A real translation — the H2 SOURCE is the damage model's own. */
-      var nH2 = dg.oxidation_frac * 2136 / 91.224 * 2;
+      /* Zr + 2 H2O -> ZrO2 + 2 H2 (the damage model's own source). SINCE 2026-12-11 the building
+       * gets only what the primary has VENTED to it (the engine's H2 block: relief and break,
+       * with the steam-space flow); before, it got every kilogram the instant it was made — kmol
+       * = ox * 2136 / 91.224 * 2 — which is the fallback for a caller that hands no ledger.
+       * Mole fraction against the tracked air + vapour atmosphere. */
+      var nH2 = ctx.h2 ? ctx.h2.ctmt_kmol : dg.oxidation_frac * 2136 / 91.224 * 2;
       var nTot = ct.m_air / 28.97 + (ct.m_vapour_kg || 0) / 18.02 + nH2;
       put('ctmt_h2_pct', nTot > 0 ? clip(100 * nH2 / nTot, 0, 100) : 0);
     }

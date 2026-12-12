@@ -1344,6 +1344,118 @@
     }
   }
 
+  /* ---- PRIMARY HYDROGEN (owner, 2026-12-11: "Why not add hydrogen or a simplified fudge?") ------
+   *
+   * SOURCE. The zirconium-steam reaction pwr2_damage.js already integrates; its cumulative
+   * `h2_kg` is Zr + 2 H2O -> ZrO2 + 2 H2, 2 mol H2 per mol Zr (GEND-061 §4.3: "1 mol of zirconium
+   * reacting with 2 mol of water liberates 2 mol of hydrogen"). Every kilogram it makes now
+   * enters the PRIMARY as gas; before this, true_state put it straight into the containment
+   * atmosphere the instant it was made and the primary never held any.
+   *
+   * WHERE IT COLLECTS — a lumped gas volume, DECLARED. GEND-061 §4.3.2: "The large regions of the
+   * RCS that held hydrogen during the accident are the reactor dome, pressurizer, hot legs, and
+   * the upper sections of OTSG-A and OTSG-B." Layer 2 (`pwr2_core` gasAlloc) gives it room in the
+   * loop nodes, highest first — the generator tubes (z 8.0 m), the vessel head, the upper plenum,
+   * the hot leg, then the rest — each up to 90 % of its volume. NOT the pressurizer (its volume is
+   * Layer 5's own; DECLARED omission). The gas is ideal, at its node's temperature, and its volume
+   * is solved inside the pressure root, so the plant pressure IS the total pressure, steam plus
+   * hydrogen (Amagat = Dalton for ideal gases; GEND-061 reads the hydrogen the same way: "any
+   * difference between the system total pressure and the steam pressure can be attributed to the
+   * presence of a noncondensable gas").
+   *
+   * THE BLANKET — a DECLARED FUDGE shaped to the physics. Steam carries the gas to the condensing
+   * surface and leaves it there; a gas-filled tube stops condensing. The generator's area is cut by
+   * the fraction of the gas's room in `sg_primary` it holds (h2Blanket) — only with the reactor coolant pump
+   * stopped, because forced flow sweeps the gas round the loop (DECLARED). GEND-061 says why this
+   * is OPTIMISTIC: "the amount of hydrogen required to effectively block steam flow to OTSG-A
+   * would be very small (possibly less than 1 kg)" — a real bundle blocks far sooner than its
+   * volume share says. And GEND-061 offers the blocking only as "One explanation for this
+   * behavior", not a demonstrated cause.
+   * MEASURED on the Three Mile Island start, 1979 actions (feed opened at 8 min): 19.9 kg made by
+   * 2 h 40 min fills the tubes, and the 2-3 % of them left open still condense the ~3.3 MWt of decay
+   * heat, so the pressure self-limits near 1,040 psia (7.17 MPa) — the gas compresses until enough
+   * tube reopens. TMI-2's 603 -> 2,119 psig climb (GEND-061 Table 4-1) does NOT appear; this rule is
+   * why. The no-feed path superheats the hot leg 533 degF (296 degC) with or without it.
+   *
+   * THE VENT. It leaves with the steam-space flow: the pressurizer relief and the break take
+   * n * (vapour volume out) / (gas + vapour volume in the primary) per second — the gas's share of
+   * the steam space, well mixed for this purpose (DECLARED: the same gas is stratified for the
+   * blanket). A water-solid discharge carries none. What leaves goes to the containment ledger
+   * (`dm.h2_ctmt_kmol`), which `ctmt_h2_pct` reads. Gas made (`dm.h2_gas_kg`, cladding at or above
+   * GEND-061's 1,200 °F onset) = primary + containment, exactly.
+   *
+   * STATE rides `eng.dm` (saved with it). An old save has none of it: the primary reads 0, and
+   * hydrogen made before the save is not counted again. */
+  var H2_HOSTS = ['sg_primary', 'vessel_heads', 'upper_plenum', 'hot_leg', 'core', 'cold_leg',
+                  'downcomer', 'crossover', 'rcp', 'lower_plenum'];   /* highest first, Layer 1 z */
+  var H2_CAP_FRAC = 0.9;
+  /* THE DISSOLVED FLOOR. Below 1 mol (2 g) the hydrogen is counted but given no room and no vent:
+   * it is in solution. Rogovin (NUREG/CR-1250 Vol. II Pt 2): "Pressurized water reactors are
+   * operated with dissolved hydrogen to promote recombination." The floor's SIZE is a numerical
+   * choice, not a solubility (no capacity figure in the corpus): it keeps the healthy plant, whose
+   * cladding makes ~1 mg of hydrogen an hour at 572 degF (300 degC), bit-identical to the plant
+   * before this block. A damaging core passes it in seconds. */
+  var H2_DISSOLVED_KMOL = 0.001;
+  function h2Room(eng) {
+    var sys = eng.sys, n = eng.dm.h2_rcs_kmol || 0;
+    if (!(n > H2_DISSOLVED_KMOL)) { if (sys.gas) sys.gas = null; return; }
+    var order = [];
+    H2_HOSTS.forEach(function (id) {
+      for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === id) { order.push(i); break; }
+    });
+    sys.gas = { n_kmol: n, order: order, cap_frac: H2_CAP_FRAC };
+  }
+  function h2Blanket(eng) {
+    var g = eng.sys._gasReport;
+    if (!g || !eng.sys.pumpTripped || !g.byNode.sg_primary) return 0;
+    for (var i = 0; i < eng.sys.nodes.length; i++) {
+      var nd = eng.sys.nodes[i];
+      /* against the gas's own room there (H2_CAP_FRAC of the node): the cap is a solver guard that
+       * keeps water in the node, not physics — gas spilling past the generator means its tubes are
+       * full, and a full bundle condenses nothing */
+      if (nd.id === 'sg_primary') return Math.min(1, g.byNode.sg_primary / (H2_CAP_FRAC * (nd.V0 || nd.V)));
+    }
+    return 0;
+  }
+  function h2Account(eng, dr, dtAcc, mPz, mBr, br) {
+    var dm = eng.dm, sys = eng.sys, P = sys.P;
+    if (dm.h2_gen_kg === undefined) dm.h2_gen_kg = dr.h2_kg;       /* old save: count from here */
+    var dGen = dr.h2_kg - dm.h2_gen_kg;
+    dm.h2_gen_kg = dr.h2_kg;
+    /* ONLY THE ACCIDENT'S HYDROGEN IS GAS. GEND-061 §4.3: "very little hydrogen is generated until
+     * zirconium temperatures exceed 1,200 °F (650 °C)" (pwr2_damage TMI.onset_f). Below it the
+     * Baker-Just law still integrates — MEASURED 0.43 mol (0.86 g) an hour at full power — and that
+     * is the normal-operation corrosion hydrogen, which stays with the clad and the coolant's own
+     * dissolved inventory. Counting it as gas would put a bubble in every healthy plant after a few
+     * hours at power. `h2_gas_kg` is the ledger the closure check reads: gas made = primary +
+     * containment. */
+    var cladF = DG.LIM.pct_limit_f - dr.pct_margin_f;
+    if (dGen > 0 && cladF >= DG.TMI.onset_f) {
+      dm.h2_rcs_kmol = (dm.h2_rcs_kmol || 0) + dGen / DG.M_H2;
+      dm.h2_gas_kg = (dm.h2_gas_kg || 0) + dGen;
+    }
+    var n = dm.h2_rcs_kmol || 0;
+    if (!(n > H2_DISSOLVED_KMOL) || !(dtAcc > 0)) return;
+    var g = sys._gasReport, Vg = g ? g.V_m3 : 0, Vvap = 0, i;
+    for (i = 0; i < sys.nodes.length; i++) {
+      Vvap += sys.nodes[i].V * W.voidFraction(sys.nodes[i].h, P);
+    }
+    Vvap += Math.max(0, eng.pz.V - (eng.pz.V_liq || 0));
+    function qv(m, h) { return m > 0 && h !== undefined ? m / W.rho_from_h(h, P) * W.voidFraction(h, P) : 0; }
+    var Qv = qv(mPz, eng._pzReliefH) + qv(mBr, mBr > 0 ? br.source.h : undefined);
+    var out = Qv > 0 && Vg + Vvap > 0 ? Math.min(n, n * Qv * dtAcc / (Vg + Vvap)) : 0;
+    /* THE OVERFLOW. Gas the loop has no room for (every node at H2_CAP_FRAC — `unplaced_kmol`) is
+     * gas expanding out of an open primary, and it leaves through the open path this step. MEASURED
+     * without this line: a 10 cm2 break with high-pressure injection failed filled every node by
+     * 33 min at ~150 psia (11 kg, 18.1 m3), the remainder had no volume to hold pressure, and the plant
+     * left the property range at 34 min (`model_held`). With no open path the remainder stays in the
+     * inventory, reported, and unplaced (DECLARED; no ride measured reaches it). */
+    if (g && g.unplaced_kmol > 0 && (mPz > 0 || mBr > 0)) out = Math.min(n, out + g.unplaced_kmol);
+    if (!(out > 0)) return;
+    dm.h2_rcs_kmol = n - out;
+    dm.h2_ctmt_kmol = (dm.h2_ctmt_kmol || 0) + out;
+  }
+
   function stepInner(eng, dt) {
     var sys = eng.sys;
 
@@ -1628,13 +1740,16 @@
                                            * house instrument-lag convention, ~1 kg standing
                                            * inventory at full-rupture flow. DECLARED. */
                                           tube_leak_kgs: eng._sgtrKgs || 0,
-                                          tube_leak_h: eng._sgtrH || 0 });
+                                          tube_leak_h: eng._sgtrH || 0,
+                                          /* the hydrogen blanket (see H2 below), one step old */
+                                          blanket_frac: h2Blanket(eng) });
     /* A starving SG delivers less than the demand (#510 H-1): the turbine gets its prorated
      * share of what the vessel actually exported. The relief/dump share is NOT re-prorated
      * (their modules already stepped on demand this cycle) — a starving SG rides a tripped
      * turbine within seconds, so the one-step overstatement is report-side only, DECLARED.
      * The condenser duty at the stepCondenser call keeps the demand figure for the same
      * reason. */
+    eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
                                           h_feed: G.SG.h_feed });
@@ -1805,6 +1920,7 @@
                     G_kW_per_K: rhrR.G_kW_per_K * f });
       });
     }
+    h2Room(eng);
     var pr = S.stepPlant(sys, dt, { heats: heats, sgDuty: sr.duty_kW, sources: srcs,
                                     sgTarget_c: sr.T_sec, sgG_kW_per_K: sr.UA_kW_per_K,
                                     exchanges: exch });
@@ -2038,6 +2154,7 @@
     /* #784: the containment result itself, for a gate that must assert the EFFECT — the
      * kg/s and kW the active systems actually moved — rather than that a flag was set. */
     eng._lastCtr = ctr;
+    h2Account(eng, dr, dtAcc, mPz, mBr, br);
 
     eng.simTime += dt;
     eng._pzr = pzr; eng._dcr = dcr;
@@ -2048,6 +2165,7 @@
       rhr: rhrR, break_: br || {}, containment: ctr, condenser: cr,
       eccs: ecr, afw: awr, damage: dr, protection: ptr, pressurizer: pzr,
       feedwater: fwr,
+      h2: { rcs_kmol: eng.dm.h2_rcs_kmol || 0, ctmt_kmol: eng.dm.h2_ctmt_kmol || 0 },
       boron_ppm: cvr.boron_ppm, rated_steam_kgs: eng.rated_steam,
       mdot_rated: 1630, natcirc_frac: 0.15, M_nominal: eng.M_nominal,
       tavg: tavg,     /* #514: stepInner's own — buildTrueState no longer re-inverts the legs */

@@ -676,6 +676,11 @@ physical-quantity vocabulary.
                                       //   while a containment-side path EXISTS (geometry-keyed), so an SGTR's
                                       //   hydrogen goes to the SG and this stays 0. The RCS-side ledger is
                                       //   private — no real board carries a truth channel for it.
+                                      //   PWR2 (2026-12-11): the building gets only what the primary VENTS
+                                      //   (relief and break, with the steam-space flow), not every kg made.
+    "rcs_h2_kg": number,              // PWR2: hydrogen held as gas in the primary (kg), TRUTH ONLY — no plant
+                                      //   gauge reads it. Its partial pressure is in pressure_mpa; it blankets
+                                      //   the generator tubes with the pump stopped. Old saves read 0.
     "ctmt_h2_burned": bool,           // the one-time burn latch *(OWNER RULING, 2026-08-05: selected
                                       //   "TMI-2-style burn" — spike + latched event, containment holds; a
                                       //   selection, not verbatim words)*. Set when TRUE concentration crosses
