@@ -594,8 +594,13 @@ var MUTATIONS = [
   ['the fan removal is booked and never subtracted', 'pwr2_containment.js',
    'ct.U_total_kJ -= fan_kW * dt;', '',
    ['eff-ordered']],
-  ['the fan coefficient rises 15 % (the fans overtake the sourced spray ordering; MEASURED red, 150 -> 172.5)', 'pwr2_containment.js',
-   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 172.5,',
+  /* +20 %, was +15 %. The check reds when fan peak x 1.1 > spray 9.138 MW, i.e. fans > 8.307 MW.
+   * At +15 % (172.5) the fan peak was 8.322 MW at rc2, caught by 0.015 MW, and 8.285 MW at rc3
+   * (#907 + #872 shift the pre-LOCA state; unmutated peak 7.494 -> 7.482 MW): BLIND. At +20 %
+   * (180) it is 8.902 MW at rc3, 0.6 MW past the line, and src-ordering is the only red
+   * (MEASURED, 2026-12-12). The fan peak is not linear in the coefficient: +15 % gave +11 %. */
+  ['the fan coefficient rises 20 % (the fans overtake the sourced spray ordering; MEASURED red, 150 -> 180)', 'pwr2_containment.js',
+   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 180.0,',
    ['src-ordering']],
   ['the fan term stops self-limiting at the sourced pre-accident condition', 'pwr2_containment.js',
    'var dT = T_c - f2c(CS.fan_sink_temp_f);', 'var dT = T_c - f2c(30.0);',
