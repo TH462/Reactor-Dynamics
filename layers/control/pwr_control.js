@@ -1059,6 +1059,25 @@
     // is the walkthrough's next step (`loss_of_feedwater`). `scripted_only`: kept OUT of the
     // Failures tab (getFailureCatalog) — in free play it would be a lamp with no consequence, a
     // Design Criteria Q4 orphan — and cleared when the walkthrough stops (InstructorLayer).
+    // COLD WATER INJECTION (owner request, 2026-12-09: "We should add a cold water injection
+    // failure with settings for temperature, boration and flow."). A water stream pumped into the
+    // COLD LEG at the CHARGING connection, at an instructor-set temperature, boron concentration
+    // and flow — the one failure that stands for three sourced events at once (Ginna UFSAR ch15,
+    // ML20339A101): the CVCS-malfunction BORON DILUTION (§15.4.4, the SRP 15.4.6 event: "feeding
+    // unborated, primary grade water into the reactor coolant system"), the CVCS malfunction that
+    // INCREASES INVENTORY (§15.5: "the charging pumps are capable of increasing RCS inventory"),
+    // and, at a high boron setting, an inadvertent BORATION. PURE ADDITION: letdown is untouched,
+    // and the plant's own pressurizer level control answers it (pwr2_engine, cold-water block).
+    // `params_meta` is the three-setting form of `severity_meta` (control_kernel injectFailure
+    // clamps to it; ui/app.js draws one slider per row). The flow and boron ceilings are
+    // RE-DERIVED from pwr2_cvcs by the PWR2 shell's getProtectionConfig, so these two numbers are
+    // the shipped values for reading, not the authority. NEW PHYSICS ENGINE ONLY (`pwr2_only`).
+    cold_water_injection:        { type: 'physics_parameter', category: 'coolant', effect: 'cold_water_injection', pwr2_only: true,
+                                   params_meta: [
+                                     { key: 'temp_f',    label: 'Water Temperature', unit: '°F',  min: 40, max: 212,  step: 1,   default: 40 },
+                                     { key: 'boron_ppm', label: 'Boron',             unit: 'ppm', min: 0,  max: 2500, step: 10,  default: 0 },
+                                     { key: 'flow_gpm',  label: 'Flow',              unit: 'gpm', min: 0,  max: 26.3, step: 0.1, default: 17.5 } ],
+                                   display: 'Cold Water Injection' },
     condensate_polisher_trip:    { type: 'indicator_only', category: 'power', pwr2_only: true, scripted_only: true, display: 'Condensate Polisher Failure' },
     stuck_open_spray:            { type: 'command_override', category: 'coolant', intercepts: ['set_spray'], override_value: true, display: 'Pressurizer Spray Stuck Open' },
     failed_pzr_heaters:          { type: 'command_override', category: 'coolant', intercepts: ['set_heater'], override_value: 0.0, display: 'Pressurizer Heaters Failed' },
@@ -1146,6 +1165,7 @@
     stuck_porv_open: { blurb: 'The pressurizer relief valve sticks open the next time it opens.',
       armed_text: 'Armed — sticks open the next time pressure lifts the valve.',
       fired_text: 'Fired — the relief valve has lifted and is stuck open.' },
+    cold_water_injection: { blurb: 'Extra water is pumped into the reactor coolant. Set its temperature, boron and flow; unborated water adds reactivity.' },
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },

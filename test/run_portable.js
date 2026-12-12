@@ -202,6 +202,25 @@ if (buildErr) {
   check('BUNDLE', 'dist', 'no unescaped </script inside an inlined body',
     /<\/script(?!>\s*(?:<|$))/.test(built.html.replace(/<\/script>/g, '')) ? null : 'escaped');
 
+  // Owner 2026-12-11: comments are stripped from every inlined script, and each one opens with the
+  // strip tool's banner (the AGPL source offer). Read the built file back with the strip tool's own
+  // tokenizer: a comment token that is not the banner or the "/* ===== src ===== */" separator fails.
+  var STRIPT = require('../tools/strip_comments.js'), unstripped = [], noBanner = 0;
+  (built.html.match(/<script>\n\/\* ===== [^\n]* ===== \*\/\n[\s\S]*?\n<\/script>/g) || []).forEach(function (blk) {
+    var body = blk.replace(/^<script>\n\/\* ===== [^\n]* ===== \*\/\n/, '').replace(/\n<\/script>$/, '');
+    if (body.indexOf(STRIPT.BANNER) !== 0) noBanner++;
+    try {
+      STRIPT.lex(body.slice(STRIPT.BANNER.length)).forEach(function (t) {
+        if (t.t === 'g' && /^\/[\/*]/.test(t.s)) unstripped.push(t.s.slice(0, 40));
+      });
+    } catch (e) { unstripped.push('does not tokenize: ' + e.message); }   // an unstripped file can fail the tokenizer first
+  });
+  check('BUNDLE', 'dist', 'every inlined script has the source-offer banner and no comments (' +
+    noBanner + ' unbannered, ' + unstripped.length + ' comments' + (unstripped[0] ? ': ' + unstripped[0] : '') + ')',
+    noBanner === 0 && unstripped.length === 0 ? 'stripped' : null);
+  check('BUNDLE', 'dist', 'file head names the public source repository',
+    /full source: https:\/\/github\.com\/TH462\/Reactor-Dynamics/.test(built.html.slice(0, 800)) ? 'source offer' : null);
+
   // The retired engine's scenarios (kept as authored content) must not ride into the bundle.
   var retired = scripts.concat(built.js.map(String)).filter(function (h) { return /scenarios\/pwr_/.test(h); });
   check('BUNDLE', 'dist', 'no retired scenarios/pwr_* script (' + retired.length + ')',

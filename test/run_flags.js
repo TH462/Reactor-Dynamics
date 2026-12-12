@@ -237,8 +237,8 @@ test('a build-stamped stage overrides the source literal', function (ck) {
     });
     ck('removing the stamp restores the literal', F.on('campaign') === false);
 
-    withStamped({ 'scenario:pwr_tour': 'public' }, function () {
-      ck('a content item can be stamped too', F.onItem('scenario', 'pwr_tour') === true);
+    withStamped({ 'scenario:rbmk_tour': 'public' }, function () {
+      ck('a content item can be stamped too', F.onItem('scenario', 'rbmk_tour') === true);
     });
     withStamped({ scenarios: 'off' }, function () {
       asChannel('dev', function () {

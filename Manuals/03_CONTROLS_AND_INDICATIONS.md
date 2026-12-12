@@ -1065,15 +1065,14 @@ meter can still cross the 115 % trip.
 
 ---
 
-## 17.0 Campaign-aligned skills (manuals supplement)
+## 17.0 Skills (manuals supplement)
 
-These topics appear as dedicated **campaign** missions; manuals cover them here so Free Play users have the same procedure-grade notes. Plant MODE: almost all are **Mode 1, At Power** unless noted.
+These topics were once dedicated campaign missions; the manuals cover them here as procedure-grade notes for Free Play. Plant MODE: almost all are **Mode 1, At Power** unless noted.
 
 ### 17.1 1/M and NIS handoff (Mode 3 → Mode 2)
 
 - Source Range counts show subcritical multiplication as rods withdraw (1/M idea: counts rise as you approach criticality).  
 - When Intermediate Range ≥ **1e-10 A** (P-6), **block SR HIGH FLUX** on the TRIP BLOCKS panel — that also switches the source-range detector off, and the intermediate range becomes the instrument to read. **Unblocked, the source range trips the reactor at 1e5 cps.** See **PWR-T13** / **PWR-N03**.  
-- Campaign mission `pwr_startup` / `pwr_startup_challenge` grade this path; manuals do not auto-grade.
 
 ### 17.2 Holding Tavg by hand (Mode 1)
 
@@ -1100,7 +1099,7 @@ See **PWR-T10** / **T11**.
 | Load coupling | Feed tracks load when coupled |
 | **MANUAL** feed gpm | **You** — any Set gpm / ▲▼ |
 
-Leaving feed MANUAL while reducing power floods the SG (campaign bonus `pwr_sg_flood`): the
+Leaving feed MANUAL while reducing power floods the SG: the
 pump holds the speed you set while steam flow falls away beneath it, so the mismatch grows
 even though you touched nothing. **STEAM FLOW is the indication that shows this happening** —
 level will not admit it for several minutes. Re-engage AUTO when done — **PWR-N12**.
@@ -1143,7 +1142,7 @@ it is started (usually 45–60 sec)", with SI reset additionally requiring the P
 contact: Westinghouse Technical Systems Manual §12.3.2.3 (ADAMS ML11223A310). The top of the band
 is the installed value.*
 
-**PWR-T12**. Campaign: `pwr_esf`.
+**PWR-T12**.
 
 ### 17.5 MSIV — “bottle the boiler” (Mode 1)
 
@@ -1153,11 +1152,7 @@ is the installed value.*
 3. With feed lost or reduced, SG level can fall toward LO-LO trip on a short clock.  
 4. Establish **AFW** / trip reactor as required.  
 
-Campaign: `pwr_msiv`. Alarms: **PWR-A23**, A24.
-
-### 17.6 Checkpoints and exams
-
-Campaign grades solo criticality (`pwr_startup_challenge`), shift dispatch (`pwr_shift_exam`), and senior stuck-PORV exam (`pwr_qualify`). Manuals provide the underlying procedures (N02, N07/N08, E07/X01) but **not** the grading scripts.
+Alarms: **PWR-A23**, A24.
 
 ---
 
@@ -1214,5 +1209,4 @@ Listed for cross-reference — normal operation never requires typing a command.
 - `04_NORMAL_OPERATIONS.md`  
 - `05_MODE_TRANSITIONS.md`  
 - `09_SETPOINTS_LIMITS.md`  
-- `11_CAMPAIGN_CROSSWALK.md`  
   
