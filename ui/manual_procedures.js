@@ -1000,15 +1000,32 @@
          * strict "accepts ABOVE the cover gas" still holds and the step active while the clock
          * is held is still the one that says open the valve. Neither number is re-litigated
          * here — read the #608 and #627 paragraphs above before moving either. */
-        { text: 'Raise PRIMARY PRESSURE to the 665 psi accumulator window on the heaters.',
-        why: 'SET PZR PRESSURE already reads 1700 psi, its lowest, so the heaters run full until near it. Pressure stops there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.',
-          predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first.',
-          control: 'Pressurizer Heaters (PZR)', target: 'AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
-          cmd: { action: 'set_heater', auto: true }, hold: 3000, wait_hint: false,
+        /* #854 (2026-12-11, critic round 2; OWNER RULING 2026-12-11 "854 = A."): HEAT FIRST, THEN PRESSURIZE. Below 322 F the
+         * PORVs lift at 410 psig (LTOP), and the vessel's pressure-temperature limit is the reason: Ginna's cold analysis
+         * allows 608.7 psia at 60 F and 618.7 at 85 F (FTI 86-1234820-03, ML17264B045), so the old 665 psi climb at about
+         * 150 F sat over it. A plant brought down by pwr_cooldown arrives with LTOP ARMED (the 322 F crossing): the old
+         * order raised the heaters there and vented the bubble to the relief tank until containment pressure tripped SI
+         * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the THIRD row, pressed only once the
+         * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
+        { text: 'Heat to 330 °F on the pumps, then raise PRIMARY PRESSURE to the 665 psi accumulator window on the heaters.',
+        why: 'A cold reactor vessel is brittle, so pressure stays low until the metal is warm. Below 322 °F the relief valve (PORV) opens at 425 psi by itself, low-temperature overpressure protection. Above it, SET PZR PRESSURE reads 1700 psi, its lowest, so the heaters run full until near it. Pressure stops there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.',
+          predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first, once the plant is warm.',
+          control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
+          hold: 12600, wait_hint: false, accs_ordered: true,
           accs: [
+            /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
+             * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
+             * heatup stalled at 314.3 F after 631 plant-min. Met on entry from the cold IC. */
+            { cmd: { action: 'set_rhr_hx', pct: 0 }, p: 'rhr_hx_fraction', op: '<', v: 0.005,
+              ask: 'Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.',
+              wait_speed: 1, label: 'HX SPLIT at 0 %', hl: ['RHR — HX Split'] },
+            { p: 'tavg_c', op: '>', v: 165.56,
+              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. Leave HEATER as it is; PRIMARY PRESSURE stays under 425 psi.',
+              wait_speed: 600, label: 'AVG COOLANT TEMPERATURE at 330 °F',
+              hl: [], hl_watch: ['Tavg', 'Primary Pressure'] },
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split
              * (carried over); 9a is the press, 1x. */
-            { p: 'heater_auto', op: '>', v: 0,
+            { p: 'heater_auto', op: '>', v: 0, cmd: { action: 'set_heater', auto: true },
               ask: 'Press AUTO under HEATER on the PRESSURIZER (PZR) card and check AUTO is lit.',
               wait_speed: 1, label: 'AUTO lit under HEATER',
               hl: ['Pressurizer Heater — Auto'], hl_watch: ['Pressurizer Heaters (PZR)'] },
@@ -1053,7 +1070,7 @@
            * ALARM_DROP_PRIORITIES, so declaring `pzr_level_dev_high` would buy nothing and would
            * still be a claim about what this step causes. */
           expect_alarms: ['rhr_not_aligned'],
-          hl: ['Pressurizer Heater — Auto'], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure'] },
+          hl: ['RHR — HX Split', 'Pressurizer Heater — Auto'], hl_watch: ['Tavg', 'Pressurizer Heaters (PZR)', 'Primary Pressure'] },
         /* THE WINDOW IS A TRANSIT, AND THE NUMBERS WERE STALE *(OWNER, 2026-09-02 playtest, #608
          * item 3, filed as a BLOCKER: "I couldnt open the valve, something was blocking it and the
          * step wasnt clear as to what i need to do")*.

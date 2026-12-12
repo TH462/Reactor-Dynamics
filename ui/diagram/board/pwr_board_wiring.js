@@ -4197,7 +4197,7 @@
      * handlers above (set_rcp running:true, set_letdown_orifices a+b, set_spray auto,
      * set_heater auto). */
     'RCP — On': 'imrsjy1m9g', 'Letdown — A+B 7%': 'imrmtimyxef',
-    'Pressurizer Spray — Auto': 'imro8zestdm', 'Pressurizer Heater — Auto': 'imro969lnex',
+    'Pressurizer Spray — Auto': 'imro8zestdm', 'Pressurizer Heater — Auto': 'imro969lnex', 'Pressurizer Heater — Manual': 'imro96ei9hd',
     /* THE SAME SPLIT FOR THE SHUTDOWN, COOLDOWN AND TMI-2 LEGS (#807 item 2, 2026-09-26): nine
      * buttons/boxes those steps press, each of which pulsed its whole card for want of a key. Ids
      * read off the press/set handlers above (set_hpi false/true, set_rcp running:false,

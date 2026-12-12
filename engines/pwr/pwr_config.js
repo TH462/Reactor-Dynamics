@@ -2857,6 +2857,9 @@
                // PRESSURIZER CODE-SAFETY OPENINGS SO FAR (2026-12-11): a count, so a lift shorter than a
                // rendered frame still reaches the board's SAFETY word. Status passthrough, no PRNG draw.
                'safety_lift_count',
+               // LTOP ARMED (#854): the low-temperature overpressure logic's output, a status bit (no
+               // PRNG draw). Its inputs are already instrumented (leg RTDs, pressurizer level).
+               'ltop_armed',
                // PRESSURIZER HEATER BREAKER POSITION (#447) — the ESF load shed on a
                // safety injection or a loss of offsite power. A status passthrough, so
                // it draws no PRNG number and the instrument stream is unchanged; a

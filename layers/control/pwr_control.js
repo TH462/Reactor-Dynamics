@@ -1000,6 +1000,14 @@
     // `large_loca` is severity 0.01 = 5.0e-3 frac/s, about 7x beyond what charging can hold.
     // You could not get there by turning the LOCA down; the control has no such position.
     //
+    // ⚠ HOLDABLE BY CHARGING, NOT BY CONTAINMENT (#894, re-measured 2026-12-11). Make-up holds
+    // pressurizer level across the range, but the leak heats containment, and only the two
+    // normal-operation fan coolers (TS Bases B 3.6.6, built #894) take that heat back out.
+    // MEASURED full stack, hot_full_power, no operator action, injected at 30 s: 5 % levels off at
+    // 16.22 psia (0.112 MPa) and 20 % at 17.03 psia (0.117 MPa), both held 12 h; 40 % reaches the
+    // 3.5 psig SI backup and trips at 51.4 min, 100 % at 10.1 min. Before the normal fans every
+    // position tripped (86.9 / 37.7 / 19.0 / 8.1 min). So the claim below is about charging only.
+    //
     // THE RANGE IS THE WHOLE POINT: every position on this slider is HOLDABLE. leak_flow is
     // `severity · (meta.max/100) · leak_scale`, so 0–100 maps onto 0 → 3.5e-4 inventory-frac/s.
     //
@@ -1494,6 +1502,9 @@
     message_learning: 'Containment spray started automatically on high-high building pressure and stays in until pressure falls back below the safety-injection signal.',
     message_industry: 'CTMT SPRAY SECURE BLOCKED — hi-hi actuation sealed in',
   };
+  // ⚠ SUPERSEDED IN PART: PWR2 has modelled spray, the fan realign and the steam-line isolation in
+  // its own engine since #784, and runs two fan coolers in normal operation since #894; the rows
+  // below are still the retired engine's path. The #778 paragraph is kept as the record.
   // ⚠ ALL FOUR ROWS BELOW ARE DEAD FOR PWR2, MEASURED (#778) — the array declaration at the
   // top of this file says why, and the statement is the WHOLE array, not this section.
   // Full stack, hot full power, large loss-of-coolant accident: the retired engine crosses

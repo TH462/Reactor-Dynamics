@@ -37,6 +37,19 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — Three Mile Island recovery: a heaters-and-letdown row (2026-12-11)
+
+- **A row after the second ECCS STOP** in the Post-Accident Recovery list: hold about 1,000 psi (6.9 MPa) with the pressurizer heaters (MANUAL raises pressure, OFF lets it fall), and press A and B on the LETDOWN card once pressure is above 500 psi (3.45 MPa). Owner ruling 2026-12-11. It is checked while the heaters have been pressed, letdown flows and pressure is under 1,100 psig (7.58 MPa).
+- **Why:** after the STOP, 5 gpm of seal injection keeps entering while the 17 % low-level cut holds letdown shut and nothing reopens it; on a late recovery the pressurizer filled at about 7 h and the safety valves lifted 9–12 times. Letdown passes nothing below its 300 psi (2.07 MPa) backpressure, and the heaters stay off after safety injection until pressed.
+- **Why 1,000 psi, not heater AUTO:** AUTO drives to 2235 psig (15.41 MPa) while a late recovery cools the cold legs to 242 °F (117 °C), below the 322 °F (161 °C) temperature where low-temperature overpressure protection arms; cold steel is brittle, so a cold vessel is kept at low pressure (Ginna Tech Spec Bases B 3.4.3). 1979: "Reduced RCS pressure to 1000 psig".
+- **Measured** over 16 h, seeds 42 and 7, on the list's own times and on a late recovery (AFW at 2 h 50 min, ECCS at 3 h): no safety lift after the STOP, the pressurizer never fills; on the late recovery 954–1,052 psig (6.58–7.25 MPa), five heater presses, level settles at 25 %. On the list's own times the coolant stays saturated near 1,010 psig (6.96 MPa), as it does without the row.
+- **The ECCS STOP cue stays RCS INVENTORY 100 %.** On a late recovery it fires with the pressurizer at 11 % (inventory is reckoned against hot-plant mass); charging refills it.
+### Fixed — a cold plant now has low-temperature overpressure protection (#854)
+
+- **Below 322 °F (161.1 °C) on the indicated cold leg the automatic PORVs lift at a fixed 425 psi (2.928 MPa)** — Ginna's nominal 410 psig (FTI 86-1234820-03, 1997) — instead of 100 psi above the pressure setpoint. Automatic, no switch (owner ruling 2026-12-11, "854 = A."): armed when the pressurizer goes water-solid or the cooldown crosses 322 °F; disarmed by drawing a bubble back to 25 % level or above 323 °F (161.7 °C). Both temperature channels must read cold, so one failed sensor at power cannot open the PORV.
+- **Measured, cold_shutdown, charging at maximum, letdown shut:** before, 115 to 1818 psi (0.79 to 12.53 MPa) in 70 s with RHR isolating at 607 psi on the way; now peak 436 psi (3.01 MPa), RHR stays in service. Same with the heaters in AUTO or held at zero.
+- **Not yet on the board:** `control_state.ltop_armed` reports it; no lamp shows it.
+
 ### Fixed — second-round audit items (2026-12-11)
 
 - **The power-reduction walkthrough resets the steam dump's loss-of-load arm (#881).** Its last step now asks for AUTO on the steam dump after the last cut: every 5 MWe cut arms the dump, and left armed it opens on a later coolant temperature rise at power.
@@ -50,6 +63,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The fuel is still damaged**, at 2 h 37 min (it was 1 h 31 min with the valves shut). Opening them at once, at 8 minutes or at 12 makes no difference here, as the 1979 report found: *"the 8-minute delay in restoring emergency flow did not directly affect the outcome"* (NUREG/CR-1250 Vol. I).
 - **Fed, the plant matches the 1979 log for the first hour**: 1028 psi (7.088 MPa) and a 548 °F (286.7 °C) hot leg at 1 h, against 1061 psig (7.315 MPa) and 550 °F (287.8 °C). After the pumps stop the fed steam generator keeps condensing the loop's steam, which is right for this plant, and pressure stays near 1025 psi (7.067 MPa). TMI-2 condensed too until hydrogen probably blocked its working generator at 06:12; then its hot legs went off scale and, after the block valve shut, its pressure climbed to 2055 psig (14.17 MPa). This model has no hydrogen in the loop, so neither happens here (declared, **08** §6.0).
 - **A save made inside the meltdown walkthrough may open on a different step.** Start it again.
+### Changed — the containment fan coolers run in normal operation (2026-12-11, #894)
+
+- **Two containment fan coolers now run at all times** (Ginna TS Bases B 3.6.6: "During normal operation, at least two fan units are typically operating"), not only after a safety injection. An intact containment is unchanged: 15.70 psi (0.1082 MPa), 125 °F (51.7 °C) at full power, hot shutdown and cold shutdown over 12 hours.
+- **An RCP seal leak at 5 % or 20 % now levels off under the 3.5 psig safety-injection backup** — 16.22 and 17.03 psi (0.112 and 0.117 MPa), held 12 hours. 40 % trips at 51 minutes (was 19), 100 % at 10 (was 8). Before this every position tripped.
+- Small-break LOCA at full size: containment peak 50.4 psig (0.449 MPa), was 53.7; the core uncovers 74 s earlier. The Three Mile Island start, loss of heat sink and the 40 % small break are unchanged to the second. No new control: the "Fan Coolers (safety)" tile and A39 still report the realign only; the tile texts now say the fans run all the time.
 
 ### Removed — the on-hold plants' manual reference (2026-12-11)
 

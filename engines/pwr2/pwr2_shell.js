@@ -1261,7 +1261,9 @@
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
+         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
+         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
@@ -1424,8 +1426,8 @@
     set_adv_setpoint: 'the ADV auto setpoint is a sourced constant (1040 psig, §48); only demand is an operator lever',
     set_sr_detector:  'the SR detector high voltage goes with the SR trip block at P-6 — use the TRIP BLOCKS panel (set_trip_block sr_high)',
     set_condensate_pump: 'no discrete condensate pump lever — the feed train (pwr2_feedwater) models the pumps as the feed module\'s own A/B pair',
-    set_containment_spray: 'containment sprays are unmodeled (matches the shim\'s registered statics)',
-    set_ctmt_fans:    'containment fan coolers are unmodeled (registered static)',
+    set_containment_spray: 'containment spray is modelled but automatic only — no operator command (registered static)',
+    set_ctmt_fans:    'the fan coolers are modelled but automatic only — no operator command (registered static)',
     set_ctmt_recombiners: 'recombiners are unmodeled (registered static)',
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV
@@ -1616,6 +1618,10 @@
      * alignment button would keep spinning on a dead bus. */
     ex.rhr_running = e.rh ? e.rh.running === true : undefined;
     ex.safety_relief_active = !!e.pz.safetyOpen;
+    /* LTOP ARMED (#854): the arming logic's own output, itself computed from the instrumented
+     * leg temperatures and level (pwr2_pressurizer ltopArmState) — the status bit a real panel's
+     * LTOP lamp would carry. No board lamp yet (owner layout question); published for grading. */
+    ex.ltop_armed = e.pz.ltopArmed === true;
     ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */
@@ -2215,6 +2221,9 @@
        * from the retired plant on the same line */
       porv_demand: (e.pz.porvOpen || e.pz.porvManual) ? 'open' : 'closed',
       porv_block_open: e.pz.blockOpen !== false,
+      /* LTOP (#854): the low PORV setpoint is live — the control system's own state, armed off
+       * the instrumented cold leg below 322 F (pwr2_pressurizer RELIEF.ltop_*) */
+      ltop_armed: e.pz.ltopArmed === true,
       /* DERIVED, not retyped (#538): this was the literal 157.8 — a second written-down copy
        * of the two bank constants, the protection-cadence failure mode. Deriving it makes the
        * drift structurally impossible instead of merely gated, and it is now the SAME currency

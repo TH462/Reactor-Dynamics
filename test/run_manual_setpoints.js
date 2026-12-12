@@ -161,6 +161,8 @@ var ROWS = [
    * §3.0's columns are Function | Instrument | Direction | Setpoint | Notes — the direction is
    * the THIRD cell, not the second, which is why tableRows takes a dirCol. */
   { m: /^Open PORV/,                        narrative: true },   /* setpoint-RELATIVE (SP+100); no single figure to pin */
+  { m: /^LTOP — open PORV/,                want: RD.pwr2.pressurizer.RELIEF.ltop_open_mpa * PSI, unit: 'psi', tol: 1 },   /* #854 */
+  { m: /^LTOP arming/,                      want: RD.pwr2.pressurizer.RELIEF.ltop_enable_c * 9 / 5 + 32, unit: 'F', tol: 0.5 },
   { m: /^Open PZR safety/,                  want: RD.pwr2.pressurizer.RELIEF.safety_open_mpa * PSI, unit: 'psi', tol: 2 },
   { m: /^HPI start \(Safety Injection\)/,    want: P.ESFAS.si_lo_pzr_press_psia,   unit: 'psi', tol: 1 },
   { m: /^HPI start \(SI on low steam pressure\)/, want: P.ESFAS.si_lo_steam_press_psia, unit: 'psi', tol: 1 },
