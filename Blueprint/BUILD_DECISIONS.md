@@ -45,6 +45,27 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic
+
+**Ruling:** *(OWNER RULING, 2026-12-11: "854 = A.")* — option A of the #854 report: automatic arming, no operator switch.
+
+- **Lift 410 psig (424.7 psia, 2.928 MPa), reseat 395 psig** on the indicated pressure channel; enable 322 °F (161.1 °C). Ginna FTI 86-1234820-03 (1997, ML17264B045); Westinghouse Ginna LTOPS Phase II (1991, ML17262A378). Reseat 15 psi and the 1 °F arming band are [open].
+- **Arm/disarm** (`ltopArmState` in `pwr2_pressurizer.js`): armed on the cooldown crossing of 322 °F or while water-solid; disarmed by the bubble draw to the 25 % no-load level (1991 §1.2) or above 323 °F. The draw needs the solid plant first, because the 1991 cooldown text arms LTOP with a bubble at normal level.
+- **Declared departure: 2-of-2 temperature** (cold-leg and hot-leg channels both ≤ 322 °F). NUREG-1431 B 3.4.12 auctioneers the lowest channel, but a real plant arms by an operator act; automatic arming on one channel let a stuck-cold Tcold at full power lift the PORV at 2236 psia and hold it to SI (critic round 1, H1). Now identical to develop on that probe.
+- **The mirror of the 2-of-2, accepted (critic round 2):** one RTD failed HIGH on a cold solid plant blocks arming (that plant relieves only at setpoint + 100 psi, as before #854); one level channel stuck HIGH on a cold plant with a bubble reads solid and arms LTOP until 323 °F. Failing to arm cold was preferred to failing open at power.
+- **Published:** `true_state.ltop_armed` and `instruments.ltop_armed` (status passthrough of the logic's output), plus `control_state.ltop_armed`. No board lamp (owner layout question).
+- **Not modelled:** RHR suction relief valve (Ginna's LTOP is PORVs or a vent), arming annunciator, board lamp.
+
+## 2026-12-11-develop-g — Containment fan coolers run in normal operation (#894)
+
+*(OWNER, 2026-12-11: "We should add containment cooling and at least see how it affects things.")*
+
+- **Two units in normal operation** (`CS.crfc_units_normal`), sourced to Ginna TS Bases B 3.6.6 ("at least two fan units are typically operating"). The UFSAR ch6 §6.2.2.1.2.1 design statement, all four in Modes 1 and 2, is the higher-fidelity Mode 1 count; measured as a variant, not adopted without a ruling.
+- **Same fitted coefficient, same 125 °F sink** as the realign: the sink doubles as the normal temperature controller (UFSAR §6.2.2.1.2.3, throttled service water). With no break the term is zero, so no initial condition moves. No normal heat load from piping is modelled.
+- **One term, never both**: a delivering realign takes precedence over the normal units (`fanUnits`), since they are the same fans. AC-gated (`acAvail`). `ctmt_fan_active` keeps its meaning (realign delivering), so A39 and the board tile are unchanged; no contract field added (`fan_units` lives on the containment result only).
+
+---
+
 ## 2026-12-11-develop-f — Cold Water Injection: a failure with three settings
 
 *(OWNER, 2026-12-09: "We should add a cold water injection failure with settings for temperature, boration and flow.")*

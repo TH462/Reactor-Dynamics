@@ -1089,6 +1089,7 @@
       case 'porv_manual':    eng.pzDrivers.porv_manual = !!value; break;  /* the operator's lift */
       case 'block_valve':    eng.pzDrivers.block_valve = !!value; break;
       case 'dump_mode':      eng.dcDrivers.mode = value; break;    /* 'tavg'|'pressure'|'off'|'manual' */
+      case 'dump_c7_reset':  eng.dc.c7Reset = true; break;         /* the selector's RESET position (#881) */
       case 'dump_pressure_setpoint_mpa': eng.dcDrivers.pressure_setpoint_mpa = +value; break;
       case 'dump_manual_frac': eng.dcDrivers.manual_frac = Math.max(0, Math.min(1, +value || 0)); break;
       case 'adv_demand':     eng.advDemand = Math.max(0, Math.min(1, +value)); break;
@@ -1976,6 +1977,10 @@
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
       indicated_pressure_mpa: eng.ins.reading.primary_pressure,
       indicated_level_pct: eng.ins.reading.pzr_level,
+      /* LTOP's arming channel (#854): the cold-leg RTD, the lowest-reading leg NUREG-1431
+       * B 3.4.12 auctioneers to; undefined on the pre-reading first step (falls to tavg_c) */
+      indicated_tcold_c: eng.ins.reading.tcold,
+      indicated_thot_c: eng.ins.reading.thot,     /* LTOP's 2-of-2 arming partner */
       si_active: eng.pt.si,
       /* the heater banks are VITAL loads with their own NUREG-0737 shed — the module has
        * consumed ac_available since it was built; the facade finally supplies it (#507
@@ -2176,6 +2181,11 @@
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
+    /* #894: the fan coolers run in NORMAL operation too [sourced — TS Bases B 3.6.6: "During
+     * normal operation, at least two fan units are typically operating"]. AC loads like the
+     * realign, so a blackout stops them; `ctmt_fan_active` stays the REALIGN's flag (A39 and the
+     * board's "SI MODE" tile read it), so a normal-running fan lights nothing. */
+    ctDrv.fan_normal = acAvail;
     var ctr = CT.stepContainment(eng.ctm, dtAcc > 0 ? dtAcc : dt, ctDrv);
     /* the two-field split the contract asks for: DEMANDED, and DELIVERING */
     ctr.spray_demand = eng.ctmtSprayDemand === true;

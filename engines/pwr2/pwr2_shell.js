@@ -68,10 +68,20 @@
    * checklist already teach: heaters off, spray held open. */
   var ACC_LOCK_PSIG = (RD.pwr2 && RD.pwr2.eccs && RD.pwr2.eccs.ACC
                        && RD.pwr2.eccs.ACC.admin_lock_psig) || 1600;
+  /* ONE DIRECTION ONLY (#845). The source removes power so an OPEN valve cannot close
+   * undetected: "Verification that power is removed from each accumulator isolation valve
+   * operator when the pressurizer pressure is > 1600 psig ensures that an active failure could
+   * not result in the undetected closure of an accumulator motor operated isolation valve"
+   * (Ginna TS Bases B 3.5.1, ML20339A221), and above that pressure the valve is required open:
+   * "SR 3.5.1.1 Verify each accumulator isolation valve is fully open" (NUREG-1431 Rev 4,
+   * ML12100A222). A heatup that crosses the line with the valve still shut is out of that
+   * requirement, and the way back is to open it, so OPEN is not refused; CLOSE stays locked.
+   * The tanks' check valves hold against an RCS above the cover gas, so an open at pressure
+   * moves no water. MEASURED before the fix: crossed 1620 psig shut, open refused at 2321 psig. */
   function accValve(e, open) {
     var psig = (e.ins.reading.primary_pressure !== undefined
                 ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
-    if (psig > ACC_LOCK_PSIG) {
+    if (psig > ACC_LOCK_PSIG && open !== true) {
       throw new Error('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
         'above ' + ACC_LOCK_PSIG + ' psig pressurizer pressure (administrative lock, ' +
         'TS Bases B 3.5.1) — indicated ' + psig.toFixed(0) + ' psig. The Pressure SP dial ' +
@@ -996,6 +1006,7 @@
       if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
         EN.command(e, 'dump_manual_frac', 0);
       }
+      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');   /* #881: the press is also the loss-of-load reset */
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
@@ -1250,7 +1261,9 @@
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
+         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
+         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
@@ -1413,8 +1426,8 @@
     set_adv_setpoint: 'the ADV auto setpoint is a sourced constant (1040 psig, §48); only demand is an operator lever',
     set_sr_detector:  'the SR detector high voltage goes with the SR trip block at P-6 — use the TRIP BLOCKS panel (set_trip_block sr_high)',
     set_condensate_pump: 'no discrete condensate pump lever — the feed train (pwr2_feedwater) models the pumps as the feed module\'s own A/B pair',
-    set_containment_spray: 'containment sprays are unmodeled (matches the shim\'s registered statics)',
-    set_ctmt_fans:    'containment fan coolers are unmodeled (registered static)',
+    set_containment_spray: 'containment spray is modelled but automatic only — no operator command (registered static)',
+    set_ctmt_fans:    'the fan coolers are modelled but automatic only — no operator command (registered static)',
     set_ctmt_recombiners: 'recombiners are unmodeled (registered static)',
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV
@@ -1605,6 +1618,10 @@
      * alignment button would keep spinning on a dead bus. */
     ex.rhr_running = e.rh ? e.rh.running === true : undefined;
     ex.safety_relief_active = !!e.pz.safetyOpen;
+    /* LTOP ARMED (#854): the arming logic's own output, itself computed from the instrumented
+     * leg temperatures and level (pwr2_pressurizer ltopArmState) — the status bit a real panel's
+     * LTOP lamp would carry. No board lamp yet (owner layout question); published for grading. */
+    ex.ltop_armed = e.pz.ltopArmed === true;
     ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */
@@ -2204,6 +2221,9 @@
        * from the retired plant on the same line */
       porv_demand: (e.pz.porvOpen || e.pz.porvManual) ? 'open' : 'closed',
       porv_block_open: e.pz.blockOpen !== false,
+      /* LTOP (#854): the low PORV setpoint is live — the control system's own state, armed off
+       * the instrumented cold leg below 322 F (pwr2_pressurizer RELIEF.ltop_*) */
+      ltop_armed: e.pz.ltopArmed === true,
       /* DERIVED, not retyped (#538): this was the literal 157.8 — a second written-down copy
        * of the two bank constants, the protection-cadence failure mode. Deriving it makes the
        * drift structurally impossible instead of merely gated, and it is now the SAME currency
@@ -2443,6 +2463,7 @@
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
+      steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */

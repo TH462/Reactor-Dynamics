@@ -45,7 +45,9 @@
  *   so the sentence had been telling readers a search had failed for a month after it stopped
  *   being true. That is #460's trap, caught in this file's header exactly as `pwr2_protection.js`
  *   caught it in its own. What is genuinely still unsourced is ONE number: the fan coolers'
- *   heat-transfer coefficient, which is [fitted] and says so at its declaration.
+ *   heat-transfer coefficient, which is [fitted] and says so at its declaration (#894 found one
+ *   unit's accident DUTY in UFSAR ch6 — a check point for the fit, quoted there, not yet adopted).
+ *   THE FANS RUN IN NORMAL OPERATION TOO (#894, 2026-12-11) — see `crfc_units_normal`.
  *   RECOMBINERS ARE STILL NOT BUILT and their contract fields stay static-false — the ruling
  *   authorising this work *(OWNER RULING, 2026-09-21: "Authorise it — auto-only (Recommended)")*
  *   named containment spray, the fan coolers and the steam-line isolation that goes with them,
@@ -132,6 +134,31 @@
     spray_response_s:    28.5,     /* TS Bases B 3.6.6, ONE pump to the upper spray header */
     crfc_units:          2,        /* TS Bases B 3.6.6 — credited post-single-failure */
     crfc_response_s:     44.0,     /* TS Bases B 3.6.6, CRFC total response time */
+    /* NORMAL-OPERATION FAN COOLERS (#894, owner 2026-12-11: "We should add containment cooling and
+     * at least see how it affects things"). The fans are NOT a post-accident-only system — they
+     * are the building's normal cooling, and the realign on SI only trips their dampers to the
+     * accident position and opens the full-flow service-water bypass. Sourced:
+     *   TS Bases B 3.6.6 (ML20339A221): *"During normal operation, at least two fan units are
+     *   typically operating. The CRFC System, operating in conjunction with other containment
+     *   ventilation and air conditioning systems, is designed to limit the ambient containment air
+     *   temperature during normal plant operation"*.
+     *   UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.1.1: *"The cooling capacity of the CRFC system is
+     *   sized to remove the normal heat loss from equipment and piping in the reactor containment
+     *   during plant operation"*; §6.2.2.1.2.3: *"During normal operation, cooling water flow
+     *   through the units is throttled for containment temperature control purposes by a valve on
+     *   the common discharge header"*; §6.2.2.1.2.2 assumption 2: *"Normal operation atmosphere
+     *   conditions are 125 F, density of 0.0717 lb/ft3, and pressure of 14.7 psia"*.
+     * TWO UNITS, the TS Bases' "at least two", not the UFSAR §6.2.2.1.2.1 design statement "all
+     * four CRFC units during MODES 1 and 2" — the same count the post-SI credit carries, so the
+     * SI realign neither adds nor removes a fan here. DECLARED: four is the higher-fidelity Mode 1
+     * count; it was measured as a variant (#894 comment) and not adopted without a ruling.
+     * The throttled service water is a temperature controller holding the building at its
+     * normal condition; the self-limiting term toward `fan_sink_temp_f` below IS that controller
+     * (proportional, its full gain the coil's whole UA). The normal heat loss from piping it
+     * removes has no model here (no source gives its size in the corpus), so with no break the
+     * term is exactly zero and an intact containment is unchanged by this. AC-gated with the
+     * rest: a blackout stops them. */
+    crfc_units_normal:   2,        /* TS Bases B 3.6.6 "at least two fan units are typically operating" */
     /* ⚠ [fitted] — THE ONE NUMBER IN THIS BLOCK THAT IS NOT SOURCED, and it is isolated here so
      * a reader cannot mistake it for one that is. NO document in any lane's corpus gives a CRFC
      * heat-removal rate: `find_source` for "fan cooler", "Btu/hr.*fan", "heat removal rate" and
@@ -155,15 +182,28 @@
      * pressure. Raising the fan coefficient until the number looks comfortable would hide a
      * declared-missing term behind a fitted one, and would break the sourced ordering above.
      * The term to build is the wall heat sink.
+     * #894 (2026-12-11) — A SOURCED DUTY NOW EXISTS, one the 2026-09-21 search could not see because
+     * the UFSAR chapter carrying it was not in the corpus. Ginna UFSAR ch6 Rev 29 (ML20339A065)
+     * §6.2.2.1.1.2: *"Each of the containment recirculation fan coolers (CRFC) installed during the
+     * 1993 refueling outage provides a minimum heat removal capability of 54.6 x 10^6 Btu/hr with
+     * containment conditions of 74.7 psia, 286 F saturated steam and air mixture, with a minimum
+     * service water (SW) system flow of 915 gpm at 80 F maximum inlet temperature"* (16.0 MW), and
+     * the bounding minimum used in the design-basis transients was later REDUCED by Reference 43
+     * (85 F lake, degraded SW) to a value the UFSAR text does not print. THIS value gives, per unit
+     * at the anchor scale and 286 F, 150 x (141.1 - 51.7) = 13.4 MW (45.8 x 10^6 Btu/hr) — 84 % of
+     * the printed minimum, possibly at or under the unprinted bounding one. Left as it is: moving it
+     * reprices every LOCA number for a 16 % gap whose true target is unknown; the owner's call.
      * PER FAN UNIT, kW per K of atmosphere elevation, at the anchor plant's scale. */
     crfc_ua_kw_per_k_per_unit: 150.0,
     /* THE FANS' SINK TEMPERATURE IS THE PRE-ACCIDENT CONTAINMENT CONDITION, NOT SERVICE WATER,
      * and that is a deliberate modelling choice with its own reason. Driving the removal off the
      * sourced 30 degF service water would let a realigned fan drag a RECOVERED containment ~95
      * degF below the state the source says it normally sits in — because this engine has no
-     * passive structural heat sink and no normal-mode ventilation model to hold it there, the
+     * passive structural heat sink and no normal heat load from hot piping to hold it there, the
      * two things that make a real fan cooler park at 125 degF instead of at the service-water
-     * temperature. Taking the sourced pre-accident 125 degF as the sink makes the term
+     * temperature. #894: it is ALSO the normal-operation controller's setpoint — UFSAR ch6
+     * §6.2.2.1.2.3, service water *"throttled for containment temperature control purposes"*, and
+     * §6.2.2.1.2.2 *"Normal operation atmosphere conditions are 125 F"*. Taking the sourced 125 degF as the sink makes the term
      * self-limiting at exactly the condition the plant is documented to sit at, which is what
      * the missing models would have done. The realign is a ONE-SHOT with no automatic securing
      * (the retired engine's row is the same), so a term that did not self-limit would run for
@@ -205,10 +245,11 @@
   function sprayEnthalpy() { return W.h_l_sat(f2c(CS.rwst_temp_f)); }
   /* FAN-COOLER REMOVAL, kW, at an atmosphere temperature of T_c. Self-limiting at the sourced
    * pre-accident condition — see the CS block for why the sink is that and not service water. */
-  function fanRemovalKW(T_c) {
+  function fanRemovalKW(T_c, units) {
     var dT = T_c - f2c(CS.fan_sink_temp_f);
     if (!(dT > 0)) return 0;
-    return CS.crfc_ua_kw_per_k_per_unit * CS.crfc_units * dT * volumeScale();
+    return CS.crfc_ua_kw_per_k_per_unit * (units === undefined ? CS.crfc_units : units) *
+           dT * volumeScale();
   }
 
   function createContainment(opts) {
@@ -269,6 +310,8 @@
    *                         actuation, the response delay and the AC gate; this layer owns
    *                         only how much water that is and what it does to the atmosphere
    *   drivers.fan_active    the fan coolers are DELIVERING in the safety realign (#784)
+   *   drivers.fan_normal    the fan coolers are running in NORMAL operation (#894) — the caller
+   *                         owns the AC gate; the realign, when delivering, takes precedence
    */
   function stepContainment(ct, dt, drivers) {
     drivers = drivers || {};
@@ -315,8 +358,12 @@
       ct.U_total_kJ += dms * sprayEnthalpy();
       ct.spray_mass_kg = (ct.spray_mass_kg || 0) + dms;
     }
-    if (drivers.fan_active) {
-      fan_kW = fanRemovalKW(ct.T_c);
+    /* #894: the realigned units when the realign delivers, else the normal-operation units —
+     * one term, never both, because they are the same fans. */
+    var fanUnits = drivers.fan_active ? CS.crfc_units
+                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);
+    if (fanUnits > 0) {
+      fan_kW = fanRemovalKW(ct.T_c, fanUnits);
       ct.U_total_kJ -= fan_kW * dt;
       ct.fan_energy_kJ = (ct.fan_energy_kJ || 0) + fan_kW * dt;
     }
@@ -414,7 +461,7 @@
       solver_floored: ct.T_c <= 20.001,
       /* what the active systems did this step — the EFFECT, so a gate can assert the removal
        * rather than that a driver was passed (the dark-wire rule, #507 wave 6 / #540) */
-      spray_kgs: spray_kgs, fan_kW: fan_kW,
+      spray_kgs: spray_kgs, fan_kW: fan_kW, fan_units: fanUnits,
       spray_mass_kg: ct.spray_mass_kg || 0, fan_energy_kJ: ct.fan_energy_kJ || 0,
       m_air: ct.m_air, m_water: ct.m_water,
       m_vapour_kg: m_vapour, m_sump_kg: m_sump,

@@ -777,7 +777,7 @@
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d05070', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
-        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'The fan coolers run all the time for ordinary building heat, and realign to a slower, higher-capacity safety lineup on any safety injection signal. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
+        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Two fan coolers run all the time and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign runs the same two units, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
         stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e04060', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
@@ -1175,7 +1175,7 @@
             } },
           { k: 'Heat removal',
             hint: 'which containment heat-removal trains are running — sprays and safety-realigned fan coolers.',
-            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Normal-mode fan cooling is part of the passive heat sink. PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
+            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Two fan coolers also run in normal operation and hold the building at 125 °F (51.7 °C); this tile shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
             v: function (t) {
               var s = t.ctmt_spray_active ? 'SPRAY' : null, f = t.ctmt_fan_active ? 'FANS-SI' : null;
               return s && f ? 'SPRAY + FANS-SI' : (s || f || 'PASSIVE');
@@ -3699,7 +3699,8 @@
       /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
       var cklTagA = tagId ? null : cklActiveStep(s);
       var startTag = !tagId && startDef(s) && startDef(s).tag;   // a scripted start's tag, until the player lifts it
-      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      /* the tag comes off once the AFW block valve is open (layman pass 2026-12-11 S-2), as the scripted start's does when lifted */
+      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', !(s.instruments && s.instruments.afw_block_open === true), { compact: true });
       else if (startTag) pwrDisp.setTag('start', !s.metadata.start_script.tag_off, { tip: startTag.tip });
       else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }
@@ -6060,6 +6061,7 @@
      * confirmation reads both, because "the dumps are in service" and "the ADV is shut" are
      * the two halves of the claim that the condenser, not the atmosphere, is the heat sink */
     steam_dump_auto:        { bool: 'AUTO is lit on the STEAM DUMP card' },
+    steam_dump_c7:          { bool: 'the STEAM DUMP status word reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
     steam_dump_press_mode:  { bool: 'STEAM DUMP status reads STM PRESS or RAMPING' },

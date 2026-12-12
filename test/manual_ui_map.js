@@ -287,9 +287,9 @@ var STEP_UI = {
    * Five of its twelve steps carry a `control`; the rest are watch beats and own no row. */
   'pwr2:pwr_tmi2_meltdown': [
     { i: 4, view: 'board', control: 'ECCS' },         // 04:05:07 — injection stopped
-    { i: 7, view: 'board', control: 'RCP ON/OFF' },   // 05:41:37 — the pumps secured
-    { i: 9, view: 'board', control: 'PORV Block Valve' },   // 06:18:37 — the recovery
-    { i: 10, view: 'board', control: 'AFW' },         // the block valves, left shut until here (#933)
+    { i: 6, view: 'board', control: 'AFW' },          // 04:08:37 — the AFW block valves opened, as in 1979 (owner ruling 2026-12-11; at i: 10 under #933)
+    { i: 8, view: 'board', control: 'RCP ON/OFF' },   // 05:41:37 — the pumps secured
+    { i: 10, view: 'board', control: 'PORV Block Valve' },   // 06:18:37 — the recovery
     { i: 11, view: 'board', control: 'ECCS' },               // 07:20:37 — injection restored
   ],
   pwr_startup: [

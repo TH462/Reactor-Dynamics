@@ -183,6 +183,42 @@ function runSuite(C, rec, quiet) {
   ckT('the air mass is CONSERVED — containment does not leak in this model',
       Math.abs(b60.cr.m_air - r0.m_air) < 1e-9, 'declared: no leakage path is modelled');
 
+  /* ---- NORMAL-OPERATION FAN COOLERS (#894) ---------------------------------------------------
+   * The bifurcation, not an absence: ONE small steady leak, ridden 4 h twice — with the normal fans
+   * it must level off under the 3.5 psig safety-injection backup, without them it must cross it.
+   * 0.152 kg/s is the full-stack 5 % seal-leak flow (#894, INHERITED from the audit); the water is
+   * cold-leg liquid at 2235 psig. An intact containment with the fans running must not move. */
+  head('NORMAL FAN COOLERS  [TS Bases B 3.6.6: "During normal operation, at least two fan units are typically operating"]');
+  function leakRide(drv, secs) {
+    var ct = C.createContainment({}), cr = null, h = W.h_l(290, 15.51), at3 = null;
+    for (var i = 0; i < secs; i++) {
+      var d = { mdot_kgs: 0.152, h_kJkg: h };
+      Object.keys(drv).forEach(function (k) { d[k] = drv[k]; });
+      cr = C.stepContainment(ct, 1.0, d);
+      if (i === secs - 3600) at3 = cr.containment_pressure_mpa;
+    }
+    return { cr: cr, at3: at3 };
+  }
+  var SI_MPA = (3.5 + 14.696) / 145.0377;
+  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 4 * 3600);
+  ckT('normal fans: a small leak LEVELS OFF under the 3.5 psig SI backup',
+      lkF.cr.containment_pressure_mpa < SI_MPA &&
+      Math.abs(lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377 < 0.02,
+      (lkF.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h, moved ' +
+      ((lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377).toFixed(4) + ' psi in the last hour');
+  ckT('...and the SAME leak with no fans crosses it (the other branch)',
+      lkN.cr.containment_pressure_mpa > SI_MPA,
+      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h');
+  ckT('normal operation runs the sourced TWO units; the realign, when it delivers, the credited two',
+      C.CS.crfc_units_normal === 2 && lkF.cr.fan_units === 2 && lkN.cr.fan_units === 0 &&
+      C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units,
+      'normal ' + C.CS.crfc_units_normal + ', realign ' + C.CS.crfc_units);
+  var intact = C.createContainment({}), qr = null;
+  for (var q = 0; q < 3600; q++) qr = C.stepContainment(intact, 1.0, { fan_normal: true });
+  ckT('an intact containment with the fans running stays at its sourced 125 degF and 1.0 psig',
+      Math.abs(qr.containment_temp_c - 51.6667) < 1e-3 && qr.fan_kW === 0,
+      (qr.containment_temp_c * 1.8 + 32).toFixed(3) + ' degF, ' + qr.fan_kW + ' kW');
+
   /* ---- REFUSAL ------------------------------------------------------------------------------ */
   head('REFUSAL  [the energy a discharge carries is the whole of what pressurises containment]');
   ckT('mass arriving without an enthalpy throws', (function () {
@@ -232,6 +268,12 @@ var MUTATIONS = [
    '    return RD.cvcs ? RD.cvcs.volumeScale() : 1;', '    return 300 / 1520;'],
   ['the solver clamp stops being reported', '      solver_clamped: ct.T_c >= 199.999,',
    '      solver_clamped: false,'],
+  /* #894 NORMAL FANS */
+  ['the normal-operation fans are dropped (no units when not realigned)',
+   '                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);', '                 : 0;'],
+  ['the normal-operation unit count leaves the source', 'crfc_units_normal:   2,', 'crfc_units_normal:   4,'],
+  ['the normal fans stop self-limiting (sink at service water)',
+   '    var dT = T_c - f2c(CS.fan_sink_temp_f);', '    var dT = T_c - f2c(30.0);'],
   /* CONSTRUCTION */
   ['caller free volume ignored at construction',
    'var V = opts.free_volume_m3 === undefined ? freeVolumeM3() : opts.free_volume_m3;',

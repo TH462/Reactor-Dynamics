@@ -1496,6 +1496,9 @@
       if (v == null || isNaN(v)) return { text: '—', color: '#7f95a5' };
       var sp = tripRows(s, 'rcs_flow').map(function (r) { return r.setpoint; })[0];
       if (sp == null) return { text: v.toFixed(0), color: BD_OK };
+      /* MODE-AWARE, as the Tavg tile is (#923): in Mode 4 and Mode 5 the pumps may be secured by
+       * design (shutdown cooling on RHR), so low flow there is a lineup, not an alarm. */
+      if (coldModes(s)) return { text: v.toFixed(0), color: '#9fb3c4' };
       var col = v <= sp ? '#ff6a4d' : (v < sp + 5 ? BD_WARN : BD_OK);
       return { text: v.toFixed(0), color: col };
     },
@@ -1633,7 +1636,7 @@
       }
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
-      if (m === 'tavg') return 'TAVG';
+      if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';   // #881: armed until AUTO resets it
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
        * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the
        * retired engine keeps its old words below. */
@@ -1655,6 +1658,8 @@
       if (+d === 0) d = '0.0';   /* never '-0.0' — the paired-string trap (#436) */
       /* amber outside the rod controller's own lockup band (the board's Tavg-band constant) */
       var band = (_CTL.TAVG_DEADBAND_C || 0.8);
+      /* no Tavg program below Mode 3 (#923): a cold plant 108 degF under the no-load Tref is the lineup */
+      if (coldModes(s)) return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: '#9fb3c4' };
       return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: hyst('tref', Math.abs(v), band, band * 0.8) ? BD_WARN : '#9fb3c4' };
     },
     bdDtMargin: function (s) { return dtMargin(s); },                                                  // core ΔT margin, OTΔT/OPΔT (#311)
@@ -2342,6 +2347,11 @@
   // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
   // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
+  /* Mode 4, Hot Shutdown and colder (#923), read off the PUBLISHED instrument (Hard Rule 1). */
+  function coldModes(s) {
+    var m = s && IN(s).plant_mode;
+    return m != null && m >= 4;
+  }
   function tripRows(s, instrument) {
     return ((s && s.rps_state && s.rps_state.trip_setpoints) || []).filter(function (r) { return r.instrument === instrument; });
   }
@@ -2542,7 +2552,7 @@
   // Everything the mode-aware helpers below return is in the tile's BASE unit and
   // UNQUANTISED — bandsFor() converts and quantises the merged set in one place.
   function tavgBand(s, b) {
-    var mode = (s.true_state && s.true_state.plant_mode) || null;
+    var mode = (s && IN(s).plant_mode) || null;   /* the published instrument, Hard Rule 1 (#923 review) */
     if (mode != null && mode >= 5) {
       // Mode 5/6: no Tavg program, and LO TAVG is reclassified "expected". Normal is "cold" — RHR territory, below 200 °F. The
       // window closes down with it, or a cold plant reads against an at-power scale.
@@ -2884,10 +2894,48 @@
     };
   }
 
+  /* MSIV CLOSE TAKES A SECOND PRESS (#924). It trips the turbine and then the reactor, and one
+   * click on the valve symbol did it with no question asked; the M8 HMI spec (§5.4, §5.5) and
+   * Manuals/03 §2.0 list it as a two-press control, and the old board armed it with the same
+   * CONFIRM? for 3 s that SCRAM uses (ui/app.js armedConfirm). The first press puts a CONFIRM?
+   * button beside the valve; the valve or that button within 3 s closes it. Opening is one click. */
+  var MSIV_ID = 'imrpp99kx2y', msivArm = null;
+  function disarmMsiv() {
+    if (!msivArm) return;
+    clearTimeout(msivArm.timer);
+    if (msivArm.el && msivArm.el.parentNode) msivArm.el.parentNode.removeChild(msivArm.el);
+    msivArm = null;
+  }
+  function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
+  function armMsivClose() {
+    disarmMsiv();
+    msivArm = { el: null, timer: setTimeout(disarmMsiv, 3000) };
+    var stage = refs && refs.stage, item = null;
+    if (!stage || typeof document === 'undefined') return;   /* headless: the arm still stands */
+    ((window.RD_PWR_BOARD_DOC && window.RD_PWR_BOARD_DOC.items) || []).forEach(function (it) { if (it.id === MSIV_ID) item = it; });
+    if (!item) return;
+    var pop = document.createElement('div');
+    pop.className = 'bd-pop bd-mono bd-msiv-confirm';
+    pop.style.minWidth = '0';
+    pop.style.left = (item.left + (item.width || 50) + 6) + 'px';
+    pop.style.top = item.top + 'px';
+    var b = document.createElement('button');
+    b.className = 'bd-confirm';
+    b.textContent = 'CONFIRM?';
+    b.title = 'Closing the main steam isolation valve trips the turbine and the reactor. Press again within 3 s to close it.';
+    b.addEventListener('click', fireMsivClose);
+    pop.appendChild(b);
+    stage.appendChild(pop);
+    msivArm.el = pop;
+  }
+
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
     imrpp2g2m8k: function (open) { cmd({ action: 'set_afw_block', open: open }); },   // AFW block valve (independent of pump START/STOP)
-    imrpp99kx2y: function (open) { cmd({ action: open ? 'open_msiv' : 'close_msiv' }); },
+    imrpp99kx2y: function (open) {
+      if (open) { disarmMsiv(); cmd({ action: 'open_msiv' }); return; }
+      if (msivArm) fireMsivClose(); else armMsivClose();   // #924: two presses to close
+    },
     imrppb3kuav: function (open) { cmd({ action: open ? 'open_block_valve' : 'close_block_valve' }); },
     imrppxt2aqd: function (open) { cmd({ action: open ? 'open_accumulator_valve' : 'close_accumulator_valve' }); },
     // The PORV itself (#125). comp_porv has ALWAYS drawn a hit circle, a hover ring and a
@@ -4149,7 +4197,7 @@
      * handlers above (set_rcp running:true, set_letdown_orifices a+b, set_spray auto,
      * set_heater auto). */
     'RCP — On': 'imrsjy1m9g', 'Letdown — A+B 7%': 'imrmtimyxef',
-    'Pressurizer Spray — Auto': 'imro8zestdm', 'Pressurizer Heater — Auto': 'imro969lnex',
+    'Pressurizer Spray — Auto': 'imro8zestdm', 'Pressurizer Heater — Auto': 'imro969lnex', 'Pressurizer Heater — Manual': 'imro96ei9hd',
     /* THE SAME SPLIT FOR THE SHUTDOWN, COOLDOWN AND TMI-2 LEGS (#807 item 2, 2026-09-26): nine
      * buttons/boxes those steps press, each of which pulsed its whole card for want of a key. Ids
      * read off the press/set handlers above (set_hpi false/true, set_rcp running:false,

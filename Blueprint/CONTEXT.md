@@ -563,6 +563,9 @@ physical-quantity vocabulary.
                                       //   the valve demand (control_state.spray_valve_pct) AFTER the RCP-flow
                                       //   and Psat(Thot) authority terms. Reads 0 with the pumps stopped and
                                       //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
+    "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
+                                      //   410 psig (2.928 MPa). Automatic (owner 2026-12-11, "854 = A."); the same bit is
+                                      //   published as instruments.ltop_armed (the logic's output from instrumented inputs)
     "block_valve_open": bool,         // PORV block (isolation) valve position — the memory-free isolation-grading
                                       //   hook for scenarios; shutting it is what stops a stuck-open PORV
     "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // eccs_pumps_running (bool, PWR2 only, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
@@ -767,6 +770,10 @@ physical-quantity vocabulary.
     // PWR-specific:
     "porv_demand": string,           // "open" | "closed"
     "porv_block_open": bool,          // PORV block/isolation valve (B1 — TMI recovery)
+    "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
+                                      //   410 psig (2.928 MPa) instead of setpoint + 100 psi. Automatic, no switch (owner 2026-12-11,
+                                      //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
+                                      //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 

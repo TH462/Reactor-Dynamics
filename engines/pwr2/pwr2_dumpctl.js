@@ -14,11 +14,10 @@
  * 76 % across a 15 MWe span (#489). ⚠ THAT IS A STATEMENT ABOUT DISPATCH-RATE CHANGES ONLY
  * (#881): the board's load dial cuts in ONE step, so a cut of more than 10 % arms C-7, and with the
  * rods left alone (manual, by owner directive: DESIGN_COMPANION 8.36) the dump stays open until the
- * operator inserts them (Manuals/03 §14.3). OPEN, NOT RULED (#881): this plant ships the source's
- * sensitive C-7 arm with an AUTO-clear, where the source's "remains armed until the loss-of-load
- * signal is manually reset by a control room operator" (WTSM 11.2, ML11223A294). DESIGN_COMPANION
- * 8.30, written for the retired engine, forbids exactly that half: "do not build ... the sensitive
- * arm without the reset". The dump only acts when its sources say it should — a
+ * operator inserts them (Manuals/03 §14.3). C-7 then LATCHES until the operator resets it, as the
+ * source has it — "remains armed until the loss-of-load signal is manually reset by a control room
+ * operator" (WTSM 11.2, ML11223A294) — and the reset is the mode selector there too, so here it is
+ * the card's AUTO button (DESIGN_COMPANION 8.30). The dump only acts when its sources say it should — a
  * load rejection beyond the rod system's design capability, a turbine trip, or the operator's
  * pressure mode.
  *
@@ -65,8 +64,7 @@
  * conditions' fuel seed, not in the anchor — pwr2_engine's createReactor call carries it.
  *
  * [open] pieces, declared: the C-7 step-reference lowpass (~10 s; the rate unit's 120 s lag is
- * DERIVED — see C7DET); C-7's disarm (latched until the loss-of-load demand has returned to
- *  zero — the valves are fully closed within 5 degF of Tref, WAT 05); the pressure-mode PI
+ * DERIVED — see C7DET); the pressure-mode PI
  * gains (the source says PI, not numbers). No Tavg rate compensation (WAT 05 notes the real
  * signal is rate-compensated) — declared; its absence delays demand slightly on fast
  * transients, pessimistic for the dump's own response time.
@@ -287,6 +285,9 @@
     var c7Event = (dc.loadRef - load) > DUMP.c7_step_frac ||
                   (-dc.loadRate * 60) > DUMP.c7_ramp_frac_per_min;
 
+    /* THE RESET (#881): taken BEFORE the arm, so an arming signal still standing wins. */
+    if (dc.c7Reset) { dc.c7Armed = false; dc.c7Reset = false; }
+
     var demand = 0, controller = null, armed = false, tr = tref(load);
 
     if (dc.mode === 'pressure') {
@@ -314,13 +315,12 @@
         dc.c7Armed = false;
       } else {
         /* LOSS-OF-LOAD controller. Demand exists above the 5 degF deadband; the VALVES need
-         * C-7. The latch clears when the demand has returned to zero — "within 5 degF of
-         * Tref, the steam dumps are fully closed" (WAT 05). */
+         * C-7, which stays latched until the operator resets it (#881). The VALVES still shut
+         * themselves: "within 5 degF of Tref, the steam dumps are fully closed" (WAT 05). */
         controller = 'loss_of_load';
         var over = (tavg - tr) - DUMP.deadband_c;
         demand = clip(over / (DUMP.lol_full_c - DUMP.deadband_c), 0, 1);
         if (c7Event) dc.c7Armed = true;
-        else if (demand <= 0) dc.c7Armed = false;
         armed = dc.c7Armed;
       }
     } else if (dc.mode === 'manual') {

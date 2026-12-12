@@ -154,15 +154,37 @@ function runSuite(RD, rec, quiet) {
   var dc4 = DC.createDumpCtl({});
   var r4 = drive(dc4, 300, function (t) { return Math.max(0.5, 1.0 - 0.08 / 60 * t); });
   ckT('a sustained 8 %/min ramp ARMS', r4.c7 === true, 'above it');
-  /* the disarm: latched while demand exists, cleared when the dumps have fully closed */
+  /* THE LATCH AND ITS RESET (#881) -- WTSM 11.2 (ML11223A294): "the system remains armed until the
+   * loss-of-load signal is manually reset by a control room operator". The VALVES still shut
+   * themselves inside the deadband (WAT 05); only the arm persists. */
   var dc5 = DC.createDumpCtl({});
-  var r5a = drive(dc5, 30, function (t) { return t < 10 ? 1.0 : 0.85; },
-                  { tavg_c: 310 });                      /* hot: demand exists */
-  var r5b = drive(dc5, 30, function () { return 0.85; },
-                  { tavg_c: DC.tref(0.85) + 1 });        /* back inside the deadband */
-  ckT('C-7 stays latched while loss-of-load demand exists, clears when the dumps close',
-      r5a.c7 === true && r5b.c7 === false,
-      '"within 5 degF of Tref, the steam dumps are fully closed" (WAT 05)');
+  var cool85 = { tavg_c: DC.tref(0.85) + 1 }, hot85 = { tavg_c: 310 }, at85 = function () { return 0.85; };
+  var r5a = drive(dc5, 30, function (t) { return t < 10 ? 1.0 : 0.85; }, hot85);
+  var r5b = drive(dc5, 600, at85, cool85);               /* long past the arming signal */
+  ckT('C-7 LATCHES: back inside the deadband the dump shuts itself and stays armed',
+      r5a.c7 === true && r5b.c7 === true && r5b.dump_demand === 0, 'demand ' + r5b.dump_demand);
+  ckT('...so a hot plant reopens it with no new load cut',
+      drive(dc5, 1, at85, hot85).dump_demand > 0.5, '');
+  dc5.c7Reset = true;                                    /* the engine's dump_c7_reset door */
+  var r5c = drive(dc5, 600, at85, hot85);
+  ckT('...and the operator\'s reset disarms it, for good, hot or not',
+      r5c.c7 === false && r5c.dump_demand === 0 && r5c.controller_output > 0.5, '');
+  drive(dc5, 5, function () { return 0.65; }, hot85);
+  ckT('...until the next cut arms it again', drive(dc5, 600, function () { return 0.65; }, hot85).c7 === true, '');
+  var dc6 = DC.createDumpCtl({});
+  drive(dc6, 30, function (t) { return t < 10 ? 1.0 : 0.80; }, hot85);
+  dc6.c7Reset = true;
+  ckT('a reset while the arming signal still stands leaves it armed',
+      drive(dc6, 1, function () { return 0.80; }, hot85).c7 === true, '');
+  [['a turbine trip', { turbine_tripped: true }], ['pressure mode', { mode: 'pressure', steam_pressure_mpa: 7 }],
+   ['CLOSE', { mode: 'off' }], ['MAN', { mode: 'manual' }]].forEach(function (c) {
+    var d = DC.createDumpCtl({});
+    d.c7Armed = true;                                    /* a saved armed flag loads armed */
+    var was = drive(d, 1, function () { return 1; }, cool85).c7;
+    drive(d, 1, function () { return 1; }, c[1]);
+    var back = drive(d, 1, function () { return 1; }, { mode: 'tavg', tavg_c: 310 });
+    ckT('an armed flag loads armed, and ' + c[0] + ' clears it', was === true && back.c7 === false, '');
+  });
 
   head('THE THREE CONTROLLERS  [each at its own arithmetic]');
   var dcA = DC.createDumpCtl({});
@@ -315,8 +337,22 @@ MUT.requireCleanRun(rec, '  run_pwr2_dumpctl: ' + pass + ' passed, ' + fail +
 var DCSRC = fs.readFileSync(path.join(SRC, 'pwr2_dumpctl.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
   ['C-7 always armed (the dumps become the old engine\'s hidden parallel sink)',
-   'if (c7Event) dc.c7Armed = true;\n        else if (demand <= 0) dc.c7Armed = false;',
+   'if (c7Event) dc.c7Armed = true;',
    'dc.c7Armed = true;'],
+  ['C-7 clears itself when the dump shuts (the old auto-clear, #881)',
+   'if (c7Event) dc.c7Armed = true;',
+   'if (c7Event) dc.c7Armed = true; else if (demand <= 0) dc.c7Armed = false;'],
+  ['the reset does nothing (armed for ever)',
+   'if (dc.c7Reset) { dc.c7Armed = false; dc.c7Reset = false; }', ''],
+  ['the reset beats an arming signal that still stands',
+   'if (c7Event) dc.c7Armed = true;', 'if (c7Event && !dc.was) dc.c7Armed = true; dc.was = c7Event;'],
+  ['the reset sticks (the plant can never arm again)',
+   'dc.c7Armed = false; dc.c7Reset = false; }', 'dc.c7Armed = false; }'],
+  ['a turbine trip leaves C-7 armed',
+   'demand = clip((tavg - DUMP.tavg_noload_c) / DUMP.tt_full_c, 0, 1);\n        dc.c7Armed = false;',
+   'demand = clip((tavg - DUMP.tavg_noload_c) / DUMP.tt_full_c, 0, 1);'],
+  ['CLOSE leaves C-7 armed',
+   "dc.c7Armed = false;                                  /* mode 'off'", "/* mode 'off'"],
   ['C-7 never arms (a 50 % rejection gets no dump)',
    'if (c7Event) dc.c7Armed = true;',
    'if (false) dc.c7Armed = true;'],
