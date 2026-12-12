@@ -37,6 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the on-hold plants' manual reference (2026-12-11)
+
+- **The generated RBMK and BWR operator's-manual reference is deleted** (3,281 lines, 114 KB raw, owner ruling 2026-12-11), and `tools/gen_manual_reference.js` now generates only the PWR instrument names. Nothing a player can reach changes: neither plant can be selected. The RBMK and BWR walkthrough procedures and campaigns stay, because three runners drive them.
+
+### Removed — the old PWR missions (2026-12-11)
+
+- **The 27 old PWR scenarios, the 34-mission PWR campaign, and the retired PWR walkthrough profile are deleted** (about 5,950 lines, owner ruling 2026-12-11). They were written for the retired engine and no shipped page loaded them. Nothing a player can reach changes: the PWR2 walkthroughs, Three Mile Island start and the Hot Full Power opener are untouched. The only shipped file that shrank is `ui/manual_procedures.js` (about 1,045 lines of the retired profile) plus 39 lines of `site/flags.js`.
+
 ### Added — Cold Water Injection, a failure with three settings (owner, 2026-12-09)
 
 - **Owner: "We should add a cold water injection failure with settings for temperature, boration and flow."** New Inject Failure row, PWR2 only: water pumped into the cold leg at the charging connection, on top of normal charging, at a set **temperature** (40 – 212 °F / 4.4 – 100 °C), **boron** (0 – 2,500 ppm) and **flow** (0 – 26.3 gpm / 0 – 1.66 kg/s, the plant's three-pump charging maximum). Three sliders on the row; moving one while injected updates the stream. Clearable; survives save/load; stopping the charging pump, isolating charging or a station blackout stops it.

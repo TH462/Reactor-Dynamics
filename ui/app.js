@@ -8225,7 +8225,6 @@
       var cs = p.completed_scenarios || [];
       if (cs.indexOf(ui.scenario) === -1) cs.push(ui.scenario);
       var patch = { completed_scenarios: cs };
-      if (ui.scenario === 'pwr_hook') patch.hook_done = true;
       saveProgress(patch);
     } else if (ui.follow) {
       var cp = p.completed_procedures || [];
@@ -8293,7 +8292,7 @@
   }
   function campaignHtml(key) {
     var c = campaign(key);
-    if (!c) return '<div class="m-note">No campaign for this plant yet — try the PWR.</div>';
+    if (!c) return '<div class="m-note">No campaign is offered for this plant.</div>';
     var p = progress();
     // Progress counts what is OFFERED, so "12 / 12 missions" stays true on a
     // channel that ships a subset rather than reading as a permanent shortfall.
