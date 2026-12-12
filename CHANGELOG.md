@@ -45,6 +45,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The rod-stop half (shipped in Alpha 1.9.3) re-measured:** CONTROL WITHDRAW held at full power stops at the first 103 % rod stop, bank 612 of 627 steps, no resume.
 - Saves: a new runback cycle latch; old saves start a fresh cycle if the signal stands.
 
+### Changed — steam generator level shrink and swell follow steam flow (#872)
+
+- **The narrow-range steam generator level now shrinks when steam flow drops and swells when it rises**, at any power (it used to follow the reactor power rate, so only a scram showed it). Measured: a cut from 100 to 15 MWe puts the gauge 22 points below the true level at its worst (gauge minus true; the gauge itself falls further, because the true level moves too); opening the ADV at 10 MWe lifts it 2.6 points above the true level on the noisy board channel (2.2 on the noise-free channel the check reads). The true inventory does not move; the wide range is not affected.
+- **A full-power trip dips the gauge to about 38 % narrow range**, not off-scale low as on the source plant (this plant programs 65 %, and its dumps take 30 % of rated flow at once). The low-low level is not reached, so the auxiliary feed start after a trip still comes from the low-Tavg feedwater isolation.
+
 ### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
 
 - **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).

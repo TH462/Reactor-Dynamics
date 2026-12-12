@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-m (lane/swell: SG shrink and swell follow steam flow, #872)
+
+- **The trap: a source sentence is not a source number.** "Below the bottom of the narrow range" on a trip was fitted first (gain 125) and over-shrank every load cut 2–4× against the same document's own plots (Transient 5.04, 5.12). Read the plots (render the PDF; the text file has none) before fitting a sentence, and check the starting point: the source plant programs 44 % NR, this one 65 %.
+- **Measured consequence, not filed (coordinator, 2026-12-12):** after a full-power trip the true level now peaks at **85.5 % NR (was 70.4 %)** — main feed chases the indicated shrink for ~20 s until P-4 isolation at 554 °F (290 °C). `kp_lvl` left alone (#590). **Critic round 1 (M1), full-stack turbine trip from full power: true level peaks 89.7 % NR at +70 s, 0.3 under the 90 % high-high (P-14) level, against 68.9 % before; lowest pressure 2039 psia (14.06 MPa) against 2060. The direction is sourced (WAT 05 Transient 5.11 item 10: the control system "increases feed flow in response to ... (2) the steam generator level error (level < setpoint) resulting from the trip-induced shrink"); the size is UNVERIFIED** (shell-direct, no control layer, noise off, I measured the true level at 91.1 % at +60 s and 94.4 % at 300 s, so the peak depends on the feed lineup). Both figures stand, for different events: 85.5 % (was 70.4 %) is the manual-scram peak, 89.7 % (was 68.9 %) the full-stack turbine-trip peak (75.1 % at +300 s, critic round 2).
+- Before/after (gauge minus true, peak): full-power trip −12.0 → −38.6 (gauge minimum 50.5 → 38.2 %); 10 MWe turbine trip none → −2.9; ADV 100 % at 10 MWe none → +2.6; steam dump 100 % in Mode 3 +1.9 → +14.5; AFW full in Mode 3 none → none (cold-feed shrink not modelled); 100 → 50 MWe −1.4 → −8.8; 100 → 15 MWe −2.3 → −22.3.
+- Critic round 1 (2026-12-12): an OLD save without `swell` loaded onto the fresh shell's full-power prime and read a false ~40 % NR shrink (hot_zero_power save: sg_lolo_level trip). `loadState` now empties the filter when the save has none; the migration check loads hot_zero_power and low_power saves and is red without the reset (37.0 / 40.6 % NR gap). The SGTR check is now an SG mass ledger (dM - int(feed + AFW - steam) = 1.000 of the leak). Load-cut recovery measured: half the trough gone in 22-50 s; within 1 point of true in 62 s (to 75 MW), 130 s (50 MW), 159 s (15 MW).
+- A power-keyed mutation was BLIND to the A9 checks at full power (the ADV lifts reactor power ~3 %); the checks moved to `low_power`, where it reddens both.
+- Gate numbers: see the commit that rebaselines `BASELINES`.
+
 ## Session log — 2026-12-12-develop-l (lane/rodstop, #907: the runback's 30-second cycle)
 
 - **The trap: a timer that resets when its input drops turns a flickering input into its own cadence.** The runback's 1.5 s window restarted on each re-assertion of the approach signal, which the 0.5 % anti-chatter band did not stop. The plant got short bursts at the signal's rhythm, not 5 % every 30 s.

@@ -45,6 +45,20 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
+
+**Decision (coordinator under the First Principles rule, #251; owner may veto):** the narrow-range SG level's shrink/swell is a band-pass on the steam leaving the generator (`steam_out_total`), `60 × (lag(f, 5 s) − lag(f, 60 s))` % NR, in `pwr2_instruments` `stepSwell`. Computed once in the engine (`eng.swell`), handed to the internal channel and to the board layer (`sg_level_shift`). Reactor power is no longer an input (it was 0.8 × smoothed power rate, which no source names). Wide range unshifted (WAT 05 §5.4.11).
+
+**Sources:** WAT 05 §5.2.3 and Transient 5.11 item 9 (ML11216A094); WTSM 3.2 §3.2.3.4 (ML11223A213); WTSM 11.1 (ML11223A293). **All three numbers UNVERIFIED**, fitted to WAT 05 plot reads: Transient 5.04 (p. 5-47, 100 → 15 %: −21 points for a ~0.47 flow drop) and 5.12 (p. 5-59: trough ~14 s). Measured here: 100 → 15 MWe cut −22.3 points, 100 → 50 MWe −8.8.
+
+**What is the truth:** `sg_mass_frac` (and `sg_level_pct` / `sg_level_wide_pct`, which are the mass read through the full-power level map) is the INVENTORY truth. The shrink/swell is on the gauge only (HR1, Hard Rule 1).
+
+**Declared consequence (critic M1):** the feed controller chases the indicated shrink, so after a full-power turbine trip the true level peaks at 89.7 % NR at +70 s (0.3 under the 90 % P-14 high-high; was 68.9 %) and pressure bottoms at 2039 psia (14.06 MPa) (was 2060). Direction sourced, WAT 05 Transient 5.11 item 10 ("...increases feed flow in response to ... (2) the steam generator level error (level < setpoint) resulting from the trip-induced shrink"); size UNVERIFIED. Manual 12 §10.5 carries it.
+
+**Declared departure:** the full-power trip does **not** reach off-scale low (source: "below the bottom of the narrow-range indicating range"). This plant programs 65 % NR (#355) and its dumps take 0.3 of rated flow within 1 s; at the plot-fitted gain the gauge bottoms at **38.2 % NR at +19 s** (MEASURED). Fitting the trip instead (gain 125) over-shrinks every load cut 2–4× against the same plots. So the #818 stand-in AFW start stays.
+
+**Rejected:** a static void hold-up (more mass at no load; WTSM 3.2, Ginna UFSAR §15.6), fitted to the trip: 4× the plots' magnitude and low-low trips on ordinary load cuts. Record: `inbox/option1_static_void.patch` on lane/swell (not committed).
+
 ## 2026-12-12-develop-l — The turbine runback keeps its own 30-second clock (#907, second half)
 
 **Decision.** A runback is a whole quantum: the delta-T approach signal STARTS a cycle; the 1.5 s nibble (200 %/min, 5 MWe) runs to completion; the next nibble comes 30 s after the last began, only if the signal stands then; a re-assertion inside the 30 s does nothing. New engine field `_rbOn` (cycle running), saved with the shell scalars; an old save lands on false. Sources: Ginna UFSAR ch7 (ML20339A027) §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec" (INHERITED: the text is not in this machine's corpus); WAT 05 (ML11216A094) point 6, verbatim in corpus: "each runback is accomplished by the reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every 30 sec as long as the runback condition persists." [derived] that a started nibble completes after the signal clears, read from "each runback is ... ~5%". The rate stays Ginna's (the anchor plant), not WAT's 2.3 s.

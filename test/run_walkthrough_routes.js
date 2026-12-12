@@ -959,9 +959,14 @@ var MUTATIONS = [
   /* dead_hi 7 -> 16 (#885 + #870, 2026-12-09): the fixture must hand stage 5 a plant that needs no rods.
    * low_power used to boot with C-7 latched and the dumps bled the overpull down; shut, #870's 75-step
    * pull enters stage 5 at 573.9 degF and peaks 574.8 (MEASURED), and at dead_hi 7 or 12 the player
-   * INSERTS 10 steps, which the press-only row takes as its press. Never under the 557 floor. */
+   * INSERTS 10 steps, which the press-only row takes as its press. Never under the 557 floor.
+   * 75 -> 72 (#872, 2026-12-12): the steam-flow shrink moves the gauge the feed controller reads, and stage 4 now peaks
+   * 574.9 degF (was 574.8) -- but at 75 the 4th stage's latched 557-576 band row (ceiling 575.6) missed its window and the route
+   * stranded at stage 4 (never reaching the injected stage 5): the pre-existing knife edge, not the defect. MEASURED, seed 42:
+   * 75 strands; 72 and 70 complete with the cmdwait on 5b 'Rods withdrawn' (the defect, 120 s held, same as at 75 before #872);
+   * 68 and 65 reach stage 5 at 563 degF, where the press-only row ticks honestly and the injection is blind. 72 stays closest to #870's pull. */
   { id: 'rods_row_5b', leg: 'pwr_raise_power', route: 'typical', expect: 'flash',
-    override: { 'cmd:set_load_target:1': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 30 }, { action: 'rod_nudge', group_id: 'control', steps: 75, speed: 'normal' }] },
+    override: { 'cmd:set_load_target:1': { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 30 }, { action: 'rod_nudge', group_id: 'control', steps: 72, speed: 'normal' }] },
                 'cmd:set_load_target:2': { policy: 'to_band', tref: 562, dead: 5, dead_hi: 16, pull: 5, dwell: 60 } },
     why: 'raise-power 5b as a press-only "Rods withdrawn" row again (pass 7: stage 5 never sagged below its band, 3 plant-min dark)',
     mutate: function (P) {

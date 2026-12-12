@@ -1505,7 +1505,7 @@ function runSuite(RD, rec, quiet, only) {
       'si ' + eng9.pt.si + ', mdafw ' + eng9.aw.mdafwRunning + ', tdafw ' + eng9.aw.tdafwRunning);
   /* ...and the same SI, held the sourced 32 s, ISOLATES main feed (Table 15.0-6; the delay
    * itself is pinned at the module gate — here the WIRE) */
-  run(eng9, 40);
+  run(eng9, 50);   /* #872: 32 s hold + ~2 pump lags — the feed the controller added chasing the trip shrink decays through the 8 s pump lag (measured 0.091 at 40 s) */
   ckT('...and the held SI isolates main feedwater through the facade wire',
       eng9.fw.isolated === true && eng9.fw.feed_frac < 0.05,
       'isolated ' + eng9.fw.isolated + ', delivered ' + eng9.fw.feed_frac.toFixed(3));
@@ -1658,22 +1658,46 @@ function runSuite(RD, rec, quiet, only) {
       tFwi === null ? 'never reached hi-hi in 400 s'
                     : 'fwi at ' + tFwi.toFixed(1) + ' s, indicated level ' +
                       (engD.ins.reading.sg_level || 0).toFixed(1) + ' %');
-  /* THE SHRINK, on the indicated channel only: at engC's trip the power collapse shifts the
-   * INDICATED level below TRUE (swell_factor x power rate, the adopted instrument-side
-   * term) — the mass ledger does not move that fast. */
-  var engE2 = EN.createEngine({});
-  run(engE2, quiet ? 60 : 120);
-  EN.command(engE2, 'scram', true);
-  var maxGap = 0;
-  for (var ke = 0; ke < 10 / DT; ke++) {
-    var tsE2 = EN.step(engE2, DT);
-    var gap = tsE2.sg_level_pct - engE2.ins.reading.sg_level;
-    if (gap > maxGap) maxGap = gap;
+  /* SHRINK AND SWELL FOLLOW STEAM FLOW, NOT REACTOR POWER (#872). WAT 05 §5.2.3: "with an
+   * increase in steam flow, indicated level inherently rises ... With a drop in steam flow,
+   * indicated level inherently drops." Driven at STEADY REACTOR POWER on purpose — the ADV
+   * moves steam flow and nothing else — because the retired term (0.8 x smoothed power rate)
+   * read ZERO here at every power level the audit tried, and only a scram showed it. AT LOW
+   * POWER on purpose too: at full power the ADV is ~5 % of the steam and the overcooling lifts
+   * reactor power ~3 %, enough that a POWER-keyed term passed the same check (measured, the
+   * mutation below was BLIND); at `low_power` the ADV is +48 % of the steam and the reactor
+   * holds. The claim is the SIGN, on the GAUGE, not the inventory (HR1): indicated minus true. */
+  var engE2 = EN.createEngine({ initial_state: 'low_power' });
+  /* NOISE OFF: at the plot-fitted gain the ADV's swell is ~3 % NR against a +/-1 % noise band,
+   * so the claim is read on the clean channel and the threshold sits clear of both sides: clean +2.2 / -1.9 against
+   * +/-1.0 (critic L1); both mutations (shrink dropped, power-keyed driver) still turn both checks red (re-proved). */
+  engE2.ins.noiseScale = 0;
+  run(engE2, 60);
+  EN.command(engE2, 'adv_block', true);
+  EN.command(engE2, 'adv_demand', 1);
+  var maxSwell = -Infinity, ke, tsE2, gap;
+  for (ke = 0; ke < 40 / DT; ke++) {
+    tsE2 = EN.step(engE2, DT);
+    gap = engE2.ins.reading.sg_level - tsE2.sg_level_pct;
+    if (gap > maxSwell) maxSwell = gap;
   }
-  ckT('a scram SHRINKS the indicated level below true — the downcomer effect, instrument-side',
-      maxGap > 3,
-      'max true-minus-indicated ' + maxGap.toFixed(1) + ' points in the first 10 s — A9\'s ' +
-      'effect reproduced on PWR2\'s own channel');
+  var pSw = tsE2.power_pct;
+  run(engE2, 240);                                   /* let the gauge come home first */
+  EN.command(engE2, 'adv_demand', 0);
+  var maxShrink = Infinity;
+  for (ke = 0; ke < 40 / DT; ke++) {
+    tsE2 = EN.step(engE2, DT);
+    gap = engE2.ins.reading.sg_level - tsE2.sg_level_pct;
+    if (gap < maxShrink) maxShrink = gap;
+  }
+  ckT('a steam-flow RISE at steady power SWELLS the indicated level above true (A9, #872)',
+      maxSwell > 1.0,
+      'ADV opened: max indicated-minus-true +' + maxSwell.toFixed(1) + ' % NR in 40 s, reactor ' +
+      'at ' + pSw.toFixed(1) + ' % — the shift, not the inventory');
+  ckT('a steam-flow DROP at steady power SHRINKS the indicated level below true (A9, #872)',
+      maxShrink < -1.0,
+      'ADV closed: max indicated-minus-true ' + maxShrink.toFixed(1) + ' % NR in 40 s, reactor ' +
+      'at ' + tsE2.power_pct.toFixed(1) + ' %');
   }
 
   if (grp('G')) {
@@ -1798,10 +1822,29 @@ function runSuite(RD, rec, quiet, only) {
       leak0 > 15 && leak0 < 30, leak0.toFixed(1) + ' kg/s initial (full DER measures ~52; ' +
       'the "1982 Ginna ~48" comparison is RECALLED and in no corpus — UNVERIFIED, #510 M-15 ' +
       '— the declared ~2x break-model overstatement is the honest error bar)');
-  var tsT = run(engT, 300);
+  /* THE SG LEDGER, not a level (#872 critic M3): dM_sg - integral(main feed + aux feed - steam delivered) is what the
+   * LEAK added, whatever the feed controller did with the gauge. Wrapped around stepSG for the 300 s. */
+  var sgRaw = G.stepSG, sgLeakIn = 0, sgNet = 0, sgM0 = engT.sg.mass;
+  G.stepSG = function (sgx, tav, dtx, d) {
+    var m0 = sgx.mass, leakNow = engT._sgtrKgs || 0;
+    var r = sgRaw(sgx, tav, dtx, d);
+    sgNet += (sgx.mass - m0) - dtx * ((d.feed || 0) + (d.afw_kgs || 0) - r.steam_delivered_kgs);
+    sgLeakIn += dtx * leakNow;
+    return r;
+  };
+  var tsT;
+  try { tsT = run(engT, 300); } finally { G.stepSG = sgRaw; }
   var leak300 = engT._sgtrKgs, dP300 = engT.sys.P - engT.sg.P;
-  ckT('the SG OVERFILLS on the leak — the sourced hazard (§15.6.3), mass frac > 1.1 at 300 s',
-      tsT.sg_mass_frac > 1.1, 'mass frac ' + tsT.sg_mass_frac.toFixed(2));
+  /* #872: 1.34, not 1.1. Since the steam-flow shrink, main feed chases the trip's indicated
+   * shrink until isolation and adds ~0.29 of nominal mass ON ITS OWN — MEASURED 2026-12-12:
+   * 1.39 with the leak, 1.29 with the leak severed (the 'SG never consumes the stream' mutation),
+   * so a level threshold sat on a bifurcation (0.05 each side). Re-cast as the SG's own mass ledger
+   * (critic M3): the claim is unchanged, the LEAK's mass lands in the SG, and it no longer depends
+   * on what the feed controller does with the gauge. */
+  ckT('the leak\'s mass LANDS IN the SG ledger — the sourced overfill hazard (§15.6.3): dM - int(feed + AFW - steam) >= 0.8 x int(leak) over 300 s',
+      sgLeakIn > 1000 && sgNet >= 0.8 * sgLeakIn,
+      'leaked ' + sgLeakIn.toFixed(0) + ' kg, SG ledger gained ' + sgNet.toFixed(0) + ' kg beyond feed - steam (' +
+      (sgNet / Math.max(1, sgLeakIn)).toFixed(3) + ' of it), mass frac ' + tsT.sg_mass_frac.toFixed(2));
   ckT('the plant answers unscripted: reactor trip and safety injection both latched',
       tsT.scrammed === true && engT.pt.si === true,
       'trip ' + engT.pt.trip_cause + ', SI ' + engT.pt.si_cause);
@@ -3645,8 +3688,12 @@ var MUTATIONS = [
    '      si_active: false,\n      /* main feed pumps are NONVITAL loads',
    { grp: 'E' }],
   ['the shrink/swell shift is dropped from the internal channel',
-   "    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: 0.8 * (eng._pwrRate || 0) } });",
+   "    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: eng._sgShift } });",
    '    IN.stepInstruments(eng.ins, dt, ts);', { grp: 'F' }],
+  /* #872: the driver is STEAM flow — key it back to reactor power and both A9 checks redden */
+  ['the shrink/swell is driven by reactor power instead of steam flow (#872 regression)',
+   '    eng._sgShift = IN.stepSwell(eng.swell, ts.steam_out_total, dt);',
+   '    eng._sgShift = IN.stepSwell(eng.swell, ts.power_pct / 100, dt);', { grp: 'F' }],
   /* THE ELECTRICAL PAIR (#507 wave 4) — one mutation per wire */
   ['the AFAS LOOP-start driver is cut (the sourced ch10 start never fires)',
    '      loss_of_offsite: !offsiteOk,',
