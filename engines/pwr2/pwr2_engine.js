@@ -770,7 +770,7 @@
       msiv: { open: true, pos: 1 },
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
        * sourced 1.0 psig pre-accident default until containment has stepped once (#543). */
-      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
+      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
       _letdownKgs: 0,
       _ctP: undefined,
       _pzr: null, _dcr: null, _lastTrip: false,
@@ -1652,6 +1652,21 @@
     var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
+    /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
+     * An instructor-set stream at the charging connection, ON TOP of normal charging: letdown is
+     * untouched, so it is pure inventory addition and the pressurizer level controller is the
+     * plant's own answer to it. It rides the charging pumps, so it stops with them: pumps
+     * stopped or charging isolated (the board's own levers — "isolating this source can
+     * terminate inadvertent dilution", Ginna UFSAR §15.4.4.1), no AC (a vital load, the rule
+     * above), and no flow into a held plant (#585 — mass into a frozen fluid state would be
+     * destroyed). Boron joins the one ledger now; the reactor reads it next
+     * step, the house one-step lag. The source joins the plant's list below. */
+    var cwS = CV.coldWaterStream(eng.cwi, sys.P);
+    if (!acAvail || sys.beyond_model === true) cwS.kgs = 0;
+    if (eng._chargingPumpOn === false || eng.cv.isolated) cwS.kgs = 0;
+    CV.mixBoronStream(eng.cv, sys.M_total, cwS.kgs, cwS.ppm, dt);
+    eng._cwiKgs = cwS.kgs;
+    if (eng.cwi) eng.cwi.injected_kg = (eng.cwi.injected_kg || 0) + cwS.kgs * dt;
     /* THE STEPPED LETDOWN FLOW, for the board (#624 item 14). `letdownOpen x normal` is NOT
      * this number on either side of the split: on a cold plant the cross-connect carries the
      * full magnitude through a SHUT orifice lineup, and under the 17 % isolate the lineup still
@@ -1733,6 +1748,7 @@
 
     var srcs = (cvr.sources || []).slice();
     if (ecr.sources) srcs = srcs.concat(ecr.sources);
+    if (cwS.kgs > 0) srcs.push({ node: 'cold_leg', mdot: cwS.kgs, h: cwS.h, tag: 'cold_water_injection' });
     if (br) srcs.push(br.source);
     if (eng._pzRelief > 0) {
       /* THE LOOP-SIDE SINK IS AT THE HOT LEG'S OWN ENTHALPY, NOT THE DISCHARGE'S (#563 item

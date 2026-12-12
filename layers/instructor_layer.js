@@ -828,7 +828,8 @@
       f = inj[i];
       this.below.handleCommand(typeof f === 'string'
         ? { action: 'inject_failure', failure_id: f }
-        : { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity });
+        : (f.params ? { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity, params: f.params }
+           : { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity }));
     }
     var clr = beat.clear_failures || [];
     for (i = 0; i < clr.length; i++) this.below.handleCommand({ action: 'clear_failure', failure_id: clr[i] });
@@ -1786,6 +1787,7 @@
         if (kind === 'i') {
           cmd = { action: 'inject_failure', failure_id: spec.failure };
           if (spec.severity != null) cmd.severity = spec.severity;
+          if (spec.params) cmd.params = spec.params;   /* a params_meta row's settings (cold_water_injection) */
         } else {
           cmd = { action: 'clear_failure', failure_id: spec.failure };
         }

@@ -52,9 +52,8 @@ not what the simulator is about.
   feedback from fuel and moderator temperature, boron, and xenon; decay heat; two-phase
   steam-generator behavior; and a complete balance of plant from the core through the
   turbine to the grid.
-- **Guided training campaigns** — an instructor layer watches the board and gates your
-  progress through real procedures (approach to criticality, power ascension, load
-  maneuvers, cooldown, casualty response), culminating in a story module set during the
+- **Guided training** — step-by-step walkthroughs (heatup, startup, power changes, shutdown,
+  cooldown), short lessons with an instructor, and a Three Mile Island scenario set during the
   night shift of March 28, 1979.
 - **Commercial-format operator manuals** built into the simulator's Training tab.
 - **Break it on purpose** — inject stuck valves, failed sensors, and pump trips, then work out
@@ -104,7 +103,7 @@ the one directly below it:
 ```
 User Interface
         │  commands ↓   snapshots ↑
-Instructor Layer   (guided campaigns, story scenarios)
+Instructor Layer   (walkthroughs, lessons, story scenarios)
 Control & Failure Layer   (trips, protection, ESF logic, injected failures)
 Physics Engines   (PWR / BWR / RBMK)
 ```

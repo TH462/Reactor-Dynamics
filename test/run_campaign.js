@@ -2,11 +2,10 @@
  * run_campaign.js — the authored missions (ui/campaign_data.js, scenarios/).
  *
  * Part 1 (structural): every mission resolves, beats use the legal M6 trigger vocabulary,
- * commentary carries both registers, every scenario has a level_complete endpoint. The PWR
- * missions were written for the retired engine, so the passes that need an engine's vocabulary
- * skip them.
- * Part 2 (functional): the RBMK and BWR missions, and pwr_xenon on the shipped engine, driven
- * through the full M5 stack to a level_complete.
+ * commentary carries both registers, every scenario has a level_complete endpoint. The old PWR
+ * missions (written for the retired engine) were deleted 2026-12-11 (owner).
+ * Part 2 (functional): the RBMK and BWR missions, driven through the full M5 stack to a
+ * level_complete.
  *
  *   node test/run_campaign.js
  */
@@ -21,16 +20,6 @@ global.window = global;                       // board scripts attach to window.
   'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js', 'engines/bwr/bwr_vessel.js',
   'engines/bwr/bwr_recirculation.js', 'engines/bwr/bwr_safety_systems.js', 'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js',
   'layers/instructor_layer.js', 'layers/simulation_service.js',
-  'scenarios/pwr_hook.js', 'scenarios/pwr_tmi.js', 'scenarios/pwr_sg_flood.js',
-  'scenarios/pwr_tmi2_common.js', 'scenarios/pwr_tmi2_p1.js', 'scenarios/pwr_tmi2_p2.js', 'scenarios/pwr_tmi2_p3.js',
-  'scenarios/pwr_tour.js', 'scenarios/pwr_chain_reaction.js', 'scenarios/pwr_feedback.js',
-  'scenarios/pwr_xenon.js', 'scenarios/pwr_boron.js', 'scenarios/pwr_load_follow.js',
-  'scenarios/pwr_feed_pump.js', 'scenarios/pwr_rod_auto.js',
-  'scenarios/pwr_startup_challenge.js', 'scenarios/pwr_shift_exam.js',
-  'scenarios/pwr_automation.js',
-  'scenarios/pwr_protection.js', 'scenarios/pwr_esf.js', 'scenarios/pwr_msiv.js',
-  'scenarios/pwr_slb.js', 'scenarios/pwr_lof.js', 'scenarios/pwr_qualify.js',
-  'scenarios/pwr_mode5_to_mode3.js', 'scenarios/pwr_mode3_to_mode5.js', 'scenarios/pwr_return_to_mode1.js',
   'scenarios/rbmk_tour.js', 'scenarios/rbmk_void.js', 'scenarios/rbmk_ar.js',
   'scenarios/rbmk_chernobyl.js', 'scenarios/rbmk_az5_fixed.js',
   'scenarios/bwr_tour.js', 'scenarios/bwr_recirc.js', 'scenarios/bwr_isolation.js',
@@ -118,8 +107,8 @@ function settle(s, secs) { var end = s.simTime + secs; var sn; while (s.simTime 
 // ---------------------------------------------------------------- Part 1: structure
 var TRIGGERS = ['time', 'delay', 'instrument', 'true_state', 'operator_action', 'inaction', 'alarm', 'scram', 'manual', 'all', 'any'];
 // campaign plant → the MANUAL_PROCEDURES engine keys its procedures must exist under
-var ENGINE_KEYS = { pwr: ['pwr'], rbmk: ['rbmk_pre', 'rbmk_post'], bwr: ['bwr'] };
-var EXPECTED_MISSIONS = { pwr: 34, rbmk: 9, bwr: 8 };
+var ENGINE_KEYS = { rbmk: ['rbmk_pre', 'rbmk_post'], bwr: ['bwr'] };
+var EXPECTED_MISSIONS = { rbmk: 9, bwr: 8 };
 
 // The static passes below walk RD.SCENARIOS DIRECTLY rather than the campaign
 // tree (#189). Walking the tree made validation *campaign-gated*: a scenario
@@ -409,27 +398,6 @@ test('campaign scenarios — every RBMK/BWR reference resolves (goto, instrument
 });
 
 // ---------------------------------------------------------------- Part 2: functional
-
-test('pwr_xenon — post-trip build, peak, and decay observed', function (ck) {
-  /* ON THE SHIPPED ENGINE (2026-12-10, #866): the beats are timed on PWR2's xenon, which crests at 189 % of
-   * equilibrium about 8.5 h after the trip. The retired engine's crests at 114 % and never reaches them. */
-  var sc = JSON.parse(JSON.stringify(RD.SCENARIOS.pwr_xenon));
-  sc.id = 'pwr_xenon__pwr2'; sc.plant_id = 'pwr2'; RD.SCENARIOS[sc.id] = sc;
-  var s = startScenario(sc.id); delete RD.SCENARIOS[sc.id];   /* a structural suite walks the registry */
-  var snap = runUntil(s, function (sn) { return sn.true_state.scrammed; }, 120);
-  ck('instructor scrams the plant', !!snap, !!snap, 'scrammed');
-  if (!snap) return;
-  snap = waitBeat(s, 'peak', 4 * 3600);
-  ck('xenon build narrated (>125% eq)', !!snap, !!snap, 'peak pending');
-  if (!snap) return;
-  snap = waitBeat(s, 'complete', 9 * 3600);
-  ck('peak crossed (>188% eq)', !!snap, !!snap, 'complete pending');
-  if (!snap) return;
-  snap = runUntil(s, function (sn) { return lc(sn); }, 6 * 3600);
-  ck('decay past the crest completes the arc', !!snap, !!snap, 'level_complete');
-  /* the hours the cards tell the player: crest passed between 8.5 and 12 plant-hours */
-  if (snap) ck('the arc ends 9 to 12 h after the trip', (s.simTime / 3600).toFixed(1) + ' h', s.simTime > 9 * 3600 && s.simTime < 12 * 3600, '9-12 h');
-});
 
 // ------------------------------------------------------------ RBMK campaign
 test('rbmk_tour — orientation chain completes', function (ck) {
