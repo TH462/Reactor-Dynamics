@@ -2387,7 +2387,7 @@ function runSuite(SH, rec, quiet, only) {
   ck('every refusal carries a real reason', thin.length === 0, thin.join(', '));
   var threw = false;
   try { eng.applyCommand({ action: 'set_containment_spray', enabled: true }); }
-  catch (e) { threw = /REFUSED/.test(e.message) && /unmodeled/.test(e.message); }
+  catch (e) { threw = /REFUSED/.test(e.message) && e.message.indexOf(SH.REFUSED.set_containment_spray) !== -1; }   // the registry's own reason, not a word from it (#894 rewrote 'unmodeled' to 'modelled but automatic only')
   ck('a REFUSED command THROWS with its reason — never a silent swallow', threw === true, '');
   var threwU = false;
   try { eng.applyCommand({ action: 'no_such_action' }); } catch (e) { threwU = /unknown/.test(e.message); }
