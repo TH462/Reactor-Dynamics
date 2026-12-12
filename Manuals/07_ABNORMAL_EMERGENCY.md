@@ -782,7 +782,7 @@ the **3.5 psig safety-injection backup** actuates — and **every safety injecti
 | 40 % (default) | climbs past what two fans remove | at about **51 minutes** |
 | 100 % | climbs fast | at about **10 minutes** |
 
-So the top half of the slider still runs out of containment, just more slowly than make-up runs out.
+From the default 40 % up, containment still runs out (the threshold lies between 20 % and 40 %, not measured), though make-up never does.
 It is the everyday leak the chemical and volume control system exists to make up — and the one that
 teaches you to read the board rather than react to it.
 

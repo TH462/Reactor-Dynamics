@@ -1416,7 +1416,7 @@
     set_sr_detector:  'the SR detector high voltage goes with the SR trip block at P-6 — use the TRIP BLOCKS panel (set_trip_block sr_high)',
     set_condensate_pump: 'no discrete condensate pump lever — the feed train (pwr2_feedwater) models the pumps as the feed module\'s own A/B pair',
     set_containment_spray: 'containment sprays are unmodeled (matches the shim\'s registered statics)',
-    set_ctmt_fans:    'containment fan coolers are unmodeled (registered static)',
+    set_ctmt_fans:    'the fan coolers are modelled but automatic only — no operator command (registered static)',
     set_ctmt_recombiners: 'recombiners are unmodeled (registered static)',
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV

@@ -372,7 +372,7 @@ ck('act-fan-on-si', 'the fan realign keys on the SAFETY INJECTION, not on contai
 ck('eff-spray-mass', 'spray puts REAL WATER into containment while it runs',
    L.spray_mass > 100 && Math.abs(L.spray_kgs_max - B.spray_kgs) < 0.01,
    L.spray_mass.toFixed(0) + ' kg delivered at ' + L.spray_kgs_max.toFixed(2) + ' kg/s');
-ck('eff-fan-energy', 'the fan coolers remove REAL ENERGY while they run',
+ck('eff-fan-energy', 'the fan coolers remove REAL ENERGY while they run (normal or realigned — #894)',
    L.fan_energy > 1e5 && L.fan_kW_max > 1000,
    (L.fan_energy / 1e6).toFixed(2) + ' GJ removed, peak ' + (L.fan_kW_max / 1000).toFixed(2) + ' MW');
 ck('solver-sane', 'the containment solver sits on neither of its bounds through all of it',
@@ -561,7 +561,10 @@ var MUTATIONS = [
    ['act-hihi-msiv', 'sbo-msiv-still-shuts']],
   ['the fan realign stops keying on the safety injection', 'pwr2_engine.js',
    'if (ptr.si) eng.ctmtFanDemand = true;', '',
-   ['act-fan-on-si', 'eff-fan-energy', 'resp-fan', 'eff-ordered']],
+   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same two units at the
+    * same coefficient, so the realign moves no energy of its own and `eff-fan-energy` / `eff-ordered`
+    * measure the fans in EITHER mode. Measured: 5 kg/s for 1800 s, normal only vs normal + realign, 0 psi. */
+   ['act-fan-on-si', 'resp-fan']],
   ['the spray demand never reaches the plant', 'pwr2_engine.js',
    'eng.ctmtSprayDemand = !!ptr.ctmt_spray_demand;', 'eng.ctmtSprayDemand = false;',
    ['act-hihi-spray', 'resp-spray', 'eff-spray-mass', 'eff-ordered', 'sbo-demand-stands']],

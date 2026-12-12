@@ -1502,6 +1502,9 @@
     message_learning: 'Containment spray started automatically on high-high building pressure and stays in until pressure falls back below the safety-injection signal.',
     message_industry: 'CTMT SPRAY SECURE BLOCKED — hi-hi actuation sealed in',
   };
+  // ⚠ SUPERSEDED IN PART: PWR2 has modelled spray, the fan realign and the steam-line isolation in
+  // its own engine since #784, and runs two fan coolers in normal operation since #894; the rows
+  // below are still the retired engine's path. The #778 paragraph is kept as the record.
   // ⚠ ALL FOUR ROWS BELOW ARE DEAD FOR PWR2, MEASURED (#778) — the array declaration at the
   // top of this file says why, and the statement is the WHOLE array, not this section.
   // Full stack, hot full power, large loss-of-coolant accident: the retired engine crosses

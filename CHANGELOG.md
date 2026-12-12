@@ -41,7 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Two containment fan coolers now run at all times** (Ginna TS Bases B 3.6.6: "During normal operation, at least two fan units are typically operating"), not only after a safety injection. An intact containment is unchanged: 15.70 psi (0.1082 MPa), 125 °F (51.7 °C) at full power, hot shutdown and cold shutdown over 12 hours.
 - **An RCP seal leak at 5 % or 20 % now levels off under the 3.5 psig safety-injection backup** — 16.22 and 17.03 psi (0.112 and 0.117 MPa), held 12 hours. 40 % trips at 51 minutes (was 19), 100 % at 10 (was 8). Before this every position tripped.
-- Small-break LOCA at full size: containment peak 50.4 psig (0.449 MPa), was 53.7; the core uncovers 74 s earlier. The Three Mile Island start, loss of heat sink and the 40 % small break are unchanged to the second. No board change: the "Fan Coolers (safety)" tile and A39 still report the realign only.
+- Small-break LOCA at full size: containment peak 50.4 psig (0.449 MPa), was 53.7; the core uncovers 74 s earlier. The Three Mile Island start, loss of heat sink and the 40 % small break are unchanged to the second. No new control: the "Fan Coolers (safety)" tile and A39 still report the realign only; the tile texts now say the fans run all the time.
 
 ### Removed — the on-hold plants' manual reference (2026-12-11)
 
