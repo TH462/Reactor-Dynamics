@@ -1579,6 +1579,9 @@ function runSuite(RD, rec, quiet, only) {
    * mutation below was BLIND); at `low_power` the ADV is +48 % of the steam and the reactor
    * holds. The claim is the SIGN, on the GAUGE, not the inventory (HR1): indicated minus true. */
   var engE2 = EN.createEngine({ initial_state: 'low_power' });
+  /* NOISE OFF: at the plot-fitted gain the ADV's swell is ~3 % NR against a +/-1 % noise band,
+   * so the claim is read on the clean channel and the threshold sits clear of both sides. */
+  engE2.ins.noiseScale = 0;
   run(engE2, 60);
   EN.command(engE2, 'adv_block', true);
   EN.command(engE2, 'adv_demand', 1);
@@ -1598,11 +1601,11 @@ function runSuite(RD, rec, quiet, only) {
     if (gap < maxShrink) maxShrink = gap;
   }
   ckT('a steam-flow RISE at steady power SWELLS the indicated level above true (A9, #872)',
-      maxSwell > 2.5,
+      maxSwell > 1.5,
       'ADV opened: max indicated-minus-true +' + maxSwell.toFixed(1) + ' % NR in 40 s, reactor ' +
       'at ' + pSw.toFixed(1) + ' % — the shift, not the inventory');
   ckT('a steam-flow DROP at steady power SHRINKS the indicated level below true (A9, #872)',
-      maxShrink < -2.5,
+      maxShrink < -1.5,
       'ADV closed: max indicated-minus-true ' + maxShrink.toFixed(1) + ' % NR in 40 s, reactor ' +
       'at ' + tsE2.power_pct.toFixed(1) + ' %');
   }
