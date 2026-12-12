@@ -2799,6 +2799,20 @@ function runSuite(SH, rec, quiet, only) {
   try { cfD.loadState(cfOld); run(cfD, 1); } catch (errCf) { cfThrew = errCf.message; }
   ck('...and a save without the clocks still loads and steps', !cfThrew, cfThrew || 'ok');
 
+  /* THE RUNBACK CYCLE LATCH MIGRATES (#907). A pre-#907 save has no `_rbOn`; its `_rbT` only ran
+   * while the approach signal stood, so `_rbT > 0` is a cycle mid-window and must resume, and
+   * `_rbT` 0 is idle. */
+  var rbS = new SH.PWR2Engine({});
+  run(rbS, 1);
+  var rbMig = [10, 0].map(function (t) {
+    var sv = JSON.parse(JSON.stringify(rbS.saveState()));
+    delete sv.state.scalars._rbOn; sv.state.scalars._rbT = t;
+    var e2 = new SH.PWR2Engine({}); e2.loadState(sv);
+    return e2.eng._rbOn;
+  });
+  ck('a pre-#907 save migrates the runback cycle: _rbT 10 resumes it, _rbT 0 lands idle (#907)',
+     rbMig[0] === true && rbMig[1] === false, '_rbT 10 -> ' + rbMig[0] + ', _rbT 0 -> ' + rbMig[1]);
+
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
    * containment temperature on the next step — the migration reconstructs the total at the
@@ -3419,6 +3433,8 @@ var MUTATIONS = [
    '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
   ['the fan realign falls out of the save (#910)',
    ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
+  ['a pre-#907 save drops a mid-window runback cycle (no _rbOn migration, #907)',
+   '    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;\n', '', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
    * LOFW one above: sever the SET and an injected afw_failure goes invisible; revert the
    * detector to `eng.aw.blocked` and the board's own block-valve VALVE_TOGGLE files a casualty
