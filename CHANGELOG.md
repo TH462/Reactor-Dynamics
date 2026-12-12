@@ -39,6 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — second-round audit items (2026-12-11)
 
+- **The power-reduction walkthrough resets the steam dump's loss-of-load arm (#881).** Its last step now asks for AUTO on the steam dump after the last cut: every 5 MWe cut arms the dump, and left armed it opens on a later coolant temperature rise at power.
 - **RCP FLOW and ΔREF no longer paint red and amber on a normal cold plant (#923).** In Mode 4 and Mode 5 the pumps may be secured by design and there is no Tavg program, so both read neutral there, as the Tavg tile already did.
 - **Closing the MSIV from the valve symbol takes a second press (#924).** The first click shows CONFIRM? beside the valve for 3 s; a second click (on the valve or on CONFIRM?) closes it, which trips the turbine and the reactor. Opening stays one click. The manual and the HMI spec already described it as two-press.
 - **A shut accumulator valve can be opened above the 1600 psig lock (#845).** The lock removes power so an open valve cannot close undetected (Ginna TS Bases B 3.5.1); it now refuses only CLOSE. Before, a heatup that crossed 1600 psig with the valve shut left the accumulators isolated for good (open refused at 2321 psig).

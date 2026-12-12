@@ -1999,6 +1999,8 @@
                       * service at its setpoint carries 0 % on a plant already on programme,
                       * so the valve position cannot tell AUTO from CLOSED */
                      steam_dump_auto: 1,
+                     /* the loss-of-load arm (C-7), latched until AUTO resets it (#881) — pwr_lower_power step 5's reset row */
+                     steam_dump_c7: 1,
                      /* HX SPLIT (#739) — the cooldown throttle. `getControlState()` is the only
                       * place it is published (`pwr2_shell.js` :1843, from `e.rh.hx_fraction`);
                       * `true_state` does not carry it, so without this line `paramValue` returns

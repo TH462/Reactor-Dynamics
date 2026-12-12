@@ -565,7 +565,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | **CAUTION** | Turbine **leads** down; rods trim. |
 | **CAUTION** | SG level may **swell** on load drop — do not overfeed. |
 | **NOTE** | After a large down-power, xenon builds over hours. |
-| **NOTE** | A load **reduction is not ramped** — it takes effect at once, any size (**09** §10.0). Only increases walk. A large enough cut arms the C-7 loss-of-load steam dump, as does **UNLOAD**. |
+| **NOTE** | A load **reduction is not ramped** — it takes effect at once, any size (**09** §10.0). Only increases walk. A large enough cut arms the C-7 loss-of-load steam dump, as does **UNLOAD** — and so does a 5 MWe stair, one cut a plant-minute, as the walkthrough takes it. The arm stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
 
 ### Procedure
 
@@ -575,6 +575,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | 2 | Insert rods (bursts) and/or borate | Rods / Borate | Power to target |
 | 3 | Watch SG level; Feed AUTO or manual trim | Feed | Level ~65 % class |
 | 4 | Stabilize Tavg and pressure | PZR / rods | Quiet board |
+| 5 | After the last cut, reset the loss-of-load arm: press **AUTO** on the steam dump, even though it is lit | Steam Dump — AUTO | Status word reads **TAVG**, not **ARMED** |
 
 ### Outcome
 Stable lower plateau.

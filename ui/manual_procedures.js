@@ -4349,8 +4349,21 @@
                   * shipping leg. Said as "below the band" in an earlier draft, which overstated the
                   * margin fourfold (#741 quality pass). */
                  /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says about 11 to 16 %. */
+                 /* THE LOSS-OF-LOAD RESET (#881). Every 5 MW cut of this leg arms C-7 (the rate unit reads a 5 MW staircase
+                  * as a load rejection), and since #881 the arm LATCHES until AUTO is pressed, as the source has it: "remains
+                  * armed until the loss-of-load signal is manually reset by a control room operator" (WTSM 11.2, ML11223A294).
+                  * Left standing at power, a later Tavg rise over 5 degF opens the dumps (MEASURED, 75 MWe, 60-step withdrawal:
+                  * dump 39 %, power 74 -> 83 %). The reset sits HERE, after the last cut and trim, because each earlier cut
+                  * re-arms it. Graded on the published `control_state.steam_dump_c7`; a plant whose cuts never armed it
+                  * meets the row on arrival. */
+                 { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
+                   hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
+                   ask: 'Press AUTO on the steam dump, even though it is lit. Its status word changes from ARMED to TAVG. If it already reads TAVG, go on.',
+                   note: 'The load cuts armed the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
+                   wait_speed: 10,
+                   label: 'Steam dump status TAVG, not ARMED' },
                 ],
-          hl: ['Load Setpoint', 'Insert', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Residual Heat Removal (RHR)'] },
+          hl: ['Load Setpoint', 'Insert', 'Withdraw', 'Steam Dump — Auto'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Residual Heat Removal (RHR)', 'Steam Dump Status'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
       outcome: 'Plant at 15 MWe, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
