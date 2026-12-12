@@ -1269,8 +1269,8 @@ MUT.requireCleanRun(rec, '  run_pwr2_pressurizer: ' + pass + ' passed, ' + fail 
 var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
   ['the code safeties read the INDICATED channel (a lying-low channel could hold them shut)',
-   '    if (!pz.safetyOpen && P >= RELIEF.safety_open_mpa) pz.safetyOpen = true;',
-   '    if (!pz.safetyOpen && P_ctl >= RELIEF.safety_open_mpa) pz.safetyOpen = true;'],
+   '    if (!pz.safetyOpen && P >= RELIEF.safety_open_mpa) { pz.safetyOpen = true;',
+   '    if (!pz.safetyOpen && P_ctl >= RELIEF.safety_open_mpa) { pz.safetyOpen = true;'],
   ['the ladder reads TRUTH (the HR1 split undone -- no lie can misdrive the heaters)',
    "    var P_ctl = drivers.indicated_pressure_mpa !== undefined ? drivers.indicated_pressure_mpa\n                                                             : P;",
    '    var P_ctl = P;'],

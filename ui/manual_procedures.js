@@ -492,7 +492,7 @@
           control: 'RCP ON/OFF', target: 'flow ~100 %',
           cmd: { action: 'set_rcp', running: true }, hold: 30,
           acc: { p: 'pump_flow_pct', op: '>', v: 90 },
-          hl: ['Reactor Coolant Pumps (RCP)', 'RCP Run/Stop'] },
+          hl: ['Reactor Coolant Pumps (RCP)'] },
         /* ⚠ THE 912s IN THIS STEP ARE CORRECT — DO NOT "FIX" THEM TO 627 (#744). This is the
          * `pwr` pool, which runs against the RETIRED `RD.PWREngine`, and that plant's bank really
          * is 912 fine steps (`engines/pwr/pwr_config.js` rods.max_steps, subdivided x4 in
@@ -960,7 +960,7 @@
           control: 'RCP ON/OFF', target: 'pumps stopped, coasting down',
           cmd: { action: 'set_rcp', running: false }, hold: 20,
           acc: { p: 'pump_flow_pct', op: '<', v: 50 },
-          hl: ['RCP Run/Stop', 'Reactor Coolant Pumps (RCP)'] },
+          hl: ['Reactor Coolant Pumps (RCP)'] },
         { text: 'RHR-LED COOLDOWN TO MODE 5. Walk the HX flow split up from 7 % to 25 % over the next two plant-hours and let the Pressure SP settle from 395 psi to 363 psi (2.72 → 2.50 MPa). The split has to keep rising because RHR removes heat in proportion to how far above its sink you are, and that gap is closing. Mode 4, Hot Shutdown is behind you at 350 °F (176.7 °C) and Mode 5, Cold Shutdown arrives at 199.4 °F (93 °C).',
           control: 'Residual Heat Removal (RHR)', target: 'Tavg below 199.4 °F (93 °C) — Mode 5',
           note: 'Measured: Mode 4 at 3.49 plant-h from the start, Mode 5 at 4.89 plant-h, 177 °F (80.5 °C) at the end of this step. Rate -65 to -118 °F/hr (-36 to -66 °C/hr) across the leg.',
@@ -5390,7 +5390,7 @@
                   * margin fourfold (#741 quality pass). */
                  /* the `power_pct < 40` row is gone (2026-12-11): it was met on arrival on every route and read against a card that says about 11 to 16 %. */
                 ],
-          hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
+          hl: ['Load Setpoint', 'Insert', 'Withdraw'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Residual Heat Removal (RHR)'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
       outcome: 'Plant at 15 MWe, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',

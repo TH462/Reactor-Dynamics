@@ -152,6 +152,7 @@ var IND = {
   startup_rate:     { n: 'Startup Rate (SUR)', m: 'How fast power is changing, in decades per minute — positive is rising. The rate indication the approach to criticality is flown on.', u: 'DPM' },
   charging_flow:    { n: 'Charging Flow', m: 'CVCS flow being pumped INTO the primary (make-up). Balanced against letdown to hold pressurizer level.', u: '×rated' },
   letdown_flow:     { n: 'Letdown Flow', m: 'CVCS flow being drawn OUT of the primary through the letdown orifices. Balanced against charging.', u: '×rated' },
+  seal_injection_flow: { n: 'RCP Seal Injection Flow', m: 'Seal-injection water actually delivered to the Reactor Coolant Pump seals, as read by its flow instrument. Zero when the charging pump is stopped, power is lost or CVCS is isolated, so it reads what the seals receive, not what the charging demand asks for.', u: '×rated' },
   boron_analyzer:   { n: 'Boron Concentration (lab sample)', m: 'Boron concentration in the primary coolant, from a chemistry sample — NOT a live board indication. Real plants sample; they do not trust an online boronometer. Take a sample to refresh it.', u: 'ppm' },
   governor_valve:   { n: 'Turbine Governor Valve', m: 'Position of the turbine governor valve — how much steam the turbine is being allowed to take.', u: '%' },
   steam_dump_valve: { n: 'Steam Dump Valve', m: 'Position of the steam dump (turbine bypass) to the condenser — the heat sink when the turbine cannot take the steam.', u: '%' },

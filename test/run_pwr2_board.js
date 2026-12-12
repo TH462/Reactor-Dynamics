@@ -2496,8 +2496,8 @@ var MUTS = [
    * the gauge falls back on the retired plant's fitted DNB surface — the shipped defect */
   ['the plant stops publishing its delta-T setpoint form (the gauge reverts to the DNB surface)',
    SHPATH, SHSRC,
-   '    ex.otdt_form = {',
-   '    ex.otdt_form = ex.otdt_form || null; if (0) ex.otdt_form = {'],
+   '    ex.otdt_form = otdtForm();',
+   '    ex.otdt_form = null; void otdtForm();'],
   /* RE-ANCHORED at #512 (the guard moved into eccsStop/afwUnlatch): the payload misread
    * hits every stop's `on` line at once — same defect class, same red (the round trip) */
   ['the stop payload is misread again (STOP starts the pump)', SHPATH, SHSRC,
