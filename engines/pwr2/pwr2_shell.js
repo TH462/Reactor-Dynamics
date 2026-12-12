@@ -1261,7 +1261,9 @@
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
+         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
+         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
@@ -1424,8 +1426,8 @@
     set_adv_setpoint: 'the ADV auto setpoint is a sourced constant (1040 psig, §48); only demand is an operator lever',
     set_sr_detector:  'the SR detector high voltage goes with the SR trip block at P-6 — use the TRIP BLOCKS panel (set_trip_block sr_high)',
     set_condensate_pump: 'no discrete condensate pump lever — the feed train (pwr2_feedwater) models the pumps as the feed module\'s own A/B pair',
-    set_containment_spray: 'containment sprays are unmodeled (matches the shim\'s registered statics)',
-    set_ctmt_fans:    'containment fan coolers are unmodeled (registered static)',
+    set_containment_spray: 'containment spray is modelled but automatic only — no operator command (registered static)',
+    set_ctmt_fans:    'the fan coolers are modelled but automatic only — no operator command (registered static)',
     set_ctmt_recombiners: 'recombiners are unmodeled (registered static)',
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV

@@ -45,6 +45,16 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-11-develop-g — Containment fan coolers run in normal operation (#894)
+
+*(OWNER, 2026-12-11: "We should add containment cooling and at least see how it affects things.")*
+
+- **Two units in normal operation** (`CS.crfc_units_normal`), sourced to Ginna TS Bases B 3.6.6 ("at least two fan units are typically operating"). The UFSAR ch6 §6.2.2.1.2.1 design statement, all four in Modes 1 and 2, is the higher-fidelity Mode 1 count; measured as a variant, not adopted without a ruling.
+- **Same fitted coefficient, same 125 °F sink** as the realign: the sink doubles as the normal temperature controller (UFSAR §6.2.2.1.2.3, throttled service water). With no break the term is zero, so no initial condition moves. No normal heat load from piping is modelled.
+- **One term, never both**: a delivering realign takes precedence over the normal units (`fanUnits`), since they are the same fans. AC-gated (`acAvail`). `ctmt_fan_active` keeps its meaning (realign delivering), so A39 and the board tile are unchanged; no contract field added (`fan_units` lives on the containment result only).
+
+---
+
 ## 2026-12-11-develop-f — Cold Water Injection: a failure with three settings
 
 *(OWNER, 2026-12-09: "We should add a cold water injection failure with settings for temperature, boration and flow.")*

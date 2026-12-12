@@ -49,6 +49,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The fuel is still damaged**, at 2 h 37 min (it was 1 h 31 min with the valves shut). Opening them at once, at 8 minutes or at 12 makes no difference here, as the 1979 report found: *"the 8-minute delay in restoring emergency flow did not directly affect the outcome"* (NUREG/CR-1250 Vol. I).
 - **Fed, the plant matches the 1979 log for the first hour**: 1028 psi (7.088 MPa) and a 548 °F (286.7 °C) hot leg at 1 h, against 1061 psig (7.315 MPa) and 550 °F (287.8 °C). After the pumps stop the fed steam generator keeps condensing the loop's steam, which is right for this plant, and pressure stays near 1025 psi (7.067 MPa). TMI-2 condensed too until hydrogen probably blocked its working generator at 06:12; then its hot legs went off scale and, after the block valve shut, its pressure climbed to 2055 psig (14.17 MPa). This model has no hydrogen in the loop, so neither happens here (declared, **08** §6.0).
 - **A save made inside the meltdown walkthrough may open on a different step.** Start it again.
+### Changed — the containment fan coolers run in normal operation (2026-12-11, #894)
+
+- **Two containment fan coolers now run at all times** (Ginna TS Bases B 3.6.6: "During normal operation, at least two fan units are typically operating"), not only after a safety injection. An intact containment is unchanged: 15.70 psi (0.1082 MPa), 125 °F (51.7 °C) at full power, hot shutdown and cold shutdown over 12 hours.
+- **An RCP seal leak at 5 % or 20 % now levels off under the 3.5 psig safety-injection backup** — 16.22 and 17.03 psi (0.112 and 0.117 MPa), held 12 hours. 40 % trips at 51 minutes (was 19), 100 % at 10 (was 8). Before this every position tripped.
+- Small-break LOCA at full size: containment peak 50.4 psig (0.449 MPa), was 53.7; the core uncovers 74 s earlier. The Three Mile Island start, loss of heat sink and the 40 % small break are unchanged to the second. No new control: the "Fan Coolers (safety)" tile and A39 still report the realign only; the tile texts now say the fans run all the time.
 
 ### Removed — the on-hold plants' manual reference (2026-12-11)
 
