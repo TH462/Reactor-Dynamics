@@ -768,21 +768,20 @@ chapter, **every setting of this slider is inside what charging can replace.**
 ### Why this one is different
 E06 (SGTR) and E09 (the cold-leg small-break LOCA) are casualties: they outrun make-up, force a trip and drive an
 EOP. This one does not outrun make-up: charging comes up and holds the inventory. **What it does
-not always hold is containment.** The leak goes to the containment atmosphere. Two containment fan
-coolers run in normal operation (Ginna TS Bases B 3.6.6: *"During normal operation, at least two fan
-units are typically operating"*) and pull that heat back out, so a small leak parks containment a
+not always hold is containment.** The leak goes to the containment atmosphere. Four containment fan
+coolers run at power (Ginna UFSAR ch6 §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*) and pull that heat back out, so a small leak parks containment a
 little above normal and stays there; a bigger one outruns them, and containment pressure climbs until
 the **3.5 psig safety-injection backup** actuates — and **every safety injection trips the reactor**
 (§3.0 of `09`). Measured, full stack, full power, no operator action, leak started at 30 s:
 
 | Slider | Containment | Safety injection and reactor trip |
 |---|---|---|
-| 5 % | levels off at **16.22 psi (0.112 MPa) absolute, 131.5 °F (55.3 °C)** within about 2 hours | **never** — held over 12 hours |
-| 20 % | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
-| 40 % (default) | climbs past what two fans remove | at about **51 minutes** |
-| 100 % | climbs fast | at about **10 minutes** |
+| 5 % | levels off at **15.95 psi (0.110 MPa) absolute, 128.3 °F (53.5 °C)** within about 1 hour | **never** — held over 12 hours |
+| 20 % | levels off at **16.33 psi (0.113 MPa) absolute, 132.8 °F (56.0 °C)**, 1.8 psi under the setpoint | **never** — held over 12 hours |
+| 40 % (default) | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
+| 100 % | climbs past what four fans remove | at about **15 minutes** |
 
-From the default 40 % up, containment still runs out (the threshold lies between 20 % and 40 %, not measured), though make-up never does.
+Only a leak near the top of the slider outruns the fans (the threshold lies between 40 % and 100 %, not measured); make-up never runs out.
 It is the everyday leak the chemical and volume control system exists to make up — and the one that
 teaches you to read the board rather than react to it.
 
@@ -824,11 +823,10 @@ Leak identified and its size trended, and — if containment is still rising —
 deliberately, before containment pressure forces it through a safety injection and reactor trip.
 
 *Known model limits, declared:* this containment has **no structural heat sink**, which
-overstates its pressure rise and makes the 51 minutes shorter than a real plant's. The fan coolers'
+overstates its pressure rise and makes the 15 minutes shorter than a real plant's. The fan coolers'
 heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
-this plant runs **two** of the four units; the UFSAR's design statement is all four at power, and with
-four the default 40 % also levels off (measured 17.03 psi / 0.117 MPa) and only 100 % reaches SI, at
-about 15 minutes. Nothing models the normal heat load from hot piping that the fans also carry on a
+this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
+UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a
 real plant, so an intact containment here simply sits at 125 °F (51.7 °C) and 15.70 psi (0.1082 MPa).
 
 ---

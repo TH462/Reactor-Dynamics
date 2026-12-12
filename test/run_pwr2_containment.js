@@ -209,10 +209,11 @@ function runSuite(C, rec, quiet) {
   ckT('...and the SAME leak with no fans crosses it (the other branch)',
       lkN.cr.containment_pressure_mpa > SI_MPA,
       (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h');
-  ckT('normal operation runs the sourced TWO units; the realign, when it delivers, the credited two',
-      C.CS.crfc_units_normal === 2 && lkF.cr.fan_units === 2 && lkN.cr.fan_units === 0 &&
-      C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units,
-      'normal ' + C.CS.crfc_units_normal + ', realign ' + C.CS.crfc_units);
+  ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign alone credits two and never drops a running fan',
+      C.CS.crfc_units_normal === 4 && lkF.cr.fan_units === 4 && lkN.cr.fan_units === 0 &&
+      C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units_normal &&
+      C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units === C.CS.crfc_units && C.CS.crfc_units === 2,
+      'normal ' + C.CS.crfc_units_normal + ', realign alone ' + C.CS.crfc_units);
   var intact = C.createContainment({}), qr = null;
   for (var q = 0; q < 3600; q++) qr = C.stepContainment(intact, 1.0, { fan_normal: true });
   ckT('an intact containment with the fans running stays at its sourced 125 degF and 1.0 psig',
@@ -271,7 +272,9 @@ var MUTATIONS = [
   /* #894 NORMAL FANS */
   ['the normal-operation fans are dropped (no units when not realigned)',
    '                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);', '                 : 0;'],
-  ['the normal-operation unit count leaves the source', 'crfc_units_normal:   2,', 'crfc_units_normal:   4,'],
+  ['the normal-operation unit count leaves the source (four back to two)', 'crfc_units_normal:   4,', 'crfc_units_normal:   2,'],
+  ['the realign drops running fans to its credited two',
+   'drivers.fan_active ? (drivers.fan_normal ? Math.max(CS.crfc_units, CS.crfc_units_normal) : CS.crfc_units)', 'drivers.fan_active ? CS.crfc_units'],
   ['the normal fans stop self-limiting (sink at service water)',
    '    var dT = T_c - f2c(CS.fan_sink_temp_f);', '    var dT = T_c - f2c(30.0);'],
   /* CONSTRUCTION */

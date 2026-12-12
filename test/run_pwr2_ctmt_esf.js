@@ -321,10 +321,13 @@ ck('fan-self-limit', 'the fan-cooler term is ZERO at and below the sourced pre-a
    (B.fan_kW_at_140 / 1000).toFixed(2) + ' MW');
 /* GEND-061, verbatim: "Heat transfer from the containment atmosphere to containment sprays is
  * rapid compared to heat removal by containment coolers". The ORDERING is sourced even though
- * the fan coefficient is fitted, so it is asserted. */
+ * the fan coefficient is fitted, so it is asserted. MARGIN 1.5 -> 1.1 (2026-12-12, four units at power,
+ * owner ruling): the source says "rapid compared to", an ORDERING; 1.5 was an authored buffer, not a
+ * sourced ratio. With all four fans kept through the realign the measured ratio is 9.1/7.5 = 1.21
+ * (was 9.1/3.9 = 2.3 on two). 1.1 still reddens if the fans overtake spray. */
 ck('src-ordering', 'spray outruns the fan coolers, as the source orders them',
    B.loca.spray_kgs_max > 0 && B.loca.fan_kW_max > 0 &&
-   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.5,
+   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.1,
    'spray ~' + (B.loca.spray_kgs_max * 550 / 1000).toFixed(1) + ' MW vs fans ' +
    (B.loca.fan_kW_max / 1000).toFixed(1) + ' MW at their peaks');
 ck('rows-declared', 'both rows are in the protection table, on the containment channel',
@@ -463,10 +466,10 @@ ck('quiet-vs-fired', '...on the same plant that fired all four on band 1',
    'the absence above is one branch of a measurement, not a non-event');
 
 /* #894: the fan coolers RUN in normal operation (TS Bases B 3.6.6, "During normal operation, at least two
- * fan units are typically operating") — on the quiet plant, with the SI realign tile still dark — and a
+ * fan units are typically operating"; UFSAR 6.2.2.1.2.1 design: "all four CRFC units during MODES 1 and 2", owner 2026-12-12) — on the quiet plant, with the SI realign tile still dark — and a
  * blackout stops them like every other AC load. Paired: the same count on the healthy ride, zero on the SBO. */
 ck('normal-fans-run', 'the fan coolers run in NORMAL operation on the quiet plant, realign still dark',
-   H.fan_units_last === B.CS.crfc_units_normal && B.CS.crfc_units_normal === 2 && H.fan === null,
+   H.fan_units_last === B.CS.crfc_units_normal && B.CS.crfc_units_normal === 4 && H.fan === null,
    H.fan_units_last + ' units running, realign ' + (H.fan === null ? 'not lit' : 'LIT'));
 ck('normal-fans-ac', '...and a station blackout stops them (an AC load, like the realign)',
    B.sbo.fan_units_max === 0 && H.fan_units_last > 0,

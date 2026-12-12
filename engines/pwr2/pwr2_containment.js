@@ -148,17 +148,22 @@
      *   through the units is throttled for containment temperature control purposes by a valve on
      *   the common discharge header"*; §6.2.2.1.2.2 assumption 2: *"Normal operation atmosphere
      *   conditions are 125 F, density of 0.0717 lb/ft3, and pressure of 14.7 psia"*.
-     * TWO UNITS, the TS Bases' "at least two", not the UFSAR §6.2.2.1.2.1 design statement "all
-     * four CRFC units during MODES 1 and 2" — the same count the post-SI credit carries, so the
-     * SI realign neither adds nor removes a fan here. DECLARED: four is the higher-fidelity Mode 1
-     * count; it was measured as a variant (#894 comment) and not adopted without a ruling.
+     * FOUR UNITS (OWNER RULING 2026-12-12: "two or four at power?" - "4"), the UFSAR design
+     * statement, ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"Since all four CRFC units during MODES
+     * 1 and 2 and two CRFC units during accident conditions discharge into a common distribution
+     * header, no space in the containment is dependent on a single unit for cooling and
+     * ventilation"*. It replaces the TS Bases B 3.6.6 floor "at least two fan units are typically
+     * operating" (a minimum, not the design count). The post-SI realign still credits TWO units
+     * (`crfc_units`, the licensed post-single-failure CREDIT); the realign changes service-water
+     * flow, not how many fans are running, so with the normal fans up it keeps all four
+     * (below) — it never drops two. The coefficient is per unit and unchanged.
      * The throttled service water is a temperature controller holding the building at its
      * normal condition; the self-limiting term toward `fan_sink_temp_f` below IS that controller
      * (proportional, its full gain the coil's whole UA). The normal heat loss from piping it
      * removes has no model here (no source gives its size in the corpus), so with no break the
      * term is exactly zero and an intact containment is unchanged by this. AC-gated with the
      * rest: a blackout stops them. */
-    crfc_units_normal:   2,        /* TS Bases B 3.6.6 "at least two fan units are typically operating" */
+    crfc_units_normal:   4,        /* UFSAR ch6 §6.2.2.1.2.1 "all four CRFC units during MODES 1 and 2" (owner 2026-12-12) */
     /* ⚠ [fitted] — THE ONE NUMBER IN THIS BLOCK THAT IS NOT SOURCED, and it is isolated here so
      * a reader cannot mistake it for one that is. NO document in any lane's corpus gives a CRFC
      * heat-removal rate: `find_source` for "fan cooler", "Btu/hr.*fan", "heat removal rate" and
@@ -360,7 +365,7 @@
     }
     /* #894: the realigned units when the realign delivers, else the normal-operation units —
      * one term, never both, because they are the same fans. */
-    var fanUnits = drivers.fan_active ? CS.crfc_units
+    var fanUnits = drivers.fan_active ? (drivers.fan_normal ? Math.max(CS.crfc_units, CS.crfc_units_normal) : CS.crfc_units)
                  : (drivers.fan_normal ? CS.crfc_units_normal : 0);
     if (fanUnits > 0) {
       fan_kW = fanRemovalKW(ct.T_c, fanUnits);

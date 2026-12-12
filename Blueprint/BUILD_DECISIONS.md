@@ -45,6 +45,12 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-b — Containment fan coolers: FOUR at power (#894 follow-up)
+
+- **OWNER RULING 2026-12-12**, asked "two or four containment fan coolers at power?": "4". `CS.crfc_units_normal` 2 → 4, sourced to Ginna UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*; the TS Bases B 3.6.6 "at least two" was a floor.
+- **Declared choice (mine, not ruled):** with the normal fans up, the SI realign keeps all four (`max(crfc_units, crfc_units_normal)`); dropping to the credited two at SI would fail two running fans on the accident signal. The credited two remains the count when only the realign is driving (no normal fans). Coefficient unchanged (84 % of the UFSAR 54.6e6 Btu/hr per unit; no ruling to raise it).
+- **Consequence in a test:** `run_pwr2_ctmt_esf` `src-ordering` margin 1.5 → 1.1 (spray 9.1 MW vs fans 7.5 MW, 1.21). The source says "rapid compared to"; 1.5 was authored, not sourced.
+
 ## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic
 
 **Ruling:** *(OWNER RULING, 2026-12-11: "854 = A.")* — option A of the #854 report: automatic arming, no operator switch.
@@ -60,7 +66,7 @@ where the two differ or where judgment was exercised.
 
 *(OWNER, 2026-12-11: "We should add containment cooling and at least see how it affects things.")*
 
-- **Two units in normal operation** (`CS.crfc_units_normal`), sourced to Ginna TS Bases B 3.6.6 ("at least two fan units are typically operating"). The UFSAR ch6 §6.2.2.1.2.1 design statement, all four in Modes 1 and 2, is the higher-fidelity Mode 1 count; measured as a variant, not adopted without a ruling.
+- **Two units in normal operation** (`CS.crfc_units_normal`), sourced to Ginna TS Bases B 3.6.6 ("at least two fan units are typically operating"). SUPERSEDED 2026-12-12-develop-b: four, see the heading above.
 - **Same fitted coefficient, same 125 °F sink** as the realign: the sink doubles as the normal temperature controller (UFSAR §6.2.2.1.2.3, throttled service water). With no break the term is zero, so no initial condition moves. No normal heat load from piping is modelled.
 - **One term, never both**: a delivering realign takes precedence over the normal units (`fanUnits`), since they are the same fans. AC-gated (`acAvail`). `ctmt_fan_active` keeps its meaning (realign delivering), so A39 and the board tile are unchanged; no contract field added (`fan_units` lives on the containment result only).
 
