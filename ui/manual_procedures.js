@@ -4093,7 +4093,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.',
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F. The steam dump\'s status word may change to ARMED during these cuts; step 5 resets it.',   /* #881: MEASURED, 5 MW a plant-minute arms C-7 at the cut to 80 MW, 3.0 plant-min in (seeds 42/7/123) */
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
@@ -4359,7 +4359,7 @@
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
                    ask: 'Press AUTO on the steam dump, even though it is lit. Its status word changes from ARMED to TAVG. If it already reads TAVG, go on.',
-                   note: 'The load cuts armed the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
+                   note: 'The load cuts armed the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
                    wait_speed: 10,
                    label: 'Steam dump status TAVG, not ARMED' },
                 ],
