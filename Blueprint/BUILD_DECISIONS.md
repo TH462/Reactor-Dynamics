@@ -48,7 +48,8 @@ where the two differ or where judgment was exercised.
 ## 2026-12-12-develop-b — Containment fan coolers: FOUR at power (#894 follow-up)
 
 - **OWNER RULING 2026-12-12**, asked "two or four containment fan coolers at power?": "4". `CS.crfc_units_normal` 2 → 4, sourced to Ginna UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*; the TS Bases B 3.6.6 "at least two" was a floor.
-- **Declared choice (mine, not ruled):** with the normal fans up, the SI realign keeps all four (`max(crfc_units, crfc_units_normal)`); dropping to the credited two at SI would fail two running fans on the accident signal. The credited two remains the count when only the realign is driving (no normal fans). Coefficient unchanged (84 % of the UFSAR 54.6e6 Btu/hr per unit; no ruling to raise it).
+- **The SI realign keeps all four** (critic round 1 confirmed against the UFSAR: two fans are diverted through charcoal but their coils still cool, ch6 L3024-3027; two is the minimum-safeguards case, L2252-2263; L3205-3207). With AC power either signal means four (`fan_active || fan_normal`); `crfc_units` = 2 stays as the credited constant, no longer used in the step. Realign-alone is four too (TS Bases: fans "start automatically if not already running"). Coefficient unchanged (84 % of the UFSAR 54.6e6 Btu/hr per unit; no ruling to raise it).
+- **Declared (L4):** the UFSAR says "MODES 1 and 2"; the model runs four in every mode with AC power, Mode 5 included. No effect without a break.
 - **Consequence in a test:** `run_pwr2_ctmt_esf` `src-ordering` margin 1.5 → 1.1 (spray 9.1 MW vs fans 7.5 MW, 1.21). The source says "rapid compared to"; 1.5 was authored, not sourced.
 
 ## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic

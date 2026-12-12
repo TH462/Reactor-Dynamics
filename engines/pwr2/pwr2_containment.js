@@ -154,9 +154,14 @@
      * header, no space in the containment is dependent on a single unit for cooling and
      * ventilation"*. It replaces the TS Bases B 3.6.6 floor "at least two fan units are typically
      * operating" (a minimum, not the design count). The post-SI realign still credits TWO units
-     * (`crfc_units`, the licensed post-single-failure CREDIT); the realign changes service-water
-     * flow, not how many fans are running, so with the normal fans up it keeps all four
-     * (below) — it never drops two. The coefficient is per unit and unchanged.
+     * (`crfc_units`, the licensed post-single-failure CREDIT, kept as the constant and the
+     * `fanRemovalKW` default); the realign changes service-water flow and diverts two fans through
+     * the charcoal filters, but their coils still cool (UFSAR ch6 L3024-3027 of the Rev 29 text;
+     * two is the minimum-safeguards case, L2252-2263; L3205-3207), so the realign never drops a
+     * running fan: with AC power either signal means FOUR (TS Bases: fans "start automatically if
+     * not already running"). The coefficient is per unit and unchanged.
+     * DECLARED (2026-12-12): the UFSAR says "MODES 1 and 2"; this model runs four in EVERY mode with
+     * AC power, Mode 5 included. No effect without a break (the term is zero at the 125 F sink).
      * The throttled service water is a temperature controller holding the building at its
      * normal condition; the self-limiting term toward `fan_sink_temp_f` below IS that controller
      * (proportional, its full gain the coil's whole UA). The normal heat loss from piping it
@@ -365,8 +370,7 @@
     }
     /* #894: the realigned units when the realign delivers, else the normal-operation units —
      * one term, never both, because they are the same fans. */
-    var fanUnits = drivers.fan_active ? (drivers.fan_normal ? Math.max(CS.crfc_units, CS.crfc_units_normal) : CS.crfc_units)
-                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);
+    var fanUnits = (drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;
     if (fanUnits > 0) {
       fan_kW = fanRemovalKW(ct.T_c, fanUnits);
       ct.U_total_kJ -= fan_kW * dt;

@@ -188,7 +188,7 @@ function runSuite(C, rec, quiet) {
    * it must level off under the 3.5 psig safety-injection backup, without them it must cross it.
    * 0.152 kg/s is the full-stack 5 % seal-leak flow (#894, INHERITED from the audit); the water is
    * cold-leg liquid at 2235 psig. An intact containment with the fans running must not move. */
-  head('NORMAL FAN COOLERS  [TS Bases B 3.6.6: "During normal operation, at least two fan units are typically operating"]');
+  head('NORMAL FAN COOLERS  [UFSAR ch6 6.2.2.1.2.1: "all four CRFC units during MODES 1 and 2"; TS Bases B 3.6.6 floor "at least two"]');
   function leakRide(drv, secs) {
     var ct = C.createContainment({}), cr = null, h = W.h_l(290, 15.51), at3 = null;
     for (var i = 0; i < secs; i++) {
@@ -209,11 +209,11 @@ function runSuite(C, rec, quiet) {
   ckT('...and the SAME leak with no fans crosses it (the other branch)',
       lkN.cr.containment_pressure_mpa > SI_MPA,
       (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h');
-  ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign alone credits two and never drops a running fan',
+  ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign, alone or with them, also runs four — it never drops a running fan',
       C.CS.crfc_units_normal === 4 && lkF.cr.fan_units === 4 && lkN.cr.fan_units === 0 &&
       C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units_normal &&
-      C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units === C.CS.crfc_units && C.CS.crfc_units === 2,
-      'normal ' + C.CS.crfc_units_normal + ', realign alone ' + C.CS.crfc_units);
+      C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units === C.CS.crfc_units_normal && C.CS.crfc_units === 2,
+      'normal ' + C.CS.crfc_units_normal + ', realign alone ' + C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units);
   var intact = C.createContainment({}), qr = null;
   for (var q = 0; q < 3600; q++) qr = C.stepContainment(intact, 1.0, { fan_normal: true });
   ckT('an intact containment with the fans running stays at its sourced 125 degF and 1.0 psig',
@@ -271,10 +271,10 @@ var MUTATIONS = [
    '      solver_clamped: false,'],
   /* #894 NORMAL FANS */
   ['the normal-operation fans are dropped (no units when not realigned)',
-   '                 : (drivers.fan_normal ? CS.crfc_units_normal : 0);', '                 : 0;'],
+   '(drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;', 'drivers.fan_active ? CS.crfc_units : 0;'],
   ['the normal-operation unit count leaves the source (four back to two)', 'crfc_units_normal:   4,', 'crfc_units_normal:   2,'],
   ['the realign drops running fans to its credited two',
-   'drivers.fan_active ? (drivers.fan_normal ? Math.max(CS.crfc_units, CS.crfc_units_normal) : CS.crfc_units)', 'drivers.fan_active ? CS.crfc_units'],
+   '(drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;', 'drivers.fan_active ? CS.crfc_units : (drivers.fan_normal ? CS.crfc_units_normal : 0);'],
   ['the normal fans stop self-limiting (sink at service water)',
    '    var dT = T_c - f2c(CS.fan_sink_temp_f);', '    var dT = T_c - f2c(30.0);'],
   /* CONSTRUCTION */

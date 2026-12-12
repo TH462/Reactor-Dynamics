@@ -40,7 +40,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 ## Session log — 2026-12-12-develop-b (lane/fan4: four containment fan coolers at power, owner "4")
 
 - **Measured, full stack, hot full power, accel 5, no operator action, 3 h, leak at 5 s (1-min samples), two → four:** seal 5 % parks 16.22 → 15.95 psia (0.1118 → 0.1100 MPa); 20 % 17.03 → 16.33 psia; 40 % trips SI at 52.0 min → never, parks 17.03 psia (140.3 °F), flat 12 h; 100 % trips 10.0 → 15.0 min. The develop numbers reproduced the inherited ones (51.4/10.1 min at finer sampling). 12 h at leak 30 s: 5 % 128.3 °F, 20 % 132.8 °F, 40 % 140.3 °F.
-- **Large cold-leg LOCA, severity 1.0, 1x, 20 min, 10 s samples:** peak 50.4 psig at 460 s → 48.4 psig (0.434 MPa) at 230 s; uncover 450 → 430 s; spray delivering 90 s both. Engine-direct runner: fans peak 3.8 → 7.5 MW vs spray 9.1 MW; high-high 60.4 → 61.7 s.
+- **Large cold-leg LOCA, severity 1.0, 1x, 20 min, 10 s samples:** peak 50.4 psig at 460 s → 48.4 psig (0.434 MPa) at 230 s; uncover 450 → 430 s; spray delivering 90 s both. Full-stack runner `run_pwr2_ctmt_esf` (drives SimulationService; critic M1 corrected my "engine-direct"): fans peak 3.8 → 7.5 MW vs spray 9.1 MW; high-high 60.4 → 61.7 s.
 - **Trap:** a fan count is also what the realign credits; with four normal fans the realign must not drop two (kept all four). The `src-ordering` 1.5x margin was authored, not sourced; moved to 1.1 with the ordering still asserted.
 - NOT re-measured: the four-case 450 s table in Manual 12 §12.4d (left labelled as two-fan), `run_pwr2_coredamage_stack`.
 

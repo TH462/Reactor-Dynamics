@@ -324,7 +324,7 @@ ck('fan-self-limit', 'the fan-cooler term is ZERO at and below the sourced pre-a
  * the fan coefficient is fitted, so it is asserted. MARGIN 1.5 -> 1.1 (2026-12-12, four units at power,
  * owner ruling): the source says "rapid compared to", an ORDERING; 1.5 was an authored buffer, not a
  * sourced ratio. With all four fans kept through the realign the measured ratio is 9.1/7.5 = 1.21
- * (was 9.1/3.9 = 2.3 on two). 1.1 still reddens if the fans overtake spray. */
+ * (was 9.1/3.8 = 2.4 on two). 1.1 still reddens if the fans overtake spray. */
 ck('src-ordering', 'spray outruns the fan coolers, as the source orders them',
    B.loca.spray_kgs_max > 0 && B.loca.fan_kW_max > 0 &&
    B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.1,
@@ -564,7 +564,7 @@ var MUTATIONS = [
    ['act-hihi-msiv', 'sbo-msiv-still-shuts']],
   ['the fan realign stops keying on the safety injection', 'pwr2_engine.js',
    'if (ptr.si) eng.ctmtFanDemand = true;', '',
-   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same two units at the
+   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same four units at the
     * same coefficient, so the realign moves no energy of its own and `eff-fan-energy` / `eff-ordered`
     * measure the fans in EITHER mode. Measured: 5 kg/s for 1800 s, normal only vs normal + realign, 0 psi. */
    ['act-fan-on-si', 'resp-fan']],
@@ -594,6 +594,9 @@ var MUTATIONS = [
   ['the fan removal is booked and never subtracted', 'pwr2_containment.js',
    'ct.U_total_kJ -= fan_kW * dt;', '',
    ['eff-ordered']],
+  ['the fan coefficient rises 15 % (the fans overtake the sourced spray ordering; MEASURED red, 150 -> 172.5)', 'pwr2_containment.js',
+   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 172.5,',
+   ['src-ordering']],
   ['the fan term stops self-limiting at the sourced pre-accident condition', 'pwr2_containment.js',
    'var dT = T_c - f2c(CS.fan_sink_temp_f);', 'var dT = T_c - f2c(30.0);',
    ['fan-self-limit']],
@@ -685,11 +688,12 @@ function regrade(r, ids) {
                  Math.abs((L2.fan - L2.fan_demand) - DOC.crfc_response_s) < 1.0);
   no('act-fan-on-si', L2.fan_demand !== null && L2.si !== null &&
                       Math.abs(L2.fan_demand - L2.si) < 0.3 && L2.fan_demand < L2.cross_hihi);
+  no('src-ordering', L2.spray_kgs_max > 0 && L2.fan_kW_max > 0 && L2.spray_kgs_max * 550 > L2.fan_kW_max * 1.1);
   no('eff-spray-mass', L2.spray_mass > 100);
   no('eff-fan-energy', L2.fan_energy > 1e5 && L2.fan_kW_max > 1000);
   no('no-ride-held', heldRides({ m: r }).length === 0);
   no('sbo-no-delivery', S2.spray === null && S2.fan === null);
-  no('normal-fans-run', r.healthy.fan_units_last === 2 && r.healthy.fan === null);
+  no('normal-fans-run', r.healthy.fan_units_last === 4 && r.healthy.fan === null);
   no('normal-fans-ac', S2.fan_units_max === 0);
   no('sbo-demand-stands', S2.spray_demand !== null && S2.demand_no_delivery_s > 50);
   no('sbo-msiv-still-shuts', S2.msiv !== null && S2.cross_hihi !== null && S2.msiv > S2.cross_hihi);
