@@ -45,6 +45,16 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-11-develop-f — Cold Water Injection: a failure with three settings
+
+*(OWNER, 2026-12-09: "We should add a cold water injection failure with settings for temperature, boration and flow.")*
+
+1. **Where it enters: the cold leg, at the charging connection** — the CVCS-malfunction events it stands for (Ginna UFSAR §15.4.4 dilution, §15.5 inventory increase) both arrive through the charging pumps, and ECCS ties in at the same node. **Pure addition**: on top of normal charging, letdown untouched; the pressurizer level controller is the plant's own answer (it drives charging to zero, then level rises to the high-level trip at power). Rides the charging pumps' vital bus: a blackout stops it.
+2. **Flow is a volume at the suction** (positive-displacement pumps, sourced), converted at the tank's density; enthalpy is compressed liquid at the set temperature and RCS pressure; **no regenerative heat exchanger** on this stream (declared, the colder case); the relief-valve bypass at full pressure (§15.5) is not modelled.
+3. **Ranges:** flow 0 – `CVCS.charging_max_gpm()` (26.3 gpm, Ginna 180 gpm volume-scaled), default Ginna's 120 gpm dilution limit scaled (17.5); boron 0 – `CVCS.boric_acid_ppm` (2,500); temperature 40 °F (Ginna's analysed makeup water) – 212 °F (an atmospheric tank boils). Hotter-than-RCS water is allowed at low RCS temperature — the row is named for its common case, not forced cold.
+4. **Mechanism:** `params_meta` on a failure row = several settings; the kernel clamps and keeps unsent keys, forwards `params`, saves them. Boron joins the one ledger through `pwr2_cvcs.mixBoronStream` after `stepCVCS` (linear balance, same term; the `stepCVCS` call line is a `run_pwr2_engine` mutation anchor, left untouched).
+5. **Found, not fixed:** the board's SR HI FLUX alarm (50,000 cps) comes in AFTER criticality in a hot-zero-power dilution (critical 37.7 min, alarm 40.1 min at 17.5 gpm); Ginna credits a high-flux-at-shutdown alarm. A setpoint change is the owner's call.
+
 ## 2026-12-10-develop-b — #868 cold boron worth, #866 xenon burnout
 
 - **#868: the BEAVRS moderator fit is not extrapolated colder than no-load, 547 °F (286 °C).** Its three points

@@ -42,6 +42,26 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Below 322 °F (161.1 °C) on the indicated cold leg the automatic PORVs lift at a fixed 425 psi (2.928 MPa)** — Ginna's nominal 410 psig (FTI 86-1234820-03, 1997) — instead of 100 psi above the pressure setpoint. Arming is automatic; disarms above 323 °F (161.7 °C).
 - **Measured, cold_shutdown, charging at maximum, letdown shut:** before, 115 to 1818 psi (0.79 to 12.53 MPa) in 70 s with RHR isolating at 607 psi on the way; now peak 436 psi (3.01 MPa), RHR stays in service. Same with the heaters in AUTO or held at zero.
 - **Not yet on the board:** `control_state.ltop_armed` reports it; no lamp shows it.
+### Removed — the on-hold plants' manual reference (2026-12-11)
+
+- **The generated RBMK and BWR operator's-manual reference is deleted** (3,281 lines, 114 KB raw, owner ruling 2026-12-11), and `tools/gen_manual_reference.js` now generates only the PWR instrument names. Nothing a player can reach changes: neither plant can be selected. The RBMK and BWR walkthrough procedures and campaigns stay, because three runners drive them.
+
+### Removed — the old PWR missions (2026-12-11)
+
+- **The 27 old PWR scenarios, the 34-mission PWR campaign, and the retired PWR walkthrough profile are deleted** (about 5,950 lines, owner ruling 2026-12-11). They were written for the retired engine and no shipped page loaded them. Nothing a player can reach changes: the PWR2 walkthroughs, Three Mile Island start and the Hot Full Power opener are untouched. The only shipped file that shrank is `ui/manual_procedures.js` (about 1,045 lines of the retired profile) plus 39 lines of `site/flags.js`.
+
+### Added — Cold Water Injection, a failure with three settings (owner, 2026-12-09)
+
+- **Owner: "We should add a cold water injection failure with settings for temperature, boration and flow."** New Inject Failure row, PWR2 only: water pumped into the cold leg at the charging connection, on top of normal charging, at a set **temperature** (40 – 212 °F / 4.4 – 100 °C), **boron** (0 – 2,500 ppm) and **flow** (0 – 26.3 gpm / 0 – 1.66 kg/s, the plant's three-pump charging maximum). Three sliders on the row; moving one while injected updates the stream. Clearable; survives save/load; stopping the charging pump, isolating charging or a station blackout stops it.
+- MEASURED full stack, 70 °F (21.1 °C) unborated water: at full power 17.5 gpm trips the reactor on high pressurizer level at 8.1 min (26.3 gpm: 5.0 min), Tavg +8.5 °F (4.7 °C) on the way; at hot zero power the core goes critical at 74 / 38 / 22 min for 8.8 / 17.5 / 26.3 gpm. 2,500 ppm at full power cools the plant into a safety injection at 15.5 min.
+- Sourced: Ginna UFSAR ch. 15 (ML20339A101) §15.4.4 (boron dilution: 40 °F makeup water, 120 gpm, "about 25 minutes" for a 10 % dilution at hot zero power — this plant's scaled stream: 26½) and §15.5 (inventory increase, 180 gpm charging maximum).
+- Manual: chapter 07 PWR-E24. New gate `run_pwr2_cold_water` (36 checks, 18/18 mutations caught).
+- *Migration:* saves from before this change carry no injection field and load with none injected.
+
+### Changed — the offline download has its code comments removed (2026-12-11)
+
+- **`tools/make_portable.js` now strips comments from every inlined script**, with the same tool the deployed site uses (owner, 2026-12-11: "5. Yes"). Names and line structure are unchanged; no identifier minification. Measured on Alpha 1.10.2: 6.45 MB (6,763,724 bytes) to 3.18 MB (3,330,730 bytes); gzip -9 2.18 MB to 0.95 MB (2,281,392 to 991,006 bytes).
+- **The AGPL source offer travels with the file:** each script opens with the strip banner and the file head names https://github.com/TH462/Reactor-Dynamics and the licence. `test/run_portable.js` gains two checks (123 total); `download.html` does not describe the file's contents, so it is unchanged.
 
 ## [Alpha 1.10.2] — 2026-12-11
 

@@ -1321,7 +1321,7 @@
       // steam-line break on PWR2; `stuck_rod_on_scram` has no PWR2 issue yet.
       failGroups: [
         { title: 'Reactivity & rods',        ids: ['continuous_rod_withdrawal', 'stuck_rod_on_scram', 'failure_to_scram'] },
-        { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip'] },
+        { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip', 'cold_water_injection'] },
         { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters'] },
         { title: 'Steam & feedwater',        ids: ['loss_of_feedwater', 'sg_overfeed', 'steam_line_break', 'steam_line_break_upstream'] },
         { title: 'Turbine & condenser',      ids: ['turbine_trip', 'loss_of_condenser_vacuum'] },
@@ -2395,6 +2395,19 @@
         Math.round((m.default - m.min) / (m.max - m.min) * 100) + '" data-sevfor="' + f.id + '">' +
         '<span class="sv mono" data-svlabel="' + f.id + '">' + m.label + ': ' + m.default + ' ' + m.unit + '</span></div>';
       row.setAttribute('data-meta', JSON.stringify(m));
+    }
+    /* SEVERAL SETTINGS (cold_water_injection, owner request 2026-12-09): one slider per
+     * params_meta row, in the row's own unit and step — no 0-100 indirection, so the number
+     * beside the slider IS the value sent. */
+    if (f.params_meta) {
+      f.params_meta.forEach(function (pm) {
+        html += '<div class="fail-slider"><input type="range" min="' + pm.min + '" max="' + pm.max +
+          '" step="' + (pm.step || 'any') + '" value="' + pm.default + '" data-parfor="' + f.id +
+          '" data-par="' + pm.key + '" aria-label="' + mesc(pm.label) + '">' +
+          '<span class="sv mono" data-parlabel="' + f.id + ':' + pm.key + '">' + mesc(pm.label) + ': ' +
+          pm.default + ' ' + pm.unit + '</span></div>';
+      });
+      row.setAttribute('data-pmeta', JSON.stringify(f.params_meta));
     }
     row.innerHTML = html;
     return row;
@@ -8212,7 +8225,6 @@
       var cs = p.completed_scenarios || [];
       if (cs.indexOf(ui.scenario) === -1) cs.push(ui.scenario);
       var patch = { completed_scenarios: cs };
-      if (ui.scenario === 'pwr_hook') patch.hook_done = true;
       saveProgress(patch);
     } else if (ui.follow) {
       var cp = p.completed_procedures || [];
@@ -8280,7 +8292,7 @@
   }
   function campaignHtml(key) {
     var c = campaign(key);
-    if (!c) return '<div class="m-note">No campaign for this plant yet — try the PWR.</div>';
+    if (!c) return '<div class="m-note">No campaign is offered for this plant.</div>';
     var p = progress();
     // Progress counts what is OFFERED, so "12 / 12 missions" stays true on a
     // channel that ships a subset rather than reading as a permanent shortfall.
@@ -9495,6 +9507,17 @@
         var m = JSON.parse(row.getAttribute('data-meta'));
         sl.value = Math.round(act[id].severity * 100);
         txt(row.querySelector('[data-svlabel="' + id + '"]'), m.label + ': ' + Math.round(m.min + act[id].severity * (m.max - m.min)) + ' ' + m.unit);
+      }
+      /* the settings sliders read the INJECTED values (a load, a rewind, an instructor beat) so a
+       * nudge of one slider cannot silently re-send stale values for the other two */
+      if (on && act[id].params) {
+        var pmeta = JSON.parse(row.getAttribute('data-pmeta') || '[]');
+        pmeta.forEach(function (pm) {
+          var ps = row.querySelector('[data-par="' + pm.key + '"]'), v = act[id].params[pm.key];
+          if (!ps || v == null || document.activeElement === ps) return;
+          if (+ps.value !== v) ps.value = String(v);
+          txt(row.querySelector('[data-parlabel="' + id + ':' + pm.key + '"]'), pm.label + ': ' + v + ' ' + pm.unit);
+        });
       }
     });
   }
@@ -11758,9 +11781,17 @@
       var b = e.target.closest('.fail-toggle'); if (!b) return;
       var id = b.getAttribute('data-fail'), row = $('fail-' + id);
       if (row.classList.contains('active')) cmd({ action: 'clear_failure', failure_id: id });
-      else cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });
+      else cmd(failCmd(id));
     });
     $('failList').addEventListener('input', function (e) {
+      var ps = e.target.closest('[data-parfor]');
+      if (ps) {
+        var pid = ps.getAttribute('data-parfor'), prow = $('fail-' + pid), key = ps.getAttribute('data-par');
+        var pm = JSON.parse(prow.getAttribute('data-pmeta')).filter(function (m) { return m.key === key; })[0];
+        prow.querySelector('[data-parlabel="' + pid + ':' + key + '"]').textContent = pm.label + ': ' + (+ps.value) + ' ' + pm.unit;
+        if (prow.classList.contains('active')) cmd(failCmd(pid));
+        return;
+      }
       var sl = e.target.closest('[data-sevfor]'); if (!sl) return;
       var id = sl.getAttribute('data-sevfor'), row = $('fail-' + id), m = JSON.parse(row.getAttribute('data-meta'));
       row.querySelector('[data-svlabel="' + id + '"]').textContent = m.label + ': ' + Math.round(m.min + (+sl.value / 100) * (m.max - m.min)) + ' ' + m.unit;
@@ -11780,6 +11811,17 @@
     });
   }
   function sevOf(id) { var sl = document.querySelector('[data-sevfor="' + id + '"]'); return sl ? +sl.value / 100 : 1; }
+  /* the inject command for a row: severity always (the kernel ignores it on a row without
+   * severity_scales), plus `params` read off the row's own setting sliders when it has them */
+  function failCmd(id) {
+    var c = { action: 'inject_failure', failure_id: id, severity: sevOf(id) };
+    var ps = document.querySelectorAll('[data-parfor="' + id + '"]');
+    if (ps.length) {
+      c.params = {};
+      Array.prototype.forEach.call(ps, function (el) { c.params[el.getAttribute('data-par')] = +el.value; });
+    }
+    return c;
+  }
 
   // ============================================================ lifecycle/UI
   function bindUI() {
