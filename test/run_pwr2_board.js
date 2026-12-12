@@ -543,7 +543,7 @@ function runSuite(quietRec) {
   /* #923: in Mode 4/5 the pumps may be secured by design — RCP FLOW and the delta-from-reference
    * readout stay neutral there, and the at-power colours are untouched above (Mode 1 here). */
   var coldCol = function (id, mode, mut) {
-    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.true_state.plant_mode = mode; mut(s.instruments);
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.instruments.plant_mode = mode; mut(s.instruments);
     return (D.valueFor({ id: id }, s) || {}).color;
   };
   var lowFlow = function (I) { I.rcs_flow = 3; }, coldRef = function (I) { I.tavg_tref_dev = -60; };

@@ -2347,9 +2347,9 @@
   // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
   // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
-  /* Mode 4, Hot Shutdown and colder (#923): the plant_mode the Tavg tile's band already reads. */
+  /* Mode 4, Hot Shutdown and colder (#923), read off the PUBLISHED instrument (Hard Rule 1). */
   function coldModes(s) {
-    var m = s && s.true_state && s.true_state.plant_mode;
+    var m = s && IN(s).plant_mode;
     return m != null && m >= 4;
   }
   function tripRows(s, instrument) {
@@ -2552,7 +2552,7 @@
   // Everything the mode-aware helpers below return is in the tile's BASE unit and
   // UNQUANTISED — bandsFor() converts and quantises the merged set in one place.
   function tavgBand(s, b) {
-    var mode = (s.true_state && s.true_state.plant_mode) || null;
+    var mode = (s && IN(s).plant_mode) || null;   /* the published instrument, Hard Rule 1 (#923 review) */
     if (mode != null && mode >= 5) {
       // Mode 5/6: no Tavg program, and LO TAVG is reclassified "expected". Normal is "cold" — RHR territory, below 200 °F. The
       // window closes down with it, or a cold plant reads against an at-power scale.
