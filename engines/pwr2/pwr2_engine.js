@@ -1089,6 +1089,7 @@
       case 'porv_manual':    eng.pzDrivers.porv_manual = !!value; break;  /* the operator's lift */
       case 'block_valve':    eng.pzDrivers.block_valve = !!value; break;
       case 'dump_mode':      eng.dcDrivers.mode = value; break;    /* 'tavg'|'pressure'|'off'|'manual' */
+      case 'dump_c7_reset':  eng.dc.c7Reset = true; break;         /* the selector's RESET position (#881) */
       case 'dump_pressure_setpoint_mpa': eng.dcDrivers.pressure_setpoint_mpa = +value; break;
       case 'dump_manual_frac': eng.dcDrivers.manual_frac = Math.max(0, Math.min(1, +value || 0)); break;
       case 'adv_demand':     eng.advDemand = Math.max(0, Math.min(1, +value)); break;

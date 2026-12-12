@@ -3693,7 +3693,8 @@
       /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
       var cklTagA = tagId ? null : cklActiveStep(s);
       var startTag = !tagId && startDef(s) && startDef(s).tag;   // a scripted start's tag, until the player lifts it
-      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      /* the tag comes off once the AFW block valve is open (layman pass 2026-12-11 S-2), as the scripted start's does when lifted */
+      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', !(s.instruments && s.instruments.afw_block_open === true), { compact: true });
       else if (startTag) pwrDisp.setTag('start', !s.metadata.start_script.tag_off, { tip: startTag.tip });
       else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }

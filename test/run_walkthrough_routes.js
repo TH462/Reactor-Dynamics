@@ -596,8 +596,9 @@ var ROUTES = {
     ],
   },
   /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12; twelve steps since #933): the chain to
-   * core damage and the three recovery actions, right column. Step 1 runs the clock (no `pause`); steps 2-6
-   * hold it when Continue lights; steps 5, 8, 10, 11 and 12 stop it on a late press (`act_pause_s`). The
+   * core damage and the two recovery actions, right column; the AFW block valves open on step 7, as in 1979 (owner
+   * ruling 2026-12-11). Step 1 runs the clock (no `pause`); steps 2-6
+   * hold it when Continue lights; steps 5, 7, 9, 11 and 12 stop it on a late press (`act_pause_s`). The
    * harness resumes on Continue and after a press that released a hold, as ui/app.js does. */
   pwr_tmi2_meltdown: {
     first_step_confirm: 'narrative opener: the starting plant, read with the clock running; its only ask is Continue',
@@ -606,23 +607,21 @@ var ROUTES = {
     steps: {},
     mistakes: [
       /* SINCE 2026-11-13 A LATE PRESS CANNOT RUN THE PLANT ON (owner playtest item 10): `act_pause_s` stops the clock
-       * 30 s (step 11) / 60 s (step 8) after the ask, so these two players press on a held clock. `min_dur` is the hold
+       * 30 s (step 7) / 60 s (step 9) after the ask, so these two players press on a held clock. `min_dur` is the hold
        * landing, not the old 900 plant-s. */
-      { id: 'afw_late', kind: 'press late', at: '#11', min_dur: { step: 11, s: 28 }, set: { delay_s: 300 } },
-      { id: 'pumps_off_late', kind: 'press late', at: '#8', min_dur: { step: 8, s: 55 }, set: { delay_s: 900 } },
+      { id: 'afw_late', kind: 'press late', at: '#7', min_dur: { step: 7, s: 28 }, set: { delay_s: 300 } },
+      { id: 'pumps_off_late', kind: 'press late', at: '#9', min_dur: { step: 9, s: 55 }, set: { delay_s: 900 } },
       /* the two recoveries the sibling leg teaches, taken at the drain step's entry (critic round 1): each strands it
        * without its `overtaken` (MEASURED 150 plant-min) */
-      { id: 'block_closed_early', kind: 'press early', at: '#7', set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_early', kind: 'press early', at: '#8', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_block_valve' } }] } },
-      { id: 'injection_restarted', kind: 'press early', at: '#7', set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'injection_restarted', kind: 'press early', at: '#8', set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_hpi', active: true } }] } },
-      /* ...and the third, the one the crew DID make (#933): the AFW valves opened during the drain. Fed, with the pumps left running (step 8 is
-       * skipped), the core holds for hours, so the heat-up step would wait for ever without its own overtake. Since 2026-12-11 a fed
-       * core whose pumps are stopped IS damaged (run_start_tmi2's 1979-actions ride). */
-      { id: 'afw_opened_in_drain', kind: 'press early', at: '#7', must_complete: true, max_dur: { step: 7, s: 60 }, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
-          on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
-      /* ...and at once, on step 1, where the opening card outlines the valves (critic M2) */
-      { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed the steam generator early/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      /* the AFW valves opened at once, on step 1, where the opening card outlines them (critic M2, #933): step 7 then finds them
+       * open, and the leg runs the crew's route to the damage. `afw_opened_in_drain` (#933) went with the 2026-12-11 ruling: the
+       * AFW step comes before the drain, so no player opens them during it. The recap is the leg's own end card: a drain step
+       * skipped on the fed generator (as #933 had it) would draw "You broke the chain" instead. */
+      { id: 'afw_opened_at_start', kind: 'press early', at: '#1', must_complete: true, recap: /fed since step 7/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_afw_block', open: true } }] } },
       /* the block valve shut on step 1 (a first-time player's stray click, 2026-12-10): the pipe stays cold on step 3, whose line says to open it again */
       { id: 'block_closed_on_1', kind: 'press early', at: '#1', must_complete: true, set: { policy: 'when', base_spec: { policy: 'observe' },
@@ -634,11 +633,11 @@ var ROUTES = {
       /* the recovery taken during the heat-up itself: step 9 is overtaken, not stranded. 500 -> 1,120 degC (2,048 degF)
        * 2026-12-10: once injected water could reach the core, the valve shut at 932 or 1,472 degF no longer loses the fuel
        * on this route (the driver injects when step 13 asks), so the damaged recap and step 12's relief went ungraded. */
-      { id: 'block_closed_in_heatup', kind: 'press early', at: '#9', must_complete: true, max_dur: { step: 10, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'block_closed_in_heatup', kind: 'press early', at: '#10', must_complete: true, max_dur: { step: 11, s: 1200 }, recap: /fuel was damaged all the same/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 1120, cmd: { action: 'close_block_valve' } }] } },
       /* ...and the whole recovery taken at 932 degF: block valve, feed, injection (#933: injection alone cannot enter at 2,000 psi). The
        * core is saved, and the recap must say THAT */
-      { id: 'injection_in_heatup', kind: 'press early', at: '#9', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
+      { id: 'injection_in_heatup', kind: 'press early', at: '#10', must_complete: true, recap: /the cladding stayed under its damage limit/, set: { policy: 'when', base_spec: { policy: 'observe' },
           on: [{ p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'close_block_valve' } }, { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_afw_block', open: true } },
                { p: 'clad_temp_c', op: '>', v: 500, cmd: { action: 'set_hpi', active: true } }] } },
       /* Rewind on step 3's lit Continue, back into step 2: the feed loss and the stick re-fire */
@@ -721,12 +720,14 @@ var MUTATIONS = [
    * plant-min with the valve shut at 932 degF (no fuel damage), 4.0 at 2,048. The relief stays authored (it costs nothing);
    * what is gone is the proof that it is load-bearing. `tmi_melt_relief_at_entry_12` still holds its `arises`. */
   /* `tmi_melt_relief_at_entry_12` RETIRED 2026-12-10 (#933): step 12's pressure row and its damage relief are gone (met on entry). */
-  { id: 'tmi_melt_no_afw_9', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_in_drain', expect: 'invariant',
-    why: 'step 9 without the fed-generator cause of its overtake (2,200 degF never comes: a strand)',
-    mutate: function (P) { P.steps[8].overtaken.or.pop(); } },
-  { id: 'tmi_melt_fed_unnamed_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
-    why: 'the fed-generator recap gone: a player who fed it on step 1 is told they broke the chain another way (critic M2)',
-    mutate: function (P) { delete P.steps[7].overtaken; } },
+  /* `tmi_melt_no_afw_9` and `tmi_melt_fed_unnamed_8` RETIRED 2026-12-11 with the routes they rode (the AFW step is on the route,
+   * owner ruling): the fed-generator skip and its recap are gone. The two below are the new step 7 and the removed skip. */
+  { id: 'tmi_melt_no_press_7', leg: 'pwr_tmi2_meltdown', route: 'afw_late', expect: 'min_dur',
+    why: 'step 7 graded on a row the plant meets by itself, not the AFW press: it checks off before the late press',
+    mutate: function (P) { P.steps[6].accs = [{ p: 'pressure_mpa', op: '<', v: 99, label: 'mutant: any pressure' }]; delete P.steps[6].cmd; } },
+  { id: 'tmi_melt_fed_skips_drain_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
+    why: 'the drain step skipped on a fed generator again (#933): the pumps come off at 12 plant-min on a full, fed plant, the heat-up never comes, and the end card is never drawn (MEASURED: a strand)',
+    mutate: function (P) { P.steps[7].overtaken.or.push({ p: 'afw_blocked', op: '<', v: 1 }); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -746,7 +747,7 @@ var MUTATIONS = [
     why: 'step 10 wait row without its relief (the valve shut at entry: the core never uncovers, a strand)',
     mutate: function (P) { delete P.steps[9].accs[0].overtaken; } },
   { id: 'tmi_melt_recap_blind_9', leg: 'pwr_tmi2_meltdown', route: 'injection_in_heatup', expect: 'recap',
-    why: "step 9's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
+    why: "step 10's damaged recap drawn whatever the fuel did (one recap per route, the #896 review's M2)",
     mutate: function (P) { P.route_alt.forEach(function (a) { delete a.damaged; }); } },
   { id: 'tmi_no_overtaken_6', leg: 'pwr_tmi2_incident', route: 'keep_injection', expect: 'invariant',
     why: 'step 6 without its `overtaken` (six plant-hours on an unchanged card)',

@@ -540,6 +540,18 @@ function runSuite(quietRec) {
     flowCol(PRPS.lo_flow_frac * 100 + 1) === flowCol(PRPS.lo_flow_frac * 100 + 4) &&
     flowCol(PRPS.lo_flow_frac * 100 - 1) === '#ff6a4d' && flowCol(PRPS.lo_flow_frac * 100 + 1) !== '#ff6a4d',
     '86 % ' + flowCol(86) + ', 88 % ' + flowCol(88));
+  /* #923: in Mode 4/5 the pumps may be secured by design — RCP FLOW and the delta-from-reference
+   * readout stay neutral there, and the at-power colours are untouched above (Mode 1 here). */
+  var coldCol = function (id, mode, mut) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.instruments.plant_mode = mode; mut(s.instruments);
+    return (D.valueFor({ id: id }, s) || {}).color;
+  };
+  var lowFlow = function (I) { I.rcs_flow = 3; }, coldRef = function (I) { I.tavg_tref_dev = -60; };
+  q('RCP FLOW and delta-REF are neutral in Mode 5 and Mode 4, and still red / amber in Mode 1 (#923)',
+    coldCol('imsgteavgid', 5, lowFlow) === '#9fb3c4' && coldCol('imsgteavgid', 4, lowFlow) === '#9fb3c4' &&
+    coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
+    coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
+    JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
   /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
   var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
   var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
@@ -1408,6 +1420,15 @@ function runSuite(quietRec) {
       CS0(sH).steam_dump_mode === 'tavg' && D.numberDisabled(DSP, sH) === true &&
       noteT === 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)',
       'mode ' + CS0(sH).steam_dump_mode + ', disabled ' + D.numberDisabled(DSP, sH) + ', note "' + noteT + '"');
+    /* #881: the word says ARMED, and AUTO -- already lit -- is the reset. The flag is set by hand:
+     * run_pwr2_dumpreset rides the load cut that sets it. */
+    var w1 = word(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
+    var w2 = word(wH.snap()), lit = D.buttonActive(DAUTO, wH.snap());
+    D.onButton(DAUTO, {}); wH.tick(2);
+    q('the steam dump word reads ARMED while the loss-of-load arm stands, and pressing the lit AUTO ' +
+      'resets it to TAVG (#881)',
+      w1 === 'TAVG' && w2 === 'ARMED' && !!lit && word(wH.snap()) === 'TAVG',
+      '"' + w1 + '" -> "' + w2 + '" -> "' + word(wH.snap()) + '"');
     /* MAN: bumpless (the present 0 %), then a typed 20 % opens the dumps 20 % */
     D.onButton(DMAN, {}); wH.tick(2);
     var sM = wH.snap();
@@ -1724,11 +1745,18 @@ function runSuite(quietRec) {
 
   /* #511: the MSIV round-trips from the diagram and closing it at power trips the turbine
    * (B 3.7.2; the ADV/MSSVs upstream keep the SG relievable — the engine gate measures) */
+  /* #924: the FIRST close click only arms (CONFIRM?); it sends nothing and the valve stays open */
+  var beforeArm = w3.log.length;
+  D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 0); w3.tick(8);
+  var armSent = w3.log.slice(beforeArm).length, stillOpen = w3.snap().control_state.msiv_open === true;
+  q('MSIV: the first close click arms and sends nothing; the valve stays open (#924, two-press)',
+    armSent === 0 && stillOpen && w3.snap().true_state.turbine_tripped !== true,
+    armSent + ' command(s) sent, open ' + stillOpen);
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 0); w3.tick(8);
   var msivShut = w3.snap().control_state.msiv_open === false &&
                  w3.snap().true_state.turbine_tripped === true;
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 1); w3.tick(8);
-  q('MSIV: close click shuts it through the stack and trips the turbine; open click restores',
+  q('MSIV: the confirming close click shuts it through the stack and trips the turbine; open click restores',
     msivShut && w3.snap().control_state.msiv_open === true,
     'shut leg ' + msivShut + ' -> reopened ' + (w3.snap().control_state.msiv_open === true));
 
@@ -2615,6 +2643,16 @@ var MUTS = [
   ['the dump status word stops saying P-12 holds it shut (#893)', WIRING_PATH, WSRC,
    "      if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)\n", ""],
   ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
+  ['the dump status word never says the loss-of-load arm stands (#881)', WIRING_PATH, WSRC,
+   "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
+  ['the readouts ignore the plant mode again (#923)', WIRING_PATH, WSRC,
+   "    return m != null && m >= 4;", "    return false;"],
+  ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
+   "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
+  ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
+   "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
+  ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,
+   "      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');", "        "],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,

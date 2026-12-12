@@ -68,10 +68,20 @@
    * checklist already teach: heaters off, spray held open. */
   var ACC_LOCK_PSIG = (RD.pwr2 && RD.pwr2.eccs && RD.pwr2.eccs.ACC
                        && RD.pwr2.eccs.ACC.admin_lock_psig) || 1600;
+  /* ONE DIRECTION ONLY (#845). The source removes power so an OPEN valve cannot close
+   * undetected: "Verification that power is removed from each accumulator isolation valve
+   * operator when the pressurizer pressure is > 1600 psig ensures that an active failure could
+   * not result in the undetected closure of an accumulator motor operated isolation valve"
+   * (Ginna TS Bases B 3.5.1, ML20339A221), and above that pressure the valve is required open:
+   * "SR 3.5.1.1 Verify each accumulator isolation valve is fully open" (NUREG-1431 Rev 4,
+   * ML12100A222). A heatup that crosses the line with the valve still shut is out of that
+   * requirement, and the way back is to open it, so OPEN is not refused; CLOSE stays locked.
+   * The tanks' check valves hold against an RCS above the cover gas, so an open at pressure
+   * moves no water. MEASURED before the fix: crossed 1620 psig shut, open refused at 2321 psig. */
   function accValve(e, open) {
     var psig = (e.ins.reading.primary_pressure !== undefined
                 ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
-    if (psig > ACC_LOCK_PSIG) {
+    if (psig > ACC_LOCK_PSIG && open !== true) {
       throw new Error('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
         'above ' + ACC_LOCK_PSIG + ' psig pressurizer pressure (administrative lock, ' +
         'TS Bases B 3.5.1) — indicated ' + psig.toFixed(0) + ' psig. The Pressure SP dial ' +
@@ -996,6 +1006,7 @@
       if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
         EN.command(e, 'dump_manual_frac', 0);
       }
+      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');   /* #881: the press is also the loss-of-load reset */
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
@@ -2446,6 +2457,7 @@
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
+      steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */
