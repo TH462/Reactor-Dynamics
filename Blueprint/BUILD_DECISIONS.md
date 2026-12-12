@@ -45,6 +45,15 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-11-ltop-a — #854 low-temperature overpressure protection (LTOP), automatic
+
+**Ruling:** *(OWNER RULING, 2026-12-11: "854 = A.")* — option A of the #854 report: automatic arming, no operator switch.
+
+- **Lift 410 psig (424.7 psia, 2.928 MPa), reseat 395 psig** on the indicated pressure channel; enable 322 °F (161.1 °C). Ginna FTI 86-1234820-03 (1997, ML17264B045); Westinghouse Ginna LTOPS Phase II (1991, ML17262A378). Reseat 15 psi and the 1 °F arming band are [open].
+- **Arm/disarm** (`ltopArmState` in `pwr2_pressurizer.js`): armed on the cooldown crossing of 322 °F or while water-solid; disarmed by the bubble draw to the 25 % no-load level (1991 §1.2) or above 323 °F. The draw needs the solid plant first, because the 1991 cooldown text arms LTOP with a bubble at normal level.
+- **Declared departure: 2-of-2 temperature** (cold-leg and hot-leg channels both ≤ 322 °F). NUREG-1431 B 3.4.12 auctioneers the lowest channel, but a real plant arms by an operator act; automatic arming on one channel let a stuck-cold Tcold at full power lift the PORV at 2236 psia and hold it to SI (critic round 1, H1). Now identical to develop on that probe.
+- **Not modelled:** RHR suction relief valve (Ginna's LTOP is PORVs or a vent), arming annunciator, board lamp.
+
 ## 2026-12-11-develop-f — Cold Water Injection: a failure with three settings
 
 *(OWNER, 2026-12-09: "We should add a cold water injection failure with settings for temperature, boration and flow.")*

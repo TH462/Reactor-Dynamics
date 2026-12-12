@@ -763,8 +763,9 @@ physical-quantity vocabulary.
     "porv_demand": string,           // "open" | "closed"
     "porv_block_open": bool,          // PORV block/isolation valve (B1 — TMI recovery)
     "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
-                                      //   410 psig (2.928 MPa) instead of setpoint + 100 psi; automatic below 322 °F (161.1 °C)
-                                      //   indicated cold leg (Ginna FTI 86-1234820-03)
+                                      //   410 psig (2.928 MPa) instead of setpoint + 100 psi. Automatic, no switch (owner 2026-12-11,
+                                      //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
+                                      //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 

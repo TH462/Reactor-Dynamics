@@ -531,9 +531,8 @@
      *   RCS temperature indications are auctioneered to select the lowest temperature signal"
      *   and pressure "from a wide range pressure channel" — here the INSTRUMENTED cold leg
      *   (HR1, drivers.indicated_tcold_c) and the one primary pressure channel the ladder reads.
-     *   ARMING IS AUTOMATIC on that temperature, the literal reading of the 1997 sentence; the
-     *   owner may yet rule an operator switch (the 1991 report's "the LTOPS is disarmed" after
-     *   the bubble is drawn reads as an act) — the report on #854 carries the options.
+     *   ARMING IS AUTOMATIC, no switch (ltopArmState, its sources there) — *(OWNER RULING,
+     *   2026-12-11: "854 = A.")*.
      *   [open] the reseat (15 psi below, the ladder's own deadband — no source gives the LTOP
      *   reclose) and the 1 °F (0.56 °C) arming hysteresis (the channel noise is 0.15 °C sigma;
      *   no source gives one). One combined valve pair, the ladder's own area (auto_m2). */
@@ -541,6 +540,8 @@
     ltop_enable_hyst_c: 5 / 9,                /* disarm 1 °F above it, [open] */
     ltop_open_mpa:    (410 + 14.696) / 145.037738,   /* 410 psig nominal = 2.928 MPa */
     ltop_reseat_mpa:  (395 + 14.696) / 145.037738,   /* 15 psi deadband, [open] */
+    ltop_solid_level_pct: 99.5,               /* indicated 'water-solid', UNVERIFIED */
+    ltop_normal_band_pct: 5,                  /* 'normal level' = 25 % +/- 5, UNVERIFIED */
     /* the tailpipe's two time constants, [open] — the ASYMMETRY is the claim (fast heat from
      * live steam, slow cool through pipe lagging), not the numbers; see step 3b */
     tail_tau_heat_s: 30,
@@ -698,7 +699,9 @@
                                           * drivers.porv_stick is armed, cleared only with it */
       porvManual: false,                 /* the operator's open demand (drivers.porv_manual) */
       blockOpen: true,                   /* the PORV block valve — the operator's isolation */
-      ltopArmed: false,                  /* #854: LTOP low setpoint live (re-derived each step) */
+      ltopArmed: false,                  /* #854: LTOP low setpoint live (ltopArmState) */
+      ltopSolidSeen: false,              /* armed by a solid plant (a bubble draw disarms) */
+      ltopCold: undefined,               /* last step's 2-of-2 temperature verdict (edges) */
       T_tail_c: opts.tail_c === undefined ? 50 : opts.tail_c
     };
     /* THE SHELL, SEEDED AT THE VESSEL'S OWN SATURATION — not at some plant average. A wall
@@ -849,6 +852,30 @@
    *                            porv_stick twin; the demand keeps moving and stays ineffective
    *   drivers.setpoint_mpa     operator setpoint (clamped to the sourced span)
    */
+  function ltopArmState(pz, drivers, level_ctl) {
+    var tc = drivers.indicated_tcold_c !== undefined ? drivers.indicated_tcold_c : drivers.tavg_c;
+    var th = drivers.indicated_thot_c !== undefined ? drivers.indicated_thot_c : drivers.tavg_c;
+    if (tc === undefined || th === undefined || !isFinite(tc) || !isFinite(th)) {
+      pz.ltopArmed = false; pz.ltopSolidSeen = false; pz.ltopCold = undefined; return;
+    }
+    var T = Math.max(tc, th);                                    /* 2-of-2 */
+    var cold = T <= RELIEF.ltop_enable_c ? true
+             : (T >= RELIEF.ltop_enable_c + RELIEF.ltop_enable_hyst_c ? false
+             : (pz.ltopCold === true));
+    var solid = level_ctl >= RELIEF.ltop_solid_level_pct;
+    if (!cold) { pz.ltopArmed = false; pz.ltopSolidSeen = false; }
+    else {
+      if (pz.ltopCold === false) pz.ltopArmed = true;            /* the cooldown crossing */
+      if (solid) { pz.ltopArmed = true; pz.ltopSolidSeen = true; }
+      else if (pz.ltopArmed === true && pz.ltopSolidSeen === true &&
+               Math.abs(level_ctl - 100 * GEOM.level_program_noload) <= RELIEF.ltop_normal_band_pct) {
+        pz.ltopArmed = false; pz.ltopSolidSeen = false;          /* the bubble is drawn */
+      }
+    }
+    if (pz.ltopArmed !== true) pz.ltopArmed = false;
+    pz.ltopCold = cold;
+  }
+
   function stepPressurizer(pz, sys, dt, drivers) {
     drivers = drivers || {};
     var P = sys.P, V = pz.V;
@@ -1184,18 +1211,35 @@
      *                        never touches the code safeties, which have no isolation by design.
      * The stick is a FAILURE STATE, not an extra command path: the controller logic above runs
      * untouched, so an un-stuck PORV still cycles on its own ladder. */
-    /* LTOP (#854; RELIEF.ltop_* carries the sources). Armed off the INSTRUMENTED cold leg
-     * (HR1), falling back to the Tavg channel the level program reads; with neither, never armed
-     * — a layer-local fixture with no temperature is the pre-LTOP plant exactly. Old saves carry
-     * no `ltopArmed`: undefined re-derives from the temperature on the first step. While armed
-     * the lift point is the LOWER of the two, so a cold plant relieves at 410 psig and a ladder
-     * setpoint somehow under it still lifts first; the valve recloses only when BOTH functions
-     * that could hold it would let it go. */
-    var T_ltop = drivers.indicated_tcold_c !== undefined ? drivers.indicated_tcold_c : drivers.tavg_c;
-    if (T_ltop === undefined || !isFinite(T_ltop)) pz.ltopArmed = false;
-    else if (T_ltop <= RELIEF.ltop_enable_c) pz.ltopArmed = true;
-    else if (T_ltop >= RELIEF.ltop_enable_c + RELIEF.ltop_enable_hyst_c || pz.ltopArmed !== true)
-      pz.ltopArmed = false;
+    /* LTOP (#854; RELIEF.ltop_* carries the sources). AUTOMATIC, NO SWITCH — *(OWNER RULING,
+     * 2026-12-11: "854 = A.")*, option A of the #854 report: automatic arming, no operator switch.
+     * THE ARMING LOGIC, each condition with its source:
+     *   ARM on cooldown, as the temperature falls through 322 F — ML17264B045 §2: the PORVs "are
+     *     reset to a low setpoint, whenever the reactor coolant system temperature is less than
+     *     322°F"; ML17262A378 §1.2: "During a normal plant cooldown, the LTOPS is armed as the
+     *     reactor coolant temperature is decreased below the preset value."
+     *   ARM while water-solid (below 322 F) — ML17262A378 §1.2: "During normal plant heatup, the
+     *     RCS is operated in a water solid mode until the steam bubble is formed. During these
+     *     low-temperature low-pressure operating conditions, the LTOPS is armed".
+     *   DISARM once the bubble is drawn and level is normal — same §1.2: "After the steam bubble
+     *     is formed and the pressurizer water level is at its normal value for no-load operation,
+     *     the LTOPS is disarmed". A DRAW, so it needs the solid plant first (`ltopSolidSeen`): on
+     *     cooldown the same report arms LTOP "At this time there is a steam bubble ... and the
+     *     water level is at the normal level", so a bubble at normal level alone cannot disarm.
+     *   DISARM above 323 F (the 1 F band UNVERIFIED) — above the enable temperature the
+     *     pressurizer safeties protect the vessel (Ginna TS Bases B 3.4.12).
+     * THE TEMPERATURE IS 2-OF-2 (cold leg AND hot leg channels both at or below 322 F) — DECLARED,
+     *   UNVERIFIED: NUREG-1431 B 3.4.12 auctioneers the LOWEST temperature for the setpoint, and a
+     *   real plant arms by an operator act, so one failed-low RTD at power cannot arm it there.
+     *   Automatic arming has no operator in the loop; on one channel a stuck-cold Tcold at full
+     *   power armed it, lifted the PORV at 2236 psia and held it open to a safety injection
+     *   (critic probe, #854 round 1). Thot runs ~25-60 F above Tcold at power and equals it cold.
+     * "Water-solid" and "normal level" are the INDICATED level (HR1): solid at or above 99.5 %,
+     *   normal within 5 % of WTSM 10.3's 25 % no-load program (both thresholds UNVERIFIED).
+     * With no temperature channel at all, never armed (a layer-local fixture is the pre-LTOP
+     * plant). Old saves carry none of the three fields and start disarmed with no edge, then
+     * arm by the rules above. */
+    ltopArmState(pz, drivers, level_ctl);
     var ltopLift = pz.ltopArmed && P_ctl >= RELIEF.ltop_open_mpa;
     var ltopHold = pz.ltopArmed && P_ctl > RELIEF.ltop_reseat_mpa;
     if (!pz.porvOpen && (err_psi >= CONTROL.porv_open_psi || ltopLift)) pz.porvOpen = true;

@@ -1251,62 +1251,86 @@ function runSuite(RD, rec, quiet) {
       'worst make-up ' + worstI.toFixed(3) + ' kg in one step over 20 min of full heaters; bottom-to-top ' +
       'gap ' + gap0.toFixed(0) + ' -> ' + (pzI.h_sub - pzI.h_sat).toFixed(0) + ' kJ/kg');
 
-  /* ---- LOW-TEMPERATURE OVERPRESSURE PROTECTION, LTOP (#854) -----------------------------------
-   * Ginna FTI 86-1234820-03 (1997, ML17264B045): the PORVs "are reset to a low setpoint, whenever
-   * the reactor coolant system temperature is less than 322°F"; "nominal setpoint of 410 psig".
-   * Literals below are independent of the module (410, 395, 322 retyped from the document), the
-   * pressures probed a few psi either side so the stub's MPa round trip cannot land on a threshold.
-   * The ladder setpoint is the board FLOOR (11.72 MPa, 1700 psia) — the cold ICs' own seat, the
-   * one the audit found putting the cold plant's only relief at ~1,800 psia. */
-  head('LTOP  [the PORVs lift at 410 psig below 322 F on the INSTRUMENTED cold leg]');
-  var LT_SP = 11.72, LT_COLD = (122 - 32) * 5 / 9, LT_HOT = (400 - 32) * 5 / 9;
+  /* ---- LOW-TEMPERATURE OVERPRESSURE PROTECTION, LTOP (#854; OWNER RULING 2026-12-11 "854 = A.") ---
+   * Ginna FTI 86-1234820-03 (1997, ML17264B045): "nominal setpoint of 410 psig", low setpoint
+   * "whenever the reactor coolant system temperature is less than 322°F"; Westinghouse 1991
+   * (ML17262A378 §1.2): armed while water-solid, ARMED on cooldown below the preset temperature,
+   * DISARMED "After the steam bubble is formed and the pressurizer water level is at its normal
+   * value for no-load operation". Literals retyped from the documents; pressures probed a few psi
+   * off each threshold. Ladder setpoint at the 1700 psia board floor, the cold ICs' own seat.
+   * Temperatures are given on BOTH leg channels (the declared 2-of-2) unless a check is about
+   * one channel. Level is the INDICATED channel: 100 = solid, 25 = the no-load program. */
+  head('LTOP  [410 psig below 322 F; armed solid or on the cooldown crossing, disarmed by the bubble draw]');
+  var LT_SP = 11.72, fc = function (f) { return (f - 32) * 5 / 9; };
   function psig(x) { return (x + 14.696) / PSI; }
   ck('LTOP nominal lift is Ginna\'s 410 psig', PZ.RELIEF.ltop_open_mpa * PSI - 14.696, 410, 0.01, 'psig');
   ck('LTOP enable temperature is Ginna\'s 322 F', PZ.RELIEF.ltop_enable_c * 9 / 5 + 32, 322, 0.01, 'F');
-  function lt(P_true, drv, p) {
-    p = p || PZ.createPressurizer({ setpoint_mpa: LT_SP });
+  function newLt() { return PZ.createPressurizer({ setpoint_mpa: LT_SP }); }
+  /* one step: P_true psig, indicated psig (defaults to true), Tcold/Thot F, indicated level % */
+  function lt(p, Pt, tcF, thF, lvl, Pi, extra) {
     p.setpoint_mpa = LT_SP;
-    return { r: PZ.stepPressurizer(p, stub(P_true), DT, Object.assign({ setpoint_mpa: LT_SP }, drv)), p: p };
+    var d = { setpoint_mpa: LT_SP, indicated_pressure_mpa: psig(Pi === undefined ? Pt : Pi), indicated_level_pct: lvl };
+    if (tcF !== null) d.indicated_tcold_c = fc(tcF);
+    if (thF !== null) d.indicated_thot_c = fc(thF);
+    return PZ.stepPressurizer(p, stub(psig(Pt)), DT, Object.assign(d, extra || {}));
   }
-  var ltA = lt(psig(414), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(414) });
-  var ltB = lt(psig(406), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(406) });
-  ckT('cold (122 F): 414 psig LIFTS the PORV, 406 psig does not',
-      ltA.r.ltop_armed === true && ltA.r.porv_open === true && ltA.r.relief_kgs > 0 &&
-      ltB.r.ltop_armed === true && ltB.r.porv_open === false,
-      'armed ' + ltA.r.ltop_armed + '; open at 414 ' + ltA.r.porv_open + ', at 406 ' + ltB.r.porv_open +
+  var ltA = lt(newLt(), 414, 122, 122, 100), ltB = lt(newLt(), 406, 122, 122, 100);
+  ckT('cold and SOLID (122 F, level 100 %): 414 psig LIFTS the PORV, 406 psig does not',
+      ltA.ltop_armed === true && ltA.porv_open === true && ltA.relief_kgs > 0 &&
+      ltB.ltop_armed === true && ltB.porv_open === false,
+      'armed ' + ltA.ltop_armed + '; open at 414 ' + ltA.porv_open + ', at 406 ' + ltB.porv_open +
       ' (the ladder alone would wait for 1700 + 100 psi)');
-  var ltH = lt(psig(414), { indicated_tcold_c: LT_HOT, indicated_pressure_mpa: psig(414) });
-  ckT('hot (400 F): the same 414 psig does NOT lift -- above 322 F the ladder owns the PORV',
-      ltH.r.ltop_armed === false && ltH.r.porv_open === false, 'armed ' + ltH.r.ltop_armed);
-  var ltI = lt(psig(414), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(400) });
-  var ltJ = lt(psig(400), { indicated_tcold_c: LT_HOT, tavg_c: LT_COLD, indicated_pressure_mpa: psig(414) });
-  ckT('HR1: LTOP reads the pressure CHANNEL and the cold-leg CHANNEL, not truth or Tavg',
-      ltI.r.porv_open === false && ltJ.r.ltop_armed === false && ltJ.r.porv_open === false,
-      'true 414 psig read as 400: open ' + ltI.r.porv_open + '; Tcold channel hot with Tavg cold: armed ' + ltJ.r.ltop_armed);
-  var ltK = lt(psig(414), { tavg_c: LT_COLD, indicated_pressure_mpa: psig(414) });
-  var ltL = lt(psig(414), { indicated_pressure_mpa: psig(414) });
-  ckT('no cold-leg channel falls back to Tavg; no temperature at all is the pre-LTOP plant',
-      ltK.r.ltop_armed === true && ltK.r.porv_open === true && ltL.r.ltop_armed === false && ltL.r.porv_open === false,
-      'Tavg-only armed ' + ltK.r.ltop_armed + '; no temperature armed ' + ltL.r.ltop_armed);
-  /* the latch: lift at 414, then hold BETWEEN the reseat (395) and the lift (410) -- still open --
-   * then below the reseat -- shut. A stateless valve (close on P < 410) chatters at 410. */
-  var ltP = lt(psig(414), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(414) }).p;
-  var ltM = lt(psig(402), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(402) }, ltP).r;
-  var ltN = lt(psig(391), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(391) }, ltP).r;
+  var ltH = lt(newLt(), 414, 400, 400, 100);
+  ckT('hot (400 F) and solid: 414 psig does NOT lift -- above 322 F the ladder owns the PORV',
+      ltH.ltop_armed === false && ltH.porv_open === false, 'armed ' + ltH.ltop_armed);
+  var ltI = lt(newLt(), 414, 122, 122, 100, 400);
+  ckT('HR1: the low setpoint reads the pressure CHANNEL (true 414 psig read as 400: shut)',
+      ltI.ltop_armed === true && ltI.porv_open === false, 'open ' + ltI.porv_open);
+  /* H1 (critic round 1): one cold-leg RTD stuck at 122 F at power cannot arm it, nor can a hot leg
+   * stuck cold; and a level channel failed high at power cannot arm it either */
+  var ltS1 = lt(newLt(), 2236, 122, 600, 100, undefined, { setpoint_mpa: 15.41 }), ltS2 = lt(newLt(), 2236, 550, 122, 100, undefined, { setpoint_mpa: 15.41 });   /* at the 2235 setpoint: the ladder stays shut */
+  ckT('ONE channel cannot arm it at power: Tcold stuck 122 F (Thot 600) or Thot stuck 122 F (Tcold 550), level failed solid',
+      ltS1.ltop_armed === false && ltS1.porv_open === false && ltS2.ltop_armed === false && ltS2.porv_open === false,
+      'armed ' + ltS1.ltop_armed + ' / ' + ltS2.ltop_armed + ' at 2236 psig');
+  var ltT = lt(newLt(), 414, 122, null, 100, undefined, { tavg_c: fc(400) });
+  ckT('the cold-leg CHANNEL is read, not Tavg (Tcold 122 F, Tavg 400 F as the hot-leg stand-in: not armed)',
+      ltT.ltop_armed === false, 'armed ' + ltT.ltop_armed);
+  var ltK = lt(newLt(), 414, null, null, 100, undefined, { tavg_c: fc(122) });
+  var ltL = lt(newLt(), 414, null, null, 100);
+  ckT('no leg channels falls back to Tavg; no temperature at all is the pre-LTOP plant',
+      ltK.ltop_armed === true && ltK.porv_open === true && ltL.ltop_armed === false && ltL.porv_open === false,
+      'Tavg-only armed ' + ltK.ltop_armed + '; none armed ' + ltL.ltop_armed);
+  /* the cooldown: 330 F with a bubble at 25 % (not armed), through 320 F (ARMED by the crossing),
+   * and it STAYS armed with the bubble at normal level -- the 1991 cooldown text */
+  var ltC = newLt(); var ltC0 = lt(ltC, 300, 330, 330, 25).ltop_armed;
+  var ltC1 = lt(ltC, 300, 320, 320, 25).ltop_armed;
+  for (var kC = 0; kC < 50; kC++) lt(ltC, 300, 300, 300, 25);
+  var ltC2 = ltC.ltopArmed;
+  ckT('cooldown: not armed at 330 F, ARMED crossing 320 F, still armed at 300 F with the bubble at normal level',
+      ltC0 === false && ltC1 === true && ltC2 === true, ltC0 + ' / ' + ltC1 + ' / ' + ltC2);
+  /* the heatup: solid (armed), level drawn to 60 % (still armed), to 26 % = normal (DISARMED),
+   * solid again (re-armed). A boot at 122 F with a bubble at normal level is NOT armed. */
+  var ltD = newLt(); var ltD0 = lt(ltD, 300, 122, 122, 100).ltop_armed;
+  var ltD1 = lt(ltD, 300, 122, 122, 60).ltop_armed, ltD2 = lt(ltD, 300, 122, 122, 26).ltop_armed;
+  var ltD3 = lt(ltD, 300, 122, 122, 100).ltop_armed;
+  var ltBoot = lt(newLt(), 414, 122, 122, 25);
+  ckT('heatup: solid ARMED, 60 % still armed, 26 % (bubble drawn, normal level) DISARMED, solid again re-armed',
+      ltD0 === true && ltD1 === true && ltD2 === false && ltD3 === true, [ltD0, ltD1, ltD2, ltD3].join(' / '));
+  ckT('...and a cold boot with a bubble at normal level is not armed (414 psig does not lift)',
+      ltBoot.ltop_armed === false && ltBoot.porv_open === false, 'armed ' + ltBoot.ltop_armed);
+  /* the latch: lift at 414, still open at 402 (between reseat 395 and lift 410), shut at 391 */
+  var ltP = newLt(); lt(ltP, 414, 122, 122, 100);
+  var ltM = lt(ltP, 402, 122, 122, 100), ltN = lt(ltP, 391, 122, 122, 100);
   ckT('LTOP latch: open at 414, STILL open at 402, shut at 391 psig (15 psi reseat)',
       ltM.porv_open === true && ltN.porv_open === false, 'at 402 ' + ltM.porv_open + ', at 391 ' + ltN.porv_open);
-  /* arming hysteresis: armed at 320 F, still armed at 322.5, disarmed at 323.5 (1 F band) */
-  var ltQ = PZ.createPressurizer({ setpoint_mpa: LT_SP }), fc = function (f) { return (f - 32) * 5 / 9; };
-  lt(psig(300), { indicated_tcold_c: fc(320) }, ltQ);
-  var ltQ1 = lt(psig(300), { indicated_tcold_c: fc(322.5) }, ltQ).r.ltop_armed;
-  var ltQ2 = lt(psig(300), { indicated_tcold_c: fc(323.5) }, ltQ).r.ltop_armed;
-  var ltQ3 = lt(psig(300), { indicated_tcold_c: fc(322.5) }, ltQ).r.ltop_armed;
-  ckT('arming hysteresis: armed at 320 F holds at 322.5, drops at 323.5, stays off at 322.5 rising-side',
-      ltQ1 === true && ltQ2 === false && ltQ3 === false, ltQ1 + ' / ' + ltQ2 + ' / ' + ltQ3);
-  /* an old save: pz with no ltopArmed field re-derives from the temperature, no NaN, no throw */
-  var ltO = PZ.createPressurizer({ setpoint_mpa: LT_SP }); delete ltO.ltopArmed;
-  var ltOr = lt(psig(414), { indicated_tcold_c: LT_COLD, indicated_pressure_mpa: psig(414) }, ltO).r;
-  ckT('an old save (no ltopArmed) arms on its first cold step', ltOr.ltop_armed === true && ltOr.porv_open === true, '');
+  /* arming hysteresis on the cooldown crossing: armed at 320 F, holds at 322.5, drops at 323.5 */
+  var ltQ = newLt(); lt(ltQ, 300, 330, 330, 25); lt(ltQ, 300, 320, 320, 25);
+  var ltQ1 = lt(ltQ, 300, 322.5, 322.5, 25).ltop_armed, ltQ2 = lt(ltQ, 300, 323.5, 323.5, 25).ltop_armed;
+  ckT('arming hysteresis: armed at 320 F holds at 322.5, drops at 323.5 (1 F band)',
+      ltQ1 === true && ltQ2 === false, ltQ1 + ' / ' + ltQ2);
+  var ltO = newLt(); delete ltO.ltopArmed; delete ltO.ltopSolidSeen; delete ltO.ltopCold;
+  var ltOr = lt(ltO, 414, 122, 122, 100);
+  ckT('an old save (no LTOP fields) arms on its first cold SOLID step', ltOr.ltop_armed === true && ltOr.porv_open === true, '');
 }
 
 /* ---- run + injection self-test -------------------------------------------------------------- */
@@ -1326,20 +1350,25 @@ MUT.requireCleanRun(rec, '  run_pwr2_pressurizer: ' + pass + ' passed, ' + fail 
 var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
   ['LTOP never arms (#854 -- the cold plant relieves at setpoint + 100 psi again)',
-   '    else if (T_ltop <= RELIEF.ltop_enable_c) pz.ltopArmed = true;',
-   '    else if (false) pz.ltopArmed = true;'],
-  ['LTOP arms on TRUE pressure (HR1 undone for the low setpoint)',
+   '    var cold = T <= RELIEF.ltop_enable_c ? true',
+   '    var cold = false ? true'],
+  ['LTOP arms on ONE channel (the 2-of-2 undone -- a stuck-cold RTD arms it at power, critic H1)',
+   '    var T = Math.max(tc, th);', '    var T = Math.min(tc, th);'],
+  ['LTOP lifts on TRUE pressure (HR1 undone for the low setpoint)',
    '    var ltopLift = pz.ltopArmed && P_ctl >= RELIEF.ltop_open_mpa;',
    '    var ltopLift = pz.ltopArmed && P >= RELIEF.ltop_open_mpa;'],
-  ['LTOP arms on Tavg, ignoring the cold-leg channel',
-   '    var T_ltop = drivers.indicated_tcold_c !== undefined ? drivers.indicated_tcold_c : drivers.tavg_c;',
-   '    var T_ltop = drivers.tavg_c;'],
+  ['LTOP reads Tavg, ignoring the cold-leg channel',
+   '    var tc = drivers.indicated_tcold_c !== undefined ? drivers.indicated_tcold_c : drivers.tavg_c;',
+   '    var tc = drivers.tavg_c;'],
   ['LTOP is stateless (recloses at the lift point -- chatters)',
    '    var ltopHold = pz.ltopArmed && P_ctl > RELIEF.ltop_reseat_mpa;',
    '    var ltopHold = pz.ltopArmed && P_ctl > RELIEF.ltop_open_mpa;'],
-  ['LTOP arming has no hysteresis',
-   '    else if (T_ltop >= RELIEF.ltop_enable_c + RELIEF.ltop_enable_hyst_c || pz.ltopArmed !== true)',
-   '    else if (true)'],
+  ['LTOP arming has no hysteresis', '             : (pz.ltopCold === true));', '             : false);'],
+  ['LTOP does not arm on the cooldown crossing', '      if (pz.ltopCold === false) pz.ltopArmed = true;', '      if (false) pz.ltopArmed = true;'],
+  ['LTOP never disarms on the bubble draw',
+   '        pz.ltopArmed = false; pz.ltopSolidSeen = false;          /* the bubble is drawn */', '        /* no disarm */'],
+  ['LTOP disarms on any bubble at normal level (a cooldown-armed plant disarms itself)',
+   '      else if (pz.ltopArmed === true && pz.ltopSolidSeen === true &&', '      else if (pz.ltopArmed === true &&'],
   ['the code safeties read the INDICATED channel (a lying-low channel could hold them shut)',
    '    if (!pz.safetyOpen && P >= RELIEF.safety_open_mpa) { pz.safetyOpen = true;',
    '    if (!pz.safetyOpen && P_ctl >= RELIEF.safety_open_mpa) { pz.safetyOpen = true;'],
