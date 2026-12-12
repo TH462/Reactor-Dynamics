@@ -127,11 +127,10 @@
     // ---- PWR procedures (walkthrough + checklist) ----
     /* THE SIX OPERATING-CYCLE LEGS ARE PUBLIC *(OWNER RULING, 2026-09-12: "A", on #722)*.
      *
-     * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds seven
+     * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds the
      * non-narrative entries, and `run_checklist_pwr2` names the split — the six below are the
-     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the seventh
-     * (pwr_tmi2_incident) is a historical reconstruction that chains to nothing and stays
-     * preview by plan R4's ruling. Measured on the pool before flipping: every step of all six
+     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the incident
+     * leg (pwr_tmi2_meltdown) chains to nothing and stays preview. Measured on the pool before flipping: every step of all six
      * carries an acceptance (17/17, 18/18, 10/10, 5/5, 3/3, 15/15), each leg carries purpose,
      * outcome, prerequisites and cautions, and `run_checklist_pwr2` drives all six end to end.
      *
@@ -163,14 +162,9 @@
     'procedure:pwr_lower_power': 'public',
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',
-    /* THE TMI-2 INCIDENT WALKTHROUGH (#670, plan R4 ruled 2026-09-08: preview-only "until a
-     * layman playthrough and an operator playthrough both complete it"). An unregistered id is
-     * already off in public — this row exists so the entry is VISIBLE in the Features panel and
-     * so flipping it to 'public' is the deliberate act the ruling asks for, not a side effect
-     * of someone registering ids in bulk. */
-    'procedure:pwr_tmi2_incident': 'preview',
-    /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
-     * column. Preview like its sibling: no layman or operator playthrough has run on it yet. */
+    /* THE TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
+     * column. Preview: no layman or operator playthrough has run on it yet. Its predecessor
+     * `procedure:pwr_tmi2_incident` was retired 2026-12-12 (OWNER: "That walkthrough is defunct."). */
     'procedure:pwr_tmi2_meltdown': 'preview',
     // ---- RBMK (plant on hold; its control room is not built) ----
     'scenario:rbmk_tour': 'preview',

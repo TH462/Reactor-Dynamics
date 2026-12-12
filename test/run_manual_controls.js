@@ -403,7 +403,7 @@ Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
  * WHAT IT DOES NOT COVER, measured rather than guessed:
  *   1. THE REVERSE DIRECTION IS NOT GATED. 22 pwr2 sites put a steady ring on something
  *      actionable, and they were adjudicated site by site as CORRECT: 18 are cards (watch the
- *      STEAM DUMP card, the RHR card, the BORON card), and `pwr_tmi2_incident` 6 and 8 watch
+ *      STEAM DUMP card, the RHR card, the BORON card), and the retired `pwr_tmi2_incident` (2026-12-12) 6 and 8 watched
  *      the PORV — a clickable valve the player is being taught NOT to trust. "hl_watch must not
  *      be actionable" would red all of them. There is no rule here to enforce.
  *   2. THE RETIRED `pwr` POOL IS OUT OF SCOPE. Measured on this tree: 56 sites in

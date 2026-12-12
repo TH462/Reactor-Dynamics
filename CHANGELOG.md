@@ -37,6 +37,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
+
+- **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).
+- **The Incidents group lists one walkthrough**, and its feature flag `procedure:pwr_tmi2_incident` is gone. Usage events already recorded under that id still decode; nothing emits them now.
+- **A save taken part-way through the retired walkthrough** loads with no checklist and keeps the failures it had injected, now active in free play (Failures tab, Clear all).
+- **Manual chapter 08** (Rev 33 (n)): "How to run it" names the surviving walkthrough, and the figures measured on the retired route are labelled as such, not re-taken.
+
 ### Added - an alarm when cold overpressure protection lifts (2026-12-12)
 
 - **LTOP PORV OPEN** (Learning: "Cold Overpressure Relief Lifted (LTOP)") comes in on the alarm panel when the pressurizer relief valve opens on the low-temperature overpressure setpoint, 425 psi (2.93 MPa). It replaces PORV OPEN for that lift, so one tile shows, not two; a normal lift at 2335 psi (16.10 MPa), or a valve you open by hand, still reads PORV OPEN. Owner, 2026-12-12: "What if we put a message in the alarm panel when it lifts?" The real annunciator name is unverified, so the wording is plain language.

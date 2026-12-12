@@ -45,6 +45,14 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-j — The first Three Mile Island walkthrough is retired
+
+**Decision (owner, 2026-12-12):** "The first walkthrough I think has the text that it stops short of core damage because at the time we just hadn't modeled it yet. That walkthrough is defunct." `pwr_tmi2_incident` is deleted; `pwr_tmi2_meltdown` is the only Three Mile Island walkthrough.
+
+**Kept, and why.** The Three Mile Island start state (`scenarios/start_tmi2.js`) and the shared walkthrough fields, because the meltdown leg and the start row use them. The usage-event decoders in `worker/src/index.js`, `worker/src/usage.js` and `site/telemetry.js` name `pwr_tmi2_incident` only in comments (events already recorded decode by key; nothing emits it now). The `callout: true` machinery in `ui/app.js` stays, with no leg that sets it. **Removed:** the feature flag `procedure:pwr_tmi2_incident`, the leg's route and mutation cases, its pin-map rows, its manual-map block, and `verify_tmi_callout.js`. **Moved to the meltdown leg:** the polisher lamp checks in `run_pwr2_board` (step 2 now), and the browser runners that needed an incident leg (`verify_quickwins_ui`, `verify_e2e_ui`, `verify_flags_ui`, `verify_ckl_relevance`).
+
+---
+
 ## 2026-12-12-develop-c - LTOP lift annunciator (#854)
 
 **Ruling:** *(OWNER RULING, 2026-12-12: "What if we put a message in the alarm panel when it lifts?")* answering whether the board should show LTOP armed.

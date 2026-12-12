@@ -1224,7 +1224,7 @@
    * MEASURED on the shipped pwr2 pool (2026-09-19), and the two mechanisms are different, which
    * is why both clauses are needed:
    *   · `pwr_shutdown` step 2 — `cmd {action:'scram'}`, the planned trip.
-   *   · `pwr_tmi2_incident` step 7 — `acc {p:'scrammed', op:'>', v:0}`. It sends NO scram
+   *   · (retired 2026-12-12) `pwr_tmi2_incident` step 7 — `acc {p:'scrammed', op:'>', v:0}`. It sent NO scram
    *     command; the trip arrives out of the loss-of-feedwater transient its earlier steps
    *     inject, and the step's acceptance is what says the leg expects it.
    * The other five legs (`pwr_heatup`, `pwr_startup`, `pwr_raise_power`, `pwr_lower_power`,

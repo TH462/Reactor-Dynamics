@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-j (lane/tmidel: the first Three Mile Island walkthrough is retired)
+
+- **The trap: a retired leg's rows live in four kinds of place, and only one of them goes red when you leave them.** Pin maps keyed `leg:step:channel` redden on a stale key; a text claim in chapter 08 and a "shipped shape" check that read the leg by id do not. Grep the id, then grep the leg's *claims* ("the walkthrough", "first walkthrough") in the chapter that cites it.
+- Chapter 08's tables §2.0 to §6.0 carry numbers measured on the retired route; they are labelled, not re-taken (declared unverified on the surviving route).
+- **An orphan setting:** Settings > Instructor callout (prototype), Auto, was "only the Three Mile Island walkthrough"; no leg authors `callout: true` since the retired leg went, so Auto behaves like Off. The hint now says so. Whether to keep the setting and the `cklCalloutOn` machinery is the owner's call (not decided here).
+- The browser checks that lived in `verify_tmi_callout.js` for features that still ship (pair line, pair lanes, graded-side and window direction, row-level overtaken) moved to `verify_quickwins_ui.js` as QW16, each proven red by an injection in `ui/app.js` (pair div, span forced to 30, graded-side line, `keepPair`, the overtaken glyph). Dropped, declared: the `implied_by` draw on the callout card, whose one carrier was the retired leg. Not injected: the pure direction-word and clear-on-step-change checks.
+- Gate numbers: see the commit that rebaselines `BASELINES`.
+
+---
+
 ## Session log — 2026-12-12-develop-i (lane/h2: the damaged core re-covers with hydrogen present; the TMI ECCS STOP cue)
 
 - **The trap: the re-cover is a steam-dump depressurization, not the gas allocator.** Three Mile Island start, 1979 actions, seed 42 (MEASURED): an 8 kg hydrogen burst at 149.5–150.5 min raises total pressure 1074 → 1221 psia (7.40 → 8.42 MPa); Tavg reads 553 → 570 °F (289 → 299 °C); the Tavg steam dump opens to 28.4 kg/s (62.6 lb/s; 6.5 without hydrogen); the secondary falls 901 → 561 psia (6.21 → 3.87 MPa); generator duty 30 MW against 3.5 MW of decay heat; the primary falls to 956 psia (6.59 MPa), the pressurizer outsurges 1.6 m³ (57 ft³), core-node liquid 117 → 522 kg (258 → 1,151 lb), loop flow 16 → 65 kg/s, uncovered 0.66 → 0.005 by 160 min. Dump blocked from 140 min: the core dips to 0.24 and climbs back to 0.47 at 180 min (0.82 without hydrogen); the residue is the burst compressing the steam.

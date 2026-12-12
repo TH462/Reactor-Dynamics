@@ -2140,22 +2140,26 @@ function runSuite(quietRec) {
     function toPolisher() {
       var P = mkWorld(); bindWorld(P);
       var pre = lamp(P.snap()), s = P.snap(), i, c;
-      P.cmd({ action: 'start_checklist', procedure_id: 'pwr_tmi2_incident' });
+      P.cmd({ action: 'start_checklist', procedure_id: 'pwr_tmi2_meltdown' });
       s = run(P, 1, s);
-      var t0 = P.svc.simTime;
-      s = run(P, 5, s);
+      P.cmd({ action: 'checklist_check', index: 0 });   /* step 1 is a look-over: Continue starts step 2, which arms the fault */
+      var t0 = P.svc.simTime, lofAtLamp = null;
+      for (i = 0; i < 12; i++) {
+        s = run(P, 1, s);
+        if (lofAtLamp === null && polActive(s)) lofAtLamp = s.active_failures.some(function (f) { return f.id === 'loss_of_feedwater'; });
+      }
       c = s.instructor && s.instructor.checklist;
-      return { P: P, s: s, pre: pre, step: c && c.step_index, paused: !!(c && c.paused),
+      return { P: P, s: s, pre: pre, step: c && c.step_index, paused: !!(c && c.paused), lofAtLamp: lofAtLamp,
                dt: P.svc.simTime - t0, running: P.svc.running };
     }
     var A = toPolisher();
     q('polisher: before the walkthrough fires it the lamp reads IN SERVICE in green (the control)',
       A.pre === 'IN SERVICE/' + BD_OK, A.pre);
-    q('polisher: TMI-2 step 1 lights POLISHER STATUS FAILED in amber and pauses the clock',
-      A.step === 0 && lamp(A.s) === 'FAILED/' + BD_WARN && A.paused && A.running === false,
-      'step ' + A.step + ', lamp ' + lamp(A.s) + ', paused ' + A.paused + ', running ' + A.running);
-    q('polisher: indicator only — the paused step spends no plant time (the stuck-valve arm on the same step lands inside its 21 s window)',
-      A.dt < 0.25, 'sim time across 5 ticks after the fire: ' + A.dt.toFixed(3) + ' s');
+    q('polisher: TMI-2 meltdown step 2 lights POLISHER STATUS FAILED in amber',
+      A.step === 1 && lamp(A.s) === 'FAILED/' + BD_WARN && A.running !== false,
+      'step ' + A.step + ', lamp ' + lamp(A.s) + ', running ' + A.running);
+    q('polisher: the lamp lights BEFORE the feed loss (the stuck-valve arm lands inside its 21 s window)',
+      A.lofAtLamp === false, 'loss_of_feedwater already active when the lamp lit: ' + A.lofAtLamp);
     var cat = A.P.svc.layer.getFailureCatalog().map(function (f) { return f.id; });
     q('polisher: it is NOT a Failures-tab row (a lamp with no consequence in free play)',
       cat.indexOf('condensate_polisher_trip') < 0 && cat.indexOf('loss_of_feedwater') >= 0,
@@ -2347,7 +2351,7 @@ var MUTS = [
    "    this._clearScriptedFailures();\n    this.checklist = null;", "    this.checklist = null;"],
   ['a restore keeps a walkthrough-only failure with no walkthrough to own it (orphan FAILED lamp)', SVCPATH, SVCSRC,
    "    if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();\n", ""],
-  ['TMI-2 step 1 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
+  ['TMI-2 meltdown step 2 stops injecting the polisher failure (narrated only again)', MPPATH, MPSRC,
    "inject: [{ failure: 'condensate_polisher_trip' },", "inject: ["],
   /* THE WORLD SEAM (#738 quality pass). Without the reset at onMount the message state from the
    * previous plant is compared against the new one, which raised two false "RELEASED BY THE PLANT"
