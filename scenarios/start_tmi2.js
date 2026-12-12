@@ -27,7 +27,7 @@
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
     /* A row is [time, what happens, why, { done, hl }]. `done` checks it off against true_state once
      * the accident has begun (simulation_service.js `_checkStartRows`): equal to `v`, or at or past
-     * `min` / `max`. It stays checked unless `live`, which follows the plant both ways; `after` waits
+     * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways; `after` waits
      * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. */
     list: {
       title: 'Three Mile Island',
@@ -78,19 +78,25 @@
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
           // and nothing reopens it (WTSM 4.1.3.1, ML11223A214), and the orifice passes nothing below its 300 psi backpressure.
+          // The heaters stay shed after safety injection until touched (NUREG-0737 II.E.3.1).
+          // WHY 1,000 PSI, NOT AUTO (critic round 1): AUTO drives to the 2,235 psig setpoint (floor 1,700, WTSM 10.2), and the
+          // late branch cools to 242 degF Tcold, below the 322 degF LTOP enable temperature (ML17264B045 section 2) and
+          // outside the pressure-temperature limits (Ginna TS Bases B 3.4.12). A fixed MAN percentage does not hold a pressure:
+          // MEASURED late branch, 20 % solid 284 min, 30 % 1,881 psig, 40-60 % ride up to 2,248 psig. 1979: "Reduced RCS
+          // pressure to 1000 psig" (NUREG/CR-1250 Vol. II Pt 2, item 476).
           // MEASURED 16 h, seeds 42 and 7, this list's branch (AFW 8 min, ECCS 3 h 20 min) and the late one (AFW 2 h 50 min,
-          // ECCS 3 h): heaters AUTO with the STOP (below 20 % level the cut holds them off; they come on by themselves above it),
-          // letdown A+B above 500 psi (3.45 MPa) -> no safety lift after the STOP, never solid, level 0-40 % on the late branch
-          // and 24-80 % on this one, then held at 25 % by charging AUTO, pressure at the 2,235 psig setpoint. Without the row the late
-          // branch goes solid at about 7 h and lifts the safeties 9-12 times; letdown without the heaters goes solid at 8.5 h,
-          // and letdown opened at 20 % or 25 % level shuts again on the cut and needs a second press (500 psi comes at 35-40 %). The heaters stay shed after safety
-          // injection until touched (NUREG-0737 II.E.3.1). 1979: "A pressurizer bubble had been definitely established at 4:00
-          // a.m." and "Letdown flow was reestablished at 6:31 a.m." on March 29 (NUREG/CR-1250 Vol. II Pt 2, pp. 332-333).
+          // ECCS 3 h), heaters MANUAL (the button's 50 %) below 950 psig and OFF above 1,050, letdown A+B above 500 psig: no safety lift after
+          // the STOP, never solid; late branch 5 heater presses, pressure 954-1,052 psig, level 25 % on charging AUTO. On this
+          // list's branch the coolant is saturated near 1,010 psig (the hot legs pin it; it is so without the row too) and one
+          // ECCS START below 80 % comes at about 11 h. Without the row the late branch goes solid at about 7 h and lifts the
+          // safeties 9-12 times; letdown without heaters goes solid at 8.5 h; letdown opened at 20-25 % level shuts again on
+          // the cut (500 psi comes at 35-40 %).
           // The ECCS STOP cue stays RCS INVENTORY 100 %: on the late branch it fires with the pressurizer at 11 % (the
-          // inventory is measured against hot mass) and charging AUTO refills it to 32-39 %; a PRESSURIZER LEVEL cue would
-          // stop ECCS on this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
-          ['4 h 36 min', 'Press AUTO on the heaters, then A and B on LETDOWN above 500 psi.', 'Letdown removes the seal injection. It needs the heaters\' pressure.',
-            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2' }, hl: ['Pressurizer Heater — Auto', 'Letdown Orifices (CVCS)'] }],
+          // inventory is measured against hot mass) and charging AUTO refills it; a PRESSURIZER LEVEL cue would stop ECCS on
+          // this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
+          // `and`: the row checks only once the heaters have been touched (unshed) as well as letdown flowing.
+          ['4 h 36 min', 'Hold 1,000 psi with heater MANUAL and OFF; above 500 psi, A and B on LETDOWN.', 'Letdown removes the seal injection. Above 1,100 psi a cold vessel can crack.',
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', and: { p: 'pzr_heaters_shed', v: false } }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

@@ -454,8 +454,9 @@
       part.rows.forEach(function (row) {
         var d = row[3] && row[3].done, i = n++, at = done.indexOf(i);
         if (!d) return;
-        var x = ts[d.p], ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) &&
-          (d.min != null ? x >= d.min : d.max != null ? x <= d.max : x === d.v);
+        var met = function (c) { var x = ts[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+        /* `and`: a second condition, same shape, that must also hold (a row with two actions checks only when both show) */
+        var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || met(d.and));
         if (ok && at < 0) done.push(i);
         else if (!ok && at >= 0 && d.live) done.splice(at, 1);
         if (d.id && (ok || at >= 0)) ids[d.id] = true;
