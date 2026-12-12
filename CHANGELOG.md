@@ -37,6 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the offline download has its code comments removed (2026-12-11)
+
+- **`tools/make_portable.js` now strips comments from every inlined script**, with the same tool the deployed site uses (owner, 2026-12-11: "5. Yes"). Names and line structure are unchanged; no identifier minification. Measured on Alpha 1.10.2: 6.45 MB (6,763,724 bytes) to 3.18 MB (3,330,730 bytes); gzip -9 2.18 MB to 0.95 MB (2,281,392 to 991,006 bytes).
+- **The AGPL source offer travels with the file:** each script opens with the strip banner and the file head names https://github.com/TH462/Reactor-Dynamics and the licence. `test/run_portable.js` gains two checks (123 total); `download.html` does not describe the file's contents, so it is unchanged.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
