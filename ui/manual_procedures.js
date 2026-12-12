@@ -5435,7 +5435,7 @@
           /* THE OPENING, ONE EVENT AT A TIME (owner, 2026-11-13: "delay them so that they happen a few seconds after each
            * other instead of all at once"; "dimming the board for a few seconds to show the important parts"). MEASURED
            * 2026-11-13 from the feed loss: turbine trip +0.1 s, relief valve open +5.1, lamp CLOSED for good +10.2, tailpipe
-           * hot +12.6. RE-MEASURED 2026-12-10 (#933): reactor trip +9, injection +150. The polisher fault now leads the feed loss by 4 s, and each
+           * hot +12.6. RE-MEASURED 2026-12-10 (#933): injection +150; 2026-12-12: reactor trip +7.5. The polisher fault now leads the feed loss by 4 s, and each
            * row that ticks holds the clock 4 wall-seconds with the board lit on that row alone (`beat_s`). */
           inject: [{ failure: 'condensate_polisher_trip' }, { failure: 'loss_of_feedwater', delay_s: 4 },
                    { failure: 'stuck_porv_open' }],   // FULLY STUCK since #933 (the relief valve is TMI-2's size now; it was 75 % of the bigger one)
@@ -5453,7 +5453,7 @@
           hl_watch: ['Polisher Status', 'Feed Flow', 'Feed Pumps', 'Turbine Load', 'Steam Generator', 'Plant Pressure', 'Relief Valve (PORV)'] },
         /* 3 — 04:00:45, E6/E12/E20. NO LAMP FAILURE IS INJECTED: this plant's PORV lamp is the commanded
          * state already (pwr_instruments `porv_indicator`). MEASURED 2026-11-12, live runtime, seed 42:
-         * it reads open at 5.2 s and closed from 21 s on with the valve stuck open. Trip at 9 s, on high pressure (2026-12-10, #933): the trip row leads. */
+         * it reads open at 5.2 s and closed from 10 s on with the valve stuck open (RE-MEASURED 2026-12-12, routes harness seed 42, from the feed loss). Trip at 7.5 s, on high pressure (2026-12-12): the trip row leads. */
         { text: 'Watch the reactor trip, then compare the PORV lamp with the temperature readout beside it.',
           expect_alarms: ['hpi_active'],   /* #911: injection is the next beat and can land here, on a player still reading the lamp */
           why: 'The lamp shows the signal sent to the valve, not the valve. The readout is the pipe leaving it: hot means steam is still passing.',

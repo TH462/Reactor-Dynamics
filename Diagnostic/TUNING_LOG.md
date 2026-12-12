@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-n (lane/m08: manual 08, 03 §6.1 and 12 §7.4 re-measured on the remaining Three Mile Island walkthrough)
+
+- **The trap: a chapter whose numbers outlive the route they were taken on still reads as measured.** After the first walkthrough was retired, chapter 08 kept its numbers. Re-taken full-stack on `pwr_tmi2_meltdown` (routes harness, typical player, seeds 42 and 7, within 0.1 plant-min of each other); free-play variants used the same failures and reproduce the harness damage time (156.1 vs 156.0 plant-min).
+- **Most of the big shifts are the ROUTE, not the plant.** Damage with the feed never opened 91 → 140 plant-min, core uncovering 100 → 135: the retired route stopped the pumps at about 73 and 101 plant-min, the surviving one at 128 (its cue, RCP FLOW below 50 %). Free play with the pumps stopped at 73 gives damage at **92.7** plant-min, the old figure. Fed, pumps at 73/101/121 → damage 141/141/149 (feed shut: 93/116/133).
+- **The relief-valve reseat moved from about 25 s to 12.5 s after the feed loss — that IS the plant** (arming window 21 → 12 s; armed at 12.5 s, no accident). Which change moved it (#872 shrink/swell, #907 runback, the smaller relief valve, hydrogen) is NOT bisected. The reactor trip moved 9 → 7.5 s.
+- **Tailpipe, measured (03 §6.1 and 12 §7.4 re-taken):** baseline 122 °F (50 °C), true and indicated (the chapters said 179.6 °F (82 °C) and a "~302 °F class" discharge); stuck open the pipe is at 547–615 °F (286.1–323.9 °C) and the tile pegs at its 482 °F (250 °C) full scale from 52 s; a brief 5–12.5 s lift peaks near 238 °F (114.4 °C); after the block valve, below 400 °F (204.4 °C) at 4.3 min and below 200 °F (93.3 °C) at 17 min. The `[0, 400]` range on the tailpipe row in `engines/pwr2/pwr2_instruments.js` is dead code (critic L3): the board caps at 250 °C.
+- **A sentence in the plant column was false, not just stale:** "while the pumps turn the core counts as covered". With the feed shut it uncovers at 108 plant-min with the pumps still running, at about 15–20 % inventory.
+
 ## Session log — 2026-12-12-develop-m (lane/swell: SG shrink and swell follow steam flow, #872)
 
 - **The trap: a source sentence is not a source number.** "Below the bottom of the narrow range" on a trip was fitted first (gain 125) and over-shrank every load cut 2–4× against the same document's own plots (Transient 5.04, 5.12). Read the plots (render the PDF; the text file has none) before fitting a sentence, and check the starting point: the source plant programs 44 % NR, this one 65 %.
