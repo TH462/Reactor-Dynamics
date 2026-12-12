@@ -10757,8 +10757,8 @@
     // ui/diag_recorder.js falls back to FIELDS.pwr for any key it does not recognise, so an
     // unexpected engId() never throws, only under-reports.
     diag.reset(reason, meta, t, engId());
-    // The SOE stream stays keyed on `ui.plant`: its WATCH table is boolean board channels
-    // (turbine_tripped, hpi_active, …) that both engines publish identically, so nothing is
+    // The SOE stream stays keyed on `ui.plant`: its WATCH table is the board's instrument
+    // channels (turbine_tripped, porv_indicator, …, #918), one table for the plant, so nothing is
     // lost by not splitting it the way the recorder's field list had to be.
     if (RD.Events) RD.Events.reset(t, ui.plant);
     TEL.sessionStart(reason, meta);
@@ -10770,7 +10770,7 @@
     // reached the render path cannot hand the same rows over twice.
     var fine = pendingDiagFine; pendingDiagFine = null;
     diag.tick(s, fine);
-    // Plant-state edges for the SOE stream (#437) ride this same synchronous subscriber:
+    // Indication edges for the SOE stream (#437, #918: what the board shows) ride this same synchronous subscriber:
     // it sees every broadcast the recorder does, and it is NOT inside the rAF paint —
     // the seam #432 was fixed on. `diag.tick` runs first so a rewind truncation lands
     // before this broadcast's edges are compared against it.
