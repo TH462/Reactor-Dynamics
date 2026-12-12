@@ -31,7 +31,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-12-develop-k (lane/callout: the instructor callout setting is removed)
 
-- **The ruling named a setting; the setting gated two features.** On forced the opener's bubble (`RD.OPENERS`, prototype #811) as well as the walkthrough card, so `verify_opener_callout.js` tested the same option, not a different one. With no way to turn it on, both were dead; both went (about 700 lines of `ui/app.js`, 75 of CSS). `pointTargets` in `pwr_board.js` served only the bubble and went too. Not removed: the pair line and chart lanes (QW16), the story `line` field.
+- **The ruling named a setting; the setting gated two features.** On forced the opener's bubble (`RD.OPENERS`, prototype #811) as well as the walkthrough card, so `verify_opener_callout.js` tested the same option, not a different one. Auto and Off were dead; On still drew the opener's bubble beside the control (the owner's 2026-10-10 prototype), and a player who had chosen On loses it. Both went (about 700 lines of `ui/app.js`, 75 of CSS). `pointTargets` in `pwr_board.js` served only the bubble and went too. Not removed: the pair line and chart lanes (QW16), the story `line` field.
 - Gates and counts: see the commit that rebaselines `BASELINES`.
 
 ---

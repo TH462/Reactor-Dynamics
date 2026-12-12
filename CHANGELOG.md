@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Removed — the Instructor callout setting (owner, 2026-12-12: "Remove the dead instructor callout option")
 
-- **Settings > Instructor callout (Off / Auto / On) is gone**, with the board card it controlled: the guided opener's bubble, the walkthrough card (`callout: true`, no leg authors it since the first Three Mile Island walkthrough was retired), their placement code, CSS and `verify_opener_callout.js` (35 checks). Off by default, so a player sees no change. A saved `rd_instr_callout` value and `?callout=` in a link are ignored. Kept: the pair line under the active step and the chart lanes (QW16).
+- **Settings > Instructor callout (Off / Auto / On) is gone**, with the board card it controlled: the guided opener's bubble, the walkthrough card (`callout: true`, no leg authors it since the first Three Mile Island walkthrough was retired), their placement code, CSS and `verify_opener_callout.js` (35 checks). Auto and Off were the same since the retired walkthrough; On still drew the opener's bubble beside the control, and a player who had chosen On loses it. A saved `rd_instr_callout` value and `?callout=` in a link are ignored. Kept: the pair line under the active step and the chart lanes (QW16).
 
 ### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
 

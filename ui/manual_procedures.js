@@ -114,8 +114,8 @@
  *           (#670): a story beat rather than an instruction. Published on the checklist
  *           snapshot's `story` block, ACTIVE STEP ONLY, so a gate or headless probe can see
  *           what the card is showing without re-resolving this artifact. `line` (OPTIONAL) is
- *           the ONE short narration line for the event; saw/knew/did
- *           are the long form.
+ *           the ONE short narration line for the event; no reader draws it since 2026-12-12
+ *           (the board card went); saw/knew/did are the long form.
  *   crew   OPTIONAL boolean — this step narrates what the historical crew actually did, not
  *           a recommended action (#670); rendered with its own "as taken, not a recommendation"
  *           tag so a walkthrough can show a wrong decision without teaching it as correct.

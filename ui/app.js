@@ -4573,7 +4573,7 @@
   /* The side-panel half: one line under the ACTIVE step, filled IN PLACE every broadcast (its text moves
    * with the plant, so it stays out of the render key -- the whole column rebuilding per broadcast would
    * reset scroll). The history is fed every call, drawn or not, so a step's first paint already has a
-   * direction. Callout legs draw the row on the card instead (cklCalloutFill). */
+   * direction. */
   function cklPairPanel(s, ck, pr) {
     var cur = $('cklRun'), el = cur && cur.querySelector('[data-ckl-pair]');
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
@@ -5343,9 +5343,7 @@
    * scroller. Resolve it rather than naming one, so the scroll-preservation above cannot be
    * silently pointed at an element that never scrolls — which would read as "the fix works"
    * while the panel jumped exactly as before. */
-  /* The row that stands for the active step in the log: on a callout leg the step card is hidden
-   * (display:none, so its offsets read 0) and the progress list's row is what the reader sees
-   * (review 2026-10-10: at 1366x768 step 20 fell off the bottom of the list unscrolled). */
+  /* The row that stands for the active step in the log: the active step's card. */
   function cklActiveRow(log) {
     return log.querySelector('.ckl-active');
   }
@@ -10049,7 +10047,7 @@
       return [].filter.call(document.querySelectorAll(q), function (e) { return e !== btn && !btn.contains(e); })
         .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
     }
-    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"], #instrCallout');
+    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"]');
     // Off the board altogether where there is room (a phone); else clear of the controls.
     [controls.concat(rects('#viewArea [data-item]')), controls].forEach(function (hits) {
       if (best) return;
@@ -11550,7 +11548,7 @@
       if (cb) {
         /* "SHOW ME" ANSWERS AT ONCE (quick win 7): the do-it-for-me step takes ~1.5 s of plant time
          * before the instructor's next line appears, and until then the press looked dead. Acknowledge
-         * on the press itself -- the button (and the callout's mirror of it) reads "Doing it..." and
+         * on the press itself -- the button reads "Doing it..." and
          * goes inert. The next render re-keys the buttons and replaces them; if nothing does within 4 s
          * (a refused step) the label is handed back so it can never strand. */
         if (cb.getAttribute('data-chatbtn') === 'show_me') {
@@ -13846,7 +13844,7 @@
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the
-         * live pair keys its Hard Rule 1 gate on; verify_tmi_callout reads and drives them. */
+         * live pair keys its Hard Rule 1 gate on; verify_quickwins_ui reads and drives them. */
         chart: function () { return { series: Object.keys(ui.series).filter(function (k) { return ui.series[k]; }).sort(), window: ui.window, windowAuto: ui.windowAuto, record: CHART_RECORD_SEC,
           lit: (function () { var b = document.querySelector('#graphWindow [data-win].on'); return b ? +b.getAttribute('data-win') : null; })() }; },   // the ladder rung the player reads as the width
         setDiagMode: function (m) { ui.diagMode = m; },
