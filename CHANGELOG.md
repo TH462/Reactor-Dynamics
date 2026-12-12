@@ -37,6 +37,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the TMI-2 meltdown walkthrough opens the AFW at eight minutes, as in 1979 (2026-12-11, owner ruling)
+
+- **Step 7 is now "Open the AFW block valves, as the crew did"**, after the crew's STOP on injection; on this plant it comes about 12 plant-minutes in. The old feed step in the recovery is gone, so the recovery is the block valve and injection. Still 12 steps; the walk takes about three plant-hours (was two).
+- **The fuel is still damaged**, at 2 h 37 min (it was 1 h 31 min with the valves shut). Opening them at once, at 8 minutes or at 12 makes no difference here, as the 1979 report found: *"the 8-minute delay in restoring emergency flow did not directly affect the outcome"* (NUREG/CR-1250 Vol. I).
+- **Fed, the plant matches the 1979 log for the first hour**: 1028 psi (7.088 MPa) and a 548 °F (286.7 °C) hot leg at 1 h, against 1061 psig (7.315 MPa) and 550 °F (287.8 °C). After the pumps stop it does not: pressure stays near 1025 psi (7.067 MPa) and the hot leg never superheats, where TMI-2's fell to about 725 psig (5.0 MPa) with both hot legs off scale, then climbed to 2055 psig (14.17 MPa) after the block valve shut. **08** §6.0 has the row.
+- **A save made inside the meltdown walkthrough may open on a different step.** Start it again.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
