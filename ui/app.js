@@ -751,6 +751,15 @@
         { id: 'porv',     instr: 'porv_indicator', grp: 'Pressure boundary', label: 'PORV Open', c: '#e08050',
           hint: 'the relief valve itself, open or shut. The relief-valve light on the board shows the commanded position, so a stuck-open valve reads OPEN here beside a CLOSED light.',
           get: function (i) { return i.porv_indicator === 'open' ? 1 : 0; }, tru: function (t) { return t.porv_open ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'OPEN' : 'shut'; } },
+        // #854 LTOP: the armed state and the controller's own lift, both instrument channels
+        // (pwr2_true_state.js put(); the alarm tiles read them). Charted so a cold lift can be
+        // seen against PZR PRESSURE; run_inspect requires a series for every indication.
+        { id: 'ltop_armed', instr: 'ltop_armed', grp: 'Pressure boundary', label: 'LTOP Armed', c: '#c0a060',
+          hint: 'cold overpressure protection is armed: below 322 °F, or water-solid below it, the relief valve lifts at 410 psig.',
+          get: function (i) { return i.ltop_armed ? 1 : 0; }, tru: function (t) { return t.ltop_armed ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'ARMED' : 'off'; } },
+        { id: 'ltop_lift', instr: 'ltop_lift', grp: 'Pressure boundary', label: 'LTOP Lift', c: '#d07040',
+          hint: 'the cold overpressure controller itself is holding the relief valve open. A valve opened by hand does not show here.',
+          get: function (i) { return i.ltop_lift ? 1 : 0; }, tru: function (t) { return t.ltop_lift ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'LIFT' : 'shut'; } },
         // NO SERIES for `block_valve_open`, `porv_stuck` or `spray_stuck`, deliberately. All
         // three are true-state-only, so they are absent from the Indications list by its own
         // rule (channels and commands), and the Physics rows that own them already print
