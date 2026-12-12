@@ -2,7 +2,7 @@
 
 **Document set:** PWR Operator’s Manuals  
 **Plant:** Reactor⚛️Dynamics PWR  
-**Set revision:** 32 (2026-12-11)  
+**Set revision:** 33 (2026-12-11)  
 
 > **This table is NEWEST FIRST, and the revision is SET-WIDE.** Every chapter carries the
 > same `**Revision:**` as the newest row here — there is one number for the whole set, not
@@ -28,6 +28,7 @@
 
 | Rev | Date | Description | Author |
 |-----|------|-------------|--------|
+| 33 | 2026-12-11 | **Pending.** **(b) 03 §12.3, 03 §14.3** the steam dump reads ARMED after a load cut of more than 10 %, stays armed after it shuts, and AUTO is the reset (#881). **(a) 04 §PWR-N01** (heatup WARNING and milestone table) the 1600 psig accumulator lock refuses only a CLOSE; a valve found shut above it can still be opened (#845). | Claude (agent) |
 | 32 | 2026-12-11 | **The SG FEED card's NO FLOW word, plant fixes, the uncovered core, safety valves and seal injection.** **(a) 03 §9.2** (NO FLOW marking) the corner reads NO FLOW in AUTO; in MANUAL the box turns amber. **(b) 03 §4.4, 09 §2.0** the low-pressure trip block is refused above 8 % power as well as above P-11. **(c) 03 §12.3, 09 §2.0, 06 PWR-A29** the low-low temperature interlock (P-12) shuts the steam dumps below 543 °F (283.9 °C) and the status word reads LO TAVG; the LO TAVG alarm, still 532.4 °F (278 °C), is no longer called P-12. **(d) 03 §12.3, 12 §10.4** CLOSE holds the atmospheric dump valve shut, and its automatic relief reads the pressure gauge. **(e) 03 §7.5, 04 PWR-N09, 09 §7.5.2, 10** BORON CHEM is the live boron reading, and a lab result never moves the boron target. **(f) 03 §6.3** the pressurizer safety valves get a board indication: a valve marked SAFETY beside the PORV and a SAFETY SHUT/OPEN word under the PORV word, held OPEN 20 s past the last lift; no controls. **(g) 12 §5.5** uncovered fuel is cooled only by the steam boiled off below it, no more than that steam can carry; with none, it heats with no cooling (the Three Mile Island start's core now damages with the AFW opened at 8 minutes, as in 1979). **(h) 12 §5.5** molten cladding leaves: the hot node holds at 3362 °F (1850 °C); **12 §12.4e** and the board-reading note updated to match. **(i) 08 §6.0** a fed steam generator only delays the damage (the old "model's error" row is fixed); the second walkthrough's peak is the 3362 °F hold. **(j) 03 §7.2, §7.3, §16.0 (indication catalog)** the CHARGING card gains a SEAL INJ readout of the delivered reactor coolant pump seal injection (5 gpm, 0.32 kg/s, which the charging demand box never showed), and the OFF button now stops that injection with the pump (it used to stop the pump in name only); the letdown buttons are refused with a message while the 17 % pressurizer low-level cut stands, instead of being accepted and doing nothing. | Claude (agent) |
 | 31 | 2026-12-11 | **Three Mile Island clock and recovery list, alarm panel width.** **02 §4.1** the speed buttons are labelled Time Warp; **02 §5.4** the clock counts T- then T+ from the accident, and the list gives the operators' 1979 recovery steps; **02 §8.1** the alarm panel is one column, two at most, and its title counts the alarms. | Claude |
 | 30 | 2026-12-11 | **No reactor trip on a turbine trip, TMI-2-size relief valves, and the Three Mile Island start.** **The reactor trip on a turbine trip is removed (#933, owner ruling 2026-12-10): 02 §7.2** (Armed / Fired list), **03 §12.1** and the steam generator level ladder, **04 §PWR-N07**, **06 §PWR-A16b** and **§PWR-A22**, **07 §PWR-E01** (loss-of-feed timing re-measured) and **§PWR-E03** (measured turbine-trip table), **08 §1.1**, **09 §2.0** (turbine trip and P-9 now NOT MODELLED) and its loss-of-feed AFW row. **The automatic relief valves are TMI-2's size and the high-pressure trip is 2350 psi (16.20 MPa) (same ruling): 03 §6.1** (two valve sizes), **07 §PWR-E07**, **08 §1.1**, **08 §2.0** and **08 §6.0**, **09 §2.0**, **12 §7.4**'s load-rejection sentence, and the pressure-channel table in **12 §12**, re-measured. **Generator off line from full power trips the reactor, and a raised pressure setpoint puts the trip under the relief lift: 01** (Rating), **03 §5.1a**, **03 §6.1**, **03 §12.1** (planned offline; P-14 row), **04 §PWR-N10**; **06 §PWR-A04** and **§PWR-A07** (relief valve lift and reseat figures). **Both TMI-2 walkthroughs re-timed for that valve: 08 §1.0** (the second walkthrough has twelve steps and keeps its auxiliary feed valves shut until the recovery), **08 §3.2**, **08 §4.0**, **08 §5.0** and **08 §6.0** (this plant's clocks, and why a fed generator keeps this core from damage). **02 §2.3**, **02 §3.3**, **02 §5.1 to §5.3**, new **02 §5.4** and **09 §11.0** — the Main Menu's Scenarios section and its Three Mile Island start (#934, owner ruling 2026-12-10). **Alarms show the time and the name (#939, owner 2026-12-10): 02 §8.1** and **06 §2.0** — an alarm tile is one line, the time it alarmed and its name (a long name wraps to two); its priority, system and normal class are read in the Scanner; the panel widens by columns. **The chart marks what you did (#938, owner 2026-12-10): 02 §7.4** — a tick on the chart for each control you work, and **Boron Target** as a plottable series. **03 §11.0** and **06 PWR-A20** — ECCS MODE reads ARMED for pumps started by hand too (#934). **02 §5.1** and **02 §5.4** (owner, 2026-12-11) — the Main Menu's order is Free Play, Scenarios, Walkthroughs, Lessons; the Three Mile Island list checks itself off and lights the equipment a step is about. **02 §3.3**: the manual opens in a new tab. **02 §3.2, §5.4**: bars to resize the diagram; the Three Mile Island chart. | Claude (agent) |
@@ -87,12 +88,12 @@
 | Licensing / real-plant use | **Not applicable** — training software only |
 
 <!-- CONTENT-DIGESTS — maintained by tools/stamp_manual_revision.js; do not hand-edit.
-     Sealed at Rev 32 (2026-12-11). A mismatch means a chapter changed with no
+     Sealed at Rev 33 (2026-12-11). A mismatch means a chapter changed with no
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
      01_GENERAL_DESCRIPTION.md d0b966868849afa2
      02_SIMULATOR_USER_GUIDE.md 3d56b9b2c2abc12a
-     03_CONTROLS_AND_INDICATIONS.md 2608b0e5bfccf841
-     04_NORMAL_OPERATIONS.md 03e1597cc6feb8e3
+     03_CONTROLS_AND_INDICATIONS.md 04b151cb95bdeacd
+     04_NORMAL_OPERATIONS.md daa708afea48f4b7
      05_MODE_TRANSITIONS.md ba7c178f9b43e275
      06_ALARM_RESPONSE.md 0fb62f0772655191
      07_ABNORMAL_EMERGENCY.md 4f601b7f3f3de409
