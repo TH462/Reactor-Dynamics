@@ -371,13 +371,37 @@
     for (i = 0; i < N; i++) Ve[i] = sys.nodes[i].V0;
     var n = g && g.n_kmol > 0 ? g.n_kmol : 0, cap = g && g.cap_frac ? g.cap_frac : 0.9;
     for (var j = 0; g && j < g.order.length && n > 0; j++) {
-      var k = g.order[j], Vmax = cap * sys.nodes[k].V0;
+      /* per-host cap (`g.caps[j]`) and gas temperature (`g.T_over[k]`, kelvin) when the caller
+       * gives them — the Piston Model's passive region sits at the SECONDARY temperature
+       * (NUREG/CR-5855 App. B-2.1); absent, the node's own fluid temperature */
+      var k = g.order[j], Vmax = (g.caps && g.caps[j] > 0 ? g.caps[j] : cap) * sys.nodes[k].V0;
       var V = n * R_U * T_K[k] / (1000 * P);
       if (V > Vmax) { n -= Vmax * 1000 * P / (R_U * T_K[k]); V = Vmax; } else n = 0;
       Ve[k] = sys.nodes[k].V0 - V;
     }
     Ve.unplaced_kmol = n;                      /* every host full: reported, not placed */
     return Ve;
+  }
+
+  /* gasTakesSteam(Vold, Vnew, h, P) -> the node's enthalpy once its gas room has moved from
+   * Vold to Vnew, the room coming out of its STEAM first (`sys.gas.vapourFirst`).
+   * Homogeneous displacement (the default) takes the room out of the mixture at its average
+   * density, so a gas bubble in a node 18 % liquid pushes that liquid into its neighbours —
+   * MEASURED 2026-12-12: on the Three Mile Island start it re-covered a damaged core in 10 min with
+   * liquid the generator tubes should not have held. Gas collects in steam spaces (NUREG/CR-5855
+   * App. B-2.1: the steam compresses the gas into the passive region), so here a two-phase node
+   * gives up vapour first and keeps its liquid; only past its last steam does the room come out of
+   * the liquid. Mass- and energy-consistent at saturation: what leaves is ρ_g dV at h_g, then ρ_f
+   * at h_f. A single-phase node (subcooled or superheated) keeps the homogeneous rule. */
+  function gasTakesSteam(Vold, Vnew, h, P) {
+    var hf = W.h_f(P), hg = W.h_g(P);
+    if (!(h > hf && h < hg) || !(Vnew > 0)) return h;
+    var m = Vold * RHO(h, P), x = (h - hf) / (hg - hf);
+    var rg = RHO(hg, P), rf = RHO(hf, P), dV = Vold - Vnew;
+    var mv = m * x, ml = m - mv, Vv = mv / rg;
+    if (dV <= Vv) mv -= rg * dV; else { mv = 0; ml -= rf * (dV - Vv); }
+    if (!(ml + mv > 0)) return h;
+    return (ml * hf + mv * hg) / (ml + mv);
   }
 
   /* step(sys, dt, drivers) — one timestep.
@@ -434,6 +458,7 @@
       for (i = 0; i < N; i++) {
         if (sys.nodes[i].V0 === undefined) sys.nodes[i].V0 = sys.nodes[i].V;
         T_K[i] = TFH(sys.nodes[i].h, sys.P) + 273.15;
+        if (sys.gas && sys.gas.T_over && sys.gas.T_over[i] > 0) T_K[i] = sys.gas.T_over[i];
       }
     }
     for (i = 0; i < N; i++) {
@@ -898,7 +923,11 @@
       var s = 0;
       if (gasOn) {
         var Ve = gasAlloc(sys, P, T_K);
-        for (var kg = 0; kg < N; kg++) s += Ve[kg] * RHO(hClamp(a[kg] + v[kg] * (P - sys.P)), P);
+        for (var kg = 0; kg < N; kg++) {
+          var hk = hClamp(a[kg] + v[kg] * (P - sys.P));
+          if (sys.gas && sys.gas.vapourFirst && Ve[kg] !== sys.nodes[kg].V) hk = gasTakesSteam(sys.nodes[kg].V, Ve[kg], hk, P);
+          s += Ve[kg] * RHO(hk, P);
+        }
       } else
       for (var k = 0; k < N; k++) s += sys.nodes[k].V * RHO(hClamp(a[k] + v[k] * (P - sys.P)), P);
       if (sys.extraMass) s += sys.extraMass(P);
@@ -1055,6 +1084,8 @@
     if (gasOn) {
       var VeN = gasAlloc(sys, sol.P, T_K), gV = 0, gasV = {};
       for (i = 0; i < N; i++) {
+        if (sys.gas && sys.gas.vapourFirst && VeN[i] !== sys.nodes[i].V)
+          sys.nodes[i].h = gasTakesSteam(sys.nodes[i].V, VeN[i], sys.nodes[i].h, sol.P);
         sys.nodes[i].V = VeN[i];
         var gi = sys.nodes[i].V0 - VeN[i];
         if (gi > 0) { gasV[sys.nodes[i].id] = gi; gV += gi; }

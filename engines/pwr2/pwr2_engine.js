@@ -1363,19 +1363,21 @@
    * difference between the system total pressure and the steam pressure can be attributed to the
    * presence of a noncondensable gas").
    *
-   * THE BLANKET — a DECLARED FUDGE shaped to the physics. Steam carries the gas to the condensing
-   * surface and leaves it there; a gas-filled tube stops condensing. The generator's area is cut by
-   * the fraction of the gas's room in `sg_primary` it holds (h2Blanket) — only with the reactor coolant pump
-   * stopped, because forced flow sweeps the gas round the loop (DECLARED). GEND-061 says why this
-   * is OPTIMISTIC: "the amount of hydrogen required to effectively block steam flow to OTSG-A
-   * would be very small (possibly less than 1 kg)" — a real bundle blocks far sooner than its
-   * volume share says. And GEND-061 offers the blocking only as "One explanation for this
-   * behavior", not a demonstrated cause.
-   * MEASURED on the Three Mile Island start, 1979 actions (feed opened at 8 min): 19.9 kg made by
-   * 2 h 40 min fills the tubes, and the 2-3 % of them left open still condense the ~3.3 MWt of decay
-   * heat, so the pressure self-limits near 1,040 psia (7.17 MPa) — the gas compresses until enough
-   * tube reopens. TMI-2's 603 -> 2,119 psig climb (GEND-061 Table 4-1) does NOT appear; this rule is
-   * why. The no-feed path superheats the hot leg 533 degF (296 degC) with or without it.
+   * THE BLANKET — the Piston Model's area law (see H2_HOSTS below): with the pump stopped, tube gas
+   * past the outlet plenum shortens the condensing length in proportion. The sourced U-tube
+   * behaviour (NUREG/CR-5855 §3.3.2, App. D-2.4; FLECHT SEASET NUREG/CR-4167 p. 3-265) is that
+   * pressure rises only until the active length carries decay heat; reflux is tolerant of gas.
+   * TMI-2's 603 -> 2,119 psig climb (GEND-061 Table 4-1) is a once-through generator effect,
+   * "opposite to the effect observed for the U-tube steam generators" (NUREG/CR-5855 p. 20), and
+   * GEND-061's "possibly less than 1 kg" blocks an OTSG; GEND-061 offers the blocking only as "One
+   * explanation for this behavior". So on this U-tube plant neither the climb nor a superheated hot
+   * leg is a target. MEASURED 2026-12-12, Three Mile Island start, 1979 actions: 19.9 kg made; the
+   * blanket settles at 0.85 and pressure near 1,027 psia (7.08 MPa) after the block valve shuts.
+   * DECLARED AND OPEN: the core still re-covers within ~10 min of the damage latch with gas present
+   * (uncovered 0.66 -> 0.01; without hydrogen it stays ~0.6 until injection restarts), and the
+   * vapour-first displacement (pwr2_core gasTakesSteam) did not remove it — the generator node
+   * now keeps its liquid (void 0.52 against 0.73) — so the cause is not liquid pushed out of the
+   * tubes; it is unmeasured.
    *
    * THE VENT. It leaves with the steam-space flow: the pressurizer relief and the break take
    * n * (vapour volume out) / (gas + vapour volume in the primary) per second — the gas's share of
@@ -1386,9 +1388,30 @@
    *
    * STATE rides `eng.dm` (saved with it). An old save has none of it: the primary reads 0, and
    * hydrogen made before the save is not counted again. */
-  var H2_HOSTS = ['sg_primary', 'vessel_heads', 'upper_plenum', 'hot_leg', 'core', 'cold_leg',
-                  'downcomer', 'crossover', 'rcp', 'lower_plenum'];   /* highest first, Layer 1 z */
+  /* THE PISTON MODEL (NUREG/CR-5855 App. B-2.1, Eqs. B-1 to B-4; validated there against
+   * Semiscale S-NC-6, Table B-2). Steam compresses the gas into a "passive" region of the
+   * generator that condenses nothing, at the SECONDARY temperature: "In the noncondensing region
+   * of the steam generator, steam and noncondensable gas are mixed together and have the same
+   * temperature as the secondary side of the steam generator." Its volume (Eq. B-3) is
+   *   Vnc = V_outlet-tubesheet + V_outlet-plenum + V_loop-seal-gas + V_tubes (1 - Lc/L_tubes)
+   * so the gas fills the outlet tubesheet, the outlet plenum and the gas space above the cold-leg
+   * loop seal BEFORE it shortens the condensing length Lc. Here:
+   *   - the loop-seal gas space is the `crossover` node, first host, capped at HALF its volume —
+   *     the downflow leg above the seal (DECLARED: no source sizes it for this plant);
+   *   - the outlet plenum + tubesheet are not nodes; their volume, H2_PASSIVE_FRAC of the tube
+   *     bore, is housed in `sg_primary` and blankets nothing. 0.2035 = (0.5420 + 3.2600) /
+   *     (2 x 9.3434) m3, H. B. Robinson's per-loop deck (NUREG/CR-5855 Fig. B-5: Outlet Tube
+   *     Sheet, SG Outlet Plenum, Hot + Cold Straight Section) — a Westinghouse 3-loop, applied
+   *     by ratio [derived];
+   *   - the tube gas past that cuts the condensing area in proportion: Lc/L = 1 - V_tube-gas /
+   *     V_tubes, the Eq. B-3 term (h2Blanket).
+   * Both passive-region temperatures and the order hold only with the pump stopped (forced flow
+   * sweeps the gas round the loop; DECLARED). */
+  var H2_HOSTS = ['crossover', 'sg_primary', 'vessel_heads', 'upper_plenum', 'hot_leg', 'core',
+                  'cold_leg', 'downcomer', 'rcp', 'lower_plenum'];
   var H2_CAP_FRAC = 0.9;
+  var H2_CAPS = { crossover: 0.5 };
+  var H2_PASSIVE_FRAC = (0.5420 + 3.2600) / (2 * 9.3434);
   /* THE DISSOLVED FLOOR. Below 1 mol (2 g) the hydrogen is counted but given no room and no vent:
    * it is in solution. Rogovin (NUREG/CR-1250 Vol. II Pt 2): "Pressurized water reactors are
    * operated with dissolved hydrogen to promote recombination." The floor's SIZE is a numerical
@@ -1399,11 +1422,17 @@
   function h2Room(eng) {
     var sys = eng.sys, n = eng.dm.h2_rcs_kmol || 0;
     if (!(n > H2_DISSOLVED_KMOL)) { if (sys.gas) sys.gas = null; return; }
-    var order = [];
+    var order = [], caps = [], T_over = null;
+    var Tsec = sys.pumpTripped && eng.sg && eng.sg.P > 0 ? W.T_sat(eng.sg.P) + 273.15 : 0;
     H2_HOSTS.forEach(function (id) {
-      for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === id) { order.push(i); break; }
+      for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === id) {
+        order.push(i); caps.push(H2_CAPS[id] || H2_CAP_FRAC);
+        if (Tsec > 0 && (id === 'sg_primary' || id === 'crossover')) { T_over = T_over || {}; T_over[i] = Tsec; }
+        break;
+      }
     });
-    sys.gas = { n_kmol: n, order: order, cap_frac: H2_CAP_FRAC };
+    sys.gas = { n_kmol: n, order: order, cap_frac: H2_CAP_FRAC, caps: caps, T_over: T_over,
+                vapourFirst: true };   /* gas takes steam room first (pwr2_core gasTakesSteam) */
   }
   function h2Blanket(eng) {
     var g = eng.sys._gasReport;
@@ -1413,7 +1442,10 @@
       /* against the gas's own room there (H2_CAP_FRAC of the node): the cap is a solver guard that
        * keeps water in the node, not physics — gas spilling past the generator means its tubes are
        * full, and a full bundle condenses nothing */
-      if (nd.id === 'sg_primary') return Math.min(1, g.byNode.sg_primary / (H2_CAP_FRAC * (nd.V0 || nd.V)));
+      if (nd.id === 'sg_primary') {
+        var V0 = nd.V0 || nd.V, Vp = H2_PASSIVE_FRAC * V0;   /* outlet plenum + tubesheet: no area */
+        return Math.max(0, Math.min(1, (g.byNode.sg_primary - Vp) / (H2_CAP_FRAC * V0 - Vp)));
+      }
     }
     return 0;
   }

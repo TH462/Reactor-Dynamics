@@ -47,13 +47,17 @@ function node(e, id) { return e.sys.nodes.filter(function (n) { return n.id === 
   var a = mk(), b = mk();
   for (var i = 0; i < 500; i++) EN.step(a, DT);
   feed(b, 2.0, 500);
-  var dP = b.sys.P - a.sys.P, g = b.sys._gasReport, sg = node(b, 'sg_primary');
-  var Vexp = b.dm.h2_rcs_kmol * R_U * (W.T_from_h(sg.h, b.sys.P) + 273.15) / (1000 * b.sys.P);
+  var dP = b.sys.P - a.sys.P, g = b.sys._gasReport, sg = node(b, 'sg_primary'), xo = node(b, 'crossover');
+  var nOf = function (id, nd) { return g.byNode[id] * 1000 * b.sys.P / (R_U * (W.T_from_h(nd.h, b.sys.P) + 273.15)); };
   ck('4 kg of hydrogen made over 10 s raises the total pressure of an otherwise identical plant',
      dP > 0.05 && !b.sys.beyond_model, (dP * PSI).toFixed(1) + ' psi');
-  ck('and sits in the generator tubes first, at nRT/P',
-     g && g.byNode.sg_primary && Math.abs(g.byNode.sg_primary / Vexp - 1) < 0.01 && Object.keys(g.byNode).length === 1,
-     g ? g.byNode.sg_primary.toFixed(3) + ' m3 vs ' + Vexp.toFixed(3) : 'no gas report');
+  /* INJECTION: drop the per-host cap (`g.caps`) in gasAlloc -> the crossover takes it all: red */
+  ck('it fills the loop-seal gas space first (half the crossover), then the generator tubes, at nRT/P',
+     g && Math.abs(g.byNode.crossover / (0.5 * xo.V0) - 1) < 1e-9 && g.byNode.sg_primary > 0 &&
+     Object.keys(g.byNode).length === 2 &&
+     Math.abs((nOf('crossover', xo) + nOf('sg_primary', sg)) / b.dm.h2_rcs_kmol - 1) < 0.01,
+     g ? 'crossover ' + g.byNode.crossover.toFixed(3) + ' of ' + (0.5 * xo.V0).toFixed(3) + ' m3, tubes ' +
+         (g.byNode.sg_primary || 0).toFixed(3) + ' m3' : 'no gas report');
 })();
 
 /* 2. GENERATED = PRIMARY + CONTAINMENT. Oxide jumped by hand (the damage model then reports the
@@ -77,18 +81,37 @@ function node(e, id) { return e.sys.nodes.filter(function (n) { return n.id === 
      (r2 + c2).toFixed(6) + ' vs ' + e.dm.h2_gas_kg.toFixed(6));
 })();
 
-/* 3. THE BLANKET. INJECTION: drop the blanket factor in pwr2_sg stepSG -> the pump-off check red;
- * drop the pumpTripped condition in pwr2_engine h2Blanket -> the pump-on check red. */
+/* 3. THE BLANKET — the Piston Model (NUREG/CR-5855 App. B-2.1). Pump stopped, 32 kg made over
+ * 80 s (safeties vent some): gas at the SECONDARY temperature in the passive region, which takes
+ * the outlet plenum + tubesheet (0.2035 of the tube bore) before it shortens the condensing length.
+ * INJECTIONS: drop the blanket factor in pwr2_sg stepSG -> the UA check red; drop the pumpTripped
+ * condition in h2Blanket -> the pump-on check red; drop the plenum allowance in h2Blanket -> the
+ * Eq. B-3 check red; drop `T_over` in h2Room -> the secondary-temperature check red. */
 (function () {
-  var a = mk(), b = mk();
-  for (var i = 0; i < 500; i++) EN.step(a, DT);
-  feed(b, 3.0, 500);
-  ck('with the pump running the gas blankets nothing', b._lastSr.blanket_frac === 0, b._lastSr.blanket_frac);
+  var b = mk(), i;
+  feed(b, 16.0, 4000);
+  var gOn = b.sys._gasReport, VpOn = 0.2035 * node(b, 'sg_primary').V0;
+  ck('with the pump running the gas blankets nothing, though it is in the tubes past the plenum',
+     b._lastSr.blanket_frac === 0 && gOn.byNode.sg_primary > VpOn + 0.5,
+     'blanket ' + b._lastSr.blanket_frac + ', tube gas ' + gOn.byNode.sg_primary.toFixed(2) + ' m3');
+  var a = mk(); b = mk();
   EN.command(a, 'pump_trip'); EN.command(b, 'pump_trip');
-  EN.step(a, DT); EN.step(b, DT); EN.step(a, DT); EN.step(b, DT);
+  for (i = 0; i < 4000; i++) EN.step(a, DT);
+  feed(b, 16.0, 4000);
+  EN.step(a, DT); EN.step(b, DT);
+  var g = b.sys._gasReport, sg = node(b, 'sg_primary'), V0 = sg.V0, Vp = 0.2035 * V0;
+  var Tsec = W.T_sat(b.sg.P) + 273.15, Vgas = g.byNode.sg_primary + g.byNode.crossover;
+  var Tnode = W.T_from_h(sg.h, b.sys.P) + 273.15;   /* the primary fluid it would otherwise take */
+  ck('with the pump stopped the passive gas sits at the secondary temperature (Eq. B-2)',
+     Math.abs(Vgas * 1000 * b.sys.P / (R_U * Tsec) / b.dm.h2_rcs_kmol - 1) < 1e-3 && Math.abs(Tnode - Tsec) > 2,
+     'n from PV/RT_sec ' + (Vgas * 1000 * b.sys.P / (R_U * Tsec)).toFixed(3) + ' vs ' + b.dm.h2_rcs_kmol.toFixed(3) + ' kmol; secondary ' + (Tsec - 273.15).toFixed(1) + ' C, tube fluid ' + (Tnode - 273.15).toFixed(1) + ' C');
   var bl = b._lastSr.blanket_frac, ratio = b._lastSr.UA_kW_per_K / a._lastSr.UA_kW_per_K;
-  ck('with the pump stopped the tubes it fills stop exchanging: conductance falls by its share',
-     bl > 0.1 && Math.abs(ratio - (1 - bl)) < 0.02, 'blanket ' + bl.toFixed(3) + ', UA ratio ' + ratio.toFixed(3));
+  var blExp = (g.byNode.sg_primary - Vp) / (0.9 * V0 - Vp);
+  ck('the outlet plenum fills before the condensing length shortens (Eq. B-3)',
+     bl > 0.1 && Math.abs(bl - blExp) < 0.005, 'blanket ' + bl.toFixed(3) + ' vs ' + blExp.toFixed(3) +
+     ' (tube gas ' + g.byNode.sg_primary.toFixed(2) + ' m3, plenum ' + Vp.toFixed(2) + ')');
+  ck('and the generator\'s conductance falls by the blanketed share',
+     Math.abs(ratio - (1 - bl)) < 0.02, 'UA ratio ' + ratio.toFixed(3) + ' vs ' + (1 - bl).toFixed(3));
 })();
 
 /* 4. AN OLD SAVE. A save holding 5 % oxide and no hydrogen fields, loaded with the cladding hot.
@@ -126,6 +149,28 @@ function node(e, id) { return e.sys.nodes.filter(function (n) { return n.id === 
      Math.abs(ts.ctmt_h2_pct - fromLedger) < 1e-9 && ts.rcs_h2_kg > 0.5 * made * M_H2 && fromAll > 2 * ts.ctmt_h2_pct,
      'building ' + ts.ctmt_h2_pct.toFixed(3) + ' % (all made would read ' + fromAll.toFixed(3) + ' %), primary ' + ts.rcs_h2_kg.toFixed(3) + ' kg');
 })();
+
+/* 6. SAVE/LOAD IN THE MIDDLE OF A GAS EVENT (the shell's pwr2-1.0 save). Pump stopped, 20 kg of
+ * gas in the generator, saved, loaded into a fresh engine, both run 20 s.
+ * INJECTION: drop `dm` from the shell's saveState body -> the loaded plant has no gas: red. */
+['engines/load_mode.js', 'layers/control/control_kernel.js', 'layers/control/pwr_control.js',
+ 'engines/pwr/pwr_instruments.js', 'engines/pwr2/pwr2_shell.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+try { (function () {
+  var SH = globalThis.RD.pwr2.shell || globalThis.RD.pwr2;
+  var A = new SH.PWR2Engine({ initial_state: 'hot_full_power' });
+  A.applyCommand({ action: 'close_block_valve' });
+  A.eng.sys.pumpTripped || A.applyCommand({ action: 'set_rcp', running: false });
+  for (var i = 0; i < 3000; i++) { A.eng.dm.h2_rcs_kmol = (A.eng.dm.h2_rcs_kmol || 0) + 10 / 3000; A.step(DT); }
+  var sv = JSON.parse(JSON.stringify(A.saveState()));
+  var B = new SH.PWR2Engine({ initial_state: 'hot_full_power' }); B.loadState(sv);
+  var gB = B.eng.sys._gasReport, nB = B.eng.dm.h2_rcs_kmol;
+  for (i = 0; i < 1000; i++) { A.step(DT); B.step(DT); }
+  ck('a save taken mid gas event loads with its gas and continues bit-exact (20 s)',
+     nB > 4 && gB && gB.V_m3 > 0.5 && A.eng.sys.P === B.eng.sys.P && A.eng.dm.h2_rcs_kmol === B.eng.dm.h2_rcs_kmol &&
+     A.eng._lastSr.blanket_frac === B.eng._lastSr.blanket_frac,
+     (nB * M_H2).toFixed(2) + ' kg at load, gas ' + (gB ? gB.V_m3.toFixed(2) : '-') + ' m3; dP after 20 s ' +
+     ((A.eng.sys.P - B.eng.sys.P) * PSI).toExponential(1) + ' psi');
+})(); } catch (err) { ck('a save taken mid gas event loads with its gas and continues bit-exact (20 s)', false, 'threw: ' + err.message); }
 
 console.log('\n  run_pwr2_h2: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);
