@@ -1234,6 +1234,13 @@
      *   Automatic arming has no operator in the loop; on one channel a stuck-cold Tcold at full
      *   power armed it, lifted the PORV at 2236 psia and held it open to a safety injection
      *   (critic probe, #854 round 1). Thot runs ~25-60 F above Tcold at power and equals it cold.
+     *   THE MIRROR, ACCEPTED (critic round 2): max(Tcold, Thot) means ONE RTD failed HIGH on a cold
+     *   solid plant BLOCKS arming — that plant then relieves only at setpoint + 100 psi, the
+     *   pre-#854 plant. Chosen over the round-1 defect because failing open at power is a LOCA
+     *   and failing to arm cold is the condition the real plant's alarms and TS surveillances
+     *   (SR 3.4.12.6 COT) exist to catch. Likewise one LEVEL channel stuck HIGH on a cold plant
+     *   with a bubble reads "solid" and ARMS it until 323 F — harmless while pressure stays under
+     *   the 410 psig lift, a PORV lift at 425 psia if it does not.
      * "Water-solid" and "normal level" are the INDICATED level (HR1): solid at or above 99.5 %,
      *   normal within 5 % of WTSM 10.3's 25 % no-load program (both thresholds UNVERIFIED).
      * With no temperature channel at all, never armed (a layer-local fixture is the pre-LTOP

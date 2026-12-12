@@ -1616,6 +1616,10 @@
      * alignment button would keep spinning on a dead bus. */
     ex.rhr_running = e.rh ? e.rh.running === true : undefined;
     ex.safety_relief_active = !!e.pz.safetyOpen;
+    /* LTOP ARMED (#854): the arming logic's own output, itself computed from the instrumented
+     * leg temperatures and level (pwr2_pressurizer ltopArmState) — the status bit a real panel's
+     * LTOP lamp would carry. No board lamp yet (owner layout question); published for grading. */
+    ex.ltop_armed = e.pz.ltopArmed === true;
     ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */

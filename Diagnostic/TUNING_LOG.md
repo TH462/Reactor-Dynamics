@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-11-develop-g (lane/ltop, #854: low-temperature overpressure protection, and the heatup that ran into it)
+
+- **The trap: a cold, water-solid plant had no relief below 1817.9 psia (12.53 MPa)** — the PORV ladder rides the 1700 psia setpoint floor, so a solid fill went past the RHR auto-close at 606.8 psia and on to a lift at 1817.9 psia with Tavg 123.4 °F (50.8 °C) (MEASURED, full stack, charging max, letdown off). Now LTOP lifts the PORVs at 410 psig (424.7 psia, 2.928 MPa) below 322 °F (161.1 °C), Ginna FTI 86-1234820-03 (ML17264B045); automatic (OWNER RULING, 2026-12-11: "854 = A."). Same fill: peak 436.5 psia, RHR never closes.
+- **Second trap: one leg RTD arming at power is a self-made LOCA** — the first build read Tcold alone; a channel stuck at 122 °F (50 °C) at full power lifted the PORV at 2236 psia. Now 2-of-2 (max of Tcold, Thot) with the sourced arm (solid, or the cooldown crossing) and disarm (bubble drawn to 25 %, or above 323 °F). The mirror is accepted and declared: one RTD failed high blocks arming cold.
+- **Third trap: the walkthrough heatup pressurized at about 150 °F (66 °C).** From the chained cooldown (LTOP armed) the heaters vented the bubble to the relief tank until containment pressure tripped SI at 67.4 plant-min, 415 psia. Step 8 now checks HX SPLIT 0 % (the cooldown leaves it open; without it the chained heatup stalled at 314.3 °F after 631 plant-min), waits for 330 °F, then presses heater AUTO.
+- **Re-authored step 8, routes harness, seed 42** (MEASURED): fresh `cold_shutdown`: 330 °F at 148 plant-min, pressure 347–363 psia, 0 PORV lifts; leg 396.7 plant-min, ends 547.3 °F / 2221 psia. Chained: 330 °F at 80 plant-min, pressure low 359 psia; leg 310.9 plant-min, ends 547.3 °F / 2220 psia. All five mistake routes complete.
+
 ## Session log — 2026-12-11-develop-e (lane/tmi-core: an uncovered core cooled itself on steam it did not have; molten cladding held; TMI start re-timed)
 
 - **The trap: an unsourced 10 W/m²K floor (`h_stagnant`) on 606 m² of dry cladding is 6.06 kW/K to a saturated node** — it parked a dry TMI core at 1,603 °F (873 °C) for hours with no steam to carry the heat. Now `pwr2_fuel.js` bounds the uncovered length by the boil-off steam (effectiveness-NTU on Layer 0 `cp_v`); none boiling, adiabatic (Ginna UFSAR ch15 §15.6.4.2.3.4). `run_pwr2_fuel` 91 checks, 54/54 mutations.
