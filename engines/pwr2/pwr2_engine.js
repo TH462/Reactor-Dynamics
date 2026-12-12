@@ -1829,6 +1829,10 @@
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
       indicated_pressure_mpa: eng.ins.reading.primary_pressure,
       indicated_level_pct: eng.ins.reading.pzr_level,
+      /* LTOP's arming channel (#854): the cold-leg RTD, the lowest-reading leg NUREG-1431
+       * B 3.4.12 auctioneers to; undefined on the pre-reading first step (falls to tavg_c) */
+      indicated_tcold_c: eng.ins.reading.tcold,
+      indicated_thot_c: eng.ins.reading.thot,     /* LTOP's 2-of-2 arming partner */
       si_active: eng.pt.si,
       /* the heater banks are VITAL loads with their own NUREG-0737 shed — the module has
        * consumed ac_available since it was built; the facade finally supplies it (#507

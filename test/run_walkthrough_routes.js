@@ -977,7 +977,10 @@ var MUTATIONS = [
    * at entry, no way-back line) on the route that presses OFF at entry */
   /* 2026-12-10: 'end_press' -> 'invariant'. The old card let the early press stand, and the leg ENDED at 463 psia; with the cooled vessel
    * head pressure now tops 593, the RHR suction shuts and step 11 never finishes (MEASURED: strand at 465 plant-min). */
-  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'invariant',
+  /* 2026-12-11 (#854): 'invariant' -> 'end_press' again. LTOP, armed when the cooldown crosses 322 F, now lifts the PORVs at
+   * 425 psia before the 593 psia RHR autoclose, so the old card no longer strands: it COMPLETES at 413 psia (MEASURED), still
+   * over the 400 psia RHR limit this route grades. The defect the injection plants is the same; the plant's answer moved. */
+  { id: 'spray_row_old_11', leg: 'pwr_cooldown', route: 'spray_off_at_entry', expect: 'end_press',
     why: 'cooldown 11 as it shipped before the review: 11b "when it reads below 30 degF, press OFF", graded on the spray alone',
     mutate: function (P) {
       var st = P.steps[10]; delete st.accs_ordered;

@@ -44,6 +44,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Why 1,000 psi, not heater AUTO:** AUTO drives to 2235 psig (15.41 MPa) while a late recovery cools the cold legs to 242 °F (117 °C), below the 322 °F (161 °C) temperature where low-temperature overpressure protection arms; cold steel is brittle, so a cold vessel is kept at low pressure (Ginna Tech Spec Bases B 3.4.3). 1979: "Reduced RCS pressure to 1000 psig".
 - **Measured** over 16 h, seeds 42 and 7, on the list's own times and on a late recovery (AFW at 2 h 50 min, ECCS at 3 h): no safety lift after the STOP, the pressurizer never fills; on the late recovery 954–1,052 psig (6.58–7.25 MPa), five heater presses, level settles at 25 %. On the list's own times the coolant stays saturated near 1,010 psig (6.96 MPa), as it does without the row.
 - **The ECCS STOP cue stays RCS INVENTORY 100 %.** On a late recovery it fires with the pressurizer at 11 % (inventory is reckoned against hot-plant mass); charging refills it.
+### Fixed — a cold plant now has low-temperature overpressure protection (#854)
+
+- **Below 322 °F (161.1 °C) on the indicated cold leg the automatic PORVs lift at a fixed 425 psi (2.928 MPa)** — Ginna's nominal 410 psig (FTI 86-1234820-03, 1997) — instead of 100 psi above the pressure setpoint. Automatic, no switch (owner ruling 2026-12-11, "854 = A."): armed when the pressurizer goes water-solid or the cooldown crosses 322 °F; disarmed by drawing a bubble back to 25 % level or above 323 °F (161.7 °C). Both temperature channels must read cold, so one failed sensor at power cannot open the PORV.
+- **Measured, cold_shutdown, charging at maximum, letdown shut:** before, 115 to 1818 psi (0.79 to 12.53 MPa) in 70 s with RHR isolating at 607 psi on the way; now peak 436 psi (3.01 MPa), RHR stays in service. Same with the heaters in AUTO or held at zero.
+- **Not yet on the board:** `control_state.ltop_armed` reports it; no lamp shows it.
 
 ### Fixed — second-round audit items (2026-12-11)
 
