@@ -838,6 +838,55 @@ T.push(test('noisy failure BITES on an appended noise-0 channel — adv_valve (#
     'spread ' + spread(cleared), spread(cleared) === 0, '0');
 }));
 
+// LTOP LIFT ANNUNCIATOR (#854; owner 2026-12-12: "What if we put a message in the alarm panel when
+// it lifts?"). A cold, water-solid plant is driven into the 425 psia (410 psig) lift by charging
+// against isolated letdown (~2500 s of plant time; MEASURED the lift at 2540 s). ONE tile shows per
+// regime: LTOP PORV OPEN while the low setpoint is armed, PORV OPEN at the normal lift.
+T.push(test('LTOP lift annunciates as its own tile; a hot PORV lift does not (#854)', function (ck) {
+  var s = new Stack('cold_shutdown', 1); s.dt = 0.1;
+  var ltop = function () { return s.alarm('ltop_porv_lift'); }, hot = function () { return s.alarm('porv_open'); };
+  s.cmd({ action: 'set_cvcs_auto', active: false });
+  s.cmd({ action: 'set_charging_flow', normalized: 400 / 450000 });
+  s.cmd({ action: 'set_letdown_orifices', params: { a: false, b: false } });
+  var bothSeen = false, lifted = false, t = 0;
+  while (t < 4000 && !lifted) {
+    s.run(5); t += 5;
+    if (ltop().state !== 'clear' && hot().state !== 'clear') bothSeen = true;
+    lifted = s.ts().porv_open === true;
+  }
+  s.run(2);
+  ck('the plant reaches the LTOP lift armed', 'armed ' + s.ins().ltop_armed + ', lifted at ' + t + ' s',
+     lifted && s.ins().ltop_armed === true, 'armed and open');
+  ck('LTOP PORV OPEN is in', ltop().state, ltop().state !== 'clear', 'active');
+  ck('its label says cold overpressure (Learning)', ltop().tile_label, /Cold Overpressure Relief Lifted \(LTOP\)/.test(ltop().tile_label || ''), 'plain label');
+  s.cmd({ action: 'set_register', value: 'industry' });
+  ck('and its Industry label', ltop().tile_label, ltop().tile_label === 'LTOP PORV OPEN', 'LTOP PORV OPEN');
+  s.cmd({ action: 'set_register', value: 'learning' });
+  ck('the ordinary PORV OPEN tile is NOT also lit', hot().state, hot().state === 'clear', 'clear');
+  // the valve chatters between 410 and 425 psia on the continuing charging; follow it for 120 s
+  // at 1 s: an OPEN indication must always have the tile in, and the tile must go out after a reseat
+  var openNoTile = 0, sawOpen = 0, sawClosedClear = 0;
+  for (var i = 0; i < 120; i++) {
+    s.run(1);
+    if (s.ins().porv_indicator === 'open') { sawOpen++; if (ltop().state === 'clear') openNoTile++; }
+    else if (ltop().state === 'clear' && hot().state === 'clear') sawClosedClear++;
+  }
+  ck('while the valve reads open the LTOP tile is in, every second', 'open ' + sawOpen + ' s, tile missing ' + openNoTile + ' s',
+     sawOpen > 0 && openNoTile === 0, '0 s missing');
+  ck('after a reseat the tile clears (the valve closes between lifts)', 'closed-and-clear ' + sawClosedClear + ' s',
+     sawClosedClear > 0, '> 0 s');
+  ck('the two tiles never showed together', String(bothSeen), bothSeen === false, 'false');
+}));
+T.push(test('a normal-setpoint PORV lift at power shows PORV OPEN and not the LTOP message (#854)', function (ck) {
+  var s = new Stack('hot_full_power');
+  s.run(1);
+  s.cmd({ action: 'open_porv_manual' }); s.run(3);
+  ck('LTOP is not armed at power', s.ins().ltop_armed, s.ins().ltop_armed === false, false);
+  ck('valve truly open', s.ts().porv_open, s.ts().porv_open === true, true);
+  ck('PORV OPEN annunciates', s.alarm('porv_open').state, s.alarm('porv_open').state !== 'clear', 'active');
+  ck('the LTOP message stays out', s.alarm('ltop_porv_lift').state, s.alarm('ltop_porv_lift').state === 'clear', 'clear');
+}));
+
 // -------- report --------
 var GREEN = '\x1b[32m', RED = '\x1b[31m', DIM = '\x1b[2m', RST = '\x1b[0m', BOLD = '\x1b[1m';
 var pass = 0, fail = 0;

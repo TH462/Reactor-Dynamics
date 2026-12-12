@@ -45,6 +45,18 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-c - LTOP lift annunciator (#854)
+
+**Ruling:** *(OWNER RULING, 2026-12-12: "What if we put a message in the alarm panel when it lifts?")* answering whether the board should show LTOP armed.
+
+- **Mechanism: a new alarm `ltop_porv_lift` plus `porv_open` gated `!ltop_armed`** (`layers/control/pwr_control.js`), both on `porv_indicator` open, split on the `ltop_armed` instrument (Hard Rule 1: instruments only). A `reclassify` on `porv_open` was rejected: the UI prints reclassified tiles as "normally classed X, shown lower here" (`ui/app.js` 1788), false for a same-priority relabel. One tile per regime, never both (measured: 0 s of overlap in the fixture).
+- **Name UNVERIFIED.** `find_source.js 'LTOP|cold overpressure|COMS|overpressure protection'` finds Ginna TS Bases B 3.4.12 (ML20339A221) and WCAP-14040, no annunciator legend; labels are plain-language.
+- **Known limit:** a PORV that sticks open while armed reads as LTOP lift (same valve, same state).
+- **Fixture** (`test/run_m4.js`): cold_shutdown, charging 400 gpm against closed letdown, lift at 2540 s, 19 s open of 120 s sampled, tile in every open second; hot `open_porv_manual` shows PORV OPEN only. Injections: ungate either tile, wrong Industry label, dead alarm, latched-while-armed alarm each turn a check red.
+- Manuals: 06 PWR-A45 + A07 logic, 09 alarm table and LTOP row, revision row (pending) extended.
+
+---
+
 ## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic
 
 **Ruling:** *(OWNER RULING, 2026-12-11: "854 = A.")* — option A of the #854 report: automatic arming, no operator switch.

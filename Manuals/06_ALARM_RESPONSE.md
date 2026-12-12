@@ -113,6 +113,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A42 | H2 RECOMB ON | status | B |
 | PWR-A43 | PZR HTRS SHED | caution | B |
 | PWR-A44 | PZR LVL DEV HI | caution | A |
+| PWR-A45 | LTOP PORV OPEN | warning | A |
 
 ---
 
@@ -184,7 +185,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `porv_indicator` shows open |
+| **Logic** | `porv_indicator` shows open **and low-temperature overpressure protection (LTOP) is not armed**. Armed, the same indication comes in as **A45** instead, never both |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
 | **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
@@ -634,6 +635,17 @@ equivalent annunciator.
 | **Immediate operator actions** | 1) Check letdown — orifice selection, and whether the 17 % low-level cutoff has latched letdown shut from an earlier excursion (**A13a**). 2) Check charging: if it is at its floor and level is still rising, letdown capacity is the constraint, not make-up. 3) Check the heatup or cooldown rate — during a heatup the surplus is thermal expansion, and slowing the rate with RHR heat-exchanger flow is the lever that works. 4) Confirm the excursion is inventory and not indication: cross-check level against Tavg and the loop temperatures. |
 | **Where you will see it** | The heatup and the cooldown, where the program sits on its **25 %** floor while the plant's own expansion outruns a pressure-starved letdown path; a fast unload, where level swells above a program that has not caught up; and the **TMI-2** deception, where level pegs at **100 %** against a 25 % program while the reactor coolant system is emptying through a stuck relief valve. The last one is the reason to read this tile as *"level has left its program"* and never as *"there is plenty of water."* |
 | **If it comes in with LO SUBCOOL** | Stop treating it as an inventory surplus. High indicated level with subcooling falling is the stuck-relief pattern — voiding in the reactor coolant system pushing water up into the pressurizer. See **07** PWR-E07 and **08**. |
+
+---
+
+## PWR-A45 — Cold Overpressure Relief Lifted (LTOP PORV OPEN)
+
+| Field | Content |
+|-------|---------|
+| **Logic** | `porv_indicator` shows open **and** LTOP is armed (`ltop_armed`, the control system's own state) |
+| **Means** | The cold, low-pressure plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a stuck valve: a normal at-power lift at **2335 psig (16.1 MPa)** still reads PORV OPEN (**A07**), and the two never show together. Arming: below **322 °F (161.1 °C)** on a cooldown, or water-solid; disarmed by drawing the bubble (**09** §2.0). Name on a real board: UNVERIFIED, the wording here is plain-language. |
+| **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) Do not go to the block valve unless the valve fails to reseat. |
+| **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
 
 ---
 
