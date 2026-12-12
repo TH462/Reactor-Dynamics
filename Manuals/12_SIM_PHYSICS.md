@@ -874,24 +874,43 @@ The indicator shows **commanded** state. A stuck-open PORV with a "closed" indic
 
 The AFW level-hold valve, the CVCS charging servo and its level program, the steam-dump Tavg program and the atmospheric dump valve's automatic relief all read **indications**, one step old. A failed transmitter mis-programs the automatics exactly as it misleads the operator.
 
-### 10.5 Shrink and swell — NOT MODELLED
+### 10.5 Shrink and swell — on the gauge, driven by steam flow
 
-**This plant does not model shrink and swell**, and the reason is structural rather than an
-omission: the steam generator is a single lumped shell with **no recirculation ratio, no
-downcomer and no separator** (§8.1). Swell is a *downcomer* measurement artefact — the level tap
-reads a column whose density changes when boiling rate changes — and with no downcomer there is
-nothing to produce it.
+The steam generator's narrow-range level is measured in the **downcomer**, and the downcomer
+reads more than the water in the shell. When steam flow rises, indicated level rises for a while
+(**swell**); when steam flow drops, it falls (**shrink**). The water inventory has not changed
+(WAT 05 §5.2.3, NRC HRTD ML11216A094).
 
-On a real unit this is one of the things that makes feedwater control hard: a load increase
-raises steam flow *and* momentarily raises indicated level, so the level signal argues for LESS
-feed at the moment more is needed, and the control system is built to ignore it for a few seconds.
-Here, indicated level moves only when the shell's mass moves.
+**How it is modelled.** The shell is still one lumped volume with no downcomer (§8.1), so the
+effect is put on the **gauge**: the narrow-range indication is shifted by a band-pass of the
+steam leaving the generator. The shift builds over about 5 s and fades over about a minute, so a
+fast change shows it and a slow ramp hardly does. The true inventory (the shell's mass, and the
+level the INDICATIONS true-value overlay draws from it) does not take it, and the **wide range
+does not move** (WAT 05 §5.4.11). Reactor power is not an input; rods moving at steady steam
+flow do not move the gauge.
 
-**One consequence is worth knowing**, because it shows up in the feed controller: that controller
-carries a sourced five-second lag on its level input whose stated purpose is to ride out swell
-(WAT 05 §5.3.2). On this plant it is guarding against something that cannot happen. Measured
-during that work, removing it changes the loop's behaviour by about **5 %** — it is nearly inert, and
-it is kept because the controller's *structure* is the sourced one.
+**Sizes, measured on this plant** (indicated minus true): a load cut from 100 to 15 MWe dips the
+gauge about **22 points**; 100 to 50 MWe about **9**; opening the atmospheric relief valve at
+10 MWe lifts it about **3**; a turbine trip at 10 MWe dips it about **3**. The size is fitted to
+the source's own plotted load cuts (about 45 points of shrink for a rapid drop equal to full steam
+flow) and is **not stated in any source** — treat it as approximate.
+
+**Where this plant departs.** On the source plant a full-power trip takes the level **below the
+bottom of the narrow range**. Here it bottoms at about **38 %**: this plant holds its level at
+65 % (the source plant holds 44 %), and its steam dumps take about 30 % of rated steam the moment
+the turbine trips, so steam flow never falls to zero. The low-low level (17 %) is not reached by
+the shrink, so the auxiliary feed start after a trip comes from the low-Tavg feedwater isolation
+instead (a declared departure of its own, **09**).
+
+**Why the feed controller cares.** A load increase raises steam flow *and* momentarily raises
+indicated level, so the level signal argues for less feed just when more is needed. The
+controller carries a five-second lag on its level input to ride this out (WAT 05 §5.3.2), and the
+steam-flow-minus-feed-flow term leads for the first seconds. After a full-power trip the shrink
+still pulls extra feed in before the feedwater isolation shuts it: the true level then peaks
+around 85 % rather than 70 %, and the coolant cools a few degrees further.
+
+**Not modelled:** the shrink a rapid increase of cold feedwater causes at low power, and the extra
+water a real generator carries at no load for the same indicated level.
 
 ### 10.6 Log-scale nuclear instruments
 

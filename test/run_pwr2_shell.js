@@ -2771,13 +2771,17 @@ function runSuite(SH, rec, quiet, only) {
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
 
-  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 90 s into a large break, past both
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 120 s into a large break, past both
    * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
    * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
    * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
   var cfA = new SH.PWR2Engine({});
   cfA.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
-  run(cfA, 90);
+  /* #872: 120 s, was 90. Main feed now chases the trip's indicated shrink, the generators take
+   * more heat, and containment reaches the hi-hi spray signal later (spray demand from ~62 s,
+   * MEASURED) — at 90 s spray was 0.5 s short of its 28.5 s response, which the check read as
+   * the save dropping it. Past both response times again. */
+  run(cfA, 120);
   var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
   var cfDiff = null, cfOff = 0;
   for (var cfi = 0; cfi < 250; cfi++) {

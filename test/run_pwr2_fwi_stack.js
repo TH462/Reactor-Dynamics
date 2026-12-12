@@ -129,6 +129,12 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
      !rr.err && e.pt.reactor_trip !== true && e.pt.fwi_lo_tavg === false && e.fw.isolated === true,
      rr.err ? rr.err.slice(0, 90) : 'signal ' + e.pt.fwi_lo_tavg + ', isolated ' + e.fw.isolated);
   var r2 = tryCmd(svc, { action: 'isolate_feedwater', active: false });
+  /* #872: the restore is proven with a MANUAL demand. Since the steam-flow shrink, main feed
+   * chases the trip's indicated shrink until isolation and the generator sits ~20 points over
+   * program afterwards (true peak 85.5 % NR, MEASURED), so the AUTO controller rightly asks for
+   * almost nothing (0.028 of rated, MEASURED) — which says nothing about whether the isolation
+   * still blocks. The claim is the valves' release, so open them by hand. */
+  tryCmd(svc, { action: 'set_feedwater_flow', pct: 50 });
   s = svc.runTo(svc.simTime + 30);
   ck('...and the operator\'s restore is then accepted and main feed flows again',
      !r2.err && e.fw.isolated === false && e.fw.feed_frac > 0.1,
@@ -168,7 +174,9 @@ function tryCmd(svc, c) { try { return { r: svc.handleCommand(c) }; } catch (e) 
   while (svc.simTime < 120 && !(e.aw.mdafwRunning && e.aw.tdafwRunning)) svc.tick();
   svc.runTo(svc.simTime + 62);
   var r = tryCmd(svc, { action: 'set_afw', active: false }), tS = svc.simTime, back = null, cause = null, lv = null, s;
-  while (svc.simTime < tS + 1100 && back === null) {
+  /* #872: 2400 s, was 1100 — the generator starts the boil-down fuller (main feed chases the
+   * trip shrink until isolation), so the hands-off level reaches the 17 % low-low later */
+  while (svc.simTime < tS + 2400 && back === null) {
     s = svc.tick();
     if (svc.simTime > tS + 1 && (e.aw.mdafwRunning || e.aw.tdafwRunning)) {
       back = svc.simTime - tS; cause = e.pt.afas_mdafw_cause; lv = s.instruments.sg_level;

@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-m (lane/swell: SG shrink and swell follow steam flow, #872)
+
+- **The trap: a source sentence is not a source number.** "Below the bottom of the narrow range" on a trip was fitted first (gain 125) and over-shrank every load cut 2–4× against the same document's own plots (Transient 5.04, 5.12). Read the plots (render the PDF; the text file has none) before fitting a sentence, and check the starting point: the source plant programs 44 % NR, this one 65 %.
+- **Measured consequence, not filed (coordinator, 2026-12-12):** after a full-power trip the true level now peaks at **85.5 % NR (was 70.4 %)** — main feed chases the indicated shrink for ~20 s until P-4 isolation at 554 °F (290 °C). `kp_lvl` left alone (#590).
+- Before/after (gauge minus true, peak): full-power trip −12.0 → −38.6 (gauge minimum 50.5 → 38.2 %); 10 MWe turbine trip none → −2.9; ADV 100 % at 10 MWe none → +2.6; steam dump 100 % in Mode 3 +1.9 → +14.5; AFW full in Mode 3 none → none (cold-feed shrink not modelled); 100 → 50 MWe −1.4 → −8.8; 100 → 15 MWe −2.3 → −22.3.
+- A power-keyed mutation was BLIND to the A9 checks at full power (the ADV lifts reactor power ~3 %); the checks moved to `low_power`, where it reddens both.
+- Gate numbers: see the commit that rebaselines `BASELINES`.
+
+---
+
 ## Session log — 2026-12-12-develop-j (lane/tmidel: the first Three Mile Island walkthrough is retired)
 
 - **The trap: a retired leg's rows live in four kinds of place, and only one of them goes red when you leave them.** Pin maps keyed `leg:step:channel` redden on a stale key; a text claim in chapter 08 and a "shipped shape" check that read the leg by id do not. Grep the id, then grep the leg's *claims* ("the walkthrough", "first walkthrough") in the chapter that cites it.

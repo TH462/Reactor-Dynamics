@@ -1416,7 +1416,7 @@ function runSuite(RD, rec, quiet, only) {
       'si ' + eng9.pt.si + ', mdafw ' + eng9.aw.mdafwRunning + ', tdafw ' + eng9.aw.tdafwRunning);
   /* ...and the same SI, held the sourced 32 s, ISOLATES main feed (Table 15.0-6; the delay
    * itself is pinned at the module gate — here the WIRE) */
-  run(eng9, 40);
+  run(eng9, 50);   /* #872: 32 s hold + ~2 pump lags — the feed the controller added chasing the trip shrink decays through the 8 s pump lag (measured 0.091 at 40 s) */
   ckT('...and the held SI isolates main feedwater through the facade wire',
       eng9.fw.isolated === true && eng9.fw.feed_frac < 0.05,
       'isolated ' + eng9.fw.isolated + ', delivered ' + eng9.fw.feed_frac.toFixed(3));
@@ -1731,8 +1731,13 @@ function runSuite(RD, rec, quiet, only) {
       '— the declared ~2x break-model overstatement is the honest error bar)');
   var tsT = run(engT, 300);
   var leak300 = engT._sgtrKgs, dP300 = engT.sys.P - engT.sg.P;
-  ckT('the SG OVERFILLS on the leak — the sourced hazard (§15.6.3), mass frac > 1.1 at 300 s',
-      tsT.sg_mass_frac > 1.1, 'mass frac ' + tsT.sg_mass_frac.toFixed(2));
+  /* #872: 1.34, not 1.1. Since the steam-flow shrink, main feed chases the trip's indicated
+   * shrink until isolation and adds ~0.29 of nominal mass ON ITS OWN — MEASURED 2026-12-12:
+   * 1.39 with the leak, 1.29 with the leak severed (the 'SG never consumes the stream' mutation),
+   * so 1.1 had gone blind. The claim is unchanged: the LEAK's mass lands in the SG. Thin margin
+   * (0.05 each side), recorded; a feed-ledger form would be the robust one. */
+  ckT('the SG OVERFILLS on the leak — the sourced hazard (§15.6.3), mass frac > 1.34 at 300 s',
+      tsT.sg_mass_frac > 1.34, 'mass frac ' + tsT.sg_mass_frac.toFixed(2));
   ckT('the plant answers unscripted: reactor trip and safety injection both latched',
       tsT.scrammed === true && engT.pt.si === true,
       'trip ' + engT.pt.trip_cause + ', SI ' + engT.pt.si_cause);

@@ -563,7 +563,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | Type | Text |
 |------|------|
 | **CAUTION** | Turbine **leads** down; rods trim. |
-| **CAUTION** | SG level may **swell** on load drop — do not overfeed. |
+| **CAUTION** | SG level **shrinks** on a load drop (steam flow falls) and recovers over about a minute — the water is still there; do not overfeed. |
 | **NOTE** | After a large down-power, xenon builds over hours. |
 | **NOTE** | A load **reduction is not ramped** — it takes effect at once, any size (**09** §10.0). Only increases walk. A large enough cut arms the C-7 loss-of-load steam dump, as does **UNLOAD** — and so does a 5 MWe stair, one cut a plant-minute, as the walkthrough takes it. The arm stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
 

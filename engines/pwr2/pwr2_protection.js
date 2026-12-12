@@ -1089,10 +1089,12 @@
      * this signal (WTSM 12.3.7.1, quoted in the P4FWI block); it gets AFW from the low-low level
      * start inside the first minute, because its trip SHRINKS the SG below the narrow range
      * (WAT 05 Transient 5.11 item 9: "Steam generator level shrinks to below the bottom of the
-     * narrow-range indicating range"). THIS plant's trip does not shrink the level (MEASURED,
-     * #818: 65.0 -> 69.7 % at +33 s), so on the sourced logic alone the isolated SG boiled down
-     * to the 17 % low-low start 16 plant-minutes after the trip. The start here stands in for
-     * that missing shrink-driven start; remove it if the SG ever reproduces the shrink.
+     * narrow-range indicating range"). THIS plant's trip does not shrink the level that far
+     * (MEASURED, #818: 65.0 -> 69.7 % at +33 s; since #872's steam-flow shrink the gauge dips to
+     * 38.2 % at +19 s — still above the 17 % low-low, see pwr2_instruments SWELL for why), so on
+     * the sourced logic alone the isolated SG boiled down to the 17 % low-low start 16
+     * plant-minutes after the trip. The start here stands in for that missing shrink-driven
+     * start; remove it if the SG ever reproduces the shrink.
      * BOTH pumps, as the low-low start it stands in for (MEASURED #818: the motor-driven pump
      * alone, 0.333 of full AFW flow, let the level fall 35.6 -> 17.8 % by 30 plant-minutes). */
     if (pr.fwi_lo_tavg && !pr.afas_mdafw && !pr.afas_rearm_block && !pr.afas_tavg_block) {

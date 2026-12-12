@@ -133,7 +133,7 @@ Terms used in the PWR manuals and on the simulator board. Acronym first, then pl
 | **Setpoint (SP)** | Value an automatic controller holds; often captured from the current reading when AUTO engages. |
 | **SG** | Steam Generator — heat exchanger boiling secondary water using primary heat. |
 | **SGTR** | Steam Generator Tube Rupture — primary-to-secondary leak. |
-| **Shrink and swell** | Indicated SG level moves “wrong way” briefly on fast power/load changes. |
+| **Shrink and swell** | Indicated SG narrow-range level drops briefly when steam flow falls (shrink) and rises when it climbs (swell); the water inventory does not change. |
 | **SR** | Source Range — startup neutron counter (counts per second). |
 | **Subcooling margin** | How far primary coolant is below boiling temperature at current pressure — TMI truth-teller. |
 | **SUR** | Startup Rate — how fast power is changing, in decades per minute (DPM). |

@@ -263,23 +263,30 @@
    * generally not affected by shrink or swell."*
    *
    * ⚠ THE THREE NUMBERS ARE UNVERIFIED — no document in the corpus states a magnitude or a time
-   * constant in text. FITTED, and declared:
-   *   tau_dev 5 s, tau_rec 60 s — put the step-response trough at 13.6 s, against WAT 05's own
-   *     plot of Transient 5.12 (p. 5-59, 100->50 % rapid load decrease): level 44 % -> ~28 % with
-   *     its minimum ~14 s after the valves close (a PLOT READ, +/-3 s). tau_rec is not visible in
-   *     any plot — every trace there recovers under the feed controller — so it is the fit's
-   *     least-constrained number.
-   *   gain 125 % narrow range per unit of rated steam flow — fitted so a full-power turbine trip
-   *     takes the gauge below the bottom of the narrow range, WAT 05 Transient 5.11 item 9:
-   *     *"Steam generator level shrinks to below the bottom of the narrow-range indicating range
-   *     with the closure of the turbine steam admission valves."* Bounded the other way by WTSM
-   *     11.1 (ML11223A293): *"The 'shrink' in steam generator water level during a 50% (maximum
-   *     design) load reduction will not cause a reactor trip on low-low steam generator level."*
+   * constant in text. FITTED to WAT 05's own plots (PLOT READS, +/-3 % NR, +/-3 s), declared:
+   *   gain 60 % NR per unit of rated steam flow — Transient 5.04 (p. 5-47, 100->15 % rapid load
+   *     decrease): steam flow drops ~0.47 of rated and level goes 44 % -> ~23 % (-21 points), no
+   *     trip; Transient 5.12 (p. 5-59, 100->50 %): a ~0.4 flow dip, ~-16 points. Both say ~45 %
+   *     NR of PEAK shrink per unit of rapid flow drop; the band-pass reaches 0.73 of its gain at
+   *     the trough, so 60. Measured here: 100->15 MWe cut -18 points, 100->50 MWe cut -7.
+   *   tau_dev 5 s, tau_rec 60 s — put the step-response trough at 13.6 s, against the ~14 s
+   *     trough of the Transient 5.12 plot. tau_rec is the least constrained: every trace there
+   *     recovers under the feed controller.
+   * ⚠ DECLARED DEPARTURE — THE FULL-POWER TRIP DOES NOT GO OFF-SCALE LOW HERE. WAT 05 Transient
+   *   5.11 item 9: "Steam generator level shrinks to below the bottom of the narrow-range
+   *   indicating range". The source plant programs 44 % NR and its steam flow goes to zero at
+   *   the trip; this plant programs 65 % NR (owner ruling #355) and its dumps take 0.3 of rated
+   *   flow within 1 s, so at the plot-fitted gain the gauge bottoms at 38.2 % NR (MEASURED,
+   *   hot_full_power, turbine + reactor trip, seed 4242). Fitting the trip instead (gain 125)
+   *   over-shrinks every load cut 2-4x against the same plots (#872). So no low-low AFW start
+   *   comes from the trip shrink, and pwr2_protection's #818 stand-in start stays.
    * NOT MODELLED (declared, understates reality): the cold-feed shrink WTSM 3.2 describes at low
    * power (*"a rapid increase in feed water flow will put more relatively cold water in the steam
-   * generator than the primary can heat up ... measured level drops"*). */
+   * generator than the primary can heat up ... measured level drops"*), and the static void
+   * hold-up WTSM 3.2 / Ginna UFSAR §15.6 describe (more mass at no load) — tried and measured
+   * 4x the plots' magnitude as fitted, record in inbox/option1_static_void.patch on lane/swell. */
   var SWELL = {
-    gain_pct: 125,     /* % NR per unit of rated steam flow  [UNVERIFIED — fitted, see above] */
+    gain_pct: 60,      /* % NR per unit of rated steam flow  [UNVERIFIED — plot-read fit, above] */
     tau_dev_s: 5.0,    /* s  the bundle void's response      [UNVERIFIED — plot-read fit] */
     tau_rec_s: 60.0    /* s  return to the new saturation    [UNVERIFIED — plot-read fit] */
   };

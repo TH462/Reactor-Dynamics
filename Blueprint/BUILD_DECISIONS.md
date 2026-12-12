@@ -45,6 +45,20 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
+
+**Decision (coordinator under the First Principles rule, #251; owner may veto):** the narrow-range SG level's shrink/swell is a band-pass on the steam leaving the generator (`steam_out_total`), `60 × (lag(f, 5 s) − lag(f, 60 s))` % NR, in `pwr2_instruments` `stepSwell`. Computed once in the engine (`eng.swell`), handed to the internal channel and to the board layer (`sg_level_shift`). Reactor power is no longer an input (it was 0.8 × smoothed power rate, which no source names). Wide range unshifted (WAT 05 §5.4.11).
+
+**Sources:** WAT 05 §5.2.3 and Transient 5.11 item 9 (ML11216A094); WTSM 3.2 §3.2.3.4 (ML11223A213); WTSM 11.1 (ML11223A293). **All three numbers UNVERIFIED**, fitted to WAT 05 plot reads: Transient 5.04 (p. 5-47, 100 → 15 %: −21 points for a ~0.47 flow drop) and 5.12 (p. 5-59: trough ~14 s). Measured here: 100 → 15 MWe cut −22.3 points, 100 → 50 MWe −8.8.
+
+**What is the truth:** `sg_mass_frac` (and `sg_level_pct` / `sg_level_wide_pct`, which are the mass read through the full-power level map) is the INVENTORY truth. The shrink/swell is on the gauge only (HR1, Hard Rule 1).
+
+**Declared departure:** the full-power trip does **not** reach off-scale low (source: "below the bottom of the narrow-range indicating range"). This plant programs 65 % NR (#355) and its dumps take 0.3 of rated flow within 1 s; at the plot-fitted gain the gauge bottoms at **38.2 % NR at +19 s** (MEASURED). Fitting the trip instead (gain 125) over-shrinks every load cut 2–4× against the same plots. So the #818 stand-in AFW start stays.
+
+**Rejected:** a static void hold-up (more mass at no load; WTSM 3.2, Ginna UFSAR §15.6), fitted to the trip: 4× the plots' magnitude and low-low trips on ordinary load cuts. Record: `inbox/option1_static_void.patch` on lane/swell (not committed).
+
+---
+
 ## 2026-12-12-develop-j — The first Three Mile Island walkthrough is retired
 
 **Decision (owner, 2026-12-12):** "The first walkthrough I think has the text that it stops short of core damage because at the time we just hadn't modeled it yet. That walkthrough is defunct." `pwr_tmi2_incident` is deleted; `pwr_tmi2_meltdown` is the only Three Mile Island walkthrough.
