@@ -160,6 +160,9 @@ and a quote.
   too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
+- **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
+  2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
+  read `porv_indicator`; the tailpipe temperature stays the honest tell.
 
 ## What binds, and document hygiene
 

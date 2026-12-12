@@ -1473,7 +1473,9 @@
     },
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
-    // the only honest tell. The schematic PORV shows true disc position; this does not.
+    // the only honest tell. The schematic PORV disc and its drawn flow follow this same commanded
+    // indication (owner ruling 2026-12-12, #943: "943 yes"): a real board has no disc-position or
+    // flow meter on the PORV line. The tailpipe temperature stays the honest tell.
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
@@ -1999,7 +2001,7 @@
     bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
     porv: function (s) {
       var t = s.true_state || {};
-      var open = t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open');
+      var open = porvIndOpen(s);   // the commanded-position indication, as the lamp (#943)
       var blockOpen = t.block_valve_open != null ? !!t.block_valve_open : (CS(s).porv_block_open !== false);
       return { open: open, flowing: open && blockOpen };
     },
@@ -2128,17 +2130,16 @@
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
     imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
-    // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (true porv_open AND an open block valve);
+    // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
     // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
-    // Flow gates on the PORV actually relieving — same true-state open×blockOpen the porv
+    // Flow gates on the PORV actually relieving — same indicated open×blockOpen the porv
     // comp uses for its plume. The block valve is normally open, but a dead-ended relief
     // line has no flow while the PORV is seated: without the gate the pressurizer→block
     // segment animated steam into a shut valve in every state (#236). Body temp is live
     // RCS saturation, same source as the pipes either side of it (was a static 250).
     imrppb3kuav: function (s) {
-      var t = s.true_state || {};
-      var pOpen = t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open');
+      var pOpen = porvIndOpen(s);   // indication, not true disc (#943)
       return valveProps(s, 'relief', CS(s).porv_block_open ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
     },
     // accumulator shutoff (isolation) valve — normally OPEN/aligned, but the accumulators
@@ -3110,13 +3111,13 @@
     return _sfLast != null && t != null && t - _sfLast < hold;
   }
   function reliefFlowing(s) {
-    var t = (s && s.true_state) || {};
-    return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;
+    return porvIndOpen(s) && CS(s).porv_block_open !== false;
   }
+  // The PORV as the board shows it: the commanded-position indication the lamp reads (owner, 2026-12-12, #943).
+  function porvIndOpen(s) { return IN(s).porv_indicator === 'open'; }
   function lineFrac(s) {
-    var i = IN(s), c = CS(s), t = s.true_state || {};
-    var porvFlowing = (t.porv_open != null ? !!t.porv_open : (i.porv_indicator === 'open'))
-      && c.porv_block_open !== false;
+    var i = IN(s), c = CS(s);
+    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;
     var chg = (i.charging_flow || 0) / CHG_RATED;
     var eccs = i.hpi_flow || 0;
     return {

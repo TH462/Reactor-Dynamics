@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-p (lane/porvsym, #943: the schematic PORV follows the lamp)
+
+- **The trap: a board symbol that reads the plant's truth next to a lamp that reads the command makes the lamp's lie free to see through.** Four reads in `pwr_board_wiring.js` (`porv` comp, `imrppb3kuav`, `reliefFlowing`, `lineFrac`) took `true_state.porv_open`; they now share one `porvIndOpen(s)` (`porv_indicator === 'open'`). Stuck-open PORV with lamp CLOSED: disc, line, tank all read closed/not flowing (was open/flowing), tailpipe still 150 here. Left honest: tailpipe temp tile and pipe temperatures (`porv_tailpipe_temp`), the safeties' lift drawing, the app.js diagnostic overlay (`true_state`).
+- **Old check adjudicated (HR10):** `run_pwr2_board` "relief line and quench tank pass ONLY when the valve is truly open" (owner 2026-11-13) asserted the reverse of this ruling; its fixture set the lamp CLOSED throughout. Rewritten with the true disc the opposite of the lamp, so it proves independence of `true_state`; the "follows the LAMP" mutation became "reads the true disc". Added: stuck-open check, healthy/seated check, three per-read mutations (all caught).
+- Walkthrough cues were already tailpipe-based (`manual_procedures.js` step 3, `start_tmi2`): nothing retargeted. Manuals 03 §6.1, 08 §6.0, 12 §13.0 corrected (Rev 33 item (t)).
+
 ## Session log — 2026-12-12-develop-o (lane/ribbon, #918: the chart's event ribbon follows the board, not the plant)
 
 - **The trap: an undated source comment read as a ruling, and a gate enforced it.** `ui/event_stream.js` said the stream "watches the plant rather than what the panel says"; Run Events check 7 (TR-7) asserted every row was a `true_state` field and so reddened the one instrument row anyone tried to add. Hard Rule 1 (instruments vs truth) binds; the comment had no date and no owner words (Hard Rule 11). Coordinator decision 2026-12-12: the ribbon follows the board.

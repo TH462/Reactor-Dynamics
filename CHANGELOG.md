@@ -41,7 +41,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — the chart's event ribbon follows the board's lamps, not the plant (#918, 2026-12-12)
 
-- **A stuck-open PORV commanded shut now marks "PORV shut" on the ribbon, as its lamp shows CLOSED.** The ribbon read the true valve, so the missing mark gave the stuck valve away (measured: no mark for 8 s after the close). Every ribbon row (turbine trip, safety injection, blackout, accumulators, hydrogen burn, PORV, MSIV, RCP, AFW, RHR, spray, condenser) now reads the indication the board shows; on healthy instruments the marks are unchanged. The schematic PORV symbol still draws the true disc (`pwr_board_wiring.js` 2000–2005, 2139, 3112–3116); that is tracked separately.
+- **A stuck-open PORV commanded shut now marks "PORV shut" on the ribbon, as its lamp shows CLOSED.** The ribbon read the true valve, so the missing mark gave the stuck valve away (measured: no mark for 8 s after the close). Every ribbon row (turbine trip, safety injection, blackout, accumulators, hydrogen burn, PORV, MSIV, RCP, AFW, RHR, spray, condenser) now reads the indication the board shows; on healthy instruments the marks are unchanged. 
+### Fixed — the schematic PORV follows the lamp, not the disc (#943, 2026-12-12)
+
+- **A stuck-open PORV now draws shut, with no flow, on the schematic, as its lamp reads CLOSED.** The symbol, the flow on the relief line and the relief tank lit from the true disc, so they gave the leak away beside a lamp that denied it. They now read the commanded-position indication; the tailpipe temperature, the real plant's tell, is unchanged (owner ruling 2026-12-12). A healthy valve draws open and flowing exactly as before; the safety valves' drawing is unchanged.
 
 ### Fixed — the delta-T turbine runback runs its 1.5-second-per-30-second cycle (#907, 2026-12-12)
 
