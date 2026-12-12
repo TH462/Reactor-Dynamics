@@ -1496,6 +1496,9 @@
       if (v == null || isNaN(v)) return { text: '—', color: '#7f95a5' };
       var sp = tripRows(s, 'rcs_flow').map(function (r) { return r.setpoint; })[0];
       if (sp == null) return { text: v.toFixed(0), color: BD_OK };
+      /* MODE-AWARE, as the Tavg tile is (#923): in Mode 4 and Mode 5 the pumps may be secured by
+       * design (shutdown cooling on RHR), so low flow there is a lineup, not an alarm. */
+      if (coldModes(s)) return { text: v.toFixed(0), color: '#9fb3c4' };
       var col = v <= sp ? '#ff6a4d' : (v < sp + 5 ? BD_WARN : BD_OK);
       return { text: v.toFixed(0), color: col };
     },
@@ -1655,6 +1658,8 @@
       if (+d === 0) d = '0.0';   /* never '-0.0' — the paired-string trap (#436) */
       /* amber outside the rod controller's own lockup band (the board's Tavg-band constant) */
       var band = (_CTL.TAVG_DEADBAND_C || 0.8);
+      /* no Tavg program below Mode 3 (#923): a cold plant 108 degF under the no-load Tref is the lineup */
+      if (coldModes(s)) return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: '#9fb3c4' };
       return { text: 'ΔREF ' + sgn + d, unit: uStr('tempd', 'F'), color: hyst('tref', Math.abs(v), band, band * 0.8) ? BD_WARN : '#9fb3c4' };
     },
     bdDtMargin: function (s) { return dtMargin(s); },                                                  // core ΔT margin, OTΔT/OPΔT (#311)
@@ -2342,6 +2347,11 @@
   // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
   // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
+  /* Mode 4, Hot Shutdown and colder (#923): the plant_mode the Tavg tile's band already reads. */
+  function coldModes(s) {
+    var m = s && s.true_state && s.true_state.plant_mode;
+    return m != null && m >= 4;
+  }
   function tripRows(s, instrument) {
     return ((s && s.rps_state && s.rps_state.trip_setpoints) || []).filter(function (r) { return r.instrument === instrument; });
   }

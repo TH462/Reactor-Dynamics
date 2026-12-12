@@ -540,6 +540,18 @@ function runSuite(quietRec) {
     flowCol(PRPS.lo_flow_frac * 100 + 1) === flowCol(PRPS.lo_flow_frac * 100 + 4) &&
     flowCol(PRPS.lo_flow_frac * 100 - 1) === '#ff6a4d' && flowCol(PRPS.lo_flow_frac * 100 + 1) !== '#ff6a4d',
     '86 % ' + flowCol(86) + ', 88 % ' + flowCol(88));
+  /* #923: in Mode 4/5 the pumps may be secured by design — RCP FLOW and the delta-from-reference
+   * readout stay neutral there, and the at-power colours are untouched above (Mode 1 here). */
+  var coldCol = function (id, mode, mut) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6; s.true_state.plant_mode = mode; mut(s.instruments);
+    return (D.valueFor({ id: id }, s) || {}).color;
+  };
+  var lowFlow = function (I) { I.rcs_flow = 3; }, coldRef = function (I) { I.tavg_tref_dev = -60; };
+  q('RCP FLOW and delta-REF are neutral in Mode 5 and Mode 4, and still red / amber in Mode 1 (#923)',
+    coldCol('imsgteavgid', 5, lowFlow) === '#9fb3c4' && coldCol('imsgteavgid', 4, lowFlow) === '#9fb3c4' &&
+    coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
+    coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
+    JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
   /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
   var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
   var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
@@ -2633,6 +2645,8 @@ var MUTS = [
   ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the dump status word never says the loss-of-load arm stands (#881)', WIRING_PATH, WSRC,
    "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
+  ['the readouts ignore the plant mode again (#923)', WIRING_PATH, WSRC,
+   "    return m != null && m >= 4;", "    return false;"],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
    "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
