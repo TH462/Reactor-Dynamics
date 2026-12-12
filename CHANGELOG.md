@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — second-round audit items (2026-12-11)
+
+- **The steam dump's loss-of-load arm (C-7) latches until AUTO is pressed (#881).** A load cut of more than 10 % arms it; the card reads ARMED, the dumps still shut within 5 °F (2.8 °C) of program, but rods pulled back out reopen them until AUTO resets the arm (WTSM §11.2, ML11223A294). The plateau itself is unchanged: with the rods left alone a 100 to 50 MWe cut still parks the reactor near 81 % with the dump at 100 % (manual rods, by design).
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
