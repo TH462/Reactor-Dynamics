@@ -224,9 +224,12 @@ var ROUTE_PATH = {
    * dump SHUT (0 %) when the watch decides (~40 s in), so "the steam dump stays a little open" would be false (linear term: 82.6 %, dump 11 %) */
   partial_rods: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   stop20: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help_more', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
-  // o5_settled IS said here since 1.9.4: 31 steps now settle at 83.9 % (84.3 % before the vessel-head change), dump still open,
-  // so the line's 80-84 band holds. A route 0.1 point inside a band: if it flips again, check the line is true, then move this.
-  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  // o5_settled was said here from 1.9.4 to rc2: 31 steps settled at 83.9 % (84.3 % before the vessel-head change), dump open.
+  // FLIPPED BACK at rc3 (#872 shrink and swell): when the reading hold lets o5's branches decide (+40 s), power reads 84.0x %, a
+  // hair over the line's 80-84 band, so the line is correctly not said (MEASURED, seed 42: rc2 83.9 % at the decision; rc3
+  // 84.1-84.5 % over +4..+19 s, 83.8-84.0 % at +24..+41 s, dump 15-18 % open). A route on the band edge: if it flips again,
+  // check the line is true, then move this.
+  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   show_me_wrong: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_wrong', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
 };
 /* WHEN each help arrived, in sim seconds after its ask (#811, 2026-10-09). Show me: within a few
@@ -727,9 +730,15 @@ test('board scope: set by beats, lifted by a beat, early trip handled', function
        p1 < p0 && d1 < d0 && (d0 - d1) / d0 < (p0 - p1) / p0 && d0 > 2 * p0 && d1 > 2 * p1, 'both down, decay the slower (relative), decay > 2x power');
     var tr = r.snaps.ox_trip_explain.trend;
     ck(label + ': the strip chart shows Power, Decay Heat, Tavg', tr ? tr.series.join(',') : 'null', !!tr && tr.series.join(',') === 'power,decay,tavg', 'power,decay,tavg');
+    // #872 (rc3): was "drops toward about 552 °F — still above it" (t12 >= t13); post-trip Tavg now undershoots
+    // and recovers on every route, so the line and this check say so: the low between o12 and o13 is under 552
+    // but not past 548, and Tavg ends near 552, back up from that low.
     var t12 = degF(I(r.snaps.o12_settle, 'tavg')), t13 = degF(I(r.snaps.o13_end, 'tavg'));
-    ck(label + ': o12\'s "Tavg drops toward about 552 °F" — still above it, ends near it',
-       t12.toFixed(1) + ' -> ' + t13.toFixed(1) + ' °F', t12 >= t13 && t13 > 548 && t13 < 558, 'down to 548..558');
+    var a12 = r.at.o12_settle, a13 = r.at.o13_end, lo = Infinity;
+    r.trace.forEach(function (x) { if (x.t >= a12 && x.t <= a13) lo = Math.min(lo, degF(I(x.s, 'tavg'))); });
+    ck(label + ': o12\'s "Tavg dips just under 552 °F, then settles back near it"',
+       t12.toFixed(1) + ' -> low ' + lo.toFixed(1) + ' -> ' + t13.toFixed(1) + ' °F',
+       lo < 552 && lo > 548 && t13 > lo && t13 > 548 && t13 < 558, 'low 548..552, ends 548..558 above the low');
     ck(label + ': reaches the finish card', r.lc ? 'yes' : 'no', !!r.lc, 'yes');
   }
   ck('early SCRAM, hands off: the choice stands ~60 s, then carries on', (early.at.ox_trip_explain - early.at.ox_trip_early).toFixed(1) + ' s',

@@ -395,12 +395,17 @@
               'Strip chart: Power, Decay Heat, Tavg. Decay heat decreasing slowly over minutes; neutron power continuing toward zero.'),
         ],
         advance: 'wait_for_trigger' },
+      // #872 (rc3): main feed chases the post-trip shrink, so Tavg now UNDERSHOOTS no-load and comes
+      // back. MEASURED, run_opener, every route, o12 -> o13: low 549.1-550.1 °F (550.8 on the 60 s
+      // carry-on) within 4-28 s of this line, end 551.2-552.0 °F; at o12 it reads 550.3-554.0 °F,
+      // already under 552 on the prompt carry-on. Was "Tavg drops toward about 552 °F" (rc2: low
+      // 550.8-552.0, late, at +75..+92 s; o12 552.8-556.3).
       { id: 'o12_settle',
         trigger: delay(5),
         speed: 5,
         highlight: { control_label: 'Steam Dump' },
         dialogue: [
-          sayAt('Steam Dump Opening', 'Clock to 5×. The turbine tripped, so the steam dump takes the decay heat. Tavg drops toward about 552 °F.',
+          sayAt('Steam Dump Opening', 'Clock to 5×. The turbine tripped, so the steam dump takes the decay heat. Tavg dips just under 552 °F, then settles back near it.',
               'Clock 5×. Turbine tripped; steam dumps removing decay heat; Tavg settling near 552 °F.'),
           say('These alarms are expected after a trip; no need to acknowledge them. Cooldown Rate averages over minutes, so it stays high after Tavg levels off.',
               'Post-trip alarms expected; acknowledgement not required. RCS COOLDOWN RATE is damped over minutes and stays in after Tavg stabilizes.'),

@@ -73,7 +73,7 @@ function run(opts) {
   rec.reset('init', null, 0, 'pwr');
 
   var sched = (opts.cmds || []).map(function (c) { return { at: c.at, body: c.body, sent: false }; });
-  var snap = svc.assembleSnapshot();
+  var snap = svc.assembleSnapshot(), kept = null;
   while (svc.simTime < opts.forSec) {
     for (var i = 0; i < sched.length; i++) {
       if (!sched[i].sent && svc.simTime >= sched[i].at) {
@@ -87,8 +87,10 @@ function run(opts) {
     snap = svc.tick();
     rec.tick(snap, svc.takeFine ? svc.takeFine() : null);
     ev.observe(snap);
+    if (opts.keepAt != null && !kept && svc.simTime >= opts.keepAt)
+      kept = { true_state: JSON.parse(JSON.stringify(snap.true_state)), metadata: JSON.parse(JSON.stringify(snap.metadata)) };
   }
-  return { svc: svc, ev: ev, rec: rec, snap: snap };
+  return { svc: svc, ev: ev, rec: rec, snap: snap, kept: kept };
 }
 function types(ev) { return ev.all().map(function (e) { return e.type; }); }
 function ofType(ev, t) { return ev.all().filter(function (e) { return e.type === t; }); }
@@ -175,18 +177,27 @@ head('TR-3  operator actions are distinguished from plant responses');
 // ==================================================================== TR-4: rewind
 head('TR-4  a rewind drops the future AND forgets the edge state');
 (function () {
-  var r = run({ forSec: 200, cmds: [{ at: 30, body: { action: 'scram' } }] });
+  var r = run({ forSec: 200, keepAt: 40, cmds: [{ at: 30, body: { action: 'scram' } }] });
   var before = r.ev.count();
-  var late = r.ev.all().filter(function (e) { return e.t > 60; }).length;
-  ck('there is a recorded future to drop', late > 0, late + ' events after t=60');
-  r.ev.rewind(60);
+  // The rewind point sits 10 s after the trip, ahead of the post-trip alarm cascade. It was
+  // t=60 until #872 (rc3): then the one later event was the AFW start at 65.3 s; SG shrink on
+  // the trip brought the low-low level and the AFW start to 54.9 s, leaving nothing after 60
+  // (MEASURED). At t=40 the future is four events: PZR pressure low 42.7 s, cooldown rate high
+  // 45.3 s, PZR level deviation high 47.9 s, AFW start 54.9 s (MEASURED, rc3).
+  var T_RW = 40;
+  var late = r.ev.all().filter(function (e) { return e.t > T_RW; }).length;
+  ck('there is a recorded future to drop', late > 0, late + ' events after t=' + T_RW);
+  r.ev.rewind(T_RW);
   ck('events after the rewind point are gone',
-    r.ev.all().every(function (e) { return e.t <= 60.001; }), before + ' -> ' + r.ev.count());
-  // The trap: the next observe() sees a plant whose booleans are the POST-trip ones (the
-  // service was not actually rewound here), and must treat them as a fresh seed rather
-  // than as edges against readings from a future that no longer exists.
+    r.ev.all().every(function (e) { return e.t <= T_RW + 0.001; }), before + ' -> ' + r.ev.count());
+  // The trap: the next observe() sees the plant as it was at the rewind point (the copy
+  // kept at t=40, AFW not yet started), and must treat it as a fresh seed rather than as
+  // edges against readings from a t=200 future that no longer exists. Until rc3 this fed
+  // the t=200 snapshot itself, which equals the stale edge state, so deleting the reset
+  // in rewind() passed (MEASURED BLIND, rc3); against the t=40 copy it invents an
+  // afw_stop.
   var n = r.ev.count();
-  r.ev.observe(r.snap);
+  r.ev.observe(r.kept);
   ck('the first observe() after a rewind re-seeds instead of emitting',
     r.ev.count() === n, (r.ev.count() - n) + ' invented events');
 }());
