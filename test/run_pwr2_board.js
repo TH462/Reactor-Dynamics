@@ -2279,7 +2279,7 @@ var MUTS = [
    "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
    "    return !!((s.true_state || {}).porv_open) && CS(s).porv_block_open !== false;\n  }"],
   ['the schematic PORV disc (porv) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "      var open = porvIndOpen(s);   // the commanded-position", "      var open = !!t.porv_open; // the commanded-position"],
+   "      var open = porvIndOpen(s);   // the commanded-position", "      var open = !!(s.true_state || {}).porv_open; // the commanded-position"],
   ['the relief-line valve (imrppb3kuav) reads the true disc (#943)', WIRING_PATH, WSRC,
    "      var pOpen = porvIndOpen(s);   // indication", "      var pOpen = !!(s.true_state || {}).porv_open;   // indication"],
   ['the drawn relief line flow (lineFrac) reads the true disc (#943)', WIRING_PATH, WSRC,

@@ -1474,8 +1474,9 @@
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
     // the only honest tell. The schematic PORV disc and its drawn flow follow this same commanded
-    // indication (owner ruling 2026-12-12, #943: "943 yes"): a real board has no disc-position or
-    // flow meter on the PORV line. The tailpipe temperature stays the honest tell.
+    // indication (owner ruling 2026-12-12, #943: "943 yes"): TMI-2 in 1979 had no disc-position or
+    // flow indication on the relief line (post-TMI plants do: NUREG-0737 II.D.3; DESIGN_COMPANION 8.44).
+    // The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
@@ -1759,7 +1760,7 @@
     imrr4g29a7c: function (s) { return dT(IN(s).tcold); },  // T-cold
     imrsgch20pv: function (s) {                                                                          // PORV tailpipe temp
       // The one honest tell in the TMI-2 sequence: a seated PORV leaves the tailpipe at its
-      // ~180 °F leaky-seat baseline; a passing (stuck-open) valve cooks it toward ~300 °F.
+      // ~180 °F leaky-seat baseline; a passing (stuck-open) valve pegs it at 482 °F (250 °C).
       // The 1979 crew had this reading and misread it — so make the elevation legible: amber
       // once it climbs clear of baseline (issue #105 #6). SR_NORMAL_COLOR is the authored green.
       var c = IN(s).porv_tailpipe_temp;
@@ -2000,9 +2001,8 @@
     // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
     bdSafetyValve: function (s) { var o = safetyLifting(s); return { open: o, flowing: o }; },
     porv: function (s) {
-      var t = s.true_state || {};
       var open = porvIndOpen(s);   // the commanded-position indication, as the lamp (#943)
-      var blockOpen = t.block_valve_open != null ? !!t.block_valve_open : (CS(s).porv_block_open !== false);
+      var blockOpen = CS(s).porv_block_open !== false;   // the same block-valve read as the relief line and valve
       return { open: open, flowing: open && blockOpen };
     },
     condenser: function (s) {
