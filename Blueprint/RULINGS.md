@@ -74,6 +74,9 @@ and a quote.
   trees pushed to gh. Gh should only have main and develop.")*
 - **Never push until he says so.** *(OWNER DIRECTIVE, 2026-09-14: "Let's change the rule to don't
   push until I tell you to.")* — supersedes the same day's "push once a session, at the end".
+- **Push develop without asking.** *(OWNER DIRECTIVE, 2026-12-12: "You can push develop whenever you
+  want you don't have to wait for my permission any more.")* — supersedes 2026-09-14's never-push for
+  `develop`; `main` remains a release (skill `release-to-main`). One aggregate per push still binds.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
