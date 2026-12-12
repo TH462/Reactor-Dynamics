@@ -113,6 +113,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A42 | H2 RECOMB ON | status | B |
 | PWR-A43 | PZR HTRS SHED | caution | B |
 | PWR-A44 | PZR LVL DEV HI | caution | A |
+| PWR-A45 | LTOP PORV OPEN | warning | A |
 
 ---
 
@@ -184,7 +185,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `porv_indicator` shows open |
+| **Logic** | `porv_indicator` shows open **and the low-temperature overpressure protection (LTOP) controller is not the one commanding it**. When it is, the same indication comes in as **A45** instead |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
 | **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
@@ -634,6 +635,17 @@ equivalent annunciator.
 | **Immediate operator actions** | 1) Check letdown — orifice selection, and whether the 17 % low-level cutoff has latched letdown shut from an earlier excursion (**A13a**). 2) Check charging: if it is at its floor and level is still rising, letdown capacity is the constraint, not make-up. 3) Check the heatup or cooldown rate — during a heatup the surplus is thermal expansion, and slowing the rate with RHR heat-exchanger flow is the lever that works. 4) Confirm the excursion is inventory and not indication: cross-check level against Tavg and the loop temperatures. |
 | **Where you will see it** | The heatup and the cooldown, where the program sits on its **25 %** floor while the plant's own expansion outruns a pressure-starved letdown path; a fast unload, where level swells above a program that has not caught up; and the **TMI-2** deception, where level pegs at **100 %** against a 25 % program while the reactor coolant system is emptying through a stuck relief valve. The last one is the reason to read this tile as *"level has left its program"* and never as *"there is plenty of water."* |
 | **If it comes in with LO SUBCOOL** | Stop treating it as an inventory surplus. High indicated level with subcooling falling is the stuck-relief pattern — voiding in the reactor coolant system pushing water up into the pressurizer. See **07** PWR-E07 and **08**. |
+
+---
+
+## PWR-A45 — Cold Overpressure Relief Lifted (LTOP PORV OPEN)
+
+| Field | Content |
+|-------|---------|
+| **Logic** | `porv_indicator` shows open **and** `ltop_lift`: the low-temperature overpressure protection (LTOP) controller itself is commanding the relief valve open (LTOP armed and the controller's demand, not the operator's lever) |
+| **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed: below **322 °F (161.1 °C)** on a cooldown, or water-solid below it; disarmed by drawing the bubble (**09** §3.0). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together (except up to 2 s at an arming edge). The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
+| **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) If pressure keeps falling below 410 psi (2.83 MPa) after the tile clears, the valve may be stuck: check tailpipe temperature, then isolate the block valve (as **A07** steps 3 and 4). |
+| **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
 
 ---
 

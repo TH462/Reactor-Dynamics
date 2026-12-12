@@ -798,7 +798,8 @@
           "derived": false,
           "boolean": true,
           "alarms": [
-            "porv_open"
+            "porv_open",
+            "ltop_porv_lift"
           ]
         }
       ]

@@ -576,7 +576,19 @@
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
     { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected, plant depressurized', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
-    { id: 'porv_open',         instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressure Relief Valve Open',      label_industry: 'PORV OPEN' },
+    // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
+    // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):
+    // the LTOP controller itself is commanding the valve open (armed AND the controller's demand,
+    // not the operator's lever). That is the cold-overpressure relief working, a different message
+    // to a 2335 psi (16.10 MPa) hot lift or a valve opened by hand while armed, which stays PORV
+    // OPEN. One of the two tiles shows (measured, no overlap; the 2 s alarm hold at the arming
+    // edge is not separately measured; a standing duplicate is the flood #240 exists to break). Real
+    // annunciator name: UNVERIFIED — `find_source.js 'LTOP|cold overpressure|COMS|overpressure
+    // protection'` finds Ginna TS Bases B 3.4.12 (ML20339A221) and WCAP-14040 but no window text,
+    // so the labels are plain-language wording, not a quoted legend. `ltop_lift` is the COMMAND, like
+    // porv_indicator: a disc stuck open while the controller does not command it shows no LTOP tile.
+    { id: 'porv_open',         instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', condition: '!ltop_lift', label_learning: 'Pressure Relief Valve Open',      label_industry: 'PORV OPEN' },
+    { id: 'ltop_porv_lift',    instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', condition: 'ltop_lift', label_learning: 'Cold Overpressure Relief Lifted (LTOP)', label_industry: 'LTOP PORV OPEN' },
     // 2.0 → 1.0 DPM (issue #134): the alarm sat above the rate a real startup
     // ever reaches, so it never warned before the withdrawal block. 1.0 is the
     // admin startup-rate limit the checklist teaches, and lands one step below

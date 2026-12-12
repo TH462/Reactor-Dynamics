@@ -2859,7 +2859,7 @@
                'safety_lift_count',
                // LTOP ARMED (#854): the low-temperature overpressure logic's output, a status bit (no
                // PRNG draw). Its inputs are already instrumented (leg RTDs, pressurizer level).
-               'ltop_armed',
+               'ltop_armed', 'ltop_lift',
                // PRESSURIZER HEATER BREAKER POSITION (#447) — the ESF load shed on a
                // safety injection or a loss of offsite power. A status passthrough, so
                // it draws no PRNG number and the instrument stream is unchanged; a

@@ -1502,6 +1502,7 @@
       porv_stick_armed: stickArmed,
       porv_manual: pz.porvManual,
       ltop_armed: pz.ltopArmed === true,       /* #854: the low setpoint is the live lift point */
+      ltop_lift: pz.ltopArmed === true && pz.porvOpen === true,   /* the CONTROLLER's demand while armed (not porvManual) */
       ltop_setpoint_mpa: RELIEF.ltop_open_mpa,
       block_valve_open: pz.blockOpen,
       tailpipe_temp_c: pz.T_tail_c,

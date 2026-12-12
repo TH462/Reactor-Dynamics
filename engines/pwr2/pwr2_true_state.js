@@ -249,6 +249,7 @@
     put('porv_stuck',        pz.porv_stuck);
     put('block_valve_open',  pz.block_valve_open);
     put('ltop_armed',        pz.ltop_armed === true);   /* #854: the PORVs' low setpoint is live */
+    put('ltop_lift',         pz.ltop_lift === true);    /* #854: the LTOP controller itself is commanding a PORV open */
     put('porv_tailpipe_temp_c', pz.tailpipe_temp_c);
     if (pz.spray_frac !== undefined) put('spray_flow_pct', 100 * pz.spray_frac);
     /* the DEMAND beside the delivery (#564 item 1) — the gap between them is the whole reason

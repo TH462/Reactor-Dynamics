@@ -1622,6 +1622,11 @@
      * leg temperatures and level (pwr2_pressurizer ltopArmState) — the status bit a real panel's
      * LTOP lamp would carry. No board lamp yet (owner layout question); published for grading. */
     ex.ltop_armed = e.pz.ltopArmed === true;
+    /* LTOP LIFT (#854, owner 2026-12-12): the LTOP CONTROLLER is commanding a PORV open — armed
+     * AND pz.porvOpen (the controller's demand), not pz.porvManual (the operator's lever). It is
+     * the command, like porv_indicator, so a stuck disc shows no lift tile (the TMI lie kept, HR1).
+     * Splits LTOP PORV OPEN from PORV OPEN: a hand-opened valve while armed is the operator's. */
+    ex.ltop_lift = e.pz.ltopArmed === true && e.pz.porvOpen === true;
     ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */
@@ -2224,6 +2229,7 @@
       /* LTOP (#854): the low PORV setpoint is live — the control system's own state, armed off
        * the instrumented cold leg below 322 F (pwr2_pressurizer RELIEF.ltop_*) */
       ltop_armed: e.pz.ltopArmed === true,
+      ltop_lift: e.pz.ltopArmed === true && e.pz.porvOpen === true,   /* the controller, not the hand, has the valve open */
       /* DERIVED, not retyped (#538): this was the literal 157.8 — a second written-down copy
        * of the two bank constants, the protection-cadence failure mode. Deriving it makes the
        * drift structurally impossible instead of merely gated, and it is now the SAME currency

@@ -566,6 +566,9 @@ physical-quantity vocabulary.
     "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
                                       //   410 psig (2.928 MPa). Automatic (owner 2026-12-11, "854 = A."); the same bit is
                                       //   published as instruments.ltop_armed (the logic's output from instrumented inputs)
+    "ltop_lift": bool,                // PWR2 (#854, owner 2026-12-12): the LTOP controller is commanding a PORV open (armed AND the
+                                      //   controller's demand, not the operator's lever); also instruments.ltop_lift. Splits the LTOP PORV OPEN tile
+                                      //   from PORV OPEN. A command, so a stuck disc shows none (like porv_indicator)
     "block_valve_open": bool,         // PORV block (isolation) valve position — the memory-free isolation-grading
                                       //   hook for scenarios; shutting it is what stops a stuck-open PORV
     "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // eccs_pumps_running (bool, PWR2 only, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)

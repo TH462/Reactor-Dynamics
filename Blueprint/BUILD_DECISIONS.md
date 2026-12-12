@@ -45,12 +45,26 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-c - LTOP lift annunciator (#854)
+
+**Ruling:** *(OWNER RULING, 2026-12-12: "What if we put a message in the alarm panel when it lifts?")* answering whether the board should show LTOP armed.
+
+- **Mechanism: a new alarm `ltop_porv_lift` plus `porv_open` gated `!ltop_lift`** (`layers/control/pwr_control.js`), both on `porv_indicator` open, split on the `ltop_lift` instrument (armed AND the controller's PORV demand, not `porvManual`; critic round 1 found a hand-opened valve at 29 psia while armed read as LTOP when the split was `ltop_armed`) (Hard Rule 1: instruments only). A `reclassify` on `porv_open` was rejected: the UI prints reclassified tiles as "normally classed X, shown lower here" (`ui/app.js` 1788), false for a same-priority relabel. One tile per regime, never both (measured: 0 s of overlap in the fixture).
+- **Name UNVERIFIED.** `find_source.js 'LTOP|cold overpressure|COMS|overpressure protection'` finds Ginna TS Bases B 3.4.12 (ML20339A221) and WCAP-14040, no annunciator legend; labels are plain-language.
+- **Stuck disc:** `ltop_lift` is the command, like `porv_indicator`: a stuck disc the controller is not commanding shows no LTOP tile. The 2 s alarm hold at the arming edge is not separately measured.
+- **Fixture** (`test/run_m4.js`): cold_shutdown, charging 400 gpm against closed letdown, lift at 2540 s, 19 s open of 120 s sampled, tile in every open second; hot `open_porv_manual` shows PORV OPEN only. Injections: ungate either tile, wrong Industry label, dead alarm, latched-while-armed alarm each turn a check red.
+- Manuals: 06 PWR-A45 + A07 logic, 09 alarm table and LTOP row, revision row (pending) extended.
+
+---
+
 ## 2026-12-12-develop-b — Containment fan coolers: FOUR at power (#894 follow-up)
 
 - **OWNER RULING 2026-12-12**, asked "two or four containment fan coolers at power?": "4". `CS.crfc_units_normal` 2 → 4, sourced to Ginna UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*; the TS Bases B 3.6.6 "at least two" was a floor.
 - **The SI realign keeps all four** (critic round 1 confirmed against the UFSAR: two fans are diverted through charcoal but their coils still cool, ch6 L3024-3027; two is the minimum-safeguards case, L2252-2263; L3205-3207). With AC power either signal means four (`fan_active || fan_normal`); `crfc_units` = 2 stays as the credited constant, no longer used in the step. Realign-alone is four too (TS Bases: fans "start automatically if not already running"). Coefficient unchanged (84 % of the UFSAR 54.6e6 Btu/hr per unit; no ruling to raise it).
 - **Declared (L4):** the UFSAR says "MODES 1 and 2"; the model runs four in every mode with AC power, Mode 5 included. No effect without a break.
 - **Consequence in a test:** `run_pwr2_ctmt_esf` `src-ordering` margin 1.5 → 1.1 (spray 9.1 MW vs fans 7.5 MW, 1.21). The source says "rapid compared to"; 1.5 was authored, not sourced.
+
+---
 
 ## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic
 
