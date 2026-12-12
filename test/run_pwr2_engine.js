@@ -1580,7 +1580,8 @@ function runSuite(RD, rec, quiet, only) {
    * holds. The claim is the SIGN, on the GAUGE, not the inventory (HR1): indicated minus true. */
   var engE2 = EN.createEngine({ initial_state: 'low_power' });
   /* NOISE OFF: at the plot-fitted gain the ADV's swell is ~3 % NR against a +/-1 % noise band,
-   * so the claim is read on the clean channel and the threshold sits clear of both sides. */
+   * so the claim is read on the clean channel and the threshold sits clear of both sides: clean +2.2 / -1.9 against
+   * +/-1.0 (critic L1); both mutations (shrink dropped, power-keyed driver) still turn both checks red (re-proved). */
   engE2.ins.noiseScale = 0;
   run(engE2, 60);
   EN.command(engE2, 'adv_block', true);
@@ -1601,11 +1602,11 @@ function runSuite(RD, rec, quiet, only) {
     if (gap < maxShrink) maxShrink = gap;
   }
   ckT('a steam-flow RISE at steady power SWELLS the indicated level above true (A9, #872)',
-      maxSwell > 1.5,
+      maxSwell > 1.0,
       'ADV opened: max indicated-minus-true +' + maxSwell.toFixed(1) + ' % NR in 40 s, reactor ' +
       'at ' + pSw.toFixed(1) + ' % — the shift, not the inventory');
   ckT('a steam-flow DROP at steady power SHRINKS the indicated level below true (A9, #872)',
-      maxShrink < -1.5,
+      maxShrink < -1.0,
       'ADV closed: max indicated-minus-true ' + maxShrink.toFixed(1) + ' % NR in 40 s, reactor ' +
       'at ' + tsE2.power_pct.toFixed(1) + ' %');
   }
@@ -1732,15 +1733,29 @@ function runSuite(RD, rec, quiet, only) {
       leak0 > 15 && leak0 < 30, leak0.toFixed(1) + ' kg/s initial (full DER measures ~52; ' +
       'the "1982 Ginna ~48" comparison is RECALLED and in no corpus — UNVERIFIED, #510 M-15 ' +
       '— the declared ~2x break-model overstatement is the honest error bar)');
-  var tsT = run(engT, 300);
+  /* THE SG LEDGER, not a level (#872 critic M3): dM_sg - integral(main feed + aux feed - steam delivered) is what the
+   * LEAK added, whatever the feed controller did with the gauge. Wrapped around stepSG for the 300 s. */
+  var sgRaw = G.stepSG, sgLeakIn = 0, sgNet = 0, sgM0 = engT.sg.mass;
+  G.stepSG = function (sgx, tav, dtx, d) {
+    var m0 = sgx.mass, leakNow = engT._sgtrKgs || 0;
+    var r = sgRaw(sgx, tav, dtx, d);
+    sgNet += (sgx.mass - m0) - dtx * ((d.feed || 0) + (d.afw_kgs || 0) - r.steam_delivered_kgs);
+    sgLeakIn += dtx * leakNow;
+    return r;
+  };
+  var tsT;
+  try { tsT = run(engT, 300); } finally { G.stepSG = sgRaw; }
   var leak300 = engT._sgtrKgs, dP300 = engT.sys.P - engT.sg.P;
   /* #872: 1.34, not 1.1. Since the steam-flow shrink, main feed chases the trip's indicated
    * shrink until isolation and adds ~0.29 of nominal mass ON ITS OWN — MEASURED 2026-12-12:
    * 1.39 with the leak, 1.29 with the leak severed (the 'SG never consumes the stream' mutation),
-   * so 1.1 had gone blind. The claim is unchanged: the LEAK's mass lands in the SG. Thin margin
-   * (0.05 each side), recorded; a feed-ledger form would be the robust one. */
-  ckT('the SG OVERFILLS on the leak — the sourced hazard (§15.6.3), mass frac > 1.34 at 300 s',
-      tsT.sg_mass_frac > 1.34, 'mass frac ' + tsT.sg_mass_frac.toFixed(2));
+   * so a level threshold sat on a bifurcation (0.05 each side). Re-cast as the SG's own mass ledger
+   * (critic M3): the claim is unchanged, the LEAK's mass lands in the SG, and it no longer depends
+   * on what the feed controller does with the gauge. */
+  ckT('the leak\'s mass LANDS IN the SG ledger — the sourced overfill hazard (§15.6.3): dM - int(feed + AFW - steam) >= 0.8 x int(leak) over 300 s',
+      sgLeakIn > 1000 && sgNet >= 0.8 * sgLeakIn,
+      'leaked ' + sgLeakIn.toFixed(0) + ' kg, SG ledger gained ' + sgNet.toFixed(0) + ' kg beyond feed - steam (' +
+      (sgNet / Math.max(1, sgLeakIn)).toFixed(3) + ' of it), mass frac ' + tsT.sg_mass_frac.toFixed(2));
   ckT('the plant answers unscripted: reactor trip and safety injection both latched',
       tsT.scrammed === true && engT.pt.si === true,
       'trip ' + engT.pt.trip_cause + ', SI ' + engT.pt.si_cause);

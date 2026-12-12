@@ -53,6 +53,8 @@ where the two differ or where judgment was exercised.
 
 **What is the truth:** `sg_mass_frac` (and `sg_level_pct` / `sg_level_wide_pct`, which are the mass read through the full-power level map) is the INVENTORY truth. The shrink/swell is on the gauge only (HR1, Hard Rule 1).
 
+**Declared consequence (critic M1):** the feed controller chases the indicated shrink, so after a full-power turbine trip the true level peaks at 89.7 % NR at +70 s (0.3 under the 90 % P-14 high-high; was 68.9 %) and pressure bottoms at 2039 psia (14.06 MPa) (was 2060). Direction sourced, WAT 05 Transient 5.11 item 10 ("...increases feed flow in response to ... (2) the steam generator level error (level < setpoint) resulting from the trip-induced shrink"); size UNVERIFIED. Manual 12 §10.5 carries it.
+
 **Declared departure:** the full-power trip does **not** reach off-scale low (source: "below the bottom of the narrow-range indicating range"). This plant programs 65 % NR (#355) and its dumps take 0.3 of rated flow within 1 s; at the plot-fitted gain the gauge bottoms at **38.2 % NR at +19 s** (MEASURED). Fitting the trip instead (gain 125) over-shrinks every load cut 2–4× against the same plots. So the #818 stand-in AFW start stays.
 
 **Rejected:** a static void hold-up (more mass at no load; WTSM 3.2, Ginna UFSAR §15.6), fitted to the trip: 4× the plots' magnitude and low-low trips on ordinary load cuts. Record: `inbox/option1_static_void.patch` on lane/swell (not committed).

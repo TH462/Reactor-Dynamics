@@ -889,9 +889,9 @@ level the INDICATIONS true-value overlay draws from it) does not take it, and th
 does not move** (WAT 05 §5.4.11). Reactor power is not an input; rods moving at steady steam
 flow do not move the gauge.
 
-**Sizes, measured on this plant** (indicated minus true): a load cut from 100 to 15 MWe dips the
-gauge about **22 points**; 100 to 50 MWe about **9**; opening the atmospheric relief valve at
-10 MWe lifts it about **3**; a turbine trip at 10 MWe dips it about **3**. The size is fitted to
+**Sizes, measured on this plant** (worst case of indicated minus true, in points of narrow range; the gauge's own
+fall is larger or smaller because the true level also moves): a load cut from 100 to 15 MWe about **22**; 100 to 50 MWe about **9**;
+opening the atmospheric relief valve at 10 MWe lifts it about **3** (2.6 on the board with sensor noise, 2.2 noise-free); a turbine trip at 10 MWe dips it about **3**. The size is fitted to
 the source's own plotted load cuts (about 45 points of shrink for a rapid drop equal to full steam
 flow) and is **not stated in any source** — treat it as approximate.
 
@@ -906,8 +906,13 @@ instead (a declared departure of its own, **09**).
 indicated level, so the level signal argues for less feed just when more is needed. The
 controller carries a five-second lag on its level input to ride this out (WAT 05 §5.3.2), and the
 steam-flow-minus-feed-flow term leads for the first seconds. After a full-power trip the shrink
-still pulls extra feed in before the feedwater isolation shuts it: the true level then peaks
-around 85 % rather than 70 %, and the coolant cools a few degrees further.
+still pulls extra feed in before the feedwater isolation shuts it — the direction is the source's own
+(WAT 05 Transient 5.11 item 10: the level control system "increases feed flow in response to (1) the
+increase in steam flow with steam dump actuation and (2) the steam generator level error (level <
+setpoint) resulting from the trip-induced shrink"). **The size is not sourced.** Measured on the full
+stack after a full-power turbine trip: the true level peaks at **89.7 %** at about 70 s, **0.3 points under
+the 90 % high-high (P-14) level**, against **68.9 %** before the shrink was steam-flow driven ; the lowest pressure is **2039 psia (14.06 MPa)**,
+against 2060 psia (14.20 MPa) before. An earlier figure of 85.5 % (a different run) is superseded. The coolant cools a few degrees further. With a different feed lineup the peak moves: treat 90 % as the order of magnitude, not a measured prototype figure.
 
 **Not modelled:** the shrink a rapid increase of cold feedwater causes at low power, and the extra
 water a real generator carries at no load for the same indicated level.

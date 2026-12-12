@@ -2692,6 +2692,26 @@ function runSuite(SH, rec, quiet, only) {
              : 'rated_steam ' + mgB.eng.rated_steam.toFixed(4) + ', swell filter primes, plant at ' +
                (tsMg.pressure_mpa * 145.038).toFixed(1) + ' psia after 10 s');
 
+  /* #872 critic H1: the OLD save (no swell filter) into a DEFAULT shell. The fresh shell's boot primed its filter at
+   * full-power flow; unless loadState empties it, the saved plant's own (lower) flow reads as a rapid flow drop.
+   * MEASURED before the fix: gauge 40 % NR under true on a hot_zero_power save, sg_lolo_level trip inside 60 s.
+   * Assert the gauge (board AND internal channel) tracks true within 2 % NR (sensor noise alone reads 0.9-1.1 here; the bug was 40) and nothing trips over 60 s. */
+  ['hot_zero_power', 'low_power'].forEach(function (ic) {
+    var sa = new SH.PWR2Engine({ initial_state: ic });
+    run(sa, 60);
+    var sv = sa.saveState(); delete sv.state.scalars.swell;
+    var sb = new SH.PWR2Engine({}); sb.loadState(sv);
+    var worst = 0, worstI = 0, tsb;
+    for (var q = 0; q < 3000; q++) {
+      tsb = sb.step(0.02);
+      worst = Math.max(worst, Math.abs(sb.getInstruments().sg_level - tsb.sg_level_pct));
+      worstI = Math.max(worstI, Math.abs(sb.eng.ins.reading.sg_level - tsb.sg_level_pct));
+    }
+    ck('#872 an OLD save with no swell block (' + ic + ') loads onto a quiet gauge and does not trip',
+       worst < 2 && worstI < 2 && !sb.eng.pt.reactor_trip,
+       'board gauge vs true worst ' + worst.toFixed(2) + ' % NR, internal ' + worstI.toFixed(2) + ', trip ' + sb.eng.pt.reactor_trip + ' (' + sb.eng.pt.trip_cause + ')');
+  });
+
   /* THE CASUALTY SEATS RIDE THE SAVE (added on the #671 quality pass, 2026-09-18). Every other
    * row `engineActiveFailures` reports is derived from plant state this blob already carries;
    * `rcp_trip` (#671) and `turbine_trip` (#551) are SEATS exactly because the state they stand

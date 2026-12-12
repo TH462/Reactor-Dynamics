@@ -2700,7 +2700,8 @@
         /* the SG shrink/swell filter state (#872) — BOTH gauges' driver (the shell reads the
          * engine's `_sgShift`). #548's lesson: measured 7.48 % NR high after a rewind inside a
          * scram when the old driver was left out. A save without it PRIMES to the present
-         * flow (stepSwell), i.e. a quiet gauge. */
+         * flow (stepSwell) — loadState empties the fresh shell's full-power prime first, else the
+         * save's own flow reads as a flow drop (a false ~40 % NR shrink, H1) — i.e. a quiet gauge. */
         swell: e.swell,
         _tavgPrev: e._tavgPrev, _tavgRate: e._tavgRate, advDemand: e.advDemand,
         advBlock: e.advBlock, cwPumps: e.cwPumps,
@@ -2761,6 +2762,12 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
+     * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
+     * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false
+     * shrink of about 40 % NR on a hot_zero_power save (sg_lolo_level trip). Emptying it lets
+     * stepSwell prime at the saved plant's OWN flow, i.e. a quiet gauge. */
+    if (!st.scalars.swell) { e.swell = {}; e._sgShift = 0; }
     if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup
