@@ -2669,6 +2669,9 @@
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
+        /* the runback's cycle latch (#907) — an old save lands on false and a standing signal
+         * starts a fresh cycle on the first step, the pre-fix behaviour exactly */
+        _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
         _pzSurgeHeat: e._pzSurgeHeat, _eccsKgs: e._eccsKgs,
