@@ -441,7 +441,7 @@
           /* A PLAIN THRESHOLD ROW PASSES IF IT LATCHED, AS LIVE (2026-11-18). Before this the replay read
            * it off the step's LAST snapshot, so a row the player sees tick mid-wait and keep could fail
            * here if the plant moved back across the line before the hold ran out. MEASURED, the case
-           * that found it — `pwr_tmi2_incident` step 9, SUBCOOLING MARGIN <= -50 degF: latched at
+           * that found it — retired `pwr_tmi2_incident` step 9, SUBCOOLING MARGIN <= -50 degF: latched at
            * t = 4,367 s, extreme -290 degF (-161 degC) in TRUE STATE, then the accumulators injected
            * and true state read -21.5 degF (-11.9 degC) at the end of the 3,900 s hold. Red on Node 22,
            * green on Node 24 (CI). HALF THE CAUSE IS THE CHANNEL (critic L-1): `pv` reads true state

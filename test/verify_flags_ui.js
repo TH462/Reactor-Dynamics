@@ -390,7 +390,7 @@ function pinChannel(ch) {
     clk.every(function (r) { return r.shown && r.px === 0; }), JSON.stringify(clk));
   var walk2 = await openMission(b.page, 'walkthroughs');
   ck('dev (pwr2): the TMI-2 incident walkthrough is offered (#670)',
-    (await b.page.$$('[data-wtstart="pwr_tmi2_incident"]')).length === 1,
+    (await b.page.$$('[data-wtstart="pwr_tmi2_meltdown"]')).length === 1 && (await b.page.$$('[data-wtstart="pwr_tmi2_incident"]')).length === 0,
     (await b.page.$$eval('#mpContent [data-wtstart]', function (n) { return n.map(function (x) { return x.getAttribute('data-wtstart'); }); })).join(',') ||
     walk2.slice(0, 60));
   await b.ctx.close();
@@ -1216,7 +1216,7 @@ function pinChannel(ch) {
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
   ck('public: exactly the six cycle legs are offered and the incident walkthrough is NOT (owner 2026-09-29)',
     pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
-    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_tmi2_incident') === false; })) === true,
+    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_tmi2_meltdown') === false; })) === true,
     pubWalkIds.join(','));
   await b.ctx.close();
 
@@ -1331,7 +1331,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_tmi2_incident') === -1, vaIds.join(','));
+  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_tmi2_meltdown') === -1, vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');

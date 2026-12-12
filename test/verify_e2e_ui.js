@@ -4140,7 +4140,7 @@ async function testWalkthroughWarpTogglePref(page) {
  * and a ring on the 1/M panel's plot button while that panel is `display:none` is counted and
  * invisible. Neither half can currently tell those apart.
  *
- * `pwr_tmi2_incident` is UNMEASURED by any DOM method: it carries `pause` steps, the panel stops
+ * `pwr_tmi2_meltdown` is UNMEASURED by any DOM method: it carries `pause` steps, the panel stops
  * re-rendering with the clock, and a fixed-sleep harness reads the PREVIOUS step's DOM — which is
  * exactly why `landOn` below waits for the panel to match the model instead of sleeping. The list
  * is a constant so the gap is visible and one line wide, not an omission.
@@ -5806,7 +5806,7 @@ async function testWalkthroughPanelChrome(page) {
  * IT DOES NOT REPRODUCE ON THIS TREE, and the reason is dated: #660 items 17-18 (2026-09-08, the
  * day after the report) made Rewind + Continue unconditional on every active step, where the card
  * used to draw the acknowledge row only while `ck.awaiting_ack`. Swept 2026-09-11 in headless
- * Edge over 53 steps of three legs (pwr_raise_power, pwr_startup, pwr_tmi2_incident), including
+ * Edge over 53 steps of three legs (pwr_raise_power, pwr_startup, pwr_tmi2_incident, retired 2026-12-12), including
  * the six steps in the pwr2 pool that carry NO acceptance predicate at all: the button is drawn
  * 86x23 on every one of them, outside any collapsible block.
  *
@@ -5820,7 +5820,7 @@ async function testObservationStepAckButton(page) {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
-  await startWalkthrough(page, 'pwr_tmi2_incident');
+  await startWalkthrough(page, 'pwr_tmi2_meltdown');
 
   /* Find the step the report is about — NO predicate, so nothing can grade it and the only way
    * off it is the button. Derived from the running pool, never a hand-written index: the legs
@@ -5835,7 +5835,7 @@ async function testObservationStepAckButton(page) {
     return null;
   });
   if (!target) {
-    throw new Error('#656 control: pwr_tmi2_incident carries no predicate-free step any more — ' +
+    throw new Error('#656 control: pwr_tmi2_meltdown carries no predicate-free step any more — ' +
       'repoint this check at a leg that does, or the class is untested');
   }
   log.push('target: step ' + (target.i + 1) + ' (no acceptance predicate) — "' + target.text + '"');

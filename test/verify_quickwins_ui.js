@@ -522,7 +522,7 @@ function ck(name, ok, detail) {
     await w2.ctx.close();
     return fin;
   }
-  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup', 'pwr_tmi2_incident'];   // + pwr_startup: the third leg of the #825 layman chain
+  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup', 'pwr_tmi2_meltdown'];   // + pwr_startup: the third leg of the #825 layman chain
   for (var vi2 = 0; vi2 < VPS.length - 1; vi2++) {   // 1366x768 and 1600x1000
     for (var li = 0; li < legs.length; li++) {
       var fin = await finishLeg(VPS[vi2], legs[li]), tag = legs[li] + ' @' + VPS[vi2].width;
@@ -538,7 +538,7 @@ function ck(name, ok, detail) {
   // The completion scroll happens ONCE (#605: scroll on an event, never on a repaint). A reader who wheels down to the TMI-2 recap and
   // then presses a speed button (which changes the render key) must not be snapped back to the step head.
   var rs = await session({ width: 1366, height: 768 });
-  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_tmi2_incident');
+  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_tmi2_meltdown');
   await rs.page.waitForTimeout(800);
   for (var rk = 0; rk < 60; rk++) {
     var rst = await rs.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist; return c ? { c: c.complete, i: c.step_index } : null; });
@@ -857,7 +857,7 @@ function ck(name, ok, detail) {
       return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
     await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
-     !!mtab && mtab.n === 14 && mtab.nav === 14 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 14, JSON.stringify(mtab));
+     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: the committed pack still carried chapter 11 (Campaign Crosswalk, deleted 2026-12-11 by 510905aa); re-packing for the chapter 08 edit drops it */, JSON.stringify(mtab));
   await qm.context().close();
   // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
   // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.

@@ -16,39 +16,35 @@ listed in §7.0. Every plant number is a measurement taken on this plant through
 (service → control layer → engine), re-taken on 2026-12-10 for the smaller relief valve; where the model departs from the history, the
 departure is stated in the same row rather than smoothed over.
 
-**How to run it.** Open **Main Menu → Walkthroughs** and press **Start** on the Three Mile Island row, under *Incidents*. The walkthrough
+**How to run it.** Open **Main Menu → Walkthroughs** and press **Start** on the *Three Mile Island Unit 2 — the chain of events to core damage* row, under *Incidents*. The walkthrough
 starts at full power and injects the failures behind the scenes, on the step that needs them; you
 operate the board. It is on the **preview channel** while the two playthrough reviews are open.
 Free play alternative: start Hot Full Power and inject **Loss of Main Feedwater**, **Auxiliary
 Feedwater Failure**, **PORV Stuck Open** and **PORV Indicator Stuck Closed** together
 (**07** PWR-E01, PWR-E12, PWR-E07, PWR-E08).
 
-**A second, shorter walkthrough** — *Three Mile Island Unit 2 — the chain of events to core damage*, on the same Incidents list — runs twelve steps in the right-hand column, organised around five key ideas, with a **What happens next** block on each card. It follows the causes until the cladding passes 2200 °F (1204.4 °C), then plays the actions that end it: the block valve and injection. The board dims to what each step is about, and the opening shows its events one at a time. Step 7 opens the auxiliary feed block valves, as the crew opened theirs at eight minutes; it comes after the crew's STOP, as in 1979, so on this plant it lands near 12 plant-minutes. The rest of this section describes the longer one.
+**One walkthrough, and the retired first one.** The walkthrough runs twelve steps in the right-hand column, organised around five key ideas, with a **What happens next** block on each card. It follows the causes until the cladding passes 2200 °F (1204.4 °C), then plays the actions that end it: the block valve and injection. The board dims to what each step is about, and the opening shows its events one at a time. Step 7 opens the auxiliary feed block valves, as the crew opened theirs at eight minutes; it comes after the crew's STOP, as in 1979, so on this plant it lands near 12 plant-minutes. There used to be a longer first walkthrough, *the four hours and the pump restart*, which stopped short of core damage because the core heat-up had not been built when it was written; it was retired on 2026-12-12 (owner: *"That walkthrough is defunct."*). **Where §2.0 to §6.0 below say "the walkthrough" without more, the figure was measured on that first walkthrough's route** (the crew's own actions, every press made promptly); "the second walkthrough" means the one that remains. Those rows are the measured history of the crew's route, not a description of anything you can still start, and they have not been re-taken on the surviving walkthrough's route.
 
-**Twelve steps, and the strip chart carries the chain.** From step 1 the chart shows primary
-pressure, pressurizer level, RCS inventory and the relief valve on a 30-minute window, widened to
-3 hours on the pumps step; steps 6, 7 and 9 also print the live pair **PRESSURIZER LEVEL | RCS
+**The strip chart carries the chain.** From step 1 the chart shows primary
+pressure, pressurizer level, RCS inventory and the relief valve on a 30-minute window; the deciding steps also print the live pair **PRESSURIZER LEVEL | RCS
 INVENTORY** on the card, so the gauge and the water it is supposed to measure can be read side by
 side. RCS inventory has no instrument on this board: it is the true coolant mass, shown as the
 explicit diagnostic overlay, and in Realistic mode the card prints only the gauge.
 
-**The first minute arrives as three beats.** Step 1 is the polisher (its POLISHER STATUS lamp
-reads FAILED; no polisher model, §6.0) and the main feed pumps tripping, with the turbine trip
-after them; step 2 is the auxiliary feed pumps starting into shut valves; step 3 is the relief
-valve lifting and not reseating. **On steps 1 and 3 the walkthrough stops the clock**, because the
-events are seconds wide and are not the player's to control: the primary pressure spike peaks
-about six seconds in and is over by thirty-five. The sim resumes when you press **Continue**;
-**Rewind step** and **Stop** release it too. Steps 1 and 3 ask for no action at all — read the
-board, then press Continue.
+**The first minute arrives one event at a time.** Step 2 is the polisher (its POLISHER STATUS lamp
+reads FAILED; no polisher model, §6.0), the main feed pumps tripping, the turbine trip after them,
+and the relief valve lifting and not reseating. Each event holds the clock for a few seconds with
+the board lit on that row, because the events are seconds wide and are not the player's to control:
+the primary pressure spike peaks about six seconds in and is over by thirty-five. The sim resumes
+when you press **Continue**; **Rewind step** and **Stop** release it too.
 
 **One thing is armed earlier than it is narrated, and it is a plant fact rather than an authoring
-choice.** The stuck relief valve is armed with the feed-pump trip on step 1, two steps before the
-beat that tells you about it. The stick does nothing to a shut valve: it latches on the first lift,
+choice.** The stuck relief valve is armed with the feed-pump trip on step 2, before the beat that
+tells you about it. The stick does nothing to a shut valve: it latches on the first lift,
 the valve lifts about five seconds in and reseats near twenty-five, and measured full-stack the
 accident happens if the failure is armed at or before **21 seconds** and does not happen at all at
 22 — the plant settles at **1989 psi (13.71 MPa)** with pressurizer level 41.5 % and the valve
-shut. A narrated chain cannot spend that budget, so the arming rides with the initiating event and
-only the **lamp** failure — which is timing-insensitive — lands on the relief-valve step.
+shut. A narrated chain cannot spend that budget, so the arming rides with the initiating event.
 
 ### 1.1 Two different plants
 
@@ -163,7 +159,7 @@ subcooling margin and the pressure trend with it.
 | **05:13:37** | 1 h 13 min | Loop B pumps secured: *"Operator stops reactor coolant pump RC-P2B because of increasing vibration and decreasing flow and amperage"* (E99) | The cue has stood for over an hour. **RCP FLOW reads 70 % at 76 min**, with **63 %** of the coolant left — the walkthrough's cue to stop them |
 | 05:20:37 | 1 h 20 min | *"The operators now have adequate information to deduce that the PORV is open — (a) No reduction in outlet temperature, and (b) PORV outlet 70°F hotter than code safety outlets."* (E103) | The same comparison is on this board: tailpipe temperature against hot-leg temperature |
 | **05:41:37** | 1 h 41 min | Loop A pumps secured — *"The pump has been operating without adequate suction head."* (E111). Then: *"As soon as all the pumps were stopped, circulation of coolant decreased drastically, because natural circulation was blocked by steam."* (§II.A) | Forced flow stops. The primary **holds about 1025 psi (7.067 MPa)** through this window, on the auxiliary-feed level hold, above the accumulators' 665 psi (4.585 MPa). The core starts to uncover near **100 min** and is half dry at **123 min** |
-| **06:11:37** | 2 h 11 min | Loop A hot leg **off the top of its scale** — *"TAVE will not be correctly shown."* (E119) | **The hot leg never pegs here** on this ride. On the second walkthrough, fed from step 7, nothing runs out of scale either: the hot leg holds near 548 °F (286.7 °C) and the subcooling margin at 0 through the heat-up (§6.0) |
+| **06:11:37** | 2 h 11 min | Loop A hot leg **off the top of its scale** — *"TAVE will not be correctly shown."* (E119) | **The hot leg never pegs here** on the first walkthrough's ride. On the second walkthrough, fed from step 7, nothing runs out of scale either: the hot leg holds near 548 °F (286.7 °C) and the subcooling margin at 0 through the heat-up (§6.0) |
 
 **The pumps are the hard lesson.** Vibration, falling flow and falling amperage all said the same
 thing — the pumps were passing a froth and had no suction head. Securing them was the correct
@@ -183,7 +179,7 @@ natural circulation, because the loops were full of steam.
 | **07:20:37** | 3 h 20 min | Injection restored by hand: *"ESF manually initiated. Makeup pump MU-P1C starts."* Post-accident: *"Rapid quenching probably caused major fuel damage."* (E167) | Injection restarts on one control. Started at about **128 min** it covers the core again in **13 minutes**; the subcooling margin is back above 10 °F (5.6 °C) at **3 h 29 min**. On the second walkthrough, fed since step 7, pressure is already between 1020 and 1040 psi (7.033 and 7.171 MPa), so injection enters at once and the core is covered again about 14 plant-minutes after the press |
 | ~07:27 – 07:30 | ~3 h 27 – 3 h 30 min | Not sustained: safety injection reset, the makeup pump stopped, the block valve shut again — the reason is rationing, not diagnosis: *"There was thus an inclination to use ES as little as possible (high pressure injection water is taken from the BWST)."* (§II.A) | This plant has no injection water inventory to ration — a declared simplification, and it removes the pressure the crew was under |
 | **07:41** | 3 h 41 min | Block valve **reopened again** (§II.A) | — |
-| **07:56** | 3 h 56 min | Safety injection actuates again, injection at maximum (§II.A) | The walkthrough is over by now, with the plant full and the core undamaged |
+| **07:56** | 3 h 56 min | Safety injection actuates again, injection at maximum (§II.A) | Not played: the surviving walkthrough ends at 07:20:37, when injection is restored (the first walkthrough ran on to here, with the plant full and the core undamaged) |
 | 09:43 | 5 h 43 min | The RCS is repressurized and held between 2000 and 2200 psig *"by operation of the PORV block valve"* for the next hour and a half (§II.A) | The same control, used the same way |
 | **13:50:37** | 9 h 50 min | Hydrogen burn in containment, heard as an *"Audible 'thump'"*, **28 psig (0.193 MPa)** peak, read at the time as *"electrical noise"* (E273) | **Not modelled** — §6.0 |
 | **19:50:37** | 15 h 50 min | *"Start reactor coolant pump RC-P1A."* Post-accident: *"Adequate core cooling now has been established."* (E347) | A real handswitch |
@@ -222,14 +218,14 @@ rather than asserted.
 | **The 13:50 hydrogen burn** | Not modelled. `ctmt_h2_burned` is a **registered static 0**, and containment has **no recombiners** — their capacity is in no document in the corpus, so none was invented. Containment spray, the fan coolers and the steam-line isolation that goes with them **are** built and auto-actuate on sourced containment-pressure setpoints — see **09** §3.0 — so a large break no longer only heats and pressurises; whether this specific TMI-2 path ever reaches the 30 psig actuation is not remeasured here |
 | **Fuel damage on the TMI path** | The damage latch is a **cladding** temperature of **2200 °F (1204.4 °C)** — 10 CFR 50.46 criterion 1, *"the calculated maximum fuel element cladding temperature shall not exceed 2200F"* — or **17 %** of the cladding thickness oxidized, whichever comes first. The temperature is a clad limit, not a fuel one, and the fuel runs far hotter than the clad in normal operation. **1200 °F (648.9 °C)** is a third quantity — GEND-061's onset of significant hydrogen generation. On the second walkthrough both are reached, and the cladding stops at **3362 °F (1850 °C)**, where the model holds molten cladding (**12** §5.5; measured 2026-12-11, and again with the auxiliary feed open from step 7); the fuel-melt latch is not reached before the recovery. On the first, with the block valve closed when the core is half dry, the cladding peaks at **1310 to 1422 °F (710 to 772.2 °C)** across the routes the walkthrough is tested on: past the hydrogen onset, short of the damage latch (measured 2026-12-12). A rod bursting, which at TMI-2 came at lower cladding temperatures, is not modelled |
 | **A quench tank / pressurizer relief tank** | Drawn, not modelled (**12** §13.0). Since 2026-11-13 the board shows a relief tank that lights while the relief valve is discharging, so the leak is visible beside a lamp that reads CLOSED. It has no level, pressure or rupture disc: in the plant model relief and safety discharge still go **directly to the containment atmosphere**, where a real plant fills the tank and bursts its disc first |
-| **The condensate polisher** | No polisher model — the board's polisher status is behavioural, not a resin condition. The historical initiator is a **scripted event that drives only that lamp**: walkthrough step 1 sets POLISHER STATUS to **FAILED** while the step narrates it, and the plant consequence (the feed-pump trip) is the same step's injected Loss of Main Feedwater. It is not on the Failures tab — in free play it would be a lamp with no consequence — and it clears when the walkthrough stops |
+| **The condensate polisher** | No polisher model — the board's polisher status is behavioural, not a resin condition. The historical initiator is a **scripted event that drives only that lamp**: walkthrough step 2 sets POLISHER STATUS to **FAILED** while the step narrates it, and the plant consequence (the feed-pump trip) is the same step's injected Loss of Main Feedwater. It is not on the Failures tab — in free play it would be a lamp with no consequence — and it clears when the walkthrough stops |
 | **Injection that keeps the core covered** | **Injection left On outruns the leak**, on the relief valve's size since 2026-12-10: RCS inventory bottoms at **98 %**, is back to 100 % by ten minutes and full by thirty-five, and no part of the core uncovers. That is the report's own lesson, and the walkthrough says so when a player keeps injection on (step 6 is skipped once inventory passes 100 %). With injection stopped and then the pumps, as the crew did, **56 %** of the core uncovers on the walkthrough's own timing and **94 %** with the block valve left open half an hour longer. Whether the real TMI-2 makeup system, left running, would have kept its core covered is **not** claimed here — no document in the corpus was checked for it |
 | **A partial injection throttle** | Injection is one **On / Off** control merging the high- and low-head pumps (**03** §11.0). TMI-2's crew shut two makeup valves, throttled two more and stopped one of three pumps. Here the same decision is all or nothing, which makes it a starker choice than the crew faced |
 | **Offsite release and dose** | No source term, no release model, no radiation monitors. The simulation ends at fuel damage (**12** §13.0) |
 
 **Where the numbers come from, and how far they carry.** Every plant figure in §2.0–§5.0 was taken
-full-stack from Hot Full Power on 2026-12-10, on the walkthrough's own route with every press made
-promptly. A slower player's clocks run later. Treat them as the shape of the ride, not as step
+full-stack from Hot Full Power on 2026-12-10, on the crew's own route with every press made
+promptly (the first walkthrough, retired 2026-12-12; see §1.0). A slower player's clocks run later. Treat them as the shape of the ride, not as step
 targets.
 
 ---

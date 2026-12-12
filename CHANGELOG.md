@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
+
+- **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).
+- **The Incidents group lists one walkthrough**, and its feature flag `procedure:pwr_tmi2_incident` is gone. Usage events already recorded under that id still decode; nothing emits them now.
+- **Manual chapter 08** (Rev 33 (m)): "How to run it" names the surviving walkthrough, and the figures measured on the retired route are labelled as such, not re-taken.
+
 ### Changed — Three Mile Island recovery: ECCS STOP at 75 % RCS inventory (2026-12-12)
 
 - **The second ECCS STOP row now reads 75 %, and START again below 60 %** (was 100 % and 80 %). With hydrogen gas in the primary, the gas holds space water cannot fill: on the list's own times inventory peaks at 87.4 % with the pressurizer solid, so the 100 % cue never came. Measured 16 h, seeds 42 and 7, on the list's own times and on a late recovery: no safety lift, the pressurizer never fills, the core stays covered.
