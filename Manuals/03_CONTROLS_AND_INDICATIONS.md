@@ -361,7 +361,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **High setpoint** | A Press SP above about **2250 psi (15.51 MPa)** puts the relief valve's lift above the **2350 psi (16.20 MPa)** high-pressure trip: the reactor trips first. |
 | **Two sizes** | The automatic valves are small: TMI-2's size for this plant's power, 1/3.6 of the real plant's. **Open** works a separate, larger valve, the real plant's size (about 35,000 lb/hr, 4.45 kg/s), because last-resort feed-and-bleed needs it. **Close** shuts it. A valve stuck open is a small one |
 | **Indicator** | Shows **commanded** position — can disagree with actual (TMI) |
-| **Tailpipe temp** | Hot discharge (~302 °F (150 °C) class) can reveal steam passing while light says closed |
+| **Tailpipe temp** | Reads a **122 °F (50 °C)** baseline at full power. A brief lift (after a full-power feed loss the valve is open from 5 s to 12.5 s) takes the pipe to about **238 °F (114.4 °C)**, back to 166 °F (74.4 °C) ten minutes later. A valve stuck open drives it to the top of its scale, **482 °F (250 °C)**, within a minute and holds it pegged (the pipe itself is at 547 to 615 °F (286.1 to 323.9 °C)): that reveals steam passing while the light says closed. After the block valve shuts it falls below 400 °F (204.4 °C) in about 4 minutes and below 200 °F (93.3 °C) in about 17 (measured 2026-12-12) |
 
 **Procedure — if PORV should be shut but leak suspected**
 

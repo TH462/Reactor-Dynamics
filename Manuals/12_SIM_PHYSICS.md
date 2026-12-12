@@ -714,7 +714,7 @@ described off this plant — it is not here.**
 
 The **block valve** is upstream of the PORV. Closing it stops **all** flow through the PORV line — relief and inventory loss alike — regardless of PORV position. That is the TMI recovery action.
 
-**The tailpipe tells the truth when the indicator does not.** The discharge line downstream of the PORV and safeties reads a **warm 179.6 °F (82 °C) baseline** — the seat has always leaked a little, which is historically true at TMI-2 and precisely why the crew discounted a hot tailpipe — and heats toward 302 °F (150 °C) within ~30 s whenever relief flow passes. It cools slowly, over ~15 minutes, after isolation: a hot pipe stays hot.
+**The tailpipe tells the truth when the indicator does not.** The discharge line downstream of the PORV and safeties reads a **warm 122 °F (50 °C) baseline** at full power — the seat has always leaked a little, which is historically true at TMI-2 and precisely why the crew discounted a hot tailpipe — and heats while relief flow passes: a brief lift (open 5 s to 12.5 s after a full-power feed loss) takes it to about 238 °F (114.4 °C); a valve stuck open passes 240 °F (115.6 °C) on the board about 20 s after the feed loss and pegs the reading at its 482 °F (250 °C) full scale by about 52 s, with the pipe itself at 547 to 615 °F (286.1 to 323.9 °C). It cools slowly after isolation: below 400 °F (204.4 °C) about 4 minutes after the block valve shuts, below 200 °F (93.3 °C) after about 17 (measured 2026-12-12 on the Three Mile Island walkthrough): a hot pipe stays hot.
 
 ---
 
