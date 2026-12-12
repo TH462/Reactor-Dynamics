@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc2] — 2026-12-12
+## [Alpha 1.11.0-rc3] — 2026-12-12
 
 ### Fixed — the delta-T turbine runback runs its 1.5-second-per-30-second cycle (#907, 2026-12-12)
 
