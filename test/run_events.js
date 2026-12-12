@@ -249,11 +249,13 @@ head('TR-7  the watch table names fields and labels that exist');
    * against the channel the rows now read, and adds the claim the rule makes: each field is
    * one the board itself draws from (IN(s).<f> in the wiring, or an `ins: '<f>'` chart series). */
   var ins = r.snap.instruments;
-  var miss = RD.Events.WATCH.pwr.filter(function (w) { return !(w.f in ins); });
+  var miss = RD.Events.WATCH.pwr.filter(function (w) { return ins[w.f] === undefined; });
   ck('every watched field exists in instruments', miss.length === 0,
     miss.map(function (w) { return w.f; }).join(','));
-  var wiringSrc = fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board_wiring.js'), 'utf8');
-  var appSrc = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8');
+  // Comments stripped first, so a field named only in a comment does not count as read.
+  function code(src) { return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1'); }
+  var wiringSrc = code(fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board_wiring.js'), 'utf8'));
+  var appSrc = code(fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'));
   var unread = RD.Events.WATCH.pwr.filter(function (w) {
     return wiringSrc.indexOf('IN(s).' + w.f) === -1 && appSrc.indexOf("ins: '" + w.f + "'") === -1;
   });

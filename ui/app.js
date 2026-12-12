@@ -10770,7 +10770,7 @@
     // reached the render path cannot hand the same rows over twice.
     var fine = pendingDiagFine; pendingDiagFine = null;
     diag.tick(s, fine);
-    // Plant-state edges for the SOE stream (#437) ride this same synchronous subscriber:
+    // Indication edges for the SOE stream (#437, #918: what the board shows) ride this same synchronous subscriber:
     // it sees every broadcast the recorder does, and it is NOT inside the rAF paint —
     // the seam #432 was fixed on. `diag.tick` runs first so a rewind truncation lands
     // before this broadcast's edges are compared against it.

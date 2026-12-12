@@ -48,8 +48,8 @@
 
   /* THE BOARD'S OWN INDICATIONS worth an event, per plant: every row reads `s.instruments`,
    * the same published channel the board's lamp, tile or chart series reads for that
-   * component (HR1, #918 — coordinator decision 2026-12-12: the ribbon follows the board,
-   * not the plant). A stuck-open PORV commanded shut therefore draws "PORV shut", the lie
+   * component (#918 — routine call under Hard Rule 1 (coordinator, 2026-12-12; the owner
+   * was told): the ribbon follows the board, not the plant). A stuck-open PORV commanded shut therefore draws "PORV shut", the lie
    * the lamp tells; the true disc position is the diagnostic overlay's to show, never the
    * always-on ribbon's. Board reader per row (ui/diagram/board/pwr_board_wiring.js unless
    * named; app.js = the chart's stat series, `ins:` side):
@@ -84,9 +84,11 @@
       { f: 'accumulators_discharging', tier: TIER.PLANT, ref: 'Accumulator valve', on: 'accumulator_discharge', off: null },
       { f: 'ctmt_h2_burned', tier: TIER.PLANT, ref: null, on: 'hydrogen_burn', off: null },
       { f: 'porv_indicator', is: 'open', tier: TIER.COMPONENT, ref: 'Relief Valve (PORV)', on: 'porv_open', off: 'porv_shut' },
-      // NO `safety_relief_active` row (#918 left it out on purpose): the board's safety word
-      // (bdSafetyStatus) is not that boolean but safetyLifting(), a lift COUNT held for a
-      // display interval, so a row on the raw boolean would tick where the board shows nothing.
+      // NO `safety_relief_active` row (#918 left it out on purpose, a choice not a rule): the
+      // chart's "PZR Safeties Lifting" series (app.js relief_act) does read that boolean, but
+      // the board's own safety word (bdSafetyStatus) reads safetyLifting(), a lift COUNT held
+      // for a display interval. The two disagree on brief lifts; a row would follow the chart
+      // and could tick where the board's word shows nothing. Add it if that is wanted.
       { f: 'msiv_open', tier: TIER.COMPONENT, ref: 'MSIV', on: null, off: 'msiv_shut' },
       { f: 'rcp_running', tier: TIER.COMPONENT, ref: 'Reactor Coolant Pumps (RCP)', on: 'rcp_start', off: 'rcp_stop' },
       { f: 'afw_pump_running', tier: TIER.COMPONENT, ref: 'AFW', on: 'afw_start', off: 'afw_stop' },
