@@ -563,7 +563,7 @@ Mode 1 (or Mode 2) with turbine on line.
 | Type | Text |
 |------|------|
 | **CAUTION** | Turbine **leads** down; rods trim. |
-| **CAUTION** | SG level **shrinks** on a load drop (steam flow falls) and comes back over minutes, not seconds — the water is still there; do not overfeed. Measured on a cut from 100 %: half the dip is gone in 22 to 50 s, and the gauge is within 1 point of the true level after 1 to 2.7 minutes (62 s for a cut to 75 MW, 130 s to 50 MW, 159 s to 15 MW, read on the noise-free channel; on the board with its sensor noise the 15 MW cut takes about 261 s to settle within about 2 points). |
+| **CAUTION** | SG level **shrinks** on a load drop (steam flow falls) and comes back over minutes, not seconds — the water is still there; do not overfeed. Measured on a cut from 100 %: half the dip is gone in 22 to 50 s, and the gauge is within 1 point of the true level after 1 to 2.7 minutes (62 s for a cut to 75 MWe, 130 s to 50 MWe, 159 s to 15 MWe, read on the noise-free channel; on the board with its sensor noise the 15 MWe cut takes about 261 s to settle within about 2 points). |
 | **NOTE** | After a large down-power, xenon builds over hours. |
 | **NOTE** | A load **reduction is not ramped** — it takes effect at once, any size (**09** §10.0). Only increases walk. A large enough cut arms the C-7 loss-of-load steam dump, as does **UNLOAD** — and so does a 5 MWe stair, one cut a plant-minute, as the walkthrough takes it. The arm stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
 
