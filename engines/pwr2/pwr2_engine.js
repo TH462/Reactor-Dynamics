@@ -619,6 +619,8 @@
     var eng = {
       sys: sys, pz: pz, rx: rx, sg: sg, tb: tb,
       rl: RL.createRelief({}),
+      /* the SG shrink/swell filter (#872, pwr2_instruments stepSwell) — primed on the first step */
+      swell: {},
       cd: CD.createCondenser({}),
       /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
        * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
@@ -2379,16 +2381,14 @@
     ts.pzr_heater_kw = pzr.heater_energized_kW;
     ts.oxidation_frac = dr.oxidation_frac;
     /* the instruments read THIS step's truth; every consumer sees them NEXT step.
-     * The sg_level SHIFT is the downcomer shrink/swell — swell_factor × smoothed dPower/dt,
-     * [adopted tune] the current engine's pwr_instruments term (0.8, 2.0 s smoother)
-     * verbatim, which the A/B pre-registration A9 requires reproducing as an INSTRUMENT
-     * effect (true_state stays the mass ledger; D3 §3's lumped-SG ruling stands). */
-    if (dt > 0) {
-      var rawRate = eng._prevPower === undefined ? 0 : (ts.power_pct - eng._prevPower) / dt;
-      eng._pwrRate = (eng._pwrRate || 0) + (dt / (2.0 + dt)) * (rawRate - (eng._pwrRate || 0));
-    }
-    eng._prevPower = ts.power_pct;
-    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: 0.8 * (eng._pwrRate || 0) } });
+     * The sg_level SHIFT is the downcomer shrink/swell (#872) — a band-pass on the steam
+     * leaving the generator, pwr2_instruments `stepSwell` (sources and the UNVERIFIED fit
+     * there). An INSTRUMENT effect: true_state stays the mass ledger (HR1; D3 §3's lumped-SG
+     * ruling stands). Computed ONCE, here; the shell hands the same number to the board's
+     * instrument layer, so the two gauges cannot disagree about it. */
+    if (!eng.swell) eng.swell = {};
+    eng._sgShift = IN.stepSwell(eng.swell, ts.steam_out_total, dt);
+    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: eng._sgShift } });
     return ts;
   }
 

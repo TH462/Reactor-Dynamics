@@ -236,17 +236,75 @@
     ins.failure[id] = null;
   }
 
+  /* ================================================================ SHRINK AND SWELL (#872)
+   * The NARROW-RANGE level is a downcomer dP cell, and the downcomer reads more than inventory.
+   * WAT 05 §5.2.3 (ML11216A094), verbatim: *"with an increase in steam flow, indicated level
+   * inherently rises. This is called swell. With a drop in steam flow, indicated level inherently
+   * drops. This is called shrink. ... The change in indicated level is not due to a change in
+   * steam generator inventory."* WTSM 3.2 §3.2.3.4 (ML11223A213) gives the mechanism and its
+   * TIME SHAPE: a steam-flow drop raises steam pressure, *"the steam bubbles in the tube bundle
+   * region ... collapse"*, the bundle can no longer *"hold up the level in the downcomer"*; then
+   * *"the continued heat input from the primary ... raise[s] the temperature in the generator to
+   * a new saturation condition and boiling increases ... level starts to return to setpoint"*;
+   * and *"the more rapid the change in steam flow, the more pronounced will be the effect"*.
+   *
+   * THE FORM — a band-pass on the steam leaving the generator (`steam_out_total`: turbine +
+   * dumps + ADV + safeties, fraction of rated):
+   *     shift = gain * (f_dev - f_rec),  f_dev = lag(f, tau_dev),  f_rec = lag(f, tau_rec)
+   *   f_dev is the bundle's void responding to the new flow (bubbles collapse or form over
+   *   seconds); f_rec is the generator settling at its new saturation, which hands the downcomer
+   *   back. ZERO AT ANY STEADY FLOW, so the sourced mass->level map (pwr2_sg LEVEL_MAP) and every
+   *   steady initial condition are untouched, and the effect is rate-dependent by construction —
+   *   a step shows it, a slow ramp barely does, which is WTSM 3.2's last sentence. Steam flow is
+   *   the driver both sources name; the pressure that WTSM 3.2 routes it through moves WITH the
+   *   flow here and is not a second input. Reactor power is not an input at all (it was, #872).
+   *
+   * WIDE RANGE IS NOT SHIFTED. WAT 05 §5.4.11: *"Wide range steam generator level ... is
+   * generally not affected by shrink or swell."*
+   *
+   * ⚠ THE THREE NUMBERS ARE UNVERIFIED — no document in the corpus states a magnitude or a time
+   * constant in text. FITTED, and declared:
+   *   tau_dev 5 s, tau_rec 60 s — put the step-response trough at 13.6 s, against WAT 05's own
+   *     plot of Transient 5.12 (p. 5-59, 100->50 % rapid load decrease): level 44 % -> ~28 % with
+   *     its minimum ~14 s after the valves close (a PLOT READ, +/-3 s). tau_rec is not visible in
+   *     any plot — every trace there recovers under the feed controller — so it is the fit's
+   *     least-constrained number.
+   *   gain 125 % narrow range per unit of rated steam flow — fitted so a full-power turbine trip
+   *     takes the gauge below the bottom of the narrow range, WAT 05 Transient 5.11 item 9:
+   *     *"Steam generator level shrinks to below the bottom of the narrow-range indicating range
+   *     with the closure of the turbine steam admission valves."* Bounded the other way by WTSM
+   *     11.1 (ML11223A293): *"The 'shrink' in steam generator water level during a 50% (maximum
+   *     design) load reduction will not cause a reactor trip on low-low steam generator level."*
+   * NOT MODELLED (declared, understates reality): the cold-feed shrink WTSM 3.2 describes at low
+   * power (*"a rapid increase in feed water flow will put more relatively cold water in the steam
+   * generator than the primary can heat up ... measured level drops"*). */
+  var SWELL = {
+    gain_pct: 125,     /* % NR per unit of rated steam flow  [UNVERIFIED — fitted, see above] */
+    tau_dev_s: 5.0,    /* s  the bundle void's response      [UNVERIFIED — plot-read fit] */
+    tau_rec_s: 60.0    /* s  return to the new saturation    [UNVERIFIED — plot-read fit] */
+  };
+  /* stepSwell(st, f, dt) -> the narrow-range shift, % NR. `st` carries {f_dev, f_rec}; absent
+   * (a fresh plant, or a save from before #872) they are PRIMED to the present flow, so a load
+   * lands on a quiet gauge rather than a phantom step from zero. */
+  function stepSwell(st, f, dt) {
+    if (typeof f !== 'number' || !isFinite(f)) return 0;
+    if (typeof st.f_dev !== 'number' || !isFinite(st.f_dev)) st.f_dev = f;
+    if (typeof st.f_rec !== 'number' || !isFinite(st.f_rec)) st.f_rec = f;
+    if (dt > 0) {
+      st.f_dev += (dt / (SWELL.tau_dev_s + dt)) * (f - st.f_dev);
+      st.f_rec += (dt / (SWELL.tau_rec_s + dt)) * (f - st.f_rec);
+    }
+    return SWELL.gain_pct * (st.f_dev - st.f_rec);
+  }
+
   /* stepInstruments(ins, dt, ts, extras) — ts is a true_state-shaped object. Reads only.
    *
    * extras.shift (optional): { channelId: value } added to the TRUE value before the lag —
    * a MEASUREMENT-side displacement that is not instrument error and not in true_state.
-   * Its one user (2026-08-21): sg_level's downcomer shrink/swell. WAT 05 §5.2.3: the
-   * indicated (downcomer) level moves with steam-flow changes while inventory does not —
-   * "the change in indicated level is not due to a change in steam generator inventory" —
-   * and D3 §3 keeps the SG one lumped node, so the mass ledger cannot carry it. The
-   * current engine models it the same way (pwr_instruments swell_factor, [tune] 0.8 —
-   * ADOPTED by the facade), and the A/B pre-registration (A9) requires reproducing it as
-   * an instrument-side effect. Shift BEFORE the lag, the current engine's order. */
+   * Its one user: sg_level's downcomer shrink/swell — `stepSwell` above (#872; it was 0.8 x
+   * smoothed reactor-power rate until then, which no source names). D3 §3 keeps the SG one
+   * lumped node, so the mass ledger cannot carry it, and the A/B pre-registration (A9)
+   * requires it as an instrument-side effect. Shift BEFORE the lag. */
   function stepInstruments(ins, dt, ts, extras) {
     var shift = extras && extras.shift;
     CHANNELS.forEach(function (c) {
@@ -316,6 +374,8 @@
     noiseTau: noiseTau,
     createInstruments: createInstruments,
     stepInstruments: stepInstruments,
+    SWELL: SWELL,
+    stepSwell: stepSwell,
     fail: fail,
     restore: restore
   };

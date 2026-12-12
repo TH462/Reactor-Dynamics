@@ -1486,7 +1486,6 @@
   }
 
   PWR2Engine.prototype.step = function (dt) {
-    var prevPwr = this._ts ? this._ts.power_pct : undefined;
     /* THE OPERATOR'S LOAD DIAL WALKS HERE, on the control side of the engine door — see the
      * long note over `stepLoadDial`. Before the step, so the turbine draws steam for the
      * reference the operator's ramp has actually reached; after it, the dial follows any
@@ -1495,12 +1494,6 @@
     var loadWas = this.eng.tb.load_target_mwe;
     this._ts = EN.step(this.eng, dt);
     syncLoadDial(this.eng, loadWas);
-    /* smoothed %/s power rate for the SG-level shrink-and-swell term — the OLD engine's own
-     * form (pwr_engine.js:582, tau 2 s), because the consumer is the old instrument model */
-    if (prevPwr !== undefined && dt > 0) {
-      var raw = (this._ts.power_pct - prevPwr) / dt, a = dt / (2.0 + dt);
-      this._pwrRate = (this._pwrRate || 0) + a * (raw - (this._pwrRate || 0));
-    }
     this.instruments.update(this._ts, dt, this._instrExtras());
     return this._ts;
   };
@@ -1665,7 +1658,11 @@
      * `PUMP.mdot_rated` was derived from. The 31.1 was the outlier all along, and this comment
      * had the two figures side by side for nine days without either of us seeing it. */
     ex.otdt_form = otdtForm();
-    ex.power_rate = this._pwrRate || 0;
+    /* THE SG SHRINK/SWELL SHIFT (#872) — the engine's own number (pwr2_instruments
+     * `stepSwell`, a band-pass on steam flow), so the board gauge and the channel protection
+     * and the feed controller read cannot disagree. Until #872 this layer drew it from its own
+     * 2 s smoother on REACTOR POWER (`power_rate`), a variable no source names as the driver. */
+    ex.sg_level_shift = this.eng._sgShift || 0;
     return ex;
   };
 
@@ -2603,7 +2600,6 @@
 
   PWR2Engine.prototype.reset = function () {
     var opts = this._opts || {};
-    this._pwrRate = 0;      /* #548: a fresh plant does not inherit the last run's smoother */
     this.eng = EN.createEngine(opts);
     this._ts = EN.step(this.eng, 0.02);
     this.instruments = new root.RD.PWRInstruments(root.RD.PWR_CONFIG, opts.seed);
@@ -2646,13 +2642,6 @@
              reading: insReading, nonFinite: insNonFinite },
       ts: this._ts,                                   /* the published snapshot, restored as-is */
       shellIns: this.instruments.save(),              /* pwr_instruments' own documented API */
-      /* #548: the SHELL's own smoothed power rate — the ONLY driver of the board instrument
-       * layer's shrink-and-swell term (set in step(), read as ex.power_rate in _instrExtras).
-       * `scalars` below is written back onto `e`, so the inner engine's identically named
-       * copy is a DIFFERENT number and restoring it does nothing for the board: measured
-       * 7.48 points of narrow range HIGH after a rewind taken inside a scram. An old save
-       * without this block lands on 0, which is the pre-fix state exactly. */
-      shell: { _pwrRate: this._pwrRate },
       scalars: {
         rodTarget: e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
         /* the second bank + the S/M/F selection + the shell display latches (#506) — an old
@@ -2708,7 +2697,11 @@
         _rcpTripInjected: e._rcpTripInjected, tbTripFailed: e.tbTripFailed,
         _lofwInjected: e._lofwInjected, _afwFailureInjected: e._afwFailureInjected,
         _Qox: e._Qox, _cdAvail: e._cdAvail, _plcsAuto: e._plcsAuto,
-        _pwrRate: e._pwrRate, _prevPower: e._prevPower,
+        /* the SG shrink/swell filter state (#872) — BOTH gauges' driver (the shell reads the
+         * engine's `_sgShift`). #548's lesson: measured 7.48 % NR high after a rewind inside a
+         * scram when the old driver was left out. A save without it PRIMES to the present
+         * flow (stepSwell), i.e. a quiet gauge. */
+        swell: e.swell,
         _tavgPrev: e._tavgPrev, _tavgRate: e._tavgRate, advDemand: e.advDemand,
         advBlock: e.advBlock, cwPumps: e.cwPumps,
         /* the electrical state (#507 wave 4) — an old save without it lands on the
@@ -2779,10 +2772,8 @@
     this._ts = st.ts;                          /* the same step's own snapshot — no re-derive */
     this.instruments.load(st.shellIns);
     this.seed = this.instruments.seed;   // #769: keep the stored copy in sync with a restore
-    /* #548 (and the #511 migration pattern): an old save carries no shell block — 0 is the
-     * pre-fix state. The service always restores into a FRESHLY CONSTRUCTED shell, so
-     * leaving this alone means undefined, and the swell term is simply missing. */
-    this._pwrRate = (st.shell && typeof st.shell._pwrRate === 'number') ? st.shell._pwrRate : 0;
+    /* #548's `shell._pwrRate` block retired with the power-rate swell term (#872); an old save
+     * still carrying it loads — the field is ignored. The swell state rides `scalars.swell`. */
   };
 
   root.RD = root.RD || {};

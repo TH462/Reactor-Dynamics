@@ -2638,21 +2638,21 @@ function runSuite(SH, rec, quiet, only) {
      d4 === -1 ? 'feed valve ' + (+B4[N4 - 1].split('|')[3]).toFixed(6) + ' both sides'
                : 'first divergence at step ' + d4 + ': ' + A4[d4] + '  vs  ' + B4[d4]);
 
-  /* #548 — TWO smoothers share the name _pwrRate. The one in `scalars` is the inner engine's;
-   * the SHELL's own is the only driver of the board instrument layer's shrink-and-swell term,
-   * and it was never saved. The fixture is a save taken 1.0 s into a scram because that is
-   * where the term is load-bearing: a settled plant has _pwrRate ~0 and cannot tell the two
-   * builds apart. Measured before the fix: 7.4771 points of narrow range HIGH — optimistic —
-   * at t+2.44 s. After: 0.000000. */
+  /* #548, re-pointed by #872 — the shrink-and-swell filter state must ride the save. The
+   * driver is now ONE filter in the engine (`eng.swell`, a band-pass on steam flow) that both
+   * the internal channel and the board layer read; #548's defect was a second, unsaved copy.
+   * The fixture is a save taken 1.0 s into a scram (the turbine trips with it), where the
+   * filter is load-bearing: a settled plant has f_dev == f_rec and cannot tell the builds
+   * apart. Measured before #548: 7.4771 points of narrow range HIGH after the restore. */
   var SETP = quiet ? 120 : 300, NP = quiet ? 200 : 400;
   var pa = new SH.PWR2Engine({});
   run(pa, SETP);
   pa.applyCommand({ action: 'scram' });
   run(pa, 1.0);
-  var rateAtSave = pa._pwrRate;
+  var rateAtSave = pa.eng.swell.f_dev - pa.eng.swell.f_rec;
   var pb = new SH.PWR2Engine({});
   pb.loadState(pa.saveState());
-  var rateAfterLoad = pb._pwrRate;      /* read it HERE — the ride below moves both copies */
+  var rateAfterLoad = pb.eng.swell.f_dev - pb.eng.swell.f_rec;   /* HERE — the ride moves both */
   var worstSg = 0, worstAt = 0;
   for (i = 0; i < NP; i++) {
     pa.step(DT); pb.step(DT);
@@ -2661,7 +2661,7 @@ function runSuite(SH, rec, quiet, only) {
   }
   ck('the BOARD layer\'s shrink-and-swell driver survives a restore taken inside a scram',
      Math.abs(rateAfterLoad - rateAtSave) < 1e-9 && worstSg < 0.5,
-     '_pwrRate ' + rateAtSave.toFixed(4) + ' %/s at the save, ' + rateAfterLoad.toFixed(4) +
+     'swell f_dev-f_rec ' + rateAtSave.toFixed(4) + ' at the save, ' + rateAfterLoad.toFixed(4) +
      ' after the load; worst sg_level error ' + worstSg.toFixed(6) +
      ' % NR at t+' + worstAt.toFixed(2) + ' s');
 
@@ -2675,18 +2675,21 @@ function runSuite(SH, rec, quiet, only) {
   run(mg, quiet ? 60 : 120);
   var old = mg.saveState();
   delete old.state.shell;
+  delete old.state.scalars.swell;      /* #872: a pre-#872 save carries no swell filter */
   delete old.state.ins.nonFinite;
   delete old.state.scalars.rated_steam;
   var mgB = new SH.PWR2Engine({}), mgThrew = '';
   try { mgB.loadState(old); } catch (e) { mgThrew = e.message; }
   var ctorRated = new SH.PWR2Engine({}).eng.rated_steam;
-  var mgRate = mgB._pwrRate;          /* AT the load — the ride below moves it (see above) */
+  /* #872: no swell block in the save -> the constructor's filter (primed by its boot step) stands,
+   * i.e. a quiet gauge: f_dev == f_rec, shift 0 */
+  var mgRate = mgB.eng.swell && Math.abs((mgB.eng.swell.f_dev || 0) - (mgB.eng.swell.f_rec || 0)) < 1e-12 ? 0 : 1;
   var tsMg = mgThrew ? null : run(mgB, 10);
   ck('a PRE-CLUSTER pwr2-1.0 save still loads, on the constructor\'s values',
      !mgThrew && mgB.eng.rated_steam === ctorRated && mgRate === 0 &&
      !!tsMg && isFinite(tsMg.pressure_mpa) && isFinite(mgB.getInstruments().tavg),
      mgThrew ? 'THREW: ' + mgThrew
-             : 'rated_steam ' + mgB.eng.rated_steam.toFixed(4) + ', _pwrRate 0, plant at ' +
+             : 'rated_steam ' + mgB.eng.rated_steam.toFixed(4) + ', swell filter primes, plant at ' +
                (tsMg.pressure_mpa * 145.038).toFixed(1) + ' psia after 10 s');
 
   /* THE CASUALTY SEATS RIDE THE SAVE (added on the #671 quality pass, 2026-09-18). Every other
@@ -3473,8 +3476,8 @@ var MUTATIONS = [
   ['the non-finite readings are not re-installed (a dead channel comes back a hard zero)',
    '    (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });',
    '', { grp: 'S' }],
-  ['the shell shrink-and-swell driver is dropped on load (the board reads level optimistic)',
-   '    this._pwrRate = (st.shell && typeof st.shell._pwrRate === \'number\') ? st.shell._pwrRate : 0;',
+  ['the shrink-and-swell filter leaves the save (the board reads level optimistic, #548/#872)',
+   '        swell: e.swell,\n',
    '', { grp: 'S' }],
   /* #552 — the PORV demand channel had NO mutation of any kind before 2026-08-28: deleting
    * or corrupting either publish site was caught by nothing, which is how the operator's own
