@@ -911,8 +911,8 @@ still pulls extra feed in before the feedwater isolation shuts it — the direct
 increase in steam flow with steam dump actuation and (2) the steam generator level error (level <
 setpoint) resulting from the trip-induced shrink"). **The size is not sourced.** Measured on the full
 stack after a full-power turbine trip: the true level peaks at **89.7 %** at about 70 s, **0.3 points under
-the 90 % high-high (P-14) level**, against **68.9 %** before the shrink was steam-flow driven ; the lowest pressure is **2039 psia (14.06 MPa)**,
-against 2060 psia (14.20 MPa) before. An earlier figure of 85.5 % (a different run) is superseded. The coolant cools a few degrees further. With a different feed lineup the peak moves: treat 90 % as the order of magnitude, not a measured prototype figure.
+the 90 % high-high (P-14) level**, against **68.9 %** before the shrink was steam-flow driven; the lowest pressure is **2039 psia (14.06 MPa)**,
+against 2060 psia (14.20 MPa) before. The other figure, **85.5 %** (was 70.4 %), is the peak after a *manual scram* ride, a different event; at 300 s after the turbine trip the true level is back to 75.1 %. The coolant cools a few degrees further. With a different feed lineup the peak moves: treat 90 % as the order of magnitude, not a measured prototype figure.
 
 **Not modelled:** the shrink a rapid increase of cold feedwater causes at low power, and the extra
 water a real generator carries at no load for the same indicated level.
