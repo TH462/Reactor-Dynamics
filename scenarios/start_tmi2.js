@@ -66,7 +66,7 @@
         { head: 'Post-Accident Recovery', rows: [
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
-          ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi. The AFW lowers pressure in about 10 minutes; water covers the core within 20.',
+          ['3 h 20 min', 'Press START on the ECCS card.', 'Water goes in below 1,390 psi, which the AFW reaches in about 10 minutes.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
           // 8 min, BEFORE PRIMARY HYDROGEN: STOP at 100 % came at 4 h 36 min; with START below 80 % it held to 16 h with no solid pressurizer,
@@ -81,7 +81,7 @@
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % the water goes into the pressurizer, not the loop. If RCS INVENTORY falls below 60 %, press START again.',
+          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % it only fills the pressurizer. Below 60 %, press START again.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -109,7 +109,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['4 h 6 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown removes the seal water. Cold steel is brittle, so keep pressure low.',
+          ['4 h 6 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown drains the seal water; cold steel is brittle.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
