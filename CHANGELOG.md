@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the on-hold plants' manual reference (2026-12-11)
+
+- **The generated RBMK and BWR operator's-manual reference is deleted** (3,281 lines, 114 KB raw, owner ruling 2026-12-11), and `tools/gen_manual_reference.js` now generates only the PWR instrument names. Nothing a player can reach changes: neither plant can be selected. The RBMK and BWR walkthrough procedures and campaigns stay, because three runners drive them.
+
 ### Removed — the old PWR missions (2026-12-11)
 
 - **The 27 old PWR scenarios, the 34-mission PWR campaign, and the retired PWR walkthrough profile are deleted** (about 5,950 lines, owner ruling 2026-12-11). They were written for the retired engine and no shipped page loaded them. Nothing a player can reach changes: the PWR2 walkthroughs, Three Mile Island start and the Hot Full Power opener are untouched. The only shipped file that shrank is `ui/manual_procedures.js` (about 1,045 lines of the retired profile) plus 39 lines of `site/flags.js`.
