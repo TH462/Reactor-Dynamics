@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Removed — the Instructor callout setting (owner, 2026-12-12: "Remove the dead instructor callout option")
+
+- **Settings > Instructor callout (Off / Auto / On) is gone**, with the board card it controlled: the guided opener's bubble, the walkthrough card (`callout: true`, no leg authors it since the first Three Mile Island walkthrough was retired), their placement code, CSS and `verify_opener_callout.js` (35 checks). Off by default, so a player sees no change. A saved `rd_instr_callout` value and `?callout=` in a link are ignored. Kept: the pair line under the active step and the chart lanes (QW16).
+
 ### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
 
 - **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).

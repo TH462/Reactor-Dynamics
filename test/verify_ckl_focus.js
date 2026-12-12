@@ -56,7 +56,7 @@
  */
 var path = require('path');
 var ROOT = path.resolve(__dirname, '..');
-var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&callout=0';
+var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var LEG = 'pwr_tmi2_meltdown', VALVE = 'imrpp2g2m8k';
 var pass = 0, fail = 0;
 function ck(name, ok, detail) {

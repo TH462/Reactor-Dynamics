@@ -114,12 +114,8 @@
  *           (#670): a story beat rather than an instruction. Published on the checklist
  *           snapshot's `story` block, ACTIVE STEP ONLY, so a gate or headless probe can see
  *           what the card is showing without re-resolving this artifact. `line` (OPTIONAL) is
- *           the ONE short narration line the board CALLOUT shows for the event; saw/knew/did
- *           are the long form, read in the callout's History.
- *   callout PROCEDURE-level, OPTIONAL boolean (2026-10-10, OWNER: "We should build TMI with the
- *           concise callouts like the starting instruction.") (NO leg authors it since 2026-12-12, when the only one, `pwr_tmi2_incident`, was retired; `verify_tmi_callout` went with it) — draw the active step as an
- *           anchored card on the board (ui/app.js `cklCalloutOn`); the right column keeps a
- *           step-progress list. `text` is then ONE action line, `why` one short line.
+ *           the ONE short narration line for the event; saw/knew/did
+ *           are the long form.
  *   crew   OPTIONAL boolean — this step narrates what the historical crew actually did, not
  *           a recommended action (#670); rendered with its own "as taken, not a recommendation"
  *           tag so a walkthrough can show a wrong decision without teaching it as correct.
@@ -5362,7 +5358,7 @@
      *
      * THE ONLY TMI-2 LEG. (The earlier `pwr_tmi2_incident`, the crew's four hours drawn as a board
      * callout, was retired 2026-12-12: OWNER, "That walkthrough is defunct.") This is the causal
-     * chain in the right column (no `callout`): relief valve open, injection off, pumps off,
+     * chain in the right column: relief valve open, injection off, pumps off,
      * cladding past 2,200 degF, then (since the 2026-11-13 playtest) the actions that ended
      * it: the block valve and injection. Twelve steps, organised around five `ideas`.
      *

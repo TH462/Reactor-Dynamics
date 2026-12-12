@@ -29,11 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-k (lane/callout: the instructor callout setting is removed)
+
+- **The ruling named a setting; the setting gated two features.** On forced the opener's bubble (`RD.OPENERS`, prototype #811) as well as the walkthrough card, so `verify_opener_callout.js` tested the same option, not a different one. With no way to turn it on, both were dead; both went (about 700 lines of `ui/app.js`, 75 of CSS). `pointTargets` in `pwr_board.js` served only the bubble and went too. Not removed: the pair line and chart lanes (QW16), the story `line` field.
+- Gates and counts: see the commit that rebaselines `BASELINES`.
+
+---
+
 ## Session log — 2026-12-12-develop-j (lane/tmidel: the first Three Mile Island walkthrough is retired)
 
 - **The trap: a retired leg's rows live in four kinds of place, and only one of them goes red when you leave them.** Pin maps keyed `leg:step:channel` redden on a stale key; a text claim in chapter 08 and a "shipped shape" check that read the leg by id do not. Grep the id, then grep the leg's *claims* ("the walkthrough", "first walkthrough") in the chapter that cites it.
 - Chapter 08's tables §2.0 to §6.0 carry numbers measured on the retired route; they are labelled, not re-taken (declared unverified on the surviving route).
-- **An orphan setting:** Settings > Instructor callout (prototype), Auto, was "only the Three Mile Island walkthrough"; no leg authors `callout: true` since the retired leg went, so Auto behaves like Off. The hint now says so. Whether to keep the setting and the `cklCalloutOn` machinery is the owner's call (not decided here).
+- **An orphan setting:** Settings > Instructor callout (prototype), Auto, was "only the Three Mile Island walkthrough"; no leg authors `callout: true` since the retired leg went, so Auto behaves like Off. The hint now says so. RESOLVED in the next session (2026-12-12-develop-k): the owner ruled "Remove the dead instructor callout option".
 - The browser checks that lived in `verify_tmi_callout.js` for features that still ship (pair line, pair lanes, graded-side and window direction, row-level overtaken) moved to `verify_quickwins_ui.js` as QW16, each proven red by an injection in `ui/app.js` (pair div, span forced to 30, graded-side line, `keepPair`, the overtaken glyph). Dropped, declared: the `implied_by` draw on the callout card, whose one carrier was the retired leg. Not injected: the pure direction-word and clear-on-step-change checks.
 - Gate numbers: see the commit that rebaselines `BASELINES`.
 
