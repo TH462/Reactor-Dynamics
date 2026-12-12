@@ -1020,7 +1020,7 @@
               ask: 'Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.',
               wait_speed: 1, label: 'HX SPLIT at 0 %', hl: ['RHR — HX Split'] },
             { p: 'tavg_c', op: '>', v: 165.56,
-              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. Leave HEATER as it is; PRIMARY PRESSURE stays under 410 psi.',
+              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. Leave HEATER as it is; PRIMARY PRESSURE stays under 425 psi.',
               wait_speed: 600, label: 'AVG COOLANT TEMPERATURE at 330 °F',
               hl: [], hl_watch: ['Tavg', 'Primary Pressure'] },
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split
