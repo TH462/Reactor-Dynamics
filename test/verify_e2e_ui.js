@@ -4140,7 +4140,7 @@ async function testWalkthroughWarpTogglePref(page) {
  * and a ring on the 1/M panel's plot button while that panel is `display:none` is counted and
  * invisible. Neither half can currently tell those apart.
  *
- * `pwr_tmi2_meltdown` is UNMEASURED by any DOM method: it carries `pause` steps, the panel stops
+ * `pwr_tmi2_meltdown` is UNMEASURED by any DOM method: it carries `pause_on_met` beats, the panel stops
  * re-rendering with the clock, and a fixed-sleep harness reads the PREVIOUS step's DOM — which is
  * exactly why `landOn` below waits for the panel to match the model instead of sleeping. The list
  * is a constant so the gap is visible and one line wide, not an omission.

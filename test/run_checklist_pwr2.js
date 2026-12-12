@@ -5092,16 +5092,16 @@ if (!only && RUN_LIVE) {
         return Math.max(base.acc[k].s, base.acc[k].t); }));
       var control = base.strand.length === 0 && base.tick.length === 0 &&
                     base.endMet[k12] === true && worst <= 5;
-      ck('2ag.4 pzr_level_sensor_low strands the TMI-2 deception step (#788; its reversal step left in the #670 redesign)',
+      ck('2ag.4 pzr_level_sensor_low strands the TMI-2 deception step (#788; meltdown step 6, was step 7 of the retired incident leg)',
          dS.ok && dT.ok && control,
          dS.note + dT.note +
-         (control ? 'control: the un-injected rig reaches step 12 and its worst gauge/truth ' +
+         (control ? 'control: the un-injected rig reaches meltdown step 6 and its worst gauge/truth ' +
             'disagreement is ' + worst + ' broadcast(s), the lag. '
                    : 'CONTROL FAILED: un-injected rig strands [' + base.strand.join(', ') +
-            '], false-ticks [' + base.tick.join(', ') + '], step 7 met ' + base.endMet[k12] +
+            '], false-ticks [' + base.tick.join(', ') + '], step 6 met ' + base.endMet[k12] +
             ', worst disagreement ' + worst + ' broadcast(s). ') +
          'gauge frozen at ' + Number(low.gauge).toFixed(2) + ' % against a true ' +
-         Number(low.truth).toFixed(2) + ' %; step 12 refused on ' + low.acc[k12].s + '/' + low.N +
+         Number(low.truth).toFixed(2) + ' %; step 6 refused on ' + low.acc[k12].s + '/' + low.N +
          ' broadcasts its own criterion was met');
     })();
 
@@ -5124,11 +5124,11 @@ if (!only && RUN_LIVE) {
       var lateOk = late.froze >= 99 && late.endMet[K12] === true;
       ck('2ag.5 ...and a STUCK gauge breaks a DIFFERENT set depending on when it was clicked (#788)',
          earlyOk && lateOk,
-         'clicked at ' + Number(early.froze).toFixed(2) + ' % -> step 7 ' + early.endMet[K12] +
+         'clicked at ' + Number(early.froze).toFixed(2) + ' % -> step 6 ' + early.endMet[K12] +
          '' +
-         '  |  clicked at ' + Number(late.froze).toFixed(2) + ' % -> step 7 ' + late.endMet[K12] +
+         '  |  clicked at ' + Number(late.froze).toFixed(2) + ' % -> step 6 ' + late.endMet[K12] +
          '' +
-         ' (old step 16, the reversal, left in the #670 redesign)');
+         ' (meltdown step 6)');
     })();
 
     /* --- 2ag.6 THE FAILURE MODEL'S OWN DEFECT, WAS pinned as a canary (see the header) —
