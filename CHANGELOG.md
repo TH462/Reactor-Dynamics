@@ -39,6 +39,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc2] — 2026-12-12
 
+### Fixed — the delta-T turbine runback runs its 1.5-second-per-30-second cycle (#907, 2026-12-12)
+
+- **Each runback is one whole 5 % load cut, then a 30-second wait.** The timer restarted every time the approach signal flickered, so a signal at its line gave 28 bursts of 0.1–0.5 s in 19 minutes, some 0.2 s apart (full stack, pressurizer setpoint 1944 psi (13.4 MPa)). Now: 4 cuts, each 1.5 s and 5.0 MWe, at least 30 s apart. Sources: Ginna UFSAR ch7 §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec"; WAT 05 (ML11216A094), "each runback is accomplished by the reduction of the load demand by ~ 5% ... runbacks continue every 30 sec as long as the runback condition persists."
+- **The rod-stop half (shipped in Alpha 1.9.3) re-measured:** CONTROL WITHDRAW held at full power stops at the first 103 % rod stop, bank 612 of 627 steps, no resume.
+- Saves: a new runback cycle latch; old saves start a fresh cycle if the signal stands.
+
 ### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
 
 - **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).

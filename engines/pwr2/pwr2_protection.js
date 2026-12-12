@@ -1175,9 +1175,11 @@
      * appropriate adjustments before a reactor trip occurs." ONE signal, TWO consumers —
      * the caller blocks outward rod motion and nibbles the turbine (HR5: reported here,
      * acted on there). 3 % of rated loop delta-T is 0.03 in these normalized units. */
-    /* A BISTABLE NEEDS HYSTERESIS: measured without it, channel noise flickers the signal at
-     * the 3 % line and every flicker restarts the runback pulse timer — the sourced 1.5 s /
-     * 30 s duty cycle degenerates into near-continuous ramping. Assert at 3 % below the
+    /* A BISTABLE NEEDS HYSTERESIS: measured without it, channel noise flickered the signal at
+     * the 3 % line and, while the facade's runback timer restarted on every re-assertion, the
+     * sourced 1.5 s / 30 s duty cycle degenerated into near-continuous ramping. Since #907 the
+     * facade's cycle keeps its own 30 s clock and a flicker cannot restart it; the band stays
+     * for the rod-stop annunciator. Assert at 3 % below the
      * setpoint [sourced]; clear at 3.5 % [open, anti-chatter — the source names no deadband,
      * and half a percent is ~3 sigma of the indicated delta-T noise]. */
     var dtNear = false;

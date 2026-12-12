@@ -45,6 +45,16 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-12-develop-l — The turbine runback keeps its own 30-second clock (#907, second half)
+
+**Decision.** A runback is a whole quantum: the delta-T approach signal STARTS a cycle; the 1.5 s nibble (200 %/min, 5 MWe) runs to completion; the next nibble comes 30 s after the last began, only if the signal stands then; a re-assertion inside the 30 s does nothing. New engine field `_rbOn` (cycle running), saved with the shell scalars; an old save lands on false. Sources: Ginna UFSAR ch7 (ML20339A027) §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec" (INHERITED: the text is not in this machine's corpus); WAT 05 (ML11216A094) point 6, verbatim in corpus: "each runback is accomplished by the reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every 30 sec as long as the runback condition persists." [derived] that a started nibble completes after the signal clears, read from "each runback is ... ~5%". The rate stays Ginna's (the anchor plant), not WAT's 2.3 s.
+
+**Rejected:** a differential on the flux rod stops, and a pulse gated by the live signal. Neither gives the sourced 5 % quantum.
+
+**Measured cost (engine-direct, group C of `run_pwr2_engine`):** the sourced-loop ride's old "rods IN at FAST, no trip in 240 s" was bought by the defect, which took 36.3 MWe off the turbine in one 30 s window, 7.3 times the sourced 5. On the sourced cycle the rods-IN plant trips +209.1 s on low pressurizer pressure; untouched it trips +73.1 s (was +28.0 s). The check asserts the extension against the plant's own untouched ride and passes both ways.
+
+---
+
 ## 2026-12-12-develop-j — The first Three Mile Island walkthrough is retired
 
 **Decision (owner, 2026-12-12):** "The first walkthrough I think has the text that it stops short of core damage because at the time we just hadn't modeled it yet. That walkthrough is defunct." `pwr_tmi2_incident` is deleted; `pwr_tmi2_meltdown` is the only Three Mile Island walkthrough.

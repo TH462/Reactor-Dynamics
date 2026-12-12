@@ -775,7 +775,7 @@
       _ctP: undefined,
       _pzr: null, _dcr: null, _lastTrip: false,
       _scramT: null, _manualTrip: false, _rodStopSig: false, _runbackSig: false,
-      _rbT: 0, _rbActive: false,
+      _rbT: 0, _rbActive: false, _rbOn: false,   /* _rbOn: a runback cycle is running (#907) */
       ins: IN.createInstruments(opts.instruments),
       rh: RD.rhr.createRHR({})
     };
@@ -1587,20 +1587,34 @@
     var rawRate = (tavg - eng._tavgPrev) / dt * 3600;
     eng._tavgPrev = tavg;
     eng._tavgRate += (dt / 60) * (rawRate - eng._tavgRate);
-    /* THE TURBINE RUNBACK [sourced, ch7 §7.2.2.4.1]: "200%/min for 1.5 sec every 30 sec"
-     * while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
-     * (rod stop)" — i.e. the cycle repeats only while the signal persists, and the timer
-     * resets when it clears. 200 %/min of rated = 3.333 MWe/s on this plant; one 1.5 s
-     * nibble is 5 MWe. A tripped turbine has nothing to run back. */
-    if (eng._runbackSig && !eng.tb.tripped) {
-      eng._rbT += dt;
-      if (eng._rbT >= 30.0) eng._rbT -= 30.0;
-      if (eng._rbT < 1.5) {
-        eng.tb.load_target_mwe = Math.max(0,
+    /* THE TURBINE RUNBACK [sourced, INHERITED — Ginna ch7 §7.2.2.4.1 and WTSM 11.3 are not in
+     * this machine's corpus]: "200%/min for 1.5 sec every 30 sec" while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
+     * (rod stop)". 200 %/min of rated = 3.333 MWe/s on this plant; one 1.5 s nibble is 5 MWe.
+     * A tripped turbine has nothing to run back.
+     * THE CYCLE KEEPS ITS OWN CLOCK (#907). The timer used to reset whenever the signal dropped,
+     * so a signal flickering at its line started a fresh window on every re-assertion: 28
+     * bursts of 0.1-0.5 s in 19 min, some 0.2 s apart (MEASURED, full stack). WAT_05
+     * (ML11216A094) point 6 describes the real shape: "each runback is accomplished by the
+     * reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every
+     * 30 sec as long as the runback condition persists." (WAT 05, in the corpus, describes a
+     * GE EHC plant: ~5 % in 2.3 s. The 1.5 s here is Ginna's, the anchor plant.) So a runback is a whole ~5 %
+     * quantum: the signal STARTS a cycle, the 1.5 s nibble runs to completion, and the next
+     * nibble comes 30 s after the last one began, only if the signal stands at that moment.
+     * A re-assertion inside the 30 s does nothing. [derived] that a started nibble completes
+     * after the signal clears — read from "each runback is ... ~5%", not stated outright. */
+    if (eng.tb.tripped) { eng._rbOn = false; eng._rbT = 0; eng._rbActive = false; }
+    else {
+      if (!eng._rbOn && eng._runbackSig) { eng._rbOn = true; eng._rbT = 0; }
+      if (eng._rbOn) {
+        eng._rbActive = eng._rbT < 1.5 - 1e-9;
+        if (eng._rbActive) eng.tb.load_target_mwe = Math.max(0,
           eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);
-        eng._rbActive = true;
+        eng._rbT += dt;
+        if (eng._rbT >= 30.0 - 1e-9) {
+          if (eng._runbackSig) eng._rbT = 0; else { eng._rbOn = false; eng._rbT = 0; }
+        }
       } else eng._rbActive = false;
-    } else { eng._rbT = 0; eng._rbActive = false; }
+    }
 
     /* THE MSIV STROKE (#511): ~5 s travel [derived, valve class] toward the demanded
      * position. Closing it at load TRIPS the turbine [sourced — Ginna TS Bases B 3.7.2:

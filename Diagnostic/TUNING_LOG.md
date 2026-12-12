@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-l (lane/rodstop, #907: the runback's 30-second cycle)
+
+- **The trap: a timer that resets when its input drops turns a flickering input into its own cadence.** The runback's 1.5 s window restarted on each re-assertion of the approach signal, which the 0.5 % anti-chatter band did not stop. The plant got short bursts at the signal's rhythm, not 5 % every 30 s.
+- MEASURED, full stack, seed 4242, 1x, hot full power, pressurizer setpoint 1944 psi (13.4 MPa), 19 min: before 31 signal assertions, 28 bursts of 0.1-0.5 s, closest starts 0.2 s apart, load 100 -> 83.1 MWe, worst 30 s cut 3.2 MWe, lowest OT delta-T margin 1.53; after 4 assertions, 4 bursts of 1.5 s, starts 82.2 s or more apart, load 100 -> 80.0 MWe, worst 30 s cut 5.00 MWe, lowest margin 2.63; no trip either way. PWR2 has no automatic rod control channel, so the manual-mode ride is the only one.
+- MEASURED, the rod-stop half (shipped 1.9.3), CONTROL WITHDRAW held at FAST: clamp-only form 66 assertions, bank to 627 at 30.9 s, peak 103.26 %; shipped form 1 assertion, bank 612, peak 102.80 %, 0 steps moved under the stop.
+- New checks, group C of `run_pwr2_engine` (part B): forced-signal flicker and blip rides (3 nibbles of 1.5 s / 5.00 MWe at 0, 30, 60 s; one whole nibble from a 0.2 s blip), and the 103 % stop on a held press engine-direct. Four mutations, each reverting one half, all caught; the old runback mutation anchor moved with the code.
+- Manual 09 §2.0 described the retired plant's runback: an 8.5 s hold before it acts and a clear at 6 %. PWR2 has no hold and clears at 3.5 %; corrected.
+
+---
+
 ## Session log — 2026-12-12-develop-j (lane/tmidel: the first Three Mile Island walkthrough is retired)
 
 - **The trap: a retired leg's rows live in four kinds of place, and only one of them goes red when you leave them.** Pin maps keyed `leg:step:channel` redden on a stale key; a text claim in chapter 08 and a "shipped shape" check that read the leg by id do not. Grep the id, then grep the leg's *claims* ("the walkthrough", "first walkthrough") in the chapter that cites it.

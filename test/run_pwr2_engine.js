@@ -1200,7 +1200,17 @@ function runSuite(RD, rec, quiet, only) {
    * so the operator's extension is >217.6 s where it was 7.8 s, and the check — which asserts
    * the extension against this plant's OWN do-nothing trajectory in the same run, not against a
    * literal — passes unchanged on all three builds. That is the whole argument for writing it
-   * that way. Do not "fix" this check by widening it. */
+   * that way. Do not "fix" this check by widening it.
+   *
+   * ⚠ #907 MOVED BOTH RIDES, AND THE OLD NUMBERS WERE THE DEFECT'S (2026-12-12, MEASURED dt 0.02).
+   * The runback timer restarted on every flicker of the signal, so this ride's first 20 s ran the
+   * turbine 99.1 -> 63.3 MWe: 36.3 MWe in one 30 s window, 7.3x the sourced 5 MWe nibble. That
+   * unsourced load cut is what held the rods-IN plant untripped for 240 s. On the sourced cycle:
+   *     untouched            trip +28.0 s (before)   +73.1 s (after)
+   *     rods IN at FAST      no trip in 240 s        trip +209.1 s on LOW PRESSURIZER PRESSURE,
+   *                                                  1763 psia (12.13 MPa): the bank driven to 354
+   *                                                  steps with the turbine still at 95 MWe
+   * The opportunity is still bought (+136 s); the check is unchanged and passes both ways. */
   var eng7c = EN.createEngine({});
   run(eng7c, 60);                               /* same settle as eng7 -- see there */
   var onset7c = false, ts7c = null, d7c;
@@ -1223,6 +1233,85 @@ function runSuite(RD, rec, quiet, only) {
       'FAST it ' + (trip7 ? 'trips +' + tAct7.toFixed(1) + ' s' : 'has not tripped at +' +
       tAct7.toFixed(1) + ' s') + ' — the sourced purpose verbatim: "gives the operator the ' +
       'opportunity to make appropriate adjustments before a reactor trip occurs"');
+
+  /* #907 (a): THE RUNBACK RUNS ITS SOURCED CYCLE ON ITS OWN CLOCK. Ginna ch7 7.2.2.4.1: "200%/min
+   * for 1.5 sec every 30 sec"; WAT_05 (ML11216A094) point 6: "each runback is accomplished by the
+   * reduction of the load demand by ~ 5% ... runbacks continue every 30 sec as long as the
+   * runback condition persists." WHITE-BOX on the signal (the run_pwr2_shell precedent): the
+   * subject is the facade's timer, so the signal is DRIVEN — a flicker (0.2 s on in every 0.5 s,
+   * the shape a signal at its line takes) and a lone 0.2 s blip. Before the fix the timer reset
+   * whenever the signal dropped: the flicker read as a 0.2 s burst every 0.5 s, the blip as one
+   * 0.2 s burst (MEASURED full stack on the issue's ride: 28 bursts of 0.1-0.5 s in 19 min). */
+  function rbRide(sigAt, secs) {
+    var e = EN.createEngine({});
+    run(e, 10);
+    var bursts = [], cur = null;
+    for (var q = 0; q < secs / DT; q++) {
+      e._runbackSig = sigAt(q * DT);
+      var l0 = e.tb.load_target_mwe;
+      EN.step(e, DT);
+      if (e._rbActive) {
+        if (!cur) cur = { t: q * DT, n: 0, cut: 0 };
+        cur.n++; cur.cut += l0 - e.tb.load_target_mwe;
+      } else if (cur) { bursts.push(cur); cur = null; }
+    }
+    if (cur) bursts.push(cur);
+    return bursts;
+  }
+  function rbShape(b) {
+    return b.length + ' bursts: ' + b.slice(0, 4).map(function (x) {
+      return (x.n * DT).toFixed(2) + ' s/' + x.cut.toFixed(2) + ' MWe at ' + x.t.toFixed(1) + ' s';
+    }).join(', ') + (b.length > 4 ? ', ...' : '');
+  }
+  var rbFlick = rbRide(function (t) { return (t % 0.5) < 0.2 - 1e-9; }, 65);
+  var rbBlip = rbRide(function (t) { return t < 0.2 - 1e-9; }, 40);
+  var nibble = function (x) { return Math.abs(x.n * DT - 1.5) <= DT + 1e-9 && Math.abs(x.cut - 5.0) < 0.1; };
+  ckT('the RUNBACK keeps its own 30 s clock: a flickering signal gets one whole 1.5 s, 5 MWe nibble ' +
+      'per 30 s, never a fresh window per flicker (#907)',
+      rbFlick.length === 3 && rbFlick.every(nibble) &&
+      rbFlick.slice(1).every(function (x, i) { return x.t - rbFlick[i].t >= 30 - DT - 1e-9; }),
+      'flicker 0.2 s in 0.5 s for 65 s -> ' + rbShape(rbFlick));
+  ckT('...and a started nibble completes: a 0.2 s blip gets the whole 1.5 s, 5 MWe, and no second ' +
+      'nibble once the signal has gone',
+      rbBlip.length === 1 && nibble(rbBlip[0]),
+      'blip 0.2 s, ride 40 s -> ' + rbShape(rbBlip));
+
+  /* #907 (b): THE POWER-RANGE ROD STOP (103 %) HOLDS AGAINST A HELD PRESS. The issue's own ride,
+   * engine-direct: hot full power, CONTROL WITHDRAW to full out at FAST. WTSM 8.1 (ML11223A252):
+   * "These interlocks or rod stops only prevent outward rod motion." Two invariants, each read
+   * per step against the signal the step itself saw (one step old): NO outward motion on a step
+   * that began with the stop standing, and NO outward motion at all after the stop first stood —
+   * the demand is cancelled, so a resume needs a new press. Before #907's first half: 66
+   * assertions and the bank to 627 (MEASURED full stack, the clamp-only form). */
+  var eS = EN.createEngine({});
+  run(eS, 10);
+  EN.command(eS, 'rod_speed', 'fast');
+  EN.command(eS, 'rod_target', bank());
+  var stS = false, edgesS = 0, underS = 0, afterS = 0, atS = null, prS = false, pkS = 0, byPR = false;
+  for (var qS = 0; qS < 60 / DT; qS++) {
+    var sig0 = eS._rodStopSig === true, r0 = eS.rodSteps;
+    var tsS = EN.step(eS, DT);
+    var dS = eS.rodSteps - r0;
+    if (sig0 && dS > 1e-9) underS += dS;
+    if (stS && !sig0 && dS > 1e-9) afterS += dS;
+    if (eS._rodStopSig && !prS) edgesS++;
+    if (eS._rodStopSig && !stS) {
+      stS = true; atS = eS.rodSteps;
+      byPR = !!(eS.rpsReport.rod_stop_causes && eS.rpsReport.rod_stop_causes.pr_high_flux);
+    }
+    prS = eS._rodStopSig === true;
+    if (tsS.power_pct > pkS) pkS = tsS.power_pct;
+    if (tsS.scrammed) break;
+  }
+  ckT('the 103 % ROD STOP holds a held withdrawal: no outward step while it stands, none after it ' +
+      'first stood, the demand cancelled (#907)',
+      stS && byPR && underS === 0 && afterS === 0 && eS.rodSteps < bank() - 5 &&
+      Math.abs(eS.rodTarget - eS.rodSteps) < 1e-9 && !tsS.scrammed,
+      'stop at ' + (atS === null ? '--' : atS.toFixed(1)) + ' steps (power range ' + byPR + '), ' +
+      edgesS + ' assertion(s); ' +
+      'moved ' + underS.toFixed(3) + ' steps under the stop and ' + afterS.toFixed(3) +
+      ' after it; bank ' + eS.rodSteps.toFixed(1) + ' of ' + bank() + ', peak ' +
+      pkS.toFixed(2) + ' % true power');
 
   }
 
@@ -3451,7 +3540,22 @@ var MUTATIONS = [
    'manual_trip: eng._manualTrip',
    'manual_trip: eng._manualTrip || eng.tb.tripped', { grp: 'B' }],
   ['the runback never reaches the turbine (the RPS warns into a void)',
-   "        eng.tb.load_target_mwe = Math.max(0,\n          eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);",
+   "        if (eng._rbActive) eng.tb.load_target_mwe = Math.max(0,\n          eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);",
+   '', { grp: 'C' }],
+  /* #907: the runback's two halves and the 103 % power-range stop's two halves, each reverted
+   * alone. Anchored in group C, where the forced-signal rides and the held-press ride live. */
+  ['every re-assertion of the runback signal restarts the 30 s cycle (the pre-#907 timer, #907)',
+   '      if (!eng._rbOn && eng._runbackSig) { eng._rbOn = true; eng._rbT = 0; }',
+   '      if (eng._runbackSig && !eng._rbPrevSig) { eng._rbOn = true; eng._rbT = 0; }\n' +
+   '      eng._rbPrevSig = eng._runbackSig;', { grp: 'C' }],
+  ['a runback nibble stops the moment the signal drops (no whole 5 % quantum, #907)',
+   '        eng._rbActive = eng._rbT < 1.5 - 1e-9;',
+   '        eng._rbActive = eng._rbT < 1.5 - 1e-9 && eng._runbackSig;', { grp: 'C' }],
+  ['the 103 % rod stop only pauses a held withdrawal: the standing demand resumes it (#907)',
+   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'C' }],
+  ['the 103 % rod stop never blocks a held withdrawal (#907)',
+   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
    '', { grp: 'C' }],
   /* ⚠ RE-GROUPED C -> I at #574. The checks that catch this live in group I (the IR rod stop
    * during a controlled withdrawal); the tag said C, so the grp:-scoped replay ran a group with
