@@ -87,7 +87,7 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
 })());
 
 /* THE 1979 ACTIONS STILL DAMAGE THE FUEL WITH THE AFW OPENED AT 8 MINUTES (2026-12-11, lane/tmi-core). The list's rows 8 and 9,
- * the meltdown walkthrough's step 8/11 text and Manuals/08 section 6.0 all say so. Before the uncovered-steam bound the fed core
+ * the meltdown walkthrough (its AFW step 7 and end card, since the owner ruling of 2026-12-11) and Manuals/08 section 6.0 all say so. Before the uncovered-steam bound the fed core
  * parked at 1,603 degF for hours. MEASURED seeds 42 and 7: uncovered 104.2 min, damaged 149.4 min.
  * INJECTION: pwr2_fuel's steam bound replaced by the old stagnant floor -> red (no damage in the window). */
 ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 50 min and the fuel is damaged by 2 h 40 min', (function () {
