@@ -567,7 +567,7 @@ machine actually achieves is shown beside the speed buttons.
 
 ## 12.0 Training campaign (retired)
 
-The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Walkthroughs, the Lessons and the Scenarios in the Main Menu.
+The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Scenarios, the Walkthroughs and the Lessons in the Main Menu.
 
 ---
 

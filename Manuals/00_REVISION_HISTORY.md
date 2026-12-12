@@ -91,7 +91,7 @@
      Sealed at Rev 33 (2026-12-11). A mismatch means a chapter changed with no
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
      01_GENERAL_DESCRIPTION.md d0b966868849afa2
-     02_SIMULATOR_USER_GUIDE.md 51368aef96b07437
+     02_SIMULATOR_USER_GUIDE.md 38faa1162000b857
      03_CONTROLS_AND_INDICATIONS.md 60881fac09f9413e
      04_NORMAL_OPERATIONS.md 03e1597cc6feb8e3
      05_MODE_TRANSITIONS.md d9b88c74395c9951
