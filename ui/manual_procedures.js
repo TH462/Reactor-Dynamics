@@ -6051,15 +6051,16 @@
          * RE-MEASURED 2026-12-11 with the AFW open from step 7, routes harness seeds 42 and 7: closed at 156.7 plant-min, after the damage
          * latch (156.5), with PRIMARY PRESSURE 1025 psia and at most 1055 after it (in 1979 it climbed to 2055 psig by 3 h, App. II.1
          * E154). Condensing in a fed U-tube generator is right for this plant (STS Bases B 3.3.3, ML12100A228, "boiler condenser mode");
-         * TMI-2 refluxed too until hydrogen probably blocked OTSG-A at 06:12 with OTSG-B dry (GEND-061). This model carries no non-condensable gas in
-         * the loop, so it shows neither that blocking nor the repressurization (Manuals/08 section 6.0, declared); peak
+         * TMI-2 refluxed too until hydrogen probably blocked OTSG-A at 06:12 with OTSG-B dry (GEND-061). Since 2026-12-12 the loop carries the
+         * hydrogen: pressure rises to at most 1,098 psia in this step on every damaged route (seed 42), and the U-tube generator keeps
+         * condensing on the tube length the gas leaves clear, so there is no TMI-2 repressurization (Manuals/08 section 6.0); peak
          * cladding 3,362 degF (the molten-cladding hold) and tailpipe below 400 degF 4.6 min in. At the click PRESSURIZER LEVEL 100 %, RCS
          * INVENTORY 30.3 % (the end card's "less than a third"). */
         { text: 'Close the PORV block valve: click the lower-left of the two valves in the relief line.',
           control: 'PORV Block Valve', target: 'the relief line isolated',
           why: 'The block valve sits upstream of the stuck valve. It was available from the first minute.',
           note: 'The PORV is the upper-right valve. The first line below ticks once the block valve is shut; if it is already ticked, do not click again: a second click reopens it.',
-          ahead: 'The leak stops. Pressure stays near 1,030 psi, low enough for injection to push water in once you restart it.',   // MEASURED: 1025-1055 psia after the click (layman S-6: injection is off since step 5)
+          ahead: 'The leak stops. Pressure stays under 1,100 psi, low enough for injection to push water in once you restart it.',   // RE-MEASURED 2026-12-12 with primary hydrogen, routes harness seed 42, every damaged route: 1016-1098 psia in the step (was 1025-1055 before the gas). Layman S-6: injection is off since step 5
           story: { clock: '06:18:37' },
           idea: 5, idea_text: 'This stops the leak. It puts no water back.',
           scope: ['pressurizer', 'primary'],
@@ -6077,7 +6078,8 @@
         /* 12 — 07:20:37 (E167, "ESF manually initiated. Makeup pump MU-P1C starts."; "Rapid quenching probably
          * caused major fuel damage."). MEASURED 2026-11-13, same ride, START five plant-min after the valve:
          * the core is fully covered 35 plant-min after the press and the cladding is at 548 degF at 41. RE-MEASURED 2026-12-11 (AFW open
-         * from step 7, seeds 42 and 7): injection flowing at 1004 psia, Core Uncovered below 2 % 20.6 plant-min after entry, 700 degF at 21.6. */
+         * from step 7, seeds 42 and 7): injection flowing at 1004 psia, Core Uncovered below 2 % 20.6 plant-min after entry, 700 degF at 21.6. RE-MEASURED 2026-12-12 with
+         * primary hydrogen, seed 42, every damaged route: entry at 1020-1039 psia, covered 13.8-14.3 plant-min after entry. */
         { text: 'Press START on the ECCS card to restart injection, then watch the core re-cover.',
           control: 'ECCS', target: 'the core covered again',
           why: 'In 1979 injection was restarted 3 hours 20 minutes in.',
