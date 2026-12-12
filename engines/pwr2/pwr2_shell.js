@@ -2669,8 +2669,8 @@
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
-        /* the runback's cycle latch (#907) — an old save lands on false and a standing signal
-         * starts a fresh cycle on the first step, the pre-fix behaviour exactly */
+        /* the runback's cycle latch (#907) — an old save carries none; restore migrates it from
+         * `_rbT` (see the restore below) */
         _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
@@ -2771,6 +2771,10 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    /* #907 MIGRATION: a pre-#907 save has no `_rbOn`. Its `_rbT` only ever ran while the signal
+     * stood (it reset to 0 the step the signal dropped), so `_rbT > 0` means a cycle was running:
+     * resume it at that point in the window. `_rbT` 0 lands on an idle cycle. */
+    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;
     if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup

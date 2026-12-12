@@ -1587,8 +1587,8 @@
     var rawRate = (tavg - eng._tavgPrev) / dt * 3600;
     eng._tavgPrev = tavg;
     eng._tavgRate += (dt / 60) * (rawRate - eng._tavgRate);
-    /* THE TURBINE RUNBACK [sourced, ch7 §7.2.2.4.1]: "200%/min for 1.5 sec every 30 sec"
-     * while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
+    /* THE TURBINE RUNBACK [sourced, INHERITED — Ginna ch7 §7.2.2.4.1 and WTSM 11.3 are not in
+     * this machine's corpus]: "200%/min for 1.5 sec every 30 sec" while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
      * (rod stop)". 200 %/min of rated = 3.333 MWe/s on this plant; one 1.5 s nibble is 5 MWe.
      * A tripped turbine has nothing to run back.
      * THE CYCLE KEEPS ITS OWN CLOCK (#907). The timer used to reset whenever the signal dropped,
@@ -1596,7 +1596,8 @@
      * bursts of 0.1-0.5 s in 19 min, some 0.2 s apart (MEASURED, full stack). WAT_05
      * (ML11216A094) point 6 describes the real shape: "each runback is accomplished by the
      * reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every
-     * 30 sec as long as the runback condition persists." So a runback is a whole ~5 %
+     * 30 sec as long as the runback condition persists." (WAT 05, in the corpus, describes a
+     * GE EHC plant: ~5 % in 2.3 s. The 1.5 s here is Ginna's, the anchor plant.) So a runback is a whole ~5 %
      * quantum: the signal STARTS a cycle, the 1.5 s nibble runs to completion, and the next
      * nibble comes 30 s after the last one began, only if the signal stands at that moment.
      * A re-assertion inside the 30 s does nothing. [derived] that a started nibble completes
