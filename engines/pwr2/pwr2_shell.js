@@ -1310,6 +1310,9 @@
       /* INDICATOR ONLY (owner ruling 2026-10-10, pwr_control.js): no polisher model, so the
        * engine has nothing to break. The board reads the control layer's active_failures. */
       else if (c.failure_id === 'condensate_polisher_trip') { /* accepted; no plant effect */ }
+      /* RETIRED (#933): it failed the turbine-trip reactor trip, which no longer exists. An old
+       * script's inject is accepted and does nothing. */
+      else if (c.failure_id === 'anticipatory_trip_failure') { /* accepted; no plant effect */ }
       /* COLD WATER INJECTION (owner request 2026-12-09): the three settings, clamped to the
        * catalog's own bounds (the kernel clamps too; this is the engine-door copy for a caller
        * that comes straight here). A re-inject replaces the settings and keeps the running

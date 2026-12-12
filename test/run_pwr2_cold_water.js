@@ -26,20 +26,13 @@ var MUT = require('./mut_flags.js');
 var ROOT = path.join(__dirname, '..');
 
 var FILES = [
-  'engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
-  'engines/pwr/pwr_thermal.js', 'engines/pwr/pwr_pressurizer.js', 'engines/pwr/pwr_pressurizer2.js',
-  'engines/pwr/pwr_primary.js', 'engines/pwr/pwr_steam_generator.js', 'engines/pwr/pwr_instruments.js',
-  'engines/pwr/pwr_engine.js',
-  'engines/rbmk/rbmk_config.js', 'layers/control/rbmk_control.js', 'engines/rbmk/rbmk_kinetics.js',
-  'engines/rbmk/rbmk_thermal.js', 'engines/rbmk/rbmk_rods.js', 'engines/rbmk/rbmk_instruments.js',
-  'engines/rbmk/rbmk_engine.js', 'engines/bwr/bwr_config.js', 'layers/control/bwr_control.js',
-  'engines/bwr/bwr_vessel.js', 'engines/bwr/bwr_recirculation.js', 'engines/bwr/bwr_safety_systems.js',
-  'engines/bwr/bwr_instruments.js', 'engines/bwr/bwr_engine.js'
+  'engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/control_kernel.js',
+  'layers/control/pwr_control.js', 'engines/pwr/pwr_instruments.js'
 ].concat(['water', 'vtable', 'geometry', 'core', 'loop', 'kinetics', 'fuel', 'reactor', 'sources',
   'sg', 'turbine', 'relief', 'condenser', 'cvcs', 'eccs', 'afw', 'damage', 'protection',
   'pressurizer', 'dumpctl', 'break', 'containment', 'rhr', 'true_state', 'instruments',
   'feedwater', 'engine', 'shell'].map(function (f) { return 'engines/pwr2/pwr2_' + f + '.js'; }))
- .concat(['layers/control/control_kernel.js', 'layers/instructor_layer.js',
+ .concat(['layers/instructor_layer.js',
           'layers/simulation_service.js']);
 
 /* [label, file, from, to] — each a defect this gate must see */
@@ -142,10 +135,6 @@ wrapErr(function () {
      'flow max ' + (by.flow_gpm && by.flow_gpm.max) + ' gpm vs ' + fmax);
   var cat = new RD.ControlLayer(e, cfg).getFailureCatalog().filter(function (f) { return f.id === 'cold_water_injection'; })[0];
   ck('getFailureCatalog publishes params_meta (the Failures tab reads it)', cat && cat.params_meta && cat.params_meta.length === 3);
-  var pwr1 = RD.PWREngine ? new RD.PWREngine({}) : null;
-  ck('the retired engine does not offer it (pwr2_only)',
-     pwr1 && pwr1.getProtectionConfig && !pwr1.getProtectionConfig().failures.cold_water_injection,
-     pwr1 ? 'hidden' : 'no PWREngine');
 
   var L = new RD.ControlLayer(e, cfg);
   L.injectFailure({ action: 'inject_failure', failure_id: 'cold_water_injection', params: { temp_f: 70, boron_ppm: 9999, flow_gpm: 999 } });
