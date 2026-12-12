@@ -2884,10 +2884,48 @@
     };
   }
 
+  /* MSIV CLOSE TAKES A SECOND PRESS (#924). It trips the turbine and then the reactor, and one
+   * click on the valve symbol did it with no question asked; the M8 HMI spec (§5.4, §5.5) and
+   * Manuals/03 §2.0 list it as a two-press control, and the old board armed it with the same
+   * CONFIRM? for 3 s that SCRAM uses (ui/app.js armedConfirm). The first press puts a CONFIRM?
+   * button beside the valve; the valve or that button within 3 s closes it. Opening is one click. */
+  var MSIV_ID = 'imrpp99kx2y', msivArm = null;
+  function disarmMsiv() {
+    if (!msivArm) return;
+    clearTimeout(msivArm.timer);
+    if (msivArm.el && msivArm.el.parentNode) msivArm.el.parentNode.removeChild(msivArm.el);
+    msivArm = null;
+  }
+  function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
+  function armMsivClose() {
+    disarmMsiv();
+    msivArm = { el: null, timer: setTimeout(disarmMsiv, 3000) };
+    var stage = refs && refs.stage, item = null;
+    if (!stage || typeof document === 'undefined') return;   /* headless: the arm still stands */
+    ((window.RD_PWR_BOARD_DOC && window.RD_PWR_BOARD_DOC.items) || []).forEach(function (it) { if (it.id === MSIV_ID) item = it; });
+    if (!item) return;
+    var pop = document.createElement('div');
+    pop.className = 'bd-pop bd-mono bd-msiv-confirm';
+    pop.style.minWidth = '0';
+    pop.style.left = (item.left + (item.width || 50) + 6) + 'px';
+    pop.style.top = item.top + 'px';
+    var b = document.createElement('button');
+    b.className = 'bd-confirm';
+    b.textContent = 'CONFIRM?';
+    b.title = 'Closing the main steam isolation valve trips the turbine and the reactor. Press again within 3 s to close it.';
+    b.addEventListener('click', fireMsivClose);
+    pop.appendChild(b);
+    stage.appendChild(pop);
+    msivArm.el = pop;
+  }
+
   // Clickable-valve toggle targets (component onControl 'toggle')
   var VALVE_TOGGLE = {
     imrpp2g2m8k: function (open) { cmd({ action: 'set_afw_block', open: open }); },   // AFW block valve (independent of pump START/STOP)
-    imrpp99kx2y: function (open) { cmd({ action: open ? 'open_msiv' : 'close_msiv' }); },
+    imrpp99kx2y: function (open) {
+      if (open) { disarmMsiv(); cmd({ action: 'open_msiv' }); return; }
+      if (msivArm) fireMsivClose(); else armMsivClose();   // #924: two presses to close
+    },
     imrppb3kuav: function (open) { cmd({ action: open ? 'open_block_valve' : 'close_block_valve' }); },
     imrppxt2aqd: function (open) { cmd({ action: open ? 'open_accumulator_valve' : 'close_accumulator_valve' }); },
     // The PORV itself (#125). comp_porv has ALWAYS drawn a hit circle, a hover ring and a

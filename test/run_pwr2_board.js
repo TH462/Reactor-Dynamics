@@ -1733,11 +1733,18 @@ function runSuite(quietRec) {
 
   /* #511: the MSIV round-trips from the diagram and closing it at power trips the turbine
    * (B 3.7.2; the ADV/MSSVs upstream keep the SG relievable — the engine gate measures) */
+  /* #924: the FIRST close click only arms (CONFIRM?); it sends nothing and the valve stays open */
+  var beforeArm = w3.log.length;
+  D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 0); w3.tick(8);
+  var armSent = w3.log.slice(beforeArm).length, stillOpen = w3.snap().control_state.msiv_open === true;
+  q('MSIV: the first close click arms and sends nothing; the valve stays open (#924, two-press)',
+    armSent === 0 && stillOpen && w3.snap().true_state.turbine_tripped !== true,
+    armSent + ' command(s) sent, open ' + stillOpen);
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 0); w3.tick(8);
   var msivShut = w3.snap().control_state.msiv_open === false &&
                  w3.snap().true_state.turbine_tripped === true;
   D.onControl({ id: 'imrpp99kx2y' }, 'toggle', 1); w3.tick(8);
-  q('MSIV: close click shuts it through the stack and trips the turbine; open click restores',
+  q('MSIV: the confirming close click shuts it through the stack and trips the turbine; open click restores',
     msivShut && w3.snap().control_state.msiv_open === true,
     'shut leg ' + msivShut + ' -> reopened ' + (w3.snap().control_state.msiv_open === true));
 
@@ -2626,6 +2633,8 @@ var MUTS = [
   ['the shell stops publishing P-12 (#893)', SHPATH, SHSRC, '!!(e._dcr && e._dcr.p12)', 'false'],
   ['the dump status word never says the loss-of-load arm stands (#881)', WIRING_PATH, WSRC,
    "CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';", "'TAVG';"],
+  ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
+   "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,
