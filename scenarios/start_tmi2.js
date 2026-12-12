@@ -27,7 +27,7 @@
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
     /* A row is [time, what happens, why, { done, hl }]. `done` checks it off against true_state once
      * the accident has begun (simulation_service.js `_checkStartRows`): equal to `v`, or at or past
-     * `min` / `max`. It stays checked unless `live`, which follows the plant both ways; `after` waits
+     * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways; `after` waits
      * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. */
     list: {
       title: 'Three Mile Island',
@@ -74,7 +74,35 @@
           // cycled instead: "the PORV block valve and makeup pump MU-P1C were operated several times in an effort to
           // hold a constant pressure" (NUREG/CR-1250 Vol. II Pt 2, Section II.A, p. 331).
           ['4 h 36 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 100 %.', 'More water would fill the pressurizer and lift its safety valves. If RCS INVENTORY falls below 80 %, press START again.',
-            { act: true, done: { p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
+            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
+          // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
+          // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
+          // and nothing reopens it (WTSM 4.1.3.1, ML11223A214), and the orifice passes nothing below its 300 psi backpressure.
+          // The heaters stay shed after safety injection until touched (NUREG-0737 II.E.3.1).
+          // WHY 1,000 PSI, NOT AUTO (critic round 1): AUTO drives to the 2,235 psig setpoint (floor 1,700, WTSM 10.2), and the
+          // late branch cools to 242 degF Tcold, below the 322 degF LTOP enable temperature (ML17264B045 section 2) and
+          // outside the pressure-temperature limits (Ginna TS Bases B 3.4.12). A fixed MAN percentage does not hold a pressure:
+          // MEASURED late branch, 20 % solid 284 min, 30 % 1,881 psig, 40-60 % ride up to 2,248 psig. 1979: "Reduced RCS
+          // pressure to 1000 psig" (NUREG/CR-1250 Vol. II Pt 2, item 476).
+          // MEASURED 16 h, seeds 42 and 7, this list's branch (AFW 8 min, ECCS 3 h 20 min) and the late one (AFW 2 h 50 min,
+          // ECCS 3 h), heaters MANUAL (the button's 50 %) below 950 psig and OFF above 1,050, letdown A+B above 500 psig: no safety lift after
+          // the STOP, never solid; late branch 5 heater presses, pressure 954-1,052 psig, level 25 % on charging AUTO. On this
+          // list's branch the coolant is saturated near 1,010 psig (the hot legs pin it; it is so without the row too) and one
+          // ECCS START below 80 % comes at about 11 h. Without the row the late branch goes solid at about 7 h and lifts the
+          // safeties 9-12 times; letdown without heaters goes solid at 8.5 h; letdown opened at 20-25 % level shuts again on
+          // the cut (500 psi comes at 35-40 %).
+          // The ECCS STOP cue stays RCS INVENTORY 100 %: on the late branch it fires with the pressurizer at 11 % (the
+          // inventory is measured against hot mass) and charging AUTO refills it; a PRESSURIZER LEVEL cue would stop ECCS on
+          // this list's branch at 70 % level with 62 % inventory and the coolant saturated (the 1979 trap).
+          // WHY LOW PRESSURE WHEN COLD: Ginna TS Bases B 3.4.3 (ML20339A221) limits pressure at low temperature to keep
+          // "adequate margin to brittle failure". No pressure-temperature curve is in the corpus; 1,100 psig in the gate is
+          // our margin over 1979's 1,000, not a sourced limit. 1,000 psig below 322 degF is a TMI-2 state, reachable only
+          // because the PORV block valve is shut: that defeats the low-temperature overpressure protection that arms below
+          // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
+          // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
+          // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
+          ['4 h 36 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown removes the seal water. Cold steel is brittle, so keep pressure low.',
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

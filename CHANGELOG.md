@@ -37,6 +37,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — Three Mile Island recovery: a heaters-and-letdown row (2026-12-11)
+
+- **A row after the second ECCS STOP** in the Post-Accident Recovery list: hold about 1,000 psi (6.9 MPa) with the pressurizer heaters (MANUAL raises pressure, OFF lets it fall), and press A and B on the LETDOWN card once pressure is above 500 psi (3.45 MPa). Owner ruling 2026-12-11. It is checked while the heaters have been pressed, letdown flows and pressure is under 1,100 psig (7.58 MPa).
+- **Why:** after the STOP, 5 gpm of seal injection keeps entering while the 17 % low-level cut holds letdown shut and nothing reopens it; on a late recovery the pressurizer filled at about 7 h and the safety valves lifted 9–12 times. Letdown passes nothing below its 300 psi (2.07 MPa) backpressure, and the heaters stay off after safety injection until pressed.
+- **Why 1,000 psi, not heater AUTO:** AUTO drives to 2235 psig (15.41 MPa) while a late recovery cools the cold legs to 242 °F (117 °C), below the 322 °F (161 °C) temperature where low-temperature overpressure protection arms; cold steel is brittle, so a cold vessel is kept at low pressure (Ginna Tech Spec Bases B 3.4.3). 1979: "Reduced RCS pressure to 1000 psig".
+- **Measured** over 16 h, seeds 42 and 7, on the list's own times and on a late recovery (AFW at 2 h 50 min, ECCS at 3 h): no safety lift after the STOP, the pressurizer never fills; on the late recovery 954–1,052 psig (6.58–7.25 MPa), five heater presses, level settles at 25 %. On the list's own times the coolant stays saturated near 1,010 psig (6.96 MPa), as it does without the row.
+- **The ECCS STOP cue stays RCS INVENTORY 100 %.** On a late recovery it fires with the pressurizer at 11 % (inventory is reckoned against hot-plant mass); charging refills it.
+
 ### Fixed — second-round audit items (2026-12-11)
 
 - **RCP FLOW and ΔREF no longer paint red and amber on a normal cold plant (#923).** In Mode 4 and Mode 5 the pumps may be secured by design and there is no Tavg program, so both read neutral there, as the Tavg tile already did.
