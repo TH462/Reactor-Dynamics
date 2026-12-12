@@ -1250,7 +1250,9 @@
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
+         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
+         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');

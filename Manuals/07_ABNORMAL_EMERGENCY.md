@@ -768,12 +768,23 @@ chapter, **every setting of this slider is inside what charging can replace.**
 ### Why this one is different
 E06 (SGTR) and E09 (the cold-leg small-break LOCA) are casualties: they outrun make-up, force a trip and drive an
 EOP. This one does not outrun make-up: charging comes up and holds the inventory. **What it does
-not hold is containment.** The leak goes to the containment atmosphere, and at power containment
-pressure climbs until the **3.5 psig safety-injection backup** actuates — and **every safety
-injection trips the reactor** (§3.0 of `09`). Measured, full stack, full power, the default 40 %:
-containment rises about **0.14 psi a minute** and SI plus the reactor trip arrive at about **18½ minutes**. It is the everyday leak the
-chemical and volume control system exists to make up — and the one that teaches you to read the
-board rather than react to it.
+not always hold is containment.** The leak goes to the containment atmosphere. Two containment fan
+coolers run in normal operation (Ginna TS Bases B 3.6.6: *"During normal operation, at least two fan
+units are typically operating"*) and pull that heat back out, so a small leak parks containment a
+little above normal and stays there; a bigger one outruns them, and containment pressure climbs until
+the **3.5 psig safety-injection backup** actuates — and **every safety injection trips the reactor**
+(§3.0 of `09`). Measured, full stack, full power, no operator action, leak started at 30 s:
+
+| Slider | Containment | Safety injection and reactor trip |
+|---|---|---|
+| 5 % | levels off at **16.22 psi (0.112 MPa) absolute, 131.5 °F (55.3 °C)** within about 2 hours | **never** — held over 12 hours |
+| 20 % | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
+| 40 % (default) | climbs past what two fans remove | at about **51 minutes** |
+| 100 % | climbs fast | at about **10 minutes** |
+
+So the top half of the slider still runs out of containment, just more slowly than make-up runs out.
+It is the everyday leak the chemical and volume control system exists to make up — and the one that
+teaches you to read the board rather than react to it.
 
 It is also **not ΔP-modulated**. An SGTR stops when you depressurize to steam-generator pressure;
 this one does not care what the primary is at. You do not terminate it from the control room.
@@ -782,7 +793,8 @@ this one does not care what the primary is at. You do not terminate it from the 
 - **CHG FLOW HI (A30)** — the cue, and usually the only alarm you get
 - Charging flow steady and high; letdown unchanged
 - Pressurizer level a per cent or two below program, and *stable* there — not falling
-- Containment pressure rising steadily — the clock on this procedure
+- Containment pressure up a psi or two and levelling off (small leak), or rising steadily (the default
+  and above) — the clock on this procedure
 - No subcooling loss; no trip **until** containment reaches the safety-injection backup
 - At low severity, no alarm at all — only an elevated charging trend
 
@@ -800,7 +812,7 @@ shift. Likewise **PZR LVL DEV LO (A31) stays clear** — the deviation only open
 | 2 | Rule out the impostors — letdown isolated or throttled, or a deliberate level-setpoint change, produce the same alarm |
 | 3 | Locate it: containment sump level and humidity, pressurizer relief tank pressure/temperature (a weeping PORV or safety), steam generator activity (a tube leak is **E06** territory) |
 | 4 | Trend the charging demand at steady load. Flat = a stable leak you can plan around; rising = it is growing |
-| 5 | Shut down on your own terms **before containment reaches 3.5 psig** — at the default leak that is under twenty minutes, and SI will trip the reactor if you do not |
+| 5 | If containment is still rising, shut down on your own terms **before it reaches 3.5 psig** — at the default leak that is under an hour, and SI will trip the reactor if you do not. If it has levelled off below the setpoint, the fan coolers are carrying the leak and you have time to plan |
 
 ### If it grows past make-up
 **PZR LVL DEV LO (A31)** comes in, charging saturates, and level starts a genuine descent. That
@@ -808,11 +820,16 @@ is no longer this procedure — go to the loss-of-coolant response and be ready 
 injection at **PZR LVL LO LO (12 %)**.
 
 ### Acceptance
-Leak identified and its size trended, and the shutdown begun deliberately, before containment
-pressure forces it through a safety injection and reactor trip.
+Leak identified and its size trended, and — if containment is still rising — the shutdown begun
+deliberately, before containment pressure forces it through a safety injection and reactor trip.
 
 *Known model limits, declared:* this containment has **no structural heat sink**, which
-overstates its pressure rise and makes the 18½ minutes shorter than a real plant's.
+overstates its pressure rise and makes the 51 minutes shorter than a real plant's. The fan coolers'
+heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
+this plant runs **two** of the four units; the UFSAR's design statement is all four at power, and with
+four the default 40 % also levels off (measured 17.03 psi / 0.117 MPa) and only 100 % reaches SI, at
+about 15 minutes. Nothing models the normal heat load from hot piping that the fans also carry on a
+real plant, so an intact containment here simply sits at 125 °F (51.7 °C) and 15.70 psi (0.1082 MPa).
 
 ---
 
