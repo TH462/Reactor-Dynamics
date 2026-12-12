@@ -11,11 +11,12 @@
  * ------------------------------------------------------------------ WHERE EDGES COME FROM
  * At the SERVICE/UI seam, not inside the engines (OWNER SELECTION 2026-08-10, from the
  * options presented: "Events emitted at service/UI layer"). Every field watched below is
- * already in `true_state`, so an engine-side emitter would add a second way to say the
- * same thing — and touching the physics files to say it risks the determinism gates for
- * no gain. The rule this keeps: an event fires when the PLANT's own state changed, not
- * when a UI happened to notice, which is why `observe()` is driven from the same
- * synchronous per-broadcast subscriber as the recorder rather than from a paint.
+ * already a published instrument, so an engine-side emitter would add a second way to say
+ * the same thing — and touching the physics files to say it risks the determinism gates for
+ * no gain. The rule this keeps: an event fires when the INDICATION the board shows changed
+ * (HR1, #918 — the ribbon is always on, so it tells what the lamp tells and no more), on
+ * every broadcast rather than when a paint happened to notice, which is why `observe()` is
+ * driven from the same synchronous per-broadcast subscriber as the recorder.
  *
  * ------------------------------------------------------------------------------ ACTOR
  * `actor` is not inferred, it is known at the call site: `command()` is the operator
@@ -45,10 +46,32 @@
    * a consumer that will classify differently from the next one. */
   var TIER = { PLANT: 1, COMPONENT: 2, MINOR: 3 };
 
-  /* Boolean true_state channels worth an event, per plant. `ref` is a
-   * CONTROL_LABEL_MAP label (ui/diagram/board/pwr_board_wiring.js) so the highlight bus
-   * (#444) can light the component from a marker with no second mapping table; a label
-   * that does not resolve simply fails to highlight, it never throws.
+  /* THE BOARD'S OWN INDICATIONS worth an event, per plant: every row reads `s.instruments`,
+   * the same published channel the board's lamp, tile or chart series reads for that
+   * component (HR1, #918 — coordinator decision 2026-12-12: the ribbon follows the board,
+   * not the plant). A stuck-open PORV commanded shut therefore draws "PORV shut", the lie
+   * the lamp tells; the true disc position is the diagnostic overlay's to show, never the
+   * always-on ribbon's. Board reader per row (ui/diagram/board/pwr_board_wiring.js unless
+   * named; app.js = the chart's stat series, `ins:` side):
+   *   turbine_tripped              LATCH/TRIP lamps, IN(s).turbine_tripped
+   *   hpi_active                   ECCS card, IN(s).hpi_active
+   *   station_blackout             app.js 'sbo' series
+   *   accumulators_discharging     accumulator valve/pipe, IN(s).accumulators_discharging
+   *   ctmt_h2_burned               app.js 'ctmt_burn' series (a count; nonzero = burned)
+   *   porv_indicator === 'open'    PORV status word, IN(s).porv_indicator (commanded position)
+   *   msiv_open                    MSIV valve, IN(s).msiv_open
+   *   rcp_running                  RCP card RUNNING word, IN(s).rcp_running
+   *   afw_pump_running             AUX FEED card RUNNING word, IN(s).afw_pump_running
+   *   rhr_active                   app.js 'rhr_on' series
+   *   ctmt_spray_active            app.js 'ctmt_spray' series
+   *   condenser_cooling_available  steam-dump path, IN(s).condenser_cooling_available
+   * No row needs true_state: every component above has a published instrument channel.
+   * `is`, where given, is the indication's value that means the rising edge (the PORV lamp
+   * publishes a word, not a boolean); otherwise the reading is taken as a boolean.
+   *
+   * `ref` is a CONTROL_LABEL_MAP label (ui/diagram/board/pwr_board_wiring.js) so the
+   * highlight bus (#444) can light the component from a marker with no second mapping
+   * table; a label that does not resolve simply fails to highlight, it never throws.
    *
    * `on`/`off` are the event names for the rising and falling edge. A null side means
    * that edge is not an event — an MSIV re-opening after an isolation is not the story,
@@ -60,19 +83,20 @@
       { f: 'station_blackout', tier: TIER.PLANT, ref: null, on: 'station_blackout', off: 'ac_restored' },
       { f: 'accumulators_discharging', tier: TIER.PLANT, ref: 'Accumulator valve', on: 'accumulator_discharge', off: null },
       { f: 'ctmt_h2_burned', tier: TIER.PLANT, ref: null, on: 'hydrogen_burn', off: null },
-      { f: 'porv_open', tier: TIER.COMPONENT, ref: 'Relief Valve (PORV)', on: 'porv_open', off: 'porv_shut' },
-      // NO `safety_relief_active` row, though it is the obvious neighbour of the PORV
-      // above: it is an INSTRUMENT (`ins:` with no `tru:` — see the relief_act series in
-      // ui/app.js), not a true-state field, and this stream watches the plant rather than
-      // what the panel says about it. run_events TR-7 caught the attempt.
+      { f: 'porv_indicator', is: 'open', tier: TIER.COMPONENT, ref: 'Relief Valve (PORV)', on: 'porv_open', off: 'porv_shut' },
+      // NO `safety_relief_active` row (#918 left it out on purpose): the board's safety word
+      // (bdSafetyStatus) is not that boolean but safetyLifting(), a lift COUNT held for a
+      // display interval, so a row on the raw boolean would tick where the board shows nothing.
       { f: 'msiv_open', tier: TIER.COMPONENT, ref: 'MSIV', on: null, off: 'msiv_shut' },
-      { f: 'pump_running', tier: TIER.COMPONENT, ref: 'Reactor Coolant Pumps (RCP)', on: 'rcp_start', off: 'rcp_stop' },
+      { f: 'rcp_running', tier: TIER.COMPONENT, ref: 'Reactor Coolant Pumps (RCP)', on: 'rcp_start', off: 'rcp_stop' },
       { f: 'afw_pump_running', tier: TIER.COMPONENT, ref: 'AFW', on: 'afw_start', off: 'afw_stop' },
       { f: 'rhr_active', tier: TIER.COMPONENT, ref: 'Residual Heat Removal (RHR)', on: 'rhr_in_service', off: 'rhr_secured' },
       { f: 'ctmt_spray_active', tier: TIER.COMPONENT, ref: null, on: 'ctmt_spray_start', off: 'ctmt_spray_stop' },
       { f: 'condenser_cooling_available', tier: TIER.COMPONENT, ref: 'Steam Dump', on: null, off: 'condenser_lost' }
     ]
   };
+  // One reading of one row, from the board's channel.
+  function reading(ins, w) { var v = ins[w.f]; return w.is != null ? v === w.is : !!v; }
   function watchFor(plant) { return WATCH[plant] || []; }
 
   /* Commands worth a marker, and at which tier. Anything not named here is still recorded
@@ -193,14 +217,14 @@
    * looking, and a timeline whose first ten marks are artefacts of the observer teaches
    * the wrong thing about all the rest. */
   Stream.prototype.observe = function (s) {
-    if (!s || !s.true_state || !s.metadata) return;
-    var t = s.metadata.sim_time, ts = s.true_state;
+    if (!s || !s.instruments || !s.metadata) return;
+    var t = s.metadata.sim_time, ins = s.instruments;
     var list = watchFor(this.plant), i, w, now;
     var seed = (this.last === null);
     var cur = {};
     for (i = 0; i < list.length; i++) {
       w = list[i];
-      now = !!ts[w.f];
+      now = reading(ins, w);
       cur[w.f] = now;
       if (!seed && now !== this.last[w.f]) {
         var type = now ? w.on : w.off;
@@ -210,7 +234,8 @@
     this.last = cur;
     // Mode change is the one tier-1 event with no boolean behind it (#437): plant_mode
     // is a VALUE, and nothing in the engine announces crossing one. Seeded like the rest.
-    var mode = ts.plant_mode;
+    // Read from the instrument the board's mode tile reads (IN(s).plant_mode), #918.
+    var mode = ins.plant_mode;
     if (mode != null) {
       if (this.lastMode !== null && mode !== this.lastMode) {
         this.push(t, 'mode_change', TIER.PLANT, null, 'plant', { from: this.lastMode, to: mode });
@@ -360,6 +385,7 @@
   RD.Events.TIER = TIER;
   RD.Events.create = function () { return new Stream(); };
   RD.Events.WATCH = WATCH;
+  RD.Events.reading = reading;
   RD.Events.CMD_TIER = CMD_TIER;
   RD.Events.CMD_REF = CMD_REF;
   RD.Events.ACTS = ACTS;

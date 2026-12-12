@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc4] — 2026-12-12
 
+### Fixed — the chart's event ribbon follows the board's lamps, not the plant (#918, 2026-12-12)
+
+- **A stuck-open PORV commanded shut now marks "PORV shut" on the ribbon, as its lamp shows CLOSED.** The ribbon read the true valve, so the missing mark gave the stuck valve away (measured: no mark for 8 s after the close). Every ribbon row (turbine trip, safety injection, blackout, accumulators, hydrogen burn, PORV, MSIV, RCP, AFW, RHR, spray, condenser) now reads the indication the board shows; on healthy instruments the marks are unchanged.
+
 ### Fixed — the delta-T turbine runback runs its 1.5-second-per-30-second cycle (#907, 2026-12-12)
 
 - **Each runback is one whole 5 % load cut, then a 30-second wait.** The timer restarted every time the approach signal flickered, so a signal at its line gave 28 bursts of 0.1–0.5 s in 19 minutes, some 0.2 s apart (full stack, pressurizer setpoint 1944 psi (13.4 MPa)). Now: 4 cuts, each 1.5 s and 5.0 MWe, at least 30 s apart. Sources: Ginna UFSAR ch7 §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec"; WAT 05 (ML11216A094), "each runback is accomplished by the reduction of the load demand by ~ 5% ... runbacks continue every 30 sec as long as the runback condition persists."

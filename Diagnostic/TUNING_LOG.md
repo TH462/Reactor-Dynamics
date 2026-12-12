@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-o (lane/ribbon, #918: the chart's event ribbon follows the board, not the plant)
+
+- **The trap: an undated source comment read as a ruling, and a gate enforced it.** `ui/event_stream.js` said the stream "watches the plant rather than what the panel says"; Run Events check 7 (TR-7) asserted every row was a `true_state` field and so reddened the one instrument row anyone tried to add. Hard Rule 1 (instruments vs truth) binds; the comment had no date and no owner words (Hard Rule 11). Coordinator decision 2026-12-12: the ribbon follows the board.
+- **Measured before (full stack, Hot Full Power, `stuck_porv_open` injected at 1 s, PORV opened 2 s, closed 6 s):** lamp CLOSED at 6.2 s, `true_state.porv_open` true, ribbon "PORV open" at 2.1 s and no "PORV shut" to 14 s — the stuck disc given away. After: "PORV shut" at 6.2 s with the lamp; the disc still open. Healthy PORV: open 2.1 s, shut 6.2 s, before and after.
+- All 12 rows now read `s.instruments` (the channel the board's lamp, card or chart series reads); `pump_running` became `rcp_running`, `porv_open` became `porv_indicator === 'open'`; mode change reads `instruments.plant_mode`. No row needed `true_state`.
+- **On healthy instruments the stream is identical, event for event, old vs new:** scram (240 s), station blackout (300 s), RCP stop (120 s), large LOCA (600 s; SI, AFW, MSIV, spray, accumulators, three mode changes). The rows differ only where indication and truth part, which is the point. RHR and hydrogen-burn rows not exercised.
+- `safety_relief_active` left out: the board's safety word is a held lift count (`safetyLifting`), not that boolean.
+
 ## Session log — 2026-12-12-develop-n (lane/m08: manual 08, 03 §6.1 and 12 §7.4 re-measured on the remaining Three Mile Island walkthrough)
 
 - **The trap: a chapter whose numbers outlive the route they were taken on still reads as measured.** After the first walkthrough was retired, chapter 08 kept its numbers. Re-taken full-stack on `pwr_tmi2_meltdown` (routes harness, typical player, seeds 42 and 7, within 0.1 plant-min of each other); free-play variants used the same failures and reproduce the harness damage time (156.1 vs 156.0 plant-min).
