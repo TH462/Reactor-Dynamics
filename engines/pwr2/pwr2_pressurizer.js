@@ -509,6 +509,38 @@
     porv_reseat_psi: +85,                /* reclose below +85: a 15 psi deadband, [open] — the
                                           * sources give the opening point only; zero deadband
                                           * chatters at the house cadence */
+    /* LOW-TEMPERATURE OVERPRESSURE PROTECTION, LTOP (#854). Below the enable temperature the
+     * same automatic PORVs lift on a fixed LOW pressure setpoint instead of the +100 psi ladder
+     * point, because a cold vessel is brittle and a water-solid one pressurizes faster than an
+     * operator can answer (24 psi/s here, MEASURED: 115 to 1,818 psia in 70 s on 26.3 gpm of
+     * unmatched charging before this existed).
+     *   [sourced] Ginna LTOP Analyses Summary Report, FTI 86-1234820-03 (Sep 1997, ML17264B045,
+     *   Attachment VII) §2: "the Power Operated Relief Valves (PORV) on the pressurizer are reset
+     *   to a low setpoint, whenever the reactor coolant system temperature is less than 322°F."
+     *   Cover memo: "The analysis is done for an LTOPS actuation setpoint of 430 psig. This
+     *   allows sufficient margin from a nominal setpoint of 410 psig to account for instrument
+     *   error." The NOMINAL is what is set here: 410 psig + 14.7 = 424.7 psia (2.928 MPa).
+     *   Corroboration, older: Westinghouse "R.E. Ginna LTOPS Setpoint Phase II Evaluation"
+     *   (Feb 1991, ML17262A378) p. 2: "A PORV LTOPS setpoint of 424 psig or less will provide
+     *   overpressure protection with regard to both the RHR System and the 21 EFPY isothermal
+     *   Appendix G limits." It sits under the RHR suction's 585 psig autoclose (WTSM 5.1,
+     *   ML11223A219), so the relief answers before the RHR isolates — the two-function design
+     *   Ginna TS Bases B 3.4.12 (ML20339A221) names: "The LTOP system also protects the RHR
+     *   system from overpressurization during the RHR mode of operation."
+     *   The actuating channels: NUREG-1431 Rev 4 Bases B 3.4.12 (ML12100A228) "The wide range
+     *   RCS temperature indications are auctioneered to select the lowest temperature signal"
+     *   and pressure "from a wide range pressure channel" — here the INSTRUMENTED cold leg
+     *   (HR1, drivers.indicated_tcold_c) and the one primary pressure channel the ladder reads.
+     *   ARMING IS AUTOMATIC on that temperature, the literal reading of the 1997 sentence; the
+     *   owner may yet rule an operator switch (the 1991 report's "the LTOPS is disarmed" after
+     *   the bubble is drawn reads as an act) — the report on #854 carries the options.
+     *   [open] the reseat (15 psi below, the ladder's own deadband — no source gives the LTOP
+     *   reclose) and the 1 °F (0.56 °C) arming hysteresis (the channel noise is 0.15 °C sigma;
+     *   no source gives one). One combined valve pair, the ladder's own area (auto_m2). */
+    ltop_enable_c:    (322 - 32) * 5 / 9,     /* 322 °F = 161.1 °C, Ginna FTI 86-1234820-03 */
+    ltop_enable_hyst_c: 5 / 9,                /* disarm 1 °F above it, [open] */
+    ltop_open_mpa:    (410 + 14.696) / 145.037738,   /* 410 psig nominal = 2.928 MPa */
+    ltop_reseat_mpa:  (395 + 14.696) / 145.037738,   /* 15 psi deadband, [open] */
     /* the tailpipe's two time constants, [open] — the ASYMMETRY is the claim (fast heat from
      * live steam, slow cool through pipe lagging), not the numbers; see step 3b */
     tail_tau_heat_s: 30,
@@ -666,6 +698,7 @@
                                           * drivers.porv_stick is armed, cleared only with it */
       porvManual: false,                 /* the operator's open demand (drivers.porv_manual) */
       blockOpen: true,                   /* the PORV block valve — the operator's isolation */
+      ltopArmed: false,                  /* #854: LTOP low setpoint live (re-derived each step) */
       T_tail_c: opts.tail_c === undefined ? 50 : opts.tail_c
     };
     /* THE SHELL, SEEDED AT THE VESSEL'S OWN SATURATION — not at some plant average. A wall
@@ -1151,8 +1184,22 @@
      *                        never touches the code safeties, which have no isolation by design.
      * The stick is a FAILURE STATE, not an extra command path: the controller logic above runs
      * untouched, so an un-stuck PORV still cycles on its own ladder. */
-    if (!pz.porvOpen && err_psi >= CONTROL.porv_open_psi) pz.porvOpen = true;
-    else if (pz.porvOpen && err_psi <= RELIEF.porv_reseat_psi) pz.porvOpen = false;
+    /* LTOP (#854; RELIEF.ltop_* carries the sources). Armed off the INSTRUMENTED cold leg
+     * (HR1), falling back to the Tavg channel the level program reads; with neither, never armed
+     * — a layer-local fixture with no temperature is the pre-LTOP plant exactly. Old saves carry
+     * no `ltopArmed`: undefined re-derives from the temperature on the first step. While armed
+     * the lift point is the LOWER of the two, so a cold plant relieves at 410 psig and a ladder
+     * setpoint somehow under it still lifts first; the valve recloses only when BOTH functions
+     * that could hold it would let it go. */
+    var T_ltop = drivers.indicated_tcold_c !== undefined ? drivers.indicated_tcold_c : drivers.tavg_c;
+    if (T_ltop === undefined || !isFinite(T_ltop)) pz.ltopArmed = false;
+    else if (T_ltop <= RELIEF.ltop_enable_c) pz.ltopArmed = true;
+    else if (T_ltop >= RELIEF.ltop_enable_c + RELIEF.ltop_enable_hyst_c || pz.ltopArmed !== true)
+      pz.ltopArmed = false;
+    var ltopLift = pz.ltopArmed && P_ctl >= RELIEF.ltop_open_mpa;
+    var ltopHold = pz.ltopArmed && P_ctl > RELIEF.ltop_reseat_mpa;
+    if (!pz.porvOpen && (err_psi >= CONTROL.porv_open_psi || ltopLift)) pz.porvOpen = true;
+    else if (pz.porvOpen && err_psi <= RELIEF.porv_reseat_psi && !ltopHold) pz.porvOpen = false;
     /* `safetyLifts` counts the openings, so a lift shorter than a rendered frame still reaches the board: a solid
      * pressurizer lifts for 0.3 s every 14.5 s (MEASURED, TMI start, block valve shut at 20 min), and at 60x one frame
      * holds 10 steps. Display only; nothing in the physics reads it. Old saves lack it: `|| 0`. */
@@ -1403,6 +1450,8 @@
       porv_stuck: pz.porvStuck,                /* LATCHED — armed and lifted, not merely armed */
       porv_stick_armed: stickArmed,
       porv_manual: pz.porvManual,
+      ltop_armed: pz.ltopArmed === true,       /* #854: the low setpoint is the live lift point */
+      ltop_setpoint_mpa: RELIEF.ltop_open_mpa,
       block_valve_open: pz.blockOpen,
       tailpipe_temp_c: pz.T_tail_c,
       safety_open: pz.safetyOpen,

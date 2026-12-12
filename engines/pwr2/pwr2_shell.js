@@ -2151,6 +2151,9 @@
        * from the retired plant on the same line */
       porv_demand: (e.pz.porvOpen || e.pz.porvManual) ? 'open' : 'closed',
       porv_block_open: e.pz.blockOpen !== false,
+      /* LTOP (#854): the low PORV setpoint is live — the control system's own state, armed off
+       * the instrumented cold leg below 322 F (pwr2_pressurizer RELIEF.ltop_*) */
+      ltop_armed: e.pz.ltopArmed === true,
       /* DERIVED, not retyped (#538): this was the literal 157.8 — a second written-down copy
        * of the two bank constants, the protection-cadence failure mode. Deriving it makes the
        * drift structurally impossible instead of merely gated, and it is now the SAME currency

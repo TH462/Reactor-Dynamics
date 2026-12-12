@@ -2,7 +2,7 @@
 
 **Document:** PWR-CI-01  
 **Title:** Control Station Inventory and Operating Instructions  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -357,6 +357,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 |------|--------|
 | **Purpose** | Power-Operated Relief Valve — rapid pressure relief |
 | **Auto** | **It follows YOUR setpoint, it is not a fixed number.** The valve lifts at **Press SP + 100 psi (0.69 MPa)** and reseats at **+85 psi (0.586 MPa)** — a 15 psi (0.103 MPa) deadband, at the top of the same error ladder the heaters and spray sit on. At the normal **2235 psi (15.41 MPa)** setpoint that is **2335 psi (16.10 MPa)** open, **2320 psi (15.996 MPa)** shut. **Lower Press SP on a cooldown and the PORV lift point comes down with it** — which is the point, and also the trap: a setpoint dropped faster than the plant depressurizes puts the relief path under the pressure you are still sitting at |
+| **Cold plant (LTOP)** | **Below 322 °F (161.1 °C) on the cold leg the valves stop following your setpoint and lift at a fixed 425 psi (2.928 MPa)**, reseating at **410 psi (2.825 MPa)**. This is **low-temperature overpressure protection (LTOP)**: a cold vessel is brittle, and a water-solid plant pressurizes faster than you can react — measured with charging at maximum and letdown shut, **24 psi/s (0.165 MPa/s)**, which took the cold plant from 115 psi to 1818 psi (0.79 to 12.53 MPa) in 70 s before LTOP existed. With it the same fill peaks at **436 psi (3.01 MPa)**, the valve cycling every few seconds, and RHR stays in service (its suction would close at **600 psi (4.14 MPa)**). It arms and disarms **by itself** on the indicated cold-leg temperature (disarm above 323 °F (161.7 °C)); nothing on the board shows it yet. **On a heatup it holds pressure near 425 psi until the cold leg passes 322 °F**; raise pressure after that. Ginna's own setpoint, nominal **410 psig**, and arming below **322 °F** (FTI 86-1234820-03, 1997, ML17264B045) |
 | **High setpoint** | A Press SP above about **2250 psi (15.51 MPa)** puts the relief valve's lift above the **2350 psi (16.20 MPa)** high-pressure trip: the reactor trips first. |
 | **Two sizes** | The automatic valves are small: TMI-2's size for this plant's power, 1/3.6 of the real plant's. **Open** works a separate, larger valve, the real plant's size (about 35,000 lb/hr, 4.45 kg/s), because last-resort feed-and-bleed needs it. **Close** shuts it. A valve stuck open is a small one |
 | **Indicator** | Shows **commanded** position — can disagree with actual (TMI) |

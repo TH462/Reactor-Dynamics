@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — a cold plant now has low-temperature overpressure protection (#854)
+
+- **Below 322 °F (161.1 °C) on the indicated cold leg the automatic PORVs lift at a fixed 425 psi (2.928 MPa)** — Ginna's nominal 410 psig (FTI 86-1234820-03, 1997) — instead of 100 psi above the pressure setpoint. Arming is automatic; disarms above 323 °F (161.7 °C).
+- **Measured, cold_shutdown, charging at maximum, letdown shut:** before, 115 to 1818 psi (0.79 to 12.53 MPa) in 70 s with RHR isolating at 607 psi on the way; now peak 436 psi (3.01 MPa), RHR stays in service. Same with the heaters in AUTO or held at zero.
+- **Not yet on the board:** `control_state.ltop_armed` reports it; no lamp shows it.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)
