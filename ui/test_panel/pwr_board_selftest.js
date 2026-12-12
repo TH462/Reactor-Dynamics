@@ -279,7 +279,7 @@
     // ---- tile red edges are the running plant's ARMED trip lines (#267, #270, #556, #916) --------
     // `rps_state.trip_setpoints` is the only source: a side with no armed row draws no red.
     function tileProps(id, rows, extra) {
-      var t = { instruments: {}, control_state: {}, true_state: { plant_mode: 1 }, metadata: { sim_time: 100 },
+      var t = { instruments: { plant_mode: 1 }, control_state: {}, true_state: { plant_mode: 1 }, metadata: { sim_time: 100 },
                 rps_state: { trip_blocks: {}, scrammed: false, trip_setpoints: rows,
                              trip_block_status: { pr_low_setpoint: { permissive_pct: 8 } } } };
       for (var k in extra) t[k] = extra[k];
@@ -307,7 +307,7 @@
     // MEASURED at `cold_shutdown` before the fix, with the plant correctly holding 363 psi:
     // the marker sat at −192.6 % of scale and `normLo` clamped to 2149 while `normHi` tracked
     // the setpoint at 413 — an INVERTED band, so a correct reading painted TRIP RED.
-    var tCold = tileProps('ims2immk7ks', [], { true_state: { plant_mode: 5 } });
+    var tCold = tileProps('ims2immk7ks', [], { instruments: { plant_mode: 5 }, true_state: { plant_mode: 5 } });   // the board reads the instrument (#923 review)
     ck('driver: Tavg tile is green up to 200 F in Mode 5 (it read amber: the LO TAVG edge clamped the band away)',
       tCold.alarmLo === 50 && tCold.normLo === 50 && tCold.normHi === 200, JSON.stringify([tCold.alarmLo, tCold.normLo, tCold.normHi]));
     function pressTile(spMPa, lowArmed) {
@@ -359,7 +359,7 @@
      * expressible here. Defaults to EMPTY, which is PWR2's real state. */
     function nis(id, ins, blocks, ils) {
       return RD.PwrBoardDriver.valueFor({ id: id }, {
-        instruments: ins, control_state: {}, true_state: { plant_mode: 2 },
+        instruments: Object.assign({ plant_mode: 2 }, ins), control_state: {}, true_state: { plant_mode: 2 },
         interlocks: ils || [],
         metadata: { sim_time: 10 }, rps_state: { trip_blocks: blocks || {}, scrammed: false }
       });
