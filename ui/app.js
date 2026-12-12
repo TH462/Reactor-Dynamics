@@ -4147,16 +4147,14 @@
     if (ui.follow) ui.follow = null;              // the snapshot says the follow ended
     // Chat-mode scenarios (TMI-2 M5): a scrolling multi-speaker transcript
     // replaces the single-slot commentary card. Level-complete renders inline.
-    if (s.instructor && s.instructor.chat) { syncInstrNav('chat'); renderChat(s); calloutSync(); return; }
+    if (s.instructor && s.instructor.chat) { syncInstrNav('chat'); renderChat(s); return; }
     if (chatState.sid) resetChat();
-    if (callout.el && !callout.el.hidden) calloutSync();   // the opener ended: the bubble goes with it
     // Auto-checklist (Path 3): painted in the Checklists tab, not this card.
     var ckb = s.instructor && s.instructor.checklist;
     if (ckb) {
       /* The walkthrough IS the Instructor's card (#660 item 15): the step card above, the
        * instructor's own line (check-offs, overtaken notes) as plain text beneath it. */
       renderChecklist(s, ckb);
-      calloutSync();
       syncInstrNav('idle');
       instrHeaderless(true);   /* #687 item 1 — no "Walkthrough" heading, and no empty strip */
       var curW = $('instrCurrent');
@@ -4443,431 +4441,6 @@
     cmd(style === 'show_me' || style === 'carry_on' ? { action: 'instructor_continue', button: style } : { action: 'instructor_continue' });
   }
 
-  /* ============================================================ instructor CALLOUT (prototype)
-   * OWNER, 2026-10-10: the chat panel makes the eye shuttle between the instructor's text and the
-   * board; he chose the "anchored callout": the current line in a bubble BESIDE the highlighted
-   * control with a pointer, bottom-centre over the board when nothing is highlighted, the history
-   * collapsed, and the chat buttons in the bubble. And (same day): "nobody reads any of the fine
-   * text … They read only enough to accomplish a step" — so the ACTION sentence leads, big; the
-   * explanation follows, small. The split is presentational (sentence-level, by an imperative
-   * verb); the opener's wording is untouched.
-   *
-   * OFF BY DEFAULT: `?callout=1` or Settings > Instructor callout. Openers only (RD.OPENERS).
-   * The chat panel stays the engine of record: the bubble MIRRORS its revealed lines and its
-   * button row, and a bubble click is forwarded to the matching button in #chatBtns, so every
-   * button keeps exactly one handler (chatButtonAction / the level-complete card). */
-  var CALLOUT_LS = 'rd_instr_callout';
-  function calloutPref() {
-    var m = /[?&]callout=([01])/.exec(location.search || '');
-    if (m) return m[1] === '1';
-    // TRI-STATE (2026-10-10): null = never chosen. The opener needs an explicit On; a walkthrough
-    // authored `callout: true` (TMI-2) draws it unless the player chose Off.
-    try { var v = localStorage.getItem(CALLOUT_LS); return v === '1' ? true : v === '0' ? false : null; } catch (e) { return null; }
-  }
-  // v: true (On), false (Off) or null (Auto: unset; only a `callout: true` walkthrough draws it)
-  function setCalloutPref(v) {
-    var on = v === true;
-    ui.callout = on; ui.calloutSet = v === null ? null : on;
-    cklState.key = null;   // the walkthrough column swaps step card <-> progress list
-    if (latest && latest.instructor && latest.instructor.checklist) renderChecklist(latest, latest.instructor.checklist);
-    try { if (v === null) localStorage.removeItem(CALLOUT_LS); else localStorage.setItem(CALLOUT_LS, on ? '1' : '0'); } catch (e) { /* private mode */ }
-    syncCalloutSeg();
-    calloutSync();
-  }
-  function syncCalloutSeg() {
-    var seg = $('calloutSeg'); if (!seg) return;
-    [].forEach.call(seg.querySelectorAll('[data-callout]'), function (b) {
-      // the EFFECTIVE state: Auto when the player has not chosen (the TMI-2 walkthrough draws it)
-      var cur = ui.calloutSet === true ? 'on' : ui.calloutSet === false ? 'off' : 'auto';
-      b.classList.toggle('on', b.getAttribute('data-callout') === cur);
-    });
-  }
-  var callout = { el: null, histOpen: false, key: null, timer: null, raf: 0, obs: null, points: [] };
-  function calloutActive() {
-    var s = latest, sid = s && s.instructor && s.instructor.chat && s.instructor.scenario_id;
-    return !!(ui.callout && ui.plant === 'pwr' && sid && RD.OPENERS && RD.OPENERS[sid] && chatState.sid === sid);
-  }
-  // Sentence split + action test. An ACTION sentence starts (after an optional "Your turn:" style
-  // lead-in) with an imperative the player can carry out on the board.
-  // "Watch …" is not an action: the player is told where to look, which is what an OBSERVATION
-  // callout is for (owner refinement 2026-10-10: a concise "what matters about what you are
-  // seeing", anchored to the board item, lighter, no control asked for).
-  var CALLOUT_VERBS = /^(set|press|hold|put|type|drive|trip|restart|reduce|select|insert|return|open|close|click|turn)\b/i;
-  function calloutSentences(txt) {
-    return String(txt || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/).filter(function (x) { return x.trim(); });
-  }
-  function calloutIsAction(sen) {
-    return CALLOUT_VERBS.test(sen.replace(/^(?:[A-Z][a-z]+(?: [a-z]+)?:\s*)/, ''));
-  }
-  // The CURRENT message: the trailing revealed lines that arrived together (one beat's dialogue
-  // shares its sim time), the player's own echo excluded.
-  function calloutGroup() {
-    var log = (latest && latest.instructor.chat && latest.instructor.chat.log) || [];
-    var n = Math.min(chatState.shown, log.length), out = [], t = null;
-    for (var i = n - 1; i >= 0; i--) {
-      var e = log[i];
-      if (e.speaker === 'player') { if (out.length) break; else continue; }
-      if (t === null) t = e.t; else if (e.t !== t) break;
-      out.unshift(e);
-    }
-    return out;
-  }
-  function calloutEl() {
-    if (callout.el && callout.el.isConnected) return callout.el;
-    var el = document.createElement('div');
-    el.id = 'instrCallout'; el.className = 'instr-callout'; el.hidden = true;
-    el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="ico-arrow"></div>' +
-      '<div class="ico-head"><span class="ico-who">Instructor</span>' +
-      '<button type="button" class="ico-hist-btn" data-ico-hist="1" data-scanner-hint="Show or hide everything the instructor has said so far.">History</button></div>' +
-      '<div class="ico-hist" hidden></div><div class="ico-body"></div><div class="ico-btns"></div>';
-    el.addEventListener('click', function (e) {
-      if (e.target.closest('[data-ico-why]')) { callout.whyOpen = !callout.whyOpen; callout.key = null; calloutSync(); return; }
-      if (e.target.closest('[data-ico-hist]')) {
-        callout.histOpen = !callout.histOpen; callout.key = null; calloutSync(); return;
-      }
-      // A walkthrough button forwards to the real one in #cklRun (hidden under the callout).
-      var fw = e.target.closest('[data-ico-fwd]');
-      if (fw) { var rb = document.querySelector('#cklRun ' + fw.getAttribute('data-ico-fwd')); if (rb && !rb.disabled) rb.click(); return; }
-      // Forward to the real button in the chat panel — one handler per button, always.
-      var b = e.target.closest('[data-chatbtn],[data-chatrevealall],[data-lc]');
-      if (b) {
-        var attr = b.hasAttribute('data-chatbtn') ? 'data-chatbtn' : b.hasAttribute('data-lc') ? 'data-lc' : 'data-chatrevealall';
-        var real = document.querySelector('#chatBtns [' + attr + '="' + b.getAttribute(attr) + '"]');
-        if (real) real.click();
-        return;
-      }
-      var pl = e.target.closest('[data-point]');
-      if (pl) chatPoint(pl.getAttribute('data-point').split('|'));   // click the line: show it again
-    });
-    document.body.appendChild(el);
-    callout.el = el;
-    window.addEventListener('resize', calloutPlaceSoon);
-    window.addEventListener('scroll', calloutPlaceSoon, true);
-    return el;
-  }
-  /* OPEN, THE HISTORY LINK IS THE ONLY WAY TO CLOSE IT, so the card keeps its head while it is open (`ico-hist-open`):
-   * the taller card falls to the compact layout, which hides the head (layman pass 2026-12-10, S-8). */
-  function calloutHistBtn(el) {
-    var b = el.querySelector('.ico-hist-btn');
-    b.classList.toggle('on', callout.histOpen);
-    b.textContent = callout.histOpen ? 'Close history' : 'History';
-    el.classList.toggle('ico-hist-open', !!callout.histOpen);
-  }
-  function calloutSync() {
-    var card = $('instructorCard');
-    var on = calloutActive(), ckOn = !on && cklCalloutActive();
-    if (card) { card.classList.toggle('callout-on', on); card.classList.toggle('ckl-callout-on', ckOn); }
-    var mode = on ? 'chat' : ckOn ? 'ckl' : null;
-    if (mode !== callout.mode) { callout.mode = mode; callout.key = null; callout.pos = null; callout.histOpen = false; }
-    if (!on && !ckOn) {
-      if (callout.el) callout.el.hidden = true;
-      if (callout.lead) callout.lead.hidden = true;
-      if (callout.boardObs) { callout.boardObs.disconnect(); callout.boardObs = null; }
-      clearInterval(callout.timer); callout.timer = null; callout.key = null;
-      return;
-    }
-    var el = calloutEl();
-    if (!callout.obs && $('instrCurrent') && window.MutationObserver) {
-      callout.obs = new MutationObserver(function () { if (ui.callout) calloutSyncSoon(); });
-      callout.obs.observe($('instrCurrent'), { childList: true, subtree: true });
-    }
-    calloutWatchBoard();
-    if (ckOn) {
-      cklCalloutFill(el);
-      calloutPlace();
-      if (!callout.timer) callout.timer = setInterval(calloutPlace, 400);
-      return;
-    }
-    var grp = calloutGroup();
-    var btnSrc = $('chatBtns');
-    var btnHtml = btnSrc ? btnSrc.innerHTML : '';
-    var key = JSON.stringify([grp.map(function (e) { return e.t + '|' + (e[ui.register] || e.learning); }), btnHtml, callout.histOpen, callout.whyOpen, ui.register]);
-    if (key !== callout.key) {
-      callout.key = key;
-      var acts = [], rests = [], pts = [];
-      // Only an ASK (a beat whose `ask_buttons` are up: the player is being asked to operate
-      // something) is an ACTION callout. Everything else — the hello, the watch beats, the
-      // instructor doing it for you — is an OBSERVATION callout, whatever its verbs.
-      var pb = latest && chatPendingBeat(latest);
-      var isAsk = !!(pb && pb.ask_buttons && latest.instructor.branch_beat_id === pb.id);
-      grp.forEach(function (e) {
-        calloutSentences(e[ui.register] || e.learning || '').forEach(function (x) { (isAsk && calloutIsAction(x) ? acts : rests).push(x); });
-        if (e.point) pts = pts.concat(e.point);
-      });
-      var ptAttr = pts.length ? ' data-point="' + mesc(pts.join('|')) + '" data-scanner-hint="Click to show it on the board again."' : '';
-      // COMPACT (owner 2026-10-10: the card "blocks part of the diagram"; players read only enough
-      // to do the step). An ask shows its ACTION only; the explanation waits behind "why?". An
-      // observation shows ONE sentence (the "Watch …" one, else the first that is not a clock
-      // note); the rest of it is in History.
-      var gk = JSON.stringify(grp.map(function (e) { return e.t; }));
-      if (gk !== callout.groupKey) { callout.groupKey = gk; callout.whyOpen = false; }
-      var body = '';
-      if (acts.length) {
-        body += '<div class="ico-act"' + ptAttr + '>' + acts.map(mesc).join(' ') + '</div>';
-        if (rests.length) {
-          body += '<button type="button" class="ico-more" data-ico-why="1">' + (callout.whyOpen ? 'hide' : 'why?') + '</button>';
-          if (callout.whyOpen) body += '<div class="ico-why">' + rests.map(mesc).join(' ') + '</div>';
-        }
-      } else if (rests.length) {
-        var one = rests.filter(function (x) { return /^watch\b/i.test(x); })[0] ||
-          rests.filter(function (x) { return !/^clock\b/i.test(x); })[0] || rests[0];
-        body += '<div class="ico-say"' + ptAttr + '>' + mesc(one) + '</div>';
-        if (rests.length > 1) body += '<button type="button" class="ico-more" data-ico-hist="1">more</button>';
-      }
-      el.querySelector('.ico-body').innerHTML = body;
-      var bEl = el.querySelector('.ico-btns');
-      bEl.innerHTML = btnHtml; bEl.hidden = !btnHtml.trim();
-      var hist = el.querySelector('.ico-hist');
-      hist.hidden = !callout.histOpen;
-      calloutHistBtn(el);
-      if (callout.histOpen) {
-        var log = $('chatLog');
-        hist.innerHTML = log ? log.innerHTML : '';
-        hist.scrollTop = hist.scrollHeight;
-      }
-      el.querySelector('.ico-who').textContent = 'Instructor';
-      callout.points = pts;
-      callout.kind = acts.length ? 'act' : 'observe';
-      el.setAttribute('data-kind', callout.kind);
-      el.hidden = !(body || btnHtml.trim());
-    }
-    calloutPlace();
-    if (!callout.timer) callout.timer = setInterval(calloutPlace, 400);   // the board can move under it (splitters)
-  }
-  function calloutSyncSoon() {
-    if (callout.raf) return;
-    callout.raf = requestAnimationFrame(function () { callout.raf = 0; calloutSync(); });
-  }
-  function calloutPlaceSoon() { if (callout.el && !callout.el.hidden) requestAnimationFrame(calloutPlace); }
-  /* PLACEMENT (iteration 2, OWNER 2026-10-10: "it blocks part of the diagram and it might block
-   * important info"). The card no longer sits flush against the control: it goes in the board's
-   * LOW-VALUE space and a thin leader line runs to the anchor.
-   *
-   * KEEP-OUT (hard): the six top tiles (REACTOR POWER … STEAM GENERATOR LEVEL), the highlighted
-   * control's PANEL, every item the line points at. SOFT: any other board tile it covers (by
-   * area), and ×6 for a tile whose readout text changed in the last 4 s (a moving number is the
-   * thing being watched). Plus distance to the anchor, so it stays near. A grid search over the
-   * board area takes the least cost; a spot that still touches a keep-out shrinks the card to its
-   * action line and searches again. The current spot is kept unless a new one is clearly better
-   * (no jitter as readouts tick). No anchor -> the same search with no distance pull, from the
-   * bottom centre. */
-  var CALLOUT_TOP_TILES = ['reactor power', 'avg coolant temperature', 'subcooling margin', 'primary pressure', 'pressurizer level', 'steam generator level'];
-  function calloutStage() { return document.querySelector('#viewArea .pwr-board-stage'); }
-  // The smallest board tile whose text names the gauge. Cached per mounted stage.
-  function calloutTopTiles() {
-    var st = calloutStage();
-    if (!st) return [];
-    if (callout.topFor === st && callout.top && callout.top.every(function (t) { return t.isConnected; })) return callout.top;
-    var kids = [].slice.call(st.children), out = [];
-    CALLOUT_TOP_TILES.forEach(function (lab) {
-      var best = null, ba = Infinity;
-      kids.forEach(function (t) {
-        var tx = (t.textContent || '').toLowerCase();
-        if (tx.indexOf(lab) === -1) return;
-        var q = t.getBoundingClientRect(), a = q.width * q.height;
-        if (a > 0 && a < ba) { best = t; ba = a; }
-      });
-      if (best) out.push(best);
-    });
-    callout.topFor = st; callout.top = out;
-    return out;
-  }
-  // Readouts that just changed: one observer on the stage while the callout is up.
-  function calloutWatchBoard() {
-    var st = calloutStage();
-    if (!st || !window.MutationObserver) return;
-    if (callout.boardObs && callout.boardFor === st) return;
-    if (callout.boardObs) callout.boardObs.disconnect();
-    callout.changed = new Map();
-    callout.boardFor = st;
-    callout.boardObs = new MutationObserver(function (recs) {
-      var now = Date.now();
-      for (var i = 0; i < recs.length; i++) {
-        var n = recs[i].target;
-        while (n && n.parentNode !== st) n = n.parentNode;
-        if (n) callout.changed.set(n, now);
-      }
-    });
-    callout.boardObs.observe(st, { subtree: true, characterData: true, childList: true });
-  }
-  function rectOk(r) { return r && r.width > 2 && r.height > 2; }
-  function overlapArea(a, b) {
-    var w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    return w > 0 && h > 0 ? w * h : 0;
-  }
-  function rectGap(a, b) {
-    var dx = Math.max(0, b.left - a.right, a.left - b.right), dy = Math.max(0, b.top - a.bottom, a.top - b.bottom);
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-  // The smallest board tile containing a rect (and not most of the board): a control's PANEL.
-  function calloutPanelOf(r) {
-    var st = calloutStage();
-    if (!r || !st) return r;
-    var S = st.getBoundingClientRect(), best = null, ba = Infinity;
-    [].forEach.call(st.children, function (t) {
-      var q = t.getBoundingClientRect(), a = q.width * q.height;
-      if (a < S.width * S.height / 6 && a < ba && a > r.width * r.height * 1.05 && q.left <= r.left + 1 && q.top <= r.top + 1 && q.right >= r.right - 1 && q.bottom >= r.bottom - 1) { best = q; ba = a; }
-    });
-    return best ? { left: Math.min(best.left, r.left), top: Math.min(best.top, r.top), right: Math.max(best.right, r.right), bottom: Math.max(best.bottom, r.bottom) } : r;
-  }
-  // What the placement must not cover, and what it points at.
-  function calloutKeepOut() {
-    if (callout.mode === 'ckl') return cklCalloutKeepOut();
-    var glow = null;
-    [].some.call(document.querySelectorAll('#viewArea .instr-glow'), function (g) {
-      var r = g.getBoundingClientRect(); if (rectOk(r)) { glow = r; return true; } return false;
-    });
-    var panel = glow ? calloutPanelOf(glow) : null;
-    var pts = [];
-    var PB = scopeBoard();
-    if (PB && PB.pointTargets && callout.points && callout.points.length) {
-      PB.pointTargets(callout.points).forEach(function (t) { var r = t.getBoundingClientRect(); if (rectOk(r)) pts.push(r); });
-    }
-    var top = calloutTopTiles().map(function (t) { return t.getBoundingClientRect(); }).filter(rectOk);
-    var hard = top.concat(panel ? [panel] : [], pts);
-    var anchor = (callout.kind === 'observe' && pts[0]) ? pts[0] : panel;
-    return { hard: hard, top: top, panel: panel, points: pts, anchor: anchor };
-  }
-  function calloutPlace() {
-    var el = callout.el;
-    if (!el || el.hidden) return;
-    var host = $('viewArea'), st = calloutStage();
-    var vw = window.innerWidth, vh = window.innerHeight, M = 8;
-    var hb = host ? host.getBoundingClientRect() : { left: 0, top: 0, right: vw, bottom: vh };
-    var B = { left: Math.max(M, hb.left + M), top: Math.max(M, hb.top + M), right: Math.min(vw - M, hb.right - M), bottom: Math.min(vh - M, hb.bottom - M) };
-    el.style.maxWidth = Math.max(230, Math.min(340, Math.round((B.right - B.left) * 0.3))) + 'px';
-    var K = calloutKeepOut();
-    var A = K.anchor;
-    var S = st ? st.getBoundingClientRect() : null, soft = [], now = Date.now();
-    var dimming = !!(st && st.classList.contains('bd-dimming'));
-    if (st) [].forEach.call(st.children, function (t) {
-      var q = t.getBoundingClientRect();
-      if (!rectOk(q)) return;
-      var ch = callout.changed && callout.changed.get(t);
-      // A big tile (the vessel, the steam generator art) is still the plant: covered at a quarter
-      // of the cost of a panel or readout, so the card prefers the gaps between components.
-      // Under a beat's SCOPE the dimmed board is, by the instructor's own say, not what matters
-      // now: the cheapest place for the card. A lit tile costs double.
-      var big = q.width * q.height > S.width * S.height / 6;
-      var wt = big ? 0.25 : 1;
-      if (dimming) wt *= t.classList.contains('bd-lit') ? 2 : 0.3;
-      if (ch && now - ch < 4000) wt *= 4;
-      soft.push({ r: q, wt: wt });
-    });
-    function search(w, h, HK) {
-      HK = HK || K.hard;
-      var best = null, STEP = 16;
-      for (var y = B.top; y <= B.bottom - h; y += STEP) {
-        for (var x = B.left; x <= B.right - w; x += STEP) {
-          var R = { left: x, top: y, right: x + w, bottom: y + h };
-          var hard = 0, s2 = 0, i;
-          for (i = 0; i < HK.length; i++) hard += overlapArea(R, HK[i]);
-          for (i = 0; i < soft.length; i++) s2 += soft[i].wt * overlapArea(R, soft[i].r);
-          var d = A ? rectGap(R, A) : Math.abs((y + h) - B.bottom) + Math.abs(x + w / 2 - (B.left + B.right) / 2) * 0.5;
-          var c = hard * 1000 + s2 + d * 60;
-          if (!best || c < best.c) best = { x: x, y: y, c: c, hard: hard };
-        }
-      }
-      return best;
-    }
-    el.classList.remove('ico-compact', 'ico-tight');
-    var w = el.offsetWidth, h = el.offsetHeight;
-    var pick = search(w, h);
-    // the acted-on control's margin is wanted, not required: full size without it beats compact
-    if (pick && pick.hard > 0 && K.hardTight) pick = search(w, h, K.hardTight);
-    /* No pick at all = the full card is TALLER than the board area: that is the case compact exists for,
-     * not a reason to skip it (CI fonts, run 38652572708: step 9 at 444 px fell to the top-left corner
-     * over the top tiles and the pressurizer). */
-    if (!pick || pick.hard > 0) {              // nothing clear at full size: action line only
-      el.classList.add('ico-compact');
-      w = el.offsetWidth; h = el.offsetHeight;
-      var pc = search(w, h);
-      if (pc && pc.hard > 0 && K.hardTight) pc = search(w, h, K.hardTight);
-      if (!pc || pc.hard > 0) {                // still no room: drop the step note too
-        el.classList.add('ico-tight');
-        w = el.offsetWidth; h = el.offsetHeight;
-        var pt = search(w, h);
-        if (pt && pt.hard > 0 && K.hardTight) pt = search(w, h, K.hardTight);
-        /* ...and still colliding: WIDEN it, which shortens every wrapped line (CI run 38685630351,
-         * verify_tmi_callout 26/27). MEASURED at 1366x768, board area 458 px tall: step 9 tight is
-         * 346 px on Windows fonts and 397 px on Verdana (the CI stand-in) at the 242 px width, so it
-         * sat on the top tiles (9,655 px2). Kept only if it buys a clear spot. */
-        if (!pt || pt.hard > 0) {
-          var mw0 = el.style.maxWidth;
-          el.style.maxWidth = Math.min(340, Math.round(w * 1.3)) + 'px';
-          var w2 = el.offsetWidth, h2 = el.offsetHeight, pw = search(w2, h2);
-          if (pw && pw.hard > 0 && K.hardTight) pw = search(w2, h2, K.hardTight);
-          if (pw && pw.hard === 0) { pt = pw; w = w2; h = h2; }
-          else { el.style.maxWidth = mw0; }
-        }
-        if (pt) pc = pt;
-        else if (pc) { el.classList.remove('ico-tight'); w = el.offsetWidth; h = el.offsetHeight; }
-      }
-      pick = pc || pick;
-    }
-    if (!pick) pick = { x: B.left, y: B.top, c: 0, hard: 0 };
-    // Hysteresis: stay put unless the new spot is clearly better (a ticking readout must not
-    // make the card hop).
-    var P = callout.pos;
-    if (P && P.w === w && P.h === h && P.key === callout.key) {
-      var R0 = { left: P.x, top: P.y, right: P.x + w, bottom: P.y + h };
-      var hard0 = 0;
-      K.hard.forEach(function (r) { hard0 += overlapArea(R0, r); });
-      var s0 = 0;
-      soft.forEach(function (o) { s0 += o.wt * overlapArea(R0, o.r); });
-      var c0 = hard0 * 1000 + s0 + (A ? rectGap(R0, A) : 0) * 60;
-      if (hard0 === 0 && R0.left >= B.left && R0.right <= B.right && R0.top >= B.top && R0.bottom <= B.bottom && c0 <= pick.c * 1.25 + 4000) pick = { x: P.x, y: P.y };
-    }
-    callout.pos = { x: pick.x, y: pick.y, w: w, h: h, key: callout.key };
-    el.style.left = Math.round(pick.x) + 'px';
-    el.style.top = Math.round(pick.y) + 'px';
-    el.setAttribute('data-side', 'none');
-    calloutLead(A, { left: pick.x, top: pick.y, right: pick.x + w, bottom: pick.y + h });
-  }
-  // The LEADER: a thin line from the card's nearest edge to the anchor's nearest edge, with a dot.
-  function calloutLead(A, R) {
-    var ln = callout.lead;
-    if (!ln || !ln.isConnected) {
-      ln = document.createElement('div');
-      ln.className = 'ico-lead'; ln.id = 'instrCalloutLead';
-      ln.innerHTML = '<i></i>';
-      document.body.appendChild(ln);
-      callout.lead = ln;
-    }
-    if (!A) { ln.hidden = true; return; }
-    var ax = Math.max(A.left, Math.min(A.right, (R.left + R.right) / 2)), ay = Math.max(A.top, Math.min(A.bottom, (R.top + R.bottom) / 2));
-    var bx = Math.max(R.left, Math.min(R.right, ax)), by = Math.max(R.top, Math.min(R.bottom, ay));
-    var dx = ax - bx, dy = ay - by, len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 4) { ln.hidden = true; return; }
-    ln.hidden = false;
-    ln.style.left = Math.round(bx) + 'px'; ln.style.top = Math.round(by) + 'px';
-    ln.style.width = Math.round(len) + 'px';
-    ln.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
-  }
-
-  /* ---- THE WALKTHROUGH CALLOUT (2026-10-10, OWNER: "We should build TMI with the concise
-   * callouts like the starting instruction.") ------------------------------------------------
-   * The opener's card, driven by the ACTIVE WALKTHROUGH STEP instead of the chat log. Only a
-   * procedure that authors `callout: true` (the TMI-2 incident) gets it — its steps are written
-   * for it (one action line, one short why); the other legs' step prose is not, so they never
-   * draw it. The player's Settings > Instructor callout = Off turns it off here too.
-   *
-   *   step with `hl` (a control to act on) -> ACTION card: the step line big, its `why` behind
-   *     "why?", anchored to the control's panel.
-   *   otherwise (verify / watch / narrated)  -> OBSERVATION card: the step line and its `why`
-   *     small beneath it, dashed, anchored to the first watched item.
-   * Both carry the story clock in the head, the event's one `story.line`, a `note` only where the
-   * step cannot be done without it, the done-when rows when there are several, and Rewind /
-   * Continue — forwarded to the real buttons in #cklRun, so each keeps exactly one handler.
-   * History lists the morning so far (clock + saw / knew / did) — the long form lives there. */
-  function cklCalloutOn(pr) {
-    return !!(pr && pr.callout && ui.plant === 'pwr' && ui.calloutSet !== false);
-  }
-  function cklCalloutActive() {
-    var a = latest && cklActiveStep(latest);
-    return !!(a && cklState.view === 'run' && cklCalloutOn(a.pr));
-  }
   /* THE LIVE PAIR on the TMI-2 deception beats (#670 redesign, OWNER RULING 2026-10-14). A step that
    * authors `pair: true` draws PRESSURIZER LEVEL (the board's gauge) beside RCS INVENTORY (the
    * plant's true coolant mass) with the direction each is moving, so the deciding card shows the
@@ -5009,183 +4582,15 @@
   /* The side-panel half: one line under the ACTIVE step, filled IN PLACE every broadcast (its text moves
    * with the plant, so it stays out of the render key -- the whole column rebuilding per broadcast would
    * reset scroll). The history is fed every call, drawn or not, so a step's first paint already has a
-   * direction. Callout legs draw the row on the card instead (cklCalloutFill). */
+   * direction. */
   function cklPairPanel(s, ck, pr) {
     var cur = $('cklRun'), el = cur && cur.querySelector('[data-ckl-pair]');
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
-    if (!st || !Array.isArray(st.pair) || cklCalloutOn(pr)) { if (el) el.hidden = true; return; }
+    if (!st || !Array.isArray(st.pair)) { if (el) el.hidden = true; return; }
     var txt = cklPairRow(s, pr.id + '#' + ck.step_index, st.pair, st);
     if (el) { el.textContent = txt || ''; el.hidden = !txt; }
   }
   RD.CklPairRow = cklPairRow;
-  function cklCalloutFill(el) {
-    var s = latest, a = cklActiveStep(s);
-    if (!a) { el.hidden = true; return; }
-    var st = a.st, ck = a.ck, pr = a.pr, idx = ck.step_index;
-    // the AUTHORED kind: once its rows are met the step lights nothing, but it is still an ask
-    var act = !!((st.hl && st.hl.length) || (stepHlLabels(st, ck) || []).length);
-    var rc = document.querySelector('#cklRun [data-ckl-check]'), rw = document.querySelector('#cklRun [data-wt-rewind]');
-    var sp = (cklIsWaitStep(st) && !ck.awaiting_ack && !ck.acc_met) ? cklStepSpeed(s, a) : 1;
-    /* THE WAIT LINE NAMES THE CLOCK THE PLANT IS ON, NOT THE RUNG AUTO ASKED FOR (TMI layman pass,
-     * 2026-10-10, S-2). It printed `sp` — the step's wanted rung — so after a WARP drop the card
-     * read "Waiting at 600×" beside a speed bar on 60× and a red "actual 6×" badge, for 7.5 min of
-     * wall time on step 18. The drop is the service's (`_dropWarp`) and auto does not re-raise it:
-     * the player does, which is what the speed-bar flash is for, so the card says which button.
-     * MEASURED (inbox/tmi_review2/route2.js, re-pressing after each drop): 600× on step 16 kept
-     * 1560 of 1855 plant-s at 600× through 124 drops; 3600× on step 18 held 3600 of 3604 plant-s.
-     * "actual" (the board badge's own word) only when the computer delivers under half the clock. */
-    var spCur = (s.metadata && s.metadata.time_acceleration) || 1, spTxt = '';
-    if (sp > 1) {
-      var spAch = s.metadata && s.metadata.pacing ? s.metadata.pacing.achieved : null;
-      spTxt = '⏩ Waiting at ' + spCur + '×' + (spCur < sp ? ' — press ' + sp + '× to skip ahead'
-        : (spAch != null && spAch < spCur / 2 ? ' · actual ' + (spAch >= 100 ? Math.round(spAch / 10) * 10 : Math.max(1, Math.round(spAch))) + '×' : ''));
-    }
-    var gk = pr.id + '#' + idx;
-    if (gk !== callout.groupKey) { callout.groupKey = gk; callout.whyOpen = false; }
-    var pairTxt = st.pair ? cklPairRow(s, gk, st.pair, st) : null;
-    /* THE PLANT MOVED THE LEG ON, SO SAY WHY ON THE CARD (#670, 2026-10-14). MEASURED in the browser on
-     * the never-STOP route: step 6's and step 9's overtaken text reached only the column's bottom line,
-     * under the card's own step 7 / step 10 text. The overtaken `label`, on a step that authors
-     * `on_card` (6 and 9: a branch the rest of the leg reads), while the instructor still holds the full
-     * line. Not every overtake: step 5's put step 6's card 6 px from its control at 1366x768 (needs 10).
-     * Only this text joins the key (any other message repainting the card moved it off its placement). */
-    var prevSt = idx > 0 ? pr.steps[idx - 1] : null;
-    var overTxt = (prevSt && prevSt.overtaken && prevSt.overtaken.on_card && ck.done_by && ck.done_by[idx - 1] === 'overtaken' &&
-        s.instructor && s.instructor.message === prevSt.overtaken.text) ? 'Skipped step ' + idx + ' (' + (prevSt.overtaken.label || 'the plant moved past it') + ')' : '';
-    var key = JSON.stringify(['ckl', gk, pairTxt, (ck.accs || []).map(function (x) { return x && x.met ? (x.overtaken ? 4 : x.implied ? 2 : 1) : 0; }), !!ck.acc_met,
-      !!ck.awaiting_ack, !!ck.rewind_ready, rc ? rc.disabled : null, spTxt, callout.whyOpen, callout.histOpen,
-      overTxt]);
-    if (key === callout.key) return;
-    callout.key = key;
-    var sy = st.story || {};
-    el.querySelector('.ico-who').textContent = 'Step ' + (idx + 1) + ' of ' + pr.steps.length + (sy.clock ? ' · ' + sy.clock + (pr.story_year ? ' (' + pr.story_year + ')' : '') : '');
-    var b = '';
-    /* ACTION FIRST (#670 redesign; OWNER 2026-10-10: players read only the action line). The
-     * event's one line follows it; a pair step draws its two numbers there instead, which keeps the
-     * card small enough to clear the control it asks for at 1366x768 (verify_tmi_callout). */
-    if (act) {
-      b += '<div class="ico-act">' + mesc(st.text) + '</div>';
-      if (sy.line && !pairTxt) b += '<div class="ico-story">' + mesc(sy.line) + '</div>';   // a pair step trades it for the two numbers (it stays in History)
-      if (pairTxt) b += '<div class="ico-pair">' + mesc(pairTxt) + '</div>';
-      // the deciding beat's reason is drawn, not hidden behind "why?" (plan §1 item 3)
-      if (st.why && pairTxt) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-      else if (st.why) {
-        b += '<button type="button" class="ico-more" data-ico-why="1">' + (callout.whyOpen ? 'hide' : 'why?') + '</button>';
-        if (callout.whyOpen) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-      }
-    } else {
-      b += '<div class="ico-say">' + mesc(st.text) + '</div>';
-      if (sy.line && !pairTxt) b += '<div class="ico-story">' + mesc(sy.line) + '</div>';   // a pair step trades it for the two numbers (it stays in History)
-      if (pairTxt) b += '<div class="ico-pair">' + mesc(pairTxt) + '</div>';
-      if (st.why) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-    }
-    if (st.crew) b += '<div class="ico-crew">The crew\'s action, as taken — not a recommendation.</div>';
-    if (overTxt) b += '<div class="ico-tip ico-over">' + mesc(overTxt) + '</div>';
-    var stNote = cklRouteField(st, ck, 'note');
-    if (stNote) b += '<div class="ico-tip">' + mesc(stNote) + '</div>';
-    var rows = (st.accs || []).map(function (en, k) { var v = (ck.accs && ck.accs[k]) || {}; return { en: en, av: v, met: !!v.met, implied: !!(v.met && v.implied), overtaken: !!(v.met && v.overtaken) }; })
-      .filter(function (r) { return !r.en.hidden && !r.en.cont; });
-    if (rows.length > 1) {
-      b += rows.map(function (r) {
-        /* A ROW TICKED BY ITS `implied_by` SIBLING IS NOT A PLAIN ✓ (#670 review, 2026-10-14). MEASURED, routes
-         * afw_late seed 42: TMI-2 step 9's relation row latched by the -50 °F peg at 17.75 plant-min with PRESSURIZER
-         * LEVEL reading 74 %, so a ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more" stood for a reading
-         * the board was not showing. Same `implied` verdict and wording as the side card's row. */
-        /* A ROW STOOD DOWN BY ITS OWN `overtaken` (2026-10-15) IS NOT A PLAIN ✓ EITHER: it names the condition. */
-        if (r.overtaken) return '<div class="ico-crit met implied">↳ ' + mesc(r.en.ask || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) +
-          '<div class="ico-impl">' + mesc(cklOvertakenSay(r.en)) + '</div></div>';
-        if (r.implied) return '<div class="ico-crit met implied">↳ ' + mesc(r.en.ask || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) +
-          '<div class="ico-impl">Covered by ' + mesc(impliedSay(st, r.en, idx + 1, true)) + ' — not checked on its own.</div></div>';
-        return '<div class="ico-crit' + (r.met ? ' met' : '') + '">' + (r.met ? '✓ ' : '○ ') +
-          mesc(cklAskText(r.en, r.av) || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) + '</div>';
-      }).join('');
-    }
-    /* THE STEP'S OWN `wait_hint` RIDES WITH THE WAIT LINE (TMI-2 layman pass 4, S-2): the card built
-     * `spTxt` itself and never read the field, so step 9's "reaches the bottom of its scale about an hour
-     * in" reached only the Instructor-tab card and the floating card printed "⏩ Waiting at 60×" alone.
-     * Same route-true read and same condition (a wait step still waiting) as the side card's line. */
-    var spHint = spTxt ? cklRouteField(st, ck, 'wait_hint') : null;
-    if (spTxt) b += '<div class="ico-wait">' + mesc(spTxt + (typeof spHint === 'string' ? ' · ' + spHint : '')) + '</div>';
-    el.querySelector('.ico-body').innerHTML = b;
-    var bEl = el.querySelector('.ico-btns');
-    bEl.innerHTML =
-      '<button type="button" class="btn ico-rw" data-ico-fwd="[data-wt-rewind]"' + (rw && !rw.disabled ? '' : ' disabled') + '>⏪ Rewind</button>' +
-      '<button type="button" class="btn ico-cont' + (ck.awaiting_ack ? ' ready' : '') + '" data-ico-fwd="[data-ckl-check]"' +
-        (rc && !rc.disabled ? '' : ' disabled') + '>Continue ▶</button>';
-    bEl.hidden = false;
-    var hist = el.querySelector('.ico-hist');
-    hist.hidden = !callout.histOpen;
-    calloutHistBtn(el);
-    if (callout.histOpen) {
-      var hh = '';
-      for (var k = 0; k <= idx && k < pr.steps.length; k++) {
-        // a step that folds several sourced beats lists them all (`history`, #670 redesign)
-        var ys = pr.steps[k].history || (pr.steps[k].story ? [pr.steps[k].story] : []);
-        for (var yi = 0; yi < ys.length; yi++) { var y = ys[yi];
-        hh += '<div class="ico-h"><b>' + mesc(y.clock || '') + '</b> ' + mesc(y.saw || y.line || '') +
-          (y.knew ? '<div><i>They knew:</i> ' + mesc(y.knew) + '</div>' : '') +
-          (y.did ? '<div><i>They did:</i> ' + mesc(y.did) + '</div>' : '') + '</div>';
-        }
-      }
-      hist.innerHTML = hh;
-      hist.scrollTop = hist.scrollHeight;
-    }
-    callout.points = [];
-    callout.kind = act ? 'act' : 'observe';
-    el.setAttribute('data-kind', callout.kind);
-    el.hidden = false;
-  }
-  /* THE PLANT ITSELF IS A KEEP-OUT on a callout walkthrough (2026-10-10, OWNER: "it blocks part of the
-   * diagram and it might block important info"). On TMI-2 the pressurizer's level and the vessel's
-   * water are the lesson, and the opener's placement treats a big drawing as cheap to cover. Board
-   * item ids (pwr_board_data.js): the two component drawings and the PZR SPRAY / PZR TEMP / HTR PWR
-   * label+value pairs beside the pressurizer. PRESSURIZER LEVEL and PRIMARY PRESSURE are top tiles.
-   * verify_tmi_callout asserts all eight resolve, so a board re-export that renames one goes red. */
-  var CKL_CALLOUT_PLANT = ['pressurizer', 'reactorVessel', 'imsgt6tl11c', 'imsgt6qmdgx', 'ims5gp0aicx', 'ims5gq44zgr', 'ims5gpdv96m', 'ims5gprvl7n'];
-  RD.CklCalloutPlant = CKL_CALLOUT_PLANT;
-  function cklCalloutPlantRects() {
-    var st = calloutStage(), out = [];
-    if (!st) return out;
-    CKL_CALLOUT_PLANT.forEach(function (id) {
-      var t = st.querySelector('[data-item="' + id + '"]');
-      var r = t && t.getBoundingClientRect();
-      if (r && rectOk(r)) out.push(r);
-    });
-    return out;
-  }
-  // Keep-outs for a walkthrough step: the six top tiles, every lit control / watched item / lit
-  // card on the board, and the acted-on control's panel. Anchor: that panel (action) or the
-  // first watched item (observation).
-  function cklCalloutKeepOut() {
-    function rects(sel) {
-      var out = [];
-      [].forEach.call(document.querySelectorAll(sel), function (g) { var r = g.getBoundingClientRect(); if (rectOk(r)) out.push(r); });
-      return out;
-    }
-    var acts = rects('#viewArea .ckl-step-glow');
-    var watches = rects('#viewArea .ckl-watch-glow, #viewArea .ckl-check-glow');
-    var cards = rects('#viewArea .ckl-panel-glow');
-    var panel = acts[0] ? calloutPanelOf(acts[0]) : null;
-    var top = calloutTopTiles().map(function (t) { return t.getBoundingClientRect(); }).filter(rectOk);
-    var plant = cklCalloutPlantRects();
-    /* THE ACTED-ON CONTROL GETS A 12 px MARGIN (TMI layman pass, 2026-10-10, S-10). Measured on step
-     * 14 at 1366x768: the card stood 7 px right of the AFW block valve's halo (0 px2 overlap) with
-     * the leader's dot on the halo's corner, and the reviewer read that as the card covering the
-     * symbol. A control the player must find and click wants clear air round it, not a tangent. */
-    var PAD = 12;
-    var actsPad = acts.map(function (r) { return { left: r.left - PAD, top: r.top - PAD, right: r.right + PAD, bottom: r.bottom + PAD }; });
-    var hard = top.concat(plant, panel ? [panel] : [], actsPad, watches, cards);
-    /* The fallback keeps the REQUIRED floor: 10 px clear (verify_tmi_callout), +1 px for the rounding of
-     * left/top and offsetWidth. At 0 px it placed step 6 7 px off STOP on CI fonts (run 38652572708). */
-    var actsMin = acts.map(function (r) { return { left: r.left - 11, top: r.top - 11, right: r.right + 11, bottom: r.bottom + 11 }; });
-    var hardTight = top.concat(plant, panel ? [panel] : [], actsMin, watches, cards);
-    /* ACTION: THE CONTROL ITSELF, NOT ITS PANEL (review 2026-10-10). The panel is the smallest board
-     * tile around the lit control; for a valve drawn ON a component that tile is the component, so
-     * on step 18 the leader ran to the pressurizer's edge and ended on PZR SPRAY, 50 px from the
-     * block valve the step is about. The panel stays a hard keep-out above. */
-    var anchor = callout.kind === 'act' ? (acts[0] || panel || null) : (watches[0] || cards[0] || null);
-    return { hard: hard, hardTight: hardTight, top: top, panel: panel, points: watches, anchor: anchor };
-  }
 
   // ============================================================ auto-checklists (Path 3)
   // Renders instructor.checklist as a chat-style bubble list: every step is a
@@ -5947,11 +5352,9 @@
    * scroller. Resolve it rather than naming one, so the scroll-preservation above cannot be
    * silently pointed at an element that never scrolls — which would read as "the fix works"
    * while the panel jumped exactly as before. */
-  /* The row that stands for the active step in the log: on a callout leg the step card is hidden
-   * (display:none, so its offsets read 0) and the progress list's row is what the reader sees
-   * (review 2026-10-10: at 1366x768 step 20 fell off the bottom of the list unscrolled). */
+  /* The row that stands for the active step in the log: the active step's card. */
   function cklActiveRow(log) {
-    return log.querySelector('#cklRun.ckl-co .ckl-prog-list li.active') || log.querySelector('.ckl-active');
+    return log.querySelector('.ckl-active');
   }
   function cklScroller() {
     var el = $('cklLog');
@@ -6309,7 +5712,7 @@
   /* The sibling an `implied_by` row was covered by, as the player sees it: its own letter when
    * the step draws letters, else its done-when line. Mirrors the out-of-turn line's derivation
    * (#759) — letters count VISIBLE entries, so a hidden cmd twin does not consume one. */
-  function impliedSay(st, en, stepNo, bare) {   // bare: no letter (the callout card draws none)
+  function impliedSay(st, en, stepNo) {
     // `cont` rows are skipped from the letter count here too (walkthrough-step-format project) —
     // the same non-letter, non-group-starting entries the render loop above excludes, so this
     // function's `j`-th letter cannot drift from the one actually printed on the card.
@@ -6320,7 +5723,7 @@
     }
     if (j === -1) return 'another line on this step';
     var lbl = accs[j].label || (accs[j].p ? fmtPredicate(accs[j]) : String(accs[j].cmd || ''));
-    if (!bare && visN > 1 && !accs[j].hidden && !accs[j].cont) {
+    if (visN > 1 && !accs[j].hidden && !accs[j].cont) {
       var seen = 0;
       for (i = 0; i < j; i++) if (!accs[i].hidden && !accs[i].cont) seen++;
       return String(stepNo) + String.fromCharCode(97 + seen) + ': ' + lbl;
@@ -6516,7 +5919,6 @@
        * churn: `time_acceleration` moves only when the player, this walkthrough, or an attention
        * stop moves it, which is a handful of times in a whole leg. */
       (s && s.metadata && s.metadata.time_acceleration) || 1,
-      cklCalloutOn(pr) ? 'co' : '',
       cklState.view].join('|');
     if (key === cklState.key) { cklPairPanel(s, ck, pr); return; }
     var firstBuild = !cklState.key;
@@ -6661,18 +6063,6 @@
           return '<div class="ckl-caut-l">' + mesc(c) + '</div>';
         }).join('') : '') +
         '</div>';
-    }
-    /* THE CALLOUT LEG'S COLUMN IS A PROGRESS LIST (2026-10-10, OWNER: "We should build TMI with the
-     * concise callouts like the starting instruction."). The step itself is drawn on the board by
-     * cklCalloutFill; the step card below is still built (the engine of record: its Continue and
-     * Rewind are the buttons the callout forwards to) and hidden by `#cklRun.ckl-co`. */
-    var coOn = cklCalloutOn(pr);
-    if (coOn) {
-      h += '<ol class="ckl-prog-list">' + pr.steps.map(function (sx, k) {
-        var dn = !!(ck.steps_done && ck.steps_done[k]), ac = !ck.complete && k === ck.step_index;
-        return '<li class="' + (dn ? 'done' : ac ? 'active' : 'pend') + '"><span class="ckl-pl-ico">' + (dn ? '✓' : ac ? '▸' : '○') +
-          '</span><span class="ckl-pl-n">' + (k + 1) + '</span><span class="ckl-pl-t">' + mesc(sx.text) + '</span></li>';
-      }).join('') + '</ol>';
     }
     /* THE COMPLETION LINE SITS ABOVE THE KEPT STEP (#825 layman pass, S-3). With the banner only BELOW the kept last
      * step, MEASURED (verify_quickwins_ui finishLeg idiom): its title fell outside the log on lower power and raise power
@@ -7190,7 +6580,7 @@
         det += '<div class="ckl-why"><span class="ckl-why-lbl">Background</span>' +
           mesc(st.why) + '</div>';
       }
-      if (active && Array.isArray(st.pair) && !coOn) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
+      if (active && Array.isArray(st.pair)) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
       if (det) {
         /* THE ACTIVE STEP'S DETAILS ARE ALWAYS OPEN *(OWNER, 2026-09-08, #660: "The current step
          * should have the why section automatically open.")*. The "other steps keep the toggle"
@@ -7284,7 +6674,6 @@
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
     if (cklWhyFocus) { cklWhyFocus = false; var wfB = cur.querySelector('[data-ckl-whyfold]'); if (wfB) wfB.focus(); }
-    cur.classList.toggle('ckl-co', coOn);
     cklPairPanel(s, ck, pr);
     // Persistent highlight for the up-next step (#244 item 5) — applied on every key
     // change so it survives step advances and hover churn; cleared when the run ends.
@@ -10667,7 +10056,7 @@
       return [].filter.call(document.querySelectorAll(q), function (e) { return e !== btn && !btn.contains(e); })
         .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
     }
-    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"], #instrCallout');
+    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"]');
     // Off the board altogether where there is room (a phone); else clear of the controls.
     [controls.concat(rects('#viewArea [data-item]')), controls].forEach(function (hits) {
       if (best) return;
@@ -11946,11 +11335,6 @@
     // the plant display itself (#pdOverlaySeg). Register + physOverlay keep
     // their defaults; stack still accepts set_register for tests.
     $('unitsSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-units]'); if (!b) return; applyUnitsMode(b.getAttribute('data-units')); });
-    ui.calloutSet = calloutPref();
-    ui.callout = ui.calloutSet === true;
-    syncCalloutSeg();
-    var cseg = $('calloutSeg');
-    if (cseg) cseg.addEventListener('click', function (e) { var b = e.target.closest('[data-callout]'); if (b) { var cv = b.getAttribute('data-callout'); setCalloutPref(cv === 'on' ? true : cv === 'off' ? false : null); } });
     var aseg = $('attnSeg');
     if (aseg) aseg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attn]'); if (!b) return;
@@ -12173,7 +11557,7 @@
       if (cb) {
         /* "SHOW ME" ANSWERS AT ONCE (quick win 7): the do-it-for-me step takes ~1.5 s of plant time
          * before the instructor's next line appears, and until then the press looked dead. Acknowledge
-         * on the press itself -- the button (and the callout's mirror of it) reads "Doing it..." and
+         * on the press itself -- the button reads "Doing it..." and
          * goes inert. The next render re-keys the buttons and replaces them; if nothing does within 4 s
          * (a refused step) the label is handed back so it can never strand. */
         if (cb.getAttribute('data-chatbtn') === 'show_me') {
@@ -14469,10 +13853,10 @@
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the
-         * live pair keys its Hard Rule 1 gate on; verify_tmi_callout reads and drives them. */
+         * live pair keys its Hard Rule 1 gate on; verify_quickwins_ui reads and drives them. */
         chart: function () { return { series: Object.keys(ui.series).filter(function (k) { return ui.series[k]; }).sort(), window: ui.window, windowAuto: ui.windowAuto, record: CHART_RECORD_SEC,
           lit: (function () { var b = document.querySelector('#graphWindow [data-win].on'); return b ? +b.getAttribute('data-win') : null; })() }; },   // the ladder rung the player reads as the width
-        setDiagMode: function (m) { ui.diagMode = m; callout.key = null; },
+        setDiagMode: function (m) { ui.diagMode = m; },
       };
     }
     // Fine strip-chart sampling. The service calls this on a fixed SIM-time interval inside

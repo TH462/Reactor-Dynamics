@@ -155,6 +155,14 @@ function pinChannel(ch) {
   // guarded no longer exists. Re-point them only if the tour is deliberately gated later.
   await openSettings(b.page);
   ck('dev: Features row is offered', await b.page.isVisible('#featureRow'));
+  /* The instructor callout setting was removed (OWNER 2026-12-12: "Remove the dead instructor callout option"). Settings must not offer it
+   * again: no #calloutSeg, no [data-callout] button, no row labelled "callout". */
+  var calloutRow = await b.page.evaluate(function () {
+    var ov = document.getElementById('settingsOverlay');
+    return { seg: !!document.getElementById('calloutSeg'), btn: !!document.querySelector('[data-callout]'),
+      label: !!ov && /callout/i.test(ov.textContent || '') };
+  });
+  ck('dev: Settings no longer offers the instructor callout option', !calloutRow.seg && !calloutRow.btn && !calloutRow.label, JSON.stringify(calloutRow));
   await closeSettings(b.page);
   // The side picker went with the Walkthroughs tab (#818); the launcher that stays on screen is
   // the idle Instructor's bar, which opens Main Menu -> Walkthroughs.
