@@ -77,7 +77,7 @@ PROCS.forEach(function (p) {
   ck(p.id + ' → ' + p.manual_ref + ' is defined', !!defined[p.manual_ref],
      defined[p.manual_ref] || 'NOT DEFINED in Manuals/');
   /* two LEGS of one procedure may share a reference: pwr_tmi2_incident and pwr_tmi2_meltdown are both PWR-E08 */
-  if (claimed[p.manual_ref] && !(/^pwr_tmi2_/.test(p.id) && /^pwr_tmi2_/.test(claimed[p.manual_ref]))) {
+  if (claimed[p.manual_ref] && !([p.id, claimed[p.manual_ref]].sort().join() === 'pwr_tmi2_incident,pwr_tmi2_meltdown')) {
     ck(p.manual_ref + ' claimed once', false, 'also claimed by ' + claimed[p.manual_ref]);
   }
   claimed[p.manual_ref] = p.id;

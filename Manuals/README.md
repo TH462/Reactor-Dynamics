@@ -38,7 +38,6 @@ These manuals are written from the simulator as it is built, and they are the op
 | [08 · Accident study — TMI-2](08_ACCIDENT_TMI.md) | Studying the 1979 accident |
 | [09 · Setpoints & limits](09_SETPOINTS_LIMITS.md) | Looking up trips, actuations, alarms, normal values |
 | [10 · Glossary](10_GLOSSARY.md) | Looking up acronyms and terms |
-| [11 · Campaign ↔ manuals map](11_CAMPAIGN_CROSSWALK.md) | Matching missions to procedures |
 | [12 · Simulation physics & model scope](12_SIM_PHYSICS.md) | Asking what the sim actually computes, what it simplifies, and what it does not model at all |
 | [Revision history](00_REVISION_HISTORY.md) | Checking what changed in the manual set |
 
@@ -82,7 +81,6 @@ These manuals are written from the simulator as it is built, and they are the op
 
 Do **not** confuse plant MODES with **turbine load modes** (Follow / Manual / Disconnected).
 
-Mission ↔ procedure map: [11 · Campaign ↔ manuals map](11_CAMPAIGN_CROSSWALK.md).
 
 ### Units
 
