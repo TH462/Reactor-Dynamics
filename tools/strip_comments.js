@@ -1,5 +1,5 @@
 /* strip_comments.js — remove comments and indentation from a plain-script .js file, for the
- * DEPLOYED site only (site/build_site.js). Repo source and the portable file keep every comment.
+ * DEPLOYED site (site/build_site.js) and the portable file (tools/make_portable.js, owner 2026-12-11). Repo source keeps every comment.
  * Names, line count and line numbers are unchanged: a stack trace still points at the source line.
  * A real tokenizer (strings, nested template literals, regex literals), not a regex. After
  * stripping it proves the result still compiles and has the SAME code tokens as the original. */

@@ -316,9 +316,9 @@ function runSuite(SH, rec, quiet, only) {
      globalThis.RD.PWR_CONFIG.protection.channels.filter(function (ch) { return ch.id === 'afw_level'; }).length === 0 &&
      pc.interlocks.length === 0 && pc.runbacks.length === 0 &&
      alarmsOk &&
-     /* 21 menu rows + the TMI-2 polisher (2026-10-10), which is scripted-only: in the table
+     /* 22 menu rows (cold_water_injection joined 2026-12-09) + the TMI-2 polisher (2026-10-10), which is scripted-only: in the table
       * so the walkthrough can inject it, not on the menu */
-     Object.keys(pc.failures).length === 22 &&
+     Object.keys(pc.failures).length === 23 &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
      /* #933 — retired with the trip it failed */

@@ -521,9 +521,42 @@
     return gpmToKgs(CVCS.charging_max_gpm(), 1000) * 60 / sys.M_total;
   }
 
+  /* ---- COLD WATER INJECTION (owner request, 2026-12-09) -------------------------------------
+   * An instructor-set stream at the CHARGING connection: temperature, boron, flow. Two pieces,
+   * both here because this module owns the charging connection and the plant's one boron ledger.
+   *
+   * coldWaterStream(cwi, P) -> { kgs, h, ppm }
+   *   FLOW IS VOLUMETRIC AT THE SUCTION. The charging pumps are positive displacement ("three
+   *   positive displacement charging pumps can deliver a maximum of 180 gpm", Ginna UFSAR
+   *   §15.5, ML20339A101), so the set gpm is a volume per minute at the TANK's density
+   *   (atmospheric, at the set temperature) whatever the RCS pressure. DECLARED: the relief-valve
+   *   bypass the same paragraph describes at full pressure is not modelled; the ceiling is the
+   *   volume-scaled 180 gpm, CVCS.charging_max_gpm().
+   *   ENTHALPY IS COMPRESSED LIQUID at the set temperature and the RCS pressure — the water
+   *   arrives cold. DECLARED: no regenerative heat exchanger on this stream (the normal charging
+   *   stream crosses one); a stream that bypasses it is the conservative, colder case.
+   *
+   * mixBoronStream(cv, M, kgs, ppm, dt)
+   *   The stream's term of stepCVCS's balance, applied after it: d(MC)/dt = kgs*ppm with
+   *   dM/dt = kgs, i.e. dC/dt = kgs*(ppm - C)/M. The balance is LINEAR in its streams, so this
+   *   is the same term the in-loop form would add (sequencing differs at O(dt^2)). */
+  var P_ATM_MPA = 0.101325;
+  function coldWaterStream(cwi, P_mpa) {
+    if (!cwi || !(cwi.flow_gpm > 0)) return { kgs: 0, h: 0, ppm: 0 };
+    var T = (cwi.temp_f - 32) * 5 / 9;
+    return { kgs: gpmToKgs(cwi.flow_gpm, W.rho_l(T, P_ATM_MPA)),
+             h: W.h_l(T, P_mpa), ppm: cwi.boron_ppm };
+  }
+  function mixBoronStream(cv, M, kgs, ppm, dt) {
+    if (!(kgs > 0) || !(M > 0) || !(dt > 0)) return;
+    cv.boron_ppm = cv.boron_ppm + dt * kgs * (ppm - cv.boron_ppm) / M;
+    if (cv.boron_ppm < 0) cv.boron_ppm = 0;
+  }
+
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.cvcs = {
+    coldWaterStream: coldWaterStream, mixBoronStream: mixBoronStream,
     CVCS: CVCS, createCVCS: createCVCS, stepCVCS: stepCVCS,
     requestBoronSample: requestBoronSample,
     sealInjectionGpm: sealInjectionGpm,

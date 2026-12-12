@@ -68,10 +68,20 @@
    * checklist already teach: heaters off, spray held open. */
   var ACC_LOCK_PSIG = (RD.pwr2 && RD.pwr2.eccs && RD.pwr2.eccs.ACC
                        && RD.pwr2.eccs.ACC.admin_lock_psig) || 1600;
+  /* ONE DIRECTION ONLY (#845). The source removes power so an OPEN valve cannot close
+   * undetected: "Verification that power is removed from each accumulator isolation valve
+   * operator when the pressurizer pressure is > 1600 psig ensures that an active failure could
+   * not result in the undetected closure of an accumulator motor operated isolation valve"
+   * (Ginna TS Bases B 3.5.1, ML20339A221), and above that pressure the valve is required open:
+   * "SR 3.5.1.1 Verify each accumulator isolation valve is fully open" (NUREG-1431 Rev 4,
+   * ML12100A222). A heatup that crosses the line with the valve still shut is out of that
+   * requirement, and the way back is to open it, so OPEN is not refused; CLOSE stays locked.
+   * The tanks' check valves hold against an RCS above the cover gas, so an open at pressure
+   * moves no water. MEASURED before the fix: crossed 1620 psig shut, open refused at 2321 psig. */
   function accValve(e, open) {
     var psig = (e.ins.reading.primary_pressure !== undefined
                 ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
-    if (psig > ACC_LOCK_PSIG) {
+    if (psig > ACC_LOCK_PSIG && open !== true) {
       throw new Error('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
         'above ' + ACC_LOCK_PSIG + ' psig pressurizer pressure (administrative lock, ' +
         'TS Bases B 3.5.1) — indicated ' + psig.toFixed(0) + ' psig. The Pressure SP dial ' +
@@ -996,6 +1006,7 @@
       if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
         EN.command(e, 'dump_manual_frac', 0);
       }
+      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');   /* #881: the press is also the loss-of-load reset */
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
@@ -1092,6 +1103,25 @@
 
   /* REHOMED (D4 §3): the old command wrote a derived quantity; the new one sets the actuator
    * that produces it. Each entry documents the re-homing. */
+  /* cold_water_injection's slider rows with the plant's own ceilings (see getProtectionConfig):
+   * flow max = CVCS.charging_max_gpm(), default = Ginna's 120 gpm limiting dilution rate
+   * (UFSAR §15.4.4.1) volume-scaled; boron max = CVCS.boric_acid_ppm. One derivation, two
+   * callers (the menu and the engine-door clamp). */
+  function cwiMeta() {
+    var CVm = root.RD.pwr2.cvcs.CVCS;
+    var base = root.RD.PWR_CONFIG.protection.failures.cold_water_injection.params_meta;
+    return base.map(function (m) {
+      var c = { key: m.key, label: m.label, unit: m.unit, min: m.min, max: m.max,
+                step: m.step, default: m.default };
+      if (m.key === 'flow_gpm') {
+        c.max = +CVm.charging_max_gpm().toFixed(1);
+        c.default = +(120 * root.RD.pwr2.cvcs.volumeScale()).toFixed(1);
+      }
+      if (m.key === 'boron_ppm') c.max = CVm.boric_acid_ppm;
+      return c;
+    });
+  }
+
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
      * [derived]: severity 1.0 = 20 cm2 (0.002 m2), the run_pwr2_coredamage class of small
@@ -1294,6 +1324,20 @@
       /* RETIRED (#933): it failed the turbine-trip reactor trip, which no longer exists. An old
        * script's inject is accepted and does nothing. */
       else if (c.failure_id === 'anticipatory_trip_failure') { /* accepted; no plant effect */ }
+      /* COLD WATER INJECTION (owner request 2026-12-09): the three settings, clamped to the
+       * catalog's own bounds (the kernel clamps too; this is the engine-door copy for a caller
+       * that comes straight here). A re-inject replaces the settings and keeps the running
+       * total. US units at the door (the slider's), SI inside pwr2_cvcs.coldWaterStream. */
+      else if (c.failure_id === 'cold_water_injection') {
+        var metaC = cwiMeta(), p = c.params || {}, prevC = e.cwi || {}, cw = {};
+        metaC.forEach(function (m) {
+          var v = p[m.key] != null ? +p[m.key] : NaN;
+          if (!isFinite(v)) v = isFinite(prevC[m.key]) ? prevC[m.key] : m.default;
+          cw[m.key] = Math.max(Math.min(m.min, m.max), Math.min(Math.max(m.min, m.max), v));
+        });
+        cw.injected_kg = prevC.injected_kg || 0;
+        e.cwi = cw;
+      }
       else throw new Error('pwr2_shell: failure "' + c.failure_id + '" REFUSED — not in ' +
         'PWR2\'s failure set yet (PORV stick, primary leak, instrument failures exist)');
     },
@@ -1341,6 +1385,7 @@
         if (EN.turbineTripCauses(e).length === 0) EN.command(e, 'turbine_trip', false);
       }
       else if (c.failure_id === 'degraded_hpi') e.ec.hhsiAvail = 1;
+      else if (c.failure_id === 'cold_water_injection') { e.cwi = null; e._cwiKgs = 0; }
       else if (c.failure_id === 'afw_failure') {
         EN.command(e, 'afw_block', false);
         /* #787: unset the SEAT only — leaves the operator's own valve position untouched, same
@@ -1783,6 +1828,8 @@
                       'sg_overfeed', 'loss_of_offsite_power', 'station_blackout',
                       'loss_of_condenser_vacuum',
                       'degraded_hpi', 'large_loca', 'rcp_seal_leak', 'sgtr',
+                      /* owner request 2026-12-09: the three-setting stream (pwr2_engine) */
+                      'cold_water_injection',
                       /* wave 6 (#507): the failure levers + the two instrument rows the
                        * drift mode and the mirror-only porv channel unlocked */
                       'afw_failure', 'failure_to_scram', 'failed_pzr_heaters',
@@ -1843,6 +1890,22 @@
            * the label with the plant; the UI renders `min + severity x (max - min)`, which is
            * runawayRodSpeed's own map in steps/min, so the label and the plant agree by
            * construction rather than by maintenance. Rounded to 0.1 for display only. */
+          /* COLD WATER INJECTION'S TWO CEILINGS ARE THE PLANT'S OWN (owner request 2026-12-09):
+           * flow to the volume-scaled three-pump charging maximum (Ginna UFSAR §15.5: "can
+           * deliver a maximum of 180 gpm"), boron to the plant's one sourced tank concentration
+           * (pwr2_cvcs boric_acid_ppm, ML11223A220). Read here, not typed, so a CVCS retune moves
+           * the slider with the plant — the #662 idiom below. The temperature row stands as the
+           * shared table has it: 40 degF floor = the sourced makeup water ("The reactor makeup
+           * water is initially 40ºF", Ginna §15.4.4.4.5.1), 212 degF ceiling = an atmospheric
+           * tank boils there (every suction this stream can stand for is atmospheric). */
+          if (out.cold_water_injection) {
+            var cw = out.cold_water_injection;
+            out.cold_water_injection = {
+              type: cw.type, category: cw.category, effect: cw.effect, display: cw.display,
+              blurb: cw.blurb, pwr2_only: cw.pwr2_only,
+              params_meta: cwiMeta()
+            };
+          }
           if (out.continuous_rod_withdrawal) {
             var rs = EN.ROD_SPEEDS;
             out.continuous_rod_withdrawal = {
@@ -2071,6 +2134,7 @@
     if (eng.pzDrivers.heaters_failed) out.push('failed_pzr_heaters');
     if (eng.pzDrivers.spray_stick) out.push('stuck_open_spray');
     if (eng.runaway) out.push('continuous_rod_withdrawal');
+    if (eng.cwi) out.push('cold_water_injection');   /* the settings object IS the seat */
     var f = eng.ins.failure;
     Object.keys(f).forEach(function (id) { if (f[id]) out.push('instrument:' + id); });
     return out;
@@ -2390,6 +2454,7 @@
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
+      steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */
@@ -2611,6 +2676,9 @@
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,
+        /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
+         * save lands on undefined: no injection, the pre-row plant exactly. */
+        cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
         /* THE CASUALTY SEATS THAT READ NOTHING ELSE (#551, #671 — added on the #671 quality
          * pass, 2026-09-18; joined by `_lofwInjected` on #785 and `_afwFailureInjected` on #787,
          * both 2026-09-18). Every other row in `engineActiveFailures` is derived from plant

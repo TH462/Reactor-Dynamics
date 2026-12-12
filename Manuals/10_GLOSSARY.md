@@ -1,7 +1,7 @@
 # 10 — Glossary
 
 **Document:** PWR-GL-01  
-**Revision:** 32  
+**Revision:** 33  
 
 Terms used in the PWR manuals and on the simulator board. Acronym first, then plain meaning.
 

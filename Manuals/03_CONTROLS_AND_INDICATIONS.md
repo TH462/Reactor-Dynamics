@@ -2,7 +2,7 @@
 
 **Document:** PWR-CI-01  
 **Title:** Control Station Inventory and Operating Instructions  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -879,7 +879,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 
 | Mode | Use |
 |------|-----|
-| **AUTO** | Puts the dump controller in service. **AUTO is two control modes, and which one you get is the turbine's question.** With the turbine **tripped** — heatup, cooldown, hot standby — AUTO selects **steam-pressure mode**: the dumps modulate to hold the **Dump SP** box beside them, and that is the heat sink for the whole of a heatup or a cooldown. With the turbine **on line** it selects **Tavg mode**, the at-power program, which is also the mode that catches a load rejection or a turbine trip (**12** §8.3). The card's **status word tells you which — STM PRESS or TAVG** — and reads **RAMPING** while steam-pressure mode is still walking a lowered Dump SP down, back to **STM PRESS** when it arrives. **It reads LO TAVG when the low-low temperature interlock (P-12) has the dumps shut:** below **543 °F (283.9 °C)** on the middle one of the hot leg, cold leg and average gauges, until 2 °F (1.1 °C) above that, so a failed gauge cannot cool the plant away on the dump. Two things bypass it, because each is you asking for a cooldown: a **Dump SP** set below the 545 °F (285.0 °C) steam pressure (**1002 psi (6.91 MPa)**), and **MAN**. Basis: Westinghouse Technical Manual (WTSM) §11.2 (ML11223A294), *"Tavg mode at power, steam pressure mode at hot standby / startup / cooldown."* |
+| **AUTO** | Puts the dump controller in service. **AUTO is two control modes, and which one you get is the turbine's question.** With the turbine **tripped** — heatup, cooldown, hot standby — AUTO selects **steam-pressure mode**: the dumps modulate to hold the **Dump SP** box beside them, and that is the heat sink for the whole of a heatup or a cooldown. With the turbine **on line** it selects **Tavg mode**, the at-power program, which is also the mode that catches a load rejection or a turbine trip (**12** §8.3). The card's **status word tells you which — STM PRESS or TAVG** — reads **ARMED** in Tavg mode once a load cut of more than 10 % has armed the loss-of-load dump (C-7), and reads **RAMPING** while steam-pressure mode is still walking a lowered Dump SP down, back to **STM PRESS** when it arrives. **It reads LO TAVG when the low-low temperature interlock (P-12) has the dumps shut:** below **543 °F (283.9 °C)** on the middle one of the hot leg, cold leg and average gauges, until 2 °F (1.1 °C) above that, so a failed gauge cannot cool the plant away on the dump. **AUTO is also the loss-of-load reset.** Once armed, the dumps open whenever Tavg runs more than 5 °F (2.8 °C) above its program, and they stay armed after they shut — rods pulled back out reopen them — until you press AUTO again, even while it is lit. A cut still standing as an arming signal wins over the press, so wait about 3 minutes after the cut. Basis: WTSM §11.2 (ML11223A294), *"remains armed until the loss-of-load signal is manually reset by a control room operator"*; the reset is a position of the dump mode selector there, and AUTO here. Two things bypass it, because each is you asking for a cooldown: a **Dump SP** set below the 545 °F (285.0 °C) steam pressure (**1002 psi (6.91 MPa)**), and **MAN**. Basis: Westinghouse Technical Manual (WTSM) §11.2 (ML11223A294), *"Tavg mode at power, steam pressure mode at hot standby / startup / cooldown."* |
 | **CLOSE** | Takes the controller out of service and shuts the dumps; status reads **CLOSED**. This is the cold lineup — **PWR-N01** step 5 verifies it, and step 8b is where AUTO goes in. |
 | **MAN** | **Manual position** (2026-12-09; was a dark OPEN button). Press it and the **Dump SP** box becomes the dump valve position, **0 – 100 %** — its range caption and unit switch to %, and the status word reads **MAN n%**. Pressing MAN starts from the present valve position, so nothing jumps; AUTO or CLOSE returns the manual demand to zero. Nothing paces a manual opening: measured, **20 % at hot standby cooled the plant 547 → 436 °F (286 → 224 °C) in 10 minutes**, far past the 100 °F/hr (55.6 °C/hr) limit — and at 372 s (6.2 minutes, Tavg 475.5 °F (246.4 °C)) the reactor tripped on **low-low SG level**, the generator boiling off faster than aux feed refilled it. On a real plant the low-low Tavg interlock (P-12) holds a manual opening shut too unless the operator bypasses it (WTSM §11.2, ML11223A294). **Here pressing MAN is the bypass**, so P-12 does not limit a manual opening, and **20 % at full power raised reactor power 99.9 → 104.9 %** within a minute while Tavg fell 1.6 °F (0.9 °C) and steam pressure fell 39 psi (0.27 MPa). The condenser interlock (C-9) still applies: with no vacuum the valves stay shut and the status word reads **NO VACUUM**. Basis: WTSM §11.2.2.1 (ML11223A294), *"With the controller in manual, the operator inputs a signal to modulate the steam dump valves open to maintain the desired cooldown rate."* |
 | **ATMOS DUMP (ADV)** | **AUTO** · **CLOSE** · **MAN** (2026-12-09). **CLOSE** holds the valves shut until you press AUTO or MAN; the generator's safety valves are then the only relief. In AUTO and CLOSE the box shows the automatic relief setpoint, **1040 psig (7.17 MPa)**, dark: it is a sourced plant constant. **MAN** makes the same box the valve position, **0 – 100 %** (caption **POS 0-100 %**); AUTO or CLOSE returns the manual demand to zero and the box to the setpoint. The three lamps follow the selection. The automatic relief stays in parallel in MAN, so a manual position can open the valve further but never hold it shut against 1040 psig. In AUTO the valve follows the steam pressure gauge, so a failed gauge fools it; CLOSE overrides it. Basis: Ginna Technical Specification Bases B 3.7.4 (ML20339A221), the ARVs *"can also be remote manually operated"*. |
@@ -990,7 +990,8 @@ acting on.
   — **583.9 °F (306.6 °C)** against **573.4 °F (300.8 °C)** — and the condenser steam dump stays
   between about 39 and 53 % open, carrying the difference; it is still open 40 plant-minutes
   later. Insert rods and Tavg comes down, power falls to the load and the dump closes: the 60
-  steps above take power from 93.5 % to 79.1 % and shut the dump. That trim is your job; a
+  steps above take power from 93.5 % to 79.1 % and shut the dump. The dump stays **ARMED**
+  after it shuts: withdraw rods again and it reopens until you press AUTO (§12.3). That trim is your job; a
   controller would have done it for you and you would not have seen the coupling work.
 - **Reactivity per step is not constant.** One rod step is worth several times more mid-bank than
   near either stop, so the same tap moves the plant differently depending on where the bank is.
@@ -1065,15 +1066,14 @@ meter can still cross the 115 % trip.
 
 ---
 
-## 17.0 Campaign-aligned skills (manuals supplement)
+## 17.0 Skills (manuals supplement)
 
-These topics appear as dedicated **campaign** missions; manuals cover them here so Free Play users have the same procedure-grade notes. Plant MODE: almost all are **Mode 1, At Power** unless noted.
+These topics were once dedicated campaign missions; the manuals cover them here as procedure-grade notes for Free Play. Plant MODE: almost all are **Mode 1, At Power** unless noted.
 
 ### 17.1 1/M and NIS handoff (Mode 3 → Mode 2)
 
 - Source Range counts show subcritical multiplication as rods withdraw (1/M idea: counts rise as you approach criticality).  
 - When Intermediate Range ≥ **1e-10 A** (P-6), **block SR HIGH FLUX** on the TRIP BLOCKS panel — that also switches the source-range detector off, and the intermediate range becomes the instrument to read. **Unblocked, the source range trips the reactor at 1e5 cps.** See **PWR-T13** / **PWR-N03**.  
-- Campaign mission `pwr_startup` / `pwr_startup_challenge` grade this path; manuals do not auto-grade.
 
 ### 17.2 Holding Tavg by hand (Mode 1)
 
@@ -1100,7 +1100,7 @@ See **PWR-T10** / **T11**.
 | Load coupling | Feed tracks load when coupled |
 | **MANUAL** feed gpm | **You** — any Set gpm / ▲▼ |
 
-Leaving feed MANUAL while reducing power floods the SG (campaign bonus `pwr_sg_flood`): the
+Leaving feed MANUAL while reducing power floods the SG: the
 pump holds the speed you set while steam flow falls away beneath it, so the mismatch grows
 even though you touched nothing. **STEAM FLOW is the indication that shows this happening** —
 level will not admit it for several minutes. Re-engage AUTO when done — **PWR-N12**.
@@ -1143,7 +1143,7 @@ it is started (usually 45–60 sec)", with SI reset additionally requiring the P
 contact: Westinghouse Technical Systems Manual §12.3.2.3 (ADAMS ML11223A310). The top of the band
 is the installed value.*
 
-**PWR-T12**. Campaign: `pwr_esf`.
+**PWR-T12**.
 
 ### 17.5 MSIV — “bottle the boiler” (Mode 1)
 
@@ -1153,11 +1153,7 @@ is the installed value.*
 3. With feed lost or reduced, SG level can fall toward LO-LO trip on a short clock.  
 4. Establish **AFW** / trip reactor as required.  
 
-Campaign: `pwr_msiv`. Alarms: **PWR-A23**, A24.
-
-### 17.6 Checkpoints and exams
-
-Campaign grades solo criticality (`pwr_startup_challenge`), shift dispatch (`pwr_shift_exam`), and senior stuck-PORV exam (`pwr_qualify`). Manuals provide the underlying procedures (N02, N07/N08, E07/X01) but **not** the grading scripts.
+Alarms: **PWR-A23**, A24.
 
 ---
 
@@ -1214,5 +1210,4 @@ Listed for cross-reference — normal operation never requires typing a command.
 - `04_NORMAL_OPERATIONS.md`  
 - `05_MODE_TRANSITIONS.md`  
 - `09_SETPOINTS_LIMITS.md`  
-- `11_CAMPAIGN_CROSSWALK.md`  
   

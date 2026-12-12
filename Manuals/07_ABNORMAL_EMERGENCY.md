@@ -2,7 +2,7 @@
 
 **Document:** PWR-EOP-01  
 **Title:** Failure Response — PWR Trainer  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -40,6 +40,7 @@ Provide symptoms, automatic response, immediate operator actions, recovery, and 
 | PWR-E21 | Pressurizer Level Sensor Stuck | instrument |
 | PWR-E22 | Pressurizer Level Sensor Failed Low | instrument |
 | PWR-E23 | Reactor Coolant Pump Seal Leak | coolant |
+| PWR-E24 | Cold Water Injection | coolant |
 
 **Combined drills:** E07 + E08 = TMI indicator deception (see **PWR-X01**).
 
@@ -58,6 +59,11 @@ is the failure's physical size — the response procedures below apply at any se
 | Main Steam Line Break, downstream (E19) | Break Size | 0 – 100 % effective area | 30 % |
 | Main Steam Line Break, upstream (E19u) | Break Size | 0 – 100 % effective area | 30 % |
 | RCP Seal Leak (E23) | Leak Rate | 0 – 100 % of make-up capacity | 40 % |
+
+**Cold Water Injection (E24) has three settings instead of one slider** — water temperature
+40 – 212 °F (4.4 – 100 °C, default 40 °F), boron 0 – 2,500 ppm (default 0 ppm) and flow
+0 – 26.3 gpm (0 – 1.66 kg/s, default 17.5 gpm). Moving any of them while the failure is in
+changes the stream at once.
 
 ---
 
@@ -807,6 +813,84 @@ pressure forces it through a safety injection and reactor trip.
 
 *Known model limits, declared:* this containment has **no structural heat sink**, which
 overstates its pressure rise and makes the 18½ minutes shorter than a real plant's.
+
+---
+
+## PWR-E24 — Cold Water Injection
+
+### Failure
+`cold_water_injection` — extra water pumped into the cold leg at the charging connection, on
+top of normal charging; letdown is not changed. The instructor sets three things: the water's
+**temperature**, its **boron concentration** and its **flow**. It stands for three real events
+(Ginna UFSAR chapter 15, ML20339A101): the chemical and volume control system malfunction that
+**dilutes the boron** (§15.4.4, *"feeding unborated, primary grade water into the reactor
+coolant system"*), the malfunction that **adds inventory** (§15.5, *"the charging pumps are
+capable of increasing RCS inventory"*), and — with the boron set high — an unplanned
+**boration**.
+
+- **Flow** is a volume at the pumps' suction, the way the positive-displacement charging pumps
+  deliver it. The ceiling, 26.3 gpm (1.66 kg/s), is this plant's three-pump charging maximum
+  (Ginna's 180 gpm, scaled to this plant's coolant volume). The default, 17.5 gpm (1.10 kg/s),
+  is Ginna's 120 gpm limiting dilution rate scaled the same way.
+- **Temperature** runs from 40 °F (4.4 °C), the makeup-water temperature Ginna's analysis
+  assumes, to 212 °F (100 °C), where an open tank boils.
+- **Boron** runs from 0 ppm (pure makeup water) to 2,500 ppm, the plant's borated-water
+  concentration.
+- The stream rides the charging pumps, so **stopping the charging pumps, isolating charging or a
+  station blackout stops it**.
+- **A declared simplification:** this injection always adds inventory. A real dilution arrives
+  as make-up water replacing letdown, so the volume control tank keeps the inventory balanced;
+  here the high pressurizer level trip ends it first at power.
+
+### Symptoms
+- **PZR LVL DEV HI** — level climbing above program, usually the first alarm, then **PZR LVL HI**
+- **Charging flow falls to zero** as level control tries to hold level. Charging never shows
+  the extra water, because it does not come through the charging flow meter.
+- Unborated: boron falling and **Tavg rising with no rod motion** at power; **source-range
+  counts climbing** when shut down
+- Borated: boron rising and **Tavg falling** at power — **RCS COOLDOWN RATE HI**, then **LO TAVG**
+- The **lab boron sample does not move until you ask for one** — the boron analyzer follows the
+  real value within about 2 ppm, so trend it, not the last sample
+
+### Timing — what to expect
+Measured on the full stack (free-play lineup, rods in manual), water at 70 °F (21.1 °C):
+
+| Starting point | Setting | What happens |
+|---|---|---|
+| Full power | 17.5 gpm (1.10 kg/s), 0 ppm | PZR LVL DEV HI at 3.0 min, PZR LVL HI at 4.1 min, **reactor trip on high pressurizer level at 8.1 min**. Tavg rises 8.5 °F (4.7 °C), from 580.1 °F (304.5 °C) to 588.6 °F (309.2 °C), and boron falls about 2.4 ppm a minute |
+| Full power | 26.3 gpm (1.66 kg/s), 0 ppm | the same alarms at 1.9 and 2.5 min; **trip at 5.0 min** |
+| Full power | 17.5 gpm, 2,500 ppm | boron rises about 7.2 ppm a minute; Tavg falls 95.2 °F (52.9 °C) in 15 minutes with power held near 95 %; RCS COOLDOWN RATE HI at 4.5 min, LO TAVG at 9.1 min, **safety injection and reactor trip at 15.5 min** |
+| Hot zero power (about 1,140 pcm shut down) | 8.8 / 17.5 / 26.3 gpm, 0 ppm | **critical at 74 / 38 / 22 minutes** |
+| Hot zero power | 17.5 gpm, 0 ppm | PZR LVL DEV HI at 6.0 min, PZR LVL HI at 26.7 min, **critical at 37.7 min**, pressurizer full at about 40 min, SR HI FLUX at 40.1 min, reactor trip on source-range high flux at 41.0 min |
+
+Ginna's own startup analysis (§15.4.4.4.5) takes "about 25 minutes" to dilute its coolant by
+10 %; this plant's scaled stream takes about 26½ minutes for the same 10 %.
+
+**The trip does not end it.** At hot zero power the rods are already near the bottom, so the
+trip adds little. If the water keeps coming, the core goes critical again **with every rod in**
+and settles near 5 % power, held there only by the coolant heating up. This is the reason
+the real analysis requires at least 15 minutes for the operator to stop the dilution before
+shutdown margin is lost.
+
+### Immediate actions
+
+| Step | Action |
+|------|--------|
+| 1 | Level above program with charging at zero means water is coming from somewhere else. Treat it as a dilution until boron says otherwise |
+| 2 | Stop the source: **stop the charging pump** (or isolate charging) — the stream stops with it |
+| 3 | Watch boron (analyzer trend), Tavg and the rods at power; source-range counts and startup rate when shut down |
+| 4 | Shut down: borate to restore shutdown margin; at power, insert rods to hold Tavg on program |
+| 5 | Restore pressurizer level to program — letdown is the only way out for the extra water |
+
+### Acceptance
+Source stopped, boron restored to at least its starting concentration, shutdown margin back,
+and pressurizer level on program.
+
+*Known model limits, declared:* the stream does not pass the regenerative heat exchanger, so it
+arrives at the set temperature (the colder, conservative case). The charging pumps' relief
+valves, which on a real plant send part of the flow back at full pressure, are not modelled. The board's
+**SR HI FLUX alarm (50,000 cps) comes in after criticality**, not before; the plant this one is
+scaled from relies on a high-flux-at-shutdown alarm, which this board does not have.
 
 ---
 

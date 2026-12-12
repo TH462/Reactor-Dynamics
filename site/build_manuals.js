@@ -25,7 +25,7 @@ const { DOCS: PACKED } = require(path.join(ROOT, 'tools', 'pack_manuals.js'));
  * search value. 11 documents the training campaign, which is flag-gated (site/flags.js,
  * stage 'preview'): an unreleased feature gets no public page, same rule as changelog.html.
  * Re-add 11 when `campaign` goes public. Links to these go to GitHub, like any unpacked file. */
-const WEB_WITHHELD = ['00_REVISION_HISTORY.md', '11_CAMPAIGN_CROSSWALK.md'];
+const WEB_WITHHELD = ['00_REVISION_HISTORY.md'];
 const DOCS = PACKED.filter((f) => WEB_WITHHELD.indexOf(f) === -1);
 require(path.join(ROOT, 'ui', 'md_render.js'));
 const mdToHtml = globalThis.RD.mdToHtml;

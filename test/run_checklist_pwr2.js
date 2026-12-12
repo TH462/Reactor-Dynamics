@@ -600,11 +600,31 @@ if (!only && RUN_LIVE) {
     var svc = mkSvc('hot_full_power');
     for (var i = 0; i < 5; i++) svc.tick();
     var msg = '';
-    try { svc.handleCommand({ action: 'open_accumulator_valve' }); }
+    /* CLOSE is the locked direction (#845): open above the lock is the way back into the
+     * requirement, so the refusal is asserted on the close. */
+    try { svc.handleCommand({ action: 'close_accumulator_valve' }); }
     catch (e) { msg = String((e && e.message) || e); }
     ck('the accumulator lock refusal names the heaters/spray recovery, not just "depressurize" (#608)',
        /power is removed/i.test(msg) && /heaters/i.test(msg) && /spray/i.test(msg),
        msg ? msg.slice(0, 150) : 'NO REFUSAL THROWN at full power');
+    /* #845: a valve found SHUT above the lock can be opened. Shut it under the lock, then
+     * pressurize past it with the valve shut — the audit's route — and ask for OPEN. */
+    var hs = mkSvc('hot_shutdown');
+    for (var k = 0; k < 5; k++) hs.tick();
+    hs.handleCommand({ action: 'set_pressure_setpoint', mpa: 15.51 });
+    hs.handleCommand({ action: 'set_heater', pct: 100 });
+    var t0 = hs.simTime, sh = null, err = '';
+    while (hs.simTime < t0 + 4 * 3600) {
+      sh = hs.tick();
+      if (sh.true_state.pressure_mpa * 145.038 - 14.7 > 1700) break;
+    }
+    var shutAbove = sh && sh.true_state.accumulator_valve_open === false;
+    try { hs.handleCommand({ action: 'open_accumulator_valve' }); } catch (e) { err = String(e && e.message || e); }
+    sh = hs.tick();
+    ck('a heatup that crosses the 1600 psig lock with the valve shut can still OPEN it (#845)',
+       shutAbove && !err && sh.true_state.accumulator_valve_open === true,
+       (sh.true_state.pressure_mpa * 145.038 - 14.7).toFixed(0) + ' psig, shut first ' + shutAbove +
+       ', open ' + sh.true_state.accumulator_valve_open + (err ? ', refused: ' + err.slice(0, 60) : ''));
   })();
 
 

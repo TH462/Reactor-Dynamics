@@ -2,7 +2,7 @@
 
 **Document:** PWR-SIM-01  
 **Title:** Reactor⚛️Dynamics — PWR Trainer Operation  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -247,7 +247,6 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 | **Lessons** | Short guided sessions with the Instructor (the full-power opener) |
 | **Scenarios** | A famous accident to recreate and recover yourself, with every Free Play control (§5.4) |
 
-Campaign missions are not offered in the Main Menu.
 
 ### 5.3 Initial conditions (PWR Free Play) and plant MODES
 
@@ -288,7 +287,7 @@ changes what is *drawn*; it never changes what the plant decides.
 
 **WARNING:** in Realistic mode the PORV indicator can lie with **no** dual Actual column and
 **no** relief animation — exactly as at TMI-2. The tailpipe temperature is your only honest
-tell. Run the **TMI-2 module** (campaign Act V, missions 27–29) to practise it — see
+tell. Start the **Three Mile Island** scenario from the Main Menu to practise it — see
 `08_ACCIDENT_TMI.md`. You cannot reach that board state from Free Play.
 
 ---
@@ -566,19 +565,9 @@ machine actually achieves is shown beside the speed buttons.
 
 ---
 
-## 12.0 Training campaign overview (optional path)
+## 12.0 Training campaign (retired)
 
-Campaign **“Zero to Operator”** (six acts, **34 missions** plus one bonus) takes a novice from board familiarization through TMI and a senior operator exam. Recommended order is the campaign list; Free Play is always available. The mission-by-mission map, with the procedure each one exercises, is chapter **11**.
-
-| Act | Missions | Theme |
-|-----|----------|-------|
-| I | 3 | The Machine — energy path, chain reaction |
-| II | 6 | The Physics — criticality, feedback, xenon, boron |
-| III | 12 | The Controls — pressure, feed, rods AUTO, load follow, automation |
-| IV | 8 | When Things Go Wrong — protection, LOFW, RCP, LOCA-class drills |
-| V | 3 | Three Mile Island — the TMI-2 module (Parts 1–3) |
-| VI | 2 | The Reckoning — compressed TMI + qualification exam |
-
+The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Scenarios, the Walkthroughs and the Lessons in the Main Menu.
 
 ---
 
