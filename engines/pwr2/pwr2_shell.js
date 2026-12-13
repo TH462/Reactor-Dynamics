@@ -1592,6 +1592,14 @@
      * shutdown bank seats FIRST (SD_SCRAM_S 2.0 s against SCRAM_S 2.5 s); measured wrong on
      * the failure-to-scram path, where rods 0/200 published `rods_fully_in: true`. */
     ex.rods_fully_in = e.rodSteps <= 0.5 && e.sdSteps <= 0.5;
+    /* THE CONTROL BANK ALONE IS ON THE BOTTOM (#904) — the High Flux at Shutdown alarm's arming
+     * indication, and the board's "reactor shut down" test for the boron and startup-rate
+     * colours. The control bank, not both banks: the shutdown bank is parked fully withdrawn in
+     * Mode 3 (hot_zero_power measures it out with the control bank in), and the real procedures
+     * block the alarm only at the start of the CONTROL-bank pull — North Anna 1-OP-1.5
+     * (ML042330022) 5.25 "Withdraw the Shutdown Rod Banks", then 5.26 "Block the High Flux at
+     * Shutdown Alarm". Same 0.5-step test as rods_fully_in beside it. */
+    ex.control_bank_in = e.rodSteps <= 0.5;
     /* THE RESET'S OTHER PERMISSIVE (#571), published in the POSITIVE so a `direction:
      * 'is_true'` row reads as the condition that must HOLD, like rods_fully_in beside it.
      * The board's caption (`SCRAM_RESET_NOTE.TRIP_SIGNAL_PRESENT` -> "TRIP SIGNAL STANDING")

@@ -39,6 +39,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc8] — 2026-12-13
 
+### Added — High Flux at Shutdown alarm, and the boron and startup-rate readouts warn on a shutdown dilution (#904, owner rulings 2026-12-13)
+
+- **New annunciator HI FLUX AT SHUTDOWN ("Source Counts Rising at Shutdown"), warning, panel A.** Sourced: Ginna UFSAR ch15 §15.4.4.3.1.2 (the Modes 3–6 dilution warning; no trip) and WTSM 9.1 (*"approximately one decade above the steady-state shutdown flux level"*): it fires at 10× the shutdown count rate captured when it armed, which follows the counts down and never up. Armed while the source range is energized and the control bank is fully in; pulling the control bank stands in for the drawer's block switch (DESIGN_COMPANION §8.46).
+- **Measured, boron target 0 ppm, full stack:** the alarm is in 41.1 min before criticality from cold shutdown, 43.1 from hot shutdown, 7.1 from hot zero power (5.0 on Cold Water Injection at 17.5 gpm (1.10 kg/s)). The existing SR HI FLUX (5e4 cps) comes in 2.4–2.7 min **after** criticality in every case — it stays, as the rod-startup handoff cue. Quiet for 8 h at cold shutdown and 24 h after a trip from full power.
+- **Boron status word:** amber while diluting with the reactor shut down; red and flashing (steady red under reduced motion) while HI FLUX AT SHUTDOWN is in and the dose is still diluting; normal colour when diluting at power. **Startup rate:** amber while above +0.05 DPM with the reactor shut down (the meter's measured shutdown noise peaks at ±0.020 DPM). No interlock and no automatic stop (owner 2026-12-11: "Leave it to the operator").
+- **The trap:** the first build captured the baseline the instant the source range re-energized after a trip, while the detector was still climbing off its bottom-of-scale reading — a 2.3 cps baseline that lit the alarm 18 min after every trip on a falling count rate. The baseline now waits 10 s after arming (the climb measures 1.9 s).
+- New instrument `control_bank_in` (status passthrough); new kernel alarm direction `rise` with `factor`/`arm_delay_s`. Saves: the captured baselines are saved; an older save re-captures on its next armed sample. New runner `test/run_pwr2_hfas.js`.
+
 ### Changed — the pressurizer top, spaced out (owner request 2026-12-13)
 
 - **The PORV riser and its block valve move 10 px left (the pressurizer's tap moves with them, so the riser stays plumb), the relief tank 8 px right, and the code-safety discharge now runs level into the tank's left wall** instead of down and under it. The tailpipe temperature moves 6 px right off the tailpipe; the SAFETY mark lies flat above its valve. `comp_pressurizer.js` gains `tapDx`; the relief tank gains `safetyPortY`. Measured in the page: the safety pipe's two ends sit 0.1 px apart vertically, tap to block valve 0.4 px.

@@ -231,8 +231,9 @@ back, a third of it charged below 274 °F — and it collapsed critical boron fr
 next to the hot end, was critical at 274 °F (134.4 °C)**, and diluting toward it in a Mode 5 →
 Mode 1 run took the reactor critical cold. **On the retired engine that ended in a source-range
 high-flux trip, and on this plant it would again** (**09** §2.0: 1e5 cps, not blocked on a
-shutdown plant — since 2026-09-26). The annunciators come first: **SUR HI** at 1 DPM, then
-**SR HI FLUX** at 5e4 cps.
+shutdown plant — since 2026-09-26). The annunciators come first: with the control bank in,
+**HI FLUX AT SHUTDOWN** at ten times the settled count rate (**06** PWR-A46); then **SUR HI** at
+1 DPM and **SR HI FLUX** at 5e4 cps.
 
 **Rod worth follows an S-curve** — least effective near fully in or fully out, most effective mid-core — with the peak deliberately flattened to about 90 % of the textbook curve. The reason is a teaching one: the single lumped bank carries the **full control worth that a real plant spreads over four banks**, so an unflattened curve made one step near the critical band worth far more than a real bank-D step.
 

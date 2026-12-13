@@ -1037,7 +1037,7 @@ meter can still cross the 115 % trip.
 | Instrument | Unit | Range | Typical lag | Primary use | Drives alarms |
 |------------|------|-------|-------------|-------------|---------------|
 | power_range | % | 0 – 200 | 0.1 s | Power control, high flux | HI FLUX |
-| source_range | cps | 1 – 1e6 | 0.5 s | Startup counts | SR HI FLUX |
+| source_range | cps | 1 – 1e6 | 0.5 s | Startup counts | SR HI FLUX, HI FLUX AT SHUTDOWN |
 | intermediate_range | A | 1e-11 – 2e-3 | 0.5 s | SR handoff to ~10 % | — |
 | startup_rate | DPM | −5 – 10 | 2 s | Approach rate / interlock | SUR HI |
 | tavg | °F (°C) | 86 – 649.4 (30 – 343) | 4 s | Thermal state / rod program | HI TAVG |

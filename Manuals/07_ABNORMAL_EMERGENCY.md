@@ -876,7 +876,7 @@ Measured on the full stack (free-play lineup, rods in manual), water at 70 °F (
 | Full power | 26.3 gpm (1.66 kg/s), 0 ppm | the same alarms at 1.9 and 2.5 min; **trip at 5.0 min** |
 | Full power | 17.5 gpm, 2,500 ppm | boron rises about 7.2 ppm a minute; Tavg falls 95.2 °F (52.9 °C) in 15 minutes with power held near 95 %; RCS COOLDOWN RATE HI at 4.5 min, LO TAVG at 9.1 min, **safety injection and reactor trip at 15.5 min** |
 | Hot zero power (about 1,140 pcm shut down) | 8.8 / 17.5 / 26.3 gpm, 0 ppm | **critical at 74 / 38 / 22 minutes** |
-| Hot zero power | 17.5 gpm, 0 ppm | PZR LVL DEV HI at 6.0 min, PZR LVL HI at 26.7 min, **critical at 37.7 min**, pressurizer full at about 40 min, SR HI FLUX at 40.1 min, reactor trip on source-range high flux at 41.0 min |
+| Hot zero power | 17.5 gpm, 0 ppm | PZR LVL DEV HI at 6.0 min, PZR LVL HI at 26.7 min, **HI FLUX AT SHUTDOWN at 32.8 min**, **critical at 37.7 min**, pressurizer full at about 40 min, SR HI FLUX at 40.1 min, reactor trip on source-range high flux at 41.0 min |
 
 Ginna's own startup analysis (§15.4.4.4.5) takes "about 25 minutes" to dilute its coolant by
 10 %; this plant's scaled stream takes about 26½ minutes for the same 10 %.
@@ -904,8 +904,9 @@ and pressurizer level on program.
 *Known model limits, declared:* the stream does not pass the regenerative heat exchanger, so it
 arrives at the set temperature (the colder, conservative case). The charging pumps' relief
 valves, which on a real plant send part of the flow back at full pressure, are not modelled. The board's
-**SR HI FLUX alarm (50,000 cps) comes in after criticality**, not before; the plant this one is
-scaled from relies on a high-flux-at-shutdown alarm, which this board does not have.
+**SR HI FLUX alarm (50,000 cps) comes in after criticality**, not before. The warning when shut
+down is **HI FLUX AT SHUTDOWN** (**06** PWR-A46), the alarm the plant this one is scaled from relies
+on: at hot zero power it comes in about 5 minutes before criticality.
 
 ---
 

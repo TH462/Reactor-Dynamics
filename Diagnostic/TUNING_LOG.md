@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-13-develop-a (lane/hfas, #904: High Flux at Shutdown, and the boron and startup-rate colours)
+
+- **The trap: a baseline captured the instant the source range re-energizes is the detector's bottom-of-scale reading.** After a trip from full power the source range comes back on and climbs 3.6 → 1420 cps in 1.9 s; the first build captured 2.3 cps and lit the alarm 18 min later on a FALLING count rate (52.6 cps, −0.31 DPM). Every trip would have annunciated. Fixed with `arm_delay_s: 10` (`control_kernel._trackBaseline`); pinned by `run_pwr2_hfas` band C and its mutation.
+- **Numbers (MEASURED, full stack, seed 1, boron_conc target 0 ppm, dose starts at t=0):** cold shutdown (938 ppm, −4990 pcm) alarm 207.4 min, critical 248.5 → **41.1 min** warning; hot shutdown (891 ppm) 209.2 / 252.4 → **43.1**; hot zero power (719 ppm, −1141 pcm) 56.5 / 63.6 → **7.1**. Cold Water Injection at hot zero power (17.5 gpm (1.10 kg/s), 0 ppm, 70 °F (21.1 °C)): 32.8 / 37.75 → **5.0**. Alarm reactivity −688 / −700 / −142 / −131 pcm. Ginna's 15 min (§15.4.4.3.2) runs from the start of the dilution to loss of shutdown margin, not from the alarm; dose-to-criticality is 37.75 min or more in every case.
+- **The audit's claim is confirmed:** `sr_high_flux` (5e4 cps) came 2.6 / 2.7 / 2.4 / 2.4 min AFTER criticality in those four rides. Kept as the rod-startup handoff cue (A09) — the one moment the new row is disarmed.
+- **No nuisance (MEASURED):** 8 h steady cold shutdown, armed, counts 92.6–140.8 cps (1.52× the floor against 10×); hot shutdown and hot zero power 2 h each (1.50×, 1.49×, two seeds); 24 h after a trip (xenon decay through its peak, 55.6–104.5 cps, never in); hot full power and low power never armed.
+- **Startup-rate noise (MEASURED):** the reading's worst swing shut down is ±0.020 DPM (24 h post-trip; ±0.019 in every steady IC). Amber threshold 0.05 DPM = 2.5×. On the hot-zero-power dilution it crosses 0.05 the minute the alarm comes in (0.050 DPM at the alarm).
+- **Sourced:** factor 10 from WTSM 9.1 (ML11223A263), found by grep — `find_source.js` scanned 28 documents and missed it: the `inbox/sources/startup/` subfolder (WTSM 9.1, North Anna 1-OP-1.5, McGuire OP, Robinson JPM) is not in its corpus. The tool's "1 hit" verdict for "flux at shutdown" was wrong; fix the tool before trusting its exit code again.
+- **Declared:** DESIGN_COMPANION §8.46 — no drawer block switch; the control bank leaving the bottom is the block.
+
 ## Session log — 2026-12-12-develop-q (lane/prt: the pressurizer relief tank and its pressure on the schematic)
 
 - **The trap: the relief discharge went straight into containment, so the TMI-2 tell Rogovin names ("the rapid rise in RCDT pressure and temperature, the fact that the rupture disk had blown") could not exist.** Built a lumped tank in `pwr2_containment.js` (`createPrt`/`stepPrt`, state in `ctm.prt`), stepped by the engine before containment; containment receives the break plus the tank's vent.

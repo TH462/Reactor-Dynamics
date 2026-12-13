@@ -1546,7 +1546,9 @@
       var text = (v >= 0 ? '+' : '') + v.toFixed(2);
       var blk = surBlockDpm(s);
       var color = (blk != null && v >= blk) ? NIS_TRIP_COLOR
-                : v >= surAlarmDpm() ? SR_HANDOFF_COLOR : SR_NORMAL_COLOR;
+                : v >= surAlarmDpm() ? SR_HANDOFF_COLOR
+                : (v > SUR_SHUTDOWN_POSITIVE_DPM && reactorShutDown(s)) ? BD_WARN   /* #904 */
+                : SR_NORMAL_COLOR;
       return { text: text, color: color };
     },
     imro6qutiht: function (s) {                                                                          // source range cps
@@ -1685,17 +1687,7 @@
     imrppztrng1: function (s) { return IN(s).accumulators_discharging ? 'INJECTING' : (accIsolated(s) ? 'ISOLATED' : 'ARMED'); }, // accumulator status
     imrpq0n2ujv: function (s) { return r0(accFill(s)); },                                               // accumulator fill %
     ims3wy5oym4: function (s) {                                                                          // boron status (+ dose countdown)
-      var r = CS(s).boron_adjust || 0;
-      var base = r > 0 ? 'BORATING' : (r < 0 ? 'DILUTING' : 'HOLD');
-      // Batch-dose totalizer: append the metered ppm remaining while a channel dose runs.
-      var c = chan(s, 'boron_conc'), rem = c && c.dose_remaining;
-      if (r !== 0 && rem != null && Math.abs(rem) > 0.05) base += ' ' + Math.round(Math.abs(rem)) + '→';
-      // MIXING (#807 review, 2026-09-26): the blender has stopped but a metered dose is still in
-      // the VCT / charging line and arriving — ~19 ppm after a long dilution, a ~30 min tail. The
-      // same test as instructor_layer's `boron_status_hold`, so a row grading HOLD and this word
-      // cannot disagree. Pure display; the retired engine publishes no transit and never mixes.
-      else if (r === 0 && boronMixing(s)) base = 'MIXING ' + Math.round(Math.abs(CS(s).boron_in_transit_ppm)) + '→';
-      return base;
+      return { text: boronStatusText(s), color: boronStatusColor(s) };
     },
     // ADV position (#371). No VALUE_UNIT entry — % is unit-neutral, and a conversion
     // layer that touched it would be worse than none (board_check pins that).
@@ -2364,6 +2356,61 @@
   var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
   // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
   /* Mode 4, Hot Shutdown and colder (#923), read off the PUBLISHED instrument (Hard Rule 1). */
+  /* THE BORON STATUS WORD, ITS TEXT (unchanged since #807) — split out of the value function so
+   * its colour (#904, below) can be written as its own rule. */
+  function boronStatusText(s) {
+      var r = CS(s).boron_adjust || 0;
+      var base = r > 0 ? 'BORATING' : (r < 0 ? 'DILUTING' : 'HOLD');
+      // Batch-dose totalizer: append the metered ppm remaining while a channel dose runs.
+      var c = chan(s, 'boron_conc'), rem = c && c.dose_remaining;
+      if (r !== 0 && rem != null && Math.abs(rem) > 0.05) base += ' ' + Math.round(Math.abs(rem)) + '→';
+      // MIXING (#807 review, 2026-09-26): the blender has stopped but a metered dose is still in
+      // the VCT / charging line and arriving — ~19 ppm after a long dilution, a ~30 min tail. The
+      // same test as instructor_layer's `boron_status_hold`, so a row grading HOLD and this word
+      // cannot disagree. Pure display; the retired engine publishes no transit and never mixes.
+      else if (r === 0 && boronMixing(s)) base = 'MIXING ' + Math.round(Math.abs(CS(s).boron_in_transit_ppm)) + '→';
+      return base;
+  }
+  /* "THE REACTOR IS SHUT DOWN", as the board judges it (#904): the source range is live and the
+   * control bank is on the bottom. The SAME two indications that arm the High Flux at Shutdown
+   * alarm (pwr_control.js `hi_flux_shutdown`), so the boron word, the startup-rate readout and
+   * the annunciator cannot disagree about whether the plant is shut down. Instruments only (HR1).
+   * A missing indication (the retired engine publishes no `control_bank_in`) reads NOT shut down,
+   * so the authored colour stands. */
+  function reactorShutDown(s) {
+    var i = IN(s);
+    return i.sr_energized === true && i.control_bank_in === true;
+  }
+  function alarmIn(s, id) {
+    var a = (s && s.alarms) || [];
+    for (var k = 0; k < a.length; k++) if (a[k].id === id) return a[k].state !== 'clear';
+    return false;
+  }
+  var BORON_WORD_COLOR = '#5aad7c';   /* the item's authored colour (pwr_board_data) — returned, never omitted */
+  /* THE BORON STATUS WORD, ITS COLOUR *(OWNER RULING, 2026-12-13, option 1)*: AMBER while a
+   * dilution runs with the reactor shut down; RED and FLASHING while the High Flux at Shutdown
+   * alarm is in and the dose is still diluting (the flash is the `bd-val-hfas` cue, valueCue
+   * below; steady red under prefers-reduced-motion); its normal colour when diluting at power.
+   * Red needs the dilution too: once the dose stops the word goes back to HOLD/MIXING in its
+   * normal colour even with the alarm still in — the cue is "the thing you are doing is the
+   * cause", and the annunciator tile carries the alarm on its own. A colour on EVERY path: the
+   * renderer only writes a colour it is handed, so an omitted one would strand the last red. */
+  function boronStatusColor(s) {
+    var diluting = (CS(s).boron_adjust || 0) < 0;
+    if (diluting && alarmIn(s, 'hi_flux_shutdown')) return NIS_TRIP_COLOR;
+    if (diluting && reactorShutDown(s)) return BD_WARN;
+    return BORON_WORD_COLOR;
+  }
+  function boronHfasFlash(s) {
+    return (CS(s).boron_adjust || 0) < 0 && alarmIn(s, 'hi_flux_shutdown');
+  }
+  /* STARTUP RATE AMBER WHILE POSITIVE WITH THE REACTOR SHUT DOWN *(OWNER RULING, 2026-12-13:
+   * "Do the startup rate color")*. "Positive" is a threshold above the meter's noise, not zero:
+   * MEASURED 2026-12-13 on the full stack, the shut-down startup-rate reading swings at most
+   * -0.020..+0.020 DPM (24 plant-hours after a trip from full power; 8 h at cold shutdown, 2 h at
+   * hot shutdown and at hot zero power on two seeds all inside it). 0.05 DPM is 2.5x that peak — and on a dilution from hot zero power the
+   * reading crosses it at about -140 pcm, the same minute the alarm arrives. */
+  var SUR_SHUTDOWN_POSITIVE_DPM = 0.05;
   function coldModes(s) {
     var m = s && IN(s).plant_mode;
     return m != null && m >= 4;
@@ -5698,6 +5745,7 @@
      * strand the flash for as long as the bank was moving, which is exactly when a refused press at
      * the stop happens. */
     valueCue: function (item, s) {
+      if (item.id === 'ims3wy5oym4') return boronHfasFlash(s) ? 'bd-val-hfas' : null;   /* #904 */
       var g = ROD_MOVING_READOUT[item.id];
       return (g && bankDriven(s, g)) ? 'bd-val-moving' : null;
     },
