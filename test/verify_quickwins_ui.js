@@ -23,7 +23,6 @@
 'use strict';
 var path = require('path');
 var fs = require('fs');
-var PAGEERRS = [];
 var ROOT = path.join(__dirname, '..');
 var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
@@ -41,7 +40,7 @@ function ck(name, ok, detail) {
   async function session(vp, qs) {
     var ctx = await browser.newContext({ viewport: vp });
     var page = await ctx.newPage();
-    page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); PAGEERRS.push(e.message); });
+    page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); });
     await page.goto(BASE + (qs || ''));
     await page.waitForSelector('#mainMenuBtn');
     if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
@@ -230,15 +229,13 @@ function ck(name, ok, detail) {
     await sq.page.evaluate(function () { RD.__dev.cmd({ action: 'set_instrument_failure', instrument_id: 'pzr_level', mode: 'stuck', value: 80 }); });
     await sq.page.waitForFunction(function () { return document.querySelectorAll('#alarmStack .alarm-tile').length > 0; }, null, { timeout: 20000 }).catch(function () {});
     await sq.page.waitForTimeout(600);
+    /* THE TOGGLE EXISTS ONLY FOR AN ENTRY WITH A FULL DESCRIPTION (#439), AND THE SCANNER KEEPS THE LAST THING POINTED AT.
+     * On CI (rc10/rc11, 2026-12-13) closing the welcome dialog left the pointer over Help, which has none, so the toggle
+     * was hidden and the click timed out; locally the pointer landed on nothing. Point at a board tile that has one. */
+    await sq.page.hover('.pwr-board-stage [data-item="imrsgch20pv"]');
+    await sq.page.waitForTimeout(300);
     var s0 = await sg();
     await shot(sq.page, 'qw1b_scanner_idle_' + stag);
-    /* CI-ONLY (2026-12-13, rc10/rc11): the toggle came up hidden on CI, i.e. the scanner held an entry with no full
-     * description. Record what it held, and every page error so far, before failing as before. */
-    if (await sq.page.evaluate(function () { return document.getElementById('scannerToggle').hidden; })) {
-      var scanTxt = await sq.page.evaluate(function () { return document.getElementById('scannerPanel').innerText; });
-      try { fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW_SCAN_FAIL.txt'), 'viewport ' + stag + '\nscanner: ' + scanTxt + '\npageerrors: ' + JSON.stringify(PAGEERRS)); } catch (e) {}
-      console.error('QW scanner held: ' + JSON.stringify(scanTxt) + ' pageerrors ' + PAGEERRS.length);
-    }
     await sq.page.click('#scannerToggle');
     await sq.page.waitForTimeout(600);
     var s1 = await sg();
@@ -430,35 +427,7 @@ function ck(name, ok, detail) {
   var o = await session({ width: 1366, height: 768 });
   await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
   await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
-  /* CI-ONLY FAILURE CAPTURE (2026-12-13): this click timed out on CI twice ("element is not visible", 56 retries) on
-   * rc10 and passes locally under the same shard load. On failure, write the button's state, its ancestors' styles and a
-   * screenshot into Diagnostic/ (CI uploads that folder as diagnostic-reports-<shard>), then fail as before. */
-  try {
-    await o.page.click('#instrCurrent [data-opener-start]');
-  } catch (e) {
-    try {
-      var dump = await o.page.evaluate(function () {
-        var els = Array.prototype.slice.call(document.querySelectorAll('#instrCurrent [data-opener-start]'));
-        var ov = document.querySelector('#missionOverlay');
-        return { n: els.length, tab: (document.querySelector('#tabbar .active') || {}).outerHTML || null,
-          overlay: ov ? getComputedStyle(ov).display : null,
-          els: els.map(function (el) {
-            var chain = [], n = el;
-            while (n && n.nodeType === 1 && chain.length < 12) {
-              var cs = getComputedStyle(n), r = n.getBoundingClientRect();
-              chain.push((n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + String(n.className).split(' ').join('.')) +
-                ' d=' + cs.display + ' v=' + cs.visibility + ' o=' + cs.opacity + ' box=' + [r.x, r.y, r.width, r.height].map(Math.round).join(','));
-              n = n.parentElement;
-            }
-            return chain;
-          }),
-          instr: (document.getElementById('instrCurrent') || {}).innerText };
-      });
-      fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW7_FAIL.txt'), JSON.stringify(dump, null, 1));
-      await o.page.screenshot({ path: path.join(ROOT, 'Diagnostic', 'QW7_FAIL.png') });
-    } catch (e2) { console.log('QW7 capture failed: ' + e2.message); }
-    throw e;
-  }
+  await o.page.click('#instrCurrent [data-opener-start]');
   var gotShowMe = false;
   for (var k = 0; k < 120 && !gotShowMe; k++) {
     gotShowMe = await o.page.evaluate(function () {
