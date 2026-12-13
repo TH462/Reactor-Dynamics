@@ -37,7 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc7] — 2026-12-12
+## [Alpha 1.11.0-rc8] — 2026-12-13
+
+### Changed — the pressurizer top, spaced out (owner request 2026-12-13)
+
+- **The PORV riser and its block valve move 10 px left (the pressurizer's tap moves with them, so the riser stays plumb), the relief tank 8 px right, and the code-safety discharge now runs level into the tank's left wall** instead of down and under it. The tailpipe temperature moves 6 px right off the tailpipe; the SAFETY mark lies flat above its valve. `comp_pressurizer.js` gains `tapDx`; the relief tank gains `safetyPortY`. Measured in the page: the safety pipe's two ends sit 0.1 px apart vertically, tap to block valve 0.4 px.
+
 
 ### Added — the pressurizer relief tank, and its pressure inside the tank on the schematic (owner request 2026-12-12)
 

@@ -76,6 +76,10 @@
     var cx = 100;
     var shellTop = 150, domeRy = 55, shellBot = 480, botRy = 70;
     var apex = shellTop - domeRy;
+    // The PORV tap, `tapDx` viewBox units off the axis (the board moves it with the PORV riser, owner 2026-12-13); its depth
+    // below the dome's outer skin stays the 13 units it has on the axis (108 - 95), so the pipe still ends inside the head.
+    var tapDx = +cfg.tapDx || 0, tapX = cx + tapDx;
+    var tapY = shellTop - domeRy * Math.sqrt(Math.max(0, 1 - (tapDx / 60) * (tapDx / 60))) + 13;
     var outer = 'M40,' + shellTop + ' A60 ' + domeRy + ' 0 0 1 160,' + shellTop +
       ' L160,' + shellBot + ' A60 ' + botRy + ' 0 0 1 40,' + shellBot + ' Z';
     var inner = 'M50,' + (shellTop + 1) + ' A50 ' + (domeRy - 10) + ' 0 0 1 150,' + (shellTop + 1) +
@@ -364,7 +368,7 @@
       sprayPort,
       h('circle', { cx: cx, cy: apex, r: 0.75, fill: 'none', 'data-port': 'relief-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '1' }),
       h('circle', { cx: cx, cy: shellBot + botRy - 4, r: 0.75, fill: 'none', 'data-port': 'surge', 'data-fluid': 'hotWater', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '0' }),
-      h('circle', { cx: cx, cy: 108, r: 0.75, fill: 'none', 'data-port': 'pressure-tap', 'data-fluid': 'steam', 'data-dir': 'right', 'data-size': 'small', 'data-out': '0', 'data-no-stub': '1' }),
+      h('circle', { cx: tapX, cy: tapY, r: 0.75, fill: 'none', 'data-port': 'pressure-tap', 'data-fluid': 'steam', 'data-dir': 'right', 'data-size': 'small', 'data-out': '0', 'data-no-stub': '1' }),
       h('g', null, gEls));
 
     var unwatch = StdPipe.watchScale(svg, function (s) {

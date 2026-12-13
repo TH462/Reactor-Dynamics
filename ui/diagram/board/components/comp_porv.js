@@ -233,8 +233,10 @@
       h('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: '#16202a', stroke: '#9fb3c4', strokeWidth: 1 }),
       wash, rim, d1, d2,
       h('circle', { cx: px, cy: 0, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }),
-      // the pressurizer code safeties' discharge, in through the bottom (owner 2026-12-11), only where the board asks for it
-      cfg.safetyPortX != null ? h('circle', { cx: cfg.safetyPortX, cy: H, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'down', 'data-size': 'small', 'data-out': '0' }) : null);
+      // the pressurizer code safeties' discharge, only where the board asks for it: through the left wall at safetyPortY
+      // (owner 2026-12-13, "goes into the tank from the left"), else through the bottom at safetyPortX (2026-12-11)
+      cfg.safetyPortY != null ? h('circle', { cx: 0, cy: cfg.safetyPortY, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'left', 'data-size': 'small', 'data-out': '0' })
+        : cfg.safetyPortX != null ? h('circle', { cx: cfg.safetyPortX, cy: H, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'down', 'data-size': 'small', 'data-out': '0' }) : null);
     var lastRecv = null, lastContents = null;
     function update(props) {
       props = props || {};

@@ -990,7 +990,12 @@
   // Period sits under the REACTIVITY readout (true-state teaching quantity, same
   // family as ρ pcm). Coordinates match the authored REACTIVITY / pcm pair.
   // The code-safety mark and the relief tank's side port the safety discharge lands on (see bdSafetyValve below).
-  var SAFETY_MARK_L = 869, SAFETY_MARK_T = 223, SAFETY_TANK_PORT_X = 8;
+  // Owner 2026-12-13: "Shift the PORV line to the left a little with the PORV block valve to give the relief valve more space.
+  // Shift the PORV tank to the right a little and have the relief valve outlet pipe horizontal so it goes into the tank from
+  // the left." ... "Try to fit the vertical safety text horizontally." The riser moves 10 px left (block valve 825 -> 815, the
+  // pressurizer's tap with it, PZR_TAP_DX in its viewBox units), the tank 8 px right (885 -> 893), the mark lies flat over
+  // the valve, and the discharge leaves the valve level and enters the tank's left wall at SAFETY_TANK_PORT_Y.
+  var SAFETY_MARK_L = 851, SAFETY_MARK_T = 234, SAFETY_TANK_PORT_Y = 13, PRT_LEFT = 893, PZR_TAP_DX = -20;
   var EXTRA_ITEMS = [
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
@@ -1109,7 +1114,7 @@
     { id: 'bdSafetyValve', kind: 'component', comp: 'PORV', control: false,
       name: 'PRESSURIZER SAFETY VALVES (spring-loaded, no controls)  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 852, top: 247, width: 18, height: 40, flip: true, fluid: 'steam', psize: 'small', showControls: false, ports: [] },
-    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true, vertical: true },
+    { id: 'bdSafetyMark', kind: 'text', name: '', left: SAFETY_MARK_L, top: SAFETY_MARK_T, text: 'SAFETY', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
@@ -1118,7 +1123,7 @@
      * no caption — the hover card names it. GAUGE on containment, the quantity TMI-2's transmitter sensed. Reads
      * instruments.prt_pressure (HR1), never true_state. rAnchor: `left` is the RIGHT edge, 3 px inside the tank's. */
     { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
-      left: 932, top: 272, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
+      left: PRT_LEFT + 47, top: 272, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -4694,6 +4699,7 @@
       pms2kozvu94: { props: { to: 'imrobpq4a70/suction' } },
       // the PORV tailpipe lands on the relief tank's own port now that the tank is a component (the box port was '~ptmrsi3kjfr5')
       pms3tdwi5n9: { props: { to: 'imrsi2svtgn/in' } },
+      pms3tcop5ni: { waypoints: [[835, 220]] },   // the riser, 10 px left with the block valve (owner 2026-12-13)
       pms2kp1148p: { props: { from: 'imrobpq4a70/discharge', flowDir: null } },
       // SG outlet → upstream steam tee, authored `phase: 'water'` in the 2026-08-05 re-export
       // *(OWNER, 2026-08-05: "the pipe coming off the SG is water green, it should be steam")*.
@@ -4711,7 +4717,9 @@
       imrpq29jo7t: { props: { label: '0-2500 ppm', labelSize: 14, labelColor: '#9fb3c4', labelWeight: 600 } },
       // PORV discharge → quench-tank box. The box's top port is authored 2 px left of the
       // PORV outlet above it, so the drop leans instead of falling straight in.
-      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', portOff: 17, safetyPortX: SAFETY_TANK_PORT_X, ports: [] } },
+      imrsi2svtgn: { props: { kind: 'component', comp: 'Relief Tank', left: PRT_LEFT, portOff: 902 - PRT_LEFT, safetyPortY: SAFETY_TANK_PORT_Y, ports: [] } },   // portOff: under the PORV tailpipe (x 902)
+      // The PORV riser moves 10 px left with its block valve (owner 2026-12-13, see SAFETY_MARK_L).
+      imrppb3kuav: { props: { left: 815 } },
       /* THE PORV PAIR MAKES ROOM FOR THE SAFETY ROW UNDER IT (owner 2026-12-11, "A SAFETY status word under the PORV STATUS
        * reading ... in the same style"). Under CLOSED's old column sits the PORV body (art from y 200, x 885), so both rows
        * move left to captions at x 790 and words right-aligned at 884, clear of it (the PORV highlight takes the word in
@@ -4777,7 +4785,7 @@
        * browser gates were dead — which is the standing trap in CLAUDE.md ("a gate that is not
        * a run_*.js is invisible to run_all") arriving by a different road: the runner exists and
        * could not load. */
-      imrsgch20pv: { props: { label: 'TAILPIPE', labelSize: 10 } },
+      imrsgch20pv: { props: { label: 'TAILPIPE', labelSize: 10, left: 951 } },   // left (rAnchor, right edge) 945 -> 951: the digits sat on the tailpipe (owner 2026-12-13)
       /* THE TWO % TAGS BY THE CONDENSER GET CAPTIONS (#811 layman pass 2, OWNER RULING 2026-09-28:
        * "All as recommended"). `imsgunuyvon` reads the condenser steam dump, `imsguptyg16` the
        * atmospheric dump (ADV); the ADV's 0 % sat against the dump valve's left edge, so the valve
@@ -5174,7 +5182,7 @@
       // — the one segment the eye reads flat against the vessel top. Authored top 190 + 3.
       // Nudging the vessel rather than the waypoint keeps the surge, relief and PORV-tap
       // runs (all pinned plumb against this same tile) moving as one body.
-      pressurizer: { props: { top: 193 } },
+      pressurizer: { props: { top: 193, tapDx: PZR_TAP_DX } },   // tapDx: the PORV tap follows the riser left (owner 2026-12-13)
       // CONDENSER -2. `condenser/condensate-out` sits 2 px right of the condensate pump's
       // suction (MEASURED: outlet x 1317, suction 1315), and `Pump` is in NUDGE_KINDS so the
       // pump's flange snaps to the 5 px doc grid and can never meet it halfway. Authored
@@ -5806,10 +5814,10 @@
       /* The code safeties' discharge into the relief tank (bdSafetyValve), a pipe the builder export does not carry.
        * Idempotent: a second mount finds it already there. */
       if (doc.pipes && !doc.pipes.some(function (p) { return p.id === 'pmSafetyDisch'; })) {
-        // Out of the valve, down past the dome's shoulder and into the tank from below (the relief tank's sparger): 50 px
-        // of run, enough for the flow dashes to read; the side wall gave 13 (critic H1).
+        // Out of the valve and level into the tank's left wall (owner 2026-12-13: "have the relief valve outlet pipe horizontal
+        // so it goes into the tank from the left"). The tank's 8 px move right makes the run ~25 px, not the 13 the old wall gave.
         doc.pipes.push({ id: 'pmSafetyDisch', from: 'bdSafetyValve/out', to: 'imrsi2svtgn/safety', fluid: 'steam', phase: 'steam',
-          temp: 60, size: 'small', waypoints: [[878, 278], [878, 307], [893, 307]], name: 'PZR SAFETY VALVES → RELIEF TANK' });
+          temp: 60, size: 'small', waypoints: [], name: 'PZR SAFETY VALVES → RELIEF TANK' });
       }
       /* DEGREE SIGN ON BOARD TEMPERATURES (quick win 5, owner 2026-10-10): the board printed `581 F`
        * while the chart and the manual say `581 °F`. The authored doc spells the unit `F`; one pass
