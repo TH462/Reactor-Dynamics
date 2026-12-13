@@ -236,19 +236,19 @@ Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 M
 
 Suggested time warp: 1×.
 
-()8b. Wait for OUTPUT to reach 95 MW.
-
-Suggested time warp: 10×, while OUTPUT climbs.
-
-()8c. Wait for BORON CHEM to read 860 ppm or below.
+()8b. Wait for BORON CHEM to read 860 ppm or below.
 
 Suggested time warp: 10×.
 
-()8d. If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.
+()8c. If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.
 
 Suggested time warp: 5×.
 
-Note: Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short.
+Note: Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
+
+()8d. Wait for OUTPUT to reach 95 MW.
+
+Suggested time warp: 10×, while OUTPUT climbs.
 
 ()8e. Set LOAD to 100 MW.
 
@@ -778,3 +778,5 @@ concentration arrives about 45 plant-minutes later), and step 9's "BORON at or b
 ### Concise pass — 2026-10-02 (#819)
 
 2026-10-02 (#819): concise pass, owner directive 2026-10-01 ("we dont need to hide the background. we just need to clean up the steps and subtext to be more streamlined and concise."). Words/step 216 -> 156 (1946 -> 1403 over 9 steps; step line through Background, HIGHLIGHTED lines excluded). No predicate, target, band, hold, command, highlight or step/substep count changed; the pool is brought down word for word (script compare). pool-only paragraph kept: step 4 Background "Real plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design." (was in the pool, missing from this file). Step 1 note removed (draft).
+
+> **Record (2026-12-13, #873, lane/turbp).** The governor valves now limit the steam, so a cool plant cannot reach its load: the GOVERNOR goes to 100 % and OUTPUT stops short. 8b–8d reordered: the OUTPUT 95 MW wait now follows the warm-up, because the pulls belong to the warm-up row and a xenon-cooled plant (dawdle_8, MEASURED 50.9 MWe at 473.6 °F, bank 577) stranded on the OUTPUT row when it came first. 8f (OUTPUT 100 MW) is relieved when GOVERNOR reads 100 % (graded on the GOVERNOR instrument at 99 %, which a pinned valve reads 99.53 to 100; it holds only while the governor still reads it, so an earlier pinned spell cannot skip the row on a plant since warmed); step 9's note is the way back for the player who skipped the warm-up (cool_landing, MEASURED 96.5 MWe at 568.1 °F).

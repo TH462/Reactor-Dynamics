@@ -74,7 +74,7 @@
        * channel `cooldown_rate_high` acts on. A param of its own, not `tavg_rate_c_per_hr`, which other legs grade on the engine's
        * 60 s truth and which this map entry would have moved to the slower readout. */
       tavg_rate_ind_c_per_hr: 'tavg_rate',
-      mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow',
+      mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow', governor_valve_pct: 'governor_valve',   /* #873: the GOVERNOR tile's channel */
       /* PRESSURIZER SPRAY FLOW (#729, added 2026-09-13). `pwr_cooldown` grades the spray on
        * DELIVERED flow, not on the AUTO lamp — the leg puts the spray in MANUAL at 50 %, so no
        * lamp is lit and `spray_auto` has nothing to say. It was grading `true_state`; the board
@@ -2848,6 +2848,9 @@
         if (en.overtaken.arises) { if (!otRow) ax.otClear = true; else if (!ax.otClear) otRow = false; }
         ax.otStreak = otRow ? (ax.otStreak || 0) + 1 : 0;
         if (ax.otStreak >= ACC_STABLE_N) ax.otArmed = true;
+        /* `live: true` (#873) -- the relief holds only while its condition still reads true: a GOVERNOR at 100 % earlier in a
+         * step must not skip a row on a plant that has since warmed (MEASURED past_619: armed cool, latched at 585.8 degF). */
+        if (en.overtaken.live && !otRow) ax.otArmed = false;
         if (ax.otArmed && !blocked) { ax.met = true; ax.overtaken = true; }
       }
       // a voided row neither holds the step nor blocks its successors — it is an
