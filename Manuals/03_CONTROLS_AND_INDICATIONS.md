@@ -400,8 +400,8 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   containment atmosphere. About **3 psig (0.02 MPa)** normally.  
 - It **climbs while the PORV or a safety passes** and holds after it shuts (nothing cools the
   tank). A climb that keeps going means a relief valve is still open, whatever its lamp says.  
-- At **100 psig (0.69 MPa)** the rupture disc blows: the reading drops to near **0** and
-  containment pressure rises. The disc stays blown.  
+- At **100 psig (0.69 MPa)** the rupture disc blows: the reading falls to a few psig
+  (about **0.1 psig** on a stuck PORV) and containment pressure rises; relief beyond the disc's rating holds it higher. The disc stays blown.  
 - In a break that pressurizes containment the reading goes **negative** and pegs at **−15 psig (−0.10 MPa)**: the gauge reads the tank against the building, and the sealed tank is below it.  
 - No alarm, no controls. The tank's temperature is not shown. Physics: **12** §7.5.  
 

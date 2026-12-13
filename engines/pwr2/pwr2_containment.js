@@ -457,8 +457,8 @@
        * saturation at the tank's pressure (it flashes, at h_g) plus the water that no longer fits
        * (it spills, TMI-2: "overflows the tank onto the reactor containment building floor",
        * Rogovin Vol 1 p. 17). Two rules make it physical:
-       *   - THE DISC PASSES AT MOST ITS RATING. Flash plus spill is capped at prtDiscKgs() per
-       *     second; superheat that cannot leave stays in the water and leaves on later steps. (The
+       *   - THE FLOW IS LIMITED BY THE PRESSURE IT TAKES, dp = 100 psi x (flow / rating)^2: a tank
+       *     that bursts hot flashes at the flow its own pressure supports, not all at once. (The
        *     first draft flashed 201 kg in one 0.1 s step — 2,010 kg/s through an 18 kg/s disc.)
        *   - THE PRESSURE IS SOLVED WITH THIS STEP'S FLOW, not a lagged one: the tank pressure is
        *     building + disc_dp x (vent / capacity)^2, and the vent is what saturation AT THAT
@@ -484,9 +484,14 @@
        * disc's dp and its capacity. [derived]: measured, counting it 1:1 drove a spill -> pressure ->
        * less flash -> hotter, lighter water -> more spill cycle. */
       var Pr = Pct + discDp, LIQ = Math.sqrt(W.rho_l_sat(W.T_sat(Pr)) / W.rho_v_sat(Pr));
-      var lim = cap;                                       /* THE DISC PASSES AT MOST ITS RATING */
+      /* THE RATING IS A FLOW AT 100 psi, NOT A LIMIT (critic round 2, N1): more flow passes at a higher
+       * dp, so there is no cap. Capping it pinned the tank at 100 psig under 25 kg/s while the water
+       * climbed to the 350 degC clamp (MEASURED) — reachable, PORV 8.90 + safeties 14.33 kg/s. The
+       * bracket's top is everything that could leave at the building's pressure; the residual there
+       * is >= 0 because the flash only shrinks as the pressure rises. */
+      var lim = Infinity;
       var resid = function (m) { return m - Math.min(lim, (avail(m).boil + over / LIQ) / dt); };
-      var lo = 0, hi = lim, mSol = 0;
+      var a0 = avail(0), lo = 0, hi = Math.min(lim, (a0.boil + over / LIQ) / dt), mSol = 0;
       if (resid(0) < 0) {
         for (var it = 0; it < 50; it++) { var mid = 0.5 * (lo + hi); if (resid(mid) < 0) lo = mid; else hi = mid; }
         mSol = 0.5 * (lo + hi);

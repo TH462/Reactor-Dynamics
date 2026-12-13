@@ -408,11 +408,11 @@
       'Where the PORV and the code safety valves discharge. Steam is condensed under water inside it.',
       'The number inside is the tank pressure in psig, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
       'and holds after the valve shuts, because nothing cools the tank. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
-      'opens to containment and the reading drops to near 0 while containment pressure rises.', CI, '6.0'),
+      'opens to containment and the reading falls to a few psig while containment pressure rises.', CI, '6.0'),
     bdPrtPress: e('Relief Tank Pressure',
       'The pressurizer relief tank pressure, in psig above containment.',
       'About 3 psig (0.02 MPa) normally. A steady climb means a relief valve is still passing, even with its lamp shut. ' +
-      'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to near 0. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', CI, '6.0'),
+      'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to a few psig (about 0.1 psig on a stuck PORV) while relief continues. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', CI, '6.0'),
 
     // ------------------------------------------------------------- reactor / RCS
     reactorVessel: e('Reactor Vessel',

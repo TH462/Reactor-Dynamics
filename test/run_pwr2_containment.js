@@ -297,15 +297,22 @@ function runSuite(C, rec, quiet) {
   ckT('an OLD save (no tank) migrates to a NORMAL tank: 3 psig, 120 degF, disc intact',
       old.prt && !old.prt.ruptured && Math.abs((C.stepPrt(old.prt, 0.02, { ctmt_mpa: CT0 }).gauge_mpa) * PSI - 3) < 1e-6,
       old.prt ? 'migrated' : 'no prt');
-  /* THE VENT AFTER THE DISC (critic round 1, M1): capped at the disc rating, solved with the step's
-   * own flow, and settling to the inflow without chatter. Fixture A: a tank that is open and far
-   * above saturation (its water at h_f of 300 psig, above what the disc dp law alone would hold) — the flash potential is hundreds of kg. */
-  var hot = C.createPrt({}); hot.ruptured = true; hot.h_w = W.h_f(CT0 + 300 / PSI); hot.T_c = W.T_sat(CT0 + 300 / PSI);
-  var hotMax = 0, hotKg = 0;
-  for (var hk2 = 0; hk2 < 600; hk2++) { var hr2 = C.stepPrt(hot, 0.1, { ctmt_mpa: CT0 }); hotMax = Math.max(hotMax, hr2.vent_kgs); hotKg += hr2.vent_kgs * 0.1; }
-  ckT('the vent NEVER exceeds the disc rating, even from a tank far above saturation (the rest of the superheat stays in the water)',
-      hotMax <= C.prtDiscKgs() * (1 + 1e-9) && hotKg > 50,
-      'max ' + hotMax.toFixed(2) + ' kg/s against ' + C.prtDiscKgs().toFixed(2) + ' (rating), ' + hotKg.toFixed(0) + ' kg out in 60 s');
+  /* THE VENT AFTER THE DISC (critic rounds 1-2): solved with the step's own flow, the rating read as
+   * a flow AT 100 psi rather than a limit. Fixture A: 25 kg/s of steam, more than the 18.2 kg/s rating
+   * (PORV 8.90 + both safeties 14.33 is 23.2 kg/s, an ATWS with all relief open). The tank must ride
+   * ABOVE 100 psig and its water must stay at or below saturation at that pressure — a cap held it at
+   * 100.00 psig while the water climbed to the 350 degC clamp (critic round 2, MEASURED). */
+  var big = C.createPrt({}), bigB = null, bigR = null;
+  for (var bg = 0; bg < 20000; bg++) {
+    bigR = C.stepPrt(big, 0.1, { mdot_kgs: 25.0, h_kJkg: hS, ctmt_mpa: CT0 });
+    if (bigR.burst) bigB = bg;
+    if (bigB !== null && bg - bigB > 1200) break;
+  }
+  var bigHf = W.h_f(big.P_mpa);
+  ckT('25 kg/s through an 18.2 kg/s disc: the tank rides ABOVE 100 psig and its water stays at saturation, not past it',
+      bigB !== null && bigR.gauge_mpa * PSI > 100 && big.h_w <= bigHf + 0.5 && big.T_c < 349,
+      (bigR.gauge_mpa * PSI).toFixed(1) + ' psig, water ' + (big.T_c * 1.8 + 32).toFixed(1) + ' degF (h ' + big.h_w.toFixed(1) +
+      ' vs h_f ' + bigHf.toFixed(1) + ' kJ/kg), vent ' + bigR.vent_kgs.toFixed(2) + ' kg/s');
   /* Fixture B: steady 5 kg/s of steam into a near-full tank, through the burst and 1,500 s on. */
   var st5 = C.createPrt({}); st5.m_w = 0.92 * st5.V_m3 * W.rho_l_sat(st5.T_c);
   var bS = null, vS = [], gS = [];
@@ -400,7 +407,7 @@ var MUTATIONS = [
   ['PRT: the water fraction leaves the source', 'water_frac: 0.75,', 'water_frac: 0.5,'],
   ['PRT: an old save is left with no tank', '    if (ct && !ct.prt) ct.prt = createPrt({});', ''],
   ['PRT: the vent stops reaching the ledger', '        p.m_w -= tb; ventM += tb;', '        p.m_w -= tb;'],
-  ['PRT: the disc passes more than its rating (critic M1: 2,010 kg/s through an 18 kg/s disc)', '      var lim = cap; ', '      var lim = 1e6; '],
+  ['PRT: the disc rating becomes a hard cap again (critic round 2, N1: 100 psig pinned, water to the clamp)', '      var lim = Infinity;', '      var lim = cap;'],
   ['PRT: spill counts 1:1 toward the disc dp (the spill/flash limit cycle)', '(avail(m).boil + over / LIQ) / dt', '(avail(m).boil + over) / dt'],
   ['PRT: a held step (dt 0) still steps the tank', '    if (!(dt > 0)) {\n      return {', '    if (false) {\n      return {'],
   ['caller pressure ignored at construction',
