@@ -1972,7 +1972,7 @@ var BASELINES = {
   // reds 14 against that committed file). 148 = 49 instruments × both directions + the
   // 49 name scans + the non-empty check; the count moves with the instrument set, and
   // updating it here is the acknowledgement.
-  'verify_manual_data.js':   { code: 0, score: '160checks 0failed' },   // 157 -> 160 MEASURED 2026-12-11: +3, the three per-indication checks for seal_injection_flow (lane/seal; IND entry added to gen_manual_reference.js). 151 -> 157 MEASURED (2026-10-02, #818): +6, three per-indication checks for the two new channels tref and tavg_tref_dev. // 148 -> 151 (#386 stage 3): the ctmt_h2 analyzer joins the picker — the gate landed hours before the instrument and enforced its display entry, which is the sequencing it exists for
+  'verify_manual_data.js':   { code: 0, score: '163checks 0failed' },   // 160 -> 163 MEASURED 2026-12-12: +3, the per-indication checks for prt_pressure (the relief tank). // 157 -> 160 MEASURED 2026-12-11: +3, the three per-indication checks for seal_injection_flow (lane/seal; IND entry added to gen_manual_reference.js). 151 -> 157 MEASURED (2026-10-02, #818): +6, three per-indication checks for the two new channels tref and tavg_tref_dev. // 148 -> 151 (#386 stage 3): the ctmt_h2 analyzer joins the picker — the gate landed hours before the instrument and enforced its display entry, which is the sequencing it exists for
 };
 
 /* Runners that write reports into Diagnostic/ as a side effect — an aggregate run
