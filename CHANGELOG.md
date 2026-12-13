@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc5] — 2026-12-12
+## [Alpha 1.11.0-rc6] — 2026-12-12
 
 ### Fixed — the chart's event ribbon follows the board's lamps, not the plant (#918, 2026-12-12)
 
