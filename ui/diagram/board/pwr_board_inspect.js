@@ -412,7 +412,7 @@
     bdPrtPress: e('Relief Tank Pressure',
       'The pressurizer relief tank pressure, in psig above containment.',
       'About 3 psig (0.02 MPa) normally. A steady climb means a relief valve is still passing, even with its lamp shut. ' +
-      'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to near 0. There is no alarm on it.', CI, '6.0'),
+      'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to near 0. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', CI, '6.0'),
 
     // ------------------------------------------------------------- reactor / RCS
     reactorVessel: e('Reactor Vessel',

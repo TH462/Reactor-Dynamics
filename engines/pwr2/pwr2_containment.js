@@ -353,8 +353,11 @@
    *   difference in pressure between the tank and the reactor building" (Rogovin, p. 318).
    *   DISC CAPACITY = this plant's code-safety rating x 1.6e6 / (3 x 420,000), the WTSM ratio.
    * [open]: the vent law after the disc goes (dp = 100 psi x (flow / disc capacity)^2 — the disc
-   *   rating read as "this much flow at the release pressure"), its 2 s filter, the 98 % overflow
-   *   fraction.
+   *   rating read as "this much flow at the release pressure", solved with the step's own flow),
+   *   the 98 % overflow fraction.
+   * UNVERIFIED: the disc's REVERSE strength. When a break pressurizes the building the sealed tank
+   *   sits below it (measured, large LOCA: 41 psi outside-over-inside) and this model holds it; no
+   *   source gives the disc's reverse rating or a vacuum breaker's setting.
    * ⚠ DECLARED SIMPLIFICATIONS, each one stated where it understates:
    *   - PERFECT QUENCH: every kg arriving mixes into the water (sparger). The vapour in the gas
    *     space is carried only as its partial pressure, P_sat(T_water), never as mass.
@@ -376,7 +379,6 @@
     normal_psig: 3,                     /* [derived] Table 3.2-4 normal backpressure */
     disc_psig: 100,                     /* [sourced] Table 3.2-6 rupture disc release pressure */
     disc_capacity_frac: 1.6e6 / (3 * 420000),   /* [sourced ratio] disc vs the code safeties */
-    vent_tau_s: 2.0,                    /* [open] filter on the post-burst vent flow */
     overflow_frac: 0.98,                /* [open] liquid past this fraction of V spills out */
     src: 'WTSM §3.2 (ML11223A213) Tables 3.2-4 and 3.2-6; Rogovin NUREG/CR-1250 Vol 2 Pt 2'
   };
@@ -416,7 +418,7 @@
      * 120 degF in the gas space, the water's own vapour pressure subtracted */
     var m_n2 = Math.max(0, P0 - PSAT(T)) * 1000 * Vg / (R_N2 * (T + 273.15));
     return { V_m3: V, m_w: m_w, h_w: W.h_l_sat(T), T_c: T, m_n2: m_n2, P_mpa: P0,
-             ruptured: false, vent_f: 0,
+             ruptured: false,
              mass_in_kg: 0, energy_in_kJ: 0, vent_kg: 0, vent_kJ: 0 };
   }
 
@@ -427,6 +429,12 @@
   function stepPrt(p, dt, drivers) {
     drivers = drivers || {};
     var Pct = drivers.ctmt_mpa > 0 ? drivers.ctmt_mpa : psigToMpa(CTMT.initial_psig);
+    /* A HELD OR REFUSED STEP (dt 0, critic L1): nothing arrives, nothing leaves, the state stands. */
+    if (!(dt > 0)) {
+      return { pressure_mpa: p.P_mpa, gauge_mpa: p.P_mpa - Pct, temp_c: p.T_c, ruptured: p.ruptured,
+               burst: false, vent_kgs: 0, vent_h: 0, m_water_kg: p.m_w,
+               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };
+    }
     var mdot = drivers.mdot_kgs > 0 ? drivers.mdot_kgs : 0;
     var dm = mdot * dt;
     if (dm > 0) {
@@ -445,27 +453,54 @@
       if (p.P_mpa - Pct >= discDp) { p.ruptured = true; burst = true; p.m_n2 = 0; }
     }
     if (p.ruptured) {
-      var dpv = discDp * Math.pow(p.vent_f / prtDiscKgs(), 2);
-      var Pt = Pct + Math.min(discDp, dpv);
-      var hf = W.h_f(Pt);
-      /* OPEN TO THE BUILDING: water above saturation at the tank's pressure flashes and leaves as
-       * steam (at the disc's first step, the whole superheat of a tank that burst hot) */
-      if (p.h_w > hf) {
-        var hg = W.h_g(Pt);
-        var boil = p.m_w * (p.h_w - hf) / (hg - hf);
-        p.m_w -= boil; p.h_w = hf;
-        ventM += boil; ventE += boil * hg;
-        p.T_c = liquidT(p.h_w, p.T_c);
+      /* OPEN TO THE BUILDING (critic round 1, M1). What can leave this step is the water above
+       * saturation at the tank's pressure (it flashes, at h_g) plus the water that no longer fits
+       * (it spills, TMI-2: "overflows the tank onto the reactor containment building floor",
+       * Rogovin Vol 1 p. 17). Two rules make it physical:
+       *   - THE DISC PASSES AT MOST ITS RATING. Flash plus spill is capped at prtDiscKgs() per
+       *     second; superheat that cannot leave stays in the water and leaves on later steps. (The
+       *     first draft flashed 201 kg in one 0.1 s step — 2,010 kg/s through an 18 kg/s disc.)
+       *   - THE PRESSURE IS SOLVED WITH THIS STEP'S FLOW, not a lagged one: the tank pressure is
+       *     building + disc_dp x (vent / capacity)^2, and the vent is what saturation AT THAT
+       *     pressure releases. Vent falls as pressure rises, so the residual is monotone and one
+       *     bisection finds the single root. (A 2 s filter on the vent chattered 0 -> 23 -> 0 -> 35
+       *     kg/s and held the gauge at 100 psig while nothing vented — the #348 trap.) */
+      var cap = prtDiscKgs(), Vmax = PRT.overflow_frac * p.V_m3;
+      /* the spill is decided on the water AS IT STANDS (this step's arrivals in), so it does not
+       * depend on the pressure being solved: a spill computed after the flash grew with the
+       * pressure (less flash, hotter, lighter water) and gave the residual two roots — measured,
+       * a 414 s limit cycle, 4.78 -> 7.04 kg/s. With it fixed the flash alone carries the
+       * pressure, it only shrinks as the pressure rises, and the root is single. */
+      var over = Math.max(0, p.m_w - Vmax * W.rho_l_sat(p.T_c));
+      var mPool = p.m_w - over;
+      var avail = function (m) {   /* kg that leave at a vent of m kg/s, and the pressure it holds */
+        var Pq = Pct + discDp * (m / cap) * (m / cap);
+        var hfq = W.h_f(Pq), hgq = W.h_g(Pq);
+        var bq = p.h_w > hfq ? mPool * (p.h_w - hfq) / (hgq - hfq) : 0;
+        return { P: Pq, boil: bq, hg: hgq };
+      };
+      /* WATER PASSES THE OPENING ~sqrt(rho_f / rho_g) TIMES DENSER than the steam the 1.6e6 lb/hr is
+       * rated in (same dp, orifice law), so a kg of spill counts 1/LIQ of a kg of steam toward the
+       * disc's dp and its capacity. [derived]: measured, counting it 1:1 drove a spill -> pressure ->
+       * less flash -> hotter, lighter water -> more spill cycle. */
+      var Pr = Pct + discDp, LIQ = Math.sqrt(W.rho_l_sat(W.T_sat(Pr)) / W.rho_v_sat(Pr));
+      var lim = cap;                                       /* THE DISC PASSES AT MOST ITS RATING */
+      var resid = function (m) { return m - Math.min(lim, (avail(m).boil + over / LIQ) / dt); };
+      var lo = 0, hi = lim, mSol = 0;
+      if (resid(0) < 0) {
+        for (var it = 0; it < 50; it++) { var mid = 0.5 * (lo + hi); if (resid(mid) < 0) lo = mid; else hi = mid; }
+        mSol = 0.5 * (lo + hi);
       }
-      /* and water that no longer fits spills out over the disc (TMI-2: "overflows the tank onto the
-       * reactor containment building floor", Rogovin Vol 1 p. 17) */
-      var rho = W.rho_l_sat(p.T_c), Vmax = PRT.overflow_frac * p.V_m3;
-      if (p.m_w / rho > Vmax) {
-        var over = p.m_w - Vmax * rho;
-        p.m_w -= over; ventM += over; ventE += over * p.h_w;
+      var aS = avail(mSol);
+      var eq = mSol * dt;                                  /* steam-equivalent kg the disc passes */
+      var to = Math.min(over, eq * LIQ), tb = Math.min(aS.boil, Math.max(0, eq - to / LIQ));
+      if (to > 0) { p.m_w -= to; ventM += to; ventE += to * p.h_w; }   /* spill at the water's h */
+      if (tb > 0) {           /* flash: steam at h_g leaves, the water keeps whatever superheat is left */
+        p.h_w = (p.m_w * p.h_w - tb * aS.hg) / (p.m_w - tb);
+        p.m_w -= tb; ventM += tb; ventE += tb * aS.hg;
       }
-      if (dt > 0) p.vent_f += (ventM / dt - p.vent_f) * Math.min(1, dt / PRT.vent_tau_s);
-      p.P_mpa = Pt;
+      p.T_c = liquidT(p.h_w, p.T_c);
+      p.P_mpa = aS.P;
     }
     p.vent_kg += ventM; p.vent_kJ += ventE;
     return {

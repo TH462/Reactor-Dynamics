@@ -279,8 +279,11 @@ function runSuite(C, rec, quiet) {
   ckT('the disc blows AT the WTSM 100 psig (the step before it read under, nothing vented before)',
       atBurst && atBurst.prev * PSI < 100 && atBurst.prev * PSI > 95 && bt.ruptured === true,
       atBurst ? 'previous step ' + (atBurst.prev * PSI).toFixed(2) + ' psig, burst after ' + (atBurst.k / 10).toFixed(1) + ' s at 2 kg/s' : 'never burst');
-  for (var ak = 0; ak < 100; ak++) afterBurst = C.stepPrt(bt, 0.1, { mdot_kgs: 2.0, h_kJkg: hS, ctmt_mpa: CT0 });
-  ckT('...after which the tank is open: it reads near 0 psig and VENTS what arrives',
+  /* 300 s, not 10 (critic M1): a tank that bursts hot flashes its superheat out at up to the disc
+   * rating, which holds tens of psi for the first tens of seconds; the old 10 s "near 0" was the
+   * one-step dump of the first draft. */
+  for (var ak = 0; ak < 3000; ak++) afterBurst = C.stepPrt(bt, 0.1, { mdot_kgs: 2.0, h_kJkg: hS, ctmt_mpa: CT0 });
+  ckT('...after which the tank is open: within 5 min it reads under 5 psig and VENTS what arrives',
       afterBurst && afterBurst.gauge_mpa * PSI < 5 && bt.vent_kg > 0,
       afterBurst ? (afterBurst.gauge_mpa * PSI).toFixed(2) + ' psig, ' + bt.vent_kg.toFixed(0) + ' kg vented' : '');
   ck('...and the ledger closes: in = still in the water + vented', bt.mass_in_kg,
@@ -294,6 +297,39 @@ function runSuite(C, rec, quiet) {
   ckT('an OLD save (no tank) migrates to a NORMAL tank: 3 psig, 120 degF, disc intact',
       old.prt && !old.prt.ruptured && Math.abs((C.stepPrt(old.prt, 0.02, { ctmt_mpa: CT0 }).gauge_mpa) * PSI - 3) < 1e-6,
       old.prt ? 'migrated' : 'no prt');
+  /* THE VENT AFTER THE DISC (critic round 1, M1): capped at the disc rating, solved with the step's
+   * own flow, and settling to the inflow without chatter. Fixture A: a tank that is open and far
+   * above saturation (its water at h_f of 300 psig, above what the disc dp law alone would hold) — the flash potential is hundreds of kg. */
+  var hot = C.createPrt({}); hot.ruptured = true; hot.h_w = W.h_f(CT0 + 300 / PSI); hot.T_c = W.T_sat(CT0 + 300 / PSI);
+  var hotMax = 0, hotKg = 0;
+  for (var hk2 = 0; hk2 < 600; hk2++) { var hr2 = C.stepPrt(hot, 0.1, { ctmt_mpa: CT0 }); hotMax = Math.max(hotMax, hr2.vent_kgs); hotKg += hr2.vent_kgs * 0.1; }
+  ckT('the vent NEVER exceeds the disc rating, even from a tank far above saturation (the rest of the superheat stays in the water)',
+      hotMax <= C.prtDiscKgs() * (1 + 1e-9) && hotKg > 50,
+      'max ' + hotMax.toFixed(2) + ' kg/s against ' + C.prtDiscKgs().toFixed(2) + ' (rating), ' + hotKg.toFixed(0) + ' kg out in 60 s');
+  /* Fixture B: steady 5 kg/s of steam into a near-full tank, through the burst and 1,500 s on. */
+  var st5 = C.createPrt({}); st5.m_w = 0.92 * st5.V_m3 * W.rho_l_sat(st5.T_c);
+  var bS = null, vS = [], gS = [];
+  for (var sk = 0; sk < 40000; sk++) {
+    var sr5 = C.stepPrt(st5, 0.1, { mdot_kgs: 5.0, h_kJkg: hS, ctmt_mpa: CT0 });
+    if (sr5.burst) bS = sk;
+    if (bS !== null) { vS.push(sr5.vent_kgs); gS.push(sr5.gauge_mpa * PSI); if (sk - bS > 15000) break; }
+  }
+  var chat = 0;
+  for (var ci = 2; ci < vS.length; ci++) {
+    var d1 = vS[ci] - vS[ci - 1], d0 = vS[ci - 1] - vS[ci - 2];
+    if (Math.abs(d1) > 0.5 && Math.abs(d0) > 0.5 && d1 * d0 < 0) chat++;
+  }
+  var tail = vS.slice(3000), gt = gS.slice(3000), tailDev = 0;
+  tail.forEach(function (v) { tailDev = Math.max(tailDev, Math.abs(v - 5.0)); });
+  var gSpan = Math.max.apply(null, gt) - Math.min.apply(null, gt);
+  ckT('under steady inflow the vent SETTLES to the inflow and holds: no step-to-step reversal over 0.5 kg/s, within 0.005 kg/s and 0.05 psi after 300 s',
+      bS !== null && chat === 0 && tailDev < 0.005 && gSpan < 0.05,
+      'reversals ' + chat + ', max |vent - 5| ' + tailDev.toExponential(2) + ' kg/s, gauge span ' + gSpan.toFixed(4) + ' psi at ' +
+      (gt.length ? gt[gt.length - 1].toFixed(2) : '?') + ' psig');
+  var hd = C.createPrt({}); hd.ruptured = true; hd.h_w = W.h_f(CT0 + 50 / PSI);
+  var hd0 = JSON.stringify(hd), hdr = C.stepPrt(hd, 0, { mdot_kgs: 3, h_kJkg: hS, ctmt_mpa: CT0 });
+  ckT('a HELD step (dt 0) moves nothing: no arrival, no vent, the state byte-identical (critic L1)',
+      JSON.stringify(hd) === hd0 && hdr.vent_kgs === 0, 'vent ' + hdr.vent_kgs);
   ckT('mass arriving at the tank without an enthalpy throws', (function () {
         try { C.stepPrt(C.createPrt({}), 0.02, { mdot_kgs: 1 }); return false; }
         catch (e) { return /h_kJkg/.test(e.message); }
@@ -363,7 +399,10 @@ var MUTATIONS = [
   ['PRT: the normal pressure leaves the source (3 -> 10 psig)', 'normal_psig: 3,', 'normal_psig: 10,'],
   ['PRT: the water fraction leaves the source', 'water_frac: 0.75,', 'water_frac: 0.5,'],
   ['PRT: an old save is left with no tank', '    if (ct && !ct.prt) ct.prt = createPrt({});', ''],
-  ['PRT: the vent stops reaching the ledger', '        p.m_w -= boil; p.h_w = hf;\n        ventM += boil;', '        p.m_w -= boil; p.h_w = hf;\n'],
+  ['PRT: the vent stops reaching the ledger', '        p.m_w -= tb; ventM += tb;', '        p.m_w -= tb;'],
+  ['PRT: the disc passes more than its rating (critic M1: 2,010 kg/s through an 18 kg/s disc)', '      var lim = cap; ', '      var lim = 1e6; '],
+  ['PRT: spill counts 1:1 toward the disc dp (the spill/flash limit cycle)', '(avail(m).boil + over / LIQ) / dt', '(avail(m).boil + over) / dt'],
+  ['PRT: a held step (dt 0) still steps the tank', '    if (!(dt > 0)) {\n      return {', '    if (false) {\n      return {'],
   ['caller pressure ignored at construction',
    'var P = opts.pressure_mpa === undefined ? psigToMpa(CTMT.initial_psig) : opts.pressure_mpa;',
    'var P = psigToMpa(CTMT.initial_psig);']

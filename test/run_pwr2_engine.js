@@ -1912,6 +1912,26 @@ function runSuite(RD, rec, quiet, only) {
       'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
       (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
       ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
+  /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
+   * not step either — the old form stepped it over `dt` while containment booked its vent only on an
+   * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
+   * tank (venting every step), one step forced held. Then the ledger across ordinary steps: every
+   * kg the tank vents arrives in containment (no break open). */
+  var engHS = EN.createEngine({});
+  run(engHS, 2);
+  engHS.ctm.prt.ruptured = true; engHS.ctm.prt.h_w = RD.water.h_f(0.5); engHS.ctm.prt.T_c = RD.water.T_sat(0.5);
+  var hsRaw = S.stepPlant, hsHold = 1;
+  S.stepPlant = function (sy, dt, d) { var r = hsRaw(sy, dt, d); if (hsHold-- > 0) { r.dt_accepted = 0; } return r; };
+  var hsV0 = engHS.ctm.prt.vent_kg, hsC0 = engHS.ctm.mass_in_kg, hsW0 = engHS.ctm.prt.m_w;
+  try { EN.step(engHS, 0.02); } finally { S.stepPlant = hsRaw; }
+  var hsHeldOk = engHS.ctm.prt.vent_kg === hsV0 && engHS.ctm.mass_in_kg === hsC0 && engHS.ctm.prt.m_w === hsW0;
+  var hsV1 = engHS.ctm.prt.vent_kg, hsC1 = engHS.ctm.mass_in_kg;
+  run(engHS, 2);
+  var hsDv = engHS.ctm.prt.vent_kg - hsV1, hsDc = engHS.ctm.mass_in_kg - hsC1;
+  ckT('a HELD step moves the relief tank not at all, and across ordinary steps every kg it vents arrives in containment',
+      hsHeldOk && hsDv > 1 && Math.abs(hsDc - hsDv) < 1e-9 * hsDv,
+      'held step: tank vent +' + (engHS.ctm.prt.vent_kg - hsV0 - hsDv).toExponential(1) + ' kg; then vented ' + hsDv.toFixed(3) +
+      ' kg, containment received ' + hsDc.toFixed(3) + ' kg');
   }
 
   if (grp('I')) {
@@ -3763,6 +3783,8 @@ var MUTATIONS = [
   /* #566 since the relief tank (2026-12-12): the relief's enthalpy now lands in the TANK, so the one-enthalpy defect
    * is planted there — the relief booked at the break's h. (Planted at the containment inlet it would be blind on
    * this ride: the tank vents nothing before its disc, so containment receives one stream.) */
+  ['a held step still steps the relief tank over dt (critic L1: its vent arrives nowhere)',
+   '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,', '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc > 0 ? dtAcc : dt,', { grp: 'H' }],
   ['the relief rides at the break\'s h again (#566 — ONE enthalpy, now at the relief tank inlet)',
    '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });',
    '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH, ctmt_mpa: eng._ctP });',

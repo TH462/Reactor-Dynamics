@@ -1488,7 +1488,7 @@
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     // The relief tank's pressure (owner request 2026-12-12), the INSTRUMENT. Authored green throughout: no alarm
     // setpoint is sourced, so no colour claims one. Normal 3 psig; the disc blows at 100 and it falls to about 0.
-    bdPrtPress: function (s) { var g = IN(s).prt_pressure; return g == null ? null : { text: dP(g), unit: U() === 'SI' ? 'MPa' : 'psig' }; },
+    bdPrtPress: function (s) { var g = IN(s).prt_pressure; return g == null ? null : { text: dP(g), unit: U() === 'SI' ? 'MPa g' : 'psig' }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
       return { text: t, color: t === 'OPEN' ? BD_WARN : BD_OK };   // CLOSED must return to the authored green (TMI-2: closed looks normal)

@@ -2186,7 +2186,9 @@
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
     var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
     if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
-    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc > 0 ? dtAcc : dt,
+    /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
+     * would have made is never stepped rather than stepped and dropped (critic L1) */
+    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
       { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
     var ctIn = mBr + mVent;
