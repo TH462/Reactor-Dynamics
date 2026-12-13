@@ -167,7 +167,8 @@
     imrppyp0wfo: 'press', imrqzuhzre3: 'vac',    ims3xp168iy: 'vac',   imrr1gwi93j: 'press',
     imrr1hecwq7: 'temp',  imrr4fnxhlc: 'temp',   imrr4g29a7c: 'temp',  imrsgch20pv: 'temp',
     imrsgkz4lq0: 'flow',  ims31ngjkf8: 'flow',   ims3wm0d0bu: 'flow',
-    imsgt98wjjc: 'temp'   /* SG sat temp — same family as its sibling imrr1hecwq7 */
+    imsgt98wjjc: 'temp',  /* SG sat temp — same family as its sibling imrr1hecwq7 */
+    bdPrtPress: 'press'   /* relief tank pressure, GAUGE — its formatter names 'psig' itself (a gauge, not the board's absolute 'psi') */
   };
 
   // Editable-input valid ranges [min, max], in each box's family BASE unit — converted to
@@ -1112,6 +1113,12 @@
     { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
+    /* THE RELIEF TANK PRESSURE (owner request 2026-12-12: "Add the pressure indication inside the tank on the
+     * diagram."). A bare number and unit inside the tank art (885-935 x 265-300), the tailpipe reading's own 14 px,
+     * no caption — the hover card names it. GAUGE on containment, the quantity TMI-2's transmitter sensed. Reads
+     * instruments.prt_pressure (HR1), never true_state. rAnchor: `left` is the RIGHT edge, 3 px inside the tank's. */
+    { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
+      left: 932, top: 272, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1479,6 +1486,9 @@
     // The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
+    // The relief tank's pressure (owner request 2026-12-12), the INSTRUMENT. Authored green throughout: no alarm
+    // setpoint is sourced, so no colour claims one. Normal 3 psig; the disc blows at 100 and it falls to about 0.
+    bdPrtPress: function (s) { var g = IN(s).prt_pressure; return g == null ? null : { text: dP(g), unit: U() === 'SI' ? 'MPa g' : 'psig' }; },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
       return { text: t, color: t === 'OPEN' ? BD_WARN : BD_OK };   // CLOSED must return to the authored green (TMI-2: closed looks normal)
@@ -2130,8 +2140,8 @@
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
     imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
-    // The quench tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
-    // the plant publishes no tank level, so there is no level -- see comp_porv.js 'Relief Tank'. Phase follows the relief pipes.
+    // The relief tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
+    // no level is drawn -- see comp_porv.js 'Relief Tank'. Its pressure is the bdPrtPress value drawn over it. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
     // Flow gates on the PORV actually relieving — same indicated open×blockOpen the porv
     // comp uses for its plume. The block valve is normally open, but a dead-ended relief
@@ -3952,6 +3962,7 @@
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
+      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,

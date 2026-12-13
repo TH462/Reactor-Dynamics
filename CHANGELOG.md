@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc6] — 2026-12-12
 
+### Added — the pressurizer relief tank, and its pressure inside the tank on the schematic (owner request 2026-12-12)
+
+- **The PORV and safety discharge now goes into a modelled relief tank, and the tank pressure is drawn inside it ("3 psig").** WTSM §3.2 anchors (ML11223A213): three-quarters full, 120 °F (49 °C), disc 100 psig (0.69 MPa); volume = the pressurizer's (147.5 ft³, 4.18 m³); normal 3 psig (0.02 MPa) derived from the safeties' normal backpressure. Gauge on containment, as TMI-2's transmitter read (Rogovin). Measured at full power: a 5 s manual PORV lift 3.0 to 4.1 psig; a safety lift 3.0 to 3.6 psig; a stuck PORV bursts the disc at 11.7 min (12.2 min in the TMI-2 start; TMI-2's blew at about 15 min), after which the tank reads about 0.1 psig within 80 s and containment rises 1.6 psi (0.011 MPa) over the same 80 s. In a break that pressurizes containment the reading goes negative and pegs at −15 psig (−0.10 MPa).
+- **Containment no longer sees relief discharge before the disc blows** (it went straight to the building before). DESIGN_COMPANION §8.45 declares the simplifications.
+- **Save migration:** `true_state` gains `prt_pressure_mpa`, `prt_temp_c`, `prt_disc_ruptured`; the tank rides inside `ctm` (`ctm.prt`). A save without it lands on a normal tank (3 psig, 120 °F, disc intact) through `containment.migrateState`. New instrument `prt_pressure` (appended last, noise 0 + noise_failure: no PRNG draw).
+
+
 ### Fixed — the chart's event ribbon follows the board's lamps, not the plant (#918, 2026-12-12)
 
 - **A stuck-open PORV commanded shut now marks "PORV shut" on the ribbon, as its lamp shows CLOSED.** The ribbon read the true valve, so the missing mark gave the stuck valve away (measured: no mark for 8 s after the close). Every ribbon row (turbine trip, safety injection, blackout, accumulators, hydrogen burn, PORV, MSIV, RCP, AFW, RHR, spray, condenser) now reads the indication the board shows; on healthy instruments the marks are unchanged. 

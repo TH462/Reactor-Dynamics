@@ -296,7 +296,9 @@
                   (W.h_g(Pv0) - 0.4615 * (T + 273.15)) +
                   m_air * CV_AIR * (T + 273.15),
       energy_in_kJ: opts.energy_in_kJ === undefined ? 0 : opts.energy_in_kJ,
-      mass_in_kg: opts.mass_in_kg === undefined ? 0 : opts.mass_in_kg
+      mass_in_kg: opts.mass_in_kg === undefined ? 0 : opts.mass_in_kg,
+      /* the relief tank rides INSIDE containment's state, so it saves, loads and rewinds with it */
+      prt: createPrt({ ctmt_mpa: P })
     };
   }
 
@@ -309,7 +311,214 @@
       ct.U_total_kJ = ct.U_water_kJ + ct.m_air * CV_AIR * (ct.T_c + 273.15);
       delete ct.U_water_kJ;
     }
+    /* owner request 2026-12-12: a save from before the relief tank existed carries no `prt`. It
+     * lands on a NORMAL tank (three-quarters full, 120 degF, 3 psig, disc intact) — the state every
+     * pre-tank plant implicitly had, since the discharge went nowhere that could fill one. */
+    if (ct && !ct.prt) ct.prt = createPrt({});
     return ct;
+  }
+
+  /* ---- THE PRESSURIZER RELIEF TANK, PRT (owner request 2026-12-12: "Add the pressure indication
+   * inside the tank on the diagram.") ----------------------------------------------------------
+   *
+   * Until this block the PORV and code-safety discharge went STRAIGHT into the containment
+   * atmosphere — "the tank itself is unmodelled, declared" (pwr2_engine.js). A real tank sits in
+   * between: it condenses the steam under water, its cover gas compresses, and when its rupture
+   * disc blows it opens to the building. The pressure on that tank was the TMI-2 crew's other
+   * tell. Rogovin NUREG/CR-1250 Vol 2 Pt 2 p. 318: "sufficient evidence of the failure of the
+   * PORV to reclose was now available: the rapid rise in RCDT pressure and temperature, the fact
+   * that the rupture disk had blown".
+   *
+   * SOURCED — USNRC HRTD Westinghouse Technology Systems Manual §3.2 (ML11223A213), the generic
+   * 4-loop plant; the anchor plant's own chapter 5 is NOT in the corpus (find_source, 2026-12-12):
+   *   "The tank is maintained approximately three quarters full of water with a nitrogen cover gas."
+   *   "Steam is discharged through a sparger at the bottom of the tank below the water level."
+   *   "with an initial water temperature of 120°F and increasing to a final temperature of 200°F"
+   *   "The nitrogen gas overpressure inside this tank is selected to limit the maximum pressure
+   *    following a design discharge to 50 psig."
+   *   "The design pressure of the PRT (and the rupture discs setting) is twice the calculated
+   *    pressure produced by the design relief volume" — Table 3.2-6: Volume 1,800 ft3, design
+   *    pressure 100 psig, rupture disc release pressure 100 psig, relieving capacity 1.6x10^6 lb/hr.
+   *   "The rupture discs have a relief capacity equal to the combined capacity of all three
+   *    pressurizer safety valves" — Table 3.2-4: 3 valves, 420,000 lb/hr each.
+   * DERIVED:
+   *   VOLUME = the pressurizer's. The tank is sized on the pressurizer ("110 percent of the volume
+   *   above the zero power pressurizer water level set point"), and WTSM's two volumes are equal:
+   *   "The volume of the pressurizer (1800 ft3)" and Table 3.2-6 "Volume 1,800 ft3". So this plant's
+   *   tank is its own 4.176 m3 (147.5 ft3) pressurizer volume, the same ratio.
+   *   NORMAL PRESSURE 3 psig — Table 3.2-4 "Normal backpressure 3 psig" on the code safeties, whose
+   *   discharge line equalizes with the tank through the vacuum-breaker hole ("will allow the PRT
+   *   and the discharge line pressure to equalize"). Gauge on the CONTAINMENT atmosphere, the way
+   *   TMI-2's transmitter read: "The pressure instrument on the tank actually measures the
+   *   difference in pressure between the tank and the reactor building" (Rogovin, p. 318).
+   *   DISC CAPACITY = this plant's code-safety rating x 1.6e6 / (3 x 420,000), the WTSM ratio.
+   * [open]: the vent law after the disc goes (dp = 100 psi x (flow / disc capacity)^2 — the disc
+   *   rating read as "this much flow at the release pressure", solved with the step's own flow),
+   *   the 98 % overflow fraction.
+   * UNVERIFIED: the disc's REVERSE strength. When a break pressurizes the building the sealed tank
+   *   sits below it (measured, large LOCA: 41 psi outside-over-inside) and this model holds it; no
+   *   source gives the disc's reverse rating or a vacuum breaker's setting.
+   * ⚠ DECLARED SIMPLIFICATIONS, each one stated where it understates:
+   *   - PERFECT QUENCH: every kg arriving mixes into the water (sparger). The vapour in the gas
+   *     space is carried only as its partial pressure, P_sat(T_water), never as mass.
+   *   - THE TANK KEEPS ITS HEAT. No PRT spray, no drain to the drain tank, no vent to waste gas,
+   *     no loss to the building: after a lift the pressure HOLDS, where a real crew would spray it
+   *     down (WTSM: "If the temperature inside the PRT rises above 114°F during plant operation,
+   *     the tank is cooled by spraying"). No operator control for any of them.
+   *   - HYDROGEN still passes straight to containment (h2Account) — a real tank would hold it in
+   *     its cover gas until the disc went.
+   *   - The cover gas that leaves when the disc blows (about 1.5 kg) is not added to the
+   *     containment air.
+   */
+  var PRT = {
+    kind: '[derived from sourced anchors]',
+    volume_ratio_to_pzr: 1800 / 1800,   /* WTSM §3.2.3.1 and Table 3.2-6 */
+    pzr_volume_m3: 4.176,               /* fallback only: pressurizer GEOM.V_pzr_m3 when loaded */
+    water_frac: 0.75,                   /* [sourced] "approximately three quarters full" */
+    initial_temp_f: 120,                /* [sourced] the design discharge's initial water temp */
+    normal_psig: 3,                     /* [derived] Table 3.2-4 normal backpressure */
+    disc_psig: 100,                     /* [sourced] Table 3.2-6 rupture disc release pressure */
+    disc_capacity_frac: 1.6e6 / (3 * 420000),   /* [sourced ratio] disc vs the code safeties */
+    overflow_frac: 0.98,                /* [open] liquid past this fraction of V spills out */
+    src: 'WTSM §3.2 (ML11223A213) Tables 3.2-4 and 3.2-6; Rogovin NUREG/CR-1250 Vol 2 Pt 2'
+  };
+  var R_N2 = 0.2968;                    /* kJ/kgK */
+
+  function prtVolume() {
+    var PZ = root.RD && root.RD.pwr2 && root.RD.pwr2.pressurizer;
+    var v = PZ && PZ.GEOM && PZ.GEOM.V_pzr_m3 > 0 ? PZ.GEOM.V_pzr_m3 : PRT.pzr_volume_m3;
+    return v * PRT.volume_ratio_to_pzr;
+  }
+  function prtDiscKgs() {
+    var PZ = root.RD && root.RD.pwr2 && root.RD.pwr2.pressurizer;
+    var sv = PZ && PZ.RELIEF && PZ.RELIEF.safety_kgs > 0 ? PZ.RELIEF.safety_kgs : 14.33;
+    return sv * PRT.disc_capacity_frac;
+  }
+  /* liquid temperature from enthalpy — Newton on the saturated-liquid curve (the tank's water is
+   * at a few bar, where h_l(T,P) and h_l_sat(T) differ by well under 1 kJ/kg) */
+  function liquidT(h, T0) {
+    var T = T0 > 0 && T0 < 350 ? T0 : 50;
+    for (var i = 0; i < 4; i++) T += (h - W.h_l_sat(T)) / W.cp_l(T);
+    return Math.max(0.5, Math.min(350, T));
+  }
+  function prtGasPressure(p, T) {
+    var Vg = Math.max(1e-3 * p.V_m3, p.V_m3 - p.m_w / W.rho_l_sat(T));
+    return p.m_n2 * R_N2 * (T + 273.15) / Vg / 1000 + PSAT(T);
+  }
+
+  function createPrt(opts) {
+    opts = opts || {};
+    var V = prtVolume();
+    var T = f2c(PRT.initial_temp_f);
+    var Pct = opts.ctmt_mpa === undefined ? psigToMpa(CTMT.initial_psig) : opts.ctmt_mpa;
+    var P0 = Pct + PRT.normal_psig / PSI_PER_MPA;
+    var m_w = PRT.water_frac * V * W.rho_l_sat(T);
+    var Vg = V - m_w / W.rho_l_sat(T);
+    /* COVER-GAS MASS IS DERIVED, the containment air's pattern: the nitrogen that gives 3 psig at
+     * 120 degF in the gas space, the water's own vapour pressure subtracted */
+    var m_n2 = Math.max(0, P0 - PSAT(T)) * 1000 * Vg / (R_N2 * (T + 273.15));
+    return { V_m3: V, m_w: m_w, h_w: W.h_l_sat(T), T_c: T, m_n2: m_n2, P_mpa: P0,
+             ruptured: false,
+             mass_in_kg: 0, energy_in_kJ: 0, vent_kg: 0, vent_kJ: 0 };
+  }
+
+  /* stepPrt(p, dt, drivers) — drivers.mdot_kgs / h_kJkg: the PORV + code-safety discharge;
+   * drivers.ctmt_mpa: the building pressure the tank sits in (ABSOLUTE; last step's, the house lag).
+   * Returns the tank's pressure (absolute and gauge-on-containment), temperature, the latch, and
+   * the stream it VENTS to containment — zero until the disc goes. */
+  function stepPrt(p, dt, drivers) {
+    drivers = drivers || {};
+    var Pct = drivers.ctmt_mpa > 0 ? drivers.ctmt_mpa : psigToMpa(CTMT.initial_psig);
+    /* A HELD OR REFUSED STEP (dt 0, critic L1): nothing arrives, nothing leaves, the state stands. */
+    if (!(dt > 0)) {
+      return { pressure_mpa: p.P_mpa, gauge_mpa: p.P_mpa - Pct, temp_c: p.T_c, ruptured: p.ruptured,
+               burst: false, vent_kgs: 0, vent_h: 0, m_water_kg: p.m_w,
+               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };
+    }
+    var mdot = drivers.mdot_kgs > 0 ? drivers.mdot_kgs : 0;
+    var dm = mdot * dt;
+    if (dm > 0) {
+      if (drivers.h_kJkg === undefined) throw new Error('pwr2_containment.stepPrt: h_kJkg is REQUIRED when mass arrives');
+      p.h_w = (p.m_w * p.h_w + dm * drivers.h_kJkg) / (p.m_w + dm);
+      p.m_w += dm;
+      p.mass_in_kg += dm; p.energy_in_kJ += dm * drivers.h_kJkg;
+    }
+    p.T_c = liquidT(p.h_w, p.T_c);
+    var ventM = 0, ventE = 0, burst = false;
+    var discDp = PRT.disc_psig / PSI_PER_MPA;
+    if (!p.ruptured) {
+      p.P_mpa = prtGasPressure(p, p.T_c);
+      /* THE DISC: one-way and PERSISTENT — nothing in the engine re-seats it (a burst disc is
+       * replaced in an outage). It rides the save inside `ctm`. */
+      if (p.P_mpa - Pct >= discDp) { p.ruptured = true; burst = true; p.m_n2 = 0; }
+    }
+    if (p.ruptured) {
+      /* OPEN TO THE BUILDING (critic round 1, M1). What can leave this step is the water above
+       * saturation at the tank's pressure (it flashes, at h_g) plus the water that no longer fits
+       * (it spills, TMI-2: "overflows the tank onto the reactor containment building floor",
+       * Rogovin Vol 1 p. 17). Two rules make it physical:
+       *   - THE FLOW IS LIMITED BY THE PRESSURE IT TAKES, dp = 100 psi x (flow / rating)^2: a tank
+       *     that bursts hot flashes at the flow its own pressure supports, not all at once. (The
+       *     first draft flashed 201 kg in one 0.1 s step — 2,010 kg/s through an 18 kg/s disc.)
+       *   - THE PRESSURE IS SOLVED WITH THIS STEP'S FLOW, not a lagged one: the tank pressure is
+       *     building + disc_dp x (vent / capacity)^2, and the vent is what saturation AT THAT
+       *     pressure releases. Vent falls as pressure rises, so the residual is monotone and one
+       *     bisection finds the single root. (A 2 s filter on the vent chattered 0 -> 23 -> 0 -> 35
+       *     kg/s and held the gauge at 100 psig while nothing vented — the #348 trap.) */
+      var cap = prtDiscKgs(), Vmax = PRT.overflow_frac * p.V_m3;
+      /* the spill is decided on the water AS IT STANDS (this step's arrivals in), so it does not
+       * depend on the pressure being solved: a spill computed after the flash grew with the
+       * pressure (less flash, hotter, lighter water) and gave the residual two roots — measured,
+       * a 414 s limit cycle, 4.78 -> 7.04 kg/s. With it fixed the flash alone carries the
+       * pressure, it only shrinks as the pressure rises, and the root is single. */
+      var over = Math.max(0, p.m_w - Vmax * W.rho_l_sat(p.T_c));
+      var mPool = p.m_w - over;
+      var avail = function (m) {   /* kg that leave at a vent of m kg/s, and the pressure it holds */
+        var Pq = Pct + discDp * (m / cap) * (m / cap);
+        var hfq = W.h_f(Pq), hgq = W.h_g(Pq);
+        var bq = p.h_w > hfq ? mPool * (p.h_w - hfq) / (hgq - hfq) : 0;
+        return { P: Pq, boil: bq, hg: hgq };
+      };
+      /* WATER PASSES THE OPENING ~sqrt(rho_f / rho_g) TIMES DENSER than the steam the 1.6e6 lb/hr is
+       * rated in (same dp, orifice law), so a kg of spill counts 1/LIQ of a kg of steam toward the
+       * disc's dp and its capacity. [derived]: measured, counting it 1:1 drove a spill -> pressure ->
+       * less flash -> hotter, lighter water -> more spill cycle. */
+      var Pr = Pct + discDp, LIQ = Math.sqrt(W.rho_l_sat(W.T_sat(Pr)) / W.rho_v_sat(Pr));
+      /* THE RATING IS A FLOW AT 100 psi, NOT A LIMIT (critic round 2, N1): more flow passes at a higher
+       * dp, so there is no cap. Capping it pinned the tank at 100 psig under 25 kg/s while the water
+       * climbed to the 350 degC clamp (MEASURED) — reachable, PORV 8.90 + safeties 14.33 kg/s. The
+       * bracket's top is everything that could leave at the building's pressure; the residual there
+       * is >= 0 because the flash only shrinks as the pressure rises. */
+      var lim = Infinity;
+      var resid = function (m) { return m - Math.min(lim, (avail(m).boil + over / LIQ) / dt); };
+      var a0 = avail(0), lo = 0, hi = Math.min(lim, (a0.boil + over / LIQ) / dt), mSol = 0;
+      if (resid(0) < 0) {
+        for (var it = 0; it < 50; it++) { var mid = 0.5 * (lo + hi); if (resid(mid) < 0) lo = mid; else hi = mid; }
+        mSol = 0.5 * (lo + hi);
+      }
+      var aS = avail(mSol);
+      var eq = mSol * dt;                                  /* steam-equivalent kg the disc passes */
+      var to = Math.min(over, eq * LIQ), tb = Math.min(aS.boil, Math.max(0, eq - to / LIQ));
+      if (to > 0) { p.m_w -= to; ventM += to; ventE += to * p.h_w; }   /* spill at the water's h */
+      if (tb > 0) {           /* flash: steam at h_g leaves, the water keeps whatever superheat is left */
+        p.h_w = (p.m_w * p.h_w - tb * aS.hg) / (p.m_w - tb);
+        p.m_w -= tb; ventM += tb; ventE += tb * aS.hg;
+      }
+      p.T_c = liquidT(p.h_w, p.T_c);
+      p.P_mpa = aS.P;
+    }
+    p.vent_kg += ventM; p.vent_kJ += ventE;
+    return {
+      pressure_mpa: p.P_mpa,
+      gauge_mpa: p.P_mpa - Pct,
+      temp_c: p.T_c,
+      ruptured: p.ruptured,
+      burst: burst,
+      vent_kgs: dt > 0 ? ventM / dt : 0,
+      vent_h: ventM > 0 ? ventE / ventM : 0,
+      m_water_kg: p.m_w,
+      level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3
+    };
   }
 
   /* stepContainment(ct, dt, drivers) -> pressure and temperature.
@@ -475,7 +684,12 @@
       m_air: ct.m_air, m_water: ct.m_water,
       m_vapour_kg: m_vapour, m_sump_kg: m_sump,
       V_m3: ct.V_m3,
-      mass_in_kg: ct.mass_in_kg, energy_in_kJ: ct.energy_in_kJ
+      mass_in_kg: ct.mass_in_kg, energy_in_kJ: ct.energy_in_kJ,
+      /* the relief tank's published face (owner request 2026-12-12) — its state is stepped by the
+       * caller (stepPrt) before this; pressure is GAUGE on this step's building, as the transmitter reads */
+      prt_pressure_mpa: ct.prt ? ct.prt.P_mpa - (P_a + P_v) : undefined,
+      prt_temp_c: ct.prt ? ct.prt.T_c : undefined,
+      prt_disc_ruptured: ct.prt ? ct.prt.ruptured === true : undefined
       /* NOTE there is no `containment_sump_pct` here. The sump MASS is known; turning it into a
        * level needs a geometry this engine does not have, and a percentage invented from the mass
        * would be a fabricated gauge. It stays declared-missing in pwr2_true_state.js. */
@@ -489,6 +703,7 @@
     sprayFlowKgs: sprayFlowKgs, sprayEnthalpy: sprayEnthalpy, fanRemovalKW: fanRemovalKW,
     createContainment: createContainment, stepContainment: stepContainment,
     migrateState: migrateState,
+    PRT: PRT, createPrt: createPrt, stepPrt: stepPrt, prtVolume: prtVolume, prtDiscKgs: prtDiscKgs,
     PSI_PER_MPA: PSI_PER_MPA
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -662,6 +662,13 @@ physical-quantity vocabulary.
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
                                       //   their backpressure. An SGTR discharges to the SG and moves it not at all
                                       //   — the one break that BYPASSES containment, the diagnosis lesson.
+    "prt_pressure_mpa": float,        // pressurizer relief tank pressure, GAUGE on the containment atmosphere (the
+                                      //   difference TMI-2's RCDT transmitter sensed). ~3 psig normal; rises as PORV /
+                                      //   code-safety discharge is quenched; the rupture disc blows at 100 psig and it
+                                      //   falls to near 0. Feeds instruments.prt_pressure (the in-tank board readout)
+    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); truth only, no instrument
+    "prt_disc_ruptured": bool,        // relief tank rupture disc has blown — PERSISTENT (saved); the tank then vents to
+                                      //   containment. Truth only: TMI-2 had "no direct indication" (Rogovin)
     "containment_temp_c": float,      // containment atmosphere temperature — saturation at the steam partial
                                       //   pressure, floored at ambient (~38 °C)
     "containment_sump_pct": float,    // integrated liquid on the containment floor, % of the sump reference.

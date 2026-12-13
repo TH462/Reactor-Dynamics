@@ -204,7 +204,8 @@
   }
 
   /* RELIEF (QUENCH) TANK -- the box the PORV tailpipe drops into (owner 2026-11-13: "the leak is nearly invisible").
-   * It was a bare box. The plant publishes NO relief-tank level or integrated relief mass, and none is added: this
+   * It was a bare box. The plant publishes NO relief-tank level, and none is added (its PRESSURE is modelled since 2026-12-12
+   * and drawn over this art as the board value bdPrtPress, not by this component): this
    * art shows only that coolant is ARRIVING (`receiving`, from the indicated PORV position AND an open block valve (#943)) and what it is
    * (`contents`, steam or water). So it is a RECEIVING treatment -- a wash in the arriving phase's own colour, a falling
    * drip and an amber rim -- never a level, because a rising level would be a number nothing computed. CSS-driven, steady

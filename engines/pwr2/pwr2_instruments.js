@@ -168,6 +168,9 @@
     { id: 'mwe_output',       src: 'mwe_output',               tau_s: 0.5,  sigma: 0.2,  range: [0, 120] },      /* [open] wattmeter */
     /* containment */
     { id: 'containment_pressure', src: 'containment_pressure_mpa', tau_s: 1.0, sigma: 0.001, range: [0, 2] },    /* [open] */
+    /* the pressurizer relief tank, GAUGE on containment (owner request 2026-12-12); range UNVERIFIED
+     * -15..150 psig, the board layer's own (pwr_config). Appended — each channel seeds its own PRNG. */
+    { id: 'prt_pressure',     src: 'prt_pressure_mpa',         tau_s: 1.0,  sigma: 0.001, range: [-0.1034, 1.0342] }, /* [open] */
     /* THE TWO LOW NUCLEAR RANGES (2026-09-26), added because the RPS now reads them: the
      * source-range high flux trip and the P-6 permissive (pwr2_protection). HR1 — protection
      * reads a channel, not the plant. Ids, lags and ranges are the board layer's own

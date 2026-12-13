@@ -2726,6 +2726,10 @@
       // CHARGING card's seal-injection readout; the number box there is DEMAND and read 0 on a
       // plant taking 5 gpm (WTSM 4.1). Appended LAST, noise 0 (no PRNG draw), the standing rule.
       seal_injection_flow:     { lag: 2.0, noise: 0, noise_failure: 1e-6,    range: [0, 4.4e-5] },
+      // Pressurizer relief tank pressure, MPa GAUGE on containment (owner request 2026-12-12). Range
+      // UNVERIFIED: -15 to 150 psig — the tank is designed for vacuum (WTSM §3.2) and 150 is 1.5x
+      // its 100 psig rupture disc. noise_failure 0.007 is containment_pressure's (1 psi).
+      prt_pressure:            { lag: 1.0, noise: 0, noise_failure: 0.007,   range: [-0.1034, 1.0342] },
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
       subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED
