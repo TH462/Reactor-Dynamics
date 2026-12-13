@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc8] — 2026-12-13
+## [Alpha 1.11.0-rc9] — 2026-12-13
 
 ### Added — High Flux at Shutdown alarm, and the boron and startup-rate readouts warn on a shutdown dilution (#904, owner rulings 2026-12-13)
 
