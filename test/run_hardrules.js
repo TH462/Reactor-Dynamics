@@ -180,6 +180,8 @@ var HR1_CONDITION = {
     why: 'RCP handswitch position — the reason the annunciator has for a stopped pump (#240). Reclassifies an alarm that has already annunciated from its own instrument; never decides whether one exists.' },
   'pwr:accum_valve_open': { kind: 'lineup',
     why: 'accumulator discharge valve position (#273). A real board has a valve position light; the alarm is gated on the LINEUP as well as the reading, which is the whole point of that alarm.' },
+  'pwr:control_bank_in': { kind: 'lineup',
+    why: 'the control bank\'s rod-bottom indication (#904): bank position at the bottom, the same 0.5-step test as rods_fully_in (pwr2_shell). A real board shows rod bottom lights straight off the rod position indication; there is no process transducer to fool. It arms hi_flux_shutdown, standing in for the source-range block switch (DESIGN_COMPANION 8.46).' },
   'pwr:rps_scrammed': { kind: 'latch',
     why: 'the RPS trip latch — the control layer reading back its own state, not sensing the plant. Same standing as control_kernel.js:readback above.' },
   'bwr:ads_open': { kind: 'hold', why: 'BWR is ON HOLD. Recorded, not assessed.' },
