@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc9] — 2026-12-13
+## [Alpha 1.11.0-rc10] — 2026-12-13
 
 ### Added — the Davis-Besse scenario: the stuck-open relief valve of 24 September 1977 (owner request 2026-12-13)
 
