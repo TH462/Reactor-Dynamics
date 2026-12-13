@@ -163,6 +163,11 @@ and a quote.
 - **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.
+- **A High Flux at Shutdown alarm, and the boron card warns on a shutdown dilution (#904).** *(OWNER RULING,
+  2026-12-13: "Add an alarm in the alarm panel. Would it make sense to add a warning to the boron status on the
+  boron card?", then "1" to option 1: the status word amber while diluting with the reactor shut down, red and
+  flashing while the High Flux at Shutdown alarm is in, normal colour when diluting at power.)* The startup-rate
+  colour suggested alongside was not ruled.
 
 ## What binds, and document hygiene
 
