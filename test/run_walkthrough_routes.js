@@ -2641,9 +2641,12 @@ function verdicts(r) {
     }
     if (r.leg === 'pwr_raise_power') {
       /* double_dose is exempt: 20 ppm of boron too little is its mistake, and the rods it puts in to hold 583 degF are the answer (571) */
-      /* short_warm is exempt (#873 critic round 2): its warm-ups stop short (578 and 580 degF against the card's 586), so it pulls 15 steps
-       * in steps 8-9 and ends on program (580.1 degF, 100.0 MWe) at bank 591 (MEASURED 2026-12-13): fewer pulls is its mistake, not the boron plan's */
-      if (r.route !== 'double_dose' && r.route !== 'short_warm' && Math.abs(eb - 606) > 13) rb.push('ends full power at bank ' + eb + ', more than 13 from 606');
+      /* short_warm gets 20, not 13 (#873 critic round 3 L1). At the same 856 ppm it ends in a different state from typical, not just
+       * after fewer pulls: bank 591, 580.1 degF, 98.07 % power, startup rate +0.020 and rising, against typical's bank 601, 582.6 degF, 101.4 %
+       * and a startup rate of about 0 (critic MEASURED 2026-12-13). Its warm-ups stop short (578 and 580 degF against the card's 586), so the leg ends
+       * before the plant settles. The check stays alive at a route-specific tolerance. */
+      var bankTol = r.route === 'short_warm' ? 20 : 13;
+      if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
       if (pinS.length) rb.push('pinned on the 627 top stop in step ' + pinS.map(function (st) { return st.n; }).join(', '));
     }

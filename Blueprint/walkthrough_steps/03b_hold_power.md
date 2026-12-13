@@ -50,13 +50,13 @@ Less boron also warms the water. So dilute more than you need yet, and push the 
 
 *Rods act in about a plant-minute, but they run out of travel.*
 
-()3a. When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more. If CONTROL ROD POSITION already reads 600 or more, go on to step 4.
+()3a. When AVG COOLANT TEMPERATURE reads below 577 °F, tap WITHDRAW 3 times at MED and watch it rise 1 °F or more.
 
 ()3b. Do the same each time it falls below 577 °F, until CONTROL ROD POSITION reads 600 or more and the water is at 580 °F or below.
 
 Suggested time warp: 60×; it drops to 5× while the rods move.
 
-Note: The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
+Note: If CONTROL ROD POSITION already reads 600 or more, skip the pulls: the step finishes once the water reads 580 °F or below. The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
 
 Background
 
