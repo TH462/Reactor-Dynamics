@@ -605,6 +605,20 @@
           "alarms": []
         },
         {
+          "id": "prt_pressure",
+          "name": "Relief Tank Pressure",
+          "measures": "Pressurizer relief tank pressure, measured above containment. About 3 psig normally; it climbs while the PORV or a code safety valve discharges into the tank and holds after, because nothing cools the tank. The rupture disc blows at 100 psig and the tank then vents to containment, so a sudden drop with containment pressure rising means the disc has gone. A sealed tank in a pressurized building reads negative.",
+          "unit": "MPa",
+          "range": [
+            -0.1034,
+            1.0342
+          ],
+          "lag_s": 1,
+          "derived": false,
+          "boolean": false,
+          "alarms": []
+        },
+        {
           "id": "subcooling_margin",
           "name": "Subcooling Margin",
           "measures": "How far the coolant is from boiling (from indicated pressure & temperature). The truth-teller at TMI.",
