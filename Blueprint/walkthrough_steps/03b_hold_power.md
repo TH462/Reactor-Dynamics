@@ -88,13 +88,15 @@ Most xenon is not made directly. Fission makes iodine, and the iodine turns into
 
 ()5a. Lower the boron target by 20 ppm again.
 
-()5b. Use the rods as before until BORON STATUS reads HOLD, CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
+()5b. Use the rods as before until BORON STATUS reads HOLD.
 
-()5c. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
-
-Suggested time warp: 60×; it drops to 5× while the rods move.
+()5c. Keep using the rods until CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
 
 Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
+
+()5d. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
 
 Background
 

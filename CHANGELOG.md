@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc11] — 2026-12-13
 
+### Fixed — Raise power and Hold full power: the rod-limit way out is in the step, and the counts match the plant (#944)
+
+- **Raise power 8c names what to do when the rods reach 619** in the step itself: stop pulling, lower the boron target 20 ppm once, wait at 10× for 586 °F, up to 40 plant-minutes. It was the second sentence of a note.
+- **Raise power 9b says that moving the rods starts the 5-minute wait again.**
+- **Rod-step counts that no route measured are gone** from raise power 4, 5, 6d and 7 (measured 25–60 against "45 to 65", 5–30 against "20 to 30"); 6a's note reads "Up to about 15 plant-minutes" (measured 1.2–15.2).
+- **Hold full power 5b is two rows**: BORON STATUS HOLD, then CONTROL ROD POSITION 600 with the temperature band. HOLD ticked about 40 plant-minutes before the rods got there.
+
 ### Added — the Davis-Besse scenario: the stuck-open relief valve of 24 September 1977 (owner request 2026-12-13)
 
 - **Main Menu → Scenarios → Davis-Besse, 1977.** 9.5 % power, turbine off line, steam on the dumps; the PORV sticks open with its lamp reading CLOSED. Start the incident: feed lost at 0 s, MSIV shut at 58 s, PORV open and stuck at 66 s (the 1977 times; the opening is scripted, because this plant's heat-up peaks at 2,275 psig (15.79 MPa absolute) under its 2,335 psig lift).

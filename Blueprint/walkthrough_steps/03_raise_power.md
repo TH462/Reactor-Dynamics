@@ -124,7 +124,7 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: About 45 to 65 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
+Note: Keep it under 590 °F on every stage: the plant trips on temperature before power.
 
 
 
@@ -154,7 +154,7 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: About 10 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.
+Note: Heatup Rate High can light as the water warms back: expected.
 
 
 
@@ -174,7 +174,7 @@ Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls wa
 
 Suggested time warp: 10×, while the dilution catches up.
 
-Note: About 12 to 16 plant-minutes, and 4 to 11 sets of taps a plant-minute apart.
+Note: Up to about 15 plant-minutes. Wait a plant-minute between sets of taps.
 
 ()6b. Set LOAD to 75 MW.
 
@@ -186,7 +186,7 @@ Note: Pressurizer Pressure Low and Heatup Rate High can light here too: expected
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, 20 to 30 steps in all. Otherwise leave the rods.
+()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -212,7 +212,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, 20 to 30 steps in all. Otherwise leave the rods.
+()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -240,11 +240,11 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
-()8c. If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.
+()8c. Below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F. At CONTROL ROD POSITION 619, lower the boron target 20 ppm instead.
 
 Suggested time warp: 5×.
 
-Note: Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
+Note: Then wait at 10× for 586 °F, up to 40 plant-minutes, and lower it again only if it falls short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
 
 ()8d. Wait for OUTPUT to reach 95 MW.
 
@@ -276,7 +276,7 @@ At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 M
 
 ()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
 
-()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.
+()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F. Moving the rods starts the 5 minutes again.
 
 Note: Above 583 °F after that: tap INSERT 3 times each plant-minute until it reads 583 °F. Below 577 °F: set LOAD to 95 MW, warm to 586 °F as in step 8, then set LOAD to 100 MW.
 

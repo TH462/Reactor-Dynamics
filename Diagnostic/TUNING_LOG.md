@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-13-develop-e (lane/w944, #944: raise power 8c's rod-limit way out, 9b's wait restart, the counts)
+
+- **The trap (HR10, Hard Rule 10): the route harness read raise 6a with a pattern the card stopped matching at #870.** `/reads above N °F, tap INSERT K times/` against "reads 569 °F or more, tap INSERT 5 times": no route ever played 6a's insert rule, and the gate was blind to it. Fixed to both phrasings on the whole-degree tile. MEASURED, typical, seed 42: step 6 peak 589.2 -> 571.3 °F (309.6 -> 299.6 °C), the wait itself held at 569 °F, 8 sets; without the taps the wait reaches 589 °F against the stage's 585 °F band top. New verdict `wait_peak`; injection `raise_no_6a_insert` reddens it (589 vs 585).
+- **That fix moved `past_619`'s window.** At 4900 s the route ran out of rods short of 586 °F (strand, bank 627). Re-swept: 4200 s overshoot to 622, 4500 s to 625, 4700 s to 627 with 8 back, 5000 s strands; 4500 s chosen. `raise_no_insert_8g` and `raise_relief_not_live_8` still red on it.
+- **Counts dropped, not re-banded** (MEASURED across the 17 raise routes that complete): step 4 pulls 25-60 (card "45 to 65"), 5 15-40 ("10 to 30"), 6d 20-35 and 7 5-30 ("20 to 30"), 6a sets 0-12 ("4 to 11"), 6a time 1.2-15.2 plant-min ("12 to 16") -> "Up to about 15 plant-minutes". The finish card's 855 ppm / about 600 holds: card-following routes end 855.3-856.3 ppm, bank 591-604.
+- **8c:** the 619 way out is in the ask; the owner-format 30-word cap (`run_checklist_pwr2_b`) forced 29 words, the wait to the note. dawdle_8: bank +42 to 619 at 569.2 °F, first cut at 134 plant-min, short at 583.4 °F 40 min later, second cut, 8c ticks 8.6 min after it. `raise_no_low_boron_8` re-pointed at the ask, still red (strand).
+- **Hold 5b split like step 4**: HOLD, then CONTROL ROD POSITION 600 as its own row (was a `cont` under HOLD: HOLD ticked 40.6 plant-min before the rods reached 601).
+
 ## Session log — 2026-12-13-develop-d (lane/davisbesse: the Davis-Besse 1977 scenario)
 
 - **The trap: at 9.6 % power this plant does not reach its PORV lift on Davis-Besse's sequence.** Feed lost with the dumps on steam pressure: the big U-tube generator keeps boiling for minutes, AFW at 3 min, trip on low SG level at 5.5-9 min, no pressure rise. Adding the full trip's MSIV closure at 58 s: peak 2,275 psig (15.79 MPa absolute) against the 2,335 psig lift, because the moderator coefficient cuts power 9.4 to 5.3 % as Tavg rises 12 °F (6.7 °C). Lowering the setpoint to B&W's 2,155 psig (lift 2,255, procedure 2202-1.5 in ML12167A079) peaked at 2,211; with the spray also shut it lifted at 91 s once, but the spray-shut plant sat 60-70 psi over its setpoint before the event and a rerun (2,263 psig peak) did not lift: a bifurcation on the control-channel noise. Chosen: open-then-release the PORV at 66 s by script (declared, §8.48).
