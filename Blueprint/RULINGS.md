@@ -163,6 +163,10 @@ and a quote.
 - **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.
+- **The steam safety valve's part-open park stays (#871).** *(OWNER RULING, 2026-12-09: "Leave it")* Declined:
+  full lift on opening, measured at about 235 to 245 cycles an hour after a 12.8 MWe cut. Re-measured 2026-12-13:
+  still open at 1 h, 1080.3 psig (7.550 MPa), under the 1085 psig set. Ginna TS Bases (ML20339A221) name chatter, not
+  a stable partial lift, as the real behaviour when steam is too little to open a valve fully: a declared departure.
 - **A High Flux at Shutdown alarm, and the boron card warns on a shutdown dilution (#904).** *(OWNER RULING,
   2026-12-13: "Add an alarm in the alarm panel. Would it make sense to add a warning to the boron status on the
   boron card?", then "1" to option 1: the status word amber while diluting with the reactor shut down, red and
