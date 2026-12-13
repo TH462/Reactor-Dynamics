@@ -284,6 +284,11 @@
     /* TMI-2 AT 97 % (#934): the free-play accident start's plant, hot_full_power at 97 MWe. The
      * failures and the timed trip are not here: scenarios/start_tmi2.js, run by the service. */
     three_mile_island: { pf: 0.97, load_mwe: 97, ctrl_steps: 606 },
+    /* DAVIS-BESSE AT 9.5 % (24 September 1977): the free-play start's plant. low_power's dispatch and bank (10 MWe
+     * costs 9.604 % thermal; 1977's 263 MWt is 9.5 %, ML19322C511 p. 3), with xenon at its equilibrium instead of
+     * xenon_free, so the plant holds still while the player waits. The turbine trip and the dumps that carry the
+     * steam are the start's `setup`; the failures and the timed feed loss are scenarios/start_davis_besse.js. */
+    davis_besse: { pf: 0.09604, load_mwe: 10, ctrl_steps: 507 },
     /* THE BEGINNING OF ASCENSION *(OWNER, 2026-09-04, #619 item 28 / #624: "50% power was an
      * arbitrary choice. Why don't we start at the beginning of ascension instead.")*.
      *

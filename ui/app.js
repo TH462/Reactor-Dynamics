@@ -443,7 +443,9 @@
                               ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
                  // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
                  scenarioStarts: [['three_mile_island', 'Three Mile Island',
-                   'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.']],
+                   'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.'],
+                  ['davis_besse', 'Davis-Besse, 1977',
+                   'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +

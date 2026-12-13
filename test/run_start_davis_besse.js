@@ -1,0 +1,131 @@
+/* run_start_davis_besse.js — the "Davis-Besse, 1977" free-play start, FULL STACK (service + control layer +
+ * instructor + the shipped engine). What it gates: the lineup, a plant that holds still until the press, the
+ * scripted sequence, the list's rows checking off at the times they print on the route they describe (seeds 42
+ * and 7), the core kept covered on that route, and Dunn's point on the route that never closes the block valve.
+ * The press/countdown/Rewind/save machinery is shared with Three Mile Island and gated by run_start_tmi2.js.
+ * The list in the page is verify_start_davis_besse.js's. Run: node test/run_start_davis_besse.js */
+'use strict';
+var path = require('path');
+var ROOT = path.join(__dirname, '..');
+global.window = global;
+require(path.join(ROOT, 'engines', 'load_mode.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_config.js'));
+require(path.join(ROOT, 'layers', 'control', 'control_kernel.js'));
+require(path.join(ROOT, 'layers', 'control', 'pwr_control.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
+['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',
+ 'pwr2_fuel', 'pwr2_reactor', 'pwr2_sources', 'pwr2_sg', 'pwr2_turbine', 'pwr2_relief',
+ 'pwr2_condenser', 'pwr2_cvcs', 'pwr2_eccs', 'pwr2_afw', 'pwr2_damage', 'pwr2_protection',
+ 'pwr2_pressurizer', 'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr',
+ 'pwr2_true_state', 'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine', 'pwr2_shell'
+].forEach(function (f) { require(path.join(ROOT, 'engines', 'pwr2', f + '.js')); });
+require(path.join(ROOT, 'layers', 'simulation_service.js'));
+require(path.join(ROOT, 'layers', 'instructor_layer.js'));
+['scenarios/start_tmi2.js', 'scenarios/start_davis_besse.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+var RD = globalThis.RD;
+var IC = 'davis_besse', DEF = RD.FREE_PLAY_STARTS.davis_besse, pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+function boot(seed) { var s = new RD.SimulationService({ seed: seed || 42 }); s.selectPlant('pwr2', IC, null); s.attentionStops = false; return s; }
+function to(s, t) { var sn = null; while (s.simTime < t - 1e-6) sn = s.advanceCycles(1); return sn || s.assembleSnapshot(); }
+function ids(s) { return s.layer.getActiveFailures().map(function (f) { return f.id; }).sort().join(); }
+function psig(ts) { return ts.pressure_mpa * 145.038 - 14.7; }
+function mmss(t) { return t == null ? 'never' : Math.floor(t / 60) + ':' + ('0' + Math.round(t % 60)).slice(-2); }
+var ROWS = []; DEF.list.parts.forEach(function (p) { p.rows.forEach(function (r) { ROWS.push(r); }); });
+
+/* 1. THE LINEUP, AND A PLANT THAT WAITS. MEASURED seeds 42 and 7, 10-60 min after the boot: 9.52-9.56 % power,
+ * Tavg 550.2-550.4 degF (287.9-288.0 degC), 2,215-2,233 psig (15.37-15.50 MPa absolute), only TURBINE TRIP standing. */
+var s = boot(), sn = to(s, 0.1);
+ck('boots with the stuck relief valve and its stuck lamp selected, and nothing else', ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open', ids(s));
+ck('boots with the turbine off line and the generator at 0 MWe, at 9.6 % power', sn.true_state.turbine_tripped === true && sn.true_state.mwe_output === 0 && Math.abs(sn.true_state.power_pct - 9.6) < 0.2,
+   sn.true_state.power_pct.toFixed(2) + ' %');
+s.timeAcceleration = 60;
+var lo = { p: 1e9, t: 1e9, P: 1e9 }, hi = { p: 0, t: 0, P: 0 }, al = {}, dump = 1e9;
+while (s.simTime < 3600) {
+  sn = s.advanceCycles(1); var w = sn.true_state;
+  sn.alarms.forEach(function (a) { if (a.state !== 'clear') al[a.id] = 1; });
+  if (s.simTime < 600) continue;
+  lo.p = Math.min(lo.p, w.power_pct); hi.p = Math.max(hi.p, w.power_pct); lo.t = Math.min(lo.t, w.tavg_c); hi.t = Math.max(hi.t, w.tavg_c);
+  lo.P = Math.min(lo.P, psig(w)); hi.P = Math.max(hi.P, psig(w)); dump = Math.min(dump, w.steam_dump_valve_pct);
+}
+ck('from 10 min to an hour the dumps carry the steam and the plant holds: power 9.3-9.8 %, Tavg within 1 degF, pressure within 50 psi, only the turbine alarm',
+   lo.p > 9.3 && hi.p < 9.8 && (hi.t - lo.t) * 1.8 < 1 && hi.P - lo.P < 50 && dump > 5 && Object.keys(al).join() === 'turbine_trip' && !sn.rps_state.scrammed,
+   lo.p.toFixed(2) + '-' + hi.p.toFixed(2) + ' %, ' + ((hi.t - lo.t) * 1.8).toFixed(2) + ' degF, ' + lo.P.toFixed(0) + '-' + hi.P.toFixed(0) + ' psig, dumps >= ' + dump.toFixed(1) + ' %, ' + Object.keys(al));
+ck('and the incident does not start on its own', sn.metadata.start_script.fired === 0 && ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open');
+
+/* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START once level is below
+ * 95 %, STOP when it is back at 100 %. `ride` returns each row's check-off time from the first event, and the plant. */
+function ride(seed, o) {
+  var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, r = { minP: 1e9, maxL: 0, dip: 1e9, unc: 0, dmg: false, lifts: 0, peakAfter: 0, disc: null, tail: null, unc_at: null, deceive: null, heat10: null };
+  q.timeAcceleration = 60;
+  var stopped = false, blocked = false, restart = null, stop2 = null, msiv = null, porv = null, scram = null;
+  for (var t = 0; t <= o.end; t += 1) {
+    if (!stopped && t >= 376) { q.handleCommand({ action: 'set_hpi', active: false }); stopped = true; }
+    if (o.block && !blocked && t >= 1200) { q.handleCommand({ action: 'close_block_valve' }); blocked = true; }
+    var z = to(q, t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
+    if (blocked && restart === null && L < 95) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
+    if (restart !== null && stop2 === null && L >= 99.9 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
+    (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
+    if (msiv === null && !ts.msiv_open) msiv = t;
+    if (porv === null && ts.porv_open) porv = t;
+    if (scram === null && ts.scrammed) scram = t;
+    if (r.disc === null && ts.prt_disc_ruptured) r.disc = t;
+    if (r.tail === null && ts.porv_tailpipe_temp_c >= 93.33) r.tail = t;   // 200 degF, 1977's alarm
+    if (t === 600) r.heat10 = ts.core_heat_pct;
+    if (r.unc_at === null && ts.core_uncovered_frac > 0.001) r.unc_at = t;
+    if (t === 9000) r.deceive = { L: L, inv: ts.core_inventory_pct };
+    r.minP = Math.min(r.minP, psig(ts)); if (restart === null) r.minP0 = Math.min(r.minP0 == null ? 1e9 : r.minP0, psig(ts)); r.maxL = Math.max(r.maxL, L); r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged;
+    if (restart !== null && stop2 === null) r.dip = Math.min(r.dip, L);
+    if (restart !== null) r.peakAfter = Math.max(r.peakAfter, psig(ts));
+    if (o.stopAt && stop2 !== null && t >= stop2 + o.stopAt) break;
+    r.minSub = Math.min(r.minSub == null ? 1e9 : r.minSub, ts.subcooling_c);
+    r.lifts = z.instruments.safety_lift_count;
+  }
+  r.chk = chk; r.restart = restart; r.stop2 = stop2; r.msiv = msiv; r.porv = porv; r.scram = scram; r.q = q;
+  return r;
+}
+/* The rows' printed times, read back as plant seconds, and the window each must check off in (MEASURED both seeds:
+ * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 25:17-25:23, 1:48:11-1:52:47, 2:16:53-2:21:50). */
+function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0]); if (!m) return null;
+  var v = parseFloat(m[2]) + (/½/.test(m[2]) ? 0.5 : 0); return (m[1] ? +m[1] * 3600 : 0) + (m[3] === 'min' ? v * 60 : v); }
+[42, 7].forEach(function (seed) {
+  var r = ride(seed, { end: 9000, block: true, stopAt: 600 });
+  var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > Math.max(45, 0.05 * p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
+  ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
+  ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
+  ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
+  /* MEASURED: before the restart pressure holds at 1,043 psig, the hot legs' saturation pressure (row 9 prints 1,060 psi
+   * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2). */
+  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 880-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 880 && r.minP < 960,
+     r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
+  // MEASURED 12:53 against 1977's ~5-6 min; tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
+  ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
+  ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,
+     'dip ' + r.dip.toFixed(1) + ' %, STOP at ' + mmss(r.stop2) + ', peak ' + r.peakAfter.toFixed(0) + ' psig, lifts ' + r.lifts);
+  ck('seed ' + seed + ': the core never uncovers and the fuel is undamaged', r.unc === 0 && !r.dmg, r.unc.toFixed(4));
+  ck('seed ' + seed + ': at the end every row is checked except the live restart row, unchecked by the second STOP',
+     (r.q.assembleSnapshot().metadata.start_script.done || []).slice().sort(function (a, b) { return a - b; }).join() === '0,1,2,3,4,5,6,7,8,9,11', (r.q.assembleSnapshot().metadata.start_script.done || []).join());
+  if (seed === 42) ck('decay heat 10 min after the trip is under 0.3 % of rated', r.heat10 < 0.3, r.heat10.toFixed(3) + ' %');
+});
+
+/* 2b. THE ROWS MEAN WHAT THEY SAY (critic round 1, L6): `after` is any-of, so the block valve is an `and` term. A player who
+ * never presses STOP and shuts the block valve at 5 min, before level ever went off scale: neither "level comes back on
+ * scale" (row 9) nor the ECCS restart (row 10) may tick. INJECTION: the old `after: 'block'` / `after: ['stop', 'block']`
+ * -> both rows tick by 6 min 40 s (ECCS has run since 3:50, level is 35 %) and this goes red. */
+(function () {
+  var q = boot(); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = 60;
+  to(q, t0 + 300); q.handleCommand({ action: 'close_block_valve' }); var z = to(q, t0 + 400), d = z.metadata.start_script.done || [];
+  ck('no STOP and the block valve shut at 5 min, before level went off scale: the back-on-scale and restart rows stay unchecked',
+     d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
+})();
+
+/* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
+ * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
+ * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged. */
+var wi = ride(42, { end: 12000, block: false });
+ck('never closing the block valve: at 2 h 30 min the pressurizer reads full while the system holds under 35 % of its water', wi.deceive.L >= 99 && wi.deceive.inv < 35, wi.deceive.L.toFixed(1) + ' %, ' + wi.deceive.inv.toFixed(1) + ' %');
+ck('and the core uncovers between 2 h 45 min and 3 h 30 min', wi.unc_at !== null && wi.unc_at > 9900 && wi.unc_at < 12600, mmss(wi.unc_at));
+
+console.log('\nDAVIS-BESSE: ' + (pass + fail) + ' checks, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

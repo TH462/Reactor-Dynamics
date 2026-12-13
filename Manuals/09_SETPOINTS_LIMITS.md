@@ -515,7 +515,7 @@ Commercial practice keeps boron sufficient for at least **1 % Δk/k** (WTSM 19.2
 ## 11.0 Normal values by initial condition
 
 Expected readings at each named engine initial condition, captured from the live engine after
-settling **70 s at 10x, the same for every column** — the low-power states are still walking their pressure up at 6 s, which is how the old table came to quote a hot-standby pressure 9 psi (0.06 MPa) light. **These eight are the whole list** and the engine refuses any other name. `three_mile_island` is the **Main Menu → Scenarios** start (**02 §5.4**). Of the other seven, only **five** are on the Free Play picker: `hot_full_power`, `50_percent`, `low_power` (listed as *At Power — power ascension*, added 2026-09-28), `hot_zero_power` and `cold_shutdown`. `hot_shutdown` is **engine-only** — real, loadable by the gates, not offered to the player. `full_power_fresh`, the plant the climb to full power leaves with almost no xenon, is **engine-only** too; left alone it cools about 17 °F (9.4 °C) an hour, so its column is a reading 12 plant-minutes in, not a steady state.
+settling **70 s at 10x, the same for every column** — the low-power states are still walking their pressure up at 6 s, which is how the old table came to quote a hot-standby pressure 9 psi (0.06 MPa) light. **These nine are the whole list** and the engine refuses any other name. `three_mile_island` is the **Main Menu → Scenarios** start (**02 §5.4**). `davis_besse` is the other Scenarios start (**02 §5.5**): `low_power`'s 10 MWe, bank and boron trim with xenon at its 9.6 % equilibrium instead of none, and its start trips the turbine on arrival, so its column is read 70 s after that trip (the turbine still coasting down); 10 to 60 min later it reads 9.52 to 9.56 % power, Tavg 550.2 to 550.4 °F (287.9 to 288.0 °C), 2,215 to 2,233 psig (15.37 to 15.50 MPa absolute), on the steam dumps. Of the other seven, only **five** are on the Free Play picker: `hot_full_power`, `50_percent`, `low_power` (listed as *At Power — power ascension*, added 2026-09-28), `hot_zero_power` and `cold_shutdown`. `hot_shutdown` is **engine-only** — real, loadable by the gates, not offered to the player. `full_power_fresh`, the plant the climb to full power leaves with almost no xenon, is **engine-only** too; left alone it cools about 17 °F (9.4 °C) an hour, so its column is a reading 12 plant-minutes in, not a steady state.
 
 > **`low_power` is where the startup walkthrough hands you the plant**. Its control bank sits at **507 of 627 steps** (bank D at 111), which is what the startup actually hands over. A real plant holds bank D *"below about 120 steps at 10% power"* (North Anna 1-OP-1.5 Rev 60, p. 35 of 48, ML042330022). It is also **xenon-free**, like the plant the startup hands over — a core that went critical minutes ago, not one that has run at 10 % for days: its boron reads **917 ppm** (within 3 ppm of the startup's own) and its xenon **0 %**. Xenon then starts building the moment you load the plant, over about two days. *(Until 2026-12-09 it was 222 steps and 719 ppm, from a startup that went critical below the 0 %-power insertion limit.)*
 >
@@ -577,38 +577,38 @@ evolutions. At steady state the **indicated** values track these true values thr
 instrument's lag and noise (see `03_CONTROLS_AND_INDICATIONS.md` §16.0) — a mismatch that
 persists is either a transient in progress or a failed instrument.
 
-| Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` | `three_mile_island` |
-|---|---|---|---|---|---|---|---|---|
-| Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** | At Power (1) |
-| Reactor power (%) | 99.6 | 100.9 | 49.6 | 9.6 | ~0 (source) | ~0 (source) | ~0 (source) | 96.6 |
-| Generator output (MWe) | 100.0 | 100.0 | 50.0 | 10.0 | 0 | 0 | 0 | 97.0 |
-| Control bank (steps of 627) | 606 | **599** | 606 | **507** | 0 | 0 | 0 | 606 |
-| Tavg °F (°C) | 580.4 (304.7) | 578.4 (303.5) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) | 579.2 (304.0) |
-| T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 607.9 / 548.9 (319.9 / 287.2) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) | 607.9 / 550.6 (319.9 / 288.1) |
-| Primary pressure psi (MPa) | 2247 (15.493) | 2239 (15.438) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) | 2247 (15.489) |
-| Subcooling margin °F (°C) | 43 (23.7) | 44 (24.5) | 73 (40.5) | 99 (54.9) | 105 (58.5) | 186 (103.6) | 313 (174.2) | 45 (24.8) |
-| PZR level (%) | 62 | 60 | 44 | 29 | 25 | 25 | 25 | 61 |
-| SG level (%) | 65 | 65 | 65 | 65 | 37 | 65 | 66 | 65 |
-| SG / steam pressure psi (MPa) | 827 (5.702) | 813 (5.605) | 921 (6.349) | 999 (6.887) | 1020 (7.03) | 30 (0.207) | 1.8 (0.0127) | 832 (5.733) |
-| Steam / feed flow (norm.) | 1.00 | 1.00 | 0.50 | 0.10 | 0 | 0 | 0 | 0.97 |
-| Fuel average temp °F (°C) | 1295 (701.5) | 1292 (700.0) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) | 1269 (687.3) |
-| Decay heat (%) | 6.23 | 4.87 | 3.11 | 0.60 | ~0 | ~0 | ~0 | 6.04 |
-| Xenon (% of equilibrium) | 100 | 2 | 83 | 0 | 0 | 0 | 0 | 99 |
-| Boron (ppm) | 612 | 857 | 724 | 917 | 719 | 891 | 938 | 619 |
-| Net reactivity (pcm) | 0 | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 | 0 |
-| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 | 0 (de-energized) |
-| Intermediate range (A) | ≈ 8.3e-3 | ≈ 8.4e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 | ≈ 8.0e-3 |
-| SR detector | OFF | OFF | OFF | OFF | Energized | Energized | Energized | OFF |
-| Condenser vacuum (kPa) | 93.2 | 93.2 | 98.0 | 99.8 | 100.1 | 100.1 | 100.1 | 93.6 |
-| Turbine | Latched, on line | Latched, on line | Latched, on line | Latched, on line | Latched, off line | **TRIPPED** | **TRIPPED** | Latched, on line |
-| Turbine speed (RPM) | 1800 | 1800 | 1800 | 1800 | 0 | 0 | 0 | 1800 |
-| Main feed pumps | Both running | Both running | Both running | Both running | Both running | **Both secured** | **Both secured** | Both running |
-| Feed control mode | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | **MANUAL, 0 %** | **MANUAL, 0 %** | AUTO (three-element) |
-| Pressurizer heaters | AUTO | AUTO | AUTO | AUTO | AUTO | **OFF** | **OFF** | AUTO |
-| Pressurizer spray | AUTO | AUTO | AUTO | AUTO | AUTO | **MANUAL, shut** | **MANUAL, shut** | AUTO |
-| MSIV | Open | Open | Open | Open | Open | Open | Open | Open |
-| RHR | Out of service | Out of service | Out of service | Out of service | Out of service | **In service** | **In service** | Out of service |
-| ECCS mode indicator | standby | standby | standby | standby | standby | **RHR** | **RHR** | standby |
+| Parameter | `hot_full_power` | `full_power_fresh` | `50_percent` | `low_power` | `hot_zero_power` | `hot_shutdown` | `cold_shutdown` | `three_mile_island` | `davis_besse` |
+|---|---|---|---|---|---|---|---|---| --- |
+| Plant MODE | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | At Power (1) | **At Power (1)** — *engine only, not on the Free Play menu* | Hot Standby (3) | **Hot Shutdown (4)** — *engine only, not on the Free Play menu* | **Cold Shutdown (5)** | At Power (1) | At Power (1) — *Scenarios start; turbine tripped on arrival* |
+| Reactor power (%) | 99.6 | 100.9 | 49.6 | 9.6 | ~0 (source) | ~0 (source) | ~0 (source) | 96.6 | 9.5 |
+| Generator output (MWe) | 100.0 | 100.0 | 50.0 | 10.0 | 0 | 0 | 0 | 97.0 | 0 |
+| Control bank (steps of 627) | 606 | **599** | 606 | **507** | 0 | 0 | 0 | 606 | 507 |
+| Tavg °F (°C) | 580.4 (304.7) | 578.4 (303.5) | 563.9 (295.5) | 550.3 (288.0) | 547.2 (286.2) | 250.4 (121.3) | 123.0 (50.6) | 579.2 (304.0) | 550.3 (288.0) |
+| T-hot / T-cold °F (°C) | 609.8 / 550.9 (321.0 / 288.3) | 607.9 / 548.9 (319.9 / 287.2) | 579.2 / 548.5 (304.0 / 286.9) | 553.4 / 547.3 (289.7 / 286.3) | 547.2 / 547.2 (286.2 / 286.2) | 250.4 / 250.5 (121.3 / 121.4) | 123.0 / 123.0 (50.6 / 50.6) | 607.9 / 550.6 (319.9 / 288.1) | 553.4 / 547.3 (289.6 / 286.3) |
+| Primary pressure psi (MPa) | 2247 (15.493) | 2239 (15.438) | 2243 (15.466) | 2240 (15.441) | 2246 (15.482) | 364 (2.510) | 363 (2.500) | 2247 (15.489) | 2239 (15.439) |
+| Subcooling margin °F (°C) | 43 (23.7) | 44 (24.5) | 73 (40.5) | 99 (54.9) | 105 (58.5) | 186 (103.6) | 313 (174.2) | 45 (24.8) | 99 (54.8) |
+| PZR level (%) | 62 | 60 | 44 | 29 | 25 | 25 | 25 | 61 | 29 |
+| SG level (%) | 65 | 65 | 65 | 65 | 37 | 65 | 66 | 65 | 65 |
+| SG / steam pressure psi (MPa) | 827 (5.702) | 813 (5.605) | 921 (6.349) | 999 (6.887) | 1020 (7.03) | 30 (0.207) | 1.8 (0.0127) | 832 (5.733) | 999 (6.887) |
+| Steam / feed flow (norm.) | 1.00 | 1.00 | 0.50 | 0.10 | 0 | 0 | 0 | 0.97 | 0.10 (on the dumps) |
+| Fuel average temp °F (°C) | 1295 (701.5) | 1292 (700.0) | 893 (478.3) | 610 (321.4) | 547 (286.1) | 250 (121.1) | 123 (50.5) | 1269 (687.3) | 610 (321.2) |
+| Decay heat (%) | 6.23 | 4.87 | 3.11 | 0.60 | ~0 | ~0 | ~0 | 6.04 | 0.60 |
+| Xenon (% of equilibrium) | 100 | 2 | 83 | 0 | 0 | 0 | 0 | 99 | 34 |
+| Boron (ppm) | 612 | 857 | 724 | 917 | 719 | 891 | 938 | 619 | 842 |
+| Net reactivity (pcm) | 0 | 0 | 0 | 0 | ≈ −1141 | ≈ −4989 | ≈ −4990 | 0 | 0 |
+| Source range (cps) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | 0 (de-energized) | ≈ 501 | ≈ 114 | ≈ 114 | 0 (de-energized) | 0 (de-energized) |
+| Intermediate range (A) | ≈ 8.3e-3 | ≈ 8.4e-3 | ≈ 4.1e-3 | ≈ 8.0e-4 | ≈ 1.6e-11 | ≈ 3.6e-12 | ≈ 3.6e-12 | ≈ 8.0e-3 | ≈ 7.9e-4 |
+| SR detector | OFF | OFF | OFF | OFF | Energized | Energized | Energized | OFF | OFF |
+| Condenser vacuum (kPa) | 93.2 | 93.2 | 98.0 | 99.8 | 100.1 | 100.1 | 100.1 | 93.6 | 100.1 |
+| Turbine | Latched, on line | Latched, on line | Latched, on line | Latched, on line | Latched, off line | **TRIPPED** | **TRIPPED** | Latched, on line | **TRIPPED** (the start) |
+| Turbine speed (RPM) | 1800 | 1800 | 1800 | 1800 | 0 | 0 | 0 | 1800 | coasting down (97 at 70 s) |
+| Main feed pumps | Both running | Both running | Both running | Both running | Both running | **Both secured** | **Both secured** | Both running | Both running |
+| Feed control mode | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | AUTO (three-element) | **MANUAL, 0 %** | **MANUAL, 0 %** | AUTO (three-element) | AUTO (three-element) |
+| Pressurizer heaters | AUTO | AUTO | AUTO | AUTO | AUTO | **OFF** | **OFF** | AUTO | AUTO |
+| Pressurizer spray | AUTO | AUTO | AUTO | AUTO | AUTO | **MANUAL, shut** | **MANUAL, shut** | AUTO | AUTO |
+| MSIV | Open | Open | Open | Open | Open | Open | Open | Open | Open |
+| RHR | Out of service | Out of service | Out of service | Out of service | Out of service | **In service** | **In service** | Out of service | Out of service |
+| ECCS mode indicator | standby | standby | standby | standby | standby | **RHR** | **RHR** | standby | standby |
 
 Notes:
 
