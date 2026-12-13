@@ -23,6 +23,7 @@
 'use strict';
 var path = require('path');
 var fs = require('fs');
+var PAGEERRS = [];
 var ROOT = path.join(__dirname, '..');
 var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
@@ -40,7 +41,7 @@ function ck(name, ok, detail) {
   async function session(vp, qs) {
     var ctx = await browser.newContext({ viewport: vp });
     var page = await ctx.newPage();
-    page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); });
+    page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); PAGEERRS.push(e.message); });
     await page.goto(BASE + (qs || ''));
     await page.waitForSelector('#mainMenuBtn');
     if (await page.isVisible('#missionOverlay')) await page.click('#missionClose');
@@ -231,6 +232,13 @@ function ck(name, ok, detail) {
     await sq.page.waitForTimeout(600);
     var s0 = await sg();
     await shot(sq.page, 'qw1b_scanner_idle_' + stag);
+    /* CI-ONLY (2026-12-13, rc10/rc11): the toggle came up hidden on CI, i.e. the scanner held an entry with no full
+     * description. Record what it held, and every page error so far, before failing as before. */
+    if (await sq.page.evaluate(function () { return document.getElementById('scannerToggle').hidden; })) {
+      var scanTxt = await sq.page.evaluate(function () { return document.getElementById('scannerPanel').innerText; });
+      try { fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW_SCAN_FAIL.txt'), 'viewport ' + stag + '\nscanner: ' + scanTxt + '\npageerrors: ' + JSON.stringify(PAGEERRS)); } catch (e) {}
+      console.error('QW scanner held: ' + JSON.stringify(scanTxt) + ' pageerrors ' + PAGEERRS.length);
+    }
     await sq.page.click('#scannerToggle');
     await sq.page.waitForTimeout(600);
     var s1 = await sg();
