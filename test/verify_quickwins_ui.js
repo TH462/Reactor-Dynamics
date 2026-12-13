@@ -22,6 +22,7 @@
  */
 'use strict';
 var path = require('path');
+var fs = require('fs');
 var ROOT = path.join(__dirname, '..');
 var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
@@ -421,7 +422,35 @@ function ck(name, ok, detail) {
   var o = await session({ width: 1366, height: 768 });
   await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
   await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
-  await o.page.click('#instrCurrent [data-opener-start]');
+  /* CI-ONLY FAILURE CAPTURE (2026-12-13): this click timed out on CI twice ("element is not visible", 56 retries) on
+   * rc10 and passes locally under the same shard load. On failure, write the button's state, its ancestors' styles and a
+   * screenshot into Diagnostic/ (CI uploads that folder as diagnostic-reports-<shard>), then fail as before. */
+  try {
+    await o.page.click('#instrCurrent [data-opener-start]');
+  } catch (e) {
+    try {
+      var dump = await o.page.evaluate(function () {
+        var els = Array.prototype.slice.call(document.querySelectorAll('#instrCurrent [data-opener-start]'));
+        var ov = document.querySelector('#missionOverlay');
+        return { n: els.length, tab: (document.querySelector('#tabbar .active') || {}).outerHTML || null,
+          overlay: ov ? getComputedStyle(ov).display : null,
+          els: els.map(function (el) {
+            var chain = [], n = el;
+            while (n && n.nodeType === 1 && chain.length < 12) {
+              var cs = getComputedStyle(n), r = n.getBoundingClientRect();
+              chain.push((n.id ? '#' + n.id : n.tagName.toLowerCase() + '.' + String(n.className).split(' ').join('.')) +
+                ' d=' + cs.display + ' v=' + cs.visibility + ' o=' + cs.opacity + ' box=' + [r.x, r.y, r.width, r.height].map(Math.round).join(','));
+              n = n.parentElement;
+            }
+            return chain;
+          }),
+          instr: (document.getElementById('instrCurrent') || {}).innerText };
+      });
+      fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW7_FAIL.txt'), JSON.stringify(dump, null, 1));
+      await o.page.screenshot({ path: path.join(ROOT, 'Diagnostic', 'QW7_FAIL.png') });
+    } catch (e2) { console.log('QW7 capture failed: ' + e2.message); }
+    throw e;
+  }
   var gotShowMe = false;
   for (var k = 0; k < 120 && !gotShowMe; k++) {
     gotShowMe = await o.page.evaluate(function () {
