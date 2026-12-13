@@ -1047,4 +1047,13 @@ function ck(name, ok, detail) {
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
-})().catch(function (e) { console.error(e); process.exit(2); });
+})().catch(function (e) {
+  console.error(e);
+  /* CI shows only the TAIL of a failing runner's output, which cut the locator out of a click timeout on rc10/rc11
+   * (2026-12-13). Repeat the head of the message, and the last check that passed, as the final lines, and keep a copy in
+   * Diagnostic/ (CI uploads that folder). */
+  var head = String(e && e.message || e).split('\n').slice(0, 4).join(' | ');
+  try { fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW_FAIL.txt'), String(e && e.stack || e)); } catch (e2) {}
+  console.error('QW FAILED after ' + pass + ' passes: ' + head);
+  process.exit(2);
+});
