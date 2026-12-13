@@ -640,6 +640,7 @@
         // Reactor state.
         stat({ id: 'scrammed', grp: 'Reactor core', label: 'Reactor Scrammed', c: '#d04a4a', ins: 'rps_scrammed', tru: 'scrammed', on: 'SCRAM', off: 'no', alarm: 'on', hint: 'whether the reactor protection system has tripped the rods in.', detail: 'The trip breakers are open and every control rod has been released to gravity. Fission power collapses in seconds; decay heat does not, which is why the plant still needs a heat sink afterwards and why "scrammed" is the beginning of a transient rather than the end of one. It latches until the operator resets it.' }),
         stat({ id: 'rods_in',  grp: 'Reactor core', label: 'Rods Fully Inserted', c: '#a05858', ins: 'rods_fully_in', on: 'IN', off: 'no', hint: 'whether every rod bank has reached the bottom of its travel.', detail: 'Distinct from the scram signal beside it: the signal says the rods were RELEASED, this says they arrived. A rod that hangs up on its way in leaves reactivity in the core that the trip was counting on removing, so the two disagreeing is a serious condition rather than a timing artefact.' }),
+        stat({ id: 'ctl_bank_in', grp: 'Reactor core', label: 'Control Bank Fully Inserted', c: '#a07058', ins: 'control_bank_in', on: 'IN', off: 'no', hint: 'whether the control bank alone is on the bottom (the shutdown bank may be parked out).', detail: 'With the source range energized, this is what arms HI FLUX AT SHUTDOWN and what the board reads as "reactor shut down" for the boron and startup-rate colours (#904). Withdrawing the control bank turns the alarm off, the way a real crew blocks it at the source-range drawers before a startup.' }),
         { id: 'plant_mode',instr: 'plant_mode', grp: 'Reactor core', label: 'Plant Mode', c: '#788ca0', get: function (i) { return i.plant_mode; }, tru: function (t) { return t.plant_mode; }, range: [1, 6], fmt: function (v) { return 'Mode ' + v.toFixed(0); }, hint: 'the commercial operating mode the plant is currently in, 1 through 5.', detail: 'Mode 1 is at power, Mode 2 startup, Mode 3 hot standby, Mode 4 hot shutdown and Mode 5 cold shutdown. The mode sets which Technical Specifications apply, which equipment must be available and which procedures are legal — it is the plant\'s legal state as much as its physical one, and most procedures are written to move it deliberately from one to the next.' },
 
         // ---------------------------------------------------------------- core damage
@@ -1781,6 +1782,17 @@
     var m = /^(.*?[.!?])\s+[A-Z(]/.exec(t);
     return m ? m[1] : t;
   }
+  // The trigger sentence, pure (run_inspect executes it). A `rise` alarm (#904, HI FLUX AT
+  // SHUTDOWN) has no fixed setpoint — it is `factor` times the count rate captured when it armed —
+  // and without its own wording it read "Comes in when Source Range reaches."
+  function alarmTriggerText(sp, name, spStr) {
+    if (sp.direction === 'rise')
+      return 'Comes in when ' + name + ' rises to ' + sp.factor + '× the count rate it settled at with the reactor shut down.';
+    var dir = { high: 'rises to', low: 'falls to', is_true: 'goes true',
+                is_open: 'shows open', is_false: 'goes false' }[sp.direction] || 'reaches';
+    return 'Comes in when ' + name + ' ' + dir + (spStr != null ? ' ' + spStr : '') + '.';
+  }
+  // end alarmTriggerText
   // Fuller account of an active alarm (M8 §11): what condition brought it in,
   // sourced per-alarm from the plant's own protection table.
   function alarmDetail(a) {
@@ -1788,10 +1800,7 @@
     if (sp) {
       var ind = manualIndication(sp.instrument);
       var name = (ind && ind.name) || sp.instrument;
-      var dir = { high: 'rises to', low: 'falls to', is_true: 'goes true',
-                  is_open: 'shows open', is_false: 'goes false' }[sp.direction] || 'reaches';
-      out.push('Comes in when ' + name + ' ' + dir +
-               (sp.setpoint != null ? ' ' + fmtInstrValue(sp.setpoint, ind && ind.unit, sp.instrument) : '') + '.');
+      out.push(alarmTriggerText(sp, name, sp.setpoint != null ? fmtInstrValue(sp.setpoint, ind && ind.unit, sp.instrument) : null));
       out.push('Annunciated off the INSTRUMENT: a failed transmitter can bring this in with the ' +
                'plant healthy, or stay dark with the plant in trouble.');
     }
@@ -13034,7 +13043,7 @@
       h += '</table>';
     }
     h += '<h3>Alarms</h3><table class="m-table"><tr><th>Alarm</th><th>Instrument</th><th>Setpoint</th><th>Priority</th></tr>';
-    s.alarms.forEach(function (a) { var spStr = a.setpoint == null ? '—' : fmtManualStr(a.instrument, a.setpoint, 1); h += '<tr><td>' + mesc(a.name) + '</td><td class="mono">' + mesc(a.instrument) + '</td><td class="mono">' + mesc(spStr) + '</td><td><span class="m-pill m-prio-' + mesc(a.priority) + '">' + mesc(a.priority) + '</span></td></tr>'; });
+    s.alarms.forEach(function (a) { var spStr = a.direction === 'rise' && a.factor ? a.factor + '× shutdown baseline' : a.setpoint == null ? '—' : fmtManualStr(a.instrument, a.setpoint, 1); h += '<tr><td>' + mesc(a.name) + '</td><td class="mono">' + mesc(a.instrument) + '</td><td class="mono">' + mesc(spStr) + '</td><td><span class="m-pill m-prio-' + mesc(a.priority) + '">' + mesc(a.priority) + '</span></td></tr>'; });
     h += '</table>';
     h += '<h3>Safety limits</h3><table class="m-table"><tr><th>Limit</th><th>Value</th><th>Note</th></tr>';
     (p.safety_limits || []).forEach(function (l) {

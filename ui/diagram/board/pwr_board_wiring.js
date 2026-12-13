@@ -2344,18 +2344,6 @@
     return p;
   }
 
-  // ================================================== vital-parameter tile bands
-  // The Indicator Panel paints seven regions (trip | alarm | acceptable | NORMAL |
-  // acceptable | alarm | trip) behind the trace and across the gauge. The red edges are the
-  // running plant's armed trips (tripEdges) and the alarm edges are its alarm rows, named here by
-  // id and read live (bandsFor), so no number on a tile is typed twice (#916).
-  //
-  // Bounds are in the tile's DISPLAY unit (US), so SI setpoints convert here.
-  // A one-sided parameter collapses its unused side by pinning those bounds to min/max —
-  // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
-  var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
-  // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
-  /* Mode 4, Hot Shutdown and colder (#923), read off the PUBLISHED instrument (Hard Rule 1). */
   /* THE BORON STATUS WORD, ITS TEXT (unchanged since #807) — split out of the value function so
    * its colour (#904, below) can be written as its own rule. */
   function boronStatusText(s) {
@@ -2411,6 +2399,19 @@
    * hot shutdown and at hot zero power on two seeds all inside it). 0.05 DPM is 2.5x that peak — and on a dilution from hot zero power the
    * reading crosses it at about -140 pcm, the same minute the alarm arrives. */
   var SUR_SHUTDOWN_POSITIVE_DPM = 0.05;
+
+  // ================================================== vital-parameter tile bands
+  // The Indicator Panel paints seven regions (trip | alarm | acceptable | NORMAL |
+  // acceptable | alarm | trip) behind the trace and across the gauge. The red edges are the
+  // running plant's armed trips (tripEdges) and the alarm edges are its alarm rows, named here by
+  // id and read live (bandsFor), so no number on a tile is typed twice (#916).
+  //
+  // Bounds are in the tile's DISPLAY unit (US), so SI setpoints convert here.
+  // A one-sided parameter collapses its unused side by pinning those bounds to min/max —
+  // e.g. reactor power has no low-power alarm, so everything from 0 to rated reads normal.
+  var _PROT = (RD.PWR_CONTROL && RD.PWR_CONTROL.protection) || RD.PWR_PROTECTION || {};
+  // The running plant's trip lines on one reading, from the snapshot (#916). No rows, no red.
+  /* Mode 4, Hot Shutdown and colder (#923), read off the PUBLISHED instrument (Hard Rule 1). */
   function coldModes(s) {
     var m = s && IN(s).plant_mode;
     return m != null && m >= 4;
