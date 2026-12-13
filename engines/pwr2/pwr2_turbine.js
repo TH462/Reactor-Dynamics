@@ -125,7 +125,45 @@
     /* Below this the shaft is reported STOPPED. An exponential never reaches zero, and a blade
      * animation creeping at 0.4 rpm for ever is the same lie in the other direction. */
     rpm_stop:            1.0,     /* rpm */
-    src: 'Ginna UFSAR ch10 (ML20339A040) Table 10.1-1 and §10.1.2.1'
+
+    /* ---- THE GOVERNOR VALVES (#873, 2026-12-13) ------------------------------------------
+     * Until #873 the turbine was admitted whatever mass flow its load demand needed at ANY
+     * steam pressure: measured, 50 % Power with the dial walked to 100 MWe and rods untouched
+     * made 100.0 MWe at 492 psia (3.394 MPa), 60 % of rated pressure, with the governor gauge
+     * reading a normal 99 %. Nothing represented the valves reaching full travel.
+     *
+     * THE LAW. A wide-open valve passes a mass flow proportional to the pressure upstream of
+     * it: VALVE CAPACITY = vwo_margin × rated flow × P / P_rated. The governor opens to pass
+     * the demand; when the demand exceeds the capacity the valves sit WIDE OPEN and the
+     * turbine gets the capacity, so OUTPUT FALLS SHORT OF DEMAND and becomes a function of
+     * steam pressure.
+     *   [sourced] Ginna UFSAR ch10 (ML20339A040) §10.2.2: the generator accepts "the gross
+     *     kilowatt output of the steam turbine with its control valves wide open at rated steam
+     *     conditions" — full output is a property of the valves AND the steam conditions.
+     *   [sourced] HRTD Transients WAT 05 (ML11216A094) §5.4.4 item 2: "Cooldown transients
+     *     initiated from rated thermal power will cause generator load to drop, since throttle
+     *     pressure drops below the range of throttle pressure compensation"; Transient 5.21
+     *     point 6: "the control valves remain at their initial positions, and load becomes a
+     *     function of steam pressure."
+     *   [derived] THE LINEAR FORM — choked (Napier) flow through a fixed opening, the law
+     *     pwr2_relief already adopts for every other steam path (#633). No turbine valve curve
+     *     is in any lane's corpus (find_source 2026-12-13), so the SHAPE of the knee is
+     *     UNVERIFIED; a real first stage is not perfectly choked, which this overstates
+     *     slightly at low pressure. Declared, DESIGN_COMPANION §8.47.
+     *
+     * VWO_MARGIN IS [derived], AN UPPER BOUND READ AS AN EQUALITY. Ginna ch10 Table 10.1-1:
+     * "Maximum guaranteed, kW 585,000 @ 1775 MWt" and "Maximum gross output, kW 613,640"; and
+     * §10.2.2 says the 613.64 MW generator accepts the valves-wide-open output at rated steam
+     * conditions — so VWO output is at most 613,640 / 585,000 = 1.049 of the guaranteed rating.
+     * Taken as equal. It is what puts the governor at 95.3 % (not 100 %) at rated: the margin a
+     * real unit keeps so a small pressure dip at full load does not cost output. */
+    vwo_margin:   613640 / 585000,   /* [derived] Ginna ch10 Table 10.1-1, see above */
+    /* The throttle pressure the rating is quoted at — the SG design point, 825 psia
+     * (5.688 MPa) [sourced: Ginna ch10 §10.3.2.2, "3.9 x 10^6 lbm/hr saturated steam at
+     * 810 psig, at the steam generator outlet nozzle"]. A SECOND COPY of pwr2_sg's createSG
+     * default; run_pwr2_turbine asserts the two agree, the same discipline as rated flow. */
+    P_rated_mpa:  825 / 145.038,
+    src: 'Ginna UFSAR ch10 (ML20339A040) Table 10.1-1, §10.1.2.1, §10.2.2; WAT 05 (ML11216A094) §5.4.4'
   };
 
   /* THE SOLVE. eta = mwe_rated / mwt_rated, exactly — see the header. Written as the division
@@ -177,6 +215,32 @@
     var dh = W.h_g(P_mpa) - h_feed;
     if (!(dh > 0)) return 0;
     return (tb.load_target_mwe * 1000) / (etaCycle() * dh);      /* kg/s */
+  }
+
+  /* valveCapacity(P_mpa, rated_kgs) — the mass flow the governor valves pass WIDE OPEN at
+   * steam pressure P (#873; the law and its sources are at TURB.vwo_margin). */
+  function valveCapacity(P_mpa, rated_kgs) {
+    if (!(P_mpa > 0) || !(rated_kgs > 0)) return 0;
+    return TURB.vwo_margin * rated_kgs * P_mpa / TURB.P_rated_mpa;
+  }
+
+  /* governorAdmission(tb, P_mpa, h_feed, rated_kgs) — what the governor valves ACTUALLY admit.
+   *
+   * The load controller asks for steamDemand; the valves pass at most valveCapacity. The
+   * position is the fraction of the wide-open flow being passed, so it reads 1.0 exactly when
+   * the valves are the limit. `rated_kgs` is the plant's RATED steam scale (pwr2_engine's
+   * frozen rated_steam), not the IC's own — the valves do not resize with the dispatch. */
+  function governorAdmission(tb, P_mpa, h_feed, rated_kgs) {
+    var demand = steamDemand(tb, P_mpa, h_feed);
+    var cap = valveCapacity(P_mpa, rated_kgs);
+    var steam = Math.min(demand, cap);
+    return {
+      demand_kgs:   demand,
+      capacity_kgs: cap,
+      steam_kgs:    steam,
+      valve_frac:   tb.tripped ? 0 : (cap > 0 ? steam / cap : 0),
+      limited:      !tb.tripped && demand > cap
+    };
   }
 
   /* stepTurbine(tb, dt, drivers) -> what the generator actually made.
@@ -234,6 +298,10 @@
       specific_work_kJ_per_kg: dh * etaCycle(),
       eta_cycle:       etaCycle(),
       rpm:             tb.rpm,
+      /* THE GOVERNOR POSITION (#873), forwarded from governorAdmission when the caller has
+       * one; absent on a hand-driven fixture, which has no valves. */
+      valve_frac:      drivers.valve_frac,
+      valve_limited:   drivers.valve_limited === true,
       /* THE TRIP LATCH, REPORTED DIRECTLY. pwr2_true_state used to derive `turbine_tripped` from
        * `rpm === 0`, which was exact while rpm was a two-state constant and is WRONG the moment
        * it is continuous: a tripped machine reads a few hundred rpm for twenty minutes on the way
@@ -251,6 +319,7 @@
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.turbine = {
     TURB: TURB, ENVELOPE: ENVELOPE, etaCycle: etaCycle,
-    createTurbine: createTurbine, steamDemand: steamDemand, stepTurbine: stepTurbine
+    createTurbine: createTurbine, steamDemand: steamDemand, stepTurbine: stepTurbine,
+    valveCapacity: valveCapacity, governorAdmission: governorAdmission
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -904,7 +904,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 |------------|---------|
 | Turbine RPM | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
 | MWe output | Gross electrical output |
-| Governor valve % | Steam admission position |
+| Governor valve % | Valve position: the share of the wide-open steam flow being passed. About 95 % at full power; **100 % means wide open** — the turbine can take no more steam at this pressure, and MWe below the load demand is the steam pressure limiting it (**12** §8.6) |
 | TURB TRIP / steam demand low | Turbine not accepting load |
 
 ---

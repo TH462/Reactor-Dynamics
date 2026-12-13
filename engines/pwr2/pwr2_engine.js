@@ -1639,7 +1639,12 @@
     /* turbine steam is gated by the MSIV; the MSSVs and the ADV are UPSTREAM of it and keep
      * flowing (stepRelief's msiv_frac gates only the dumps), as is the TDAFW steam supply
      * (pwr2_afw's turbine pump is deliberately ungated — WTSM 5.7.5 + B 3.7.2) */
-    var steam = TB.steamDemand(eng.tb, eng.sg.P, G.SG.h_feed) * eng.msiv.pos;
+    /* THE GOVERNOR VALVES LIMIT IT (#873): the load controller asks for steamDemand, the valves
+     * pass at most their wide-open capacity at the TRUE steam pressure (a valve sees the
+     * steam, not the gauge). Short of steam pressure the valves sit wide open and output falls
+     * short of demand — pwr2_turbine TURB.vwo_margin for the law and its sources. */
+    var gov = TB.governorAdmission(eng.tb, eng.sg.P, G.SG.h_feed, eng.rated_steam);
+    var steam = gov.steam_kgs * eng.msiv.pos;
 
     var cr = CD.stepCondenser(eng.cd, dt, {
       duty_kW: steam * (W.h_g(eng.sg.P) - G.SG.h_feed) * (1 - TB.etaCycle()),
@@ -1806,7 +1811,8 @@
     eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
-                                          h_feed: G.SG.h_feed });
+                                          h_feed: G.SG.h_feed,
+                                          valve_frac: gov.valve_frac, valve_limited: gov.limited });
 
     /* charging and the SI pumps are VITAL loads — diesel-carried through a LOOP, dead in a
      * blackout (WTSM 5.7.5's "all decay heat removal systems ... also fail"); the avail

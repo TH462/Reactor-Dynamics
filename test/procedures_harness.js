@@ -295,6 +295,7 @@
           otStreak[j] = hit ? otStreak[j] + 1 : 0;
           var unblocked = !ordMet || ordMet.slice(0, j).every(Boolean);
           if (otStreak[j] >= OT_N) otArmed[j] = true;
+          if (en.overtaken.live && !hit) otArmed[j] = false;   /* `live` (#873), as in _gradeAccs */
           if (otArmed[j] && unblocked) { otLatched[j] = true; if (ordMet) ordMet[j] = true; }
         });
       }
