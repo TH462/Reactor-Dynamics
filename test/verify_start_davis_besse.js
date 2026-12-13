@@ -1,0 +1,90 @@
+/* verify_start_davis_besse.js — the Davis-Besse, 1977 free-play start in the page, at 1440x900 and 1366x768:
+ * Main Menu > Scenarios starts it, the chart opens on its channels, the WHOLE list shows without scrolling in
+ * every state of its button, the player's steps are underlined, the list ends on Dunn's warning, the button
+ * counts down and starts the incident, the failures read ACTIVE, every row lights equipment on the board, and
+ * Reset puts the button back. Modelled on verify_start_tmi2.js; the plant side is run_start_davis_besse.js's.
+ * SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_davis_besse.js */
+'use strict';
+var path = require('path');
+var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
+var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+
+(async function () {
+  var b = await require('playwright').chromium.launch({ headless: true });
+  for (var vp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    var p = await b.newPage({ viewport: vp }), T = vp.width + 'x' + vp.height + ': ', errs = [];
+    p.on('pageerror', function (e) { errs.push(e.message); });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="accidents"]');
+    ck(T + 'Scenarios offers Davis-Besse with its own line', /Davis-Besse, 1977[\s\S]*same relief valve sticks open/.test(await p.textContent('#mpContent')) && !!(await p.$('[data-mscenario="davis_besse"]')));
+    await p.click('[data-mscenario="davis_besse"]');
+    await p.waitForSelector('.start-list');
+    await p.waitForTimeout(700);
+    var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); });
+    ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory', ln === 'pressure,subcool,pzr_level,inventory', ln);
+    var fit = function () { return p.evaluate(function () {
+      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
+      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
+        var e = document.querySelector(q), r = e.getBoundingClientRect();
+        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
+      });
+      if (l.bottom > innerHeight) bad.push('window');
+      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
+    }); };
+    var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
+    var f = await fit();
+    ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
+    ck(T + 'the button heads the list, under the Davis-Besse title', /^Start the incident$/.test(await text('.sl-start')) && /Davis-Besse/.test(await p.textContent('#instructorCard')));
+    ck(T + 'every row of the list is drawn', await p.evaluate(function () {
+      var n = 0; RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { n += x.rows.length; });
+      return document.querySelectorAll('.sl-t tr').length === n && n === 12; }));
+    // INJECTION: drop `act` from the block-valve row -> red.
+    var und = await p.evaluate(function () {
+      return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
+    ck(T + 'the four steps the player takes are underlined, no event is', und === '5,8,10,11', und);
+    ck(T + 'the list ends on Dunn\'s warning and when it reached operators', /perhaps probable, that core uncovery and possible fuel damage would have resulted\."/.test(await text('.sl-end') || '') && /a week after Three Mile Island\.$/.test(await text('.sl-end') || ''));
+    if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_ready.png') });
+    // the press, on a running clock
+    if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
+    await p.click('[data-sl-start]'); await p.waitForTimeout(300);
+    var t1 = await text('.sl-start');
+    f = await fit();
+    ck(T + 'the button counts down and the list still fits', /^Starting in [1-5] s$/.test(t1 || '') && f.ok, t1 + ' ' + f.note);
+    await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
+    await p.waitForTimeout(800);
+    var cs = await text('#clock');
+    ck(T + 'the clock counts T+ from the start of the incident, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
+    // ride on to 2 minutes: the MSIV and the relief valve have gone
+    await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+    await p.waitForTimeout(800);
+    f = await fit(); ck(T + 'the list still fits with the incident running', f.ok, f.note);
+    var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
+    ck(T + 'at 2 minutes the feed, MSIV and relief valve rows are checked, and no other', on === '0,1,2', on);
+    ck(T + 'the relief valve lamp still reads CLOSED with the valve open', await p.evaluate(function () { var q = RD.__dev.service().assembleSnapshot(); return q.true_state.porv_open === true && q.instruments.porv_indicator === 'closed'; }));
+    var dead = await p.evaluate(function () { var out = [];
+      RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
+      return out.join(); });
+    ck(T + 'every row lights equipment that is on the board', dead === '', dead);
+    var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    await p.hover('[data-sl-row="8"]'); var one = await lit();
+    await p.hover('#mainMenuBtn'); var off = await lit();
+    ck(T + 'pointing at the block-valve row lights it, leaving clears it', one === 1 && off === 0, one + ',' + off);
+    await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
+    var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
+    ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);
+    if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_running.png') });
+    await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
+    await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
+    ck(T + 'Reset puts the button back', /^Start the incident$/.test(await text('.sl-start') || ''), await text('.sl-top'));
+    ck(T + 'no page errors', !errs.length, errs[0]);
+    await p.close();
+  }
+  await b.close();
+  console.log('\n' + pass + '/' + (pass + fail));
+  process.exit(fail ? 1 : 0);
+})();

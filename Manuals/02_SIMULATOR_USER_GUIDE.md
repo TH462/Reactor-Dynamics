@@ -266,6 +266,16 @@ Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `thr
 
 Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
+### 5.5 The Davis-Besse scenario
+
+Press **Main Menu → Scenarios → Davis-Besse, 1977 → Start**. State ID `davis_besse`. On 24 September 1977, eighteen months before Three Mile Island, the pressurizer relief valve at Davis-Besse Unit 1, a Babcock & Wilcox plant in Ohio, stuck open at 9.5 % power. The operators stopped high-pressure injection because pressurizer level looked normal, the error Three Mile Island repeated. Our plant is a single-loop Westinghouse-style plant; Davis-Besse was a B&W two-loop plant with once-through steam generators, so the scenario follows its sequence, not its every number.
+
+The plant runs at **9.5 %** power with the turbine off line and the steam dumps carrying the steam on steam pressure, as Davis-Besse's did (its turbine was down for a steam leak repair); the TURBINE TRIP alarm stands. The strip chart starts on the same four channels as §5.4. The PORV will stick open the next time it opens and its lamp will read CLOSED; both read active on the Inject Failure tab.
+
+Press **Start the incident** on the Instructor tab. Five plant-seconds later main feedwater is lost and the clock starts from T+0. At **58 s** the MSIV shuts and at **66 s** the PORV opens and sticks, both at the 1977 times. **The opening is scripted:** on this plant the heat-up peaks at 2,275 psig (15.79 MPa absolute), short of the 2,335 psig (16.20 MPa absolute) lift; Davis-Besse's valve opened at 2,255 psig because a missing relay had removed its deadband. The list gives the rest at this plant's measured times, with 1977's beside them: the reactor trips on low pressure at 3½ min, ECCS starts at 4 min, you press STOP at 6 min, the coolant boils at 8 min, pressurizer level goes off scale at 12 min, you close the block valve at 20 min, level comes back on scale at 25 min with pressure holding near 1059 psi (7.30 MPa), and you restart ECCS at about 1 h 50 min once level falls below 95 %. Done that way the core never uncovers.
+
+Leave the block valve open and ECCS stopped, and the pressurizer reads full while the water runs out: the core begins to uncover at **3 h 9 min** (seed 42). What saved Davis-Besse was low power on a nearly fresh core: decay heat 10 minutes after the trip is **0.26 %** of rated here. The list ends on the warning a B&W engineer wrote in 1978, which reached operators a week after Three Mile Island.
+
 ---
 
 ## 6.0 Display modes (Learning vs Realistic)

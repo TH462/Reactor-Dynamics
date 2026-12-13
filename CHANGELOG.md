@@ -39,6 +39,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc9] — 2026-12-13
 
+### Added — the Davis-Besse scenario: the stuck-open relief valve of 24 September 1977 (owner request 2026-12-13)
+
+- **Main Menu → Scenarios → Davis-Besse, 1977.** 9.5 % power, turbine off line, steam on the dumps; the PORV sticks open with its lamp reading CLOSED. Start the incident: feed lost at 0 s, MSIV shut at 58 s, PORV open and stuck at 66 s (the 1977 times; the opening is scripted, because this plant's heat-up peaks at 2,275 psig (15.79 MPa absolute) under its 2,335 psig lift).
+- **The list, measured full stack (seeds 42 and 7) beside 1977:** trip on low pressure 3½ min (1977: by hand at 1¾ min), ECCS 4 min (3), STOP 6 min (6 min 16 s, the error), boiling 8 min (7½), level off scale 12 min (8), block valve 20 min (about 21), level back on scale 25 min (31) at 1,043 psig (7.30 MPa absolute) against 1977's 875 psig, ECCS restart below 95 % level at about 1 h 50 min (47 min). Core covered throughout.
+- **Never close the block valve:** the pressurizer reads 100 % at 2 h 30 min with 29 % of the water left; the core starts to uncover at 3 h 9 min (seed 42). Decay heat 10 min after the trip: 0.26 % of rated.
+- The list ends on Bert Dunn's February 1978 warning (Kemeny TATF report, ML12167A079 p. 48), which reached operators a week after Three Mile Island.
+- New engine preset `davis_besse`; departures in DESIGN_COMPANION §8.48; manual 02 §5.5, 09 §11.0. Gates: `run_start_davis_besse.js` (23 checks), `verify_start_davis_besse.js` (34); `verify_start_tmi2.js` now expects two Scenarios starts.
+
 ### Added — High Flux at Shutdown alarm, and the boron and startup-rate readouts warn on a shutdown dilution (#904, owner rulings 2026-12-13)
 
 - **New annunciator HI FLUX AT SHUTDOWN ("Source Counts Rising at Shutdown"), warning, panel A.** Sourced: Ginna UFSAR ch15 §15.4.4.3.1.2 (the Modes 3–6 dilution warning; no trip) and WTSM 9.1 (*"approximately one decade above the steady-state shutdown flux level"*): it fires at 10× the shutdown count rate captured when it armed, which follows the counts down and never up. Armed while the source range is energized and the control bank is fully in; pulling the control bank stands in for the drawer's block switch (DESIGN_COMPANION §8.46).

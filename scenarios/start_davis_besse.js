@@ -1,0 +1,103 @@
+/* start_davis_besse.js — the "Davis-Besse" free-play starting condition: the stuck-open relief valve of
+ * 24 September 1977, eighteen months before Three Mile Island. Not a mission: nothing is graded. Same
+ * machinery as start_tmi2.js (simulation_service.js `_beginStartScript`, `_stepStartScript`,
+ * `_checkStartRows`); the Instructor tab draws `list`.
+ *
+ * SOURCES (inbox/sources, quoted where used): IE Inspection Report 50-346/77-32 in ML19322D924 ("IR");
+ * B&W BWT-1589 and the Toledo Edison report, ML19322C511 ("BWT-1589"); B&W BWT-1579, ML19322C507; the
+ * Kemeny Technical Assessment Task Force report on operator training, ML12167A079 ("TATF").
+ *
+ * THE 1977 PLANT: Mode 1 at 9.5 % power (263 MWt), the turbine shut down for a steam leak repair, steam
+ * bypassed to the condenser, about one effective full-power day on the core (ML19322C511 p. 3;
+ * ML19322D924 p. 2 and IR p. 19). The engine preset `davis_besse` is low_power's 10 MWe / 9.6 % with
+ * xenon at its equilibrium; the setup below trips the turbine and puts the dumps on steam pressure at
+ * the 9.6 % steam pressure, 999 psia (6.887 MPa, Manuals/09 section 11.0), so the dumps carry the steam
+ * at the same Tavg. MEASURED (seeds 42, 7): 10 to 60 min after the boot, 9.52-9.56 % power (run_start_davis_besse).
+ *
+ * DECAY HEAT. The preset seeds the decay-heat groups at the 9.6 % equilibrium (0.60 % of rated). One
+ * effective full-power day is enough energy for every group to reach that equilibrium (the slowest,
+ * 97 h, needs 0.38 EFPD at 9.6 %), so the seed does not overstate on energy; the earlier power history
+ * is not in the corpus. After the trip the plant gives MEASURED 0.48 % at 4 min, 0.26 % at 10 min,
+ * 0.20 % at 20 min (Three Mile Island's start carries 6.04 % before its trip, Manuals/09 section 11.0).
+ *
+ * DEPARTURES (Blueprint/DESIGN_COMPANION.md section 8.48): one steam generator, so the loss of main
+ * feed stands in for the feed valve the half trip shut on generator 2; the full trip's steam line
+ * isolation is the MSIV closing at 58 s; and THE RELIEF VALVE IS OPENED BY THE START at 66 s, when
+ * 1977's first opened, because on this plant the heat-up does not reach the lift: MEASURED peak
+ * 2,275 psig (15.79 MPa absolute) against the 2,335 psig lift, spray in AUTO. Davis-Besse's valve
+ * opened at 2,255 psig on a control fault ("a close relay which provides a 50 psi deadband was
+ * physically missing", IR p. 20), and the start's open-then-release is that fault: the valve sticks on
+ * its first opening (`stuck_porv_open`) exactly as it does on a real lift. */
+;(function (RD) {
+  'use strict';
+  function fail(id) { return { action: 'inject_failure', failure_id: id, severity: 1.0 }; }
+  RD.FREE_PLAY_STARTS = RD.FREE_PLAY_STARTS || {};
+  RD.FREE_PLAY_STARTS.davis_besse = {
+    plant_id: 'pwr2',
+    chart: ['pressure', 'subcool', 'pzr_level', 'inventory'],
+    /* No position indication on the 1977 board: "the operator did not have positive indications of the valve
+     * position on the control board" (IR p. 24, OCR "positise" corrected); "Usual indications that the relief valve
+     * opens initially is by a temperature monitor in the valve line" (ibid.), the 200 degF alarm at 21:35:55. */
+    setup: [fail('stuck_porv_open'), fail('porv_indicator_stuck_closed'),
+            { action: 'trip_turbine' }, { action: 'set_steam_dump', mode: 'pressure' },
+            { action: 'set_steam_dump_setpoint', mpa: 6.887 }],
+    /* `at` counts from the press; the accident's clock starts at the first event (5 s). 1977: the half trip at
+     * 0:00 shut the feed valve, the full trip at 0:58 shut the MSIVs and started both AFW pumps (BWT-1589 p. 3),
+     * the valve first opened at 1:06 (IR p. 20). AFW is left to start on its own. */
+    events: [{ at: 5, commands: [fail('loss_of_feedwater')] },
+             { at: 63, commands: [{ action: 'close_msiv' }] },
+             { at: 71, commands: [{ action: 'open_porv_manual' }] },
+             { at: 72, commands: [{ action: 'close_porv' }] }],
+    /* Plant times MEASURED full stack from the press, seeds 42 and 7 (identical to the second), on the route the rows
+     * describe: STOP at 6 min 16 s, block valve at 20 min, START below 95 % level, STOP at 100 % (99.9). 1977 times: IR pp. 19-21
+     * and the Toledo Edison chronology in ML19322D924; BWT-1589 p. 3-4. Row shape as start_tmi2.js. */
+    list: {
+      title: 'Davis-Besse, 1977',
+      button: 'Start the incident',
+      show: 'Show the Davis-Besse list',
+      parts: [
+        { head: 'Recreate the incident', rows: [
+          // MEASURED: feed flow under 1 % at 25 s; MSIV shut at 59 s; the valve open at 67 s (the start opens it, see the header).
+          ['0 s', 'The feed is lost.', 'A false signal shut the feed valve. Nothing on the board showed it.',
+            { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
+          ['1 min', 'The MSIV shuts.', 'Steam stops leaving, so the reactor coolant heats up.',
+            { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
+          ['1 min', 'The relief valve (PORV) opens and sticks.', 'Its lamp reads CLOSED. In 1977 there was no lamp at all.',
+            { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
+          // MEASURED 3 min 36 s, on low pressurizer pressure at 1,747 psig (12.15 MPa absolute). IR p. 21: tripped by hand at 1:47.
+          ['3½ min', 'The reactor trips on low pressure.', '(1977: tripped by hand at 1¾ min.)',
+            { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
+          // MEASURED 3 min 50 s. B&W-1589 p. 3: safety features at 1,600 psig, 21:37:17 (2 min 57 s).
+          ['4 min', 'ECCS starts by itself.', '(1977: 3 min.)',
+            { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
+          // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
+          ['6 min', 'Press STOP on the ECCS card.', 'Pressurizer level looked normal, as it did in 1977.',
+            { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
+          // MEASURED 8 min 14 s. TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
+          ['8 min', 'The water boils.', 'SUBCOOLING MARGIN is 0. (1977: 7½ min.)',
+            { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin'] }],
+          // MEASURED 12 min 5 s. BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
+          ['12 min', 'Pressurizer level goes off scale high.', 'Steam in the loop pushes water up. (1977: 8 min.)',
+            { done: { p: 'pzr_level_pct', min: 99.5 }, hl: ['Pressurizer Level'] }],
+          // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
+          ['20 min', 'Close the PORV block valve:', 'click the valve left of the PORV. (1977: about 21 min.)',
+            { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
+          // MEASURED below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
+          // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min); CE p. 2: 875 psig.
+          ['25 min', 'Level comes back on scale.', 'Pressure holds near 1,060 psi. (1977: 31 min, at 875 psi.)',
+            { done: { p: 'pzr_level_pct', max: 99, after: 'block' }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
+          // MEASURED: the level drains about 2 points an hour; 95 % at 1 h 48 min (seed 7) and 1 h 53 min (seed 42). The cold
+          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs (BWT-1589 p. 4, 1977: "This additional cold water
+          // started the reactor coolant system on a slow decreasing temperature transient"). 1977: HPI 47:37 to 53:24.
+          ['1 h 50 min', 'When level falls below 95 %, press START on the ECCS card.', 'Cold water condenses the steam, so level dips first. (1977: 47 min.)',
+            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start', 'Pressurizer Level'] }],
+          // MEASURED 2 h 17 min (seed 7) and 2 h 22 min (seed 42); peak 1,566-1,616 psig (10.90-11.24 MPa absolute), no
+          // safety lift, the core covered throughout.
+          ['2 h 20 min', 'Press STOP on the ECCS card when level is back at 100 %.', 'The loop is full again. The core never uncovered.',
+            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }]] }],
+      /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
+       * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
+      end: 'Low power saved this core. A B&W engineer wrote in 1978: "Had this event occurred in a reactor at full power with other than insignificant burnup, it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." The warning reached operators a week after Three Mile Island.'
+    }
+  };
+})(globalThis.RD || (globalThis.RD = {}));

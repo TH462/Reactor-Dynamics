@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-13-develop-d (lane/davisbesse: the Davis-Besse 1977 scenario)
+
+- **The trap: at 9.6 % power this plant does not reach its PORV lift on Davis-Besse's sequence.** Feed lost with the dumps on steam pressure: the big U-tube generator keeps boiling for minutes, AFW at 3 min, trip on low SG level at 5.5-9 min, no pressure rise. Adding the full trip's MSIV closure at 58 s: peak 2,275 psig (15.79 MPa absolute) against the 2,335 psig lift, because the moderator coefficient cuts power 9.4 to 5.3 % as Tavg rises 12 °F (6.7 °C). Lowering the setpoint to B&W's 2,155 psig (lift 2,255, procedure 2202-1.5 in ML12167A079) peaked at 2,211; with the spray also shut it lifted at 91 s once, but the spray-shut plant sat 60-70 psi over its setpoint before the event and a rerun (2,263 psig peak) did not lift: a bifurcation on the control-channel noise. Chosen: open-then-release the PORV at 66 s by script (declared, §8.48).
+- **Numbers (MEASURED, full stack, seeds 42 and 7, times from the feed loss):** feed 0:25 (row check), MSIV 0:59, PORV 1:07, tailpipe 200 °F (93.3 °C) 1:08, trip (lo_pzr_press, 1,747 psig) 3:35, ECCS 3:50, STOP 6:20, saturated 8:14, level 100 % 12:05, relief tank disc 12:53, block 20:05, level < 99 % 25:17-25:23, plateau 1,043 psig, restart below 95 % at 1:48:11 (seed 7) / 1:52:47 (42), level dip to 45 % and route low 912 psig, second STOP 2:16:53 / 2:21:50, peak after 1,566-1,616 psig, no safety lift, core never uncovered.
+- **What-if (seed 42, block never closed, ECCS stopped):** pressurizer 100 % at 2 h 30 min with 29 % inventory; core uncovers at 3 h 8 min 47 s; at 6 h a third uncovered, cladding 890 °F (477 °C), fuel undamaged.
+- **Decay heat:** seeded at the 9.6 % equilibrium (0.60 %); one EFPD is enough energy for every group to reach it, so not an overstatement on energy; 0.48 % at 4 min, 0.26 % at 10 min, 0.20 % at 20 min.
+- **Waiting:** the start trips the turbine at boot; 10-60 min later 9.52-9.56 % power, Tavg 550.2-550.4 °F, 2,215-2,233 psig, dumps 24-32 % open, TURBINE TRIP the only alarm.
+- **Injections (all red):** `stuck_porv_open` dropped from setup -> 17 of 23 red; the PORV open event dropped -> 17 red (the valve never opens, trip at 10 min on the SG); the block-valve row's `done` inverted -> the row-time and end-state checks red on both seeds.
+
 ## Session log — 2026-12-13-develop-a (lane/hfas, #904: High Flux at Shutdown, and the boron and startup-rate colours)
 
 - **The trap: a baseline captured the instant the source range re-energizes is the detector's bottom-of-scale reading.** After a trip from full power the source range comes back on and climbs 3.6 → 1420 cps in 1.9 s; the first build captured 2.3 cps and lit the alarm 18 min later on a FALLING count rate (52.6 cps, −0.31 DPM). Every trip would have annunciated. Fixed with `arm_delay_s: 10` (`control_kernel._trackBaseline`); pinned by `run_pwr2_hfas` band C and its mutation.
