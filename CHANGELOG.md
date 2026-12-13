@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc6] — 2026-12-12
+## [Alpha 1.11.0-rc7] — 2026-12-12
 
 ### Added — the pressurizer relief tank, and its pressure inside the tank on the schematic (owner request 2026-12-12)
 
