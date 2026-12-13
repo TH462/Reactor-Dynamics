@@ -2831,6 +2831,10 @@
                // Rod bottom (#75) — read by the RPS-reset permissive in pwr_control.js, so
                // the board can say whether a reset will be accepted before it is attempted.
                'rods_fully_in',
+               // The control bank alone on the bottom (#904) — arms the High Flux at Shutdown
+               // alarm (pwr_control.js) and is the board's "shut down" test. PWR2 publishes it
+               // (pwr2_shell); a STATUS passthrough, so it draws no PRNG number.
+               'control_bank_in',
                // P-9 permissive (≥50 % power) that gates the high-high SG (P-14) reactor
                // trip — read as a condition by the p14_reactor_trip trip.
                'above_p9',

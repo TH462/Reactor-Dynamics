@@ -114,6 +114,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A43 | PZR HTRS SHED | caution | B |
 | PWR-A44 | PZR LVL DEV HI | caution | A |
 | PWR-A45 | LTOP PORV OPEN | warning | A |
+| PWR-A46 | HI FLUX AT SHUTDOWN | warning | A |
 
 ---
 
@@ -646,6 +647,18 @@ equivalent annunciator.
 | **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed: below **322 °F (161.1 °C)** on a cooldown, or water-solid below it; disarmed by drawing the bubble (**09** §3.0). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together (except up to 2 s at an arming edge). The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
 | **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) If pressure keeps falling below 410 psi (2.83 MPa) after the tile clears, the valve may be stuck: check tailpipe temperature, then isolate the block valve (as **A07** steps 3 and 4). |
 | **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
+
+---
+
+## PWR-A46 — Source Counts Rising at Shutdown (HI FLUX AT SHUTDOWN)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint / logic** | `source_range` above **10 times** the count rate it settled at after the plant shut down — one decade, the real setting (WTSM 9.1: *"approximately one decade above the steady-state shutdown flux level"*). Armed while the source range is energized **and** the control bank is fully inserted; the remembered count rate follows the counts **down**, never up. It is set 10 s after arming, so a source-range detector just switched back on does not set it from its bottom-of-scale reading. |
+| **Means** | The core is gaining reactivity while it should be shut down — almost always **boron dilution**: the boron dilution system, or water coming in that carries no boron (**07** PWR-E24). In Modes 3 to 6 this alarm is the warning; the source range has **no trip for a dilution** (Ginna UFSAR ch15 §15.4.4.3.1.2). The boron status word turns **red and flashes** only while a dilution **you started** (boron control) is still running; on Cold Water Injection (**07** PWR-E24) the water is not yours, and the word reads HOLD in its normal colour while the alarm is in. |
+| **Actions** | 1) **Stop the dilution**: boron control OFF (or a target at or above the present boron), or stop the charging pump if the water is not yours. 2) Watch **STARTUP RATE** and the source-range counts: they should stop rising. 3) Borate back to the boron you started from to restore shutdown margin. 4) The alarm clears when the counts fall back under the setpoint. **Nothing stops the dose for you** — no interlock, no automatic stop. |
+| **How long you have** | Measured, boron target 0 ppm on the free-play lineup: from cold shutdown the alarm is in **41 min** before the core goes critical; from hot shutdown **43 min**; from hot zero power only **7 min**, because that core is closest to critical (about 1,140 pcm). Cold Water Injection from hot zero power (17.5 gpm (1.10 kg/s), 0 ppm, 70 °F (21.1 °C)): **5 min**. Ginna's analysis requires at least 15 min **from the start of the dilution** to the loss of shutdown margin (§15.4.4.3.2); every case here takes longer than that to reach criticality. |
+| **Not the same as** | **SR HI FLUX** (**A09**), a fixed 5e4 cps caution for the hand-off to the intermediate range during a rod startup. On a dilution it comes in only **after** criticality (measured 2.4 to 2.7 min after). Withdrawing the control bank turns this alarm off — the moment a real crew blocks it at the drawers. With the control bank in after a trip, **xenon decay alone can bring it in**: one ride measured it 42.2 h after a trip, shutdown bank pulled, boron 613 ppm — −905 pcm, 648 cps against a 74.8 cps baseline. That is a real loss of shutdown margin, not a nuisance: borate. That block switch is not modelled (**DESIGN_COMPANION** §8.46). |
 
 ---
 

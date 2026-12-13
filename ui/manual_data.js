@@ -372,7 +372,8 @@
           "derived": false,
           "boolean": false,
           "alarms": [
-            "sr_high_flux"
+            "sr_high_flux",
+            "hi_flux_shutdown"
           ]
         },
         {

@@ -214,6 +214,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | ltop_porv_lift | LTOP PORV OPEN | porv_indicator | open | — | warning |
 | sur_high | SUR HI | startup_rate | high | **1 DPM** | caution |
 | sr_high_flux | SR HI FLUX | source_range | high | **5e4 cps** | caution |
+| hi_flux_shutdown | HI FLUX AT SHUTDOWN | source_range | rise | **10 ×** the settled shutdown count rate (armed: source range on, control bank in) | warning |
 | subcooling_low | LO SUBCOOL | subcooling_margin | low | **20 °F** (11.1 °C) | warning |
 | subcooling_lost | SUBCOOL LOST | subcooling_margin | low | **0 °F** (0 °C) | critical |
 | pzr_level_high | PZR LVL HI | pzr_level | high | **75 %** | caution |

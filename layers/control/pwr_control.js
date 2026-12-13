@@ -616,6 +616,32 @@
     // "the handoff is about to happen by itself" cue `Manuals/06` PWR-A09 teaches. The number is
     // marked, not defended: re-derive it if a source-range alarm setpoint ever turns up.
     { id: 'sr_high_flux',      instrument: 'source_range',     direction: 'high',    setpoint: 5.0e4, priority: 'caution',  panel: 'A', category: 'reactivity', label_learning: 'Source Range Count Rate High',    label_industry: 'SR HI FLUX' },
+    // HIGH FLUX AT SHUTDOWN (#904) *(OWNER RULING, 2026-12-13: "Add an alarm in the alarm
+    // panel")*. The source-range alarm that warns of a boron dilution in Modes 3-6. Ginna UFSAR
+    // ch15 (ML20339A101) §15.4.4.3.1.2: in Modes 3 to 6 the source-range channels give "1. High
+    // flux at shutdown alarm 2. Audible count rate ... 3. Indicated source range neutron flux",
+    // and "do not provide a reactor protective trip for boron dilution events" — the operator
+    // must end the dilution (15 min, 30 min refuelling, §15.4.4.3.2). No interlock, no auto stop:
+    // *(OWNER, 2026-12-11: "Leave it to the operator")*.
+    //
+    // THE SETPOINT IS SOURCED: WTSM 9.1 (ML11223A263), "The high flux at shutdown alarm setpoint
+    // is normally set at approximately one decade above the steady-state shutdown flux level" —
+    // so `factor: 10` over a baseline the kernel captures (control_kernel _trackBaseline:
+    // captured on arming, follows the count rate down, never up). `arm_delay_s: 10` lets a
+    // freshly energized detector climb off its range floor first — measured, it takes 1.9 s.
+    //
+    // ARMED while the source range is energized AND the control bank is on the bottom. A real
+    // drawer is armed until the operator blocks it at the start of a startup ("The bistable alarm
+    // function is manually blocked by deliberate operator action during a reactor startup",
+    // WTSM 9.1); North Anna 1-OP-1.5 blocks it right after the shutdown banks are withdrawn and
+    // before the control banks. Withdrawing the control bank is that block here — DECLARED in
+    // DESIGN_COMPANION §8.46: no block switch, and so no BLOCKED annunciator.
+    //
+    // KEPT BESIDE `sr_high_flux`, not replacing it. That row is an ABSOLUTE 5e4 cps caution for
+    // the source-to-intermediate handoff during a rod startup, the one moment this row is
+    // disarmed; measured on a dilution from cold shutdown it arrives only after criticality
+    // (Diagnostic/TUNING_LOG.md, 2026-12-13-develop-a). This one is relative, and arrives first.
+    { id: 'hi_flux_shutdown',  instrument: 'source_range',     direction: 'rise',    setpoint: null,  factor: 10, arm_delay_s: 10, priority: 'warning',  panel: 'A', category: 'reactivity', condition: ['sr_energized', 'control_bank_in'], label_learning: 'Source Counts Rising at Shutdown', label_industry: 'HI FLUX AT SHUTDOWN' },
     { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
     { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
     { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },

@@ -552,6 +552,38 @@ function runSuite(quietRec) {
     coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
     coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
     JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
+  /* #904 (OWNER RULING 2026-12-13, option 1; and "Do the startup rate color"): the boron status
+   * word and the startup-rate readout against the board's "reactor shut down" test — source range
+   * live AND control bank on the bottom, the two indications that arm HI FLUX AT SHUTDOWN. The
+   * "rods out" case keeps the source range LIVE, so a test that forgot the control bank shows. */
+  var hfasBack = 0;
+  var hfasSnap = function (o) {
+    var s = JSON.parse(JSON.stringify(w.snap())); s.metadata.sim_time -= 1e6 * (1000 + ++hfasBack);
+    s.instruments.sr_energized = o.sr !== false; s.instruments.control_bank_in = !!o.cbIn;
+    s.instruments.startup_rate = o.sur || 0;
+    s.control_state.boron_adjust = o.adj || 0;
+    s.alarms = (s.alarms || []).filter(function (a) { return a.id !== 'hi_flux_shutdown'; })
+      .concat([{ id: 'hi_flux_shutdown', state: o.alarm ? 'active_unacknowledged' : 'clear' }]);
+    return s;
+  };
+  var bw = function (o) { var s = hfasSnap(o); var v = D.valueFor({ id: 'ims3wy5oym4' }, s);
+    return { col: v && v.color, text: v && v.text, cue: D.valueCue({ id: 'ims3wy5oym4' }, s) }; };
+  var bAtPow = bw({ adj: -0.05, cbIn: false }), bShut = bw({ adj: -0.05, cbIn: true }),
+      bHfas = bw({ adj: -0.05, cbIn: true, alarm: true }), bHold = bw({ adj: 0, cbIn: true, alarm: true }),
+      bBor = bw({ adj: 0.05, cbIn: true });
+  q('BORON word: AMBER diluting with the reactor shut down, its normal green diluting with the control bank out (#904)',
+    bShut.col === '#d8a657' && bAtPow.col === '#5aad7c' && bShut.text.indexOf('DILUTING') === 0,
+    JSON.stringify([bShut, bAtPow]));
+  q('BORON word: RED and FLASHING while HI FLUX AT SHUTDOWN is in and the dose dilutes (#904)',
+    bHfas.col === '#ff6a4d' && bHfas.cue === 'bd-val-hfas', JSON.stringify(bHfas));
+  q('BORON word: back to green, no flash, once the dose stops with the alarm still in — and borating stays green',
+    bHold.col === '#5aad7c' && !bHold.cue && bBor.col === '#5aad7c' && !bBor.cue, JSON.stringify([bHold, bBor]));
+  var sw = function (o) { return (D.valueFor({ id: 'imro6qsncb9' }, hfasSnap(o)) || {}).color; };
+  var surShutPos = sw({ sur: 0.06, cbIn: true }), surShutNoise = sw({ sur: 0.04, cbIn: true }),
+      surRodsOut = sw({ sur: 0.06, cbIn: false }), surShutAlarm = sw({ sur: 1.2, cbIn: true });
+  q('STARTUP RATE: AMBER while positive past the 0.05 DPM noise floor with the reactor shut down; normal at +0.04 and with rods out (#904)',
+    surShutPos === '#d8a657' && surShutNoise === '#5aad7c' && surRodsOut === '#5aad7c' && surShutAlarm === '#D9A441',
+    JSON.stringify([surShutPos, surShutNoise, surRodsOut, surShutAlarm]));
   /* #917: both readouts come off the plant's saturation curve, below the old fit's range too. */
   var degF = function (id, s) { return parseFloat((D.valueFor({ id: id }, s) || {}).text); };
   var back = 0;   /* each reading at an earlier clock: the board's damping restarts on a step back */
@@ -2729,6 +2761,21 @@ var MUTS = [
   ['the letdown commands stop refusing under the 17 % cut (accepted, silently does nothing)',
    SHPATH, SHSRC,
    "    if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;", "    return;"],
+  /* #904 — the boron word and the startup rate */
+  ['the boron word is never amber while diluting shut down (#904)', WIRING_PATH, WSRC,
+   "    if (diluting && reactorShutDown(s)) return BD_WARN;\n", ""],
+  ['the boron word never goes red under HI FLUX AT SHUTDOWN (#904)', WIRING_PATH, WSRC,
+   "    if (diluting && alarmIn(s, 'hi_flux_shutdown')) return NIS_TRIP_COLOR;\n", ""],
+  ['the boron word never flashes (#904)', WIRING_PATH, WSRC,
+   "      if (item.id === 'ims3wy5oym4') return boronHfasFlash(s) ? 'bd-val-hfas' : null;   /* #904 */\n", ""],
+  ['the boron word flashes after the dose stops (#904)', WIRING_PATH, WSRC,
+   "    return (CS(s).boron_adjust || 0) < 0 && alarmIn(s, 'hi_flux_shutdown');", "    return alarmIn(s, 'hi_flux_shutdown');"],
+  ['the startup rate is never amber shut down (#904)', WIRING_PATH, WSRC,
+   "                : (v > SUR_SHUTDOWN_POSITIVE_DPM && reactorShutDown(s)) ? BD_WARN   /* #904 */\n", ""],
+  ['"shut down" forgets the control bank (#904)', WIRING_PATH, WSRC,
+   "    return i.sr_energized === true && i.control_bank_in === true;", "    return i.sr_energized === true;"],
+  ['the startup-rate amber sits on zero, inside the noise (#904)', WIRING_PATH, WSRC,
+   "  var SUR_SHUTDOWN_POSITIVE_DPM = 0.05;", "  var SUR_SHUTDOWN_POSITIVE_DPM = 0;"],
   ['the status word stops reading the isolate (dark lamps with nothing saying why)',
    WIRING_PATH, WSRC,
    "    if (ltdnIsolated(s)) return { text: 'ISOLATED', color: BD_WARN };",

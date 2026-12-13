@@ -486,6 +486,20 @@
   .bd-value.bd-val-refused { animation: none; }
 }
 
+/* THE BORON WORD WHILE HIGH FLUX AT SHUTDOWN IS IN AND THE DOSE IS STILL DILUTING (#904,
+   OWNER RULING 2026-12-13 option 1: "RED and FLASHING ... until the dose stops or the alarm
+   clears"). Applied by the driver's valueCue; the driver also returns the same red as the inline
+   colour, so a renderer without the class still says red. Continuous (not 3 blinks like the
+   refusal) because it reports a standing condition; reuses the message button's bdMsgFlash keyframe. */
+.bd-value.bd-val-hfas {
+  color: #ff6a4d !important;
+  animation: bdMsgFlash 0.9s ease-in-out infinite;
+}
+/* After the rule it overrides — a media query adds no specificity (the trap recorded above). */
+@media (prefers-reduced-motion: reduce) {
+  .bd-value.bd-val-hfas { animation: none; }
+}
+
 /* ---- readout (caption + reading as one item; see buildReadout) ----
    Left-anchored, unlike .bd-value: a readout carries its own width from the
    diagram, so it is NOT pulled back by translateX(-100%). */

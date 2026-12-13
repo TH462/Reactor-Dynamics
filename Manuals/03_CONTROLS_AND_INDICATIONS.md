@@ -180,7 +180,7 @@ the heat sink is restored. **Recovery is procedural, not a button.**
 | **Tavg** | Average RCS temperature |
 | **Leg ΔT** | Thot − Tcold (core thermal rise) |
 | **Subcooling margin bar** | **Primary TMI diagnostic** — distance to boiling |
-| **SUR** (Learning) | Startup rate, decades/min |
+| **SUR** (Learning) | Startup rate, decades/min. **Amber above +0.05 DPM while the reactor is shut down** (source range on, control bank fully in) — the shut-down meter's noise stays inside ±0.020 DPM, so amber means the core is gaining reactivity. Pulling the shutdown bank in the heatup turns it amber for a while too (about +0.088 DPM) |
 | **Xenon chip** (contextual) | Building / peaking / burning off |
 | **Fuel status** (contextual) | Stable / damage / melt messaging — not raw °C |
 
@@ -485,6 +485,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | **Requires** | Charging pump running |
 | **Rate** | Not a dial and not compressed — the mass balance sets it. About **0.047 ppm/s borating / 0.026 ppm/s diluting** at full charging (measured at 626 ppm); boration slows toward the 2,500 ppm boric-acid tank, dilution slows as boron falls |
 | **Indication** | Chemistry samples (CHEM) — there is **no live boron meter** on the panels |
+| **Status word** | BORATING / DILUTING / HOLD / MIXING, with the ppm still to go. **Amber while diluting with the reactor shut down** (source range on, control bank fully in); **red and flashing while HI FLUX AT SHUTDOWN is in and your dose is still diluting** (steady red with reduced motion); normal colour diluting at power (**06** PWR-A46) |
 
 **How you know the concentration.** Real control rooms have no boron gauge: they rely on
 **samples analyzed by the chemistry lab**, plus the operator's own dose bookkeeping. Here the
@@ -1037,7 +1038,7 @@ meter can still cross the 115 % trip.
 | Instrument | Unit | Range | Typical lag | Primary use | Drives alarms |
 |------------|------|-------|-------------|-------------|---------------|
 | power_range | % | 0 – 200 | 0.1 s | Power control, high flux | HI FLUX |
-| source_range | cps | 1 – 1e6 | 0.5 s | Startup counts | SR HI FLUX |
+| source_range | cps | 1 – 1e6 | 0.5 s | Startup counts | SR HI FLUX, HI FLUX AT SHUTDOWN |
 | intermediate_range | A | 1e-11 – 2e-3 | 0.5 s | SR handoff to ~10 % | — |
 | startup_rate | DPM | −5 – 10 | 2 s | Approach rate / interlock | SUR HI |
 | tavg | °F (°C) | 86 – 649.4 (30 – 343) | 4 s | Thermal state / rod program | HI TAVG |

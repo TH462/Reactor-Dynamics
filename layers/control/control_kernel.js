@@ -201,6 +201,10 @@
     // sim seconds. Reset to 0 on every true, so it measures quiet rather than age. The alarm
     // drops out once this reaches `alarm_min_on_s`. See _evalAlarms.
     this.alarmClearFor = {};
+    // Captured baselines of the `direction: 'rise'` alarms (#904), by alarm id — see
+    // _trackBaseline. Absent = disarmed.
+    this.alarmBaseline = {};
+    this.alarmArmFor = {};   // seconds each `rise` alarm's arming condition has held
     // For each low alarm, find a less-extreme low sibling on the same instrument;
     // an alarm with one is an escalation (lo_lo) and fires only with its lo active.
     this._loSibling = {};
@@ -1023,8 +1027,52 @@
       case 'is_true':  return v === true;
       case 'is_false': return v === false;
       case 'is_open':  return v === 'open';
+      // A RISE over a captured baseline (#904): `factor` times the lowest reading seen since
+      // the alarm armed. The baseline is kept by _trackBaseline (below), not here — this stays a
+      // pure comparison so the escalation pairing can call it twice in one evaluation.
+      case 'rise': {
+        var b = this.alarmBaseline && this.alarmBaseline[alarm.id];
+        return typeof b === 'number' && typeof v === 'number' && v > b * alarm.factor;
+      }
       default:         return false;
     }
+  };
+
+  // BASELINE-RELATIVE ALARMS (#904 — High Flux at Shutdown). A real source-range drawer's
+  // shutdown alarm is set "approximately one decade above the steady-state shutdown flux level"
+  // (WTSM 9.1, ML11223A263): the setpoint is relative to wherever the count rate settled, not a
+  // fixed number, because the shutdown count rate differs by an order of magnitude between a
+  // cold, heavily borated core and a hot one a few hundred pcm from critical. The kernel names
+  // no instrument (HR3): the row supplies the instrument, the arming `condition` and the factor.
+  //
+  //   - DISARMED (condition false, or the reading is not a positive number): no baseline, so the
+  //     alarm cannot be in. This is the plant's stand-in for the drawer's manual block switch.
+  //   - ARMING captures the current reading.
+  //   - ARMED, the baseline FOLLOWS THE COUNT RATE DOWN and never up. Down so a core still
+  //     decaying after a trip, or being borated, keeps a tight setpoint; never up so the slow rise
+  //     the alarm exists to catch cannot drag its own setpoint along with it.
+  //
+  //   - `arm_delay_s`: the condition must have held this long before the first capture. A
+  //     detector whose high voltage has just come on reads its range floor and climbs to the real
+  //     count rate over ~2 s (measured, #904: 3.6 -> 1420 cps in 1.9 s after a trip's P-6 reset).
+  //     Capturing that first sample set a 2.3 cps baseline and lit the alarm 18 min after EVERY
+  //     reactor trip, on a count rate that was falling. A caller that has never supplied a dt
+  //     (the no-dt harnesses) gets no delay — the floor is "arms at once", never "never arms".
+  //
+  // Called once per evaluation, before the comparison, so the arming sample sets the baseline
+  // and cannot itself be compared against a stale one.
+  ControlLayer.prototype._trackBaseline = function (alarm, ins, dt) {
+    if (!this.alarmBaseline) this.alarmBaseline = {};
+    if (!this.alarmArmFor) this.alarmArmFor = {};
+    var v = ins[alarm.instrument];
+    var armed = typeof v === 'number' && isFinite(v) && v > 0 &&
+                (!alarm.condition || this._evaluateCondition(alarm.condition, ins));
+    if (!armed) { delete this.alarmBaseline[alarm.id]; delete this.alarmArmFor[alarm.id]; return; }
+    var held = (this.alarmArmFor[alarm.id] || 0) + (dt || 0);
+    this.alarmArmFor[alarm.id] = held;
+    if (this._dtSeen && alarm.arm_delay_s && held < alarm.arm_delay_s) return;
+    var b = this.alarmBaseline[alarm.id];
+    if (typeof b !== 'number' || v < b) this.alarmBaseline[alarm.id] = v;
   };
 
   // MINIMUM ON-TIME (annunciator "fill"). An alarm whose instrument sits ON its setpoint
@@ -1070,6 +1118,7 @@
     dt = (typeof dt === 'number' && dt > 0) ? dt : 0;
     for (var i = 0; i < alarms.length; i++) {
       var alarm = alarms[i];
+      if (alarm.direction === 'rise') this._trackBaseline(alarm, ins, dt);
       var active = this._alarmRaw(alarm, ins);
       // RESET DIFFERENTIAL (#811) — the `clears_below`/`clears_above` idiom the interlocks and
       // runbacks already use, now on an alarm that declares one. A LIT alarm stays in until its
@@ -2171,6 +2220,11 @@
       }),
       alarmStates: Object.assign({}, this.alarmStates),
       alarmAutoAcked: Object.assign({}, this.alarmAutoAcked),
+      // The `rise` alarms' captured baselines (#904). RETENTIVE like the latches: a restore that
+      // dropped them would re-capture at the restored count rate, which mid-dilution is already
+      // raised — the setpoint would move up and the alarm arrive late.
+      alarmBaseline: Object.assign({}, this.alarmBaseline || {}),
+      alarmArmFor: Object.assign({}, this.alarmArmFor || {}),
       actuationFired: this.actuationFired.slice(),
       interlockActive: this.interlockActive.slice(),
       // Protection-timing state (#408, #433): the `held_within_s` latch stamps and
@@ -2214,6 +2268,10 @@
     // conservative direction — the harmful error would be re-flashing a tile the
     // operator had already dealt with.
     this.alarmAutoAcked = Object.assign({}, st.alarmAutoAcked || {});
+    // Absent in saves made before #904: no baseline, so each armed `rise` alarm re-captures on
+    // the next evaluation. Late rather than false — a re-capture can only raise the setpoint.
+    this.alarmBaseline = Object.assign({}, st.alarmBaseline || {});
+    this.alarmArmFor = Object.assign({}, st.alarmArmFor || {});
     // Latches are POSITIONAL (no ids), so a length mismatch resets them all to
     // false rather than misaligning them. #369 shortened the PWR actuation
     // table (SG safety pop moved engine-side), so every pre-#369 save takes
