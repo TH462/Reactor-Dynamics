@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-12-develop-q (lane/prt: the pressurizer relief tank and its pressure on the schematic)
+
+- **The trap: the relief discharge went straight into containment, so the TMI-2 tell Rogovin names ("the rapid rise in RCDT pressure and temperature, the fact that the rupture disk had blown") could not exist.** Built a lumped tank in `pwr2_containment.js` (`createPrt`/`stepPrt`, state in `ctm.prt`), stepped by the engine before containment; containment receives the break plus the tank's vent.
+- **Numbers (MEASURED, full stack, hot full power):** 5 s manual PORV lift 3.0 to 4.1 psig, 23 kg; safety lift (block valve shut, ATWS turbine trip) 3.0 to 3.6 psig, 13 kg; stuck PORV commanded shut: 7.6 psig at 1 min, 45 at 7, 88 at 11, disc at 11.73 min, then 0.1 to 1.2 psig; containment 1.00 to 2.78 psig at the burst step. TMI-2 start: disc at 12.19 min (TMI-2: about 15 min, at 192 psig). WTSM design discharge: 40.7 psig against the sourced 50 (cross-check, not a fit).
+- **Changed number elsewhere:** containment pressure on a stuck PORV is flat until the disc (+1.9 psi at 20 min, was +2.4); DESIGN_COMPANION §8.44's figure updated.
+- **Old check adjudicated (HR10):** `run_pwr2_engine` "containment books the break AND the relief at their OWN enthalpies" now asserts containment = break + tank vent and tank = relief, and that their sum reproduces the old expectation. The #566 mutation moved to the tank inlet; at the containment inlet it would be blind (the tank vents nothing before its disc).
+- **Unsourced, picked:** vent law after the disc, its 2 s filter, 98 % overflow, the instrument range −15 to 150 psig. No PRT alarm setpoint in the develop corpus (`find_source` exit 3; the workbench and backshop corpora are absent on this machine), so no alarm.
+
 ## Session log — 2026-12-12-develop-p (lane/porvsym, #943: the schematic PORV follows the lamp)
 
 - **The trap: a board symbol that reads the plant's truth next to a lamp that reads the command makes the lamp's lie free to see through.** Four reads in `pwr_board_wiring.js` (`porv` comp, `imrppb3kuav`, `reliefFlowing`, `lineFrac`) took `true_state.porv_open`; they now share one `porvIndOpen(s)` (`porv_indicator === 'open'`). Stuck-open PORV with lamp CLOSED: disc, line, tank all read closed/not flowing (was open/flowing), tailpipe still 150 here. Left honest: tailpipe temp tile and pipe temperatures (`porv_tailpipe_temp`), the safeties' lift drawing, the app.js diagnostic overlay (`true_state`).

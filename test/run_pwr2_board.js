@@ -1312,6 +1312,18 @@ function runSuite(quietRec) {
   q('lifting: the word reads OPEN in amber, the valve opens and vents, its line to the relief tank flows steam, the tank receives (PORV shut)',
     sfOnAll === 'OPEN #d8a657 {"open":true,"flowing":true} flow steam true', sfOnAll);
   q('reseated: SHUT, the valve shut and still, the line still steam, the tank quiet', sfOffAll === 'SHUT {"open":false,"flowing":false} still steam false', sfOffAll);
+  /* THE RELIEF TANK PRESSURE (owner request 2026-12-12): a value drawn INSIDE the tank art that reads the INSTRUMENT (HR1).
+   * Fixture where instrument and truth DIFFER: instrument 0.1 MPa gauge (15 psig), truth 0.6 MPa (87 psig). INJECTION: the
+   * wiring reads true_state.prt_pressure_mpa -> red. (Presence and placement inside the tank: verify_board_check / the
+   * screenshot; this is the driver half.) */
+  var prtSn = sfSnap(2300, false, 4), prtIns = {}, prtTs = {};
+  Object.keys(prtSn.instruments).forEach(function (k) { prtIns[k] = prtSn.instruments[k]; });
+  Object.keys(prtSn.true_state).forEach(function (k) { prtTs[k] = prtSn.true_state[k]; });
+  prtIns.prt_pressure = 0.1; prtTs.prt_pressure_mpa = 0.6; prtSn.instruments = prtIns; prtSn.true_state = prtTs;
+  var prtV = D.valueFor({ id: 'bdPrtPress' }, prtSn) || {}, prtLive = D.valueFor({ id: 'bdPrtPress' }, sfOff) || {};
+  var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
+  q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
+    prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
   /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
    * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
   var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
@@ -2256,6 +2268,8 @@ var SVCSRC = fs.readFileSync(SVCPATH, 'utf8').replace(/\r\n/g, '\n');
 var MPPATH = path.join(__dirname, '..', 'ui', 'manual_procedures.js');
 var MPSRC = fs.readFileSync(MPPATH, 'utf8').replace(/\r\n/g, '\n');
 var MUTS = [
+  ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
+   "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,
    "if (_legT != null && (t < _legT || t - _legT > LEG_JUMP_S)) {", "if (false) {"],
   ['a rewind leaves the SG tube steam latch standing', SGPATH, SGSRC,

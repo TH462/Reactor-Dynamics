@@ -394,6 +394,16 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   tank. It holds **OPEN** for 20 s after the last lift, so a valve chattering on a water-solid
   pressurizer reads as lifting rather than blinking. There are no controls on it.  
 
+### 6.4 Relief tank pressure (indication only, 2026-12-12)
+
+- The number drawn **inside the relief tank** on the schematic, in **psig**, measured against the
+  containment atmosphere. About **3 psig (0.02 MPa)** normally.  
+- It **climbs while the PORV or a safety passes** and holds after it shuts (nothing cools the
+  tank). A climb that keeps going means a relief valve is still open, whatever its lamp says.  
+- At **100 psig (0.69 MPa)** the rupture disc blows: the reading drops to near **0** and
+  containment pressure rises. The disc stays blown.  
+- No alarm, no controls. The tank's temperature is not shown. Physics: **12** §7.5.  
+
 ---
 
 ## 7.0 CVCS panel (Chemical & Volume Control)
@@ -1064,6 +1074,7 @@ meter can still cross the 115 % trip.
 | primary_leak_flow | norm | 0 – 1 | 0.2 s | Identified leakage | — |
 | porv_indicator | open/closed | status | — | **May lie** (shows the command) | PORV OPEN |
 | porv_tailpipe_temp | °F (°C) | 32 – 482 (0 – 250) | 10 s | Stuck PORV clue | — |
+| prt_pressure | psig (MPa) | −15 – 150 (−0.10 – 1.03) | 1 s | Relief tank pressure, gauge on containment; disc at 100 psig (0.69 MPa) | — |
 
 ---
 

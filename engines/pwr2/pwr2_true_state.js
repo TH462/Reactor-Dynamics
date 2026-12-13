@@ -375,6 +375,12 @@
     /* --- containment --- */
     put('containment_pressure_mpa', ct.containment_pressure_mpa);
     put('containment_temp_c',       ct.containment_temp_c);
+    /* THE PRESSURIZER RELIEF TANK (owner request 2026-12-12) — the PORV and code-safety discharge
+     * lands here (pwr2_containment.js PRT block). Pressure is GAUGE ON THE BUILDING, the quantity
+     * TMI-2's transmitter sensed (Rogovin Vol 2 Pt 2 p. 318); the disc latch is persistent. */
+    put('prt_pressure_mpa', ct.prt_pressure_mpa);
+    put('prt_temp_c', ct.prt_temp_c);
+    put('prt_disc_ruptured', ct.prt_disc_ruptured === true);
     /* THE ENGINEERED SAFETY FEATURES, SUPPLIED (#784) — was four registered statics.
      * DEMANDED and DELIVERING are two fields because they answer two questions and can
      * disagree: in a station blackout the demand stands and nothing comes out, which is the

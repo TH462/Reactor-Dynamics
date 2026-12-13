@@ -2169,8 +2169,10 @@
     var fanActive   = eng.ctmtFanDemand   && eng._fan_t   >= CT.CS.crfc_response_s  && acAvail;
     eng._sprayActive = sprayActive; eng._fanActive = fanActive;
 
-    /* containment receives the break AND the pressurizer relief (PORV/safety discharge ends
-     * up there via the relief tank; the tank itself is unmodelled, declared). An SGTR is
+    /* containment receives the break AND what the pressurizer relief tank VENTS (owner request
+     * 2026-12-12: the tank is modelled — pwr2_containment.js PRT block). The PORV and code-safety
+     * discharge goes INTO the tank, which condenses it under water and passes nothing to the
+     * building until its rupture disc blows; after that the tank vents what arrives. An SGTR is
      * EXCLUDED — the tube discharges into the SG, a closed receiver, and containment seeing
      * nothing is the accident's containment-bypass signature (#507 wave 5).
      * EACH STREAM CARRIES ITS OWN ENTHALPY (#566): the relief is pressurizer steam or hot
@@ -2183,7 +2185,11 @@
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
     var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
-    var ctIn = mBr + mPz;
+    if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
+    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc > 0 ? dtAcc : dt,
+      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
+    var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
+    var ctIn = mBr + mVent;
     /* #784: the active systems ride the SAME call, so they are stepped over the same interval
      * the discharge is. DECLARED: on a REFUSED or PARTIAL step that interval is `dtAcc`, the
      * time the PRIMARY lost inventory over, and spray and the fan coolers are credited for that
@@ -2193,7 +2199,7 @@
      * atmosphere and the discharge disagree about what time it is, which is worse. */
     var ctDrv = ctIn > 0 && dtAcc > 0
       ? { mdot_kgs: ctIn,
-          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mPz * eng._pzReliefH) / ctIn }
+          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h) / ctIn }
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
@@ -2208,6 +2214,7 @@
     ctr.spray_active = sprayActive === true;
     ctr.fan_safety   = eng.ctmtFanDemand === true;
     ctr.fan_active   = fanActive === true;
+    ctr.prt = prtR;   /* the relief tank's step (vent, burst edge); its published face rides ctr.prt_* */
     eng._ctP = ctr.containment_pressure_mpa;   /* next step's break backpressure (#543) */
     /* #784: the containment result itself, for a gate that must assert the EFFECT — the
      * kg/s and kW the active systems actually moved — rather than that a flag was set. */

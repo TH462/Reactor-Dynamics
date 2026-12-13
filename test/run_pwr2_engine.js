@@ -1890,16 +1890,28 @@ function runSuite(RD, rec, quiet, only) {
     ctExp += ctBrH + ctPzH;
     return r;
   };
-  var ctE0 = engCT.ctm.energy_in_kJ;
+  /* SINCE THE RELIEF TANK (owner request 2026-12-12) the relief no longer reaches containment
+   * directly: it lands in the tank, and containment receives the break plus what the tank VENTS.
+   * The #566 claim is unchanged and asserted on both receivers — each stream at its OWN enthalpy:
+   * containment = break + tank vent, and the tank = the relief. Old form re-checked: the sum of the
+   * two ledgers' receipts minus the vent is the old containment expectation exactly. */
+  var ctE0 = engCT.ctm.energy_in_kJ, prE0 = engCT.ctm.prt.energy_in_kJ, prV0 = engCT.ctm.prt.vent_kJ;
+  var ctBrSum = 0, ctPzSum = 0, ctWrapBr = ctBK.stepBreak;
+  ctBK.stepBreak = function (bk, sy, dt, d) { var r = ctWrapBr(bk, sy, dt, d); ctBrSum += ctBrH; return r; };
+  var ctWrapPz = PZ.stepPressurizer;
+  PZ.stepPressurizer = function (pz, sy, dt, d) { var r = ctWrapPz(pz, sy, dt, d); ctPzSum += ctPzH; return r; };
   try { run(engCT, 60); }
   finally { ctBK.stepBreak = ctRawBreak; PZ.stepPressurizer = ctRawPz; }
-  var ctGot = engCT.ctm.energy_in_kJ - ctE0;
-  ckT('containment books the break AND the relief at their OWN enthalpies (both flowing)',
-      ctBoth > 0.9 * ctSteps && ctExp > 0 &&
-      Math.abs(ctGot - ctExp) < 1e-6 * ctExp,
-      'ledger ' + (ctGot / 1000).toFixed(2) + ' MJ vs reconstructed ' +
-      (ctExp / 1000).toFixed(2) + ' MJ over 60 s, both streams live on ' + ctBoth + '/' +
-      ctSteps + ' steps (pick-one books the relief at the break\'s h and diverges in MJ)');
+  var ctGot = engCT.ctm.energy_in_kJ - ctE0, prGot = engCT.ctm.prt.energy_in_kJ - prE0,
+      prVent = engCT.ctm.prt.vent_kJ - prV0;
+  ckT('containment books the break and the relief TANK\'s vent, and the tank the relief, each at its OWN enthalpy (both flowing)',
+      ctBoth > 0.9 * ctSteps && ctExp > 0 && ctPzSum > 0 &&
+      Math.abs(ctGot - (ctBrSum + prVent)) < 1e-6 * ctExp &&
+      Math.abs(prGot - ctPzSum) < 1e-6 * ctPzSum &&
+      Math.abs((ctGot + prGot - prVent) - ctExp) < 1e-6 * ctExp,
+      'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
+      (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
+      ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
   }
 
   if (grp('I')) {
@@ -3737,7 +3749,7 @@ var MUTATIONS = [
    * Severed, the building never leaves its 1.0 psig initial condition (MEASURED: peak
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
-   '    var ctIn = mBr + mPz;', '    var ctIn = 0;', { grp: 'D' }],
+   '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],
@@ -3748,9 +3760,12 @@ var MUTATIONS = [
    '    var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;',
    '    var mBr = br && br.mdot_kgs > 0 ? br.mdot_kgs : 0;',
    { grp: 'H' }],
-  ['the containment inlet books ONE enthalpy again (#566 — the relief rides at the break\'s h)',
-   'h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mPz * eng._pzReliefH) / ctIn }',
-   'h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH }',
+  /* #566 since the relief tank (2026-12-12): the relief's enthalpy now lands in the TANK, so the one-enthalpy defect
+   * is planted there — the relief booked at the break's h. (Planted at the containment inlet it would be blind on
+   * this ride: the tank vents nothing before its disc, so containment receives one stream.) */
+  ['the relief rides at the break\'s h again (#566 — ONE enthalpy, now at the relief tank inlet)',
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });',
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH, ctmt_mpa: eng._ctP });',
    { grp: 'H' }],
   ['the ADV auto demand reads TRUE steam pressure again (#898)',
    '      adv_press_mpa: pSteamInd,', '', { grp: 'I' }],

@@ -102,6 +102,9 @@
     ctmt_h2: 'ctmt_h2_pct',
     // RCP seal injection, delivered (PWR2 true_state field; absent on the retired engine). Appended LAST, noise 0.
     seal_injection_flow: 'seal_injection_flow_actual',
+    // Pressurizer relief tank pressure, GAUGE on containment (owner request 2026-12-12) — the
+    // in-tank readout on the schematic. Appended LAST, noise 0 + noise_failure: no PRNG draw.
+    prt_pressure: 'prt_pressure_mpa',
   };
 
   function PWRInstruments(config, seed) {

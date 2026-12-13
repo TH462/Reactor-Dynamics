@@ -718,6 +718,21 @@ The **block valve** is upstream of the PORV. Closing it stops **all** flow throu
 
 ---
 
+### 7.5 The pressurizer relief tank (2026-12-12)
+
+The PORV and code-safety discharge goes into a **relief tank inside containment**, not straight into the building. The tank is one lumped volume: water under a nitrogen cover gas. Steam enters through a sparger under the water and condenses there; the water warms, and the cover gas is squeezed as the water swells. The tank pressure is the gas pressure plus the water's own vapour pressure.
+
+| Quantity | Value | Basis |
+|---|---|---|
+| Volume | **147.5 ft³ (4.18 m³)**, the pressurizer's own | WTSM §3.2: tank and pressurizer are both 1,800 ft³ (the tank is sized on the pressurizer) |
+| Water | **three-quarters full**, **120 °F (48.9 °C)** | WTSM §3.2 |
+| Normal pressure | **3 psig (0.02 MPa)**, measured against the containment atmosphere | WTSM Table 3.2-4, the safeties' normal backpressure (derived) |
+| Rupture disc | **100 psig (0.69 MPa)** | WTSM Table 3.2-6 |
+
+**What it does, measured at full power with no operator action** (gauge readings): a 5 s manual PORV lift puts 51 lb (23 kg) in and moves the tank from 3.0 to 4.1 psig and 120 to 128 °F (49 to 53 °C). A code-safety lift on a turbine trip with the reactor trip failed puts in 29 lb (13 kg), 3.0 to 3.6 psig. A PORV stuck open climbs steadily, faster as the water heats, and the disc blows at about **12 minutes** (11.7 min with the operator's PORV stuck, 12.2 min in the TMI-2 start). TMI-2's drain-tank disc blew at about 15 minutes (Rogovin, NUREG/CR-1250). Then the tank is open to the building: it reads near **0 psig** and containment pressure steps up about **1.8 psi (0.012 MPa)** as the hot water flashes.
+
+**Simplifications, each one understating something:** every kilogram arriving condenses (perfect quench). The tank keeps its heat: nothing sprays it, drains it or cools it, so after a lift the pressure **holds** where a real crew would spray it down. Hydrogen still passes straight to containment rather than collecting in the cover gas. The tank's own design check is a cross-check, not a fit: WTSM sizes it so the design discharge ends at 50 psig and 200 °F (93.3 °C); this model gives **40.7 psig (0.28 MPa) and 225 °F (107.2 °C)**. There is no pressure alarm on it: no setpoint was found in the source documents.
+
 ## 8.0 Secondary side
 
 ### 8.1 Steam generator level — a mass ledger, two ranges, one physical column
@@ -1054,7 +1069,7 @@ If you expect one of these and cannot find it, it is not hidden — it does not 
 - Natural-circulation magnitude fitted rather than sourced (§12.4) — the mechanism itself IS modeled
 - No steam-table property model — correlations only (§5.1)
 - No boron plate-out, boron dilution accidents, or boil-off boron concentration (steam carries no boron in reality; the loss term here is lumped)
-- No pressurizer relief tank or rupture disk in the plant model — the stuck PORV and the lying indicator are the lesson; the tank filling and rupturing is not modelled. The board draws a relief tank that lights while the relief line is indicated open (2026-11-13; it follows the commanded-position lamp, not the true disc, since 2026-12-12, #943; the tailpipe temperature is the direct tell); it carries no level
+- No relief tank **level**, spray, drain or vent. The tank's pressure and rupture disc are modelled since 2026-12-12 (§7.5); its art lights while the relief line is indicated open (it follows the commanded-position lamp, not the true disc, since 2026-12-12, #943) and it carries no level
 
 **Balance of plant**
 - No turbine roll, no no-load speed hold, and no synchroscope — synchronising is one action and the generator breaker is not a separate control (§12.14, **04** PWR-N05)
