@@ -1172,7 +1172,9 @@ function runSuite(quietRec) {
   /* ---- THE RCP SHOWS WHAT IT PUMPS; THE VESSEL SHOWS WHAT FILLS IT; THE LEAK SHOWS (owner 2026-11-13) ------------------------
    * Pump contents come off the cold-leg pipes' own latch, so casing and run cannot disagree. The vessel is fed froth (pumps turning
    * over a mostly-void core) and steamHead (the hot-leg latch). The relief line and the quench tank pass only when the valve is
-   * TRULY open (true porv_open) AND the block valve is open -- the lamp (an instrument) is not consulted. */
+   * INDICATED open (the commanded-position lamp, `porv_indicator`) AND the block valve is open -- the true disc is not
+   * consulted (owner 2026-12-12, #943: "943 yes"; it was the reverse, owner 2026-11-13, and the board then drew the TMI-2
+   * leak the lamp denies). The tailpipe temperature is the honest tell. */
   if (!rec) head('PUMP CONTENTS, VESSEL FROTH/STEAM, RELIEF FLOW  [owner 2026-11-13]');
   var pumpPhase = function (cv) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, cv)).contents; };
   var coldPipe = function (cv) { return D.pipeFlow('pms2kovvgnh', legSnap(0.1, cv)).phase; };
@@ -1226,21 +1228,48 @@ function runSuite(quietRec) {
       !!dmgOnFroth, 'froth z ' + rvA.frothIdx + ' < glow z ' + rvA.all.indexOf(glowEl) + ', glow display ' + (glowEl && glowEl.attrs.display));
   }
 
-  /* relief line + quench tank: four cases of (true valve open, block valve open) */
+  /* relief line + quench tank: four cases of (indicated open, block valve open) */
   function reliefSnap(popen, blockOpen) {
     var sn = legSnap(0.1, 0.1);
-    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = popen; sn.true_state = ts;
+    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = !popen; sn.true_state = ts;   /* the true disc is always the OPPOSITE of the indication: the board must not read it (#943) */
     var cs = {}; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; }); cs.porv_block_open = blockOpen; sn.control_state = cs;
-    var ins = {}; Object.keys(sn.instruments || {}).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = 'closed'; sn.instruments = ins;
+    var ins = {}; Object.keys(sn.instruments || {}).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = popen ? 'open' : 'closed'; sn.instruments = ins;
     return sn;
   }
   var rl = [[true, true], [true, false], [false, true], [false, false]].map(function (c) {
     var sn = reliefSnap(c[0], c[1]);
     return { pipe: !!(D.pipeFlow('pms3tdwi5n9', sn) || {}).active, tank: D.compProps({ id: 'imrsi2svtgn' }, sn).receiving };
   });
-  q('relief line and quench tank pass ONLY when the valve is truly open AND the block valve is open (lamp reads CLOSED throughout)',
+  q('relief line and quench tank pass ONLY when the valve is INDICATED open AND the block valve is open (true disc is the opposite of the lamp throughout; #943)',
     rl[0].pipe === true && rl[0].tank === true && !rl[1].pipe && rl[1].tank === false && !rl[2].pipe && rl[2].tank === false && !rl[3].pipe && rl[3].tank === false,
     JSON.stringify(rl));
+  /* #943 (owner 2026-12-12, "943 yes"): the schematic PORV follows the commanded-position lamp, never the disc. With
+   * stuck_porv_open the disc is truly open while the lamp reads CLOSED: disc, block-valve line, relief line and quench tank
+   * all read closed / not flowing; the tailpipe temperature still reads the leak. A healthy valve commanded open reads open
+   * and flowing everywhere. INJECTION: revert any one of the four reads (porv, imrppb3kuav, reliefFlowing, lineFrac) to
+   * true_state.porv_open -> red (mutations 'schematic PORV ... reads the true disc' below). */
+  function porvSnap(ind, trueOpen, tail) {
+    var sn = reliefSnap(true, true), ts = {}, ins = {};
+    Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = trueOpen; sn.true_state = ts;
+    Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = ind; ins.porv_tailpipe_temp = tail; sn.instruments = ins;
+    return sn;
+  }
+  function porvRead(sn) {
+    var p = D.compProps({ id: 'porv' }, sn), v = D.compProps({ id: 'imrppb3kuav' }, sn);
+    return { disc: !!p.open, discFlow: !!p.flowing, valveFlow: !!v.flow, pipe: !!(D.pipeFlow('pms3tdwi5n9', sn) || {}).active,
+      tank: !!D.compProps({ id: 'imrsi2svtgn' }, sn).receiving, tail: D.pipeTemp('pms3tdwi5n9', sn) };
+  }
+  /* the porv comp's `flowing` takes the block valve from control_state.porv_block_open: lamp OPEN + block valve SHUT = open, not flowing.
+   * INJECTION: hard-code the block valve open in the porv comp -> red. */
+  var pvBlk = porvRead((function () { var sn = porvSnap('open', false, 80), cs = {}; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; }); cs.porv_block_open = false; sn.control_state = cs; return sn; })());
+  q('#943 lamp OPEN with the block valve SHUT: the disc reads open, nothing flows (disc, valve, line, tank)',
+    pvBlk.disc && !pvBlk.discFlow && !pvBlk.valveFlow && !pvBlk.pipe && !pvBlk.tank, JSON.stringify(pvBlk));
+  var pvStuck = porvRead(porvSnap('closed', true, 150)), pvHealthy = porvRead(porvSnap('open', true, 150)), pvSeated = porvRead(porvSnap('closed', false, 80));
+  q('#943 stuck-open PORV, lamp CLOSED (commanded open then closed): disc, line, tank read closed / not flowing while true_state.porv_open is true; tailpipe still reads the leak',
+    !pvStuck.disc && !pvStuck.discFlow && !pvStuck.valveFlow && !pvStuck.pipe && !pvStuck.tank && Math.round(pvStuck.tail) === 150, JSON.stringify(pvStuck));
+  q('#943 healthy PORV commanded open (lamp OPEN): disc open, line and tank flowing; seated and shut: nothing draws',
+    pvHealthy.disc && pvHealthy.discFlow && pvHealthy.valveFlow && pvHealthy.pipe && pvHealthy.tank &&
+    !pvSeated.disc && !pvSeated.discFlow && !pvSeated.valveFlow && !pvSeated.pipe && !pvSeated.tank, JSON.stringify([pvHealthy, pvSeated]));
   /* A SHUT BLOCK VALVE CUTS THE LINE ABOVE IT OFF THE PRESSURIZER (owner 2026-12-11: "With the PORV block valve closed the
    * line above it still showed water the same temperature as the line below it"). Solid pressurizer, valve stuck open: the
    * leg below reads water at saturation, the leg above and the tailpipe read steam at the tailpipe temperature.
@@ -2249,11 +2278,19 @@ var MUTS = [
   ['the vessel art puts the froth layer on top of the damage art (z-order moved after the rods)', RVPATH, RVSRC,
    "svgKids.push(R.meltGlow = h(", "svgKids.unshift(R.meltGlow = h("],
   ['the quench tank receives with the valve shut (block valve ignored)', WIRING_PATH, WSRC,
-   "(IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;\n  }\n  function lineFrac",
-   "(IN(s).porv_indicator === 'open'));\n  }\n  function lineFrac"],
-  ['the quench tank follows the LAMP, not the valve', WIRING_PATH, WSRC,
-   "    return (t.porv_open != null ? !!t.porv_open : (IN(s).porv_indicator === 'open')) && CS(s).porv_block_open !== false;\n  }\n  function lineFrac",
-   "    return (IN(s).porv_indicator === 'open') && CS(s).porv_block_open !== false;\n  }\n  function lineFrac"],
+   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return porvIndOpen(s);\n  }"],
+  ['the quench tank reads the true disc, not the lamp (#943)', WIRING_PATH, WSRC,
+   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return !!((s.true_state || {}).porv_open) && CS(s).porv_block_open !== false;\n  }"],
+  ['the schematic PORV disc (porv) reads the true disc (#943)', WIRING_PATH, WSRC,
+   "      var open = porvIndOpen(s);   // the commanded-position", "      var open = !!(s.true_state || {}).porv_open; // the commanded-position"],
+  ['the porv comp hard-codes the block valve open (#943)', WIRING_PATH, WSRC,
+   "      var blockOpen = CS(s).porv_block_open !== false;   // the same", "      var blockOpen = true;   // the same"],
+  ['the relief-line valve (imrppb3kuav) reads the true disc (#943)', WIRING_PATH, WSRC,
+   "      var pOpen = porvIndOpen(s);   // indication", "      var pOpen = !!(s.true_state || {}).porv_open;   // indication"],
+  ['the drawn relief line flow (lineFrac) reads the true disc (#943)', WIRING_PATH, WSRC,
+   "    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;", "    var porvFlowing = !!(s.true_state || {}).porv_open && c.porv_block_open !== false;"],
   /* the pressurizer code safeties (owner 2026-12-11): one mutation per claim of the SAFETY checks */
   ['the SAFETY word ignores the opening count (a lift between two frames never shows)', WIRING_PATH, WSRC,
    "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (false) {"],

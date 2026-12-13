@@ -361,9 +361,9 @@
     porv: e('PORV',
       'Power-operated relief valve — the pressurizer\'s controlled steam vent.',
       'Opens automatically near 2335 psi (16.10 MPa) and reseats about 2320 psi (15.996 MPa), relieving primary pressure ' +
-      'into the relief line. The schematic shows TRUE disc position; the PORV status light beside it ' +
-      'shows the COMMAND. At Three Mile Island Unit 2 (TMI-2) those two disagreed for over two hours — a stuck-open valve with a ' +
-      'light reading closed drained the core.', CI, '6.1'),
+      'into the relief line. The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
+      'status light beside it; neither shows the disc itself. At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
+      'for over two hours and drained the core. The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.', CI, '6.1'),
     bdSafetyValve: e('Pressurizer Safety Valves',
       'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
       'They open at 2500 psi (17.24 MPa), the 2485 psig nominal setpoint, and reseat 5 % lower, ' +
@@ -391,7 +391,7 @@
        * walkthrough's step 4 as well, where the layman pass caught it against a board reading
        * 122 °F on the same screen. */
       'A seated valve leaves the tailpipe at a leaky-seat baseline around 120 °F (48.9 °C); a passing ' +
-      'valve cooks it toward 300 °F (148.9 °C) and it turns amber as it climbs. The Three Mile Island Unit 2 (TMI-2) crew had this reading and ' +
+      'valve drives it up, amber as it climbs and pegged at 482 °F (250 °C) within a minute if it stays open. The Three Mile Island Unit 2 (TMI-2) crew had this reading and ' +
       'read it as normal residual heat. Compare it against the PORV light, never in isolation.', TMI, '4.0'),
     imrppb3kuav: e('Power-Operated Relief Valve (PORV) Block Valve',
       'Motor-operated isolation valve upstream of the PORV. Normally open.',
