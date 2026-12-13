@@ -176,7 +176,7 @@
       // but the board passes false when the block valve isolates a stuck-open PORV.
       var flowing = props.flowing != null ? !!props.flowing : open;
       openProp = open;
-      // Disc position + body-open glow track the VALVE (stays lifted while stuck open).
+      // Disc position + body-open glow track `open`, which the board feeds from the commanded-position indication (#943), not the true disc.
       if (open !== appliedOpen) {
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : '#46596a');

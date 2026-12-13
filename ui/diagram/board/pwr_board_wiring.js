@@ -1473,7 +1473,7 @@
     },
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
-    // the only honest tell. The schematic PORV disc and its drawn flow follow this same commanded
+    // the direct tell. The schematic PORV disc and its drawn flow follow this same commanded
     // indication (owner ruling 2026-12-12, #943: "943 yes"): TMI-2 in 1979 had no disc-position or
     // flow indication on the relief line (post-TMI plants do: NUREG-0737 II.D.3; DESIGN_COMPANION 8.44).
     // The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.
@@ -1759,8 +1759,8 @@
     imrr4fnxhlc: function (s) { return dT(IN(s).thot); },  // T-hot
     imrr4g29a7c: function (s) { return dT(IN(s).tcold); },  // T-cold
     imrsgch20pv: function (s) {                                                                          // PORV tailpipe temp
-      // The one honest tell in the TMI-2 sequence: a seated PORV leaves the tailpipe at its
-      // ~180 °F leaky-seat baseline; a passing (stuck-open) valve pegs it at 482 °F (250 °C).
+      // The direct tell in the TMI-2 sequence: a seated PORV leaves the tailpipe at a fixed
+      // 122 °F (50 °C) ambient (no seat leak is modelled); a passing (stuck-open) valve pegs it at 482 °F (250 °C).
       // The 1979 crew had this reading and misread it — so make the elevation legible: amber
       // once it climbs clear of baseline (issue #105 #6). SR_NORMAL_COLOR is the authored green.
       var c = IN(s).porv_tailpipe_temp;
@@ -3000,7 +3000,7 @@
     // arrangement — the block valve exists to isolate a stuck-open PORV, so it has to be
     // between the pressurizer and the relief. Everything up to the PORV therefore carries
     // live RCS steam at saturation; only the line AFTER it is tailpipe.
-    //   The tailpipe is the one honest tell in the TMI-2 sequence (~82 °C seated → ~150 °C
+    //   The tailpipe is the direct tell in the TMI-2 sequence (~82 °C seated → ~150 °C
     // passing), so it tracks the instrument rather than sitting at an authored red (#105 #6).
     pms3tda86bw: function (s) { return satTempC(IN(s).primary_pressure); }, // pressurizer ↔ block valve
     // A SHUT block valve cuts this leg off the pressurizer: it then holds what the tailpipe holds (owner, 2026-12-11:
