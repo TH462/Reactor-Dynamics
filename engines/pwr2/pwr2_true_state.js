@@ -729,11 +729,17 @@
      * also what keeps the field accounted for on engine-direct fixtures. --- */
     put('msiv_open', ctx.msiv_open !== false);
 
-    /* --- turbine valves: the governor IS the steam demand; the stop valve is the trip --- */
+    /* --- turbine valves: the governor is its VALVE POSITION; the stop valve is the trip ---
+     * #873: this read steam flow × 100, so the gauge said a normal 99 % while the plant made
+     * full output at 60 % of rated steam pressure. It now reads the position pwr2_turbine's
+     * governorAdmission reports — the fraction of the wide-open flow being passed, 100 exactly
+     * when the valves are the limit, 95.3 at rated (the VWO margin). The steam-flow fallback
+     * stays for a Layer-5 fixture with no valves. */
     var tripped = ctx.turbine_tripped === true;
     put('stop_valve_pct', tripped ? 0 : 100);
     put('governor_valve_pct', tripped ? 0 :
-        clip((ts.steam_flow_normalized !== undefined ? ts.steam_flow_normalized : 0) * 100, 0, 110));
+        (typeof tb.valve_frac === 'number' ? clip(tb.valve_frac * 100, 0, 100)
+        : clip((ts.steam_flow_normalized !== undefined ? ts.steam_flow_normalized : 0) * 100, 0, 110)));
 
     /* --- ADV (pwr2_relief.js, sec 48): direct reads, normalized to the valve's own RATED
      * CAPACITY — 1.0 is the sourced 329,000 lb/hr scaled to this plant, at the 1005 psig the

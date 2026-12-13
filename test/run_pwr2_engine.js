@@ -109,7 +109,7 @@ var GROUPS = (function () {
  * time greedy over the table above, with I taken out first because nothing balances it.
  * The rule for moving one: re-measure with --groups=, do not guess. */
 var PART_B = ['B', 'C', 'D', 'H', 'K', 'Q', 'R'];
-var PART_C = ['I'];
+var PART_C = ['I', 'S'];   /* S: the governor valves (#873), ~1000 s of engine-direct plant time */
 /* PART_D: group J, the IR rod stop block, cut out of group I (CI 38700124714: part C alone ran
  * 1754 s and set the shard wall). I and J are one section 8 and were ONE group until 2026-10-15. */
 var PART_D = ['J'];
@@ -1932,6 +1932,37 @@ function runSuite(RD, rec, quiet, only) {
       hsHeldOk && hsDv > 1 && Math.abs(hsDc - hsDv) < 1e-9 * hsDv,
       'held step: tank vent +' + (engHS.ctm.prt.vent_kg - hsV0 - hsDv).toExponential(1) + ' kg; then vented ' + hsDv.toFixed(3) +
       ' kg, containment received ' + hsDc.toFixed(3) + ' kg');
+  }
+
+  if (grp('S')) {
+  /* ---- THE GOVERNOR VALVES (#873) ------------------------------------------------------------
+   * The defect: 50 % Power, load demand to 100 MWe, rods untouched — the plant made 100.0 MWe at
+   * 492 psia (3.394 MPa) with the governor reading 99 %, because the turbine was admitted
+   * whatever flow its demand needed at any pressure. The claim pinned here is the INVARIANT the
+   * defect violated: steam flow can never exceed what the wide-open valves pass at the steam
+   * pressure there is, and when that is the limit the valves read wide open and output falls
+   * short of demand. Ginna UFSAR ch10 §10.2.2; WAT 05 (ML11216A094) §5.4.4. */
+  head('THE GOVERNOR VALVES  [short of steam pressure the valves go wide open and output falls short]');
+  var engS = EN.createEngine({ initial_state: 'hot_full_power' });
+  var tsS0 = run(engS, 30);
+  ckT('at rated the valves have the sourced VWO margin and the plant makes rated',
+      Math.abs(tsS0.mwe_output - 100) < 0.1 &&
+      Math.abs(tsS0.governor_valve_pct - 100 / TB.TURB.vwo_margin) < 0.5,
+      'MWe ' + tsS0.mwe_output.toFixed(3) + ', governor ' + tsS0.governor_valve_pct.toFixed(2) +
+      ' % (want ' + (100 / TB.TURB.vwo_margin).toFixed(2) + ')');
+  var engS2 = EN.createEngine({ initial_state: '50_percent' });
+  EN.command(engS2, 'load_mwe', 100);
+  var tsS = run(engS2, quiet ? 600 : 900);
+  var capS = TB.TURB.vwo_margin * tsS.steam_pressure_mpa / TB.TURB.P_rated_mpa;
+  ckT('50 % Power dialled to 100 MWe on untouched rods: valves wide open, output short of demand',
+      tsS.governor_valve_pct > 99.9 && tsS.mwe_output < 95 && tsS.load_imbalance_mwe > 5 &&
+      tsS.steam_pressure_mpa < TB.TURB.P_rated_mpa,
+      'MWe ' + tsS.mwe_output.toFixed(1) + ' against 100, governor ' +
+      tsS.governor_valve_pct.toFixed(1) + ' %, steam ' + (tsS.steam_pressure_mpa * 145.038).toFixed(0) +
+      ' psia (' + tsS.steam_pressure_mpa.toFixed(3) + ' MPa)');
+  ckT('...and the steam flow is the wide-open capacity at that pressure, not the demand',
+      Math.abs(tsS.steam_flow_normalized - capS) < 0.01 * capS,
+      'flow ' + tsS.steam_flow_normalized.toFixed(4) + ' of rated, capacity ' + capS.toFixed(4));
   }
 
   if (grp('I')) {
@@ -3985,7 +4016,17 @@ var MUTATIONS = [
    { grp: 'R' }],
   ['the spray is left in AUTO on the cold plants (a valve armed with no pump head behind it)',
    '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }]
+   '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }],
+  /* THE GOVERNOR VALVES (#873) — the first is the shipped defect, restored exactly */
+  ['THE TURBINE TAKES ITS DEMAND AT ANY PRESSURE (#873, the pre-fix line)',
+   '    var steam = gov.steam_kgs * eng.msiv.pos;',
+   '    var steam = TB.steamDemand(eng.tb, eng.sg.P, G.SG.h_feed) * eng.msiv.pos;', { grp: 'S' }],
+  ['the valves size off the IC\'s own pressure instead of the true steam pressure',
+   '    var gov = TB.governorAdmission(eng.tb, eng.sg.P, G.SG.h_feed, eng.rated_steam);',
+   '    var gov = TB.governorAdmission(eng.tb, TB.TURB.P_rated_mpa, G.SG.h_feed, eng.rated_steam);', { grp: 'S' }],
+  ['the governor position is not forwarded (the gauge falls back to steam flow)',
+   '                                          valve_frac: gov.valve_frac, valve_limited: gov.limited });',
+   '                                          valve_limited: gov.limited });', { grp: 'S' }]
 ];
 var CORESRC = fs.readFileSync(path.join(SRC, 'pwr2_core.js'), 'utf8').replace(/\r\n/g, '\n');
 

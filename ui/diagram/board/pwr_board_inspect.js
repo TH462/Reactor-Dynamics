@@ -1070,7 +1070,9 @@
       'passing steam.', CI, '12.3'),
     imrr45syy4v: e('Turbine Control Valve',
       'The governor valve — how much steam the turbine is allowed to take.',
-      'Position IS the turbine\'s load command. A tripped or unloaded turbine shuts it to a crack, so ' +
+      'Position follows the turbine\'s load command until the valve is wide open; past that the turbine ' +
+      'can take no more steam at this pressure and its output falls short of the load target. ' +
+      'A tripped or unloaded turbine shuts it to a crack, so ' +
       'the inlet line goes still even though the valve is not fully closed.', CI, '12.4'),
 
     imro8k5pzem: e('Turbine-Generator',
@@ -1131,7 +1133,8 @@
     imrppej8ulo: e('Governor Valve',
       'Steam admission valve position, 0–100 %.',
       'The turbine\'s throttle. It shuts on a trip and opens to take load; watching it against steam ' +
-      'flow tells you whether the turbine or the dump is carrying the generator.', CI, '12.4'),
+      'flow tells you whether the turbine or the dump is carrying the generator. About 95 % at full ' +
+      'power; pinned at 100 % with MWe below the target means low steam pressure is limiting the turbine.', CI, '12.4'),
 
     // ------------------------------------------------------------- condenser
     condenser: e('Condenser',

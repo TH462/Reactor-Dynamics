@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc9] — 2026-12-13
 
+### Fixed — the turbine can no longer make rated output at low steam pressure (#873, audit #834 F3)
+
+- **The governor valves have a limit.** Wide open they pass a steam flow in proportion to steam pressure (1.049 × rated flow at 825 psia (5.688 MPa)); short of that the GOVERNOR reads 100 % and MWe falls short of the load demand. Sourced: Ginna UFSAR ch10 §10.2.2 ("control valves wide open at rated steam conditions"), HRTD WAT 05 §5.4.4; the straight-line shape is declared (`DESIGN_COMPANION` §8.47).
+- **Measured, full stack, 50 % Power walked to 100 MWe on untouched rods:** 81.7 MWe at 639 psia (4.403 MPa), governor 100 %, valves wide open from about 7 min. Before: 100.0 MWe at 492 psia (3.394 MPa) with the governor at 99 %.
+- **Full power is unchanged** (100.000 MWe, 825 psia (5.688 MPa)); the governor gauge now reads valve position — 95.3 % at full power, where it read steam flow (100 %). Load changes to 60 and 50 MWe, back to 100, and a turbine trip are unchanged in every plant number.
+- Engine-only: no save-format change. Checks: `run_pwr2_turbine` +7 (7 new mutations), `run_pwr2_engine` part C +3 in new group S (3 mutations, including the pre-fix line restored).
+
 ### Added — High Flux at Shutdown alarm, and the boron and startup-rate readouts warn on a shutdown dilution (#904, owner rulings 2026-12-13)
 
 - **New annunciator HI FLUX AT SHUTDOWN ("Source Counts Rising at Shutdown"), warning, panel A.** Sourced: Ginna UFSAR ch15 §15.4.4.3.1.2 (the Modes 3–6 dilution warning; no trip) and WTSM 9.1 (*"approximately one decade above the steady-state shutdown flux level"*): it fires at 10× the shutdown count rate captured when it armed, which follows the counts down and never up. Armed while the source range is energized and the control bank is fully in; pulling the control bank stands in for the drawer's block switch (DESIGN_COMPANION §8.46).
