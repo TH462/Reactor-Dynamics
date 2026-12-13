@@ -108,6 +108,18 @@ function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0])
   if (seed === 42) ck('decay heat 10 min after the trip is under 0.3 % of rated', r.heat10 < 0.3, r.heat10.toFixed(3) + ' %');
 });
 
+/* 2b. THE ROWS MEAN WHAT THEY SAY (critic round 1, L6): `after` is any-of, so the block valve is an `and` term. A player who
+ * never presses STOP and shuts the block valve at 5 min, before level ever went off scale: neither "level comes back on
+ * scale" (row 9) nor the ECCS restart (row 10) may tick. INJECTION: the old `after: 'block'` / `after: ['stop', 'block']`
+ * -> both rows tick by 6 min 40 s (ECCS has run since 3:50, level is 35 %) and this goes red. */
+(function () {
+  var q = boot(); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = 60;
+  to(q, t0 + 300); q.handleCommand({ action: 'close_block_valve' }); var z = to(q, t0 + 400), d = z.metadata.start_script.done || [];
+  ck('no STOP and the block valve shut at 5 min, before level went off scale: the back-on-scale and restart rows stay unchecked',
+     d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
+})();
+
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
  * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged. */

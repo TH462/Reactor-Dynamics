@@ -18,7 +18,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="accidents"]');
-    ck(T + 'Scenarios offers Davis-Besse with its own line', /Davis-Besse, 1977[\s\S]*same relief valve sticks open/.test(await p.textContent('#mpContent')) && !!(await p.$('[data-mscenario="davis_besse"]')));
+    ck(T + 'Scenarios offers Davis-Besse with its own line', /Davis-Besse, 1977[\s\S]*a relief valve sticks open at a plant in Ohio, as one would at TMI/.test(await p.textContent('#mpContent')) && !!(await p.$('[data-mscenario="davis_besse"]')));
     await p.click('[data-mscenario="davis_besse"]');
     await p.waitForSelector('.start-list');
     await p.waitForTimeout(700);

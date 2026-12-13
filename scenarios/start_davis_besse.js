@@ -24,10 +24,12 @@
  * feed stands in for the feed valve the half trip shut on generator 2; the full trip's steam line
  * isolation is the MSIV closing at 58 s; and THE RELIEF VALVE IS OPENED BY THE START at 66 s, when
  * 1977's first opened, because on this plant the heat-up does not reach the lift: MEASURED peak
- * 2,275 psig (15.79 MPa absolute) against the 2,335 psig lift, spray in AUTO. Davis-Besse's valve
- * opened at 2,255 psig on a control fault ("a close relay which provides a 50 psi deadband was
- * physically missing", IR p. 20), and the start's open-then-release is that fault: the valve sticks on
- * its first opening (`stuck_porv_open`) exactly as it does on a real lift. */
+ * 2,275 psig (15.79 MPa absolute) against the 2,335 psig lift, spray in AUTO. Davis-Besse's valve lifted
+ * normally at its 2,255 psig setpoint (IR pp. 3 and 20), then "cycled nine times ... about the setpoint
+ * (2255 psig) because a close relay which provides a 50 psi deadband was physically missing" (IR p. 20),
+ * and stuck when the pilot stem galled. The start's open-then-release stands in for the lift our plant
+ * does not reach; the valve sticks on that first opening (`stuck_porv_open`) as it would on a real lift.
+ * The nine cycles are not reproduced. */
 ;(function (RD) {
   'use strict';
   function fail(id) { return { action: 'inject_failure', failure_id: id, severity: 1.0 }; }
@@ -78,19 +80,24 @@
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin'] }],
           // MEASURED 12 min 5 s. BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
           ['12 min', 'Pressurizer level goes off scale high.', 'Steam in the loop pushes water up. (1977: 8 min.)',
-            { done: { p: 'pzr_level_pct', min: 99.5 }, hl: ['Pressurizer Level'] }],
+            { done: { id: 'full', p: 'pzr_level_pct', min: 99.5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
           ['20 min', 'Close the PORV block valve:', 'click the valve left of the PORV. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // MEASURED below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
-          // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min); CE p. 2: 875 psig.
-          ['25 min', 'Level comes back on scale.', 'Pressure holds near 1,060 psi. (1977: 31 min, at 875 psi.)',
-            { done: { p: 'pzr_level_pct', max: 99, after: 'block' }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
+          // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min). CE p. 2: "reduced from 2255 psig to 875 psig in
+          // approximately twenty-one (21) minutes" (ML19322D924), the low; at 31 min it was recovering.
+          // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
+          ['25 min', 'Level comes back on scale.', 'Pressure holds near 1,060 psi. (1977: 31 min; pressure had bottomed at 875 psig at 21 min.)',
+            { done: { p: 'pzr_level_pct', max: 99, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
           // MEASURED: the level drains about 2 points an hour; 95 % at 1 h 48 min (seed 7) and 1 h 53 min (seed 42). The cold
-          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs (BWT-1589 p. 4, 1977: "This additional cold water
-          // started the reactor coolant system on a slow decreasing temperature transient"). 1977: HPI 47:37 to 53:24.
-          ['1 h 50 min', 'When level falls below 95 %, press START on the ECCS card.', 'Cold water condenses the steam, so level dips first. (1977: 47 min.)',
-            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start', 'Pressurizer Level'] }],
+          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
+          // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
+          // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
+          // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
+          // pressed STOP, or whose block valve is open, does not tick this row.
+          ['1 h 50 min', 'When level falls below 95 %, press START on the ECCS card.', 'Cold water condenses the steam, so level dips first. (1977: 47 min; level fell much faster there.)',
+            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'] }],
           // MEASURED 2 h 17 min (seed 7) and 2 h 22 min (seed 42); peak 1,566-1,616 psig (10.90-11.24 MPa absolute), no
           // safety lift, the core covered throughout.
           ['2 h 20 min', 'Press STOP on the ECCS card when level is back at 100 %.', 'The loop is full again. The core never uncovered.',
