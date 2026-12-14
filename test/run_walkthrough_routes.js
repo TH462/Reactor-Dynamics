@@ -484,6 +484,10 @@ var ROUTES = {
      * Cooldown Rate High; then "Middle ground" (thinner margin, less time): 95 = the -55.6 degC/hr
      * (100 degF/hr) setpoint less a 5 degF/hr margin. */
     rate_max_F_hr: 95,
+    /* #882: the limit step 11 promises ("inside the 100 °F per hour limit"), graded on true Tavg over any trailing hour on
+     * every route (`v.rate_hour`). MEASURED 2026-12-14: typical and four completing mistakes 85.0-85.2 degF (step 11, the RHR
+     * phase), pressure_sp_ramped 60.0 (step 4, trips). Injection `cooldown_dump_doubled` reddens it. */
+    rate_hour_max_F: 100,
     /* the tile MARGIN is graded from step 4, the first step that cools: on the chain the cooldown
      * opens on the shutdown's scram transient, tile -96.9 degF/hr during step 1 (boration only,
      * measured 2026-09-25, alarm not raised). A RAISED rate alarm fails at any step. */
@@ -512,7 +516,7 @@ var ROUTES = {
     steps: { 'cmd:set_pressure_setpoint': { policy: 'final' }, 'cmd:set_pressure_setpoint:2': { policy: 'final' },
              /* step 11 as its note reads since the re-pace (2026-09-25): HX SPLIT 8 % typed once (9 % until 2026-10-02, #818 package G)
               * (`final`); if COOLDOWN RATE runs past 100 degF/hr (-55.6 degC/hr, the alarm), lower HX
-              * SPLIT (never fires on this route: tile peak -85.1 standalone, -85.7 chained, 2026-10-02); if SUBCOOLING MARGIN falls below 20
+              * SPLIT (never fires on this route: tile peak -85.1 standalone, -85.7 chained, 2026-10-02; re-measured 2026-12-14, #882: -92.3 to -94.0 standalone on every completing route, seeds 42/7/123, -84.1 to -86.4 chained -- 1.0 degF/hr inside rate_max_F_hr at worst, never over); if SUBCOOLING MARGIN falls below 20
               * degF (11.1 degC, the alarm), SPRAY OFF. */
              /* pass 6: the spray trigger's threshold is READ FROM THE CARD (`from_text`), and every
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
@@ -870,6 +874,12 @@ var MUTATIONS = [
     override: { 'cmd:set_rhr_hx:2': { policy: 'when', base_spec: { policy: 'seq', cmds: [{ action: 'set_rhr_hx', pct: 12 }] }, on: [
                   { ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 10 } },
                   { ins: true, p: 'subcooling_margin', op: '<', v: 11.1, cmd: { action: 'set_spray', open: false } }] } } },
+  /* #882: the authored cooldown rate DOUBLED -- the steam dump's automatic ramp at 120 degF/hr, not its 60
+   * (pwr2_dumpctl RAMP.cooldown_f_per_hr). The old guard (`tavg_rate_c_per_hr < -600`, -1080 degF/hr) stayed green on
+   * this; the rolling hour must not. */
+  { id: 'cooldown_dump_doubled', leg: 'pwr_cooldown', route: 'typical', expect: 'rate_hour',
+    why: 'the dump ramp at twice its rate (120 degF/hr)',
+    mutate: function () { globalThis.RD.pwr2.dumpctl.RAMP.cooldown_f_per_hr = 120; } },
   /* RETIRED 2026-09-28: `cooldown_4min_waits` (layman pass 6 S-4, the stair at 4.1 plant-minutes, tile
    * -117 degF/hr). Its subject -- a player pacing DUMP SETPOINT too fast -- no longer exists: the
    * controller paces the typed target (OWNER RULING, the automatic ramp, quoted on pwr2_dumpctl.js
@@ -1267,6 +1277,22 @@ function runJob(legId, routeId, mutId, ctx) {
    * that happens INSIDE the leg is one */
   var scrAtEntry = !!(ctx && ((s.rps_state && s.rps_state.scrammed) || (s.true_state && s.true_state.scrammed)));
   var T0 = t(), out = [], flags = [], result = null, rewound = false, rateArmed = false, ALON = {};
+  /* THE ROLLING HOUR (#882): the largest Tavg fall and rise inside ANY trailing 3600 plant-s, on TRUE tavg_c, degC.
+   * The basis is the source's: NUREG-1431 Rev 4 Bases SR 3.4.3.1 (ML12100A228), "temperature rate of change limits are
+   * specified in hourly increments"; the limit is WTSM 19 App. 19-1 (ML11223A342) "100°F/hr in the RCS". A window
+   * shorter than the hour counts too (a fall inside it lies inside some hour). Rewind drops the samples after the new time. */
+  var HR_ = { q: [], fall: 0, rise: 0 };
+  function hourTrack() {
+    var tc = s.true_state && s.true_state.tavg_c, tn = t();
+    if (tc == null || !isFinite(tc)) return;
+    while (HR_.q.length && HR_.q[HR_.q.length - 1][0] > tn) HR_.q.pop();
+    while (HR_.q.length && HR_.q[0][0] < tn - 3600) HR_.q.shift();
+    var hi = tc, lo = tc;
+    for (var i = 0; i < HR_.q.length; i++) { if (HR_.q[i][1] > hi) hi = HR_.q[i][1]; if (HR_.q[i][1] < lo) lo = HR_.q[i][1]; }
+    HR_.q.push([tn, tc]);
+    if (hi - tc > HR_.fall) { HR_.fall = hi - tc; HR_.fall_step = cur + 1; HR_.fall_t = (tn - T0) / 60; }
+    if (tc - lo > HR_.rise) { HR_.rise = tc - lo; HR_.rise_step = cur + 1; HR_.rise_t = (tn - T0) / 60; }
+  }
   var cur = -1, S = null, guard = 0;
   function readings() {
     var r = { power_pct: pv('power_pct'), tavg_F: pv('tavg_c') * 9 / 5 + 32, pressure_psia: pv('pressure_mpa') * 145.0377, mwe: pv('mwe_output'), tref_dev_F: (function (x) { x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' ? x * 1.8 : null; })((s.instruments || {}).tavg_tref_dev) };
@@ -1344,6 +1370,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (rIns != null && isFinite(rIns) && Math.abs(rIns) < 55.6) rateArmed = true;
     if (rateArmed && rIns != null && isFinite(rIns)) out[k].ratelo = Math.min(out[k].ratelo == null ? 0 : out[k].ratelo, rIns * 9 / 5);
     if (rTru != null && isFinite(rTru)) out[k].truelo = Math.min(out[k].truelo == null ? 0 : out[k].truelo, rTru * 9 / 5);
+    hourTrack();
     (s.alarms || []).forEach(function (a) {
       if (a.state && a.state !== 'clear' && !S.alarm0[a.id] && a.priority !== 'status') {
         S.alarm0[a.id] = 1; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
@@ -1608,6 +1635,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
   if (mistake && mistake.recap && result.kind === 'complete') {
     var appSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
@@ -2429,6 +2457,16 @@ function verdicts(r) {
     if (r.typical || estSteps.length) v.est = { ok: estOff.length === 0, name: 'every authored wait estimate (wait_est_s) matches the route it is written for',
       note: estOff.length ? estOff.map(function (st) { return 'step ' + st.n + ' took ' + (st.est_act_s == null ? 'no command' : f(st.est_act_s / 60) + ' plant-min') + ' against an estimate of ' + f(st.est_s / 60); }).join('; ')
         : estSteps.filter(function (st) { return st.est_act_s != null; }).map(function (st) { return 'step ' + st.n + ' ' + f(st.est_act_s / 60) + '/' + f(st.est_s / 60); }).join(', ') || 'no estimates on this leg' };
+  /* THE LIMIT THE CARD PROMISES, ON THE SOURCE'S BASIS (#882, audit #835 F-835-05), on EVERY route, typical and mistake:
+   * true Tavg never falls more than `rate_hour_max_F` inside any trailing hour (`hourTrack` above). The tile margin
+   * (`rate_max_F_hr`, the 600 s readout) is the owner's 2026-09-25 pacing ruling; this is the limit itself. */
+  var RH = ROUTES[r.leg.replace(/#2$/, '')] && ROUTES[r.leg.replace(/#2$/, '')].rate_hour_max_F;
+  if (RH && r.hour) v.rate_hour = { ok: r.hour.fall_F <= RH,
+    name: 'true Tavg never falls more than ' + RH + ' degF in any one hour (WTSM 19 App. 19-1; hourly basis, NUREG-1431 B 3.4.3)',
+    note: 'worst hour ' + f(r.hour.fall_F) + ' degF (step ' + r.hour.fall_step + ', ' + f(r.hour.fall_min) + ' plant-min), margin ' + f(RH - r.hour.fall_F) + ' degF' +
+          ' | worst rise ' + f(r.hour.rise_F) + ' degF | tile peak ' + (function () { var w = null;
+            (r.steps || []).forEach(function (st) { if (st.ratelo != null && st.n >= (ROUTES[r.leg.replace(/#2$/, '')].rate_from_step || 1) && (w == null || st.ratelo < w.v)) w = { v: st.ratelo, n: st.n, d: st.dur_min }; });
+            return w ? f(w.v) + ' degF/hr at step ' + w.n + ' (' + f(w.d) + ' plant-min)' : '-'; })() };
   if (r.typical) {
     v.complete = { ok: res.kind === 'complete', name: 'the typical route completes (no strand, no trip)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min | ' + rd(res.end) };

@@ -5123,7 +5123,7 @@
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool on RHR into Mode 5, inside the 100 °F per hour limit.',
-        why: 'At 8 % COOLDOWN RATE climbs to about 85 °F per hour, then eases off, reaching Mode 5 in about two and a half hours. 9 % reads about 95 °F per hour; 12 % reads about 110 °F per hour and sets off Cooldown Rate High. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
+        why: 'At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off. The limit is 100 °F in any one hour; the tile averages over a shorter time and reads higher, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and can set off the alarm while the water cools about 93 °F in its worst hour; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
           predicts_alarms: ['subcooling_low'], aim: 'HX SPLIT is the cooldown throttle; COOLDOWN RATE shows what it is doing.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
@@ -5358,12 +5358,14 @@
           { p: 'reactivity_pcm', op: '>', v: 0 },
           { p: 'subcooling_c', op: '<', v: 5 },
           { p: 'accumulator_volume_pct', op: '<', v: 99 },
-          /* -600, not the retired pool's -150: securing the RCPs at the RHR handoff puts a
-           * MEASURED -535 degC/hr transient on the Tavg indication (loop redistribution as
-           * forced flow dies — the procedure's own act, ~1 min, while the leg AVERAGE runs
-           * -51 degC/hr). The guard still catches the shock-cool class (a slammed-open HX
-           * measured in the -800s on the retired plant). */
-          { p: 'tavg_rate_c_per_hr', op: '<', v: -600 },
+          /* THE LIMIT STEP 11 PROMISES, ON THE SOURCE'S BASIS (#882, audit #835 F-835-05): Tavg never falls more than
+           * 55.6 degC (100 degF) inside any trailing hour. WTSM 19 App. 19-1 (ML11223A342): "Do not exceed a heatup rate
+           * of 100°F/hr in the pressurizer or 100°F/hr in the RCS."; NUREG-1431 Rev 4 Bases SR 3.4.3.1 (ML12100A228):
+           * "temperature rate of change limits are specified in hourly increments". It replaces `tavg_rate_c_per_hr <
+           * -600` (-1080 degF/hr, 10.8x the limit), which was set past the -535 degC/hr one-minute transient of securing
+           * the RCPs at the RHR handoff: the hour absorbs that minute, so the instantaneous reading is the wrong basis.
+           * MEASURED on this replay and on every route: see run_walkthrough_routes `rate_hour` and TUNING_LOG 2026-12-14. */
+          { p: 'tavg_c', fall_in_s: 3600, op: '>', v: 55.6 },
         ],
       },
       outcome: 'Mode 5, Cold Shutdown: water below 199 °F, RHR carrying the plant, reactor coolant pumps off, accumulators full and isolated, boron at the cold concentration, both rod banks in, the steam dump closed at 1020 psi. The heatup walkthrough takes it back up.',

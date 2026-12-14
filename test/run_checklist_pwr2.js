@@ -211,6 +211,22 @@ if (!only) (function () {
      bad.length >= 1 && bad.every(function (b) { return /tavg_c (>=|~) |tavg_rate_ind_c_per_hr ~ |steam_dump_c7 < /.test(b.d) || resetOnly(b); }) && bad.some(function (b) { return /tavg_c (>=|~) /.test(b.d); }), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
 })();
 
+/* #882 RED BY INJECTION: the cooldown's rolling-hour guard (`fall_in_s`, procedures_harness) must fail the replay with the
+ * steam dump's ramp doubled to 120 degF/hr (MEASURED worst hour 66.7 degC = 120.1 degF; the retired `tavg_rate_c_per_hr < -600`
+ * stayed green on it). Its own self-test: the same drive with the windowed branch's `g.hit` never set (`mut_window_no_hit`)
+ * must pass that guard, so this check cannot go hollow if the branch stops grading. */
+if (!only) (function () {
+  var cd = POOL.filter(function (p) { return p.id === 'pwr_cooldown'; })[0], RAMP = RD.pwr2.dumpctl.RAMP, was = RAMP.cooldown_f_per_hr;
+  function guard(opts) {
+    RAMP.cooldown_f_per_hr = 2 * was;
+    try { return RD.ProceduresHarness.runProcedure('pwr2', cd, opts).checks.filter(function (c) { return /falls in any 3600 s/.test(c.d); })[0]; }
+    finally { RAMP.cooldown_f_per_hr = was; }
+  }
+  var g1 = guard({ seed: 42 }), g2 = guard({ seed: 42, mut_window_no_hit: true });
+  ck('RED BY INJECTION: pwr_cooldown with the dump ramp doubled fails its rolling-hour guard (#882)', !!g1 && !g1.pass, g1 && g1.obs);
+  ck('#882 self-test: with the windowed branch mutated (hit never set) the same drive passes the guard', !!g2 && g2.pass, g2 && g2.obs);
+})();
+
 /* 2ai.1 — THE EXEMPT SET IS RE-DISCOVERED BY DRIVING, NOT READ OFF THE SCANNER (#709). MOVED
  * HERE FROM SECTION 2 (2026-09-22, the split above) — it reads REPLAY_TRIP, produced by the
  * loop just above, and RD.InstructorLayer's own scan, no new physics, so it costs nothing to

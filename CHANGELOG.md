@@ -45,6 +45,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - Measured: a turbine trip from full power peaks at 1105 psi (7.62 MPa), was 1101; the SG safety lifted before and still does. A load cut on 85 °F (29.4 °C) circulating water still cycles C-9 (70 changes in 1500 s at 60 MWe, was 76): the cause is the heat the condenser cannot take with rods in manual, not the valve speed; inserting rods ends it.
 - Saves: an older save's dump valve lands on its demand once, then strokes. Checks: `run_pwr2_dumpctl` 44 → 51, `run_pwr2_engine` 90 → 91; `run_warp_tier` WT-1 compares at matched sim time.
 
+### Fixed — the cooldown walkthrough is checked against the 100 °F/hr limit, by the hour (#882, audit #835)
+
+- **The cooldown walkthrough's rate check is the real limit now.** It fails if the water cools more than 100 °F (55.6 °C) in any one hour, the way the limit is written (NUREG-1431 Bases SR 3.4.3.1, "specified in hourly increments"). The old check only failed above 1080 °F/hr, ten times the limit: doubling the steam dump's cooldown ramp passed it, and fails the new one.
+- Measured, worst hour: 85.2 °F (47.3 °C) on the player's route, 84.6 °F (47.0 °C) on the replay, all in the RHR step. The plant is unchanged. Cooldown step 11's background now gives what the COOLDOWN RATE tile actually shows: a peak of about 85 to 95 °F/hr at 8 % (it said about 85), about 100 at 9 % (said 95) and about 125 at 12 % (said 110). Checks: `run_walkthrough_routes_b` 392 → 399 and `_c` 162 → 164 (the hourly check on every cooldown route, and its injection); manual 04 says what the limit is measured over.
+
 ### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
 
 - **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.
