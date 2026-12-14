@@ -290,10 +290,22 @@
   }
   // Combined ECCS rated injection in gpm — the SAME derivation as the board's GPM_HPI
   // (pwr_board_wiring.js), read from config so a retune moves both.
+  // #140 critic L3 (2026-12-14): on PWR2 the two normalizations are DIFFERENT denominators, so each is
+  // turned back into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (both trains at
+  // 0 psia, HHSI_PUMPS high-head pumps, power-scaled) and `accumulator_flow_normalized` is over the tank's
+  // design-basis dump rate (pwr2_true_state). The retired engine's config (324 gpm) is the fallback only.
+  function kgsToGpm(k) { return k / 1000 * 264.172 * 60; }
   function eccsRatedGpm() {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    if (E && E.hhsiFlow) return kgsToGpm(E.hhsiFlow(0) + E.lhsiFlow(0));
     var em = (RD.PWR_CONFIG && RD.PWR_CONFIG.emergency) || {};
     return ((em.hpi_flow_max || 2.0e-4) +
             (em.lpi_flow_max || 1.0) * (em.lpi_inventory_gain || 5.2e-4)) * GPM_PER_FRAC;
+  }
+  function eccsGpm(t) {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    var accRated = E && E.accK ? kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2)) : eccsRatedGpm();
+    return (t.hpi_flow_normalized || 0) * eccsRatedGpm() + (t.accumulator_flow_normalized || 0) * accRated;
   }
   function fuelDamageC() {
     var th = RD.PWR_CONFIG && RD.PWR_CONFIG.thermal;
@@ -643,6 +655,7 @@
         { id: 'boron_seq',instr: 'boron_sample_seq', grp: 'Reactor core', label: 'Boron Sample Count', c: '#584878', get: function (i) { return i.boron_sample_seq; }, range: [0, 50], fmt: function (v) { return v.toFixed(0); }, hint: 'how many chemistry samples have been drawn this run.', detail: 'A counter, not a plant quantity — it exists so a new result can be told from a repeat of the old one. Useful mainly as a trace: a flat count during a boration means you are reading a number the plant has moved past.' },
         // Reactor state.
         stat({ id: 'scrammed', grp: 'Reactor core', label: 'Reactor Scrammed', c: '#d04a4a', ins: 'rps_scrammed', tru: 'scrammed', on: 'SCRAM', off: 'no', alarm: 'on', hint: 'whether the reactor protection system has tripped the rods in.', detail: 'The trip breakers are open and every control rod has been released to gravity. Fission power collapses in seconds; decay heat does not, which is why the plant still needs a heat sink afterwards and why "scrammed" is the beginning of a transient rather than the end of one. It latches until the operator resets it.' }),
+        stat({ id: 'rod_mg_tripped', grp: 'Reactor core', label: 'Rod Drive MG Sets Tripped', c: '#d8a657', ins: 'rod_mg_tripped', on: 'MG OFF', off: 'no', hint: 'whether the rod drive motor-generator sets are tripped (ROD MG): the drives have no power and the rods fall, even with the trip breakers failed shut (#903)' }),
         stat({ id: 'rods_in',  grp: 'Reactor core', label: 'Rods Fully Inserted', c: '#a05858', ins: 'rods_fully_in', on: 'IN', off: 'no', hint: 'whether every rod bank has reached the bottom of its travel.', detail: 'Distinct from the scram signal beside it: the signal says the rods were RELEASED, this says they arrived. A rod that hangs up on its way in leaves reactivity in the core that the trip was counting on removing, so the two disagreeing is a serious condition rather than a timing artefact.' }),
         stat({ id: 'ctl_bank_in', grp: 'Reactor core', label: 'Control Bank Fully Inserted', c: '#a07058', ins: 'control_bank_in', on: 'IN', off: 'no', hint: 'whether the control bank alone is on the bottom (the shutdown bank may be parked out).', detail: 'With the source range energized, this is what arms HI FLUX AT SHUTDOWN and what the board reads as "reactor shut down" for the boron and startup-rate colours (#904). Withdrawing the control bank turns the alarm off, the way a real crew blocks it at the source-range drawers before a startup.' }),
         { id: 'plant_mode',instr: 'plant_mode', grp: 'Reactor core', label: 'Plant Mode', c: '#788ca0', get: function (i) { return i.plant_mode; }, tru: function (t) { return t.plant_mode; }, range: [1, 6], fmt: function (v) { return 'Mode ' + v.toFixed(0); }, hint: 'the commercial operating mode the plant is currently in, 1 through 5.', detail: 'Mode 1 is at power, Mode 2 startup, Mode 3 hot standby, Mode 4 hot shutdown and Mode 5 cold shutdown. The mode sets which Technical Specifications apply, which equipment must be available and which procedures are legal — it is the plant\'s legal state as much as its physical one, and most procedures are written to move it deliberately from one to the next.' },
@@ -853,7 +866,7 @@
         // every motor load's behaviour changes, and a step line marks it exactly.
         { id: 'ac_avail', grp: 'Support systems', label: 'AC Available', c: '#e0c060', tru: function (t) { return t.ac_available ? 1 : 0; }, range: [0, 1], dLo: 0, fmt: function (v) { return v > 0.5 ? 'available' : 'LOST'; } },
         stat({ id: 'sbo',       grp: 'Support systems', label: 'Station Blackout', c: '#e08040', ins: 'station_blackout', tru: 'station_blackout', on: 'SBO', off: 'no', alarm: 'on', hint: 'whether the plant has lost both offsite power and its emergency diesels.', detail: 'A station blackout takes every motor at once: reactor coolant pumps, main feed pumps, charging, and emergency injection. What is left is whatever runs on steam, gravity or stored pressure. It is what happened at Fukushima Daiichi, and it is the condition every passive system on the plant exists for.' }),
-        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm(); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
+        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return eccsGpm(t); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
         // The individual injection paths and the heads behind them. The merged HPI/LPI line and
         // the passive accumulators arrive at very different pressures, so the discharge-pressure
         // traces are what say WHY a path is or is not delivering.
@@ -1291,7 +1304,7 @@
             hint: 'which emergency core cooling path is delivering, and how much water it is putting in.',
             detail: 'The only thing on the plant that ADDS inventory during a loss-of-coolant accident. High-pressure injection works against a nearly intact primary and delivers little; the passive accumulators fire on their own when pressure falls below their check valves and empty in minutes; residual heat removal takes over at low pressure and can carry the plant indefinitely. The mode word says which regime you are in, and the flow says whether it is keeping up with the leak — compare it against the primary leak flow row.',
             v: function (t) {
-              var g = ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm();
+              var g = eccsGpm(t);
               var m = String(t.eccs_mode || 'off').toUpperCase();
               if (t.rhr_active) m += ' + RHR';
               return m + ' · ' + conv(g, 'flow').toFixed(0) + ' ' + unit('flow');
@@ -5491,7 +5504,7 @@
     steam_dump_c7:          { bool: 'the STEAM DUMP status word reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
-    steam_dump_press_mode:  { bool: 'STEAM DUMP status reads STM PRESS or RAMPING' },
+    steam_dump_press_mode:  { bool: 'STEAM DUMP in steam-pressure mode (status STM PRESS or RAMPING; NO VACUUM or NO CIRC WTR if C-9 is lost)' },
     steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer

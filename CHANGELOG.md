@@ -37,7 +37,24 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc17] — 2026-12-14
+## [Alpha 1.11.0-rc19] — 2026-12-14
+
+### Fixed — under a failure to scram the rods can be driven in by hand (#903)
+
+- **INSERT works during an injected failure to scram (ATWS, anticipated transient without scram).** It was refused "ROD DRIVE BLOCKED: the reactor trip is LATCHED" because the plant treated the latch as open trip breakers. A real failure to scram is mostly breakers that stayed shut, so the drive keeps its power, and manual rod insertion is the first operator action (Ginna UFSAR ch15 §15.8.3.1–2, ML20339A101). Measured, full stack from Hot Full Power: 606 → 534 steps in 60 s at FAST (72 steps/min), true power 49.3 % at that point against 62.9 % with the rods held. Withdrawal is not refused either; the rod stops still apply. A continuous-withdrawal fault keeps driving under a failure to scram for the same reason.
+- **New: ROD MG, the rod drive motor-generator set trip** (owner, 2026-12-14), a two-press button beside SCRAM. It cuts the drive's supply upstream of the trip breakers, so both banks fall even when the breakers stayed shut: measured 582/627 → 0/0 in 2.5 s under a failure to scram with a rod runaway running, and the runaway stops. RESTORE once both banks are in. Ginna UFSAR ch15 §15.8.3.2 D. SCRAM's button is narrower to make room.
+- **Recovery confirmed:** clearing the casualty drops both banks (606/627 → 0/0 within 10 s); SCRAM and the RPS reset then take. Manuals 03 §3.5.1 and 07 PWR-E13 updated (Rev 33 item ff).
+- Checks: `run_pwr2_kernel` 42 → 45 (insert accepted, insert speed, recovery; three mutations), `run_pwr2_engine` two ATWS checks reversed and two mutations added, `run_pwr2_shell` one ATWS check reversed.
+
+### Fixed — last-resort bleed and feed now keeps the core covered (#140)
+
+- **Two high-head safety injection pumps deliver, not one.** The pump curve (Ginna UFSAR Table 15.6-17) is one pump's flow under the large-break single failure; Ginna's minimum safety injection is two of its three pumps, each feeding a cold leg (ch15 §15.1.5.4.1 F). The plant ran one curve as the whole high-head train.
+- **What it changes:** loss of all feed, bleed and feed at 10 % steam generator wide range: injection 2.46 → 4.9 kg/s at about 1010 psi (6.96 MPa) against 4.9 kg/s of saturated water out the open relief valve. Before: core uncovered at 77:42, cladding 1987 °F (1086 °C). After: never uncovered, inventory floor 87 %. Hands off, the core still heats (1453 °F (790 °C) at 150 min).
+- **Three Mile Island start:** press STOP on ECCS at 8 min (was 11), so with two pumps the core still uncovers at 1 h 43 min and the fuel is damaged at 2 h 27 min, inside the 1979 record (NUREG/CR-1250: 102-112 and 140-150 min). STOP at 75 % now 3 h 39 min (was 4 h 6).
+- **Davis-Besse start:** the second ECCS STOP (level back at 100 %) now comes at 2 h 1 min, was 2 h 20 min.
+- **Cold-leg break with two pumps (#946 probe, reactor coolant pumps tripped on the criterion):** 1, 3 and 5 % never uncover the core (inventory floor 92.2, 79.6, 54.3 %). 10 %: uncovered at 19:13, peak cladding 725 °F (385 °C), accumulators inject at 26:05, no damage. 35 %: peak 1901 °F (1038 °C), no damage in 60 min; 40 %: fuel damaged at 26:48; 45 %: at 23:29.
+- **TMI walkthrough on two pumps:** damage at 162 plant-minutes (was 156); the 932 °F recovery peaks at 1143 °F (617.2 °C), was 1306. The Physics tab's ECCS flow uses the PWR2 nameplate (355 gpm) and no longer the retired engine's 324.
+- Manuals 03, 09 and 12 say two pumps, print the power-scaled per-pump flow (59 gpm high head); 08 re-measured. Checks: new `run_pwr2_feed_bleed` (9: 10 / 30 / 3 % and seed 7, each ride must reach 100 min unheld; injections one pump and a forced hold); `run_pwr2_eccs` 39 → 40; `run_pwr2_engine_b` 72 → 73 (a cold-leg break with injection on: containment intake = break + relief-tank vent); `run_pwr2_refill` edge re-pinned 1,300 saved / 1,500 lost °F.
 
 ### Added — the small-break LOCA scenario (owner, 2026-12-14: "Build 1-4 for now.")
 

@@ -691,6 +691,7 @@
       rodSpeedSel: 'normal',
       /* failure levers (#507 wave 6) */
       scramBlocked: false,        /* ATWS — the RPS latches, the rods do not drop */
+      rodMgTripped: false,        /* the rod drive MG sets' supply is tripped (#903) — no drive power */
       runaway: null,              /* {rate steps/s} — continuous outward rod drive */
       cwPumps: true,
       airLeak: 0,                 /* condenser air in-leakage severity 0..1 (#530) — pwr2_condenser */
@@ -958,7 +959,18 @@
   function rodDriveDoor(eng, value, steps) {
     var target = Math.max(0, Math.min(BANK(), value));
     var moving = Math.abs(target - steps) > 1e-9;
-    if (eng.pt.reactor_trip) {
+    /* THE MG SETS TRIPPED (#903): the supply upstream of the trip breakers is gone, so there
+     * is no drive power whatever the breakers did. Checked first — it is the more upstream cut. */
+    if (eng.rodMgTripped) {
+      if (!moving) return;
+      throw new Error('ROD DRIVE BLOCKED: the rod drive MG sets are tripped — the motor-generator ' +
+        'sets that power the control rod drive mechanisms have no supply, so the rods cannot be ' +
+        'driven either way. Restore the MG sets (ROD MG on the ROD CONTROL card) once both banks ' +
+        'are on the bottom.');
+    }
+    /* UNDER AN ATWS THE BREAKERS ARE SHUT, so the drive has power (see rodDrivePowered in the
+     * step). The latch below speaks for open breakers only. */
+    if (eng.pt.reactor_trip && !eng.scramBlocked) {
       if (!moving) return;
       throw new Error('ROD DRIVE BLOCKED: the reactor trip is LATCHED — the reactor trip ' +
         'breakers are open and power to the control rod drive mechanisms is interrupted ' +
@@ -1260,6 +1272,22 @@
           eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
         }
         eng.scramBlocked = !!value; break;
+      case 'rod_mg_trip':
+        /* THE ROD DRIVE MG SETS LOSE THEIR SUPPLY (#903; OWNER RULING 2026-12-14, "2. A")
+         * [sourced] — Ginna UFSAR ch15 §15.8.3.2 (ML20339A101), D: "Tripping rod drive
+         * motor-generator sets or completing manual insertion of the RCCAs into the core within
+         * 10 minutes"; "Ginna EOPs instruct the operator to immediately trip the buses feeding
+         * the rod drive motor-generator sets after failure of the control rods to insert". WTSM
+         * 8.1 §8.1.6 (ML11223A252): the MG sets supply the power cabinets "through two,
+         * redundant, series-connected reactor trip breakers" — so this cut is UPSTREAM of the
+         * breakers and works when they failed shut. With the coils de-energized the rods fall
+         * by gravity: the scram ramp, and a drive fault (runaway) has no power either — the
+         * same "gravity beats a drive" release the trip edge makes. The RPS is untouched: this
+         * is not a reactor trip signal. The reset is the shell's (reset_rod_mg), DECLARED. */
+        if (value && !eng.rodMgTripped) {
+          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
+        }
+        eng.rodMgTripped = !!value; break;
       case 'turbine_trip_failed':
         /* THE INJECTED TURBINE TRIP, as a SEAT (#551). The menu row has set `turbine_trip`
          * since it was built, but a bare state cannot be reported or cleared — the Failures
@@ -1547,12 +1575,32 @@
      * 0.350 setpoint, tripping, held 751.6 s, and could do nothing — the latch it would set
      * was already set. One step old, the house lag convention.
      *
-     * The ATWS is where the BOTH-DIRECTIONS half is observable (under a normal trip the rods
-     * are already at 0): with the drop failed the operator can no longer walk the rods back
-     * in by hand, and the response is emergency boration, which is the prototypical one
-     * *(OWNER RULING, 2026-08-28: selected "Refuse both directions" over allowing inward
-     * motion — a menu selection, cited in that form)*. */
-    var rodDrivePowered = !eng.pt.reactor_trip;
+     * BOTH DIRECTIONS while the breakers are open *(OWNER RULING, 2026-08-28: selected "Refuse
+     * both directions" over allowing inward motion — a menu selection, cited in that form)*.
+     *
+     * AN ATWS IS BREAKERS THAT DID NOT OPEN, SO THE DRIVE STAYS POWERED (#903, 2026-12-14)
+     * [sourced]. Ginna UFSAR ch15 §15.8.3.1 (ML20339A101): "The functional failure can occur if
+     * RTS signals and actuation logic fail in both trains, the shunt and undervoltage coils fail
+     * to open the trip breakers, or multiple rod cluster control assemblies (RCCAs) fail to
+     * insert after the trip breakers open. The functional failure is dominated by common mode
+     * failures of the trip breakers." §15.8.3.2, the operator actions assumed: "B. Manual rod
+     * insertion initiated within the first 60 seconds of the event. The operator starts to
+     * drive in at least one bank of rod cluster control assemblies (RCCAs)." and "D. Tripping
+     * rod drive motor-generator sets or completing manual insertion of the RCCAs into the core
+     * within 10 minutes". NRC HRTD WAT 5.77 (ML11216A094), Loss-of-Feedwater ATWS: "Reactor
+     * trip breakers are failed in the closed position" and the rod control system inserts "at
+     * the maximum rate (72 steps/min)". This plant models the dominant case: the injected
+     * failure holds the breakers shut, the drive keeps its power, and the rods move at the
+     * selected manual speed (WTSM 8.1: 48 steps/min normal, 72 maximum). The 2026-08-28
+     * menu selection above was put on the premise that an ATWS leaves the breakers open; the
+     * source says the opposite. ITS ATWS HALF IS SUPERSEDED *(OWNER RULING, 2026-12-14: "1. A"
+     * — allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says)*; its
+     * normal-trip half stands. Withdrawal is not refused either — no source puts a trip-signal
+     * block on the drive; the rod stops still apply.
+     *
+     * THE MG SETS' SUPPLY is the one cut upstream of both (rod_mg_trip, OWNER RULING 2026-12-14
+     * "2. A"): tripped, the drive has no power whatever the breakers or the casualty say. */
+    var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);
 
     /* rods: slew toward target; a scram overrides the slew. TWO BANKS since #506.3 —
      * both insert on a trip, shutdown slightly faster (the pwr1 2.5/2.0 pair). */
@@ -1568,11 +1616,12 @@
        * -24 pcm delivered; the latched trip then refused the drive and the reset alike. */
       if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;
     } else if (!rodDrivePowered) {
-      /* THE BREAKERS ARE OPEN — neither bank moves under drive. Ahead of the runaway branch
-       * on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
-       * supply, so it stops too. The scram edge below already clears `eng.runaway` ("gravity
-       * beats a drive"), but the ATWS path never reaches that edge, and this is the branch
-       * that catches it. The demands are NOT rewritten here — the demand-heals-itself trap
+      /* NO DRIVE POWER — the breakers are open (a trip without a failure to scram), or the rod
+       * drive MG sets are tripped (#903) — neither bank moves under drive. Ahead of the runaway
+       * branch on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
+       * supply, so it stops too. The scram edge and the MG trip door both clear `eng.runaway`
+       * ("gravity beats a drive"); this branch catches a fault that arrives afterwards. Under a
+       * failure to scram with the MG sets running the drive IS powered and never comes here. The demands are NOT rewritten here — the demand-heals-itself trap
        * (#200/#329/#332): take the delivered motion away, leave the operator's latched
        * target where the operator put it. The RPS reset snaps them to position, which is the
        * only place a demand may legitimately be cleared (pwr2_shell's reset_rps). */

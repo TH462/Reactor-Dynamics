@@ -1321,6 +1321,17 @@
       left: 1155, top: 745, width: 90, height: 45,
       label: 'COOLDOWN RATE', labelSize: 10, value: '0', unit: 'F/hr',
       color: '#9fb3c4', fontSize: 15 },
+    /* THE ROD DRIVE MG SET TRIP (#903; OWNER RULING 2026-12-14, "2. A"). A trip-class control,
+     * so it takes SCRAM's own two-press (arm, then confirm) rather than a one-click button —
+     * #924 records a one-click trip with no confirm as a defect. It sits in SCRAM's row, which
+     * gives up the width (DOC_PATCHES `imrqr8ecji6`), because it is SCRAM's backup: the Ginna
+     * EOP action when the trip breakers fail to open (Ginna UFSAR ch15 §15.8.3.2). */
+    { id: 'bdRodMg', kind: 'scram',
+      name: 'rod drive MG set trip  ·  sim: cmd:trip_rod_mg / reset_rod_mg; fired <- in.rod_mg_tripped',
+      left: 456, top: 215, width: 64, height: 45, neutral: true,
+      label: 'ROD MG', fontSize: 13, labelSpacing: '0.06em', subSpacing: '0',
+      subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
+      firedLabel: 'MG OFF', subFired: 'RESTORE' },
   ];
 
   // ================================================================ NUMBERS (editable)
@@ -4068,7 +4079,7 @@
   var CONTROL_LABEL_MAP = {
     'Control Bank': 'imrpk3wvydp', 'Rod Speed': 'imrpk3wvydp', 'Rod motion': 'imrpk3wvydp',
     'Nudge': 'imrpk3wvydp', 'Shutdown Bank': 'imrpny66npx',
-    'SCRAM': 'imrqr8ecji6',
+    'SCRAM': 'imrqr8ecji6', 'ROD MG': 'bdRodMg',
     'Mode': 'imro8k5pzem', 'Load': 'imro8k5pzem', 'Turbine Load': 'imro8k5pzem', 'Main Breaker': 'imro8k5pzem',
     'Steam Dump': 'imrop5ouw7h',
     'Boron': 'imrmtlyf64y', 'Boron (Reactivity) — CVCS': 'imrmtlyf64y',
@@ -5155,6 +5166,10 @@
       // the same shape and the answer is the same rhythm: 3g = 19, so 6 / 6 / 7. Only the
       // three tops move (402 → 362, 428 → 388); the reasoning above is unchanged, which is
       // why it is re-solved here rather than replaced.
+      // SCRAM gives up the right of its row to the ROD MG trip (#903, EXTRA_ITEMS `bdRodMg`):
+      // 335..451, a 5 px gap, ROD MG 456..520 — the card's own 5 px inset on the right. SCRAM's
+      // armed caption is PRESS AGAIN (design review: PRESS AGAIN TO TRIP had zero margin).
+      imrqr8ecji6: { props: { width: 116 } },
       imrpk8169ds: { props: { top: 362 } },
       imrpk8grvcz: { props: { top: 362 } },
       imrpk8kjsjs: { props: { top: 362 } },
@@ -5596,14 +5611,14 @@
       // Only clickable valves emit control now — every pump is rendered art-only.
       if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](!!value);
     },
-    onScram: function () { cmd({ action: 'scram' }); },
+    onScram: function (it) { cmd({ action: it && it.id === 'bdRodMg' ? 'trip_rod_mg' : 'scram' }); },
     // The button has drawn "PRESS TO RESET" since it was built, and until #75 this handler
     // was empty with a comment claiming no engine reset command existed. One does — the
     // engine has had `reset_rps` (with its rods-in interlock) and the kernel its permissive
     // for as long as the button has. Pressing it simply did nothing, silently, which is
     // worse than the button not offering the reset at all.
-    onScramReset: function () { cmd({ action: 'reset_rps' }); },
-    scramFired: function (s) { return IN(s).rps_scrammed; },
+    onScramReset: function (it) { cmd({ action: it && it.id === 'bdRodMg' ? 'reset_rod_mg' : 'reset_rps' }); },
+    scramFired: function (s, it) { return it && it.id === 'bdRodMg' ? IN(s).rod_mg_tripped : IN(s).rps_scrammed; },
     // Caption under SCRAMMED: whether a reset will be accepted, and if not, why — read
     // from the kernel's permissive so the board never re-derives protection logic. The
     // operator should not have to press an inert button to discover the plant is not ready.
@@ -5630,7 +5645,12 @@
      * player's own release — without a rendered popover to click. Same assignment the row's click
      * handler makes; see `tbSelf` at the top of this section for why it is a countdown. */
     __markTripBlockSelf: function (id, want) { tbMarkSelf(id, want === undefined ? false : want); },
-    scramResetNote: function (s) {
+    scramResetNote: function (s, it) {
+      /* the MG restore's one permissive is the RPS reset's rod-bottom one (pwr2_shell reset_rod_mg) */
+      if (it && it.id === 'bdRodMg') {
+        if (!IN(s).rod_mg_tripped) return null;
+        return IN(s).rods_fully_in ? { text: 'RESTORE', ready: true } : { text: 'RODS OUT', ready: false };
+      }
       var rps = (s && s.rps_state) || {};
       if (!rps.scrammed) return null;
       if (rps.reset_block) return { text: SCRAM_RESET_NOTE[rps.reset_block.reason] || 'RESET BLOCKED', ready: false };

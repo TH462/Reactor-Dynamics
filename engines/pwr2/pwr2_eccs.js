@@ -44,7 +44,7 @@
  * as an apparent inconsistency for someone to "tidy up".
  *
  *     volume basis  x0.1631 -> HHSI 48.9 gpm     (what CVCS uses)
- *     power basis   x0.1974 -> HHSI 59.2 gpm     USED
+ *     power basis   x0.1974 -> HHSI 59.2 gpm     USED, per pump; two pumps run (HHSI_PUMPS, #140)
  *
  * The gate reports both. The honest counter-argument, recorded because it is real: the REFILL
  * phase of a large break is a volume duty, not a power one, and this plant carries 17 % less water
@@ -116,6 +116,40 @@
 
   /* POWER BASIS — declared above. 300 MWt against Ginna's ~1520 MWt. */
   var POWER_SCALE = 300 / 1520;
+
+  /* HIGH-HEAD PUMPS DELIVERING: TWO (#140, 2026-12-14). Table 15.6-17 is ONE PUMP'S DELIVERED
+   * FLOW, not the system's, and until this constant the plant ran it as the whole high-head train.
+   *   - The table is a large-break bound: "Minimum SI flow is assumed" (ch15 §15.6.4.2.4.1 item e),
+   *     "Single failure ECCS: Loss of one train of SI" (Table 15.6-16 item 3.0 i; ch15 ML20339A101),
+   *     and the large-break single failure is "one train of SI fails, leaving one LHSI pump and one
+   *     HHSI pump operable" (§15.6.4.2 item i). [derived: the table is one pump's curve]
+   *   - Cross-check: the table's low-pressure plateau, 300 gpm, is Table 6.3-3's per-pump
+   *     "Design flow rate, gpm 300" (UFSAR ch6 Rev 29, ML20339A065; "Number 3"); the same table's
+   *     "Maximum flow rate, gpm 625" is runout, which the curve's flat 300 gpm floor does not reach.
+   *   - With no broken injection line both minimum pumps deliver: "Minimum safety injection
+   *     consists of two-out-of-three safety injection pumps in operation with each pump delivering
+   *     flow to a cold leg" (ch15 §15.1.5.4.1 item F); "Three safety injection pumps (50% capacity
+   *     each)" (ch6 §6.3.2.1.2).
+   * TWO, NOT THREE — the single-failure minimum, [declared, conservative]: with offsite power all
+   * three start, and the third pump's split across the two lines is not in the corpus.
+   * WHAT IT CHANGES (MEASURED 2026-12-14, hot_full_power, loss of all feed, bleed and feed at 10 %
+   * wide range, charging in AUTO): 1 pump: 2.46 kg/s (39 gpm) at 1010 psig against 4.9 kg/s of
+   * saturated liquid out the PORV, core uncovered at 77:42, clad 1987 degF. 2 pumps: covered,
+   * inventory floor 87 %. The document check reads ONE pump (`scale` given).
+   *
+   * NO SPILLING LINE (#140, coordinator decision 2026-12-14, after critic round 3). Ginna's
+   * large-break analysis spills one of the two cold-leg injection lines, but the source names it a
+   * licensing conservatism: "Westinghouse LOCA methodology conservatively assumes that one of the
+   * injection lines is spilling during a LOCA" (ch15 §15.6.4.1.4.2, ML20339A101). This plant has ONE
+   * well-mixed cold leg, so there is no unbroken loop to inject into and no broken loop's line to
+   * spill; best-estimate physics (HR9) is no spill — every delivered kg reaches the vessel. Two forms
+   * were built and withdrawn (INHERITED from the critics, #946 probe, 10 % cold-leg break, hot_full_power seed 42):
+   * additive (spill on top of the break) peak 1632 degF, not damaged; displacement (spill in place
+   * of coolant) damaged at 41:03, peak 3187 degF — RCS pressure hung at 720–1000 psia
+   * (4.96–6.89 MPa), the accumulators never fired, and the spilled cold water left unmixed so the
+   * plant retained ~3 MW. No spill: peak 725 degF, accumulators at 26:09. HHSI_PUMPS stays 2
+   * (sourced minimum safeguards). */
+  var HHSI_PUMPS = 2;
   var VOLUME_SCALE_REF = 0.16312;      /* what CVCS uses; carried only so the gate can report it */
 
   /* Linear interpolation on the sourced points, CLAMPED AT BOTH ENDS.
@@ -149,7 +183,9 @@
   /* Flow at RCS pressure, in kg/s, SCALED. `scale` lets the gate ask for the unscaled Ginna curve
    * so the sourced numbers can be checked against the document without arithmetic in the way. */
   function hhsiFlow(P_mpa, scale) {
-    var s = scale === undefined ? POWER_SCALE : scale;
+    /* the PLANT's flow (no scale given): HHSI_PUMPS pumps, power-scaled. With `scale`: ONE
+     * Ginna pump's document curve times that scale — the table check reads it byte for byte. */
+    var s = scale === undefined ? POWER_SCALE * HHSI_PUMPS : scale;
     return gpmToKgs(interp(HHSI_PSIA_GPM, P_mpa * PSI_PER_MPA) * s, 1000);
   }
   function lhsiFlow(P_mpa, scale) {
@@ -161,6 +197,7 @@
     HHSI_PSIA_GPM: HHSI_PSIA_GPM,
     LHSI_PSIA_GPM: LHSI_PSIA_GPM,
     POWER_SCALE: POWER_SCALE,
+    hhsi_pumps: HHSI_PUMPS,      /* [sourced minimum, #140] pumps delivering; the curve is per pump */
     VOLUME_SCALE_REF: VOLUME_SCALE_REF,
     /* [sourced] shutoff heads, read off the tables rather than restated */
     hhsi_shutoff_psia: HHSI_PSIA_GPM[HHSI_PSIA_GPM.length - 1][0],

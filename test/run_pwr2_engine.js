@@ -2031,6 +2031,21 @@ function runSuite(RD, rec, quiet, only) {
       'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
       (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
       ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
+  /* SINGLE-STREAM BREAK ACCOUNTING (#140, spill removed 2026-12-14). A 20 cm2 cold-leg break, safety injection on:
+   * containment's mass intake must equal the break's booked discharge + the relief tank's vent, to the gram --
+   * every injected kg reaches the vessel and nothing else rides the break into the building. */
+  var engSp = EN.createEngine({});
+  run(engSp, 10);
+  EN.command(engSp, 'break_open', { area_m2: 2e-3, node: 'cold_leg' });
+  engSp.ec.hhsiRunning = true; engSp.ec.lhsiRunning = true;
+  var spM0 = engSp.ctm.mass_in_kg, spB0 = engSp.brk.discharged_kg, spV0 = engSp.ctm.prt.vent_kg, spI0 = engSp.ec.injected_kg;
+  run(engSp, 240);
+  var spIn = engSp.ctm.mass_in_kg - spM0, spBr = engSp.brk.discharged_kg - spB0, spV = engSp.ctm.prt.vent_kg - spV0,
+      spI = engSp.ec.injected_kg - spI0;
+  ckT('a cold-leg break with safety injection on: containment intake = break + tank vent, to the gram (no second stream)',
+      engSp.sys.beyond_model !== true && spI > 0 && spBr > 0 && Math.abs(spIn - (spBr + spV)) < 1e-6 * spIn,
+      'over 240 s: containment took ' + spIn.toFixed(1) + ' kg = break ' + spBr.toFixed(1) + ' + vent ' + spV.toFixed(1) +
+      ' kg; SI injected ' + spI.toFixed(1) + ' kg');
   /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
    * not step either — the old form stepped it over `dt` while containment booked its vent only on an
    * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
@@ -2210,11 +2225,13 @@ function runSuite(RD, rec, quiet, only) {
       'control ' + cV0 + ' -> ' + engV.rodSteps.toFixed(1) + ', shutdown ' + sdV0 + ' -> ' +
       engV.sdSteps.toFixed(1) + ' (pre-fix: 627 -> 620.7)');
 
-  /* THE ATWS IS WHERE THE BOTH-DIRECTIONS HALF IS OBSERVABLE — under a normal trip the rods
-   * are already at 0, so in/out cannot be told apart. With the drop failed the operator can no
-   * longer walk the bank back in by hand and the response is emergency boration, which is the
-   * prototypical one *(OWNER RULING, 2026-08-28: selected "Refuse both directions" over
-   * allowing inward motion — a menu selection, cited in that form)*. */
+  /* UNDER AN ATWS THE BREAKERS ARE SHUT, SO THE DRIVE STILL WORKS (#903, 2026-12-14) [sourced,
+   * Ginna UFSAR ch15 §15.8.3.1-2, ML20339A101: the failure is "dominated by common mode failures
+   * of the trip breakers", and the operator action assumed is "Manual rod insertion initiated
+   * within the first 60 seconds"]. This check refused INSERT under the 2026-08-28 menu selection
+   * "Refuse both directions", put on the premise that an ATWS leaves the breakers open; the
+   * normal-trip half of that ruling is the engT block above, unchanged. MEASURED before: the
+   * command threw ROD DRIVE BLOCKED and the bank held. */
   var engU = EN.createEngine({});
   run(engU, quiet ? 20 : 30);
   var rodU0 = engU.rodSteps;                     /* where the bank sits, not where the stop is (#704) */
@@ -2224,9 +2241,12 @@ function runSuite(RD, rec, quiet, only) {
   var thrU = false, thrBoron = null;
   try { EN.command(engU, 'rod_target', 0); } catch (eU) { thrU = /ROD DRIVE BLOCKED/.test(eU.message); }
   try { EN.command(engU, 'boron_rate', 0.05); } catch (eU2) { thrBoron = eU2.message; }
-  ckT('ATWS: the INWARD command is refused too — the breakers are open, not the drive selective',
-      thrU === true && engU.rodSteps === rodU0, 'rods held at ' + engU.rodSteps.toFixed(0));
-  ckT('...and emergency boration is still reachable, which is the response that is left',
+  run(engU, 30);
+  var expU = EN.ROD_SPEEDS.normal * 30, dU = rodU0 - engU.rodSteps;
+  ckT('ATWS: the INWARD command is accepted and drives the bank in at the selected speed (48 steps/min)',
+      thrU === false && Math.abs(dU - expU) < 0.1 * expU && engU.pt.reactor_trip === true,
+      rodU0.toFixed(1) + ' -> ' + engU.rodSteps.toFixed(1) + ' steps in 30 s (expected ' + expU.toFixed(1) + ')');
+  ckT('...and emergency boration is reachable alongside it',
       thrBoron === null, thrBoron ? ('THREW: ' + thrBoron.slice(0, 50)) : 'boron_rate accepted, ' + engU.cv.boron_rate_cmd + ' ppm/s');
   /* ...AND CLEARING THE FAILURE LETS THEM FALL (#903). The breakers are open and the failure was
    * all that held the rods up; the drop used to start only on the trip's rising edge, long past.
@@ -2242,10 +2262,10 @@ function runSuite(RD, rec, quiet, only) {
       engU.rodSteps === 0 && engU.sdSteps === 0 && engW.rodSteps === rodW0 && engW.sdSteps === bank(),
       'tripped: control ' + rodU0 + ' -> ' + engU.rodSteps.toFixed(1) + ', shutdown -> ' +
       engU.sdSteps.toFixed(1) + '; untripped: ' + rodW0 + ' -> ' + engW.rodSteps.toFixed(1));
-  /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. The scram edge
-   * clears eng.runaway ("gravity beats a drive"), but the ATWS path never reaches that edge —
-   * this is the branch that catches it. Measured 175.0 -> 175.1 steps over 120 s: one step of
-   * the house one-step lag, against an uncapped 200. */
+  /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. Under an ATWS
+   * that supply is NOT interrupted (#903: the breakers failed shut), so the fault keeps driving —
+   * which is why the source's long-term action is "Tripping rod drive motor-generator sets"
+   * (Ginna UFSAR ch15 §15.8.3.2 D). Was: held by the latch, 175.0 -> 175.1 steps over 120 s. */
   var engV = EN.createEngine({});
   run(engV, quiet ? 20 : 30);
   EN.command(engV, 'load_mwe', 60);
@@ -2257,10 +2277,10 @@ function runSuite(RD, rec, quiet, only) {
   var sV0 = engV.rodSteps;
   EN.command(engV, 'scram');
   run(engV, 120);
-  ckT('ATWS + rod runaway: the latch stops the DRIVE FAULT too, one step of lag and no further',
-      engV.runaway !== null && engV.rodSteps - sV0 < 0.3 && engV.pt.reactor_trip === true,
-      sV0.toFixed(1) + ' -> ' + engV.rodSteps.toFixed(1) + ' steps in 120 s at 5.0/s ' +
-      '(unheld it caps at 200)');
+  ckT('ATWS + rod runaway: the breakers are shut, so the DRIVE FAULT keeps withdrawing',
+      engV.runaway !== null && engV.rodSteps >= bank() - 0.5 && engV.rodSteps - sV0 > 50 &&
+      engV.pt.reactor_trip === true,
+      sV0.toFixed(1) + ' -> ' + engV.rodSteps.toFixed(1) + ' steps in 120 s at 5.0/s (full out is ' + bank() + ')');
 
   /* #898: the ADV's automatic demand reads the GAUGE. Both directions, at power, true steam 827 psia. */
   var engAdv = EN.createEngine({});
@@ -3769,8 +3789,16 @@ var MUTATIONS = [
    * guard this named no longer exists. It went ANCHOR MISS rather than blind, which is the
    * louder of the two failures and the reason the runner reports them separately. */
   ['the rod drive door accepts silently instead of refusing by name',
-   "    if (eng.pt.reactor_trip) {\n      if (!moving) return;",
+   "    if (eng.pt.reactor_trip && !eng.scramBlocked) {\n      if (!moving) return;",
    "    if (false) {\n      if (!moving) return;", { grp: 'I' }],
+  /* #903: the ATWS halves — the breakers are shut, so the door and the integrator both let the
+   * drive work. Each anchored on its own; the INSERT ride discriminates both. */
+  ['the ATWS door refuses INSERT by the latch again (#903)',
+   "    if (eng.pt.reactor_trip && !eng.scramBlocked) {\n      if (!moving) return;",
+   "    if (eng.pt.reactor_trip) {\n      if (!moving) return;", { grp: 'I' }],
+  ['the ATWS integrator holds the drive unpowered (#903)',
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = !eng.rodMgTripped && !eng.pt.reactor_trip;', { grp: 'I' }],
   /* #572: the ROD STOP half of the same door. Separate anchor because it fails separately —
    * the trip branch above refuses BOTH directions and this one refuses OUTWARD only, and a
    * single mutation could not tell the two apart. */
@@ -3970,6 +3998,10 @@ var MUTATIONS = [
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
    '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
+  /* #140: a second stream rides the break into containment (the withdrawn additive spill's shape) --
+   * the single-stream intake check must red */
+  ['a second stream rides ON TOP of the break into containment (intake exceeds break + vent)',
+   '    var ctIn = mBr + mVent;', '    var ctIn = mBr * 1.01 + mVent;', { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],

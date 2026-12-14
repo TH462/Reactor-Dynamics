@@ -125,10 +125,16 @@ under the startup net.
 > on both banks**, and the refusal names the breakers. Pressing STOP still works: it is the
 > release of a button, not a demand for motion.
 >
-> This is why the reset comes **before** any rod motion in every recovery procedure, and it is
-> the reason a failure to scram cannot be walked back with the rod buttons — with the breakers
-> open there is nothing to drive the mechanisms with. The response to rods that did not insert
-> is **emergency boration** (**§7.5**, Borate), not the rod controls.
+> This is why the reset comes **before** any rod motion in every recovery procedure.
+>
+> **A failure to scram is the exception, because its breakers never opened.** Most real
+> failures to scram are trip breakers that stay shut when the trip signal comes in, so the rod
+> drive keeps its power. The trip still latches, but **INSERT works on both banks** at the
+> selected speed — FAST is 72 steps/min — and driving the rods in by hand is the first thing the
+> operator does, alongside **emergency boration** (**§7.5**, Borate); see **07 PWR-E13**.
+> WITHDRAW is not refused either; the rod stops still apply. When the failure is cleared the
+> breakers open and both banks fall. If the rods must come in faster, **ROD MG** (**§3.5.2**)
+> cuts the drive's power upstream of the breakers and drops both banks.
 
 The reset is **permissive-gated** — it will not take until both conditions hold:
 
@@ -164,6 +170,22 @@ the heat sink is restored. **Recovery is procedural, not a button.**
 4. Press to reset; verify the **REACTOR TRIP** alarm clears.  
 5. Withdraw rods only under the startup net (**04 §PWR-N03**), and only if restart is
    intended — see the xenon caution in **04 §7.0**.
+
+#### 3.5.2 ROD MG — rod drive motor-generator set trip
+
+The small button to the right of SCRAM.
+
+| Item | Detail |
+|------|--------|
+| **Purpose** | Drop the rods when SCRAM did not: a failure to scram (**07 PWR-E13**) |
+| **Action** | Press once to arm (**ARMED / CONFIRM**), press again to trip; the arm lapses after 3 s |
+| **Effect** | Cuts the supply to the motor-generator sets that power the rod drives. Both banks fall in about 2.5 s; the rods cannot be driven either way, and a rod drive fault stops too |
+| **Difference from SCRAM** | SCRAM opens the reactor trip breakers. ROD MG trips the supply that feeds them, so it works when the breakers stayed shut. It does not trip the reactor protection system and lights no trip alarm. Pressed at power, the reactor trip follows about 25 s later on low pressurizer pressure (measured: true pressure 1726 psia (11.90 MPa)), because this plant has no negative flux-rate trip (#948) |
+| **Restore** | The button reads **MG OFF / RESTORE**. Press it once both banks are on the bottom (**RODS OUT** until then) |
+
+The real procedure is the operator tripping the buses that feed the rod drive motor-generator
+sets after the rods fail to insert (Ginna UFSAR ch15 §15.8.3.2). The restore permissive is this
+plant's choice, the same rods-in rule as the RPS reset; no source describes it.
 
 ---
 
@@ -732,7 +754,7 @@ function and secures the pumps even with the signal still present.
 |---------|--------|
 | **On / Off** | Start/stop merged high/low pressure injection |
 | **AUTO** | **A LAMP, NOT A CONTROL — it is disabled on this plant and pressing it does nothing.** The injection actuates on low primary pressure (~**1715 psi (11.824 MPa)**) unconditionally: there is no arm to set, and nothing on the board disarms it. What the button *does* do is **light while a safety injection is latched**, so read it as SI ACTUATED. It is left in place because the contrast is the lesson — a real plant gives the operator an ESF arm here, and this one does not; what it gives you instead is the reset permissive (§17.4). |
-| **Pump curve** | **Two pumps with two very different curves, merged into one control.** The high-head set shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and rises from a trickle there to full **300 gpm** only once you are below about **515 psi (3.55 MPa)**. The low-head set shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **1200 gpm** near atmospheric. So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
+| **Pump curve** | **Two pumps with two very different curves, merged into one control.** The high-head set — **two pumps** — shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and each rises from a trickle there to its full **59 gpm** only once you are below about **515 psi (3.55 MPa)** — Ginna's 300 gpm per pump, scaled to this plant's power. Both pumps' flow reaches the core, a cold-leg break included: Ginna's licensing analysis assumes one injection line spills out of the break, a conservatism it states as such, and this plant's single cold leg does not carry it. The low-head set shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **237 gpm** near atmospheric (Ginna's 1200 gpm, power-scaled). So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
 | **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet |
 
 **Procedure — HPI on small-break LOCA / stuck PORV**
@@ -1187,6 +1209,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Rods — Nudge (§3.1) | `rod_nudge` | `{group_id, steps, speed}` |
 | Rods — Stop All (§3.1) | `rod_stop_all` | — |
 | SCRAM (§3.5) | `scram` | — |
+| ROD MG trip / restore (§3.5.2) | `trip_rod_mg` / `reset_rod_mg` | — |
 | Boron Borate / Dilute (§7.5) | `set_boron_adjust` | `{rate}` |
 | Boron chemistry sample (§7.5) | `take_boron_sample` | — |
 | Charging pump On/Off (§7.1) | `set_charging_pump` | `{running}` |

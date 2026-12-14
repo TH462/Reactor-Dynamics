@@ -495,7 +495,9 @@ Core protected if any heat sink restored; recognize dual failure severity.
 ### Failure
 `failure_to_scram` — the rods fail to drop. The trip itself is **not** blocked: the pushbutton
 is accepted, the trip latches, annunciators come in and the turbine trips. It is the rod
-insertion that fails.
+insertion that fails: the reactor trip breakers stay shut, which is the commonest way a real
+plant fails to scram. Because the breakers are shut, **the rod drive still has power** and the
+INSERT buttons work. Clearing the casualty opens the breakers and both banks fall.
 
 ### Symptoms
 - SCRAM commanded or trip condition but rods do not fully insert / power remains  
@@ -506,14 +508,19 @@ insertion that fails.
 | Step | Action |
 |------|--------|
 | 1 | Attempt manual SCRAM again (may still fail) |
-| 2 | **Emergency boration** (CVCS Borate, charging On) — max rate |
-| 3 | Insert rods manually if any motion possible |
-| 4 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
-| 5 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
-| 6 | Lower power by heat-up / MTC if plant allows while borating |
+| 2 | **Trip the rod drive MG sets** — **ROD MG** beside SCRAM, press twice (03 §3.5.2). Both banks fall |
+| 3 | If the rods are still out: **insert rods manually** — speed FAST (72 steps/min), drive the control and shutdown banks IN and keep driving |
+| 4 | **Emergency boration** (CVCS Borate, charging On) — max rate, whatever the rods did |
+| 5 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
+| 6 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
+| 7 | Lower power by heat-up / MTC if plant allows while borating |
 
 ### Acceptance
 Power driven down; core cooled; eventually subcritical. Stuck-rod partial ATWS see **E18**.
+
+Tripping the rod drive MG sets is the Ginna emergency procedure's own action after the rods
+fail to insert (Ginna UFSAR ch15 §15.8.3.2). Restore them (**RESTORE** on the same button) once
+both banks are on the bottom.
 
 ---
 

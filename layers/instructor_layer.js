@@ -2024,9 +2024,9 @@
    * graded the AUTO lamp instead — `steam_dump_auto` is `mode !== 'off'` and reads 1 in TAVG too.
    * Derived HERE, not minted as a true_state field: the mode is the operator's selection, which
    * lives in control_state beside the lamp (same reason as CTL_PARAMS above), and a contract field
-   * would exist for the checklists alone. Same test the board's status word uses
-   * (`imrppq5r7kw`, pwr_board_wiring.js: `m === 'pressure'` -> "PRESS"), so the row and the word
-   * cannot disagree. A plant that publishes no mode (the retired engine) resolves undefined,
+   * would exist for the checklists alone. The board's status word (`imrppq5r7kw`, pwr_board_wiring.js)
+   * reads STM PRESS or RAMPING in this mode, or NO VACUUM / NO CIRC WTR when C-9 holds the dump shut
+   * (2026-12-14): the row grades the MODE, which is right; the word can then differ. A plant that publishes no mode (the retired engine) resolves undefined,
    * which `_predMet` fails closed on. */
   var DERIVED_CTL_PARAMS = {
     steam_dump_press_mode: function (cs) {

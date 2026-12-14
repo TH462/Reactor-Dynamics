@@ -165,6 +165,14 @@
       'seconds, the turbine goes offline and decay heat remains — which is why the steps that follow ' +
       'a trip are about the heat sink (Steam Generator (SG) level, Auxiliary Feedwater (AFW)) and inventory, not about the reactor. The ' +
       'REACTOR TRIP tile names the first-out cause.', CI, '3.5'),
+    bdRodMg: e('ROD MG',
+      'Cuts power to the rod drive motor-generator sets, so every rod falls in. Arm, then confirm.',
+      'SCRAM opens the reactor trip breakers; this trips the supply that feeds them. Use it when ' +
+      'SCRAM did not put the rods in: in a failure to scram the breakers stayed shut. With the MG ' +
+      'sets off the rods cannot be driven either way. RESTORE once both banks are on the bottom. ' +
+      'It does not trip the reactor protection system: pressed at power, the reactor trip comes ' +
+      'about 25 s later on low pressurizer pressure, because this plant has no negative flux-rate ' +
+      'trip (#948).', CI, '3.5'),
     imrsk4xz2dm: e('TRIP BLOCKS',
       'Opens the startup trip-block panel — deliberately blocking a protection trip during startup.',
       'On the way up three trips stand in the way of a normal ascent and are blocked on purpose: the ' +
@@ -1053,15 +1061,16 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, LO TAVG or CLOSED.',
+      'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives. TAVG means the ' +
       'turbine is on line and the dump stays shut unless a load cut of more than 10 % arms it, or the turbine ' +
       'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
       'coolant runs hot, until AUTO resets it. MAN n% is ' +
-      'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has lost its vacuum (C-9); NO CIRC WTR means it is held shut because no circulating-water pump is running (also C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
+      'the manual position you set with MAN. NO VACUUM means the condenser interlock (C-9) is holding the dump shut, ' +
+      'in AUTO or MAN, because the condenser has lost its vacuum; NO CIRC WTR means the same with no circulating-water ' +
+      'pump running. Either outranks LO TAVG. LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
       'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',

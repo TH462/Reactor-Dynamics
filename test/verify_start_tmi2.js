@@ -161,7 +161,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
     var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
     await p.click('[data-sl-start]');
-    await ride(11); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP
+    await ride(8); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
     await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
     await ride(85); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {
