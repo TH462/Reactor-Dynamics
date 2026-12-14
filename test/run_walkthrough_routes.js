@@ -742,12 +742,13 @@ var MUTATIONS = [
   { id: 'startup8_text_floor', route: 'overshoot_8_recover_text', expect: 'settled_plot',
     why: "8a's recovery reading 'climbs back to -0.50' instead of 0.00: the text reader plots on the falling count the moment the insert stops",
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace('climbs back to 0.00', 'climbs back to -0.50'); } },
-  /* A SEED-42 PROOF of `plot_band`'s low edge (the routes run seed 42): MEASURED 484 against a floor of 488 at 466 (471 until
-   * 2026-12-10 read 488, on the floor). Not every seed's: seed 7's reads 490, inside the band. Under 464 step 9 strands instead. The same insert with the card's own cue, so it is the insert it proves. */
-  { id: 'startup8_deep_insert', route: 'overshoot_8_recover_text', expect: 'plot_band',
-    why: "8a's recovery inserting to 466 instead of 485 (seed 42: the far-off count predicts low)",
-    mutate: function (P) { var n = P.steps[7].accs[0]; if (n.note.indexOf('insert to 485') < 0) throw new Error('startup8_deep_insert: 8a no longer says "insert to 485"');
-      n.note = n.note.replace('insert to 485', 'insert to 466'); } },
+  /* RETIRED 2026-12-14 (#884): startup8_deep_insert (8a's recovery inserting to 466 instead of 485, expect plot_band) -- a SEED-42
+   * proof of `plot_band`'s low edge (MEASURED 484 against a floor of 488 before; seed 7 read 490 even then). With the level PI's
+   * integral 15 -> 60 s the seed-42 plant reads 490 at 466, and no insert depth reaches the floor any more: MEASURED, text reader,
+   * true crossing 491.77, floor 488: 464 -> 491, 465 -> 490, 466 -> 490, 467 -> 491, 468 -> 491, 470 -> 490; 462 and 460 strand at
+   * step 9 (the route's default policy never pulls from there -- a harness limit, not the card's defect). The board-follower route
+   * reads 490 at 466 and 470; an earlier plot cue ('climbs back to' -0.50 / -1.00 / -2.00) reads 489. The low edge is the SAFE side
+   * (see `plot_band`: 10a stops further short, 10b's SLOW hold makes up the difference); it has no live card-mutation proof now. */
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -923,7 +924,11 @@ var MUTATIONS = [
     why: 'raise-power 8 without its lower-the-boron line: a dawdler runs out of rods',
     mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'tavg_c') { e.note = ''; e.ask = e.ask.replace(/ At CONTROL ROD POSITION 619[^.]*\./, ''); } }); } },   /* #944: the line moved into 8c's ask */
   /* #944 S-7: raise 6a without its INSERT line, the card the routes actually played before #944 (the route's pattern missed the card) */
-  { id: 'raise_no_6a_insert', leg: 'pwr_raise_power', route: 'typical', expect: 'wait_peak',
+  /* RE-POINTED 2026-12-14 (#884) typical -> overpull_60. With the level PI's integral 15 -> 60 s the un-tapped typical route peaks
+   * 585.4 degF in 6a (tile 585, ON the 585 bar: blind), 589.2 at the old gain. The defect is unchanged elsewhere -- MEASURED, the same
+   * mutant, seed 42: overpull_60 591.3, early_pull_20 589.3, band_floor 587.0, rods_before_load 585.6, past_619 585.4, early_pull 585.2,
+   * hot_stage4 584.6, late_pull 582.8 degF; the card's taps hold every completing route at 569-574. overpull_60 has the most margin. */
+  { id: 'raise_no_6a_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'wait_peak',
     why: 'raise-power 6a without its INSERT taps: the dilution carries the plant over its stage band while the player waits',
     mutate: function (P) { P.steps[5].accs[0].ask = 'Wait for BORON CHEM to read 885 ppm or below.'; } },
   { id: 'raise_no_low_boron_8_offgrid', leg: 'pwr_raise_power', route: 'dawdle_8_offgrid', expect: 'must_complete',
