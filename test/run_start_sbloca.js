@@ -194,7 +194,7 @@ ck('hands off: the cut-back cue comes before 65 min, over 75 min sooner than on 
 var rc = ride(42, { end: 7300, rcp: INJ === 'rcpon_off', cd: 'ramp' });
 ck('RCPs left on: core covered and peak cladding within 1 degF of the route\'s', rc.unc === 0 && !rc.dmg && Math.abs(rc.clad - typ[42].clad) < 1, rc.clad.toFixed(1) + ' vs ' + typ[42].clad.toFixed(1) + ' degF', 'sev40');
 ck('RCPs left on (the end line\'s #946 clause): the cut-back cue over 75 min sooner, and at 2 h the system holds over 95 % of its water against the route\'s under 80 %',
-   rc.cue !== null && typ[42].cue - rc.cue > 4500 && rc.inv7200 > 95 && typ[42].inv7200 < 80 && /leaving the RCPs on would have refilled the loop sooner/.test(INJ === 'end_text' ? '' : DEF.list.end), 'cue ' + mmss(rc.cue) + ' vs ' + mmss(typ[42].cue) + ', ' + rc.inv7200.toFixed(0) + ' % vs ' + typ[42].inv7200.toFixed(0) + ' %', 'rcpon_off; INJECT=end_text');
+   rc.cue !== null && typ[42].cue - rc.cue > 4500 && rc.inv7200 > 95 && typ[42].inv7200 < 80 && /leaving the RCPs on would have refilled the loop sooner/i.test(INJ === 'end_text' ? '' : DEF.list.end), 'cue ' + mmss(rc.cue) + ' vs ' + mmss(typ[42].cue) + ', ' + rc.inv7200.toFixed(0) + ' % vs ' + typ[42].inv7200.toFixed(0) + ' %', 'rcpon_off; INJECT=end_text');
 
 /* 5. A COOLDOWN FAR PAST THE LIMIT (the third mistake route): dumps in MAN at 100 % at 10 min. MEASURED: over 1,300 degF/h
  * and subcooling back by 30 min, at 13x the 100 degF/h limit. */

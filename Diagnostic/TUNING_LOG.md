@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-i (develop, rc20 CI red: the small-break LOCA list overflowed on CI's fonts)
+
+- **Trap:** the list fit locally (room 3–79 px) and overflowed on CI by up to 96 px. The Mac renders `ui-sans-serif` as SF; the Linux runner falls back to a wider face.
+- **Tool:** override the page font with Verdana (`p.addStyleTag({content: 'body, body * { font-family: Verdana, sans-serif !important; }'})` after load). Its heights match CI to the pixel on the shipped text: 686/655/511/480 px locally against CI's 685/655/510/480. Use it before trusting any local fit check.
+- **Fix:** the row text is cut. Under Verdana the list now has 56 px of room at 1440×900 and 41 px at 1366×768, worst state. The end-line check in `run_start_sbloca` now matches case-insensitively (the sentence starts with "Leaving"); INJECT=end_text still reds it.
+
 ## Session log — 2026-12-14-develop-g (lane/fab, #140: why bleed and feed failed)
 
 - **Trap: a sourced curve can be the wrong COUNT of the thing.** Ginna UFSAR Table 15.6-17 is a large-break bound ("Minimum SI flow", "Loss of one train of SI", one line spilling): one pump's delivered flow. The plant used it as the whole high-head train. Ginna has three pumps at 50 % each (UFSAR ch6 ML20339A065 §6.3.2.1.2; Table 6.3-3 "Design flow rate, gpm 300"), minimum two (ch15 §15.1.5.4.1 F). `HHSI_PUMPS = 2`.
