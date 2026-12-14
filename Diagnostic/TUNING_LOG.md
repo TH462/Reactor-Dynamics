@@ -29,6 +29,24 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-l (lane/power, realism row 5, owner "5. Yes": raise power holds a ΔREF band instead of rod recipes)
+
+- **Why develop-k's ΔREF trace came back empty (MEASURED):** `RD.InstructorLayer.paramValue(s, 'tavg_tref_dev_c')` returns `undefined`. `paramValue` (the routes harness's `pv`) reads `true_state`; `tavg_tref_dev_c` exists only through `readParam`'s HR1 instrument map (`instruments.tavg_tref_dev`, °C), which is what the grader uses. The route harness's own `tref_dev_F` reading was right all along; `WR_TRACE`'s columns carry no ΔREF. New knob `WR_DREF=1` records the tile's channel every 5 plant-s on every step.
+- **ΔREF on the CURRENT card (MEASURED, routes harness, `instruments.tavg_tref_dev` × 1.8; min .. max, p95 of |ΔREF|, °F; ×5/9 for °C):**
+
+| Stage (step) | typical s42 | typical s7 | overpull_60 | rods_before_load | late_pull | hot_stage4 |
+|---|---|---|---|---|---|---|
+| 4, to 30 MWe | −9.9..+9.9, 9.5 | −9.6..+9.3, 9.2 | −1.3..+18.8, 18.3 | −22.8..+3.1, 21.9 | −19.9..+4.7, 18.8 | −9.2..+9.7, 9.0 |
+| 5, to 50 MWe | −0.7..+8.5, 8.2 | −0.4..+8.6, 8.1 | −1.6..+14.3, 13.3 | −0.8..+2.5, 2.1 | −13.2..+4.3, 12.8 | −9.9..+1.0, 9.6 |
+| 6, to 75 MWe | −15.9..+6.0, 14.1 | −19.3..+6.1, 17.9 | −24.0..+9.6, 22.3 | −12.6..+13.5, 12.8 | −10.8..+10.6, 10.0 | −19.4..+11.5, 18.8 |
+| 7, to 90 MWe | −12.1..+2.1, 11.3 | −15.2..0.0, 14.6 | −9.4..+1.3, 9.0 | −13.7..+0.9, 12.6 | −17.3..−0.3, 16.6 | −10.0..+0.8, 9.7 |
+| 8, to 100 MWe | −2.4..+7.3, 6.9 | −2.6..+7.5, 7.0 | −2.5..+7.6, 7.0 | −4.7..+7.5, 6.7 | −0.6..+7.6, 7.0 | −2.2..+7.3, 7.0 |
+| 9, confirm | −0.3..+3.7, 2.7 | −0.7..+3.3, 2.2 | +0.6..+4.6, 3.4 | +0.2..+4.5, 3.1 | −0.9..+4.1, 2.1 | −0.4..+3.5, 2.2 |
+
+- **Trap: a whole-stage ΔREF band cannot tell the card from a mistake.** The card's own route peaks 9–19 °F (5–11 °C) on every load stage, inside the mistakes' 9–24 °F. The load climb is the cause: Tref follows the turbine load (`pwr2_dumpctl.tref`), so ΔREF swings while OUTPUT moves whatever the rods do. A grade has to be the band HELD after OUTPUT arrives, not the peak across the climb.
+- **Rod response and plant wander (MEASURED, probe: a player holding ΔREF ±0.8 °F with up to 10 steps per 30 s, seeds 42 / 7):** climb peak 10–11 °F at 50–100 % (24–25 °F on the one-move 30 MWe stage); rods still 5 plant-min after settling, ΔREF wanders over a 1.8–2.7 °F (1.0–1.5 °C) span at 50–95 %; 5 steps OUT moves ΔREF +3.7/+3.9 °F at 50 %, +2.8/+2.7 at 75 %, +2.2/+2.8 at 90 %, +1.6/+2.2 at 95 % after 2 plant-min, about 0.75 / 0.55 / 0.5 / 0.4 °F (0.42 / 0.31 / 0.28 / 0.22 °C) a step. A single step is inside the wander. At 100 % with the bank at 622 a 5-step pull moves nothing (−0.02 / +0.38 °F): the top of travel, the step 8 dose's job.
+- **Tile precision:** ROD CONTROL draws ΔREF to 0.1 °F (`bdTrefDev`, `fmtNum(…, 1)`), amber past 0.8 °C = 1.44 °F (`TAVG_DEADBAND_C`).
+
 ## Session log — 2026-12-14-develop-k (lane/rows, owner realism rulings rows 4, 3, 2; row 5 not built)
 
 - **Row 4, letdown OPEN/SHUT.** MEASURED, `hot_full_power`: OPEN passes 11.73 gpm; uncompensated (charging pump off) level 61.58 -> 59.63 % in 1 min, 51.16 % in 5 min (about 2 %/min). The manual's old "A+B ≈ 5 %/min" and 12's "15 points in five minutes" were not this plant; both rewritten. Migration check injected (drop the fraction fix): reds with "fraction 0.5".
