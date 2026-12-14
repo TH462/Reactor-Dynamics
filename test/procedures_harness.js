@@ -184,7 +184,7 @@
         g.q.push([tn, x]);
         var d = g.c.fall_in_s ? hi - x : x - lo;
         if (g.worst == null || d > g.worst) g.worst = d;
-        if (cmp(d, g.c.op, g.c.v, g.c.tol)) g.hit = true;
+        if (cmp(d, g.c.op, g.c.v, g.c.tol) && !(opts && opts.mut_window_no_hit)) g.hit = true;   /* the knob: run_checklist_pwr2's #882 self-test */
       });
       if (scramStep === null && snap.rps_state && snap.rps_state.scrammed) {
         scramStep = curStep; scramReason = snap.rps_state.last_trip_reason || '(no reason given)';

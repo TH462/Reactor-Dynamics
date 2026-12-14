@@ -5123,7 +5123,7 @@
          * 5-minute rate peaks -158 degF/hr at +4 min. Authored replay (ramps 7 -> 12) -> tile peak
          * -85 at +42 min, never over 100, 199 degF at +120 min. Split and physics unchanged. */
         { text: 'Cool on RHR into Mode 5, inside the 100 °F per hour limit.',
-        why: 'At 8 % COOLDOWN RATE peaks at about 85 to 95 °F per hour, then eases off, reaching Mode 5 in about two and a quarter hours; the limit is 100 °F in any one hour. 9 % reaches about 100 °F per hour and sets off Cooldown Rate High; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
+        why: 'At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off, reaching Mode 5 in about two and a quarter hours. The limit is 100 °F in any one hour; the tile reads a shorter average and runs ahead of it, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and sets off the alarm, while the water cools about 93 °F in its worst hour, inside the limit; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.',
           predicts_alarms: ['subcooling_low'], aim: 'HX SPLIT is the cooldown throttle; COOLDOWN RATE shows what it is doing.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
