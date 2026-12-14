@@ -795,6 +795,12 @@
        * turbine-driven aux feed pump keep their steam. ~5 s stroke [derived, valve class];
        * `open` is the demanded position (the board lamp), `pos` the travel the flow sees. */
       msiv: { open: true, pos: 1 },
+      /* THE STEAM LINE BREAK (owner ruling 2026-12-14: "We should add a steam line break
+       * failure."). null = no break; else { area_m2, inside } — `inside` is location (i), in
+       * containment upstream of the MSIV (not isolable, discharges into containment); false is
+       * location (ii), downstream of the MSIV outside containment (the MSIV stops it).
+       * `_slbKgs` is the flow the generator actually delivered to the break last step. */
+      slb: null, _slbKgs: 0,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
        * sourced 1.0 psig pre-accident default until containment has stepped once (#543). */
       _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
@@ -1251,6 +1257,13 @@
         IN.restore(eng.ins, typeof value === 'string' ? value : null); break;
       /* ---- the wave-6 failure levers (#507): each a persistent physical state, never a
        * rewritten demand (#200) ---- */
+      case 'steam_break':
+        /* value: { area_m2, inside } opens (or resizes) the steam line break; false/null closes
+         * it. The location and size are the instructor's; nothing in the plant closes it. */
+        eng.slb = (value && +value.area_m2 > 0)
+          ? { area_m2: +value.area_m2, inside: value.inside === true } : null;
+        if (!eng.slb) eng._slbKgs = 0;
+        break;
       case 'msiv':
         /* #511 — demanded position; the step strokes eng.msiv.pos toward it (~5 s class).
          * WHO may close it and when is the caller's law (HR5) — this is the valve. */
@@ -1550,6 +1563,40 @@
     dm.h2_ctmt_kmol = (dm.h2_ctmt_kmol || 0) + out;
   }
 
+  /* THE STEAM LINE BREAK FLOW (owner ruling 2026-12-14). An AREA, discharged as steam from the
+   * generator's own pressure into what is behind the break: containment (location i, the live
+   * containment pressure, one step old — the primary break's #543 convention) or the atmosphere
+   * (location ii, downstream of the MSIV, so the flow rides the valve's travel).
+   *
+   * THE SHAPE IS SOURCED: Ginna UFSAR ch15 §15.1.5.1 (ML20339A101) — "The steam release results
+   * in an initial increase in steam flow, which decreases during the accident as the steam
+   * pressure falls"; §15.1.5.4.1 I — "A steam line rupture break area of 1.4 ft2 ... The rupture
+   * size is limited to the 1.4 ft2 throat area of the steam generators. The steam flows out of
+   * the breaks assume no friction losses" (so Cd = 1.0). Ginna ch6 names the class: "superheated
+   * break flow" by a critical-flow calculation.
+   *
+   * THE LAW IS DERIVED, AND ITS ONE CONSTANT IS NOT SOURCED: ideal-gas isentropic nozzle flow,
+   * choked below the critical pressure ratio, with rho from Layer 0's saturated vapour density
+   * and k = 1.135 — the textbook isentropic exponent for dry saturated steam, RECALLED, UNVERIFIED
+   * (`node tools/find_source.js "1\.135|isentropic exponent"` finds nothing). Dry steam only: no
+   * liquid carryover, no two-phase (Moody) discharge — a real large break entrains water, which
+   * this model leaves in the generator. */
+  var SLB_K = 1.135;
+  var SLB_PCRIT = Math.pow(2 / (SLB_K + 1), SLB_K / (SLB_K - 1));
+  function steamBreakKgs(eng) {
+    var b = eng.slb;
+    if (!b || !(b.area_m2 > 0)) return 0;
+    var P1 = eng.sg.P;
+    var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.1082) : 0.101325;
+    if (!(P1 > P2)) return 0;
+    var pr = Math.max(P2 / P1, SLB_PCRIT);
+    var rho = W.rho_v_sat(P1);
+    var G2 = 2 * SLB_K / (SLB_K - 1) * P1 * 1e6 * rho *
+             (Math.pow(pr, 2 / SLB_K) - Math.pow(pr, (SLB_K + 1) / SLB_K));
+    var mdot = b.area_m2 * Math.sqrt(Math.max(0, G2));
+    return b.inside ? mdot : mdot * eng.msiv.pos;
+  }
+
   function stepInner(eng, dt) {
     var sys = eng.sys;
 
@@ -1781,7 +1828,11 @@
       msiv_frac: eng.msiv.pos
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
-    var out = steam + rr.total_kgs;
+    /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
+     * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
+     * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
+    var slbDemand = steamBreakKgs(eng);
+    var out = steam + rr.total_kgs + slbDemand;
     /* THE FEED TRAIN (2026-08-21) — feed ≡ steam is RETIRED. Main feed is the module's
      * delivered fraction of rated; the three-element controller reads the INDICATED
      * channels (HR1, the §55 split — one step old, the house convention), and the SG's
@@ -1899,6 +1950,9 @@
      * reason. */
     eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
+    /* the break's share of what the generator actually exported — what reaches containment
+     * (location i) and what the steam-flow venturi sees */
+    eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
                                           h_feed: G.SG.h_feed,
                                           valve_frac: gov.valve_frac, valve_limited: gov.limited });
@@ -2146,7 +2200,16 @@
       power_frac: (rd.power_range !== undefined ? rd.power_range : rrx.power_pct) / 100,
       flow_frac: (rd.loop_flow !== undefined ? rd.loop_flow : 100 * sys.mdot_loop / 1630) / 100,
       steam_pressure_mpa: rd.steam_pressure !== undefined ? rd.steam_pressure : sr.P_sec,
-      steam_flow_frac: rd.steam_flow !== undefined ? rd.steam_flow : out / eng.rated_steam,
+      /* THE VENTURI, NOT THE TURBINE (2026-12-14, hhsf critic MEDIUM-1). The high-high row reads
+       * TOTAL steam leaving the generator — turbine + dumps + ADV + safeties + a steam line break
+       * (`sg_steam_flow`, src steam_out_total). Ginna UFSAR ch10 §10.3: the steam "exits the steam
+       * generator through an integral flow restrictor ... after which it passes through a flow
+       * venturi to measure steam flow. It then enters the main steam line where it passes by the
+       * main steam safety valves (MSSV) and an atmospheric relief valve (ARV), then through an
+       * isolation valve (MSIV)". The turbine channel reads ~0 after a trip, so a break could
+       * never reach the row. Fallbacks kept for a harness with no instrument layer. */
+      steam_flow_frac: rd.sg_steam_flow !== undefined ? rd.sg_steam_flow
+                     : (rd.steam_flow !== undefined ? rd.steam_flow : out / eng.rated_steam),
       /* no truth-fill here on purpose: sg_level_frac is an OPTIONAL driver (the hi_pzr_level
        * precedent), so on the pre-reading first step the lo-lo row reports available:false
        * for 0.02 s instead of borrowing truth */
@@ -2303,7 +2366,15 @@
     var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
       { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
-    var ctIn = mBr + mVent;
+    /* THE STEAM LINE BREAK INSIDE CONTAINMENT (location i) discharges saturated steam into the
+     * building at the generator's own enthalpy (a throttle is isenthalpic). Location (ii) is
+     * outside containment and books nothing here. Mass the generator lost over `dt` arrives
+     * over the containment interval, so a partial step does not drop it; a fully REFUSED step
+     * (dtAcc 0) books none of it — DECLARED, the same rule the primary streams follow. */
+    var mSlb = eng.slb && eng.slb.inside && eng._slbKgs > 0
+      ? eng._slbKgs * (dtAcc > 0 ? dt / dtAcc : 1) : 0;
+    var hSlb = mSlb > 0 ? W.h_g(sr.P_sec) : 0;
+    var ctIn = mBr + mVent + mSlb;
     /* #784: the active systems ride the SAME call, so they are stepped over the same interval
      * the discharge is. DECLARED: on a REFUSED or PARTIAL step that interval is `dtAcc`, the
      * time the PRIMARY lost inventory over, and spray and the fan coolers are credited for that
@@ -2313,7 +2384,7 @@
      * atmosphere and the discharge disagree about what time it is, which is worse. */
     var ctDrv = ctIn > 0 && dtAcc > 0
       ? { mdot_kgs: ctIn,
-          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h) / ctIn }
+          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h + mSlb * hSlb) / ctIn }
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
@@ -2346,6 +2417,7 @@
       feedwater: fwr,
       h2: { rcs_kmol: eng.dm.h2_rcs_kmol || 0, ctmt_kmol: eng.dm.h2_ctmt_kmol || 0 },
       boron_ppm: cvr.boron_ppm, rated_steam_kgs: eng.rated_steam,
+      steam_break_kgs: eng._slbKgs || 0,   /* the venturi sees the break (steam_out_total) */
       mdot_rated: 1630, natcirc_frac: 0.15, M_nominal: eng.M_nominal,
       tavg: tavg,     /* #514: stepInner's own — buildTrueState no longer re-inverts the legs */
       /* stage B1 ctx: contract-completion inputs */
