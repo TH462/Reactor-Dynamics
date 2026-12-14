@@ -885,7 +885,7 @@ function ck(name, ok, detail) {
        JSON.stringify([g0.view, g1.view, g2.view]));
     await gs.ctx.close();
   }
-  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits 12 to 16 plant-minutes before the
+  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits up to about 15 plant-minutes before the
   // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
