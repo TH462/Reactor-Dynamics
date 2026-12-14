@@ -2732,6 +2732,9 @@
         swell: e.swell,
         _tavgPrev: e._tavgPrev, _tavgRate: e._tavgRate, advDemand: e.advDemand,
         advBlock: e.advBlock, cwPumps: e.cwPumps,
+        /* the condenser air leak's severity (#530 critic H1) — an old save without it loads the
+         * constructor's 0, i.e. no leak; the air already in the shell rides cd.air_frac */
+        airLeak: e.airLeak,
         /* the electrical state (#507 wave 4) — an old save without it lands on the
          * constructor's healthy grid, which is the pre-wave-4 plant exactly */
         elec: e.elec,

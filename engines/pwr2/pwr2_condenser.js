@@ -21,10 +21,14 @@
  *   is a power quantity. (`run_pwr2_bases.js` pins which system uses which basis and why; this is
  *   the same reasoning ECCS and RHR use.)
  *
- *   C-9 INTERLOCK, from the same corpus: the permissive needs *"two of two condenser vacuum
- *   switches… shut (< 5 in. Hg backpressure)"*, and *"if backpressure in the condenser increases
- *   to 7.6 in. Hg, then the C-9 interlock is removed."* Both are REPORTED here, never enforced —
- *   an interlock is a control-layer actuation on an instrument (HR5).
+ *   C-9 INTERLOCK: the permissive needs *"two of two condenser vacuum switches… shut (< 5 in. Hg
+ *   backpressure)"*, and *"if backpressure in the condenser increases to 7.6 in. Hg, then the C-9
+ *   interlock is removed."* ⚠ INHERITED / UNVERIFIED (#530 critic, 2026-12-13): neither quote
+ *   is in this machine's corpus (find_source "7\.6 in" and "vacuum switches" exit 3; grep -r of
+ *   inbox/sources finds no 5.0 / 7.6 inHg; WTSM 11.2 ML11223A294 p. 11.2-7 gives C-9's two terms,
+ *   "a sufficient vacuum ... and at least one operating condenser circulating water pump", with
+ *   no number). Workbench/backshop corpora not scanned. Both are REPORTED here, never enforced —
+ *   an interlock is a control-layer actuation on an instrument (HR5); the band is a latch.
  *
  * ---------------------------------------------------------------------------------------
  * THE MODEL
@@ -75,7 +79,8 @@
     /* [sourced] design circulating water inlet and its rise across the condenser */
     cw_design_in_f:   50.0,
     cw_design_rise_f: 24.5,
-    /* [sourced] C-9 permissive and its removal point, in inches of mercury ABSOLUTE backpressure */
+    /* [INHERITED/UNVERIFIED — see the header] C-9 permissive and its removal point, inches of
+     * mercury ABSOLUTE backpressure; a latch: out at 7.6, back in below 5.0 (#530 critic H2) */
     c9_permissive_in_hg: 5.0,
     c9_removed_in_hg:    7.6,
     /* [derived] this plant against the anchor, on the POWER basis — a condenser rejects heat */
@@ -219,7 +224,9 @@
       T_cond_c: null,
       /* THE AIR BLANKET (#530): fraction of tube area air blankets, 0 = none. A save from
        * before #530 carries no field and reads as none. */
-      air_frac: 0
+      air_frac: 0,
+      /* C-9 latched out on backpressure (#530 critic H2); a pre-#530 save reads false */
+      c9_out: false
     };
   }
 
@@ -328,6 +335,10 @@
     var vacuum_kPa = P_ATM_KPA - P_cond_kPa;
     if (vacuum_kPa < 0) vacuum_kPa = 0;
     var backpressure_in_hg = P_cond_kPa * IN_HG_PER_KPA;
+    var c9Out = cd.c9_out === true;
+    if (backpressure_in_hg >= COND.c9_removed_in_hg) c9Out = true;
+    else if (backpressure_in_hg < COND.c9_permissive_in_hg) c9Out = false;
+    cd.c9_out = c9Out;
 
     return {
       /* the indication the contract names */
@@ -351,7 +362,12 @@
       c9_permissive_met: backpressure_in_hg < COND.c9_permissive_in_hg,
       c9_removed:        backpressure_in_hg >= COND.c9_removed_in_hg,
       /* The honest availability signal a caller can hand to pwr2_relief.js. */
-      available:         backpressure_in_hg < COND.c9_removed_in_hg && cw > 0,
+      /* THE BAND IS A LATCH (#530 critic H2). It used to be the removal point both ways, so a
+       * plant sitting at 7.6 inHg abs (a load cut onto an air leak) cycled the dumps 0 <-> 100 %:
+       * MEASURED 224 C-9 transitions in 600 s, the vacuum pinned at 22.32 inHg. Out at the
+       * removal point, back in only below the permissive (cd.c9_out, carried in the save with
+       * cd; a save without it reads false). Both points INHERITED/UNVERIFIED — see the header. */
+      available:         !c9Out && cw > 0,
       /* THE TWO SOURCED TURBINE TRIPS the condenser owns (#874), reported for the engine to
        * act on: Ginna ch10 §10.2's solenoid trip on "Trip of all circulating water pumps" and
        * the mechanical diaphragm at "20 in. of mercury" (COND.low_vac_trip_in_hg). */

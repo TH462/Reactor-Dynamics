@@ -42,9 +42,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
 
 - **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.
-- **Full power, largest leak, measured:** COND VAC LO 96 s, steam dump blocked (status NO VACUUM) 276 s, turbine trip at 20 inHg (67.7 kPa) 412 s, reactor trip 418 s. Clearing the leak even 12 s before the trip saves the turbine; a half-size leak blocks the dumps but never trips the turbine. Hot zero power: COND VAC LO 277 s, dumps blocked about 1130 s.
+- **Full power, largest leak, measured:** COND VAC LO 96 s, steam dump blocked 276 s (in MAN the status word reads NO VACUUM; in AUTO the card does not show C-9 lost), turbine trip at 20 inHg (67.7 kPa) 412 s, reactor trip 418 s. Cleared 12 s before the trip, the turbine held; cutting load to 50 MWe moves the trip to 1024 s; a half-size leak blocks the dumps but never trips the turbine. Hot zero power: COND VAC LO 277 s, dumps blocked about 1130 s.
 - The retired engine's `vacuum_decay` command now drives this leak instead of being refused.
-- Saves: the condenser's air inventory and the leak severity are new engine fields; an older save loads with no air and no leak. Checks: `run_pwr2_condenser` 47 → 53, `run_pwr2_engine` part A +3.
+- **The steam-dump condenser interlock (C-9) no longer chatters.** It drops out at 7.6 inHg absolute backpressure and comes back only below 5.0 (it used one point both ways). An air leak with a load cut to 50 MWe cycled the dumps fully open and shut 224 times in 600 s; now C-9 changes state 3 times.
+- Saves: a save taken during the leak carries it (leak size, the air in the condenser, the C-9 latch) and plays on identically; an older save loads with no air, no leak and C-9 not latched. Checks: `run_pwr2_condenser` 47 → 54, `run_pwr2_engine` 86 → 90, `run_pwr2_shell` 166 → 169.
 
 ### Fixed — the condenser vacuum moves at the speed of its water, and the steam dumps heat it (#874, audit #834 F4)
 

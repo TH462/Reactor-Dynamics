@@ -1891,6 +1891,20 @@ function runSuite(RD, rec, quiet, only) {
       'cleared ' + (clrZ === null ? '-' : clrZ.toFixed(1)) + ' s, lowest ' + vMinZ.toFixed(2) + ' inHg, C-9 back ' +
       (backZ === null ? '-' : backZ.toFixed(1)) + ' s, tripped ' + engZ.tb.tripped + ', ' +
       (tsZ.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 900 s');
+  /* (e) THE C-9 BAND IS A LATCH (#530 critic H2): the leak plus a cut to 50 MWe at 100 s parks
+   * the shell near the removal point. With the removal point used both ways the dumps cycled
+   * 0 <-> 100 %: MEASURED 224 C-9 transitions in 600 s (full stack). Latched, a handful. */
+  var engC = EN.createEngine({}), tC = 0, flipsC = 0, prevC = true, tsC;
+  run(engC, 5);
+  EN.command(engC, 'condenser_air_leak', 1);
+  while (tC < 600) {
+    if (tC >= 100 && tC < 100 + DT) EN.command(engC, 'load_mwe', 50);
+    tsC = EN.step(engC, DT); tC += DT;
+    if (tsC.dump_c9 !== prevC) { flipsC++; prevC = tsC.dump_c9; }
+  }
+  ckT('an air leak with a load cut does not chatter C-9: at most 3 changes of state in 600 s ' +
+      '(out at 7.6 inHg abs, back only below 5.0) — #530 critic H2',
+      flipsC >= 1 && flipsC <= 3, flipsC + ' C-9 transitions, vacuum ' + (tsC.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 600 s');
 
   }
 

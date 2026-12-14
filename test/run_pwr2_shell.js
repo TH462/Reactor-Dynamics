@@ -2504,6 +2504,44 @@ function runSuite(SH, rec, quiet, only) {
      't = ' + tR.sim_time_s.toFixed(2) + ' s, scrammed ' + tR.scrammed);
   }
 
+  if (grp('V')) {
+  /* ---- THE CONDENSER AIR LEAK THROUGH THE CLASS (#530 critic H1 + L5) ------------------------ */
+  head('THE AIR LEAK  [the casualty door, the retired verb, and the save carries the leak]');
+  var eAL = new SH.PWR2Engine({});
+  run(eAL, 2);
+  eAL.applyCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 0.5 });
+  var alIn = eAL.eng.airLeak, alRow = eAL.getActiveFailures().indexOf('condenser_air_leak') >= 0;
+  eAL.applyCommand({ action: 'clear_failure', failure_id: 'condenser_air_leak' });
+  var alOut = eAL.eng.airLeak, alRowOut = eAL.getActiveFailures().indexOf('condenser_air_leak') >= 0;
+  ck('the casualty door sets the leak at its severity and the clear seals it (and the row follows)',
+     alIn === 0.5 && alRow && alOut === 0 && !alRowOut,
+     'inject 0.5 -> ' + alIn + ' (row ' + alRow + '), clear -> ' + alOut + ' (row ' + alRowOut + ')');
+  eAL.applyCommand({ action: 'vacuum_decay', severity: 0.3 });
+  var vdIn = eAL.eng.airLeak;
+  eAL.applyCommand({ action: 'vacuum_decay', severity: 0 });
+  ck('the retired vacuum_decay verb routes to the same leak (no longer refused)',
+     vdIn === 0.3 && eAL.eng.airLeak === 0, 'vacuum_decay 0.3 -> ' + vdIn + ', 0 -> ' + eAL.eng.airLeak);
+  /* H1: the save carries the leak. Inject, ride, save, load into a FRESH engine, ride both the
+   * same N steps: the leak survives and the vacuum agrees bit-for-bit. Measured before the fix:
+   * airLeak 0 after load, the row gone, 26.51 inHg against 20.20 at +300 s. */
+  var eSv = new SH.PWR2Engine({});
+  run(eSv, 2);
+  eSv.applyCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 1 });
+  run(eSv, quiet ? 30 : 60);
+  var blobAL = JSON.parse(JSON.stringify(eSv.saveState()));
+  var eLd = new SH.PWR2Engine({});
+  eLd.loadState(blobAL);
+  var vA, vB, same = true;
+  for (var iv = 0; iv < (quiet ? 500 : 1500); iv++) {
+    vA = eSv.step(DT).condenser_vacuum_kpa; vB = eLd.step(DT).condenser_vacuum_kpa;
+    if (vA !== vB) same = false;
+  }
+  ck('a save taken mid-leak carries it: airLeak survives, the row stands, and the vacuum matches ' +
+     'bit-for-bit afterwards (#530 critic H1)',
+     eLd.eng.airLeak === 1 && eLd.getActiveFailures().indexOf('condenser_air_leak') >= 0 && same,
+     'loaded airLeak ' + eLd.eng.airLeak + ', vacuum ' + vA.toFixed(4) + ' vs ' + vB.toFixed(4) + ' kPa');
+  }
+
   if (grp('S')) {
   /* ---- 4. THE SAVE CONTRACT ------------------------------------------------------------------ */
   head('THE SAVE  [pwr2-1.0 only, and the round trip is BIT-EXACT]');
@@ -3377,6 +3415,18 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
+  /* #530 critic H1 / L5 — the air leak's three doors */
+  ['the save forgets the air leak (#530 critic H1)',
+   '        airLeak: e.airLeak,\n', '', { grp: 'V' }],
+  ['the casualty door drops the severity (every leak is the largest)',
+   "        EN.command(e, 'condenser_air_leak', c.severity !== undefined ? c.severity : 1.0);",
+   "        EN.command(e, 'condenser_air_leak', 1.0);", { grp: 'V' }],
+  ['clearing the air leak does nothing',
+   "      else if (c.failure_id === 'condenser_air_leak') EN.command(e, 'condenser_air_leak', 0);",
+   "      else if (c.failure_id === 'condenser_air_leak') {}", { grp: 'V' }],
+  ['the retired vacuum_decay verb drops its severity',
+   "      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)",
+   "      var v = (c && typeof c === 'object') ? 1.0", { grp: 'V' }],
   ['set_adv swallows an unknown mode again (#875)',
    "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
    "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],

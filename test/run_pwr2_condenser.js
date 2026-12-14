@@ -320,6 +320,24 @@ function runSuite(C, rec, quiet) {
         return r.condenser_vacuum_kpa < 84.7 && r2.condenser_vacuum_kpa > 84.7;
       })(), '');
 
+  /* ---- THE C-9 LATCH (#530 critic H2) — out at the removal point, back only below the permissive */
+  head('THE C-9 LATCH  [out at 7.6 inHg abs, back in only below 5.0 — both INHERITED/UNVERIFIED]');
+  (function () {
+    /* driven by the bare air_binding_frac handle so each plateau is a steady state:
+     * 0.62 -> ~9.6 inHg abs (out), 0.52 -> ~6.4 (between the points), 0 -> 2.40 (in) */
+    function settle(c, ab) { var r; for (var i = 0; i < 600; i++) r = C.stepCondenser(c, 0.5, { duty_kW: REJECT_KW, air_binding_frac: ab }); return r; }
+    var c = C.createCondenser({}), ok = c.c9_out === false;
+    var r0 = settle(c, 0), rOut = settle(c, 0.62), rMid = settle(c, 0.52), rBack = settle(c, 0);
+    var cF = C.createCondenser({}), rMidFresh = settle(cF, 0.52);   /* approached from below */
+    ckT('C-9 latches out at the removal point and stays out between the points; it re-arms only below ' +
+        'the permissive', ok && r0.available && !rOut.available && rOut.backpressure_in_hg >= A.c9_removed_in_hg &&
+        rMid.backpressure_in_hg < A.c9_removed_in_hg && rMid.backpressure_in_hg >= A.c9_permissive_in_hg &&
+        !rMid.available && rBack.available && rMidFresh.available,
+        'out at ' + rOut.backpressure_in_hg.toFixed(2) + ', between at ' + rMid.backpressure_in_hg.toFixed(2) +
+        ' (' + (rMid.available ? 'IN' : 'out') + '; from below ' + (rMidFresh.available ? 'IN' : 'out') + '), back in at ' +
+        rBack.backpressure_in_hg.toFixed(2) + ' inHg abs');
+  })();
+
   /* ---- REFUSAL ---------------------------------------------------------------------------- */
   head('REFUSAL  [the heat to reject belongs to the cycle, not to this layer]');
   ckT('omitting the duty throws rather than deriving it from a steam flow', (function () {
@@ -407,6 +425,9 @@ var MUTATIONS = [
    'var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) +'],
   ['the air\'s partial pressure is dropped (Dalton -- the leak goes inert at low load)',
    'P_cond = W.P_sat(T_cond) + cd.air_frac * COND.air_kpa_per_frac / 1000;', 'P_cond = W.P_sat(T_cond);'],
+  ['the C-9 latch is removed — the removal point both ways again (#530 critic H2: 224 transitions in 600 s)',
+   'if (backpressure_in_hg >= COND.c9_removed_in_hg) c9Out = true;\n    else if (backpressure_in_hg < COND.c9_permissive_in_hg) c9Out = false;',
+   'c9Out = backpressure_in_hg >= COND.c9_removed_in_hg;'],
   ['the clamp lets a non-finite through as a bound',
    'if (c == null || !isFinite(c)) return null;', 'if (c == null) return null;']
 ];
