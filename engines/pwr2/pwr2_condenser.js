@@ -47,10 +47,14 @@
  * something the player can lose rather than something the scenario asserts.
  *
  * ⚠ DECLARED SIMPLIFICATIONS:
- *   NO AIR IN-LEAKAGE OR EJECTOR MODEL. A real vacuum is held by air ejectors against in-leakage;
- *   losing them raises backpressure independently of the circulating water. This model has only
- *   the thermal path, so `air_binding_frac` is offered as a DRIVER — a caller can degrade the
- *   effective area — and the mechanism behind it is not modelled.
+ *   AIR IN-LEAKAGE IS ONE FITTED INVENTORY (#530). A real vacuum is held by air ejectors
+ *   against in-leakage, and air raises backpressure both by blanketing tubes and by its own
+ *   partial pressure. Both are carried, off ONE state (`cd.air_frac`, driven by
+ *   `drivers.air_leak` on a fitted first-order law — COND.air_*, DESIGN_COMPANION §8.50): the
+ *   blanket degrades UA (it matters at load), the partial pressure adds to the shell (Dalton;
+ *   it is what still takes the vacuum at hot zero power). The ejectors are always available
+ *   (no steam-supply or power dependency) and have no capacity limit — their removal is
+ *   proportional to the air present. `air_binding_frac` remains a bare DRIVER for harnesses.
  *   NO HOTWELL LEVEL. The source describes 2.5 minutes of storage and a level control loop;
  *   condensate inventory is not tracked here.
  */
@@ -145,6 +149,24 @@
      * drain when vacuum decreases to 20 in. of mercury." A diaphragm on the shell reads TRUE
      * vacuum, the same law as the code safeties' springs. REPORTED here; the engine trips. */
     low_vac_trip_in_hg: 20.0,
+    /* THE AIR LEAK (#530) — an air inventory the ejectors fight, carried as the fraction of
+     * tube area it blankets (`cd.air_frac`). FITTED, NOT SOURCED: the corpus names the cause
+     * (Ginna UFSAR ch15 §15.2.4: "excessive air leakage through turbine gland packing") and the
+     * machinery (ch10 §10.4.3: "Air is drawn from this space by the air ejectors. This
+     * maintains condenser vacuum."; WTSM 7.2, ML11223A246: the main air ejectors "maintain a
+     * minimum condenser vacuum of 25 in. Hg") but no in-leakage rate, no ejector curve and no
+     * decay rate. So the law is a declared shape — the leak adds air at severity x the
+     * maximum, the ejectors remove it in proportion to what is there:
+     *     d(air)/dt = s * air_leak_max_frac / tau  -  air / tau
+     * an exact first-order approach to s * air_leak_max_frac on the ejectors' time constant,
+     * and back to zero on the same constant when the leak is cleared. The air acts twice:
+     * it blankets that fraction of the tubes, and it adds its partial pressure to the shell
+     * (air_kpa_per_frac per unit blanket, Dalton). All three numbers are an
+     * EDUCATIONAL DEPARTURE (DESIGN_COMPANION §8.50) chosen for the pace a player sees —
+     * COND VAC LO, then C-9 lost, then the 20 inHg trip — never a real-plant rate. */
+    air_leak_max_frac: 0.75,
+    air_ejector_tau_s: 420,
+    air_kpa_per_frac: 35,
     src: 'Ginna UFSAR ch10 §10.4.3 (ML20339A040); C-9 from the same corpus'
   };
 
@@ -194,7 +216,10 @@
       /* THE SHELL STATE (#874): the lumped condensing temperature, degC. null = not yet
        * stepped; the first step lands it on that step's steady state (bumpless). A save from
        * before #874 carries no field, which reads the same way — that IS its migration. */
-      T_cond_c: null
+      T_cond_c: null,
+      /* THE AIR BLANKET (#530): fraction of tube area air blankets, 0 = none. A save from
+       * before #530 carries no field and reads as none. */
+      air_frac: 0
     };
   }
 
@@ -206,6 +231,8 @@
    *                            work, so it gives up h_steam - h_f(shell) in full
    *   drivers.cw_pumps_running default TRUE; false removes the circulating water entirely
    *   drivers.air_binding_frac 0..1, an unmodelled-mechanism handle — see the header
+   *   drivers.air_leak         0..1, the AIR LEAK's severity (#530); 0 = sealed, the
+   *                            ejectors draw any standing blanket down (COND.air_*)
    */
   function stepCondenser(cd, dt, drivers) {
     drivers = drivers || {};
@@ -218,9 +245,17 @@
     var running = drivers.cw_pumps_running === undefined ? true : !!drivers.cw_pumps_running;
     if (!running) cw = 0;
 
-    /* Effective conductance: area degraded by fouling and by whatever `air_binding_frac` stands
-     * in for. Both are fractions REMOVED, so 0 is a clean condenser. */
-    var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) +
+    /* THE AIR BLANKET (#530): integrated exactly toward severity x the maximum on the
+     * ejectors' time constant (COND.air_*, fitted — §8.50). A pre-#530 save has no field. */
+    var leak = Math.max(0, Math.min(1, drivers.air_leak || 0));
+    var air0 = isFinite(cd.air_frac) ? Math.max(0, cd.air_frac) : 0;
+    var airSS = leak * COND.air_leak_max_frac;
+    cd.air_frac = airSS + (air0 - airSS) * Math.exp(-dt / COND.air_ejector_tau_s);
+    if (cd.air_frac < 1e-9) cd.air_frac = 0;
+
+    /* Effective conductance: area degraded by fouling, by the air blanket, and by whatever
+     * `air_binding_frac` stands in for. All are fractions REMOVED, so 0 is a clean condenser. */
+    var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) + cd.air_frac +
                                   Math.max(0, Math.min(1, drivers.air_binding_frac || 0)));
     if (degrade < 0) degrade = 0;
     var UA_kW = COND.U_w_m2k * areaM2() * degrade / 1000;
@@ -282,7 +317,12 @@
     cd.T_cond_c = T_cond;
     Q_rej = R !== null ? (T_cond - cd.cw_inlet_c) / R : 0;
     T_cw_out = R !== null ? cd.cw_inlet_c + Q_rej / (cw * cp) : cd.cw_inlet_c;
-    P_cond = W.P_sat(T_cond);
+    /* DALTON (#530): the shell pressure is the steam's saturation pressure PLUS the air's
+     * partial pressure. The blanket above degrades the exchanger, which matters at load; the
+     * partial pressure does not care about load, which is what still takes the vacuum at hot
+     * zero power (measured without it: a full-severity leak left 29.55 inHg untouched there).
+     * The air's pressure per unit blanket is fitted with the rest (COND.air_kpa_per_frac). */
+    P_cond = W.P_sat(T_cond) + cd.air_frac * COND.air_kpa_per_frac / 1000;
 
     var P_cond_kPa = P_cond * 1000;
     var vacuum_kPa = P_ATM_KPA - P_cond_kPa;
@@ -303,6 +343,7 @@
       duty_kW:              Q,
       dump_duty_kW:         Q_dump,
       rejected_kW:          Q_rej,
+      air_frac:             cd.air_frac,
       /* ⚠ THE C-9 PERMISSIVE IS REPORTED, NEVER ENFORCED (HR5). This layer says whether the
        * condenser is in a state the interlock would accept; the control layer decides what to do
        * about it, and pwr2_relief.js takes availability as a driver precisely so that decision

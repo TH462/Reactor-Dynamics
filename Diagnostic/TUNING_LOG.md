@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-13-develop-g (lane/vacdecay, #530 condenser item: the injectable slow vacuum loss)
+
+- **The trap (HR12, Hard Rule 12, measure it): an air leak carried only as tube blanketing (`air_binding_frac`, the lever #874 left) is inert at hot zero power.** MEASURED full stack, largest leak, 3600 s: 29.55 inHg flat — a small duty barely needs the tubes it loses. Air also adds its own partial pressure (Dalton), which does not care about load; with that term the same leak lights COND VAC LO at 277 s and blocks the dumps at about 1130 s. Both effects now come off one fitted air inventory (`cd.air_frac`).
+- **Evidence pass:** no in-leakage rate, ejector curve or decay rate in develop's corpus (`find_source.js` + recursive grep incl. `startup/`; workbench/backshop absent on this Mac, not scanned). Pace fitted to about five minutes COND VAC LO → trip, borrowing Watts Bar's five-minute operator window (ML073600888). Declared DESIGN_COMPANION §8.50: max blanket 0.75, ejector tau 420 s, 35 kPa per unit air.
+- **MEASURED full stack, hot full power, largest leak (manual dumps identical — shut at power):** COND VAC LO 95.6 s, COND VAC TRIP 262.7 s, C-9 lost 275.5 s (`dump_c9_cause` 'vacuum'), turbine trip 412.0 s at 20.00 inHg, reactor trip 418.4 s (hi pzr press). Engine-direct (no gauge noise) the true vacuum crosses 25 inHg at 125.4 s: the 1 kPa gauge noise lights COND VAC LO about 30 s early and makes the 22 inHg COND VAC TRIP alarm and C-9 loss (22.3 inHg) swap order.
+- **Recovery (clear at):** 90 s → alarm still flickers in at 95.6 s, lowest 25.69 inHg; 200 s → lowest 23.64; 330 s (after C-9) → lowest 21.39, C-9 back 402.3 s, no trip; 400 s (12 s before trip) → lowest 20.20, C-9 back 524 s, no trip; 500 s (after trip) → 29.02 inHg at 1500 s. Severity 50 %: settles 21.90 inHg, C-9 lost 1178 s, no trip; 70 %: trip 885 s.
+- **Hot zero power:** dump flow < 0.01 kg/s at this IC, so dumps barely carry load; after C-9 is lost steam pressure climbs 1019 → 1052 psi (7.03 → 7.25 MPa) in 370 s toward the ADV setpoint. Manual vs auto dumps: C-9 lost 1119 s vs 1134 s.
+- **Open, not fixed:** COND VAC LO has no deadband, so a leak sized to settle near 25 inHg chatters the alarm on gauge noise (seen in the blanket-only build: settled at 25.76 inHg true, the alarm still flickering at 1760 s).
+
 ## Session log — 2026-12-13-develop-f (lane/vac874, #874: the condenser shell, dump heat, the sourced turbine trips)
 
 - **The trap (HR9, Hard Rule 9, the plant is ground truth): the brief asked for loss of circulating water to walk the vacuum through the alarm before the trip. Ginna says no.** UFSAR ch10 (ML20339A040) §10.2 solenoid trip, item 5: "Trip of all circulating water pumps." Trip-before-alarm on this casualty is prototypical. The alarm→trip order belongs to a SLOW loss (fouling, air), and that is what the new checks assert.

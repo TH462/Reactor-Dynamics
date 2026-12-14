@@ -1170,6 +1170,13 @@
       EN.command(e, 'afw_block', (c && c.open !== undefined ? c.open : c) === false);
     },
     block_afw:        function (e, c) { EN.command(e, 'afw_block', c !== false); },
+    /* the retired engine's effect name (#530): its condenser lost its cooling outright; here
+     * it is the air leak — {severity} or a bare value, false/0 seals it */
+    vacuum_decay:     function (e, c) {
+      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)
+            : (c === false ? 0 : (c === true || c === undefined ? 1.0 : +c));
+      EN.command(e, 'condenser_air_leak', v);
+    },
     degrade_hpi:      function (e, c) {
       e.ec.hhsiAvail = Math.max(0, 1 - (c && c.severity !== undefined ? c.severity : 0.5));
     },
@@ -1242,6 +1249,9 @@
         EN.command(e, 'station_blackout', true);
       }
       else if (c.failure_id === 'loss_of_condenser_vacuum') EN.command(e, 'cw_pumps', false);
+      /* the SLOW loss (#530): air in-leakage the ejectors cannot keep up with — pwr2_condenser */
+      else if (c.failure_id === 'condenser_air_leak')
+        EN.command(e, 'condenser_air_leak', c.severity !== undefined ? c.severity : 1.0);
       else if (c.failure_id === 'degraded_hpi') {
         /* LATENT DEFECT FIXED (#507 wave 6): wave 3 wrote e.ec.avail, which NOTHING in the
          * physics reads — stepECCS consumes hhsiAvail (pwr2_eccs.js) — so the row was inert
@@ -1377,6 +1387,8 @@
       else if (c.failure_id === 'rcp_trip') e._rcpTripInjected = false;
       else if (c.failure_id === 'sg_overfeed') EN.command(e, 'feed_overfeed', false);
       else if (c.failure_id === 'loss_of_condenser_vacuum') EN.command(e, 'cw_pumps', true);
+      /* seals the leak; the ejectors draw the blanket down at their own (fitted) pace (#530) */
+      else if (c.failure_id === 'condenser_air_leak') EN.command(e, 'condenser_air_leak', 0);
       /* #551: this row fell off the end of the chain — the instructor could inject a turbine
        * trip and neither clear it nor see it listed. Clearing it LATCHES the machine, and it
        * goes through the same permissive as the operator's own command: a clear that silently
@@ -1434,8 +1446,8 @@
      * and the accumulator are real machinery now */
     stuck_control_rod: 'one lumped bank; a single stuck rod has no representation',
     secondary_depressurize: 'no steam-line break model yet',
-    secondary_depressurize_upstream: 'no steam-line break model yet',
-    vacuum_decay:     'no condenser vacuum failure lever yet'
+    secondary_depressurize_upstream: 'no steam-line break model yet'
+    /* vacuum_decay moved to REHOMED at #530 — the condenser air leak is the lever now */
   };
 
   function PWR2Engine(opts) {
@@ -1843,6 +1855,8 @@
           var keep = ['stuck_porv_open', 'rcp_trip', 'turbine_trip', 'loss_of_feedwater',
                       'sg_overfeed', 'loss_of_offsite_power', 'station_blackout',
                       'loss_of_condenser_vacuum',
+                      /* #530: the slow loss — the condenser air leak */
+                      'condenser_air_leak',
                       'degraded_hpi', 'large_loca', 'rcp_seal_leak', 'sgtr',
                       /* owner request 2026-12-09: the three-setting stream (pwr2_engine) */
                       'cold_water_injection',
@@ -2113,6 +2127,7 @@
     if (eng._lofwInjected) out.push('loss_of_feedwater');
     if (eng.fw.overfeed) out.push('sg_overfeed');   /* the seat reports (#510 M-12) */
     if (!eng.cwPumps) out.push('loss_of_condenser_vacuum');
+    if (eng.airLeak > 0) out.push('condenser_air_leak');   /* the seat (#530) */
     if (eng.ec.hhsiAvail < 1) out.push('degraded_hpi');
     /* the electrical pair (#507 wave 4) — a blackout REPLACES the LOOP row rather than
      * stacking with it (it IS a LOOP plus dead diesels; one row, the worse one) */

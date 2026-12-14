@@ -392,7 +392,25 @@ Core cooling maximized; damage avoided if injection timely. Large breaks are sev
 - **TURBINE TRIP at once**, before the vacuum moves: the turbine trips on loss of all circulating-water pumps (Ginna UFSAR ch10).
 - **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump; the dump status word reads **NO CIRC WTR** in manual. The atmospheric dump valve and the safety valves carry the steam.
 - **The vacuum gauge holds near 27.5 inHg (93.2 kPa)** — measured 27.52 inHg true 120 s after the pumps stop. Once the turbine and the dumps are off, no heat reaches the condenser in this model. A real condenser keeps losing vacuum; this model understates that (DESIGN_COMPANION §8.49).
-- **A slow vacuum loss** (fouled tubes, air) is **not injectable on this board yet (#530)**; measured with a test harness, it runs in this order: COND VAC LO at 25 inHg (84.7 kPa), the steam dumps blocked at 22.3 inHg (75.6 kPa, C-9), COND VAC TRIP at 22 inHg (74.5 kPa), the turbine trip at 20 inHg (67.7 kPa). Measured on a 400 s fouling ramp from full power: 181 s, 253 s, 254 s, 277 s.
+- **The slow loss is a separate casualty: Condenser Air Leak** (`condenser_air_leak`, below).
+
+### The slow loss — Condenser Air Leak
+
+`condenser_air_leak` — air leaks into the condenser faster than the air ejectors remove it (Ginna UFSAR ch15 §15.2.4 names *"excessive air leakage through turbine gland packing"* as a cause of lost vacuum). The slider sets the leak size. The circulating-water pumps keep running, so the dump status word reads **NO VACUUM**, not NO CIRC WTR. **How fast the vacuum falls is fitted for training, not a real-plant rate** (DESIGN_COMPANION §8.50).
+
+Measured on the full stack from full power, largest leak, steam dump in automatic (manual reads the same: the dumps are shut at power):
+
+| Event | Time after the leak starts |
+|---|---|
+| **COND VAC LO**, 25 inHg (84.7 kPa) | 96 s (the gauge's noise lights it early; the true vacuum crosses 25 inHg at about 125 s) |
+| **COND VAC TRIP**, 22 inHg (74.5 kPa) | 263 s |
+| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); status word **NO VACUUM** | 276 s |
+| **Turbine trip** at 20 inHg (67.7 kPa) | 412 s |
+| **Reactor trip** on high pressurizer pressure (the dumps are blocked) | 418 s |
+
+About five minutes pass from COND VAC LO to the turbine trip. **Clearing the leak** seals it and the air ejectors pull the vacuum back. Cleared at 330 s, after the dumps were already blocked, the vacuum bottomed at 21.4 inHg (72.4 kPa), the dumps came back at 402 s, and the turbine stayed on line. Cleared at 400 s, 12 s before the trip, it bottomed at 20.2 inHg (68.4 kPa) and the turbine still held. A half-size leak settles at about 21.9 inHg (74.2 kPa): the dumps block at 1178 s, but the turbine never trips. At hot zero power the largest leak lights COND VAC LO at 277 s and blocks the dumps at about 1130 s. Steam pressure then climbs toward the atmospheric dump valve setpoint (1019 to 1052 psi (7.03 to 7.25 MPa) over the next 370 s).
+
+**Actions:** reduce load as soon as COND VAC LO comes in, because less steam means a better vacuum. Clear the casualty (find and seal the leak) before 20 inHg. If the dumps block with the turbine still on line, expect a reactor trip on pressure when the turbine trips.
 
 ### Immediate actions
 

@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc13] — 2026-12-13
 
+### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
+
+- **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.
+- **Full power, largest leak, measured:** COND VAC LO 96 s, steam dump blocked (status NO VACUUM) 276 s, turbine trip at 20 inHg (67.7 kPa) 412 s, reactor trip 418 s. Clearing the leak even 12 s before the trip saves the turbine; a half-size leak blocks the dumps but never trips the turbine. Hot zero power: COND VAC LO 277 s, dumps blocked about 1130 s.
+- The retired engine's `vacuum_decay` command now drives this leak instead of being refused.
+- Saves: the condenser's air inventory and the leak severity are new engine fields; an older save loads with no air and no leak. Checks: `run_pwr2_condenser` 47 → 53, `run_pwr2_engine` part A +3.
+
 ### Fixed — the condenser vacuum moves at the speed of its water, and the steam dumps heat it (#874, audit #834 F4)
 
 - **Losing both circulating-water pumps no longer drops the vacuum to zero in one step.** The turbine trips at once and the steam dumps are blocked at once (both sourced: Ginna UFSAR ch10 trips the turbine on "Trip of all circulating water pumps"; C-9 needs "at least one operating condenser circulating water pump", WTSM 11.2). Measured, full power: before, true vacuum 27.52 → 0 inHg within 0.2 s; after, it holds at 27.52 inHg (93.18 kPa), because nothing in this model heats the condenser once the turbine and dumps are off (understated; DESIGN_COMPANION §8.49).
