@@ -291,6 +291,13 @@
         });
         return ks;
       }
+      /* `hold_s` (2026-12-14-develop-l, raise power 4-9): the band held that long, through the SAME applyHold the live
+       * row calls, sampled every tick. `ever` records a hold served at any point (a `latch: true` row keeps it). */
+      var holdTr = (st.accs || []).map(function (en) { return en && en.hold_s > 0 ? { bag: {}, met: false, ever: false } : null; });
+      function holdTick(s) {
+        (st.accs || []).forEach(function (en, j) { var h = holdTr[j]; if (!h) return;
+          var g = RD.InstructorLayer.applyHold({ met: pred(s, en) }, h.bag, s, en); h.met = !!g.met; if (h.met) h.ever = true; });
+      }
       var baggedList = baggedKeys();
       /* the ordered-entry tracker (#756): `ordMet[i]` is this entry's standing verdict, and a
        * cmd entry's verdict is "the replay has issued it". Predicate entries are read live here
@@ -330,7 +337,7 @@
             ordMet[i] = !!(h && h.last && h.last.met);
           } else if (en && en.p) {
             var hs = predBags['still' + i];
-            ordMet[i] = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met));
+            ordMet[i] = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met)) && (!(en.hold_s > 0) || !!(holdTr[i] && holdTr[i].met));
           } else ordMet[i] = true;
           if (!ordMet[i]) break;
         }
@@ -374,6 +381,7 @@
         var s = svc.tick();
         if (!s) continue;
         lastSnap = s;
+        holdTick(s);
         baggedList.forEach(function (e) {
           var h = bagOf(e.p, e.k); h.last = RD.InstructorLayer.gradeBagged(h.bag, s, e.p);
           /* `below_1m` (pwr_startup 9a, 2026-09-24): the SAME applyBelow1m the live row calls, off
@@ -453,6 +461,10 @@
       });
       function accVerdict(c, key) {
         if (!RD.InstructorLayer.isBagOp(c.op)) {
+          if (c.hold_s > 0) {              /* develop-l: the band held hold_s; a latching row keeps a hold once served */
+            var hj = key.indexOf('accs') === 0 ? holdTr[+key.slice(4)] : null;
+            return { pass: !!(hj && (c.latch ? hj.ever : hj.met)), obs: pv(lastSnap, c.p) + ', held ' + (hj && hj.ever ? 'yes' : 'no') };
+          }
           if (c.still_s > 0) {             /* develop-k: the row's own rods-still conjunct */
             var hS = predBags[key.replace('accs', 'still')], lS = hS && hS.last;
             return { pass: pred(lastSnap, c) && !!(lS && lS.met), obs: pv(lastSnap, c.p) + ', rods still ' + (lS && lS.still != null ? lS.still.toFixed(0) : '?') + ' s' };

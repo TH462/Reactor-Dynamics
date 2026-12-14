@@ -5830,6 +5830,8 @@
     } else if (p.k === 'steady') {
       t = el < need ? 'Watching it settle… ' + el + ' of ' + need + ' plant-seconds of readings'
                     : 'Still changing — this ticks once the last ' + need + ' plant-seconds read steady';
+    } else if (p.k === 'hold') {
+      t = 'Holding in the band… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it left the band' : '');
     } else if (p.k === 'mean') {
       var pd = PRED_DISPLAY[en.p];
       t = (p.mean == null) ? 'Averaging… ' + el + ' of ' + need + ' plant-seconds'

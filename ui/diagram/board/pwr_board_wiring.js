@@ -4177,6 +4177,7 @@
     // tile. (Highlighting an indication is checklist hover-glow only; campaign beats
     // highlight controls, so run_campaign never names these.)
     'Tavg': 'ims2immk7ks', 'Plant Pressure': 'ims2immsvn6', 'SG Level': 'ims2imn1nny',
+    'ΔREF': 'bdTrefDev',   /* the ROD CONTROL card's Tavg-minus-program readout: raise power grades its band (2026-12-14-develop-l) */
     /* THE OTHER TWO TILES IN THE SAME STRIP (#670 operator pass 2, S-3). The vital-parameter
      * strip has six tiles and this map named four of them, so a step that says "verify
      * PRESSURIZER LEVEL" or "verify SUBCOOLING MARGIN" had no label to point at — and the
