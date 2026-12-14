@@ -383,7 +383,7 @@ A primary-coolant leak from the cold leg. Severity is the break size: 0 – 100 
 ### Acceptance
 Core cooling maximized; damage avoided if injection timely. Large breaks are severe — success = covered core / no melt when systems work.
 
-**Guided:** **Main Menu → Scenarios → Small-break LOCA** runs this failure at 5 %, 0.155 in² (1.0 cm²), from full power, with a list that walks the RCP trip rule and the cooldown on the steam dumps that brings pressure down to the accumulators and below RHR's 425 psig (2.93 MPa) suction permissive (**02 §5.6**).
+**Guided:** **Main Menu → Scenarios → Small-break LOCA** runs this failure at 5 %, 0.155 in² (1.0 cm²), from full power, with a list that walks the RCP trip rule, the cooldown on the steam dumps to the accumulators, and the plateau near 600 psi (4.14 MPa) that two SI pumps hold until subcooling and pressurizer level return for a few minutes at 2 h 28 min (**02 §5.6**).
 
 ---
 

@@ -39,12 +39,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'the button heads the list, under the small-break LOCA title', /^Start the break$/.test(await text('.sl-start')) && /Small-break LOCA/.test(await p.textContent('#instructorCard')));
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var n = 0; RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { n += x.rows.length; });
-      return document.querySelectorAll('.sl-t tr').length === n && n === 10; }));
+      return document.querySelectorAll('.sl-t tr').length === n && n === 11; }));
     // INJECTION: drop `act` from the steam-dump row -> red.
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the two steps the player takes are underlined, no event is', und === '5,6', und);
-    ck(T + 'the list ends on what this plant cannot reach', /^The core stayed covered\./.test(await text('.sl-end') || '') && /core exit is above 410 °F\.$/.test(await text('.sl-end') || ''));
+    ck(T + 'the list ends on what this plant cannot reach', /^On this list's route the core stays covered\./.test(await text('.sl-end') || '') && /lets the loop drain again\.$/.test(await text('.sl-end') || ''));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_ready.png') });
     // the press, on a running clock
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
@@ -56,9 +56,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(800);
     var cs = await text('#clock');
     ck(T + 'the clock counts T+ from the break, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
-    // ride on to 2 minutes: the trip, ECCS, AFW and the boil have come; the RCPs are still on
+    // ride on to 2 min 5 s (the boil ticks at 2:01 on two SI pumps, #140): the trip, ECCS, AFW and the boil have come; the RCPs are still on
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
-      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 125) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
     await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
