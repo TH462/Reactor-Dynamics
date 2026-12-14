@@ -1081,7 +1081,7 @@
     rcp_seal_leak:               { type: 'physics_parameter', category: 'coolant', effect: 'primary_leak', severity_scales: 'leak_rate', leak_scale: 6.5e-5,
                                    severity_meta: { label: 'Leak Rate', unit: '% of make-up capacity', min: 0, max: 100, default: 40 }, display: 'Reactor Coolant Pump Seal Leak' },
     rcp_trip:                    { type: 'physics_parameter', category: 'coolant', effect: 'stop_pump', display: 'RCP Trip' },
-    loss_of_condenser_vacuum:    { type: 'physics_parameter', category: 'power', effect: 'vacuum_decay', display: 'Loss of Condenser Vacuum' },
+    loss_of_condenser_vacuum:    { type: 'physics_parameter', category: 'power', effect: 'vacuum_decay', display: 'Loss of Circulating Water' },   // id kept for saves/scripts; renamed #874 (the pumps stop, the shell holds its vacuum)
     // degraded_hpi and afw_failure are PHYSICS-side (HR7): both are persistent
     // physical states in the engine (a degraded pump curve; tagged-shut AFW
     // discharge valves), not command interceptions — the old command_override
@@ -1218,7 +1218,7 @@
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
-    loss_of_condenser_vacuum: { blurb: 'The condenser cooling-water pumps stop, so condenser vacuum is lost.' },
+    loss_of_condenser_vacuum: { blurb: 'Both circulating-water pumps stop: the turbine trips at once and the steam dumps are blocked (C-9).' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },
     degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. Slider sets how much is lost.',

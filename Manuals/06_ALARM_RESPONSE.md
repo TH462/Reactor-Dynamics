@@ -410,8 +410,8 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | ≤ **25 inHg (84.7 kPa)** |
-| **Means** | Vacuum degrading. |
-| **Actions** | 1) Reduce load. 2) Check vacuum failure injection. 3) Prepare for turbine trip. |
+| **Means** | Vacuum degrading: warm circulating water (above about 76 °F (24.4 °C) at full power), or a slow loss — fouling or air, which is **not injectable on this board yet (#530)**. The Loss of Circulating Water casualty does **not** light it: the turbine trips first and the vacuum holds. |
+| **Actions** | 1) Reduce load. 2) Check the CW INLET TEMP setting. 3) Prepare for the steam dumps to block at 22.3 inHg (75.6 kPa) and the turbine trip at 20 inHg (67.7 kPa). |
 
 ---
 
@@ -672,7 +672,8 @@ equivalent annunciator.
 | RCP CAVITATION + LO SUBCOOL / SUBCOOL LOST | Primary voiding — RCS at saturation (**E07**, **X01**) |
 | TURB TRIP + HI TAVG + PZR PRESS HI | Load rejection (**E03**) |
 | PZR PRESS LO LO + HPI ACTIVE + inventory drop | LOCA (**E09**) |
-| COND VAC LO → TURB TRIP | Vacuum event (**E10**) |
+| TURB TRIP + steam dump NO CIRC WTR, vacuum still normal | Loss of circulating water (**E10**) |
+| COND VAC LO → COND VAC TRIP → TURB TRIP | Slow vacuum loss — not injectable on this board yet (#530) |
 
 ---
 

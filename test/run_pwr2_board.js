@@ -1558,11 +1558,18 @@ function runSuite(quietRec) {
     wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
     D.onButton(DMAN, {}); wP.tick(1); D.onNumber(DSP, 20); wP.tick(10);
     var sV = wP.snap(), wv = D.valueFor(WORD, sV);
-    q('C-9 still gates the manual dump: 20 % demanded on a lost vacuum leaves the valves shut and ' +
-      'the status word reads NO VACUUM in amber',
+    /* #874 critic H1: the casualty stops the circulating-water pumps and the shell now HOLDS its
+     * vacuum, so C-9 blocks on the PUMP term — the word must say NO CIRC WTR, not NO VACUUM */
+    q('C-9 still gates the manual dump: 20 % demanded with the circulating water lost leaves the ' +
+      'valves shut and the status word names the pump term, NO CIRC WTR, in amber',
       CS0(sV).steam_dump_mode === 'manual' && CS0(sV).steam_dump_manual_pct === 20 &&
-      (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO VACUUM' && wv.color === '#d8a657',
+      CS0(sV).steam_dump_c9_cause === 'circ_water' &&
+      (+CS0(sV).steam_dump_pct) < 0.01 && wv && wv.text === 'NO CIRC WTR' && wv.color === '#d8a657',
       'demand ' + CS0(sV).steam_dump_manual_pct + ', valve ' + (+CS0(sV).steam_dump_pct).toFixed(3) + ' %, word ' + JSON.stringify(wv));
+    var sB = JSON.parse(JSON.stringify(sV)); sB.control_state.steam_dump_c9_cause = 'vacuum';
+    var wb = D.valueFor(WORD, sB);
+    q('...and a C-9 lost on BACKPRESSURE reads NO VACUUM (the other term)',
+      wb && wb.text === 'NO VACUUM', 'word ' + JSON.stringify(wb));
     /* P-12 (#893): hot standby, the dump in TAVG, the Tavg gauge stuck at 608 degF asking for all of it. Five
      * plant-minutes on, the plant has not been cooled away and the card says what is holding the dump. */
     var wL = mkWorld('hot_zero_power'), loSeen = null;
@@ -2741,7 +2748,9 @@ var MUTS = [
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');", "        "],
   ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
-   "        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };\n", ""],
+   "        if (CS(s).steam_dump_c9 === false) return { text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM', color: BD_WARN };\n", ""],
+  ['the manual-dump word stops naming WHICH C-9 term blocks (NO VACUUM beside a good gauge, #874)', WIRING_PATH, WSRC,
+   "text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM'", "text: 'NO VACUUM'"],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
    "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
    "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],

@@ -25,7 +25,7 @@ Provide symptoms, automatic response, immediate operator actions, recovery, and 
 | PWR-E07 | PORV Stuck Open (SBLOCA) | coolant |
 | PWR-E08 | PORV Indicator Stuck Closed | instrument |
 | PWR-E09 | Small-break LOCA (cold leg) | coolant |
-| PWR-E10 | Loss of Condenser Vacuum | power |
+| PWR-E10 | Loss of Circulating Water | power |
 | PWR-E11 | Degraded HPI | safety_system |
 | PWR-E12 | Auxiliary Feedwater Failure | safety_system |
 | PWR-E13 | Failure to Scram (ATWS) | safety_system |
@@ -383,16 +383,16 @@ Core cooling maximized; damage avoided if injection timely. Large breaks are sev
 
 ---
 
-## PWR-E10 — Loss of Condenser Vacuum
+## PWR-E10 — Loss of Circulating Water
 
 ### Failure
 `loss_of_condenser_vacuum` — both circulating-water pumps stop.
 
 ### Symptoms
 - **TURBINE TRIP at once**, before the vacuum moves: the turbine trips on loss of all circulating-water pumps (Ginna UFSAR ch10).
-- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump. The atmospheric dump valve and the safety valves carry the steam.
+- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump; the dump status word reads **NO CIRC WTR** in manual. The atmospheric dump valve and the safety valves carry the steam.
 - **The vacuum gauge holds near 27.5 inHg (93.2 kPa)** — measured 27.52 inHg true 120 s after the pumps stop. Once the turbine and the dumps are off, no heat reaches the condenser in this model. A real condenser keeps losing vacuum; this model understates that (DESIGN_COMPANION §8.49).
-- **A slow vacuum loss** (fouled tubes, air) runs in this order: COND VAC LO at 25 inHg (84.7 kPa), the steam dumps blocked at 22.3 inHg (75.6 kPa, C-9), COND VAC TRIP at 22 inHg (74.5 kPa), the turbine trip at 20 inHg (67.7 kPa). Measured on a 400 s fouling ramp from full power: 181 s, 253 s, 254 s, 277 s.
+- **A slow vacuum loss** (fouled tubes, air) is **not injectable on this board yet (#530)**; measured with a test harness, it runs in this order: COND VAC LO at 25 inHg (84.7 kPa), the steam dumps blocked at 22.3 inHg (75.6 kPa, C-9), COND VAC TRIP at 22 inHg (74.5 kPa), the turbine trip at 20 inHg (67.7 kPa). Measured on a 400 s fouling ramp from full power: 181 s, 253 s, 254 s, 277 s.
 
 ### Immediate actions
 

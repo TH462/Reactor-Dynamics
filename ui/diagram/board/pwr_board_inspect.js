@@ -1061,7 +1061,7 @@
       'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
       'coolant runs hot, until AUTO resets it. MAN n% is ' +
       'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has no vacuum (C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
+      'condenser has lost its vacuum (C-9); NO CIRC WTR means it is held shut because no circulating-water pump is running (also C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
       'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',

@@ -2409,6 +2409,11 @@
     ts.dump_armed = dcr.armed;
     ts.dump_c7 = dcr.c7;
     ts.dump_c9 = dcr.c9;   /* C-9 condenser available — the board's manual-dump status says when it blocks (2026-12-09) */
+    /* WHICH C-9 term blocks (#874 critic H1): since #874 the shell holds its vacuum when the
+     * circulating water is lost, so "NO VACUUM" read false beside a 29.7 inHg gauge. The pump
+     * term (WTSM 11.2) wins the name when both stand — it is the one the operator restores. */
+    ts.dump_c9_cause = dcr.c9 !== false ? null
+      : ((eng._lastCr && eng._lastCr.cw_lost) ? 'circ_water' : 'vacuum');
     ts.tref_c = dcr.tref_c;
     ts.adv_flow_kgs = rr.adv_kgs;
     ts.sg_safety_kgs = rr.safety_kgs;
