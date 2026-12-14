@@ -664,6 +664,25 @@
     return g;
   };
 
+  /* `hold_s: S` on any accs row (2026-12-14-develop-l, `pwr_raise_power` 4-9, owner realism ruling row 5:
+   * "the walkthrough gives you a target number to hold, and you move the rods to hold it"): the row's OWN
+   * reading must have met the row CONTINUOUSLY for S plant-seconds before it can tick. A reading that
+   * crosses into the band and straight out again never ticks, which is the rate guard: one lucky
+   * broadcast cannot pass. A broadcast gap longer than S / 4 (a WARP jump) restarts the count, so a span
+   * the grader never saw cannot certify the hold; so does the clock going back (a Rewind). ONE
+   * implementation for the live runtimes and the replay harness; `bag` is the caller's, per step. */
+  InstructorLayer.applyHold = function (g, bag, snapshot, en) {
+    if (!g || !en || !(en.hold_s > 0)) return g;
+    var t = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : null;
+    if (t == null || !isFinite(t)) { g.met = false; return g; }
+    var gapMax = Math.max(1, en.hold_s / 4);
+    if (!g.met || bag.since == null || bag.last == null || t < bag.last || t - bag.last > gapMax) bag.since = g.met ? t : null;
+    bag.last = t;
+    g.held = bag.since == null ? 0 : t - bag.since;
+    if (g.held < en.hold_s) g.met = false;
+    return g;
+  };
+
   /* HOW FAR A TIMED ROW HAS GOT (#818, persona review: "must stay, not just touch" with nothing on the
    * card to say the sim was counting). Four row kinds need plant time, not just a reading, before they
    * can tick: `stopped` and `still_s` (the rods unmoved for N s), `steady` (a full trailing window
@@ -683,6 +702,8 @@
       p = { k: 'steady', el: Math.min(W, t - s[0].t), need: W };
     } else if (en.op === 'moves' && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'moves', el: Math.min(en.window, t - s[0].t), need: en.window };
+    } else if (en.hold_s > 0 && g && typeof g.held === 'number') {
+      p = { k: 'hold', el: g.held, need: en.hold_s };
     } else if (en.mean_s > 0 && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'mean', el: Math.min(en.mean_s, t - s[0].t), need: en.mean_s };
       if (p.el >= en.mean_s && g && typeof g.value === 'number') p.mean = g.value;
@@ -2793,6 +2814,10 @@
         if (en.still_s > 0) {              /* 9b's rods-still wait, folded into the row (develop-k) */
           if (!ax.stillBag) ax.stillBag = { s: [] };
           InstructorLayer.applyStill(g, ax.stillBag, snapshot, en);
+        }
+        if (en.hold_s > 0) {               /* the band held for hold_s (develop-l) */
+          if (!ax.holdBag) ax.holdBag = {};
+          InstructorLayer.applyHold(g, ax.holdBag, snapshot, en);
         }
         ax.obs = g.value; ax.graded_by = g.graded_by;
         ax.prog = InstructorLayer.holdProgress(ax, en, g, snapshot);   /* #818: the card's "holding… N of M s" */

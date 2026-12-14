@@ -516,16 +516,31 @@ Increase power and MWe within Mode 1 from a partial-power plateau.
 Mode 1: critical, power > 5 %, turbine on line, stable.
 
 ### Precautions
-- Turbine **leads** up; rods **follow**: raise Turbine Load, then withdraw to bring Tavg back to program (**01** §6.0).
+- Turbine **leads** up; rods **follow**: raise Turbine Load, then tap the rods to bring **ΔREF** on ROD CONTROL (Tavg minus its
+  program) back within **±1.5 °F (±0.8 °C)** and hold it there for **2 plant-minutes** (**01** §6.0). Below −1.0 °F (−0.6 °C) tap
+  WITHDRAW, above +1.0 °F (+0.6 °C) tap INSERT, one tap per degree off, a plant-minute apart. Measured: a step moves ΔREF
+  **0.4 to 0.75 °F (0.2 to 0.4 °C)** at 50 to 95 % power, a minute or two after the tap, so faster tapping overshoots.
+  Automatic rod control keeps the same band: it starts the rods at 1.5 °F (0.8 °C) off program and stops them
+  at 1.0 °F (0.6 °C) (WTSM 8.1, ML11223A252).
+- **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
+  about 5 °F (2.8 °C)); measured, it reaches 10 to 15 °F (5.6 to 8.3 °C) low on a stage before the rods catch up. The band
+  is a hold after OUTPUT arrives, not a limit during the climb.
+- **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
+  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in.
+- **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
+  ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**. Left shut, the
+  water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on
+  4 of 6 runs (lowest level 15 to 18 %); without OPEN each tripped on pressurizer level high at stage 3 to 5, and
+  pressing OPEN, every run finished.
 - Avoid SUR alarms; let Tavg and xenon follow.
 - **Coming from a startup, boron leads the climb.** Start the dilution **920 → 855 ppm** before the
   first load step, and hold at 50 MWe until boron reads **885 ppm** or below. Measured: the bank
   reaches full power at **597 to 607 of 627**. Coming straight from a startup, climbing without that hold runs
   the bank to its top stop (627) by 90 MWe and leaves no upward rod authority.
 - **Do the last pulls at 95 MWe, not at 100.** At full load fission power reads near **101 %** and a pull's
-  jump touches the **103 %** rod stop, which cuts it to a step or two. Warm Tavg to **586 °F (307.8 °C)** at
-  95 MWe; the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
-- **Take 30 MWe in two moves, 15 then 30**, and bring Tavg to 553 °F (289.4 °C) between them. Hands off, one
+  jump touches the **103 %** rod stop, which cuts it to a step or two. Warm the water to **ΔREF +7.0 °F (+3.9 °C)**
+  at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
+- **Take 30 MWe in two moves, 15 then 30**, and hold ΔREF within ±1.5 °F (±0.8 °C) for 2 plant-minutes between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
 - **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
   lands on the board at once; the machine takes a minute for every 5 MWe. Trim rods against the
@@ -541,7 +556,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
 | 1 | Raise Turbine Load to new MWe — the target walks up at 5 MWe/min | Turbine Load | Higher MWe settled after the ramp |
-| 2 | Withdraw Control Bank in short bursts to bring Tavg back to program | Rods | Tavg in its band |
+| 2 | Tap WITHDRAW or INSERT, one tap per degree off, to bring ΔREF back within ±1.5 °F (±0.8 °C) | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
 | 3 | Verify SG level and PZR P/level | SG / PZR | Normal bands |
 | 4 | Trim rods or dilute if xenon requires | Rods / Dilute | Power holds |
 

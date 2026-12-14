@@ -212,7 +212,13 @@
       // for); the ramp entries are what actually drives the plant, so issuing both
       // would put the leg's end value on the board at t=0 — the step the ramp exists
       // to avoid.
-      if (st.cmd && !st.ramp) {
+      /* A STAGE TAKEN IN TWO LOAD MOVES (2026-12-14-develop-l, as the routes harness's player reads it, #870 review): when the
+       * step's first cmd row is the SAME action as the step's own `cmd` with a different value (raise power 4: LOAD 15 then 30;
+       * 8: LOAD 95 then 100), the player presses the rows in order, so the step's own (final) command is not issued at entry. */
+      var r0 = (st.accs || []).filter(function (e) { return e && e.cmd; })[0];
+      var staged = !!(st.accs_ordered && r0 && st.cmd && typeof r0.cmd === 'object' && r0.cmd.action === st.cmd.action &&
+                      JSON.stringify(r0.cmd) !== JSON.stringify(st.cmd));
+      if (st.cmd && !st.ramp && !staged) {
         var cmd = {};
         for (var k in st.cmd) cmd[k] = st.cmd[k];
         if (cmd.group_id === 'control' || cmd.group_id === 'shutdown') cmd.group_id = groupId(svc, cmd.group_id);
@@ -291,11 +297,22 @@
         });
         return ks;
       }
+      /* `hold_s` (2026-12-14-develop-l, raise power 4-9): the band held that long, through the SAME applyHold the live
+       * row calls, sampled every tick. `ever` records a hold served at any point (a `latch: true` row keeps it). */
+      var holdTr = (st.accs || []).map(function (en) { return en && en.hold_s > 0 ? { bag: {}, met: false, ever: false } : null; });
+      function holdTick(s) {
+        (st.accs || []).forEach(function (en, j) { var h = holdTr[j]; if (!h) return;
+          /* ...and on an ordered step only while every earlier row stands met, as live grades a blocked row (reviewer H1, develop-l:
+           * raise 4's twin hold rows served 4h's hold before LOAD 30 was pressed) */
+          var unblockedH = !ordMet || ordMet.slice(0, j).every(Boolean);
+          var g = RD.InstructorLayer.applyHold({ met: pred(s, en) && unblockedH }, h.bag, s, en); h.met = !!g.met; if (h.met) h.ever = true; });
+      }
       var baggedList = baggedKeys();
       /* the ordered-entry tracker (#756): `ordMet[i]` is this entry's standing verdict, and a
        * cmd entry's verdict is "the replay has issued it". Predicate entries are read live here
        * rather than only at the step's end, because the ISSUE ORDER is what this models. */
       var ordMet = (st.accs_ordered && st.accs) ? st.accs.map(function () { return false; }) : null;
+      var ordStreak = (st.accs || []).map(function () { return 0; }), ordTickT = (st.accs || []).map(function () { return null; });
       var ordUnissued = [];
       /* ROW-LEVEL `overtaken` (2026-10-15), the live `_gradeAccs` rule in full: the condition (or any
        * `or`) graded every tick while the row is unmet; ACC_STABLE_N consecutive ticks ARM it for the
@@ -330,7 +347,13 @@
             ordMet[i] = !!(h && h.last && h.last.met);
           } else if (en && en.p) {
             var hs = predBags['still' + i];
-            ordMet[i] = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met));
+            var okNow = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met)) && (!(en.hold_s > 0) || !!(holdTr[i] && holdTr[i].met));
+            /* A ROW ADVANCES THE ORDER ONLY ONCE LIVE WOULD TICK IT (reviewer M3, 2026-12-14-develop-l): live `_gradeAccs` needs
+             * ACC_STABLE_N consecutive unblocked broadcasts; one tick here advanced raise 8 off a single +7.06 degF touch. Counted
+             * once per tick (`ordTickT`), since ordAdvance runs twice a tick. */
+            var nowT = s.metadata ? s.metadata.sim_time : 0;
+            if (ordTickT[i] !== nowT) { ordTickT[i] = nowT; ordStreak[i] = okNow ? ordStreak[i] + 1 : 0; }
+            ordMet[i] = okNow && ordStreak[i] >= (RD.InstructorLayer.ACC_STABLE_N || 5);
           } else ordMet[i] = true;
           if (!ordMet[i]) break;
         }
@@ -364,6 +387,49 @@
           if (latAt[j] === null && latStreak[j] >= LAT_N && unblockedL) latAt[j] = s.metadata ? s.metadata.sim_time : 0;
         });
       }
+      /* THE ΔREF CARD, READ AS THE PLAYER READS IT (2026-12-14-develop-l, owner realism row 5: "the walkthrough gives you a
+       * target number to hold, and you move the rods to hold it"). REPLAY-ONLY, no field: while the live row of an ordered step
+       * prints the ΔREF rule ("below −A tap WITHDRAW, above +A tap INSERT, one tap per degree off, a plant-minute apart", or
+       * "tap WITHDRAW until ΔREF reads +W °F"), the replay taps the rods by that rule on the ROD CONTROL tile's own reading
+       * (`instruments.tavg_tref_dev`, degF to one decimal, `bdTrefDev`) -- the routes harness's typical player, so the replay
+       * is a player the card describes and not a fixed recipe the card no longer prints. Also read off the card: "At CONTROL
+       * ROD POSITION N or more, lower the boron target B ppm instead" (waiting the "up to M plant-minutes" its note gives
+       * before another dose) and "above N, tap INSERT until it does". */
+      var trim = { lastT: -1e9, lowT: null };
+      function cardTrim(s) {
+        var j = -1;
+        for (var q = 0; q < st.accs.length; q++) { if (!ordMet[q] && !(st.accs[q] && st.accs[q].cont)) { j = q; break; } if (!ordMet[q]) return; }
+        /* every row met: the player keeps holding the step's last band until Continue, rather than leaving the rods for the rest of
+         * the replay's dwell (reviewer L2, develop-l: step 4 drifted to ΔREF +6.2 degF after its rows were met) */
+        if (j < 0) for (var q2 = st.accs.length - 1; q2 >= 0; q2--) { var e2 = st.accs[q2];
+          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /tap (?:WITHDRAW|INSERT)/.test(e2.ask || '')) { j = q2; break; } }
+        if (j < 0) return;
+        var en = st.accs[j], ask = (en && en.ask) || '', now = s.metadata ? s.metadata.sim_time : 0;
+        var gid = groupId(svc, 'control'), g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === gid; })[0];
+        if (!g || g.moving) return;
+        function tap(n) { issue({ action: 'rod_nudge', group_id: gid, steps: n, speed: 'normal' }); trim.lastT = now; }
+        if (en.p === 'control_bank_steps' && /above \d+, tap INSERT until it does/.test(ask)) { if (g.steps >= en.v) tap(-1); return; }
+        if (!/ΔREF/.test(ask) || !/tap (?:WITHDRAW|INSERT)/.test(ask) || /Leave the rods/.test(ask)) return;
+        if (now - trim.lastT < 60) return;
+        var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x;
+        if (typeof x !== 'number' || !isFinite(x)) return;
+        var D = Math.round(x * 18) / 10;
+        var up = /until ΔREF reads \+(\d+(?:\.\d+)?) °F/.exec(ask), bl = /below [−-](\d+(?:\.\d+)?)/.exec(ask), ab = /above \+(\d+(?:\.\d+)?)/.exec(ask), lo, hi;
+        if (up) { lo = +up[1]; hi = 1e9; } else { if (!bl && !ab) return; lo = bl ? -bl[1] : -1e9; hi = ab ? +ab[1] : 1e9; }
+        var n = Math.max(1, Math.round(Math.abs(D - (up ? lo : 0))));
+        if (D < lo) {
+          var lm = /At CONTROL ROD POSITION (\d+) or more, lower the boron target (\d+) ppm instead/.exec(ask),
+              lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');
+          if (lm) {
+            if (trim.lowT !== null && now - trim.lowT < 60 * (lw ? +lw[1] : 40)) return;
+            if (g.steps >= +lm[1]) {
+              issue({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv(s, 'boron_target_ppm')) - +lm[2] });
+              trim.lowT = now; trim.lastT = now; return;
+            }
+          }
+          tap(n);
+        } else if (D > hi) tap(-n);
+      }
       var thenIssued = false;
       var sawHits = [], ticks = Math.round((st.hold || 0) / SEC_PER_TICK);
       for (var i = 0; i < ticks; i++) {
@@ -374,6 +440,7 @@
         var s = svc.tick();
         if (!s) continue;
         lastSnap = s;
+        holdTick(s);
         baggedList.forEach(function (e) {
           var h = bagOf(e.p, e.k); h.last = RD.InstructorLayer.gradeBagged(h.bag, s, e.p);
           /* `below_1m` (pwr_startup 9a, 2026-09-24): the SAME applyBelow1m the live row calls, off
@@ -393,6 +460,10 @@
         if (ordMet) ordAdvance(s);
         otTick(s); if (ordMet) ordAdvance(s);   /* a row overtaken this tick unblocks its successors on the same tick, as live */
         latTick(s);
+        if (ordMet && !process.env.PH_NO_TRIM) cardTrim(s);   /* PH_NO_TRIM=1: the injection (the replay ignores the card's ΔREF rule) -> raise power 4-9's ΔREF rows red */
+        /* PH_TRACE_ORD=1: a measurement knob, never a gate -- when each ordered row first stands met, in plant-s into the step */
+        if (ordMet && process.env.PH_TRACE_ORD) ordMet.forEach(function (m, q) { if (m && !(trim.seen = trim.seen || {})[q]) { trim.seen[q] = true;
+          console.log('  [ord] ' + proc.id + ' step ' + curStep + ' row ' + q + ' met at ' + i + ' s, ΔREF ' + (pv(s, 'tavg_tref_dev_c') * 1.8).toFixed(1) + ' degF, bank ' + pv(s, 'control_bank_steps')); } });
         /* `replay_then` (2026-09-24, pwr_startup 9a): a REPLAY-ONLY second command, issued once
          * on the first tick the named accs row has been met — the player's next action after a
          * milestone, which a single step-entry `cmd` cannot express. The live runtime never reads it. */
@@ -453,6 +524,10 @@
       });
       function accVerdict(c, key) {
         if (!RD.InstructorLayer.isBagOp(c.op)) {
+          if (c.hold_s > 0) {              /* develop-l: the band held hold_s; a latching row keeps a hold once served */
+            var hj = key.indexOf('accs') === 0 ? holdTr[+key.slice(4)] : null;
+            return { pass: !!(hj && (c.latch ? hj.ever : hj.met)), obs: pv(lastSnap, c.p) + ', held ' + (hj && hj.ever ? 'yes' : 'no') };
+          }
           if (c.still_s > 0) {             /* develop-k: the row's own rods-still conjunct */
             var hS = predBags[key.replace('accs', 'still')], lS = hS && hS.last;
             return { pass: pred(lastSnap, c) && !!(lS && lS.met), obs: pv(lastSnap, c.p) + ', rods still ' + (lS && lS.still != null ? lS.still.toFixed(0) : '?') + ' s' };
@@ -527,7 +602,8 @@
            * ordered tracker above already holds that verdict in `ordMet`. `pwr_cooldown` 11b ("watch
            * SUBCOOLING MARGIN fall to 32 degF") is met mid-hold and is 106 degC by the step's end,
            * because the spray it gates is then shut. `~` bands and bag ops still grade at the end. */
-          if (!ev.pass && ordMet && ordMet[k] && !RD.InstructorLayer.isBagOp(en.op) && /^(<|>|<=|>=)$/.test(en.op))
+          /* ...and a `latch: true` band row the same way (2026-12-14-develop-l, raise power 4a: the live row never un-ticks) */
+          if (!ev.pass && ordMet && ordMet[k] && !RD.InstructorLayer.isBagOp(en.op) && (/^(<|>|<=|>=)$/.test(en.op) || (en.op === '~' && en.latch)))
             ev = { pass: true, obs: ev.obs + ' (latched in order)' };
           checks.push({
             d: 'step ' + curStep + ' accs[' + k + '] ' + en.p + ' ' + en.op + ' ' + en.v,
