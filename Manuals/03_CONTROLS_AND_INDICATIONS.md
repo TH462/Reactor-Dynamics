@@ -919,7 +919,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 | Cooling available | Circulating water / cooling path status |
 | **CW inlet temp** | **Circulating-water inlet temperature — an operator setting**, not just an indication |
 
-**Low vacuum** → COND VAC LO (25 inHg (84.7 kPa)) → steam dumps blocked at 22.3 inHg (75.6 kPa) (C-9) → COND VAC TRIP (22 inHg (74.5 kPa)) → **turbine trip at 20 inHg (67.7 kPa)** of true vacuum. Losing both circulating-water pumps trips the turbine at once. **The steam dumps heat the condenser:** in Mode 3, Hot Standby, with the dumps opened 100 % by hand, the vacuum falls to 28.9 inHg (97.8 kPa) about 40 s later at a 50 °F (10 °C) inlet, and to 27.0 inHg (91.3 kPa) at 85 °F (29.4 °C). The condenser takes about 17 s to follow a change in heat load.
+**Low vacuum** → COND VAC LO (25 inHg (84.7 kPa)) → steam dumps blocked at 22.3 inHg (75.6 kPa) (C-9; back only above 24.9 inHg (84.3 kPa), the 5.0 inHg (16.9 kPa) absolute re-arm) → COND VAC TRIP (22 inHg (74.5 kPa)) → **turbine trip at 20 inHg (67.7 kPa)** of true vacuum. Losing both circulating-water pumps trips the turbine at once. **The steam dumps heat the condenser:** in Mode 3, Hot Standby, with the dumps opened 100 % by hand, the vacuum falls to 28.9 inHg (97.8 kPa) about 40 s later at a 50 °F (10 °C) inlet, and to 27.0 inHg (91.3 kPa) at 85 °F (29.4 °C). The condenser takes about 17 s to follow a change in heat load.
 
 ### 13.1 Circulating-water inlet temperature (CW INLET TEMP)
 
