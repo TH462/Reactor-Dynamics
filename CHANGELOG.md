@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc15] — 2026-12-14
+## [Alpha 1.11.0-rc16] — 2026-12-14
 
 ### Changed — the steam dump valves take time to open (#945)
 
