@@ -3759,8 +3759,8 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 97.5, label: 'LOAD was already raised to 100 MW; step 9 checks the temperature' },
                    hl: ['Rod Speed — Normal', 'Withdraw'], hl_watch: ['Tavg'],
                    /* #944 S-1: the rod-limit way out moved from the note into the ask (dawdle_8 MEASURED: bank +42 to 619 at 569.2 degF, two cuts 40 plant-min apart, 8c ticks 48.6 plant-min after the first) */
-                   ask: 'Below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F. At CONTROL ROD POSITION 619, lower the boron target 20 ppm instead.',   /* 29 words: the owner-format cap is 30 (run_checklist_pwr2_b) */
-                   note: 'Then wait at 10× for 586 °F, up to 40 plant-minutes, and lower it again only if it falls short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.',
+                   ask: 'If AVG COOLANT TEMPERATURE is below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart. At CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead.',   /* #944 critic M1/L4: 31 words (owner-format cap 40, run_checklist_pwr2); 'or more' because a 3-step pull can pass 619 */
+                   note: 'Then wait at 10× for 586 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if AVG COOLANT TEMPERATURE is still short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.',
                    wait_speed: 5, label: 'AVG COOLANT TEMPERATURE 586 °F or above' },
                  /* #873: after the warm-up, not before it. A plant xenon has cooled cannot reach 95 MW until it is warmed: the
                   * GOVERNOR goes to 100 % and OUTPUT stops short (dawdle_8 MEASURED 50.9 MWe at 473.6 degF, stranded on this row
@@ -3824,7 +3824,7 @@
          * in git history and in `Blueprint/walkthrough_steps/03_raise_power.md`'s records. */
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627, where a plant runs at full power. Over the next two plant-days xenon builds and cools the plant at the same power; diluting the boron holds it warm. The round trip back down starts with Shutdown Part 1, the load rampdown.',
+      outcome: 'Full power with almost no xenon: BORON CHEM near 855 ppm and CONTROL ROD POSITION about 600 of 627 at the card\'s pace, where a plant runs at full power; a long pause on the way leaves the boron lower. Over the next two plant-days xenon builds and cools the plant at the same power; diluting the boron holds it warm. The round trip back down starts with Shutdown Part 1, the load rampdown.',
     },
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.

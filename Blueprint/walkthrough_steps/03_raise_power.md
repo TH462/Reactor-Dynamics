@@ -240,11 +240,11 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×.
 
-()8c. Below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F. At CONTROL ROD POSITION 619, lower the boron target 20 ppm instead.
+()8c. If AVG COOLANT TEMPERATURE is below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart. At CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead.
 
 Suggested time warp: 5×.
 
-Note: Then wait at 10× for 586 °F, up to 40 plant-minutes, and lower it again only if it falls short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
+Note: Then wait at 10× for 586 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if AVG COOLANT TEMPERATURE is still short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
 
 ()8d. Wait for OUTPUT to reach 95 MW.
 

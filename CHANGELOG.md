@@ -41,7 +41,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — Raise power and Hold full power: the rod-limit way out is in the step, and the counts match the plant (#944)
 
-- **Raise power 8c names what to do when the rods reach 619** in the step itself: stop pulling, lower the boron target 20 ppm once, wait at 10× for 586 °F, up to 40 plant-minutes. It was the second sentence of a note.
+- **Raise power 8c names what to do when the rods reach 619** in the step itself: at CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead of pulling; its note gives the wait (10×, up to 40 plant-minutes). It was the second sentence of a note.
+- **The raise-power finish card's 855 ppm and about 600 steps are stated for the card's pace**; a long pause on the way ends with the boron lower (816–845 ppm measured).
 - **Raise power 9b says that moving the rods starts the 5-minute wait again.**
 - **Rod-step counts that no route measured are gone** from raise power 4, 5, 6d and 7 (measured 25–60 against "45 to 65", 5–30 against "20 to 30"); 6a's note reads "Up to about 15 plant-minutes" (measured 1.2–15.2).
 - **Hold full power 5b is two rows**: BORON STATUS HOLD, then CONTROL ROD POSITION 600 with the temperature band. HOLD ticked about 40 plant-minutes before the rods got there.
