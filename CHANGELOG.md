@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc21] — 2026-12-14
+## [Alpha 1.11.0-rc22] — 2026-12-14
 
 ### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)
 
