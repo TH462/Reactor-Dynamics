@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc11] — 2026-12-13
+## [Alpha 1.11.0-rc12] — 2026-12-13
 
 ### Fixed — Raise power and Hold full power: the rod-limit way out is in the step, and the counts match the plant (#944)
 
