@@ -336,6 +336,10 @@ var ROUTES = {
        * out before 586 degF; step 8's note lowers the boron. And the same player taking LOAD straight to 100, 90 minutes late: step 9's note. */
       { id: 'dawdle_8', kind: 'slow', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 7200, bound_s: 28800 },
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 7200 } } },
+      /* #944 critic round 2 LOW: the same dawdler, off the 3-step grid (2 steps out early), so the bank crosses 619 (618 -> 621) before the
+       * dose: the "619 or more" branch past the number, then 8g's INSERT back to 619 */
+      { id: 'dawdle_8_offgrid', kind: 'slow', at: 'cmd:set_load_target:5', must_complete: true, set: { delay_s: 7200, bound_s: 28800, early: 2 },
+        override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 7200 } } },
       { id: 'dawdle_9', kind: 'slow', at: 'cmd:set_load_target:5', must_complete: true, set: { policy: 'seq', cmds: [{ action: 'set_load_target', mwe: 100 }], delay_s: 5400, bound_s: 28800 },
         override: { '#9': { policy: 'to_band', tref: 580, dir: 'insert', dead: 3.5, pull: 3, dwell: 60, cool_text: true, bound_s: 28800 } } },
       /* #931 critic 2: 90 minutes late, the 20 ppm dose pressed twice a minute apart. The second lands in step 9; 9b's INSERT has to outrun it. */
@@ -912,6 +916,9 @@ var MUTATIONS = [
   { id: 'raise_no_6a_insert', leg: 'pwr_raise_power', route: 'typical', expect: 'wait_peak',
     why: 'raise-power 6a without its INSERT taps: the dilution carries the plant over its stage band while the player waits',
     mutate: function (P) { P.steps[5].accs[0].ask = 'Wait for BORON CHEM to read 885 ppm or below.'; } },
+  { id: 'raise_no_low_boron_8_offgrid', leg: 'pwr_raise_power', route: 'dawdle_8_offgrid', expect: 'must_complete',
+    why: 'raise-power 8 without its lower-the-boron line, on the dawdler who crosses 619: he runs out of rods',
+    mutate: function (P) { P.steps[7].accs.forEach(function (e) { if (e.p === 'tavg_c') { e.note = ''; e.ask = e.ask.replace(/ At CONTROL ROD POSITION 619[^.]*\./, ''); } }); } },
   { id: 'raise_insert_slow_9', leg: 'pwr_raise_power', route: 'double_dose', expect: 'must_complete',
     why: 'raise-power 9 with 234e2182\'s INSERT line, 3 taps per 5 plant-minutes: a doubled dose trips on overtemperature delta-T',
     mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_c') e.note = 'If it still reads above 583 °F after that, tap INSERT 3 times.'; }); } },

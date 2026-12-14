@@ -274,7 +274,7 @@ At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 M
 
 *The climb is finished when the temperature holds with the rods still.*
 
-()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
+()9a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.
 
 ()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F. Moving the rods starts the 5 minutes again.
 
