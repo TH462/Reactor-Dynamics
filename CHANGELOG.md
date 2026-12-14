@@ -41,12 +41,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Added — steam line break, at two locations (2026-12-14)
 
-- **The steam line break is a casualty you can inject** (owner ruling, "We should add a steam line break failure."). Pick downstream of the main steam isolation valve, outside containment, where shutting the valve stops it. Or pick inside containment, upstream of the valve, where nothing stops it and the steam pressurizes the building. 100 % is Ginna's 1.4 ft² break scaled to this plant: 0.24 ft² (0.022 m²). Measured, 100 % from full power: high-flux trip at 6.9 s, Tavg down to 225.8 °F (107.6 °C), the pressurizer empties at 38 s, the core stays covered, no return to power. Shut the valve by hand and a downstream break stops within 30 s. The inside break peaks containment at 78.1 psig (0.640 MPa), above Ginna's 59.6 psig.
-- **High-high steam flow reads total steam flow** (the venturi: turbine, dumps, relief valves and the break), not the turbine's draw, which reads near zero after a trip. Even so, no downstream break measured closes the valve on its own (manual 07 PWR-E19).
-
-### Fixed — one broken steam-flow gauge no longer trips the reactor (2026-12-14)
-
-- **High-high steam flow now closes the main steam isolation valve, and only with safety injection already latched** (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221). It used to start safety injection by itself: one steam-flow gauge failed high started SI and tripped the reactor at 2.1 s, from full power and from hot standby. Now that failure trips nothing in 15 minutes. With SI latched the valve shuts 2.4–2.5 s after SI. Setpoint unchanged at 1.55 of rated flow. Manuals 06, 07, 09 and 12 corrected.
+- **The steam line break is a casualty you can inject** (owner ruling, "We should add a steam line break failure."). Pick downstream of the main steam isolation valve, outside containment, where shutting the valve stops it. Or pick inside containment, upstream of the valve, where nothing stops it and the steam pressurizes the building. 100 % is 0.47 ft² (0.044 m²). Measured, 100 % downstream: safety injection on low steam-line pressure and the valve shut automatically at 3.3–3.7 s; Tavg bottoms at 537.3 °F (280.7 °C) from full power. Smaller downstream breaks (14 to 50 %) are not isolated automatically, so close the valve yourself. The core stays covered and there is no return to power. The inside break peaks containment at 78.5 psig (0.643 MPa).
+- **High-high steam flow reads total steam flow** (the venturi: turbine, dumps, relief valves and the break), not the turbine's draw, which reads near zero after a trip.
 
 ### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
 

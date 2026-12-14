@@ -1160,11 +1160,13 @@
   }
 
   /* the steam line break's full-scale area: Ginna's 1.4 ft2 (0.1301 m2, UFSAR ch15 §15.1.5.4.1 I —
-   * "limited to the 1.4 ft2 throat area of the steam generators") POWER-SCALED to this 300 MWt
-   * plant by 300/1775, the pwr2_afw / pwr2_condenser POWER_SCALE: 0.2366 ft2 (0.02198 m2). The
-   * SG inventory, bundle area and every relief path are power-scaled the same way, so the break
-   * empties this generator on Ginna's clock. [derived] */
-  var SLB_FULL_M2 = 1.4 * 0.09290304 * (300 / 1775);
+   * "limited to the 1.4 ft2 throat area of the steam generators") blows down ONE of Ginna's two
+   * generators (§15.1.5.3.1: "These four valves prevent blowdown of more than one steam generator").
+   * This plant's one lumped generator is BOTH of them power-scaled (pwr2_sg mass_nominal = 2 x 85,359
+   * lbm x 300/1775), so the break that empties it on Ginna's clock is twice the area: 2 x 1.4 x
+   * 300/1775 = 0.473 ft2 (0.0440 m2). The 300/1775 is the pwr2_afw / pwr2_condenser POWER_SCALE.
+   * [derived; critic HIGH-1 on lane/slb, 2026-12-14 — the first cut used one generator's area] */
+  var SLB_FULL_M2 = 2 * 1.4 * 0.09290304 * (300 / 1775);
 
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
@@ -1316,7 +1318,7 @@
         /* THE STEAM LINE BREAK (owner ruling 2026-12-14). One physics, two LOCATIONS: the plain id
          * is downstream of the MSIV, outside containment (the valve stops it); `_upstream` is
          * inside containment between the generator and the valve (nothing stops it). Severity
-         * 1.0 = Ginna's analysed 1.4 ft2 break, power-scaled (SLB_FULL_M2). One break at a time: re-injecting
+         * 1.0 = Ginna's analysed 1.4 ft2 break on one of two generators, scaled to this plant's one (SLB_FULL_M2). One break at a time: re-injecting
          * the same id is the slider; the other location is refused, not silently moved. */
         var inside = c.failure_id === 'steam_line_break_upstream';
         if (e.slb && e.slb.inside !== inside) {

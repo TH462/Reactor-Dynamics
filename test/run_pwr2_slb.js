@@ -96,42 +96,47 @@ function run(e, sec) { var ts; for (var i = 0, n = Math.round(sec / DT); i < n; 
 function inj(e, id, sev) { e.applyCommand({ action: 'inject_failure', failure_id: id, severity: sev }); }
 function wrapErr(fn) { try { return fn(); } catch (e) { ck('group threw: ' + String(e && e.message).slice(0, 120), false); return null; } }
 
-head('A -- THE STEAM-FLOW INSTRUMENT SEES THE BREAK  [hot zero power: the turbine draws nothing]');
+head('A -- THE STEAM-FLOW INSTRUMENT SEES THE BREAK  [hot zero power, inside break: the turbine draws nothing and the MSIV cannot stop it]');
 wrapErr(function () {
   var e = mk('hot_zero_power');
   run(e, 2);
   var sf0 = e.eng.ins.reading.sg_steam_flow;
-  inj(e, 'steam_line_break', 1.0);
+  inj(e, 'steam_line_break_upstream', 1.0);
   run(e, 5);
   var r = e.eng.ins.reading, kgs = e.eng._slbKgs / e.eng.rated_steam;
-  ck('a 100 % break at hot zero power reads on the venturi channel (sg_steam_flow) within 5 s, ' +
+  ck('a 100 % inside break at hot zero power reads on the venturi channel (sg_steam_flow) within 5 s, ' +
      'engine and board layers alike, while the turbine channel stays near 0',
      r.sg_steam_flow > 0.8 && e.instruments.reading.sg_steam_flow > 0.8 && r.steam_flow < 0.05 &&
      Math.abs(r.sg_steam_flow - kgs) < 0.15,
      'before ' + sf0.toFixed(3) + ', after ' + r.sg_steam_flow.toFixed(3) + ' (board ' +
      e.instruments.reading.sg_steam_flow.toFixed(3) + '), break ' + kgs.toFixed(3) + ' of rated, turbine ' + r.steam_flow.toFixed(3));
-  var e2 = mk('hot_zero_power');
-  inj(e2, 'steam_line_break', 0.14);
-  run(e2, 5);
-  var k1 = e2.eng._slbKgs;
-  ck('severity is honoured: a 14 % break (Ginna\'s 6-inch branch line) carries 10-20 % of the 100 % flow',
-     k1 > 0.10 * e.eng._slbKgs && k1 < 0.20 * e.eng._slbKgs,
-     (k1).toFixed(1) + ' vs ' + e.eng._slbKgs.toFixed(1) + ' kg/s');
-  var P0 = e.eng.sg.P, k0 = e.eng._slbKgs;
-  run(e, 40);
-  ck('...and the flow falls with steam pressure (the sourced shape: "decreases during the accident as the steam pressure falls")',
-     e.eng.sg.P < 0.8 * P0 && e.eng._slbKgs < 0.85 * k0,
-     'SG ' + (P0 * 145.04).toFixed(0) + ' -> ' + (e.eng.sg.P * 145.04).toFixed(0) + ' psia, flow ' +
-     k0.toFixed(1) + ' -> ' + e.eng._slbKgs.toFixed(1) + ' kg/s');
+  /* the flow law, sampled at the first steps (no starving generator yet): flow / sqrt(P * rho_g) is a
+   * constant of the break area for choked flow, so it is the same at two pressures and scales with
+   * severity */
+  var W = RD.pwr2.water;
+  function law(x) { return x.eng._slbKgs / Math.sqrt(x.eng.sg.P * W.rho_v_sat(x.eng.sg.P)); }
+  var e2 = mk('hot_zero_power'), e3 = mk('hot_zero_power');
+  inj(e2, 'steam_line_break_upstream', 0.14); inj(e3, 'steam_line_break_upstream', 1.0);
+  run(e2, 0.2); run(e3, 0.2);
+  var c14 = law(e2), c100 = law(e3), P0 = e3.eng.sg.P;
+  ck('severity is honoured: a 14 % break carries 14 % of the 100 % flow at the same pressure (+/-2 %)',
+     Math.abs(c14 / c100 - 0.14) < 0.003,
+     'ratio ' + (c14 / c100).toFixed(4) + ', ' + e2.eng._slbKgs.toFixed(1) + ' vs ' + e3.eng._slbKgs.toFixed(1) + ' kg/s');
+  run(e3, 10);
+  var c100b = law(e3);
+  ck('...and the flow falls with steam pressure, as choked flow (flow / sqrt(P rho) constant within 3 % from ' +
+     (P0 * 145.04).toFixed(0) + ' to ' + (e3.eng.sg.P * 145.04).toFixed(0) + ' psia; the sourced shape: "decreases during the accident as the steam pressure falls")',
+     e3.eng.sg.P < 0.9 * P0 && Math.abs(c100b / c100 - 1) < 0.03,
+     'law ratio ' + (c100b / c100).toFixed(4));
 });
 
-head('B -- THE LOCATION DECIDES  [operator shuts the MSIV at 30 s; 100 % break, hot full power]');
+head('B -- THE LOCATION DECIDES  [operator shuts the MSIV at 30 s; 30 % break, hot full power -- a size the plant does not isolate by itself]');
 var ctmt = {};
 wrapErr(function () {
   ['steam_line_break', 'steam_line_break_upstream'].forEach(function (id) {
     var e = mk('hot_full_power');
     run(e, 2);
-    inj(e, id, 1.0);
+    inj(e, id, 0.3);
     run(e, 30);
     var before = e.eng._slbKgs;
     e.applyCommand({ action: 'close_msiv' });
@@ -175,6 +180,31 @@ wrapErr(function () {
   ck('with SI standing, a 100 % break trips the high-high row and the MSIV shuts; 30 s later the break carries 0 kg/s',
      shut && e.eng._slbKgs === 0,
      'row tripping before SI ' + armed + ', MSIV demanded shut ' + shut + ' (msli_steam_flow ' + why + '), break ' + e.eng._slbKgs.toFixed(2) + ' kg/s');
+});
+
+head('F -- THE PLANT ISOLATES A LARGE DOWNSTREAM BREAK ITSELF; A MID-SIZE ONE WAITS FOR THE OPERATOR');
+wrapErr(function () {
+  /* Ginna Table 15.1-6: low steam line pressure SI and the high-high coincidence at 1.4 s. Ginna TS
+   * Bases B 3.3.2 Fn 4d: "Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic
+   * action to isolate" -- and Fn 4d itself is not modelled here, so a mid-size break waits. */
+  var e = mk('hot_zero_power');
+  run(e, 2);
+  inj(e, 'steam_line_break', 1.0);
+  run(e, 10);
+  var shutAt10 = e.eng.msiv.open === false, cause = e.eng.pt.si_cause;
+  run(e, 20);
+  ck('hot zero power, 100 % downstream break: SI on low steam pressure and the MSIV shut within 10 s, ' +
+     'no operator; no break flow 30 s in',
+     shutAt10 && cause === 'si_lo_steam_press' && e.eng._slbKgs === 0,
+     'MSIV shut by 10 s ' + shutAt10 + ', SI cause ' + cause + ', break ' + e.eng._slbKgs.toFixed(2) + ' kg/s');
+  var m = mk('hot_zero_power');
+  run(m, 2);
+  inj(m, 'steam_line_break', 0.3);
+  run(m, 60);
+  ck('...and a 30 % break (between the unmodelled high-steam-flow function and 1.55x) leaves the MSIV ' +
+     'open at 60 s, still blowing down',
+     m.eng.msiv.open === true && m.eng._slbKgs > 1,
+     'MSIV open ' + m.eng.msiv.open + ', break ' + m.eng._slbKgs.toFixed(1) + ' kg/s, SI ' + m.eng.pt.si);
 });
 
 head('E -- ONE BREAK, CLEAR, SAVE');
