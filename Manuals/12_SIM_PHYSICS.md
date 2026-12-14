@@ -973,7 +973,7 @@ Ginna's safety injection on low pressure is *"generated on two-out-of-three low 
 | Reads | What it does |
 |---|---|
 | **Channel 1 only** — heater and spray proportional ladder | Holds pressure on the operator's setpoint |
-| **Channel 1 only** — **PORV automatic lift**, at setpoint **+100 psi (+0.69 MPa)** | The first stage of the relief ladder (§7.4) |
+| **Two of two, on each of the two automatic PORVs** — PORV A on channels 1 and 2, PORV B on channels 2 and 3, at setpoint **+100 psi (+0.69 MPa)** | The first stage of the relief ladder (§7.4). NRC HRTD 5.43 (ML11216A094): *"Only PORV PCV-456 lifts; the 2-out-of-2 coincidence for PCV-455A cannot be met with one of its inputs (pressure channel 455) failed low."* PORV B's channel pair is not in the sources; it is chosen so no single channel can open either valve |
 | **Two of three** — **Pressurizer Pressure — High** reactor trip | Trips the reactor |
 | **Two of three** — **Pressurizer Pressure — Low** reactor trip | Trips the reactor |
 | **Two of three** — **Safety injection on low pressurizer pressure** | Starts injection; sheds the pressurizer heaters |
@@ -993,26 +993,26 @@ Measured 2026-12-14, full stack (control, service and instructor layers), initia
 
 | Channel 1 | PORV lifts? | High-pressure reactor trip? | Code safeties? | Peak TRUE pressure |
 |---|---|---|---|---|
-| **Healthy** | yes, at **4.2 s** | **yes, at 6.6 s** | never lift | **2419 psi (16.68 MPa)** at 7.5 s |
-| **Dead** (rails to zero) | **no** | **yes, at 6.5 s** — the other two channels | lift at **7.0 s** | **2501 psi (17.24 MPa)** at 7.0 s |
-| **Stuck** at its healthy 2238 psi (15.43 MPa) | **no** | **yes, at 6.5 s** — the other two channels | lift at **7.0 s** | **2500 psi (17.24 MPa)** at 7.0 s |
+| **Healthy** | both, at **4.2 s** | **yes, at 6.5 s** | never lift | **2419 psi (16.68 MPa)** at 7.5 s |
+| **Dead** (rails to zero) | PORV B only, at **4.2 s** | **yes, at 6.5 s** — the other two channels | never lift | **2487 psi (17.15 MPa)** at 8.0 s |
+| **Stuck** at its healthy 2238 psi (15.43 MPa) | PORV B only, at **4.2 s** | **yes, at 6.5 s** — the other two channels | never lift | **2487 psi (17.15 MPa)** at 8.0 s |
 
-The trip still comes, on the two good channels. What a failed controlling channel still costs is the **PORV**, because the PORV is a control function on channel 1: the code safeties take the first lift instead, and the peak is about 80 psi (0.55 MPa) higher.
+The trip still comes, on the two good channels, and PORV B still lifts; with half the automatic relief the peak is about 70 psi (0.48 MPa) higher, 13 psi short of the code safeties.
 
-**Second, a failed channel at steady full power with nobody touching anything** (10 minutes):
+**Second, a failed channel at steady full power with nobody touching anything** (15 minutes), beside the reference plant's own runs (NRC HRTD *Transients*, ML11216A094, a four-loop plant at 100 %):
 
-| Failure | Alarm | What the controller does | Result |
+| Failure | What the controller does | This plant | Reference plant (HRTD) |
 |---|---|---|---|
-| Channel 1 **fails low** (dead, or stuck at a low value) | at once | heaters full on, spray shut, chasing a pressure that is not there | true pressure climbs about **19 psi (0.13 MPa) a minute**; the two good channels trip the reactor on **high pressure at 363 s** at a true 2341 psig (16.24 MPa) |
-| Channel 1 **fails high** (railed) | at once | full spray, and the PORV held open | true pressure falls; **Overtemperature ΔT trips at 48 s**, safety injection at 65 s on the good channels; pressure reaches 1016 psig (7.10 MPa) with the PORV still open |
-| Channel 1 **stuck at 2306 psig (16.0 MPa)** | at once | full spray | **Overtemperature ΔT trips at 176 s**, safety injection at 211 s |
-| **Two channels** fail low | at once | — | **low-pressure trip and safety injection at 2.1 s**, as before the vote |
+| Channel 1 **fails low** (dead) | heaters full on, chasing a pressure that is not there | true pressure reaches the PORV lift in about 6 min; PORV B cycles and holds it near **2314 psig (16.06 MPa)**, open 70 s in total; **no trip in 15 min** | 5.43: *"On five different occasions, the pressurizer pressure increases to the PORV lift setpoint. Only PORV PCV-456 lifts"*; no trip |
+| Channel 1 **fails high** (railed) | full spray; no PORV (PORV A needs channel 2) | **Overtemperature ΔT trip at 2 min 56 s**, safety injection at **3 min 31 s** | 5.41: maximum spray, trip on OTΔT, *"The low pressurizer pressure ESF actuation setpoint is reached at ~ 2 min, 55 sec"* |
+| Channel 1 **stuck at 2306 psig (16.0 MPa)** | full spray | **Overtemperature ΔT trip at 2 min 56 s**, safety injection at 3 min 31 s | — |
+| **Two channels** fail low | — | **low-pressure trip and safety injection at 2.1 s**, as before the vote | — |
 
-**One bad gauge no longer trips the reactor by itself; the controller following it still can.** That is the *"input failure to the control system, which may then require the protection function actuation"* the Bases describe. The operator's job is to notice the alarm, see which gauge disagrees, and take pressure control off it (heaters and spray to manual; close the PORV block valve on a high failure) before the plant gets there. There is no controlling-channel selector on this board yet.
+**One bad gauge no longer trips the reactor or opens a PORV by itself; the spray following a failed-high channel 1 still trips it**, about three minutes later — the *"input failure to the control system, which may then require the protection function actuation"* the Bases describe. The operator's job is to notice the alarm, see which gauge disagrees, and take pressure control off it (heaters and spray to manual) before the plant gets there. There is no controlling-channel selector on this board yet.
 
 #### What the player sees
 
-**PRESSURE GAUGES DISAGREE** (PZR PRESS CHANNEL DEVIATION) comes in. The **PZR PRESS** gauge shows channel 1 — the lying one — so it reads wrong while everything else on the board moves with the true pressure: pressurizer level, average coolant temperature, steam pressure. On a low failure the heaters run at full; on a high failure spray and the PORV open with the gauge pinned high.
+**PRESSURE GAUGES DISAGREE** (PZR PRESS CHANNEL DEVIATION) comes in. The **PZR PRESS** gauge shows channel 1 — the lying one — so it reads wrong while everything else on the board moves with the true pressure: pressurizer level, average coolant temperature, steam pressure. On a low failure the heaters run at full and the board also lights PZR PRESS LO LO and Subcooling Lost off the same gauge (**06** PWR-A47); on a high failure spray runs full with the gauge pinned high.
 
 
 ---

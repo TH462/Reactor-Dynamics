@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — one broken pressure gauge no longer trips the reactor (2026-12-14)
 
-- **The pressurizer pressure trips vote two out of three channels** (owner ruling 2026-12-14, realism review row 1; Ginna TS Bases B 3.3.1, UFSAR ch15). One failed gauge lights the new **PZR PRESS CHANNEL DEVIATION** alarm (Learning: Pressure Gauges Disagree) at 50 psi (0.345 MPa) and trips nothing; two failed gauges trip at 2.1 s as before. The heaters, spray and PORV still follow channel 1, so a failed channel 1 still drives the plant: measured from full power untouched, failed low trips on high pressure at 363 s, failed high on overtemperature ΔT at 48 s. Pressurizer level, steam generator level, power range, loop flow and steam pressure stay single-channel.
+- **The pressurizer pressure trips vote two out of three channels** (owner ruling 2026-12-14, realism review row 1; Ginna TS Bases B 3.3.1, UFSAR ch15). One failed gauge lights the new **PZR PRESS CHANNEL DEVIATION** alarm (Learning: Pressure Gauges Disagree) at 50 psi (0.345 MPa) and trips nothing; two failed gauges trip at 2.1 s as before. Each automatic PORV now needs two channels past its lift. The heaters and spray still follow channel 1: measured from full power untouched, failed low runs on with one PORV cycling (no trip in 15 min), failed high trips on overtemperature ΔT at 2 min 56 s — the reference plant's NRC training runs show the same. Pressurizer level, steam generator level, power range, loop flow and steam pressure stay single-channel.
 
 ## [Alpha 1.11.0-rc22] — 2026-12-14
 

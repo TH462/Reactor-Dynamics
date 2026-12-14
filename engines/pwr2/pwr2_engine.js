@@ -2092,6 +2092,9 @@
        * Tavg is the instrument channel too, same reason. */
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
       indicated_pressure_mpa: eng.ins.reading.primary_pressure,
+      /* the automatic PORV pair's coincidence partners (2-of-2, pwr2_pressurizer step 3) */
+      indicated_pressure2_mpa: eng.ins.reading.primary_pressure_2,
+      indicated_pressure3_mpa: eng.ins.reading.primary_pressure_3,
       indicated_level_pct: eng.ins.reading.pzr_level,
       /* LTOP's arming channel (#854): the cold-leg RTD, the lowest-reading leg NUREG-1431
        * B 3.4.12 auctioneers to; undefined on the pre-reading first step (falls to tavg_c) */

@@ -1034,10 +1034,21 @@ function runSuite(RD, rec, quiet, only) {
    * answer only a HIGH error: on the lie they open; on truth they cannot. */
   EN.command(eng5, 'instrument_fail', { id: 'primary_pressure', mode: 'high' });
   var tsH = run(eng5, 1);
-  ckT('...and SPRAY + PORV open on a HIGH lie, pre-trip (the ladder reads the instrument)',
-      tsH.spray_flow_pct > 50 && tsH.porv_open === true,
+  /* THE PORV PAIR IS 2-OF-2 (2026-12-14, critic round 1; NRC HRTD 5.41/5.43, ML11216A094). This
+   * check used to expect the PORV open on ONE high lie — the single-channel lift the source
+   * refutes ("the 2-out-of-2 coincidence for PCV-455A cannot be met"). Updated: spray (channel 1
+   * alone) opens, the PORV does not; a SECOND lying channel opens PORV A, which keeps the
+   * PORV's instrument wire under test (the ladder still reads instruments, not truth). */
+  ckT('...and SPRAY opens on a HIGH lie but no PORV does, pre-trip (one channel cannot meet 2-of-2)',
+      tsH.spray_flow_pct > 50 && tsH.porv_open !== true,
       'spray ' + tsH.spray_flow_pct.toFixed(0) + ' %, PORV ' + tsH.porv_open +
       ' — true P below the setpoint the whole time');
+  EN.command(eng5, 'instrument_fail', { id: 'primary_pressure_2', mode: 'high' });
+  var tsH2 = run(eng5, 1);
+  ckT('...and a SECOND high lie (channels 1 + 2) opens PORV A alone — the PORV reads instruments',
+      tsH2.porv_open === true && eng5.pz.porvOpenA === true && eng5.pz.porvOpenB !== true,
+      'PORV ' + tsH2.porv_open + ' (A ' + eng5.pz.porvOpenA + ', B ' + eng5.pz.porvOpenB + ')');
+  EN.command(eng5, 'instrument_restore', 'primary_pressure_2');
   EN.command(eng5, 'instrument_restore', 'primary_pressure');
   EN.command(eng5, 'reset_protection', true);   /* hi_pzr may have latched on the railed lie */
   run(eng5, quiet ? 5 : 10);
@@ -3868,6 +3879,10 @@ var MUTATIONS = [
   ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
    'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
    'dc: DC.createDumpCtl({}),', { grp: 'K' }],
+  /* the 2-of-2 PORV pair (critic round 1, 2026-12-14): channel 1 doubles as PORV A's partner */
+  ['the automatic PORV opens on channel 1 alone again (one lying gauge lifts it)',
+   '      indicated_pressure2_mpa: eng.ins.reading.primary_pressure_2,',
+   '      indicated_pressure2_mpa: eng.ins.reading.primary_pressure,', { grp: 'B' }],
   ['the pressurizer ladder wire is cut (control reads truth again; no lie can drive the heaters)',
    'indicated_pressure_mpa: eng.ins.reading.primary_pressure,',
    '', { grp: 'B' }],
