@@ -138,7 +138,11 @@
     { id: 'thot',             src: 'thot_c',                   tau_s: 2.0,  tau2_s: 3.5, sigma: 0.2, range: [0, 400] },  /* [sourced] RTD + hot-leg filter */
     { id: 'tcold',            src: 'tcold_c',                  tau_s: 2.0,  sigma: 0.15, range: [0, 400] },      /* [sourced] RTD 2.0 s */
     /* primary */
-    { id: 'primary_pressure', src: 'pressure_mpa',             tau_s: 0.5,  sigma: 0.02, range: [0, 20] },       /* [open] transmitter-class */
+    { id: 'primary_pressure', src: 'pressure_mpa',             tau_s: 0.5,  sigma: 0.02, range: [0, 20] },       /* [open] transmitter-class. Channel 1 of three:
+                                                                  the SELECTED CONTROL channel (the heater/spray/PORV ladder reads it) and a
+                                                                  protection channel. _2 and _3 are protection-only (the 2-of-3 vote, owner
+                                                                  ruling 2026-12-14, pwr2_protection PZR_PRESS_CHANNELS) and sit at the END of
+                                                                  the table — each channel seeds its own PRNG, so appending moves no stream. */
     { id: 'pzr_level',        src: 'pzr_level_pct',            tau_s: 1.0,  sigma: 0.3,  range: [0, 100] },      /* [open] dP cell */
     { id: 'loop_flow',        src: 'pump_flow_pct',            tau_s: 1.0,  sigma: 0.5,  range: [0, 120] },      /* [open] elbow-tap dP */
     { id: 'boron',            src: 'boron_ppm',                tau_s: 60.0, sigma: 2.0,  range: [0, 3000] },     /* [open] a SAMPLE analyzer — minutes, not seconds */
@@ -180,7 +184,11 @@
      * why P-6 needs no confirmation timer. Appended — each channel seeds its own PRNG (header),
      * and a save without them restores the rest and primes these on the first step. */
     { id: 'source_range',     src: 'sr_counts_cps',            tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1, 1e6] },          /* [adopted] pwr_config nis; sigma_failed in decades, what 'noisy' scales */
-    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] }      /* [adopted] pwr_config nis */
+    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] },     /* [adopted] pwr_config nis */
+    /* THE OTHER TWO PRESSURIZER PRESSURE CHANNELS (owner ruling 2026-12-14) — channel 1's spec
+     * exactly (same transmitter class); protection reads the 2-of-3 median, control never reads them. */
+    { id: 'primary_pressure_2', src: 'pressure_mpa',           tau_s: 0.5,  sigma: 0.02, range: [0, 20] },       /* [open] as primary_pressure */
+    { id: 'primary_pressure_3', src: 'pressure_mpa',           tau_s: 0.5,  sigma: 0.02, range: [0, 20] }        /* [open] as primary_pressure */
   ];
 
   function createInstruments(opts) {

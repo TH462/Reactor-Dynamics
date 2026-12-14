@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-j (lane/vote, realism review row 1, owner "1. Yes": the pressure channels vote 2-of-3)
+
+- **Design:** three pressurizer pressure channels in `pwr2_instruments` (`primary_pressure` + `_2`, `_3`, appended; own PRNG each). `pwr2_protection.pressureVote` = median of the three, fed to the RPS as `pressure_mpa`: for one setpoint, 2-of-3 past it IS the median past it, both directions, so high/low trip, SI, P-11 and the OTdT pressure term vote with no bistable change. Control keeps channel 1. `pzr_press_channel_dev` (max |ch − median|) → alarm at a declared 0.345 MPa.
+- **Trap:** the vote is not the whole lesson. A failed CONTROL channel still trips the plant through the controller (failed low: heaters → high-pressure trip 363 s; railed high: PORV held open → OTdT 48 s). That is the Bases' "input failure to the control system", not a defect; no channel selector exists yet (follow-up).
+- **Seeds 42 and 7 read identical** in every case: the engine's channels seed from their id hash, not the service seed. A two-seed claim on an engine-channel failure is one measurement.
+- **Still single-channel, measured (one channel failed, full stack):** pzr level high → `hi_pzr_level` 2.1 s; SG level low → `sg_lolo_level` 2.1 s; power range high → `hi_flux_hi` 0.6 s; loop flow low → `lo_flow` 1.1 s; steam pressure low → SI 2.1 s.
+
 ## Session log — 2026-12-14-develop-i (develop, rc20 CI red: the small-break LOCA list overflowed on CI's fonts)
 
 - **Trap:** the list fit locally (room 3–79 px) and overflowed on CI by up to 96 px. The Mac renders `ui-sans-serif` as SF; the Linux runner falls back to a wider face.

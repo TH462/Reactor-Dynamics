@@ -189,6 +189,7 @@ and a quote.
 - **No guided tube-rupture scenario; feed and bleed is diagnosed before it is built; the rod-drive power control is decided after the failure-to-scram fix.** *(OWNER RULINGS, 2026-12-14, to the scoping options: "1. C 2. B 3. Decide after.")* The plant has one steam generator, so the real procedure's isolate-and-cool-on-the-other cannot be shown.
 
 - **The steam dump card shows the condenser interlock (C-9) in AUTO as in MAN.** *(OWNER, 2026-12-14: "Make the dump-interlock change")*
+- **The pressurizer pressure trips vote two out of three channels; one failed gauge alarms and trips nothing (realism review row 1).** *(OWNER RULING, 2026-12-14: "1. Yes", to "Before: one broken pressure gauge trips the reactor. After: one broken gauge sets off an alarm; the reactor keeps running. Real plants work this way.")* Built on lane/vote: `pwr2_protection` PZR_PRESS_CHANNELS, DESIGN_COMPANION §8.11, Manuals 12 §10.8.
 
 ## What binds, and document hygiene
 
