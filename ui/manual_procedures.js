@@ -3468,7 +3468,7 @@
           /* the chart for this leg's relation (relations plan, raise power 4): LOAD and power, the water and its program */
           expect_alarms: ['pzr_pressure_low'],   /* #870 review L-10: the step's own sag (cold water shrinks) */
           trend: ['tavg', 'tref', 'mwe', 'power'], window: 900, pair: ['tavg', 'tref'],   /* the pair FIRST (lower power 2 review, 2026-10-15): two lanes fit at the default height, so the old order drew Tavg/TREF as numeric rows */
-          cmd: { action: 'set_load_target', mwe: 30 }, hold: 2100, wait_hint: false,
+          cmd: { action: 'set_load_target', mwe: 30 }, hold: 2900, wait_hint: false,
           /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           /* LAYMAN PASS 9 (2026-09-26, #653 S-2): THE OUTPUT ROW NOW COMES BEFORE THE CONDITIONAL, on all
            * five stages. The paragraph above ("met at entry on no stage") went stale when pass 7 moved the

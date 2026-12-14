@@ -312,6 +312,7 @@
        * cmd entry's verdict is "the replay has issued it". Predicate entries are read live here
        * rather than only at the step's end, because the ISSUE ORDER is what this models. */
       var ordMet = (st.accs_ordered && st.accs) ? st.accs.map(function () { return false; }) : null;
+      var ordStreak = (st.accs || []).map(function () { return 0; }), ordTickT = (st.accs || []).map(function () { return null; });
       var ordUnissued = [];
       /* ROW-LEVEL `overtaken` (2026-10-15), the live `_gradeAccs` rule in full: the condition (or any
        * `or`) graded every tick while the row is unmet; ACC_STABLE_N consecutive ticks ARM it for the
@@ -346,7 +347,13 @@
             ordMet[i] = !!(h && h.last && h.last.met);
           } else if (en && en.p) {
             var hs = predBags['still' + i];
-            ordMet[i] = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met)) && (!(en.hold_s > 0) || !!(holdTr[i] && holdTr[i].met));
+            var okNow = pred(s, en) && (!(en.still_s > 0) || !!(hs && hs.last && hs.last.met)) && (!(en.hold_s > 0) || !!(holdTr[i] && holdTr[i].met));
+            /* A ROW ADVANCES THE ORDER ONLY ONCE LIVE WOULD TICK IT (reviewer M3, 2026-12-14-develop-l): live `_gradeAccs` needs
+             * ACC_STABLE_N consecutive unblocked broadcasts; one tick here advanced raise 8 off a single +7.06 degF touch. Counted
+             * once per tick (`ordTickT`), since ordAdvance runs twice a tick. */
+            var nowT = s.metadata ? s.metadata.sim_time : 0;
+            if (ordTickT[i] !== nowT) { ordTickT[i] = nowT; ordStreak[i] = okNow ? ordStreak[i] + 1 : 0; }
+            ordMet[i] = okNow && ordStreak[i] >= (RD.InstructorLayer.ACC_STABLE_N || 5);
           } else ordMet[i] = true;
           if (!ordMet[i]) break;
         }
@@ -392,6 +399,10 @@
       function cardTrim(s) {
         var j = -1;
         for (var q = 0; q < st.accs.length; q++) { if (!ordMet[q] && !(st.accs[q] && st.accs[q].cont)) { j = q; break; } if (!ordMet[q]) return; }
+        /* every row met: the player keeps holding the step's last band until Continue, rather than leaving the rods for the rest of
+         * the replay's dwell (reviewer L2, develop-l: step 4 drifted to ΔREF +6.2 degF after its rows were met) */
+        if (j < 0) for (var q2 = st.accs.length - 1; q2 >= 0; q2--) { var e2 = st.accs[q2];
+          if (e2 && e2.p === 'tavg_tref_dev_c' && e2.op === '~' && /tap (?:WITHDRAW|INSERT)/.test(e2.ask || '')) { j = q2; break; } }
         if (j < 0) return;
         var en = st.accs[j], ask = (en && en.ask) || '', now = s.metadata ? s.metadata.sim_time : 0;
         var gid = groupId(svc, 'control'), g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === gid; })[0];
