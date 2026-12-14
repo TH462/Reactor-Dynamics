@@ -957,9 +957,7 @@ var MUTATIONS = [
    * '100.0 MW, 1.1 degF off program'). short_warm enters step 9 at 575.9 degF, 100.00 MWe (MEASURED). */
   /* #873 critic round 2 M1: the GOVERNOR-pinned relief on 8d/8f without `live` arms on a pinned spell early in step 8 and latches
    * once the row is reached on a warmed plant: own_warm must see it on a route that arrives warm. */
-  { id: 'raise_no_recovery_9', leg: 'pwr_raise_power', route: 'past_619', expect: 'must_complete',   /* develop-l: cool_landing -> past_619, as raise_output_latch_9: cool_landing's rods have room and the hold row's own taps recover it (MEASURED complete without the line) */
-    why: 'raise-power 9 without the drop-to-95 line: a cool landing strands',
-    mutate: function (P) { P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') e.note = ''; }); } },
+  /* raise_no_recovery_9 RETIRED 2026-12-14-develop-l (premise gone, MEASURED): on the ΔREF card its route completes without the line (see TUNING_LOG develop-l) */
   /* #870, the boron plan the owner retired: startup diluted to 719 ppm (critical near bank 207, bank D on the bottom) ... */
   { id: 'old_boron_startup', route: 'typical', expect: 'rods',
     why: 'startup 2 back at 719 ppm (critical near bank 207, banks A-C still in the core)',
@@ -995,12 +993,7 @@ var MUTATIONS = [
       var s3 = P.steps[2], hit = 0; s3.cmd = Object.assign({}, s3.cmd, { value: 880 });
       s3.accs.forEach(function (e) { if (e.p === 'boron_target_ppm') { e.v = 880; e.cmd = Object.assign({}, e.cmd, { value: 880 }); e.ask = e.ask.replace('855', '880'); hit++; } });
       if (!hit) throw new Error('raise_no_boron_hold: step 3 has no boron_target_ppm row'); } },
-  { id: 'raise_old_settle_band', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'complete',   /* #873: was settle. With the governor valves limited the un-warmed chained plant cannot make 100 MW at all, so the mutant strands (MEASURED 2026-12-13) instead of landing cool; `settle` read 'all inside' on a leg that never finished */
-    why: 'raise-power 8 without its warm-up and 9 graded 563-592 degF (pass 6): the leg ends cool',
-    mutate: function (P) {
-      P.steps[7].accs = P.steps[7].accs.filter(function (e) { return e.p !== 'tavg_tref_dev_c'; });
-      P.steps[8].accs.forEach(function (e) { if (e.p === 'tavg_tref_dev_c') { e.v = -1.5; e.tol = 8.1; e.note = ''; } });   /* develop-l: 563-592 degF as ΔREF at 100 MW */
-    } },
+  /* raise_old_settle_band RETIRED 2026-12-14-develop-l (premise gone, MEASURED): on the ΔREF card its route completes without the line (see TUNING_LOG develop-l) */
   /* RETIRED 2026-09-28: `cooldown_until_flat` (cooldown 4 as a stair read "until flat"). The card has no
    * stair to read any more -- one typed target (the automatic ramp) -- so there is no old wording to
    * re-open; kept as a stair it would still red on `stated`, but only because the limiter makes any
