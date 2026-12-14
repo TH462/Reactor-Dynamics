@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc17] — 2026-12-14
 
+### Changed — the steam dump card shows the condenser interlock in AUTO (owner, 2026-12-14)
+
+- **NO VACUUM / NO CIRC WTR now reads in AUTO as well as MAN** when the condenser interlock (C-9) holds the dumps shut. AUTO used to keep reading TAVG or STM PRESS. C-9 outranks LO TAVG; a CLOSED dump keeps CLOSED. Manuals 03 §12.3, 06 §4.0, 07 E10 (Rev 33 item dd). Checks: `run_pwr2_board` 195 → 197.
+
 ### Fixed — the pressurizer no longer hunts at low power; three hands-off drifts declared (#884)
 
 - **Charging no longer swings fully off and on every 9 minutes at the 25 % level floor.** The level controller's integral time was 15 s (its comment said ~5 min); against the ten-minute mixing of cold insurge water it limit-cycled whenever the loop ran colder than its program. Now 60 s. Measured at the startup's 10 MWe hand-over, 24 h hands off: level 22.9–27.1 % and 2183–2252 psi (15.05–15.53 MPa) before, 24.9–25.1 % and 2246–2249 psi after.

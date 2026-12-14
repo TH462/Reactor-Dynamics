@@ -673,7 +673,7 @@ equivalent annunciator.
 | TURB TRIP + HI TAVG + PZR PRESS HI | Load rejection (**E03**) |
 | PZR PRESS LO LO + HPI ACTIVE + inventory drop | LOCA (**E09**) |
 | TURB TRIP + steam dump NO CIRC WTR, vacuum still normal | Loss of circulating water (**E10**) |
-| COND VAC LO → COND VAC TRIP → TURB TRIP (steam dump in MAN reads NO VACUUM; in AUTO the card does not show C-9 lost) | Slow vacuum loss — Condenser Air Leak (**E10**) |
+| COND VAC LO → COND VAC TRIP → TURB TRIP (steam dump reads NO VACUUM in MAN or AUTO) | Slow vacuum loss — Condenser Air Leak (**E10**) |
 
 ---
 

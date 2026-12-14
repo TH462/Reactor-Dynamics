@@ -392,7 +392,7 @@ Core cooling maximized; damage avoided if injection timely. Large breaks are sev
 
 ### Symptoms
 - **TURBINE TRIP at once**, before the vacuum moves: the turbine trips on loss of all circulating-water pumps (Ginna UFSAR ch10).
-- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump; the dump status word reads **NO CIRC WTR** in manual. The atmospheric dump valve and the safety valves carry the steam.
+- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump; the dump status word reads **NO CIRC WTR** in manual or auto. The atmospheric dump valve and the safety valves carry the steam.
 - **The vacuum gauge holds near 27.5 inHg (93.2 kPa)** — measured 27.52 inHg true 120 s after the pumps stop. Once the turbine and the dumps are off, no heat reaches the condenser in this model. A real condenser keeps losing vacuum; this model understates that (DESIGN_COMPANION §8.49).
 - **The slow loss is a separate casualty: Condenser Air Leak** (`condenser_air_leak`, below).
 
@@ -406,7 +406,7 @@ Measured on the full stack from full power, largest leak, steam dump in automati
 |---|---|
 | **COND VAC LO**, 25 inHg (84.7 kPa) | 96 s (the gauge's noise lights it early; the true vacuum crosses 25 inHg at about 125 s) |
 | **COND VAC TRIP**, 22 inHg (74.5 kPa) | 263 s |
-| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); in MAN the status word reads **NO VACUUM** | 276 s |
+| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); the status word reads **NO VACUUM** in MAN or AUTO | 276 s |
 | **Turbine trip** at 20 inHg (67.7 kPa) | 412 s |
 | **Reactor trip** on high pressurizer pressure (the dumps are blocked) | 418 s |
 
