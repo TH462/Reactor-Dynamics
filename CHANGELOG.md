@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc12] — 2026-12-13
+## [Alpha 1.11.0-rc13] — 2026-12-13
 
 ### Fixed — the condenser vacuum moves at the speed of its water, and the steam dumps heat it (#874, audit #834 F4)
 
