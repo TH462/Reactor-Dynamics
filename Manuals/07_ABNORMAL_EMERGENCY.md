@@ -793,7 +793,7 @@ One failed sensor removes the very protection sized for the error it causes.
 | 1 | Cross-check: pressure + subcooling + charging/letdown totals vs the level reading |
 | 2 | CVCS inventory → **MANUAL** — stop the auto-charge chasing a phantom low level |
 | 3 | Manage inventory on the diverse evidence (pressure response to heaters/spray is the honest level-proxy) |
-| 4 | Treat the 97 % high-level trip as **inoperable** — do not lean on it while the channel is failed |
+| 4 | Treat the 87 % high-level trip as **inoperable** — do not lean on it while the channel is failed |
 
 ### Acceptance
 No solid-pressurizer event; inventory managed on diverse indications.
