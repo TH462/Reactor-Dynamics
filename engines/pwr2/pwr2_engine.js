@@ -1612,11 +1612,12 @@
        * -24 pcm delivered; the latched trip then refused the drive and the reset alike. */
       if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;
     } else if (!rodDrivePowered) {
-      /* THE BREAKERS ARE OPEN — neither bank moves under drive. Ahead of the runaway branch
-       * on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
-       * supply, so it stops too. The scram edge below already clears `eng.runaway` ("gravity
-       * beats a drive"), but the ATWS path never reaches that edge, and this is the branch
-       * that catches it. The demands are NOT rewritten here — the demand-heals-itself trap
+      /* NO DRIVE POWER — the breakers are open (a trip without a failure to scram), or the rod
+       * drive MG sets are tripped (#903) — neither bank moves under drive. Ahead of the runaway
+       * branch on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
+       * supply, so it stops too. The scram edge and the MG trip door both clear `eng.runaway`
+       * ("gravity beats a drive"); this branch catches a fault that arrives afterwards. Under a
+       * failure to scram with the MG sets running the drive IS powered and never comes here. The demands are NOT rewritten here — the demand-heals-itself trap
        * (#200/#329/#332): take the delivered motion away, leave the operator's latched
        * target where the operator put it. The RPS reset snaps them to position, which is the
        * only place a demand may legitimately be cleared (pwr2_shell's reset_rps). */

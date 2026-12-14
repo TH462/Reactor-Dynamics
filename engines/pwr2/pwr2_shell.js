@@ -578,10 +578,12 @@
      * §15.8.3.2, ML20339A101); the engine door drops both banks by gravity.
      *
      * THE RESTORE IS DECLARED, NOT SOURCED: no document in the corpus describes re-energizing
-     * the MG sets. It takes the RPS reset's own rods-in permissive and the same demand snap
-     * (see reset_rps above), so restoring power can never drive a bank with no press behind it,
-     * and a restore with the rods out — which would hand a stuck-out bank its drive back while
-     * the reason for the trip still stands — is refused by name. */
+     * the MG sets. It takes the RPS reset's own rods-in permissive, refused by name with a bank
+     * still falling, and leaves both demands at exactly 0, so restoring power drives nothing
+     * with no press behind it. Restored WITH A FAILURE TO SCRAM STILL STANDING, the drive does
+     * come back — the breakers are shut, and rod motion during an ATWS is ruled allowed
+     * (OWNER RULING 2026-12-14, "1. A"); the operator can then withdraw. That is the declared
+     * rule, kept. */
     trip_rod_mg:      function (e, c) { EN.command(e, 'rod_mg_trip', true); },
     reset_rod_mg:     function (e, c) {
       if (!e.rodMgTripped) return;
@@ -591,7 +593,7 @@
           bankSteps() + ' steps). The MG sets are restored with both banks in.');
       }
       EN.command(e, 'rod_mg_trip', false);
-      e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
+      e.rodTarget = 0; e.sdTarget = 0;   /* on the bottom: the demand is the bottom, exactly */
     },
     /* GROUP-ROUTED since #506.3-4 (two real banks): before this, group_id was DROPPED, so
      * the board's shutdown drive silently moved the CONTROL bank. The S/M/F selection rides
@@ -2228,8 +2230,11 @@
      * no drive power while the reactor trip is latched — the breakers are open, the rods cannot
      * move (pwr2_engine's !rodDrivePowered branch). Measured before (#818 review): injected after
      * a trip it read "Acting — the control rods are pulling out" with the rods at 0. */
+    /* ...and none with the rod drive MG sets tripped (#903): the supply upstream of the breakers
+     * is gone, whatever the breakers or a failure to scram did. `true` here is "waiting", so the
+     * MG trip is OR-ed in — the Failures tab must not say "pulling out" with the rods at 0. */
     if (has('continuous_rod_withdrawal')) {
-      out.continuous_rod_withdrawal = e.rodSteps >= bankSteps() - 0.5 ||
+      out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps >= bankSteps() - 0.5 ||
         (e.pt.reactor_trip === true && !e.scramBlocked);   /* ATWS: the breakers are shut (#903) */
     }
     return out;

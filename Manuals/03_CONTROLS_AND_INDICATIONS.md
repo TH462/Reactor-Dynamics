@@ -180,8 +180,8 @@ The small button to the right of SCRAM.
 | **Purpose** | Drop the rods when SCRAM did not: a failure to scram (**07 PWR-E13**) |
 | **Action** | Press once to arm (**ARMED / CONFIRM**), press again to trip; the arm lapses after 3 s |
 | **Effect** | Cuts the supply to the motor-generator sets that power the rod drives. Both banks fall in about 2.5 s; the rods cannot be driven either way, and a rod drive fault stops too |
-| **Difference from SCRAM** | SCRAM opens the reactor trip breakers. ROD MG trips the supply that feeds them, so it works when the breakers stayed shut. It does not trip the reactor protection system and lights no trip alarm |
-| **Restore** | The button reads **MG OFF / RESTORE**. Press it once both banks are on the bottom (**RODS NOT IN** until then) |
+| **Difference from SCRAM** | SCRAM opens the reactor trip breakers. ROD MG trips the supply that feeds them, so it works when the breakers stayed shut. It does not trip the reactor protection system and lights no trip alarm. Pressed at power, the reactor trip follows about 25 s later on low pressurizer pressure (measured: true pressure 1726 psia (11.90 MPa)), because this plant has no negative flux-rate trip (#948) |
+| **Restore** | The button reads **MG OFF / RESTORE**. Press it once both banks are on the bottom (**RODS OUT** until then) |
 
 The real procedure is the operator tripping the buses that feed the rod drive motor-generator
 sets after the rods fail to insert (Ginna UFSAR ch15 §15.8.3.2). The restore permissive is this

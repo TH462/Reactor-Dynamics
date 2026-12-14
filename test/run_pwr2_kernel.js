@@ -413,6 +413,11 @@ function runSuite(rec, quiet, only) {
     var cM0 = wM.eng().rodSteps, sM0 = wM.eng().sdSteps, runM = wM.eng().runaway !== null;
     var rMg = wM.cmd({ action: 'trip_rod_mg' });
     var tDrop = null; tM0 = wM.svc.simTime;
+    /* RESTORE WHILE THE BANKS ARE STILL FALLING is refused by name (critic M2) — the declared
+     * rods-in permissive, and the board's RODS OUT caption in the same instant */
+    while (wM.svc.simTime < tM0 + 0.5) wM.tick(1);
+    var rEarly = wM.cmd({ action: 'reset_rod_mg' });
+    var rodsEarly = wM.eng().rodSteps;
     while (wM.svc.simTime < tM0 + 10) {
       wM.tick(1);
       if (tDrop === null && wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0) tDrop = wM.svc.simTime - tM0;
@@ -421,13 +426,19 @@ function runSuite(rec, quiet, only) {
        !!(rMg && rMg.ok === true) && tDrop !== null && tDrop <= 2.5 + 1.0 && runM && cM0 > 0 && sM0 > 600,
        'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
        (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
+    ck('mg-restore-early', 'RESTORE pressed 0.5 s into the fall is REFUSED by name — the banks are still out',
+       !!(rEarly && rEarly.type === 'error' && /ROD MG RESTORE BLOCKED/.test(rEarly.message)) && rodsEarly > 0.5 &&
+       wM.eng().rodMgTripped === true,
+       (rEarly && rEarly.message ? rEarly.message.slice(0, 60) : JSON.stringify(rEarly)) + '; control ' + rodsEarly.toFixed(1));
     var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
     /* a drive fault ARRIVING with the MG sets off has no power either — the integrator's half,
      * which the door above cannot show (the trip itself released the first runaway) */
     wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
     wM.cmd({ action: 'inject_failure', failure_id: 'continuous_rod_withdrawal', severity: 1.0 });
     tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 30) wM.tick(1);
-    var snM = wM.snap();
+    var snM = wM.snap(), armM = wM.shell().getFailureArming();
+    ck('mg-arming', 'with the MG sets tripped the Failures tab reads the runaway as WAITING, not pulling out (critic M1)',
+       armM.continuous_rod_withdrawal === true, JSON.stringify(armM));
     ck('mg-refuses', 'with the MG sets tripped WITHDRAW is refused by name and nothing moves — the runaway included',
        !!(rW && rW.type === 'error' && /MG sets are tripped/.test(rW.message)) &&
        wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0 && snM.instruments.rod_mg_tripped === true,
@@ -905,6 +916,12 @@ var MUTS = [
   ['the MG set trip door accepts the drive silently (#903)', 'E',
    '    if (eng.rodMgTripped) {\n      if (!moving) return;',
    '    if (false) {\n      if (!moving) return;', { grp: 'B1' }],
+  ['the Failures tab ignores the MG trip and says the runaway is pulling out (#903, critic M1)', 'SH',
+   'out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps',
+   'out.continuous_rod_withdrawal = e.rodSteps', { grp: 'B1' }],
+  ['the MG restore takes with the banks still falling (#903, critic M2)', 'SH',
+   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw new Error('ROD MG RESTORE",
+   "      if (false) {\n        throw new Error('ROD MG RESTORE", { grp: 'B1' }],
   ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
    '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
    '        if (false) {', { grp: 'B1' }],

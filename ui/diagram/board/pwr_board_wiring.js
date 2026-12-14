@@ -1328,8 +1328,9 @@
      * EOP action when the trip breakers fail to open (Ginna UFSAR ch15 §15.8.3.2). */
     { id: 'bdRodMg', kind: 'scram',
       name: 'rod drive MG set trip  ·  sim: cmd:trip_rod_mg / reset_rod_mg; fired <- in.rod_mg_tripped',
-      left: 466, top: 215, width: 54, height: 45,
-      label: 'ROD MG', fontSize: 11, subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
+      left: 456, top: 215, width: 64, height: 45, neutral: true,
+      label: 'ROD MG', fontSize: 13, labelSpacing: '0.06em', subSpacing: '0',
+      subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
       firedLabel: 'MG OFF', subFired: 'RESTORE' },
   ];
 
@@ -5166,10 +5167,9 @@
       // three tops move (402 → 362, 428 → 388); the reasoning above is unchanged, which is
       // why it is re-solved here rather than replaced.
       // SCRAM gives up the right of its row to the ROD MG trip (#903, EXTRA_ITEMS `bdRodMg`):
-      // 335..461, a 5 px gap, ROD MG 466..520 — the card's own 5 px inset on the right. The
-      // sub-caption's letter-spacing steps 0.16 -> 0.10 em (pwr_board.js buildScram) so the armed
-      // PRESS AGAIN TO TRIP fits one line (measured headless: 125 px of content in 120).
-      imrqr8ecji6: { props: { width: 126 } },
+      // 335..451, a 5 px gap, ROD MG 456..520 — the card's own 5 px inset on the right. SCRAM's
+      // armed caption is PRESS AGAIN (design review: PRESS AGAIN TO TRIP had zero margin).
+      imrqr8ecji6: { props: { width: 116 } },
       imrpk8169ds: { props: { top: 362 } },
       imrpk8grvcz: { props: { top: 362 } },
       imrpk8kjsjs: { props: { top: 362 } },
@@ -5649,7 +5649,7 @@
       /* the MG restore's one permissive is the RPS reset's rod-bottom one (pwr2_shell reset_rod_mg) */
       if (it && it.id === 'bdRodMg') {
         if (!IN(s).rod_mg_tripped) return null;
-        return IN(s).rods_fully_in ? { text: 'RESTORE', ready: true } : { text: 'RODS NOT IN', ready: false };
+        return IN(s).rods_fully_in ? { text: 'RESTORE', ready: true } : { text: 'RODS OUT', ready: false };
       }
       var rps = (s && s.rps_state) || {};
       if (!rps.scrammed) return null;

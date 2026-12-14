@@ -508,10 +508,10 @@ INSERT buttons work. Clearing the casualty opens the breakers and both banks fal
 | 1 | Attempt manual SCRAM again (may still fail) |
 | 2 | **Trip the rod drive MG sets** — **ROD MG** beside SCRAM, press twice (03 §3.5.2). Both banks fall |
 | 3 | If the rods are still out: **insert rods manually** — speed FAST (72 steps/min), drive the control and shutdown banks IN and keep driving |
-| 3a | **Emergency boration** (CVCS Borate, charging On) — max rate |
-| 4 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
-| 5 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
-| 6 | Lower power by heat-up / MTC if plant allows while borating |
+| 4 | **Emergency boration** (CVCS Borate, charging On) — max rate, whatever the rods did |
+| 5 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
+| 6 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
+| 7 | Lower power by heat-up / MTC if plant allows while borating |
 
 ### Acceptance
 Power driven down; core cooled; eventually subcritical. Stuck-rod partial ATWS see **E18**.
