@@ -89,6 +89,8 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
 /* THE 1979 ACTIONS STILL DAMAGE THE FUEL WITH THE AFW OPENED AT 8 MINUTES (2026-12-11, lane/tmi-core). The list's rows 8 and 9,
  * the meltdown walkthrough (its AFW step 7 and end card, since the owner ruling of 2026-12-11) and Manuals/08 section 6.0 all say so. Before the uncovered-steam bound the fed core
  * parked at 1,603 degF for hours. MEASURED seeds 42 and 7: uncovered 104.2 min, damaged 149.4 min (one pump, STOP 11 min); 102.5 / 147.0-147.5 min on two pumps with STOP at 8 min (#140).
+ * MARGIN (critic L4): 102.5 min sits 0.5 min above the 102-min floor (6120 s) -- one 30 s sample. A plant change that
+ * uncovers the core 31 s earlier reddens this check; read it as the window's edge, not a defect, before re-cueing the STOP.
  * INJECTION: pwr2_fuel's steam bound replaced by the old stagnant floor -> red (no damage in the window). */
 ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers at 102-112 min and the fuel is damaged at 140-150 min, NUREG/CR-1250\'s window', (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, unc = null, dmg = null;

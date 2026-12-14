@@ -1856,8 +1856,12 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
+    /* #140 M1: an open COLD-LEG break spills one high-head line (pwr2_eccs header). The node is the
+     * test, so an SGTR (sg_primary), a seal leak (rcp) or a hot-leg break never spills. */
+    var coldBrk = !!(eng.brk && eng.brk.open && eng.brk.area_m2 > 0 && eng.brk.node === 'cold_leg');
     var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
-    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
+    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break: coldBrk });
+    eng._eccsSpillKgs = ecr.spill_kgs || 0;
     eng._eccsKgs = ecr.total_kgs || 0;
     /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
      * An instructor-set stream at the charging connection, ON TOP of normal charging: letdown is
@@ -2235,7 +2239,10 @@
     var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
       { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
-    var ctIn = mBr + mVent;
+    /* #140 M1: the spilling high-head line's water lands in containment with its RWST enthalpy,
+     * over the same accepted interval (a held plant spills nothing: stepECCS returns 0) */
+    var mSp = dtAcc > 0 && ecr.spill_kgs > 0 ? ecr.spill_kgs : 0;
+    var ctIn = mBr + mVent + mSp;
     /* #784: the active systems ride the SAME call, so they are stepped over the same interval
      * the discharge is. DECLARED: on a REFUSED or PARTIAL step that interval is `dtAcc`, the
      * time the PRIMARY lost inventory over, and spray and the fan coolers are credited for that
@@ -2245,7 +2252,7 @@
      * atmosphere and the discharge disagree about what time it is, which is worse. */
     var ctDrv = ctIn > 0 && dtAcc > 0
       ? { mdot_kgs: ctIn,
-          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h) / ctIn }
+          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h + mSp * ecr.spill_h) / ctIn }
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;

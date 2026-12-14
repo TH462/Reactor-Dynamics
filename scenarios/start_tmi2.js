@@ -51,8 +51,9 @@
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
           // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced
-          // the flow of the second to less than 100 gallons per minute" -- throttled, not stopped. A full STOP at 4½ min removes
-          // that throttled pump too: MEASURED uncovered 96.5 min, 5.5 min before the window. STOP at 8 min (STOP 4½ / 5½ / 6½ / 7½ / 8:
+          // the flow of the second to less than 100 gallons per minute" -- throttled, not stopped. MEASURED: a full STOP at 4½ min
+          // uncovers at 96.5 min, 5.5 min before the window. HYPOTHESIS, NOT TESTED: it is early because a whole STOP also removes
+          // the pump 1979 only throttled (this plant has one On / Off control; no throttled ride was made). STOP at 8 min (STOP 4½ / 5½ / 6½ / 7½ / 8:
           // uncovered 96.5 / 97.0 / 99.0 / 101.0 / 102.5 min) is the earliest whole STOP inside 102-112.
           ['8 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min; they shut one pump and throttled the other.)',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
@@ -83,7 +84,9 @@
           // MEASURED seed 42, ECCS left running: this list's branch (19.9 kg of gas kept) peaks at 87.4 % inventory with the
           // pressurizer solid from 4 h 20 min, so a 100 % cue never fires; the late branch (3.1 kg kept, the rest vented
           // through the open PORV) passes 100 % at 3 h 48 min. STOP at 75 % fires at 4 h 6 min here (pressurizer 65-84 %; 3 h 39 min on two high-head pumps with STOP
-          // at 8 min, MEASURED seeds 42 and 7, 2026-12-14 -- the 16 h figures below are from one pump and not re-ridden)
+          // at 8 min, MEASURED seeds 42 and 7, 2026-12-14). run_start_tmi2 RE-RIDES the late branch on every run, on the plant as it
+          // stands (to 10 h: no safety lift after the STOP, the pressurizer never fills -- gated); the figures in the next lines are the
+          // one-pump 16 h ride, and this branch's "4 restarts, peak level 84 %" is not checked by any gate)
           // and at 3 h 35 min on the late branch (pressurizer 27 %), the core covered on both. 16 h, seeds 42 and 7, with START
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.

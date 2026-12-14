@@ -120,12 +120,12 @@
   /* HIGH-HEAD PUMPS DELIVERING: TWO (#140, 2026-12-14). Table 15.6-17 is ONE PUMP'S DELIVERED
    * FLOW, not the system's, and until this constant the plant ran it as the whole high-head train.
    *   - The table is a large-break bound: "Minimum SI flow is assumed" (ch15 §15.6.4.2.4.1 item e),
-   *     "Single failure ECCS: Loss of one train of SI" (Table 15.6-16 item 3.0 i; ch15 ML20339A101), with one of the
-   *     two cold-leg injection lines "spilling rather than injecting" (§15.6.4.1, Westinghouse
-   *     methodology, §15.6.4.1.4.2; "the high-head safety injection pumps for Ginna are not headered"). Two pumps
-   *     run, one spills: the core sees one pump. [derived from those three sourced statements]
+   *     "Single failure ECCS: Loss of one train of SI" (Table 15.6-16 item 3.0 i; ch15 ML20339A101),
+   *     and the large-break single failure is "one train of SI fails, leaving one LHSI pump and one
+   *     HHSI pump operable" (§15.6.4.2 item i). [derived: the table is one pump's curve]
    *   - Cross-check: the table's low-pressure plateau, 300 gpm, is Table 6.3-3's per-pump
-   *     "Design flow rate, gpm 300" (UFSAR ch6 Rev 29, ML20339A065; "Number 3").
+   *     "Design flow rate, gpm 300" (UFSAR ch6 Rev 29, ML20339A065; "Number 3"); the same table's
+   *     "Maximum flow rate, gpm 625" is runout, which the curve's flat 300 gpm floor does not reach.
    *   - With no broken injection line both minimum pumps deliver: "Minimum safety injection
    *     consists of two-out-of-three safety injection pumps in operation with each pump delivering
    *     flow to a cold leg" (ch15 §15.1.5.4.1 item F); "Three safety injection pumps (50% capacity
@@ -135,10 +135,26 @@
    * WHAT IT CHANGES (MEASURED 2026-12-14, hot_full_power, loss of all feed, bleed and feed at 10 %
    * wide range, charging in AUTO): 1 pump: 2.46 kg/s (39 gpm) at 1010 psig against 4.9 kg/s of
    * saturated liquid out the PORV, core uncovered at 77:42, clad 1987 degF. 2 pumps: covered,
-   * inventory floor 87 %. DECLARED: a large break on THIS single-loop plant gets both pumps — the
-   * spilling line has no second loop to spill from; the large break stays a declared
-   * demonstration (owner ruling 2026-08-14). The document check reads ONE pump (`scale` given). */
+   * inventory floor 87 %. The document check reads ONE pump (`scale` given).
+   *
+   * THE SPILLING LINE (#140 critic M1, 2026-12-14). Ginna's high-head lines are NOT HEADERED: each
+   * pump feeds one loop's cold leg, and "high-pressure safety injection flow is always directed to
+   * the cold legs of both loops if one of the three pumps should fail" (ch6 §6.3.2.3.2, the 871A/B
+   * interlock). A cold-leg break therefore spills the broken loop's line: "the branch line with
+   * least resistance (Loop B) is spilling rather than injecting to the RCS. However, the high-head
+   * safety injection pumps for Ginna are not headered; therefore, the spilling assumption has no
+   * other effect on delivered flow" (ch15 §15.6.4.1.4.2). MODELLED: while a COLD-LEG break is open,
+   * 1 / HHSI_LINES of the high-head flow leaves through the break to containment instead of
+   * reaching the vessel; its mass and RWST enthalpy are handed back (`spill_kgs`, `spill_h`) and the
+   * engine books them into containment, so nothing is lost. NOT applied to the low-head train:
+   * "The Ginna residual heat removal pumps inject directly to the reactor vessel in the upper plenum
+   * region" (§15.6.4.1.3.2), a line no cold-leg break can spill. NOT applied to a hot-leg break, the
+   * relief valve or an SGTR (no injection line opens onto them). DECLARED: the spilled flow is the
+   * line's share of the curve at RCS pressure; a real spilling line runs against containment
+   * pressure and so flows MORE (toward the 625 gpm runout), which only containment would see. */
   var HHSI_PUMPS = 2;
+  /* [sourced] two cold-leg injection lines, one per loop (ch6 §6.3.2.3.2); one spills on a cold-leg break */
+  var HHSI_LINES = 2;
   var VOLUME_SCALE_REF = 0.16312;      /* what CVCS uses; carried only so the gate can report it */
 
   /* Linear interpolation on the sourced points, CLAMPED AT BOTH ENDS.
@@ -187,6 +203,7 @@
     LHSI_PSIA_GPM: LHSI_PSIA_GPM,
     POWER_SCALE: POWER_SCALE,
     hhsi_pumps: HHSI_PUMPS,      /* [sourced minimum, #140] pumps delivering; the curve is per pump */
+    hhsi_lines: HHSI_LINES,      /* [sourced] injection lines; a cold-leg break spills one (#140 M1) */
     VOLUME_SCALE_REF: VOLUME_SCALE_REF,
     /* [sourced] shutoff heads, read off the tables rather than restated */
     hhsi_shutoff_psia: HHSI_PSIA_GPM[HHSI_PSIA_GPM.length - 1][0],
@@ -277,6 +294,8 @@
       hhsiAvail: opts.hhsiAvail === undefined ? 1 : opts.hhsiAvail,
       lhsiAvail: opts.lhsiAvail === undefined ? 1 : opts.lhsiAvail,
       injected_kg: opts.injected_kg === undefined ? 0 : opts.injected_kg,
+      /* high-head water that left through a cold-leg break's spilling line (#140 M1) */
+      spilled_kg: opts.spilled_kg === undefined ? 0 : opts.spilled_kg,
       /* the passive tank (#511) */
       acc: createAccumulator(opts.acc)
     };
@@ -297,7 +316,7 @@
     if (sys.beyond_model === true) {
       var ac0 = ec.acc;
       return {
-        hhsi_kgs: 0, lhsi_kgs: 0, acc_kgs: 0, total_kgs: 0,
+        hhsi_kgs: 0, lhsi_kgs: 0, acc_kgs: 0, total_kgs: 0, spill_kgs: 0, spill_h: 0,
         injected_kg: ec.injected_kg,
         acc_water_frac: ac0 ? (ac0.w0_m3 > 0 ? ac0.water_m3 / ac0.w0_m3 : 0) : 0,
         acc_pressure_mpa: ac0 ? accPressure(ac0) : 0,
@@ -311,6 +330,12 @@
     var powered = !drivers || drivers.ac_available !== false;
     var hh = (ec.hhsiRunning && powered) ? hhsiFlow(P) * Math.max(0, ec.hhsiAvail) : 0;
     var lh = (ec.lhsiRunning && powered) ? lhsiFlow(P) * Math.max(0, ec.lhsiAvail) : 0;
+    /* THE SPILLING LINE (header, #140 M1): drivers.cold_leg_break = a cold-leg break is open. One
+     * of the HHSI_LINES lines discharges into the break, not the vessel. Its flow is split off the
+     * pump total here and returned for containment; `hhsi_kgs` and `total_kgs` stay DELIVERED. */
+    var spill = (drivers && drivers.cold_leg_break === true && hh > 0) ? hh / HHSI_LINES : 0;
+    hh -= spill;
+    if (dt > 0) ec.spilled_kg = (ec.spilled_kg || 0) + spill * dt;
 
     /* THE ACCUMULATOR (#511): passive, so NOT behind `powered` (header). Flow whenever the
      * cover gas beats the RCS and the isolation valve is open; sqrt(dP) through the line,
@@ -346,6 +371,8 @@
 
     return {
       hhsi_kgs: hh, lhsi_kgs: lh, acc_kgs: acFlow, total_kgs: total,
+      /* the spilling line's flow and enthalpy (RWST water), for the engine to book into containment */
+      spill_kgs: spill, spill_h: spill > 0 ? h_inj : 0,
       injected_kg: ec.injected_kg,
       /* the tank's published state (§6.3 fields the board's card reads) */
       acc_water_frac: ac ? (ac.w0_m3 > 0 ? ac.water_m3 / ac.w0_m3 : 0) : 0,

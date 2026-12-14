@@ -2019,18 +2019,38 @@ function runSuite(RD, rec, quiet, only) {
   ctBK.stepBreak = function (bk, sy, dt, d) { var r = ctWrapBr(bk, sy, dt, d); ctBrSum += ctBrH; return r; };
   var ctWrapPz = PZ.stepPressurizer;
   PZ.stepPressurizer = function (pz, sy, dt, d) { var r = ctWrapPz(pz, sy, dt, d); ctPzSum += ctPzH; return r; };
+  /* #140 critic M1: a COLD-LEG break also spills one high-head line into containment, at RWST enthalpy --
+   * a third stream, booked here at its own carrier so the ledger still closes to the joule */
+  var ctRawEc = RD.eccs.stepECCS, ctSpSum = 0;
+  RD.eccs.stepECCS = function (ec, sy, dt, d) { var r = ctRawEc(ec, sy, dt, d); ctSpSum += (r.spill_kgs || 0) * (r.spill_h || 0) * dt; return r; };
   try { run(engCT, 60); }
-  finally { ctBK.stepBreak = ctRawBreak; PZ.stepPressurizer = ctRawPz; }
+  finally { ctBK.stepBreak = ctRawBreak; PZ.stepPressurizer = ctRawPz; RD.eccs.stepECCS = ctRawEc; }
+  ctExp += ctSpSum;
   var ctGot = engCT.ctm.energy_in_kJ - ctE0, prGot = engCT.ctm.prt.energy_in_kJ - prE0,
       prVent = engCT.ctm.prt.vent_kJ - prV0;
   ckT('containment books the break and the relief TANK\'s vent, and the tank the relief, each at its OWN enthalpy (both flowing)',
       ctBoth > 0.9 * ctSteps && ctExp > 0 && ctPzSum > 0 &&
-      Math.abs(ctGot - (ctBrSum + prVent)) < 1e-6 * ctExp &&
+      Math.abs(ctGot - (ctBrSum + prVent + ctSpSum)) < 1e-6 * ctExp &&
       Math.abs(prGot - ctPzSum) < 1e-6 * ctPzSum &&
       Math.abs((ctGot + prGot - prVent) - ctExp) < 1e-6 * ctExp,
       'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
-      (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
+      (prVent / 1000).toFixed(2) + ' + spilled SI ' + (ctSpSum / 1000).toFixed(3) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
       ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
+  /* #140 critic M1: THE SPILLING LINE'S WATER ARRIVES. A 20 cm2 cold-leg break, safety injection on; containment's
+   * mass intake must equal the break's booked discharge + the relief tank's vent + the spilled high-head water, and the
+   * spill must be a real share of it (not the 1 kJ the ride above carries). */
+  var engSp = EN.createEngine({});
+  run(engSp, 10);
+  EN.command(engSp, 'break_open', { area_m2: 2e-3, node: 'cold_leg' });
+  engSp.ec.hhsiRunning = true; engSp.ec.lhsiRunning = true;
+  var spM0 = engSp.ctm.mass_in_kg, spB0 = engSp.brk.discharged_kg, spV0 = engSp.ctm.prt.vent_kg, spS0 = engSp.ec.spilled_kg || 0;
+  run(engSp, 240);
+  var spIn = engSp.ctm.mass_in_kg - spM0, spBr = engSp.brk.discharged_kg - spB0, spV = engSp.ctm.prt.vent_kg - spV0,
+      spS = (engSp.ec.spilled_kg || 0) - spS0;
+  ckT('a cold-leg break spills one high-head line INTO CONTAINMENT: intake = break + tank vent + spilled SI, to the gram',
+      engSp.sys.beyond_model !== true && spS > 0.01 * spIn && Math.abs(spIn - (spBr + spV + spS)) < 1e-6 * spIn,
+      'over 240 s: containment took ' + spIn.toFixed(1) + ' kg = break ' + spBr.toFixed(1) + ' + vent ' + spV.toFixed(1) +
+      ' + spilled ' + spS.toFixed(1) + ' kg');
   /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
    * not step either — the old form stepped it over `dt` while containment booked its vent only on an
    * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
@@ -3936,8 +3956,8 @@ var MUTATIONS = [
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
   /* anchor re-pointed #510 batches 1-3: the CVCS call grew rhr_letdown_ok + the SI boron pair */
   ['the CVCS and ECCS vital-bus wires are cut (charging and SI survive the blackout)',
-   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });",
-   '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt);', { grp: 'G' }],
+   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break: coldBrk });",
+   '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { cold_leg_break: coldBrk });', { grp: 'G' }],
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
@@ -3969,7 +3989,11 @@ var MUTATIONS = [
    * Severed, the building never leaves its 1.0 psig initial condition (MEASURED: peak
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
-   '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
+   '    var ctIn = mBr + mVent + mSp;', '    var ctIn = 0;', { grp: 'D' }],
+  /* #140 critic M1: the spilled high-head line's water dropped from containment's intake -- mass and energy
+   * destroyed; the two-stream ledger check (now three streams) must red */
+  ['the spilled high-head line never reaches containment (its water and energy vanish)',
+   '    var ctIn = mBr + mVent + mSp;', '    var ctIn = mBr + mVent;', { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],

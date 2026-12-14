@@ -158,8 +158,25 @@ function runSuite(C, rec, quiet) {
       C.ECCS.hhsi_pumps === 2 &&
       Math.abs(C.hhsiFlow(1000 / PSI) - 2 * C.hhsiFlow(1000 / PSI, 300 / 1520)) < 1e-9,
       'pumps ' + C.ECCS.hhsi_pumps + ' -- ch15 15.1.5.4.1 F: "two-out-of-three safety injection pumps in ' +
-      'operation with each pump delivering flow to a cold leg"; Table 15.6-17 is one pump (large break, ' +
-      'one line spilling)');
+      'operation with each pump delivering flow to a cold leg"; Table 15.6-17 is one pump (large break: ' +
+      '15.6.4.2 item i, "one train of SI fails, leaving one LHSI pump and one HHSI pump operable")');
+  /* #140 critic M1: THE SPILLING LINE. A cold-leg break spills one of the two (not headered) high-head
+   * lines, ch15 15.6.4.1.4.2 and ch6 6.3.2.3.2; the low-head pumps inject to the upper plenum (15.6.4.1.3.2). */
+  (function () {
+    var sysS = plant(1.0), Pq = sysS.P;
+    var ecA = C.createECCS({ hhsiRunning: true, lhsiRunning: true }), ecB = C.createECCS({ hhsiRunning: true, lhsiRunning: true });
+    ecA.acc.valve_open = false; ecB.acc.valve_open = false;
+    var rA = C.stepECCS(ecA, sysS, 1, {}), rB = C.stepECCS(ecB, sysS, 1, { cold_leg_break: true });
+    ckT('a COLD-LEG break spills one high-head line: delivered HHSI halves, the other half leaves as spill, nothing is lost',
+        rA.spill_kgs === 0 && Math.abs(rB.hhsi_kgs - rA.hhsi_kgs / C.ECCS.hhsi_lines) < 1e-9 &&
+        Math.abs(rB.hhsi_kgs + rB.spill_kgs - rA.hhsi_kgs) < 1e-9 && rB.spill_kgs > 0 &&
+        Math.abs(ecB.spilled_kg - rB.spill_kgs) < 1e-9 && Math.abs(rB.total_kgs + rB.spill_kgs - rA.total_kgs) < 1e-9 &&
+        rB.spill_h > 0 && rB.sources.reduce(function (a, x) { return a + x.mdot; }, 0) === rB.total_kgs,
+        'at ' + (Pq * PSI).toFixed(0) + ' psia: HHSI ' + rA.hhsi_kgs.toFixed(3) + ' -> delivered ' + rB.hhsi_kgs.toFixed(3) +
+        ' + spilled ' + rB.spill_kgs.toFixed(3) + ' kg/s');
+    ckT('...and the LOW-HEAD train does not spill (it injects to the upper plenum)',
+        rB.lhsi_kgs > 0 && Math.abs(rB.lhsi_kgs - rA.lhsi_kgs) < 1e-12, 'LHSI ' + rA.lhsi_kgs.toFixed(3) + ' = ' + rB.lhsi_kgs.toFixed(3) + ' kg/s');
+  })();
   if (!quiet) {
     console.log('        BASIS (D-ECCS): power x' + (300 / 1520).toFixed(4) + ' -> HHSI ' +
       hhScaled.toFixed(1) + ' gpm  |  volume x' + C.ECCS.VOLUME_SCALE_REF.toFixed(4) +

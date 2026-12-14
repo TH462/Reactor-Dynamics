@@ -53,7 +53,19 @@ where the two differ or where judgment was exercised.
 
 **Measured:** bleed and feed at 10 % wide range, one pump: core uncovered 77:42, cladding 1987 °F (1086 °C). Two pumps: never uncovered, inventory floor 87 %. Detail and probes: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-g.
 
-**Declared:** two pumps, not three (the single-failure minimum; how the third pump splits across the lines is not in the corpus). A large break on this single-loop plant gets both pumps, with no spilling line.
+**Declared:** two pumps, not three (the single-failure minimum; how the third pump splits across the lines is not in the corpus).
+
+**Modelled, the spilling line (critic M1):** Ginna's high-head lines are not headered, one pump per loop's cold leg (ch6 §6.3.2.3.2: "high-pressure safety injection flow is always directed to the cold legs of both loops if one of the three pumps should fail"), and the small-break methodology spills the broken loop's line (ch15 §15.6.4.1.4.2, "the high-head safety injection pumps for Ginna are not headered; therefore, the spilling assumption has no other effect on delivered flow"). While a `cold_leg` break is open, `pwr2_eccs` sends 1 / `HHSI_LINES` (2) of the high-head flow out of the break; the engine books that mass at RWST enthalpy into containment (`spill_kgs`, `spill_h`, `ec.spilled_kg`). Low head is never spilled: "The Ginna residual heat removal pumps inject directly to the reactor vessel in the upper plenum region" (§15.6.4.1.3.2). Hot-leg, relief-valve, seal and tube-rupture paths do not spill. Declared: the spilled flow is the line's share of the curve at RCS pressure (a real spilling line runs against containment and flows more, toward Table 6.3-3's 625 gpm runout; only containment would see it). `hhsi_kgs`, `total_kgs` and `hpi_flow_normalized` are DELIVERED flow.
+
+**#946's probe, MEASURED 2026-12-14** (hot_full_power, seed 42, `large_loca`, RCPs tripped once SI is active and RCS − SG < 210 psi (1.45 MPa), 40 min; times from the break):
+
+| Break | 2 pumps, nothing spilled | 2 pumps, cold-leg line spilled (built) | 1 pump, nothing spilled |
+|---|---|---|---|
+| 5 % | never uncovered, peak 656 °F (346.7 °C) | never, 656 °F | not run |
+| 10 % | uncovered 19:13, peak 725 °F (385 °C) | uncovered 14:02, peak 1632 °F (888.9 °C) | uncovered 14:02, peak 1632 °F |
+| 40 % | uncovered 5:00, damaged 26:49, peak 2259 °F (1237.2 °C) | uncovered 4:54, damaged 23:37 | uncovered 4:54, never damaged, peak 1855 °F (1012.8 °C) |
+
+At 10 % the spill reproduces one pump exactly. At 40 % the spill with the water booked into containment damages the fuel and the same spill not booked (mass lost, diagnostic only) does not (1855 °F): containment, the break's backpressure, reads 0.3–1.9 psi (0.002–0.013 MPa) lower over the first 24 min with the cold water in it. 40 % is not monotonic in injected flow either (two pumps unspilled damaged, one pump not): a knife-edge, #946's open defect, not decided here.
 
 ## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
 
