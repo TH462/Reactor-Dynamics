@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc13] — 2026-12-13
+## [Alpha 1.11.0-rc14] — 2026-12-13
 
 ### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
 
