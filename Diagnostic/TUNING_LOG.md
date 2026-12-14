@@ -29,6 +29,21 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-n (lane/hhsf: high-high steam flow isolates the steam line, coincident with safety injection)
+
+- **Source (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221):** "e. Steam Line Isolation-High High Steam Flow Coincident With Safety Injection. This Function provides closure of the MSIVs during a large steam line break to maintain at least one unfaulted SG as a heat sink for the reactor, and to limit the mass and energy release to containment." … "≥ 155% RTP analytical limit steam flow" … "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." What starts SI on a steam line break is Function 1: 1d Pressurizer Pressure-Low ("SLB" in its accident list) and 1e Steam Line Pressure-Low ("SLB; Feed line break; …"). High-high steam flow is not in Function 1.
+- **BEFORE (MEASURED, full stack, `SimulationService.tick()`, seed 42, 15 plant-min, event at t = 10 s; probe in the session scratchpad, `hhsf_probe.js`):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | core uncovered |
+|---|---|---|---|---|---|---|
+| Hot full power, steam-flow channel failed high | 2.1 s, `hi_hi_steam_flow` | 2.1 s, `safety_injection` | never | 549.7 °F (287.6 °C) | 1954 psia (13.48 MPa) | 0.000 |
+| Hot zero power, same | 2.1 s, `hi_hi_steam_flow` | 2.1 s, `safety_injection` | never | 547.1 °F (286.2 °C) | 2231 psia (15.38 MPa) | 0.000 |
+| Hot full power, ADV 100 % + dumps 100 % manual | 113.4 s, `si_lo_pzr_press` | 27.4 s, `hi_flux_hi` | never | 314.3 °F (156.8 °C) | 755 psia (5.21 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s, `lo_pzr_press` | never | 251.3 °F (121.8 °C) | 388 psia (2.68 MPa) | 0.000 |
+
+- **The trap: there is no steam line break in PWR2.** `pwr2_shell` REFUSED lists `secondary_depressurize` as "no steam-line break model yet". The largest reachable steam demand (ADV + dumps wide open) peaks the steam-flow gauge at 1.03 of rated at power and 0.043 at hot zero power, never near 1.55. The only path to the high-high row today is a failed channel, so before this fix the row's one reachable effect was a spurious SI and reactor trip.
+- **Findings, not fixed (outside this change):** (1) the steam-flow gauge reads 0.043 with the dumps and ADV wide open at hot zero power, so it does not see dump/ADV steam; Ginna's FT-464/465 sit in the steam line. (2) At power with the dumps and ADV open, steam pressure fell to 80 psia (0.55 MPa) and `si_lo_steam_press` (327.7 psia, 2.26 MPa) never fired; SI came from low pressurizer pressure at 113.4 s. Not investigated.
+
 ## Session log — 2026-12-14-develop-m (lane/votes, measurement only: which protection functions still read one channel, and what one failed gauge does)
 
 - **Method (MEASURED, full stack, `SimulationService.tick()`, seed 42, 15 plant-min per case; probes `inbox/votes_probe.js`, `inbox/votes_combo.js`, raw output `inbox/votes_hfp_s42.txt`, `inbox/votes_hzp_s42.txt`):** `set_instrument_failure` `fail_high` / `fail_low` on one channel from `hot_full_power` and `hot_zero_power` (Mode 3, Hot Standby). Seeds are one measurement on an engine channel (develop-j: channels seed from their id hash). Baseline ride: no trip, no alarm in 15 min.
