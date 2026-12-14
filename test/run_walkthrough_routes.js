@@ -748,7 +748,8 @@ var MUTATIONS = [
    * true crossing 491.77, floor 488: 464 -> 491, 465 -> 490, 466 -> 490, 467 -> 491, 468 -> 491, 470 -> 490; 462 and 460 strand at
    * step 9 (the route's default policy never pulls from there -- a harness limit, not the card's defect). The board-follower route
    * reads 490 at 466 and 470; an earlier plot cue ('climbs back to' -0.50 / -1.00 / -2.00) reads 489. The low edge is the SAFE side
-   * (see `plot_band`: 10a stops further short, 10b's SLOW hold makes up the difference); it has no live card-mutation proof now. */
+   * (see `plot_band`: 10a stops further short, 10b's SLOW hold makes up the difference); it has no live card-mutation proof now --
+   * the floor is proven SYNTHETICALLY instead: plotBandOk's self-test (487 out, 488 in, 495 in, 496 out), part A. */
   { id: 'startup8_no_recovery', route: 'overshoot_8_recover', expect: 'must_complete',
     why: '8a note without its recovery sentence (the pre-#824 card: 10 past trips on SR HIGH FLUX)',
     mutate: function (P) { P.steps[7].accs[0].note = P.steps[7].accs[0].note.replace(/ If SOURCE RANGE passes[^]*$/, ''); } },
@@ -2390,6 +2391,13 @@ var TRACKED = {
 };
 
 var nPass = 0, nFail = 0, nTracked = 0, wall0 = Date.now();
+/* THE 1/M BAND, as a pure function (#884 critic round 1 M-2): floor(real crossing) - 3 <= prediction <= first critical bank + 3.
+ * Pulled out of `verdicts` so its floor -- the clause with no live card-mutation proof since startup8_deep_insert retired -- is proven
+ * by the synthetic self-test below (part A) without a plant ride. Semantics unchanged from the inline form. */
+function plotBandOk(pp, critL, critX) {
+  var lo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
+  return pp != null && critL != null && lo != null && pp >= lo && pp <= critL + 3;
+}
 function ck(name, cond, note, key) {
   var ok = !!cond;
   if (ok) nPass++; else { nFail++; if (key && TRACKED[key]) nTracked++; }
@@ -2674,11 +2682,11 @@ function verdicts(r) {
    * 42/1/7/123/5/99, boron +/-0.01 %: prediction 489-494, minus the crossing -3.0 to +2.0; typical -0.9 to +2.2. Neither 15
    * plant-min of extra waiting nor inserting to 482-488 moves the low end inside the old floor with room: the recovered count has settled,
    * and the settled count is what reads low. floor() stays rather than the bare crossing - 3: the worst seed (-2.99) would clear that by 0.01 step. Step 10 takes 4.4 plant-min at 489 and 4.2-4.5 at 491-492. */
-  var pbLo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
+  var pbLo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);   /* reported in the note; the test itself is plotBandOk */
   if (PB && (r.route === 'typical' || (MD0 && (MD0.safe_plot || MD0.band)))) {
     var pp = sp0 && sp0.pred_now;
     var recRan = !(MD0 && MD0.safe_plot) || !!(sp0 && sp0.recover && sp0.recover.rel_bank != null);
-    v.plot_band = { ok: recRan && pp != null && critL != null && pbLo != null && pp >= pbLo && pp <= critL + 3,
+    v.plot_band = { ok: recRan && plotBandOk(pp, critL, critX),
       name: 'the step ' + PB + ' 1/M prediction sits in the band step 10 relies on: floor(real crossing) - 3 <= prediction <= first critical bank + 3 (10a stops at or below the first critical bank)',
       note: (recRan ? '' : 'THE CARD RECOVERY NEVER RE-RELEASED | ') + 'prediction ' + pp + ' against true critical ' + critL + ' (real crossing ' + critX + ', floor ' + pbLo + ')' + (sp0 && sp0.pulse_at ? ' | plotted on the pulse ' + JSON.stringify(sp0.pulse_at) : '') +
         (sp0 && sp0.recover ? ' | recovery ' + JSON.stringify(sp0.recover) : '') + (sp0 && sp0.plot_bank != null ? ' | plot at bank ' + sp0.plot_bank + ', SR ' + sp0.plot_sr : '') };
@@ -2793,6 +2801,16 @@ function report() {
     });
     if (cr.chain.length < cr.want) ck((/^(hold|climb)/.test(cr.route) ? cr.route + '_chain' : 'chain') + ': every leg reached', false, (cr.chain.length ? 'stopped after ' + cr.chain[cr.chain.length - 1].leg : 'no leg completed (the first leg stranded)'), 'chain:reach');
   });
+  /* SYNTHETIC SELF-TEST of plotBandOk (#884 critic M-2), part A only: crossing 491.77, first critical bank 492 -> band [488, 495].
+   * Each edge is asserted from both sides, so dropping either clause reddens a check (proven 2026-12-14: `pp >= lo` removed -> 487 red). */
+  if (!FILTERED && (ALL || PART === 0)) {
+    console.log(B + '\n  — plot_band SELF-TEST (no plant ride) —' + X);
+    [[487, false], [488, true], [495, true], [496, false]].forEach(function (c) {
+      var got = plotBandOk(c[0], 492, 491.77);
+      ck('plot_band self-test: prediction ' + c[0] + ' against crossing 491.77 / first critical 492 is ' + (c[1] ? 'IN' : 'OUT of') + ' the band [488, 495]',
+         got === c[1], 'plotBandOk -> ' + got);
+    });
+  }
   var muts = results.filter(function (r) { return r.mut; });
   if (muts.length) console.log(B + '\n  — INJECTION PROOFS (pool mutated in the child, per leg) —' + X);
   muts.forEach(function (r) {

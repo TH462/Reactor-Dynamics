@@ -607,6 +607,16 @@ function pzrRide(eng, secs) {
      '...and with charging held (no net surge) it holds to 0.5 psi over 1 h: the decay is the ' +
      'cold insurge mixing in, not an energy leak in the vessel',
      Math.abs(twin.dP_psi) < 0.5, twin.dP_psi.toFixed(3) + ' psi in 1 h');
+  /* #884 critic L-1: the twin that removes the NAMED cause. Charging stays in AUTO; only the
+   * stratified layer's mixing is switched off. Critic MEASURED +0.09 / +0.12 psi over 1 / 2 h. */
+  var ST = globalThis.RD.pwr2.pressurizer.STRATIFY, tmix = ST.tau_mix_s, noMix;
+  ST.tau_mix_s = Infinity;
+  try { noMix = pzrRide(EN.createEngine({ initial_state: 'cold_shutdown' }), 3600); }
+  finally { ST.tau_mix_s = tmix; }
+  ck('mode5-bubble-mixing-is-the-cause',
+     '...and with charging still in AUTO but the stratified layer\'s mixing off (tau_mix_s ' +
+     'infinite) it holds to 1 psi over 1 h: the mixing is the decay',
+     Math.abs(noMix.dP_psi) < 1, noMix.dP_psi.toFixed(3) + ' psi in 1 h, mixing off');
 })();
 
 (function () {  /* B. Mode 4: the clean-core preset cools on the charging stream's parasitic */
@@ -643,6 +653,16 @@ function pzrRide(eng, secs) {
      'xenon ' + dXe.toFixed(0) + ' pcm, mod ' + (b.mod - a.mod).toFixed(0) + ', Doppler ' +
      (b.dop - a.dop).toFixed(0) + ', net ' + net.toFixed(1) + ' pcm; Tavg ' + dT.toFixed(1) +
      ' degF');
+  /* #884 critic L-2: the twin with xenon and iodine FROZEN at boot, 4 h: no xenon, no walk.
+   * Critic MEASURED -0.02 degF against the shipped -13.84. */
+  var engF = EN.createEngine({ initial_state: 'low_power' }), tsF = EN.step(engF, DT), TF0 = tsF.tavg_c;
+  var X0 = engF.rx.kin.X, I0 = engF.rx.kin.I;
+  for (var tf = 0; tf < 4 * 3600; tf += DT) { tsF = EN.step(engF, DT); engF.rx.kin.X = X0; engF.rx.kin.I = I0; }
+  var dTF = (tsF.tavg_c - TF0) * 9 / 5;
+  ck('lowpower-xenon-frozen-holds',
+     '...and the same 4 h with xenon and iodine frozen at their boot values moves Tavg under ' +
+     '0.5 degF: the xenon is the whole walk',
+     Math.abs(dTF) < 0.5, dTF.toFixed(2) + ' degF with xenon frozen (shipped ' + dT.toFixed(2) + ')');
   var Lmin = 1e9, Lmax = -1e9, Pmin = 1e9, Pmax = -1e9;
   for (t = 0; t < 1800; t += DT) {
     ts = EN.step(eng, DT);

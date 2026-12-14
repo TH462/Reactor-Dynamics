@@ -873,6 +873,9 @@
          * claimed a surge-line bleed of ~16 kW / -68 psi/hr and the build plan for this change
          * asked this paragraph to quote that rate. Measured 2026-09-04 it is FALSE on this
          * engine: 60 plant-minutes with the heaters off run 362.59 -> 362.85 psia, +0.3 psi/hr.
+         * ⚠ SUPERSEDED 2026-12-14 (#884): true on 2026-09-04, not on this tree. Since the stratified
+         * layer mixes (tau_mix_s, 2026-09-25) the heaters-off bubble DECAYS: 362.6 -> 311.0 psia in
+         * 24 h, full stack (DESIGN_COMPANION 8.52). The 16 kW / -68 psi/hr figure stays false.
          * There is no standing conduction path out of the vessel in this model, so a still
          * isothermal plant has nothing to bleed. The prose below says what is true instead.
          *
