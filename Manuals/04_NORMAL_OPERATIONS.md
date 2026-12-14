@@ -171,7 +171,7 @@ closes: measured per quarter plant-hour, **98.4 °F/hr (54.7 °C/hr)** average o
 End to end, 122.0 → 541.4 °F in 5.83 plant-hours is **71.9 °F/hr (39.9 °C/hr)** average.
 ⚠ **The worst single minute of the run is the FIRST one, at 110.4 °F/hr (61.3 °C/hr)** — over the
 sourced 100 °F/hr RCS limit (§5.0), for about a minute as the pumps come up on a 122 °F plant.
-Nothing else in the ride approaches it. The 567 °F (297.2 °C) endpoint printed in older revisions
+Nothing else in the ride approaches it. The limit is an hourly one (§5.0), so that minute is not a breach: the worst hour on the walkthrough's route, measured on true Tavg (2026-12-14), is **85.0 °F (47.2 °C)**, in the first plant-hour, 15 °F (8.3 °C) inside it. The 567 °F (297.2 °C) endpoint printed in older revisions
 and in **05** §Phase A was the retired engine's Tavg-mode ride and is not this plant's.
 
 To slow or hold the climb, secure the RCP — measured, the rate falls to **0.004 °F/hr**. Do not
@@ -889,9 +889,14 @@ with a worst single minute of **−133.3 °F/hr (−74.1 °C/hr)** just after th
 199.4 °F in 5.50 plant-hours is **−63.3 °F/hr (−35.2 °C/hr)** average. Between the two there is a
 **deliberate plateau** — Tavg holds at ~341.6 °F (172.0 °C) from 4.11 to 5.03 plant-h while the
 pressure walk, the accumulator isolation and the RHR alignment happen with the secondary already
-stalled at its own saturation. The walkthrough's own runaway guard is
-**−1080 °F/hr (−600 °C/hr)**: every known way to lose
-control of this evolution is far beyond it. If the
+stalled at its own saturation. **The limit is graded on the hour, as the source states it** (2026-12-14, #882): the
+change in Tavg over any one hour (NUREG-1431 Rev 4 Bases SR 3.4.3.1, *"temperature rate of change limits are specified in
+hourly increments"*), so the one-minute figures above are not the measure. Worst hour on the walkthrough, measured on true
+Tavg: **85.2 °F (47.3 °C)** on the player's route and **84.6 °F (47.0 °C)** on the replay, both in the RHR leg — about
+15 °F (8.3 °C) inside the 100 °F/hr limit. The walkthrough's guard is now that hour: a fall of more than 100 °F (55.6 °C)
+in any hour fails it. It used to be a reading of **−1080 °F/hr (−600 °C/hr)**, ten times the limit, set past the
+one-minute dip of securing the pumps; doubling the steam dump's ramp to 120 °F/hr passed that guard and fails this one.
+Other ways to lose control of this evolution: if the
 accumulators are left open through 665 psi (4.585 MPa) they dump; if SI is left armed the
 pressurizer goes solid and trips the plant; if either reactor trip is left unblocked you scram
 in the first leg.
@@ -934,5 +939,5 @@ in the first leg.
 | RHR placement near intermediate T/P on cooldown | Commercial SOP practice (e.g. plant procedures of the form in NRC ADAMS **ML13310A240**) |
 | Critical boron, ECC, and 1/M practice values | **09 §7.5** |
 | Heatup / cooldown plant-time milestones | **PWR-N01** and **PWR-N15** expected performance — both MEASURED full stack, conditions stamped with the table, re-measured on the shipped plant 2026-09-18 by replaying each walkthrough end to end. **The plant-times in those tables are one replay's, not a guarantee** — a different pace moves every row, and `run_procedures_stack` skips pwr2 entirely. Treat them as a dated transcription, not a gate |
-| RCS heatup / cooldown-rate limit | **SOURCED — 100 °F/hr.** *"Do not exceed a heatup rate of 100 °F/hr in the pressurizer or 100 °F/hr in the RCS"* (Westinghouse Technology Systems Manual App 19-1, NRC ADAMS **ML11223A342**), and WTSM §3.2 Table 3.2-10 lists the RCS design cycles as *"Heatup at <100 °F/hr — 200; Cooldown at <100 °F/hr — 200"* (**ML11223A213**). Tech Spec basis: NUREG-1431 **LCO 3.4.3**. The sourced limit is the hard number; about 50 °F/hr is a soft administrative target. This table said **"UNVERIFIED — no source found"** until 2026-08-12, four months after the number, the sources and the ruling had all landed in the engine and on the board — the board's Heatup Rate tile has annunciated at ±100 °F/hr. The **90 °F/hr (50 °C/hr)** used throughout PWR-N15 is this plant's programmed rate and sits inside the limit; that part was always true. |
+| RCS heatup / cooldown-rate limit | **SOURCED — 100 °F/hr.** *"Do not exceed a heatup rate of 100 °F/hr in the pressurizer or 100 °F/hr in the RCS"* (Westinghouse Technology Systems Manual App 19-1, NRC ADAMS **ML11223A342**), and WTSM §3.2 Table 3.2-10 lists the RCS design cycles as *"Heatup at <100 °F/hr — 200; Cooldown at <100 °F/hr — 200"* (**ML11223A213**). Tech Spec basis: NUREG-1431 **LCO 3.4.3**. **The limit is an hourly one** — NUREG-1431 Rev 4 Bases SR 3.4.3.1 (**ML12100A228**): *"temperature rate of change limits are specified in hourly increments"* — so the measure is the change over any one hour, not a one-minute reading (Ginna's own wording sits in its PTLR, which is not in the corpus). The "about 50 °F/hr" in WTSM §19.2 is **not** an administrative target, as this row said until 2026-12-14: it is what four reactor coolant pumps do to the reference four-loop plant (*"With all four RCPs operating and the RHR system secured, the reactor coolant begins to heat up at a rate of approximately 50°F per hour"*). The same section names what ends a real heatup — *"The primary plant heatup is terminated by automatic actuation of the steam dumps (in steam pressure control) when the pressure inside the steam header pressure reaches 1092 psig"* — and App 19-1 step 7 holds the cold plant with the RHR heat exchangers (*"Maintain the RCS temperature < 160°F by adjusting flow through the RHR heat exchangers"*). No source in the corpus names a rate lever for the climb in between. This table said **"UNVERIFIED — no source found"** until 2026-08-12, four months after the number, the sources and the ruling had all landed in the engine and on the board — the board's Heatup Rate tile has annunciated at ±100 °F/hr. The **90 °F/hr (50 °C/hr)** used throughout PWR-N15 is this plant's programmed rate and sits inside the limit; that part was always true. |
 | Shutdown-bank withdrawal is an operator evolution, not an initial condition | *"The shutdown banks are always in the fully withdrawn position during power operations and are moved into this position at a fixed speed in manual bank control prior to criticality"* — WTSM §8.1.1, NRC ADAMS **ML11223A252**. Verified on the Mode 5 → 4 leg (App 19-1 A.12) and required complete within 15 minutes of control-bank withdrawal (App 19-1 C.7), **ML11223A342**. Implemented as **PWR-N01 step 2a** 2026-08-12. |

@@ -5358,12 +5358,14 @@
           { p: 'reactivity_pcm', op: '>', v: 0 },
           { p: 'subcooling_c', op: '<', v: 5 },
           { p: 'accumulator_volume_pct', op: '<', v: 99 },
-          /* -600, not the retired pool's -150: securing the RCPs at the RHR handoff puts a
-           * MEASURED -535 degC/hr transient on the Tavg indication (loop redistribution as
-           * forced flow dies — the procedure's own act, ~1 min, while the leg AVERAGE runs
-           * -51 degC/hr). The guard still catches the shock-cool class (a slammed-open HX
-           * measured in the -800s on the retired plant). */
-          { p: 'tavg_rate_c_per_hr', op: '<', v: -600 },
+          /* THE LIMIT STEP 11 PROMISES, ON THE SOURCE'S BASIS (#882, audit #835 F-835-05): Tavg never falls more than
+           * 55.6 degC (100 degF) inside any trailing hour. WTSM 19 App. 19-1 (ML11223A342): "Do not exceed a heatup rate
+           * of 100°F/hr in the pressurizer or 100°F/hr in the RCS."; NUREG-1431 Rev 4 Bases SR 3.4.3.1 (ML12100A228):
+           * "temperature rate of change limits are specified in hourly increments". It replaces `tavg_rate_c_per_hr <
+           * -600` (-1080 degF/hr, 10.8x the limit), which was set past the -535 degC/hr one-minute transient of securing
+           * the RCPs at the RHR handoff: the hour absorbs that minute, so the instantaneous reading is the wrong basis.
+           * MEASURED on this replay and on every route: see run_walkthrough_routes `rate_hour` and TUNING_LOG 2026-12-14. */
+          { p: 'tavg_c', fall_in_s: 3600, op: '>', v: 55.6 },
         ],
       },
       outcome: 'Mode 5, Cold Shutdown: water below 199 °F, RHR carrying the plant, reactor coolant pumps off, accumulators full and isolated, boron at the cold concentration, both rod banks in, the steam dump closed at 1020 psi. The heatup walkthrough takes it back up.',

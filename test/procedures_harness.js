@@ -167,7 +167,25 @@
     function observe(snap) {
       var ts = snap.true_state;
       if (ts.melted) meltHit = true;
-      gNever.forEach(function (g) { if (pred(snap, g.c)) g.hit = true; });
+      gNever.forEach(function (g) {
+        /* A WINDOWED GUARD (#882): `fall_in_s` / `rise_in_s` grade the largest fall / rise of `p` inside ANY trailing
+         * window of that many plant-seconds, not the reading. "100 °F/hr in the RCS" (WTSM 19 App. 19-1, ML11223A342)
+         * is a limit "specified in hourly increments" (NUREG-1431 Rev 4 Bases SR 3.4.3.1, ML12100A228), so a 60 s
+         * transient that the hour absorbs is not a violation, and a slow hour past it is. */
+        var w = g.c.fall_in_s || g.c.rise_in_s;
+        if (!w) { if (pred(snap, g.c)) g.hit = true; return; }
+        var x = pv(snap, g.c.p), tn = snap.metadata && snap.metadata.sim_time;
+        if (x == null || !isFinite(x) || tn == null) return;
+        g.q = g.q || [];
+        while (g.q.length && g.q[g.q.length - 1][0] > tn) g.q.pop();
+        while (g.q.length && g.q[0][0] < tn - w) g.q.shift();
+        var hi = x, lo = x;
+        g.q.forEach(function (e) { if (e[1] > hi) hi = e[1]; if (e[1] < lo) lo = e[1]; });
+        g.q.push([tn, x]);
+        var d = g.c.fall_in_s ? hi - x : x - lo;
+        if (g.worst == null || d > g.worst) g.worst = d;
+        if (cmp(d, g.c.op, g.c.v, g.c.tol)) g.hit = true;
+      });
       if (scramStep === null && snap.rps_state && snap.rps_state.scrammed) {
         scramStep = curStep; scramReason = snap.rps_state.last_trip_reason || '(no reason given)';
       }
@@ -572,7 +590,11 @@
     }
 
     if (proc.guard && proc.guard.never_melted) checks.push({ d: 'guard: never melted', pass: !meltHit, obs: meltHit });
-    gNever.forEach(function (g) { checks.push({ d: 'guard: never ' + g.c.p + ' ' + g.c.op + ' ' + g.c.v, pass: !g.hit, obs: g.hit }); });
+    gNever.forEach(function (g) {
+      var win = g.c.fall_in_s ? ' falls in any ' + g.c.fall_in_s + ' s' : g.c.rise_in_s ? ' rises in any ' + g.c.rise_in_s + ' s' : '';
+      checks.push({ d: 'guard: never ' + g.c.p + win + ' ' + g.c.op + ' ' + g.c.v, pass: !g.hit,
+                    obs: win ? (g.hit ? 'HIT' : 'held') + ', worst ' + (g.worst == null ? 'none' : g.worst.toFixed(2)) : g.hit });
+    });
 
     return { pass: checks.every(function (c) { return c.pass; }), checks: checks, svc: svc, lastSnap: lastSnap };
   }
