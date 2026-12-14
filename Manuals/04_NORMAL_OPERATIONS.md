@@ -525,6 +525,8 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 - **ΔREF swings while the load moves.** TREF follows the LOAD setting, so each LOAD step drops ΔREF at once (15 MWe is
   about 5 °F (2.8 °C)); measured, it reaches 10 to 15 °F (5.6 to 8.3 °C) low on a stage before the rods catch up. The band
   is a hold after OUTPUT arrives, not a limit during the climb.
+- **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
+  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
   ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**. Left shut, the
   water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on

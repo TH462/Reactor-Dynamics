@@ -3462,7 +3462,7 @@
          * only after LOAD, OUTPUT and REACTOR POWER: met at entry on no stage, and every row is met
          * at the same second as unordered (MEASURED, both seeds). Bands unchanged. */
         { text: 'Take the first stage to 30 MWe in two moves, load leading and rods following.',
-        why: 'Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band.\n\nReal plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design.',
+        why: 'Raising LOAD draws steam and cools the water; colder water adds reactivity, so power follows the turbine up while the temperature sags. Pulling rods then warms the water back into its band. The boron dilution from step 3 warms it too, so expect to tap INSERT more often than WITHDRAW.\n\nReal plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design.',
           aim: 'The turbine asks for power first; rods then restore the temperature for that load.',
           control: 'Control Bank', target: 'OUTPUT 30 MWe; ΔREF within ±1.5 °F, held 2 plant-minutes',
           /* the chart for this leg's relation (relations plan, raise power 4): LOAD and power, the water and its program */
@@ -3544,7 +3544,7 @@
                  { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Reactor Power'],
                    ask: 'Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
-                   note: 'Keep AVG COOLANT TEMPERATURE under 590 °F on every stage: the plant trips on temperature before power.',
+                   note: 'Keep AVG COOLANT TEMPERATURE under 590 °F on every stage: the plant trips on temperature before power. If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.',   /* critic L1: the cut can land while 4g is live */
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],

@@ -6860,6 +6860,23 @@
           }
         }
       }
+      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1). A step taller than the log opens at its top and its
+       * Continue is brought up when ready (above), but nothing followed the rows in between: raise power 4 (11 rows) left 4f-4h
+       * below the fold for about 12 plant-minutes. When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside
+       * the same step, scroll the least distance that shows it with its tail -- never on the advance itself (the step opens at
+       * its top), never for a reader who scrolled away or whose pointer is in the log. */
+      var liveEl = null;
+      (function () { var a = log.querySelector('.ckl-active'); if (!a) return;
+        var rs = a.querySelectorAll('.ckl-crit');
+        for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } } })();
+      var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
+      if (liveEl && !ck.complete && !advanced && !firstBuild && cklState.liveKey !== liveKey && !cklState.userScrolled && !pointerInside(log)) {
+        var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
+        var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
+        if (lb > gr.bottom) log.scrollTop = log.scrollTop + Math.min(Math.ceil(lb - gr.bottom) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
+        else if (lr.top < gr.top) log.scrollTop = log.scrollTop - Math.ceil(gr.top - lr.top) - 4;
+      }
+      cklState.liveKey = liveKey;
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
       setTimeout(function () { cklAutoScroll = false; }, 0);

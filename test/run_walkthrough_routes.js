@@ -1032,7 +1032,9 @@ var MUTATIONS = [
    *                        still ended at 100.0 MW on both (end_band green).
    *   raise_relief_not_live_8, rods_row_5b  own ticks / no flash on past_619, slow_climb and typical: the governor-pinned spell and the
    *                        press-only rod row belonged to the Tavg-target pulls this card no longer has.
-   * Their checks (`wait_peak`, `end_band`, `own_warm`, `flash`) still run on every route. */
+   * Their checks (`wait_peak`, `end_band`, `own_warm`, `flash`) still run on every route.
+   * WHAT IS LEFT GUARDING THEM (critic L2, develop-l): 6a's "tap INSERT whenever ΔREF reads above +1.0" and step 9's one-sided OUTPUT row
+   * are now guarded only by step 9's 5-minute ΔREF hold (and its `~` OUTPUT 99-101 row): no injection of their own reds them. */
   /* 2026-12-14-develop-l (owner realism row 5, the ΔREF card). A BAND TOO WIDE PASSES A MISTAKE: every hold row graded at ±10 degF,
    * so overpull_60's hold rows tick on readings the card's printed ±1.5 refuses -> `dref_hold` reds. */
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_hold',
