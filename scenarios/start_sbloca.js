@@ -72,7 +72,7 @@
           // The rule (Ginna E-0 step 14): met at 1:49 (seed 42) and 1:46 (seed 7); the route presses 30 s later and the row ticks
           // at 2:25 / 2:19. MEASURED at 5 %: the core stays covered with the pumps on or off (peak clad 655 degF, the at-power
           // value, both ways). Not without effect: see DESIGN_COMPANION 8.55 and run_start_sbloca section 4.
-          ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'The rule: SI pumps, at least two running, and primary pressure under 210 psi above steam pressure. At this size the core stays covered either way.',
+          ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'The rule: safety injection (ECCS card) running and primary pressure under 210 psi above steam pressure. At this size the core stays covered either way.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'] }]] },
         { head: 'Cool down to bring pressure down', rows: [
           // MEASURED 10:25 (seed 42) and 10:34 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
@@ -85,14 +85,14 @@
           ['40 min', 'The accumulators inject.', 'Below about 650 psi their nitrogen pushes borated water in.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // Steam under 450 psig (3.204 MPa abs) while primary stays above 550 psig (3.894 MPa abs) and still boils. MEASURED in run_start_sbloca.
-          ['50 min', 'Primary pressure stops near 600 psi; steam keeps falling.', 'With the RCPs off and two SI pumps feeding, the loop stops circulating to the steam generator. The core boils into the break; the pumps hold the pressure.',
+          ['50 min', 'Primary pressure stops near 600 psi; steam keeps falling.', 'With the RCPs off and safety injection feeding, the loop stops circulating to the steam generator. The core boils into the break; the pumps hold the pressure.',
             { done: { id: 'hold', p: 'steam_pressure_mpa', max: 3.204, after: 'acc', and: [{ p: 'pressure_mpa', min: 3.894 }, { p: 'subcooling_c', max: 0.27 }] }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level
           // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:27:52 both seeds, then lost within 15 min.
           ['2 h 28 min', 'Subcooling and pressurizer level return, for a few minutes.', 'Past 18 °F and 10 % a crew then cuts injection back. Our ECCS STOP stops both pumps; at this cue that drains the loop: leave it running.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
-      end: 'On this list\'s route the core stays covered. With both SI pumps on, primary pressure is still near 600 psi at 3 hours, above RHR\'s 425. Here, leaving the RCPs on would have refilled the loop sooner: the reverse of what the rule is for, a known simulator gap.'   // the gap: #946
+      end: 'On this list\'s route the core stays covered. With safety injection on, primary pressure is still near 600 psi at 3 hours, too high for RHR (residual heat removal). Here, leaving the RCPs on would have refilled the loop sooner: the reverse of what the rule is for, a known simulator gap.'   // the gap: #946
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));
