@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc16] — 2026-12-14
 
+### Fixed — the pressurizer no longer hunts at low power; three hands-off drifts declared (#884)
+
+- **Charging no longer swings fully off and on every 9 minutes at the 25 % level floor.** The level controller's integral time was 15 s (its comment said ~5 min); against the ten-minute mixing of cold insurge water it limit-cycled whenever the loop ran colder than its program. Now 60 s. Measured at the startup's 10 MWe hand-over, 24 h hands off: level 22.9–27.1 % and 2183–2252 psi (15.05–15.53 MPa) before, 24.9–25.1 % and 2246–2249 psi after.
+- **Declared, not changed (each is the plant):** Mode 5 with the heaters off loses its steam bubble slowly, 362.6 → 311.0 psi (2.500 → 2.144 MPa) in 24 h (was 254.6 psi before the fix); the engine-only Mode 4 preset cools 0.75 °F (0.42 °C) an hour on the charging stream; at 10 MWe with rods in manual, xenon takes Tavg 550.3 → 442.3 °F (227.9 °C) in 24 h. `DESIGN_COMPANION` 8.52–8.54, manual 12 §4.6 and §7.1.
+- Checks: `run_pwr2_endurance` 26 → 31 (five hands-off rides, each with the cause removed as a twin).
+- Walkthrough checks re-measured on the slower controller (it lets a raise-power dilution land a little sooner): the raise-power replay inserts 5 more steps at stage 3 (Tavg 583.6 °F (306.4 °C), was 585.7); the no-INSERT-taps proof moved to the overpull route (591.3 °F against the 585 °F band top); the startup deep-insert proof retired, since no insert depth now plots low. `run_walkthrough_routes` 192 → 191.
+
 ### Changed — the steam dump valves take time to open (#945)
 
 - **The condenser steam dumps now stroke instead of jumping.** On a turbine trip or a big load rejection they blow open in 3 s (Ginna UFSAR §10.7.1, "within 5 sec"); otherwise the positioner moves them at 10 s per full stroke, a pick inside Ginna's "3 to 20 sec". MAN positions stroke the same way. Losing the condenser interlock (C-9) still shuts them at once.

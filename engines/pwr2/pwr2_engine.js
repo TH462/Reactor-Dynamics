@@ -423,9 +423,10 @@
      * and a preset is that procedure already performed (the #460 rods-in-MANUAL argument).
      * THE SETPOINT SEED IS NOT THE SAME THING AS THE HEATERS BEING IN AUTO, and since #624 BOTH
      * cold lineups boot them OFF — the seed is what the ladder comes back to when the heatup
-     * step presses AUTO. This comment used to end "without a hold the bubble bleeds down against
-     * the surge-line exchange (~16 kW measured) at ~68 psi/hr": measured 2026-09-04, it does
-     * not — +0.3 psi/hr over 60 plant-minutes with the heaters off. See the pzDrivers note.
+     * step presses AUTO. With the heaters OFF the bubble DOES decay, slowly, and that is the
+     * plant, not a leak (#884, DESIGN_COMPANION 8.52): MEASURED 2026-12-14, full stack, 362.6 ->
+     * 311.0 psia in 24 h (-2.1 psi/hr). The 2026-09-04 "+0.3 psi/hr" predates the stratified
+     * layer's mixing (tau_mix_s, 2026-09-25). See the pzDrivers note.
      *
      * AND THE SEED IS NOW FLOORED AT THE BOARD SPAN'S OWN BOTTOM (#755 item 11)
      * *(OWNER RULING, 2026-09-15: selected "Floor the Mode 5 seed to 1700 psi" from three
@@ -731,6 +732,19 @@
        * 75 min) was a SINCE-FIXED CONFIGURATION: seal injection with no letdown path below
        * 300 psia. The RHR-to-CVCS cross-connect (#624 item 25) closes that balance now.
        *
+       * ⚠ SUPERSEDED 2026-12-14 (#884): the paragraph below was TRUE ON 2026-09-04 AND IS NOT
+       * ON THIS TREE. Since the stratified layer mixes into the pool (pwr2_pressurizer
+       * STRATIFY.tau_mix_s, 2026-09-25), every cold insurge the charging controller makes is
+       * mixed into the saturated pool, condenses steam, and the outsurge carries the heat to the
+       * loop: the heaters-OFF bubble DECAYS. MEASURED engine-direct, cold_shutdown, heaters 0:
+       * -1.8 psi in the first hour, -4.1 psi in 2 h (full stack: 362.6 -> 311.0 psia in 24 h);
+       * with charging held in manual (no net surge) -0.009 psi in 1 h — no leak, the surge path
+       * is the whole mechanism. That is the sourced direction (WTSM 10.3, ML11223A290: "over time
+       * the cooler water that has entered the pressurizer would cause a pressure reduction";
+       * WTSM 19, ML11223A342: with a bubble, "RCS pressure is controlled ... by pressurizer
+       * heater and spray valve operation"), and it UNDERSTATES a real vessel, which also loses
+       * heat through its insulation (Ginna TS Bases B 3.4.9) — this model has none. Pinned by
+       * run_pwr2_endurance "mode5-bubble-*"; declared in DESIGN_COMPANION 8.52.
        * THE SECOND CLAIM — "the surge-line exchange bleeds ~16 kW, −68 psi/hr" — WAS NEVER
        * MEASURED ON THIS ENGINE AND IS FALSE HERE. Measured 2026-09-04, cold_shutdown with
        * `heaters_manual: 0` and `spray_manual: 0`, 60 plant-minutes at DT 0.02:

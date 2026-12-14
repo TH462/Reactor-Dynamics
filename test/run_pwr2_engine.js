@@ -3501,6 +3501,10 @@ function runSuite(RD, rec, quiet, only) {
    * ⚠ THE CLAIM THE OLD NOTE MADE IS FALSE ON THIS ENGINE AND THESE CHECKS SAY SO. It read
    * "the surge-line exchange bleeds ~16 kW, -68 psi/hr", and the build plan for this change
    * asked for a check that pressure FALLS. Measured 2026-09-04, 60 plant-minutes from the boot
+   * ⚠ SUPERSEDED 2026-12-14 (#884): the +0.3 psi/hr below predates the stratified layer's mixing
+   * (tau_mix_s, 2026-09-25); on this tree the heaters-off bubble decays, -1.8 psi in the first hour
+   * engine-direct, 362.6 -> 311.0 psia in 24 h full stack (DESIGN_COMPANION 8.52). This check's
+   * 3 psi band over 15 min still holds; the -68 psi/hr claim stays false.
    * with the heaters off: 362.59 -> 362.85 psia, i.e. +0.3 psi/hr, RISING by a whisker. It is
    * structural: `surge_heat_kW` in pwr2_pressurizer is a MASS-TRANSPORT term (an outsurge
    * debiting its donor enthalpy to the hot leg) and this model carries no standing conduction
@@ -3551,7 +3555,7 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(tsR15.pzr_level_pct - lR0) < 3.0 && engR5.pz.lowLevelCut === false,
       pR0.toFixed(2) + ' -> ' + pR15.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
       ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 362.59 -> 362.85, +0.3 psi/hr), level ' + lR0.toFixed(2) + ' -> ' +
+      'measurement 362.59 -> 362.85 on 2026-09-04, SUPERSEDED: -1.8 psi in 1 h since #884), level ' + lR0.toFixed(2) + ' -> ' +
       tsR15.pzr_level_pct.toFixed(2) + ' %');
 
   /* R2b. AND SO DOES MODE 4's, WHICH IS THE CLAIM THAT MOVED THE SCOPE. Asserted separately

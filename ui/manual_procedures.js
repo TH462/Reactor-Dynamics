@@ -873,6 +873,9 @@
          * claimed a surge-line bleed of ~16 kW / -68 psi/hr and the build plan for this change
          * asked this paragraph to quote that rate. Measured 2026-09-04 it is FALSE on this
          * engine: 60 plant-minutes with the heaters off run 362.59 -> 362.85 psia, +0.3 psi/hr.
+         * ⚠ SUPERSEDED 2026-12-14 (#884): true on 2026-09-04, not on this tree. Since the stratified
+         * layer mixes (tau_mix_s, 2026-09-25) the heaters-off bubble DECAYS: 362.6 -> 311.0 psia in
+         * 24 h, full stack (DESIGN_COMPANION 8.52). The 16 kW / -68 psi/hr figure stays false.
          * There is no standing conduction path out of the vessel in this model, so a still
          * isothermal plant has nothing to bleed. The prose below says what is true instead.
          *
@@ -3681,7 +3684,7 @@
            * the same LOAD-driven shrink as step 5, and it clears as the pull restores the temperature. */
           /* #870 (2026-12-09): the two rod-limit alarms left this list with the boron plan -- the bank runs 550-600 here, MEASURED on no route; one now is a real deviation */
           expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: -15, speed: 'normal' } },   /* #870: the low_power preset is at 507 / 917 ppm now; pulls 50 / 20 / -15 / 20 / 20 end at 602 as the route does, and the 75 MWe hold waits out the 885 ppm row */
+          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: -20, speed: 'normal' } },   /* -15 -> -20 (#884, 2026-12-14): the level PI's slower integral (15 -> 60 s) lets more of the 6a dilution reach the core before LOAD 75 (dilution rides the charging stream, Ginna UFSAR 15.4.4.4.6); MEASURED replay, Tavg at 6d: -15 read 306.39 C at ki 1/300 (1.1 C under the 307.5 top) and 307.60 at 1/1200 (red); -20, with step 7 +20 -> +25 so the bank still ends at 602: 305.19 / 306.43, steps 7-9 green at both gains. One more 5-tap set of the card's own INSERT rule, not a re-band. #870: the low_power preset is at 507 / 917 ppm now; pulls 50 / 20 / -15 / 20 / 20 end at 602 as the route does, and the 75 MWe hold waits out the 885 ppm row */
           accs_ordered: true,
           accs: [/* #870 the first boron hold (see stage 4's sibling at 90 MWe for the source). MEASURED, menu route,
                   * no hold: bank 602 at 75 MWe with boron 889 ppm, 612 at 90 MWe with 874, pinned on 627 on the chain. */
@@ -3713,7 +3716,7 @@
           aim: 'Near full power the 103 % rod stop is close, so pulls get smaller.',
           control: 'Control Bank', target: 'OUTPUT 90 MWe; AVG COOLANT TEMPERATURE in the middle of its band, 576 °F',
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 480, wait_hint: false,
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' } },   /* 12 -> 8 (#768, with stage 4 28 -> 32). Before: 20 -> 12 (#825): gives back stage 4's +8 so the replay's full-power end stays where it was -- MEASURED, peak 582.3 degF both ways, min OTdT margin 0.253 vs 0.251 (setpoint minus delta-T fraction), no trip; [38,28,32,20] tripped on OTdT at step 8 */
+          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },   /* 20 -> 25 (#884): gives back step 6's extra 5 (-15 -> -20), end bank 602 unchanged; MEASURED step 9 Tavg 306.29 C (306.25 before). 12 -> 8 (#768, with stage 4 28 -> 32). Before: 20 -> 12 (#825): gives back stage 4's +8 so the replay's full-power end stays where it was -- MEASURED, peak 582.3 degF both ways, min OTdT margin 0.253 vs 0.251 (setpoint minus delta-T fraction), no trip; [38,28,32,20] tripped on OTdT at step 8 */
           accs_ordered: true,
           accs: [{ cmd: { action: 'set_load_target', mwe: 90 },
                    hl: ['Load Setpoint'],

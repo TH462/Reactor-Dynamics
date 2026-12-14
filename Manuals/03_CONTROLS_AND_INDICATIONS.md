@@ -260,10 +260,12 @@ AUTO is selected. Basis: WTSM ch. 19, *"All groups of pressurizer heaters are en
 pressurizer water temperature to saturation"* — an operator act during the heatup, not a standing
 lineup.
 
-Neither cold plant bleeds off while they are off. Over 60 plant-minutes untouched:
-Mode 5 **362.6 psi (2.500 MPa) → 362.9 psi (2.502 MPa)**, **+0.3 psi/hr**; Mode 4
-**364.0 psi (2.510 MPa) → 364.2 psi (2.511 MPa)**, **+0.2 psi/hr**. Pressurizer level moves
-25.00 → 25.03 % in both.
+With them off, both cold plants lose pressure slowly by themselves. Over 24 plant-hours untouched:
+Mode 5 **362.6 psi (2.500 MPa) → 311.0 psi (2.144 MPa)**, about **−2.1 psi/hr**; Mode 4
+**364.0 psi (2.510 MPa) → 332.2 psi (2.290 MPa)**, about **−1.3 psi/hr**. Each small charging trim
+mixes cold water into the bubble's saturated water, and the outsurge carries the heat away
+(12 §7.1). In the first hour the change is a few psi, so it is easy to miss; to hold the bubble, run
+the heaters.
 
 **Four different things put heater power at 0 %, and only one of them is a mode above.**
 The selector stays exactly where you left it in all four, so the panel alone cannot tell

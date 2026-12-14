@@ -626,10 +626,11 @@ Notes:
   held down by rods, not boron.
 - `hot_shutdown` starts with RCPs secured, RHR aligned, both banks in, the SR detector energized and (since 2026-09-04) the pressurizer heaters off with the spray in hand — the cooldown's own lineup throughout, with the P-11 blocks already taken. PWR-N12 turns the heaters off at its depressurization step, **before** the RHR alignment that makes the plant Mode 4, so a Mode 4 reached by the book already has them off. See `05_MODE_TRANSITIONS.md` PWR-T20 for the climb out, and read its Mode 5 steps against the note above.
 - **BOTH cold columns boot with pressurizer pressure control OUT OF SERVICE**. Heaters **OFF**, spray **in hand and shut** — the lineup PWR-N12 leaves behind, so a preset
-  and a plant you cooled down yourself finally read the same. Neither is a degraded state; measured
-  untouched for 60 plant-minutes, `cold_shutdown` moves
-  **362.6 psi (2.500 MPa) → 362.9 psi (2.502 MPa)** (+0.3 psi/hr) and `hot_shutdown`
-  **364.0 psi (2.510 MPa) → 364.2 psi (2.511 MPa)** (+0.2 psi/hr). Putting it back in service is
+  and a plant you cooled down yourself finally read the same. Neither is a degraded state, but neither holds pressure:
+  measured untouched for 24 plant-hours, `cold_shutdown` moves
+  **362.6 psi (2.500 MPa) → 311.0 psi (2.144 MPa)** (about −2.1 psi/hr) and `hot_shutdown`
+  **364.0 psi (2.510 MPa) → 332.2 psi (2.290 MPa)** (about −1.3 psi/hr) — the bubble decays as cold
+  charging trims mix into it (12 §7.1). Putting it back in service is
   **PWR-N01 step 5b**, from either start, and until you do the Pressure SP is inert — 0.05 psi in 10
   plant-minutes against +133 psi (0.92 MPa) with the heaters in AUTO.
 - **Two Primary pressure cells moved with it, and both were reading the same artefact**:
