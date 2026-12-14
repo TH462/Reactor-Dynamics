@@ -569,7 +569,7 @@ before you dose.
 
 | Level | Event |
 |-------|-------|
-| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation. From full power the reactor then trips on high pressure, about 11 s later; from about 90 % or less it trips on low-low level unless feed is restored |
+| **≥ 90 %** | **P-14:** turbine trip + main-feed isolation. From full power the reactor then trips on high pressure, about 8.5 s later; from about 90 % or less it trips on low-low level unless feed is restored |
 | ≥ 88 % | SG LVL HI HI alarm |
 | ≥ 75 % | SG LVL HI alarm |
 | **65 %** | nominal |
@@ -816,7 +816,7 @@ subcritical.
 **A planned offline is NOT a turbine trip.** Pressing **OFF** opens the generator breaker:
 load goes to zero, but the **stop valves stay open**, and no trip latches —
 so it is fully reversible by setting a load target. **From full power, high pressure trips the
-reactor in about 9 s; reduce load first.**
+reactor in about 8 s; reduce load first.**
 A real turbine trip arrives by its own routes: low vacuum (20 inHg (67.7 kPa)), loss of both circulating-water pumps, the P-14 high-high SG level
 actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` failure.
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine
@@ -824,7 +824,7 @@ roll model, so the rotor never exceeds the rated speed the grid holds it at (**1
 
 **WARNING:** a **turbine trip does not trip the reactor** on this plant (`09` §2.0,
 **PWR-E03**). From full power the pressurizer relief valve opens within about 5 s and the
-reactor trips on high pressure at about 9 s.
+reactor trips on high pressure at about 8 s.
 
 **NOTE — the load slider does not un-trip the machine.** Typing a load target at a tripped
 turbine is accepted and reads back at the target you asked for while the governor sits at
@@ -897,6 +897,8 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 | **MAN** | **Manual position** (2026-12-09; was a dark OPEN button). Press it and the **Dump SP** box becomes the dump valve position, **0 – 100 %** — its range caption and unit switch to %, and the status word reads **MAN n%**. Pressing MAN starts from the present valve position, so nothing jumps; AUTO or CLOSE returns the manual demand to zero. Nothing paces a manual opening: measured, **20 % at hot standby cooled the plant 547 → 436 °F (286 → 224 °C) in 10 minutes**, far past the 100 °F/hr (55.6 °C/hr) limit — and at 372 s (6.2 minutes, Tavg 475.5 °F (246.4 °C)) the reactor tripped on **low-low SG level**, the generator boiling off faster than aux feed refilled it. On a real plant the low-low Tavg interlock (P-12) holds a manual opening shut too unless the operator bypasses it (WTSM §11.2, ML11223A294). **Here pressing MAN is the bypass**, so P-12 does not limit a manual opening, and **20 % at full power raised reactor power 99.9 → 104.9 %** within a minute while Tavg fell 1.6 °F (0.9 °C) and steam pressure fell 39 psi (0.27 MPa). The condenser interlock (C-9) still applies and has two terms: with no vacuum the valves stay shut and the status word reads **NO VACUUM**; with no circulating-water pump running they stay shut and it reads **NO CIRC WTR** (#874). Basis: WTSM §11.2.2.1 (ML11223A294), *"With the controller in manual, the operator inputs a signal to modulate the steam dump valves open to maintain the desired cooldown rate."* |
 | **ATMOS DUMP (ADV)** | **AUTO** · **CLOSE** · **MAN** (2026-12-09). **CLOSE** holds the valves shut until you press AUTO or MAN; the generator's safety valves are then the only relief. In AUTO and CLOSE the box shows the automatic relief setpoint, **1040 psig (7.17 MPa)**, dark: it is a sourced plant constant. **MAN** makes the same box the valve position, **0 – 100 %** (caption **POS 0-100 %**); AUTO or CLOSE returns the manual demand to zero and the box to the setpoint. The three lamps follow the selection. The automatic relief stays in parallel in MAN, so a manual position can open the valve further but never hold it shut against 1040 psig. In AUTO the valve follows the steam pressure gauge, so a failed gauge fools it; CLOSE overrides it. Basis: Ginna Technical Specification Bases B 3.7.4 (ML20339A221), the ARVs *"can also be remote manually operated"*. |
 | **Dump SP** | No-load steam-dump **pressure setpoint** (MPa, live readout + numeric box; **29 – 1099 psi (0.2 – 7.58 MPa)** — the box refuses anything above the SG safeties' first lift, because the engine itself does **not** clamp it) the AUTO dump holds. **The controller reads it in steam-pressure mode only**, so on a plant in Tavg mode the box is **dark** (2026-12-09; hover it for *"Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)"*) until the turbine trips and AUTO is pressed again. It stays live with the dump CLOSED — a value typed there is the one AUTO holds once it selects steam-pressure mode — and in **MAN** it is the valve position instead (row above). **Lower** it on a cooldown to vent the SG and cool the primary through the steam generators; **raise** it back toward the no-load point on a heatup. **A lowered value is a TARGET** (since 2026-09-28): the box shows what you typed, and in steam-pressure mode the controller walks the pressure it actually holds down to it so that the saturation temperature falls **60 °F/hr (33.3 °C/hr)** — one entry is a whole cooldown, paced under the 100 °F/hr (55.6 °C/hr) limit. A raised value lands at once. Selecting pressure mode under a target **below the 1020 psi (7.03 MPa) no-load point** starts the walk from the steam header, however small the gap; a target at or above it — the normal post-trip AUTO press — lands at once. While the walk runs the card's status word reads **RAMPING**. On a real plant the operator paces this by hand; the automatic pacing is a declared departure (**DESIGN_COMPANION §8.38**). |
+
+**Warm circulating water (#945).** With the circulating-water inlet at about 80.6 °F (27 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78.8 °F (26 °C), 54 changes in 1500 s at 80.6 °F (27 °C)). Inserting about 80 rod steps ends it (6 changes, the last at 404.5 s). The rods are the cure, not the dumps.
 
 ### 12.4 Indications
 

@@ -102,8 +102,8 @@ changes the stream at once.
 
 From a total loss of main feedwater at full power, measured: the turbine trips and
 the AFW pump starts at once, the pressurizer relief valve opens at about **5 s**, and the reactor
-trips on high pressure at about **9 s** (pressure peaks at **2375 psi (16.375 MPa)**). The valve shuts
-again about 7 s after it opened. Steam generator level bottoms at about **34 %**.
+trips on high pressure at about **8 s** (pressure peaks at **2376 psi (16.38 MPa)**). The valve shuts
+again about 6 s after it opened. Steam generator level bottoms at about **34 %**.
 
 **Expect the trip. You are not going to prevent it.** Check the relief valve shut again, and that AFW
 is lined up and coming. On a real plant of this type the trip comes with the turbine, and the
@@ -161,7 +161,7 @@ Shutdown; cooled without fuel damage.
 ### Symptoms
 - TURB TRIP / steam demand low  
 - Tavg and pressure rise; from 50 % power or more the pressurizer relief valve opens briefly  
-- **From full power the reactor trips on high pressure at about 9 s.** From about 90 % power and below it
+- **From full power the reactor trips on high pressure at about 8 s.** From about 90 % power and below it
   stays up  
 - Steam dump drives open on Tavg error, then the atmospheric and safety valves    
 
@@ -172,18 +172,20 @@ Three Mile Island Unit 2 did. Measured hands off:
 
 | Turbine trip from | Peak pressure | Relief valve opens | Reactor trip | Power after 30 min |
 |---|---|---|---|---|
-| **100 %** | **2375 psi (16.375 MPa)** | 5 s | high pressure, 9 s | — |
-| **100 %, vacuum lost** | **2421 psi (16.69 MPa)** | 4 s | high pressure, 7 s | — |
+| **100 %** | **2374 psi (16.37 MPa)** | 5 s | high pressure, 8 s | — |
+| **100 %, vacuum lost** | **2419 psi (16.68 MPa)** | 4 s | high pressure, 7 s | — |
 | **90 %** | **2355 psi (16.24 MPa)** | 6 s | none | 62 % |
 | **50 %** | **2337 psi (16.11 MPa)** | 11 s | none | 33 % |
 | **10 %** | **2270 psi (15.65 MPa)** | no | none | 8 % |
 
 From 90 % the pressure only just misses the trip. Expect it either way.
 
+**Warm circulating water (#945).** With the circulating-water inlet at about 80.6 °F (27 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78.8 °F (26 °C), 54 changes in 1500 s at 80.6 °F (27 °C)). Inserting about 80 rod steps ends it (6 changes, the last at 404.5 s). The rods are the cure, not the dumps.
+
 **A planned offline is not a turbine trip.** Taking the generator off line with the **OFF**
 selector (`disconnect_grid`) opens the breaker: load goes to zero, the stop valves stay open
 and the turbine does not trip. It is reversible with **FOLLOW** or **MAN**. See `03` §12.1. From full
-power the reactor still trips on high pressure, at about 9 s, and takes the turbine with it.
+power the reactor still trips on high pressure, at about 8 s, and takes the turbine with it.
 
 ### Immediate actions
 
@@ -203,7 +205,7 @@ dryout or flood.
 ### Note — high-high SG level (P-14)
 A **high-high SG level (≥90 %)** — from overfeed or a steam-line-break level swell — trips the
 turbine automatically to protect it from moisture carryover and **isolates main feedwater** (AFW keeps
-feeding). From full power the reactor then trips on high pressure about 12 s later; from lower power it
+feeding). From full power the reactor then trips on high pressure about 8.5 s later; from lower power it
 stays up, so **SCRAM**. Main feed stays isolated until you restore it deliberately once level is controlled; verify
 AFW is carrying the heat sink in the meantime. Annunciates as **SG LVL HI HI** (PWR-A16b).
 

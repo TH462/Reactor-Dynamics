@@ -1102,7 +1102,7 @@
       'This is the difference from TRIP beside it, and it is worth knowing before you need it. ' +
       'UNLOAD sets the MWe target to zero: load goes to zero, the steam dump takes over the heat, ' +
       'and the machine stays LATCHED and rolling — one entry in the load box and you are back. ' +
-      'From full power, high pressure trips the reactor in about 9 s; reduce load first. ' +
+      'From full power, high pressure trips the reactor in about 8 s; reduce load first. ' +
       'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. Same place on the ' +
       'board, minutes apart in consequence. The lamp lights while the load target is at zero.',
       CI, '12.1'),

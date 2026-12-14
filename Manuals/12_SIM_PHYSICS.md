@@ -774,7 +774,7 @@ So *"Tavg mode is a dump that never opens on a heating plant"* is no longer true
 
 Capacity is **40 % of rated steam flow** — the prototypical Westinghouse value, sized for a **50 % loss of load**: 40 % into the condenser plus roughly a 10 % reduction from the reactor itself. Measured on this plant, a 100 → 50 MWe rejection saturates the dump at 40 % and runs the core back toward the 50 % the secondary is asking for, with no trip and nothing lifting. (An earlier revision said the core 'settles at 89.3 %' — that figure was taken with rod control in manual, a lineup the shipped plant does not use.)
 
-Past that the dump is at its stop and the reactor has to shed the difference. A **full** load rejection from 100 % trips the reactor on high pressure at about 9 s, after the relief valve lifts (measured on the shipped plant, 2026-12-10). A real plant of this class does not ride out a full rejection either — its design case is 50 % — so this is the plant telling you the truth about where its margins end.
+Past that the dump is at its stop and the reactor has to shed the difference. A **full** load rejection from 100 % trips the reactor on high pressure at about 8 s, after the relief valve lifts (measured full stack, 2026-12-14; 9 s before the dump valves were given their stroke, #945). A real plant of this class does not ride out a full rejection either — its design case is 50 % — so this is the plant telling you the truth about where its margins end.
 
 Capacity is also exactly what **cannot** save a loss-of-feed event, where the drying steam generator stops absorbing heat no matter what the dump vents.
 

@@ -318,7 +318,7 @@ equivalent annunciator.
 |-------|---------|
 | **Setpoint** | ≥ **88 %** (alarm); **P-14 protection at 90 %** |
 | **Means** | Overfeed / level swell approaching the moisture-carryover limit. |
-| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding). From full power the reactor trips on high pressure about 12 s later; from lower power it stays up. |
+| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding). From full power the reactor trips on high pressure about 8.5 s later; from lower power it stays up. |
 | **Actions** | 1) Expect turbine trip + feed isolation. 2) **SCRAM** — at power, AFW alone cannot hold level. 3) Verify feed isolated and AFW carrying the heat sink. 4) Restore main feed only after level is controlled. → **PWR-E03 / PWR-E01** |
 
 ---
@@ -380,7 +380,7 @@ equivalent annunciator.
 |-------|---------|
 | **Logic** | `steam_demand_low` true |
 | **Means** | Turbine not accepting load / tripped. |
-| **Actions** | 1) **The reactor does not trip with the turbine.** From full power it trips on high pressure at about 9 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
+| **Actions** | 1) **The reactor does not trip with the turbine.** From full power it trips on high pressure at about 8 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
 | **NOTE** | A **planned offline** (generator **OFF**) is not a turbine trip. |
 
 ---
