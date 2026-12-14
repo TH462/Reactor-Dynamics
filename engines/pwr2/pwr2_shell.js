@@ -2473,6 +2473,7 @@
       /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
+      steam_dump_c9_cause: ts.dump_c9_cause || null,   /* #874: circ_water | vacuum | null */
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
       steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a

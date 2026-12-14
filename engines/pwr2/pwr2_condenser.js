@@ -120,10 +120,47 @@
      * 95 degF) and does not read this, so a cooldown floor does NOT move with it here. */
     cw_min_f: 35.0,
     cw_max_f: 85.0,
+    /* THE SHELL'S HEAT CAPACITY (#874). The vacuum used to be an algebraic function of this
+     * step's duty and flow, so losing the circulating water moved it 27.52 inHg -> 0 in ONE
+     * step. A shell full of tubes full of water cannot do that: the heat it is handed raises the
+     * temperature of that inventory first. The capacity is DERIVED from the sourced tube
+     * geometry (§10.4.3: "1-in. O.D. No. 22 BWG ... The tubes are 40 ft long ... a total of
+     * 24,004 tubes"), power-scaled on the same basis as the area:
+     *   [sourced]     tube count, length and outside diameter
+     *   [UNVERIFIED]  22 BWG = 0.028 in wall — the standard Birmingham gauge table, which is not
+     *                 in the corpus; at 0.035 in the water term falls 1.6 %
+     *   [recalled]    stainless 8000 kg/m3, 0.50 kJ/kgK; water 4.18 kJ/kgK (this file's cp)
+     * MEASURED (computed) 617 MJ/K at Ginna, 104 MJ/K here — 90 % of it the water standing in
+     * the tubes. DECLARED: the waterboxes, the shell steel and the hotwell are NOT counted, so
+     * the capacity is UNDERSTATED and the vacuum moves faster than a real shell's would; the
+     * whole inventory is one temperature (a lumped node, the shape chosen, not sourced). */
+    tubes_total:      24004,
+    tube_len_ft:      40,
+    tube_od_in:       1.0,
+    tube_wall_in:     0.028,
+    rho_ss:           8000,
+    cp_ss:            0.50,
+    /* [sourced] Ginna's MECHANICAL low-vacuum turbine trip, ch10 §10.2 protective devices (D):
+     * "a spring-loaded diaphragm will raise the protective trip dump relay, dumping oil to the
+     * drain when vacuum decreases to 20 in. of mercury." A diaphragm on the shell reads TRUE
+     * vacuum, the same law as the code safeties' springs. REPORTED here; the engine trips. */
+    low_vac_trip_in_hg: 20.0,
     src: 'Ginna UFSAR ch10 §10.4.3 (ML20339A040); C-9 from the same corpus'
   };
 
   function areaM2() { return COND.ginna_area_ft2 * COND.POWER_SCALE / FT2_PER_M2; }
+
+  /* shellCapacity_kJK() — the lumped tube water + tube metal, from the sourced geometry. */
+  function shellCapacity_kJK() {
+    var IN3_PER_M3 = 61023.7;
+    var len_in = COND.tube_len_ft * 12;
+    var id_in = COND.tube_od_in - 2 * COND.tube_wall_in;
+    var water_m3 = COND.tubes_total * len_in * Math.PI / 4 * id_in * id_in / IN3_PER_M3;
+    var metal_m3 = COND.tubes_total * len_in * Math.PI / 4 *
+                   (COND.tube_od_in * COND.tube_od_in - id_in * id_in) / IN3_PER_M3;
+    var ginna = water_m3 * 1000 * 4.18 + metal_m3 * COND.rho_ss * COND.cp_ss;
+    return ginna * COND.POWER_SCALE;
+  }
   function f2c(f) { return (f - 32) * 5 / 9; }
   function dF2dC(d) { return d * 5 / 9; }
 
@@ -153,13 +190,20 @@
       cw_inlet_c: opts.cw_inlet_c === undefined ? f2c(COND.cw_design_in_f) : opts.cw_inlet_c,
       cw_flow_kgs: opts.cw_flow_kgs === undefined ? null : opts.cw_flow_kgs,
       fouling: opts.fouling === undefined ? 0 : opts.fouling,
-      rated_thermal_kW: opts.rated_thermal_kW === undefined ? 300000 : opts.rated_thermal_kW
+      rated_thermal_kW: opts.rated_thermal_kW === undefined ? 300000 : opts.rated_thermal_kW,
+      /* THE SHELL STATE (#874): the lumped condensing temperature, degC. null = not yet
+       * stepped; the first step lands it on that step's steady state (bumpless). A save from
+       * before #874 carries no field, which reads the same way — that IS its migration. */
+      T_cond_c: null
     };
   }
 
   /* stepCondenser(cd, dt, drivers) -> the vacuum, and what it permits.
    *
-   *   drivers.steam_kgs        steam arriving from the turbine exhaust AND the dump
+   *   drivers.duty_kW          REQUIRED: the turbine exhaust's rejected heat (the cycle's)
+   *   drivers.dump_kgs         steam the dumps pass to the shell (#874); default 0
+   *   drivers.dump_h_kJkg      its enthalpy, REQUIRED when dump_kgs > 0 — dump steam did no
+   *                            work, so it gives up h_steam - h_f(shell) in full
    *   drivers.cw_pumps_running default TRUE; false removes the circulating water entirely
    *   drivers.air_binding_frac 0..1, an unmodelled-mechanism handle — see the header
    */
@@ -181,46 +225,64 @@
     if (degrade < 0) degrade = 0;
     var UA_kW = COND.U_w_m2k * areaM2() * degrade / 1000;
 
-    /* THE LATENT LOAD. Steam arrives saturated and leaves as saturated liquid, so each kg gives up
-     * h_fg at the condenser pressure — which depends on the answer, so it is evaluated at the
-     * PREVIOUS pressure and converges in one step at this dt. */
-    var T_cw_out, T_cond, P_cond;
+    /* THE HEAT ARRIVING (#874 b). Two streams, and they are NOT the same kind of heat:
+     *   the turbine EXHAUST has already done work, so it brings the cycle's rejection, which
+     *   the turbine computes and hands in as duty_kW (see the header's 395 MW lesson);
+     *   the DUMPS bypass the turbine, so every kg gives up its whole enthalpy above the
+     *   shell's saturated liquid — h_steam - h_f(T_shell). It used to bring NOTHING: Mode 3
+     *   with the dumps 100 % open read 29.57 inHg, BETTER than the 27.52 inHg design point,
+     *   and a turbine trip onto the dumps improved the gauge. The liquid enthalpy is taken at
+     *   the PREVIOUS shell temperature, one step old, the house convention. */
     var cp = 4.18;
-    var Q = drivers.duty_kW;
-    if (cw > 0 && UA_kW > 0 && Q > 0) {
-      /* No iteration is needed: with Q given, both temperature rises are explicit. */
-      T_cw_out = cd.cw_inlet_c + Q / (cw * cp);
-      T_cond   = T_cw_out + Q / UA_kW;
-      P_cond   = W.P_sat(T_cond);
-    } else if (cw <= 0) {
-      /* NO CIRCULATING WATER — and this arm is reached WHATEVER Q IS (#560). It used to be
-       * `else if (Q > 0)`, with the no-heat case falling through to the arm below, which pins
-       * the shell to the circulating-water temperature. That arm is right for "no steam, water
-       * flowing" and catastrophically wrong for "no steam, NO water" — and #510 M-6's turbine
-       * trip on `condenser.available` makes the second case reachable IN ONE STEP, so the
-       * genuine 0 kPa signal existed for 0.02 s against a 5.0 s instrument lag and the
-       * indication never moved.
-       *
-       * MEASURED before the fix, injecting loss_of_condenser_vacuum at hot full power: true
-       * vacuum settled at 100.12 kPa = 29.57 inHg, which is 2.04 inHg BETTER than the healthy
-       * plant's 93.20 kPa, permanently — the gauge said the opposite of the truth about the
-       * system that had just failed. Both COND VAC annunciators (84.7 and 74.5 kPa) were
-       * unreachable across a 17-ride battery. Scope is wider than the menu row: a loss of
-       * offsite power and a station blackout drop the circulating water too.
-       *
-       * With no water there is nothing removing heat, so the shell walks toward the turbine
-       * exhaust condition whether or not steam is arriving this instant — a condenser without
-       * cooling does not recover its vacuum by having nothing to condense. */
-      T_cond = cd.cw_inlet_c + 90;
-      P_cond = W.P_sat(T_cond);
-      T_cw_out = cd.cw_inlet_c;
-    } else {
-      /* No heat to reject, water still flowing: the shell sits at the circulating water
-       * temperature. Reachable now only with `cw > 0`, which is the case this arm describes. */
-      T_cw_out = cd.cw_inlet_c;
-      T_cond   = cd.cw_inlet_c;
-      P_cond   = W.P_sat(T_cond);
+    var dumpKgs = Math.max(0, drivers.dump_kgs || 0);
+    if (dumpKgs > 0 && !(isFinite(drivers.dump_h_kJkg))) {
+      throw new Error('pwr2_condenser: drivers.dump_h_kJkg is REQUIRED with dump_kgs — the ' +
+                      'steam\'s enthalpy belongs to the steam generator that made it.');
     }
+    var Csh = shellCapacity_kJK();
+    var T0 = (cd.T_cond_c === null || cd.T_cond_c === undefined || !isFinite(cd.T_cond_c))
+             ? null : cd.T_cond_c;
+    var hLiq = W.h_f(W.P_sat(T0 === null ? cd.cw_inlet_c : T0));
+    var Q_dump = dumpKgs > 0 ? dumpKgs * Math.max(0, drivers.dump_h_kJkg - hLiq) : 0;
+    var Q = drivers.duty_kW + Q_dump;
+    if (!(Q > 0)) Q = Math.max(0, Q || 0);
+
+    /* THE SHELL (#874 a). One lumped node of capacity Csh at the condensing temperature:
+     *
+     *     Csh dT/dt = Q - (T - T_cw_in) / R,      R = 1/(m_cw cp) + 1/UA
+     *
+     * The rejection term is the exchanger the old algebraic model already had, inverted, so the
+     * STEADY state is the old answer exactly: T_ss = T_cw_in + Q R is
+     * T_cw_out = T_cw_in + Q/(m_cw cp) followed by T_cond = T_cw_out + Q/UA. Integrated EXACTLY
+     * (exponential), so it is unconditionally stable at any dt. MEASURED tau = Csh R = 16.6 s on
+     * the clean design condenser. With NO circulating water (or no conductance) nothing leaves:
+     * the shell warms at Q/Csh and holds when nothing arrives.
+     *
+     * ⚠ DECLARED — UNVERIFIED, AND IT UNDERSTATES THE LOSS: with the water gone, the turbine
+     * tripped and C-9 shut on the pump term, no stream in this model still reaches the shell,
+     * so the vacuum HOLDS. A real one keeps losing it to heater and MSR drains, gland steam and
+     * air in-leakage (the other cause UFSAR §15.2.4 names), at a rate the corpus does not give.
+     * Above atmospheric the exhaust-hood relief is not modelled: the shell is capped at
+     * T_sat(P_atm) and the vacuum floors at zero. */
+    var T_cw_out, T_cond, P_cond, Q_rej;
+    var R = (cw > 0 && UA_kW > 0) ? 1 / (cw * cp) + 1 / UA_kW : null;
+    var T_ss = R !== null ? cd.cw_inlet_c + Q * R : null;
+    if (T0 === null) {
+      /* first step: the steady state — at the DESIGN flow if the pumps are off at birth */
+      T0 = T_ss !== null ? T_ss : cd.cw_inlet_c + Q * (1 / (cwFlowKgs(cd.rated_thermal_kW) * cp) +
+                                                     1 / (COND.U_w_m2k * areaM2() / 1000));
+    }
+    if (R !== null) {
+      T_cond = T_ss + (T0 - T_ss) * Math.exp(-dt / (Csh * R));
+    } else {
+      T_cond = T0 + Q * dt / Csh;
+    }
+    var T_cap = W.T_sat(P_ATM_KPA / 1000);
+    if (T_cond > T_cap) T_cond = T_cap;
+    cd.T_cond_c = T_cond;
+    Q_rej = R !== null ? (T_cond - cd.cw_inlet_c) / R : 0;
+    T_cw_out = R !== null ? cd.cw_inlet_c + Q_rej / (cw * cp) : cd.cw_inlet_c;
+    P_cond = W.P_sat(T_cond);
 
     var P_cond_kPa = P_cond * 1000;
     var vacuum_kPa = P_ATM_KPA - P_cond_kPa;
@@ -239,6 +301,8 @@
       cw_rise_c:            T_cw_out - cd.cw_inlet_c,
       cw_flow_kgs:          cw,
       duty_kW:              Q,
+      dump_duty_kW:         Q_dump,
+      rejected_kW:          Q_rej,
       /* ⚠ THE C-9 PERMISSIVE IS REPORTED, NEVER ENFORCED (HR5). This layer says whether the
        * condenser is in a state the interlock would accept; the control layer decides what to do
        * about it, and pwr2_relief.js takes availability as a driver precisely so that decision
@@ -246,14 +310,19 @@
       c9_permissive_met: backpressure_in_hg < COND.c9_permissive_in_hg,
       c9_removed:        backpressure_in_hg >= COND.c9_removed_in_hg,
       /* The honest availability signal a caller can hand to pwr2_relief.js. */
-      available:         backpressure_in_hg < COND.c9_removed_in_hg && cw > 0
+      available:         backpressure_in_hg < COND.c9_removed_in_hg && cw > 0,
+      /* THE TWO SOURCED TURBINE TRIPS the condenser owns (#874), reported for the engine to
+       * act on: Ginna ch10 §10.2's solenoid trip on "Trip of all circulating water pumps" and
+       * the mechanical diaphragm at "20 in. of mercury" (COND.low_vac_trip_in_hg). */
+      cw_lost:           !(cw > 0),
+      low_vacuum_trip:   vacuum_kPa * IN_HG_PER_KPA <= COND.low_vac_trip_in_hg
     };
   }
 
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.condenser = {
-    COND: COND, areaM2: areaM2, cwFlowKgs: cwFlowKgs, clampCwInlet: clampCwInlet,
+    COND: COND, areaM2: areaM2, shellCapacity_kJK: shellCapacity_kJK, cwFlowKgs: cwFlowKgs, clampCwInlet: clampCwInlet,
     createCondenser: createCondenser, stepCondenser: stepCondenser,
     P_ATM_KPA: P_ATM_KPA, IN_HG_PER_KPA: IN_HG_PER_KPA
   };

@@ -208,6 +208,7 @@ var ROWS = [
   { m: /^SR re-energize assist/,            narrative: true },
   { m: /^Open SG safety/,                   want: RD.pwr2.relief.RELIEF.safety_pop_psig + 14.7, unit: 'psi', tol: 1 },
   { m: /^Turbine trip \(vacuum\)/,           narrative: true },
+  { m: /^Turbine trip \(circulating water\)/, narrative: true },   /* #874: a pump state, no number */
   { m: /^Turbine trip \(overspeed\)/,        narrative: true },
   { m: /^Turbine trip \(SG hi-hi/,           want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 },
   /* NO LONGER NARRATIVE (#635 item 2). The row was marked "no single plant constant to check

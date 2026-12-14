@@ -709,6 +709,7 @@ physical-quantity vocabulary.
     "runback_signal": bool, "runback_active": bool,   // turbine runback called for / running the load down
     "dump_controller": string,        // which steam-dump controller is in service (e.g. "loss_of_load")
     "dump_armed": bool, "dump_c7": bool, "dump_c9": bool,   // steam dump armed; C-7 loss of load; C-9 condenser available
+    "dump_c9_cause": "circ_water"|"vacuum"|null,   // which C-9 term blocks the dumps (#874): no circulating-water pump, or backpressure; null while C-9 is met
     "adv_flow_kgs": number, "sg_safety_kgs": number,   // steam to atmosphere through the relief (ADV) and the code safeties (kg/s)
     "pzr_surge_kgs": number,          // surge-line flow (kg/s)
     "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it

@@ -1651,7 +1651,9 @@
       /* MANUAL (2026-12-09): the demand, or why it moves nothing — C-9 (condenser vacuum)
        * gates the dumps in every mode, and a manual demand held shut by it must say so. */
       if (m === 'manual') {
-        if (CS(s).steam_dump_c9 === false) return { text: 'NO VACUUM', color: BD_WARN };
+        /* #874: C-9 has two terms; the word names the one that blocks (an old snapshot with no
+         * cause keeps NO VACUUM) */
+        if (CS(s).steam_dump_c9 === false) return { text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM', color: BD_WARN };
         return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       }
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)

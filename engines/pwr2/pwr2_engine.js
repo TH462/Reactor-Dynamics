@@ -1648,11 +1648,18 @@
 
     var cr = CD.stepCondenser(eng.cd, dt, {
       duty_kW: steam * (W.h_g(eng.sg.P) - G.SG.h_feed) * (1 - TB.etaCycle()),
+      /* THE DUMPS' HEAT (#874 b): the dump flow the relief layer passed LAST step (it steps
+       * after this, on this step's P_cond — one step old, the house convention), at the
+       * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
+       * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
+      dump_kgs: eng.cd.last_dump_kgs || 0,
+      dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
       cw_pumps_running: eng.cwPumps && offsiteOk
     });
     eng._cdAvail = cr.available;
+    eng._lastCr = cr;   /* the condenser result, for a gate asserting the dump heat's EFFECT (the _lastSr shelf, #874) */
     /* TURBINE TRIP ON CONDENSER LOSS (#510 M-6) [sourced, Ginna UFSAR ch.10 §10.1.3.1 —
      * the turbine trips on "Loss of both circulating water pumps" and "Low condenser
      * vacuum"]. Level, not edge, the same shape as the sourced main-feed trip below.
@@ -1660,7 +1667,12 @@
      * the vacuum at this fidelity: pwr2_condenser computes it from the saturation state,
      * and before this wire a plant at zero vacuum made 100.0000 MWe while the board lit
      * COND VAC TRIP. */
-    if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;
+    /* #874: the wire used to be '!cr.available' — the C-9 state — so the turbine tripped at the
+     * 7.6 in Hg C-9 removal point, a dump interlock, not a turbine trip. Now the two SOURCED
+     * trips, each on its own condition (pwr2_condenser reports both): the solenoid on loss of
+     * ALL circulating water, and the mechanical diaphragm at 20 in Hg of TRUE vacuum. On a
+     * slow loss the order is therefore COND VAC LO, C-9 lost (dumps blocked), then the trip. */
+    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;
     /* HR1: the dump AND the ADV's automatic demand read this gauge; the safeties are springs on true. */
     var pSteamInd = eng.ins.reading.steam_pressure !== undefined ? eng.ins.reading.steam_pressure : eng.sg.P;
     var dcr = DC.stepDumpCtl(eng.dc, dt, Object.assign({
@@ -1692,6 +1704,7 @@
       /* the dumps are DOWNSTREAM of the MSIV (#511 — B 3.7.2); safeties/ADV are upstream */
       msiv_frac: eng.msiv.pos
     });
+    eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
     var out = steam + rr.total_kgs;
     /* THE FEED TRAIN (2026-08-21) — feed ≡ steam is RETIRED. Main feed is the module's
      * delivered fraction of rated; the three-element controller reads the INDICATED
@@ -2396,6 +2409,11 @@
     ts.dump_armed = dcr.armed;
     ts.dump_c7 = dcr.c7;
     ts.dump_c9 = dcr.c9;   /* C-9 condenser available — the board's manual-dump status says when it blocks (2026-12-09) */
+    /* WHICH C-9 term blocks (#874 critic H1): since #874 the shell holds its vacuum when the
+     * circulating water is lost, so "NO VACUUM" read false beside a 29.7 inHg gauge. The pump
+     * term (WTSM 11.2) wins the name when both stand — it is the one the operator restores. */
+    ts.dump_c9_cause = dcr.c9 !== false ? null
+      : ((eng._lastCr && eng._lastCr.cw_lost) ? 'circ_water' : 'vacuum');
     ts.tref_c = dcr.tref_c;
     ts.adv_flow_kgs = rr.adv_kgs;
     ts.sg_safety_kgs = rr.safety_kgs;

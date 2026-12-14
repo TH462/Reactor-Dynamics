@@ -139,9 +139,12 @@ function runSuite(C, rec, quiet) {
       ' in Hg at 40 % fouled — this is the one the dead-UA version reported as UNCHANGED');
   ckT('AIR BINDING raises backpressure', air.backpressure_in_hg > d.backpressure_in_hg * 1.3,
       d.backpressure_in_hg.toFixed(2) + ' -> ' + air.backpressure_in_hg.toFixed(2) + ' in Hg');
-  ckT('losing the circulating water pumps destroys the vacuum outright',
-      trip.backpressure_in_hg > 20 && trip.available === false,
-      trip.backpressure_in_hg.toFixed(1) + ' in Hg');
+  ckT('losing the circulating water pumps does NOT step the vacuum (#874) — and C-9 drops on ' +
+      'the pump term at once (WTSM 11.2: "at least one operating condenser circulating water pump")',
+      Math.abs(trip.backpressure_in_hg - d.backpressure_in_hg) < 0.02 && trip.available === false &&
+      trip.cw_lost === true && d.cw_lost === false,
+      d.backpressure_in_hg.toFixed(3) + ' -> ' + trip.backpressure_in_hg.toFixed(3) + ' in Hg one ' +
+      'step after the pumps stop; the old algebraic shell read > 20 in Hg here');
   ckT('the four mechanisms are INDEPENDENT, not one knob wearing four names',
       Math.abs(warm.backpressure_in_hg - foul.backpressure_in_hg) > 0.2 &&
       Math.abs(foul.backpressure_in_hg - air.backpressure_in_hg) > 0.2,
@@ -211,6 +214,80 @@ function runSuite(C, rec, quiet) {
         return ok;
       })(), 'a non-monotone sink would make the control read as broken to a player');
 
+
+  /* ---- THE SHELL HAS A HEAT CAPACITY (#874 a) --------------------------------------------- */
+  head('THE SHELL  [a lumped heat capacity from the sourced tube geometry -- #874 a]');
+  function ride(cd, secs, drv) {
+    var r, n = Math.round(secs / 0.02);
+    for (var i = 0; i < n; i++) r = C.stepCondenser(cd, 0.02, Object.assign({ duty_kW: REJECT_KW }, drv || {}));
+    return r;
+  }
+  /* the capacity, retyped from §10.4.3's tubes: 24,004 x 40 ft x 1 in OD, 22 BWG (0.028 in) */
+  var idIn = 1.0 - 2 * 0.028, lenIn = 40 * 12, n = 24004, in3 = 61023.7;
+  var capDoc = (n * lenIn * Math.PI / 4 * idIn * idIn / in3 * 1000 * 4.18 +
+                n * lenIn * Math.PI / 4 * (1 - idIn * idIn) / in3 * 8000 * 0.50) * RATED_MWT / DOC.ginna_mwt;
+  ck('shell capacity is the sourced tube inventory, power-scaled', C.shellCapacity_kJK() / 1000,
+     capDoc / 1000, 0.01, 'MJ/K');
+  ckT('a fresh condenser carries no shell state until stepped (bumpless first step)',
+      C.createCondenser({}).T_cond_c === null, '');
+  var cdS = C.createCondenser({}), r0 = C.stepCondenser(cdS, 0.02, { duty_kW: REJECT_KW });
+  var r600 = ride(cdS, 600);
+  ck('a STEADY duty holds the old algebraic design point for 600 s', r600.backpressure_in_hg,
+     r0.backpressure_in_hg, 1e-6, 'in Hg');
+  var cdN = C.createCondenser({}); C.stepCondenser(cdN, 0.02, { duty_kW: REJECT_KW });
+  var Tn0 = cdN.T_cond_c, rN = ride(cdN, 10, { cw_pumps_running: false });
+  ck('with no water the shell warms at Q / C (10 s at design duty)', rN.T_cond_c - Tn0,
+     REJECT_KW * 10 / C.shellCapacity_kJK(), 0.01, 'degC');
+  var cdQ = C.createCondenser({}); C.stepCondenser(cdQ, 0.02, { duty_kW: 0 });
+  var Rd = 1 / (C.cwFlowKgs(300000) * 4.18) + 1 / (C.COND.U_w_m2k * C.areaM2() / 1000);
+  var tau = C.shellCapacity_kJK() * Rd, rT = ride(cdQ, tau);
+  ck('with water flowing a duty step relaxes as 1 - 1/e at one time constant (' + tau.toFixed(1) + ' s)',
+     (rT.T_cond_c - cdQ.cw_inlet_c) / (REJECT_KW * Rd), 1 - Math.exp(-1), 0.01, '');
+  ckT('the shell is capped at atmospheric — vacuum floors at zero, never negative', (function () {
+        var c = C.createCondenser({}); C.stepCondenser(c, 0.02, { duty_kW: REJECT_KW });
+        var r = ride(c, 600, { cw_pumps_running: false });
+        return r.condenser_vacuum_kpa < 0.05 && r.T_cond_c <= W.T_sat(C.P_ATM_KPA / 1000) + 1e-9;
+      })(), '');
+
+  /* ---- THE DUMPS BRING HEAT (#874 b) ------------------------------------------------------ */
+  head('THE DUMPS  [dump steam did no work: it brings h_steam - h_f(shell) in full -- #874 b]');
+  var hD = W.h_g(6.0), cdD = C.createCondenser({}); C.stepCondenser(cdD, 0.02, { duty_kW: 0 });
+  var rD = ride(cdD, 300, { duty_kW: 0, dump_kgs: 50, dump_h_kJkg: hD });
+  var cd0 = C.createCondenser({}); C.stepCondenser(cd0, 0.02, { duty_kW: 0 });
+  var r00 = ride(cd0, 300, { duty_kW: 0 });
+  ckT('dump flow MOVES the vacuum (Mode 3: no turbine, 50 kg/s dumped)',
+      rD.backpressure_in_hg > r00.backpressure_in_hg + 0.3,
+      r00.backpressure_in_hg.toFixed(3) + ' -> ' + rD.backpressure_in_hg.toFixed(3) + ' in Hg');
+  ck('the dump duty is the FULL enthalpy above the shell liquid, not the cycle (1 - eta)',
+     rD.dump_duty_kW, 50 * (hD - W.h_f(W.P_sat(cdD.T_cond_c))), 50 * 0.5, 'kW');
+  ckT('a dump flow with no enthalpy is REFUSED, not taken as zero heat', (function () {
+        try { C.stepCondenser(C.createCondenser({}), 0.02, { duty_kW: 0, dump_kgs: 10 }); return false; }
+        catch (e) { return /dump_h_kJkg/.test(e.message); }
+      })(), '');
+
+  /* ---- THE ORDER ON A SLOW LOSS (#874) ---------------------------------------------------- */
+  head('THE ORDER  [alarm, then C-9, then the sourced 20 in Hg trip -- each strictly later]');
+  var ord = (function () {
+    var c = C.createCondenser({}), ev = {}, t = 0, r;
+    for (var i = 0; i < 30000; i++) {
+      t = i * 0.02; c.fouling = Math.min(0.97, t / 400);
+      r = C.stepCondenser(c, 0.02, { duty_kW: REJECT_KW });
+      if (ev.alarm === undefined && r.condenser_vacuum_kpa < 84.7) ev.alarm = t;
+      if (ev.lost === undefined && !r.c9_permissive_met) ev.lost = t;
+      if (ev.removed === undefined && r.c9_removed) ev.removed = t;
+      if (ev.trip === undefined && r.low_vacuum_trip) { ev.trip = t; ev.vacTrip = r.condenser_vacuum_kpa * C.IN_HG_PER_KPA; }
+    }
+    return ev;
+  })();
+  ckT('the low-vacuum ALARM (25 inHg / 84.7 kPa) precedes the turbine trip by > 0 s',
+      ord.alarm !== undefined && ord.trip !== undefined && ord.trip - ord.alarm > 0,
+      'alarm ' + ord.alarm + ' s, trip ' + ord.trip + ' s');
+  ckT('...C-9 is removed BEFORE the turbine trips — a dump interlock is not a turbine trip',
+      ord.removed !== undefined && ord.trip - ord.removed > 0,
+      'C-9 removed ' + ord.removed + ' s, trip ' + ord.trip + ' s');
+  ck('the turbine trip comes at the sourced 20 in Hg of vacuum (Ginna ch10, the diaphragm)',
+     ord.vacTrip, 20.0, 0.05, 'inHg vacuum');
+
   /* ---- REFUSAL ---------------------------------------------------------------------------- */
   head('REFUSAL  [the heat to reject belongs to the cycle, not to this layer]');
   ckT('omitting the duty throws rather than deriving it from a steam flow', (function () {
@@ -226,7 +303,7 @@ var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length -
 
 var MUTATIONS = [
   ['the exchanger gap is dropped — fouling and air binding go INERT (the original defect)',
-   '      T_cond   = T_cw_out + Q / UA_kW;', '      T_cond   = T_cw_out + 3.0;'],
+   '1 / (cw * cp) + 1 / UA_kW : null;', '1 / (cw * cp) + 0 / UA_kW : null;'],
   ['fouling stops degrading the conductance',
    '    var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) +',
    '    var degrade = 1 - Math.min(1, 0 * Math.max(0, cd.fouling) +'],
@@ -234,9 +311,9 @@ var MUTATIONS = [
    '                                  Math.max(0, Math.min(1, drivers.air_binding_frac || 0)));',
    '                                  0 * Math.max(0, Math.min(1, drivers.air_binding_frac || 0)));'],
   ['the circulating water stops carrying heat away (inlet temperature ignored)',
-   '      T_cw_out = cd.cw_inlet_c + Q / (cw * cp);', '      T_cw_out = 10 + Q / (cw * cp);'],
+   '    var T_ss = R !== null ? cd.cw_inlet_c + Q * R : null;', '    var T_ss = R !== null ? 10 + Q * R : null;'],
   ['condenser pressure stops being a SATURATION pressure',
-   '      P_cond   = W.P_sat(T_cond);', '      P_cond   = 0.00813;'],
+   '    P_cond = W.P_sat(T_cond);', '    P_cond = 0.00813;'],
   ['vacuum is measured from zero instead of atmospheric',
    '    var vacuum_kPa = P_ATM_KPA - P_cond_kPa;', '    var vacuum_kPa = P_cond_kPa;'],
   ['CW flow is a typed number instead of deriving from the sourced rise',
@@ -259,6 +336,20 @@ var MUTATIONS = [
    '      duty_kW:              backpressure_in_hg < COND.c9_permissive_in_hg ? Q : 0,'],
   ['losing the CW pumps no longer removes the flow',
    '    if (!running) cw = 0;', ''],
+  /* #874 -- the shell, the dumps, the trips */
+  ['the shell loses its heat capacity -- the vacuum is algebraic again (the #874 a defect)',
+   '      T_cond = T_ss + (T0 - T_ss) * Math.exp(-dt / (Csh * R));', '      T_cond = T_ss;'],
+  ['the no-water arm steps the shell to atmospheric again (the #874 a defect)',
+   '      T_cond = T0 + Q * dt / Csh;', '      T_cond = cd.cw_inlet_c + 90;'],
+  ['the dumps bring no heat (the #874 b defect)',
+   '    var Q = drivers.duty_kW + Q_dump;', '    var Q = drivers.duty_kW;'],
+  ['the dump heat is charged at the cycle rejection fraction, as if it had done work',
+   'drivers.dump_h_kJkg - hLiq)', '(drivers.dump_h_kJkg - hLiq) / 3)'],
+  ['the shell capacity loses the sourced tube count', 'tubes_total:      24004,', 'tubes_total:      12002,'],
+  ['the low-vacuum trip moves off its sourced 20 in Hg', 'low_vac_trip_in_hg: 20.0,', 'low_vac_trip_in_hg: 22.3,'],
+  ['the turbine trip reads the C-9 state again (the old wire)',
+   'low_vacuum_trip:   vacuum_kPa * IN_HG_PER_KPA <= COND.low_vac_trip_in_hg', 'low_vacuum_trip:   backpressure_in_hg >= COND.c9_removed_in_hg'],
+  ['loss of all circulating water no longer reports itself', '      cw_lost:           !(cw > 0),', '      cw_lost:           false,'],
   /* CONSTRUCTION */
   ['caller CW inlet ignored at construction',
    'cw_inlet_c: opts.cw_inlet_c === undefined ? f2c(COND.cw_design_in_f) : opts.cw_inlet_c,',
