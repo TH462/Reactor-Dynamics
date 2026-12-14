@@ -45,6 +45,34 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
+
+**Decision (agent, under the owner's 2026-12-14 ruling "2. B": find why bleed and feed fails first):** `pwr2_eccs.js` `HHSI_PUMPS = 2`; `hhsiFlow(P)` is two pumps on the power basis, `hhsiFlow(P, scale)` stays one pump's document curve.
+
+**Sources:** Ginna UFSAR ch15 (ML20339A101) Table 15.6-17 is the large-break curve: §15.6.4.2.4.1 e "Minimum SI flow is assumed"; Table 15.6-16 3.0 i "Loss of one train of SI"; §15.6.4.1.4.2, one injection line "spilling rather than injecting" (a stated licensing conservatism, not modelled; below). §15.1.5.4.1 F: "Minimum safety injection consists of two-out-of-three safety injection pumps in operation with each pump delivering flow to a cold leg". Ginna UFSAR ch6 (ML20339A065) Table 6.3-3: "Number 3 ... Design flow rate, gpm 300"; §6.3.2.1.2: "Three safety injection pumps (50% capacity each)". *Table 15.6-17 = one pump* is [derived] from those statements.
+
+**Measured:** bleed and feed at 10 % wide range, one pump: core uncovered 77:42, cladding 1987 °F (1086 °C). Two pumps: never uncovered, inventory floor 87 %. Detail and probes: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-g.
+
+**Declared:** two pumps, not three (the single-failure minimum; how the third pump splits across the lines is not in the corpus).
+
+**Removed, the spilling line (coordinator decision 2026-12-14, after critic round 3):** no high-head line spills on any break; every delivered kg reaches the vessel and the break is one stream into containment. Ginna's large-break analysis spills one of two cold-leg injection lines, but the source names it a method choice: "Westinghouse LOCA methodology conservatively assumes that one of the injection lines is spilling during a LOCA" (ch15 §15.6.4.1.4.2, ML20339A101). That is licensing conservatism, and this plant has one well-mixed cold leg, so best-estimate physics (HR9) is no spill. `HHSI_PUMPS = 2` stays (sourced minimum safeguards). The break-before-ECCS reorder that the displacement form needed is reverted with it (the engine file is byte-identical to before the spill).
+
+**History of the three forms** (10 % cold-leg break, INHERITED from critic rounds 2 and 3): **additive** (half the high-head flow left through the break on top of its critical flow): peak 1632 °F (888.9 °C), not damaged. **Displacement** (the spill in place of coolant, f3000e32): uncovered 16:51, damaged 41:03, peak 3187 °F (1752.8 °C). RCS pressure hung at 720–1000 psia (4.96–6.89 MPa), so the accumulators never fired, and the spilled cold water left the plant unmixed, so the RCS kept about 3 MW it would otherwise have given up to that water. **No spill**: uncovered 19:15, not damaged, peak 725 °F (385 °C), accumulators at 26:09.
+
+**#946's probe, no spill, MEASURED 2026-12-14** (hot_full_power, seed 42, `large_loca`, reactor coolant pumps tripped once SI is active and RCS − SG < 210 psi (1.45 MPa); 40 min, 60 min for 35–45 %; times from the break):
+
+| Break | RCPs tripped | Uncovered | Damaged | Peak cladding | Accumulators first inject | Inventory floor |
+|---|---|---|---|---|---|---|
+| 1 % | never | never | never | 656 °F (346.7 °C) | never | 92.2 % |
+| 3 % | 3:26 | never | never | 656 °F | never | 79.6 % |
+| 5 % | 1:48 | never | never | 656 °F | never | 54.3 % |
+| 10 % | 0:54 | 19:13 | never | 725 °F (385 °C) | 26:05 | 19.5 % |
+| 35 % | 0:20 | 5:15 | never (60 min) | 1901 °F (1037.8 °C) | 6:22 | 5.1 % |
+| 40 % | 0:19 | 4:59 | **26:48** | 2259 °F (1237.2 °C) | 5:23 | 3.4 % |
+| 45 % | 0:18 | 5:07 | **23:29** | 3362 °F (1850 °C) | 4:39 | 1.7 % |
+
+**The damage boundary on this build sits between 35 % and 40 %, monotonic over 35/40/45 %.** It moved with each spill form (additive: 35 % survived, 40/45 % damaged; displacement: 35 % damaged, 40/45 % survived), which says the boundary is sensitive to how injected water is booked, not that the large break is understood. The large break stays a declared demonstration (owner ruling 2026-08-14); #946 owns it.
+
 ## 2026-12-14-develop-f — Failure to scram: the rod drive stays powered; the rod drive MG set trip (#903)
 
 - **Supersedes the ATWS half of `2026-08-28-develop-a` (#545) "Refuse both directions".** *(OWNER RULING, 2026-12-14: "1. A" — allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says.)* The 2026-08-28 selection was put as if an ATWS leaves the trip breakers open; Ginna UFSAR ch15 §15.8.3.1 (ML20339A101) says the failure is "dominated by common mode failures of the trip breakers", so they stay shut and the drive keeps its power. The normal-trip half (breakers open, no drive power either direction) stands. `rodDrivePowered = !rodMgTripped && (!reactor_trip || scramBlocked)`.

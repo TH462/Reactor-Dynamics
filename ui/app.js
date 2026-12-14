@@ -290,10 +290,22 @@
   }
   // Combined ECCS rated injection in gpm — the SAME derivation as the board's GPM_HPI
   // (pwr_board_wiring.js), read from config so a retune moves both.
+  // #140 critic L3 (2026-12-14): on PWR2 the two normalizations are DIFFERENT denominators, so each is
+  // turned back into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (both trains at
+  // 0 psia, HHSI_PUMPS high-head pumps, power-scaled) and `accumulator_flow_normalized` is over the tank's
+  // design-basis dump rate (pwr2_true_state). The retired engine's config (324 gpm) is the fallback only.
+  function kgsToGpm(k) { return k / 1000 * 264.172 * 60; }
   function eccsRatedGpm() {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    if (E && E.hhsiFlow) return kgsToGpm(E.hhsiFlow(0) + E.lhsiFlow(0));
     var em = (RD.PWR_CONFIG && RD.PWR_CONFIG.emergency) || {};
     return ((em.hpi_flow_max || 2.0e-4) +
             (em.lpi_flow_max || 1.0) * (em.lpi_inventory_gain || 5.2e-4)) * GPM_PER_FRAC;
+  }
+  function eccsGpm(t) {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    var accRated = E && E.accK ? kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2)) : eccsRatedGpm();
+    return (t.hpi_flow_normalized || 0) * eccsRatedGpm() + (t.accumulator_flow_normalized || 0) * accRated;
   }
   function fuelDamageC() {
     var th = RD.PWR_CONFIG && RD.PWR_CONFIG.thermal;
@@ -852,7 +864,7 @@
         // every motor load's behaviour changes, and a step line marks it exactly.
         { id: 'ac_avail', grp: 'Support systems', label: 'AC Available', c: '#e0c060', tru: function (t) { return t.ac_available ? 1 : 0; }, range: [0, 1], dLo: 0, fmt: function (v) { return v > 0.5 ? 'available' : 'LOST'; } },
         stat({ id: 'sbo',       grp: 'Support systems', label: 'Station Blackout', c: '#e08040', ins: 'station_blackout', tru: 'station_blackout', on: 'SBO', off: 'no', alarm: 'on', hint: 'whether the plant has lost both offsite power and its emergency diesels.', detail: 'A station blackout takes every motor at once: reactor coolant pumps, main feed pumps, charging, and emergency injection. What is left is whatever runs on steam, gravity or stored pressure. It is what happened at Fukushima Daiichi, and it is the condition every passive system on the plant exists for.' }),
-        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm(); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
+        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return eccsGpm(t); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
         // The individual injection paths and the heads behind them. The merged HPI/LPI line and
         // the passive accumulators arrive at very different pressures, so the discharge-pressure
         // traces are what say WHY a path is or is not delivering.
@@ -1290,7 +1302,7 @@
             hint: 'which emergency core cooling path is delivering, and how much water it is putting in.',
             detail: 'The only thing on the plant that ADDS inventory during a loss-of-coolant accident. High-pressure injection works against a nearly intact primary and delivers little; the passive accumulators fire on their own when pressure falls below their check valves and empty in minutes; residual heat removal takes over at low pressure and can carry the plant indefinitely. The mode word says which regime you are in, and the flow says whether it is keeping up with the leak — compare it against the primary leak flow row.',
             v: function (t) {
-              var g = ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm();
+              var g = eccsGpm(t);
               var m = String(t.eccs_mode || 'off').toUpperCase();
               if (t.rhr_active) m += ' + RHR';
               return m + ' · ' + conv(g, 'flow').toFixed(0) + ' ' + unit('flow');

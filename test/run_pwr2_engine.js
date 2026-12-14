@@ -2031,6 +2031,21 @@ function runSuite(RD, rec, quiet, only) {
       'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
       (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
       ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
+  /* SINGLE-STREAM BREAK ACCOUNTING (#140, spill removed 2026-12-14). A 20 cm2 cold-leg break, safety injection on:
+   * containment's mass intake must equal the break's booked discharge + the relief tank's vent, to the gram --
+   * every injected kg reaches the vessel and nothing else rides the break into the building. */
+  var engSp = EN.createEngine({});
+  run(engSp, 10);
+  EN.command(engSp, 'break_open', { area_m2: 2e-3, node: 'cold_leg' });
+  engSp.ec.hhsiRunning = true; engSp.ec.lhsiRunning = true;
+  var spM0 = engSp.ctm.mass_in_kg, spB0 = engSp.brk.discharged_kg, spV0 = engSp.ctm.prt.vent_kg, spI0 = engSp.ec.injected_kg;
+  run(engSp, 240);
+  var spIn = engSp.ctm.mass_in_kg - spM0, spBr = engSp.brk.discharged_kg - spB0, spV = engSp.ctm.prt.vent_kg - spV0,
+      spI = engSp.ec.injected_kg - spI0;
+  ckT('a cold-leg break with safety injection on: containment intake = break + tank vent, to the gram (no second stream)',
+      engSp.sys.beyond_model !== true && spI > 0 && spBr > 0 && Math.abs(spIn - (spBr + spV)) < 1e-6 * spIn,
+      'over 240 s: containment took ' + spIn.toFixed(1) + ' kg = break ' + spBr.toFixed(1) + ' + vent ' + spV.toFixed(1) +
+      ' kg; SI injected ' + spI.toFixed(1) + ' kg');
   /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
    * not step either — the old form stepped it over `dt` while containment booked its vent only on an
    * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
@@ -3983,6 +3998,10 @@ var MUTATIONS = [
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
    '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
+  /* #140: a second stream rides the break into containment (the withdrawn additive spill's shape) --
+   * the single-stream intake check must red */
+  ['a second stream rides ON TOP of the break into containment (intake exceeds break + vent)',
+   '    var ctIn = mBr + mVent;', '    var ctIn = mBr * 1.01 + mVent;', { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],
