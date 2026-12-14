@@ -1260,8 +1260,14 @@
       case 'steam_break':
         /* value: { area_m2, inside } opens (or resizes) the steam line break; false/null closes
          * it. The location and size are the instructor's; nothing in the plant closes it. */
+        /* m0 / out_kg (location i only): the generator's mass when the break opened and what the
+         * break has carried out since; a re-inject at the same location (the slider) keeps both */
+        var prevB = eng.slb, inB = !!(value && value.inside === true);
+        var keepB = prevB && prevB.inside === inB;
         eng.slb = (value && +value.area_m2 > 0)
-          ? { area_m2: +value.area_m2, inside: value.inside === true } : null;
+          ? { area_m2: +value.area_m2, inside: inB,
+              m0: keepB && prevB.m0 > 0 ? prevB.m0 : eng.sg.mass,
+              out_kg: keepB && prevB.out_kg > 0 ? prevB.out_kg : 0 } : null;
         if (!eng.slb) eng._slbKgs = 0;
         break;
       case 'msiv':
@@ -1589,6 +1595,15 @@
     var P1 = eng.sg.P;
     var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.1082) : 0.101325;
     if (!(P1 > P2)) return 0;
+    /* ONE GENERATOR'S WORTH, THEN STOP (location i only; coordinator option A, 2026-12-14) [derived].
+     * Ginna's break blows down ONE of its two generators — UFSAR ch15 §15.1.5.3.1: "These four valves
+     * prevent blowdown of more than one steam generator for any break location"; §15.1.5.4.4: "Steam
+     * release from at least one steam generator will be prevented by either the non-return check
+     * valve or by automatic trip of the fast-acting main steam isolation valve". This plant's one
+     * generator is both of Ginna's, so the inside break stops once it has carried out HALF the mass
+     * the generator held when it opened; the other half is the isolated intact generator, a heat sink
+     * the operator keeps. The half is the two-equal-generators split, not a measured number. */
+    if (b.inside && b.m0 > 0 && b.out_kg >= 0.5 * b.m0) return 0;
     var pr = Math.max(P2 / P1, SLB_PCRIT);
     var rho = W.rho_v_sat(P1);
     var G2 = 2 * SLB_K / (SLB_K - 1) * P1 * 1e6 * rho *
@@ -1953,6 +1968,7 @@
     /* the break's share of what the generator actually exported — what reaches containment
      * (location i) and what the steam-flow venturi sees */
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
+    if (eng.slb && eng.slb.inside) eng.slb.out_kg = (eng.slb.out_kg || 0) + eng._slbKgs * dt;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
                                           h_feed: G.SG.h_feed,
                                           valve_frac: gov.valve_frac, valve_limited: gov.limited });

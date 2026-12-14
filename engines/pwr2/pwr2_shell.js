@@ -2923,6 +2923,9 @@
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */
     if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }
+    /* ...and a save from before the inside break's one-generator stop (option A) carries no m0:
+     * count from the generator as loaded (the stop then comes after half of what is left). */
+    if (e.slb && e.slb.inside && !(e.slb.m0 > 0)) { e.slb.m0 = e.sg.mass; e.slb.out_kg = 0; }
     /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
      * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
      * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false

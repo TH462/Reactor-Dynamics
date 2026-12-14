@@ -46,6 +46,8 @@ var MUTATIONS = [
    'var mSlb = eng.slb && eng.slb.inside && eng._slbKgs > 0', 'var mSlb = false && eng._slbKgs > 0'],
   ['flow independent of steam pressure', 'engines/pwr2/pwr2_engine.js',
    'var mdot = b.area_m2 * Math.sqrt(Math.max(0, G2));', 'var mdot = b.area_m2 * 8000;'],
+  ['the inside break never stops (no one-generator stop)', 'engines/pwr2/pwr2_engine.js',
+   'if (b.inside && b.m0 > 0 && b.out_kg >= 0.5 * b.m0) return 0;', ''],
   ['severity ignored', 'engines/pwr2/pwr2_shell.js',
    'area_m2: Math.max(1e-5, sevB * SLB_FULL_M2)', 'area_m2: 0.3 * SLB_FULL_M2'],
   ['clear does nothing', 'engines/pwr2/pwr2_shell.js',
@@ -205,6 +207,22 @@ wrapErr(function () {
      'open at 60 s, still blowing down',
      m.eng.msiv.open === true && m.eng._slbKgs > 1,
      'MSIV open ' + m.eng.msiv.open + ', break ' + m.eng._slbKgs.toFixed(1) + ' kg/s, SI ' + m.eng.pt.si);
+});
+
+head('G -- THE INSIDE BREAK STOPS AFTER ONE GENERATOR\'S WORTH  [Ginna ch15 §15.1.5.3.1; option A, derived]');
+wrapErr(function () {
+  var e = mk('hot_full_power');
+  run(e, 2);
+  var m0 = e.eng.sg.mass;
+  inj(e, 'steam_line_break_upstream', 1.0);
+  var pk = 0, mMin = 1e9;
+  for (var i = 0; i < 300 / 0.5; i++) { run(e, 0.5); pk = Math.max(pk, e.eng._ctP || 0); mMin = Math.min(mMin, e.eng.sg.mass); }
+  ck('100 % inside break at full power: the break stops once half the generator\'s starting mass is out; ' +
+     'the generator keeps more than 30 % of its mass and containment peaks under 65 psig (0.55 MPa) ' +
+     '(Ginna 59.6 psig); without the stop it peaks at 78.5 psig',
+     e.eng._slbKgs === 0 && e.eng.slb.out_kg >= 0.5 * m0 && mMin > 0.3 * m0 && pk < 0.101325 + 65 / 145.0377,
+     'out ' + (e.eng.slb.out_kg / m0).toFixed(3) + ' of m0, min mass ' + (mMin / m0).toFixed(3) + ' of m0, ctmt peak ' + PSIG(pk) +
+     ', break ' + e.eng._slbKgs.toFixed(2) + ' kg/s');
 });
 
 head('E -- ONE BREAK, CLEAR, SAVE');

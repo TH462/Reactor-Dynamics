@@ -54,7 +54,7 @@ where the two differ or where judgment was exercised.
 **Declared / found (TUNING_LOG 2026-12-14-develop-p):**
 - A 100 % downstream break isolates automatically: SI on low steam pressure at 3.3–3.7 s, then Fn 4e. Fn 4d (high steam flow + SI + low Tavg) is NOT built (coordinator's call, after the owner's "More reading means more load… more complication"), so 14–50 % downstream breaks wait for the operator. Ginna's Bases: "Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate".
 - No 7.0 s isolation delay from the coincidence (Ginna Table 15.0-6). It needs a saved timer; noted, not built.
-- The inside break reaches 78.5 psig against Ginna's 59.6 (with the owner).
+- Containment option A (put to the owner with A as the default; no reply): the inside break stops after carrying out half the generator's starting mass (`eng.slb.m0`/`out_kg`, saved and migrated) [derived, the equal-generators split; Ginna §15.1.5.3.1 "prevent blowdown of more than one steam generator"]. Peak 58.2 psig at full power, against 78.5 without the stop and Ginna's 59.6.
 - SI comes later than Ginna's 1.4 s.
 - No stuck rod and no return to power.
 - Dry steam only.
