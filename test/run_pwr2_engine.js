@@ -2137,7 +2137,8 @@ function runSuite(RD, rec, quiet, only) {
   head('HIGH-HIGH STEAM FLOW  [alone: nothing; with SI standing: the MSIV shuts]');
   var engH = EN.createEngine({ initial_state: 'hot_full_power' });
   run(engH, 2);
-  EN.command(engH, 'instrument_fail', { id: 'steam_flow', mode: 'high' });
+  /* the row reads the VENTURI channel since the hhsf critic (MEDIUM-1): sg_steam_flow */
+  EN.command(engH, 'instrument_fail', { id: 'sg_steam_flow', mode: 'high' });
   var tsH = run(engH, 10);
   ckT('one steam-flow channel failed high, 10 s: no SI, no reactor trip, MSIV open',
       engH.pt.si === false && engH.pt.reactor_trip === false && engH.msiv.pos === 1 &&
@@ -4059,11 +4060,11 @@ var MUTATIONS = [
    * Severed, the building never leaves its 1.0 psig initial condition (MEASURED: peak
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
-   '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
+   '    var ctIn = mBr + mVent + mSlb;', '    var ctIn = 0;', { grp: 'D' }],
   /* #140: a second stream rides the break into containment (the withdrawn additive spill's shape) --
    * the single-stream intake check must red */
   ['a second stream rides ON TOP of the break into containment (intake exceeds break + vent)',
-   '    var ctIn = mBr + mVent;', '    var ctIn = mBr * 1.01 + mVent;', { grp: 'H' }],
+   '    var ctIn = mBr + mVent + mSlb;', '    var ctIn = mBr * 1.01 + mVent + mSlb;', { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],

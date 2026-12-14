@@ -53,6 +53,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   3. **Containment overshoots Ginna's 59.6 psig.** Measured 78.1 psig (0.640 MPa) for the inside break at hot full power. The one lumped generator (both of Ginna's, scaled) blows down into containment, where Ginna's analysis isolates the intact generator.
   4. **No return to power.** There is no stuck rod ("one lumped bank"), and the shutdown margin is more than 4000 pcm against Ginna's 1300.
   5. The pressurizer empties in every case except the small break at hot full power, which never trips.
+- **hhsf critic MEDIUM-1, re-measured on the venturi channel (same probe; `sg_steam_flow` failed `fail_high`, full stack, seed 42, 15 min):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | venturi gauge peak / true total |
+|---|---|---|---|---|---|---|
+| Hot full power, ADV + dumps 100 % | 113.5 s, low pzr pressure | 27.5 s, high flux | never | 313.1 °F (156.2 °C) | 677 psia (4.67 MPa) | 1.283 / 1.271 |
+| Hot full power, venturi channel failed high | none | **111.7 s, high pzr pressure** | never | 550.2 °F (287.9 °C) | 2069 psia (14.27 MPa) | 2.500 / 1.000 |
+| Hot full power, failed high + ADV + dumps 100 % | 111.1 s, low pzr pressure | 25.1 s | 111.1 s | 489.6 °F (254.2 °C) | 1558 psia (10.74 MPa) | 2.500 / 1.269 |
+| Hot zero power, ADV + dumps 100 % | 52.3 s | 50.5 s, low pzr pressure | never | 250.5 °F (121.4 °C) | 409 psia (2.82 MPa) | 0.375 / 0.360 |
+| Hot zero power, venturi channel failed high | none | none | never | 547.2 °F (286.2 °C) | 2236 psia (15.42 MPa) | 2.500 / 0.017 |
+| Hot zero power, failed high + ADV + dumps 100 % | 52.3 s | 50.5 s | 52.3 s | 395.6 °F (202.0 °C) | 1341 psia (9.25 MPa) | 2.500 / 0.360 |
+
+  The critic's 1.271 is confirmed (true total; the gauge peaks at 1.283). **New:** a failed-high venturi channel at full power trips the reactor at 111.7 s on high pressurizer pressure, through feed control rather than protection (`sg_steam_flow` is element 2 of the three-element feed controller). The same channel served both before this change; this change made it the protection channel too, which Ginna's Fn 4d Bases call prototypical ("The steam flow transmitters provide control inputs"). Not investigated further. The old turbine-channel fixtures moved to `sg_steam_flow` (run_pwr2_engine group S, run_pwr2_shell D3). The shell check now also asserts the plant channel at its 2.5 rail, because the venturi gauge's 2.0 peg is above 1.55 and the trip alone could no longer prove the channel was not narrowed (#899 mutation).
 
 ## Session log — 2026-12-14-develop-n (lane/hhsf: high-high steam flow isolates the steam line, coincident with safety injection)
 

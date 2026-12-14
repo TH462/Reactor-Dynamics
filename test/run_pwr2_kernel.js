@@ -242,7 +242,7 @@ function runSuite(rec, quiet, only) {
     /* the MENU, not the table: a `scripted_only` row (the TMI-2 polisher, 2026-10-10) is in
      * the table for the walkthrough and skipped by getFailureCatalog */
     var menu = Object.keys(cfg.failures).filter(function (id) { return !cfg.failures[id].scripted_only; });
-    ck('pre-menu-size', 'the shipped casualty menu is 23 rows (21 + cold_water_injection, owner request 2026-12-09, + condenser_air_leak #530)', menu.length === 23,
+    ck('pre-menu-size', 'the shipped casualty menu is 25 rows (21 + cold_water_injection, owner request 2026-12-09, + condenser_air_leak #530, + the two steam line break locations, owner ruling 2026-12-14)', menu.length === 25,
        menu.length + ' rows');
     /* THE ROW THAT MAKES THE DIFFERENTIAL MEAN ANYTHING. If the retired table ever stops
      * typing these seven as command_override, band 1 becomes an assertion about nothing —
@@ -274,8 +274,8 @@ function runSuite(rec, quiet, only) {
     ck('pre-menu-fields', 'all 7 stripped rows keep display + category (the Failures tab reads them)',
        lost.length === 0, lost.length ? 'lost: ' + lost.join(',') : 'intact');
     var cat = new RD.ControlLayer(probe, cfg).getFailureCatalog();
-    ck('pre-catalog', 'getFailureCatalog still publishes all 23 rows (#530 added condenser_air_leak) with a display name',
-       cat.length === 23 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
+    ck('pre-catalog', 'getFailureCatalog still publishes all 25 rows (#530 added condenser_air_leak; 2026-12-14 the two steam line breaks) with a display name',
+       cat.length === 25 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
     ck('pre-porv-slider', 'stuck_porv_open keeps its severity slider metadata',
        !!(cfg.failures.stuck_porv_open && cfg.failures.stuck_porv_open.severity_meta));
   }

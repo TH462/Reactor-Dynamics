@@ -45,6 +45,20 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-p — The steam line break: two locations, one lever; the high-high row reads the venturi
+
+**Decision (owner ruling 2026-12-14, "We should add a steam line break failure."; design by the coordinator, built by agent):** the two existing catalog ids are live on PWR2. `steam_line_break` is location (ii), downstream of the MSIV and outside containment. `steam_line_break_upstream` is location (i), inside containment and upstream of the MSIV. Both drive one engine lever, `steam_break {area_m2, inside}` (`pwr2_engine.js` `steamBreakKgs`). The ids were kept rather than merged into one row with a location parameter, because the catalog, the manual (E19/E19u), the UI groups and the casualty-menu gate already carried both. Flow is choked ideal-gas steam from `eng.sg.P`, Cd 1.0, k 1.135 (recalled, UNVERIFIED). Location (ii) is scaled by `msiv.pos`. Location (i) books mass into containment at h_g. The delivered flow (`eng._slbKgs`) joins `steam_out_total`, which `sg_steam_flow` reads. Severity 1.0 = 1.4 ft² × 300/1775 (`SLB_FULL_M2`, the pwr2_afw POWER_SCALE). Saved as `scalars.slb` / `_slbKgs`; an old save migrates to none. No `true_state` field was added, so CONTEXT §6.3 is unchanged (`steam_out_total` already exists).
+
+**hhsf critic MEDIUM-1 (option a):** the protection driver `steam_flow_frac` reads `rd.sg_steam_flow` (fallbacks kept). Ginna UFSAR ch10 §10.3 puts the venturi after the outlet restrictor and before the MSSVs, ARV and MSIV. TS Bases B 3.3.2 Fn 4d says "The steam flow transmitters provide control inputs", so one channel feeding both feed control and isolation is prototypical.
+
+**Declared / found (TUNING_LOG 2026-12-14-develop-p):**
+- The high-high coincidence never isolates a downstream break in free play. Fn 4d is not built, because its Tavg-Low setpoint is not in the corpus.
+- The inside break reaches 78.1 psig against Ginna's 59.6, because the one lumped generator blows down whole.
+- SI comes later than Ginna's 1.4 s.
+- No stuck rod and no return to power.
+- Dry steam only.
+- The 0.02 s refused-step case books no containment mass.
+
 ## 2026-12-14-develop-n — High-high steam flow is steam line isolation coincident with SI, not an SI initiator
 
 **Decision (agent, on the defect filed in TUNING_LOG 2026-12-14-develop-m):** `pwr2_protection.js` row `hi_hi_steam_flow` is kind `'msli'` (was `'esfas'`); new report field `msli_steam_flow` = the row tripping AND the SI latch, a LIVE coincidence, not a latch; `pwr2_engine.js` closes the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55 and delay 2.0 s unchanged. No saved field added (the MSIV's own demanded position is the memory), so no save migration and no CONTEXT §6.3 change.

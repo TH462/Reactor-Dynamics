@@ -56,8 +56,8 @@ is the failure's physical size — the response procedures below apply at any se
 | Small-break LOCA, cold leg (E09) | Break Size | 0 – 100 % — 100 % is a 3.1 in² (20 cm²) hole | 40 % |
 | Continuous Rod Withdrawal (E17) | Withdrawal Rate | 8 – 72 steps/min — the drive's own slow-to-fast band | 40 |
 | Rod Stuck on Scram (E18) | Rod Worth Held | 0 – 40 % of total | 20 % |
-| Main Steam Line Break, downstream (E19) | Break Size | 0 – 100 % effective area | 30 % |
-| Main Steam Line Break, upstream (E19u) | Break Size | 0 – 100 % effective area | 30 % |
+| Main Steam Line Break, downstream (E19) | Break Size | 0 – 100 % — 100 % is Ginna's 1.4 ft² break scaled to 0.24 ft² (0.022 m²) | 30 % |
+| Main Steam Line Break, upstream (E19u) | Break Size | 0 – 100 % — same scale, inside containment | 30 % |
 | RCP Seal Leak (E23) | Leak Rate | 0 – 100 % of make-up capacity | 40 % |
 
 **Cold Water Injection (E24) has three settings instead of one slider** — water temperature
@@ -670,16 +670,10 @@ Power reduced by boron/feedback; core cooled; damage avoided.
 ## PWR-E19 — Main Steam Line Break
 
 ### Failure
-`steam_line_break` — break **downstream** of the MSIV (turbine hall); severity break size %.  
-`steam_line_break_upstream` — break **upstream** of the MSIV (between generator and valve);
-same severity scale.
+`steam_line_break` — location (ii): the break is **downstream** of the MSIV, outside containment (turbine building). Severity is break size.  
+`steam_line_break_upstream` — location (i): the break is **inside containment**, between the generator and the MSIV. Same scale.
 
-> **NOT INJECTABLE ON THIS PLANT** — neither of them. The MSIV itself is built and works, and so is
-> one automatic isolation signal: **high-high steam flow (1.55 of rated) coincident with safety
-> injection** (2026-12-14; Ginna TS Bases B 3.3.2 Function 4e) — but the break that would exercise
-> it has no lever in the failure menu. The procedure is kept: the location-decides-the-outcome reasoning below is the
-> whole lesson of the event and it is true of the plant's steam path as modelled. Read it as
-> reference, not as a drill you can run.
+**100 %** is Ginna's analysed break, the 1.4 ft² throat of the steam generator outlet (UFSAR ch15 §15.1.5.4.1), scaled to this plant's power: 0.24 ft² (0.022 m²). **14 %** is Ginna's largest branch line, 6 inches (§15.1.5.7.2). Only one break can be open at a time.
 
 **The location decides whether you can end it.** The MSIV sits between the steam generator and
 the turbine. A break downstream of the valve is on the far side of it, so shutting the MSIV puts
@@ -690,33 +684,51 @@ generator and steaming the intact ones; **this plant has one generator**, so aga
 break there is nothing to fall back on. Trip, and ride the cooldown out.
 
 ### Symptoms
-- Steam pressure falling; severe overcooling  
-- Tavg drop → reactivity add → power rise possible  
-- MSIV SHUT annunciates if you isolate (turbine trips with it)  
-- DNB / core-exit boiling risk at power in model  
+Measured from Hot Full Power and Hot Zero Power. Times are seconds after the break.
+
+- **TOTAL STEAM FLOW** (Learning: steam leaving the generator; Industry: the steam flow venturi) jumps. A 100 % break reads about 1.9× rated at full power and 1.1× at hot zero power. The turbine's **Steam Flow** does not show the break.
+- Steam pressure falls. Tavg falls (overcooling).
+- At power, reactor power rises as the water cools. A 100 % break trips on high flux at 6.9 s, peak 119 %. A 14 % break does not trip: power settles near 104.5 % and Tavg about 3 °F (1.7 °C) low.
+- Pressurizer pressure and level fall. The pressurizer empties on every break that trips: 14 s at hot zero power, 37–38 s at full power (100 %).
+- **Inside containment (`_upstream`)**: CTMT pressure rises. Safety injection on high containment pressure at about 4 s (100 %) or 13–16 s (14 %). At 30 psig (0.308 MPa) the spray starts and the MSIV shuts.
+- **Outside (`steam_line_break`)**: CTMT stays near 1 psig (0.108 MPa). Safety injection on low pressurizer pressure at 17.7 s (hot zero power) or 30.5 s (full power), 100 %.
+- **MSIV SHUT** annunciates when the valve shuts, and the turbine trips with it.
 
 ### Immediate actions
 
 | Step | Action |
 |------|--------|
-| 1 | **SCRAM**  
-| 2 | **MSIV Close** (two-press). **Downstream break: this terminates it** — steam pressure stops falling and the bottled generator re-pressurizes to its code safeties — a staggered bank, first lift **1099 psi (7.58 MPa)** and the rest at **1155 psi (7.96 MPa)** (**09 §3.0**) (formerly stated as a single 1350 psi (9.31 MPa) lift / 9.0 reseat), and you are now in the bottled-SG condition of alarm card **PWR-A23**. **Upstream break: it will not help** — steam pressure keeps falling; do not wait on it  
-| 3 | Stop AFW/feed overfill into faulted path if level high  
-| 4 | Control pressure (spray/heaters) as primary cools  
-| 5 | Borate if return-to-power risk  
-| 6 | Stabilize intact heat sink — after a successful isolation the generator is bottled and dry-heading toward the low-level trip; feed it (AFW) and control pressure per **PWR-A23**  
+| 1 | **SCRAM** if the reactor has not tripped  
+| 2 | **MSIV Close** (two-press). **Downstream break: this ends it.** Measured with the valve shut at 60 s on a 100 % break: no break flow 30 s later, from full power and from hot zero power. The bottled generator then re-pressurizes toward its code safeties (first lift **1099 psi (7.58 MPa)**, **09 §3.0**) and you are in the bottled-SG condition of alarm card **PWR-A23**. **Upstream break: it will not help**, because steam pressure keeps falling. Do not wait for the automatic isolation either: on this plant it did not shut the valve on any downstream break measured (see Model honesty)  
+| 3 | Verify safety injection. On an inside break, verify containment spray at 30 psig (0.308 MPa)  
+| 4 | Feed: downstream and isolated, feed the bottled generator with AFW per **PWR-A23**. Upstream, every gallon you feed boils out into containment, so throttle AFW to what keeps heat removal (Ginna assumes the operator isolates aux feed to the faulted generator at 10 minutes, UFSAR ch15 §15.1.5.8)  
+| 5 | Control pressurizer pressure and level as the primary cools; injection refills the pressurizer  
+| 6 | Borate if you see power returning  
 
 ### Acceptance
-Break isolated (downstream) or effects mitigated (upstream); reactor shut down; core cooled
-without melt.
+Downstream: break isolated. Upstream: generator blown down, containment held. In both, the reactor stays shut down and the core stays covered (measured: covered in every case, at both sizes and both starting conditions).
 
-> **Model honesty.** Safety injection on a steam line break comes from **low steam-line pressure,
-> 328 psi (2.26 MPa)** or **low pressurizer pressure, 1715 psi (11.824 MPa)** — the two Ginna
-> lists for a steam line break (TS Bases B 3.3.2 Functions 1d and 1e). This box said until
-> 2026-12-14 that there was no low-steam-pressure injection; the engine has carried it all along.
-> **High-high steam flow does not start injection**: with SI latched it closes the MSIV
-> (Function 4e). Pressurized thermal shock — a cold, deeply subcooled primary held at
-> full pressure — is a genuine concern this model does **not** represent.
+> **Model honesty.** Safety injection comes from **low pressurizer pressure, 1715 psi (11.824 MPa)**,
+> **high containment pressure** or **low steam-line pressure, 328 psi (2.26 MPa)**, the signals Ginna
+> lists for a steam line break (UFSAR ch15 §15.1.5.3.1; TS Bases B 3.3.2 Functions 1d and 1e). Here
+> it comes **later than on Ginna**. Ginna reaches the low steam-line pressure setpoint at 1.4 s
+> (UFSAR Table 15.1-6). This plant's steam pressure falls slower, so pressurizer pressure or
+> containment gets there first.
+> **High-high steam flow** (1.55× rated) with safety injection latched closes the MSIV (Function 4e).
+> It reads the total-steam-flow channel, which counts the break, but this plant still does not reach it
+> on a downstream break. At full power the flow passes 1.55× only while the turbine is still drawing,
+> and the turbine trips before safety injection arrives. At hot zero power the break alone reads 1.1×,
+> because the one generator stands in for both of Ginna's and the gauge is scaled to the whole plant.
+> Ginna isolates no-load breaks with a second function, high steam flow with safety injection and low
+> Tavg (Function 4d). It is not modelled: its Tavg setpoint is not in the source set.
+> **Containment overshoots.** The inside break at full power peaks at 78.1 psig (0.640 MPa) at about 200 s.
+> Ginna's limiting case is 59.6 psig (UFSAR ch6 §6.2.1.2.3.11), with design pressure 60 psig. Ginna
+> isolates the intact generator. Here the one lumped generator blows down whole into the building.
+> **No return to power.** Ginna's analysis assumes one stuck rod and goes critical at 22.7 s (peak
+> heat flux 13.3 %, §15.1.5.4.4). This plant has one lumped rod bank, so nothing can stick, and it
+> stayed more than 4000 pcm subcritical in every case measured.
+> The break passes dry steam only: no water carryover. Pressurized thermal shock (a cold, deeply
+> subcooled primary held at full pressure) is a real concern that this model does **not** represent.
 
 ---
 
