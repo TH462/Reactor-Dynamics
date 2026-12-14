@@ -457,7 +457,9 @@
                  scenarioStarts: [['three_mile_island', 'Three Mile Island',
                    'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.'],
                   ['davis_besse', 'Davis-Besse, 1977',
-                   'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.']],
+                   'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.'],
+                  ['small_break_loca', 'Small-break LOCA',
+                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
