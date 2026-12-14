@@ -1516,7 +1516,7 @@
          * the kernel's own `config.trips` loop supplies this refusal. */
         status: (this.instruments.specs.status || []).filter(function (k) {
           return k !== 'above_p9';   /* PWR2 has no P-9 (#933); the shared list is the retired engine's */
-        }).concat(['no_trip_signal_standing', 'pzr_press_channel_dev'])
+        }).concat(['no_trip_signal_standing'])
       });
       /* reset() PRIMES the lag buffers from truth — update() alone leaves the linear-lag
        * branch integrating from undefined (measured: every reading NaN) */
@@ -1658,11 +1658,6 @@
      * no board change at all. See standingTrip() for why the kernel's own version is dead
      * here and why this reads `asserted`. */
     ex.no_trip_signal_standing = !standingTrip(e);
-    /* THE PRESSURE CHANNEL CHECK (owner ruling 2026-12-14): the largest disagreement, MPa, of
-     * any one of the three pressurizer pressure channels from their median — the 2-of-3 vote's own
-     * comparison (pwr2_protection pressureVote), off the engine's instruments (HR1). Feeds the
-     * PZR PRESS CHANNEL DEVIATION alarm row in layers/control/pwr_control.js. */
-    ex.pzr_press_channel_dev = root.RD.pwr2.protection.pressureVote(e.ins.reading).dev_mpa;
     ex.afw_block_open = e.aw.blocked !== true;      /* LIVE since #507 wave 6 made aw.blocked
                                                      * real state; the pinned `true` here kept
                                                      * the valve icon OPEN forever (#509 item 6) */
@@ -2861,11 +2856,14 @@
       c.lag1 = sc.lag1; c.lag2 = sc.lag2; c.noise = sc.noise; c.rngState = sc.rngState;
     });
     e.ins.failure = st.ins.failure;
-    /* a save from before a channel existed (the 2-of-3 pressure channels, 2026-12-14) carries no
-     * failure slot for it: give it the healthy null, so the failure map names every channel */
-    Object.keys(e.ins.channels).forEach(function (id) {
-      if (e.ins.failure[id] === undefined) e.ins.failure[id] = null;
+    /* VOTE-REMOVAL MIGRATION (owner ruling 2026-12-14, "B."): an rc23-rc25 save carries the
+     * retired 2-of-3 pressure channels (failure slot, reading) and the PORV pair's two flags.
+     * Drop them; the single valve's own `porvOpen` was already "either of the pair open". */
+    ['primary_pressure_2', 'primary_pressure_3'].forEach(function (id) {
+      if (e.ins.failure) delete e.ins.failure[id];
+      if (st.ins.reading) delete st.ins.reading[id];
     });
+    if (e.pz) { delete e.pz.porvOpenA; delete e.pz.porvOpenB; }
     Object.keys(st.ins.reading || {}).forEach(function (id) { e.ins.reading[id] = st.ins.reading[id]; });
     /* #555: JSON wrote every non-finite reading out as null. Put the NaN back — the save
      * NAMES which ids were non-finite precisely so the load does not have to guess, and a
@@ -2903,6 +2901,13 @@
     this._ts = st.ts;                          /* the same step's own snapshot — no re-derive */
     this.instruments.load(st.shellIns);
     this.seed = this.instruments.seed;   // #769: keep the stored copy in sync with a restore
+    /* VOTE-REMOVAL MIGRATION (owner ruling 2026-12-14, "B."): an rc23-rc25 save's class
+     * instruments carry the retired channel check and the two retired channels; drop them so
+     * nothing republishes a frozen value */
+    ['lagged', 'reading', 'failed'].forEach(function (k) {
+      var o = this.instruments[k];
+      if (o) ['pzr_press_channel_dev', 'primary_pressure_2', 'primary_pressure_3'].forEach(function (id) { delete o[id]; });
+    }, this);
     /* #548's `shell._pwrRate` block retired with the power-rate swell term (#872); an old save
      * still carrying it loads — the field is ignored. The swell state rides `scalars.swell`. */
   };

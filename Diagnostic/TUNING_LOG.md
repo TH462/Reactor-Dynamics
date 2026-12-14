@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-o (lane/unvote, owner ruling "B.": the rc23 pressurizer pressure vote removed)
+
+- **What:** merge 23c4add8 (develop-j) reverted by hand: `primary_pressure_2`/`_3`, `pressureVote`, the 2-of-2 half-area PORV pair, `pzr_press_channel_dev` and its alarm row, manual 06 PWR-A47, 09 rows, 12 §10.8/§10.7/§12.6 and DESIGN_COMPANION §8.11 back to their pre-vote text. Later commits kept.
+- **One failed-low pressure channel, hot full power, full stack, seed 42 (MEASURED, probe in the session scratchpad):** pre-vote develop (23c4add8^1) `lo_pzr_press` trip at 2.12 s, SI at 2.06 s, true pressure 2238.0 psia (15.43 MPa); rc25 (vote) no trip and no SI in 900 s; this lane: 2.12 s / 2.06 s / 2238.0 psia, identical to pre-vote.
+- **TMI stuck-PORV leak (MEASURED, same harness, `stuck_porv_open` + turbine trip):** this lane and pre-vote identical: sticks at 4.54 s; relief 0.969 / 0.878 / 0.651 / 0.502 kg/s at 60 / 120 / 300 / 600 s, 1906.8 / 1745.4 / 1320.6 / 1031.8 psia (13.15 / 12.03 / 9.11 / 7.11 MPa). rc25: sticks at 4.66 s, 0.973 kg/s at 60 s, 0.502 at 600 s (the pair's lift history, not the stuck-area law, which the vote never touched).
+- **Trap: a save carries the class instruments too.** Stripping the engine's failure/reading slots was not enough: an rc25 save restored `pzr_press_channel_dev` 15.4 MPa into the class's `pwr_instruments` reading map, frozen and republished for ever. `loadState` now drops the retired ids from both, and the PORV pair's flags. Guard: `run_pwr2_shell` group M, injection-proved on both halves.
+
 ## Session log — 2026-12-14-develop-m (lane/votes, measurement only: which protection functions still read one channel, and what one failed gauge does)
 
 - **Method (MEASURED, full stack, `SimulationService.tick()`, seed 42, 15 plant-min per case; probes `inbox/votes_probe.js`, `inbox/votes_combo.js`, raw output `inbox/votes_hfp_s42.txt`, `inbox/votes_hzp_s42.txt`):** `set_instrument_failure` `fail_high` / `fail_low` on one channel from `hot_full_power` and `hot_zero_power` (Mode 3, Hot Standby). Seeds are one measurement on an engine channel (develop-j: channels seed from their id hash). Baseline ride: no trip, no alarm in 15 min.

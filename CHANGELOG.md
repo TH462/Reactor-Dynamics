@@ -44,9 +44,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The raise-power walkthrough's 15 rod rows now give a target on the ROD CONTROL card's ΔREF readout** (owner ruling, "5. Yes"): after each LOAD step, tap the rods to bring ΔREF back within ±1.5 °F (±0.8 °C) and hold it 2 plant-minutes, one tap per degree off, a plant-minute apart; the 95 MWe warm-up is ΔREF +7.0 °F (+3.9 °C); full power is held 5 plant-minutes in the band. Rows grade on the readout held continuously (`hold_s`, new), so a reading passing through the band cannot tick. Measured: the typical route takes 70 to 77 plant-minutes (was 50) because stage 1 rides the boron dilution; a player who pulls the old fixed steps without reading ΔREF strands at stage 1.
 - **Stages 1 and 2 say how to get letdown back** after a deep temperature sag: PRESSURIZER LEVEL under 17 % isolates it until OPEN is pressed above 20 %; left shut, the reheat fills the pressurizer and trips the reactor (measured on 4 of 6 late-rods runs).
 
-### Changed — one broken pressure gauge no longer trips the reactor (2026-12-14)
+### Changed — the pressurizer pressure vote is removed (2026-12-14)
 
-- **The pressurizer pressure trips vote two out of three channels** (owner ruling 2026-12-14, realism review row 1; Ginna TS Bases B 3.3.1, UFSAR ch15). One failed gauge lights the new **PZR PRESS CHANNEL DEVIATION** alarm (Learning: Pressure Gauges Disagree) at 50 psi (0.345 MPa) and trips nothing; two failed gauges trip at 2.1 s as before. Each automatic PORV now needs two channels past its lift. The heaters and spray still follow channel 1: measured from full power untouched, failed low runs on with one PORV cycling (no trip in 15 min), failed high trips on overtemperature ΔT at 2 min 56 s — the reference plant's NRC training runs show the same. Pressurizer level, steam generator level, power range, loop flow and steam pressure stay single-channel.
+- **The rc23 two-out-of-three pressure vote is removed** (owner ruling 2026-12-14, `Blueprint/RULINGS.md`): one pressure channel and one automatic PORV again, so one failed gauge trips the reactor as before (failed low: low-pressure trip and safety injection at 2.1 s), and the PZR PRESS CHANNEL DEVIATION alarm is gone; rc23-rc25 saves load (Rev 33 item oo).
 
 ### Changed — letdown, boron and the steam dump AUTO (owner rulings 2026-12-14)
 
