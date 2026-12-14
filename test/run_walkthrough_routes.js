@@ -305,6 +305,10 @@ var ROUTES = {
        * late already tripped on high level at step 6 (injection `raise_one_move_4`). */
       { id: 'late_pull', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 300 },
         override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 300 } } },
+      /* develop-l: late_pull slower still (420 plant-s), the route that drops PRESSURIZER LEVEL through the 17 % cut on seed 42 -- the
+       * card's letdown cue is what lets it finish (injection raise_no_letdown_cue) */
+      { id: 'late_pull_7', kind: 'slow', at: 'cmd:set_load_target:1', must_complete: true, set: { late_s: 420 },
+        override: { 'cmd:set_load_target:2': { policy: 'to_band', tref: 563, dead: 0.5, dead_hi: 5, pull: 10, dwell: 60, late_s: 420 } } },
       /* #870 review M-4: 10 steps out before OUTPUT reads 15: no lag to see. The ΔREF row has to pass anyway, and not take minutes doing it */
       { id: 'early_pull', kind: 'wrong order', at: 'cmd:set_load_target:1', must_complete: true, set: { early: 10 } },
       /* #870 layman S-3: the same player pulling 20, the route the row's relief exists for (strands without it, injection raise_no_row_overtaken_4) */
@@ -1041,6 +1045,12 @@ var MUTATIONS = [
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_hold',
     why: 'raise-power hold rows graded at +/-10 degF while the card prints +/-1.5: a mistake route ticks them off-band',
     mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.p === 'tavg_tref_dev_c' && e.hold_s) e.tol = 5.556; }); }); } },
+  /* ...and THE LETDOWN CUE (develop-l, late_pull adjudicated under HR9): the 17 % cut isolates letdown and it stays shut until the
+   * operator presses OPEN (WTSM 4.1.3.1; pwr2_engine 'letdown'), so the reheat fills the pressurizer. The sentence cut from the
+   * notes, late_pull_7 (seed 42 dips to 14.6 % in stage 1) trips on PRESSURIZER LEVEL high -> `must_complete` reds. */
+  { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'late_pull_7', expect: 'must_complete',
+    why: 'the card never says to re-open an isolated letdown: a player late on the rods trips on pressurizer level high',
+    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.note) e.note = e.note.replace(/ ?If LETDOWN reads ISOLATED[^.]*\./, ''); }); }); } },
   /* ...and THE RECIPE PLAYER WHO IGNORES THE READOUT: the old card's pulls (10 a plant-minute while OUTPUT climbs) and no trim, on the
    * card as shipped -> the leg cannot complete (`complete` reds). No mutation: the route is the injection. */
   { id: 'raise_recipe_ignores_dref', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
@@ -1581,7 +1591,11 @@ function runJob(legId, routeId, mutId, ctx) {
       (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: +bm[1], worst: worst, n: win.length }); });
     if (process.env.WR_DREF && t() - (S.drT == null ? -1e9 : S.drT) >= 5) {
       S.drT = t(); (out[k].dref = out[k].dref || []).push([+(el / 60).toFixed(3), S.lastReadings.tref_dev_F != null ? +S.lastReadings.tref_dev_F.toFixed(3) : null,
-        S.lastReadings.bank, +(S.lastReadings.mwe || 0).toFixed(2), pv('load_target_mwe'), +(pv('pzr_level_pct') || 0).toFixed(1), pv('letdown_open'), +(pv('tavg_c') * 1.8 + 32).toFixed(1)]);
+        S.lastReadings.bank, +(S.lastReadings.mwe || 0).toFixed(2), pv('load_target_mwe'), +(pv('pzr_level_pct') || 0).toFixed(1), pv('letdown_open'), +(pv('tavg_c') * 1.8 + 32).toFixed(1)].concat((function () {
+          /* develop-l late_pull adjudication: + [the 17 % cut latch, letdown isolated, charging and letdown flow (fraction), level program %] */
+          var e = svc.engine && svc.engine.eng; if (!e) return [];
+          return [e.pz.lowLevelCut ? 1 : 0, e.cv.letdownIsolated ? 1 : 0, +(pv('charging_flow_actual') || 0).toFixed(4), +(pv('letdown_flow_actual') || 0).toFixed(4),
+                  e.pz.tavgProg_c != null ? +(100 * RD.pwr2.pressurizer.levelProgram(e.pz.tavgProg_c)).toFixed(1) : null]; })()));
     }
     /* WR_TRACE=<step,step>: a measurement knob, never the gate — [min into step, bank, power %,
      * startup rate, source range, true rho pcm, INTER RANGE A, SG level %, PRIMARY PRESSURE psia] every 15 plant-seconds on the named steps */
@@ -1623,7 +1637,12 @@ function runJob(legId, routeId, mutId, ctx) {
     }
     /* --- speed: the card's own rung for the first unmet drawn row ---------------------- */
     var rung = null;
-    for (var ri = 0; ri < rows.length; ri++) { var ee = (st.accs || [])[ri] || {}; if (!rows[ri].met && !ee.hidden && ee.wait_speed) { rung = ee.wait_speed; break; } }
+    /* a `cont` row is paced at its HEAD's rung, as live (ui/app.js cklActiveAccsHead walks back over `cont`; 2026-12-14-develop-l:
+     * raise 4's two cont rows fell through to the hold-based fallback, so a replay-only `hold` moved the player's clock) */
+    for (var rf = 0; rf < rows.length; rf++) { var ef = (st.accs || [])[rf] || {}; if (!rows[rf].met && !ef.hidden) {
+      if (ef.cont) { var hh = rf; while (hh > 0 && (st.accs[hh] || {}).cont) hh--; if ((st.accs[hh] || {}).wait_speed) rung = st.accs[hh].wait_speed; }
+      break; } }
+    if (rung == null) for (var ri = 0; ri < rows.length; ri++) { var ee = (st.accs || [])[ri] || {}; if (!rows[ri].met && !ee.hidden && ee.wait_speed) { rung = ee.wait_speed; break; } }
     /* no authored rung (an unported leg): a step whose settle is 30+ plant-minutes is one the
      * player rides at WARP, as the ported legs' rungs say; everything else at 10x. */
     var spd = S.spec.at_speed || rung || st.wait_speed || (st.acc && st.acc.wait_speed) || ((st.hold || 0) >= 1800 ? 600 : 10);
@@ -2116,6 +2135,12 @@ function runJob(legId, routeId, mutId, ctx) {
        * on the tile's one-decimal reading, `dtaps` taps a set and `dwell` plant-s between sets ("a few times a plant-minute").
        * `dwide`: the reader who treats the band as wider than printed (an injection). `recipe`: the player who ignores ΔREF and
        * pulls a fixed `recipe` steps a plant-minute while OUTPUT climbs, as the old card read (an injection). */
+      /* THE LETDOWN CUE, READ OFF THE CARD (2026-12-14-develop-l, late_pull): "If LETDOWN reads ISOLATED, press OPEN once [PRESSURIZER
+       * LEVEL / the level] is above N %" in any note of the step -- the 17 % cut's isolate stands until the operator re-lines */
+      if (S.memo.ltdn === undefined) { S.memo.ltdn = null; (st2.accs || []).forEach(function (e) {
+        var lm = /If LETDOWN reads ISOLATED, press OPEN once (?:PRESSURIZER LEVEL|the level) is above (\d+) %/.exec((e && e.note) || ''); if (lm) S.memo.ltdn = +lm[1]; }); }
+      if (S.memo.ltdn != null && (s.control_state || {}).letdown_isolated === true && pv('pzr_level_pct') > S.memo.ltdn + 0.5 && t() - (S.memo.ltdnT || -1e9) >= 30) {
+        S.memo.ltdnT = t(); S.acts++; out[cur].letdown_reopened = (out[cur].letdown_reopened || 0) + 1; send({ action: 'set_letdown', open: true }); return; }
       if (drefCard(st2)) {
         /* `pre`: the mistake made once at the step's start (rods before LOAD, #870), then the card's own trim recovers it */
         if (spec.pre && !S.memo.preDone) { S.memo.preDone = true; spec.pre.forEach(function (c) { if (c.action === 'rod_nudge') nudge(c.steps, c.speed); else send(c); }); S.acts++; return; }

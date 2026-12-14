@@ -42,6 +42,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
 
 - **The raise-power walkthrough's 15 rod rows now give a target on the ROD CONTROL card's ΔREF readout** (owner ruling, "5. Yes"): after each LOAD step, tap the rods to bring ΔREF back within ±1.5 °F (±0.8 °C) and hold it 2 plant-minutes, one tap per degree off, a plant-minute apart; the 95 MWe warm-up is ΔREF +7.0 °F (+3.9 °C); full power is held 5 plant-minutes in the band. Rows grade on the readout held continuously (`hold_s`, new), so a reading passing through the band cannot tick. Measured: the typical route takes 70 to 77 plant-minutes (was 50) because stage 1 rides the boron dilution; a player who pulls the old fixed steps without reading ΔREF strands at stage 1.
+- **Stages 1 and 2 say how to get letdown back** after a deep temperature sag: PRESSURIZER LEVEL under 17 % isolates it until OPEN is pressed above 20 %; left shut, the reheat fills the pressurizer and trips the reactor (measured on 4 of 6 late-rods runs).
 
 ### Changed — one broken pressure gauge no longer trips the reactor (2026-12-14)
 

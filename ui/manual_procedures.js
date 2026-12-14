@@ -3468,8 +3468,8 @@
           /* the chart for this leg's relation (relations plan, raise power 4): LOAD and power, the water and its program */
           expect_alarms: ['pzr_pressure_low'],   /* #870 review L-10: the step's own sag (cold water shrinks) */
           trend: ['tavg', 'tref', 'mwe', 'power'], window: 900, pair: ['tavg', 'tref'],   /* the pair FIRST (lower power 2 review, 2026-10-15): two lanes fit at the default height, so the old order drew Tavg/TREF as numeric rows */
-          cmd: { action: 'set_load_target', mwe: 30 }, hold: 480, wait_hint: false,
-          replay_then: { after_acc: 1, cmd: { action: 'rod_nudge', group_id: 'control', steps: 50, speed: 'normal' } },   /* 28 -> 32 (#768, 1/T Doppler 2026-11-18; with stage 7 12 -> 8): MEASURED run_checklist_pwr2 pwr_raise_power, stage ends 558.6 / 565.2 / 574.8 / 577.8 / 582.2 degF (linear term 562.0 / 568.7 / 576.3 / 577.5 / 581.3), no scram on either; 28 ended stage 4 at 555.7 (floor 556.5), 30 alone stage 8 at 583.1 (top 583.0). Before: 20 -> 28 (#825, mid-band): MEASURED replay (inbox/825/replay_probe.js), stage ends 558.7 / 566.1 / 574.0 / 577.5 / 581.3 degF with step 7 at 12; 20 ended stage 4 at 552.7 degF, under the new 556.5 floor */
+          cmd: { action: 'set_load_target', mwe: 30 }, hold: 2100, wait_hint: false,
+          /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           /* LAYMAN PASS 9 (2026-09-26, #653 S-2): THE OUTPUT ROW NOW COMES BEFORE THE CONDITIONAL, on all
            * five stages. The paragraph above ("met at entry on no stage") went stale when pass 7 moved the
            * temperature row to `b`, straight after LOAD: MEASURED, `low_power`, seed 42, no pull — the
@@ -3489,7 +3489,7 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
                    ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
-                   note: 'Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
+                   note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
                    wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
@@ -3520,7 +3520,7 @@
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 15.5, label: 'LOAD was already set past 15 MW' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
                    ask: 'Bring ΔREF back within ±1.5 °F and keep it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
-                   note: 'Hold it before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown. A tap shows on ΔREF a minute or two later, so tapping faster overshoots.',
+                   note: 'Hold it before the next move: colder water shrinks, and PRESSURIZER LEVEL under 17 % shuts off letdown. If LETDOWN reads ISOLATED, press OPEN once the level is above 20 %. A tap shows on ΔREF a minute or two later, so tapping faster overshoots.',   /* develop-l late_pull: the 17 % cut stays shut until OPEN is pressed (WTSM 4.1.3.1; pwr2_engine 'letdown'); left shut, the reheat fills the pressurizer, hi_pzr_level trip at step 7-8 on 3 of 5 seeds */
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cmd: { action: 'set_load_target', mwe: 30 }, p: 'load_target_mwe', op: '>=', v: 15.5,
                    hl: ['Load Setpoint'],
@@ -3557,7 +3557,7 @@
         { text: 'Take the second stage to 50 MWe the same way.',
         why: 'Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls warm the water again. Xenon starts building now: boron handles it over hours, rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF within ±1.5 °F, held 2 plant-minutes',
-          cmd: { action: 'set_load_target', mwe: 50 }, hold: 480, wait_hint: false,
+          cmd: { action: 'set_load_target', mwe: 50 }, hold: 900, wait_hint: false,
           /* rc8f layman pass 10 S-1 (2026-09-27): MEASURED raised inside this leg's stages -- the layman's route at the end of step 5 (warpInfo 'Dropped to real time -- new alarm: Control Rods -- Approaching Insertion Limit', bank 238-253, the power-dependent limit catching the boron-held bank), the typical and chained routes in step 6 (rod_limit_approach + rod_limit at 564.3 / 554.4 degF). The note explains it; the clock no longer drops on it. */
           /* + pzr_pressure_low (OWNER, 2026-11-03, #825: "mode 3-1 steps 5, 6 it keeps dropping out of warp from alarms").
            * MEASURED, routes harness, low_power seed 42, the literal ordered player (no pull until 5b is live, i.e. OUTPUT
@@ -3567,7 +3567,7 @@
            * when the pull brings the temperature back. */
           /* #870 (2026-12-09): the two rod-limit alarms left this list with the boron plan -- the bank runs 550-600 here, MEASURED on no route; one now is a real deviation */
           expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],   /* heatup_rate_high: #870, MEASURED on the chain at 565 degF as the pulls warm the water back */
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'normal' } },   /* 15 -> 20 (rc8f pass 10): 15 ended the hold at 557.2 degF, under the new 557.5 green floor */
+          /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           accs_ordered: true,
           accs: [{ cmd: { action: 'set_load_target', mwe: 50 },
                    hl: ['Load Setpoint'],
@@ -3581,7 +3581,7 @@
                  { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Reactor Power'],
                    ask: 'Bring ΔREF within ±1.5 °F and hold it there for 2 plant-minutes: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
-                   note: 'Heatup Rate High can light as the water warms back: expected.',
+                   note: 'Heatup Rate High can light as the water warms back: expected. If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %: left shut, the warming water fills the pressurizer and trips the reactor.',
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 47, label: 'REACTOR POWER near 50 %' },
                  { cont: true, p: 'tavg_c', op: '~', v: 297, tol: 9, label: 'AVG COOLANT TEMPERATURE still between 550 and 583 °F' }],
@@ -3598,14 +3598,14 @@
            * the same LOAD-driven shrink as step 5, and it clears as the pull restores the temperature. */
           /* #870 (2026-12-09): the two rod-limit alarms left this list with the boron plan -- the bank runs 550-600 here, MEASURED on no route; one now is a real deviation */
           expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: -20, speed: 'normal' } },   /* -15 -> -20 (#884, 2026-12-14): the level PI's slower integral (15 -> 60 s) lets more of the 6a dilution reach the core before LOAD 75 (dilution rides the charging stream, Ginna UFSAR 15.4.4.4.6); MEASURED replay, Tavg at 6d: -15 read 306.39 C at ki 1/300 (1.1 C under the 307.5 top) and 307.60 at 1/1200 (red); -20, with step 7 +20 -> +25 so the bank still ends at 602: 305.19 / 306.43, steps 7-9 green at both gains. One more 5-tap set of the card's own INSERT rule, not a re-band. #870: the low_power preset is at 507 / 917 ppm now; pulls 50 / 20 / -15 / 20 / 20 end at 602 as the route does, and the 75 MWe hold waits out the 885 ppm row */
+          /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           accs_ordered: true,
           accs: [/* #870 the first boron hold (see stage 4's sibling at 90 MWe for the source). MEASURED, menu route,
                   * no hold: bank 602 at 75 MWe with boron 889 ppm, 612 at 90 MWe with 874, pinned on 627 on the chain. */
                  { p: 'boron_ppm', op: '<', v: 885.5,   /* "885" as BORON CHEM draws it, [884.5, 885.5) */
                    hl_watch: ['Boron Concentration', 'ΔREF'],
                    ask: 'Wait for BORON CHEM to read 885 ppm or below. The dilution warms the water: whenever ΔREF reads above +1.0 °F, tap INSERT, one tap per degree off.',
-                   note: 'Up to about 15 plant-minutes. Wait a plant-minute between sets of taps.',   /* #944: MEASURED 6a ticks 1.2-15.2 plant-min (typical 11.7) and 0-12 sets (typical 8), routes following the INSERT rule; the old '12 to 16' and '4 to 11' held on no route that did */
+                   note: 'Wait a plant-minute between sets of taps.',   /* develop-l: 'Up to about 15 plant-minutes' cut (reviewer M2): on the ΔREF card 6a is met on entry on every route (MEASURED, replay 0 s; raise_no_6a_insert retired) */   /* #944: MEASURED 6a ticks 1.2-15.2 plant-min (typical 11.7) and 0-12 sets (typical 8), routes following the INSERT rule; the old '12 to 16' and '4 to 11' held on no route that did */
                    wait_speed: 10, speed_text: '10×, while the dilution catches up.', label: 'BORON CHEM 885 ppm or below' },
                  { cmd: { action: 'set_load_target', mwe: 75 },
                    hl: ['Load Setpoint'],
@@ -3629,8 +3629,8 @@
         why: 'Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 MWe of LOAD lands REACTOR POWER near 101 %, so the pulling is done below it.',
           aim: 'Near full power the 103 % rod stop is close, so pulls get smaller.',
           control: 'Control Bank', target: 'OUTPUT 90 MWe; ΔREF within ±1.5 °F, held 2 plant-minutes',
-          cmd: { action: 'set_load_target', mwe: 90 }, hold: 480, wait_hint: false,
-          replay_then: { after_acc: 0, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },   /* 20 -> 25 (#884): gives back step 6's extra 5 (-15 -> -20), end bank 602 unchanged; MEASURED step 9 Tavg 306.29 C (306.25 before). 12 -> 8 (#768, with stage 4 28 -> 32). Before: 20 -> 12 (#825): gives back stage 4's +8 so the replay's full-power end stays where it was -- MEASURED, peak 582.3 degF both ways, min OTdT margin 0.253 vs 0.251 (setpoint minus delta-T fraction), no trip; [38,28,32,20] tripped on OTdT at step 8 */
+          cmd: { action: 'set_load_target', mwe: 90 }, hold: 600, wait_hint: false,
+          /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           accs_ordered: true,
           accs: [{ cmd: { action: 'set_load_target', mwe: 90 },
                    hl: ['Load Setpoint'],
@@ -3659,8 +3659,8 @@
           aim: 'Going in warm means no pulls at full load.',
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],   /* heatup_rate_high: MEASURED at 590 degF on the 95 MWe pulls */
           control: 'Control Bank', target: 'OUTPUT 100 MWe; AVG COOLANT TEMPERATURE near 580 °F',
-          cmd: { action: 'set_load_target', mwe: 100 }, hold: 900, wait_hint: false,
-          replay_then: { after_acc: 1, cmd: { action: 'rod_nudge', group_id: 'control', steps: 25, speed: 'normal' } },   /* #873: the boron row, which moved from index 2 to 1 when OUTPUT 95 went behind the warm-up */
+          cmd: { action: 'set_load_target', mwe: 100 }, hold: 1200, wait_hint: false,
+          /* replay_then (the fixed stage pull) retired 2026-12-14-develop-l: the replay reads this card's ΔREF rule (procedures_harness cardTrim) */
           accs_ordered: true,
           accs: [{ cmd: { action: 'set_load_target', mwe: 95 },
                    hl: ['Load Setpoint'],
@@ -3715,7 +3715,7 @@
           aim: 'The climb is finished when ΔREF holds in its band at full load.',
           control: 'Control Bank', target: 'OUTPUT 100 MWe; ΔREF within ±1.5 °F, held 5 plant-minutes',
           note: 'This walkthrough ends here. The plant will cool as xenon builds, and dilution is the answer.',
-          hold: 600,
+          hold: 720,
           wait_speed: 5, speed_text: true,
           accs_ordered: true,   /* 9b waits for 100 MW again after its own drop to 95, where the reading passes its edge and un-ticked */
           accs: [{ p: 'power_pct', op: '>', v: 96,

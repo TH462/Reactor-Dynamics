@@ -120,6 +120,7 @@ function GT_FLUSH() {
 }
 function SEL(id) {
   var run = ALL || (PART === 2 ? PART_C_GROUPS.indexOf(id) >= 0 : PART === 1 && PART_B_GROUPS.indexOf(id) >= 0);
+  if (process.env.CK_GRP) run = run && process.env.CK_GRP.split(',').indexOf(id) >= 0;   /* a debugging knob (develop-l): only the named groups; never a baseline */
   if (run) { GT_FLUSH(); GT_LAST = id; GT_T0 = Date.now(); }
   return run;
 }
@@ -1045,7 +1046,9 @@ if (!only && RUN_LIVE) {
       /* the stage pulls are `replay_then` since the 2026-09-24 load-first reorder (the step's
        * own `cmd` is the LOAD), so the first rod pull is looked for in both */
       if (firstRod < 0 && ((st.cmd && st.cmd.action === 'rod_nudge') ||
-          (st.replay_then && st.replay_then.cmd && st.replay_then.cmd.action === 'rod_nudge'))) firstRod = k;
+          (st.replay_then && st.replay_then.cmd && st.replay_then.cmd.action === 'rod_nudge') ||
+          /* ...and on the ΔREF card's words since 2026-12-14-develop-l (the replay reads them, procedures_harness cardTrim) */
+          (st.accs || []).some(function (e) { return e && /tap WITHDRAW/.test(e.ask || ''); }))) firstRod = k;
     });
     ck('the ascension leg carries a step that re-latches the turbine, ahead of its first rod pull (#664)',
        idx >= 0 && firstRod >= 0 && idx < firstRod,
@@ -3557,7 +3560,10 @@ if (!only && RUN_LIVE) {
           var hold = e.op === '~' || RD.InstructorLayer.isBagOp(e.op);
           /* ...or a later row's own `still_s` (2026-09-26-develop-k: 9b carries the rods-still wait
            * itself, so the hidden row that used to lock it is gone) */
-          var later = st.accs.slice(i + 1).some(function (f) {
+          /* a `hold_s` row (2026-12-14-develop-l, the ΔREF card) re-grades over its own window before it latches: the band HELD that
+           * long is the re-assertion, so it is its own, and it re-asserts an earlier latched band row on the same reading */
+          var later = (e.op === '~' && +e.hold_s > 0) || st.accs.slice(i + 1).some(function (f) {
+            if (f && f.latch && +f.hold_s > 0 && f.p === e.p && f.op === e.op && e.op === '~') return true;
             return f && !f.latch && ((f.p === e.p && f.op === e.op && (e.op === '~' || +f.v >= +e.v)) ||
               (e.op === 'stopped' && e.p === 'control_bank_steps' && +f.still_s >= +e.v));
           });
@@ -4332,10 +4338,13 @@ if (!only && RUN_LIVE) {
       'pwr_raise_power:7:mwe_output': 'mwe_output',          // > 86
       'pwr_raise_power:7:tavg_c': 'tavg',                    // ~ 301.5
       'pwr_raise_power:8:mwe_output': 'mwe_output',          // > 97
-      'pwr_raise_power:8:tavg_c': 'tavg',                    // ~ 303.2
+      /* 'pwr_raise_power:8:tavg_c' and ':9:tavg_c' left 2026-12-14-develop-l: those rows went with the ΔREF card (owner row 5); its
+       * hold rows read the ROD CONTROL ΔREF instrument, which a dead Tavg channel strands as it strands 4's relation row */
+      'pwr_raise_power:5:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_raise_power:6:tavg_tref_dev_c': 'tavg_tref_dev',
+      'pwr_raise_power:7:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_raise_power:8:tavg_tref_dev_c': 'tavg_tref_dev',
+      'pwr_raise_power:9:tavg_tref_dev_c': 'tavg_tref_dev',
       'pwr_raise_power:9:power_pct': 'power_range',          // > 96
       'pwr_raise_power:9:mwe_output': 'mwe_output',          // > 97   9a's OUTPUT row (phase 2, 2026-09-25)
-      'pwr_raise_power:9:tavg_c': 'tavg',                    // ~ 303.2
       /* pwr_hold_power [full_power_fresh] (#932) */
       'pwr_hold_power:1:power_pct': 'power_range',           // > 97
       'pwr_hold_power:1:tavg_c': 'tavg',                     // ~ 303.6
@@ -4543,7 +4552,7 @@ if (!only && RUN_LIVE) {
        * the new 11, the level-off at 1.0e-8 A, has none */
       'pwr_startup:11': 'ir_amps,startup_rate_dpm',   // #809 item 10: 11c's boron_ppm row left
       'pwr_startup:17': 'power_pct,mwe_output',               // his two rows, replacing plant_mode (step 18 before the 2026-12-14 fold, 17 before #808)
-      'pwr_raise_power:9': 'power_pct,mwe_output,tavg_c',   /* #931: the boron wait moved to step 8 */
+      'pwr_raise_power:9': 'power_pct,mwe_output,tavg_tref_dev_c',   /* #931: the boron wait moved to step 8; develop-l: the temperature row is the ΔREF hold */
       'pwr_cooldown:8': 'pressure_mpa',
       'pwr_cooldown:13': 'tavg_c',              // 13a/13b replace plant_mode (2026-09-25); 13b is the OFF lamp since workbench-f
       'pwr_tmi2_meltdown:2': 'fw_flow_normalized', 'pwr_tmi2_meltdown:3': 'porv_tailpipe_temp_c', 'pwr_tmi2_meltdown:6': 'pzr_level_pct,subcooling_c', 'pwr_tmi2_meltdown:8': 'pump_flow_pct',   // pwr_tmi2_meltdown, MEASURED by this gate 2026-11-12 (the second TMI-2 leg)
@@ -4940,10 +4949,10 @@ if (!only && RUN_LIVE) {
       /* the gauge satisfies a criterion the plant has NOT met */
       'pwr_heatup:10:saw:tavg_c': 1, 'pwr_heatup:10:tavg_c': 1,
       'pwr_heatup:8:tavg_c': 1,   /* #854: > 330 degF, which the gauge drifted to 343 degC passes on a true 50 — the same class as 10's > 283 */
-      'pwr_raise_power:5:tavg_c': 1, 'pwr_raise_power:8:tavg_c': 1,   /* #885, see DRIFT_STRAND */
+      'pwr_raise_power:5:tavg_c': 1,   /* #885, see DRIFT_STRAND; ':8:tavg_c' left 2026-12-14-develop-l (the row went with the ΔREF card) */
       /* 'pwr_lower_power:5:tavg_c' left 2026-12-11: the 547 degF floor became a 547-562 degF band, which the gauge drifted to 343 degC
        * (649 degF) never sits in, so it no longer false-ticks (the truth, 278 degC, still makes it a strand above) */
-      'pwr_raise_power:4:tavg_c': 1,   /* BOTH ways since #870 met #885: its new one-sided rows (550, 553 degF or above) a rising gauge ticks, its band rows the gauge leaves */
+      /* 'pwr_raise_power:4:tavg_c' left 2026-12-14-develop-l: its one-sided 550 / 553 degF rows went with the ΔREF card; the 550-576 band row the gauge leaves (DRIFT_STRAND) */
       'pwr_raise_power:6:tavg_c': 1, 'pwr_raise_power:7:tavg_c': 1,
       /* 'pwr_raise_power:8:tavg_c' left 2026-09-26 (workbench-a, layman pass 6 S-7): its band narrowed
        * 563-592 -> 573-583 degF; the drifting gauge no longer false-ticks it (measured: not seen).
@@ -6383,7 +6392,7 @@ if (RUN_B) {
        nMap === 2 && /otArmed\[j\] && unblocked/.test(hsrc) && /otTick\(s\)/.test(hsrc),
        'snapshot maps ' + nMap + ' of 2; harness otTick ' + /otTick\(s\)/.test(hsrc));
     var rp = (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.id === 'pwr_raise_power'; })[0];
-    var s4 = rp && rp.steps[3], row = s4 && (s4.accs || []).filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0];
+    var s4 = rp && rp.steps[3], row = s4 && (s4.accs || []).filter(function (e) { return e.p === 'tavg_tref_dev_c' && e.op === 'moves'; })[0];   /* develop-l: the ΔREF band rows share the param */
     var bad = [];
     (RD.MANUAL_PROCEDURES.pwr2 || []).forEach(function (p) { (p.steps || []).forEach(function (st, si) { (st.accs || []).forEach(function (e, j) {
       var o = e && e.overtaken; if (!o) return;
@@ -6398,7 +6407,7 @@ if (RUN_B) {
      * routes gate's overpull_60), with and without the row's `overtaken` (the control leg) --- */
     function rep(keepOt) {
       var pr = JSON.parse(JSON.stringify(rp)); pr.steps = pr.steps.slice(0, 4); delete pr.next;
-      pr.steps[3].replay_then.cmd.steps = 60;
+      pr.steps[3].replay_then = { after_acc: 1, cmd: { action: 'rod_nudge', group_id: 'control', steps: 60, speed: 'normal' } };   /* develop-l: the card's fixed pull is gone; the mistake is planted here */
       if (!keepOt) delete pr.steps[3].accs[3].overtaken;
       var r = RD.ProceduresHarness.runProcedure('pwr2', pr, { seed: 42 });
       var c = (r.checks || []).filter(function (x) { return /^step 4 accs\[3\] tavg_tref_dev_c/.test(x.d); })[0];
