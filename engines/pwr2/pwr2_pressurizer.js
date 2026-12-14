@@ -435,11 +435,25 @@
     low_cut_restore_pct: 20,             /* [open] deadband, see above */
     hi_alarm_pct: 70,
     /* PI gains — [open], plant-tuned quantities in the real system too. Sized so a 10 % level
-     * deficit swings charging by ~half its range about the normal-balance point, and the
-     * integral kills steady error on a ~5 min scale. The GATE pins the closed-loop behaviour
-     * (holds program, restores after a drain), not these two numbers. */
+     * deficit swings charging by ~half its range about the normal-balance point. The GATE pins
+     * the closed-loop behaviour (holds program, restores after a drain, no limit cycle at the
+     * 25 % floor), not these two numbers.
+     *   ki 1/300 -> 1/1200 (#884, 2026-12-14): THE RESET TIME IS kp/ki, and 1/300 made it 15 s —
+     * this comment claimed "~5 min". Against the stratified layer's 600 s mixing (STRATIFY.
+     * tau_mix_s), which delays half the level response to a charging change (cold insurge
+     * heats and expands as it mixes), a 15 s reset over-corrected and the loop limit-cycled at
+     * the program floor whenever the loop ran cold of the pressurizer. MEASURED engine-direct,
+     * low_power hands off, last 30 min of 40: at 4 h (Tavg 531 degF) level 23.8-26.2 %,
+     * 2210-2247 psia, charging to zero 503 times; at 24 h (439 degF) 22.9-27.1 %, 2183-2252
+     * psia. MANUAL FIRST: charging in manual at its mean, heaters in AUTO -> 28.0-28.8 % /
+     * 2230-2248 psia, no cycle; heaters in manual, charging AUTO -> the level cycle stays
+     * (23.1-26.9 %), so the loop is charging's and pressure only follows it. Mixing off
+     * (tau_mix_s infinite) also kills it. After (reset 60 s): 4 h 24.9-25.1 % / 2248-2250 psia,
+     * 24 h 24.9-25.1 % / 2246-2249 psia, zero events. 1/3000 and 1/6000 measured equally
+     * quiet; the smallest change that cures both states is taken. No source states a reset
+     * time (searched: "level controller" + reset/integral/time constant, primary corpus). */
     kp_per_pct: 0.05,
-    ki_per_pct_s: 1 / 300,
+    ki_per_pct_s: 1 / 1200,
     /* THE PROGRAM REFERENCE'S OWN LAG, seconds (#516 item 10, 2026-08-29). The program is a
      * function of Tavg and the caller wires it to the INDICATED channel, correctly (HR1) —
      * but it was reading that channel RAW. The slope here is 36.5 points of level over the

@@ -579,6 +579,85 @@ head('LONG CASUALTIES  [green today — the window is the point]');
      ' on ' + (eng.pt.si_cause || 'nothing'));
 })();
 
+/* ================= 4. THE HANDS-OFF WALKS (#884) — each drift is the plant; pin its CAUSE ===
+ * Audit #835 F-835-07 found three presets walking over days, beyond every gate's horizon. Each
+ * was adjudicated (DESIGN_COMPANION 8.52-8.54); a multi-day ride per item would cost minutes,
+ * so these rides are one to four plant-hours and assert the MECHANISM with a counterfactual
+ * twin: remove the cause and the drift must vanish. Injections proven by hand (TUNING_LOG
+ * 2026-12-14-develop-b). Cost ~60 s engine-direct. */
+head('THE HANDS-OFF WALKS (#884)  [the drift is the plant; the twin removes its cause]');
+
+function pzrRide(eng, secs) {
+  var ts = EN.step(eng, DT), P0 = ts.pressure_mpa, T0 = ts.tavg_c;
+  for (var t = 0; t < secs; t += DT) ts = EN.step(eng, DT);
+  return { dP_psi: (ts.pressure_mpa - P0) * 145.038, dT_F: (ts.tavg_c - T0) * 9 / 5, ts: ts };
+}
+
+(function () {  /* A. Mode 5: the heaters-off steam bubble decays through the surge line */
+  var ship = pzrRide(EN.createEngine({ initial_state: 'cold_shutdown' }), 7200);
+  var twinE = EN.createEngine({ initial_state: 'cold_shutdown' });
+  twinE._plcsAuto = false;              /* charging held at its boot demand: no net surge */
+  var twin = pzrRide(twinE, 3600);
+  ck('mode5-bubble-decays-heaters-off',
+     'cold_shutdown, heaters OFF (#624 lineup): the steam bubble DECAYS, slowly — 2 h fall ' +
+     'between 1 and 20 psi (WTSM 19: a bubble is held "by pressurizer heater and spray valve ' +
+     'operation")', ship.dP_psi < -1 && ship.dP_psi > -20,
+     ship.dP_psi.toFixed(2) + ' psi in 2 h');
+  ck('mode5-bubble-no-leak',
+     '...and with charging held (no net surge) it holds to 0.5 psi over 1 h: the decay is the ' +
+     'cold insurge mixing in, not an energy leak in the vessel',
+     Math.abs(twin.dP_psi) < 0.5, twin.dP_psi.toFixed(3) + ' psi in 1 h');
+})();
+
+(function () {  /* B. Mode 4: the clean-core preset cools on the charging stream's parasitic */
+  var CVm = globalThis.RD.pwr2.cvcs.CVCS, eff = CVm.regen_effectiveness;
+  var ship = pzrRide(EN.createEngine({ initial_state: 'hot_shutdown' }), 3600);
+  CVm.regen_effectiveness = 1.0;
+  var twin;
+  try { twin = pzrRide(EN.createEngine({ initial_state: 'hot_shutdown' }), 3600); }
+  finally { CVm.regen_effectiveness = eff; }
+  ck('mode4-cools-on-cvcs-parasitic',
+     'hot_shutdown (no decay heat, declared): Tavg falls 0.4-1.5 degF in 1 h, and a perfect ' +
+     'regenerative HX takes at least 80 % of that away — the walk is the cold charging stream',
+     ship.dT_F < -0.4 && ship.dT_F > -1.5 && Math.abs(twin.dT_F) < 0.2 * Math.abs(ship.dT_F),
+     ship.dT_F.toFixed(2) + ' degF/hr shipped, ' + twin.dT_F.toFixed(2) + ' with regen 1.0');
+})();
+
+(function () {  /* C + D. low_power, rods in manual: xenon cools the plant; no level hunt */
+  var K = globalThis.RD.pwr2.kinetics, eng = EN.createEngine({ initial_state: 'low_power' });
+  function rhoParts(ts) {
+    var kin = eng.rx.kin, B = eng.cv.boron_ppm;
+    return { mod: K.moderatorReactivity(ts.tavg_c, kin.T_mod_ref_c, B, ts.pressure_mpa) * 1e5,
+             dop: K.dopplerReactivity(eng.rx.fuel.T_fuel_c, kin.T_fuel_ref_c) * 1e5,
+             xe: -K.OPEN.xenon_worth.value * kin.X / kin.X_eq_full * 1e5, T: ts.tavg_c,
+             B: B, rods: eng.rodSteps };
+  }
+  var ts = EN.step(eng, DT), a = rhoParts(ts), t;
+  for (t = 0; t < 4 * 3600; t += DT) ts = EN.step(eng, DT);
+  var b = rhoParts(ts);
+  var dXe = b.xe - a.xe, net = dXe + (b.mod - a.mod) + (b.dop - a.dop), dT = (b.T - a.T) * 9 / 5;
+  ck('lowpower-xenon-cools-the-plant',
+     'low_power, rods and boron untouched, 4 h: xenon adds > 30 pcm, Tavg falls > 5 degF, and ' +
+     'the moderator + Doppler return balance the xenon to 15 pcm — the fall IS the xenon',
+     dXe < -30 && dT < -5 && Math.abs(net) < 15 && b.B === a.B && b.rods === a.rods,
+     'xenon ' + dXe.toFixed(0) + ' pcm, mod ' + (b.mod - a.mod).toFixed(0) + ', Doppler ' +
+     (b.dop - a.dop).toFixed(0) + ', net ' + net.toFixed(1) + ' pcm; Tavg ' + dT.toFixed(1) +
+     ' degF');
+  var Lmin = 1e9, Lmax = -1e9, Pmin = 1e9, Pmax = -1e9;
+  for (t = 0; t < 1800; t += DT) {
+    ts = EN.step(eng, DT);
+    if (t < 600) continue;
+    Lmin = Math.min(Lmin, ts.pzr_level_pct); Lmax = Math.max(Lmax, ts.pzr_level_pct);
+    Pmin = Math.min(Pmin, ts.pressure_mpa); Pmax = Math.max(Pmax, ts.pressure_mpa);
+  }
+  ck('lowpower-no-level-hunt-at-floor',
+     '...and with the level program on its 25 % floor and the loop cold of program, the ' +
+     'charging loop does not limit-cycle: 4h10-4h30 level within 1 point, pressure within 15 psi',
+     Lmax - Lmin < 1 && (Pmax - Pmin) * 145.038 < 15,
+     'level ' + Lmin.toFixed(2) + '-' + Lmax.toFixed(2) + ' %, P ' +
+     (Pmin * 145.038).toFixed(0) + '-' + (Pmax * 145.038).toFixed(0) + ' psia');
+})();
+
 /* ================= verdict ============================================================== */
 console.log('\n' + '='.repeat(70));
 console.log('  run_pwr2_endurance: ' + nPass + ' passed, ' + nXfail + ' xfail (tracked #510), ' +
