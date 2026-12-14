@@ -3751,7 +3751,7 @@ var MUTATIONS = [
    "if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) {\n      eng.rodTarget = 0; eng._scramT = 0; eng.runaway = null;\n    }",
    '', { grp: 'A' }],
   ['SI never starts the ECCS',
-   'if (ptr.si) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }',
+   'if (ptr.si && eng.ec.auto !== false) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }',
    '', { grp: 'D' }],
   ['the oxidation heat is never fed back',
    'eng._Qox = dr.Q_ox_kW;',
