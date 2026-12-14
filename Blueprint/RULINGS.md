@@ -180,6 +180,8 @@ and a quote.
 
 - **No guided tube-rupture scenario; feed and bleed is diagnosed before it is built; the rod-drive power control is decided after the failure-to-scram fix.** *(OWNER RULINGS, 2026-12-14, to the scoping options: "1. C 2. B 3. Decide after.")* The plant has one steam generator, so the real procedure's isolate-and-cool-on-the-other cannot be shown.
 
+- **The steam dump card shows the condenser interlock (C-9) in AUTO as in MAN.** *(OWNER, 2026-12-14: "Make the dump-interlock change")*
+
 ## What binds, and document hygiene
 
 - **Four rules decide what is law.** *(OWNER RULING, 2026-07-27: "I think we have too many
