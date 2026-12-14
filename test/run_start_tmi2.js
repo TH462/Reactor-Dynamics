@@ -106,17 +106,31 @@ ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers by 1 h 
  * the fuel; heat past UO2's melt point handed to the dry core's steam then superheated it ~4,920 degF and froze the plant
  * (`model_held` at 148.4 min). It is kept as debris heat now. MEASURED: melt 126.2 min, no hold to 6 h, Tavg peak 676 degF.
  * INJECTION: pwr2_fuel's debris kept -> thrown to the coolant: red (held). */
-ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs on to 3 h without leaving its property range', (function () {
+var dry = (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, melt = null, held = null;
   var ev = [[660, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  var hot = null, minAfter = Infinity;                    // first reaching the 3,362 degF cladding hold, and the lowest peak after it
   for (var t = 60; t <= 10800 && held === null; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
-    var ts = to(q, t0 + t).true_state;
+    var ts = to(q, t0 + t).true_state, cf = ts.clad_temp_c * 1.8 + 32;
     if (melt === null && ts.melted) melt = t;
     if (ts.model_held) held = t;
+    if (hot === null && cf >= 3361) hot = t;
+    if (hot !== null && cf < minAfter) minAfter = cf;
   }
-  return melt !== null && held === null;
-})());
+  return { melt: melt, held: held, hot: hot, minAfter: minAfter };
+})();
+ck('the 1979 actions with the AFW never opened melt the fuel, and the plant runs on to 3 h without leaving its property range',
+   dry.melt !== null && dry.held === null, 'melt ' + (dry.melt === null ? 'never' : dry.melt / 60 + ' min') + ', held ' + dry.held);
+/* A DRY CORE WITH NO INJECTION DOES NOT RECOVER BY ITSELF (#927, 2026-12-14). Filed on a tree before the 2026-12-11
+ * uncovered-steam bound (9ae382cc), where dry cladding peaked near 3,400 degF and fell back under 1,900 degF with nothing
+ * injected: the 10 W/m2K stagnant floor and loop flow credited to the uncovered rods carried the decay heat. HR9: TMI-2
+ * came back only on pump 2B (2 h 54 min) and injection (3 h 20 min), NUREG/CR-1250 Vol. II Pt 2 section II.C.2.
+ * Same ride as above, no extra plant time. MEASURED seed 42: hold from 100 min, 3,362 degF to 270 min.
+ * INJECTION: pwr2_fuel's uncovered length back on filmCoefficient (the floor, loop flow uncapped by the boil-off) -> red. */
+ck('...and with no injection the dry core does not recover by itself: the cladding reaches its 3,362 degF hold by 2 h and stays above 3,000 degF to 3 h',
+   dry.hot !== null && dry.hot <= 7200 && dry.minAfter >= 3000,
+   dry.hot === null ? 'never at the hold' : 'at the hold from ' + dry.hot / 60 + ' min, lowest after ' + dry.minAfter.toFixed(0) + ' degF');
 
 /* THE RECOVERY HOLDS THE PRESSURIZER IN BAND, AND A COLD VESSEL BELOW 1,100 PSIG (owner ruling 2026-12-11, "2 yes": the
  * reopen-letdown row, on condition a route is tested that keeps the pressurizer from filling; critic round 1: the pressure
