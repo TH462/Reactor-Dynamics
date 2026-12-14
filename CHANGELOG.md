@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc17] — 2026-12-14
 
+### Added — the small-break LOCA scenario (owner, 2026-12-14: "Build 1-4 for now.")
+
+- **Main Menu → Scenarios → Small-break LOCA:** a 5 % (0.155 in², 1.0 cm²) cold-leg break from full power with a ten-row list in the shape of a Westinghouse crew's E-1 (Loss of Reactor or Secondary Coolant): the board cues, the trip and ECCS by themselves, the RCP trip rule (Ginna E-0 step 14: ECCS running and primary pressure less than 210 psi (1.45 MPa) above steam pressure), then AUTO on the steam dump and 135 psi (0.93 MPa) typed, which walks steam pressure down at 60 °F (33 °C) an hour. MEASURED seeds 42 and 7: ECCS 1:01, boiling 1:55-1:58, rule met 1:43-1:46, accumulators 58:34, below 440 psi (3.03 MPa) at 74:04 (hands off: 82:46 and 99:19); the core stays covered. The list stops there: on this plant the injection cut-back and RHR entry never come at the cooldown limit (DESIGN_COMPANION 8.55). Manuals 02 §5.6, 07 §PWR-E09, 09 §11.0 (Rev 33 item (ee)). Checks: `run_start_sbloca` 23, `verify_start_sbloca` 32/32.
+
 ### Changed — the steam dump card shows the condenser interlock in AUTO (owner, 2026-12-14)
 
 - **NO VACUUM / NO CIRC WTR now reads in AUTO as well as MAN** when the condenser interlock (C-9) holds the dumps shut. AUTO used to keep reading TAVG or STM PRESS. C-9 outranks LO TAVG; a CLOSED dump keeps CLOSED. Manuals 03 §12.3, 06 §4.0, 07 E10 (Rev 33 item dd). Checks: `run_pwr2_board` 195 → 197.

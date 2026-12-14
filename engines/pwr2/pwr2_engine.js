@@ -289,6 +289,10 @@
      * xenon_free, so the plant holds still while the player waits. The turbine trip and the dumps that carry the
      * steam are the start's `setup`; the failures and the timed feed loss are scenarios/start_davis_besse.js. */
     davis_besse: { pf: 0.09604, load_mwe: 10, ctrl_steps: 507 },
+    /* SMALL-BREAK LOCA (owner, 2026-12-14: "Build 1-4 for now."): the guided free-play start's plant,
+     * hot_full_power unchanged. Its own id only so the start can carry its break and its list; the
+     * break and the timed injection are scenarios/start_sbloca.js. */
+    small_break_loca: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
     /* THE BEGINNING OF ASCENSION *(OWNER, 2026-09-04, #619 item 28 / #624: "50% power was an
      * arbitrary choice. Why don't we start at the beginning of ascension instead.")*.
      *

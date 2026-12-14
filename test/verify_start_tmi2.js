@@ -29,8 +29,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('[data-mmode="free"]');
     ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
     await p.click('[data-mmode="accidents"]');
-    // Two starts since Davis-Besse (2026-12-13): Three Mile Island first.
-    ck(T + 'Scenarios offers Three Mile Island first, then Davis-Besse', (await p.$$('#mpContent .btn')).length === 2 && /Three Mile Island[\s\S]*Davis-Besse/.test(await p.textContent('#mpContent')));
+    // Two starts since Davis-Besse (2026-12-13), three since the small-break LOCA (2026-12-14): Three Mile Island first.
+    ck(T + 'Scenarios offers Three Mile Island first, then Davis-Besse, then the small-break LOCA', (await p.$$('#mpContent .btn')).length === 3 && /Three Mile Island[\s\S]*Davis-Besse[\s\S]*Small-break LOCA/.test(await p.textContent('#mpContent')));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '_scenarios.png') });
     await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.start-list');

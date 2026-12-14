@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-e (lane/scen4: the small-break LOCA scenario, owner "Build 1-4 for now.")
+
+- **The trap: the RCP trip is not "no effect" at 5 %.** Peak cladding is 655.4 °F (346.3 °C) with the pumps on or off (the at-power value), which is what the scoping measured. Ride on: with them left running 440 psi (3.03 MPa) comes 11 min later (85:07 vs 74:04), but at 2 h the system holds **106 %** of its water against **63 %** with them off (seed 42, cooldown on both). Hands off (pumps on, no cooldown) also refills, 104 % at 2 h. Same direction as #946 (10-40 %), smaller; pinned in `run_start_sbloca` §4 and declared in DESIGN_COMPANION 8.55. The row teaches the sourced rule and claims only "the core stays covered either way".
+- **Numbers (MEASURED, full stack, seeds 42 and 7, from the break):** PZR PRESS LO 0:13, level < 40 % 0:34, CTMT PRESS HI 0:55, trip + SI 1:01 on `si_hi_ctmt_press` at 1,862-1,903 psig (12.94-13.22 MPa absolute), AFW pumps 1:01 (no flow: true SG narrow range 65-87 % in the first 5 min), pressurizer empty 1:31, saturated 1:55-1:58, RCP rule met 1:43 (205 psi) / 1:46 (153 psi), dump row 10:31-10:37 for the press at 10:00, 900 psig 23:13-23:16, accumulators 58:34 at 618 psig, < 425 psig 74:04. Primary within 49.2 psi (0.34 MPa) of steam from the boil to 440 psi. At 2 h 30 min: 284 psig, core exit 417 °F (214 °C), subcooling 0, pressurizer max 3.3 % — the cut-back and RHR conditions are unreachable on the 60 °F/h ramp.
+- **Mistake routes:** hands off — accumulators 82:46, 440 psi 99:19 (+24 and +25 min); the player's rows never tick (the dump in TAVG is shut by the time steam passes 1,000 psig, so the cooldown row needs the dump open past 2 %). Dumps MAN 100 % at 10 min: 1,345 °F/h, Tavg < 350 °F at 17:10, subcooling 113 °F at 30 min — the only route to the cut-back conditions, at 13x the limit. 135 typed without AUTO: nothing moves (TAVG ignores the box).
+- **Injections (all red, `INJECT=<name> node test/run_start_sbloca.js`):** each of the 23 checks names its own; 16 names, each run and seen red on its tagged check(s).
+- **Not verified:** any IC but this preset; break sizes other than 5 %; seed 7 on the mistake routes; the layman pass (the coordinator's).
+
+---
+
 ## Session log — 2026-12-14-develop-d (develop, rc17 CI red: two mutations #884 blinded)
 
 - **Trap: a slower controller can blind a mutation far from it.** #884's level reset (15 s -> 60 s) quieted the fresh plant's lineup ring and removed the 0.8 °F margin of a walkthrough injection. Neither runner touches the pressurizer.
