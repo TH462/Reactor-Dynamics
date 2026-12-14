@@ -507,13 +507,18 @@ function runMechanics(RD, quiet) {
   ck2('WT-4g', 'a WARP broadcast CUT at 375 steps is BIT-IDENTICAL to one that requested 375',
       wShared >= 10 && wWorst === 0, wShared + ' shared instants, worst |diff| ' + wWorst.toExponential(2));
 
-  if (!quiet) head('THE CADENCE  [a quiet plant at 600x on PLAY stays on the 100 ms broadcast]');
+  if (!quiet) head('THE CADENCE  [a slowly drifting plant at 600x on PLAY stays on the 100 ms broadcast]');
   /* 10 s of settle, not 60: the wall-scaled defect showed on the fresh plant's first minutes
    * (its lineup-engagement ring drifts ~10 psi per plant-minute, over the OLD 0.028 MPa per
    * broadcast and nowhere near the rate form's 40 psi/s), so this is where the mutation below
    * has to be visible. A fully settled plant drifts under both forms and would prove nothing. */
+  /* #884 (level-controller reset 15 s -> 60 s) quieted that ring below the mutation's 4 psi per
+   * plant-minute, and the mutation went blind even at settle 0. A slow, COMMANDED pressure fall
+   * restores the discrimination: spray held 10 % open, measured 2026-12-14: real form
+   * {"100":10}, wall-scaled form {"50":9,"100":5}. (20 % sets off an attention stop; not used.) */
   var q = mk(RD, 'hot_full_power', { warp: false });
   settle(q, 10);
+  q.handleCommand({ action: 'set_spray', pct: 10 });
   q.handleCommand({ action: 'set_speed', value: 600 });
   var hist = {};
   runTo(q, q.simTime + 600, function () { hist[q.broadcastMs] = (hist[q.broadcastMs] || 0) + 1; });
