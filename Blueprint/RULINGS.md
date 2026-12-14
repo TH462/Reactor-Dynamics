@@ -190,6 +190,7 @@ and a quote.
 
 - **The steam dump card shows the condenser interlock (C-9) in AUTO as in MAN.** *(OWNER, 2026-12-14: "Make the dump-interlock change")*
 - **The pressurizer pressure trips vote two out of three channels; one failed gauge alarms and trips nothing (realism review row 1).** *(OWNER RULING, 2026-12-14: "1. Yes", to "Before: one broken pressure gauge trips the reactor. After: one broken gauge sets off an alarm; the reactor keeps running. Real plants work this way.")* Built on lane/vote: `pwr2_protection` PZR_PRESS_CHANNELS, DESIGN_COMPANION §8.11, Manuals 12 §10.8.
+- **No further protection voting; the board keeps one gauge per item, and a gauge failure is simulated as a failure, not answered with redundant channels.** *(OWNER RULING, 2026-12-14: "More reading means more load on the computer and more complication. I don't see a need to add voting. If we want to simulate a gauge failure we could do that, just simulate it.", on the develop-m table proposing voting for SG level, steam pressure, containment pressure, pressurizer level and power range; and earlier the same day: "Where are you finding the other gauges?  We usually have one per item. Why complicate it with more gauges?")* The rc23 pressurizer pressure vote (row above) predates this and is not covered by it.
 
 ## What binds, and document hygiene
 
