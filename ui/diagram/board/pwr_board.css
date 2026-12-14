@@ -340,6 +340,9 @@
   font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   border-radius: 10px; cursor: pointer;
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  /* one line per caption (#903): SCRAM shares its row with ROD MG, and the browser's default
+   * button padding wrapped "PRESS AGAIN TO TRIP" and "ROD MG" onto a second line */
+  padding: 0 2px; white-space: nowrap;
 }
 .bd-scram:active { transform: translateY(1px); }
 /* THE SCRAM BUTTON'S ARMED PULSE. ⚠ ITS ONLY CALLER IS JAVASCRIPT — `pwr_board.js` sets

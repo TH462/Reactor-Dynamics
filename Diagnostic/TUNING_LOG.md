@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-f (lane/atws, #903: a failure to scram leaves the rod drive powered)
+
+- **Trap: a ruling put on a wrong premise binds the premise, not the plant.** #545's 2026-08-28 menu selection "Refuse both directions" was put as if an ATWS leaves the trip breakers open. Ginna UFSAR ch15 §15.8.3.1 (ML20339A101): the failure is "dominated by common mode failures of the trip breakers" — they stay SHUT. §15.8.3.2 B assumes "Manual rod insertion initiated within the first 60 seconds"; WAT 5.77 (ML11216A094) runs its loss-of-feed ATWS with "Reactor trip breakers are failed in the closed position". The normal-trip half (no drive power, both directions) is untouched; the ATWS half is superseded and flagged to the owner.
+- **Fix:** `rodDrivePowered = !reactor_trip || scramBlocked`; `rodDriveDoor` refuses on the latch only when not scramBlocked; the runaway arming word follows. MEASURED full stack, HFP, ATWS + SCRAM: INSERT FAST 606.0 → 534.0 steps in 60.0 s (72 steps/min); true power 49.27 % vs 62.87 % held. Before: threw ROD DRIVE BLOCKED, bank 606.0.
+- **#903 recovery already worked** at full stack before this change (the 2026-12-09 engine fix): clear → 0/0 in 10 s, SCRAM ok, reset accepted. Now gated full stack (`run_pwr2_kernel` atws-recovery) with its own mutation.
+- **Consequence, declared:** ATWS + continuous rod withdrawal now keeps withdrawing (was held by the latch) — the drive is powered. Owner ruled the same day ("1. A" keeps it, "2. A" adds the remedy).
+- **ROD MG (rod drive MG set trip), built:** `rod_mg_trip` door → `rodDrivePowered` false, scram ramp, runaway released. MEASURED full stack, ATWS + runaway: 582.0/627.0 → 0/0 in 2.5 s; a runaway re-injected after the trip holds at 0 for 30 s. **Trap: the door's half blinded the integrator's mutation** — the trip itself releases the runaway, so nothing showed the integrator ignoring the MG state until a fault was injected AFTER the trip. Board: SCRAM 185 → 126 px; the armed "PRESS AGAIN TO TRIP" needed letter-spacing 0.16 → 0.10 em and `nowrap` (measured 125 px of content in 120). Restore permissive DECLARED (rods in), no source.
+- **ROD MG at power trips nothing for 25 s** (MEASURED, HFP full stack: reactor trip at +25.5 s on lo_pzr_press, true 1726 psia / 11.90 MPa, power already 1.59 %). No negative flux-rate trip exists (#948); declared in 03 §3.5.2 and the hover. Design review round: SCRAM 116 / ROD MG 64 px, ROD MG in slate (not a second red SCRAM), SCRAM armed caption PRESS AGAIN.
+
 ## Session log — 2026-12-14-develop-d (develop, rc17 CI red: two mutations #884 blinded)
 
 - **Trap: a slower controller can blind a mutation far from it.** #884's level reset (15 s -> 60 s) quieted the fresh plant's lineup ring and removed the 0.8 °F margin of a walkthrough injection. Neither runner touches the pressurizer.

@@ -1636,6 +1636,48 @@ async function testMonitorList(page) {
  *     highlights empty space. So the tour is DRIVEN to the Main Menu step and its highlight
  *     rect is measured on the button, and the coach dot is forced on by clearing its
  *     localStorage key and read off the rendered ::after. A source scan cannot do either. */
+/* THE ROD DRIVE MG SET TRIP TAKES TWO PRESSES (#903; OWNER RULING 2026-12-14, "2. A"). A
+ * trip-class control with a one-click path is the #924 defect, so the claim is asserted on the
+ * PLANT, not the caption: after ONE press the MG sets are still running and the rods have not
+ * moved; the second press trips them and the button paints MG OFF. Then RESTORE (rods in). */
+async function testRodMgTwoPress(page) {
+  var log = [];
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&run=1&dev=1',
+    { waitUntil: 'networkidle', timeout: 90000 });
+  await dismissMission(page);
+  await waitBoardLive(page, 20000);
+  function plant() {
+    return page.evaluate(function () {
+      var e = RD.__dev.service().engine.eng;
+      var b = document.querySelectorAll('.bd-scram')[1];
+      return { mg: e.rodMgTripped === true, ctl: e.rodSteps, sd: e.sdSteps, text: b ? b.innerText.replace(/\n/g, ' ') : null };
+    });
+  }
+  var p0 = await plant();
+  if (!p0.text || !/ROD MG/.test(p0.text)) throw new Error('#903: no ROD MG two-press tile beside SCRAM (' + p0.text + ')');
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForTimeout(1200);
+  var p1 = await plant();
+  if (p1.mg || p1.sd < p0.sd - 0.5 || !/ARMED/.test(p1.text)) {
+    throw new Error('#903: ONE press of ROD MG must only ARM it — MG tripped ' + p1.mg + ', shutdown ' +
+      p0.sd.toFixed(1) + ' -> ' + p1.sd.toFixed(1) + ', caption "' + p1.text + '"');
+  }
+  log.push('one press: armed, MG sets running, shutdown bank ' + p1.sd.toFixed(1));
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForFunction(function () {
+    var e = RD.__dev.service().engine.eng; return e.rodMgTripped === true && e.rodSteps === 0 && e.sdSteps === 0;
+  }, null, { timeout: 15000, polling: 100 });
+  await page.waitForFunction(function () {
+    var b = document.querySelectorAll('.bd-scram')[1]; return b && /MG OFF/.test(b.innerText);
+  }, null, { timeout: 8000, polling: 100 });
+  log.push('second press: MG sets tripped, both banks 0, the tile reads MG OFF');
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForFunction(function () { return RD.__dev.service().engine.eng.rodMgTripped === false; },
+    null, { timeout: 8000, polling: 100 });
+  log.push('RESTORE with the rods in: MG sets running again');
+  return log.join('\n') + '\n';
+}
+
 async function testMainMenuButton(page) {
   var log = [];
   await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2',
@@ -6236,6 +6278,8 @@ async function main() {
     fs.writeFileSync(path.join(SCRATCH, 'chart-settings.log'), csLog);
     var mlLog = await testMonitorList(page);
     fs.writeFileSync(path.join(SCRATCH, 'monitor-list.log'), mlLog);
+    var rmLog = await testRodMgTwoPress(page);
+    fs.writeFileSync(path.join(SCRATCH, 'rod-mg-two-press.log'), rmLog);
     var mbLog = await testMainMenuButton(page);
     fs.writeFileSync(path.join(SCRATCH, 'main-menu-button.log'), mbLog);
     var lgLog = await testLogoGoesHome(page);

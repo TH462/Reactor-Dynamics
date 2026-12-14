@@ -2898,7 +2898,11 @@
                // #386 stage 3: the one-time burn latch (A41 keys on it and never
                // clears — the ruled TMI-2-style event) and recombiner DELIVERY.
                // Status passthroughs — no PRNG draw.
-               'ctmt_h2_burned', 'ctmt_recomb_active'],
+               'ctmt_h2_burned', 'ctmt_recomb_active',
+               // The rod drive MG set supply trip (#903) — the ROD MG button's fired state on
+               // the board. PWR2 publishes it from pwr2_shell; a status passthrough, so no PRNG
+               // draw and the instrument noise stream is unchanged. Appended last.
+               'rod_mg_tripped'],
     },
 
     // ---------------------------------------------------------- named init states

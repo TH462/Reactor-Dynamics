@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc17] — 2026-12-14
 
+### Fixed — under a failure to scram the rods can be driven in by hand (#903)
+
+- **INSERT works during an injected failure to scram (ATWS, anticipated transient without scram).** It was refused "ROD DRIVE BLOCKED: the reactor trip is LATCHED" because the plant treated the latch as open trip breakers. A real failure to scram is mostly breakers that stayed shut, so the drive keeps its power, and manual rod insertion is the first operator action (Ginna UFSAR ch15 §15.8.3.1–2, ML20339A101). Measured, full stack from Hot Full Power: 606 → 534 steps in 60 s at FAST (72 steps/min), true power 49.3 % at that point against 62.9 % with the rods held. Withdrawal is not refused either; the rod stops still apply. A continuous-withdrawal fault keeps driving under a failure to scram for the same reason.
+- **New: ROD MG, the rod drive motor-generator set trip** (owner, 2026-12-14), a two-press button beside SCRAM. It cuts the drive's supply upstream of the trip breakers, so both banks fall even when the breakers stayed shut: measured 582/627 → 0/0 in 2.5 s under a failure to scram with a rod runaway running, and the runaway stops. RESTORE once both banks are in. Ginna UFSAR ch15 §15.8.3.2 D. SCRAM's button is narrower to make room.
+- **Recovery confirmed:** clearing the casualty drops both banks (606/627 → 0/0 within 10 s); SCRAM and the RPS reset then take. Manuals 03 §3.5.1 and 07 PWR-E13 updated (Rev 33 item ff).
+- Checks: `run_pwr2_kernel` 42 → 45 (insert accepted, insert speed, recovery; three mutations), `run_pwr2_engine` two ATWS checks reversed and two mutations added, `run_pwr2_shell` one ATWS check reversed.
+
 ### Changed — the steam dump card shows the condenser interlock in AUTO (owner, 2026-12-14)
 
 - **NO VACUUM / NO CIRC WTR now reads in AUTO as well as MAN** when the condenser interlock (C-9) holds the dumps shut. AUTO used to keep reading TAVG or STM PRESS. C-9 outranks LO TAVG; a CLOSED dump keeps CLOSED. Manuals 03 §12.3, 06 §4.0, 07 E10 (Rev 33 item dd). Checks: `run_pwr2_board` 195 → 197.

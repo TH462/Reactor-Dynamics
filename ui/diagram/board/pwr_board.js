@@ -435,10 +435,10 @@
   }
 
   function buildScram(it) {
-    var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
+    var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: it.labelSpacing || '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
     // marginTop clears the SCRAM word above it — the flex `gap` alone left the small caps
     // crowding the descender line of the big label, which read as one cramped block.
-    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: '0.16em', opacity: 0.85, marginTop: '3px' } }, 'PRESS TO ARM');
+    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '3px' } }, it.subIdle || 'PRESS TO ARM');
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
@@ -472,13 +472,27 @@
     // driver each render; absent one the old unconditional "PRESS TO RESET" stands, which
     // is what every non-PWR board still gets.
     var note = fired ? (rec.note || null) : null;
-    rec.labelEl.textContent = fired ? 'SCRAMMED' : (armed ? 'CONFIRM' : (it.label || 'SCRAM'));
-    rec.subEl.textContent = fired ? (note ? note.text : 'PRESS TO RESET')
-                                  : (armed ? 'PRESS AGAIN TO TRIP' : 'PRESS TO ARM');
-    rec.btn.style.background = fired ? '#3a0e0e' : (armed ? '#5a1408' : '#0a2417');
-    rec.btn.style.border = '3px solid ' + (fired ? '#ff5a4d' : (armed ? '#ffb400' : '#3d7a58'));
-    rec.btn.style.color = fired ? '#ff7a6a' : (armed ? '#ffd166' : '#5a9575');
-    rec.btn.classList.toggle('bd-alarm-hue', fired);   // SCRAMMED keeps its red under scope dimming (#811)
+    /* A SECOND TRIP-CLASS CONTROL REUSES THIS TWO-PRESS (#903, the rod drive MG sets): the
+     * item may name its own words; absent them every caption is the SCRAM button's, unchanged. */
+    rec.labelEl.textContent = fired ? (it.firedLabel || 'SCRAMMED') : (armed ? (it.armedLabel || 'CONFIRM') : (it.label || 'SCRAM'));
+    rec.subEl.textContent = fired ? (note ? note.text : (it.subFired || 'PRESS TO RESET'))
+                                  : (armed ? (it.subArmed || 'PRESS AGAIN') : (it.subIdle || 'PRESS TO ARM'));
+    if (it.neutral) {
+      /* A BACKUP, NOT A SECOND SCRAM (#903 design review): idle in the WITHDRAW/INSERT slate with
+       * a thin border and no inset glow; ARMED keeps SCRAM's amber (the arm is the same act);
+       * fired is slate with an amber border. Red stays SCRAM's alone — two red trip buttons
+       * would read as two authorities over one trip (DESIGN_CRITERIA Q4). */
+      rec.btn.style.background = armed ? '#5a1408' : '#10161d';
+      rec.btn.style.border = (armed ? '2px' : '1.5px') + ' solid ' + (fired || armed ? '#ffb400' : '#2f3f4b');
+      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#7c93a4');
+      rec.btn.style.borderRadius = '4px';
+      rec.btn.style.boxShadow = 'none';
+    } else {
+      rec.btn.style.background = fired ? '#3a0e0e' : (armed ? '#5a1408' : '#0a2417');
+      rec.btn.style.border = '3px solid ' + (fired ? '#ff5a4d' : (armed ? '#ffb400' : '#3d7a58'));
+      rec.btn.style.color = fired ? '#ff7a6a' : (armed ? '#ffd166' : '#5a9575');
+    }
+    rec.btn.classList.toggle('bd-alarm-hue', fired && !it.neutral);   // SCRAMMED keeps its red under scope dimming (#811)
     /* THE ARMED PULSE HONOURS prefers-reduced-motion, AND IT HAS TO BE DONE HERE (#740).
      * This is an INLINE style, so it beats every stylesheet rule — the `@media
      * (prefers-reduced-motion: reduce)` blocks that stop the board's other animations cannot touch
@@ -492,7 +506,7 @@
     var reduceMotion = typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
     rec.btn.style.animation = (armed && !reduceMotion) ? 'bdScramPulse 0.8s ease-in-out infinite' : 'none';
-    rec.btn.style.boxShadow = (armed && reduceMotion) ? '0 0 0 4px rgba(255, 180, 0, 0.85)' : '';
+    rec.btn.style.boxShadow = (armed && reduceMotion) ? '0 0 0 4px rgba(255, 180, 0, 0.85)' : (it.neutral ? 'none' : '');
     // A blocked reset is dimmed rather than hidden — the operator can still press it and
     // get the full reason in the scanner bar, which is how they learn what to wait for.
     rec.subEl.style.opacity = (note && !note.ready) ? '0.6' : '0.85';
@@ -1954,13 +1968,13 @@
       // scram buttons: fired state tracks the plant
       Object.keys(scramEls).forEach(function (id) {
         var rec = scramEls[id];
-        var fired = d.scramFired ? !!d.scramFired(s) : false;
+        var fired = d.scramFired ? !!d.scramFired(s, rec.item) : false;
         var want = fired ? 'fired' : (rec.state === 'fired' ? 'idle' : rec.state);
         // The reset permissive can change WITHOUT the fired state changing — rods seating,
         // a trip signal clearing — so the note is compared on its own. Repainting only on
         // a state transition would freeze the caption at whatever it read the instant the
         // scram latched, which is exactly the case the operator is waiting on.
-        var note = (fired && d.scramResetNote) ? d.scramResetNote(s) : null;
+        var note = (fired && d.scramResetNote) ? d.scramResetNote(s, rec.item) : null;
         var noteKey = note ? note.text + '|' + note.ready : '';
         if (want !== rec.state || noteKey !== rec.noteKey) {
           rec.state = want; rec.note = note; rec.noteKey = noteKey;

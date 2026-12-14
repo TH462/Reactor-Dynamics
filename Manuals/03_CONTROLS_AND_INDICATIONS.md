@@ -125,10 +125,16 @@ under the startup net.
 > on both banks**, and the refusal names the breakers. Pressing STOP still works: it is the
 > release of a button, not a demand for motion.
 >
-> This is why the reset comes **before** any rod motion in every recovery procedure, and it is
-> the reason a failure to scram cannot be walked back with the rod buttons — with the breakers
-> open there is nothing to drive the mechanisms with. The response to rods that did not insert
-> is **emergency boration** (**§7.5**, Borate), not the rod controls.
+> This is why the reset comes **before** any rod motion in every recovery procedure.
+>
+> **A failure to scram is the exception, because its breakers never opened.** Most real
+> failures to scram are trip breakers that stay shut when the trip signal comes in, so the rod
+> drive keeps its power. The trip still latches, but **INSERT works on both banks** at the
+> selected speed — FAST is 72 steps/min — and driving the rods in by hand is the first thing the
+> operator does, alongside **emergency boration** (**§7.5**, Borate); see **07 PWR-E13**.
+> WITHDRAW is not refused either; the rod stops still apply. When the failure is cleared the
+> breakers open and both banks fall. If the rods must come in faster, **ROD MG** (**§3.5.2**)
+> cuts the drive's power upstream of the breakers and drops both banks.
 
 The reset is **permissive-gated** — it will not take until both conditions hold:
 
@@ -164,6 +170,22 @@ the heat sink is restored. **Recovery is procedural, not a button.**
 4. Press to reset; verify the **REACTOR TRIP** alarm clears.  
 5. Withdraw rods only under the startup net (**04 §PWR-N03**), and only if restart is
    intended — see the xenon caution in **04 §7.0**.
+
+#### 3.5.2 ROD MG — rod drive motor-generator set trip
+
+The small button to the right of SCRAM.
+
+| Item | Detail |
+|------|--------|
+| **Purpose** | Drop the rods when SCRAM did not: a failure to scram (**07 PWR-E13**) |
+| **Action** | Press once to arm (**ARMED / CONFIRM**), press again to trip; the arm lapses after 3 s |
+| **Effect** | Cuts the supply to the motor-generator sets that power the rod drives. Both banks fall in about 2.5 s; the rods cannot be driven either way, and a rod drive fault stops too |
+| **Difference from SCRAM** | SCRAM opens the reactor trip breakers. ROD MG trips the supply that feeds them, so it works when the breakers stayed shut. It does not trip the reactor protection system and lights no trip alarm. Pressed at power, the reactor trip follows about 25 s later on low pressurizer pressure (measured: true pressure 1726 psia (11.90 MPa)), because this plant has no negative flux-rate trip (#948) |
+| **Restore** | The button reads **MG OFF / RESTORE**. Press it once both banks are on the bottom (**RODS OUT** until then) |
+
+The real procedure is the operator tripping the buses that feed the rod drive motor-generator
+sets after the rods fail to insert (Ginna UFSAR ch15 §15.8.3.2). The restore permissive is this
+plant's choice, the same rods-in rule as the RPS reset; no source describes it.
 
 ---
 
@@ -1187,6 +1209,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Rods — Nudge (§3.1) | `rod_nudge` | `{group_id, steps, speed}` |
 | Rods — Stop All (§3.1) | `rod_stop_all` | — |
 | SCRAM (§3.5) | `scram` | — |
+| ROD MG trip / restore (§3.5.2) | `trip_rod_mg` / `reset_rod_mg` | — |
 | Boron Borate / Dilute (§7.5) | `set_boron_adjust` | `{rate}` |
 | Boron chemistry sample (§7.5) | `take_boron_sample` | — |
 | Charging pump On/Off (§7.1) | `set_charging_pump` | `{running}` |
