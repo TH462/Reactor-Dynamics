@@ -105,7 +105,7 @@ function sp(id) { return rows.filter(function (r) { return r.id === id; })[0].r.
 var r1 = peakIndicated(stack('hot_full_power'), 'pzr_level', 6000, function (s, i) {
   if (i !== 10) return;
   s.handleCommand({ action: 'set_cvcs_auto', active: false });
-  s.handleCommand({ action: 'set_letdown_orifices', a: false, b: false });
+  s.handleCommand({ action: 'set_letdown', open: false });
   s.handleCommand({ action: 'set_charging_flow', normalized: 60 / 450000 });
 });
 ck('B1 — overcharging drives indicated level past the ' + sp('pzr_level_high') + ' % high alarm',

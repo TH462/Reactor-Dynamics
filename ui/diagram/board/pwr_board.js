@@ -610,8 +610,18 @@
       if (d && d.onNumber) d.onNumber(it, v);
     }
     input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
-    input.addEventListener('blur', function () { commit(parseFloat(input.value)); });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') input.blur(); });
+    /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
+     * be an issue if some miss types or stops two digits into a three digit number"). A box the
+     * driver names in `commitOnEnterOnly` commits on Enter alone; leaving it any other way (a click
+     * elsewhere, Tab) reverts the half-typed entry, so "92" on the way to "920" never doses. */
+    var enterCommit = false;
+    input.addEventListener('blur', function () {
+      var d = driver();
+      var viaEnter = enterCommit; enterCommit = false;
+      if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
+      commit(parseFloat(input.value));
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterCommit = true; input.blur(); } });
 
     /* ▲/▼ ARE PRESS-AND-HOLD *(OWNER, 2026-09-02 playtest: "I should be able to hold the arrow
      * on a number box to quickly scroll through values.")*. A tap is still exactly one step —
@@ -633,7 +643,11 @@
      * other held control on this board. One teardown path, not a second one to forget. */
     function makeStepBtn(dir, glyph) {
       function nudge(mult) {
-        commit((parseFloat(input.value) || 0) + dir * stepSize() * (mult || 1));
+        /* ROW 3 (critic round 1, 2026-12-14): in an Enter-only box a half-typed entry is not a value —
+         * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
+        var dN = driver(), base = input.value;
+        if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
+        commit((parseFloat(base) || 0) + dir * stepSize() * (mult || 1));
       }
       function down(e) {
         if (input.disabled || !editable) return;

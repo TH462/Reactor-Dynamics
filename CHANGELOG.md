@@ -43,6 +43,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The pressurizer pressure trips vote two out of three channels** (owner ruling 2026-12-14, realism review row 1; Ginna TS Bases B 3.3.1, UFSAR ch15). One failed gauge lights the new **PZR PRESS CHANNEL DEVIATION** alarm (Learning: Pressure Gauges Disagree) at 50 psi (0.345 MPa) and trips nothing; two failed gauges trip at 2.1 s as before. Each automatic PORV now needs two channels past its lift. The heaters and spray still follow channel 1: measured from full power untouched, failed low runs on with one PORV cycling (no trip in 15 min), failed high trips on overtemperature ΔT at 2 min 56 s — the reference plant's NRC training runs show the same. Pressurizer level, steam generator level, power range, loop flow and steam pressure stay single-channel.
 
+### Changed — letdown, boron and the steam dump AUTO (owner rulings 2026-12-14)
+
+- **Letdown is OPEN / SHUT.** The four orifice lineups (CLOSE / A 3 % / B 4 % / A+B 7 %) become two buttons; A alone and B alone were the same plant. OPEN is the old A+B flow, about 11.7 gpm at full pressure. Command `set_letdown {open}`; the old `set_letdown_orifices` still runs (any orifice in = OPEN, so an A-only or B-only command now gives the full A+B flow). **Migration:** a save with any orifice in loads OPEN at the full fraction; both out loads SHUT.
+- **The boron dose starts when you type the target and press Enter.** The BORON card's ON button is gone (pressing it while lit cancelled the dose); OFF is relabelled STOP. Leaving the box without Enter puts the old target back, so a half-typed number never doses. `set_auto_setpoint` takes `engage: true`, which engages an OFF channel first and never re-engages a running one. The four "Check ON is lit" walkthrough rows are gone.
+- **The steam dump AUTO turns amber when the dump is not in its normal mode:** after a turbine trip (the C-8 trip controller takes over by itself), in STM PRESS with the turbine on line, and while C-7 is ARMED with its dumps shut (an ARMED dump still open stays green). Pressing the amber AUTO returns it to normal (STM PRESS while the turbine stays tripped, TAVG on line) and it turns green. Four walkthrough asks now say "press the amber AUTO".
+
 
 ### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)
 

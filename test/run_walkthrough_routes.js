@@ -975,7 +975,7 @@ var MUTATIONS = [
     why: 'the old plan on the chain: startup at 719 ppm, the climb to 660 (bank near 309 at full power, limit 439)',
     legs: { pwr_startup: { mutate: OLD_BORON_STARTUP, override: OLD_BORON_TOPS },
             pwr_raise_power: { mutate: function (P) {
-              P.steps[2].accs[1].v = 660; P.steps[2].accs[1].cmd.value = 660; if (P.steps[2].cmd) P.steps[2].cmd.value = 660;
+              P.steps[2].accs[0].v = 660; P.steps[2].accs[0].cmd.value = 660;   /* row 3: the ON row went, the target is row 0 */ if (P.steps[2].cmd) P.steps[2].cmd.value = 660;
               P.steps[5].accs = P.steps[5].accs.filter(function (e) { return e.p !== 'boron_ppm'; });
               P.steps[7].accs.forEach(function (e) { if (e.p === 'boron_ppm') e.v = 663.5; });
             } } } },
@@ -1084,7 +1084,7 @@ var MUTATIONS = [
   /* #879 (owner, 2026-12-11): the boron target he retired. The slow cutter ends the leg under the band and the floor row holds it open. */
   { id: 'lower_boron_719', leg: 'pwr_lower_power', route: 'slow_cut_180', expect: 'must_complete',
     why: 'lower-power 1 back at 719 ppm: the slow cutter ends below the band (539 degF), so 5d\'s floor row never ticks',
-    mutate: function (P) { var e = P.steps[0].accs[1]; P.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5; } },
+    mutate: function (P) { var e = P.steps[0].accs[0]; P.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5; } },
   /* 2026-12-11: the card before the layman pass -- 10 taps after the last cut too, and no wait for a steady temperature. MEASURED,
    * seeds 42 / 7 / 123 / 1 from the preset, cuts 60 s apart: COOLDOWN RATE HI 80 to 110 plant-s after the last tick. */
   { id: 'lower_last_step_unsettled', leg: 'pwr_lower_power', route: 'typical', expect: 'after',

@@ -222,6 +222,31 @@ test('PWR · boron_conc: a second ON press mid-dose STOPS the makeup panel (#653
   ck('no scram', scrammed(r), !scrammed(r), 'false');
 });
 
+/* TYPE THE AMOUNT AND IT STARTS (OWNER 2026-12-14, row 3). The BORON box's Enter sends
+ * `set_auto_setpoint ... engage:true`: an OFF channel engages and the typed target is the dose; an
+ * ENGAGED channel mid-dose is NOT re-engaged (that would re-capture and cancel it, #653).
+ * INJECTIONS: drop the engage line in setAutoSetpoint -> check 1 reds (channel stays off, boron
+ * still); drop the `!c.engaged` guard -> check 2 reds (the second entry cancels the first dose). */
+test('PWR · boron_conc: a target entered with engage:true starts the dose from OFF, and never re-captures a running one (row 3)', function (ck) {
+  var r = rig('pwr2', 'cold_shutdown');          // the rig boots every channel OFF (the bare lineup)
+  var b0 = ts(r).boron_ppm, target = Math.round(b0) - 120;
+  r.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: target, engage: true });
+  r.run(300);
+  var c1 = r.chan('boron_conc'), b1 = ts(r).boron_ppm;
+  ck('from OFF, Enter engages the channel and the dose runs: boron fell in 5 min',
+    'engaged ' + !!(c1 && c1.engaged) + ', ' + (b0 - b1).toFixed(1) + ' ppm',
+    !!(c1 && c1.engaged) && b0 - b1 > 1, 'engaged, > 1 ppm');
+  var target2 = target - 30, n0 = r.sent.length;
+  r.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: target2, engage: true });
+  r.run(1);
+  var c2 = r.chan('boron_conc');
+  var stops = r.sent.slice(n0).filter(function (c) { return c.action === 'set_boron_adjust' && c.rate === 0; }).length;
+  ck('a second entry mid-dose re-targets the running dose: no re-engage, so the panel is never stopped and the books never re-opened',
+    'setpoint ' + (c2 && c2.setpoint) + ', panel stops sent ' + stops + ', dose_remaining ' + (c2 && c2.dose_remaining != null ? c2.dose_remaining.toFixed(1) : null),
+    !!c2 && c2.setpoint === target2 && stops === 0 && Math.abs(c2.dose_remaining || 0) > 30, 'setpoint ' + target2 + ', 0 stops, |dose| > 30 ppm');
+  ck('no scram', scrammed(r), !scrammed(r), 'false');
+});
+
 // ================================================================== RBMK
 // The rod channel drives the Automatic Regulator (AR) group — fine steps
 // (~2 pcm vs the manual bank's ~35), so the hold band is tight; the re-center

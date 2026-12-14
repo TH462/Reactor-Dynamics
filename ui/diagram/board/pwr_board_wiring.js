@@ -379,7 +379,7 @@
   // itself part of the defect: every note worth reading belongs to a channel that has
   // just stood DOWN. Disengaged channels are reported here deliberately.
   var ITEM_CHANNEL = {
-    imrqp6com2b: 'boron_conc', imrqp6avzkw: 'boron_conc',                      // boron ON / OFF
+    imrqp6avzkw: 'boron_conc',                                                 // boron STOP
     imrpq29jo7t: 'boron_conc',                                                 // boron target ppm
     imrsgjmrjfg: 'feed_sg', imrsgjuh7l0: 'feed_sg', imrsgjwq1q0: 'feed_sg',    // feed AUTO / MAN / OFF
     imro8xhy2me: 'feed_sg',                                                    // SG feed rate setpoint box
@@ -690,7 +690,7 @@
   // Buttons that press an AUTOMATION CHANNEL by id — disabled when the running engine's
   // kernel carries no such channel (#506: the boron panel and rod AUTO on PWR2, whose
   // channels list is empty). Keyed off the snapshot, like every disable here.
-  var CHANNEL_BUTTONS = { imrqp6com2b: 'boron_conc', imrqp6avzkw: 'boron_conc' };
+  var CHANNEL_BUTTONS = { imrqp6avzkw: 'boron_conc' };
   // Controls whose machinery is declared by a control_state field's PRESENCE: absent field =
   // the running engine has no such system (pwr always publishes these; #506).
   var RHR_BUTTONS = { ims3wg27iif: 1, ims3xfeye1q: 1 };
@@ -779,22 +779,23 @@
      * WHILE THE ISOLATE STANDS, NO LINEUP LAMP IS LIT — and CLOSED carries the yellow
      * "something else did this" warn instead of the green "you selected this" active, which is
      * the same active/warn split the rod IN-OUT lamps use. The card's status word then says
-     * ISOLATED in words (`bdLetdownStatus` in EXTRA_ITEMS). Pressing any orifice re-lines: the
+     * ISOLATED in words (`bdLetdownStatus` in EXTRA_ITEMS). Pressing OPEN re-lines: the
      * engine clears the isolate once the level latch is gone (`14d9f20`).
      *
      * `letdown_isolated` is PWR2's field. The retired engine never published it, so on that
      * plant every expression below is `undefined && ...` and the lamps behave exactly as before. */
-    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: false }); },
-                   active: function (s) { return !ltdnIsolated(s) && !CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; },
+    /* OPEN / SHUT (OWNER RULING 2026-12-14, row 4): the A 3 % and B 4 % buttons are in DOC_REMOVE
+     * (they were the same plant); the old CLOSE button is SHUT and the old A+B 7 % button is OPEN,
+     * relabelled in DOC_PATCHES. */
+    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },
+                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },
                    warn: function (s) { return ltdnIsolated(s); } },
-    imrmtimrch3: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: false }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; } },
-    imrmtimhz4g: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: true }); }, active: function (s) { return !ltdnIsolated(s) && !CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },
-    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },
-    // --- Boron control ON / OFF: engages the control-layer 'boron_conc' channel ---
+    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },
+    // --- Boron control STOP (row 3, 2026-12-14): the ON button is in DOC_REMOVE — the target box's
+    // Enter starts the dose (set_auto_setpoint engage:true). STOP disengages the channel and stops it.
     // Rod control AUTO (rods_tavg channel) — single toggle, lit when engaged. The channel
     // captures the CURRENT indicated Tavg as its reference on engage (control layer), so
     // the procedure guidance "engage it while Tavg is where you want it" is load-bearing.
-    imrqp6com2b: { press: function () { cmd({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: true }); }, active: function (s) { var c = chan(s, 'boron_conc'); return !!(c && c.engaged); } },
     imrqp6avzkw: { press: function () { cmd({ action: 'set_auto_channel', channel_id: 'boron_conc', engaged: false }); }, active: function (s) { var c = chan(s, 'boron_conc'); return !(c && c.engaged); } },
     // --- Pressurizer spray: AUTO / MANUAL / OFF ---
     imro8zestdm: { press: function () { cmd({ action: 'set_spray', auto: true }); }, active: function (s) { return CS(s).spray_auto; } },
@@ -844,7 +845,13 @@
     imrpnyaxsb3: { press: function () { toggleLatchRod('shutdown_rods', 1); }, warn: function () { return latchActive('shutdown_rods', 1); } },
     imrpnyf37ju: { press: function () { toggleLatchRod('shutdown_rods', -1); }, warn: function () { return latchActive('shutdown_rods', -1); } },
     // --- Steam dump: AUTO / OPEN / CLOSE ---
-    imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); }, active: function (s) { return CS(s).steam_dump_auto; } },
+    /* AMBER WHEN OFF-NORMAL (OWNER RULING 2026-12-14, row 2): green in the mode the turbine calls for,
+     * amber in the turbine-trip controller, in steam-pressure mode with the turbine on line, or with
+     * C-7 armed (`steam_dump_off_normal`, pwr2_shell). Pressing it returns it to normal. The retired
+     * engine publishes no such field and keeps the green lamp. */
+    imrppqg6mcc: { press: function () { cmd({ action: 'set_steam_dump', mode: 'auto' }); },
+                   active: function (s) { return !!CS(s).steam_dump_auto && CS(s).steam_dump_off_normal !== true; },
+                   warn: function (s) { return CS(s).steam_dump_auto === true && CS(s).steam_dump_off_normal === true; } },
     /* MAN (was OPEN, the #570 button that could only throw — OWNER, 2026-12-09: "Can we make the
      * steam dump Manual button work?"). Sends the PRESENT valve position as the manual demand, so
      * the transfer is bumpless; the DUMP SETPOINT box then takes the position (numPct). The
@@ -1408,7 +1415,7 @@
      * unchanged. */
     imro929i738: { set: function (v) { cmd({ action: 'set_spray', pct: v }); }, get: function (s) { return sprayDemandPct(s); } },  // spray % (DEMAND)
     imro96mj15p: { set: function (v) { cmd({ action: 'set_heater', power_pct: v }); }, get: function (s) { return CS(s).heater_power_pct; } },             // heater %
-    imrpq29jo7t: { set: function (v) { cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: v }); }, get: function (s) { var c = chan(s, 'boron_conc'); return c && c.setpoint != null ? c.setpoint : null; } }, // boron target ppm (control-layer channel setpoint)
+    imrpq29jo7t: { set: function (v) { cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: v, engage: true }); }, get: function (s) { var c = chan(s, 'boron_conc'); return c && c.setpoint != null ? c.setpoint : null; } }, // boron target ppm (control-layer channel setpoint)
     imrpq48hn3t: { set: function (v) { cmd({ action: 'set_charging_flow', normalized: v / GPM_CHARGING }); }, get: function (s) { return (CS(s).charging_flow_normalized || 0) * GPM_CHARGING; } }, // charging, gpm base (clamped to NUM_BOUNDS_BASE)
     imrsg8b7b9o: { set: function (v) { cmd({ action: 'set_pressure_setpoint', mpa: v }); }, get: function (s) { return CS(s).pressure_setpoint || 0; } }, // plant pressure setpoint
     // Steam dump setpoint — the secondary-cooldown handle. Sits directly under the
@@ -4264,10 +4271,7 @@
      *                     against 'Dump SP', which is the card around it.
      *   'Load Setpoint'   imro8rmka2y — the generator LOAD input, as against 'Turbine Load',
      *                     which is the TURBINE-GENERATOR card. */
-    /* 'Boron ON' imrqp6com2b — the BORON card's ON button (CHANNEL_BUTTONS above: it engages the
-     * `boron_conc` channel), the press `pwr_startup` 2a "Turn the boron dilution system ON"
-     * names (2026-09-25). */
-    'Boron ON': 'imrqp6com2b',
+    /* ('Boron ON' went with its button, row 3 2026-12-14: Enter in the target box starts the dose.) */
     'Boron Target': 'imrpq29jo7t', 'Boron Status': 'ims3wy5oym4',
     'Boron Concentration': 'ims2jva1ff5',
     'Dump Setpoint': 'ims31tq7mgc', 'Load Setpoint': 'imro8rmka2y',
@@ -4322,9 +4326,9 @@
      * card glowing"). The pulse goes on the one button the step presses and the steady ring on
      * the card that holds it — the split `pwr_heatup` 13 already had for the STEAM DUMP. These
      * four had no key, so every step pressing them pulsed the whole card. Ids read off the press
-     * handlers above (set_rcp running:true, set_letdown_orifices a+b, set_spray auto,
+     * handlers above (set_rcp running:true, set_letdown open, set_spray auto,
      * set_heater auto). */
-    'RCP — On': 'imrsjy1m9g', 'Letdown — A+B 7%': 'imrmtimyxef',
+    'RCP — On': 'imrsjy1m9g', 'Letdown — OPEN': 'imrmtimyxef',
     'Pressurizer Spray — Auto': 'imro8zestdm', 'Pressurizer Heater — Auto': 'imro969lnex', 'Pressurizer Heater — Manual': 'imro96ei9hd',
     /* THE SAME SPLIT FOR THE SHUTDOWN, COOLDOWN AND TMI-2 LEGS (#807 item 2, 2026-09-26): nine
      * buttons/boxes those steps press, each of which pulsed its whole card for want of a key. Ids
@@ -4687,6 +4691,14 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* LETDOWN A 3 % and B 4 % (OWNER RULING 2026-12-14, row 4: OPEN/SHUT). A-only and B-only were
+     * the same plant (the engine keeps one fraction); OPEN and SHUT take the top two slots. */
+    imrmtimrch3: 1,    // A 3% (letdown)
+    imrmtimhz4g: 1,    // B 4% (letdown)
+    /* BORON ON (OWNER, 2026-12-14, row 3: "type the amount, and it starts"). Enter in the target box
+     * engages the channel and starts the dose; pressing ON while lit re-captured the target and
+     * cancelled the dose. STOP stays, in ON's slot (DOC_PATCHES). */
+    imrqp6com2b: 1,    // ON (boron)
     /* PERIOD *(OWNER RULING, 2026-12-09, "Remove PERIOD (Recommended)")*: card, caption, value.
      * STARTUP RATE (DPM) is the one rate indication. See the note in EXTRA_ITEMS. */
     ims89mc0hl3: 1,    // "PERIOD" caption
@@ -4821,6 +4833,13 @@
       pmsgu7y5cn4: { props: { phase: 'steam' } }
     },
     items: {
+      // LETDOWN OPEN / SHUT (row 4, 2026-12-14): the old A+B 7 % button is OPEN and the old CLOSE
+      // is SHUT, on the CHARGING card's first two rows (632 / 658, 24 px) so the pair lines up
+      // with its neighbour. SHUT keeps CLOSE's amber; the lamp logic is in CONTROLS.
+      imrmtimyxef: { props: { label: 'OPEN', top: 632, height: 24, name: 'Letdown OPEN  ·  sim: set_letdown open:true' } },
+      imrmtin8wm3: { props: { label: 'SHUT', top: 658, height: 24, name: 'Letdown SHUT  ·  sim: set_letdown open:false' } },
+      // BORON STOP (row 3): the old OFF button, relabelled, up into the removed ON's slot.
+      imrqp6avzkw: { props: { label: 'STOP', top: 460, name: 'Boron STOP  ·  sim: set_auto_channel boron_conc engaged:false' } },
       // BORON target box caption (#825, owner 2026-11-03: "I could not see the 0-2500 ppm at all. This is there so people know the
       // bounds of the values."). MEASURED: it was drawn, unoccluded, but at 12 px x 0.605 board scale = 7 px of #6b8598 slate on near-black
       // (1366x768) -- the same size and tone as the card titles, which read as chrome. Now 14 px, the BORON STATUS caption's #9fb3c4, bold.
@@ -5568,6 +5587,8 @@
     // minimum, floor the maximum — so the box can never accept a value the engine would then
     // silently clamp. (In US this reproduces the old inline arithmetic exactly: the pressure
     // setpoint is still 15..2484 psi and the dump 30..1350.)
+    /* row 3: the BORON target box doses on Enter only (pwr_board.js reads this) */
+    commitOnEnterOnly: function (item) { return item.id === 'imrpq29jo7t'; },
     boundsFor: function (item) {
       if (numPct(item)) return [0, 100];             /* MANUAL position demand, % open */
       var b = NUM_BOUNDS_BASE[item.id];

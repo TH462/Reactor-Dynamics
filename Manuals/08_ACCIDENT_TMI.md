@@ -265,6 +265,6 @@ right; read down the column by its x-offset.
 |---|---|
 | `07_ABNORMAL_EMERGENCY.md` | **PWR-E01** loss of main feedwater, **PWR-E07** stuck-open relief valve, **PWR-E08** relief indicator stuck closed, **PWR-E11** degraded injection, **PWR-E12** aux feed failure |
 | `06_ALARM_RESPONSE.md` | **PWR-A07** PORV OPEN, **PWR-A10** LO SUBCOOL, **PWR-A11** SUBCOOL LOST, **PWR-A12** PZR LVL HI, **PWR-A27** RCP CAVITATION |
-| `03_CONTROLS_AND_INDICATIONS.md` | §6.0 relief and block valve, §7.3 letdown orifices, §11.0 injection, §17.4 the reset permissive |
+| `03_CONTROLS_AND_INDICATIONS.md` | §6.0 relief and block valve, §7.3 letdown (OPEN / SHUT), §11.0 injection, §17.4 the reset permissive |
 | `09_SETPOINTS_LIMITS.md` | The trips, permissives and actuation setpoints quoted above |
 | `12_SIM_PHYSICS.md` | What this simulation computes and what it leaves out |

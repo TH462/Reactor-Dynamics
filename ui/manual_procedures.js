@@ -832,28 +832,28 @@
          * THE EFFECT IS ASSERTED, not just the write — see the confirmation step after the
          * ride, which reads the flow AND the RHR lineup together. A `letdown_orifice_a` tick
          * alone would pass on a plant whose cross-connect was still carrying everything. */
-        { text: 'Open the letdown orifices before the pressure climb shuts the residual heat removal (RHR) path.',
-        why: 'Charging always pumps water in, so letdown must always let it out. Letdown now goes through RHR, which shuts itself at 600 psi during the climb. With the orifices shut, the plant would fill solid: water all the way up the pressurizer, no steam space left.',
+        { text: 'Open letdown before the pressure climb shuts the residual heat removal (RHR) path.',
+        why: 'Charging always pumps water in, so letdown must always let it out. Letdown now goes through RHR, which shuts itself at 600 psi during the climb. With letdown shut, the plant would fill solid: water all the way up the pressurizer, no steam space left.',
           aim: 'Above 600 psi, the orifices are the only way water leaves the loop.',
           wait_speed: 1, speed_text: true,
-          control: 'Letdown Orifices (CVCS)', target: 'A+B 7 % lit; LETDOWN reads above 0 gpm',
-          cmd: { action: 'set_letdown_orifices', a: true, b: true }, hold: 10,
+          control: 'Letdown Orifices (CVCS)', target: 'OPEN lit; LETDOWN reads above 0 gpm',
+          cmd: { action: 'set_letdown', open: true }, hold: 10,
           /* ONE CHECK-OFF (#809 item 6, OWNER: "just have the one step for the A+B button (ie, keep
            * 7a and remove 7b). step 7b makes it seem like the user has to pres another button.").
            * The row grades the A+B 7 % LAMP's own test (`letdown_orifices_ab`, instructor layer:
            * not isolated, A open AND B open), so it still means both orifices — the A 3 % button
            * opens A alone and does not tick it. Replaces a head row on A plus a `cont` row on B. */
           accs: [
-            { p: 'letdown_orifices_ab', op: '>', v: 0,
-              ask: 'Press A+B 7 % on the LETDOWN card and check A+B 7 % is lit.',
-              label: 'A+B 7 % lit',
-              hl: ['Letdown — A+B 7%'], hl_watch: ['Letdown Orifices (CVCS)', 'Letdown Flow'] },
+            { p: 'letdown_open_lit', op: '>', v: 0,
+              ask: 'Press OPEN on the LETDOWN card and check OPEN is lit.',
+              label: 'OPEN lit',
+              hl: ['Letdown — OPEN'], hl_watch: ['Letdown Orifices (CVCS)', 'Letdown Flow'] },
           ],
           /* The `target` says "LETDOWN reads above 0 gpm" and there was no ring on that number
            * — the vocabulary had no key for it until #744. The orifice card is the press. */
           /* #807 item 3 (OWNER: "the A+B 7% button should have the dashed line around it not the
            * whole card. the glowing line should be around the card"). */
-          hl: ['Letdown — A+B 7%'], hl_watch: ['Letdown Orifices (CVCS)', 'Letdown Flow'] },
+          hl: ['Letdown — OPEN'], hl_watch: ['Letdown Orifices (CVCS)', 'Letdown Flow'] },
         /* PRESSURE CONTROL IN SERVICE (#624 / #619 item 14, 2026-09-04) *(OWNER, 2026-09-04:
          * "next", to the recommendation "measure the heaters-OFF drift from cold_shutdown and
          * land item 14's remaining halves")*. Mode 5 now boots with the heaters OFF and the
@@ -1265,7 +1265,7 @@
           ],
           /* A VERIFY STEP HAS NOTHING TO PRESS, SO IT PULSES NOTHING (#744 template pass). Both
            * cards were in `hl`, the "act on this" list, on a step whose whole content is two
-           * readings — and whose `note` says to press A+B 7 % only IF letdown reads zero, which
+           * readings — and whose `note` says to press OPEN only IF letdown reads zero, which
            * is a conditional the pulsing ring cannot express. Steady on both. */
           hl_watch: ['Letdown Orifices (CVCS)', 'Residual Heat Removal (RHR)', 'Letdown Flow'] },
         /* THE HEAT SINK (#629, 2026-09-05). Filed by the owner as "the plant rides onto the
@@ -1696,11 +1696,9 @@
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 920 }, hold: 4800,   /* #870: 60 -> 4800, the preset now BORATES 719 -> 920 here (70 plant-min MEASURED) */
           wait_speed: 600, speed_text: true,
           accs_ordered: true,
-          accs: [{ p: 'boron_auto_on', op: '>', v: 0,
-                   hl: ['Boron ON'],
-                   ask: 'Check ON is lit on the BORON card. If not, press ON.',
-                   label: 'ON is lit on the BORON card' },
-                 { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5,   /* 919.5-920.5: the box draws whole ppm */
+          /* row 3 (OWNER 2026-12-14, "type the amount, and it starts"): the ON row went with the ON
+           * button — Enter in the target box starts the dose. */
+          accs: [{ p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5,   /* 919.5-920.5: the box draws whole ppm */
                    hl: ['Boron Target'],
                    ask: 'Set the boron target to 920 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
                    label: 'BORON target reads 920 ppm' },
@@ -1718,7 +1716,7 @@
                    hl_watch: ['Boron Status'],
                    ask: 'Wait for BORON STATUS to read HOLD.',
                    label: 'BORON STATUS reads HOLD' }],
-          hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
+          hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* CONFIRM, NOT ACT *(OWNER, 2026-09-03, #619 item 16: "mode 3 CL has me put SG feed in
          * AUTO but its already in AUTO when I get there")*. Both routes into this leg arrive
          * with feed already in AUTO — the Hot Standby preset boots it there, and a player who
@@ -3117,7 +3115,7 @@
                   * (startup_rest/COMPARISON.md B9). Graded on the card's word (instructor `steam_dump_tavg_mode`). */
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_tavg_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the STEAM DUMP card again, although it is already lit, and check its status reads TAVG.',
+                   ask: 'AUTO on the STEAM DUMP card turns amber once the turbine is on line. Press the amber AUTO to return it to normal: it turns green and its status reads TAVG.',
                    wait_speed: 1,
                    label: 'STEAM DUMP status reads TAVG' }],
           hl: ['Turbine — Latch', 'Load Setpoint', 'Steam Dump — Auto'], hl_watch: ['Turbine Load', 'Generator Output', 'Steam Dump Status'] },
@@ -3393,18 +3391,15 @@
           /* PHASE 2 (2026-09-25): 3a grades the ON lamp (`boron_auto_on`, as pwr_startup 2a). The
            * channel is defaultOn, so it is met on entry on every route — a confirm, "press ON only
            * if it is not lit". */
-          accs: [{ p: 'boron_auto_on', op: '>', v: 0,
-                   hl: ['Boron ON'],
-                   ask: 'Check ON is lit on the BORON card. If ON is not lit, press ON.',
-                   label: 'ON is lit on the BORON card' },
-                 /* cmd + `p` (the #697 shape): graded on the TARGET the press produces, 660 in the box
+          /* row 3 (2026-12-14): the ON row went with the ON button. */
+          accs: [/* cmd + `p` (the #697 shape): graded on the TARGET the press produces, 660 in the box
                   * (the box draws whole ppm, as pwr_startup 2b), so 3a's lamp sibling — met at boot —
                   * is not read as the press's own state by the #697 sweep. */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, p: 'boron_target_ppm', op: '~', v: 855, tol: 0.5,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    ask: 'Set the boron target to 855 ppm: type it in the BORON card\'s 0-2500 ppm box and press Enter.',
                    label: 'BORON target reads 855 ppm' }],
-          hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
+          hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* THE "DRAW A SAMPLE" STEP WAS DELETED HERE, 2026-09-11 *(OWNER RULING, 2026-09-10,
          * option B, #698)*. It read "Press SAMPLE on the BORON card…" and was graded
          * `accs: [{ cmd: 'take_boron_sample' }]`.
@@ -3931,11 +3926,8 @@
            * ON lamp exactly as `pwr_raise_power` 3a (the channel is defaultOn: met on entry, a
            * confirm with an inline recovery). 1b is the old row, unchanged. */
           wait_speed: 1, speed_text: true,
-          accs: [{ p: 'boron_auto_on', op: '>', v: 0,
-                   hl: ['Boron ON'],
-                   ask: 'Check ON is lit on the BORON card. If not, press ON.',
-                   label: 'ON is lit on the BORON card' },
-                 /* #870: two routes, two numbers; one row grades either (instructor_layer boron_target_descent_err_ppm).
+          /* row 3 (2026-12-14): the ON row went with the ON button. */
+          accs: [/* #870: two routes, two numbers; one row grades either (instructor_layer boron_target_descent_err_ppm).
                   * 680 from `hot_full_power` (OWNER, 2026-12-11, #879: "yes"; was 719, where a player cutting 180 plant-s
                   * apart ended at 539 degF). From the climb or the hold the startup's 920 was worse: that player tripped on
                   * PZR level (after the climb) or ended at 472 degF (after the hold). +30 ppm over BORON CHEM ends
@@ -3945,7 +3937,7 @@
                    ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.',
                    label: 'BORON target reads 680 ppm, or BORON CHEM plus 30 ppm at 650 or more' }],
           note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
-          hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
+          hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
          * *(OWNER, #724 item 18: "this step has yuou put rods in after lowering turbine output to
          * 75%. the problem is that it doesnt mater what order you do things it will end up
@@ -4308,7 +4300,7 @@
                   * meets the row on arrival. */
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the steam dump, even though it is lit. Its status word changes from ARMED to TAVG. If it already reads TAVG, go on.',
+                   ask: 'If the steam dump status reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.',
                    note: 'The load cuts armed the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
                    wait_speed: 10,
                    label: 'Steam dump status TAVG, not ARMED' },
@@ -4483,7 +4475,7 @@
           wait_speed: 10, speed_text: true,
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the STEAM DUMP card until its status reads STM PRESS.',
+                   ask: 'Press AUTO on the STEAM DUMP card (amber after the trip, or dark if the dump was not in AUTO) to return it to normal: it turns green and its status reads STM PRESS.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  { p: 'power_pct', op: '<', v: 0.95,
                    hl_watch: ['Reactor Power'],
@@ -4584,11 +4576,8 @@
            * not this card's; declared so it does not drop the 600x boration wait. */
           expect_alarms: ['cooldown_rate_high'],
           note: 'Do not start cooling until BORON CHEM reads 880 ppm.',
-          accs: [{ p: 'boron_auto_on', op: '>', v: 0,
-                   hl: ['Boron ON'],
-                   ask: 'Check ON is lit on the BORON card. If ON is not lit, press ON.',
-                   label: 'ON is lit on the BORON card' },
-                 { p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
+          /* row 3 (2026-12-14): the ON row went with the ON button. */
+          accs: [{ p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
                    hl: ['Boron Target'],
                    ask: 'Set the boron target to 938 ppm: type it in the BORON card\'s 0-2500 ppm box, press Enter, and check BORON STATUS reads BORATING.',
                    label: 'BORON target reads 938 ppm' },
@@ -4596,7 +4585,7 @@
                    hl_watch: ['Boron Concentration', 'Boron Status'],
                    ask: 'Wait for BORON CHEM to read 880 ppm or more.',
                    label: 'BORON CHEM 880 ppm or more' }],
-          hl: ['Boron ON', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
+          hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         { text: 'Bring pressure under the point where the low-pressure protection can be blocked.',
         why: 'On a running plant falling pressure means a leak, so two protections trip on it. They can only be blocked below 1972 psi. This step only unlocks the next one; it is not the depressurization.',
           aim: 'The plant only lets you block its low-pressure protection below 1972 psi.',
@@ -4763,7 +4752,7 @@
            * into this leg. */
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Check STEAM DUMP AUTO is lit and its status reads STM PRESS. If not, press AUTO until it reads STM PRESS.',
+                   ask: 'Check STEAM DUMP AUTO is green and its status reads STM PRESS. If not, press AUTO.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  /* 4b: the box renders whole psi, so "120" is [119.5, 120.5) psi = 0.8274 +/- 0.0035 MPa. */
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,

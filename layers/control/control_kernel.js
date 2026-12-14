@@ -239,7 +239,7 @@
       case 'clear_all_failures':       return this.clearAllFailures();
       case 'set_register':             this.register = command.value; return null;
       case 'set_auto_channel':         return this.setAutoChannel(command.channel_id, command.engaged);
-      case 'set_auto_setpoint':        return this.setAutoSetpoint(command.channel_id, command.value);
+      case 'set_auto_setpoint':        return this.setAutoSetpoint(command.channel_id, command.value, command.engage === true);
       case 'set_esf_auto':             return this.setEsfAuto(command.system, command.auto);
       case 'set_trip_block':
         /* PWR2 (#507 wave 7): its RPS lives in the ENGINE and this config's trips list is
@@ -1549,9 +1549,17 @@
     return null;
   };
 
-  ControlLayer.prototype.setAutoSetpoint = function (id, value) {
+  ControlLayer.prototype.setAutoSetpoint = function (id, value, engage) {
     var c = this.byId[id];
     if (!c || !c.def.sp || value == null || !isFinite(value)) return null;
+    /* TYPE THE AMOUNT AND IT STARTS (OWNER, 2026-12-14, row 3: "Yes", with "This might be an issue
+     * if some miss types or stops two digits into a three digit number"). `engage` is the board's
+     * BORON box commit, which fires only on Enter (pwr_board.js `commitOnEnterOnly`; a blur
+     * reverts). A channel that is OFF engages first — that opens the books at the current reading
+     * and stops the panel — and the target written after it is the dose. An engaged channel is
+     * NOT re-engaged: re-engaging re-captures the target and cancels the dose (#653), the trap the
+     * removed ON button carried. */
+    if (engage === true && c.def.kind === 'conc' && !c.engaged) this._toggleChannel(c, true);
     c.sp = clip(value, c.def.sp.min, c.def.sp.max);
     return null;
   };

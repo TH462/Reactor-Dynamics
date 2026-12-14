@@ -851,7 +851,7 @@ T.push(test('LTOP lift annunciates as its own tile; a hot PORV lift does not (#8
   var ltop = function () { return s.alarm('ltop_porv_lift'); }, hot = function () { return s.alarm('porv_open'); };
   s.cmd({ action: 'set_cvcs_auto', active: false });
   s.cmd({ action: 'set_charging_flow', normalized: 400 / 450000 });
-  s.cmd({ action: 'set_letdown_orifices', params: { a: false, b: false } });
+  s.cmd({ action: 'set_letdown', params: { open: false } });
   var bothSeen = false, lifted = false, t = 0;
   while (t < 4000 && !lifted) {
     s.run(5); t += 5;
@@ -897,10 +897,10 @@ T.push(test('a PORV opened by hand while LTOP is armed reads PORV OPEN, not LTOP
   var s = new Stack('cold_shutdown', 1); s.dt = 0.1;
   s.cmd({ action: 'set_cvcs_auto', active: false });
   s.cmd({ action: 'set_charging_flow', normalized: 400 / 450000 });
-  s.cmd({ action: 'set_letdown_orifices', params: { a: false, b: false } });
+  s.cmd({ action: 'set_letdown', params: { open: false } });
   var t = 0; while (t < 4000 && s.ts().porv_open !== true) { s.run(5); t += 5; }
   s.cmd({ action: 'set_charging_flow', normalized: 0 });
-  s.cmd({ action: 'set_letdown_orifices', params: { a: true, b: true } });
+  s.cmd({ action: 'set_letdown', params: { open: true } });
   s.run(120);
   ck('plant still armed, valve reseated, pressure well below the lift',
      'armed ' + s.ins().ltop_armed + ', open ' + s.ts().porv_open + ', ' + (s.ins().primary_pressure * 145.04 - 14.7).toFixed(0) + ' psig',
