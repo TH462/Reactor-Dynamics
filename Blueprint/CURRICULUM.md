@@ -339,7 +339,7 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 | Steam line break (E19/E19u) | **A1** — overcooling is a reactivity event, through the same moderator coefficient A1 runs on (was mis-cited as A9, which is the SG-level *instrument* effect) | **no auto isolation** (#295 F5) | **no** |
 | Loss of shutdown cooling, Mode 5 (#287) | **A6** — decay heat with no SG | annunciator only | **no** |
 | **ATWS** (E13, `failure_to_scram`) | **A6 inverted + A8** — the reactor that will *not* switch off; the rods still drive in and the rod drive MG sets can be tripped (#903, 2026-12-14), with boration for the long term | yes | **no** |
-| **Uncontrolled rod withdrawal** (E17) | **A8** — rods fast, boron slow, in its dangerous direction | 1.5 DPM block (§8.18) | **no** |
+| **Uncontrolled rod withdrawal** (E17) | **A8** — rods fast, boron slow, in its dangerous direction | 1.5 DPM block (§8.18; retired engine only, PWR2 has none, 2026-12-14) | **no** |
 
 **ONE CORE ROW DOES NOT SATISFY THE CORE TEST, and it is flagged rather than quietly rewritten**
 (found 2026-08-03 auditing this table against its own rule). **RCP trip / loss of flow (E02)** cites
@@ -411,7 +411,7 @@ already have one). Ranked cheapest-and-most-built first, blocked last:
 | 2 | SGTR (E06) | mechanism and response both exist |
 | 3 | Small RCS leak (E23) | mechanism exists; the charging-flow cue is authored (#262) |
 | 4 | ATWS (E13) | mechanism exists; unlocks the code-safety demonstration |
-| 5 | Uncontrolled rod withdrawal (E17) | casualty and the 1.5 DPM block exist today |
+| 5 | Uncontrolled rod withdrawal (E17) | casualty exists today (the 1.5 DPM block was the retired engine's; PWR2 has none, 2026-12-14) |
 | 6 | Loss of offsite power / SBO (E04/E05) | long evolution, response only partial |
 | 7 | Loss of shutdown cooling, Mode 5 (#287) | response is annunciator-only, so the checklist would be thin |
 | 8 | Steam line break (E19/E19u) | **blocked** — no auto isolation until #295 F5 |

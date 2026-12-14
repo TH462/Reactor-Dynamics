@@ -39,6 +39,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc19] — 2026-12-14
 
+### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)
+
+- **ECCS AUTO is a lamp:** nothing to press; it still flashes amber while safety injection is latched.
+- **After a safety injection reset, the board shows that automatic injection is blocked:** the ECCS MODE word reads BLOCKED and the AUTO lamp reads RESET TRIP, in yellow, until the reactor trip is reset.
+- **Containment pressure on the board:** CTMT below the relief tank, about 1.0 psig at power; a large leak drives it to 31.9 psig in 3 min, a tube rupture leaves it unchanged.
+- **The charging flow box shows only in MANUAL.**
+- **Walkthroughs:** heatup and cooldown end on one Confirm step with every check listed (16 → 14 steps each); startup's two trip blocks are one step (18 → 17); the cooldown's "press STOP even if it is already lit" is gone.
+- Manuals 03, 09 and 12 describe the high-head injection as one pump train at 118 gpm (Rev 33 item hh).
+
 ### Fixed — under a failure to scram the rods can be driven in by hand (#903)
 
 - **INSERT works during an injected failure to scram (ATWS, anticipated transient without scram).** It was refused "ROD DRIVE BLOCKED: the reactor trip is LATCHED" because the plant treated the latch as open trip breakers. A real failure to scram is mostly breakers that stayed shut, so the drive keeps its power, and manual rod insertion is the first operator action (Ginna UFSAR ch15 §15.8.3.1–2, ML20339A101). Measured, full stack from Hot Full Power: 606 → 534 steps in 60 s at FAST (72 steps/min), true power 49.3 % at that point against 62.9 % with the rods held. Withdrawal is not refused either; the rod stops still apply. A continuous-withdrawal fault keeps driving under a failure to scram for the same reason.

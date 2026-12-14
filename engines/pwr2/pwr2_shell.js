@@ -2433,6 +2433,9 @@
        * the unlatch (refused while the live signal stands). fwi_actuated covers BOTH
        * isolation drivers (the hi-hi latch and the feed module's held-SI isolation). */
       si_actuated: e.pt.si === true,
+      /* the post-reset re-arm block (2026-12-14, #35): automatic SI is held off until P-4 clears — the board's
+       * ECCS MODE word draws it */
+      si_rearm_blocked: e.pt.si_rearm_block === true,
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,
       fwi_actuated: e.pt.fwi === true || e.pt.fwi_lo_tavg === true ||
                     (e.pt.si === true && e.fw.isolated === true),

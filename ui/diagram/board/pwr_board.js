@@ -370,6 +370,20 @@
   }
 
   function buildButton(it) {
+    /* A LAMP SHAPED LIKE A BUTTON (#91, 2026-12-14): driver.buttonLamp. Drawn as a non-interactive element
+     * with the button's look and every state class (active, actuated), but no click handler, no focus and no
+     * pointer — an indication, not an input. */
+    var dl = driver();
+    if (dl && dl.buttonLamp && dl.buttonLamp(it)) {
+      var lamp = h('div', { className: 'bd-btn bd-lamp' }, it.label || 'LAMP');
+      lamp.setAttribute('role', 'status');
+      lamp.style.setProperty('--bd-color', it.color || '#4fe3ff');
+      lamp.style.fontSize = (it.fontSize || 11) + 'px';
+      buttonEls[it.id] = lamp;
+      var lel = tileBase(it);
+      lel.appendChild(lamp);
+      return lel;
+    }
     var btn = h('button', { className: 'bd-btn' }, it.label || 'BUTTON');
     // The authored item color is the ACTIVE-state color; a button renders grey when
     // inactive (CSS default) and adopts --bd-color when selected (.bd-active) or pressed.
@@ -1874,6 +1888,10 @@
         // Disabled outranks everything: the running engine has no machinery behind this box
         // (#506 — the mirror of buttonDisabled below; same honest-absent rule).
         var ndis = d.numberDisabled ? !!d.numberDisabled(rec.item, s) : false;
+        /* Hidden (#69, 2026-12-14): driver.numberHidden — a box whose demand nothing reads right now. Visibility,
+         * not display, so the board's geometry never moves. */
+        var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
+        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; }
         if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
@@ -1957,6 +1975,11 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        /* A lamp's caption can carry its state (#35, driver.lampLabel); null restores the authored label. */
+        if (d.lampLabel && btn.classList.contains('bd-lamp') && btn.firstChild && btn.firstChild.nodeType === 3) {
+          var ll = d.lampLabel(it, s) || it.label || 'LAMP';
+          if (btn.firstChild.nodeValue !== ll) btn.firstChild.nodeValue = ll;
+        }
       });
       // components
       Object.keys(comps).forEach(function (id) {

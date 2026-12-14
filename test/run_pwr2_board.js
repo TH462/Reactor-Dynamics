@@ -1356,6 +1356,19 @@ function runSuite(quietRec) {
   var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
   q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
     prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
+  /* CONTAINMENT PRESSURE (#100, 2026-12-14): one number beside the relief tank, the INSTRUMENT as gauge. Fixture where
+   * instrument and truth differ: instrument 0.2 MPa abs (14.3 psig), truth 0.5 MPa. INJECTION: read true_state -> red. */
+  prtIns.containment_pressure = 0.2; prtTs.containment_pressure_mpa = 0.5;
+  var ctV = D.valueFor({ id: 'bdCtmtPress' }, prtSn) || {}, ctLive = D.valueFor({ id: 'bdCtmtPress' }, sfOff) || {};
+  q('#100: containment pressure reads the INSTRUMENT as psig (instrument 14.3 psig, truth 58.0 psig); the live plant reads a number',
+    ctV.text === '14.3' && ctV.unit === 'psig' && /^-?\d+\.\d$/.test(String(ctLive.text)),
+    ctV.text + ' ' + ctV.unit + ' | live ' + ctLive.text);
+  /* CHARGING FLOW BOX ONLY IN MAN (#69): shown with the pump running in manual, hidden in AUTO and in OFF; an engine that
+   * publishes no cvcs_auto keeps it. INJECTION: numberHidden always false -> red. */
+  var chH = function (cs) { return D.numberHidden({ id: 'imrpq48hn3t' }, { control_state: cs }); };
+  var chAll = [chH({ charging_pump_running: true, cvcs_auto: false }), chH({ charging_pump_running: true, cvcs_auto: true }),
+               chH({ charging_pump_running: false, cvcs_auto: false }), chH({ charging_pump_running: true })].join(',');
+  q('#69: the charging flow box is shown in MAN only (MAN, AUTO, OFF, no-auto engine)', chAll === 'false,true,true,false', chAll);
   /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
    * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
   var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
@@ -1689,7 +1702,7 @@ function runSuite(quietRec) {
   var LOCAL = { imrsk4xz2dm: 1, imrpk8169ds: 1, imrpk8grvcz: 1, imrpk8kjsjs: 1,
                 bdOneOverM: 1 /* opens the 1/M plot window */ };
   var buttons = items.filter(function (it) { return it.kind === 'button'; });
-  var orphans = [], disabled = 0, momentary = 0, local = 0, unreasoned = [], refused = [];
+  var orphans = [], disabled = 0, momentary = 0, local = 0, lamps = 0, unreasoned = [], refused = [];
   var alwaysThrows = [];
   var SH_REFUSED = (globalThis.RD.pwr2.shell && globalThis.RD.pwr2.shell.REFUSED) || {};
   /* CONDITIONAL REFUSALS — a press that refuses HERE, at hot full power, but works in a state the
@@ -1713,6 +1726,7 @@ function runSuite(quietRec) {
   };
   buttons.forEach(function (it) {
     if (LOCAL[it.id]) { local++; return; }
+    if (D.buttonLamp && D.buttonLamp(it)) { lamps++; return; }   /* #91: a lamp is not a control; its own check pins that it sends nothing */
     if (D.buttonDisabled(it, w.snap())) { disabled++; return; }
     if (D.buttonMomentary(it)) { momentary++; return; }
     var before = w.log.length;
@@ -1752,7 +1766,7 @@ function runSuite(quietRec) {
     w.tick(1);
   });
   q('every enabled button press produces at least one command (' + buttons.length + ' buttons: ' +
-    disabled + ' disabled, ' + momentary + ' momentary, ' + local + ' UI-local)',
+    disabled + ' disabled, ' + lamps + ' lamp, ' + momentary + ' momentary, ' + local + ' UI-local)',
     orphans.length === 0, orphans.slice(0, 5).join(', ') || 'no silent presses');
   q('every refused/errored press carries a MESSAGE the scanner bar can show',
     unreasoned.length === 0, unreasoned.slice(0, 5).join(', ') || 'all reasoned');
@@ -1769,7 +1783,10 @@ function runSuite(quietRec) {
     /* 2 -> 1 at the floor (2026-12-09): the steam dump OPEN button, darkened by #570 because it
      * could only throw, is the working MAN station now (owner ruling). The band still reds on
      * zero (nothing deliberately dark) and on a mass darkening. */
-    disabled >= 1 && disabled <= 6, disabled + ' disabled buttons');
+    /* 1 -> 0 at the floor (2026-12-14, #91): the one deliberately dark button left, ECCS AUTO, is drawn as a LAMP
+     * now and counted apart. What the floor guarded (a dark control nobody meant) is held by pinning the lamp set
+     * to exactly that one tile; the ceiling still reds on a mass darkening. */
+    disabled <= 6 && lamps === 1, disabled + ' disabled buttons, ' + lamps + ' lamp');
 
   /* ---- 5. the ENGINE-OWNED block surface, merged through the kernel (#507 wave 7) --------
    * PWR2's RPS lives in the engine; the kernel's snapshot must carry its block state WITH
@@ -1859,9 +1876,15 @@ function runSuite(quietRec) {
     accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'error' &&
     /power is removed/i.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
-  q('HPI AUTO reads disabled (PWR2 registers no hpi esf — the press was a silent error, #503)',
-    D.buttonDisabled({ id: 'imrle1mc0lk' }, w3.snap()) === true,
-    '');
+  /* #91 (2026-12-14): the ECCS AUTO tile is a LAMP. Was "reads disabled" (#503: PWR2 registers no hpi esf and the
+   * press was a silent error); the concern is kept and made stronger — the tile is drawn as a lamp and a press of it
+   * sends NOTHING. INJECTION: give the lamp its old set_esf_auto press back -> red. */
+  var lampLog0 = w3.log.length;
+  D.onButton({ id: 'imrle1mc0lk' }, null);
+  q('ECCS AUTO is a LAMP (#91): drawn as one, and a press sends no command (was: a disabled button whose press was refused, #503)',
+    D.buttonLamp({ id: 'imrle1mc0lk' }) === true && w3.log.length === lampLog0 &&
+    D.buttonDisabled({ id: 'imrle1mc0lk' }, w3.snap()) === false,
+    'lamp ' + D.buttonLamp({ id: 'imrle1mc0lk' }) + ', commands sent ' + (w3.log.length - lampLog0));
 
   /* item 1 root: an ENGINE-owned AUTOMATIC trip must reach the kernel's rps latch */
   w3.cmd({ action: 'inject_failure', failure_id: 'large_loca' }); w3.tick(30);
@@ -1945,6 +1968,24 @@ function runSuite(quietRec) {
     e3.pt.si === true && w3.snap().rps_state.scrammed === true,
     'resp ' + JSON.stringify(rReSI && rReSI.reason) + ', si ' + e3.pt.si);
   w3.cmd({ action: 'set_hpi', active: false }); w3.tick(2);
+  /* #35 (2026-12-14): THE POST-RESET LATCH IS DRAWN. Right after the STOP above reset SI with the reactor still
+   * tripped, automatic SI is held off until P-4 clears; the shell publishes it and the ECCS MODE word says so.
+   * Sampled BEFORE the RPS reset's own effects land. INJECTION: publish si_rearm_blocked false -> red. */
+  var latchSn = w3.snap(), latchW = D.valueFor({ id: 'ims3w61jjbi' }, latchSn) || {};
+  q('#35: after the SI reset the board draws the re-arm block, in yellow (Learning: MODE NO AUTO, the AUTO lamp RESET SCRAM)',
+    latchSn.control_state.si_rearm_blocked === true && e3.pt.si_rearm_block === true &&
+    latchW.text === 'NO AUTO' && latchW.color === '#d8a657' &&
+    D.lampLabel({ id: 'imrle1mc0lk' }, latchSn) === 'RESET SCRAM' && D.buttonWarn({ id: 'imrle1mc0lk' }, latchSn) === true,
+    'published ' + latchSn.control_state.si_rearm_blocked + ', word ' + JSON.stringify(latchW) + ', lamp ' + D.lampLabel({ id: 'imrle1mc0lk' }, latchSn));
+  q('#35: ...and the Industry register reads BLOCKED / RESET TRIP; with no block the plain mode word, green, and the authored AUTO',
+    (function () { var r0 = RD.uiRegister; RD.uiRegister = function () { return 'industry'; };
+      var w = (D.valueFor({ id: 'ims3w61jjbi' }, latchSn) || {}).text, wl = D.lampLabel({ id: 'imrle1mc0lk' }, latchSn); RD.uiRegister = r0;
+      var cs2 = {}; Object.keys(latchSn.control_state).forEach(function (k) { cs2[k] = latchSn.control_state[k]; });
+      cs2.si_rearm_blocked = false; var sn2 = {}; Object.keys(latchSn).forEach(function (k) { sn2[k] = latchSn[k]; }); sn2.control_state = cs2;
+      var w2 = D.valueFor({ id: 'ims3w61jjbi' }, sn2) || {};
+      return w === 'BLOCKED' && wl === 'RESET TRIP' && w2.text === String(cs2.eccs_mode || 'off').toUpperCase() && w2.color === '#5aad7c' &&
+             D.lampLabel({ id: 'imrle1mc0lk' }, sn2) === null && D.buttonWarn({ id: 'imrle1mc0lk' }, sn2) === false; })(),
+    '');
   var rRe2 = w3.cmd({ action: 'reset_rps' }); w3.tick(3);
   /* SPLIT 2026-10-14 (the SI re-arm fix). This check asserted the press takes AND stays
    * (scrammed false), which held only because the SI reset's re-arm block outlived the RPS
@@ -2318,6 +2359,16 @@ var SVCSRC = fs.readFileSync(SVCPATH, 'utf8').replace(/\r\n/g, '\n');
 var MPPATH = path.join(__dirname, '..', 'ui', 'manual_procedures.js');
 var MPSRC = fs.readFileSync(MPPATH, 'utf8').replace(/\r\n/g, '\n');
 var MUTS = [
+  ['the ECCS AUTO lamp gets its set_esf_auto press back (#91)', WIRING_PATH, WSRC,
+   "      if (LAMP_BUTTONS[item.id]) return;   /* a lamp presses nothing (#91) */", "      if (LAMP_BUTTONS[item.id]) { cmd({ action: 'set_esf_auto', system: 'hpi', auto: true }); return; }"],
+  ['the AUTO lamp never says RESET TRIP under the re-arm block (#35)', WIRING_PATH, WSRC,
+   "? (REG() === 'industry' ? 'RESET TRIP' : 'RESET SCRAM') : null; } },", "? null : null; } },"],
+  ['the shell never publishes the SI re-arm block (#35)', SHPATH, SHSRC,
+   "      si_rearm_blocked: e.pt.si_rearm_block === true,", "      si_rearm_blocked: false,"],
+  ['the containment readout reads true_state, not the instrument (HR1, #100)', WIRING_PATH, WSRC,
+   "      var p = IN(s).containment_pressure; if (p == null", "      var p = s.true_state.containment_pressure_mpa; if (p == null"],
+  ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
+   "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,

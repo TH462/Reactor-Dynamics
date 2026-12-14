@@ -92,6 +92,12 @@ and a quote.
 
 ## Design criteria, curriculum and the premise
 
+- **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
+  point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is “Authentic but accessible”")* *(OWNER
+  DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
+  be simple for teaching. The hardest thing I've found is balancing realism with
+  simplicity/accessibility.")* Relayed by the coordinator. Written into `DESIGN_CRITERIA.md` §2.1.
+
 - **RBMK and BWR on hold.** *(OWNER RULING, 2026-10-18: "RBMK and BWR are on hold with no end
   date. I may or may not ever build them.")*
 

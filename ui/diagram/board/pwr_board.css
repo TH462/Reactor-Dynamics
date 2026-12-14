@@ -136,6 +136,11 @@
 .bd-btn:active,
 .bd-btn.bd-pressed { transform: translateY(1px); border-color: var(--bd-color); color: var(--bd-color); }
 .bd-btn:disabled { opacity: 0.45; cursor: not-allowed; color: #55636e; border-color: #26333d; }
+/* A LAMP (#91, 2026-12-14; pwr_board.js buildButton): no input, so no press motion and no pointer. Dark at
+   rest it keeps the look the disabled ECCS AUTO tile had; the active and ACTUATED rules below light it. */
+.bd-btn.bd-lamp { cursor: default; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
+.bd-btn.bd-lamp:active { transform: none; }
+.bd-btn.bd-lamp:not(.bd-active):not(.bd-actuated):not(.bd-warn) { opacity: 0.45; color: #55636e; border-color: #26333d; }
 /* Selected/engaged state: adopt the button's authored active color. */
 .bd-btn.bd-active { background: #0c1a22; border-color: var(--bd-color); color: var(--bd-color); }
 /* Warning state (yellow) — a caution independent of the authored active color. Reserved

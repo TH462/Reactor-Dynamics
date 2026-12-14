@@ -86,6 +86,8 @@
      * series ids differ between profiles. */
     monitor: {},
   };
+  /* The label register for drivers outside this file (the board's ECCS MODE latch word, #35, 2026-12-14). */
+  RD.uiRegister = function () { return ui.register; };
   var service, latest = null, lastScrammed = false;
   // Operator automation now lives IN-STACK (layers/control/control_kernel.js);
   // the Automate tab is a pure face over snapshot.automation, issuing
