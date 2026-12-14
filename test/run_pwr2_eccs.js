@@ -166,7 +166,7 @@ function runSuite(C, rec, quiet) {
     var sysS = plant(1.0), Pq = sysS.P;
     var ecA = C.createECCS({ hhsiRunning: true, lhsiRunning: true }), ecB = C.createECCS({ hhsiRunning: true, lhsiRunning: true });
     ecA.acc.valve_open = false; ecB.acc.valve_open = false;
-    var rA = C.stepECCS(ecA, sysS, 1, {}), rB = C.stepECCS(ecB, sysS, 1, { cold_leg_break: true });
+    var rA = C.stepECCS(ecA, sysS, 1, {}), rB = C.stepECCS(ecB, sysS, 1, { cold_leg_break_kgs: 1e3 });
     ckT('a COLD-LEG break spills one high-head line: delivered HHSI halves, the other half leaves as spill, nothing is lost',
         rA.spill_kgs === 0 && Math.abs(rB.hhsi_kgs - rA.hhsi_kgs / C.ECCS.hhsi_lines) < 1e-9 &&
         Math.abs(rB.hhsi_kgs + rB.spill_kgs - rA.hhsi_kgs) < 1e-9 && rB.spill_kgs > 0 &&
@@ -174,6 +174,18 @@ function runSuite(C, rec, quiet) {
         rB.spill_h > 0 && rB.sources.reduce(function (a, x) { return a + x.mdot; }, 0) === rB.total_kgs,
         'at ' + (Pq * PSI).toFixed(0) + ' psia: HHSI ' + rA.hhsi_kgs.toFixed(3) + ' -> delivered ' + rB.hhsi_kgs.toFixed(3) +
         ' + spilled ' + rB.spill_kgs.toFixed(3) + ' kg/s');
+    /* critic round 2, N1: DISPLACEMENT. The hole caps what leaves through it -- a break passing less than
+     * the line's share spills only what it passes, and the rest of that line still reaches the vessel. */
+    var ecC = C.createECCS({ hhsiRunning: true, lhsiRunning: true }); ecC.acc.valve_open = false;
+    var capK = 0.25 * rA.hhsi_kgs / C.ECCS.hhsi_lines;
+    var rC = C.stepECCS(ecC, sysS, 1, { cold_leg_break_kgs: capK });
+    var ecD = C.createECCS({ hhsiRunning: true, lhsiRunning: true }); ecD.acc.valve_open = false;
+    var rD = C.stepECCS(ecD, sysS, 1, { cold_leg_break_kgs: 0 });
+    ckT('the spill never exceeds the break flow (displacement): a small hole spills only what it passes; no break, no spill',
+        Math.abs(rC.spill_kgs - capK) < 1e-12 && Math.abs(rC.hhsi_kgs + rC.spill_kgs - rA.hhsi_kgs) < 1e-9 &&
+        rD.spill_kgs === 0 && Math.abs(rD.hhsi_kgs - rA.hhsi_kgs) < 1e-12,
+        'break ' + capK.toFixed(3) + ' kg/s -> spilled ' + rC.spill_kgs.toFixed(3) + ', delivered ' + rC.hhsi_kgs.toFixed(3) +
+        ' of ' + rA.hhsi_kgs.toFixed(3) + '; no break: spilled ' + rD.spill_kgs);
     ckT('...and the LOW-HEAD train does not spill (it injects to the upper plenum)',
         rB.lhsi_kgs > 0 && Math.abs(rB.lhsi_kgs - rA.lhsi_kgs) < 1e-12, 'LHSI ' + rA.lhsi_kgs.toFixed(3) + ' = ' + rB.lhsi_kgs.toFixed(3) + ' kg/s');
   })();
@@ -384,7 +396,17 @@ var MUTATIONS = [
    ''],
   ['the isolation valve stops isolating',
    "      valve_open: opts.valve_open === undefined ? true : !!opts.valve_open,",
-   '      valve_open: true,']
+   '      valve_open: true,'],
+  /* #140 critic round 2, N1: the spill uncapped -- the line's share leaves whatever the hole passes */
+  ['the spill exceeds the break flow (additive, not displacement)',
+   '    var spill = (brkKgs > 0 && hh > 0) ? Math.min(hh / HHSI_LINES, brkKgs) : 0;',
+   '    var spill = (brkKgs > 0 && hh > 0) ? hh / HHSI_LINES : 0;'],
+  ['the spill is dropped (a cold-leg break spills nothing)',
+   '    var spill = (brkKgs > 0 && hh > 0) ? Math.min(hh / HHSI_LINES, brkKgs) : 0;',
+   '    var spill = 0;'],
+  ['the low-head train spills too',
+   '    hh -= spill;',
+   '    hh -= spill; lh -= spill > 0 ? lh / HHSI_LINES : 0;']
 ];
 
 /* ---- THE CLEAN-RUN GUARD --------------------------------------------------------------

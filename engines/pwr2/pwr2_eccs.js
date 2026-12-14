@@ -143,15 +143,22 @@
    * interlock). A cold-leg break therefore spills the broken loop's line: "the branch line with
    * least resistance (Loop B) is spilling rather than injecting to the RCS. However, the high-head
    * safety injection pumps for Ginna are not headered; therefore, the spilling assumption has no
-   * other effect on delivered flow" (ch15 §15.6.4.1.4.2). MODELLED: while a COLD-LEG break is open,
-   * 1 / HHSI_LINES of the high-head flow leaves through the break to containment instead of
-   * reaching the vessel; its mass and RWST enthalpy are handed back (`spill_kgs`, `spill_h`) and the
-   * engine books them into containment, so nothing is lost. NOT applied to the low-head train:
+   * other effect on delivered flow" (ch15 §15.6.4.1.4.2). MODELLED AS DISPLACEMENT (#140 critic
+   * round 2, N1): the break is a hole in the cold-leg pipe and its critical flow caps what leaves
+   * through it. While a COLD-LEG break is open, spill = min(hh / HHSI_LINES, break flow) of the
+   * high-head water leaves through the break IN PLACE OF reactor coolant, not on top of it: the
+   * vessel receives hh - spill, the break passes spill of RWST water plus (break - spill) of its
+   * node's coolant, and containment receives exactly the break flow. The caller passes the break's
+   * flow THIS step (`drivers.cold_leg_break_kgs`; the engine solves the break before this module);
+   * the spill's mass and RWST enthalpy are handed back (`spill_kgs`, `spill_h`) for the engine to
+   * debit from the break's coolant sink. NOT applied to the low-head train:
    * "The Ginna residual heat removal pumps inject directly to the reactor vessel in the upper plenum
    * region" (§15.6.4.1.3.2), a line no cold-leg break can spill. NOT applied to a hot-leg break, the
-   * relief valve or an SGTR (no injection line opens onto them). DECLARED: the spilled flow is the
-   * line's share of the curve at RCS pressure; a real spilling line runs against containment
-   * pressure and so flows MORE (toward the 625 gpm runout), which only containment would see. */
+   * relief valve or an SGTR (no injection line opens onto them). DECLARED: the spill is a METHOD
+   * CHOICE in the source ("Westinghouse LOCA methodology conservatively assumes that one of the
+   * injection lines is spilling"); kept because the broken loop's line does open onto the break,
+   * and bounded by displacement so it changes where the injected water goes, never how much the
+   * hole passes. The spilled flow is the line's share of the curve at RCS pressure. */
   var HHSI_PUMPS = 2;
   /* [sourced] two cold-leg injection lines, one per loop (ch6 §6.3.2.3.2); one spills on a cold-leg break */
   var HHSI_LINES = 2;
@@ -330,10 +337,12 @@
     var powered = !drivers || drivers.ac_available !== false;
     var hh = (ec.hhsiRunning && powered) ? hhsiFlow(P) * Math.max(0, ec.hhsiAvail) : 0;
     var lh = (ec.lhsiRunning && powered) ? lhsiFlow(P) * Math.max(0, ec.lhsiAvail) : 0;
-    /* THE SPILLING LINE (header, #140 M1): drivers.cold_leg_break = a cold-leg break is open. One
-     * of the HHSI_LINES lines discharges into the break, not the vessel. Its flow is split off the
-     * pump total here and returned for containment; `hhsi_kgs` and `total_kgs` stay DELIVERED. */
-    var spill = (drivers && drivers.cold_leg_break === true && hh > 0) ? hh / HHSI_LINES : 0;
+    /* THE SPILLING LINE (header, #140 M1, critic round 2 N1): drivers.cold_leg_break_kgs = the open
+     * cold-leg break's flow this step. One of the HHSI_LINES lines discharges into the break, not the
+     * vessel, CAPPED by what the hole passes (displacement, not addition). Its flow is split off the
+     * pump total here and returned for the engine; `hhsi_kgs` and `total_kgs` stay DELIVERED. */
+    var brkKgs = drivers && drivers.cold_leg_break_kgs > 0 ? drivers.cold_leg_break_kgs : 0;
+    var spill = (brkKgs > 0 && hh > 0) ? Math.min(hh / HHSI_LINES, brkKgs) : 0;
     hh -= spill;
     if (dt > 0) ec.spilled_kg = (ec.spilled_kg || 0) + spill * dt;
 
@@ -371,7 +380,7 @@
 
     return {
       hhsi_kgs: hh, lhsi_kgs: lh, acc_kgs: acFlow, total_kgs: total,
-      /* the spilling line's flow and enthalpy (RWST water), for the engine to book into containment */
+      /* the spilling line's flow and enthalpy (RWST water): the engine debits it from the break's coolant sink */
       spill_kgs: spill, spill_h: spill > 0 ? h_inj : 0,
       injected_kg: ec.injected_kg,
       /* the tank's published state (§6.3 fields the board's card reads) */

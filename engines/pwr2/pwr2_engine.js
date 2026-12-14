@@ -1856,34 +1856,6 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
-    /* #140 M1: an open COLD-LEG break spills one high-head line (pwr2_eccs header). The node is the
-     * test, so an SGTR (sg_primary), a seal leak (rcp) or a hot-leg break never spills. */
-    var coldBrk = !!(eng.brk && eng.brk.open && eng.brk.area_m2 > 0 && eng.brk.node === 'cold_leg');
-    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
-    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break: coldBrk });
-    eng._eccsSpillKgs = ecr.spill_kgs || 0;
-    eng._eccsKgs = ecr.total_kgs || 0;
-    /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
-     * An instructor-set stream at the charging connection, ON TOP of normal charging: letdown is
-     * untouched, so it is pure inventory addition and the pressurizer level controller is the
-     * plant's own answer to it. It rides the charging pumps, so it stops with them: pumps
-     * stopped or charging isolated (the board's own levers — "isolating this source can
-     * terminate inadvertent dilution", Ginna UFSAR §15.4.4.1), no AC (a vital load, the rule
-     * above), and no flow into a held plant (#585 — mass into a frozen fluid state would be
-     * destroyed). Boron joins the one ledger now; the reactor reads it next
-     * step, the house one-step lag. The source joins the plant's list below. */
-    var cwS = CV.coldWaterStream(eng.cwi, sys.P);
-    if (!acAvail || sys.beyond_model === true) cwS.kgs = 0;
-    if (eng._chargingPumpOn === false || eng.cv.isolated) cwS.kgs = 0;
-    CV.mixBoronStream(eng.cv, sys.M_total, cwS.kgs, cwS.ppm, dt);
-    eng._cwiKgs = cwS.kgs;
-    if (eng.cwi) eng.cwi.injected_kg = (eng.cwi.injected_kg || 0) + cwS.kgs * dt;
-    /* THE STEPPED LETDOWN FLOW, for the board (#624 item 14). `letdownOpen x normal` is NOT
-     * this number on either side of the split: on a cold plant the cross-connect carries the
-     * full magnitude through a SHUT orifice lineup, and under the 17 % isolate the lineup still
-     * reads open while nothing flows. The shell's `letdown_flow_normalized` reads this. */
-    eng._letdownKgs = cvr.letdown_kgs;
-
     /* THE SGTR IS A BREAK WHOSE DESTINATION IS THE SG (#507 wave 5) — inferred from the
      * node: a break AT sg_primary is a ruptured tube, and a tube discharges into the
      * SECONDARY, not containment (Ginna UFSAR ch15 §15.6.3 — the containment-bypass fact
@@ -1923,6 +1895,39 @@
      * A DIAGNOSTIC on the same `eng._*` shelf; nothing in the plant reads it. */
     eng._brkP = br ? sys.P : undefined;
 
+    /* #140 M1: an open COLD-LEG break spills one high-head line (pwr2_eccs header). The node is the
+     * test, so an SGTR (sg_primary), a seal leak (rcp) or a hot-leg break never spills. DISPLACEMENT
+     * (critic round 2, N1): the break is solved ABOVE, this step, so the spill is capped by the flow
+     * the hole actually passes, with no lag -- the break's own inputs (RCS state, last step's
+     * containment backpressure, this step's SG pressure) do not depend on the ECCS. */
+    var coldBrk = !!(eng.brk && eng.brk.open && eng.brk.area_m2 > 0 && eng.brk.node === 'cold_leg');
+    var coldBrkKgs = coldBrk && br && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
+    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
+    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break_kgs: coldBrkKgs });
+    eng._eccsSpillKgs = ecr.spill_kgs || 0;
+    eng._eccsKgs = ecr.total_kgs || 0;
+    /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
+     * An instructor-set stream at the charging connection, ON TOP of normal charging: letdown is
+     * untouched, so it is pure inventory addition and the pressurizer level controller is the
+     * plant's own answer to it. It rides the charging pumps, so it stops with them: pumps
+     * stopped or charging isolated (the board's own levers — "isolating this source can
+     * terminate inadvertent dilution", Ginna UFSAR §15.4.4.1), no AC (a vital load, the rule
+     * above), and no flow into a held plant (#585 — mass into a frozen fluid state would be
+     * destroyed). Boron joins the one ledger now; the reactor reads it next
+     * step, the house one-step lag. The source joins the plant's list below. */
+    var cwS = CV.coldWaterStream(eng.cwi, sys.P);
+    if (!acAvail || sys.beyond_model === true) cwS.kgs = 0;
+    if (eng._chargingPumpOn === false || eng.cv.isolated) cwS.kgs = 0;
+    CV.mixBoronStream(eng.cv, sys.M_total, cwS.kgs, cwS.ppm, dt);
+    eng._cwiKgs = cwS.kgs;
+    if (eng.cwi) eng.cwi.injected_kg = (eng.cwi.injected_kg || 0) + cwS.kgs * dt;
+    /* THE STEPPED LETDOWN FLOW, for the board (#624 item 14). `letdownOpen x normal` is NOT
+     * this number on either side of the split: on a cold plant the cross-connect carries the
+     * full magnitude through a SHUT orifice lineup, and under the 17 % isolate the lineup still
+     * reads open while nothing flows. The shell's `letdown_flow_normalized` reads this. */
+    eng._letdownKgs = cvr.letdown_kgs;
+
+
     var rrx = R.stepReactor(eng.rx, sys, dt,
       { boron_ppm: cvr.boron_ppm, rodGroups: eng.rodBank, Q_ox_kW: eng._Qox });
     var dr = DG.stepDamage(eng.dm, dt, { cladTemp_c: rrx.T_clad_c, fuelTemp_c: rrx.T_fuel_c });
@@ -1960,7 +1965,11 @@
     var srcs = (cvr.sources || []).slice();
     if (ecr.sources) srcs = srcs.concat(ecr.sources);
     if (cwS.kgs > 0) srcs.push({ node: 'cold_leg', mdot: cwS.kgs, h: cwS.h, tag: 'cold_water_injection' });
-    if (br) srcs.push(br.source);
+    /* THE SPILL DISPLACES COOLANT (#140 critic round 2, N1): of the break's flow, `spill_kgs` is the
+     * spilling line's RWST water, which never entered the vessel, so the node loses only the rest of
+     * its own coolant. The break's report (`br`) stays the hole's TOTAL flow, which containment takes. */
+    var spK = ecr.spill_kgs > 0 ? ecr.spill_kgs : 0;
+    if (br) srcs.push(spK > 0 ? { node: br.source.node, mdot: br.source.mdot + spK, h: br.source.h } : br.source);
     if (eng._pzRelief > 0) {
       /* THE LOOP-SIDE SINK IS AT THE HOT LEG'S OWN ENTHALPY, NOT THE DISCHARGE'S (#563 item
        * 5). The pressurizer has ALREADY debited the discharged mass at its own enthalpy from
@@ -2239,10 +2248,11 @@
     var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
       { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
-    /* #140 M1: the spilling high-head line's water lands in containment with its RWST enthalpy,
-     * over the same accepted interval (a held plant spills nothing: stepECCS returns 0) */
-    var mSp = dtAcc > 0 && ecr.spill_kgs > 0 ? ecr.spill_kgs : 0;
-    var ctIn = mBr + mVent + mSp;
+    /* #140 M1, critic round 2 N1: the spilling high-head line's water is INSIDE the break's flow, not
+     * on top of it -- containment takes mBr in total, mSp of it at RWST enthalpy and the rest at the
+     * node's (a held plant spills nothing: stepECCS returns 0) */
+    var mSp = dtAcc > 0 && mBr > 0 && ecr.spill_kgs > 0 ? ecr.spill_kgs : 0;
+    var ctIn = mBr + mVent;
     /* #784: the active systems ride the SAME call, so they are stepped over the same interval
      * the discharge is. DECLARED: on a REFUSED or PARTIAL step that interval is `dtAcc`, the
      * time the PRIMARY lost inventory over, and spray and the fan coolers are credited for that
@@ -2252,7 +2262,7 @@
      * atmosphere and the discharge disagree about what time it is, which is worse. */
     var ctDrv = ctIn > 0 && dtAcc > 0
       ? { mdot_kgs: ctIn,
-          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h + mSp * ecr.spill_h) / ctIn }
+          h_kJkg: ((mBr - mSp) * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h + mSp * ecr.spill_h) / ctIn }
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
@@ -2272,7 +2282,7 @@
     /* #784: the containment result itself, for a gate that must assert the EFFECT — the
      * kg/s and kW the active systems actually moved — rather than that a flag was set. */
     eng._lastCtr = ctr;
-    h2Account(eng, dr, dtAcc, mPz, mBr, br);
+    h2Account(eng, dr, dtAcc, mPz, mBr - mSp, br);   /* the coolant share of the break carries the gas (#140 N1) */
 
     eng.simTime += dt;
     eng._pzr = pzr; eng._dcr = dcr;

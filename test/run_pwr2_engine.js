@@ -1995,10 +1995,11 @@ function runSuite(RD, rec, quiet, only) {
   EN.command(engCT, 'porv_stick', true); EN.command(engCT, 'porv_manual', true);
   EN.command(engCT, 'break_open', { area_m2: 2e-5, node: 'cold_leg' });
   var ctBK = RD.break_, ctRawBreak = ctBK.stepBreak, ctRawPz = PZ.stepPressurizer;
-  var ctExp = 0, ctBoth = 0, ctSteps = 0, ctBrH = 0, ctPzH = 0;
+  var ctExp = 0, ctBoth = 0, ctSteps = 0, ctBrH = 0, ctPzH = 0, ctBrHs = 0;
   ctBK.stepBreak = function (bk, sy, dt, d) {
     var r = ctRawBreak(bk, sy, dt, d);
     ctBrH = r.mdot_kgs > 0 ? r.mdot_kgs * r.source.h * dt : 0;
+    ctBrHs = r.mdot_kgs > 0 ? r.source.h : 0;
     return r;
   };
   PZ.stepPressurizer = function (pz, sy, dt, d) {
@@ -2019,10 +2020,11 @@ function runSuite(RD, rec, quiet, only) {
   ctBK.stepBreak = function (bk, sy, dt, d) { var r = ctWrapBr(bk, sy, dt, d); ctBrSum += ctBrH; return r; };
   var ctWrapPz = PZ.stepPressurizer;
   PZ.stepPressurizer = function (pz, sy, dt, d) { var r = ctWrapPz(pz, sy, dt, d); ctPzSum += ctPzH; return r; };
-  /* #140 critic M1: a COLD-LEG break also spills one high-head line into containment, at RWST enthalpy --
-   * a third stream, booked here at its own carrier so the ledger still closes to the joule */
+  /* #140 critic M1 / round 2 N1: a COLD-LEG break also spills one high-head line, INSIDE the break's flow --
+   * that share of the break arrives at RWST enthalpy instead of the node's, so the ledger books the
+   * difference (the break is solved before the ECCS, so ctBrHs is this step's node enthalpy) */
   var ctRawEc = RD.eccs.stepECCS, ctSpSum = 0;
-  RD.eccs.stepECCS = function (ec, sy, dt, d) { var r = ctRawEc(ec, sy, dt, d); ctSpSum += (r.spill_kgs || 0) * (r.spill_h || 0) * dt; return r; };
+  RD.eccs.stepECCS = function (ec, sy, dt, d) { var r = ctRawEc(ec, sy, dt, d); ctSpSum += (r.spill_kgs || 0) * ((r.spill_h || 0) - ctBrHs) * dt; return r; };
   try { run(engCT, 60); }
   finally { ctBK.stepBreak = ctRawBreak; PZ.stepPressurizer = ctRawPz; RD.eccs.stepECCS = ctRawEc; }
   ctExp += ctSpSum;
@@ -2034,11 +2036,12 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(prGot - ctPzSum) < 1e-6 * ctPzSum &&
       Math.abs((ctGot + prGot - prVent) - ctExp) < 1e-6 * ctExp,
       'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
-      (prVent / 1000).toFixed(2) + ' + spilled SI ' + (ctSpSum / 1000).toFixed(3) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
+      (prVent / 1000).toFixed(2) + ' + spilled-SI correction ' + (ctSpSum / 1000).toFixed(3) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
       ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
-  /* #140 critic M1: THE SPILLING LINE'S WATER ARRIVES. A 20 cm2 cold-leg break, safety injection on; containment's
-   * mass intake must equal the break's booked discharge + the relief tank's vent + the spilled high-head water, and the
-   * spill must be a real share of it (not the 1 kJ the ride above carries). */
+  /* #140 critic M1 / round 2 N1: THE SPILLING LINE'S WATER LEAVES THROUGH THE HOLE, IN PLACE OF COOLANT. A 20 cm2
+   * cold-leg break, safety injection on; containment's mass intake must equal the break's booked discharge + the relief
+   * tank's vent (the spill is INSIDE the break, never on top of it), the spill must be a real share of it, and the
+   * spill can never exceed the break. Old form (intake = break + vent + spill) re-checked: it reds on this plant. */
   var engSp = EN.createEngine({});
   run(engSp, 10);
   EN.command(engSp, 'break_open', { area_m2: 2e-3, node: 'cold_leg' });
@@ -2047,10 +2050,40 @@ function runSuite(RD, rec, quiet, only) {
   run(engSp, 240);
   var spIn = engSp.ctm.mass_in_kg - spM0, spBr = engSp.brk.discharged_kg - spB0, spV = engSp.ctm.prt.vent_kg - spV0,
       spS = (engSp.ec.spilled_kg || 0) - spS0;
-  ckT('a cold-leg break spills one high-head line INTO CONTAINMENT: intake = break + tank vent + spilled SI, to the gram',
-      engSp.sys.beyond_model !== true && spS > 0.01 * spIn && Math.abs(spIn - (spBr + spV + spS)) < 1e-6 * spIn,
+  ckT('a cold-leg break spills one high-head line THROUGH THE HOLE: intake = break + tank vent, the spill inside the break, to the gram',
+      engSp.sys.beyond_model !== true && spS > 0.01 * spIn && spS <= spBr && Math.abs(spIn - (spBr + spV)) < 1e-6 * spIn,
       'over 240 s: containment took ' + spIn.toFixed(1) + ' kg = break ' + spBr.toFixed(1) + ' + vent ' + spV.toFixed(1) +
-      ' + spilled ' + spS.toFixed(1) + ' kg');
+      ' kg; of the break, spilled SI ' + spS.toFixed(1) + ' kg');
+  /* N1's cap, on the plant: a pinhole whose critical flow is below the line's share spills ONLY what it passes,
+   * every step -- an additive or uncapped spill reds here (the 20 cm2 break above never binds the cap) */
+  var engPh = EN.createEngine({ initial_state: 'hot_shutdown' });   /* 364 psia: below the 1390 psia high-head shutoff */
+  run(engPh, 5);
+  EN.command(engPh, 'break_open', { area_m2: 1e-6, node: 'cold_leg' });
+  engPh.ec.hhsiRunning = true;
+  var phRawEc = RD.eccs.stepECCS, phBk = RD.break_, phRawBk = phBk.stepBreak, phBrK = 0, phWorst = 0, phBind = 0, phN = 0;
+  phBk.stepBreak = function (bk, sy, dt, d) { var r = phRawBk(bk, sy, dt, d); phBrK = r.mdot_kgs > 0 ? r.mdot_kgs : 0; return r; };
+  RD.eccs.stepECCS = function (ec, sy, dt, d) {
+    var r = phRawEc(ec, sy, dt, d); phN++;
+    phWorst = Math.max(phWorst, (r.spill_kgs || 0) - phBrK);
+    if (phBrK > 0 && Math.abs((r.spill_kgs || 0) - phBrK) < 1e-12) phBind++;
+    phSp = r.spill_kgs || 0;
+    return r;
+  };
+  /* ...and the hole then passes ONLY spilled RWST water: the plant's coolant sink at the cold leg must be
+   * break - spill (here zero), so the RCS never loses the break AND the spilled line */
+  var phSp = 0, phSinkErr = 0, phRawPl = S.stepPlant, phRawCv = RD.cvcs.stepCVCS, phCvSrc = [];
+  RD.cvcs.stepCVCS = function (cv, sy, dt, d) { var r = phRawCv(cv, sy, dt, d); phCvSrc = r.sources || []; return r; };
+  S.stepPlant = function (sy, dt, d) {
+    var sink = 0;   /* every cold-leg sink except the CVCS's own (letdown), which is not the break */
+    ((d && d.sources) || []).forEach(function (x) { if (x.node === 'cold_leg' && x.mdot < 0 && phCvSrc.indexOf(x) < 0) sink += -x.mdot; });
+    phSinkErr = Math.max(phSinkErr, Math.abs(sink - Math.max(0, phBrK - phSp)));
+    return phRawPl(sy, dt, d);
+  };
+  try { run(engPh, 20); } finally { RD.eccs.stepECCS = phRawEc; phBk.stepBreak = phRawBk; S.stepPlant = phRawPl; RD.cvcs.stepCVCS = phRawCv; }
+  ckT('a pinhole cold-leg break spills no more than it passes, and the RCS loses only break - spill of its own coolant (displacement)',
+      phN > 0 && phWorst <= 0 && phBind > 0.9 * phN && phSinkErr < 1e-9,
+      'break ' + phBrK.toFixed(4) + ' kg/s; spill pinned to it on ' + phBind + '/' + phN + ' steps, worst excess ' + phWorst.toExponential(2) +
+      ' kg/s; coolant sink off break - spill by at most ' + phSinkErr.toExponential(2) + ' kg/s');
   /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
    * not step either — the old form stepped it over `dt` while containment booked its vent only on an
    * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
@@ -3956,8 +3989,8 @@ var MUTATIONS = [
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
   /* anchor re-pointed #510 batches 1-3: the CVCS call grew rhr_letdown_ok + the SI boron pair */
   ['the CVCS and ECCS vital-bus wires are cut (charging and SI survive the blackout)',
-   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break: coldBrk });",
-   '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { cold_leg_break: coldBrk });', { grp: 'G' }],
+   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail, cold_leg_break_kgs: coldBrkKgs });",
+   '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { cold_leg_break_kgs: coldBrkKgs });', { grp: 'G' }],
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',
@@ -3989,11 +4022,17 @@ var MUTATIONS = [
    * Severed, the building never leaves its 1.0 psig initial condition (MEASURED: peak
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
-   '    var ctIn = mBr + mVent + mSp;', '    var ctIn = 0;', { grp: 'D' }],
+   '    var ctIn = mBr + mVent;', '    var ctIn = 0;', { grp: 'D' }],
   /* #140 critic M1: the spilled high-head line's water dropped from containment's intake -- mass and energy
    * destroyed; the two-stream ledger check (now three streams) must red */
-  ['the spilled high-head line never reaches containment (its water and energy vanish)',
-   '    var ctIn = mBr + mVent + mSp;', '    var ctIn = mBr + mVent;', { grp: 'H' }],
+  ['the spilled high-head line rides ON TOP of the break (critic round 2 N1: containment takes more than the hole passes)',
+   '    var ctIn = mBr + mVent;', '    var ctIn = mBr + mVent + mSp;', { grp: 'H' }],
+  ['the spill is not debited from the break\'s coolant sink (the RCS loses the whole break AND the spilled line)',
+   '    if (br) srcs.push(spK > 0 ? { node: br.source.node, mdot: br.source.mdot + spK, h: br.source.h } : br.source);',
+   '    if (br) srcs.push(br.source);', { grp: 'H' }],
+  ['the spill is uncapped on the plant (the engine hands ECCS no break flow cap)',
+   "    var coldBrkKgs = coldBrk && br && br.mdot_kgs > 0 ? br.mdot_kgs : 0;",
+   "    var coldBrkKgs = coldBrk ? 1e9 : 0;", { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],
