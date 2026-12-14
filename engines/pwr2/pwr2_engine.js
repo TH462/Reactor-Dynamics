@@ -2258,7 +2258,8 @@
      * resumes the moment a bus comes back — the `afw_pump_running` / `afw_flow_normalized`
      * split, which is this house's idiom for exactly this. */
     /* steam-line isolation, sealed in — a valve that shut on the containment signal stays shut */
-    if (ptr.msli_ctmt) eng.msiv.open = false;
+    /* ...and on high-high steam flow coincident with SI (Ginna B 3.3.2 Fn 4e, 2026-12-14) */
+    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;
     /* the CRFC safety realign is ON ANY SAFETY INJECTION, not on containment pressure
      * [sourced — Ginna TS Bases B 3.6.6 (ML20339A221): "In post accident operation following a
      * SI actuation signal, the CRFC System fans are designed to start automatically if not

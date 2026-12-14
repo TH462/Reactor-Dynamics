@@ -45,6 +45,14 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-n — High-high steam flow is steam line isolation coincident with SI, not an SI initiator
+
+**Decision (agent, on the defect filed in TUNING_LOG 2026-12-14-develop-m):** `pwr2_protection.js` row `hi_hi_steam_flow` is kind `'msli'` (was `'esfas'`); new report field `msli_steam_flow` = the row tripping AND the SI latch, a LIVE coincidence, not a latch; `pwr2_engine.js` closes the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55 and delay 2.0 s unchanged. No saved field added (the MSIV's own demanded position is the memory), so no save migration and no CONTEXT §6.3 change.
+
+**Source:** Ginna TS Bases B 3.3.2 (ML20339A221) Function 4e: "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." SI on a steam line break is Functions 1d (pressurizer pressure low) and 1e (steam line pressure low).
+
+**Declared:** 1-of-2 per steam line collapses to the one lumped channel; P-11's SI block does not gate the row (blocking SI removes the coincidence); Function 4d (high steam flow with SI and low Tavg) stays unmodelled. **No steam line break exists in PWR2**, so the isolation is reachable only with a failed flow channel plus an SI from elsewhere. Measured: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-n.
+
 ## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
 
 **Decision (agent, under the owner's 2026-12-14 ruling "2. B": find why bleed and feed fails first):** `pwr2_eccs.js` `HHSI_PUMPS = 2`; `hhsiFlow(P)` is two pumps on the power basis, `hhsiFlow(P, scale)` stays one pump's document curve.

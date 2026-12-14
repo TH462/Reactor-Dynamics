@@ -2060,7 +2060,7 @@
      * was that the panel could not tell a harmless release from one that scrams on the spot, so
      * it offered both with the same single click. `would_assert` is the ungated crossing
      * (pwr2_protection) and is the field this needs. The ESFAS row is the whole SI kind — the
-     * block disarms all three initiating rows together — so ANY of them crossing is the answer. */
+     * block disarms the pressure initiating rows together (high-high steam flow is kind 'msli' since 2026-12-14) — so ANY of them crossing is the answer. */
     var loAsserted = false, siAsserted = false;
     (rp.functions || []).forEach(function (f) {
       if (f.id === 'lo_pzr_press') {

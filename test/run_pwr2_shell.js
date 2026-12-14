@@ -675,9 +675,14 @@ function runSuite(SH, rec, quiet, only) {
       for (var q = 0; q < 100; q++) eS.step(0.02);
       eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_flow', mode: m[0], value: m[1] });
       for (q = 0; q < 500; q++) eS.step(0.02);
-      return eS.eng.pt.si_cause + '@gauge ' + eS.instruments.reading.steam_flow; });
-    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still starts safety ' +
-       'injection while its gauge pegs at 1.2', si.join() === 'hi_hi_steam_flow@gauge 1.2,hi_hi_steam_flow@gauge 1.2', si.join(', '));
+      var hh = (eS.eng.rpsReport.functions || []).filter(function (f) { return f.id === 'hi_hi_steam_flow'; })[0];
+      return (hh && hh.tripping ? 'tripping' : 'quiet') + '/si ' + eS.eng.pt.si + '@gauge ' + eS.instruments.reading.steam_flow; });
+    /* 2026-12-14: the row is steam-line isolation coincident with SI (Ginna B 3.3.2 Fn 4e), no
+     * longer an SI initiator. The check's point survives: the 1.2 gauge peg does not disarm the
+     * bistable, which still TRIPS — and, alone, starts nothing. It asserted SI until then. */
+    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still trips the ' +
+       'high-high bistable while its gauge pegs at 1.2 (and, with no SI, starts nothing)',
+       si.join() === 'tripping/si false@gauge 1.2,tripping/si false@gauge 1.2', si.join(', '));
 
     var eM = new SH.PWR2Engine({}), refused = 0, still;
     for (var j = 0; j < 50; j++) eM.step(0.02);

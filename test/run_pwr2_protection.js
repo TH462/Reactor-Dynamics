@@ -238,7 +238,7 @@ function runSuite(P, rec, quiet) {
     ['hi_flux_hi',        'power_frac',         DOC.flux_hi + 0.05,                       'rps'],
     ['lo_flow',           'flow_frac',          DOC.lo_flow - 0.05,                       'rps'],
     ['si_lo_pzr_press',   'pressure_mpa',       DOC.si_pzr_psia / DOC.psia_per_mpa - 0.5, 'esfas'],
-    ['hi_hi_steam_flow',  'steam_flow_frac',    DOC.steam_flow + 0.05,                    'esfas'],
+    ['hi_hi_steam_flow',  'steam_flow_frac',    DOC.steam_flow + 0.05,                    'msli'],
     ['hi_pzr_level',      'pzr_level_frac',     DOC.hi_pzr_level + 0.05,                  'rps'],
     ['sg_lolo_level',     'sg_level_frac',      DOC.lolo_frac - 0.05,                     'rps']
   ];
@@ -249,10 +249,17 @@ function runSuite(P, rec, quiet) {
     ckT(c[0] + ' trips when its own reading crosses', f && f.tripping === true,
         f ? (f.value.toFixed(3) + ' against ' + f.setpoint.toFixed(3) + ' ' + f.unit +
              ', held ' + f.held_s.toFixed(1) + ' s') : 'FUNCTION MISSING');
+    /* 'msli' (2026-12-14): Ginna B 3.3.2 Fn 4e — high-high steam flow ALONE latches nothing.
+     * The row trips (above) and nothing starts: no SI, no reactor trip, and no isolation
+     * either, because the coincidence it needs is the SI it must not start. The old 'esfas'
+     * form of this row asserted the defect: SI + trip at 2.1 s on one failed channel. */
     ckT('...and it latches the right system, ' + c[3],
         c[3] === 'rps' ? (r.reactor_trip === true && r.trip_cause === c[0])
-                       : (r.si === true && r.si_cause === c[0]),
-        'trip_cause=' + r.trip_cause + ' si_cause=' + r.si_cause);
+      : c[3] === 'msli' ? (r.si === false && r.reactor_trip === false &&
+                           r.msli_steam_flow === false && r.msli_asserted_now === true)
+                        : (r.si === true && r.si_cause === c[0]),
+        'trip_cause=' + r.trip_cause + ' si_cause=' + r.si_cause +
+        (c[3] === 'msli' ? ' msli_steam_flow=' + r.msli_steam_flow : ''));
   });
   /* THE LOW FLUX SETTING NEEDS ITS OWN CASE, because the healthy plant sits at 100 % — ABOVE its
    * 35 % setpoint. It is a STARTUP trip, and at power it is asserted continuously and blocked. */
@@ -896,16 +903,18 @@ function runSuite(P, rec, quiet) {
    * different functions, and only then does the latch's `!pr.si` guard carry any weight.
    * Generalised: **a check on ordering is vacuous unless the two orderings disagree.** */
   var prC = atPower();
-  /* stage 1 — low loop flow (5th in the table) and high steam flow (8th) */
+  /* stage 1 — low loop flow (5th in the table) and the containment SI (after the pressure SI).
+   * It was high-high steam flow until 2026-12-14; that row is no longer an SI (Fn 4e). 0.20 MPa
+   * (14.3 psig) is past the 3.5 psig SI and under the 30 psig high-high. */
   var stage1 = healthy();
   stage1.flow_frac = DOC.lo_flow - 0.05;
-  stage1.steam_flow_frac = DOC.steam_flow + 0.10;
+  stage1.containment_pressure_mpa = 0.20;
   ride(prC, stage1, 5);
   /* stage 2 — pressure falls, adding low pressurizer pressure (2nd) and its injection (6th),
    * both EARLIER in the table than what already tripped */
   var stage2 = healthy();
   stage2.flow_frac = stage1.flow_frac;
-  stage2.steam_flow_frac = stage1.steam_flow_frac;
+  stage2.containment_pressure_mpa = stage1.containment_pressure_mpa;
   stage2.pressure_mpa = DOC.lo_pzr_psia / DOC.psia_per_mpa - 0.5;
   var rC = ride(prC, stage2, 5);
   ckT('a staged cascade trips more than one function on each system', (function () {
@@ -916,7 +925,7 @@ function runSuite(P, rec, quiet) {
       'tripping: ' + rC.functions.filter(function (f) { return f.tripping; })
         .map(function (f) { return f.id; }).join(', '));
   ckT('...and each system keeps the cause that arrived FIRST IN TIME, not first in the table',
-      rC.trip_cause === 'lo_flow' && rC.si_cause === 'hi_hi_steam_flow',
+      rC.trip_cause === 'lo_flow' && rC.si_cause === 'si_hi_ctmt_press',
       'trip_cause=' + rC.trip_cause + ', si_cause=' + rC.si_cause +
       ' — both arrived first in TIME and sit LAST in the table, so a latch that re-wrote itself ' +
       'each step would report the pressure functions instead')
@@ -973,6 +982,27 @@ function runSuite(P, rec, quiet) {
       rSI.si === true && rSI.si_cause === 'si_hi_ctmt_press' &&
       rSI.reactor_trip === true && rSI.trip_cause === 'safety_injection' && rSI.rps_asserted_now === false,
       'no RPS function is asserted — the trip is the actuation\'s own consequence');
+
+  /* ---- STEAM LINE ISOLATION ON HIGH-HIGH STEAM FLOW, COINCIDENT WITH SI (2026-12-14) -------- */
+  head('HIGH-HIGH STEAM FLOW  [Ginna B 3.3.2 Fn 4e: "isolate only if the high-high steam flow signal occurs coincident with an SI signal"]');
+  /* The invariant the defect violated: the row by itself starts NOTHING. Then the coincidence:
+   * SI from a Function 1 row (low pressurizer pressure) with the flow past 1.55 closes the
+   * MSIVs; the same SI with normal flow does not. Each half of the AND is tested. */
+  var hsfHi = withReading('steam_flow_frac', DOC.steam_flow + 0.10);
+  var rHA = ride(atPower(), hsfHi, 10);
+  ckT('high-high steam flow ALONE, held 10 s: no SI, no reactor trip, no isolation',
+      fn(rHA, 'hi_hi_steam_flow').tripping === true && rHA.si === false &&
+      rHA.reactor_trip === false && rHA.msli_steam_flow === false,
+      'si ' + rHA.si + ', trip ' + rHA.reactor_trip + ' (' + rHA.trip_cause + '), msli ' + rHA.msli_steam_flow);
+  var hsfSI = withReading('steam_flow_frac', DOC.steam_flow + 0.10);
+  hsfSI.pressure_mpa = DOC.si_pzr_psia / DOC.psia_per_mpa - 0.5;
+  var rHB = ride(atPower(), hsfSI, 10);
+  ckT('...with SI from low pressurizer pressure, the steam line ISOLATES (the cause stays the pressure row)',
+      rHB.si === true && rHB.si_cause === 'si_lo_pzr_press' && rHB.msli_steam_flow === true,
+      'si_cause ' + rHB.si_cause + ', msli ' + rHB.msli_steam_flow);
+  var rHC = ride(atPower(), withReading('pressure_mpa', DOC.si_pzr_psia / DOC.psia_per_mpa - 0.5), 10);
+  ckT('...and the same SI with normal steam flow does NOT isolate (the other half of the AND)',
+      rHC.si === true && rHC.msli_steam_flow === false, 'msli ' + rHC.msli_steam_flow);
 
   /* ---- WHAT IS NOT AVAILABLE IS SAID, NOT ASSUMED SAFE ------------------------------------ */
   head('MISSING READINGS  [an absent secondary must not read as a secondary that is fine]');
@@ -1212,6 +1242,13 @@ runSuite(P, rec, false);
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
 
 var MUTATIONS = [
+  /* 2026-12-14, Ginna B 3.3.2 Fn 4e: high-high steam flow is steam-line isolation with SI */
+  ['high-high steam flow is an SI initiator again (the pre-2026-12-14 defect: SI + trip on one channel)',
+   "        kind: 'msli', dir: +1,", "        kind: 'esfas', dir: +1,"],
+  ['the steam-line isolation ignores the SI coincidence (isolates on flow alone)',
+   'var msliSteamFlow = !!(anyMsli && pr.si);', 'var msliSteamFlow = !!anyMsli;'],
+  ['the steam-line isolation never forms (the coincidence is dropped)',
+   'var msliSteamFlow = !!(anyMsli && pr.si);', 'var msliSteamFlow = false;'],
   /* #818 P-4 + low Tavg feedwater isolation */
   ['the P-4 low-Tavg FWI ignores the reactor trip (isolates an untripped plant)',
    'pr.fwi_lo_tavg = !!(pr.reactor_trip && tavgOk', 'pr.fwi_lo_tavg = !!(true && tavgOk'],

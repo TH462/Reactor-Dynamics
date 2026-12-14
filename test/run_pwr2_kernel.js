@@ -953,7 +953,7 @@ var MUTS = [
    * in for coverage of the spray (#295/#545, plant the demand past the half you are not
    * testing). Each names one line in `pwr2_engine.js`'s containment ESF block. */
   ['the steam-line isolation never reaches the valve — PWR2\'s MSIV stays open on hi-hi', 'E',
-   '    if (ptr.msli_ctmt) eng.msiv.open = false;', '', { grp: 'A' }],
+   '    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;', '    if (ptr.msli_steam_flow) eng.msiv.open = false;', { grp: 'A' }],
 
   ['the spray DEMAND is never raised — the actuation fires and no water is delivered', 'E',
    '    eng.ctmtSprayDemand = !!ptr.ctmt_spray_demand;',

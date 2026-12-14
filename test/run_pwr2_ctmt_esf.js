@@ -560,7 +560,7 @@ function mutate(pairs, file) {
 var MUTATIONS = [
   /* engine wiring — the lines a refactor deletes */
   ['the steam-line isolation line is deleted', 'pwr2_engine.js',
-   'if (ptr.msli_ctmt) eng.msiv.open = false;', '',
+   'if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;', 'if (ptr.msli_steam_flow) eng.msiv.open = false;',
    ['act-hihi-msiv', 'sbo-msiv-still-shuts']],
   ['the fan realign stops keying on the safety injection', 'pwr2_engine.js',
    'if (ptr.si) eng.ctmtFanDemand = true;', '',

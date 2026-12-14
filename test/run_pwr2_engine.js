@@ -2126,6 +2126,29 @@ function runSuite(RD, rec, quiet, only) {
   ckT('...and the steam flow is the wide-open capacity at that pressure, not the demand',
       Math.abs(tsS.steam_flow_normalized - capS) < 0.01 * capS,
       'flow ' + tsS.steam_flow_normalized.toFixed(4) + ' of rated, capacity ' + capS.toFixed(4));
+
+  /* ---- HIGH-HIGH STEAM FLOW IS STEAM-LINE ISOLATION WITH SI (2026-12-14) ---------------------
+   * Ginna TS Bases B 3.3.2 Fn 4e (ML20339A221): "The main steam lines isolate only if the
+   * high-high steam flow signal occurs coincident with an SI signal." The defect: one steam-flow
+   * channel failed high started SI and tripped the reactor at 2.1 s (MEASURED, TUNING_LOG
+   * develop-n). Here the ENGINE half: the failed channel alone moves nothing; with the SI latch
+   * standing (a fixture — manual SI is unmodeled) the MSIV strokes shut. The logic half rides
+   * run_pwr2_protection. */
+  head('HIGH-HIGH STEAM FLOW  [alone: nothing; with SI standing: the MSIV shuts]');
+  var engH = EN.createEngine({ initial_state: 'hot_full_power' });
+  run(engH, 2);
+  EN.command(engH, 'instrument_fail', { id: 'steam_flow', mode: 'high' });
+  var tsH = run(engH, 10);
+  ckT('one steam-flow channel failed high, 10 s: no SI, no reactor trip, MSIV open',
+      engH.pt.si === false && engH.pt.reactor_trip === false && engH.msiv.pos === 1 &&
+      engH.rpsReport.msli_asserted_now === true,
+      'si ' + engH.pt.si + ', trip ' + engH.pt.reactor_trip + ' (' + engH.pt.trip_cause + '), MSIV ' +
+      engH.msiv.pos.toFixed(2) + ', bistable ' + engH.rpsReport.msli_asserted_now);
+  engH.pt.si = true; engH.pt.si_cause = 'fixture';
+  run(engH, 8);
+  ckT('...and with the SI latch standing the MSIV strokes shut (eng.msiv.pos < 0.05 in 8 s)',
+      engH.rpsReport.msli_steam_flow === true && engH.msiv.open === false && engH.msiv.pos < 0.05,
+      'msli_steam_flow ' + engH.rpsReport.msli_steam_flow + ', MSIV ' + engH.msiv.pos.toFixed(2));
   }
 
   if (grp('I')) {
@@ -4257,6 +4280,10 @@ var MUTATIONS = [
   ['the spray is left in AUTO on the cold plants (a valve armed with no pump head behind it)',
    '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
    '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }],
+  /* 2026-12-14 — high-high steam flow coincident with SI: the engine wire to the valve */
+  ['the high-high steam flow isolation never reaches the MSIV',
+   '    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;',
+   '    if (ptr.msli_ctmt) eng.msiv.open = false;', { grp: 'S' }],
   /* THE GOVERNOR VALVES (#873) — the first is the shipped defect, restored exactly */
   ['THE TURBINE TAKES ITS DEMAND AT ANY PRESSURE (#873, the pre-fix line)',
    '    var steam = gov.steam_kgs * eng.msiv.pos;',

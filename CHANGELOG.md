@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc25] — 2026-12-14
 
+### Fixed — one broken steam-flow gauge no longer trips the reactor (2026-12-14)
+
+- **High-high steam flow now closes the main steam isolation valve, and only with safety injection already latched** (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221). It used to start safety injection by itself: one steam-flow gauge failed high started SI and tripped the reactor at 2.1 s, from full power and from hot standby. Now that failure trips nothing in 15 minutes. With SI latched the valve shuts 2.4–2.5 s after SI. Setpoint unchanged at 1.55 of rated flow. Manuals 06, 07, 09 and 12 corrected.
+
 ### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
 
 - **The raise-power walkthrough's 15 rod rows now give a target on the ROD CONTROL card's ΔREF readout** (owner ruling, "5. Yes"): after each LOAD step, tap the rods to bring ΔREF back within ±1.5 °F (±0.8 °C) and hold it 2 plant-minutes, one tap per degree off, a plant-minute apart; the 95 MWe warm-up is ΔREF +7.0 °F (+3.9 °C); full power is held 5 plant-minutes in the band. Rows grade on the readout held continuously (`hold_s`, new), so a reading passing through the band cannot tick. Measured: the typical route takes 70 to 77 plant-minutes (was 50) because stage 1 rides the boron dilution; a player who pulls the old fixed steps without reading ΔREF strands at stage 1.

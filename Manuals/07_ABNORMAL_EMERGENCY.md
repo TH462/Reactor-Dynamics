@@ -674,9 +674,10 @@ Power reduced by boron/feedback; core cooled; damage avoided.
 `steam_line_break_upstream` — break **upstream** of the MSIV (between generator and valve);
 same severity scale.
 
-> **NOT INJECTABLE ON THIS PLANT** — neither of them. The MSIV itself is built and works, and the
-> automatic isolation signal is not — so the break that would exercise it has no lever in the
-> failure menu. The procedure is kept: the location-decides-the-outcome reasoning below is the
+> **NOT INJECTABLE ON THIS PLANT** — neither of them. The MSIV itself is built and works, and so is
+> one automatic isolation signal: **high-high steam flow (1.55 of rated) coincident with safety
+> injection** (2026-12-14; Ginna TS Bases B 3.3.2 Function 4e) — but the break that would exercise
+> it has no lever in the failure menu. The procedure is kept: the location-decides-the-outcome reasoning below is the
 > whole lesson of the event and it is true of the plant's steam path as modelled. Read it as
 > reference, not as a drill you can run.
 
@@ -709,11 +710,12 @@ break there is nothing to fall back on. Trip, and ride the cooldown out.
 Break isolated (downstream) or effects mitigated (upstream); reactor shut down; core cooled
 without melt.
 
-> **Model honesty.** There is **no automatic safety injection on low steam-line pressure** in
-> this plant, and none is needed — the scrammed core holds more than 9,600 pcm subcritical
-> through a full blowdown even with the maximum stuck rod, so there is no return-to-power to
-> borate against. Real plants carry the interlock; here it would inject into an intact primary
-> with nothing to make up. Pressurized thermal shock — a cold, deeply subcooled primary held at
+> **Model honesty.** Safety injection on a steam line break comes from **low steam-line pressure,
+> 328 psi (2.26 MPa)** or **low pressurizer pressure, 1715 psi (11.824 MPa)** — the two Ginna
+> lists for a steam line break (TS Bases B 3.3.2 Functions 1d and 1e). This box said until
+> 2026-12-14 that there was no low-steam-pressure injection; the engine has carried it all along.
+> **High-high steam flow does not start injection**: with SI latched it closes the MSIV
+> (Function 4e). Pressurized thermal shock — a cold, deeply subcooled primary held at
 > full pressure — is a genuine concern this model does **not** represent.
 
 ---

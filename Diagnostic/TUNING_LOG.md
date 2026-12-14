@@ -42,6 +42,21 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 | Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s, `lo_pzr_press` | never | 251.3 °F (121.8 °C) | 388 psia (2.68 MPa) | 0.000 |
 
 - **The trap: there is no steam line break in PWR2.** `pwr2_shell` REFUSED lists `secondary_depressurize` as "no steam-line break model yet". The largest reachable steam demand (ADV + dumps wide open) peaks the steam-flow gauge at 1.03 of rated at power and 0.043 at hot zero power, never near 1.55. The only path to the high-high row today is a failed channel, so before this fix the row's one reachable effect was a spurious SI and reactor trip.
+- **The fix:** `hi_hi_steam_flow` is kind `'msli'`; `msli_steam_flow` = row tripping AND the SI latch (live, read after the SI latch); the engine shuts the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55, delay 2.0 s kept. No saved field, so no migration.
+- **AFTER (MEASURED, same probe):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | core uncovered |
+|---|---|---|---|---|---|---|
+| Hot full power, steam-flow channel failed high | none | none | never | 580.2 °F (304.6 °C) | 2237 psia (15.42 MPa) | 0.000 |
+| Hot zero power, same | none | none | never | 547.2 °F (286.2 °C) | 2236 psia (15.42 MPa) | 0.000 |
+| Hot full power, ADV + dumps 100 % | 113.4 s, `si_lo_pzr_press` | 27.4 s, `hi_flux_hi` | never | 314.3 °F (156.8 °C) | 755 psia (5.21 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s, `lo_pzr_press` | never | 251.3 °F (121.8 °C) | 388 psia (2.68 MPa) | 0.000 |
+| Hot full power, channel failed high + ADV + dumps 100 % | 113.4 s, `si_lo_pzr_press` | 27.4 s | 115.9 s | 476.3 °F (246.8 °C) | 1559 psia (10.75 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s | 54.6 s | 396.3 °F (202.4 °C) | 1342 psia (9.25 MPa) | 0.000 |
+
+  The ADV/dump rows are identical before and after: the steam-flow gauge never nears 1.55, so the change is inert on every reachable steam-demand event. The last two rows stand in for a break (a failed channel plus a real SI): the valve shuts 2.4–2.5 s after SI and the dumps, downstream of it, stop cooling the plant.
+- **Reds adjudicated (HR10):** `run_pwr2_protection` CASES row `hi_hi_steam_flow` 'esfas' — stale fixture, it asserted the defect (SI on flow alone); now 'msli': row trips, no SI, no trip, no isolation. Staged-cascade pair (2 checks) — stale fixture, used high-high flow as the later-in-table SI; moved to containment SI (0.20 MPa, 14.3 psig), same ordering property. `run_pwr2_shell` gauge-peg check — stale, asserted `si_cause` = `hi_hi_steam_flow`; now asserts the bistable still TRIPS at the 1.2 peg and SI stays false (its point, the peg never disarms protection, kept). `run_pwr2_ctmt_esf` / `run_pwr2_kernel` mutation anchors — moved to the new line, still deleting only the containment half.
+- **Checks + injections added:** protection: alone / with SI / SI without flow (3 checks); mutations "SI initiator again" (3 red), "ignores the SI coincidence" (2 red), "coincidence dropped" (1 red). Engine group S: failed channel alone, then fixture SI shuts the MSIV (2 checks); mutation "never reaches the MSIV" (1 red).
 - **Findings, not fixed (outside this change):** (1) the steam-flow gauge reads 0.043 with the dumps and ADV wide open at hot zero power, so it does not see dump/ADV steam; Ginna's FT-464/465 sit in the steam line. (2) At power with the dumps and ADV open, steam pressure fell to 80 psia (0.55 MPa) and `si_lo_steam_press` (327.7 psia, 2.26 MPa) never fired; SI came from low pressurizer pressure at 113.4 s. Not investigated.
 
 ## Session log — 2026-12-14-develop-m (lane/votes, measurement only: which protection functions still read one channel, and what one failed gauge does)
