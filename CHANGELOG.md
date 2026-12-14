@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc23] — 2026-12-14
+## [Alpha 1.11.0-rc24] — 2026-12-14
 
 ### Changed — one broken pressure gauge no longer trips the reactor (2026-12-14)
 
