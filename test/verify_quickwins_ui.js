@@ -1014,19 +1014,21 @@ function ck(name, ok, detail) {
   ck('QW16 chart: a step\'s pair [power, tavg] draws as the TOP TWO traced lanes even when its trend lists it later (1600x1000, two lanes fit)',
      qln.idx === 1 && qln.lanes.length >= 2 && qln.lanes.length < 4 && qln.lanes[0] === 'power' && qln.lanes[1] === 'tavg', JSON.stringify(qln));
   await QL.ctx.close();
-  /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 4) draws as overtaken on the side card -- the arrow and the authored condition. */
+  /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 4) draws as overtaken on the side card -- the arrow and the authored condition.
+   * Picked by op 'moves' (2026-12-14, rc25): row 5 gave 4a a dREF reading with an overtaken too, so "the first dREF row with an
+   * overtaken" became 4a while the check reads 4d's text -- MEASURED red (4d drawn plain), a stale fixture, not the plant. */
   var QO = await session({ width: 1366, height: 768 });
   await qwStart(QO.page, 'pwr_raise_power');
   await QO.page.evaluate(function () {
     var st = RD.__dev.service().instructor.checklist.proc.steps[3];
-    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
+    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; })];
     st.accs_ordered = false; e.v = 99; e.overtaken.v = -99;
   });
   await qwJump(QO.page, 3);
   await QO.page.waitForTimeout(1500);
   var qot = await QO.page.evaluate(function () {
     var c = RD.__dev.service().instructor.checklist;
-    var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
+    var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
