@@ -973,7 +973,7 @@ Ginna's safety injection on low pressure is *"generated on two-out-of-three low 
 | Reads | What it does |
 |---|---|
 | **Channel 1 only** — heater and spray proportional ladder | Holds pressure on the operator's setpoint |
-| **Two of two, on each of the two automatic PORVs** — PORV A on channels 1 and 2, PORV B on channels 2 and 3, at setpoint **+100 psi (+0.69 MPa)** | The first stage of the relief ladder (§7.4). NRC HRTD 5.43 (ML11216A094): *"Only PORV PCV-456 lifts; the 2-out-of-2 coincidence for PCV-455A cannot be met with one of its inputs (pressure channel 455) failed low."* PORV B's channel pair is not in the sources; it is chosen so no single channel can open either valve |
+| **Two of two, on each of the two automatic PORVs** — PORV A on channels 1 and 2, PORV B on channels 2 and 3, at setpoint **+100 psi (+0.69 MPa)** | The first stage of the relief ladder (§7.4). NRC HRTD 5.43 (ML11216A094): *"Only PORV PCV-456 lifts; the 2-out-of-2 coincidence for PCV-455A cannot be met with one of its inputs (pressure channel 455) failed low."* PORV B's channel pair is not in the sources; it is chosen so no single channel can open either valve. With three channels, channel 2 feeds both valves, so channel 2 failed low leaves no automatic PORV: measured on a turbine trip from full power, peak 2415 psig (16.65 MPa) against 2358 psig (16.26 MPa) healthy, no safety valve lift, the high-pressure trip as normal. A real plant has a fourth channel |
 | **Two of three** — **Pressurizer Pressure — High** reactor trip | Trips the reactor |
 | **Two of three** — **Pressurizer Pressure — Low** reactor trip | Trips the reactor |
 | **Two of three** — **Safety injection on low pressurizer pressure** | Starts injection; sheds the pressurizer heaters |
