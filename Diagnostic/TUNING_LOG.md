@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-k (lane/rows, owner realism rulings rows 4, 3, 2; row 5 not built)
+
+- **Row 4, letdown OPEN/SHUT.** MEASURED, `hot_full_power`: OPEN passes 11.73 gpm; uncompensated (charging pump off) level 61.58 -> 59.63 % in 1 min, 51.16 % in 5 min (about 2 %/min). The manual's old "A+B ≈ 5 %/min" and 12's "15 points in five minutes" were not this plant; both rewritten. Migration check injected (drop the fraction fix): reds with "fraction 0.5".
+- **Row 3, boron on Enter.** Trap found while building: blur used to COMMIT a box, so a half-typed "92" left by a click would have dosed — the owner's exact worry. The BORON box now commits on Enter only. Kernel `engage` guard: the first injection (engage always) came back BLIND — re-engaging then writing the target still doses; the real damage is the panel stop and the books re-opened at the bare analyzer, so the check counts `set_boron_adjust rate:0` sends (1 under the injection, 0 shipped).
+- **Row 2, amber steam dump AUTO.** Normal while the turbine stays tripped = steam-pressure mode (WTSM 11.2, ML11223A294, "steam pressure mode at hot standby / startup / cooldown"; the shutdown and cooldown asks already ask for STM PRESS after the trip). The C-8 trip controller and the C-7 reset are unchanged; the lamp only reports them. Board check trap: a new `mkWorld` re-binds the driver, so two following checks pressed a dead world (4 reds) until `bindWorld`.
+- **Row 5 not built.** The ΔREF band was not measured: a scratch trace of `tavg_tref_dev_c` over the raise-power routes came back empty and was not debugged within the budget.
+
 ## Session log — 2026-12-14-develop-i (develop, rc20 CI red: the small-break LOCA list overflowed on CI's fonts)
 
 - **Trap:** the list fit locally (room 3–79 px) and overflowed on CI by up to 96 px. The Mac renders `ui-sans-serif` as SF; the Linux runner falls back to a wider face.

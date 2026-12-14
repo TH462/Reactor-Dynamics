@@ -103,7 +103,7 @@
           // MEASURED late branch, 20 % solid 284 min, 30 % 1,881 psig, 40-60 % ride up to 2,248 psig. 1979: "Reduced RCS
           // pressure to 1000 psig" (NUREG/CR-1250 Vol. II Pt 2, item 476).
           // MEASURED 16 h, seeds 42 and 7, this list's branch (AFW 8 min, ECCS 3 h 20 min) and the late one (AFW 2 h 50 min,
-          // ECCS 3 h), heaters MANUAL (the button's 50 %) below 950 psig and OFF above 1,050, letdown A+B above 500 psig: no safety lift after
+          // ECCS 3 h), heaters MANUAL (the button's 50 %) below 950 psig and OFF above 1,050, letdown OPEN above 500 psig: no safety lift after
           // the STOP, never solid; late branch 5 heater presses, pressure 954-1,052 psig, level 25 % on charging AUTO. On this
           // list's branch the coolant is saturated near 1,010 psig (the hot legs pin it; it is so without the row too) and one
           // ECCS START below 80 % came at about 11 h (before primary hydrogen). Without the row the late branch goes solid at about 7 h and lifts the
@@ -119,7 +119,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['3 h 39 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown drains the seal water; cold steel is brittle.',
+          ['3 h 39 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, LETDOWN OPEN.', 'Letdown drains the seal water; cold steel is brittle.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],

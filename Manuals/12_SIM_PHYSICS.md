@@ -477,7 +477,7 @@ second copy of them to drift. As built today:
 | Charging, maximum | **26.3 gpm** | Ginna's 180 gpm scaled by the volume ratio 0.1462 |
 | Charging, normal balance | **6.7 gpm** | Ginna's 46 gpm, same ratio |
 | Seal injection | **5 gpm** | unscaled — a per-pump rating, and this plant has one pump |
-| Letdown, orifice A nominal | **11.7 gpm** | pressure-driven, see below |
+| Letdown, normal (OPEN) | **11.7 gpm** | pressure-driven, see below |
 | Auxiliary feedwater, both pumps | **86.2 gpm** | Ginna's 510 gpm scaled by power, 300/1,775 |
 
 > **These are smaller than the figures Rev 16 and earlier quoted** (60 gpm charging, 30 gpm
@@ -492,10 +492,10 @@ second copy of them to drift. As built today:
 > from its Tech Spec Bases, ML20339A221) is now in the denominator too, so both sides carry
 > theirs.
 
-An uncompensated orifice-A drain still walks pressurizer level down about 15 points in roughly
-five minutes.
+An uncompensated drain (OPEN, charging pump off) walks pressurizer level down about 10 points in
+five minutes (61.6 % to 51.2 % from full power, measured 2026-12-14).
 
-**Letdown is pressure-driven, not commanded.** Two fixed orifices, each independently in or out; each passes flow proportional to √(cold-leg pressure − 300 psi (2.07 MPa) backpressure — the orifice discharges to the letdown heat exchanger and volume control tank, not to atmosphere). So letdown **tails off toward zero as the RCS depressurises on a cooldown** — it is not a constant you dial in.
+**Letdown is pressure-driven, not commanded.** The LETDOWN card is OPEN or SHUT; OPEN passes flow proportional to √(cold-leg pressure − 300 psi (2.07 MPa) backpressure — the orifice discharges to the letdown heat exchanger and volume control tank, not to atmosphere). So letdown **tails off toward zero as the RCS depressurises on a cooldown** — it is not a constant you dial in.
 
 **On shutdown cooling the orifices are not the letdown path at all.** With the residual heat removal (RHR) system in service, letdown runs through the **HCV-128 RHR-to-CVCS cross-connect**, which the model carries at the normal letdown magnitude — **11.7 gpm (0.74 kg/s)** — independently of the orifice lineup, so a **Mode 5, Cold Shutdown** plant with both orifices out is still letting down. Sourced: WTSM ch. 19 (ML11223A342), *"Coolant removal is accomplished by letdown, primarily from the residual heat removal system (RHR) … Letdown is via the RHR-to-CVCS cross-connect valve HCV-128"*, and *"While the plant is in this configuration, HCV-128 … is fully open … letdown flow via this piping is extremely low"*; NUREG-1431 Rev 4 Bases (ML12100A228), *"During LTOP MODES, the RHR System is operated for decay heat removal and low pressure letdown control."* The path closes with the RHR suction at **585 psig (4.03 MPa)** on a heatup, and the **17 %** low-level protective isolate stops it and the orifices together (**09** §3.0). Until 2026-09-04 the cross-connect was gated on the operator's orifice fraction, so shutting the orifices shut it too — and the cold plant then went solid on its own seal injection with a correct-looking shut lineup on the board: measured, **+10.2 points of pressurizer level and 363 → 385 psi (2.50 → 2.65 MPa) in 20 plant-minutes**.
 
@@ -618,7 +618,7 @@ engine (**09** §3.0):
 | **programme + 5 %** | backup heaters energize — anticipatory, because the insurge water is colder and will drop pressure |
 | **70 %** | high-level alarm |
 | **87 %** | **high pressurizer level reactor trip** — Ginna's 650 ft³ point, at-power only, 2.0 s delay |
-| **17 %** | letdown isolates **and every heater is cut**. It does not restore itself: the latch clears above 20 %, but an orifice must be re-selected by hand |
+| **17 %** | letdown isolates **and every heater is cut**. It does not restore itself: the latch clears above 20 %, but OPEN must be pressed by hand |
 
 **RAISING LOAD IS A PRESSURIZER TRANSIENT, and that is why the load dial ramps UP.** Raise
 turbine load and the steam generator draws more heat, Tavg falls, the loop contracts, and the

@@ -537,31 +537,23 @@
 
     imrmslvu2c0: e('Letdown',
       'The letdown orifices — coolant OUT of the primary. Lowers inventory and pressurizer level.',
-      'Two fixed orifices, each independently in or out, giving four lineups: CLOSE, A at about 3 %, ' +
-      'B at about 4 %, A+B at about 7 % of rated. Flow is pressure-driven, not a throttled setpoint, ' +
-      'so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. A+B uncompensated walks level down ' +
-      'about 5 % a minute. The status word at the bottom of the card reads NORMAL while letdown is ' +
+      'Two buttons: OPEN puts letdown in service, SHUT takes it out. Flow is pressure-driven, not a ' +
+      'throttled setpoint, so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. ' +
+      'OPEN with the charging pump off walks level down about 2 % a minute. The status word at the bottom of the card reads NORMAL while letdown is ' +
       'flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.',
       CI, '7.3'),
-    imrmtin8wm3: e('CLOSE (letdown)',
-      'Both orifices out — letdown isolated, no flow.',
+    imrmtin8wm3: e('SHUT (letdown)',
+      'Letdown out of service — no flow through the orifices.',
       'The lineup for raising level quickly, and the automatic response to a low pressurizer level ' +
-      '(17 %), which isolates letdown to protect inventory. When that cut is standing, all four ' +
-      'lineup lamps go dark — the valves are shut whatever you last selected — CLOSE lights amber ' +
-      'to say the plant did it rather than you, and the status word reads ISOLATED. Press any ' +
-      'orifice to line letdown back up once level is above 20 %.', CI, '7.3'),
-    imrmtimrch3: e('A 3% (letdown)',
-      'Orifice A only — the smallest letdown lineup.',
-      'Roughly 3 % of rated flow. Uncompensated by charging it walks pressurizer level down about ' +
-      '2 % a minute — a controllable rate for trimming level.', CI, '7.3'),
-    imrmtimhz4g: e('B 4% (letdown)',
-      'Orifice B only — the middle letdown lineup.',
-      'Roughly 4 % of rated flow. A and B are separate orifices, not a redundant pair: the point of ' +
-      'having both is the four-step lineup they make together.', CI, '7.3'),
-    imrmtimyxef: e('A+B 7% (letdown)',
-      'Both orifices in — maximum letdown, a net drain against normal charging.',
-      'About 7 % of rated flow, which exceeds normal charging: use it to reduce level or to ' +
-      'depressurize the pressurizer deliberately, and watch it, because it will keep draining.', CI, '7.3'),
+      '(17 %), which isolates letdown to protect inventory. When that cut is standing, OPEN goes ' +
+      'dark — the valves are shut whatever you last selected — SHUT lights amber ' +
+      'to say the plant did it rather than you, and the status word reads ISOLATED. Press OPEN ' +
+      'to line letdown back up once level is above 20 %.', CI, '7.3'),
+    imrmtimyxef: e('OPEN (letdown)',
+      'Letdown in service — coolant leaves the primary through the orifices.',
+      'Normal letdown, about 11.7 gpm at full pressure. Against normal charging the Chemical and Volume ' +
+      'Control System (CVCS) Inventory Control holds level; with charging in MANUAL it is a net drain, so watch it. ' +
+      'A real plant picks among several orifices; this plant has one letdown flow, so one button.', CI, '7.3'),
     imrmsjta95r: e('Chemical and Volume Control System (CVCS) Flow Indications',
       'Letdown out, charging in, and the boron dose status — the primary inventory balance.',
       'Read as a pair: charging above letdown fills the plant, letdown above charging drains it, and ' +
@@ -572,19 +564,16 @@
     imrmtlyf64y: e('Boron Control',
       'Sets the boron concentration target — the slow reactivity control. Borate down, dilute up.',
       'Raising the target BORATES (removes reactivity, adds shutdown margin); lowering it DILUTES ' +
-      '(adds reactivity). Entering a target meters the change as a batch dose at about 0.05 ppm/s and ' +
+      '(adds reactivity). Typing a target and pressing Enter meters the change as a batch dose at about 0.05 ppm/s and ' +
       'stops itself on arrival. It needs the charging pump running to deliver. At full power dilution ' +
       'moves Tavg, not power — the reactor self-regulates back to rated.', CI, '7.5'),
-    imrqp6com2b: e('ON (boron)',
-      'Engages the boron channel — the target you set is delivered as a metered dose.',
-      'The dose is stopped by a flow totalizer rather than by time, so it lands on the ppm you asked ' +
-      'for without overshoot. Any change of target executes, however small.', CI, '7.5'),
-    imrqp6avzkw: e('OFF (boron)',
-      'Disengages the boron channel — no dose in progress.',
-      'A running dose stops here; boron concentration stays wherever it got to. Direct borate/dilute ' +
-      'commands from a procedure also take the channel out of automatic.', CI, '7.5'),
+    imrqp6avzkw: e('STOP (boron)',
+      'Stops the boron dose — no dose in progress.',
+      'A running dose stops here; boron concentration stays wherever it got to. The next target you ' +
+      'type and Enter starts a new dose. Direct borate/dilute commands from a procedure also take the ' +
+      'channel out of automatic.', CI, '7.5'),
     imrpq29jo7t: e('Boron target',
-      'Target Reactor Coolant System (RCS) boron concentration in ppm. Setting it orders a batch dose.',
+      'Target Reactor Coolant System (RCS) boron concentration in ppm. Type it and press Enter: the batch dose starts.',
       'This is what you ASKED for, not what is in the water — the measurement is the CHEM reading ' +
       'below it, which tracks the loop continuously. Watch the two converge as a dose runs: the ' +
       'target stands still and CHEM walks toward it. A real control room has no continuous boron ' +
@@ -1034,7 +1023,10 @@
     imrppqg6mcc: e('AUTO (steam dump)',
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
       'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
-      'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. Press it again once the turbine is on line to switch. ' +
+      'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. ' +
+      'Green is normal. It turns AMBER when the dump is not in its normal mode: after a turbine trip (the ' +
+      'trip controller takes over by itself), in STM PRESS once the turbine is on line, or while ARMED. ' +
+      'Press the amber AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
       'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
       'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
       'Insert rods first: reset with the coolant still hot and the dump ' +

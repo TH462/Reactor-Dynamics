@@ -225,7 +225,7 @@ function runSuite(SH, rec, quiet, only) {
      isFinite(cs.pumps[0].flow_pct) &&                       /* the board SPINS on this — a
                                                               * missing field was NaN and froze
                                                               * the RCP impeller (#506.5) */
-     typeof cs.letdown_orifice_a === 'boolean' && typeof cs.letdown_orifice_b === 'boolean' &&
+     typeof cs.letdown_open === 'boolean' &&
      /* the protective isolate is its OWN field (#624 item 14) — a shut orifice lineup and an
       * isolated plant are indistinguishable on the two lamps above */
      typeof cs.letdown_isolated === 'boolean' &&
@@ -1761,9 +1761,9 @@ function runSuite(SH, rec, quiet, only) {
        * `letdownOpen x rated` painted 0 gpm on a plant passing the full normal magnitude. */
       var cs5 = e5.getControlState();
       ck('the cold board shows the orifices OUT and letdown STILL FLOWING (the cross-connect)',
-         cs5.letdown_orifice_a === false && cs5.letdown_orifice_b === false &&
+         cs5.letdown_open === false &&
          cs5.letdown_flow_normalized > 0 && cs5.letdown_isolated === false,
-         'A ' + cs5.letdown_orifice_a + ' / B ' + cs5.letdown_orifice_b + ', flow ' +
+         'open ' + cs5.letdown_open + ', flow ' +
          (cs5.letdown_flow_normalized * 450000).toFixed(2) + ' gpm — the lineup-derived form ' +
          'read 0.00 gpm here');
       /* AND THE PZR HEATERS / PZR SPRAY CARDS OPEN IN HAND ON BOTH COLD BOARDS (#624 / #619
@@ -2030,6 +2030,19 @@ function runSuite(SH, rec, quiet, only) {
     ck('ADV CLOSED holds the valve shut against the automatic relief, AUTO and MAN give it back, and an old save in CLOSED is shut (#875)',
        vAuto > 99 && vShut === 0 && vMan > 99 && vBack > 99 && vOld === 0,
        [vAuto, vShut, vMan, vBack, vOld].map(function (v) { return v.toFixed(0); }).join(' / ') + ' % (auto, closed, manual, auto, old save)');
+    /* ROW 4 (OWNER RULING 2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
+     * `_letdownAB`, and an A-only lineup left the half fraction. It loads OPEN at the full flow. */
+    var eLm = new SH.PWR2Engine({}); eLm.applyCommand({ action: 'set_letdown', open: true }); run(eLm, 2);
+    var svLm = JSON.parse(JSON.stringify(eLm.saveState()));
+    delete svLm.state.scalars._letdownOpen; svLm.state.scalars._letdownAB = { a: true, b: false }; svLm.state.cv.letdownOpen = 0.5;
+    var svLs = JSON.parse(JSON.stringify(svLm)); svLs.state.scalars._letdownAB = { a: false, b: false }; svLs.state.cv.letdownOpen = 0;
+    var eLm2 = new SH.PWR2Engine({}); eLm2.loadState(svLm);
+    var eLs2 = new SH.PWR2Engine({}); eLs2.loadState(svLs);
+    ck('an old save with orifice A only loads OPEN at the full letdown fraction, and both out loads SHUT (row 4 migration)',
+       eLm2.getControlState().letdown_open === true && eLm2.eng.cv.letdownOpen === 1 &&
+       eLs2.getControlState().letdown_open === false && eLs2.eng.cv.letdownOpen === 0,
+       'A only -> open ' + eLm2.getControlState().letdown_open + ', fraction ' + eLm2.eng.cv.letdownOpen +
+       '; both out -> open ' + eLs2.getControlState().letdown_open + ', fraction ' + eLs2.eng.cv.letdownOpen);
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();

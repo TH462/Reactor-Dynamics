@@ -137,7 +137,7 @@ var ACTIONS = [
   { action: 'set_charging_pump', running: true },
   { action: 'set_charging_pump', running: false },
   { action: 'set_cvcs_auto', active: false },
-  { action: 'set_letdown_orifices', a: true, b: false },
+  { action: 'set_letdown', open: true },
   { action: 'set_letdown_flow', normalized: 0.0002 },
   { action: 'set_boron_adjust', rate: 1 },
   { action: 'take_boron_sample' },

@@ -1404,11 +1404,11 @@ function runSuite(quietRec) {
     w.snap().control_state.heater_auto === false,
     'heater_auto ' + w.snap().control_state.heater_auto);
   w.cmd({ action: 'set_heater', auto: true }); w.tick(1);
-  w.cmd({ action: 'set_letdown_orifices', a: true, b: false }); w.tick(1);
+  w.cmd({ action: 'set_letdown', open: true }); w.tick(1);
   var csL = w.snap().control_state;
-  q('letdown orifice lamps latch the commanded pair (were absent — CLOSED lit forever)',
-    csL.letdown_orifice_a === true && csL.letdown_orifice_b === false,
-    'a=' + csL.letdown_orifice_a + ' b=' + csL.letdown_orifice_b);
+  q('the letdown lamps latch the commanded OPEN/SHUT (were absent — CLOSED lit forever; row 4 2026-12-14)',
+    csL.letdown_open === true,
+    'open=' + csL.letdown_open);
 
   /* ---- THE 17 % LETDOWN ISOLATE ON THE BOARD (#624 / #619 item 24) -------------------------
    * `control_state.letdown_isolated` — the pressurizer low-level protective cut — had ZERO
@@ -1426,7 +1426,7 @@ function runSuite(quietRec) {
    *
    * The POSITIVE half is asserted too (a selected lineup still lights): a check that only ever
    * demands darkness passes on a board whose lamps are all dead. */
-  var oriIds = ['imrmtin8wm3', 'imrmtimrch3', 'imrmtimhz4g', 'imrmtimyxef'];
+  var oriIds = ['imrmtin8wm3', 'imrmtimyxef'];   /* SHUT, OPEN (row 4: A and B removed) */
   var litNormal = oriIds.filter(function (id) { return D.buttonActive({ id: id }, w.snap()); });
   var wordNormal = D.valueFor({ id: 'bdLetdownStatus' }, w.snap());
   w.svc.engine.eng.cv.letdownIsolated = true;
@@ -1434,9 +1434,9 @@ function runSuite(quietRec) {
   var litIso = oriIds.filter(function (id) { return D.buttonActive({ id: id }, w.snap()); });
   var warnIso = D.buttonWarn({ id: 'imrmtin8wm3' }, w.snap());
   var wordIso = D.valueFor({ id: 'bdLetdownStatus' }, w.snap());
-  q('a standing 17 % letdown isolate DARKENS all four orifice lineup lamps — the valves are ' +
+  q('a standing 17 % letdown isolate DARKENS both letdown lamps — the valves are ' +
     'shut whatever the operator last selected (the field had no consumer in ui/ at all)',
-    litNormal.length === 1 && litNormal[0] === 'imrmtimrch3' && litIso.length === 0,
+    litNormal.length === 1 && litNormal[0] === 'imrmtimyxef' && litIso.length === 0,
     'lit before: ' + (litNormal.join(',') || 'none') + ' -> lit while isolated: ' +
     (litIso.join(',') || 'none'));
   q('...CLOSED carries the amber "the plant did this" warn instead of the green "you selected ' +
@@ -1452,14 +1452,14 @@ function runSuite(quietRec) {
                w.svc.engine.eng.pz.lowLevelCut !== true;
   D.onButton({ id: 'imrmtimyxef' }, {});
   w.tick(2);
-  q('...and the dark lamps are not a dead panel: pressing an orifice re-lines letdown and the ' +
+  q('...and the dark lamps are not a dead panel: pressing OPEN re-lines letdown and the ' +
     'lamp comes back',
     preIso && w.svc.engine.eng.cv.letdownIsolated === false &&
     D.buttonActive({ id: 'imrmtimyxef' }, w.snap()) === true &&
     D.buttonWarn({ id: 'imrmtin8wm3' }, w.snap()) === false,
-    'pre ' + preIso + ' -> isolated ' + w.svc.engine.eng.cv.letdownIsolated + ', A+B lit ' +
+    'pre ' + preIso + ' -> isolated ' + w.svc.engine.eng.cv.letdownIsolated + ', OPEN lit ' +
     D.buttonActive({ id: 'imrmtimyxef' }, w.snap()));
-  w.cmd({ action: 'set_letdown_orifices', a: true, b: false }); w.tick(1);
+  w.cmd({ action: 'set_letdown', open: true }); w.tick(1);
   w.cmd({ action: 'set_steam_dump', mode: 'closed' }); w.tick(1);
   var dumpOff = w.snap().control_state.steam_dump_auto === false;
   w.cmd({ action: 'set_steam_dump', mode: 'auto' }); w.tick(1);
@@ -1508,13 +1508,16 @@ function runSuite(quietRec) {
       'mode ' + CS0(sH).steam_dump_mode + ', disabled ' + D.numberDisabled(DSP, sH) + ', note "' + noteT + '"');
     /* #881: the word says ARMED, and AUTO -- already lit -- is the reset. The flag is set by hand:
      * run_pwr2_dumpreset rides the load cut that sets it. */
-    var w1 = word(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
-    var w2 = word(wH.snap()), lit = D.buttonActive(DAUTO, wH.snap());
+    /* AMBER AUTO (OWNER RULING 2026-12-14, row 2): `amb` reads the lamp as green (g), amber (a) or dark (-). */
+    function amb(sn) { return D.buttonWarn(DAUTO, sn) ? 'a' : (D.buttonActive(DAUTO, sn) ? 'g' : '-'); }
+    var w1 = word(sH), l1 = amb(sH); wH.svc.engine.eng.dc.c7Armed = true; wH.tick(2);
+    var w2 = word(wH.snap()), l2 = amb(wH.snap());
     D.onButton(DAUTO, {}); wH.tick(2);
-    q('the steam dump word reads ARMED while the loss-of-load arm stands, and pressing the lit AUTO ' +
-      'resets it to TAVG (#881)',
-      w1 === 'TAVG' && w2 === 'ARMED' && !!lit && word(wH.snap()) === 'TAVG',
-      '"' + w1 + '" -> "' + w2 + '" -> "' + word(wH.snap()) + '"');
+    q('the steam dump word reads ARMED while the loss-of-load arm stands, AUTO turns amber, and pressing ' +
+      'the amber AUTO resets it to TAVG and green (#881; row 2, 2026-12-14)',
+      w1 === 'TAVG' && w2 === 'ARMED' && word(wH.snap()) === 'TAVG' &&
+      l1 === 'g' && l2 === 'a' && amb(wH.snap()) === 'g',
+      '"' + w1 + '" ' + l1 + ' -> "' + w2 + '" ' + l2 + ' -> "' + word(wH.snap()) + '" ' + amb(wH.snap()));
     /* MAN: bumpless (the present 0 %), then a typed 20 % opens the dumps 20 % */
     D.onButton(DMAN, {}); wH.tick(2);
     var sM = wH.snap();
@@ -1634,6 +1637,27 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
+    /* THE TURBINE TRIP (row 2): Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO
+     * turns amber; the press selects STM PRESS, normal with the turbine still tripped, and green. Then the
+     * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
+     * green. Own worlds, bound and re-bound (`bindWorld`). INJECTION: `steam_dump_off_normal: false` in
+     * pwr2_shell reds it. */
+    var wT = mkWorld('hot_full_power'); bindWorld(wT); wT.tick(2);
+    var tA = amb(wT.snap()); wT.cmd({ action: 'trip_turbine' }); wT.tick(3);
+    var sT = wT.snap(), tB = amb(sT), mB = CS0(sT).steam_dump_mode;
+    D.onButton(DAUTO, {}); wT.tick(3);
+    var sT2 = wT.snap();
+    var wZ = mkWorld('hot_full_power'); bindWorld(wZ); wZ.tick(2);
+    wZ.cmd({ action: 'set_steam_dump', mode: 'pressure' }); wZ.tick(2);
+    var zB = amb(wZ.snap()), zmB = CS0(wZ.snap()).steam_dump_mode;
+    D.onButton(DAUTO, {}); wZ.tick(3);
+    q('a turbine trip turns the Tavg-mode AUTO amber by itself; pressing it gives STM PRESS and green. ' +
+      'Steam-pressure mode with the turbine on line is amber, and the press gives TAVG and green (row 2)',
+      tA === 'g' && tB === 'a' && mB === 'tavg' && amb(sT2) === 'g' && CS0(sT2).steam_dump_mode === 'pressure' &&
+      zB === 'a' && zmB === 'pressure' && amb(wZ.snap()) === 'g' && CS0(wZ.snap()).steam_dump_mode === 'tavg',
+      'trip: ' + tA + ' -> ' + tB + ' (' + mB + ') -> ' + amb(sT2) + ' (' + CS0(sT2).steam_dump_mode + '); on line: ' +
+      zB + ' (' + zmB + ') -> ' + amb(wZ.snap()) + ' (' + CS0(wZ.snap()).steam_dump_mode + ')');
+    
     bindWorld(w);
   })();
   /* ---- RCP SEAL INJECTION ON THE CHARGING CARD (2026-12-11) -----------------------------------
@@ -1661,17 +1685,17 @@ function runSuite(quietRec) {
   /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
    * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
   w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
-  var rLdA = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  var rLdA = w.cmd({ action: 'set_letdown', open: true });
   var rLdB = w.cmd({ action: 'set_letdown_flow', normalized: 12 / 450000 });
-  var rLdX = w.cmd({ action: 'set_letdown_orifices', a: false, b: false });
+  var rLdX = w.cmd({ action: 'set_letdown', open: false });
   var stillIso = w.svc.engine.eng.cv.letdownIsolated === true;
   w.svc.engine.eng.pz.lowLevelCut = false;
-  var rLdOk = w.cmd({ action: 'set_letdown_orifices', a: true, b: true });
+  var rLdOk = w.cmd({ action: 'set_letdown', open: true });
   q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
     rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
     rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
     rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
-    'A+B under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
+    'OPEN under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
     '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
   q('charging OFF lands and the lamp field follows (was refused; field was a constant)',
@@ -2829,16 +2853,12 @@ var MUTS = [
     * enough to be seen: with only CLOSED reverted the standing selection is A, so CLOSED stays
     * dark for the right reason by accident and the check passes on a mutated board. Measured —
     * that first attempt came back BLIND. The `warn` goes with them; it did not exist either. */
-   "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: false }); },\n" +
-   "                   active: function (s) { return !ltdnIsolated(s) && !CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; },\n" +
+   "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); },\n" +
+   "                   active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === false; },\n" +
    "                   warn: function (s) { return ltdnIsolated(s); } },\n" +
-   "    imrmtimrch3: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: false }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; } },\n" +
-   "    imrmtimhz4g: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: true }); }, active: function (s) { return !ltdnIsolated(s) && !CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },\n" +
-   "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },",
-   "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: false }); }, active: function (s) { return !CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; } },\n" +
-   "    imrmtimrch3: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: false }); }, active: function (s) { return CS(s).letdown_orifice_a && !CS(s).letdown_orifice_b; } },\n" +
-   "    imrmtimhz4g: { press: function () { cmd({ action: 'set_letdown_orifices', a: false, b: true }); }, active: function (s) { return !CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },\n" +
-   "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown_orifices', a: true, b: true }); }, active: function (s) { return CS(s).letdown_orifice_a && CS(s).letdown_orifice_b; } },"],
+   "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return !ltdnIsolated(s) && CS(s).letdown_open === true; } },",
+   "    imrmtin8wm3: { press: function () { cmd({ action: 'set_letdown', open: false }); }, active: function (s) { return CS(s).letdown_open === false; } },\n" +
+   "    imrmtimyxef: { press: function () { cmd({ action: 'set_letdown', open: true }); }, active: function (s) { return CS(s).letdown_open === true; } },"],
   /* the WORD, mutated separately from the LAMPS, for the reason every paired mutation in this
    * file is separate: the lamps can go dark correctly and leave the player with no way to know
    * WHY, which is the state the PZR LTDN ISOL annunciator alone already produced. */

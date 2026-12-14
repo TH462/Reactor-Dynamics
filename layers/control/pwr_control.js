@@ -462,10 +462,10 @@
     // makes it physically impossible to drain the plant through CVCS — the bleed
     // shuts before the 12 % pzr-level reactor trip, arresting the drop. Latched:
     // reset_below only re-arms the fire latch when level recovers past 20 %; there
-    // is NO reset_action, so letdown stays isolated until the operator re-opens an
-    // orifice (letdown restoration is a deliberate operator action, not automatic).
+    // is NO reset_action, so letdown stays isolated until the operator presses OPEN
+    // again (letdown restoration is a deliberate operator action, not automatic).
     { instrument: 'pzr_level', direction: 'low', setpoint: 17.0,
-      action: 'set_letdown_orifices', params: { a: false, b: false }, reset_below: 20.0 },
+      action: 'set_letdown', params: { open: false }, reset_below: 20.0 },
   ];
 
   // Mechanical protections moved in-stack (2026-07 ruling): relief-valve pops

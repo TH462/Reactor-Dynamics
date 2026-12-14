@@ -739,14 +739,23 @@
       var ratedL = RD.cvcs.CVCS.charging_normal_gpm() + RD.cvcs.sealInjectionGpm();
       EN.command(e, 'letdown', gpmL / ratedL);
     },
+    /* LETDOWN OPEN / SHUT (OWNER RULING 2026-12-14, row 4, "Yes" to OPEN/SHUT in place of
+     * OFF/A/B/A+B). The engine keeps one fraction, and A-only and B-only were the same plant
+     * under different "3 % / 4 %" labels (fact-check 2026-12-14). OPEN is the old A+B flow
+     * (fraction 1), SHUT is 0. `_letdownOpen` is the selection, latched for the lamps. */
+    set_letdown: function (e, c) {
+      var open = c.open === true;
+      refuseLetdownUnderCut(e, open);
+      e._letdownOpen = open;
+      EN.command(e, 'letdown', open ? 1 : 0);
+    },
+    /* the retired orifice-pair command, kept so an old replay or bug-report log still runs:
+     * any orifice in = OPEN, the same map the save migration in loadState uses */
     set_letdown_orifices: function (e, c) {
-      var n = (c.a ? 1 : 0) + (c.b ? 1 : 0);                /* two-orifice lineup -> fraction */
-      refuseLetdownUnderCut(e, n > 0);
-      e._letdownAB = { a: !!c.a, b: !!c.b };                /* the PAIR, latched for the lamps —
-                                                             * the engine keeps only the fraction,
-                                                             * so A-only and B-only are the same
-                                                             * plant but different lineups (#506) */
-      EN.command(e, 'letdown', n / 2);
+      var open = !!(c.a || c.b);
+      refuseLetdownUnderCut(e, open);
+      e._letdownOpen = open;
+      EN.command(e, 'letdown', open ? 1 : 0);
     },
     /* the kernel and every real caller send {rate} in ppm/s — the shipped mapper read
      * c.mode (always undefined) and landed every dose as a no-shift 'match' lineup, the
@@ -2393,11 +2402,10 @@
       rhr_active: e.rh.running === true,
       rhr_valve_open: e.rh.valve_open === true,
       rhr_hx_fraction: e.rh.hx_fraction,
-      /* the orifice PAIR from the shell latch; before the first command, derived from the
-       * boot letdownOpen (1.0 = both). The lamps read these — they were simply absent, so
-       * CLOSED was permanently lit (#506.2). */
-      letdown_orifice_a: e._letdownAB ? e._letdownAB.a : e.cv.letdownOpen >= 0.5,
-      letdown_orifice_b: e._letdownAB ? e._letdownAB.b : e.cv.letdownOpen >= 1.0,
+      /* the OPEN/SHUT selection from the shell latch (row 4, 2026-12-14); before the first
+       * command, derived from the boot letdownOpen. The lamps read it — the lineup was once
+       * simply absent, so CLOSED was permanently lit (#506.2). */
+      letdown_open: typeof e._letdownOpen === 'boolean' ? e._letdownOpen : e.cv.letdownOpen > 0,
       charging_pump_running: e._chargingPumpOn !== false,
       cvcs_auto: this.eng._plcsAuto !== false,
       /* the commanded boron rate — the board's BORATING/DILUTING/HOLD word and the
@@ -2470,6 +2478,21 @@
        * commanded selection (dcDrivers.mode, forwarded each step); the controller default
        * is tavg = auto */
       steam_dump_auto: dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure',   /* not 'off', not 'manual' (2026-12-09) */
+      /* THE AMBER AUTO (OWNER RULING 2026-12-14, row 2: "Turbine trip: what if auto mode turns amber when
+       * in trip mode and pressing it switches it back to normal (green) mode."). AUTO is OFF-NORMAL, and
+       * draws amber, when the mode in service is not the one the turbine calls for — WTSM 11.2
+       * (ML11223A294): "Tavg mode at power, steam pressure mode at hot standby / startup / cooldown":
+       *   · Tavg mode with the turbine TRIPPED is the C-8 turbine-trip controller (pwr2_dumpctl), which
+       *     the trip selects by itself. Kept, not bypassed: the dump follows the trip on its own and
+       *     the amber says so.
+       *   · steam-pressure mode with the turbine ON LINE is a startup that has latched (startup 14c).
+       *   · C-7 (loss of load) armed (#881). The C-7 reset and the mode choice stay two mechanisms
+       *     behind one press (set_steam_dump above); the lamp only reports either one.
+       * NORMAL WITH THE TURBINE STILL TRIPPED IS STEAM-PRESSURE MODE (STM PRESS): the source's hot-standby
+       * mode, and the mode the shutdown and cooldown walkthroughs already ask for after the trip. The
+       * press selects it (`e.tb.tripped ? 'pressure' : 'tavg'`), so pressing amber AUTO gives green. */
+      steam_dump_off_normal: (dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure') &&
+        (ts.dump_c7 === true || (dumpMode(e) === 'tavg') === (e.tb.tripped === true)),
       /* THE MODE ITSELF (#629): 'tavg' | 'pressure' | 'off'. `steam_dump_auto` is a boolean
        * over three states, and the two it collapses are the two that behave differently —
        * pressure mode holds the secondary at the DUMP SETPOINT, tavg mode ignores that box
@@ -2710,7 +2733,7 @@
          * save without them lands on the constructor's withdrawn/normal defaults, which is
          * the pre-#506 state exactly */
         sdTarget: e.sdTarget, sdSteps: e.sdSteps, rodSpeedSel: e.rodSpeedSel,
-        _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownAB: e._letdownAB,
+        _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownOpen: e._letdownOpen,
         _rcpSecured: e._rcpSecured,   /* the handswitch's SECURED/LOST split (#507 wave 9) */
         /* THE OPERATOR'S DIALLED LOAD TARGET (#624 item 24) — the ask, distinct from the
          * ramping reference in `tb`. An old save without it lands on undefined and the first
@@ -2835,6 +2858,12 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
+     * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
+     * OPEN at the full fraction; both out stays SHUT. */
+    if (e._letdownAB && typeof e._letdownOpen !== 'boolean') e._letdownOpen = !!(e._letdownAB.a || e._letdownAB.b);
+    delete e._letdownAB;
+    if (e.cv && e.cv.letdownOpen > 0 && e.cv.letdownOpen < 1) e.cv.letdownOpen = 1;
     /* #907 MIGRATION: a pre-#907 save has no `_rbOn`. Its `_rbT` only ever ran while the signal
      * stood (it reset to 0 the step the signal dropped), so `_rbT > 0` means a cycle was running:
      * resume it at that point in the window. `_rbT` 0 lands on an idle cycle. */

@@ -113,7 +113,7 @@ var PROBES = [
   ['set_cvcs_auto',           { active: false },      { active: true }],
   ['set_afw',                 { active: true },       { active: false }],
   ['set_rcp',                 { running: false },     { running: true }],
-  ['set_letdown_orifices',    { a: true, b: true },   { a: false, b: false }],
+  ['set_letdown',             { open: true },         { open: false }],
   ['set_feed_coupled',        { active: false },      { active: true }],
   ['msiv',        { action: 'close_msiv' },           { action: 'open_msiv' }],
   ['block_valve', { action: 'close_block_valve' },    { action: 'open_block_valve' }],

@@ -1950,7 +1950,7 @@
   /* Flat control_state fields a checklist acc may name (#607). Same reason as ROD_PARAMS:
    * they are what the board shows, they are not in true_state, and minting contract
    * fields for the checklists alone is the wrong shape. */
-  /* `letdown_orifice_a`/`_b` are the OPERATOR'S ORIFICE LINEUP and live only in control_state
+  /* `letdown_open` is the OPERATOR'S LETDOWN SELECTION (OPEN/SHUT, row 4) and lives only in control_state
    * (#624 item 25): the heatup's letdown step is graded on the selector the player pressed,
    * which no true_state field carries — the plant publishes the resulting FLOW
    * (`letdown_flow_actual`), and a flow reads the same on a cold plant letting down through the
@@ -1993,7 +1993,7 @@
     return tb[id] ? 1 : 0;
   }
   var CTL_PARAMS = { feed_coupled: 1, steam_dump_setpoint: 1,
-                     letdown_orifice_a: 1, letdown_orifice_b: 1,
+                     letdown_open: 1,
                      heater_auto: 1, spray_auto: 1,
                      /* the operator's SELECTION, not the valve (#629) — a dump controller in
                       * service at its setpoint carries 0 % on a plant already on programme,
@@ -2076,9 +2076,10 @@
      * step for the A+B button"). The tile's own test (pwr_board_wiring `imrmtimyxef`: not
      * isolated, orifice A AND orifice B), so ONE row means both orifices are open. A row on
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
-    letdown_orifices_ab: function (cs) {
-      if (!cs || typeof cs.letdown_orifice_a !== 'boolean' || typeof cs.letdown_orifice_b !== 'boolean') return undefined;
-      return (cs.letdown_isolated !== true && cs.letdown_orifice_a && cs.letdown_orifice_b) ? 1 : 0;
+    /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
+    letdown_open_lit: function (cs) {
+      if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
+      return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
     },
     boron_status_hold: function (cs) {
       var r = cs ? cs.boron_adjust : undefined;

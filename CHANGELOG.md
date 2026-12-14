@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — letdown, boron and the steam dump AUTO (owner rulings 2026-12-14)
+
+- **Letdown is OPEN / SHUT.** The four orifice lineups (CLOSE / A 3 % / B 4 % / A+B 7 %) become two buttons; A alone and B alone were the same plant. OPEN is the old A+B flow, about 11.7 gpm at full pressure. Command `set_letdown {open}`; the old `set_letdown_orifices` still runs (any orifice in = OPEN). **Migration:** a save with any orifice in loads OPEN at the full fraction; both out loads SHUT.
+- **The boron dose starts when you type the target and press Enter.** The BORON card's ON button is gone (pressing it while lit cancelled the dose); OFF is relabelled STOP. Leaving the box without Enter puts the old target back, so a half-typed number never doses. `set_auto_setpoint` takes `engage: true`, which engages an OFF channel first and never re-engages a running one. The four "Check ON is lit" walkthrough rows are gone.
+- **The steam dump AUTO turns amber when the dump is not in its normal mode:** after a turbine trip (the C-8 trip controller takes over by itself), in STM PRESS with the turbine on line, and while C-7 is ARMED. Pressing the amber AUTO returns it to normal (STM PRESS while the turbine stays tripped, TAVG on line) and it turns green. Four walkthrough asks now say "press the amber AUTO".
+
 ## [Alpha 1.11.0-rc22] — 2026-12-14
 
 ### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)

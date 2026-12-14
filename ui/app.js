@@ -5496,7 +5496,7 @@
     si_trip_blocked:         { bool: 'SI REACTOR TRIP is blocked on the TRIP BLOCKS panel' },
     steam_dump_setpoint:    { label: 'DUMP SETPOINT', dim: 'pressure' },
     pressure_setpoint:      { label: 'SET PZR PRESSURE', dim: 'pressure' },   // #809: pwr_heatup 13a (14a before #823)
-    letdown_orifices_ab:    { bool: 'A+B 7 % is lit on the LETDOWN card' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
+    letdown_open_lit:       { bool: 'OPEN is lit on the LETDOWN card' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
     accumulator_volume_pct: { label: 'ACCUMULATORS', u: '%' },
     steam_dump_valve_pct:   { label: 'STEAM DUMP opening', u: '%' },
     /* the dump SELECTION and the atmospheric dump valve (#629) — the heatup's Mode 3
@@ -5516,7 +5516,7 @@
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },
     /* the BORON card's ON lamp and target box (2026-09-25, pwr_startup 2a/2b) — read off the
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
-    boron_auto_on:          { bool: 'ON is lit on the BORON card' },
+    boron_auto_on:          { bool: 'boron control is running (STOP is dark on the BORON card)' },
     boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
     boron_target_descent_err_ppm: { label: 'BORON target, off the number the step asks for', u: 'ppm' },
     adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
@@ -5544,8 +5544,7 @@
     /* the letdown pair (#624 items 14/25): the SELECTOR is control_state, the FLOW is
      * true_state, and the heatup's transfer step needs both — one is what you pressed, the
      * other is what the plant did about it */
-    letdown_orifice_a:      { bool: 'letdown orifice A is in service' },
-    letdown_orifice_b:      { bool: 'letdown orifice B is in service' },
+    letdown_open:           { bool: 'letdown is OPEN' },
     /* the two pressurizer AUTO lamps (#624 item 14) — the heatup grades the MODE the operator
      * selected, which is control_state; the kW and the spray flow in true_state cannot tell an
      * AUTO selection from a manual demand that happens to sit at the same output */
@@ -10983,13 +10982,9 @@
     // gpm → frac/s on the declared 7,500 gal (#408). The old /1000 was the retired
     // currency: typing 30 gpm commanded 0.03 frac/s ≈ 13,500 gpm, unclamped (see issue).
     'charge-set': function () { cmd({ action: 'set_charging_flow', normalized: inputVal('chargeSet') / GPM_PER_FRAC }); },
-    // Letdown: two independent orifices (off / A / B / A+B). Each toggle preserves the
-    // other orifice (the engine command only touches the field it's given). Flow is
-    // pressure-driven off the cold-leg node, not a commanded setpoint.
-    'letdown-a-in': function () { cmd({ action: 'set_letdown_orifices', a: true }); },
-    'letdown-a-out': function () { cmd({ action: 'set_letdown_orifices', a: false }); },
-    'letdown-b-in': function () { cmd({ action: 'set_letdown_orifices', b: true }); },
-    'letdown-b-out': function () { cmd({ action: 'set_letdown_orifices', b: false }); },
+    // Letdown OPEN / SHUT (row 4, 2026-12-14). Flow is pressure-driven, not a commanded setpoint.
+    'letdown-open': function () { cmd({ action: 'set_letdown', open: true }); },
+    'letdown-shut': function () { cmd({ action: 'set_letdown', open: false }); },
     'cvcs-auto': function () { cmd({ action: 'set_cvcs_auto', active: true }); },
     'cvcs-manual': function () { cmd({ action: 'set_cvcs_auto', active: false }); },
     // (No eccs-on/off/auto or afw-auto handlers: the CG_ECCS card that emitted them was

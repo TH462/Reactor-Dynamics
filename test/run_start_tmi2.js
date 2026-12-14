@@ -154,7 +154,7 @@ var recov = (function () {
     if (stop === null) continue;
     if (hOn !== true && psig < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
     else if (hOn === true && psig > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
-    if (!ld && psig > 500) { ld = true; q.handleCommand({ action: 'set_letdown_orifices', a: true, b: true }); }
+    if (!ld && psig > 500) { ld = true; q.handleCommand({ action: 'set_letdown', open: true }); }
     maxL = Math.max(maxL, ts.pzr_level_pct); minTc = Math.min(minTc, tc);
     if (tc < 322) coldP = Math.max(coldP, psig);
   }

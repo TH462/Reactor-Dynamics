@@ -752,10 +752,17 @@ function ck(name, ok, detail) {
   ck('QW11 Boron Target traces what the BORON card\'s box says', b1.val === '700 ppm' && b1.csv === 700 && +b1.box === 700, JSON.stringify(b1));
   ck('QW11 ...on the same ppm scale as Boron', !!b1.a && b1.a === b1.b && +b1.a.match(/(\d+) ppm$/)[1] >= 700, b1.a + ' / ' + b1.b);
   await shot(cm.page, 'qw11_boron');
-  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON OFF
+  /* ROW 3 (OWNER 2026-12-14, "stops two digits into a three digit number"): the BORON box doses on
+   * Enter only. A half-typed "92" left by a blur reverts to the standing 700 and orders nothing.
+   * INJECTION: drop the `commitOnEnterOnly` test in pwr_board.js's blur -> the box and boron_sp read 92. */
+  await cbor.fill('92'); await cbor.evaluate(function (e) { e.blur(); });
+  await cm.page.waitForTimeout(1500);
+  var bHalf = await cmBor();
+  ck('ROW3 a half-typed BORON entry left without Enter reverts and doses nothing', bHalf.csv === 700 && +bHalf.box === 700, JSON.stringify(bHalf));
+  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();
-  ck('QW11 ...and with BORON OFF it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
+  ck('QW11 ...and with BORON STOP it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
 
   // Rewind, save + load, Reset.
   var keep = await cm.page.evaluate(function () { return { n: RD.Events.actions().length, cps: RD.__dev.service().checkpoints.map(function (c) { return c.metadata.sim_time; }), save: RD.__dev.service().saveState(), acts: RD.Events.actions().map(function (m) { return m.t; }) }; });
