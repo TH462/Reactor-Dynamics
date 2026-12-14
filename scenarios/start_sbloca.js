@@ -92,7 +92,7 @@
           ['2 h 28 min', 'Subcooling and pressurizer level return, for a few minutes.', 'Past 18 °F and 10 % a crew then cuts injection back. Our ECCS STOP stops both pumps; at this cue that drains the loop: leave it running.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
-      end: 'On this list\'s route the core stays covered. With both SI pumps on, primary pressure is still near 600 psi at 3 hours, above RHR\'s 425. Here, leaving the RCPs on would have refilled the loop sooner: the reverse of what the rule is for, a known simulator gap (#946).'
+      end: 'On this list\'s route the core stays covered. With both SI pumps on, primary pressure is still near 600 psi at 3 hours, above RHR\'s 425. Here, leaving the RCPs on would have refilled the loop sooner: the reverse of what the rule is for, a known simulator gap.'   // the gap: #946
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));
