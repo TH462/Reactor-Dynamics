@@ -39,6 +39,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc14] — 2026-12-13
 
+### Changed — the steam dump valves take time to open (#945)
+
+- **The condenser steam dumps now stroke instead of jumping.** On a turbine trip or a big load rejection they blow open in 3 s (Ginna UFSAR §10.7.1, "within 5 sec"); otherwise the positioner moves them at 10 s per full stroke, a pick inside Ginna's "3 to 20 sec". MAN positions stroke the same way. Losing the condenser interlock (C-9) still shuts them at once.
+- Measured: a turbine trip from full power peaks at 1105 psi (7.62 MPa), was 1101; the SG safety lifted before and still does. A load cut on 85 °F (29.4 °C) circulating water still cycles C-9 (70 changes in 1500 s at 60 MWe, was 76): the cause is the heat the condenser cannot take with rods in manual, not the valve speed; inserting rods ends it.
+- Saves: an older save's dump valve lands on its demand once, then strokes. Checks: `run_pwr2_dumpctl` 44 → 51, `run_pwr2_engine` 90 → 91; `run_warp_tier` WT-1 compares at matched sim time.
+
 ### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
 
 - **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.

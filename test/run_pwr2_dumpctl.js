@@ -164,7 +164,7 @@ function runSuite(RD, rec, quiet) {
   ckT('C-7 LATCHES: back inside the deadband the dump shuts itself and stays armed',
       r5a.c7 === true && r5b.c7 === true && r5b.dump_demand === 0, 'demand ' + r5b.dump_demand);
   ckT('...so a hot plant reopens it with no new load cut',
-      drive(dc5, 1, at85, hot85).dump_demand > 0.5, '');
+      drive(dc5, 1, at85, hot85).dump_command > 0.5, '');   /* the COMMAND: the valve then strokes (#945) */
   dc5.c7Reset = true;                                    /* the engine's dump_c7_reset door */
   var r5c = drive(dc5, 600, at85, hot85);
   ckT('...and the operator\'s reset disarms it, for good, hot or not',
@@ -192,7 +192,7 @@ function runSuite(RD, rec, quiet) {
   var mid = DC.stepDumpCtl(dcA, DT, { tavg_c: DC.tref(0.80) + (5 + (16.4 - 5) / 2) / 1.8,
     load_frac: 0.80, turbine_tripped: false, condenser_available: true });
   ck('loss-of-load: halfway through the 5..16.4 degF band gives HALF demand',
-     mid.dump_demand, 0.5, 0.02, '-');
+     mid.dump_command, 0.5, 0.02, '-');   /* the command; the position strokes to it (#945) */
   ckT('...and inside the 5 degF deadband gives ZERO -- the rod system\'s first-response margin',
       DC.stepDumpCtl(dcA, DT, { tavg_c: DC.tref(0.80) + 4 / 1.8, load_frac: 0.80,
         turbine_tripped: false, condenser_available: true }).controller_output === 0, '');
@@ -227,9 +227,9 @@ function runSuite(RD, rec, quiet) {
     var F = function (f) { return (f - 32) / 1.8; }, dc = DC.createDumpCtl({});
     var warm = at(dc, F(544)), cold = at(dc, F(542)), held = at(dc, F(544)), back = at(dc, F(545.5));
     ckT('P-12 shuts the dump below 543 degF on the LOOP gauges, with the Tavg gauge reading 608, and lets go at 545',
-        warm.dump_demand === 1 && cold.dump_demand === 0 && cold.p12 === true && cold.controller_output === 1 &&
-        held.dump_demand === 0 && back.dump_demand === 1 && back.p12 === false,
-        [warm, cold, held, back].map(function (r) { return r.dump_demand; }).join(' '));
+        warm.dump_command === 1 && cold.dump_demand === 0 && cold.p12 === true && cold.controller_output === 1 &&
+        held.dump_demand === 0 && back.dump_command === 1 && back.p12 === false,
+        [warm, cold, held, back].map(function (r) { return r.dump_command; }).join(' '));   /* #945: release = the command; the valve strokes */
     var pm = at(DC.createDumpCtl({ mode: 'pressure' }), F(542)),
         cd = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 0.8274 }), F(542)),
         edge = at(DC.createDumpCtl({ mode: 'pressure', pressure_setpoint_mpa: 6.87 }), F(542)),   /* Tsat 544.2 degF: between the block and its release, it flickered */
@@ -315,6 +315,41 @@ function runSuite(RD, rec, quiet) {
       noCond.dump_demand === 0 && noCond.controller_output > 0.5 && noCond.c9 === false,
       'WAT 05: "a demand indication does not necessarily mean that the steam dumps are ' +
       'opening" -- the indication survives, the flow does not');
+
+  head('THE VALVE STROKE (#945)  [Ginna UFSAR 10.7.1: positioner 3-20 s, trip-open within 5 s; WTSM 11.2.2.5: 2-3 s]');
+  ck('the trip-open stroke is 3 s (inside "within 5 sec" and "two to three seconds")', DC.STROKE.trip_open_s, 3, 1e-9, 's');
+  ckT('the positioner stroke sits inside Ginna\'s 3 to 20 s', DC.STROKE.modulate_s >= 3 && DC.STROKE.modulate_s <= 20,
+      DC.STROKE.modulate_s + ' s');
+  /* C-9 RE-ARMS with Tavg 40 degF over the no-load Tavg after a turbine trip: controller at 100 %,
+   * both trip-open bistables set. The valve must not be at 100 % on the first step (the #945 plant
+   * was), and must be there by the trip-open stroke. */
+  var dcV = DC.createDumpCtl({}), stV = function (c9, extra) {
+    return DC.stepDumpCtl(dcV, DT, Object.assign({ tavg_c: DC.DUMP.tavg_noload_c + 40 / 1.8, load_frac: 0,
+      turbine_tripped: true, condenser_available: c9 }, extra || {})); };
+  stV(false); var v0 = stV(true), v1, vF, tF = null, tt = DT;
+  while (tt < 6) { vF = stV(true); tt += DT; if (tt > 1 - 1e-9 && v1 === undefined) v1 = vF; if (tF === null && vF.dump_demand >= 1 - 1e-9) tF = tt; }
+  ckT('C-9 re-arming on a 100 % turbine-trip demand opens the valve over the trip-open stroke, not in one step',
+      v0.controller_output === 1 && v0.dump_command === 1 && v0.trip_open === true && v0.dump_demand < 0.02 &&
+      Math.abs(v1.dump_demand - 1 / 3) < 0.02 && tF !== null && tF > 2.9 && tF < 3.1,
+      'first step ' + v0.dump_demand.toFixed(4) + ', at 1 s ' + v1.dump_demand.toFixed(3) + ', full at ' +
+      (tF === null ? '-' : tF.toFixed(2)) + ' s');
+  var off = stV(false);
+  ckT('losing C-9 shuts the valve on the step (the arming solenoids vent the actuator)', off.dump_demand === 0, '');
+  /* MANUAL is the positioner alone: no trip-open outside Tavg mode. 0 -> 50 % takes half the stroke. */
+  var dcM = DC.createDumpCtl({ mode: 'manual' }), m = null, tM = null, tm = 0;
+  DC.stepDumpCtl(dcM, DT, { manual_frac: 0, load_frac: 1, condenser_available: true });
+  while (tm < 12) { m = DC.stepDumpCtl(dcM, DT, { manual_frac: 0.5, load_frac: 1, condenser_available: true }); tm += DT;
+    if (tM === null && m.dump_demand >= 0.5 - 1e-9) tM = tm; }
+  ckT('MANUAL 0 -> 50 % strokes on the positioner (half of modulate_s), never trip-open',
+      tM !== null && Math.abs(tM - 0.5 * DC.STROKE.modulate_s) < 0.1 && m.trip_open === false,
+      'reached 50 % at ' + (tM === null ? '-' : tM.toFixed(2)) + ' s');
+  var cl = null; for (var ic = 0; ic < 1 / DT; ic++) cl = DC.stepDumpCtl(dcM, DT, { manual_frac: 0, load_frac: 1, condenser_available: true });
+  ck('MANUAL 50 -> 0 %: after 1 s the positioner has closed 1/modulate_s of the stroke', cl.dump_demand,
+     0.5 - 1 / DC.STROKE.modulate_s, 0.01, 'frac');
+  /* MIGRATION: a controller with no position (a pre-#945 save) lands on its command this once. */
+  var dcO = DC.createDumpCtl({ mode: 'manual' });
+  ck('a controller with no saved position lands on its command (the restored plant does not jump)',
+     DC.stepDumpCtl(dcO, DT, { manual_frac: 0.4, load_frac: 1, condenser_available: true }).dump_demand, 0.4, 1e-12, 'frac');
   var dcE = DC.createDumpCtl({ mode: 'off' });
   ckT('mode OFF: disarmed, no demand, whatever the temperature does',
       DC.stepDumpCtl(dcE, DT, { tavg_c: 320, load_frac: 1.0, turbine_tripped: false,
@@ -378,8 +413,8 @@ var MUTATIONS = [
    'demand = clip((tavg - DUMP.tavg_noload_c) / DUMP.tt_full_c, 0, 1);',
    'demand = clip((tavg - tref(load)) / DUMP.tt_full_c, 0, 1);'],
   ['C-9 is ignored (the dumps actuate into an unavailable condenser)',
-   'dump_demand: armed && c9 && !p12 ? demand : 0,',
-   'dump_demand: armed && !p12 ? demand : 0,'],
+   'var open = armed && c9 && !p12;',
+   'var open = armed && !p12;'],
   /* the 2026-09-28 automatic ramp: the limiter deleted (a lowered target lands at once, the
    * pre-ruling plant), the upward exemption deleted, and the selection edge deleted */
   ['the cooldown limiter is deleted (a lowered target lands on the next step)',
@@ -399,11 +434,11 @@ var MUTATIONS = [
    'tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {',
    '(RD.water.T_sat(drivers.steam_pressure_mpa) - RD.water.T_sat(tgt)) * 1.8 > 15) {'],
   ['arming is ignored (controller output goes straight to the valves)',
-   'dump_demand: armed && c9 && !p12 ? demand : 0,',
-   'dump_demand: c9 && !p12 ? demand : 0,'],
+   'var open = armed && c9 && !p12;',
+   'var open = c9 && !p12;'],
   /* P-12 (#893) */
   ['P-12 never blocks (the plant before #893: a failed Tavg gauge cools it to 271 degF)',
-   'dump_demand: armed && c9 && !p12 ?', 'dump_demand: armed && c9 ?'],
+   'var open = armed && c9 && !p12;', 'var open = armed && c9;'],
   ['P-12 reads the gauge whose failure it exists for',
    'dc.lowTavg = drivers.loop_tavg_c <', 'dc.lowTavg = drivers.tavg_c <'],
   ['P-12 blocks the operator\'s own cooldown',
@@ -413,7 +448,19 @@ var MUTATIONS = [
   ['P-12 flickers against a target between its block and its release (990 psia)',
    'T_sat(tgt) >= P12.tavg_c + P12.reset_c', 'T_sat(tgt) >= P12.tavg_c'],
   ['P-12 releases where it blocks (1,267 strokes an hour)',
-   'reset_c: 2 / 1.8', 'reset_c: 0']
+   'reset_c: 2 / 1.8', 'reset_c: 0'],
+  /* THE VALVE STROKE (#945) */
+  ['the valve lands on its command in one step (the plant before #945)',
+   'dc.valvePos = pos;', 'pos = cmd; dc.valvePos = pos;'],
+  ['trip-open is deleted (a turbine trip waits on the 10 s positioner)',
+   "var fastTo = dc.mode !== 'tavg' ? 0", "var fastTo = true ? 0"],
+  ['trip-open works in pressure and manual mode too (the source: Tavg mode only)',
+   "var fastTo = dc.mode !== 'tavg' ? 0", "var fastTo = false ? 0"],
+  ['losing C-9 lets the positioner close the valve slowly (no spring)',
+   'else if (!open) pos = 0;', 'else if (!open) pos = Math.max(0, pos - dt / STROKE.modulate_s);'],
+  ['a pre-#945 save does not land on its command (the restored plant jumps)',
+   'if (pos === undefined || pos === null || !isFinite(pos)) pos = cmd;',
+   'if (pos === undefined || pos === null || !isFinite(pos)) pos = 0;']
 ];
 
 console.log('\ninjection self-test (' + MUTATIONS.length + ' mutations):');

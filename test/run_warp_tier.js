@@ -119,20 +119,32 @@ function leg(RD, ic, hours, scramAt, warpDt) {
     if (scramAt != null) { svc.handleCommand({ action: 'scram' }); runTo(svc, svc.simTime + scramAt); }
     var t0 = svc.simTime;
     svc.handleCommand({ action: 'set_speed', value: speed });
-    var at = {}, lastMin = -1, stops = 0;
+    var at = {}, series = [], lastMin = -1, stops = 0;
     runTo(svc, t0 + hours * 3600, function (s) {
       if (s.metadata.speed_snap) { stops++; svc.handleCommand({ action: 'set_speed', value: speed }); }
       var min = Math.floor((svc.simTime - t0) / 60 + 1e-9);
-      if (min !== lastMin) { lastMin = min; var row = {}; FIELDS.forEach(function (f) { row[f] = s.true_state[f]; }); at[min] = row; }
+      var row = {}; FIELDS.forEach(function (f) { row[f] = s.true_state[f]; }); row.__t = svc.simTime - t0;
+      series.push(row);
+      if (min !== lastMin) { lastMin = min; at[min] = row; }
     });
-    return { at: at, stops: stops, tier: svc._tier };
+    return { at: at, series: series, stops: stops, tier: svc._tier };
   }
   var ref = walk(60), wrp = walk(3600, warpDt);
   var worst = {};
   FIELDS.forEach(function (f) {
     var w = 0, wm = null;
-    Object.keys(ref.at).forEach(function (m) {
-      var a = ref.at[m][f], b = wrp.at[m] && wrp.at[m][f];
+    /* COMPARED AT THE SAME SIM INSTANT (#945). The minute key is "the first broadcast at or after
+     * the minute", and a broadcast is 6 s of PLAY (3 s on the transient cadence) — so one cadence
+     * flip moved every later PLAY sample 3 s off WARP's. On the scrammed leg xenon climbs
+     * 0.0073 %/s: MEASURED 0.0216 of a 0.01 band with the plant states equal at equal time
+     * (100.92537 vs 100.92536 at +6 s). PLAY is now interpolated to the WARP sample's own time;
+     * PLAY's 6 s spacing is 100x finer than WARP's 360 s, so this is not a smoothing. */
+    Object.keys(wrp.at).forEach(function (m) {
+      var b = wrp.at[m][f], tw = wrp.at[m].__t, S = ref.series, a, k;
+      for (k = 1; k < S.length && S[k].__t < tw; k++);
+      if (k >= S.length || typeof S[k - 1][f] !== 'number' || typeof S[k][f] !== 'number') a = undefined;
+      else { var u = S[k].__t === S[k - 1].__t ? 0 : (tw - S[k - 1].__t) / (S[k].__t - S[k - 1].__t);
+             a = S[k - 1][f] + (S[k][f] - S[k - 1][f]) * Math.min(1, Math.max(0, u)); }
       if (typeof a !== 'number' || typeof b !== 'number') return;
       var d = Math.abs(a - b); if (d > w) { w = d; wm = m; }
     });

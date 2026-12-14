@@ -1905,6 +1905,21 @@ function runSuite(RD, rec, quiet, only) {
   ckT('an air leak with a load cut does not chatter C-9: at most 3 changes of state in 600 s ' +
       '(out at 7.6 inHg abs, back only below 5.0) — #530 critic H2',
       flipsC >= 1 && flipsC <= 3, flipsC + ' C-9 transitions, vacuum ' + (tsC.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 600 s');
+  /* (f) THE DUMP VALVE STROKES (#945). A turbine trip from full power puts the turbine-trip
+   * controller at 100 % and both trip-open bistables in: the valve the relief layer passes steam
+   * through must take the sourced trip-open stroke (3 s; Ginna UFSAR 10.7.1 "within 5 sec", WTSM
+   * 11.2.2.5 "within two to three seconds"), not land in one 20 ms step as it did before #945. */
+  var engS = EN.createEngine({}), tS = 0, at1 = null, fullS = null, tsS;
+  run(engS, 5);
+  EN.command(engS, 'turbine_trip', true);
+  while (tS < 5) {
+    tsS = EN.step(engS, DT); tS += DT;
+    if (at1 === null && tS >= 1 - 1e-9) at1 = tsS.steam_dump_valve_pct;
+    if (fullS === null && tsS.steam_dump_valve_pct >= 99.9) fullS = tS;
+  }
+  ckT('a turbine trip strokes the dumps open over the trip-open stroke, not in one step (#945)',
+      at1 !== null && at1 > 25 && at1 < 45 && fullS !== null && fullS > 2.5 && fullS < 3.5,
+      'dump ' + (at1 === null ? '-' : at1.toFixed(1)) + ' % at 1 s, full at ' + (fullS === null ? '-' : fullS.toFixed(2)) + ' s');
 
   }
 
@@ -3927,6 +3942,8 @@ var MUTATIONS = [
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
    "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });",
    '    var awr = AW.stepAFW(eng.aw, dt, {});', { grp: 'G' }],
+  ['the engine hands the relief layer the dump COMMAND, not the stroked valve position (#945)',
+   '      dump_demand: dcr.dump_demand,', '      dump_demand: dcr.dump_command,', { grp: 'G' }],
   /* NO blackout-forgets-offsite mutation: `offsiteOk = offsite && !blackout` already makes
    * that write redundant, so the mutation could never red — the hollow-mutation trap the
    * house rule forbids. The write stays in the command as documented intent. */
