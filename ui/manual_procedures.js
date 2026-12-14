@@ -1367,7 +1367,15 @@
            * quality pass, WR_TRACE) — the 2293 psi was the typo route before 14a caught the typo. So 2200 is not on the asymptote and cannot dither. 600x is the rung the
            * 30 s rule gave `hold: 5400` (carried over). */
           accs_ordered: true,
-          accs: [{ p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344,
+          /* THE ECCS SWITCH BACK TO AUTO BEFORE P-11 (critic round 2, 2026-12-14). Cooldown 3c puts it in MAN, and
+           * MEASURED by the critic at hot_full_power a LOCA after that STOP latched SI with 0.000 injection at 283 s
+           * (AUTO first: 0.269). A fresh Mode 5 boot is already AUTO, so the row ticks on entry there; on the round
+           * trip it is the press that gives the plant its automatic injection back. Graded on the light. */
+          accs: [{ cmd: { action: 'set_hpi', auto: true },
+                   p: 'eccs_auto_on', op: '>', v: 0, wait_speed: 1,
+                   ask: 'Press AUTO on the ECCS card; the light comes on, so safety injection will start by itself again.',
+                   label: 'AUTO lit on the ECCS card', hl: ['ECCS — Auto'], hl_watch: ['HPI/LPI'] },
+                 { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344,
                    ask: 'Set SET PZR PRESSURE to 2235 psi.',
                    label: 'SET PZR PRESSURE reads 2235 psi', wait_speed: 1,
                    hl: ['Pressure SP'], hl_watch: [] },
@@ -1378,7 +1386,7 @@
           /* 'Primary Pressure' is an INDICATION and belongs in the steady list (#744 template
            * pass) — the sibling first-stage step in this same leg already has it that way, and
            * the two now agree. Only SET PZR PRESSURE is pressed. */
-          hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
+          hl: ['ECCS — Auto', 'Pressure SP'], hl_watch: ['Primary Pressure', 'HPI/LPI'] },
         /* THE EFFECT ACCEPTANCE FOR THE STEAM DUMP STEP (#629), same shape as the letdown
          * transfer's. The dump step's own tick reads the SELECTION; these read the PLANT at the
          * end of the leg — the atmospheric dump valve SHUT and the header sitting on the anchor,
@@ -1561,9 +1569,13 @@
                   * shutdown banks are fully withdrawn within 15 minutes of withdrawing control banks." */
                  { p: 'shutdown_bank_steps', op: '>=', v: 626.5,
                    ask: 'Check SHUTDOWN ROD POSITION reads 627 of 627.',
-                   label: 'SHUTDOWN ROD POSITION 627 of 627' }],
+                   label: 'SHUTDOWN ROD POSITION 627 of 627' },
+                 /* 1f (critic round 2, 2026-12-14): automatic injection armed before the reactor goes critical */
+                 { p: 'eccs_auto_on', op: '>', v: 0,
+                   ask: 'Check the AUTO light on the ECCS card is lit.',
+                   label: 'AUTO lit on the ECCS card' }],
           note: 'The Turbine Trip / Low Steam Demand alarm is expected.',   /* OWNER RULING 2026-09-25 "A" (#653 layman pass 5 S-2) */
-          hl_watch: ['Startup Rate', 'Tavg', 'Primary Pressure', 'Reactor Coolant Pumps (RCP)', 'Boron Concentration'] },
+          hl_watch: ['Startup Rate', 'Tavg', 'Primary Pressure', 'Reactor Coolant Pumps (RCP)', 'Boron Concentration', 'HPI/LPI'] },
         /* THE NUMBER CAME OUT *(OWNER RULING, 2026-09-14/15: selected "Drop the number entirely")*.
          * This `why` said "boron is already near 719 ppm", which is true of ONE of the two routes
          * in and wrong about the other. MEASURED on this tree: the Hot Standby preset boots at

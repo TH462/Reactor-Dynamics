@@ -1494,6 +1494,8 @@
       /* only while the pumps are not running: after a START the word is the pumps' own again (critic round 1) */
       var md = String(cs.eccs_mode || 'off').toLowerCase();
       if (rearmBlocked(s) && (md === 'standby' || md === 'off')) return { text: REG() === 'industry' ? 'BLOCKED' : 'NO AUTO', color: BD_WARN };
+      /* SI latched, pumps held off in MAN (critic round 2): a caution, Learning NOT AUTO */
+      if (md === 'man') return { text: REG() === 'industry' ? 'MAN' : 'NOT AUTO', color: BD_WARN };
       return { text: String(cs.eccs_mode || 'off').toUpperCase(), color: BD_OK };
     },
     // AFW flow (true afw_flow). THE FULL SCALE COMES FROM THE PLANT (#557): `afw_flow` is
@@ -4330,7 +4332,7 @@
      * set_heater 0, set_spray manual/0, set_rhr active:true, set_rhr_hx box, set_afw_block) and
      * each one's card checked with `PwrBoardInspect.parentOf` (the HPI pair sits in ECCS PANEL
      * `imrzpfd4qox` = 'HPI/LPI', the RHR pair in the RHR card). The AFW block valve has no card. */
-    'ECCS — Stop': 'imrldz0wqds', 'ECCS — Start': 'imrldymb837', 'RCP — Off': 'imrsjy59pnu',
+    'ECCS — Stop': 'imrldz0wqds', 'ECCS — Start': 'imrldymb837', 'ECCS — Auto': 'imrle1mc0lk', 'RCP — Off': 'imrsjy59pnu',
     'Pressurizer Heater — Off': 'imro96h8lip', 'Pressurizer Spray — Manual': 'imro900yzeq',
     'Pressurizer Spray — Off': 'imro901sddd', 'RHR — Align': 'ims3wg27iif', 'RHR — HX Split': 'ims3xu86zm5',
     'AFW — Block Valve': 'imrpp2g2m8k',

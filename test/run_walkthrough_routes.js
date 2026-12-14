@@ -246,6 +246,12 @@ var ROUTES = {
         setup: [{ action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }],
         setup_until: { p: 'shutdown_bank_steps', op: '>=', v: 627 },
         at: 'cmd:set_rcp', set: { delay_s: 2 } },
+      /* THE ROUND TRIP'S ECCS SWITCH (critic round 2, 2026-12-14): cooldown 3c leaves it in MAN, and the heatup must
+       * hand the startup a plant with automatic injection. Started in MAN; the whole leg; completion means the AUTO
+       * row before P-11 was pressed and lit. INJECTION: that row's `cmd` deleted -> the leg strands on it. */
+      { id: 'eccs_man_start', kind: 'off-preset start (ECCS switch in MAN, as the cooldown leaves it)', must_complete: true,
+        setup: [{ action: 'set_hpi', active: false }], setup_until: { p: 'eccs_auto_off', op: '>', v: 0 },
+        at: 'cmd:set_rcp', set: { delay_s: 2 } },
     ],
   },
   pwr_raise_power: {

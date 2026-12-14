@@ -656,7 +656,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"hhsi"|"lhsi"|"both"|"rhr" — "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as

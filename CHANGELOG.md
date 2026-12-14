@@ -41,11 +41,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)
 
-- **The ECCS AUTO button works:** AUTO arms the pumps so a safety injection signal starts them; START or STOP puts them in MAN, where the signal leaves them alone. AUTO still flashes amber while safety injection is latched.
+- **The ECCS AUTO button works:** AUTO arms the pumps so a safety injection signal starts them; START or STOP puts them in MAN, where the signal leaves them alone. AUTO still flashes amber while safety injection is latched. With the signal latched in MAN the MODE word reads MAN (Learning: NOT AUTO) in yellow, not ARMED.
 - **After a safety injection reset, the board shows that automatic injection is blocked:** the ECCS MODE word reads BLOCKED (pumps stopped) and the AUTO button reads RESET TRIP, in yellow, until the reactor trip is reset.
 - **Containment pressure on the board:** CTMT below the relief tank, about 1.0 psig at power; a large leak drives it to 31.9 psig in 3 min, a tube rupture leaves it unchanged.
 - **The charging flow box shows only in MANUAL.**
-- **Walkthroughs:** heatup and cooldown end on one Confirm step with every check listed (16 → 14 steps each); startup's two trip blocks are one step (18 → 17); the cooldown's ECCS STOP now does something: it takes the pumps out of AUTO, and the step checks the AUTO light.
+- **Walkthroughs:** heatup and cooldown end on one Confirm step with every check listed (16 → 14 steps each); startup's two trip blocks are one step (18 → 17); the cooldown's ECCS STOP now does something: it takes the pumps out of AUTO, and the step checks the AUTO light; the heatup presses AUTO again before 1972 psi and the startup's first step checks it lit.
 - Manuals 03, 09 and 12 describe the high-head injection as one pump train at 118 gpm (Rev 33 item hh).
 
 ### Fixed — under a failure to scram the rods can be driven in by hand (#903)

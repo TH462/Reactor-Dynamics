@@ -2051,6 +2051,11 @@
       var a = cs ? cs.eccs_auto : undefined;
       return typeof a === 'boolean' ? (a ? 0 : 1) : undefined;
     },
+    /* ...and back IN (critic round 2, 2026-12-14): heatup re-arms it before P-11, startup 1 checks it lit */
+    eccs_auto_on: function (cs) {
+      var a = cs ? cs.eccs_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 1 : 0) : undefined;
+    },
     steam_dump_off_mode: function (cs) {
       var m = cs ? cs.steam_dump_mode : undefined;
       return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;
