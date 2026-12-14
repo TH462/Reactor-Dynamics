@@ -2206,7 +2206,8 @@
      * move (pwr2_engine's !rodDrivePowered branch). Measured before (#818 review): injected after
      * a trip it read "Acting — the control rods are pulling out" with the rods at 0. */
     if (has('continuous_rod_withdrawal')) {
-      out.continuous_rod_withdrawal = e.rodSteps >= bankSteps() - 0.5 || e.pt.reactor_trip === true;
+      out.continuous_rod_withdrawal = e.rodSteps >= bankSteps() - 0.5 ||
+        (e.pt.reactor_trip === true && !e.scramBlocked);   /* ATWS: the breakers are shut (#903) */
     }
     return out;
   };

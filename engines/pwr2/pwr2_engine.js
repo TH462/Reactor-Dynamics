@@ -954,7 +954,9 @@
   function rodDriveDoor(eng, value, steps) {
     var target = Math.max(0, Math.min(BANK(), value));
     var moving = Math.abs(target - steps) > 1e-9;
-    if (eng.pt.reactor_trip) {
+    /* UNDER AN ATWS THE BREAKERS ARE SHUT, so the drive has power (see rodDrivePowered in the
+     * step). The latch below speaks for open breakers only. */
+    if (eng.pt.reactor_trip && !eng.scramBlocked) {
       if (!moving) return;
       throw new Error('ROD DRIVE BLOCKED: the reactor trip is LATCHED — the reactor trip ' +
         'breakers are open and power to the control rod drive mechanisms is interrupted ' +
@@ -1543,12 +1545,28 @@
      * 0.350 setpoint, tripping, held 751.6 s, and could do nothing — the latch it would set
      * was already set. One step old, the house lag convention.
      *
-     * The ATWS is where the BOTH-DIRECTIONS half is observable (under a normal trip the rods
-     * are already at 0): with the drop failed the operator can no longer walk the rods back
-     * in by hand, and the response is emergency boration, which is the prototypical one
-     * *(OWNER RULING, 2026-08-28: selected "Refuse both directions" over allowing inward
-     * motion — a menu selection, cited in that form)*. */
-    var rodDrivePowered = !eng.pt.reactor_trip;
+     * BOTH DIRECTIONS while the breakers are open *(OWNER RULING, 2026-08-28: selected "Refuse
+     * both directions" over allowing inward motion — a menu selection, cited in that form)*.
+     *
+     * AN ATWS IS BREAKERS THAT DID NOT OPEN, SO THE DRIVE STAYS POWERED (#903, 2026-12-14)
+     * [sourced]. Ginna UFSAR ch15 §15.8.3.1 (ML20339A101): "The functional failure can occur if
+     * RTS signals and actuation logic fail in both trains, the shunt and undervoltage coils fail
+     * to open the trip breakers, or multiple rod cluster control assemblies (RCCAs) fail to
+     * insert after the trip breakers open. The functional failure is dominated by common mode
+     * failures of the trip breakers." §15.8.3.2, the operator actions assumed: "B. Manual rod
+     * insertion initiated within the first 60 seconds of the event. The operator starts to
+     * drive in at least one bank of rod cluster control assemblies (RCCAs)." and "D. Tripping
+     * rod drive motor-generator sets or completing manual insertion of the RCCAs into the core
+     * within 10 minutes". NRC HRTD WAT 5.77 (ML11216A094), Loss-of-Feedwater ATWS: "Reactor
+     * trip breakers are failed in the closed position" and the rod control system inserts "at
+     * the maximum rate (72 steps/min)". This plant models the dominant case: the injected
+     * failure holds the breakers shut, the drive keeps its power, and the rods move at the
+     * selected manual speed (WTSM 8.1: 48 steps/min normal, 72 maximum). The 2026-08-28
+     * menu selection above was put on the premise that an ATWS leaves the breakers open; the
+     * source says the opposite, so the ATWS half of it is superseded here and flagged to the
+     * owner. Withdrawal is not refused either — no source puts a trip-signal block on the
+     * drive; the rod stops still apply. */
+    var rodDrivePowered = !eng.pt.reactor_trip || eng.scramBlocked;
 
     /* rods: slew toward target; a scram overrides the slew. TWO BANKS since #506.3 —
      * both insert on a trip, shutdown slightly faster (the pwr1 2.5/2.0 pair). */

@@ -1169,10 +1169,14 @@ function runSuite(SH, rec, quiet, only) {
     var mIn = null;
     try { eA2.applyCommand({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }); }
     catch (x5) { mIn = x5.message; }
-    ck('ATWS: INSERT is refused too — with the breakers open the drive has no power either way ' +
-       '(OWNER RULING 2026-08-28, "Refuse both directions")',
-       mIn !== null && /ROD DRIVE BLOCKED/.test(mIn) && eA2.eng.rodSteps === rodA2,
-       mIn ? ('rods held at ' + eA2.eng.rodSteps.toFixed(0)) : 'ACCEPTED!');
+    for (i = 0; i < 1500; i++) eA2.step(0.02);
+    var expA2 = globalThis.RD.pwr2.engine.ROD_SPEEDS.fast * 30, dA2 = rodA2 - eA2.eng.rodSteps;
+    ck('ATWS: INSERT is accepted and drives the bank in — the breakers failed SHUT, the drive has ' +
+       'power (#903; Ginna UFSAR ch15 §15.8.3.2 B, "Manual rod insertion")',
+       mIn === null && Math.abs(dA2 - expA2) < 0.1 * expA2,
+       mIn ? ('THREW: ' + mIn.slice(0, 60)) : (rodA2.toFixed(1) + ' -> ' + eA2.eng.rodSteps.toFixed(1) +
+       ' steps in 30 s (expected ' + expA2.toFixed(1) + ')'));
+    eA2.applyCommand({ action: 'rod_stop', group_id: 'control_rods' });
     var mRA = null;
     try { eA2.applyCommand({ action: 'reset_rps' }); } catch (x6) { mRA = x6.message; }
     ck('#545: the FACADE reset is refused with the rods out — it had NO guard, only the kernel ' +

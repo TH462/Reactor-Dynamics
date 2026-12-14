@@ -368,6 +368,35 @@ function runSuite(rec, quiet, only) {
        annA >= 4, annA + ' lit');
     ck('atws-self-limits', 'power self-limits through moderator feedback instead of standing at 99 %',
        tsA.power_pct < 80, tsA.power_pct.toFixed(2) + ' % / Tavg ' + U.F(tsA.tavg_c).toFixed(1) + ' F');
+    /* THE OPERATOR CAN STILL DRIVE THE RODS IN (#903, 2026-12-14). An ATWS is trip breakers that
+     * did not open (Ginna UFSAR ch15 §15.8.3.1, ML20339A101: "dominated by common mode failures
+     * of the trip breakers"), so the drive keeps its power, and manual rod insertion is the
+     * operator action the analysis assumes (§15.8.3.2 B). Measured before the fix: the INSERT
+     * press threw "ROD DRIVE BLOCKED: the reactor trip is LATCHED" and the bank sat at 606. */
+    var rodI0 = eA.rodSteps, tI0 = wA.svc.simTime;
+    var rIn = wA.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' });
+    while (wA.svc.simTime < tI0 + 60) wA.tick(1);
+    var dtI = wA.svc.simTime - tI0, dI = rodI0 - wA.eng().rodSteps;
+    var expI = globalThis.RD.pwr2.engine.ROD_SPEEDS.fast * dtI;
+    ck('atws-insert-accepted', 'ATWS: the board\'s INSERT is ACCEPTED — no latch refusal, the breakers are shut',
+       !!(rIn && rIn.ok === true) && !/LATCHED|BLOCKED/.test(JSON.stringify(rIn)), JSON.stringify(rIn).slice(0, 90));
+    ck('atws-insert-moves', 'ATWS: the bank drives IN at the selected speed (72 steps/min fast, WTSM 8.1)',
+       Math.abs(dI - expI) < 0.1 * expI && wA.eng().pt.reactor_trip === true,
+       rodI0.toFixed(1) + ' -> ' + wA.eng().rodSteps.toFixed(1) + ' steps in ' + dtI.toFixed(1) +
+       ' s (expected ' + expI.toFixed(1) + ')');
+    wA.cmd({ action: 'rod_stop', group_id: 'control_rods' });
+    /* ...AND THE RECOVERY (#903): clear the failure through the menu, press SCRAM — both banks on
+     * the bottom and the reset takes. Measured before the #903 engine fix: 627 before and after,
+     * reset refused RODS_NOT_INSERTED. */
+    wA.cmd({ action: 'clear_failure', failure_id: 'failure_to_scram' });
+    wA.cmd({ action: 'scram' });
+    var tR0 = wA.svc.simTime; while (wA.svc.simTime < tR0 + 10) wA.tick(1);
+    var eR = wA.eng(), rR = wA.cmd({ action: 'reset_rps' }); wA.tick(2);
+    ck('atws-recovery', 'cleared + SCRAM: both banks on the bottom, and the RPS reset is accepted',
+       eR.rodSteps === 0 && eR.sdSteps === 0 && wA.eng().pt.reactor_trip === false &&
+       !(rR && rR.type === 'error'),
+       'control ' + eR.rodSteps.toFixed(1) + ', shutdown ' + eR.sdSteps.toFixed(1) + ', reset ' +
+       JSON.stringify(rR).slice(0, 60));
   }
 
   if (grp('B2')) {
@@ -816,6 +845,18 @@ var MUTS = [
   ['the menu never arms the engine\'s scram block (the ATWS drops the rods)', 'SH',
    "      else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', true);",
    '', { grp: 'B1' }],
+
+  /* #903: the ATWS leaves the breakers SHUT — the drive keeps its power. Two halves, the door
+   * (refusal by name) and the integrator (delivered motion); each is anchored on its own. */
+  ['the ATWS door refuses the operator\'s INSERT with the latch message again (#903)', 'E',
+   '    if (eng.pt.reactor_trip && !eng.scramBlocked) {',
+   '    if (eng.pt.reactor_trip) {', { grp: 'B1' }],
+  ['the ATWS integrator holds the drive unpowered (accepted, then nothing moves) (#903)', 'E',
+   'var rodDrivePowered = !eng.pt.reactor_trip || eng.scramBlocked;',
+   'var rodDrivePowered = !eng.pt.reactor_trip;', { grp: 'B1' }],
+  ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (false) {', { grp: 'B1' }],
 
   ['the menu\'s PORV stick never latches the valve (the close would then really shut it)', 'SH',
    "      else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', stickFrac(c));",

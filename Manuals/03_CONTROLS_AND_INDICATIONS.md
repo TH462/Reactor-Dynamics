@@ -125,10 +125,15 @@ under the startup net.
 > on both banks**, and the refusal names the breakers. Pressing STOP still works: it is the
 > release of a button, not a demand for motion.
 >
-> This is why the reset comes **before** any rod motion in every recovery procedure, and it is
-> the reason a failure to scram cannot be walked back with the rod buttons — with the breakers
-> open there is nothing to drive the mechanisms with. The response to rods that did not insert
-> is **emergency boration** (**§7.5**, Borate), not the rod controls.
+> This is why the reset comes **before** any rod motion in every recovery procedure.
+>
+> **A failure to scram is the exception, because its breakers never opened.** Most real
+> failures to scram are trip breakers that stay shut when the trip signal comes in, so the rod
+> drive keeps its power. The trip still latches, but **INSERT works on both banks** at the
+> selected speed — FAST is 72 steps/min — and driving the rods in by hand is the first thing the
+> operator does, alongside **emergency boration** (**§7.5**, Borate); see **07 PWR-E13**.
+> WITHDRAW is not refused either; the rod stops still apply. When the failure is cleared the
+> breakers open and both banks fall.
 
 The reset is **permissive-gated** — it will not take until both conditions hold:
 
