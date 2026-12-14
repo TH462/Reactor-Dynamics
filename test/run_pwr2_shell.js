@@ -2043,6 +2043,22 @@ function runSuite(SH, rec, quiet, only) {
        eLs2.getControlState().letdown_open === false && eLs2.eng.cv.letdownOpen === 0,
        'A only -> open ' + eLm2.getControlState().letdown_open + ', fraction ' + eLm2.eng.cv.letdownOpen +
        '; both out -> open ' + eLs2.getControlState().letdown_open + ', fraction ' + eLs2.eng.cv.letdownOpen);
+    /* VOTE REMOVAL (OWNER RULING 2026-12-14, "B."): an rc23-rc25 save carries the retired 2-of-3
+     * pressure channels, the PORV pair's flags and the class's channel check. It loads with all of
+     * them gone, so no frozen deviation is republished and the failure map names only live channels. */
+    var svVo = JSON.parse(JSON.stringify(eLm.saveState()));
+    svVo.state.ins.failure.primary_pressure_3 = { mode: 'low' }; svVo.state.ins.reading.primary_pressure_3 = 0;
+    svVo.state.ins.failure.primary_pressure_2 = null; svVo.state.ins.reading.primary_pressure_2 = 15.4;
+    svVo.state.pz.porvOpenA = false; svVo.state.pz.porvOpenB = false;
+    svVo.state.shellIns.reading.pzr_press_channel_dev = 15.4; svVo.state.shellIns.lagged.pzr_press_channel_dev = 15.4;
+    var eVo = new SH.PWR2Engine({}); eVo.loadState(svVo); var tVo = run(eVo, 2);
+    var voLeft = ['primary_pressure_2', 'primary_pressure_3'].filter(function (id) {
+      return id in eVo.eng.ins.failure || id in eVo.eng.ins.reading; });
+    ck('an rc23-rc25 save with the retired pressure-vote fields loads clean: no channels 2/3, no PORV pair, no channel check (vote removal migration)',
+       voLeft.length === 0 && !('porvOpenA' in eVo.eng.pz) && !('porvOpenB' in eVo.eng.pz) &&
+       eVo.getInstruments().pzr_press_channel_dev === undefined && tVo.scrammed !== true,
+       'left: [' + voLeft.join(', ') + '], pz pair ' + ('porvOpenA' in eVo.eng.pz) + ', channel check ' +
+       eVo.getInstruments().pzr_press_channel_dev + ', scrammed ' + tVo.scrammed);
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();
@@ -2506,22 +2522,9 @@ function runSuite(SH, rec, quiet, only) {
     ck('...and `condenser_cw_temp_fixed` is GONE — the flag that darkened the box',
        csCw.condenser_cw_temp_fixed === undefined, '');
   })();
-  /* THE 2-OF-3 PRESSURE VOTE (owner ruling 2026-12-14, realism review row 1). This check used to
-   * fail ONE channel and expect lo_pzr_press — the single-channel trip the ruling removed, so it
-   * pinned the old behaviour and is updated, not moved: one channel now trips nothing and the
-   * class publishes the disagreement (the PZR PRESS CHANNEL DEVIATION row reads it); the second
-   * channel trips, which keeps the HR1 chain end to end through applyCommand. */
   eng.applyCommand({ action: 'set_instrument_failure', instrument: 'primary_pressure', mode: 'fail_low' });
-  var tF1 = run(eng, 10);
-  var devF1 = eng.getInstruments().pzr_press_channel_dev;
-  ck('ONE failed pressure channel through the CLASS trips nothing, and the class publishes the disagreement',
-     tF1.scrammed !== true && eng.eng.pt.si !== true && typeof devF1 === 'number' && devF1 > 0.345,
-     'scrammed ' + tF1.scrammed + ', SI ' + eng.eng.pt.si + ', pzr_press_channel_dev ' +
-     (typeof devF1 === 'number' ? (devF1 * 145.04).toFixed(0) + ' psi' : String(devF1)) +
-     ' against the 50 psi (0.345 MPa) alarm');
-  eng.applyCommand({ action: 'set_instrument_failure', instrument: 'primary_pressure_2', mode: 'fail_low' });
   var tF = run(eng, 10);
-  ck('an instrument failure through the CLASS reaches the internal RPS — TWO lying channels trip',
+  ck('an instrument failure through the CLASS reaches the internal RPS — the lying channel trips',
      tF.scrammed === true && eng.eng.pt.trip_cause === 'lo_pzr_press',
      'cause ' + eng.eng.pt.trip_cause + ' — the HR1 chain end to end through applyCommand');
   ck('...and getActiveFailures reports it', eng.getActiveFailures().length > 0,
@@ -3445,10 +3448,6 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
-  /* the 2-of-3 pressure vote (owner ruling 2026-12-14): the class stops publishing the channel check */
-  ['the class never publishes the pressure channel disagreement (PZR PRESS CHANNEL DEVIATION goes dark)',
-   '    ex.pzr_press_channel_dev = root.RD.pwr2.protection.pressureVote(e.ins.reading).dev_mpa;\n',
-   '    ex.pzr_press_channel_dev = 0;\n', { grp: 'A' }],
   /* #530 critic H1 / L5 — the air leak's three doors */
   ['the save forgets the air leak (#530 critic H1)',
    '        airLeak: e.airLeak,\n', '', { grp: 'V' }],
@@ -3510,7 +3509,7 @@ var MUTATIONS = [
    "      if (fns[i].kind === 'rps' && fns[i].asserted) return fns[i];",
    '', { grp: 'E' }],
   ['the instrument is published but never named in the status list (it reads undefined)',
-   "}).concat(['no_trip_signal_standing', 'pzr_press_channel_dev'])", '})', { grp: 'E' }],
+   "}).concat(['no_trip_signal_standing'])", '})', { grp: 'E' }],
   /* DROPS the row rather than inverting it: an inverted direction blocks EVERY reset, which
    * reds the clean-recovery check for the opposite reason and would pass as "caught" while
    * proving nothing. Dropped, the FACADE still refuses and only the kernel path — the caption's

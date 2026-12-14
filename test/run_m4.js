@@ -48,10 +48,6 @@ T.push(test('Trip reads INSTRUMENT not truth — instruments stuck safe, truth w
   s.cmd({ action: 'set_instrument_failure', instrument_id: 'power_range', mode: 'stuck', value: 100 });
   s.cmd({ action: 'set_instrument_failure', instrument_id: 'tavg', mode: 'stuck', value: 304 });
   s.cmd({ action: 'set_instrument_failure', instrument_id: 'primary_pressure', mode: 'stuck', value: 15.4 });
-  // ...all THREE pressurizer pressure channels since the 2-of-3 vote (owner ruling 2026-12-14):
-  // freezing channel 1 alone leaves two channels on truth, and they trip on high pressure
-  s.cmd({ action: 'set_instrument_failure', instrument_id: 'primary_pressure_2', mode: 'stuck', value: 15.4 });
-  s.cmd({ action: 'set_instrument_failure', instrument_id: 'primary_pressure_3', mode: 'stuck', value: 15.4 });
   s.cmd({ action: 'set_instrument_failure', instrument_id: 'pzr_level', mode: 'stuck', value: 55 });
   s.cmd({ action: 'set_instrument_failure', instrument_id: 'sg_level', mode: 'stuck', value: 65 });
   // Drive TRUE state genuinely unsafe: loss of feedwater boils the SG dry, so

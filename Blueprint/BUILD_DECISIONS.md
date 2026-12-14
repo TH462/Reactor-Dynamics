@@ -45,6 +45,12 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-o — The pressurizer pressure vote is removed (owner ruling, `RULINGS.md`)
+
+- **Decision:** the rc23 2-of-3 pressure vote (develop-j, merge 23c4add8) is removed. Protection, P-11 and the automatic PORV read the single `primary_pressure` channel; one automatic PORV at the full lumped area; no channel-deviation alarm. One failed gauge trips the reactor again (failed low, hot full power: `lo_pzr_press` 2.12 s, SI 2.06 s, MEASURED, identical to 23c4add8^1).
+- **Save contract:** rc23-rc25 saves load; `pwr2_shell.loadState` drops `primary_pressure_2`/`_3` (engine failure and reading slots, class instruments), `pzr_press_channel_dev` and `pz.porvOpenA`/`porvOpenB`. No `true_state` field changes (the vote added none), so CONTEXT §6.3 is untouched.
+- **What stays:** DESIGN_COMPANION §8.11 is again "No sensor redundancy / voting"; the develop-m single-channel measurements stand as record.
+
 ## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
 
 **Decision (agent, under the owner's 2026-12-14 ruling "2. B": find why bleed and feed fails first):** `pwr2_eccs.js` `HHSI_PUMPS = 2`; `hhsiFlow(P)` is two pumps on the power basis, `hhsiFlow(P, scale)` stays one pump's document curve.
