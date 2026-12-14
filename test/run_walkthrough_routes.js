@@ -1044,6 +1044,11 @@ var MUTATIONS = [
   { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'late_pull_7', expect: 'must_complete',
     why: 'the card never says to re-open an isolated letdown: a player late on the rods trips on pressurizer level high',
     mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.note) e.note = e.note.replace(/ ?If LETDOWN reads ISOLATED[^.]*\./, ''); }); }); } },
+  /* ...and THE DAWDLER WHO DOSES LATE (develop-l): 8c's trigger moved 619 -> 626 -> dawdle_8 'rods' red (bank at or past 619) */
+  { id: 'raise_dawdle_no_dose', leg: 'pwr_raise_power', route: 'dawdle_8', expect: 'rods',
+    why: 'the card doses only at the top stop (626), not at 619: the dawdler ends with the bank at or past the 619 trigger',
+    /* the sentence CUT strands the dawdler at step 8 (MEASURED, 480 plant-min bound, no 'rods' verdict), so the injection moves the trigger */
+    mutate: function (P) { P.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { if (e.ask) e.ask = e.ask.replace('At CONTROL ROD POSITION 619 or more', 'At CONTROL ROD POSITION 626 or more'); }); }); } },
   /* ...and THE RECIPE PLAYER WHO IGNORES THE READOUT: the old card's pulls (10 a plant-minute while OUTPUT climbs) and no trim, on the
    * card as shipped -> the leg cannot complete (`complete` reds). No mutation: the route is the injection. */
   { id: 'raise_recipe_ignores_dref', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
@@ -2865,7 +2870,13 @@ function verdicts(r) {
        * and a startup rate of about 0 (critic MEASURED 2026-12-13). Its warm-ups stop short (578 and 580 degF against the card's 586), so the leg ends
        * before the plant settles. The check stays alive at a route-specific tolerance. */
       var bankTol = r.route === 'short_warm' ? 20 : 13;
-      if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
+      /* THE DAWDLERS ARE GRADED ON THE CARD'S OWN RULE (coordinator, HR9, 2026-12-14-develop-l): after a 144-min wait at step 8 the
+       * card's "At CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead" doses once more, and the bank ends at 584
+       * (MEASURED; 617 on 16630821, no dose). The plant follows the card, so the check is the card's: the bank ends BELOW the 619
+       * trigger, and (above, every route) above the plant's insertion limit at its power (`pwr2_engine` `_rilSteps`, NUREG-1431 LCO
+       * 3.1.6). INJECTION raise_dawdle_no_dose (the dose sentence cut) -> dawdle_8 'rods' red. */
+      if (/^dawdle_8/.test(r.route)) { if (!(eb < 619)) rb.push('ends full power at bank ' + eb + ', at or above the card\'s 619 dilution trigger'); }
+      else if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
       if (pinS.length) rb.push('pinned on the 627 top stop in step ' + pinS.map(function (st) { return st.n; }).join(', '));
     }
