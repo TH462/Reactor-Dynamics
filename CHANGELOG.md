@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc16] — 2026-12-14
+## [Alpha 1.11.0-rc17] — 2026-12-14
 
 ### Fixed — the pressurizer no longer hunts at low power; three hands-off drifts declared (#884)
 
