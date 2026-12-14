@@ -4601,9 +4601,9 @@
                    label: 'PRIMARY PRESSURE below 1972 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         { text: 'Block the protection that would read the cooldown as a leak.',
-        why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection pump idle; blocking PZR PRESS LO-LO keeps the reactor from tripping.',
+        why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection signal off and blocking PZR PRESS LO-LO keeps the reactor from tripping; STOP takes the injection pumps out of AUTO as a second barrier.',
           aim: 'Left on, it would trip the reactor and start the emergency injection pumps.',
-          control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS panel',
+          control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS panel; ECCS AUTO dark',
           cmd: { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, hold: 30,
           /* GRADED ON THE LINEUP, NOT ON THE PRESS (#731, 2026-09-13). These two were `cmd`-kind
            * entries, so they asked "did a set_trip_block go past while this step was active".
@@ -4671,14 +4671,18 @@
                    p: 'si_trip_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'],
                    ask: 'Press BLOCK on the SI REACTOR TRIP row. Check the row reads BLOCKED.',
-                   label: 'SI REACTOR TRIP reads BLOCKED' }],
-          /* 3c RETIRED (2026-12-14, inventory row #35, coordinator ruling): "Press STOP on the ECCS card, even if
-           * it is already lit" moved nothing a predicate could read (measured at #739: eccs_mode, hpi_active and
-           * si_actuated unchanged, command {ok:true} on an idle pump). The one state it guarded, automatic
-           * restart held off after an SI reset, is drawn now: the ECCS MODE word reads BLOCKED and the AUTO lamp
-           * RESET TRIP (Learning: NO AUTO / RESET SCRAM), yellow, while `si_rearm_blocked` stands. The replay's set_hpi was a
-           * no-op on every route, so the drive is unchanged. */
-          hl: ['Trip Blocks'], hl_watch: ['HPI/LPI'] },
+                   label: 'SI REACTOR TRIP reads BLOCKED' },
+                 { cmd: { action: 'set_hpi', active: false },
+                   p: 'eccs_auto_off', op: '>', v: 0,
+                   hl: ['ECCS — Stop'],
+                   ask: 'Press STOP on the ECCS card; the AUTO light goes out, so safety injection will not start by itself during the cooldown.',
+                   label: 'AUTO dark on the ECCS card' }],
+          /* 3c RESTORED AND REAL (2026-12-14, the ECCS AUTO/MAN switch; CURRICULUM, ruled 2026-08-03, teaches "ESF
+           * arms / HPI-LPI to OFF"). Until this change the STOP press moved nothing (#739: AUTO did nothing on this plant,
+           * so there was no switch to take out of it) and it was retired for one commit. STOP now puts the pump switch
+           * in MAN, so a safety injection signal will not start the pumps: graded on the AUTO light (`eccs_auto_off`),
+           * not on the press. `cmd` beside `p` so the replay and the route still press it. */
+          hl: ['Trip Blocks', 'ECCS — Stop'], hl_watch: ['HPI/LPI'] },
         /* THE DUMP MUST BE IN PRESSURE MODE, AND THE CHAIN DOES NOT LEAVE IT THERE (layman playtest
          * 2026-09-07, #653 S2). `set_steam_dump auto` maps to 'pressure' only when the turbine is
          * tripped (pwr2_shell.js); a plant that arrives here from the shutdown leg was put in AUTO

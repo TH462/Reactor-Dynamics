@@ -155,10 +155,11 @@ makes the plant easier to understand.**
 
 ### 2.1 The yardstick for Q1 against Q3: authentic but accessible
 
-*(OWNER DIRECTIVE, 2026-12-14: "My goal is “Authentic but accessible”"; and the same day: "Ginna is
+*(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible""; and the same day: "Ginna is
 really just a starting point. My plant is its own design meant to be simple for teaching. The
-hardest thing I've found is balancing realism with simplicity/accessibility.")* Binding here because
-it quotes the owner (`RULINGS.md`). Two consequences for Q1 and Q3:
+hardest thing I've found is balancing realism with simplicity/accessibility.")* The goal binds because
+it quotes the owner (`RULINGS.md`). **The two consequences below are the coordinator's reading of it
+(2026-12-14), advisory under HR11 until the owner confirms them:**
 
 - **Sources prove behaviour, not a parts list.** A cited plant shows what the physics and the
   protection *do*; it does not oblige this plant to carry the same number of pumps, trains, trips or

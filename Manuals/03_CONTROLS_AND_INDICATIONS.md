@@ -763,10 +763,10 @@ function and secures the pumps even with the signal still present.
 
 | Control | Effect |
 |---------|--------|
-| **On / Off** | Start/stop merged high/low pressure injection |
-| **AUTO** | **A lamp, not a control (2026-12-14).** It is drawn as a lamp and has nothing to press. The injection actuates on low primary pressure (~**1715 psi (11.824 MPa)**) unconditionally: there is no arm to set, and nothing on the board disarms it. The lamp is dark at rest and **flashes amber while a safety injection is latched**, so read it as SI ACTUATED. A real plant gives the operator an ESF arm here, and this one does not; what it gives you instead is the reset permissive (§17.4). |
+| **Start / Stop** | Start or stop the merged high/low pressure injection pumps. Either press puts the pump switch in **MAN** (2026-12-14): a safety injection signal then leaves the pumps as you set them |
+| **AUTO** | **Puts the pump switch in AUTO (2026-12-14), the normal lineup:** a safety injection signal (low primary pressure ~**1715 psi (11.824 MPa)**, or high containment pressure) starts the pumps. The signal itself is never disarmed — it still trips the reactor, isolates feedwater and starts aux feed — the switch decides only whether it also starts these pumps. **AUTO** is lit while armed and **flashes amber while a safety injection is latched**. After a reset the button turns yellow and reads **RESET TRIP** (Learning: **RESET SCRAM**) until the reactor trip is reset (§17.4). |
 | **Pump curve** | **Two pump trains with two very different curves, merged into one control.** This plant has **one high-head train**, its own simple design: it shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and rises from a trickle there to its full **118 gpm** only once you are below about **515 psi (3.55 MPa)** (power-scaled from the reference plant). All of it reaches the core, a cold-leg break included. The low-head train shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **237 gpm** near atmospheric (power-scaled). So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
-| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet. From the safety injection reset until the reactor trip is reset, **MODE reads BLOCKED** and the **AUTO** lamp turns yellow and reads **RESET TRIP** (Learning: **NO AUTO** and **RESET SCRAM**): see the securing note below |
+| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet. From the safety injection reset until the reactor trip is reset, with the pumps stopped, **MODE reads BLOCKED** (Learning: **NO AUTO**), and with the switch in AUTO the **AUTO** button reads **RESET TRIP** (Learning: **RESET SCRAM**): see the securing note below |
 
 **Procedure — HPI on small-break LOCA / stuck PORV**
 
@@ -784,7 +784,7 @@ satisfied, one click resets the function and secures the pumps, **signal present
 securing injection on a live low-pressure signal is something the board will let you do, and
 owning that decision is the point of the delay. **After that reset, no automatic signal can start
 injection again until the reactor trip is reset** (P-4 clears): not low pressure, not high
-containment pressure. Until then only **On** restarts it, and the board says so: **MODE** reads **BLOCKED** and the **AUTO** lamp reads **RESET TRIP** in yellow (Learning: **NO AUTO**, **RESET SCRAM**). Aux feed cannot be secured underneath a standing
+containment pressure. Until then only **On** restarts it, and the board says so: **MODE** reads **BLOCKED** and the **AUTO** button reads **RESET TRIP** in yellow (Learning: **NO AUTO**, **RESET SCRAM**). **STOP** after the reset leaves the switch in **MAN**, so even after the trip is reset a signal will not start the pumps until you press **AUTO**. Aux feed cannot be secured underneath a standing
 injection at all (§10), because the SI signal is itself an aux feed start.
 
 ### 11.1 Accumulators (passive)
@@ -857,7 +857,7 @@ actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` 
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine
 roll model, so the rotor never exceeds the rated speed the grid holds it at (**12** §12.14).
 
-**WARNING:** a **turbine trip does not trip the reactor** on this plant (`09` §2.0,
+**WARNING:** a **turbine trip does not trip the reactor directly** on this plant (`09` §2.0,
 **PWR-E03**). From full power the pressurizer relief valve opens within about 5 s and the
 reactor trips on high pressure at about 8 s.
 
@@ -1247,7 +1247,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Steam dump / bypass (§12.3) | `set_steam_dump` | `{mode}` or `{mode: 'manual', pct}` — **`auto`, `closed` or `manual`** from the board; `manual` (or a bare `pct`) sets the valve position, 0 – 100 % (2026-12-09), and `open` is still refused by name (there is no full-open lever). **`auto` resolves to one of two control modes on the turbine latch**: steam-pressure mode when the turbine is tripped, Tavg mode when it is on line (§12.3). `pressure` and `tavg` are accepted explicitly as the walkthrough/scenario API for saying which one you mean |
 | Pressure setpoint box (§5) | `set_pressure_setpoint` | `{mpa}` |
 | Steam-dump setpoint box (§12.3) | `set_steam_dump_setpoint` | `{mpa}` |
-| HPI/LPI (§11.0) | `set_hpi` | `{active}` |
+| HPI/LPI (§11.0) | `set_hpi` | `{active}` (START/STOP, switch to MAN) · `{auto: true}` (AUTO) |
 | RHR suction valve (§11.2) | `set_rhr` | `{active}` |
 | RHR cooldown rate / HX split (§11.2) | `set_rhr_hx` | `{fraction | pct}` |
 | SR detector on/off (§4.3) | *(no separate lever — the detector's high voltage goes with the SR HIGH FLUX block on TRIP BLOCKS, §4.4)* | — |

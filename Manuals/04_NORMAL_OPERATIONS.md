@@ -532,7 +532,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   megawatts the generator is actually making, not against the number you typed, and expect a
   20 MWe leg to be four minutes of walking. The ramp is there because a load increase delivered
   instantly shrinks the pressurizer onto its **17 %** low-level isolation (**12** §7.3).
-- **A turbine trip does not trip the reactor.** The steam dumps pass only 28 % of full steam
+- **A turbine trip no longer trips the reactor directly** (no P-9 trip); from full power the pressure surge trips it on high pressurizer pressure within seconds, as at TMI-2. The steam dumps pass only 28 % of full steam
   flow, so above about that power the atmospheric and safety valves take the rest; with the
   condenser gone they take all of it. Trip the reactor, or reset and reload the turbine.
 

@@ -329,7 +329,7 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 
 | Casualty | Tier A coupling it stresses | Response | Runnable? |
 |---|---|---|---|
-| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; the reactor does not trip with the turbine (#933); power must go somewhere | 40 % dump + 10 % rod step | **yes** — `pwr_turbine_trip` |
+| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; the turbine trip no longer trips the reactor directly (#933), but from full power the pressure surge trips it on high pressurizer pressure within seconds (MEASURED 2026-12-14: 2376 psia (16.38 MPa) peak, 100 % dump), as at TMI-2; power must go somewhere | 40 % dump + 10 % rod step (at lower power) | **yes** — `pwr_turbine_trip` |
 | Loss of main feedwater (E01) | **A5/A9** — the SG is the only heat sink; AFW auto-start | yes | yes |
 | RCP trip / loss of flow (E02) | **A1** — flow → DNB margin; the P-7 gating | partial | yes |
 | Small RCS leak, seal leak (E23) | **A4** — CVCS holds it, and *charging flow* is the cue, not level | yes (#262) | **yes** — `pwr_seal_leak` |

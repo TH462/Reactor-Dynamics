@@ -630,11 +630,11 @@
        * this card describes. Found by the verification pass, not by the gate — the gate DID say
        * so, and nothing read it. */
       'in one button — the crew throttled injection on a rising level while the core was uncovering.', TMI, '3.2'),
-    imrle1mc0lk: e('AUTO lamp (Emergency Core Cooling System (ECCS))',
-      'A lamp, not a button: it flashes amber while safety injection is actuated.',
-      'Automatic actuation is always armed on this plant; nothing here needs pressing. The lamp is dark ' +
-      'until a safety injection signal starts the pump, then flashes until the signal is reset with STOP. ' +
-      'After that reset no signal can start it again until the reactor trip is reset: the lamp turns yellow and reads RESET TRIP, and the MODE word reads BLOCKED.', CI, '11.0'),
+    imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
+      'Puts the injection pumps in AUTO: a safety injection signal starts them.',
+      'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
+      'It flashes amber while safety injection is actuated. After a reset no signal can start the pumps until the ' +
+      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
     ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
       'Injection flow, pump discharge pressure, and which alignment the train is in.',
       'One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +

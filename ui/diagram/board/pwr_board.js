@@ -370,20 +370,6 @@
   }
 
   function buildButton(it) {
-    /* A LAMP SHAPED LIKE A BUTTON (#91, 2026-12-14): driver.buttonLamp. Drawn as a non-interactive element
-     * with the button's look and every state class (active, actuated), but no click handler, no focus and no
-     * pointer — an indication, not an input. */
-    var dl = driver();
-    if (dl && dl.buttonLamp && dl.buttonLamp(it)) {
-      var lamp = h('div', { className: 'bd-btn bd-lamp' }, it.label || 'LAMP');
-      lamp.setAttribute('role', 'status');
-      lamp.style.setProperty('--bd-color', it.color || '#4fe3ff');
-      lamp.style.fontSize = (it.fontSize || 11) + 'px';
-      buttonEls[it.id] = lamp;
-      var lel = tileBase(it);
-      lel.appendChild(lamp);
-      return lel;
-    }
     var btn = h('button', { className: 'bd-btn' }, it.label || 'BUTTON');
     // The authored item color is the ACTIVE-state color; a button renders grey when
     // inactive (CSS default) and adopts --bd-color when selected (.bd-active) or pressed.
@@ -1975,10 +1961,18 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
-        /* A lamp's caption can carry its state (#35, driver.lampLabel); null restores the authored label. */
-        if (d.lampLabel && btn.classList.contains('bd-lamp') && btn.firstChild && btn.firstChild.nodeType === 3) {
-          var ll = d.lampLabel(it, s) || it.label || 'LAMP';
-          if (btn.firstChild.nodeValue !== ll) btn.firstChild.nodeValue = ll;
+        /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
+         * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
+        if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
+          var bl = d.buttonLabel(it, s), lt = bl || it.label || 'BUTTON';
+          if (btn.firstChild.nodeValue !== lt) {
+            btn.firstChild.nodeValue = lt;
+            var fs0 = it.fontSize || 11;
+            var shrink = !!(bl && lt.length > (it.label || '').length + 4);
+            btn.style.fontSize = (shrink ? Math.max(8, Math.round(fs0 * 0.8)) : fs0) + 'px';
+            btn.style.letterSpacing = shrink ? '0' : '';
+            btn.style.whiteSpace = shrink ? 'nowrap' : '';
+          }
         }
       });
       // components

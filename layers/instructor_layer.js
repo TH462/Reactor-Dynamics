@@ -2045,6 +2045,12 @@
      * false in manual), so a player on MAN ticked "CLOSE lit" with CLOSE dark and then typed
      * 1020 into a box that had become a 0-100 % position. Same test as the CLOSE lamp
      * (pwr_board_wiring `imrppqxggbj`: `m === 'off'`). */
+    /* THE ECCS PUMP SWITCH OUT OF AUTO (2026-12-14, cooldown 3c): the AUTO light dark. PWR2 publishes
+     * `eccs_auto`; absent = an engine without the switch, which fails closed (undefined). */
+    eccs_auto_off: function (cs) {
+      var a = cs ? cs.eccs_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 0 : 1) : undefined;
+    },
     steam_dump_off_mode: function (cs) {
       var m = cs ? cs.steam_dump_mode : undefined;
       return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;

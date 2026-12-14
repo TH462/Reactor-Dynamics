@@ -1130,6 +1130,7 @@
       case 'adv_block':      eng.advBlock = !!value; break;
       case 'hhsi':           eng.ec.hhsiRunning = !!value; break;
       case 'lhsi':           eng.ec.lhsiRunning = !!value; break;
+      case 'eccs_auto':      eng.ec.auto = !!value; break;   /* the pump switch AUTO/MAN (2026-12-14) */
       /* Manual initiation is PER PUMP [sourced] — Ginna TS Bases B 3.3.2 (a): "one switch for
        * each pump". 'afw' is the motor-driven switch (kept under its old name — the shell's
        * set_afw/set_afw_flow route here); 'afw_tdafw' is the turbine-driven pump's own. */
@@ -2206,7 +2207,9 @@
      * this file for one. It had one: `if (ptr.fwi) { eng.fw.isolated = true; eng.tb.tripped =
      * true; }`, carrying the WTSM 3.2 citation in its own comment. Inherited claims are the
      * risky ones, and a module header is an inherited claim. */
-    if (ptr.si) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }
+    /* An SI signal starts the pumps only with their switch in AUTO (owner, 2026-12-14). In MAN (the operator's
+     * last press was START or STOP) the latch still trips the reactor, isolates feed and starts aux feed. */
+    if (ptr.si && eng.ec.auto !== false) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }
     /* The AFW starts, same caller's-half law: level-held while the latch stands, so the
      * operator cannot secure an actuated pump until reset_protection clears the latch —
      * after which the per-pump switches work again (the demand itself is never rewritten,

@@ -1186,9 +1186,9 @@ async function testEsfArmButtons(page) {
    * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
    * was made to work rather than deleted — the button must be on the board, captioned MAN and
    * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
-  /* 1 -> 0 ON 2026-12-14 (#91), AND NOT BY DELETION: the HPI/ECCS AUTO tile is drawn as a LAMP (a
-   * non-interactive `.bd-lamp` element), not a disabled button. `lamps` below pins that it is still on the
-   * board, captioned AUTO, and is not a <button> — the owner's eye is the CHANGELOG entry. */
+  /* 1 -> 0 ON 2026-12-14, AND IT IS THE FIX DIRECTION: the ECCS AUTO button WORKS (owner, 2026-12-14: "Why not
+   * have the ECCS auto button actually work?"). The check below pins it on the board, captioned AUTO, an enabled
+   * <button> — made to work, not deleted. */
   var expect = { pwr2: 0 };
   var mustInclude = [];
   for (var i = 0; i < 1; i++) {
@@ -1208,11 +1208,11 @@ async function testEsfArmButtons(page) {
         st.disabled.length + ' [' + st.disabled.join(',') + ']');
     }
     var lampSt = await page.evaluate(function () {
-      var e = document.querySelector('[data-item="imrle1mc0lk"] .bd-lamp');
-      return e ? { tag: e.tagName, text: (e.textContent || '').trim() } : null;
+      var e = document.querySelector('[data-item="imrle1mc0lk"] button.bd-btn');
+      return e ? { disabled: e.disabled, text: (e.textContent || '').trim() } : null;
     });
-    if (!lampSt || lampSt.tag === 'BUTTON' || lampSt.text !== 'AUTO') {
-      throw new Error(eng + ': the ECCS AUTO lamp (#91) is missing or is a button again: ' + JSON.stringify(lampSt));
+    if (!lampSt || lampSt.disabled || lampSt.text !== 'AUTO') {
+      throw new Error(eng + ': the ECCS AUTO button is missing, dark or re-captioned: ' + JSON.stringify(lampSt));
     }
     if (eng === 'pwr2') {
       /* the two MAN stations: present, live, and the ADV one inside its card clear of its neighbours

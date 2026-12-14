@@ -76,7 +76,7 @@ changes the stream at once.
 | 3 | **Inventory & subcooling:** pressure, HPI, isolate open relief path |
 | 4 | **Load:** turbine disconnected or matched |
 | 5 | **Diagnose** on diverse instruments — never one light |
-| 6 | **Securing an engineered-safeguards actuation is a RESET, not a MANUAL selection** — there is no ESF arm on this plant, and the pumps are held running until the reset permissive is satisfied (**03 §17.4**) |
+| 6 | **Securing an engineered-safeguards actuation is a RESET, not a MANUAL selection** — the signal itself cannot be disarmed, and the pumps are held running until the reset permissive is satisfied (**03 §17.4**). The ECCS switch's **AUTO/MAN** (2026-12-14) decides only whether a signal starts the pumps: **STOP** after the reset leaves them in MAN, **AUTO** re-arms them (**03 §11.0**) |
 
 ---
 

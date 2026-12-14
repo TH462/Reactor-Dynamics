@@ -190,6 +190,10 @@
    * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
    * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
   function eccsStop(e, c) {
+    /* AUTO (owner, 2026-12-14: "We have AUTO, MAN, OFF. Why not have it put it it auto when it's off or in
+     * man?"): arm the switch, so a safety injection signal starts the pumps; the running state is left alone.
+     * The post-reset re-arm block (pt.si_rearm_block) still holds the SIGNAL off until P-4 clears. */
+    if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
       var left = resetDelayS() - e.pt.si_t;
@@ -206,6 +210,7 @@
     }
     EN.command(e, 'hhsi', on);
     EN.command(e, 'lhsi', on);
+    EN.command(e, 'eccs_auto', false);   /* START or STOP takes the switch to MAN */
   }
   /* AUXILIARY FEEDWATER LEVEL HOLD — PWR2's SECOND automation channel (#562, 2026-08-27).
    *
@@ -2436,6 +2441,7 @@
       /* the post-reset re-arm block (2026-12-14, #35): automatic SI is held off until P-4 clears — the board's
        * ECCS MODE word draws it */
       si_rearm_blocked: e.pt.si_rearm_block === true,
+      eccs_auto: e.ec.auto !== false,   /* the ECCS pump switch in AUTO (2026-12-14) */
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,
       fwi_actuated: e.pt.fwi === true || e.pt.fwi_lo_tavg === true ||
                     (e.pt.si === true && e.fw.isolated === true),
@@ -2803,6 +2809,9 @@
      * region states — reconstruct the vessel the HEM enthalpy implied (pwr2_pressurizer
      * migrateState), BEFORE the seat is re-linked to it */
     PZ.migrateState(e.pz, e.sys.P);
+    /* M7 MIGRATION (2026-12-14): a save from before the ECCS AUTO/MAN switch has no `ec.auto`; it was AUTO
+     * then (every SI signal started the pumps), so absent = AUTO. */
+    if (e.ec && e.ec.auto === undefined) e.ec.auto = true;
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);

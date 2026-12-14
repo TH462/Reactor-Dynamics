@@ -663,15 +663,12 @@
   // ================================================================ BUTTONS
   // Each entry: press(s) issues command(s); active(s) -> selected highlight.
   // ESF AUTO re-arm buttons by esf system id — consumed by buttonDisabled below (#503).
-  /* ECCS AUTO (imrle1mc0lk) LEFT THIS MAP 2026-12-14 (inventory row #91): it is a LAMP now, see LAMP_BUTTONS. */
+  /* ECCS AUTO (imrle1mc0lk) LEFT THIS MAP 2026-12-14: it is a WORKING control on PWR2 now (owner, 2026-12-14: "Why
+   * not have the ECCS auto button actually work?"). It sends `set_hpi {auto:true}`, which the shell owns (the pump
+   * switch's AUTO/MAN, `control_state.eccs_auto`), so it no longer depends on a kernel ESF arm PWR2 does not declare. */
   var ESF_ARM_BUTTONS = { imrmssr9ihq: 'afw' };
-  /* LAMPS SHAPED LIKE BUTTONS (2026-12-14, inventory row #91; owner 2026-12-09: "if the user has an input box
-   * available they expect it to work"). The ECCS AUTO tile sent `set_esf_auto hpi`, which PWR2 refuses (it
-   * declares no `hpi` ESF arm, #503), so it was drawn disabled and pressed nothing. It keeps every state it
-   * showed — dark at rest, the amber ACTUATED flash while safety injection is latched (#603), lit if an engine
-   * that does arm `hpi` reports it armed — and now carries no command and no pointer: pwr_board.js draws a
-   * `buttonLamp` item without a click handler and outside the tab order. */
-  var LAMP_BUTTONS = { imrle1mc0lk: 1 };
+  /* The ECCS pump switch is in AUTO: PWR2 publishes it; an engine with a kernel `hpi` ESF arm reads that. */
+  function eccsArmed(s) { var a = CS(s).eccs_auto; return a !== undefined ? a === true : esfAuto(s, 'hpi'); }
   // The per-system latch lamps (#512): button id -> the control_state flag that holds it.
   // ECCS AUTO while safety injection is latched · AFW AUTO while the aux feed actuation is
   // latched · MFW RESTORE while feedwater isolation stands (either driver) · HEATER AUTO
@@ -701,15 +698,20 @@
   /* `hpi_active` is the safety-injection SIGNAL, which a hand START does not raise: with that alone
    * START after STOP left STOP lit over running pumps (#934). Not the mode word: RHR takes it. */
   function eccsOn(s) { return !!IN(s).hpi_active || CS(s).eccs_pumps_running === true; }
+  /* #35: automatic SI held off after a reset until the reactor trip is reset (and SI not latched again) */
+  function rearmBlocked(s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true; }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
     // when the ESF arm is 'auto'; ON/OFF light only while in MANUAL (arm !== 'auto').
-    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !esfAuto(s, 'hpi') && eccsOn(s); } },
-    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !esfAuto(s, 'hpi') && !eccsOn(s); } },
-    imrle1mc0lk: { active: function (s) { return esfAuto(s, 'hpi'); },   /* a LAMP since 2026-12-14 (#91): no press */
-                   warn: function (s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true; },   /* #35: the post-reset block */
-                   label: function (s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true ? (REG() === 'industry' ? 'RESET TRIP' : 'RESET SCRAM') : null; } },
+    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !eccsArmed(s) && eccsOn(s); } },
+    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !eccsArmed(s) && !eccsOn(s); } },
+    /* AUTO arms the pump switch (2026-12-14). While the post-reset block stands (#35) and the switch is armed, the
+     * button turns yellow and reads RESET TRIP (Learning: RESET SCRAM): armed, but no signal can reach it yet. */
+    imrle1mc0lk: { press: function () { cmd({ action: 'set_hpi', auto: true }); },
+                   active: function (s) { return eccsArmed(s); },
+                   warn: function (s) { return eccsArmed(s) && rearmBlocked(s); },
+                   label: function (s) { return eccsArmed(s) && rearmBlocked(s) ? (REG() === 'industry' ? 'RESET TRIP' : 'RESET SCRAM') : null; } },
     // --- RHR (V2 board: its own card, separate from the ECCS pump triad) ---
     // RHR has NO pump of its own — it is a suction ALIGNMENT on the shared ECCS train,
     // which is why these are ALIGN/ISOLATE rather than START/STOP. The hot-leg suction
@@ -1489,7 +1491,9 @@
      * as `si_rearm_blocked`. Absent field (the retired engine, an old recording) = the plain mode word. */
     ims3w61jjbi: function (s) {
       var cs = CS(s);
-      if (cs.si_rearm_blocked === true) return { text: REG() === 'industry' ? 'BLOCKED' : 'NO AUTO', color: BD_WARN };
+      /* only while the pumps are not running: after a START the word is the pumps' own again (critic round 1) */
+      var md = String(cs.eccs_mode || 'off').toLowerCase();
+      if (rearmBlocked(s) && (md === 'standby' || md === 'off')) return { text: REG() === 'industry' ? 'BLOCKED' : 'NO AUTO', color: BD_WARN };
       return { text: String(cs.eccs_mode || 'off').toUpperCase(), color: BD_OK };
     },
     // AFW flow (true afw_flow). THE FULL SCALE COMES FROM THE PLANT (#557): `afw_flow` is
@@ -5508,7 +5512,6 @@
       tbReset();      // a new world — see tbReset (#738 quality pass: 2 false messages on a plant switch)
     },
     onButton: function (item, btn) {
-      if (LAMP_BUTTONS[item.id]) return;   /* a lamp presses nothing (#91) */
       var b = BUTTONS[item.id];
       if (b && b.press) b.press(RD.PwrBoard.lastSnapshot() || {}, btn);
       /* ⚰ `cueRodRefusal(item.id, btn)` WAS HERE and is deleted with the shutdown bank's `rodCue`
@@ -5851,9 +5854,8 @@
     // engine that publishes them gets the lamps — the old engine publishes none today
     // and simply shows nothing new. The heater row is the idiom's in-house precedent
     // (the NUREG-0737 shed latch has always cleared on the operator's heater click).
-    buttonLamp: function (item) { return !!LAMP_BUTTONS[item.id]; },
-    /* A lamp's caption when its state has words of its own (#35); null = the authored label. Lamps only. */
-    lampLabel: function (item, s) { var b = LAMP_BUTTONS[item.id] && BUTTONS[item.id]; return b && b.label ? b.label(s) : null; },
+    /* A button's caption when its state has words of its own (#35); null = the authored label. */
+    buttonLabel: function (item, s) { var b = BUTTONS[item.id]; return b && b.label ? b.label(s) : null; },
     buttonActuated: function (item, s) {
       var f = ACTUATED_BUTTONS[item.id];
       return f ? lampOn(item.id, CS(s)[f] === true, s) : false;
