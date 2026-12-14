@@ -77,15 +77,16 @@ function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {};
   var r = { crit: null, off: null, eccs: null, unc: 0, dmg: false, clad: 0, inv7200: null, end: null, ramping: null, rate: 0, sub30: null,
-            gapEarly: 0, rateEarly: 0, rateLate: 0, flow: 0, gapEnd: null, holdP: [1e9, 0], holdSub: 0, holdPs: 1e9, cue: null, cueLost: null, sgMax: 0, sgHi: null, afwMax: 0, stopped: null, inv: [] };
+            gapEarly: 0, rateEarly: 0, rateCet: 0, cold4055: null, cet4055: null, c40: null, flow: 0, gapEnd: null, holdP: [1e9, 0], holdSub: 0, holdPs: 1e9, cue: null, cueLost: null, sgMax: 0, sgHi: null, afwMax: 0, stopped: null, inv: [] };
   q.timeAcceleration = 60;
-  var win = [], cdDone = false;
+  var win = [], cw = [], cdDone = false;
   function find(o, k, d) { if (!o || d > 3) return undefined; if (o[k] !== undefined) return o; for (var j in o) if (o[j] && typeof o[j] === 'object' && j !== 'parent') { var c = find(o[j], k, d + 1); if (c) return c; } return undefined; }
   var ec = find(q.engine, 'hhsiAvail', 0); if (INJ === 'one_pump') ec.hhsiAvail = 0.5;
   function siCause(o, d) { if (!o || d > 3) return undefined; if (o.si_cause) return o.si_cause; for (var k in o) if (o[k] && typeof o[k] === 'object' && k !== 'parent') { var c = siCause(o[k], d + 1); if (c) return c; } return undefined; }
   for (var t = 0; t <= o.end; t++) {
     var z = to(q, t0 + t), ts = z.true_state, P = psig(ts.pressure_mpa), Ps = psig(ts.steam_pressure_mpa), sub = ts.subcooling_c * 1.8;
-    if (r.crit === null && ts.eccs_pumps_running && ts.pump_running && P - Ps < 210) { r.crit = t; r.pumps = ec.hhsiRunning ? RD.pwr2.eccs.ECCS.hhsi_pumps * ec.hhsiAvail : 0; }
+    if (r.crit === null && ts.eccs_pumps_running && ts.pump_running && P - Ps < 210) { r.crit = t; var E = RD.pwr2.eccs, one = E.hhsiFlow(ts.pressure_mpa) / E.ECCS.hhsi_pumps;   // one pump's delivery at this pressure
+      r.pumps = (ts.hpi_flow_normalized || 0) * (E.hhsiFlow(0) + E.lhsiFlow(0)) / one; }
     if (r.accP == null && ts.accumulators_discharging) r.accP = P;
     if ((o.onePumpAt != null && t === o.onePumpAt) || (INJ === 'one_pump_late' && t === 2700)) ec.hhsiAvail = 0.5;   // one of the two pumps lost
     if (o.rcp && r.crit !== null && r.off === null && t >= r.crit + 30) { q.handleCommand({ action: 'set_rcp', running: false }); r.off = t; }
@@ -113,8 +114,12 @@ function ride(seed, o) {
     if (t === 1800) r.sub30 = sub;
     if (t % 1800 === 0) r.inv.push(ts.core_inventory_pct);
     win.push(F(ts.tavg_c)); if (win.length > 601) win.shift();
+    cw.push(F(ts.t_core_exit_c)); if (cw.length > 601) cw.shift();
+    if (t >= 2100 && t <= 2400 && cw.length === 601) r.rateCet = Math.max(r.rateCet, (cw[0] - cw[600]) * 6);   // core exit, 10-min windows inside 25-40 min
+    if (t === 2400) r.c40 = [F(ts.tcold_c), F(ts.t_core_exit_c)];
+    if (t === 3300) { r.cold4055 = (r.c40[0] - F(ts.tcold_c)) * 4; r.cet4055 = (r.c40[1] - F(ts.t_core_exit_c)) * 4; }
     if (t >= 900 && win.length === 601) { var rt = (win[0] - win[600]) * 6; r.rate = Math.max(r.rate, rt);   // degF/h over 10 min, from 5 min after the press
-      if (t <= 1500) r.rateEarly = Math.max(r.rateEarly, rt); else if (t >= 2400 && t <= 3300) r.rateLate = Math.max(r.rateLate, rt); }
+      if (t <= 1500) r.rateEarly = Math.max(r.rateEarly, rt); }
     if (t === o.end) r.gapEnd = P - Ps;
     if (t === o.end) r.end = { sub: sub, L: ts.pzr_level_pct, cet: F(ts.t_core_exit_c), P: P, inv: ts.core_inventory_pct };
   }
@@ -139,7 +144,7 @@ var typ = {};
   ck('seed ' + seed + ': here the SI cause is CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press), as the row says', r.siCause === 'si_hi_ctmt_press', String(r.siCause), 'porv');
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 1:30 and 2:00', r.crit !== null && r.crit >= 90 && r.crit <= 120, mmss(r.crit), 'sev2');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
-  ck('seed ' + seed + ': when the rule is met, at least two SI pumps are running', r.pumps >= 2, String(r.pumps), 'one_pump');
+  ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
   /* The accumulator row prints the pressure they start at. */
   var accN = +(/about (\d+) psi/.exec(INJ === 'acc_text' ? 'about 630 psi' : ROWS[R_ACC][2]) || [])[1];
   ck('seed ' + seed + ': the accumulators start within 15 psi of the "about ' + accN + ' psi" their row prints', r.accP != null && Math.abs(r.accP - accN) < 15, (r.accP || 0).toFixed(0) + ' psig', 'acc_text');
@@ -156,8 +161,11 @@ var typ = {};
   /* "the loop stops circulating to the steam generator": loop flow during the hold. One pump lost at 45 min keeps it circulating. */
   ck('seed ' + seed + ': 50 min to 2 h 20 min loop flow averages under 1.5 % (the loop stops circulating)', r.flow < 1.5, r.flow.toFixed(2) + ' %', 'one_pump_late');
   /* The 10 min row: the dumps start the cooldown at 60 degF/h; from about 25 min the break and the injection water cool faster. */
-  ck('seed ' + seed + ': Tavg falls under 75 degF/h to 25 min, then over 150 degF/h between 40 and 55 min with the dumps shut', r.rateEarly < 75 && r.rateLate > 150,
-     r.rateEarly.toFixed(0) + ' then ' + r.rateLate.toFixed(0) + ' degF/h', 'man100');
+  /* The 10 min row: the dumps start the cooldown at 60 degF/h (Tavg under 75 to 25 min); from about 25 min the break cools the
+   * plant faster with the dumps shut. Measured on CORE EXIT, 25-40 min, every leg saturated. NOT on Tavg after 40 min: tavg_c is
+   * the leg mean, and 40-55 min the stagnant cold leg fills with injection water (printed, not graded). */
+  ck('seed ' + seed + ': Tavg under 75 degF/h to 25 min; core exit falls over 100 degF/h inside 25-40 min with the dumps shut', r.rateEarly < 75 && r.rateCet > 100,
+     r.rateEarly.toFixed(0) + ' then ' + r.rateCet.toFixed(0) + ' degF/h on core exit; 40-55 min Tcold ' + r.cold4055.toFixed(0) + ', core exit ' + r.cet4055.toFixed(0) + ' degF/h', 'sev2');
   ck('seed ' + seed + ': by the end of the ride every row is checked', Object.keys(r.chk).length === ROWS.length, Object.keys(r.chk).join(), 'no_cd');
   /* The cut-back row: the cue comes at 2 h 26-29 min and is gone again inside 20 min ("for a few minutes"). */
   ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 26-29 min and is lost inside 20 min',
@@ -185,8 +193,8 @@ ck('hands off: the cut-back cue comes before 65 min, over 75 min sooner than on 
  * 2 h the system holds 107 % of its water against the route's 72 %. The rule's direction reversed at this size (#946). */
 var rc = ride(42, { end: 7300, rcp: INJ === 'rcpon_off', cd: 'ramp' });
 ck('RCPs left on: core covered and peak cladding within 1 degF of the route\'s', rc.unc === 0 && !rc.dmg && Math.abs(rc.clad - typ[42].clad) < 1, rc.clad.toFixed(1) + ' vs ' + typ[42].clad.toFixed(1) + ' degF', 'sev40');
-ck('RCPs left on: the cut-back cue over 75 min sooner, and at 2 h the system holds over 95 % of its water against the route\'s under 80 %',
-   rc.cue !== null && typ[42].cue - rc.cue > 4500 && rc.inv7200 > 95 && typ[42].inv7200 < 80, 'cue ' + mmss(rc.cue) + ' vs ' + mmss(typ[42].cue) + ', ' + rc.inv7200.toFixed(0) + ' % vs ' + typ[42].inv7200.toFixed(0) + ' %', 'rcpon_off');
+ck('RCPs left on (the end line\'s #946 clause): the cut-back cue over 75 min sooner, and at 2 h the system holds over 95 % of its water against the route\'s under 80 %',
+   rc.cue !== null && typ[42].cue - rc.cue > 4500 && rc.inv7200 > 95 && typ[42].inv7200 < 80 && /leaving the RCPs on would have refilled the loop sooner/.test(INJ === 'end_text' ? '' : DEF.list.end), 'cue ' + mmss(rc.cue) + ' vs ' + mmss(typ[42].cue) + ', ' + rc.inv7200.toFixed(0) + ' % vs ' + typ[42].inv7200.toFixed(0) + ' %', 'rcpon_off; INJECT=end_text');
 
 /* 5. A COOLDOWN FAR PAST THE LIMIT (the third mistake route): dumps in MAN at 100 % at 10 min. MEASURED: over 1,300 degF/h
  * and subcooling back by 30 min, at 13x the 100 degF/h limit. */

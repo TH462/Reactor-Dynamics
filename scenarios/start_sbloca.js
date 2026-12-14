@@ -63,8 +63,8 @@
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           // MEASURED 1:01. Steam stops at the trip while main feed coasts down over ~90 s: generator inventory +21 %, indicated
           // narrow range past 75 % at 2:46-2:52 (STEAM GENERATOR LEVEL HIGH), 83 % by 5 min. The AFW valve tapers shut across
-          // 28-38 % (pwr2_shell AFW_LEVEL_CHANNEL, target 33 %), so AFW delivers 0.000 all run (level 73 % at 4 h).
-          ['1 min', 'The AFW (auxiliary feedwater) pumps start, and feed nothing.', 'Main feed overfilled the steam generators after the trip: STEAM GENERATOR LEVEL HIGH near 3 min. The AFW valve stays shut until level falls toward 33 %.',
+          // 28-38 % (pwr2_shell AFW_LEVEL_CHANNEL, target 33 %; cut from the row for accessibility), so AFW delivers 0.000 all run.
+          ['1 min', 'The AFW (auxiliary feedwater) pumps start, and feed nothing.', 'Main feed overfilled the steam generators after the trip: STEAM GENERATOR LEVEL HIGH near 3 min.',
             { done: { p: 'afw_pump_running', v: true }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 2:01: subcooling 0, the pressurizer empty.
           ['2 min', 'The water boils.', 'SUBCOOLING MARGIN reads 0 and the pressurizer is empty. PRIMARY PRESSURE now sits close above steam pressure.',
@@ -76,7 +76,7 @@
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'] }]] },
         { head: 'Cool down to bring pressure down', rows: [
           // MEASURED 10:25 (seed 42) and 10:34 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
-          ['10 min', 'Press AUTO on the steam dump card, then type 135 in DUMP SETPOINT.', 'The card reads RAMPING: the dumps start steam down 60 °F an hour. From about 25 min the break and cold injection water cool the plant faster, dumps shut.',
+          ['10 min', 'Press AUTO on the steam dump card, then type 135 in DUMP SETPOINT.', 'The card reads RAMPING: the dumps start steam down 60 °F an hour. From about 25 min the break cools the plant faster than the dumps would; they shut.',
             { act: true, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: { p: 'steam_dump_valve_pct', min: 2 } }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 25:34 / 25:31 at 900 psig (6.307 MPa absolute).
           ['25 min', 'Primary pressure follows steam pressure down.', 'The loop is boiling, so its pressure is the steam\'s.',
@@ -89,10 +89,10 @@
             { done: { id: 'hold', p: 'steam_pressure_mpa', max: 3.204, after: 'acc', and: [{ p: 'pressure_mpa', min: 3.894 }, { p: 'subcooling_c', max: 0.27 }] }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level
           // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:27:52 both seeds, then lost within 15 min.
-          ['2 h 28 min', 'Subcooling and pressurizer level return, for a few minutes.', 'Past 18 °F and 10 % a crew then cuts injection back. Our ECCS STOP stops both pumps: leave it running.',
+          ['2 h 28 min', 'Subcooling and pressurizer level return, for a few minutes.', 'Past 18 °F and 10 % a crew then cuts injection back. Our ECCS STOP stops both pumps; at this cue that drains the loop: leave it running.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
-      end: 'On this list\'s route the core stays covered. With both SI pumps on, primary pressure is still near 600 psi at 3 hours, above RHR\'s 425. Stopping both lets the loop drain again.'
+      end: 'On this list\'s route the core stays covered. With both SI pumps on, primary pressure is still near 600 psi at 3 hours, above RHR\'s 425. Here, leaving the RCPs on would have refilled the loop sooner: the reverse of what the rule is for, a known simulator gap (#946).'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

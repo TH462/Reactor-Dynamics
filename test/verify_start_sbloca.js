@@ -44,7 +44,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the two steps the player takes are underlined, no event is', und === '5,6', und);
-    ck(T + 'the list ends on what this plant cannot reach', /^On this list's route the core stays covered\./.test(await text('.sl-end') || '') && /lets the loop drain again\.$/.test(await text('.sl-end') || ''));
+    ck(T + 'the list ends on what this plant cannot reach', /^On this list's route the core stays covered\./.test(await text('.sl-end') || '') && /a known simulator gap \(#946\)\.$/.test(await text('.sl-end') || ''));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_ready.png') });
     // the press, on a running clock
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
