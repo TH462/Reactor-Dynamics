@@ -817,7 +817,7 @@ subcritical.
 load goes to zero, but the **stop valves stay open**, and no trip latches —
 so it is fully reversible by setting a load target. **From full power, high pressure trips the
 reactor in about 9 s; reduce load first.**
-A real turbine trip arrives by its own routes: low vacuum, the P-14 high-high SG level
+A real turbine trip arrives by its own routes: low vacuum (20 inHg (67.7 kPa)), loss of both circulating-water pumps, the P-14 high-high SG level
 actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` failure.
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine
 roll model, so the rotor never exceeds the rated speed the grid holds it at (**12** §12.14).
@@ -919,7 +919,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 | Cooling available | Circulating water / cooling path status |
 | **CW inlet temp** | **Circulating-water inlet temperature — an operator setting**, not just an indication |
 
-**Low vacuum** → alarms → turbine trip at trip setpoint (~**22 inHg (74.5 kPa)** instrument path).
+**Low vacuum** → COND VAC LO (25 inHg (84.7 kPa)) → steam dumps blocked at 22.3 inHg (75.6 kPa) (C-9) → COND VAC TRIP (22 inHg (74.5 kPa)) → **turbine trip at 20 inHg (67.7 kPa)** of true vacuum. Losing both circulating-water pumps trips the turbine at once. **The steam dumps heat the condenser:** in Mode 3, Hot Standby, with the dumps opened 100 % by hand, the vacuum falls to 28.9 inHg (97.8 kPa) about 40 s later at a 50 °F (10 °C) inlet, and to 27.0 inHg (91.3 kPa) at 85 °F (29.4 °C). The condenser takes about 17 s to follow a change in heat load.
 
 ### 13.1 Circulating-water inlet temperature (CW INLET TEMP)
 

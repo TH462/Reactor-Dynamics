@@ -386,11 +386,13 @@ Core cooling maximized; damage avoided if injection timely. Large breaks are sev
 ## PWR-E10 — Loss of Condenser Vacuum
 
 ### Failure
-`loss_of_condenser_vacuum` — vacuum decay.
+`loss_of_condenser_vacuum` — both circulating-water pumps stop.
 
 ### Symptoms
-- COND VAC LO → COND VAC TRIP  
-- Turbine trip at vacuum trip setpoint  
+- **TURBINE TRIP at once**, before the vacuum moves: the turbine trips on loss of all circulating-water pumps (Ginna UFSAR ch10).
+- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump. The atmospheric dump valve and the safety valves carry the steam.
+- **The vacuum gauge holds near 27.5 inHg (93.2 kPa)** — measured 27.52 inHg true 120 s after the pumps stop. Once the turbine and the dumps are off, no heat reaches the condenser in this model. A real condenser keeps losing vacuum; this model understates that (DESIGN_COMPANION §8.49).
+- **A slow vacuum loss** (fouled tubes, air) runs in this order: COND VAC LO at 25 inHg (84.7 kPa), the steam dumps blocked at 22.3 inHg (75.6 kPa, C-9), COND VAC TRIP at 22 inHg (74.5 kPa), the turbine trip at 20 inHg (67.7 kPa). Measured on a 400 s fouling ramp from full power: 181 s, 253 s, 254 s, 277 s.
 
 ### Immediate actions
 

@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-13-develop-f (lane/vac874, #874: the condenser shell, dump heat, the sourced turbine trips)
+
+- **The trap (HR9, Hard Rule 9, the plant is ground truth): the brief asked for loss of circulating water to walk the vacuum through the alarm before the trip. Ginna says no.** UFSAR ch10 (ML20339A040) §10.2 solenoid trip, item 5: "Trip of all circulating water pumps." Trip-before-alarm on this casualty is prototypical. The alarm→trip order belongs to a SLOW loss (fouling, air), and that is what the new checks assert.
+- **The old turbine trip was the C-9 dump interlock** (`!cr.available`, 7.6 inHg abs = 22.3 inHg vacuum). Now: CW-pump solenoid, or 20 inHg true vacuum ("dumping oil to the drain when vacuum decreases to 20 in. of mercury"). MEASURED full stack, 400 s fouling ramp from full power: COND VAC LO 181.4 s, C-9 lost 252.5 s, COND VAC TRIP 253.7 s, turbine trip 276.7 s at 20.05 inHg, reactor trip 283.3 s. Before: alarm 155.5 s, trip 226.8 s, then true vacuum jumped back to 29.57 inHg; C-9 never read lost and COND VAC TRIP never lit.
+- **Shell capacity**, derived from §10.4.3 tubes (24,004 × 40 ft × 1 in OD, 22 BWG wall UNVERIFIED): 617 MJ/K at Ginna, 104.3 MJ/K at 300 MWt; tau 16.6 s clean. Steady state identical to the algebraic model: 27.52 inHg (93.20 kPa) at full power after 600 s, before and after.
+- **Dump heat**: dump_kgs × (h_g(P_sg) − h_f(shell)), one step old. MEASURED: Mode 3, dumps 100 % manual, worst 28.87 inHg (97.77 kPa) at +38 s (was 29.57 throughout); 85 °F inlet 26.96 inHg (91.30 kPa); 10 min 29.52 inHg (the cooldown has cut dump flow to 2 % of rated). Turbine trip onto the dumps: 27.52 → 27.85 (+5 s) → 28.45 (+30 s) → 29.46 inHg (+100 s); was 29.57 from +2 s. Dumps alone cannot reach the C-9 permissive (24.9 inHg) on this board.
+- **Open, not fixed:** after loss of all CW the vacuum HOLDS (27.52 inHg true at +120 s), so `loss_of_condenser_vacuum` lights no vacuum alarm — no modelled heat reaches the shell. A real shell loses vacuum to drains, gland steam and air in-leakage at an unsourced rate. Pointing the menu row at air in-leakage (UFSAR §15.2.4's other cause) is #836's call.
+- Control-layer `PWR_ACTUATIONS` trips the turbine at 74.5 kPa indicated; pwr2 does not reach it (the measured trip came at 20.05 inHg true). Unchanged.
+
 ## Session log — 2026-12-13-develop-e (lane/w944, #944: raise power 8c's rod-limit way out, 9b's wait restart, the counts)
 
 - **The trap (HR10, Hard Rule 10): the route harness read raise 6a with a pattern the card stopped matching at #870.** `/reads above N °F, tap INSERT K times/` against "reads 569 °F or more, tap INSERT 5 times": no route ever played 6a's insert rule, and the gate was blind to it. Fixed to both phrasings on the whole-degree tile. MEASURED, typical, seed 42: step 6 peak 589.2 -> 571.3 °F (309.6 -> 299.6 °C), the wait itself held at 569 °F, 8 sets; without the taps the wait reaches 589 °F against the stage's 585 °F band top. New verdict `wait_peak`; injection `raise_no_6a_insert` reddens it (589 vs 585).

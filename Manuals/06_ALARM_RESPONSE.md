@@ -420,8 +420,8 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | ≤ **22 inHg (74.5 kPa)** |
-| **Means** | Turbine protection vacuum trip region. |
-| **Actions** | 1) Verify turbine trip. 2) Control reactor/SG. → **PWR-E10** |
+| **Means** | Two inches above the turbine low-vacuum trip at **20 inHg (67.7 kPa)**. The steam dumps were blocked at **22.3 inHg (75.6 kPa)** (C-9). |
+| **Actions** | 1) Expect the turbine trip at 20 inHg; verify it. 2) Control reactor/SG on the atmospheric dump valve. → **PWR-E10** |
 
 ---
 
