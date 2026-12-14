@@ -90,7 +90,7 @@
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
           ['25 min', 'Level comes back on scale.', 'Pressure holds near 1,060 psi. (1977: 31 min; pressure had bottomed at 875 psig at 21 min.)',
             { done: { p: 'pzr_level_pct', max: 99, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
-          // MEASURED: the level drains about 2 points an hour; 95 % at 1 h 48 min (seed 7) and 1 h 53 min (seed 42). The cold
+          // MEASURED: the level drains about 2 points an hour; 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
           // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
@@ -98,9 +98,9 @@
           // pressed STOP, or whose block valve is open, does not tick this row.
           ['1 h 50 min', 'When level falls below 95 %, press START on the ECCS card.', 'Cold water condenses the steam, so level dips first. (1977: 47 min; level fell much faster there.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'] }],
-          // MEASURED 2 h 17 min (seed 7) and 2 h 22 min (seed 42); peak 1,566-1,616 psig (10.90-11.24 MPa absolute), no
-          // safety lift, the core covered throughout.
-          ['2 h 20 min', 'Press STOP on the ECCS card when level is back at 100 %.', 'The loop is full again. The core never uncovered.',
+          // MEASURED 2026-12-14 on two high-head pumps (#140): 2 h 0 min (seed 42) and 2 h 3 min (seed 7), printed 2 h 1 min; was 2 h 22 / 2 h 17 on
+          // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.
+          ['2 h 1 min', 'Press STOP on the ECCS card when level is back at 100 %.', 'The loop is full again. The core never uncovered.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }]] }],
       /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */

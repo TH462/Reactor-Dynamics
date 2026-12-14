@@ -35,7 +35,22 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Energy balance, MEASURED** (hot_full_power, seed 42, loss of feed + AFW failure, bleed and feed at 10 % wide range, 29:48). After the pressurizer goes solid (33:03) the relief valve passes saturated liquid, h 1271 kJ/kg, 4.87 kg/s at 1009 psig (6.96 MPa). Energy is not short: 5.7 MW out against 4.3–4.9 MW core heat. Mass is: one pump puts in 2.46 kg/s, so inventory falls 98 → 40 %. Mean from 10 min after the start: core 4255 kW, relief 5783 kW, SG 415 kW.
 - **Probes (core uncovered / inventory floor):** one pump: 77:42 / 39 %. ×2: never / 87 %. ×3: never / 89 %. Charging manual at max on one pump: never / 83 %. Relief area ×2 (both Ginna valves) on one pump: **49:45** / 37 % (worse: more liquid out). Area ×2 on two pumps: never / 80 %. Shutoff 1389.7 → 1500 psia: 77:48 (not the term; pressure sits near 1010 psig). After the fix, bleed and feed at 30 / 10 / 3 / 1 % wide range: never uncovered, floors 84–97 %; seed 7 the same as 42.
 - **Verdicts:** relief valve capacity correct (179,000 lb/hr each, power-scaled; the manual valve is one Ginna valve, §8.43). Shutoff 1389.7 psia is a delivered minimum; §15.5 says "approximately 1500 psi" (UNVERIFIED as nominal, does not decide). Two-phase discharge: the ruled homogeneous critical flux. Decay heat 1.7 % at 30 min: not re-checked this pass. Charging max 26.3 gpm against Ginna's 180 gpm: not re-checked.
-- **Open (not filed):** hands off, the core reaches 1453 °F at 15 % inventory with `core_uncovered_frac` at 0, because the reactor coolant pump is never tripped and the froth model counts a running pump as covering every rod. Ginna's mapping of "50 inches wide range" to this plant's % is not sourced.
+- **Hands-off flag, MEASURED: a flag defect, not swell.** Loss of feed + AFW failure, no operator, 140 min: `core_void_fraction` 1.000, `primary_void_fraction` 1.000, inventory 16.8 %, the RCP still running at 20.7 % dP flow, cladding 735 °C (1355 °F, 1453 °F by 150 min), `core_uncovered_frac` 0.000. There is no liquid in the core node to froth, so pwr2_fuel's `froth_flow` rule (a running pump covers every rod whatever the void) reports a steam-filled core as covered while the cladding heats. Not fixed.
+- **The two scenario starts on two pumps, MEASURED old (one pump) -> new, full stack, 30 s sampling, seeds 42 and 7 identical:**
+
+  | Milestone | Old | New | History |
+  |---|---|---|---|
+  | TMI-2, AFW at 8 min, ECCS STOP at 11 min: core uncovered | 104.0 min | 111.5 min | 102-112 min (NUREG/CR-1250 Vol. II Pt 2 §II.C.2) |
+  | same: fuel damaged | 149.5 min | 157.0 min | rods burst ~140, all by ~150 min (same) |
+  | same: melt | 218.5 min | 227.5 min | |
+  | same: cladding at 3,362 °F hold | 186.5 min | 195.0 min | |
+  | same: inventory at 11 min | 100.9 % | 105.2 % | |
+  | TMI-2, AFW never opened: uncovered / damaged / melt | 79.5 / 94.0 / 127.0 min | 79.0 / 95.0 / 128.0 min | |
+  | same: pressurizer safety lifts by 73 min / by 4 h | 1 / 2 | 0 / 2 | |
+  | Davis-Besse row 11 (STOP at 100 %), seed 42 / 7 | 2 h 22 / 2 h 17 | 2 h 0 / 2 h 3 | 1977: one HPI pump ran 47:37-53:24 |
+  | Davis-Besse row 10 (95 %), seed 42 / 7 | 1 h 53 / 1 h 48 | 1 h 45 / 1 h 48 | |
+
+  TMI-2 damage now sits 7 min past the historical window. ECCS STOP time, new plant, seed 42 (AFW at 8 min): 4.7 and 8 min both give uncovered 102.5 / damaged 147.5 min (no flow above the 1,390 psi shutoff before about 8 min); 9 min gives 105.0 / 150.5; 10 min 108.5 / 153.5. TMI-2's own lineup (sourced): Kemeny (ML12167A050) "two large pumps began pouring about 1,000 gallons a minute"; "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced the flow of the second to less than 100 gallons per minute"; Rogovin Vol. I p. 29 "from a maximum of 400 gallons per minute (gpm) to about half". 1,000 gpm x 300/2,772 MWt = 108 gpm for this plant; two pumps here give 118 gpm at low pressure, one gave 59. Davis-Besse printed time updated; TMI-2 held for the coordinator.
 
 ## Session log — 2026-12-14-develop-d (develop, rc17 CI red: two mutations #884 blinded)
 
