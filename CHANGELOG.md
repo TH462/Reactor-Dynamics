@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc17] — 2026-12-14
+## [Alpha 1.11.0-rc18] — 2026-12-14
 
 ### Fixed — under a failure to scram the rods can be driven in by hand (#903)
 
