@@ -2486,13 +2486,18 @@
        *     the trip selects by itself. Kept, not bypassed: the dump follows the trip on its own and
        *     the amber says so.
        *   · steam-pressure mode with the turbine ON LINE is a startup that has latched (startup 14c).
-       *   · C-7 (loss of load) armed (#881). The C-7 reset and the mode choice stay two mechanisms
-       *     behind one press (set_steam_dump above); the lamp only reports either one.
+       *   · C-7 (loss of load) armed WITH NO DUMP DEMAND — the stale arm lower power 5e resets (#881).
+       *     NOT while the loss-of-load controller is dumping (critic round 1, 2026-12-14, MEASURED: a
+       *     cut to 50 % lit amber at once with the dumps 100 % open, and the first press that took
+       *     disarmed C-7 mid-transient, dumps 100 -> 0 %, Tavg 588.5 -> 595.7 degF). While it dumps
+       *     the lamp stays green and the word says ARMED. The C-7 reset and the mode choice stay two
+       *     mechanisms behind one press (set_steam_dump above); the lamp only reports them.
        * NORMAL WITH THE TURBINE STILL TRIPPED IS STEAM-PRESSURE MODE (STM PRESS): the source's hot-standby
        * mode, and the mode the shutdown and cooldown walkthroughs already ask for after the trip. The
        * press selects it (`e.tb.tripped ? 'pressure' : 'tavg'`), so pressing amber AUTO gives green. */
       steam_dump_off_normal: (dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure') &&
-        (ts.dump_c7 === true || (dumpMode(e) === 'tavg') === (e.tb.tripped === true)),
+        ((ts.dump_c7 === true && !!e._dcr && !(e._dcr.controller_output > 0) && !(e._dcr.dump_demand > 0)) ||
+         (dumpMode(e) === 'tavg') === (e.tb.tripped === true)),
       /* THE MODE ITSELF (#629): 'tavg' | 'pressure' | 'off'. `steam_dump_auto` is a boolean
        * over three states, and the two it collapses are the two that behave differently —
        * pressure mode holds the secondary at the DUMP SETPOINT, tavg mode ignores that box
@@ -2861,9 +2866,9 @@
     /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
      * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
      * OPEN at the full fraction; both out stays SHUT. */
-    if (e._letdownAB && typeof e._letdownOpen !== 'boolean') e._letdownOpen = !!(e._letdownAB.a || e._letdownAB.b);
+    if (st.scalars._letdownAB && typeof e._letdownOpen !== 'boolean') e._letdownOpen = !!(e._letdownAB.a || e._letdownAB.b);
     delete e._letdownAB;
-    if (e.cv && e.cv.letdownOpen > 0 && e.cv.letdownOpen < 1) e.cv.letdownOpen = 1;
+    if (st.scalars._letdownAB && e.cv && e.cv.letdownOpen > 0 && e.cv.letdownOpen < 1) e.cv.letdownOpen = 1;   /* old saves only: set_letdown_flow still makes fractions */
     /* #907 MIGRATION: a pre-#907 save has no `_rbOn`. Its `_rbT` only ever ran while the signal
      * stood (it reset to 0 the step the signal dropped), so `_rbT > 0` means a cycle was running:
      * resume it at that point in the window. `_rbT` 0 lands on an idle cycle. */

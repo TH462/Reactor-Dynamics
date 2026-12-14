@@ -4300,7 +4300,7 @@
                   * meets the row on arrival. */
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'If AUTO on the steam dump is amber, press it to return it to normal: it turns green and its status word changes from ARMED to TAVG. If AUTO is already green, go on.',
+                   ask: 'If the steam dump status reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.',
                    note: 'The load cuts armed the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
                    wait_speed: 10,
                    label: 'Steam dump status TAVG, not ARMED' },
@@ -4475,7 +4475,7 @@
           wait_speed: 10, speed_text: true,
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'The trip turned AUTO on the STEAM DUMP card amber. Press the amber AUTO to return it to normal: it turns green and its status reads STM PRESS.',
+                   ask: 'Press AUTO on the STEAM DUMP card (amber after the trip, or dark if the dump was not in AUTO) to return it to normal: it turns green and its status reads STM PRESS.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  { p: 'power_pct', op: '<', v: 0.95,
                    hl_watch: ['Reactor Power'],

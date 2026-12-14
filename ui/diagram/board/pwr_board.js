@@ -643,7 +643,11 @@
      * other held control on this board. One teardown path, not a second one to forget. */
     function makeStepBtn(dir, glyph) {
       function nudge(mult) {
-        commit((parseFloat(input.value) || 0) + dir * stepSize() * (mult || 1));
+        /* ROW 3 (critic round 1, 2026-12-14): in an Enter-only box a half-typed entry is not a value —
+         * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
+        var dN = driver(), base = input.value;
+        if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
+        commit((parseFloat(base) || 0) + dir * stepSize() * (mult || 1));
       }
       function down(e) {
         if (input.disabled || !editable) return;

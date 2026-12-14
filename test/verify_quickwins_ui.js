@@ -759,6 +759,15 @@ function ck(name, ok, detail) {
   await cm.page.waitForTimeout(1500);
   var bHalf = await cmBor();
   ck('ROW3 a half-typed BORON entry left without Enter reverts and doses nothing', bHalf.csv === 700 && +bHalf.box === 700, JSON.stringify(bHalf));
+  /* ...and \u25b2 while half-typed steps from the standing 700, not from "92" (critic round 1). INJECTION: nudge() reading
+   * input.value in an Enter-only box -> boron_sp 93. */
+  await cbor.fill('92');
+  await cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] .bd-num-steps button').first().click();
+  await cm.page.waitForTimeout(1500);
+  var bNud = await cmBor();
+  ck('ROW3 the up arrow on a half-typed BORON entry steps from the standing target (701), never the typed text', bNud.csv === 701 && +bNud.box === 701, JSON.stringify(bNud));
+  await cbor.fill('700'); await cbor.press('Enter');
+  await cm.page.waitForTimeout(1500);
   await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();

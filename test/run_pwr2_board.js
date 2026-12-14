@@ -1658,6 +1658,17 @@ function runSuite(quietRec) {
       'trip: ' + tA + ' -> ' + tB + ' (' + mB + ') -> ' + amb(sT2) + ' (' + CS0(sT2).steam_dump_mode + '); on line: ' +
       zB + ' (' + zmB + ') -> ' + amb(wZ.snap()) + ' (' + CS0(wZ.snap()).steam_dump_mode + ')');
     
+    /* CRITIC ROUND 1 (2026-12-14): an ACTIVE C-7 transient keeps AUTO green with the word ARMED — a press
+     * then would disarm C-7 and shut the dumps mid-transient (measured 100 -> 0 %, Tavg 588.5 -> 595.7 degF).
+     * A real cut to 50 MWe from full power. INJECTION: drop the demand terms of the C-7 clause in
+     * `steam_dump_off_normal` (pwr2_shell) -> amber while the dumps are open. */
+    var wC = mkWorld('hot_full_power'); bindWorld(wC); wC.tick(2);
+    wC.cmd({ action: 'set_load_target', mwe: 50 });
+    var cSeen = null;
+    for (var ic = 0; ic < 40 && !cSeen; ic++) { wC.tick(1); var sc = wC.snap(); if (CS0(sc).steam_dump_c7 === true && (CS0(sc).steam_dump_pct || 0) > 5) cSeen = sc; }
+    q('during an active loss-of-load dump (C-7 armed, dumps open) AUTO stays green and the word reads ARMED (critic round 1)',
+      !!cSeen && amb(cSeen) === 'g' && word(cSeen) === 'ARMED',
+      cSeen ? ('dump ' + (CS0(cSeen).steam_dump_pct || 0).toFixed(0) + ' %, lamp ' + amb(cSeen) + ', word "' + word(cSeen) + '"') : 'no C-7 transient seen in 40 ticks');
     bindWorld(w);
   })();
   /* ---- RCP SEAL INJECTION ON THE CHARGING CARD (2026-12-11) -----------------------------------
