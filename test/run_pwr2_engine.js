@@ -1802,6 +1802,48 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(tsP2.seal_injection_flow_actual * 450000 - 5) < 0.05,
       'running ' + (tsP0.seal_injection_flow_actual * 450000).toFixed(2) + ' gpm, stopped ' +
       (tsP1.seal_injection_flow_actual * 450000).toFixed(2) + ', restarted ' + (tsP2.seal_injection_flow_actual * 450000).toFixed(2));
+
+  /* ---- THE CONDENSER WIRES (#874) — one probe per half, each with its own injection. ---- */
+  head('THE CONDENSER WIRES  [dump heat reaches the shell; the two sourced turbine trips]');
+  var IHG = 0.2953;
+  /* (b) a turbine trip onto the dumps: the shell must feel the dump steam. No heat would put
+   * it at the circulating-water saturation value (the 29.57 inHg the audit measured). */
+  var engV = EN.createEngine({});
+  run(engV, 10);
+  EN.command(engV, 'turbine_trip', true);
+  var tsV = run(engV, 10);
+  var vNoHeat = 101.325 - W.P_sat(engV.cd.cw_inlet_c) * 1000;
+  ckT('a turbine trip onto the dumps: the dump steam HEATS the shell (vacuum well short of the ' +
+      'no-heat value) — #874 b',
+      engV.cd.last_dump_kgs > 1 && tsV.condenser_vacuum_kpa < vNoHeat - 2 &&
+      engV._lastCr.dump_duty_kW > engV.cd.last_dump_kgs * 2000,
+      'dumps ' + engV.cd.last_dump_kgs.toFixed(1) + ' kg/s, ' + (engV._lastCr.dump_duty_kW / 1000).toFixed(1) + ' MW to the shell, vacuum ' + (tsV.condenser_vacuum_kpa * IHG).toFixed(2) +
+      ' inHg (' + tsV.condenser_vacuum_kpa.toFixed(2) + ' kPa) vs no-heat ' + (vNoHeat * IHG).toFixed(2) + ' inHg');
+  /* (a1) the solenoid: losing ALL circulating water trips the turbine at once, with the vacuum
+   * still good — the shell has a heat capacity now, so it is NOT the vacuum that trips it */
+  var engW = EN.createEngine({});
+  run(engW, 10);
+  EN.command(engW, 'cw_pumps', false);
+  var tsW = run(engW, 0.5);
+  ckT('loss of ALL circulating water trips the turbine by itself (Ginna ch10 solenoid), the ' +
+      'vacuum still above the 20 inHg diaphragm',
+      engW.tb.tripped === true && tsW.condenser_vacuum_kpa * IHG > 25,
+      'tripped ' + engW.tb.tripped + ' at ' + (tsW.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg true');
+  /* (a2) a slow loss: C-9 goes first, the turbine at the sourced 20 inHg of TRUE vacuum */
+  var engX = EN.createEngine({}), tX = 0, c9At = null, trAt = null, vAt = null;
+  run(engX, 5);
+  while (tX < 420 && trAt === null) {
+    engX.cd.fouling = Math.min(0.97, tX / 400);
+    var tsX = EN.step(engX, DT); tX += DT;
+    if (c9At === null && engX._cdAvail === false) c9At = tX;
+    if (trAt === null && engX.tb.tripped) { trAt = tX; vAt = tsX.condenser_vacuum_kpa * IHG; }
+  }
+  ckT('a slow vacuum loss removes C-9 BEFORE the turbine trips, and the trip comes at the sourced ' +
+      '20 inHg — the old wire tripped on C-9 itself',
+      c9At !== null && trAt !== null && trAt - c9At > 1 && Math.abs(vAt - 20) < 0.3,
+      'C-9 removed ' + (c9At === null ? '-' : c9At.toFixed(1)) + ' s, trip ' +
+      (trAt === null ? '-' : trAt.toFixed(1)) + ' s at ' + (vAt === null ? '-' : vAt.toFixed(2)) + ' inHg');
+
   }
 
   if (grp('H')) {
@@ -3785,6 +3827,17 @@ var MUTATIONS = [
   ['the feed train\'s grid wire is cut (blacked-out feed pumps keep feeding)',
    '      power_ok: offsiteOk\n    });',
    '      power_ok: true\n    });', { grp: 'G' }],
+  /* #874 — each half of the condenser fix reverted on its own */
+  ['the dump flow never reaches the condenser call (dumps heat-free again, #874 b)',
+   '      dump_kgs: eng.cd.last_dump_kgs || 0,', '      dump_kgs: 0,', { grp: 'G' }],
+  ['the relief layer\'s dump flow is never stored for the next condenser step (#874 b)',
+   '    eng.cd.last_dump_kgs = rr.dump_kgs;', '    eng.cd.last_dump_kgs = 0;', { grp: 'G' }],
+  ['the turbine trips on the C-9 state again, not the sourced trips (#874 a)',
+   '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
+   '    if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
+  ['the circulating-water solenoid trip is cut (#874 a)',
+   '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
+   '    if ((cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
   ['the condenser\'s grid wire is cut (CW pumps spin with no electricity)',
    '      cw_pumps_running: eng.cwPumps && offsiteOk',
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
