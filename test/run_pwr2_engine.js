@@ -3782,8 +3782,8 @@ var MUTATIONS = [
    "    if (eng.pt.reactor_trip && !eng.scramBlocked) {\n      if (!moving) return;",
    "    if (eng.pt.reactor_trip) {\n      if (!moving) return;", { grp: 'I' }],
   ['the ATWS integrator holds the drive unpowered (#903)',
-   'var rodDrivePowered = !eng.pt.reactor_trip || eng.scramBlocked;',
-   'var rodDrivePowered = !eng.pt.reactor_trip;', { grp: 'I' }],
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = !eng.rodMgTripped && !eng.pt.reactor_trip;', { grp: 'I' }],
   /* #572: the ROD STOP half of the same door. Separate anchor because it fails separately —
    * the trip branch above refuses BOTH directions and this one refuses OUTWARD only, and a
    * single mutation could not tell the two apart. */

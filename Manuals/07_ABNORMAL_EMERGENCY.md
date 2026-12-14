@@ -506,8 +506,9 @@ INSERT buttons work. Clearing the casualty opens the breakers and both banks fal
 | Step | Action |
 |------|--------|
 | 1 | Attempt manual SCRAM again (may still fail) |
-| 2 | **Insert rods manually** — speed FAST (72 steps/min), drive the control and shutdown banks IN and keep driving |
-| 3 | **Emergency boration** (CVCS Borate, charging On) — max rate |
+| 2 | **Trip the rod drive MG sets** — **ROD MG** beside SCRAM, press twice (03 §3.5.2). Both banks fall |
+| 3 | If the rods are still out: **insert rods manually** — speed FAST (72 steps/min), drive the control and shutdown banks IN and keep driving |
+| 3a | **Emergency boration** (CVCS Borate, charging On) — max rate |
 | 4 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
 | 5 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
 | 6 | Lower power by heat-up / MTC if plant allows while borating |
@@ -515,9 +516,9 @@ INSERT buttons work. Clearing the casualty opens the breakers and both banks fal
 ### Acceptance
 Power driven down; core cooled; eventually subcritical. Stuck-rod partial ATWS see **E18**.
 
-> **Not modelled:** a real plant's procedure also has the operator trip the power supply to the
-> rod drive motor-generator sets, which drops the rods by removing their power. This board has
-> no control for it; driving the rods in and boration are the actions available here.
+Tripping the rod drive MG sets is the Ginna emergency procedure's own action after the rods
+fail to insert (Ginna UFSAR ch15 §15.8.3.2). Restore them (**RESTORE** on the same button) once
+both banks are on the bottom.
 
 ---
 

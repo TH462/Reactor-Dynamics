@@ -438,7 +438,7 @@
     var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
     // marginTop clears the SCRAM word above it — the flex `gap` alone left the small caps
     // crowding the descender line of the big label, which read as one cramped block.
-    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: '0.16em', opacity: 0.85, marginTop: '3px' } }, 'PRESS TO ARM');
+    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: '0.1em', opacity: 0.85, marginTop: '3px' } }, it.subIdle || 'PRESS TO ARM');
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
@@ -472,9 +472,11 @@
     // driver each render; absent one the old unconditional "PRESS TO RESET" stands, which
     // is what every non-PWR board still gets.
     var note = fired ? (rec.note || null) : null;
-    rec.labelEl.textContent = fired ? 'SCRAMMED' : (armed ? 'CONFIRM' : (it.label || 'SCRAM'));
-    rec.subEl.textContent = fired ? (note ? note.text : 'PRESS TO RESET')
-                                  : (armed ? 'PRESS AGAIN TO TRIP' : 'PRESS TO ARM');
+    /* A SECOND TRIP-CLASS CONTROL REUSES THIS TWO-PRESS (#903, the rod drive MG sets): the
+     * item may name its own words; absent them every caption is the SCRAM button's, unchanged. */
+    rec.labelEl.textContent = fired ? (it.firedLabel || 'SCRAMMED') : (armed ? (it.armedLabel || 'CONFIRM') : (it.label || 'SCRAM'));
+    rec.subEl.textContent = fired ? (note ? note.text : (it.subFired || 'PRESS TO RESET'))
+                                  : (armed ? (it.subArmed || 'PRESS AGAIN TO TRIP') : (it.subIdle || 'PRESS TO ARM'));
     rec.btn.style.background = fired ? '#3a0e0e' : (armed ? '#5a1408' : '#0a2417');
     rec.btn.style.border = '3px solid ' + (fired ? '#ff5a4d' : (armed ? '#ffb400' : '#3d7a58'));
     rec.btn.style.color = fired ? '#ff7a6a' : (armed ? '#ffd166' : '#5a9575');
@@ -1954,13 +1956,13 @@
       // scram buttons: fired state tracks the plant
       Object.keys(scramEls).forEach(function (id) {
         var rec = scramEls[id];
-        var fired = d.scramFired ? !!d.scramFired(s) : false;
+        var fired = d.scramFired ? !!d.scramFired(s, rec.item) : false;
         var want = fired ? 'fired' : (rec.state === 'fired' ? 'idle' : rec.state);
         // The reset permissive can change WITHOUT the fired state changing — rods seating,
         // a trip signal clearing — so the note is compared on its own. Repainting only on
         // a state transition would freeze the caption at whatever it read the instant the
         // scram latched, which is exactly the case the operator is waiting on.
-        var note = (fired && d.scramResetNote) ? d.scramResetNote(s) : null;
+        var note = (fired && d.scramResetNote) ? d.scramResetNote(s, rec.item) : null;
         var noteKey = note ? note.text + '|' + note.ready : '';
         if (want !== rec.state || noteKey !== rec.noteKey) {
           rec.state = want; rec.note = note; rec.noteKey = noteKey;

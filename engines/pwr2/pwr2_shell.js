@@ -572,6 +572,27 @@
       EN.command(e, 'reset_protection', true);
       e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
     },
+    /* THE ROD DRIVE MG SETS (#903; OWNER RULING 2026-12-14, "2. A") — trip their supply, and
+     * restore it. The trip is the Ginna EOP action "trip the buses feeding the rod drive
+     * motor-generator sets after failure of the control rods to insert" (Ginna UFSAR ch15
+     * §15.8.3.2, ML20339A101); the engine door drops both banks by gravity.
+     *
+     * THE RESTORE IS DECLARED, NOT SOURCED: no document in the corpus describes re-energizing
+     * the MG sets. It takes the RPS reset's own rods-in permissive and the same demand snap
+     * (see reset_rps above), so restoring power can never drive a bank with no press behind it,
+     * and a restore with the rods out — which would hand a stuck-out bank its drive back while
+     * the reason for the trip still stands — is refused by name. */
+    trip_rod_mg:      function (e, c) { EN.command(e, 'rod_mg_trip', true); },
+    reset_rod_mg:     function (e, c) {
+      if (!e.rodMgTripped) return;
+      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {
+        throw new Error('ROD MG RESTORE BLOCKED: the rods are not at the bottom of their travel ' +
+          '(control ' + e.rodSteps.toFixed(0) + ', shutdown ' + e.sdSteps.toFixed(0) + ' of ' +
+          bankSteps() + ' steps). The MG sets are restored with both banks in.');
+      }
+      EN.command(e, 'rod_mg_trip', false);
+      e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
+    },
     /* GROUP-ROUTED since #506.3-4 (two real banks): before this, group_id was DROPPED, so
      * the board's shutdown drive silently moved the CONTROL bank. The S/M/F selection rides
      * on the command (the board's convention) and lands in the engine's rod_speed door. */
@@ -1560,6 +1581,8 @@
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
+    /* the MG set supply breaker position (#903) — a switch-state lamp, like rcp_running below */
+    ex.rod_mg_tripped = e.rodMgTripped === true;
     /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
     /* SECURED vs LOST is a real distinction since #507 wave 9: the operator's set_rcp OFF
@@ -2708,6 +2731,8 @@
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,
+        /* #903: the rod drive MG set trip. An old save has none: MG sets running (migrated below). */
+        rodMgTripped: e.rodMgTripped === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2797,6 +2822,9 @@
      * stood (it reset to 0 the step the signal dropped), so `_rbT > 0` means a cycle was running:
      * resume it at that point in the window. `_rbT` 0 lands on an idle cycle. */
     if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;
+    /* #903 MIGRATION: a save from before the MG set trip has the MG sets running. Explicit,
+     * because a missing scalar would otherwise keep whatever the live session held. */
+    if (st.scalars.rodMgTripped === undefined) e.rodMgTripped = false;
     /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
      * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
      * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false

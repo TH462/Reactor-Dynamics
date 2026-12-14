@@ -45,6 +45,12 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-f — Failure to scram: the rod drive stays powered; the rod drive MG set trip (#903)
+
+- **Supersedes the ATWS half of `2026-08-28-develop-a` (#545) "Refuse both directions".** *(OWNER RULING, 2026-12-14: "1. A" — allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says.)* The 2026-08-28 selection was put as if an ATWS leaves the trip breakers open; Ginna UFSAR ch15 §15.8.3.1 (ML20339A101) says the failure is "dominated by common mode failures of the trip breakers", so they stay shut and the drive keeps its power. The normal-trip half (breakers open, no drive power either direction) stands. `rodDrivePowered = !rodMgTripped && (!reactor_trip || scramBlocked)`.
+- **New control: ROD MG, the rod drive motor-generator set trip.** *(OWNER RULING, 2026-12-14: "2. A".)* Ginna UFSAR §15.8.3.2 D ("Tripping rod drive motor-generator sets") and the Ginna EOP action "trip the buses feeding the rod drive motor-generator sets after failure of the control rods to insert". Cuts the supply upstream of the trip breakers: both banks fall at scram speed, the drive (and a runaway) has no power, the RPS is untouched. Two-press (SCRAM's own arm/confirm) in SCRAM's row; SCRAM narrows 185 → 126 px. Commands `trip_rod_mg` / `reset_rod_mg`; instrument `rod_mg_tripped`; save scalar `rodMgTripped` (old saves migrate to running).
+- **Restore is DECLARED, not sourced:** no document in the corpus describes re-energizing the MG sets. It takes the RPS reset's rods-in permissive and demand snap.
+
 ## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
 
 **Decision (coordinator under the First Principles rule, #251; owner may veto):** the narrow-range SG level's shrink/swell is a band-pass on the steam leaving the generator (`steam_out_total`), `60 × (lag(f, 5 s) − lag(f, 60 s))` % NR, in `pwr2_instruments` `stepSwell`. Computed once in the engine (`eng.swell`), handed to the internal channel and to the board layer (`sg_level_shift`). Reactor power is no longer an input (it was 0.8 × smoothed power rate, which no source names). Wide range unshifted (WAT 05 §5.4.11).

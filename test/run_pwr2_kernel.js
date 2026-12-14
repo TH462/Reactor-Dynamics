@@ -397,6 +397,48 @@ function runSuite(rec, quiet, only) {
        !(rR && rR.type === 'error'),
        'control ' + eR.rodSteps.toFixed(1) + ', shutdown ' + eR.sdSteps.toFixed(1) + ', reset ' +
        JSON.stringify(rR).slice(0, 60));
+
+    /* THE ROD DRIVE MG SET TRIP (#903; OWNER RULING 2026-12-14, "2. A") — the cut upstream of
+     * the breakers that failed shut [Ginna UFSAR ch15 §15.8.3.2 D, ML20339A101]. ATWS plus a
+     * continuous withdrawal running: the trip must drop both banks within the scram time AND
+     * stop the drive fault, refuse the drive by name, and restore with the rods in. */
+    var wM = mkWorld();
+    wM.cmd({ action: 'inject_failure', failure_id: 'failure_to_scram', severity: 1.0 });
+    wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' });
+    var tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 30) wM.tick(1);
+    wM.cmd({ action: 'rod_stop', group_id: 'control_rods' });
+    wM.cmd({ action: 'inject_failure', failure_id: 'continuous_rod_withdrawal', severity: 1.0 });
+    wM.cmd({ action: 'scram' });
+    tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 10) wM.tick(1);
+    var cM0 = wM.eng().rodSteps, sM0 = wM.eng().sdSteps, runM = wM.eng().runaway !== null;
+    var rMg = wM.cmd({ action: 'trip_rod_mg' });
+    var tDrop = null; tM0 = wM.svc.simTime;
+    while (wM.svc.simTime < tM0 + 10) {
+      wM.tick(1);
+      if (tDrop === null && wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0) tDrop = wM.svc.simTime - tM0;
+    }
+    ck('mg-drops', 'ATWS: tripping the rod drive MG sets drops BOTH banks within the scram time (2.5 s)',
+       !!(rMg && rMg.ok === true) && tDrop !== null && tDrop <= 2.5 + 1.0 && runM && cM0 > 0 && sM0 > 600,
+       'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
+       (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
+    var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
+    /* a drive fault ARRIVING with the MG sets off has no power either — the integrator's half,
+     * which the door above cannot show (the trip itself released the first runaway) */
+    wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
+    wM.cmd({ action: 'inject_failure', failure_id: 'continuous_rod_withdrawal', severity: 1.0 });
+    tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 30) wM.tick(1);
+    var snM = wM.snap();
+    ck('mg-refuses', 'with the MG sets tripped WITHDRAW is refused by name and nothing moves — the runaway included',
+       !!(rW && rW.type === 'error' && /MG sets are tripped/.test(rW.message)) &&
+       wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0 && snM.instruments.rod_mg_tripped === true,
+       (rW && rW.message ? rW.message.slice(0, 70) : JSON.stringify(rW)) + '; rods ' +
+       wM.eng().rodSteps.toFixed(1) + '/' + wM.eng().sdSteps.toFixed(1));
+    wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
+    var rRs = wM.cmd({ action: 'reset_rod_mg' }); wM.tick(2);
+    ck('mg-restore', 'RESTORE with both banks in is accepted and leaves the demands at position',
+       !(rRs && rRs.type === 'error') && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
+       wM.eng().rodTarget === 0 && wM.snap().instruments.rod_mg_tripped === false,
+       JSON.stringify(rRs).slice(0, 60) + '; MG ' + wM.eng().rodMgTripped);
   }
 
   if (grp('B2')) {
@@ -852,8 +894,17 @@ var MUTS = [
    '    if (eng.pt.reactor_trip && !eng.scramBlocked) {',
    '    if (eng.pt.reactor_trip) {', { grp: 'B1' }],
   ['the ATWS integrator holds the drive unpowered (accepted, then nothing moves) (#903)', 'E',
-   'var rodDrivePowered = !eng.pt.reactor_trip || eng.scramBlocked;',
-   'var rodDrivePowered = !eng.pt.reactor_trip;', { grp: 'B1' }],
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = !eng.rodMgTripped && !eng.pt.reactor_trip;', { grp: 'B1' }],
+  ['the MG set trip drops nothing — the door records the state and starts no fall (#903)', 'E',
+   '          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;\n        }\n        eng.rodMgTripped = !!value; break;',
+   '        }\n        eng.rodMgTripped = !!value; break;', { grp: 'B1' }],
+  ['the MG set trip leaves the drive powered (the integrator ignores it) (#903)', 'E',
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = (!eng.pt.reactor_trip || eng.scramBlocked);', { grp: 'B1' }],
+  ['the MG set trip door accepts the drive silently (#903)', 'E',
+   '    if (eng.rodMgTripped) {\n      if (!moving) return;',
+   '    if (false) {\n      if (!moving) return;', { grp: 'B1' }],
   ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
    '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
    '        if (false) {', { grp: 'B1' }],
