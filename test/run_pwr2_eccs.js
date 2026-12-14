@@ -149,9 +149,17 @@ function runSuite(C, rec, quiet) {
   if (!quiet) console.log('\nSCALING  [POWER here -- deliberately NOT the volume basis CVCS uses]');
   ck('the power basis is 300/1520 MWt', C.ECCS.POWER_SCALE, 300 / 1520, 1e-12, '');
   var hhScaled = toGpm(C.hhsiFlow(100 / PSI));
-  ckT('the scaled HHSI curve is the sourced one times the power basis',
-      Math.abs(hhScaled - 300 * (300 / 1520)) < 0.05,
-      hhScaled.toFixed(1) + ' gpm from a sourced 300');
+  /* #140 (2026-12-14): the plant's flow is HHSI_PUMPS pumps; the power basis is a PER-PUMP fact,
+   * so it is read per pump. The check this replaced compared the plant flow to ONE pump x 0.197. */
+  ckT('the scaled HHSI curve is the sourced one times the power basis (per pump)',
+      Math.abs(hhScaled / C.ECCS.hhsi_pumps - 300 * (300 / 1520)) < 0.05,
+      (hhScaled / C.ECCS.hhsi_pumps).toFixed(1) + ' gpm per pump from a sourced 300');
+  ckT('TWO high-head pumps deliver: Ginna\'s minimum safety injection (#140)',
+      C.ECCS.hhsi_pumps === 2 &&
+      Math.abs(C.hhsiFlow(1000 / PSI) - 2 * C.hhsiFlow(1000 / PSI, 300 / 1520)) < 1e-9,
+      'pumps ' + C.ECCS.hhsi_pumps + ' -- ch15 15.1.5.4.1 F: "two-out-of-three safety injection pumps in ' +
+      'operation with each pump delivering flow to a cold leg"; Table 15.6-17 is one pump (large break, ' +
+      'one line spilling)');
   if (!quiet) {
     console.log('        BASIS (D-ECCS): power x' + (300 / 1520).toFixed(4) + ' -> HHSI ' +
       hhScaled.toFixed(1) + ' gpm  |  volume x' + C.ECCS.VOLUME_SCALE_REF.toFixed(4) +
@@ -316,6 +324,7 @@ var MUTATIONS = [
   ['a sourced LHSI point mistyped', '[100, 735]', '[100, 900]'],
   /* Now testable: with the masking early-return gone, the document diff reads this row. */
   ['the HHSI shutoff row given a non-zero flow', '[1389.7, 0]', '[1389.7, 5]'],
+  ['the high-head train back to one pump (#140)', 'var HHSI_PUMPS = 2;', 'var HHSI_PUMPS = 1;'],
   ['ECCS scaled by VOLUME instead of the declared power basis',
    'var POWER_SCALE = 300 / 1520;', 'var POWER_SCALE = 0.16312;'],
   ['injected water arrives hot instead of at RWST temperature',

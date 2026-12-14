@@ -45,6 +45,16 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
+
+**Decision (agent, under the owner's 2026-12-14 ruling "2. B": find why bleed and feed fails first):** `pwr2_eccs.js` `HHSI_PUMPS = 2`; `hhsiFlow(P)` is two pumps on the power basis, `hhsiFlow(P, scale)` stays one pump's document curve.
+
+**Sources:** Ginna UFSAR ch15 (ML20339A101) Table 15.6-17 is the large-break curve: §15.6.4.2.4.1 e "Minimum SI flow is assumed"; Table 15.6-16 3.0 i "Loss of one train of SI"; §15.6.4.1.4.2, one injection line "spilling rather than injecting". §15.1.5.4.1 F: "Minimum safety injection consists of two-out-of-three safety injection pumps in operation with each pump delivering flow to a cold leg". Ginna UFSAR ch6 (ML20339A065) Table 6.3-3: "Number 3 ... Design flow rate, gpm 300"; §6.3.2.1.2: "Three safety injection pumps (50% capacity each)". *Table 15.6-17 = one pump* is [derived] from those statements.
+
+**Measured:** bleed and feed at 10 % wide range, one pump: core uncovered 77:42, cladding 1987 °F (1086 °C). Two pumps: never uncovered, inventory floor 87 %. Detail and probes: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-g.
+
+**Declared:** two pumps, not three (the single-failure minimum; how the third pump splits across the lines is not in the corpus). A large break on this single-loop plant gets both pumps, with no spilling line.
+
 ## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
 
 **Decision (coordinator under the First Principles rule, #251; owner may veto):** the narrow-range SG level's shrink/swell is a band-pass on the steam leaving the generator (`steam_out_total`), `60 × (lag(f, 5 s) − lag(f, 60 s))` % NR, in `pwr2_instruments` `stepSwell`. Computed once in the engine (`eng.swell`), handed to the internal channel and to the board layer (`sg_level_shift`). Reactor power is no longer an input (it was 0.8 × smoothed power rate, which no source names). Wide range unshifted (WAT 05 §5.4.11).

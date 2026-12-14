@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-g (lane/fab, #140: why bleed and feed failed)
+
+- **Trap: a sourced curve can be the wrong COUNT of the thing.** Ginna UFSAR Table 15.6-17 is a large-break bound ("Minimum SI flow", "Loss of one train of SI", one line spilling): one pump's delivered flow. The plant used it as the whole high-head train. Ginna has three pumps at 50 % each (UFSAR ch6 ML20339A065 §6.3.2.1.2; Table 6.3-3 "Design flow rate, gpm 300"), minimum two (ch15 §15.1.5.4.1 F). `HHSI_PUMPS = 2`.
+- **Energy balance, MEASURED** (hot_full_power, seed 42, loss of feed + AFW failure, bleed and feed at 10 % wide range, 29:48). After the pressurizer goes solid (33:03) the relief valve passes saturated liquid, h 1271 kJ/kg, 4.87 kg/s at 1009 psig (6.96 MPa). Energy is not short: 5.7 MW out against 4.3–4.9 MW core heat. Mass is: one pump puts in 2.46 kg/s, so inventory falls 98 → 40 %. Mean from 10 min after the start: core 4255 kW, relief 5783 kW, SG 415 kW.
+- **Probes (core uncovered / inventory floor):** one pump: 77:42 / 39 %. ×2: never / 87 %. ×3: never / 89 %. Charging manual at max on one pump: never / 83 %. Relief area ×2 (both Ginna valves) on one pump: **49:45** / 37 % (worse: more liquid out). Area ×2 on two pumps: never / 80 %. Shutoff 1389.7 → 1500 psia: 77:48 (not the term; pressure sits near 1010 psig). After the fix, bleed and feed at 30 / 10 / 3 / 1 % wide range: never uncovered, floors 84–97 %; seed 7 the same as 42.
+- **Verdicts:** relief valve capacity correct (179,000 lb/hr each, power-scaled; the manual valve is one Ginna valve, §8.43). Shutoff 1389.7 psia is a delivered minimum; §15.5 says "approximately 1500 psi" (UNVERIFIED as nominal, does not decide). Two-phase discharge: the ruled homogeneous critical flux. Decay heat 1.7 % at 30 min: not re-checked this pass. Charging max 26.3 gpm against Ginna's 180 gpm: not re-checked.
+- **Open (not filed):** hands off, the core reaches 1453 °F at 15 % inventory with `core_uncovered_frac` at 0, because the reactor coolant pump is never tripped and the froth model counts a running pump as covering every rod. Ginna's mapping of "50 inches wide range" to this plant's % is not sourced.
+
 ## Session log — 2026-12-14-develop-d (develop, rc17 CI red: two mutations #884 blinded)
 
 - **Trap: a slower controller can blind a mutation far from it.** #884's level reset (15 s -> 60 s) quieted the fresh plant's lineup ring and removed the 0.8 °F margin of a walkthrough injection. Neither runner touches the pressurizer.

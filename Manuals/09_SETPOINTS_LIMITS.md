@@ -182,7 +182,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 ### HPI pump curve (merged HPI/LPI)
 
 - High-head trickle against operating pressure.  
-- **Two pumps, two curves.** High-head shutoff **1390 psi (9.58 MPa)**, reaching its full **300 gpm** only below about **515 psi (3.55 MPa)**; low-head shutoff **215 psi (1.48 MPa)**, delivering **1200 gpm** near atmospheric. Injection that looks inert at high pressure is the pump curve, not a fault.  
+- **Two pumps, two curves.** High-head shutoff **1390 psi (9.58 MPa)**; **two high-head pumps run** (Ginna's minimum safety injection, two of three), each reaching its full **300 gpm** only below about **515 psi (3.55 MPa)**; low-head shutoff **215 psi (1.48 MPa)**, delivering **1200 gpm** near atmospheric. Injection that looks inert at high pressure is the pump curve, not a fault.  
 
 ### AFW delivery
 

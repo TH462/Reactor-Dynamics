@@ -39,6 +39,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc17] — 2026-12-14
 
+### Fixed — last-resort bleed and feed now keeps the core covered (#140)
+
+- **Two high-head safety injection pumps deliver, not one.** The pump curve (Ginna UFSAR Table 15.6-17) is one pump's flow in a large break with one injection line spilling; Ginna's minimum safety injection is two of its three pumps, each feeding a cold leg (ch15 §15.1.5.4.1 F). The plant ran one curve as the whole high-head train.
+- **What it changes:** loss of all feed, bleed and feed at 10 % steam generator wide range: injection 2.46 → 4.9 kg/s at about 1010 psi (6.96 MPa) against 4.9 kg/s of saturated water out the open relief valve. Before: core uncovered at 77:42, cladding 1987 °F (1086 °C). After: never uncovered, inventory floor 87 %. Hands off, the core still heats (1453 °F (790 °C) at 150 min).
+- Manuals 03, 09 and 12 say two pumps. Checks: new `run_pwr2_feed_bleed` (4, with a one-pump injection); `run_pwr2_eccs` 39 → 40.
+
 ### Changed — the steam dump card shows the condenser interlock in AUTO (owner, 2026-12-14)
 
 - **NO VACUUM / NO CIRC WTR now reads in AUTO as well as MAN** when the condenser interlock (C-9) holds the dumps shut. AUTO used to keep reading TAVG or STM PRESS. C-9 outranks LO TAVG; a CLOSED dump keeps CLOSED. Manuals 03 §12.3, 06 §4.0, 07 E10 (Rev 33 item dd). Checks: `run_pwr2_board` 195 → 197.
