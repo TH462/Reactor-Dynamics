@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.0-rc25] — 2026-12-14
+## [Alpha 1.11.0-rc26] — 2026-12-14
 
 ### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
 

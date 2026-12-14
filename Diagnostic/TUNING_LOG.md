@@ -31,6 +31,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-14-develop-o (lane/unvote, owner ruling "B.": the rc23 pressurizer pressure vote removed)
 
+- **Critic LOW-1, recorded:** an rc25 save with channel 2 or 3 failed loads with that failure silently dropped (the channel no longer exists); one with channel 1 failed keeps it, so that plant trips about 2 s after load. Both follow the ruling; no code change.
+
 - **What:** merge 23c4add8 (develop-j) reverted by hand: `primary_pressure_2`/`_3`, `pressureVote`, the 2-of-2 half-area PORV pair, `pzr_press_channel_dev` and its alarm row, manual 06 PWR-A47, 09 rows, 12 §10.8/§10.7/§12.6 and DESIGN_COMPANION §8.11 back to their pre-vote text. Later commits kept.
 - **One failed-low pressure channel, hot full power, full stack, seed 42 (MEASURED, probe in the session scratchpad):** pre-vote develop (23c4add8^1) `lo_pzr_press` trip at 2.12 s, SI at 2.06 s, true pressure 2238.0 psia (15.43 MPa); rc25 (vote) no trip and no SI in 900 s; this lane: 2.12 s / 2.06 s / 2238.0 psia, identical to pre-vote.
 - **TMI stuck-PORV leak (MEASURED, same harness, `stuck_porv_open` + turbine trip):** this lane and pre-vote identical: sticks at 4.54 s; relief 0.969 / 0.878 / 0.651 / 0.502 kg/s at 60 / 120 / 300 / 600 s, 1906.8 / 1745.4 / 1320.6 / 1031.8 psia (13.15 / 12.03 / 9.11 / 7.11 MPa). rc25: sticks at 4.66 s, 0.973 kg/s at 60 s, 0.502 at 600 s (the pair's lift history, not the stuck-area law, which the vote never touched).
