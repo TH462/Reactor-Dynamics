@@ -106,14 +106,14 @@
    * a human reads. A setpoint nudge is tier 3 for the reason the spec gives: at TMI the
    * PORV cycled repeatedly, and a chart that draws every minor action is a picket fence. */
   var CMD_TIER = {
-    scram: TIER.PLANT, trip_reactor: TIER.PLANT, reset_trip: TIER.PLANT,
+    scram: TIER.PLANT, trip_reactor: TIER.PLANT, reset_trip: TIER.PLANT, trip_rod_mg: TIER.PLANT, reset_rod_mg: TIER.PLANT,
     set_rcp: TIER.COMPONENT, set_porv: TIER.COMPONENT, set_msiv: TIER.COMPONENT,
     set_rhr_valve: TIER.COMPONENT, set_hpi: TIER.COMPONENT, set_afw: TIER.COMPONENT,
     start_scenario: TIER.COMPONENT, start_follow: TIER.COMPONENT, start_checklist: TIER.COMPONENT,
     inject_failure: TIER.COMPONENT, clear_failure: TIER.COMPONENT
   };
   var CMD_REF = {
-    scram: 'SCRAM', trip_reactor: 'SCRAM', reset_trip: 'SCRAM',
+    scram: 'SCRAM', trip_reactor: 'SCRAM', reset_trip: 'SCRAM', trip_rod_mg: 'ROD MG', reset_rod_mg: 'ROD MG',
     set_rcp: 'Reactor Coolant Pumps (RCP)', set_porv: 'Relief Valve (PORV)', set_msiv: 'MSIV',
     set_rhr_valve: 'Residual Heat Removal (RHR)', set_hpi: 'HPI', set_afw: 'AFW',
     rod_nudge: 'Control Bank', set_rod_speed: 'Rod Speed', set_boron: 'Boron',
@@ -138,6 +138,8 @@
   var ACTS = {
     scram: function () { return ['SCRAM', '']; },
     reset_rps: function () { return ['SCRAM', 'RESET']; },
+    trip_rod_mg: function () { return ['ROD MG', 'TRIP']; },   // #903 (owner 2026-12-14 "2. A"): the rod drive MG sets
+    reset_rod_mg: function () { return ['ROD MG', 'RESTORE']; },
     rod_start: function (c) { return [rodCard(c), rodDir(c.direction), 'rod']; },
     rod_nudge: function (c) { return [rodCard(c), rodDir(c.direction != null ? c.direction : c.steps), 'rod']; },
     set_auto_channel: function (c) {
