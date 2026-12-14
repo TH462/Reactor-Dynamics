@@ -49,19 +49,25 @@
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
           ['8 min', 'Lift the tag over the AFW valve, then click the valve.', 'It sits above the AFW card. In 1979 a tag hid the lamp that showed it closed.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
-          ['11 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min.)',
+          // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
+          // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced
+          // the flow of the second to less than 100 gallons per minute" -- throttled, not stopped. A full STOP at 4½ min removes
+          // that throttled pump too: MEASURED uncovered 96.5 min, 5.5 min before the window. STOP at 8 min (STOP 4½ / 5½ / 6½ / 7½ / 8:
+          // uncovered 96.5 / 97.0 / 99.0 / 101.0 / 102.5 min) is the earliest whole STOP inside 102-112.
+          ['8 min', 'Press STOP on the ECCS card.', 'The operators feared a full pressurizer would break the plant. (1979: 4½ min; they shut one pump and throttled the other.)',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
-          ['1 h 44 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
+          ['1 h 43 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
-          ['2 h 29 min', 'The fuel is damaged.', '',
+          ['2 h 27 min', 'The fuel is damaged.', '',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
-        // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7: with the AFW opened at 8 min the core still
-        // uncovers (1 h 44 min) and the fuel is damaged (2 h 29 min); the block valve closed and ECCS started
-        // at 1 h 25 min keep it covered. With the AFW never opened (1 h 19 min, 1 h 34 min), the AFW valve
-        // opened with those two at 1 h 25 min re-covers the core by 1 h 46 min, cladding peak 2,136 degF (1,169 degC).
-        // Re-ridden with the core flood tanks valved off (2026-12-11): every time above is unchanged. With them in service they
+        // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7 (2026-12-14, two high-head pumps, STOP at 8 min): with the AFW
+        // opened at 8 min the core still uncovers (102.5 min) and the fuel is damaged (147.0-147.5 min; 1979: 102-112 and
+        // 140-150); the block valve closed and ECCS started at 1 h 25 min keep it covered. With the AFW never opened (1 h 19½ min,
+        // 1 h 34 min), the AFW valve opened with those two at 1 h 25 min re-covers the core by 1 h 46½ min, cladding peak
+        // 2,056-2,066 degF (1,124-1,130 degC), no damage.
+        // Re-ridden with the core flood tanks valved off (2026-12-11, one-pump times): every time was unchanged. With them in service they
         // first discharged at 3 h 28 min, after the damage; isolated, pressure falls to 371 psia (2.56 MPa) and nothing enters.
         { head: 'Post-Accident Recovery', rows: [
           ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
@@ -76,12 +82,13 @@
           // RE-CUED 75 % / 60 % (2026-12-12, lane/h2): with primary hydrogen the gas holds about 5 m3 the water cannot fill.
           // MEASURED seed 42, ECCS left running: this list's branch (19.9 kg of gas kept) peaks at 87.4 % inventory with the
           // pressurizer solid from 4 h 20 min, so a 100 % cue never fires; the late branch (3.1 kg kept, the rest vented
-          // through the open PORV) passes 100 % at 3 h 48 min. STOP at 75 % fires at 4 h 6 min here (pressurizer 65-84 %)
+          // through the open PORV) passes 100 % at 3 h 48 min. STOP at 75 % fires at 4 h 6 min here (pressurizer 65-84 %; 3 h 39 min on two high-head pumps with STOP
+          // at 8 min, MEASURED seeds 42 and 7, 2026-12-14 -- the 16 h figures below are from one pump and not re-ridden)
           // and at 3 h 35 min on the late branch (pressurizer 27 %), the core covered on both. 16 h, seeds 42 and 7, with START
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['4 h 6 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % it only fills the pressurizer. Below 60 %, press START again.',
+          ['3 h 39 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % it only fills the pressurizer. Below 60 %, press START again.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -109,7 +116,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['4 h 6 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown drains the seal water; cold steel is brittle.',
+          ['3 h 39 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, A and B on LETDOWN.', 'Letdown drains the seal water; cold steel is brittle.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
