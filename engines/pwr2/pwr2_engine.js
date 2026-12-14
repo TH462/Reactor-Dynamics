@@ -688,6 +688,7 @@
       scramBlocked: false,        /* ATWS — the RPS latches, the rods do not drop */
       runaway: null,              /* {rate steps/s} — continuous outward rod drive */
       cwPumps: true,
+      airLeak: 0,                 /* condenser air in-leakage severity 0..1 (#530) — pwr2_condenser */
       /* THE ELECTRICAL STATE (#507 wave 4). Two booleans, not a bus model: `offsite` is the
        * grid, `blackout` is "the diesels did not answer" (10 CFR 50.2's SBO, the old engine's
        * reading). Derived each step: acAvail (vital buses, = !blackout — the diesels carry
@@ -1141,6 +1142,10 @@
         eng.fw.isolated = !!value;
         break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
+      /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
+       * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
+      case 'condenser_air_leak':
+        eng.airLeak = isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0; break;
       /* CIRCULATING-WATER INLET TEMPERATURE, degC (#591 item 1). NOT a plant control — it is
        * the heat sink the site is given, and the door exists so the coupling the condenser
        * module was built around is reachable rather than asserted. `pwr2_condenser` owns the
@@ -1656,7 +1661,8 @@
       dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
-      cw_pumps_running: eng.cwPumps && offsiteOk
+      cw_pumps_running: eng.cwPumps && offsiteOk,
+      air_leak: eng.airLeak || 0   /* #530; a pre-#530 save carries no field */
     });
     eng._cdAvail = cr.available;
     eng._lastCr = cr;   /* the condenser result, for a gate asserting the dump heat's EFFECT (the _lastSr shelf, #874) */

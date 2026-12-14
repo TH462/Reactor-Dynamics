@@ -1118,6 +1118,16 @@
     // clamps to it; ui/app.js draws one slider per row). The flow and boron ceilings are
     // RE-DERIVED from pwr2_cvcs by the PWR2 shell's getProtectionConfig, so these two numbers are
     // the shipped values for reading, not the authority. NEW PHYSICS ENGINE ONLY (`pwr2_only`).
+    // CONDENSER AIR LEAK (#530) — the SLOW loss of vacuum, beside loss_of_condenser_vacuum's fast one
+    // (the circulating-water pumps stopping). The cause is sourced (Ginna UFSAR ch15 §15.2.4,
+    // ML20339A101: "excessive air leakage through turbine gland packing"); the pace is NOT — the
+    // air blanket's law and both its numbers are fitted (pwr2_condenser COND.air_*,
+    // DESIGN_COMPANION §8.50). Severity = the leak as a fraction of the largest one the slider
+    // offers, self-referential on purpose (no scfm: the corpus gives no in-leakage rate to quote).
+    // Clearing it seals the leak and the air ejectors draw the vacuum back. NEW PHYSICS ENGINE ONLY.
+    condenser_air_leak:          { type: 'physics_parameter', category: 'power', effect: 'air_leak', pwr2_only: true,
+                                   severity_meta: { label: 'Air Leak Size', unit: '% of largest', min: 0, max: 100, default: 100 },
+                                   display: 'Condenser Air Leak' },
     cold_water_injection:        { type: 'physics_parameter', category: 'coolant', effect: 'cold_water_injection', pwr2_only: true,
                                    params_meta: [
                                      { key: 'temp_f',    label: 'Water Temperature', unit: '°F',  min: 40, max: 212,  step: 1,   default: 40 },
@@ -1219,6 +1229,7 @@
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
     loss_of_condenser_vacuum: { blurb: 'Both circulating-water pumps stop: the turbine trips at once and the steam dumps are blocked (C-9).' },
+    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the air ejectors can remove it, so vacuum falls slowly. Slider sets leak size.' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },
     degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. Slider sets how much is lost.',

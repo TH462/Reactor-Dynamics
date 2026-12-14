@@ -410,7 +410,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | ≤ **25 inHg (84.7 kPa)** |
-| **Means** | Vacuum degrading: warm circulating water (above about 76 °F (24.4 °C) at full power), or a slow loss — fouling or air, which is **not injectable on this board yet (#530)**. The Loss of Circulating Water casualty does **not** light it: the turbine trips first and the vacuum holds. |
+| **Means** | Vacuum degrading: warm circulating water (above about 76 °F (24.4 °C) at full power), or a slow loss — the **Condenser Air Leak** casualty (PWR-E10): from full power with the largest leak, this alarm comes in at about 96 s, the dumps block at 276 s and the turbine trips at 412 s. The Loss of Circulating Water casualty does **not** light it: the turbine trips first and the vacuum holds. |
 | **Actions** | 1) Reduce load. 2) Check the CW INLET TEMP setting. 3) Prepare for the steam dumps to block at 22.3 inHg (75.6 kPa) and the turbine trip at 20 inHg (67.7 kPa). |
 
 ---
@@ -673,7 +673,7 @@ equivalent annunciator.
 | TURB TRIP + HI TAVG + PZR PRESS HI | Load rejection (**E03**) |
 | PZR PRESS LO LO + HPI ACTIVE + inventory drop | LOCA (**E09**) |
 | TURB TRIP + steam dump NO CIRC WTR, vacuum still normal | Loss of circulating water (**E10**) |
-| COND VAC LO → COND VAC TRIP → TURB TRIP | Slow vacuum loss — not injectable on this board yet (#530) |
+| COND VAC LO → COND VAC TRIP → TURB TRIP (steam dump in MAN reads NO VACUUM; in AUTO the card does not show C-9 lost) | Slow vacuum loss — Condenser Air Leak (**E10**) |
 
 ---
 

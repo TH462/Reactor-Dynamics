@@ -1843,6 +1843,68 @@ function runSuite(RD, rec, quiet, only) {
       c9At !== null && trAt !== null && trAt - c9At > 1 && Math.abs(vAt - 20) < 0.3,
       'C-9 removed ' + (c9At === null ? '-' : c9At.toFixed(1)) + ' s, trip ' +
       (trAt === null ? '-' : trAt.toFixed(1)) + ' s at ' + (vAt === null ? '-' : vAt.toFixed(2)) + ' inHg');
+  /* (c) THE AIR LEAK (#530) — the injectable slow loss. One ride to the trip: the true vacuum
+   * crosses the COND VAC LO setpoint (84.7 kPa, layers/control/pwr_control.js cond_vac_low),
+   * then C-9 goes with dump_c9_cause 'vacuum' (null on every step before — the #874 critic's
+   * open LOW: the engine's vacuum branch had never been reached with the pumps running), then
+   * the turbine at the sourced 20 inHg. The pace is FITTED (DESIGN_COMPANION §8.50). */
+  var engY = EN.createEngine({}), tY = 0, loY = null, c9Y = null, trY = null, vtrY = null,
+      causeBefore = 'none-seen', causeAt = null;
+  run(engY, 5);
+  EN.command(engY, 'condenser_air_leak', 1);
+  while (tY < 700 && trY === null) {
+    var tsY = EN.step(engY, DT); tY += DT;
+    if (loY === null && tsY.condenser_vacuum_kpa <= 84.7) loY = tY;
+    if (c9Y === null) {
+      if (tsY.dump_c9 === false) { c9Y = tY; causeAt = tsY.dump_c9_cause; }
+      else if (tsY.dump_c9_cause !== null) causeBefore = tsY.dump_c9_cause;
+      else if (causeBefore === 'none-seen') causeBefore = null;
+    }
+    if (trY === null && engY.tb.tripped) { trY = tY; vtrY = tsY.condenser_vacuum_kpa * IHG; }
+  }
+  ckT('an air leak takes the vacuum in order: COND VAC LO level, then C-9, then the 20 inHg trip, ' +
+      'each at least a minute apart (#530)',
+      loY !== null && c9Y !== null && trY !== null && c9Y - loY > 60 && trY - c9Y > 60 &&
+      Math.abs(vtrY - 20) < 0.3,
+      'LO level ' + (loY === null ? '-' : loY.toFixed(1)) + ' s, C-9 ' + (c9Y === null ? '-' : c9Y.toFixed(1)) +
+      ' s, trip ' + (trY === null ? '-' : trY.toFixed(1)) + ' s at ' + (vtrY === null ? '-' : vtrY.toFixed(2)) + ' inHg');
+  ckT('the dump card names the cause: dump_c9_cause null while C-9 stands, \'vacuum\' when an air ' +
+      'leak takes it with the pumps running (#874 critic LOW)',
+      causeBefore === null && causeAt === 'vacuum',
+      'before ' + JSON.stringify(causeBefore) + ', at the loss ' + JSON.stringify(causeAt));
+  /* (d) RECOVERY: the same leak cleared a minute after C-9 goes — the ejectors draw the air
+   * down and the turbine is saved, C-9 comes back. */
+  var engZ = EN.createEngine({}), tZ = 0, c9Z = null, clrZ = null, backZ = null, vMinZ = 99, tsZ;
+  run(engZ, 5);
+  EN.command(engZ, 'condenser_air_leak', 1);
+  while (tZ < 900) {
+    tsZ = EN.step(engZ, DT); tZ += DT;
+    if (c9Z === null && tsZ.dump_c9 === false) c9Z = tZ;
+    if (c9Z !== null && clrZ === null && tZ >= c9Z + 60) { EN.command(engZ, 'condenser_air_leak', 0); clrZ = tZ; }
+    if (clrZ !== null) vMinZ = Math.min(vMinZ, tsZ.condenser_vacuum_kpa * IHG);
+    if (clrZ !== null && backZ === null && tsZ.dump_c9 !== false) backZ = tZ;
+  }
+  ckT('clearing the leak a minute after C-9 is lost saves the turbine: the ejectors recover the ' +
+      'vacuum and C-9 returns (#530)',
+      clrZ !== null && !engZ.tb.tripped && backZ !== null && vMinZ > 20 &&
+      tsZ.condenser_vacuum_kpa * IHG > 25,
+      'cleared ' + (clrZ === null ? '-' : clrZ.toFixed(1)) + ' s, lowest ' + vMinZ.toFixed(2) + ' inHg, C-9 back ' +
+      (backZ === null ? '-' : backZ.toFixed(1)) + ' s, tripped ' + engZ.tb.tripped + ', ' +
+      (tsZ.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 900 s');
+  /* (e) THE C-9 BAND IS A LATCH (#530 critic H2): the leak plus a cut to 50 MWe at 100 s parks
+   * the shell near the removal point. With the removal point used both ways the dumps cycled
+   * 0 <-> 100 %: MEASURED 224 C-9 transitions in 600 s (full stack). Latched, a handful. */
+  var engC = EN.createEngine({}), tC = 0, flipsC = 0, prevC = true, tsC;
+  run(engC, 5);
+  EN.command(engC, 'condenser_air_leak', 1);
+  while (tC < 600) {
+    if (tC >= 100 && tC < 100 + DT) EN.command(engC, 'load_mwe', 50);
+    tsC = EN.step(engC, DT); tC += DT;
+    if (tsC.dump_c9 !== prevC) { flipsC++; prevC = tsC.dump_c9; }
+  }
+  ckT('an air leak with a load cut does not chatter C-9: at most 3 changes of state in 600 s ' +
+      '(out at 7.6 inHg abs, back only below 5.0) — #530 critic H2',
+      flipsC >= 1 && flipsC <= 3, flipsC + ' C-9 transitions, vacuum ' + (tsC.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 600 s');
 
   }
 
@@ -3841,6 +3903,15 @@ var MUTATIONS = [
   ['the circulating-water solenoid trip is cut (#874 a)',
    '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
    '    if ((cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
+  /* #530 — the air leak, one mutation per half */
+  ['the air leak never reaches the condenser call (#530)',
+   '      air_leak: eng.airLeak || 0', '      air_leak: 0', { grp: 'G' }],
+  ['the C-9 cause always reads circ_water (#874 critic LOW — the vacuum branch untested)',
+   "      : ((eng._lastCr && eng._lastCr.cw_lost) ? 'circ_water' : 'vacuum');",
+   "      : 'circ_water';", { grp: 'G' }],
+  ['the air leak cannot be cleared — the command ignores 0 (#530)',
+   "        eng.airLeak = isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0; break;",
+   "        eng.airLeak = Math.max(eng.airLeak || 0, isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0); break;", { grp: 'G' }],
   ['the condenser\'s grid wire is cut (CW pumps spin with no electricity)',
    '      cw_pumps_running: eng.cwPumps && offsiteOk',
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],

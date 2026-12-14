@@ -209,6 +209,7 @@ var ROWS = [
   { m: /^Open SG safety/,                   want: RD.pwr2.relief.RELIEF.safety_pop_psig + 14.7, unit: 'psi', tol: 1 },
   { m: /^Turbine trip \(vacuum\)/,           narrative: true },
   { m: /^Turbine trip \(circulating water\)/, narrative: true },   /* #874: a pump state, no number */
+  { m: /^Steam dump condenser interlock \(C-9\)/, want: RD.pwr2.condenser.COND.c9_removed_in_hg, unit: 'inHg abs', tol: 0.05 },   /* #530: the drop-out; the 5.0 re-arm is in the same cell */
   { m: /^Turbine trip \(overspeed\)/,        narrative: true },
   { m: /^Turbine trip \(SG hi-hi/,           want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 },
   /* NO LONGER NARRATIVE (#635 item 2). The row was marked "no single plant constant to check

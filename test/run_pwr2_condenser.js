@@ -288,6 +288,56 @@ function runSuite(C, rec, quiet) {
   ck('the turbine trip comes at the sourced 20 in Hg of vacuum (Ginna ch10, the diaphragm)',
      ord.vacTrip, 20.0, 0.05, 'inHg vacuum');
 
+  /* ---- THE AIR LEAK (#530) — the fitted law, each half on its own ------------------------ */
+  head('THE AIR LEAK  [blanket toward severity x max on the ejector constant; Dalton; recovery]');
+  var A = C.COND, tauA = A.air_ejector_tau_s, maxA = A.air_leak_max_frac;
+  ck('a fresh condenser carries no air', C.createCondenser({}).air_frac, 0, 0, '');
+  var cA = C.createCondenser({});
+  for (var ia = 0; ia < tauA / 0.5; ia++) C.stepCondenser(cA, 0.5, { duty_kW: REJECT_KW, air_leak: 1 });
+  ck('one ejector time constant into a full leak: the blanket is (1 - 1/e) of the maximum',
+     cA.air_frac, maxA * (1 - Math.exp(-1)), 1e-6, 'frac');
+  for (ia = 0; ia < 10 * tauA / 0.5; ia++) C.stepCondenser(cA, 0.5, { duty_kW: REJECT_KW, air_leak: 0.5 });
+  ck('a half-size leak settles at half the maximum blanket (the ejectors catch up)',
+     cA.air_frac, 0.5 * maxA, 1e-4, 'frac');
+  var air0 = cA.air_frac;
+  for (ia = 0; ia < tauA / 0.5; ia++) C.stepCondenser(cA, 0.5, { duty_kW: REJECT_KW, air_leak: 0 });
+  ck('cleared, the ejectors draw it down: 1/e left after one time constant',
+     cA.air_frac / air0, Math.exp(-1), 1e-6, 'ratio');
+  /* Dalton at a small duty, where the blanket alone does almost nothing (the HZP case): the
+   * same blanket with and without the partial-pressure term must differ by that term. */
+  var cB = C.createCondenser({}); cB.air_frac = 0.5;
+  var cB2 = C.createCondenser({});
+  var rB = C.stepCondenser(cB, 0.02, { duty_kW: 10000, air_leak: 0.5 / maxA });
+  var rB2 = C.stepCondenser(cB2, 0.02, { duty_kW: 10000, air_binding_frac: cB.air_frac });
+  ck('the air\'s partial pressure adds to the shell (Dalton): backpressure gap at a 5 % duty',
+     (rB.P_cond_mpa - rB2.P_cond_mpa) * 1000, cB.air_frac * A.air_kpa_per_frac, 0.05, 'kPa');
+  ckT('...and the air leak is not inert at low duty: a full leak at 5 % duty crosses COND VAC LO ' +
+      '(84.7 kPa) where the blanket alone would not', (function () {
+        var c = C.createCondenser({}), r;
+        for (var i = 0; i < 6 * tauA / 0.5; i++) r = C.stepCondenser(c, 0.5, { duty_kW: 10000, air_leak: 1 });
+        var c2 = C.createCondenser({}), r2;
+        for (i = 0; i < 6 * tauA / 0.5; i++) r2 = C.stepCondenser(c2, 0.5, { duty_kW: 10000, air_binding_frac: maxA });
+        return r.condenser_vacuum_kpa < 84.7 && r2.condenser_vacuum_kpa > 84.7;
+      })(), '');
+
+  /* ---- THE C-9 LATCH (#530 critic H2) — out at the removal point, back only below the permissive */
+  head('THE C-9 LATCH  [out at 7.6 inHg abs, back in only below 5.0 — both INHERITED/UNVERIFIED]');
+  (function () {
+    /* driven by the bare air_binding_frac handle so each plateau is a steady state:
+     * 0.62 -> ~9.6 inHg abs (out), 0.52 -> ~6.4 (between the points), 0 -> 2.40 (in) */
+    function settle(c, ab) { var r; for (var i = 0; i < 600; i++) r = C.stepCondenser(c, 0.5, { duty_kW: REJECT_KW, air_binding_frac: ab }); return r; }
+    var c = C.createCondenser({}), ok = c.c9_out === false;
+    var r0 = settle(c, 0), rOut = settle(c, 0.62), rMid = settle(c, 0.52), rBack = settle(c, 0);
+    var cF = C.createCondenser({}), rMidFresh = settle(cF, 0.52);   /* approached from below */
+    ckT('C-9 latches out at the removal point and stays out between the points; it re-arms only below ' +
+        'the permissive', ok && r0.available && !rOut.available && rOut.backpressure_in_hg >= A.c9_removed_in_hg &&
+        rMid.backpressure_in_hg < A.c9_removed_in_hg && rMid.backpressure_in_hg >= A.c9_permissive_in_hg &&
+        !rMid.available && rBack.available && rMidFresh.available,
+        'out at ' + rOut.backpressure_in_hg.toFixed(2) + ', between at ' + rMid.backpressure_in_hg.toFixed(2) +
+        ' (' + (rMid.available ? 'IN' : 'out') + '; from below ' + (rMidFresh.available ? 'IN' : 'out') + '), back in at ' +
+        rBack.backpressure_in_hg.toFixed(2) + ' inHg abs');
+  })();
+
   /* ---- REFUSAL ---------------------------------------------------------------------------- */
   head('REFUSAL  [the heat to reject belongs to the cycle, not to this layer]');
   ckT('omitting the duty throws rather than deriving it from a steam flow', (function () {
@@ -313,7 +363,7 @@ var MUTATIONS = [
   ['the circulating water stops carrying heat away (inlet temperature ignored)',
    '    var T_ss = R !== null ? cd.cw_inlet_c + Q * R : null;', '    var T_ss = R !== null ? 10 + Q * R : null;'],
   ['condenser pressure stops being a SATURATION pressure',
-   '    P_cond = W.P_sat(T_cond);', '    P_cond = 0.00813;'],
+   '    P_cond = W.P_sat(T_cond) + cd.air_frac', '    P_cond = 0.00813 + cd.air_frac'],   /* anchor re-pointed #530 (Dalton term) */
   ['vacuum is measured from zero instead of atmospheric',
    '    var vacuum_kPa = P_ATM_KPA - P_cond_kPa;', '    var vacuum_kPa = P_cond_kPa;'],
   ['CW flow is a typed number instead of deriving from the sourced rise',
@@ -364,6 +414,20 @@ var MUTATIONS = [
   /* #591 item 1 -- the band and its clamp */
   ['the operator band loses its SOURCED ceiling (85 degF, Ginna TS Bases B 3.7.8)',
    'cw_max_f: 85.0,', 'cw_max_f: 95.0,'],
+  /* #530 -- the air leak */
+  ['the air leak is never integrated (the blanket stays where it was)',
+   'cd.air_frac = airSS + (air0 - airSS) * Math.exp(-dt / COND.air_ejector_tau_s);', 'cd.air_frac = air0;'],
+  ['the ejectors never remove air (a cleared leak keeps its blanket)',
+   'cd.air_frac = airSS + (air0 - airSS) * Math.exp(-dt / COND.air_ejector_tau_s);',
+   'cd.air_frac = Math.max(air0, airSS + (air0 - airSS) * Math.exp(-dt / COND.air_ejector_tau_s));'],
+  ['the blanket no longer degrades the exchanger',
+   'var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) + cd.air_frac +',
+   'var degrade = 1 - Math.min(1, Math.max(0, cd.fouling) +'],
+  ['the air\'s partial pressure is dropped (Dalton -- the leak goes inert at low load)',
+   'P_cond = W.P_sat(T_cond) + cd.air_frac * COND.air_kpa_per_frac / 1000;', 'P_cond = W.P_sat(T_cond);'],
+  ['the C-9 latch is removed — the removal point both ways again (#530 critic H2: 224 transitions in 600 s)',
+   'if (backpressure_in_hg >= COND.c9_removed_in_hg) c9Out = true;\n    else if (backpressure_in_hg < COND.c9_permissive_in_hg) c9Out = false;',
+   'c9Out = backpressure_in_hg >= COND.c9_removed_in_hg;'],
   ['the clamp lets a non-finite through as a bound',
    'if (c == null || !isFinite(c)) return null;', 'if (c == null) return null;']
 ];

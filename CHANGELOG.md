@@ -39,6 +39,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc13] — 2026-12-13
 
+### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
+
+- **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.
+- **Full power, largest leak, measured:** COND VAC LO 96 s, steam dump blocked 276 s (in MAN the status word reads NO VACUUM; in AUTO the card does not show C-9 lost), turbine trip at 20 inHg (67.7 kPa) 412 s, reactor trip 418 s. Cleared 12 s before the trip, the turbine held; cutting load to 50 MWe moves the trip to 1024 s; a half-size leak blocks the dumps but never trips the turbine. Hot zero power: COND VAC LO 277 s, dumps blocked about 1130 s.
+- The retired engine's `vacuum_decay` command now drives this leak instead of being refused.
+- **The steam-dump condenser interlock (C-9) no longer chatters.** It drops out at 7.6 inHg absolute backpressure and comes back only below 5.0 (it used one point both ways). An air leak with a load cut to 50 MWe cycled the dumps fully open and shut 224 times in 600 s; now C-9 changes state 3 times.
+- Saves: a save taken during the leak carries it (leak size, the air in the condenser, the C-9 latch) and plays on identically; an older save loads with no air, no leak and C-9 not latched. Checks: `run_pwr2_condenser` 47 → 54, `run_pwr2_engine` 86 → 90, `run_pwr2_shell` 166 → 169.
+
 ### Fixed — the condenser vacuum moves at the speed of its water, and the steam dumps heat it (#874, audit #834 F4)
 
 - **Losing both circulating-water pumps no longer drops the vacuum to zero in one step.** The turbine trips at once and the steam dumps are blocked at once (both sourced: Ginna UFSAR ch10 trips the turbine on "Trip of all circulating water pumps"; C-9 needs "at least one operating condenser circulating water pump", WTSM 11.2). Measured, full power: before, true vacuum 27.52 → 0 inHg within 0.2 s; after, it holds at 27.52 inHg (93.18 kPa), because nothing in this model heats the condenser once the turbine and dumps are off (understated; DESIGN_COMPANION §8.49).
