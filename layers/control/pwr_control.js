@@ -1229,7 +1229,7 @@
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
     loss_of_condenser_vacuum: { blurb: 'Both circulating-water pumps stop: the turbine trips at once and the steam dumps are blocked (C-9).' },
-    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the air ejectors can remove it, so vacuum falls slowly. Slider sets leak size.' },
+    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the ejectors remove it; vacuum falls slowly. Slider sets leak size.' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },
     degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. Slider sets how much is lost.',
