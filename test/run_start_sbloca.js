@@ -77,7 +77,7 @@ function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {};
   var r = { crit: null, off: null, eccs: null, unc: 0, dmg: false, clad: 0, inv7200: null, end: null, ramping: null, rate: 0, sub30: null,
-            gapEarly: 0, holdP: [1e9, 0], holdSub: 0, holdPs: 1e9, cue: null, cueLost: null, sgMax: 0, sgHi: null, afwMax: 0, stopped: null, inv: [] };
+            gapEarly: 0, rateEarly: 0, rateLate: 0, flow: 0, gapEnd: null, holdP: [1e9, 0], holdSub: 0, holdPs: 1e9, cue: null, cueLost: null, sgMax: 0, sgHi: null, afwMax: 0, stopped: null, inv: [] };
   q.timeAcceleration = 60;
   var win = [], cdDone = false;
   function find(o, k, d) { if (!o || d > 3) return undefined; if (o[k] !== undefined) return o; for (var j in o) if (o[j] && typeof o[j] === 'object' && j !== 'parent') { var c = find(o[j], k, d + 1); if (c) return c; } return undefined; }
@@ -87,6 +87,7 @@ function ride(seed, o) {
     var z = to(q, t0 + t), ts = z.true_state, P = psig(ts.pressure_mpa), Ps = psig(ts.steam_pressure_mpa), sub = ts.subcooling_c * 1.8;
     if (r.crit === null && ts.eccs_pumps_running && ts.pump_running && P - Ps < 210) { r.crit = t; r.pumps = ec.hhsiRunning ? RD.pwr2.eccs.ECCS.hhsi_pumps * ec.hhsiAvail : 0; }
     if (r.accP == null && ts.accumulators_discharging) r.accP = P;
+    if ((o.onePumpAt != null && t === o.onePumpAt) || (INJ === 'one_pump_late' && t === 2700)) ec.hhsiAvail = 0.5;   // one of the two pumps lost
     if (o.rcp && r.crit !== null && r.off === null && t >= r.crit + 30) { q.handleCommand({ action: 'set_rcp', running: false }); r.off = t; }
     if (o.cd && !cdDone && t >= 600) { cdDone = true;
       if (o.cd === 'man100') q.handleCommand({ action: 'set_steam_dump', mode: 'manual', pct: 100 });
@@ -103,7 +104,7 @@ function ride(seed, o) {
     /* the boiling loop's pressure is its steam's, from the boil to the accumulators */
     if (chk[R_BOIL] != null && chk[R_ACC] == null) r.gapEarly = Math.max(r.gapEarly, Math.abs(P - Ps));
     /* the hold, 50 min to 2 h 20 min: primary pressure, its subcooling, and how low steam goes */
-    if (t >= 3000 && t <= 8400) { r.holdP = [Math.min(r.holdP[0], P), Math.max(r.holdP[1], P)]; r.holdSub = Math.max(r.holdSub, sub); r.holdPs = Math.min(r.holdPs, Ps); }
+    if (t >= 3000 && t <= 8400) { r.flowSum = (r.flowSum || 0) + ts.pump_flow_pct; r.flowN = (r.flowN || 0) + 1; r.flow = r.flowSum / r.flowN; r.holdP = [Math.min(r.holdP[0], P), Math.max(r.holdP[1], P)]; r.holdSub = Math.max(r.holdSub, sub); r.holdPs = Math.min(r.holdPs, Ps); }
     /* the cut-back cue (subcooling above 18 degF and pressurizer level above 10 %, after the accumulators) and its loss */
     if (r.cue === null && chk[R_ACC] != null && sub > 18 && ts.pzr_level_pct > 10) r.cue = t;
     if (r.cue !== null && r.cueLost === null && sub < 18) r.cueLost = t;
@@ -112,7 +113,9 @@ function ride(seed, o) {
     if (t === 1800) r.sub30 = sub;
     if (t % 1800 === 0) r.inv.push(ts.core_inventory_pct);
     win.push(F(ts.tavg_c)); if (win.length > 601) win.shift();
-    if (t >= 900 && win.length === 601) r.rate = Math.max(r.rate, (win[0] - win[600]) * 6);   // degF/h over 10 min, from 5 min after the press
+    if (t >= 900 && win.length === 601) { var rt = (win[0] - win[600]) * 6; r.rate = Math.max(r.rate, rt);   // degF/h over 10 min, from 5 min after the press
+      if (t <= 1500) r.rateEarly = Math.max(r.rateEarly, rt); else if (t >= 2400 && t <= 3300) r.rateLate = Math.max(r.rateLate, rt); }
+    if (t === o.end) r.gapEnd = P - Ps;
     if (t === o.end) r.end = { sub: sub, L: ts.pzr_level_pct, cet: F(ts.t_core_exit_c), P: P, inv: ts.core_inventory_pct };
   }
   r.chk = chk; r.q = q;
@@ -131,6 +134,9 @@ var typ = {};
   ck('seed ' + seed + ': the reactor trips and SI starts by itself inside the first 90 s (any cause)', r.eccs !== null && r.eccs < 90,
      'ECCS ' + mmss(r.eccs) + ', cause ' + r.siCause, 'sev2');
   /* MEASURED 1:49 (seed 42) and 1:46 (seed 7). The row prints 2 min; the route presses 30 s after. */
+  /* The row names CONTAINMENT PRESSURE HIGH as what gets there first HERE (#799, no containment heat sink). Asserted so a fix to
+   * #799 reddens this as a canary that the row is stale (HR9); the any-cause check above is what the player is promised. */
+  ck('seed ' + seed + ': here the SI cause is CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press), as the row says', r.siCause === 'si_hi_ctmt_press', String(r.siCause), 'porv');
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 1:30 and 2:00', r.crit !== null && r.crit >= 90 && r.crit <= 120, mmss(r.crit), 'sev2');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are running', r.pumps >= 2, String(r.pumps), 'one_pump');
@@ -147,6 +153,11 @@ var typ = {};
    * falls below 250 psig. With the RCPs left on the loop keeps circulating and subcooling returns near 57 min, so rcp_stay reds. */
   ck('seed ' + seed + ': 50 min to 2 h 20 min primary holds 540-700 psig and boils while steam falls below 250 psig', r.holdP[0] > 540 && r.holdP[1] < 700 && r.holdSub < 8 && r.holdPs < 250,
      r.holdP[0].toFixed(0) + '-' + r.holdP[1].toFixed(0) + ' psig, max sub ' + r.holdSub.toFixed(1) + ' degF, steam down to ' + r.holdPs.toFixed(0) + ' psig', 'rcp_stay');
+  /* "the loop stops circulating to the steam generator": loop flow during the hold. One pump lost at 45 min keeps it circulating. */
+  ck('seed ' + seed + ': 50 min to 2 h 20 min loop flow averages under 1.5 % (the loop stops circulating)', r.flow < 1.5, r.flow.toFixed(2) + ' %', 'one_pump_late');
+  /* The 10 min row: the dumps start the cooldown at 60 degF/h; from about 25 min the break and the injection water cool faster. */
+  ck('seed ' + seed + ': Tavg falls under 75 degF/h to 25 min, then over 150 degF/h between 40 and 55 min with the dumps shut', r.rateEarly < 75 && r.rateLate > 150,
+     r.rateEarly.toFixed(0) + ' then ' + r.rateLate.toFixed(0) + ' degF/h', 'man100');
   ck('seed ' + seed + ': by the end of the ride every row is checked', Object.keys(r.chk).length === ROWS.length, Object.keys(r.chk).join(), 'no_cd');
   /* The cut-back row: the cue comes at 2 h 26-29 min and is gone again inside 20 min ("for a few minutes"). */
   ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 26-29 min and is lost inside 20 min',
@@ -192,6 +203,12 @@ var st = ride(42, { end: 14400, rcp: true, cd: 'ramp', stop: INJ !== 'no_stop' }
 var inv = st.inv, falling = inv[inv.length - 1] < inv[inv.length - 2];
 ck('ECCS STOP at the cue: at 4 h the system holds under 55 % of its water and is still falling, the core covered so far', st.stopped !== null && st.end.inv < 55 && falling && st.unc === 0,
    'stopped ' + mmss(st.stopped) + ', inventory every 30 min ' + inv.map(function (x) { return x.toFixed(0); }).join(' ') + ' %', 'no_stop');
+
+/* 8. WHAT HOLDS THE PLATEAU (the 50 min row and 02 section 5.6): one of the two pumps lost at 45 min, the rest as the list. MEASURED
+ * seed 42: the loop keeps circulating and primary follows steam down, near 305 psig at 2 h 30 min. INJECT=no_drop keeps both. */
+var op = ride(42, { end: 9000, rcp: true, cd: 'ramp', onePumpAt: INJ === 'no_drop' ? null : 2700 });
+ck('one SI pump from 45 min: no plateau, primary under 350 psig and within 80 psi of steam at 2 h 30 min', op.end.P < 350 && op.gapEnd < 80,
+   op.end.P.toFixed(0) + ' psig, gap ' + op.gapEnd.toFixed(0) + ' psi, loop flow mean ' + op.flow.toFixed(1) + ' %', 'no_drop');
 
 console.log('\nSMALL-BREAK LOCA: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
