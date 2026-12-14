@@ -1098,9 +1098,12 @@ var MUTATIONS = [
     why: 'lower-power trim rows behind an OUTPUT-steady window instead of "no LOAD cut for 120 s": the trim ticks before the last cut\'s heat arrives',
     mutate: function (P) { P.steps.slice(1, 5).forEach(function (st) { st.accs.forEach(function (e) {
       if (e.p === 'load_target_mwe' && e.op === 'stopped') { e.p = 'mwe_output'; e.op = 'steady'; e.v = 0.02; e.window = 120; } }); }); } },
-  { id: 'lower_no_inserts_2', chain: true, leg: 'pwr_lower_power', route: 'chain', expect: 'peak',
-    why: 'lower-power 2 walked 5 MW a plant-minute with the 3-step inserts left out (589 degF against "under about 587")',
-    override: { '#2': { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 999, pull: 3, dwell: 60 } } },
+  /* lower_no_inserts_2 RETIRED 2026-12-14 (rc17 CI red, after #884's level reset 15 s -> 60 s): it pinned a BIFURCATION.
+   * The card's walk WITH its 3-step inserts peaks 588.3 degF against the note's "under about 593" (chain, seed 42).
+   * Without them the step-2 peak scatters across the bar by stair shape -- MEASURED, 5 MW/60 s 593.8 (macOS; CI read
+   * "all under"), 5/45 589.3, 5/30 588.3, 5/90 596.4, 5/120 590.8, 10/60 590.2, 10/120 591.5 degF. The inserts' benefit
+   * at step 2 is inside that scatter, so no stair shape is an honest proof. The peak comparison is proven
+   * SYNTHETICALLY instead: stepPeakOver's self-test, part A. */
   /* `band_transient_pass` RETIRED 2026-09-25 (exp/w6-raise, raise-power phase 2). It narrowed stage
    * 6's Tavg row to a 2 degF band and un-ordered the step, to prove a transient pass through the band
    * is flagged. On the xenon-free `low_power` the 35-step pull crosses that band faster than the
@@ -2394,6 +2397,9 @@ var nPass = 0, nFail = 0, nTracked = 0, wall0 = Date.now();
 /* THE 1/M BAND, as a pure function (#884 critic round 1 M-2): floor(real crossing) - 3 <= prediction <= first critical bank + 3.
  * Pulled out of `verdicts` so its floor -- the clause with no live card-mutation proof since startup8_deep_insert retired -- is proven
  * by the synthetic self-test below (part A) without a plant ride. Semantics unchanged from the inline form. */
+/* A step whose note says the tile stays "under about N °F" and whose tile went over N (pulled out 2026-12-14 for the self-test,
+ * when lower_no_inserts_2 retired as a bifurcation). */
+function stepPeakOver(st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; }
 function plotBandOk(pp, critL, critX) {
   var lo = critX != null ? Math.floor(critX) - 3 : (critL != null ? critL - 3 : null);
   return pp != null && critL != null && lo != null && pp >= lo && pp <= critL + 3;
@@ -2589,7 +2595,7 @@ function verdicts(r) {
   if ((r.steps || []).some(function (st) { return st.settle != null; }))
     v.settle = { ok: st8.length === 0, name: 'a step that says "settle on/near N degF" completes within 5.4 degF of N (or inside its own band, above its floor) and the leg ends no more than 4.0 degF under N (5.4 over)',
       note: st8.length ? st8.map(function (st) { return 'step ' + st.n + ' ticked ' + JSON.stringify(st.ticks && st.ticks[st.settle_row]) + ', done at ' + f(st.at_done.tavg_F) + ' degF, leg ends at ' + (legEnd ? f(legEnd.at_done.tavg_F) : '?') + ' degF, against ' + st.settle; }).join('; ') : 'all inside' };
-  var pkx = (r.steps || []).filter(function (st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; });
+  var pkx = (r.steps || []).filter(stepPeakOver);
   /* `no_peak` on a mistake (#825 slow_cut): a route that deliberately leaves out the card's inserts during the cuts is not the
    * route the "under about N" note describes; its peak is still in the step table. */
   var misP = ((ROUTES[r.leg] || {}).mistakes || []).filter(function (m) { return m.id === r.route; })[0];
@@ -2809,6 +2815,14 @@ function report() {
       var got = plotBandOk(c[0], 492, 491.77);
       ck('plot_band self-test: prediction ' + c[0] + ' against crossing 491.77 / first critical 492 is ' + (c[1] ? 'IN' : 'OUT of') + ' the band [488, 495]',
          got === c[1], 'plotBandOk -> ' + got);
+    });
+  }
+  /* SYNTHETIC SELF-TEST of stepPeakOver (2026-12-14), part A only: the peak verdict's comparison, from both sides of the bar. */
+  if (!FILTERED && (ALL || PART === 0)) {
+    [[{ thi: 593.1, peak_max: 593 }, true], [{ thi: 593.0, peak_max: 593 }, false], [{ thi: 588.3, peak_max: 593 }, false],
+     [{ thi: null, peak_max: 593 }, false]].forEach(function (c) {
+      var got = stepPeakOver(c[0]);
+      ck('peak self-test: tile ' + c[0].thi + ' against "under about ' + c[0].peak_max + '" is ' + (c[1] ? 'OVER' : 'not over'), got === c[1], 'stepPeakOver -> ' + got);
     });
   }
   var muts = results.filter(function (r) { return r.mut; });

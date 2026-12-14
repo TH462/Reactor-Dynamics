@@ -173,6 +173,11 @@ and a quote.
   flashing while the High Flux at Shutdown alarm is in, normal colour when diluting at power.)* Startup rate amber
   while positive with the reactor shut down (OWNER RULING, 2026-12-13: "Do the startup rate color").
 
+- **PWR2 control rods stay manual; no automatic rod control.** *(OWNER RULING, 2026-12-14, to "Automatic rod control for PWR2 — my pick no": "Manual.")*
+- **The cooldown walkthrough's 95 °F/hr pacing gate stays at its 1 °F/hr margin; S-3 (a live reading beside a dark Continue) gets no change; no Beznau 1974 start.** *(OWNER RULINGS, 2026-12-14: "5. Leave it 6. No change. 7. Don't build it.")*
+- **#927 — "Full fix"** *(OWNER RULING, 2026-12-14)*. Re-put to him the same day: the defect no longer reproduces after the 2026-12-11 tmi-core commits, and the heat-sink half would move the model away from the sourced TMI-2 timeline. Only the guard check was built. The re-ruling is pending.
+- **Four guided casualty scenarios: tube rupture, loss of all feedwater with feed and bleed, failure to scram, small-break LOCA.** *(OWNER, 2026-12-14: "Build 1-4 for now.")*
+
 ## What binds, and document hygiene
 
 - **Four rules decide what is law.** *(OWNER RULING, 2026-07-27: "I think we have too many

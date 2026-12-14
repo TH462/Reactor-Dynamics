@@ -29,6 +29,25 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-d (develop, rc17 CI red: two mutations #884 blinded)
+
+- **Trap: a slower controller can blind a mutation far from it.** #884's level reset (15 s -> 60 s) quieted the fresh plant's lineup ring and removed the 0.8 °F margin of a walkthrough injection. Neither runner touches the pressurizer.
+- **`run_warp_tier` WT-5 (local aggregate, 16/17).** The wall-scaled-form mutation needs a drift of more than 4 psi per plant-minute at 600x. It went blind even at settle 0. Fix: spray held 10 % open; real form `{"100":10}`, mutated `{"50":9,"100":5}`; 20 % sets off an attention stop. 17/17 MEASURED.
+- **`lower_no_inserts_2` (CI only, shard 3; macOS read 593.8 °F against the 593 bar).** With its 3-step inserts, the card's walk peaks 588.3 °F (chain, seed 42). Without them, the step-2 peak depends on stair shape (MW per step / s per step):
+
+  | Stair | Peak, °F |
+  |---|---|
+  | 5 / 60 | 593.8 |
+  | 5 / 45 | 589.3 |
+  | 5 / 30 | 588.3 |
+  | 5 / 90 | 596.4 |
+  | 5 / 120 | 590.8 |
+  | 10 / 60 | 590.2 |
+  | 10 / 120 | 591.5 |
+
+  The peak does not rise steadily with any lever, so no stair shape is an honest proof. Retired as a bifurcation. The comparison is now `stepPeakOver`, with a synthetic part-A self-test (593.1 over; 593.0, 588.3 and null not over). Forcing the comparison to `false` turns the 593.1 check red. `routes` 195 -> 199, `routes_c` 164 -> 163.
+- **Open:** whether the inserts at lower-power step 2 matter at all now (588.3 °F with them against a 588.3–596.4 °F scatter without them). Card text unchanged; the note's "under about 593" holds by 4.7 °F.
+
 ## Session log — 2026-12-14-develop-c (lane/core927, #927: does a dry core with no injection recover by itself?)
 
 - **The trap: #927 was measured on a tree from before the fix that had already removed it.** Filed on fix/refill (dd2f5b91, 2026-12-10) and Alpha 1.9.2; both come before lane/tmi-core (9ae382cc, 0e9d5067, 7c28a2b4, 2026-12-11), which took the 10 W/m²K `h_stagnant` floor off the uncovered length and limited its cooling to the steam boiled off below it. Re-measure on the tree you stand on before you build a ruled package on a filed number.
