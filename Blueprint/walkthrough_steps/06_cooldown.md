@@ -244,7 +244,7 @@ Note: Keep COOLDOWN RATE under 100 °F per hour; a reading of -83 is 83 °F per 
 
 Background
 
-At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off, reaching Mode 5 in about two and a quarter hours. The limit is 100 °F in any one hour; the tile reads a shorter average and runs ahead of it, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and sets off the alarm, while the water cools about 93 °F in its worst hour, inside the limit; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.
+At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off. The limit is 100 °F in any one hour; the tile averages over a shorter time and reads higher, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and can set off the alarm while the water cools about 93 °F in its worst hour; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.
 
 [HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
 
