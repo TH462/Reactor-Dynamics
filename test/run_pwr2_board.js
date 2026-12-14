@@ -1556,6 +1556,17 @@ function runSuite(quietRec) {
       'mode ' + CS0(sP).steam_dump_mode + ', note "' + noteP.slice(0, 60) + '..."');
     /* C-9: a manual demand with no condenser vacuum moves nothing, and the word says why */
     wP.cmd({ action: 'inject_failure', failure_id: 'loss_of_condenser_vacuum' }); wP.tick(60);
+    /* 2026-12-14 (owner: "Make the dump-interlock change"): C-9 lost reads on the card in AUTO as well */
+    var sPA = wP.snap(), wPA = D.valueFor(WORD, sPA);
+    q('C-9 lost shows in AUTO too: the dump in steam-pressure mode with the circulating water lost reads NO CIRC WTR in amber, not STM PRESS',
+      CS0(sPA).steam_dump_mode === 'pressure' && CS0(sPA).steam_dump_c9 === false &&
+      wPA && wPA.text === 'NO CIRC WTR' && wPA.color === '#d8a657',
+      'mode ' + CS0(sPA).steam_dump_mode + ', c9 ' + CS0(sPA).steam_dump_c9 + ', word ' + JSON.stringify(wPA));
+    var sPT = JSON.parse(JSON.stringify(sPA)); sPT.control_state.steam_dump_mode = 'tavg'; sPT.control_state.steam_dump_p12 = true;
+    var sPO = JSON.parse(JSON.stringify(sPA)); sPO.control_state.steam_dump_mode = 'off';
+    var wPT = D.valueFor(WORD, sPT), wPO = D.valueFor(WORD, sPO);
+    q('...in Tavg mode C-9 outranks the P-12 LO TAVG word, and a dump the operator CLOSED keeps CLOSED',
+      wPT && wPT.text === 'NO CIRC WTR' && (wPO && wPO.text !== undefined ? wPO.text : wPO) === 'CLOSED', 'tavg ' + JSON.stringify(wPT) + ', off ' + JSON.stringify(wPO));
     D.onButton(DMAN, {}); wP.tick(1); D.onNumber(DSP, 20); wP.tick(10);
     var sV = wP.snap(), wv = D.valueFor(WORD, sV);
     /* #874 critic H1: the casualty stops the circulating-water pumps and the shell now HOLDS its
@@ -2747,10 +2758,12 @@ var MUTS = [
    "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');", "        "],
-  ['the manual-dump status word stops saying C-9 holds it shut', WIRING_PATH, WSRC,
+  ['the dump status word stops saying C-9 holds it shut (MAN and AUTO)', WIRING_PATH, WSRC,
    "        if (CS(s).steam_dump_c9 === false) return { text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM', color: BD_WARN };\n", ""],
   ['the manual-dump word stops naming WHICH C-9 term blocks (NO VACUUM beside a good gauge, #874)', WIRING_PATH, WSRC,
    "text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM'", "text: 'NO VACUUM'"],
+  ['the C-9 word is MANUAL-only again (AUTO reads STM PRESS with the condenser lost)', WIRING_PATH, WSRC,
+   "if (m !== undefined && m !== 'off') {", "if (m === 'manual') {"],
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
    "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
    "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],

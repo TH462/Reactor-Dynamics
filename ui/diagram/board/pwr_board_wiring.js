@@ -1650,12 +1650,16 @@
       var m = CS(s).steam_dump_mode;
       /* MANUAL (2026-12-09): the demand, or why it moves nothing — C-9 (condenser vacuum)
        * gates the dumps in every mode, and a manual demand held shut by it must say so. */
-      if (m === 'manual') {
+      /* C-9 IN AUTO TOO (OWNER, 2026-12-14: "Make the dump-interlock change"): AUTO read TAVG / STM PRESS
+       * while C-9 held the valves shut, so a lost condenser showed only in MAN. C-9 outranks P-12 here:
+       * it is the condenser, not a temperature, and it gates every mode. CLOSED keeps its word (the
+       * operator shut the dump). The retired engine publishes no mode and never reaches this. */
+      if (m !== undefined && m !== 'off') {
         /* #874: C-9 has two terms; the word names the one that blocks (an old snapshot with no
          * cause keeps NO VACUUM) */
         if (CS(s).steam_dump_c9 === false) return { text: CS(s).steam_dump_c9_cause === 'circ_water' ? 'NO CIRC WTR' : 'NO VACUUM', color: BD_WARN };
-        return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       }
+      if (m === 'manual') return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
       if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';   // #881: armed until AUTO resets it
