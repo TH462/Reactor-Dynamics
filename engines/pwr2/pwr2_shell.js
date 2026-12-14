@@ -1507,7 +1507,7 @@
          * the kernel's own `config.trips` loop supplies this refusal. */
         status: (this.instruments.specs.status || []).filter(function (k) {
           return k !== 'above_p9';   /* PWR2 has no P-9 (#933); the shared list is the retired engine's */
-        }).concat(['no_trip_signal_standing'])
+        }).concat(['no_trip_signal_standing', 'pzr_press_channel_dev'])
       });
       /* reset() PRIMES the lag buffers from truth — update() alone leaves the linear-lag
        * branch integrating from undefined (measured: every reading NaN) */
@@ -1649,6 +1649,11 @@
      * no board change at all. See standingTrip() for why the kernel's own version is dead
      * here and why this reads `asserted`. */
     ex.no_trip_signal_standing = !standingTrip(e);
+    /* THE PRESSURE CHANNEL CHECK (owner ruling 2026-12-14): the largest disagreement, MPa, of
+     * any one of the three pressurizer pressure channels from their median — the 2-of-3 vote's own
+     * comparison (pwr2_protection pressureVote), off the engine's instruments (HR1). Feeds the
+     * PZR PRESS CHANNEL DEVIATION alarm row in layers/control/pwr_control.js. */
+    ex.pzr_press_channel_dev = root.RD.pwr2.protection.pressureVote(e.ins.reading).dev_mpa;
     ex.afw_block_open = e.aw.blocked !== true;      /* LIVE since #507 wave 6 made aw.blocked
                                                      * real state; the pinned `true` here kept
                                                      * the valve icon OPEN forever (#509 item 6) */
@@ -2828,6 +2833,11 @@
       c.lag1 = sc.lag1; c.lag2 = sc.lag2; c.noise = sc.noise; c.rngState = sc.rngState;
     });
     e.ins.failure = st.ins.failure;
+    /* a save from before a channel existed (the 2-of-3 pressure channels, 2026-12-14) carries no
+     * failure slot for it: give it the healthy null, so the failure map names every channel */
+    Object.keys(e.ins.channels).forEach(function (id) {
+      if (e.ins.failure[id] === undefined) e.ins.failure[id] = null;
+    });
     Object.keys(st.ins.reading || {}).forEach(function (id) { e.ins.reading[id] = st.ins.reading[id]; });
     /* #555: JSON wrote every non-finite reading out as null. Put the NaN back — the save
      * NAMES which ids were non-finite precisely so the load does not have to guess, and a

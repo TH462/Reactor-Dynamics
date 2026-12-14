@@ -576,6 +576,20 @@
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
     { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected, plant depressurized', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
+    // PZR PRESS CHANNEL DEVIATION (owner ruling 2026-12-14, realism review row 1: "one broken
+    // gauge sets off an alarm; the reactor keeps running"). PWR2 carries three pressurizer
+    // pressure channels and its trips vote 2-of-3 (pwr2_protection PZR_PRESS_CHANNELS has the
+    // sources), so a single failed channel no longer trips the plant — this row is how the
+    // operator learns of it. `pzr_press_channel_dev` is the largest |channel − median|, MPa
+    // (pwr2_shell). The comparison is sourced — Ginna TS Bases SR 3.3.1.1 (ML20339A221): "a
+    // comparison of the parameter indicated on one channel to a similar parameter on other
+    // channels ... Significant deviations between the instrument channels could be an indication
+    // of excessive instrument drift in one of the channels or of more serious instrument
+    // conditions" — but the bases leave the criterion to "the plant staff", so the 50 psi
+    // (0.345 MPa) setpoint is DECLARED: 12x one channel's 2.9 psi (0.02 MPa) noise, so healthy
+    // channels never light it. Clears below 29 psi (0.2 MPa). The window legend is UNVERIFIED
+    // (no annunciator text in the corpus).
+    { id: 'pzr_press_channel_dev', instrument: 'pzr_press_channel_dev', direction: 'high', setpoint: 0.345, clears_below: 0.2, priority: 'warning', panel: 'A', category: 'instrument', label_learning: 'Pressure Gauges Disagree', label_industry: 'PZR PRESS CHANNEL DEVIATION' },
     // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
     // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):
     // the LTOP controller itself is commanding the valve open (armed AND the controller's demand,

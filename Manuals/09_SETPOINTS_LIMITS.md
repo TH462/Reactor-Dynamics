@@ -49,7 +49,7 @@
 | Power range (low setpoint) | high | **35 %** | Startup; blockable above P-10 |
 | Tavg | high | **NOT MODELLED** | A real plant trips on high average coolant temperature. This one does not — the overtemperature ΔT trip below covers the same ground here, on the sourced Table 15.0-7 equation. Kept so the contrast is visible, not because the plant will act on it |
 | Primary pressure | high | **2350 psi (16.20 MPa)** | 15 psi (0.10 MPa) above the relief valve's lift. Lower than the real plant's 2425 psi (16.72 MPa, Ginna UFSAR Table 15.0-6), so it ends a loss of feed or of the turbine here, as at TMI-2 |
-| Primary pressure | low | **1775 psi (12.24 MPa)** | |
+| Primary pressure | low | **1775 psi (12.24 MPa)** | **Two of three** pressurizer pressure channels, like the high trip above and the SI trip below (**12** §10.8): one failed channel trips nothing and lights **PZR PRESS CHANNEL DEVIATION** |
 | PZR level | low | **NOT MODELLED** | A real plant trips the reactor on low pressurizer level. This one does not: the 17 % letdown-isolation and heater cut (§6.0, annunciated **PZR LTDN ISOL**) is the only low-level action, and the plant will keep running below it. Kept so the contrast is visible |
 | SG level | low | **17 %** | Lo-lo; the same signal auto-starts AFW (single-signal, as in the real plant) |
 | SG level (P-14) | high | **90 %** | High-high: turbine trip and main-feed isolation. **Not a reactor trip** — **PWR-E03** |
@@ -212,6 +212,7 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | pzr_pressure_high | PZR PRESS HI | primary_pressure | high | **2300 psi (15.86 MPa)** | warning |
 | pzr_pressure_low | PZR PRESS LO | primary_pressure | low | **2149 psi (14.82 MPa)** | warning † |
 | pzr_pressure_lolo | PZR PRESS LO LO | primary_pressure | low | **1800 psi (12.41 MPa)** | critical † |
+| pzr_press_channel_dev | PZR PRESS CHANNEL DEVIATION | pzr_press_channel_dev | high | **50 psi (0.345 MPa)** between any channel and the middle reading of three | warning |
 | porv_open | PORV OPEN | porv_indicator | open | — | warning |
 | ltop_porv_lift | LTOP PORV OPEN | porv_indicator | open | — | warning |
 | sur_high | SUR HI | startup_rate | high | **1 DPM** | caution |

@@ -1025,8 +1025,9 @@
        * (pwr2_protection owns that law). */
       case 'lo_press_trip_block':
         if (value) {
-          var pInd1 = eng.ins.reading.primary_pressure !== undefined
-                      ? eng.ins.reading.primary_pressure : eng.sys.P;
+          /* P-11 is a 2-of-3 pressure permissive (NUREG-1431 B 3.3.2) — the RPS's own vote */
+          var pV1 = PT.pressureVote(eng.ins.reading).mpa;
+          var pInd1 = pV1 !== undefined ? pV1 : eng.sys.P;
           if (pInd1 >= PT.P11.mpa) {
             throw new Error('pwr2_engine: low-pressure trip block REFUSED — above P-11 ' +
               '(the block is a shutdown lineup, not an at-power bypass)');
@@ -1039,8 +1040,9 @@
         eng.pt.blockLoPress = !!value; break;
       case 'si_block':
         if (value) {
-          var pInd2 = eng.ins.reading.primary_pressure !== undefined
-                      ? eng.ins.reading.primary_pressure : eng.sys.P;
+          /* P-11 is a 2-of-3 pressure permissive (NUREG-1431 B 3.3.2) — the RPS's own vote */
+          var pV2 = PT.pressureVote(eng.ins.reading).mpa;
+          var pInd2 = pV2 !== undefined ? pV2 : eng.sys.P;
           if (pInd2 >= PT.P11.mpa) {
             throw new Error('pwr2_engine: SI block REFUSED — above P-11 (the block is a ' +
               'shutdown lineup, not an at-power bypass)');
@@ -2090,6 +2092,9 @@
        * Tavg is the instrument channel too, same reason. */
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
       indicated_pressure_mpa: eng.ins.reading.primary_pressure,
+      /* the automatic PORV pair's coincidence partners (2-of-2, pwr2_pressurizer step 3) */
+      indicated_pressure2_mpa: eng.ins.reading.primary_pressure_2,
+      indicated_pressure3_mpa: eng.ins.reading.primary_pressure_3,
       indicated_level_pct: eng.ins.reading.pzr_level,
       /* LTOP's arming channel (#854): the cold-leg RTD, the lowest-reading leg NUREG-1431
        * B 3.4.12 auctioneers to; undefined on the pre-reading first step (falls to tavg_c) */
@@ -2130,8 +2135,14 @@
      * channels yet. turbine_tripped / manual_trip / steam_dumps_available stay direct — they
      * are state signals (breaker positions, pushbuttons), not analog channels. */
     var rd = eng.ins.reading;
+    /* THE PRESSURE ROWS VOTE 2-OF-3 (owner ruling 2026-12-14) — the median of the three
+     * pressurizer pressure channels (pwr2_protection PZR_PRESS_CHANNELS has the sources), so one
+     * failed channel neither trips nor blocks; the control ladder above still reads channel 1
+     * alone. `_pzrPressVote` carries the CHANNEL DEVIATION reading the shell publishes. */
+    var pVote = PT.pressureVote(rd);
+    eng._pzrPressVote = pVote;
     var ptr = PT.stepProtection(eng.pt, dt, {
-      pressure_mpa: rd.primary_pressure !== undefined ? rd.primary_pressure : sys.P,
+      pressure_mpa: pVote.mpa !== undefined ? pVote.mpa : sys.P,
       power_frac: (rd.power_range !== undefined ? rd.power_range : rrx.power_pct) / 100,
       flow_frac: (rd.loop_flow !== undefined ? rd.loop_flow : 100 * sys.mdot_loop / 1630) / 100,
       steam_pressure_mpa: rd.steam_pressure !== undefined ? rd.steam_pressure : sr.P_sec,

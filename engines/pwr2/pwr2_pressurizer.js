@@ -697,7 +697,7 @@
       setpoint_mpa: opts.setpoint_mpa === undefined ? CONTROL.setpoint_default_mpa
                                                     : opts.setpoint_mpa,
       backupOn: false,
-      porvOpen: false,
+      porvOpen: false, porvOpenA: false, porvOpenB: false,   /* the 2-of-2 pair (2026-12-14) */
       safetyOpen: false,
       safetyLifts: 0,                    /* code-safety openings so far: the board's lift indication reads it (owner 2026-12-11) */
       waterSolid: false,
@@ -1263,8 +1263,29 @@
     ltopArmState(pz, drivers, level_ctl);
     var ltopLift = pz.ltopArmed && P_ctl >= RELIEF.ltop_open_mpa;
     var ltopHold = pz.ltopArmed && P_ctl > RELIEF.ltop_reseat_mpa;
-    if (!pz.porvOpen && (err_psi >= CONTROL.porv_open_psi || ltopLift)) pz.porvOpen = true;
-    else if (pz.porvOpen && err_psi <= RELIEF.porv_reseat_psi && !ltopHold) pz.porvOpen = false;
+    /* THE AUTOMATIC PAIR OPENS ON 2-OF-2 COINCIDENCE (2026-12-14, critic round 1 on the 2-of-3
+     * vote). [sourced] NRC HRTD WAT 05 Transients (ML11216A094) 5.43, controlling channel failed
+     * low: "Only PORV PCV-456 lifts; the 2-out-of-2 coincidence for PCV-455A cannot be met with
+     * one of its inputs (pressure channel 455) failed low"; 5.41, failed high: maximum spray, no
+     * PORV, trip on OTdT. The pair is TWO valves at half the lumped area each:
+     *   valve A (PCV-455A's role) — channel 1 AND channel 2 past the lift;
+     *   valve B (PCV-456's role)  — channel 2 AND channel 3 past the lift.
+     * ⚠ DECLARED: valve B's input pair is not in the corpus (the source says only that it does
+     * not need channel 455); 2-and-3 is chosen so no single failed channel can open EITHER valve,
+     * and a failed channel 1 still leaves B to relieve. Both open together on a true rise. The
+     * LTOP lift stays on channel 1 (its own arming logic is the coincidence there, #854). Absent
+     * channels (layer-local fixtures, the pre-reading first step) fall back to channel 1. Old
+     * saves carry neither valve flag and inherit pz.porvOpen. */
+    var errOf = function (x) { return x !== undefined && isFinite(x) ? (x - pz.setpoint_mpa) * PSI : err_psi; };
+    var e2 = errOf(drivers.indicated_pressure2_mpa), e3 = errOf(drivers.indicated_pressure3_mpa);
+    var eA = Math.min(err_psi, e2), eB = Math.min(e2, e3);
+    if (pz.porvOpenA === undefined) pz.porvOpenA = !!pz.porvOpen;
+    if (pz.porvOpenB === undefined) pz.porvOpenB = !!pz.porvOpen;
+    if (!pz.porvOpenA && (eA >= CONTROL.porv_open_psi || ltopLift)) pz.porvOpenA = true;
+    else if (pz.porvOpenA && eA <= RELIEF.porv_reseat_psi && !ltopHold) pz.porvOpenA = false;
+    if (!pz.porvOpenB && (eB >= CONTROL.porv_open_psi || ltopLift)) pz.porvOpenB = true;
+    else if (pz.porvOpenB && eB <= RELIEF.porv_reseat_psi && !ltopHold) pz.porvOpenB = false;
+    pz.porvOpen = pz.porvOpenA || pz.porvOpenB;
     /* `safetyLifts` counts the openings, so a lift shorter than a rendered frame still reaches the board: a solid
      * pressurizer lifts for 0.3 s every 14.5 s (MEASURED, TMI start, block valve shut at 20 min), and at 60x one frame
      * holds 10 steps. Display only; nothing in the physics reads it. Old saves lack it: `|| 0`. */
@@ -1297,7 +1318,8 @@
      * operator's valve are separate and add (#933); the block valve isolates both. */
     var A = reliefAreas();
     var A_porv = !pz.blockOpen ? 0 :
-      (pz.porvOpen ? A.auto_m2 : (pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)) +
+      (pz.porvOpen ? A.auto_m2 * ((pz.porvOpenA ? 0.5 : 0) + (pz.porvOpenB ? 0.5 : 0))
+                   : (pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)) +
       (pz.porvManual ? A.manual_m2 : 0);
     var G_relief = (A_porv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;
     var porv_kgs = A_porv * G_relief;

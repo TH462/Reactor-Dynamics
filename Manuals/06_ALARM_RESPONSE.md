@@ -115,6 +115,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A44 | PZR LVL DEV HI | caution | A |
 | PWR-A45 | LTOP PORV OPEN | warning | A |
 | PWR-A46 | HI FLUX AT SHUTDOWN | warning | A |
+| PWR-A47 | PZR PRESS CHANNEL DEVIATION | warning | A |
 
 ---
 
@@ -659,6 +660,16 @@ equivalent annunciator.
 | **Actions** | 1) **Stop the dilution**: boron control OFF (or a target at or above the present boron), or stop the charging pump if the water is not yours. 2) Watch **STARTUP RATE** and the source-range counts: they should stop rising. 3) Borate back to the boron you started from to restore shutdown margin. 4) The alarm clears when the counts fall back under the setpoint. **Nothing stops the dose for you** — no interlock, no automatic stop. |
 | **How long you have** | Measured, boron target 0 ppm on the free-play lineup: from cold shutdown the alarm is in **41 min** before the core goes critical; from hot shutdown **43 min**; from hot zero power only **7 min**, because that core is closest to critical (about 1,140 pcm). Cold Water Injection from hot zero power (17.5 gpm (1.10 kg/s), 0 ppm, 70 °F (21.1 °C)): **5 min**. Ginna's analysis requires at least 15 min **from the start of the dilution** to the loss of shutdown margin (§15.4.4.3.2); every case here takes longer than that to reach criticality. |
 | **Not the same as** | **SR HI FLUX** (**A09**), a fixed 5e4 cps caution for the hand-off to the intermediate range during a rod startup. On a dilution it comes in only **after** criticality (measured 2.4 to 2.7 min after). Withdrawing the control bank turns this alarm off — the moment a real crew blocks it at the drawers. With the control bank in after a trip, **xenon decay alone can bring it in**: one ride measured it 42.2 h after a trip, shutdown bank pulled, boron 613 ppm — −905 pcm, 648 cps against a 74.8 cps baseline. That is a real loss of shutdown margin, not a nuisance: borate. That block switch is not modelled (**DESIGN_COMPANION** §8.46). |
+
+## PWR-A47 — Pressure Gauges Disagree (PZR PRESS CHANNEL DEVIATION)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint / logic** | `pzr_press_channel_dev` above **50 psi (0.345 MPa)**: one of the three pressurizer pressure channels is that far from the middle reading. Clears below **29 psi (0.2 MPa)**. The 50 psi is this simulator's choice; real plants compare channels (the Technical Specification CHANNEL CHECK) and set their own criterion. Name on a real board: UNVERIFIED. |
+| **Means** | One pressure transmitter has failed. The reactor trips and safety injection vote **two out of three** channels, and each automatic PORV needs **two channels** past its lift, so one bad channel trips nothing and opens no PORV by itself (**12** §10.8). But the **PZR PRESS** gauge, the heaters and the spray read **channel 1**, so if channel 1 is the bad one, the pressure controller is chasing a wrong number. |
+| **What else lights** | Every annunciator and margin drawn from the **PZR PRESS** gauge reads channel 1 too. Measured, channel 1 failed low at full power: **7 tiles**, **2 of them critical** — PZR PRESS LO, **PZR PRESS LO LO** (critical), this alarm, LO SUBCOOL, **Subcooling Lost — Coolant Boiling** (critical), Overtemperature Limit Approaching and the accumulator tile. None of them is true: the board's overtemperature ΔT margin reads **−179 °F (−99.4 °C)** while the protection system, on the two good channels, holds its normal margin and does not trip. |
+| **Actions** | 1) Compare **PZR PRESS** with what else is moving: pressurizer level, average coolant temperature, steam pressure. If they are steady and PZR PRESS is pinned or frozen, channel 1 is lying and the tiles that follow it are false. 2) Take pressure control off it: heaters and spray to manual, and hold pressure by hand on level and temperature. 3) Clear the failure when it is repaired; the alarm clears. |
+| **How long you have** | Measured from full power, nobody touching anything, beside the reference plant's own runs (NRC HRTD *Transients*, ML11216A094): channel 1 failed **low** — heaters full on, pressure climbs to the PORV lift in about 6 min and the PORV that does not use channel 1 cycles it there near 2314 psig (16.06 MPa); **no trip in 15 min** (HRTD 5.43: five PORV lifts, no trip). Failed **high** — full spray, no PORV; reactor trip on overtemperature ΔT at **2 min 56 s**, safety injection at **3 min 31 s** (HRTD 5.41: trip on OTΔT, safety injection setpoint at about 2 min 55 s). Two channels failed together still trip the reactor at once (2.1 s). |
 
 ---
 

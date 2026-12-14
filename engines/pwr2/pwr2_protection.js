@@ -161,6 +161,50 @@
    * Below it the operator MAY block the low-pressure trip and the SI actuation (the
    * cooldown's lineup); above it both requests are REVOKED — see the stepProtection note. */
   var P11 = { kind: '[adopted]', mpa: 13.6 };
+  /* ---- THE PRESSURIZER PRESSURE CHANNELS VOTE (OWNER RULING 2026-12-14, realism review row 1,
+   * "1. Yes": "one broken gauge sets off an alarm; the reactor keeps running") -----------------
+   * [sourced] Ginna TS Bases B 3.3.1 Function 7 (ML20339A221): "The same sensors (PT-429, PT-430,
+   *   and PT-431) provide input to the Pressurizer Pressure-High and -Low trips and the
+   *   Overtemperature T trip with the exception that the Pressurizer Pressure-Low and
+   *   Overtemperature T trips also receive input from PT-449. Since the Pressurizer Pressure
+   *   channels are also used for other control functions, the actuation logic must be able to
+   *   withstand an input failure to the control system, which may then require the protection
+   *   function actuation, and a single failure in the other channels".
+   * [sourced] Ginna UFSAR ch15 (ML20339A101) §15.6: "A safety injection actuation signal is
+   *   generated on two-out-of-three low pressurizer pressure (ESFAS) signals"; NUREG-1431 Rev 4
+   *   B 3.3.2 (ML12100A228), P-11: "With two-out-of-three pressurizer pressure channels ... less
+   *   than the P-11 setpoint, the operator" may block.
+   * THREE CHANNELS, TWO-OUT-OF-THREE ON EVERY PROTECTION ROW THAT READS PRESSURE (high and low
+   * trip, low-pressure SI, P-11, the OTdT setpoint's pressure term). For one setpoint, "two of
+   * three past it" IS "the middle reading past it", in both directions, so the vote is the
+   * MEDIAN and the bistables, delays and hysteresis downstream are unchanged.
+   * ⚠ DECLARED SIMPLIFICATION: Ginna's low trip is 2-of-4 (UFSAR ch15 §15.1: "two-out-of-four low
+   * pressurizer pressure (RTS) signals", the fourth sensor PT-449). With one channel failed both
+   * logics need one more healthy channel past the setpoint, so a single failure — the case the
+   * ruling is about — behaves the same; they differ only with two channels failed.
+   * CONTROL DOES NOT VOTE: the heater/spray/PORV ladder keeps reading `primary_pressure` (the
+   * selected control channel, channel 1), so a failed control channel still makes the
+   * controller chase it — the input failure "to the control system" the Bases name. */
+  var PZR_PRESS_CHANNELS = ['primary_pressure', 'primary_pressure_2', 'primary_pressure_3'];
+  /* pressureVote(reading) -> { mpa, dev_mpa, n }. mpa = the 2-of-3 median of the channels with a
+   * finite reading; one channel alone passes through (the pre-reading first step, and a save
+   * from before the vote, whose new channels prime on their first instrument step). dev_mpa = the
+   * largest |channel - median|, the CHANNEL CHECK's comparison (Ginna TS Bases SR 3.3.1.1: "a
+   * comparison of the parameter indicated on one channel to a similar parameter on other
+   * channels"). */
+  function pressureVote(rd) {
+    var v = [];
+    PZR_PRESS_CHANNELS.forEach(function (id) {
+      var x = rd ? rd[id] : undefined;
+      if (typeof x === 'number' && isFinite(x)) v.push(x);
+    });
+    if (!v.length) return { mpa: undefined, dev_mpa: 0, n: 0 };
+    v.sort(function (a, b) { return a - b; });
+    var med = v.length === 3 ? v[1] : (v.length === 2 ? 0.5 * (v[0] + v[1]) : v[0]);
+    var dev = 0;
+    v.forEach(function (x) { dev = Math.max(dev, Math.abs(x - med)); });
+    return { mpa: med, dev_mpa: dev, n: v.length };
+  }
   var P7 = {
     kind: '[sourced]',
     frac: 0.08,
@@ -1349,6 +1393,9 @@
     OTDT: OTDT,
     RPS: RPS, ESFAS: ESFAS, CTMT_ESF: CTMT_ESF, SGLL: SGLL, DELAY: DELAY, LEADLAG: LEADLAG, P10: P10, P7: P7,
     P11: P11, RESET: RESET, P4FWI: P4FWI, p4FwiSetpointC: p4FwiSetpointC,
+    /* the 2-of-3 pressurizer pressure vote (owner ruling 2026-12-14) — the engine builds the
+     * RPS pressure driver and the CHANNEL DEVIATION reading off it */
+    PZR_PRESS_CHANNELS: PZR_PRESS_CHANNELS, pressureVote: pressureVote,
     /* P-6 EXPORTED (#642). It was a local, and consequently unpinnable:
      * `run_manual_setpoints` had to carry its manual row as `narrative` — "no single plant
      * constant to check against" — which is how the P-6 row kept a figure the engine disagreed

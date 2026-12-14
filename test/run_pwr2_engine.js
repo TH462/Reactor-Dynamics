@@ -1011,12 +1011,17 @@ function runSuite(RD, rec, quiet, only) {
       eng4.tb.tripped === true && ts4.scrammed === false && eng4.pt.reactor_trip !== true,
       'cause ' + eng4.pt.trip_cause + ', scrammed ' + ts4.scrammed);
   /* ---- 2d. HARD RULE 1'S PAYOFF: THE RPS BELIEVES THE INSTRUMENTS ---------------------------
-   * Fail the pressure channel LOW on a HEALTHY plant: the RPS must trip and inject on the
-   * lying channel (measured: lo_pzr_press + SI within seconds, true pressure untouched at
+   * Fail the pressure channels LOW on a HEALTHY plant: the RPS must trip and inject on the
+   * lying channels (measured: lo_pzr_press + SI within seconds, true pressure untouched at
    * ~2224 psia until the trip's own contraction moves it). To test an HR1 wiring you have to
    * FAIL the channel — a healthy instrument is indistinguishable from truth (#220's lesson,
-   * and the reads-truth mutation is exactly the wiring this check exists to red). */
-  head('THE LYING CHANNEL  [a failed-low pressure channel trips a healthy plant]');
+   * and the reads-truth mutation is exactly the wiring this check exists to red).
+   * TWO CHANNELS SINCE THE 2-OF-3 VOTE (owner ruling 2026-12-14, realism review row 1). This
+   * check used to fail ONE channel and pinned the single-channel trip the ruling removed — the
+   * old behaviour, updated, not a casualty moved: what it guards (the RPS reads instruments,
+   * HR1) is unchanged and its reads-truth mutation still reds it. The ruling's own half is the
+   * new check beside it: one failed channel trips nothing. */
+  head('THE LYING CHANNEL  [two failed-low pressure channels trip a healthy plant; one does not]');
   /* a FRESH plant — eng4's turbine is tripped by now, and this check's whole point is that the
    * PLANT is healthy while the channel lies */
   var eng5 = EN.createEngine({});
@@ -1029,17 +1034,38 @@ function runSuite(RD, rec, quiet, only) {
    * answer only a HIGH error: on the lie they open; on truth they cannot. */
   EN.command(eng5, 'instrument_fail', { id: 'primary_pressure', mode: 'high' });
   var tsH = run(eng5, 1);
-  ckT('...and SPRAY + PORV open on a HIGH lie, pre-trip (the ladder reads the instrument)',
-      tsH.spray_flow_pct > 50 && tsH.porv_open === true,
+  /* THE PORV PAIR IS 2-OF-2 (2026-12-14, critic round 1; NRC HRTD 5.41/5.43, ML11216A094). This
+   * check used to expect the PORV open on ONE high lie — the single-channel lift the source
+   * refutes ("the 2-out-of-2 coincidence for PCV-455A cannot be met"). Updated: spray (channel 1
+   * alone) opens, the PORV does not; a SECOND lying channel opens PORV A, which keeps the
+   * PORV's instrument wire under test (the ladder still reads instruments, not truth). */
+  ckT('...and SPRAY opens on a HIGH lie but no PORV does, pre-trip (one channel cannot meet 2-of-2)',
+      tsH.spray_flow_pct > 50 && tsH.porv_open !== true,
       'spray ' + tsH.spray_flow_pct.toFixed(0) + ' %, PORV ' + tsH.porv_open +
       ' — true P below the setpoint the whole time');
+  EN.command(eng5, 'instrument_fail', { id: 'primary_pressure_2', mode: 'high' });
+  var tsH2 = run(eng5, 1);
+  ckT('...and a SECOND high lie (channels 1 + 2) opens PORV A alone — the PORV reads instruments',
+      tsH2.porv_open === true && eng5.pz.porvOpenA === true && eng5.pz.porvOpenB !== true,
+      'PORV ' + tsH2.porv_open + ' (A ' + eng5.pz.porvOpenA + ', B ' + eng5.pz.porvOpenB + ')');
+  EN.command(eng5, 'instrument_restore', 'primary_pressure_2');
   EN.command(eng5, 'instrument_restore', 'primary_pressure');
   EN.command(eng5, 'reset_protection', true);   /* hi_pzr may have latched on the railed lie */
   run(eng5, quiet ? 5 : 10);
   var trueP = eng5.sys.P;
   EN.command(eng5, 'instrument_fail', { id: 'primary_pressure', mode: 'low' });
   run(eng5, 10);
-  ckT('the RPS trips and injects on the LYING channel, the plant itself healthy',
+  /* THE RULING'S HALF (2026-12-14): one channel railed low for 10 s — four times the 2.0 s
+   * pressure-row delay — and the vote holds. Before the vote this tripped on lo_pzr_press and
+   * started SI in the same 10 s (the check below, single-channel form). */
+  var dev5 = globalThis.RD.pwr2.protection.pressureVote(eng5.ins.reading).dev_mpa;
+  ckT('ONE failed-low pressure channel trips nothing and starts no SI (2-of-3 vote)',
+      eng5.pt.reactor_trip !== true && eng5.pt.si !== true && dev5 > 10,
+      'trip ' + eng5.pt.reactor_trip + ' (' + eng5.pt.trip_cause + '), SI ' + eng5.pt.si +
+      ', channel deviation ' + (dev5 * 145.04).toFixed(0) + ' psi');
+  EN.command(eng5, 'instrument_fail', { id: 'primary_pressure_2', mode: 'low' });
+  run(eng5, 10);
+  ckT('the RPS trips and injects on TWO LYING channels, the plant itself healthy',
       eng5.pt.reactor_trip === true && eng5.pt.trip_cause === 'lo_pzr_press' &&
       eng5.pt.si === true && trueP > 14.5,
       'cause ' + eng5.pt.trip_cause + ', SI ' + eng5.pt.si + ', true P was ' +
@@ -1498,7 +1524,10 @@ function runSuite(RD, rec, quiet, only) {
    * which left the SI-wire mutation below BLIND (measured: 6/7 in group E). The Tavg channel is
    * held at its at-power reading, so the only isolation that can arrive is the SI one. */
   EN.command(eng9, 'instrument_fail', { id: 'tavg', mode: 'stuck' });
+  /* two channels since the 2-of-3 vote (2026-12-14): the casualty needs an SI, and one failed
+   * channel no longer makes one — the different path, same SI */
   EN.command(eng9, 'instrument_fail', { id: 'primary_pressure', mode: 'low' });
+  EN.command(eng9, 'instrument_fail', { id: 'primary_pressure_2', mode: 'low' });
   run(eng9, 10);
   ckT('a safety injection starts the motor-driven pump ONLY (ch10\'s distinction, kept)',
       eng9.pt.si === true && eng9.aw.mdafwRunning === true && eng9.aw.tdafwRunning === false,
@@ -3751,6 +3780,7 @@ var MUTATIONS = [
    "if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) {\n      eng.rodTarget = 0; eng._scramT = 0; eng.runaway = null;\n    }",
    '', { grp: 'A' }],
   ['SI never starts the ECCS',
+   /* re-anchored 2026-12-14 (lane/vote): the rc22 ECCS AUTO gate moved the line, ANCHOR MISS */
    'if (ptr.si && eng.ec.auto !== false) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }',
    '', { grp: 'D' }],
   ['the oxidation heat is never fed back',
@@ -3849,6 +3879,10 @@ var MUTATIONS = [
   ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
    'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
    'dc: DC.createDumpCtl({}),', { grp: 'K' }],
+  /* the 2-of-2 PORV pair (critic round 1, 2026-12-14): channel 1 doubles as PORV A's partner */
+  ['the automatic PORV opens on channel 1 alone again (one lying gauge lifts it)',
+   '      indicated_pressure2_mpa: eng.ins.reading.primary_pressure_2,',
+   '      indicated_pressure2_mpa: eng.ins.reading.primary_pressure,', { grp: 'B' }],
   ['the pressurizer ladder wire is cut (control reads truth again; no lie can drive the heaters)',
    'indicated_pressure_mpa: eng.ins.reading.primary_pressure,',
    '', { grp: 'B' }],
@@ -3865,8 +3899,13 @@ var MUTATIONS = [
    "      delta_t_frac: rd.thot !== undefined ? (rd.thot - rd.tcold) / DT0_C\n                    : (tLeg(sys, 'hot_leg') - tLeg(sys, 'cold_leg')) / DT0_C,",
    '      delta_t_frac: undefined,', { grp: 'B' }],
   ['the RPS reads TRUTH, not the instruments (a failed channel can no longer lie to it)',
-   'pressure_mpa: rd.primary_pressure !== undefined ? rd.primary_pressure : sys.P,',
+   'pressure_mpa: pVote.mpa !== undefined ? pVote.mpa : sys.P,',
    'pressure_mpa: sys.P,', { grp: 'B' }],
+  /* THE 2-OF-3 VOTE (owner ruling 2026-12-14): the pressure rows back on channel 1 alone — the
+   * pre-ruling plant, where one failed gauge tripped the reactor and started SI */
+  ['the pressure trips read ONE channel again, not the 2-of-3 vote (one gauge trips the plant)',
+   'pressure_mpa: pVote.mpa !== undefined ? pVote.mpa : sys.P,',
+   'pressure_mpa: rd.primary_pressure !== undefined ? rd.primary_pressure : sys.P,', { grp: 'B' }],
   /* The two INNER-GUARD core mutations MIGRATED to run_pwr2_core (2026-08-20g): the
    * control/instrument switchovers moved this gate's trajectories — both now escape through
    * the kinetics-runaway family first, so the inner thermodynamic guards never fire here and
