@@ -92,6 +92,12 @@ and a quote.
 
 ## Design criteria, curriculum and the premise
 
+- **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
+  point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible"")* *(OWNER
+  DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
+  be simple for teaching. The hardest thing I've found is balancing realism with
+  simplicity/accessibility.")* Relayed by the coordinator. Written into `DESIGN_CRITERIA.md` §2.1.
+
 - **RBMK and BWR on hold.** *(OWNER RULING, 2026-10-18: "RBMK and BWR are on hold with no end
   date. I may or may not ever build them.")*
 
@@ -137,7 +143,7 @@ and a quote.
   without automatic mode first. Once proper manual behavior is established we test auto mode. This
   goes for all systems with an auto mode.")*
 
-- **A turbine trip does not trip the reactor (the P-9 trip is removed).** *(OWNER RULING, 2026-12-10,
+- **A turbine trip no longer trips the reactor directly (the P-9 trip is removed); at full power the pressure surge trips it seconds later on high pressurizer pressure, as at TMI-2 (8 s, Kemeny TATF).** (Headline reworded 2026-12-14 by the coordinator after measurement; the quote is unchanged.) *(OWNER RULING, 2026-12-10,
   #933: "I would like to remove that trip so I don't have to activate
   the p-9 failure. I think this would be more educational and intuitive
   for people trying to cause it on their own.")* First asked 2026-08-25 ("lets get rid of that

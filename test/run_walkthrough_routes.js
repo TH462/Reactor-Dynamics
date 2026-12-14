@@ -123,7 +123,8 @@ var ROUTES = {
       '#13': { policy: 'feed_fill' },
       '#14': { policy: 'pulses', k: 2, rate_le: 99, until_p: 5.05, peak: true, dwell: 60, stated_max_min: 5 },   // "tap WITHDRAW twice, then wait one plant-minute ... repeat until above 5 %" (layman pass 14 S-1: the +0.10 cue never fired for a player who waited out each pull; about 4 pulls, 3 to 5 plant-min; MEASURED 2026-10-15 rc6: 3.9-4.1, seeds 42/7/1, typical + chain, so 4 sat on the platform-math edge)
       '#15': { policy: 'seq', cmds: [{ action: 'latch_turbine' }, { action: 'set_load_target', mwe: 10 }] },   // 15a, 15b; 15c's AUTO pressed when its row is live
-      '#16': { policy: 'block_when', p: 8.5, trip_id: 'ir_high', param: 'ir_high_blocked' },   // 16a at 8.5 % (pass-13 review item 3): the block must HOLD from there
+      /* #30 (2026-12-14): old steps 16 and 17 are ONE step, rows 16a-16c — IR, then PR, each its own press */
+      '#16': { policy: 'block_when', p: 8.5, blocks: [{ trip_id: 'ir_high', param: 'ir_high_blocked' }, { trip_id: 'pr_low_setpoint', param: 'pr_low_setpoint_blocked' }] },   // 16a at 8.5 % (pass-13 review item 3): the block must HOLD from there
     },
     /* THE MISTAKES RIDE A BASE THAT COMPLETES. The literal first-stop route strands at step 8
      * (measured 2026-09-24: bank 195 settles at ~6,375 counts a second against the 6,950 row, SUR
@@ -175,9 +176,10 @@ var ROUTES = {
       { id: 'hold_to_5pct', kind: 'overshoot', at: '#14', set: { policy: 'hold_until', p: 5.05, speed: 'slow' } },
       // (hold_to_5pct is ALSO 13a's pulls taken back to back with no rate wait: measured identical,
       // bank 229, peak STARTUP RATE 0.46 DPM, completes — so no separate route, #807 item 11)
-      // the second block pressed 20 plant-minutes late: step 17 is then graded on a plant that
-      // has SETTLED at LOAD 10 MWe (layman pass 1's route to the 10.05 % strand, §2al)
-      { id: 'late_second_block', kind: 'press late', at: '#17', set: { delay_s: 1200 } },
+      // the second block pressed 20 plant-minutes late: step 17 (the Mode 1 confirm since the 2026-12-14
+      // fold, #30) is then graded on a plant that has SETTLED at LOAD 10 MWe (layman pass 1's route to the
+      // 10.05 % strand, §2al). The PR row of the merged step 16 is what waits now.
+      { id: 'late_second_block', kind: 'press late', at: '#16', set: { policy: 'block_when', p: 8.5, later_delay_s: 1200, blocks: [{ trip_id: 'ir_high', param: 'ir_high_blocked' }, { trip_id: 'pr_low_setpoint', param: 'pr_low_setpoint_blocked' }] } },
       { id: 'rewind_mid_12', kind: 'rewind mid-step', at: '#12', set: { rewind_after: 300 } },
       /* #824 (telemetry 2026-09-16 -> 11-02: step 12 rewound 41 times, step 8 24 times). STOP SHORT: 12a let go at the first
        * read of +0.10 or more (lands +0.12, bank 211). Before 12a's row-level `overtaken`, REACTOR POWER reached 1.0 % at 37
@@ -243,6 +245,12 @@ var ROUTES = {
       { id: 'bank_out_start', kind: 'off-preset start (shutdown bank out, pumps off)', until_step: 1,
         setup: [{ action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }],
         setup_until: { p: 'shutdown_bank_steps', op: '>=', v: 627 },
+        at: 'cmd:set_rcp', set: { delay_s: 2 } },
+      /* THE ROUND TRIP'S ECCS SWITCH (critic round 2, 2026-12-14): cooldown 3c leaves it in MAN, and the heatup must
+       * hand the startup a plant with automatic injection. Started in MAN; the whole leg; completion means the AUTO
+       * row before P-11 was pressed and lit. INJECTION: that row's `cmd` deleted -> the leg strands on it. */
+      { id: 'eccs_man_start', kind: 'off-preset start (ECCS switch in MAN, as the cooldown leaves it)', must_complete: true,
+        setup: [{ action: 'set_hpi', active: false }], setup_until: { p: 'eccs_auto_off', op: '>', v: 0 },
         at: 'cmd:set_rcp', set: { delay_s: 2 } },
     ],
   },
@@ -760,8 +768,8 @@ var MUTATIONS = [
     why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
     mutate: function (P) { var e = P.steps[12].accs[0]; e.note = e.note.replace(/If REACTOR POWER reads above[^.]*\. /, ''); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
-    why: 'step 18 (was 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
-    mutate: function (P) { P.steps[17].accs[0].v = 10.05; } },
+    why: 'step 17 (18 before the 2026-12-14 fold, 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
+    mutate: function (P) { P.steps[16].accs[0].v = 10.05; } },
   { id: 'step12_rate_row', route: 'typical_pass3', expect: 'hollow',
     why: "step 12's steady row replaced by a rate-only row (RECONSTRUCTED: SUR < 0.1 — the old row ticked on entry)",
     /* RE-AIMED 2026-09-26 (#807): 9b now hands step 12 a plant at STARTUP RATE 0.12-0.14 (the +0.15
@@ -825,8 +833,8 @@ var MUTATIONS = [
    * reset the shutdown's scram is still latched, the rod drive refuses WITHDRAW, and heatup 3
    * strands -- exactly what the layman met at 13 psi. */
   { id: 'round_trip_no_reset', chain: true, leg: 'pwr_cooldown', check: 'pwr_heatup#2', route: 'chain', expect: 'complete',
-    why: "cooldown 16 without its SCRAM reset row (layman pass 5: the scram stayed latched into the next heatup, WITHDRAW refused at step 3)",
-    mutate: function (P) { P.steps[15].accs = P.steps[15].accs.filter(function (e) { return !(e.cmd && e.cmd.action === 'reset_rps'); }); } },
+    why: "cooldown 14 (16 before the 2026-12-14 fold) without its SCRAM reset row (layman pass 5: the scram stayed latched into the next heatup, WITHDRAW refused at step 3)",
+    mutate: function (P) { P.steps[13].accs = P.steps[13].accs.filter(function (e) { return !(e.cmd && e.cmd.action === 'reset_rps'); }); } },
   /* #823 (2026-11-02): the heatup's opening as it shipped before the fold -- a confirm-only step 1
    * carrying the four cold-state rows, the pump start a step of its own. Rebuilt from today's step 1
    * (rows 1a-1d out, 1e left), so it tracks the live rows. The new `first` check must go red on it:
@@ -2261,9 +2269,18 @@ function runJob(legId, routeId, mutId, ctx) {
       return;
     }
     if (P === 'block_when') {
-      if (pv('power_pct') > spec.p && !(pv(spec.param) > 0) && t() - (S.memo.lp || -1e9) >= 5) {
-        S.memo.lp = t(); S.acts++; send({ action: 'set_trip_block', trip_id: spec.trip_id, blocked: true });
-        out[cur].presses = (out[cur].presses || 0) + 1;
+      /* `blocks` (2026-12-14, #30): one step, several blocks taken IN ORDER, each pressed once the one before it reads
+       * BLOCKED; `later_delay_s` holds every block after the first that long past the first one's BLOCKED (the
+       * late_second_block mistake). A single {trip_id, param} is the one-block form. */
+      var bl = spec.blocks || [{ trip_id: spec.trip_id, param: spec.param }];
+      for (var bi = 0; bi < bl.length; bi++) {
+        if (pv(bl[bi].param) > 0) { if (bi === 0 && S.memo.b0 == null) S.memo.b0 = t(); continue; }
+        if (bi > 0 && spec.later_delay_s && t() - (S.memo.b0 == null ? t() : S.memo.b0) < spec.later_delay_s) return;
+        if (pv('power_pct') > spec.p && t() - (S.memo.lp || -1e9) >= 5) {
+          S.memo.lp = t(); S.acts++; send({ action: 'set_trip_block', trip_id: bl[bi].trip_id, blocked: true });
+          out[cur].presses = (out[cur].presses || 0) + 1;
+        }
+        return;
       }
       return;
     }

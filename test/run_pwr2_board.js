@@ -1356,6 +1356,19 @@ function runSuite(quietRec) {
   var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
   q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
     prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
+  /* CONTAINMENT PRESSURE (#100, 2026-12-14): one number beside the relief tank, the INSTRUMENT as gauge. Fixture where
+   * instrument and truth differ: instrument 0.2 MPa abs (14.3 psig), truth 0.5 MPa. INJECTION: read true_state -> red. */
+  prtIns.containment_pressure = 0.2; prtTs.containment_pressure_mpa = 0.5;
+  var ctV = D.valueFor({ id: 'bdCtmtPress' }, prtSn) || {}, ctLive = D.valueFor({ id: 'bdCtmtPress' }, sfOff) || {};
+  q('#100: containment pressure reads the INSTRUMENT as psig (instrument 14.3 psig, truth 58.0 psig); the live plant reads a number',
+    ctV.text === '14.3' && ctV.unit === 'psig' && /^-?\d+\.\d$/.test(String(ctLive.text)),
+    ctV.text + ' ' + ctV.unit + ' | live ' + ctLive.text);
+  /* CHARGING FLOW BOX ONLY IN MAN (#69): shown with the pump running in manual, hidden in AUTO and in OFF; an engine that
+   * publishes no cvcs_auto keeps it. INJECTION: numberHidden always false -> red. */
+  var chH = function (cs) { return D.numberHidden({ id: 'imrpq48hn3t' }, { control_state: cs }); };
+  var chAll = [chH({ charging_pump_running: true, cvcs_auto: false }), chH({ charging_pump_running: true, cvcs_auto: true }),
+               chH({ charging_pump_running: false, cvcs_auto: false }), chH({ charging_pump_running: true })].join(',');
+  q('#69: the charging flow box is shown in MAN only (MAN, AUTO, OFF, no-auto engine)', chAll === 'false,true,true,false', chAll);
   /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
    * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
   var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
@@ -1769,7 +1782,9 @@ function runSuite(quietRec) {
     /* 2 -> 1 at the floor (2026-12-09): the steam dump OPEN button, darkened by #570 because it
      * could only throw, is the working MAN station now (owner ruling). The band still reds on
      * zero (nothing deliberately dark) and on a mass darkening. */
-    disabled >= 1 && disabled <= 6, disabled + ' disabled buttons');
+    /* 1 -> 0 at the floor (2026-12-14): the one deliberately dark button left, ECCS AUTO, WORKS now (owner ruling);
+     * the floor's job (a dark control nobody meant) passes to the ceiling and to the e2e sweep's exact count of 0. */
+    disabled <= 6, disabled + ' disabled buttons');
 
   /* ---- 5. the ENGINE-OWNED block surface, merged through the kernel (#507 wave 7) --------
    * PWR2's RPS lives in the engine; the kernel's snapshot must carry its block state WITH
@@ -1859,9 +1874,65 @@ function runSuite(quietRec) {
     accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'error' &&
     /power is removed/i.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
-  q('HPI AUTO reads disabled (PWR2 registers no hpi esf — the press was a silent error, #503)',
-    D.buttonDisabled({ id: 'imrle1mc0lk' }, w3.snap()) === true,
-    '');
+  /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
+   * disabled" (#503) and then, for one commit, a lamp. Two worlds driven to a real SI signal (large LOCA):
+   * STOP first (switch MAN) -> the signal latches and the pumps stay OFF, no injection; AUTO first -> the pumps start.
+   * Both press through the BOARD. INJECTIONS: the engine starts the pumps whatever the switch -> the STOP world reds;
+   * AUTO press no longer arms -> the AUTO world reds. */
+  var eccsWorld = function (btn) {
+    var w = mkWorld(); w.tick(3);
+    D.onButton({ id: 'imrldz0wqds' }, null); w.tick(2);                 /* STOP: pumps off, switch MAN */
+    if (btn) { D.onButton({ id: btn }, null); w.tick(2); }               /* then AUTO, in the armed world */
+    var armed = w.snap().control_state.eccs_auto;
+    w.cmd({ action: 'inject_failure', failure_id: 'large_loca' }); w.tick(40);
+    var e = w.svc.engine.eng, sn = w.snap();
+    return { armed: armed, si: e.pt.si === true, run: e.ec.hhsiRunning || e.ec.lhsiRunning,
+             sn: sn, md: sn.control_state.eccs_mode, word: D.valueFor({ id: 'ims3w61jjbi' }, sn) || {},
+             inj: e.ec.injected_kg, auto: D.buttonActive({ id: 'imrle1mc0lk' }, sn), dis: D.buttonDisabled({ id: 'imrle1mc0lk' }, sn) };
+  };
+  var eMan = eccsWorld(null), eAuto = eccsWorld('imrle1mc0lk');
+  /* MODE word with the pumps RUNNING under the re-arm block: it names the running mode, not BLOCKED (critic round 1).
+   * INJECTION: drop the standby/off condition -> red. */
+  var mSn = JSON.parse(JSON.stringify(eAuto.sn));
+  mSn.control_state.si_rearm_blocked = true; mSn.control_state.si_actuated = false;
+  var mWord = D.valueFor({ id: 'ims3w61jjbi' }, mSn) || {};
+  var mSn2 = JSON.parse(JSON.stringify(mSn)); mSn2.control_state.eccs_mode = 'standby';
+  var mWord2 = D.valueFor({ id: 'ims3w61jjbi' }, mSn2) || {};
+  /* M7: a save from before the switch has no ec.auto and must load as AUTO (absent = AUTO). INJECTION: drop the
+   * loadState migration line -> red. */
+  var wM = mkWorld(); wM.tick(2); var engM = wM.svc.engine;
+  var svM = JSON.parse(JSON.stringify(engM.saveState()));
+  (function strip(o) { if (o && typeof o === 'object') { if (o.ec && 'auto' in o.ec && 'hhsiRunning' in o.ec) delete o.ec.auto; Object.keys(o).forEach(function (k) { strip(o[k]); }); } })(svM);
+  engM.eng.ec.auto = false; engM.loadState(svM);
+  q('M7: a pre-switch save (no ec.auto) loads with the ECCS switch in AUTO', engM.eng.ec.auto === true, 'auto ' + engM.eng.ec.auto);
+  q('ECCS MODE word under the re-arm block: pumps running -> the running mode, not BLOCKED; standby -> NO AUTO',
+    mSn.control_state.eccs_mode !== 'standby' && mSn.control_state.eccs_mode !== 'off' &&
+    !/BLOCKED|NO AUTO/.test(mWord.text || '') && mWord2.text === 'NO AUTO',
+    'mode ' + mSn.control_state.eccs_mode + ' -> ' + mWord.text + '; standby -> ' + mWord2.text);
+  /* critic round 2: SI latched in MAN, pumps off -> 'man' (a caution), never ARMED over idle pumps. INJECTIONS: the
+   * true-state word back to `pt.si -> armed`; the board line for 'man' dropped (green MAN). */
+  q('ECCS SI latched in MAN with the pumps off: MODE reads NOT AUTO (Learning) in yellow, never ARMED',
+    eMan.md === 'man' && eMan.word.text === 'NOT AUTO' && eMan.word.color === '#d8a657' && eAuto.md !== 'man',
+    'man world ' + eMan.md + ' -> ' + JSON.stringify(eMan.word) + '; auto world ' + eAuto.md);
+  /* critic round 2, LOW 3: cooldown 3c's sense, and heatup's re-arm row before P-11, graded through the instructor's own
+   * resolver on the two worlds. INJECTION: invert either predicate -> red. */
+  var procOf = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === id; })[0]; };
+  var rowWith = function (pr, act) { var hit = null; pr.steps.forEach(function (st) { (st.accs || []).forEach(function (r) {
+    if (r.cmd && r.cmd.action === 'set_hpi' && act(r.cmd)) hit = r; }); }); return hit; };
+  var met = function (r, sn) { var v = RD.InstructorLayer.paramValue(sn, r.p); return v !== undefined && (r.op === '>' ? v > r.v : r.op === '<' ? v < r.v : false); };
+  var r3c = rowWith(procOf('pwr_cooldown'), function (c) { return c.active === false; });
+  var rHu = rowWith(procOf('pwr_heatup'), function (c) { return c.auto === true; });
+  var snBoot = mkWorld().snap();
+  q('cooldown 3c is open on an AUTO plant and met after STOP; heatup\'s AUTO row the reverse',
+    r3c && rHu && !met(r3c, snBoot) && met(r3c, eMan.sn) && met(rHu, snBoot) && !met(rHu, eMan.sn) && met(rHu, eAuto.sn),
+    '3c boot ' + (r3c && met(r3c, snBoot)) + ' / after STOP ' + (r3c && met(r3c, eMan.sn)) +
+    '; heatup boot ' + (rHu && met(rHu, snBoot)) + ' / after STOP ' + (rHu && met(rHu, eMan.sn)));
+  q('ECCS STOP puts the switch in MAN: an SI signal then latches but does NOT start the pumps, no injection',
+    eMan.armed === false && eMan.si && !eMan.run && eMan.inj < 1 && eMan.auto === false,
+    JSON.stringify(eMan));
+  q('ECCS AUTO (a working control, enabled) arms the switch: the same SI signal starts the pumps and they inject',
+    eAuto.armed === true && eAuto.si && eAuto.run && eAuto.inj > 1 && eAuto.auto === true && eAuto.dis === false,
+    JSON.stringify(eAuto));
 
   /* item 1 root: an ENGINE-owned AUTOMATIC trip must reach the kernel's rps latch */
   w3.cmd({ action: 'inject_failure', failure_id: 'large_loca' }); w3.tick(30);
@@ -1945,6 +2016,28 @@ function runSuite(quietRec) {
     e3.pt.si === true && w3.snap().rps_state.scrammed === true,
     'resp ' + JSON.stringify(rReSI && rReSI.reason) + ', si ' + e3.pt.si);
   w3.cmd({ action: 'set_hpi', active: false }); w3.tick(2);
+  /* #35 (2026-12-14): THE POST-RESET LATCH IS DRAWN. Right after the STOP above reset SI with the reactor still
+   * tripped, automatic SI is held off until P-4 clears; the shell publishes it and the ECCS MODE word says so.
+   * Sampled BEFORE the RPS reset's own effects land. INJECTION: publish si_rearm_blocked false -> red. */
+  /* STOP above left the ECCS switch in MAN (2026-12-14); AUTO re-arms it, and the block still holds the signal off */
+  var latchMan = D.buttonLabel({ id: 'imrle1mc0lk' }, w3.snap());
+  w3.cmd({ action: 'set_hpi', auto: true }); w3.tick(1);
+  var latchSn = w3.snap(), latchW = D.valueFor({ id: 'ims3w61jjbi' }, latchSn) || {};
+  q('#35: after the SI reset the board draws the re-arm block, in yellow (Learning: MODE NO AUTO; AUTO, once armed, RESET SCRAM)',
+    latchSn.control_state.si_rearm_blocked === true && e3.pt.si_rearm_block === true &&
+    latchW.text === 'NO AUTO' && latchW.color === '#d8a657' &&
+    D.buttonLabel({ id: 'imrle1mc0lk' }, latchSn) === 'RESET SCRAM' && D.buttonWarn({ id: 'imrle1mc0lk' }, latchSn) === true &&
+    latchMan === null && e3.ec.hhsiRunning === false,   /* in MAN the button keeps AUTO; armed, the block keeps the pumps off */
+    'published ' + latchSn.control_state.si_rearm_blocked + ', word ' + JSON.stringify(latchW) + ', lamp ' + D.buttonLabel({ id: 'imrle1mc0lk' }, latchSn));
+  q('#35: ...and the Industry register reads BLOCKED / RESET TRIP; with no block the plain mode word, green, and the authored AUTO',
+    (function () { var r0 = RD.uiRegister; RD.uiRegister = function () { return 'industry'; };
+      var w = (D.valueFor({ id: 'ims3w61jjbi' }, latchSn) || {}).text, wl = D.buttonLabel({ id: 'imrle1mc0lk' }, latchSn); RD.uiRegister = r0;
+      var cs2 = {}; Object.keys(latchSn.control_state).forEach(function (k) { cs2[k] = latchSn.control_state[k]; });
+      cs2.si_rearm_blocked = false; var sn2 = {}; Object.keys(latchSn).forEach(function (k) { sn2[k] = latchSn[k]; }); sn2.control_state = cs2;
+      var w2 = D.valueFor({ id: 'ims3w61jjbi' }, sn2) || {};
+      return w === 'BLOCKED' && wl === 'RESET TRIP' && w2.text === String(cs2.eccs_mode || 'off').toUpperCase() && w2.color === '#5aad7c' &&
+             D.buttonLabel({ id: 'imrle1mc0lk' }, sn2) === null && D.buttonWarn({ id: 'imrle1mc0lk' }, sn2) === false; })(),
+    '');
   var rRe2 = w3.cmd({ action: 'reset_rps' }); w3.tick(3);
   /* SPLIT 2026-10-14 (the SI re-arm fix). This check asserted the press takes AND stays
    * (scrammed false), which held only because the SI reset's re-arm block outlived the RPS
@@ -2306,6 +2399,10 @@ var PORVSRC = fs.readFileSync(PORVPATH, 'utf8').replace(/\r\n/g, '\n');
 var PMPATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_pump.js');
 var PMSRC = fs.readFileSync(PMPATH, 'utf8').replace(/\r\n/g, '\n');
 var SHPATH = path.join(SRC, 'pwr2_shell.js');
+var ENGPATH = path.join(SRC, 'pwr2_engine.js');
+var ENGSRC = fs.readFileSync(ENGPATH, 'utf8').replace(/\r\n/g, '\n');
+var TSPATH = path.join(SRC, 'pwr2_true_state.js');
+var TSSRC = fs.readFileSync(TSPATH, 'utf8').replace(/\r\n/g, '\n');
 var SHSRC = fs.readFileSync(SHPATH, 'utf8').replace(/\r\n/g, '\n');
 var KPATH = path.join(__dirname, '..', 'layers', 'control', 'control_kernel.js');
 var KSRC = fs.readFileSync(KPATH, 'utf8').replace(/\r\n/g, '\n');
@@ -2318,6 +2415,31 @@ var SVCSRC = fs.readFileSync(SVCPATH, 'utf8').replace(/\r\n/g, '\n');
 var MPPATH = path.join(__dirname, '..', 'ui', 'manual_procedures.js');
 var MPSRC = fs.readFileSync(MPPATH, 'utf8').replace(/\r\n/g, '\n');
 var MUTS = [
+  ['an SI signal starts the ECCS pumps whatever the switch (MAN ignored)', ENGPATH, ENGSRC,
+   "if (ptr.si && eng.ec.auto !== false) {", "if (ptr.si) {", [SHSRC]],   /* the shell captures RD.engine at load: re-eval it */
+  ['an old save loads with the ECCS switch undefined (no migration)', SHPATH, SHSRC,
+   "    if (e.ec && e.ec.auto === undefined) e.ec.auto = true;", ""],
+  ['the AUTO button no longer arms the ECCS switch', SHPATH, SHSRC,
+   "if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }", "if (c.auto === true) { return; }"],
+  ['the true-state word reads ARMED over idle pumps when SI latches in MAN (critic round 2)', TSPATH, TSSRC,
+   "      if (ec.running === true) mode = 'armed';\n      else if (pt.si === true) mode = 'man';",
+   "      if (pt.si === true || ec.running === true) mode = 'armed';", [ENGSRC, SHSRC]],
+  ['the board draws MAN in green, no caution (critic round 2)', WIRING_PATH, WSRC,
+   "      if (md === 'man') return", "      if (false) return"],
+  ['cooldown 3c graded inverted (lit instead of dark)', MPPATH, MPSRC,
+   "                   p: 'eccs_auto_off', op: '>', v: 0,", "                   p: 'eccs_auto_off', op: '<', v: 1,"],
+  ['heatup AUTO row graded inverted', MPPATH, MPSRC,
+   "                   p: 'eccs_auto_on', op: '>', v: 0, wait_speed: 1,", "                   p: 'eccs_auto_on', op: '<', v: 1, wait_speed: 1,"],
+  ['the MODE word says BLOCKED over running pumps (critic round 1)', WIRING_PATH, WSRC,
+   "if (rearmBlocked(s) && (md === 'standby' || md === 'off'))", "if (rearmBlocked(s))"],
+  ['the AUTO lamp never says RESET TRIP under the re-arm block (#35)', WIRING_PATH, WSRC,
+   "? (REG() === 'industry' ? 'RESET TRIP' : 'RESET SCRAM') : null; } },", "? null : null; } },"],
+  ['the shell never publishes the SI re-arm block (#35)', SHPATH, SHSRC,
+   "      si_rearm_blocked: e.pt.si_rearm_block === true,", "      si_rearm_blocked: false,"],
+  ['the containment readout reads true_state, not the instrument (HR1, #100)', WIRING_PATH, WSRC,
+   "      var p = IN(s).containment_pressure; if (p == null", "      var p = s.true_state.containment_pressure_mpa; if (p == null"],
+  ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
+   "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,
@@ -2820,12 +2942,14 @@ MUTS.forEach(function (m) {
   var mutated = m[2].replace(m[3], m[4]);
   if (mutated === m[2]) { console.log('  ANCHOR MISS ' + m[0]); blind++; return; }
   (0, eval)(mutated);                             /* re-evals the module, reassigning its RD entry */
+  if (m[5]) m[5].forEach(function (src) { (0, eval)(src); });   /* dependants that captured the module at load */
   var rec = runSuite([]);
   var reds = rec.filter(function (r) { return !r.ok; }).length;
   if (reds === 0) { console.log('  BLIND TO  ' + m[0]); blind++; }
   else console.log('  caught    ' + m[0].padEnd(70) + reds + ' checks red');
   /* restore the real module before the next mutation */
   (0, eval)(m[2]);
+  if (m[5]) m[5].forEach(function (src) { (0, eval)(src); });
 });
 
 console.log('\n' + '='.repeat(70));

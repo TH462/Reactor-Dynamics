@@ -86,6 +86,8 @@
      * series ids differ between profiles. */
     monitor: {},
   };
+  /* The label register for drivers outside this file (the board's ECCS MODE latch word, #35, 2026-12-14). */
+  RD.uiRegister = function () { return ui.register; };
   var service, latest = null, lastScrammed = false;
   // Operator automation now lives IN-STACK (layers/control/control_kernel.js);
   // the Automate tab is a pure face over snapshot.automation, issuing
@@ -5507,6 +5509,8 @@
     steam_dump_press_mode:  { bool: 'STEAM DUMP in steam-pressure mode (status STM PRESS or RAMPING; NO VACUUM or NO CIRC WTR if C-9 is lost)' },
     steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
+    eccs_auto_off:          { bool: 'ECCS AUTO dark' },
+    eccs_auto_on:           { bool: 'ECCS AUTO lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },

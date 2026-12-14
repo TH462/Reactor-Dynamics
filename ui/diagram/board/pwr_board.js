@@ -1874,6 +1874,10 @@
         // Disabled outranks everything: the running engine has no machinery behind this box
         // (#506 — the mirror of buttonDisabled below; same honest-absent rule).
         var ndis = d.numberDisabled ? !!d.numberDisabled(rec.item, s) : false;
+        /* Hidden (#69, 2026-12-14): driver.numberHidden — a box whose demand nothing reads right now. Visibility,
+         * not display, so the board's geometry never moves. */
+        var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
+        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; }
         if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
@@ -1957,6 +1961,19 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
+         * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
+        if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
+          var bl = d.buttonLabel(it, s), lt = bl || it.label || 'BUTTON';
+          if (btn.firstChild.nodeValue !== lt) {
+            btn.firstChild.nodeValue = lt;
+            var fs0 = it.fontSize || 11;
+            var shrink = !!(bl && lt.length > (it.label || '').length + 4);
+            btn.style.fontSize = (shrink ? Math.max(8, Math.round(fs0 * 0.8)) : fs0) + 'px';
+            btn.style.letterSpacing = shrink ? '0' : '';
+            btn.style.whiteSpace = shrink ? 'nowrap' : '';
+          }
+        }
       });
       // components
       Object.keys(comps).forEach(function (id) {

@@ -153,6 +153,24 @@ Read as a sentence: **measure it; prefer the real plant; depart only for a state
 and write the departure down; and drop it anyway if it makes the board harder to read than it
 makes the plant easier to understand.**
 
+### 2.1 The yardstick for Q1 against Q3: authentic but accessible
+
+*(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible""; and the same day: "Ginna is
+really just a starting point. My plant is its own design meant to be simple for teaching. The
+hardest thing I've found is balancing realism with simplicity/accessibility.")* The goal binds because
+it quotes the owner (`RULINGS.md`). **The two consequences below are the coordinator's reading of it
+(2026-12-14), advisory under HR11 until the owner confirms them:**
+
+- **Sources prove behaviour, not a parts list.** A cited plant shows what the physics and the
+  protection *do*; it does not oblige this plant to carry the same number of pumps, trains, trips or
+  buttons. Ginna is the reference, not the blueprint.
+- **Present equipment in its simplest form unless the split teaches something visible.** Two pumps
+  drawn and described as one train, two back-to-back blocks taken as one step, a control that does
+  nothing drawn as a lamp: each loses no authenticity, because the behaviour is unchanged. Keep a
+  split only when the player can reach it on the board and something visible changes (the Q2 test).
+  Where the reference plant's arrangement is the basis for a number, it stays in code comments and
+  `BUILD_DECISIONS.md`; the player-facing text describes this plant.
+
 ## 3. What "declared" means
 
 A departure is declared when it is written in the departure register (`DESIGN_COMPANION.md` §8 —

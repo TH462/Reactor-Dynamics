@@ -380,7 +380,7 @@ equivalent annunciator.
 |-------|---------|
 | **Logic** | `steam_demand_low` true |
 | **Means** | Turbine not accepting load / tripped. |
-| **Actions** | 1) **The reactor does not trip with the turbine.** From full power it trips on high pressure at about 8 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
+| **Actions** | 1) **The turbine trip does not trip the reactor directly.** From full power it trips on high pressure at about 8 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
 | **NOTE** | A **planned offline** (generator **OFF**) is not a turbine trip. |
 
 ---

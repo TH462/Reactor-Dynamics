@@ -1186,8 +1186,11 @@ async function testEsfArmButtons(page) {
    * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
    * was made to work rather than deleted — the button must be on the board, captioned MAN and
    * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
-  var expect = { pwr2: 1 };
-  var mustInclude = ['AUTO'];
+  /* 1 -> 0 ON 2026-12-14, AND IT IS THE FIX DIRECTION: the ECCS AUTO button WORKS (owner, 2026-12-14: "Why not
+   * have the ECCS auto button actually work?"). The check below pins it on the board, captioned AUTO, an enabled
+   * <button> — made to work, not deleted. */
+  var expect = { pwr2: 0 };
+  var mustInclude = [];
   for (var i = 0; i < 1; i++) {
     var eng = 'pwr2';
     await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + eng,
@@ -1203,6 +1206,13 @@ async function testEsfArmButtons(page) {
     if (st.disabled.length !== expect[eng]) {
       throw new Error(eng + ': expected ' + expect[eng] + ' disabled board button(s), found ' +
         st.disabled.length + ' [' + st.disabled.join(',') + ']');
+    }
+    var lampSt = await page.evaluate(function () {
+      var e = document.querySelector('[data-item="imrle1mc0lk"] button.bd-btn');
+      return e ? { disabled: e.disabled, text: (e.textContent || '').trim() } : null;
+    });
+    if (!lampSt || lampSt.disabled || lampSt.text !== 'AUTO') {
+      throw new Error(eng + ': the ECCS AUTO button is missing, dark or re-captioned: ' + JSON.stringify(lampSt));
     }
     if (eng === 'pwr2') {
       /* the two MAN stations: present, live, and the ADV one inside its card clear of its neighbours
@@ -4359,6 +4369,23 @@ async function testWatchGlowRendered(page) {
     }
     return { ok: false };
   });
+  /* RE-POINTED 2026-12-14 (#30): the last step that qualified, `pwr_startup` 17 (the PR block), became a row of the
+   * merged block step, which carries watch rings. The fixture is still REAL CONTENT: that merged step (found by its
+   * `set_trip_block` cmd), with its `hl_watch` stripped in the page for this half and put back at its end — which
+   * is exactly "a press step that authors no watch". */
+  if (!neg.ok) {
+    neg = await page.evaluate(function () {
+      var procs = (globalThis.RD.MANUAL_PROCEDURES || {}).pwr2 || [];
+      for (var a = 0; a < procs.length; a++) for (var b = 0; b < (procs[a].steps || []).length; b++) {
+        var st = procs[a].steps[b];
+        if (!(st.cmd && st.cmd.action === 'set_trip_block' && st.hl && st.hl.length && procs[a].id === 'pwr_startup')) continue;
+        globalThis.__negSaved = { st: st, hw: st.hl_watch, rows: (st.accs || []).map(function (e) { return { hl: e.hl, hw: e.hl_watch }; }) };
+        delete st.hl_watch; (st.accs || []).forEach(function (e) { delete e.hl; delete e.hl_watch; });
+        return { ok: true, pid: procs[a].id, idx: b, press: st.hl.slice(), stripped: true };
+      }
+      return { ok: false };
+    });
+  }
   if (!neg.ok) {
     throw new Error('#685 fixture: no pwr2 step anywhere authors press labels and no hl_watch, so ' +
       '"authors none paints none" cannot be asserted on real content — re-point this half.');
@@ -4537,6 +4564,8 @@ async function testWatchGlowRendered(page) {
   await page.evaluate(function () {
     var svc = globalThis.RD.__dev.service();
     if (svc.__origIB) { svc._instructorBlock = svc.__origIB; delete svc.__origIB; }
+    var ns = globalThis.__negSaved;   /* the #30 re-point: put the stripped watch rings back */
+    if (ns) { if (ns.hw) ns.st.hl_watch = ns.hw; (ns.st.accs || []).forEach(function (e, i) { var r = ns.rows[i] || {}; if (r.hl) e.hl = r.hl; if (r.hw) e.hl_watch = r.hw; }); delete globalThis.__negSaved; }
     svc.handleCommand({ action: 'stop_checklist' });
   });
   return log.join(String.fromCharCode(10)) + String.fromCharCode(10);

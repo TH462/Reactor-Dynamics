@@ -422,6 +422,10 @@
       'About 3 psig (0.02 MPa) normally. A steady climb means a relief valve is still passing, even with its lamp shut. ' +
       'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to about 0.1 psig on a stuck PORV (power-operated relief valve) while relief continues. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', CI, '6.0'),
 
+    bdCtmtPress: e('Containment Pressure',
+      'The pressure inside the containment building, above atmosphere.',
+      'About 1 psig (0.007 MPa) at power. A leak inside the building raises it as the water flashes to steam; a leak into a ' +
+      'steam generator does not, which is how you tell the two apart.', CI, '6.0'),
     // ------------------------------------------------------------- reactor / RCS
     reactorVessel: e('Reactor Vessel',
       'The core, its control rods and the coolant flowing through them.',
@@ -627,10 +631,10 @@
        * so, and nothing read it. */
       'in one button — the crew throttled injection on a rising level while the core was uncovering.', TMI, '3.2'),
     imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
-      'Arms automatic actuation on low primary pressure.',
-      'Lit means armed and waiting. This is the standing lineup at power: the system does nothing ' +
-      'visible until pressure falls to the actuation setpoint, and then it starts without being ' +
-      'asked.', CI, '11.0'),
+      'Puts the injection pumps in AUTO: a safety injection signal starts them.',
+      'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
+      'It flashes amber while safety injection is actuated. After a reset no signal can start the pumps until the ' +
+      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
     ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
       'Injection flow, pump discharge pressure, and which alignment the train is in.',
       'One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +
@@ -1241,6 +1245,7 @@
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
+    bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading

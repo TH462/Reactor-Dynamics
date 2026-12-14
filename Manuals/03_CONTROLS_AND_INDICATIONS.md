@@ -429,6 +429,15 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 - In a break that pressurizes containment the reading goes **negative** and pegs at **−15 psig (−0.10 MPa)**: the gauge reads the tank against the building, and the sealed tank is below it.  
 - No alarm, no controls. The tank's temperature is not shown. Physics: **12** §7.5.  
 
+### 6.5 Containment pressure (indication only, 2026-12-14)
+
+- The number marked **CTMT** just below the relief tank, in **psig**: the pressure inside the
+  containment building, from its instrument. About **1.0 psig (0.007 MPa)** at power.  
+- A leak **inside** the building raises it as the water flashes to steam; a leak into a steam
+  generator does not. That is the quickest way to tell a loss-of-coolant accident from a tube rupture.  
+- The relief tank's reading (§6.4) is measured **against** this one. The containment alarms are on
+  the alarm panel; the strip chart's **Containment Press** series is the same instrument.  
+
 ---
 
 ## 7.0 CVCS panel (Chemical & Volume Control)
@@ -443,6 +452,8 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 
 ### 7.2 Charging flow setpoint
 
+- **Shown only in MANUAL** (2026-12-14): the box appears when **MANUAL** is lit on the CHARGING card
+  and hides in AUTO and OFF, where nothing reads it. It keeps your last demand while hidden.  
 - Injects inventory into cold leg.  
 - Raises PZR level / inventory; carries boron concentration change when adjusting.  
 - **The number box is your DEMAND, not everything entering.** The reactor coolant pump seals take
@@ -496,7 +507,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 | Mode | Behavior |
 |------|----------|
 | **AUTO** | Make-up modulates charging toward inventory hold |
-| **MANUAL** | Operator sets charging flow and the letdown orifice lineup |
+| **MANUAL** | Operator sets charging flow and the letdown orifice lineup. The charging flow box (gpm) is shown **only in MANUAL** (2026-12-14): in AUTO the make-up controller owns the valve and in OFF there is no pump, so there is nothing for a typed number to do |
 
 ### 7.5 Borate / Dilute / Hold
 
@@ -752,10 +763,10 @@ function and secures the pumps even with the signal still present.
 
 | Control | Effect |
 |---------|--------|
-| **On / Off** | Start/stop merged high/low pressure injection |
-| **AUTO** | **A LAMP, NOT A CONTROL — it is disabled on this plant and pressing it does nothing.** The injection actuates on low primary pressure (~**1715 psi (11.824 MPa)**) unconditionally: there is no arm to set, and nothing on the board disarms it. What the button *does* do is **light while a safety injection is latched**, so read it as SI ACTUATED. It is left in place because the contrast is the lesson — a real plant gives the operator an ESF arm here, and this one does not; what it gives you instead is the reset permissive (§17.4). |
-| **Pump curve** | **Two pumps with two very different curves, merged into one control.** The high-head set — **two pumps** — shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and each rises from a trickle there to its full **59 gpm** only once you are below about **515 psi (3.55 MPa)** — Ginna's 300 gpm per pump, scaled to this plant's power. Both pumps' flow reaches the core, a cold-leg break included: Ginna's licensing analysis assumes one injection line spills out of the break, a conservatism it states as such, and this plant's single cold leg does not carry it. The low-head set shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **237 gpm** near atmospheric (Ginna's 1200 gpm, power-scaled). So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
-| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet |
+| **Start / Stop** | Start or stop the merged high/low pressure injection pumps. Either press puts the pump switch in **MAN** (2026-12-14): a safety injection signal then leaves the pumps as you set them |
+| **AUTO** | **Puts the pump switch in AUTO (2026-12-14), the normal lineup:** a safety injection signal (low primary pressure ~**1715 psi (11.824 MPa)**, or high containment pressure) starts the pumps. The signal itself is never disarmed — it still trips the reactor, isolates feedwater and starts aux feed — the switch decides only whether it also starts these pumps. **AUTO** is lit while armed and **flashes amber while a safety injection is latched**. After a reset the button turns yellow and reads **RESET TRIP** (Learning: **RESET SCRAM**) until the reactor trip is reset (§17.4). |
+| **Pump curve** | **Two pump trains with two very different curves, merged into one control.** This plant has **one high-head train**, its own simple design: it shuts off at **1390 psi (9.58 MPa)** — above that it delivers nothing at all — and rises from a trickle there to its full **118 gpm** only once you are below about **515 psi (3.55 MPa)** (power-scaled from the reference plant). All of it reaches the core, a cold-leg break included. The low-head train shuts off much lower, at **215 psi (1.48 MPa)**, and is where the volume is: **237 gpm** near atmospheric (power-scaled). So injection that reads as barely moving the inventory at 1200 psi (8.27 MPa) is not broken — **it is the pressure**, and depressurizing is what turns the flow on |
+| **Indication** | `hpi_flow`, HPI ACTIVE alarm/status. **MODE reads ARMED** when the pumps run, started by safety injection or by your START, and pressure is still above 1390 psi (9.58 MPa), so no water flows yet. **MODE reads MAN** (Learning: **NOT AUTO**), yellow, when a safety injection signal has latched but the switch is in MAN, so the pumps are off and nothing injects; HPI ACTIVE is the signal, not the pumps. From the safety injection reset until the reactor trip is reset, with the pumps stopped, **MODE reads BLOCKED** (Learning: **NO AUTO**), and with the switch in AUTO the **AUTO** button reads **RESET TRIP** (Learning: **RESET SCRAM**): see the securing note below |
 
 **Procedure — HPI on small-break LOCA / stuck PORV**
 
@@ -773,7 +784,7 @@ satisfied, one click resets the function and secures the pumps, **signal present
 securing injection on a live low-pressure signal is something the board will let you do, and
 owning that decision is the point of the delay. **After that reset, no automatic signal can start
 injection again until the reactor trip is reset** (P-4 clears): not low pressure, not high
-containment pressure. Until then only **On** restarts it. Aux feed cannot be secured underneath a standing
+containment pressure. Until then only **On** restarts it, and the board says so: **MODE** reads **BLOCKED** and the **AUTO** button reads **RESET TRIP** in yellow (Learning: **NO AUTO**, **RESET SCRAM**). **STOP** after the reset leaves the switch in **MAN**, so even after the trip is reset a signal will not start the pumps until you press **AUTO**. Aux feed cannot be secured underneath a standing
 injection at all (§10), because the SI signal is itself an aux feed start.
 
 ### 11.1 Accumulators (passive)
@@ -846,7 +857,7 @@ actuation, a reactor trip, MSIV closure at load, or the injected `turbine_trip` 
 Overspeed is configured as a sixth route but **cannot occur here** — this plant has no turbine
 roll model, so the rotor never exceeds the rated speed the grid holds it at (**12** §12.14).
 
-**WARNING:** a **turbine trip does not trip the reactor** on this plant (`09` §2.0,
+**WARNING:** a **turbine trip does not trip the reactor directly** on this plant (`09` §2.0,
 **PWR-E03**). From full power the pressurizer relief valve opens within about 5 s and the
 reactor trips on high pressure at about 8 s.
 
@@ -1236,7 +1247,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Steam dump / bypass (§12.3) | `set_steam_dump` | `{mode}` or `{mode: 'manual', pct}` — **`auto`, `closed` or `manual`** from the board; `manual` (or a bare `pct`) sets the valve position, 0 – 100 % (2026-12-09), and `open` is still refused by name (there is no full-open lever). **`auto` resolves to one of two control modes on the turbine latch**: steam-pressure mode when the turbine is tripped, Tavg mode when it is on line (§12.3). `pressure` and `tavg` are accepted explicitly as the walkthrough/scenario API for saying which one you mean |
 | Pressure setpoint box (§5) | `set_pressure_setpoint` | `{mpa}` |
 | Steam-dump setpoint box (§12.3) | `set_steam_dump_setpoint` | `{mpa}` |
-| HPI/LPI (§11.0) | `set_hpi` | `{active}` |
+| HPI/LPI (§11.0) | `set_hpi` | `{active}` (START/STOP, switch to MAN) · `{auto: true}` (AUTO) |
 | RHR suction valve (§11.2) | `set_rhr` | `{active}` |
 | RHR cooldown rate / HX split (§11.2) | `set_rhr_hx` | `{fraction | pct}` |
 | SR detector on/off (§4.3) | *(no separate lever — the detector's high voltage goes with the SR HIGH FLUX block on TRIP BLOCKS, §4.4)* | — |

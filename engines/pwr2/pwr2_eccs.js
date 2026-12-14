@@ -284,6 +284,11 @@
       /* Lineup only. NOTHING here decides to inject — that is the control layer's (HR5). */
       hhsiRunning: opts.hhsiRunning === undefined ? false : !!opts.hhsiRunning,
       lhsiRunning: opts.lhsiRunning === undefined ? false : !!opts.lhsiRunning,
+      /* THE PUMP SWITCH'S AUTO/MAN (owner, 2026-12-14: "Why not have the ECCS auto button actually work?").
+       * true = AUTO: a safety injection signal starts the pumps. false = MAN (the last press was START or
+       * STOP): the signal still latches and does everything else, but leaves the pumps where the operator put
+       * them. A save without it is AUTO (pwr2_shell loadState). */
+      auto: opts.auto === undefined ? true : !!opts.auto,
       /* fraction of nameplate available: 1 = both trains, 0.5 = one of two, 0 = failed */
       hhsiAvail: opts.hhsiAvail === undefined ? 1 : opts.hhsiAvail,
       lhsiAvail: opts.lhsiAvail === undefined ? 1 : opts.lhsiAvail,

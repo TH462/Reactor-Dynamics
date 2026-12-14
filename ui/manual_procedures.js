@@ -1367,7 +1367,15 @@
            * quality pass, WR_TRACE) — the 2293 psi was the typo route before 14a caught the typo. So 2200 is not on the asymptote and cannot dither. 600x is the rung the
            * 30 s rule gave `hold: 5400` (carried over). */
           accs_ordered: true,
-          accs: [{ p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344,
+          /* THE ECCS SWITCH BACK TO AUTO BEFORE P-11 (critic round 2, 2026-12-14). Cooldown 3c puts it in MAN, and
+           * MEASURED by the critic at hot_full_power a LOCA after that STOP latched SI with 0.000 injection at 283 s
+           * (AUTO first: 0.269). A fresh Mode 5 boot is already AUTO, so the row ticks on entry there; on the round
+           * trip it is the press that gives the plant its automatic injection back. Graded on the light. */
+          accs: [{ cmd: { action: 'set_hpi', auto: true },
+                   p: 'eccs_auto_on', op: '>', v: 0, wait_speed: 1,
+                   ask: 'Press AUTO on the ECCS card; the light comes on, so safety injection will start by itself again.',
+                   label: 'AUTO lit on the ECCS card', hl: ['ECCS — Auto'], hl_watch: ['HPI/LPI'] },
+                 { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344,
                    ask: 'Set SET PZR PRESSURE to 2235 psi.',
                    label: 'SET PZR PRESSURE reads 2235 psi', wait_speed: 1,
                    hl: ['Pressure SP'], hl_watch: [] },
@@ -1378,7 +1386,7 @@
           /* 'Primary Pressure' is an INDICATION and belongs in the steady list (#744 template
            * pass) — the sibling first-stage step in this same leg already has it that way, and
            * the two now agree. Only SET PZR PRESSURE is pressed. */
-          hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
+          hl: ['ECCS — Auto', 'Pressure SP'], hl_watch: ['Primary Pressure', 'HPI/LPI'] },
         /* THE EFFECT ACCEPTANCE FOR THE STEAM DUMP STEP (#629), same shape as the letdown
          * transfer's. The dump step's own tick reads the SELECTION; these read the PLANT at the
          * end of the leg — the atmospheric dump valve SHUT and the header sitting on the anchor,
@@ -1401,38 +1409,31 @@
          * header at 7.29 MPa — EXACTLY these two go red, the other 30 stay green. That is the
          * defect this leg owns: whether the press reaches the plant and the plant answers over a
          * full heatup. The mode it selects is the shell's to prove. */
-        { text: 'Confirm Hot Standby.',
-        why: 'Hot Standby (Mode 3) is hot and at pressure, reactor shut down. STEAM PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat.',
-          aim: 'This catches a pressure that never came up or steam venting to the sky.',
-          /* THE MODE CONFIRMATION WAS A DEAD FIELD (#739, 2026-09-13). This step carried BOTH an
-           * `acc` and an `accs`, and `instructor_layer.js` `_gradeStep` is
-           * `if (st.accs && st.accs.length) {...} else if (st.acc) {...}` — the `accs` branch wins,
-           * so the heatup leg's ONLY Mode 3, Hot Standby confirmation never graded and the step
-           * ticked on the atmospheric dump valve and steam pressure alone.
-           * FOLDED, not taught to the grader. Swept all five pools when the decision was taken (248 steps, 34 of them `accs`; 36 after this
-           * change converted `pwr_cooldown` 7 and 10 from `acc`):
-           * this was the ONLY step carrying both, so making `_gradeStep` honour both would change
-           * the live grading of exactly one step while widening a schema whose own header says
-           * "When `accs` is present it REPLACES `acc` (author one or the other)". The data fix is
-           * local and the schema stays one-form; the class of defect is closed instead by
-           * `run_checklist_pwr2` §2v, which now reddens on ANY step authoring both. */
-          /* THREE BOARD CHECKS REPLACE "Plant in Mode 3, Hot Standby" (2026-09-25, phase 2; the
-           * `plant_mode ~ 3` row is retired as `02` step 17 retired `plant_mode ~ 1`). 15a and 15b are
-           * the SAME bands `pwr_startup` step 1 grades — 285.83 +- 1.66 degC and 15.41 +- 0.244 MPa,
-           * every value the whole-number tiles draw as 544 to 549 °F and 2200 to 2270 psi — because
-           * this step's end state is exactly that leg's start state: a player who ticks one ticks
-           * the other. A single-value band ("reads 547 °F", 546.5-547.5) would sit 0.2 °F inside
-           * its edge (measured 547.2-547.3 °F) and PRIMARY PRESSURE enters this step at 2229 psi
-           * and rides 2229-2242 psi, never on 2235. */
-          wait_speed: 1, speed_text: true,
+        /* ONE CONFIRM STEP, NOT THREE (2026-12-14, inventory row #149, coordinator ruling: "fold, don't delete",
+         * the #823 precedent). Until then this leg closed on three steps that asked for nothing:
+         * "Confirm Hot Standby." (14a-14d), "Confirm the reactor stayed shut down." (15a-15d) and "Confirm
+         * the heatup made no fission power." (16a). Every row survives below, in the old order, with its
+         * own measurement note; the leg is 14 steps from here, so a "step 15" or "step 16" of this leg in
+         * a comment dated before 2026-12-14 is a row of step 14 now. The rows' bands and windows are
+         * unchanged; the step history (#739 the dead `acc`, #807 the CONTROL ROD POSITION move, #809
+         * the 30 s window, #685 the watch list) is in git at the parent of this change. `hold` 60 is the
+         * old step 15's, the one row that needs a window filled (SOURCE RANGE steady, 30 s, x2). */
+        { text: 'Confirm Hot Standby: hot, at pressure, reactor shut down.',
+        why: 'Hot Standby (Mode 3) is hot and at pressure, reactor shut down. STEAM PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat. No gauge reads how shut down a reactor is: the signs are SOURCE RANGE steady at background, STARTUP RATE at zero, the control bank in and boron on HOLD. Power above 0 % would mean a chain reaction, not the pumps, did the heating.',
+          aim: 'This catches a pressure that never came up, steam venting to the sky, or a core creeping toward critical. The startup that follows assumes a core a long way from critical.',
+          hold: 60, wait_hint: false,   /* the replay must see the 30 s SOURCE RANGE window full: 2x (#809) */
+          wait_speed: 10, speed_text: true,
+          note: 'Steady means not climbing for about half a plant-minute. If SOURCE RANGE climbs or REACTOR POWER is above 0 %, stop and find what moved: the control bank or BORON.',
           accs: [
+            /* 14a/14b are the SAME bands `pwr_startup` step 1 grades — 285.83 +- 1.66 degC and 15.41 +- 0.244 MPa,
+             * every value the whole-number tiles draw as 544 to 549 °F and 2200 to 2270 psi — because this
+             * step's end state is that leg's start state. */
             { p: 'tavg_c', op: '~', v: 285.83, tol: 1.66,
               ask: 'Check AVG COOLANT TEMPERATURE reads 544 to 549 °F.',
               label: 'AVG COOLANT TEMPERATURE 544 to 549 °F' },
-            /* 15b's inline recovery. Since #809 14a holds the box at 2235 psi, so both measured
-             * routes arrive inside the band and 15b is met on entry (2232.4 psi typical, 2228.8 psi
-             * pressure_sp_high; re-measured 2026-09-27). The recovery is for a player who retypes
-             * the box AFTER 14a ticks — then setting it back to 2235 psi is the real way out. */
+            /* 14b's inline recovery. Since #809 step 13 holds the box at 2235 psi, so both measured routes
+             * arrive inside the band (2232.4 psi typical, 2228.8 psi pressure_sp_high; 2026-09-27). The
+             * recovery is for a player who retypes the box after step 13 ticks. */
             { p: 'pressure_mpa', op: '~', v: 15.41, tol: 0.244,
               ask: 'Check PRIMARY PRESSURE reads 2200 to 2270 psi. If it does not, set SET PZR PRESSURE to 2235 psi.',
               label: 'PRIMARY PRESSURE 2200 to 2270 psi' },
@@ -1442,126 +1443,32 @@
             { p: 'steam_pressure_mpa', op: '~', v: 7.03, tol: 0.15,
               ask: 'Check STEAM PRESS reads near 1020 psi.',
               label: 'STEAM PRESS near 1020 psi' },
+            /* 14e-14h, the old step 15 (OWNER RULING 2026-09-24, "Grade board readings"; #807 item 5 and #809
+             * item 9 set the window). MEASURED from arrival on the typical route (seeds 42/7/123, 30 plant-min
+             * held): the SOURCE RANGE row ticks at 30.2 / 31 / 36 s at 1x / 10x / 60x, zero un-ticks. The
+             * short window cannot see a slow approach (an unattended dilution or a 200-step pull), so the
+             * rod and boron rows read the two things that can add reactivity directly; 23 injected runs,
+             * none completed while rods were out or boron was moving. `~` rows RE-GRADE: a `<` row
+             * latches on entry and cannot see a pull made during the step. */
+            { p: 'sr_counts_cps', op: 'steady', v: 0.12, window: 30,
+              ask: 'Check SOURCE RANGE counts read steady.',
+              label: 'SOURCE RANGE steady' },
+            { p: 'startup_rate_dpm', op: '~', v: 0, tol: 0.025,   /* −0.025 to +0.025: every value the tile's toFixed(2) draws as −0.02 to +0.02 */
+              ask: 'Check STARTUP RATE reads −0.02 to +0.02.',
+              label: 'STARTUP RATE −0.02 to +0.02' },
+            { p: 'control_bank_steps', op: '~', v: 0, tol: 0.5,
+              ask: 'Check CONTROL ROD POSITION reads 0.',
+              label: 'CONTROL ROD POSITION 0' },
+            { p: 'boron_status_hold', op: '~', v: 1, tol: 0.5,   /* the tile's own HOLD test (instructor_layer) */
+              ask: 'Check BORON STATUS reads HOLD.',
+              label: 'BORON STATUS HOLD' },
+            /* 14i, the old step 16 (#685 gave it its watch ring). */
+            { p: 'power_pct', op: '<', v: 1,
+              ask: 'Check REACTOR POWER reads 0.0 %.',
+              label: 'REACTOR POWER below 1 %' },
           ],
-          /* The step line names CONTROL ROD POSITION as the third thing to read — "still 0", the
-           * leg's whole claim that the pumps did the heating — and it was the one named tile with
-           * no ring on it (#744 template pass). */
-          /* #807: CONTROL ROD POSITION moved to step 16 with its row; 15d reads the ATMOS DUMP card. */
-          hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV'] },
-        /* HISTORY — SUPERSEDED 2026-09-24 by the board-graded rows below (the step no longer grades
-         * `reactivity_pcm`; it grades SOURCE RANGE and STARTUP RATE). Kept for the #718 sweep.
-         * #718 — THE DONE-WHEN NAMED A TAB, NOT A TILE. `acc` graded `reactivity_pcm`, and
-         * `fmtPredicate` renders its own "When Net reactivity < -300 pcm" line under this step
-         * from PRED_DISPLAY — there is no board tile for it (`ui/app.js:3939` labels it plainly,
-         * correctly, and off-board) and the step text names two OTHER gauges instead, so a
-         * player had no pointer to where the graded number actually lives. Swept the rest of the
-         * pwr2 pool's `acc`/`accs`/`precond` params for the same shape (33 unique fields):
-         * `plant_mode` already carries its own live-value note (`modeLiveNote`, #653 defect 4)
-         * and every other one names a tile on the board. This is the only other case. */
-        obs('Confirm the reactor stayed shut down.',
-          null,
-          /* HISTORY — SUPERSEDED 2026-09-24 (the regrade below): no `pcm` line is drawn on this step now.
-           * THE DONE-WHEN LINE ON THIS STEP WAS THE ONLY `pcm` IN EITHER LEG, AND IT WAS NEVER
-           * DEFINED (#653 S-9, 2026-09-15 layman playtest). The line itself is rendered by
-           * `PRED_DISPLAY` in ui/app.js from `acc.p` — not authorable here — so the NOTE defines
-           * the unit and says where the same fact shows on the board. The ACCEPTANCE IS
-           * DELIBERATELY UNTOUCHED: the owner has separately asked for this step to grade on
-           * SOURCE RANGE and STARTUP RATE instead of a physics quantity, and that is a grading
-           * change owing its own measurement, not a wording fix.
-           * (2026-09-24, wt-heatup: the done-when is now the row's own `label`, so it IS authorable;
-           * the note moved onto the row with the step's action. Grading was regraded the same day, below.) */
-          null, null,
-          'No gauge reads how shut down a reactor is. The signs are SOURCE RANGE steady at background and STARTUP RATE at zero. With the control bank in and cold boron, the core is far from critical.',
-          null, ['Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status'],
-          /* REGRADED ON THE BOARD (OWNER RULING, 2026-09-24, selected "Grade board readings": "Grade
-           * SOURCE RANGE and STARTUP RATE after a measurement pass, so the check-off matches what the
-           * step tells them to read."). NET REACTIVITY < −300 pcm was true_state and ticked on ANY
-           * shut-down plant — including one being diluted toward critical (−3254 pcm at +5 min).
-           * Both rows grade the INSTRUMENT the tile draws (`source_range`, `startup_rate`).
-           * MEASURED, the live runtime (run_walkthrough_routes machinery), step 16 held open 60 min:
-           *   SOURCE RANGE instrument at 168 cps true wanders 147-194 cps (±13 %); STARTUP RATE
-           *   −0.013 to +0.012 on a still plant — so `~ 0 ± 0.025` (every value toFixed(2) draws
-           *   −0.02..+0.02) never flickers, and the rate row CANNOT see a slow approach: it read
-           *   +0.004 to +0.009 through a dilution and a slow rod pull. The SR `steady` row is the
-           *   discriminator; its window sets the dwell. Offline sweep of W 300/600/900 × v 1-3 %:
-           *   W 300 ticked every approach case (up to 194 of 327 samples); W 600 v 1.2 % none.
-           *   With the rows as built: player route seeds 42/7 and a replay-dwell route complete at
-           *   10.1 min (the window). Approaching cases, 60 min, never tick: dilution 918 -> 719 ppm
-           *   (seeds 42/7/123, SR 168 -> 310 cps, ρ −3400 -> −1840 pcm); rods out 210 + dilution to
-           *   600 ppm (ρ −678 pcm at 60 min, SR 837 cps); a SLOW 200-step pull ticks only 5.9 min
-           *   after the rods stop. INJECTION: the SR row removed, or the old −300 pcm row, and the
-           *   dilution case completes in 0.1 min.
-           * `hold` 720 -> 1200 (2026-09-25, workbench-j): the FIXED REPLAY samples the bag ONCE, at
-           * `hold`'s end, and the LIVE runtime re-grades every ~5 s — a discrepancy this step's own
-           * design note above already flags for the rate row but did not check for this one. MEASURED
-           * on the live checklist runtime (`run_walkthrough_routes --job=pwr_heatup:typical`,
-           * WR_SEED 1-30): the row never once failed to tick — 24 of 30 seeds tick within 8 s of the
-           * 600 s window closing (10.13 plant-min), the rest at 10.48-11.82 min, one outlier (seed 8)
-           * at 12.82 min (769 s, 169 s past the window). A PLAYER is never stuck; the tracked flake
-           * (BASELINES, 2 of 11 REPLAY seeds failing at exactly `hold`=720 s with 1.51-2.00 % drift)
-           * was the fixed replay sampling a single noisy instant, not a plant defect. 1200 s clears
-           * the worst seed measured by 431 s (56 %) with the window's own margin unchanged.
-           * SUPERSEDED on merge (2026-09-26, exp/807int + workbench 38b8049a): #807 item 5 re-graded the
-           * row to a 90 s window at 8 % (below), measured by its own pass; `hold` follows the WINDOW, so
-           * the 600 s-window arithmetic above no longer applies and #807's hold 120 stands. */
-          { hold: 60, wait_hint: false,   /* the replay must see the 30 s window full: 2x (#809; was 120 for 90 s) */
-            aim: 'The startup that follows assumes a core a long way from critical.',
-            wait_speed: 10, speed_text: true,
-            note: 'Steady means not climbing for about half a plant-minute. If it climbs, stop and find what moved.',
-            /* #807 item 5 (OWNER: "make the read source range counts steady checkoff looser so it
-             * checks off quickly instead of waiting 10 plant minutes"). 600 s / 1.2 % -> 90 s / 8 %.
-             * MEASURED from this step's own arrival (states saved off the typical route, seeds 42/7/123):
-             * met at 1.50 / 1.52 / 1.60-1.70 plant-min at 1x / 10x / 60x, and NO un-tick in 30 plant-min
-             * held at any of the three speeds. 60 s / 2 % met at 1.0 min but un-ticked 9-17 times in 30 min
-             * at 10x (drift noise up to 4.5 % on this 168 cps count) — a Continue that flashes for a player
-             * who waits; 60 s / 8 % still un-ticked once at 60x. THE SHORT WINDOW CANNOT SEE A SLOW APPROACH, and no
-             * tolerance fixes that: a 918 -> 719 ppm dilution started here moves SOURCE RANGE only
-             * 168 -> 174 cps in 4 min, and a 60 s window ticks it at 1.0-2.3 min even at 0.2 %; a
-             * one-step-per-6-s pull ticks at 1.0-1.7 min. So the two things that CAN add reactivity
-             * to this plant are read directly instead, 16c and 16d, which is what the Background
-             * already names ("With the control bank in and boron at the cold concentration"). */
-            /* #809 item 9 (OWNER: "takes a while to read source range counts steady. lets widen what it
-             * determines is steady so it checks off sooner"). 90 s / 8 % -> 30 s / 12 %. The WINDOW is
-             * the minimum dwell (instructor_layer `gradeSteady`: the row cannot hold until the window
-             * is covered), so the window is the knob that sets the time; the tolerance is widened so
-             * the shorter window's noisier half-means cannot flash the row.
-             * MEASURED from this step's arrival on the typical route (seeds 42/7/123, 30 plant-min held,
-             * nothing moving): tick at 30.2 / 31 / 36 s at 1x / 10x / 60x (was 90.4 / 94 / 114 s), zero
-             * un-ticks at any speed. 30 s / 8 % un-ticked 0-3 times at 60x, so 12 % sits 1.5x above the
-             * last tolerance that flashed; 15 s windows un-ticked 3-44 times at 60x below 15 %.
-             * WHAT IT GIVES UP (measured, 10x, bank pulled 400 steps at FAST 40 s after entry): the old
-             * row went unmet for ~4 min (181-421 s) of the climb, this one for ~1.5 min (331-421 s, SOURCE
-             * RANGE 517 -> 883 cps). Neither sees an unattended dilution (-0.05 ppm/s: 168 -> 201 cps in
-             * 30 min) or a 200-step pull (168 -> 247 cps) at ANY window swept (15-90 s, 8-20 %). The step
-             * still cannot complete on any of them: 16b, 16c and 16d hold it (23 injected runs, none
-             * completed while rods were out or boron was moving). */
-            accs: [{ p: 'sr_counts_cps', op: 'steady', v: 0.12, window: 30,
-                     ask: 'Check SOURCE RANGE counts read steady.',
-                     label: 'SOURCE RANGE steady' },
-                   { p: 'startup_rate_dpm', op: '~', v: 0, tol: 0.025,   /* −0.025 to +0.025: every value the tile's toFixed(2) draws as −0.02 to +0.02 */
-                     ask: 'Check STARTUP RATE reads −0.02 to +0.02.',
-                     label: 'STARTUP RATE −0.02 to +0.02' },
-                   { p: 'control_bank_steps', op: '~', v: 0, tol: 0.5,   /* moved from 15c (#807); `~` RE-GRADES, a `<` row latches on entry and cannot see a pull made during the step (measured: a 200-step pull completed the step at 5.1 min) */
-                     ask: 'Check CONTROL ROD POSITION reads 0.',
-                     label: 'CONTROL ROD POSITION 0' },
-                   { p: 'boron_status_hold', op: '~', v: 1, tol: 0.5,   /* the tile's own HOLD test (instructor_layer); `~` so a dilution started during the step un-ticks it (a `>` row latched on entry and the step completed at 1.1-1.8 min mid-dilution) */
-                     ask: 'Check BORON STATUS reads HOLD.',
-                     label: 'BORON STATUS HOLD' }] }),
-        /* #685 — THIS STEP GLOWED NOTHING. No `control` and no `hl`, on a "verify the
-         * indication" step whose whole content is one gauge: one of four such steps measured in
-         * the shipped pool. The two rod/boron labels are in the WATCH list, not the press list —
-         * the step asks the player to act on neither, only to know where to look if the number
-         * is not zero. 'Reactor Power' was added to the board vocabulary in the same change. */
-        obs('Confirm the heatup made no fission power.',
-          null, null, null,
-          'Zero power is the point of a pump-heat heatup. Power above 0 % means something pulled the control bank or diluted the boron.',
-          null, ['Reactor Power', 'Control Bank', 'Boron'],
-          { aim: 'Any power means a chain reaction, not the pumps, did the heating.',
-            wait_speed: 1, speed_text: true,
-            note: 'If not, stop and find what moved: the control bank or BORON.',
-            accs: [{ p: 'power_pct', op: '<', v: 1,
-                     ask: 'Check REACTOR POWER reads 0.0 %.',
-                     label: 'REACTOR POWER below 1 %' }] }),
+          hl: null,
+          hl_watch: ['Tavg', 'Primary Pressure', 'SG Pressure', 'ADV', 'Source Range', 'Startup Rate', 'Control Rod Position', 'Boron Status', 'Reactor Power'] },
       ],
       guard: {
         never_melted: true,
@@ -1662,9 +1569,13 @@
                   * shutdown banks are fully withdrawn within 15 minutes of withdrawing control banks." */
                  { p: 'shutdown_bank_steps', op: '>=', v: 626.5,
                    ask: 'Check SHUTDOWN ROD POSITION reads 627 of 627.',
-                   label: 'SHUTDOWN ROD POSITION 627 of 627' }],
+                   label: 'SHUTDOWN ROD POSITION 627 of 627' },
+                 /* 1f (critic round 2, 2026-12-14): automatic injection armed before the reactor goes critical */
+                 { p: 'eccs_auto_on', op: '>', v: 0,
+                   ask: 'Check the AUTO light on the ECCS card is lit.',
+                   label: 'AUTO lit on the ECCS card' }],
           note: 'The Turbine Trip / Low Steam Demand alarm is expected.',   /* OWNER RULING 2026-09-25 "A" (#653 layman pass 5 S-2) */
-          hl_watch: ['Startup Rate', 'Tavg', 'Primary Pressure', 'Reactor Coolant Pumps (RCP)', 'Boron Concentration'] },
+          hl_watch: ['Startup Rate', 'Tavg', 'Primary Pressure', 'Reactor Coolant Pumps (RCP)', 'Boron Concentration', 'HPI/LPI'] },
         /* THE NUMBER CAME OUT *(OWNER RULING, 2026-09-14/15: selected "Drop the number entirely")*.
          * This `why` said "boron is already near 719 ppm", which is true of ONE of the two routes
          * in and wrong about the other. MEASURED on this tree: the Hot Standby preset boots at
@@ -3218,11 +3129,20 @@
          * 9.47-9.51 % at the press), both blocks still set 600-2400 s after LOAD, step 17 met 4 s
          * after it opens. The block also held pressed 20 plant-minutes late at 9.73 %. The note's own
          * "between there and about 9 ½ % it … goes out again" already named this threshold. */
-        { text: 'Block the first startup trip, IR HIGH FLUX.',
-        why: 'Two trips exist only to protect a startup, at 25 % and 35 % power. They would trip the reactor on the way to full power, so they are blocked one at a time, and the plant unblocks them if power falls.',
-          aim: 'Left live, this trip shuts the reactor down at 25 % on the way up.',
-          control: 'Trip Blocks', target: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS panel',
-          cmd: { action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, hold: 10,
+        /* ONE STEP, TWO BLOCK ROWS (2026-12-14, inventory row #30, coordinator ruling). Steps 16 "Block the first
+         * startup trip" and 17 "Block the second startup trip" were two blocks taken back to back on the same panel
+         * with nothing visible between them. They are rows 16b and 16c of one step now; the five TRIP BLOCKS popover
+         * rows are unchanged (ruled 2026-08-03), so each block is still its own press. The leg is 17 steps from
+         * here: the old step 18 is step 17. BOTH BLOCK ROWS ARE PURE `p` ROWS, exactly the old steps' grading
+         * (#731: on the lineup, never on the press). A `cmd` on them would let `_accsCmdWatch` tick a row on the
+         * press itself, before the block is seen to hold through P-10's 2 s revoke (reviewer, 2026-12-14). The
+         * replay still presses both: the step `cmd` (IR) and `replay_then` (PR, once 16b latches). */
+        { text: 'Block the two startup trips, IR HIGH FLUX and PR HIGH (LOW SETPT).',
+        why: 'Two trips exist only to protect a startup, at 25 % and 35 % power. They would trip the reactor on the way to full power, so each is blocked by its own press, and the plant unblocks them if power falls. Above 8 % power the 115 % trip catches a runaway, so neither is needed: blocking one never quietly blocks the other.',
+          aim: 'Left live, these trips shut the reactor down at 25 % and 35 % on the way up.',
+          control: 'Trip Blocks', target: 'IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED on the TRIP BLOCKS panel',
+          cmd: { action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, hold: 20,
+          replay_then: { after_acc: 1, cmd: { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true } },
           /* GRADED ON THE LINEUP, NOT ON THE PRESS (#731, owner playtest #724 item 13). These two
            * steps carried a bare `cmd`, so the live checklist graded them on SEEING the command
            * descend while the step was active. Two ways that goes wrong, both measured on the
@@ -3236,12 +3156,12 @@
            * below which BLOCK refuses. The wait is now its own row with REACTOR POWER watched, so the
            * pulse arrives with 16b. 9.45 is the lower edge of the tile's "9.5" (digits: 1). A `>=`
            * row latches once met, so the ±0.3 % wander cannot send the pulse back to 16a. */
-          accs_ordered: true,
           /* 8.45, NOT 9.45 (#809 pass-13 review item 3, 2026-09-28): the old note's "the block goes out
            * again by itself between 8 and 9½ %" predates the 2.0 s P-10 revoke confirmation (#752,
            * pwr2_protection.js P10.confirm_s). MEASURED, both typical routes: blocked at 8.5 % and held
            * to the end of the leg — numbers in the step file's Notes. 8.45 is the "8.5" render floor. */
-          accs: [{ p: 'power_pct', op: '>=', v: 8.45,   /* #870 layman S-9, MEASURED on 6 chain seeds: P-10 is off on 10 of 188 reads at 8.5-8.7 %, so BLOCK can be dark under a ticked row; 8.8 and 9.0 both leave step 18 met before the player arrives, so 16b's note carries it */
+          accs_ordered: true,
+          accs: [{ p: 'power_pct', op: '>=', v: 8.45,   /* #870 layman S-9, MEASURED on 6 chain seeds: P-10 is off on 10 of 188 reads at 8.5-8.7 %, so BLOCK can be dark under a ticked row; 8.8 and 9.0 both leave step 17 met before the player arrives, so 16b's note carries it */
                    hl_watch: ['Reactor Power'],
                    ask: 'Wait for REACTOR POWER to read 8.5 % or more.',
                    wait_speed: 1, label: 'REACTOR POWER 8.5 % or more' },
@@ -3249,17 +3169,12 @@
                    hl: ['Trip Blocks'], hl_watch: ['Reactor Power'],
                    ask: 'Press TRIP BLOCKS on the ROD CONTROL card and BLOCK on the IR HIGH FLUX row (IR is INTER RANGE). Check the row reads BLOCKED.',
                    note: 'If BLOCK is dark or the block drops out, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is expected: leave that row alone.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
-                   wait_speed: 1, label: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS panel' }],
-          hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
-        { text: 'Block the second startup trip, PR HIGH (LOW SETPT).',
-        why: 'Above 8 % power the 115 % trip catches a runaway, so the 35 % trip is no longer needed. Each block is a separate press: blocking one trip never quietly blocks the other.',
-          aim: 'Left live, this trip shuts the reactor down at 35 %.',
-          control: 'Trip Blocks', target: 'PR HIGH (LOW SETPT) reads BLOCKED on the TRIP BLOCKS panel',
-          cmd: { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }, hold: 10,
-          accs: [{ p: 'pr_low_setpoint_blocked', op: '>', v: 0,   /* see step 15 — #731 */
-                   ask: 'Press TRIP BLOCKS, then BLOCK on the PR HIGH (LOW SETPT) row (PR is POWER RANGE). Check both IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED, then press TRIP BLOCKS to close.',
+                   wait_speed: 1, label: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS panel' },
+                 { p: 'pr_low_setpoint_blocked', op: '>', v: 0,   /* #731, as 16b */
+                   hl: ['Trip Blocks'],
+                   ask: 'Press BLOCK on the PR HIGH (LOW SETPT) row (PR is POWER RANGE). Check both rows read BLOCKED, then press TRIP BLOCKS to close.',
                    wait_speed: 1, label: 'PR HIGH (LOW SETPT) reads BLOCKED on the TRIP BLOCKS panel' }],
-          hl: ['Trip Blocks'] },
+          hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
         /* 9 %, NOT 10 % *(OWNER RULING, 2026-09-23: selected "Keep 10 MWe, grade 9 %" — option text:
          * "Text says power ends 'near 10 %'; step 17 is checked at 9 %. The first trip block needs
          * power above 10 %, so step 15 gets tight.")*. At LOAD 10 MWe power settles 9.67-10.66 %
@@ -3275,7 +3190,7 @@
          * climbing to its 10 MWe setpoint as the step opens), both rows met 5 s in. OUTPUT's low
          * edge sits 0.14 MWe under the lowest reading — on a player who arrives faster the row
          * waits for the turbine's own ramp, which is the plant finishing what step 14 asked. */
-        { text: 'Verify the plant is in Mode 1, At Power.',
+        { text: 'Confirm the plant is in Mode 1, At Power.',
         why: 'The reactor is critical, the generator carries load, and both startup trips are blocked. From here the climb to full power is the turbine leading and the rods following.',
           aim: 'Confirming the end state catches a dropped trip block or a generator without load.',
           wait_speed: 1, speed_text: true,
@@ -4698,9 +4613,9 @@
                    label: 'PRIMARY PRESSURE below 1972 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         { text: 'Block the protection that would read the cooldown as a leak.',
-        why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. STOP keeps the injection pump idle; it does not disarm safety injection, which would still start the pump.',
+        why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection signal off and blocking PZR PRESS LO-LO keeps the reactor from tripping; STOP takes the injection pumps out of AUTO as a second barrier.',
           aim: 'Left on, it would trip the reactor and start the emergency injection pumps.',
-          control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS panel; ECCS STOP lit',
+          control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS panel; ECCS AUTO dark',
           cmd: { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, hold: 30,
           /* GRADED ON THE LINEUP, NOT ON THE PRESS (#731, 2026-09-13). These two were `cmd`-kind
            * entries, so they asked "did a set_trip_block go past while this step was active".
@@ -4770,9 +4685,15 @@
                    ask: 'Press BLOCK on the SI REACTOR TRIP row. Check the row reads BLOCKED.',
                    label: 'SI REACTOR TRIP reads BLOCKED' },
                  { cmd: { action: 'set_hpi', active: false },
+                   p: 'eccs_auto_off', op: '>', v: 0,
                    hl: ['ECCS — Stop'],
-                   ask: 'Press STOP on the ECCS (emergency core cooling) card, even if it is already lit.',
-                   label: 'STOP pressed on the ECCS card' }],
+                   ask: 'Press STOP on the ECCS card; the AUTO light goes out, so safety injection will not start by itself during the cooldown.',
+                   label: 'AUTO dark on the ECCS card' }],
+          /* 3c RESTORED AND REAL (2026-12-14, the ECCS AUTO/MAN switch; CURRICULUM, ruled 2026-08-03, teaches "ESF
+           * arms / HPI-LPI to OFF"). Until this change the STOP press moved nothing (#739: AUTO did nothing on this plant,
+           * so there was no switch to take out of it) and it was retired for one commit. STOP now puts the pump switch
+           * in MAN, so a safety injection signal will not start the pumps: graded on the AUTO light (`eccs_auto_off`),
+           * not on the press. `cmd` beside `p` so the replay and the route still press it. */
           hl: ['Trip Blocks', 'ECCS — Stop'], hl_watch: ['HPI/LPI'] },
         /* THE DUMP MUST BE IN PRESSURE MODE, AND THE CHAIN DOES NOT LEAVE IT THERE (layman playtest
          * 2026-09-07, #653 S2). `set_steam_dump auto` maps to 'pressure' only when the turbine is
@@ -5252,8 +5173,16 @@
          * (its own HX SPLIT 8 -> 6 deviation aside). "about 150" was under both, so the note gives the span.
          * RE-MEASURED 2026-12-10 (spray off at 45 °F of margin), leg end about 9 plant-min later: typical 328 to 365 psia, a
          * slow reader 297, the chain 370 to 376; seeds 42, 7, 123 and 1. */
+        /* ONE CONFIRM STEP, NOT THREE (2026-12-14, inventory row #149, coordinator ruling: "fold, don't delete",
+         * the #823 precedent). Steps 13 "Confirm the plant is in Mode 5", 14 "Confirm the accumulators are
+         * still full and isolated" and 15 "Confirm RHR is carrying the heat" asked for nothing; their five
+         * rows are 13a-13e here, unchanged. The leg is 14 steps from here: the old step 16 is step 14.
+         * ACCUMULATORS: the tile the text names, not the valve (owner, 2026-09-09, #684 §C); `>= 99.5` is
+         * the floor of "100", MEASURED 100.00 % at this point on both routes. HX SPLIT: "above 0" is the
+         * floor of the whole-per-cent box's "1", 0.5 % (fraction 0.005); MEASURED 0.12 on both routes. */
         { text: 'Confirm the plant is in Mode 5, Cold Shutdown.',
-        why: 'Cold shutdown: water below 199 °F, pumps off, RHR carrying the heat, pressure low with the spray shut. The heatup walkthrough takes it back up.',
+        why: 'Cold shutdown: water below 199 °F, pumps off, RHR carrying the heat, pressure low with the spray shut. The accumulators you isolated must still be full when the next heatup opens them. If RHR\'s suction valve shut, the decay heat would have nowhere to go. The heatup walkthrough takes it back up.',
+          aim: 'RHR is the only thing removing heat now, and the next heatup needs full accumulators.',
           wait_speed: 1, speed_text: true,
           note: 'PRIMARY PRESSURE reads about 290 to 370 psi, climbing about 1 psi a plant-minute.',
           accs: [{ p: 'tavg_c', op: '<', v: 92.5,
@@ -5261,43 +5190,18 @@
                    label: 'AVG COOLANT TEMPERATURE below 199 °F' },
                  { p: 'rcp_running', op: '<', v: 1,
                    ask: 'Check OFF is lit on the RCP FLOW card.',
-                   label: 'OFF lit on the RCP FLOW card: the pumps are stopped' }],
-          hl: null, hl_watch: ['Tavg', 'Primary Pressure'] },
-        /* THE TILE THE TEXT NAMES, NOT THE VALVE *(OWNER, 2026-09-09 playtest, #684 §C: "Mode
-         * 3>5 step 14 – this step has you look at the accumulators card but it highlights the
-         * accumulator isolation valve. It should highlight the card, not the valve.")*.
-         * This does NOT contradict the 2026-09-02 ruling three lines above CONTROL_LABEL_MAP's
-         * 'Accumulator valve' entry ("Step 8 should highlight the valve for the accumulator, not
-         * the accumulator box itself") — that governs the ACTION step, which asks you to shut a
-         * valve. This is a CONFIRM step, and what it asks you to read is the tile. Both labels
-         * were already in the vocabulary; only this step pointed at the wrong one. */
-        /* `> 99` ticked on a tile printing "99"; `>= 99.5` is the floor of "100", what the step asks
-         * the player to read. MEASURED 100.00 % at this step on both routes (the leg's own guard is
-         * `< 99` never). */
-        { text: 'Confirm the accumulators are still full and isolated.',
-        why: 'You isolated the tanks so they would not empty into a depressurized plant. They must still be full when the next heatup opens them inside its window.',
-          aim: 'The next heatup opens the tanks again; empty, they are a missing safety system.',
-          wait_speed: 1, speed_text: true,
-          accs: [{ p: 'accumulator_volume_pct', op: '>=', v: 99.5,
+                   label: 'OFF lit on the RCP FLOW card: the pumps are stopped' },
+                 { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
                    ask: 'Check the ACCUMULATORS tile reads 100 % and ISOLATED.',
-                   label: 'ACCUMULATORS reads 100 %' }],
-          hl: null, hl_watch: ['Accumulators'] },
-        /* HIS SECOND CHECK IS GRADED NOW (2026-09-24): "HX SPLIT is above 0 %" had no row. The HX
-         * SPLIT box prints whole per cent, so "above 0" is the floor of "1", 0.5 % (fraction 0.005).
-         * `rhr_hx_fraction` is a control-state read, the box's own value. MEASURED 0.12 at this
-         * step on both routes; a player who shut the split to 0 is exactly who this row is for. */
-        { text: 'Confirm RHR is carrying the heat.',
-        why: 'If RHR\'s suction valve shut, the decay heat would have nowhere to go.',
-          aim: 'RHR is the only thing removing heat now.',
-          wait_speed: 1, speed_text: true,
-          accs: [{ p: 'rhr_valve_open', op: '>', v: 0,
+                   label: 'ACCUMULATORS reads 100 %' },
+                 { p: 'rhr_valve_open', op: '>', v: 0,
                    ask: 'Check ALIGN is lit on the RHR card.',
                    label: 'ALIGN lit on the RHR card' },
                  { p: 'rhr_hx_fraction', op: '>=', v: 0.005,
                    ask: 'Check HX SPLIT reads above 0 %.',
                    label: 'HX SPLIT above 0 %' }],
-          hl: null, hl_watch: ['Residual Heat Removal (RHR)'] },
-        /* STEP 16 IS NEW (2026-09-25, AGENT-DRAFTED) — OWNER RULING, 2026-09-25, selected "Both A
+          hl: null, hl_watch: ['Tavg', 'Primary Pressure', 'Accumulators', 'Residual Heat Removal (RHR)'] },
+        /* STEP 16 (STEP 14 SINCE THE 2026-12-14 FOLD) IS NEW (2026-09-25, AGENT-DRAFTED) — OWNER RULING, 2026-09-25, selected "Both A
          * and B" (option text, not verbatim; relayed by the coordinator). Option B: the cooldown
          * ENDS by inserting the shutdown bank, closing the steam dump and resetting DUMP SETPOINT
          * to 1020 psi, so the round trip hands the heatup a clean Mode 5. The defect, measured by

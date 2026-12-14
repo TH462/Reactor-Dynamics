@@ -397,6 +397,9 @@
   // reads AUTO on the lamp and is the most dangerous of the lot, because the lamp says
   // the controller has it and the controller does not.
   var BD_OK = '#5aad7c', BD_WARN = '#d8a657';
+  /* The active label register, 'learning' | 'industry' (app.js publishes RD.uiRegister); a board mounted
+   * without the app reads Learning, the default. */
+  function REG() { return (RD.uiRegister && RD.uiRegister()) || 'learning'; }
   /* OWNER RULING 2026-12-09, "Grey the box in Tavg (Recommended)" — the option text, verbatim. */
   var DUMP_SP_TAVG_NOTE = 'Used in steam-pressure mode (after a turbine trip, or at hot standby/cooldown)';
   // Feed ASKED FOR, percent. Delivered flow coasts down for a minute after OFF, so a lamp or a
@@ -660,7 +663,12 @@
   // ================================================================ BUTTONS
   // Each entry: press(s) issues command(s); active(s) -> selected highlight.
   // ESF AUTO re-arm buttons by esf system id — consumed by buttonDisabled below (#503).
-  var ESF_ARM_BUTTONS = { imrle1mc0lk: 'hpi', imrmssr9ihq: 'afw' };
+  /* ECCS AUTO (imrle1mc0lk) LEFT THIS MAP 2026-12-14: it is a WORKING control on PWR2 now (owner, 2026-12-14: "Why
+   * not have the ECCS auto button actually work?"). It sends `set_hpi {auto:true}`, which the shell owns (the pump
+   * switch's AUTO/MAN, `control_state.eccs_auto`), so it no longer depends on a kernel ESF arm PWR2 does not declare. */
+  var ESF_ARM_BUTTONS = { imrmssr9ihq: 'afw' };
+  /* The ECCS pump switch is in AUTO: PWR2 publishes it; an engine with a kernel `hpi` ESF arm reads that. */
+  function eccsArmed(s) { var a = CS(s).eccs_auto; return a !== undefined ? a === true : esfAuto(s, 'hpi'); }
   // The per-system latch lamps (#512): button id -> the control_state flag that holds it.
   // ECCS AUTO while safety injection is latched · AFW AUTO while the aux feed actuation is
   // latched · MFW RESTORE while feedwater isolation stands (either driver) · HEATER AUTO
@@ -690,13 +698,20 @@
   /* `hpi_active` is the safety-injection SIGNAL, which a hand START does not raise: with that alone
    * START after STOP left STOP lit over running pumps (#934). Not the mode word: RHR takes it. */
   function eccsOn(s) { return !!IN(s).hpi_active || CS(s).eccs_pumps_running === true; }
+  /* #35: automatic SI held off after a reset until the reactor trip is reset (and SI not latched again) */
+  function rearmBlocked(s) { return CS(s).si_rearm_blocked === true && CS(s).si_actuated !== true; }
   var BUTTONS = {
     // --- HPI / ECCS ---
     // AUTO/ON/OFF is a mutually-exclusive triad: AUTO lights
     // when the ESF arm is 'auto'; ON/OFF light only while in MANUAL (arm !== 'auto').
-    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !esfAuto(s, 'hpi') && eccsOn(s); } },
-    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !esfAuto(s, 'hpi') && !eccsOn(s); } },
-    imrle1mc0lk: { press: function () { cmd({ action: 'set_esf_auto', system: 'hpi', auto: true }); }, active: function (s) { return esfAuto(s, 'hpi'); } },
+    imrldymb837: { press: function () { cmd({ action: 'set_hpi', active: true }); }, active: function (s) { return !eccsArmed(s) && eccsOn(s); } },
+    imrldz0wqds: { press: function () { cmd({ action: 'set_hpi', active: false }); }, active: function (s) { return !eccsArmed(s) && !eccsOn(s); } },
+    /* AUTO arms the pump switch (2026-12-14). While the post-reset block stands (#35) and the switch is armed, the
+     * button turns yellow and reads RESET TRIP (Learning: RESET SCRAM): armed, but no signal can reach it yet. */
+    imrle1mc0lk: { press: function () { cmd({ action: 'set_hpi', auto: true }); },
+                   active: function (s) { return eccsArmed(s); },
+                   warn: function (s) { return eccsArmed(s) && rearmBlocked(s); },
+                   label: function (s) { return eccsArmed(s) && rearmBlocked(s) ? (REG() === 'industry' ? 'RESET TRIP' : 'RESET SCRAM') : null; } },
     // --- RHR (V2 board: its own card, separate from the ECCS pump triad) ---
     // RHR has NO pump of its own — it is a suction ALIGNMENT on the shared ECCS train,
     // which is why these are ALIGN/ISOLATE rather than START/STOP. The hot-leg suction
@@ -1124,6 +1139,14 @@
      * instruments.prt_pressure (HR1), never true_state. rAnchor: `left` is the RIGHT edge, 3 px inside the tank's. */
     { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
       left: PRT_LEFT + 47, top: 272, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
+    /* CONTAINMENT PRESSURE (2026-12-14, inventory row #100). The containment model always ran (spray, fans, six
+     * alarms) but its pressure lived only on a strip-chart series, so the LOCA-versus-tube-rupture tell — a leak
+     * into containment raises it, a leak into the steam generator does not — was off the board. One number,
+     * beside the relief tank the PORV discharges into, reading the INSTRUMENT `containment_pressure` (HR1) as
+     * gauge, the chart's own convention (app.js physPg: psig to 0.1, kPa g in SI). */
+    { id: 'bdCtmtLbl', kind: 'text', name: '', left: PRT_LEFT - 8, top: 307, text: 'CTMT', fontSize: 11, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdCtmtPress', kind: 'value', name: 'CONTAINMENT PRESSURE  ·  sim: in.containment_pressure MPa abs → psig',
+      left: PRT_LEFT + 87, top: 305, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 12 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -1458,7 +1481,23 @@
     // CS, not IN: the engine publishes eccs_mode in control_state only (pwr_engine.js:592) —
     // reading instruments here left the readout at 'OFF' forever, including the shipped
     // Mode 5 lineup that spawns RHR-aligned (#235).
-    ims3w61jjbi: function (s) { return String(CS(s).eccs_mode || 'off').toUpperCase(); },
+    /* THE POST-RESET LATCH, DRAWN (2026-12-14, inventory row #35). After an SI reset the plant holds every
+     * automatic SI start off until the reactor trip is reset (P-4 clears; WTSM 12.3.2.3, pwr2_protection
+     * `si_rearm_block`). That was an invisible state with a real consequence: a second leak would start no
+     * pump. While it stands the board says so in two places, both yellow, in the active register: the MODE word
+     * reads BLOCKED (Learning: NO AUTO) and the AUTO lamp above it reads RESET TRIP (Learning: RESET SCRAM) —
+     * "AUTO BLOCKED, RESET TRIP" split across the two, because MEASURED at 1440x900 the MODE readout holds about
+     * ten characters and the full phrase ran 157 px across the ACCUMULATORS card. The shell publishes the state
+     * as `si_rearm_blocked`. Absent field (the retired engine, an old recording) = the plain mode word. */
+    ims3w61jjbi: function (s) {
+      var cs = CS(s);
+      /* only while the pumps are not running: after a START the word is the pumps' own again (critic round 1) */
+      var md = String(cs.eccs_mode || 'off').toLowerCase();
+      if (rearmBlocked(s) && (md === 'standby' || md === 'off')) return { text: REG() === 'industry' ? 'BLOCKED' : 'NO AUTO', color: BD_WARN };
+      /* SI latched, pumps held off in MAN (critic round 2): a caution, Learning NOT AUTO */
+      if (md === 'man') return { text: REG() === 'industry' ? 'MAN' : 'NOT AUTO', color: BD_WARN };
+      return { text: String(cs.eccs_mode || 'off').toUpperCase(), color: BD_OK };
+    },
     // AFW flow (true afw_flow). THE FULL SCALE COMES FROM THE PLANT (#557): `afw_flow` is
     // normalized 1.0 at the running plant's own AFW rating, and the two shipped plants do not
     // share a basis — the retired engine normalizes on RATED FEED (1.0 = 640 gpm, full AFW
@@ -1505,6 +1544,13 @@
     // The relief tank's pressure (owner request 2026-12-12), the INSTRUMENT. Authored green throughout: no alarm
     // setpoint is sourced, so no colour claims one. Normal 3 psig; the disc blows at 100 and it falls to about 0.
     bdPrtPress: function (s) { var g = IN(s).prt_pressure; return g == null ? null : { text: dP(g), unit: U() === 'SI' ? 'MPa g' : 'psig' }; },
+    /* Containment pressure (#100), the INSTRUMENT, as gauge. Authored green: the alarms that own its setpoints
+     * are on the alarm panel, and no colour here claims one. */
+    bdCtmtPress: function (s) {
+      var p = IN(s).containment_pressure; if (p == null || !isFinite(p)) return null;
+      var g = p - 0.101325; if (Math.abs(g) < 0.0005) g = 0;
+      return U() === 'SI' ? { text: (g * 1000).toFixed(0), unit: 'kPa g' } : { text: (g * 145.038).toFixed(1), unit: 'psig' };
+    },
     ims2jf7fv7m: function (s) {   // OPEN reads yellow (#825, owner 2026-11-03), CLOSED keeps the authored green
       var t = String(IN(s).porv_indicator || 'closed').toUpperCase();
       return { text: t, color: t === 'OPEN' ? BD_WARN : BD_OK };   // CLOSED must return to the authored green (TMI-2: closed looks normal)
@@ -4032,7 +4078,7 @@
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
-      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */,
+      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
@@ -4286,7 +4332,7 @@
      * set_heater 0, set_spray manual/0, set_rhr active:true, set_rhr_hx box, set_afw_block) and
      * each one's card checked with `PwrBoardInspect.parentOf` (the HPI pair sits in ECCS PANEL
      * `imrzpfd4qox` = 'HPI/LPI', the RHR pair in the RHR card). The AFW block valve has no card. */
-    'ECCS — Stop': 'imrldz0wqds', 'ECCS — Start': 'imrldymb837', 'RCP — Off': 'imrsjy59pnu',
+    'ECCS — Stop': 'imrldz0wqds', 'ECCS — Start': 'imrldymb837', 'ECCS — Auto': 'imrle1mc0lk', 'RCP — Off': 'imrsjy59pnu',
     'Pressurizer Heater — Off': 'imro96h8lip', 'Pressurizer Spray — Manual': 'imro900yzeq',
     'Pressurizer Spray — Off': 'imro901sddd', 'RHR — Align': 'ims3wg27iif', 'RHR — HX Split': 'ims3xu86zm5',
     'AFW — Block Valve': 'imrpp2g2m8k',
@@ -5688,6 +5734,17 @@
     // automatic controller, so the operator can't meaningfully type into it. The renderer
     // greys these out (cyan = user-editable). The two SETPOINT boxes (boron target, pressure
     // setpoint) are always the operator's to set even under auto, so they stay editable.
+    /* THE CHARGING FLOW BOX IS SHOWN ONLY IN MAN (2026-12-14, inventory row #69). The demand it types is read
+     * only while charging is in MANUAL (AUTO make-up owns the valve; OFF has no pump), so in AUTO and OFF the
+     * box was a field that took a number and did nothing with it. Hidden, not removed: the tile keeps its
+     * place, and pressing MAN brings it back with the demand standing. Absent `cvcs_auto` (an engine with no
+     * auto make-up) = always shown. */
+    numberHidden: function (item, s) {
+      if (item.id !== 'imrpq48hn3t') return false;
+      var cs = CS(s);
+      if (cs.cvcs_auto === undefined) return false;
+      return !(cs.charging_pump_running && !cs.cvcs_auto);
+    },
     numberAuto: function (item, s) {
       var cs = CS(s);
       switch (item.id) {
@@ -5799,6 +5856,8 @@
     // engine that publishes them gets the lamps — the old engine publishes none today
     // and simply shows nothing new. The heater row is the idiom's in-house precedent
     // (the NUREG-0737 shed latch has always cleared on the operator's heater click).
+    /* A button's caption when its state has words of its own (#35); null = the authored label. */
+    buttonLabel: function (item, s) { var b = BUTTONS[item.id]; return b && b.label ? b.label(s) : null; },
     buttonActuated: function (item, s) {
       var f = ACTUATED_BUTTONS[item.id];
       return f ? lampOn(item.id, CS(s)[f] === true, s) : false;

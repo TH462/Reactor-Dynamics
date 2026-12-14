@@ -179,7 +179,7 @@ var STEP_UI = {
      * also clears the C-1 rod stop) then the power-range low setting. Both land on the same
      * panel; they are separate rows because they are separate operator actions. */
     { i: 15, view: 'board', control: 'Trip Blocks' },
-    { i: 16, view: 'board', control: 'Trip Blocks' },
+    /* i:16 (the PR block) LEFT 2026-12-14 (#30): a row of the merged i:15 step now */
   ],
   /* #619 item 27 (2026-09-04) inserted the boron SAMPLE step at i:2, so every row below it
    * shifted by one. Written out rather than re-derived: the indices are positional and this map
@@ -262,7 +262,7 @@ var STEP_UI = {
     /* step 16 APPENDED at i:15 (2026-09-25, owner ruling "Both A and B", option B): the closing
      * lineup — shutdown bank in, steam dump CLOSED, DUMP SETPOINT 1020 psi. Appended, so no row
      * above moved. Its `control` is the first action's card. */
-    { i: 15, view: 'board', control: 'Shutdown Bank' },
+    { i: 13, view: 'board', control: 'Shutdown Bank' },   // i:15 until the 2026-12-14 fold (#149)
   ],
   /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12), the chain to core damage. Its own block, appended.
    * Five of its twelve steps carry a `control`; the rest are watch beats and own no row. */
