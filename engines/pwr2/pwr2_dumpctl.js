@@ -195,6 +195,38 @@
     rate_tau_s: 120
   };
 
+  /* THE VALVE STROKE (#945). Until #945 `dump_demand` landed on the valve in one step, so when C-9
+   * re-armed with Tavg well above Tref every dump opened in 20 ms, the condenser lost C-9 again,
+   * and the dumps cycled 0 <-> 100 % (MEASURED 76 C-9 changes in 1500 s at 60 MWe, 85 degF inlet).
+   * [sourced] Ginna UFSAR §10.7.1 (ML20339A040), the anchor plant: "They are modulating valves, as
+   * determined by the air pressure signal converter via a valve positioner. On large temperature
+   * errors, provision is made for rapid opening of the dump valves by bypassing the positioner with
+   * full upstream air pressure (maximum open signal). The valve positioner can stroke a valve fully
+   * open in 3 to 20 sec while the trip open mode can stroke a valve open within 5 sec."
+   * WTSM 11.2.2.5 (ML11223A294): "When a high bistable setpoint is exceeded, the trip-open solenoid
+   * valves for the first two groups of valves (six valves total) reposition ... The steam dump
+   * valves then open fully within two to three seconds. When the bistable resets, ... the air
+   * signals from the valve positioners will modulate the steam dump valves closed. A high-high
+   * bistable, if actuated, opens the remaining two groups"; the bistables "are effective only in
+   * the Tavg mode of control". Setpoints (same section): loss-of-load high 10.7, high-high 16.4 degF;
+   * turbine-trip high 13.8, high-high 27.7 degF. On WAT 05's own bands (5-16.4 and 0-27.7 degF for
+   * 0-100 %) those are the controller at 50 % and 100 % ((10.7-5)/(16.4-5) = 0.50, 13.8/27.7 = 0.50),
+   * and the groups they blow open (two of four, then all four) are the same 50 % and 100 % of the
+   * sequential stroke — so here the bistables are written in the controller's own currency, which
+   * also carries them onto this plant's derived turbine-trip span (tt_full_c) without retyping a
+   * degree. Trip-open changes how FAST the valves reach the controller's demand, never where.
+   * [fitted inside the sourced band] modulate_s: Ginna gives 3 to 20 s; DESIGN_COMPANION 8.51.
+   * trip_open_s 3: inside both sources ("within 5 sec", "within two to three seconds").
+   * DECLARED: losing an arming signal, C-9 or P-12 vents the actuator (the series solenoids) and the
+   * spring shuts the valve in one step — no closing time is in the corpus. */
+  var STROKE = {
+    kind: '[sourced band; modulate_s fitted inside it]',
+    modulate_s: 10,                      /* [fitted] inside Ginna's 3-20 s; DESIGN_COMPANION 8.51 */
+    trip_open_s: 3,
+    trip_hi_frac: 0.5,                   /* loss-of-load 10.7 degF / turbine-trip 13.8 degF */
+    trip_hh_frac: 1.0                    /* loss-of-load 16.4 degF / turbine-trip 27.7 degF */
+  };
+
   function tref(load_frac) {
     var f = load_frac < 0 ? 0 : (load_frac > 1 ? 1 : load_frac);
     return DUMP.tavg_noload_c + f * (DUMP.tavg_full_c - DUMP.tavg_noload_c);
@@ -345,11 +377,33 @@
     var p12 = demand > 0 && dc.lowTavg &&
               (dc.mode === 'tavg' || (dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c));
 
+    /* THE VALVE STROKES TOWARD THE COMMAND (STROKE above). A controller built before #945, and a
+     * save from before it, carry no position: the valve lands on its command this once, which is
+     * exactly the plant that was saved (the CHANGELOG migration-note pattern). */
+    var open = armed && c9 && !p12;
+    var cmd = open ? demand : 0;
+    var pos = dc.valvePos;
+    if (pos === undefined || pos === null || !isFinite(pos)) pos = cmd;
+    else if (!open) pos = 0;                               /* solenoids vent: the spring shuts it */
+    else if (dt > 0) {
+      var fastTo = dc.mode !== 'tavg' ? 0
+        : (demand >= STROKE.trip_hh_frac ? 1 : (demand >= STROKE.trip_hi_frac ? STROKE.trip_hi_frac : 0));
+      if (cmd > pos) {
+        pos = pos < fastTo ? Math.min(fastTo, cmd, pos + dt / STROKE.trip_open_s)
+                           : Math.min(cmd, pos + dt / STROKE.modulate_s);
+      } else {
+        pos = Math.max(cmd, pos - dt / STROKE.modulate_s);
+      }
+    }
+    dc.valvePos = pos;
+
     return {
       /* the demand the caller hands to pwr2_relief — zero unless ARMED, which is the whole
        * point of the interlock structure: a controller output with no arming signal moves
        * nothing, exactly as the source's solenoid arrangement has it. */
-      dump_demand: armed && c9 && !p12 ? demand : 0,
+      dump_demand: pos,                                    /* the VALVE POSITION (#945) */
+      dump_command: cmd,                                   /* what the positioner is driving it to */
+      trip_open: open && dc.mode === 'tavg' && demand >= STROKE.trip_hi_frac,
       controller_output: demand,                           /* pre-arming, the indication WAT 05
                                                             * warns "does not necessarily mean
                                                             * that the steam dumps are opening" */
@@ -369,7 +423,7 @@
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
   root.RD.pwr2.dumpctl = {
-    DUMP: DUMP, P12: P12, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP,
+    DUMP: DUMP, P12: P12, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP, STROKE: STROKE,
     createDumpCtl: createDumpCtl,
     stepDumpCtl: stepDumpCtl,
     tref: tref
