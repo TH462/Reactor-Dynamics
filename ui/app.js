@@ -5489,7 +5489,7 @@
     steam_dump_c7:          { bool: 'the STEAM DUMP status word reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
-    steam_dump_press_mode:  { bool: 'STEAM DUMP status reads STM PRESS or RAMPING' },
+    steam_dump_press_mode:  { bool: 'STEAM DUMP in steam-pressure mode (status STM PRESS or RAMPING; NO VACUUM or NO CIRC WTR if C-9 is lost)' },
     steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
