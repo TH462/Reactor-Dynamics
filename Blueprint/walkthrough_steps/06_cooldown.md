@@ -244,7 +244,7 @@ Note: Keep COOLDOWN RATE under 100 °F per hour; a reading of -83 is 83 °F per 
 
 Background
 
-At 8 % COOLDOWN RATE climbs to about 85 °F per hour, then eases off, reaching Mode 5 in about two and a half hours. 9 % reads about 95 °F per hour; 12 % reads about 110 °F per hour and sets off Cooldown Rate High. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.
+At 8 % COOLDOWN RATE peaks at about 85 to 95 °F per hour, then eases off, reaching Mode 5 in about two and a quarter hours; the limit is 100 °F in any one hour. 9 % reaches about 100 °F per hour and sets off Cooldown Rate High; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.
 
 [HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
 

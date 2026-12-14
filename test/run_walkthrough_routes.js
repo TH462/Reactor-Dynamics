@@ -516,7 +516,7 @@ var ROUTES = {
     steps: { 'cmd:set_pressure_setpoint': { policy: 'final' }, 'cmd:set_pressure_setpoint:2': { policy: 'final' },
              /* step 11 as its note reads since the re-pace (2026-09-25): HX SPLIT 8 % typed once (9 % until 2026-10-02, #818 package G)
               * (`final`); if COOLDOWN RATE runs past 100 degF/hr (-55.6 degC/hr, the alarm), lower HX
-              * SPLIT (never fires on this route: tile peak -85.1 standalone, -85.7 chained, 2026-10-02); if SUBCOOLING MARGIN falls below 20
+              * SPLIT (never fires on this route: tile peak -85.1 standalone, -85.7 chained, 2026-10-02; re-measured 2026-12-14, #882: -92.3 to -94.0 standalone on every completing route, seeds 42/7/123, -84.1 to -86.4 chained -- 1.0 degF/hr inside rate_max_F_hr at worst, never over); if SUBCOOLING MARGIN falls below 20
               * degF (11.1 degC, the alarm), SPRAY OFF. */
              /* pass 6: the spray trigger's threshold is READ FROM THE CARD (`from_text`), and every
               * trigger is polled at 4 s of wall x the speed the card has set (`poll_wall_s`) */
@@ -2464,7 +2464,9 @@ function verdicts(r) {
   if (RH && r.hour) v.rate_hour = { ok: r.hour.fall_F <= RH,
     name: 'true Tavg never falls more than ' + RH + ' degF in any one hour (WTSM 19 App. 19-1; hourly basis, NUREG-1431 B 3.4.3)',
     note: 'worst hour ' + f(r.hour.fall_F) + ' degF (step ' + r.hour.fall_step + ', ' + f(r.hour.fall_min) + ' plant-min), margin ' + f(RH - r.hour.fall_F) + ' degF' +
-          ' | worst rise ' + f(r.hour.rise_F) + ' degF' };
+          ' | worst rise ' + f(r.hour.rise_F) + ' degF | tile peak ' + (function () { var w = null;
+            (r.steps || []).forEach(function (st) { if (st.ratelo != null && st.n >= (ROUTES[r.leg.replace(/#2$/, '')].rate_from_step || 1) && (w == null || st.ratelo < w.v)) w = { v: st.ratelo, n: st.n, d: st.dur_min }; });
+            return w ? f(w.v) + ' degF/hr at step ' + w.n + ' (' + f(w.d) + ' plant-min)' : '-'; })() };
   if (r.typical) {
     v.complete = { ok: res.kind === 'complete', name: 'the typical route completes (no strand, no trip)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min | ' + rd(res.end) };
