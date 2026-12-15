@@ -333,7 +333,12 @@
     /* Table 6.2-20: k Btu/hr-ft-F, rho*cp Btu/ft3-F */
     mat: {
       concrete: [0.81, 31.5], steel: [28.0, 54.4], insulation: [0.0208, 1.11], ss: [8.8, 54.6],
-      overcoat: [0.1, 20.0], primer: [1.0, 20.0], gap: [0.0174, 0.241]
+      overcoat: [0.1, 20.0], primer: [1.0, 20.0],
+      /* AIR's row prints 0.241, which is air's PER-POUND specific heat (Btu/lbm-F), not volumetric like the
+       * rows above it. Converted at the source's own density, UFSAR ch6 §6.2.2.1.2.2 "125 F, density of
+       * 0.0717 lb/ft3": 0.241 x 0.0717 = 0.0173 Btu/ft3-F. (Its capacity is negligible either way — a
+       * 0.021-inch gap; the conductance is what matters.) */
+      gap: [0.0174, 0.241 * 0.0717]
     },
     /* Table 6.2-19 (sinks 3-7 excluded, see above): [number, ft2, [[material, inches], ...]] */
     sinks: [

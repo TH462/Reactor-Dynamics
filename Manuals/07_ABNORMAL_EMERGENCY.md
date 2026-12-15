@@ -838,7 +838,7 @@ the **3.5 psig safety-injection backup** actuates — and **every safety injecti
 | 5 % | levels off at **15.95 psi (0.110 MPa) absolute, 128.3 °F (53.5 °C)** within about 1 hour | **never** — held over 12 hours |
 | 20 % | levels off at **16.33 psi (0.113 MPa) absolute, 132.8 °F (56.0 °C)**, 1.8 psi under the setpoint | **never** — held over 12 hours |
 | 40 % (default) | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
-| 100 % | climbs past what four fans remove | at about **15 minutes** |
+| 100 % | climbs past what four fans and the walls remove | at about **32 minutes** after the leak starts (14 minutes before the walls were modelled, 2026-12-15) |
 
 Only a leak near the top of the slider outruns the fans (the threshold lies between 40 % and 100 %, not measured); make-up never runs out.
 It is the everyday leak the chemical and volume control system exists to make up — and the one that
@@ -883,7 +883,7 @@ deliberately, before containment pressure forces it through a safety injection a
 
 *Known model limits, declared:* the walls and internal steel take heat (Ginna UFSAR ch6 Table 6.2-19,
 **12** §12.4d), on the Uchida coefficient, which understates what they take while a break is violent;
-the 15 minutes above was measured before they were built and is not re-measured. The fan coolers'
+they doubled the 100 % row's time to safety injection (14 to 32 minutes, measured 2026-12-15). The fan coolers'
 heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
 this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
 UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a

@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Added — containment walls and internal steel absorb heat (2026-12-15, #799)
 
-- **The containment building's structures take heat**: the walls, liner, refueling cavity and crane/beam/grating steel of Ginna UFSAR ch6 Table 6.2-19, on the Uchida condensing coefficient (NRC SRP 6.2.1.5). Large break from full power peaks at 40.6 psig (0.381 MPa), was 49.2; the inside steam line break at 70.2 psig (0.585 MPa), was 78.5; at 14 % it peaks at 50.2 psig, now under the 60 psig design.
+- **The containment building's structures take heat**: the walls, liner, refueling cavity and crane/beam/grating steel of Ginna UFSAR ch6 Table 6.2-19, on the Uchida condensing coefficient (NRC SRP 6.2.1.5). Large break from full power peaks at 40.6 psig (0.381 MPa), was 49.1; the inside steam line break at 70.2 psig (0.585 MPa), was 78.5; at 14 % it peaks at 50.2 psig, now under the 60 psig design.
 - **A small break still trips on CONTAINMENT PRESSURE HIGH first** (3.5 psig at 60.3 s, plant at 1,760 psig at 76.6 s): the building starts at the analysis' 1.0 psig. Open question.
 - Saves from before migrate (walls at the saved temperature).
 

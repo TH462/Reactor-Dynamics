@@ -44,6 +44,7 @@ require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
 require(path.join(ROOT, 'layers', 'instructor_layer.js'));
 require(path.join(ROOT, 'layers', 'simulation_service.js'));
 var RD = globalThis.RD, P2 = RD.pwr2, C = P2.containment, W = P2.water;
+if (process.env.HS_MULT) C.HS.uchida_mult = +process.env.HS_MULT;   /* measurement only */
 var PSI = 145.0377;
 function psig(mpa) { return mpa * PSI - 14.696; }
 function F(c) { return c * 9 / 5 + 32; }
@@ -126,6 +127,19 @@ ck('mig-old-save', 'an old save (no `hs`) migrates with walls at its saved tempe
    'saved ' + psig(Psaved).toFixed(3) + ', next ' + psig(rm2.containment_pressure_mpa).toFixed(3) + ' psig, ' + rm2.hs_kW.toFixed(3) + ' kW');
 
 /* ---------------------------------------------------------------- FULL STACK */
+/* the SRP 6.2.1.5 BTP CSB 6-1 Table 3 rows, typed HERE (not read from the module), Btu/hr-ft2-F -> kW/m2-K */
+var UREF = [[0.1, 280], [0.5, 140], [0.8, 98], [1.3, 63], [1.8, 46], [2.3, 37], [3, 29], [4, 24], [5, 21], [7, 17],
+            [10, 14], [14, 10], [18, 9], [20, 8], [50, 2]];
+function uchidaRef(r) {
+  if (!(r > 0.1)) return 280 * 5.678263e-3;
+  for (var i = 1; i < UREF.length; i++) if (r <= UREF[i][0]) {
+    var f = Math.log(r / UREF[i - 1][0]) / Math.log(UREF[i][0] / UREF[i - 1][0]);
+    return Math.exp(Math.log(UREF[i - 1][1]) + f * Math.log(UREF[i][1] / UREF[i - 1][1])) * 5.678263e-3;
+  }
+  return 2 * 5.678263e-3;
+}
+/* Table 6.2-19 less sinks 3-7, 144,018 ft2, on this plant's free-volume scale (typed, not the module's sum) */
+var AREA_M2 = 144018 / 10.7639 * (C.freeVolumeM3() / (1.0e6 / 35.3147));
 function ride(id, sev, secs, walls) {
   var keep = C.HS.uchida_mult;
   if (!walls) C.HS.uchida_mult = 0;
@@ -134,11 +148,21 @@ function ride(id, sev, secs, walls) {
   svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
   for (var i = 0; i < 20; i++) svc.tick();
   svc.handleCommand({ action: 'inject_failure', failure_id: id, severity: sev });
-  var t0 = svc.simTime, o = { pk: 0, ct35: null, lp: null };
+  var t0 = svc.simTime, o = { pk: 0, ct35: null, lp: null, Eb: 0, Ea: 0, Eb_pk: 0, Ea_pk: 0 }, tPrev = 0;
+  var T0 = svc.engine.getTrueState().containment_temp_c;
   for (i = 0; i < Math.round(secs / 0.1); i++) {
     svc.tick();
     var ts = svc.engine.getTrueState(), t = svc.simTime - t0, p = psig(ts.containment_pressure_mpa);
-    if (p > o.pk) o.pk = p;
+    /* THE INDEPENDENT BOUND (critic M2): what the walls could take if their faces never warmed —
+     * the test's own copy of the SRP Uchida table x the Table 6.2-19 area x (air - initial). A model
+     * that over-absorbs (coefficient, area or a broken face temperature) crosses it. */
+    var cr = svc.engine.eng._lastCtr;
+    if (cr && walls) {
+      o.Eb += uchidaRef(cr.hs_air_steam_ratio) * AREA_M2 * Math.max(0, ts.containment_temp_c - T0) * (t - tPrev);
+      o.Ea = cr.hs_energy_kJ;
+    }
+    tPrev = t;
+    if (p > o.pk) { o.pk = p; o.Eb_pk = o.Eb; o.Ea_pk = o.Ea; }
     if (o.ct35 === null && p >= 3.5) o.ct35 = t;
     if (o.lp === null && psig(ts.pressure_mpa) <= 1760) o.lp = t;
     if (o.ct35 !== null && o.lp !== null && secs < 300) break;
@@ -153,6 +177,15 @@ if (!FAST) {
    * psig and 285.0 F" (DEHL, EPU). A conservative analysis bounds a plant as operated from above. */
   ck('plant-lloca-peak', 'large break: the peak is under the licensed 55.42 psig (UFSAR ch6 6.2.1.2.2.8) and lower with the walls than without',
      LW.pk < 55.42 && LW.pk < LN.pk - 3, LW.pk.toFixed(2) + ' psig with, ' + LN.pk.toFixed(2) + ' without');
+  /* OVER-ABSORPTION (critic M2): at the peak the walls hold no more than the independent bound (faces held at
+   * the initial temperature, Uchida typed here, Table 6.2-19 area typed here) and no less than BAND_LO of it
+   * (they do warm, so they take less). MEASURED 0.211 at seed 4660, sev 1.0; the coefficient at 0.5x / 2x / 4x gives 0.174 / 0.271 / 0.306
+   * and a peak of 41.77 / 39.66 / 38.97 psig against 41.06 — the uptake is conduction-limited, so the Uchida-vs-DLM
+   * choice moves the large-break peak about 1 psi per factor of two; a coefficient, area or face-temperature defect
+   * that over- or under-absorbs leaves the band. */
+  var rk = LW.Ea_pk / LW.Eb_pk;
+  ck('plant-walls-bounded', 'large break: heat in the walls at the peak is 0.19-0.24x the bound "Uchida x Table 6.2-19 area x (air - initial)"',
+     rk > 0.19 && rk < 0.24, (LW.Ea_pk / 1e6).toFixed(3) + ' GJ of a ' + (LW.Eb_pk / 1e6).toFixed(3) + ' GJ bound = ' + rk.toFixed(3));
 }
 /* ⚠ TRACKED RED (2026-12-15, #799). Ginna UFSAR ch15 §15.6.4.1.3.4: "Reactor trip occurs when the
  * reactor trip low pressurizer pressure setpoint is reached." MEASURED with the sourced walls at the
@@ -178,6 +211,12 @@ var MUT = [
    'if (ct && !ct.hs) ct.hs = createHeatSinks(ct.T_c);', 'if (ct && !ct.hs) ct.hs = createHeatSinks(51.667);', ['mig-old-save']],
   ['a new building seeds its walls cold (68 degF) instead of at the air', 'pwr2_containment.js',
    'hs: createHeatSinks(T)', 'hs: createHeatSinks(20)', ['heat-intact']],
+  ['the walls over-absorb: coefficient doubled', 'pwr2_containment.js',
+   'uchida_mult: 1.0,', 'uchida_mult: 2.0,', ['plant-walls-bounded']],
+  ['the walls over-absorb: every area doubled', 'pwr2_containment.js',
+   'A: s[1] / 10.7639,', 'A: 2 * s[1] / 10.7639,', ['plant-walls-bounded']],
+  ['the walls under-absorb: coefficient halved', 'pwr2_containment.js',
+   'uchida_mult: 1.0,', 'uchida_mult: 0.5,', ['plant-walls-bounded']],
   ['the SRP 1.2x multiplier taken', 'pwr2_containment.js',
    'uchida_mult: 1.0,', 'uchida_mult: 1.2,', ['src-uchida']],
   ['the sump rows put back (sink 3, the basement floor)', 'pwr2_containment.js',

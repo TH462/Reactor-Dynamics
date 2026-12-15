@@ -219,12 +219,22 @@ wrapErr(function () {
   var e = mk('hot_full_power');
   run(e, 2);
   inj(e, 'steam_line_break_upstream', 1.0);
-  var pk = 0, pSgMin = 99;
+  var pk = 0, pSgMin = 99, m0 = e.eng.sg.mass, c0 = e.eng.ctm.mass_in_kg;
   for (var i = 0; i < 600 / 0.5; i++) { run(e, 0.5); pk = Math.max(pk, e.eng._ctP || 0); pSgMin = Math.min(pSgMin, e.eng.sg.P); }
+  var fBlow = (e.eng.ctm.mass_in_kg - c0) / m0;
   var PS = function (x) { return 0.101325 + x / 145.0377; };
   ck('100 % inside break at full power: containment peaks in the measured band, 65.0-75.0 psig (0.549-0.618 MPa), ' +
      'above the 60 psig design (capacity UNVERIFIED)',
      pk > PS(65.0) && pk < PS(75.0), 'peak ' + PSIG(pk));
+  /* WHY ABOVE THE LICENSED 59.6 psig (critic L5, 2026-12-15). Ginna's limiting MSLB (UFSAR ch6 §6.2.1.2.3.11,
+   * "a peak containment pressure of 59.6 psig") blows down ONE of TWO generators; this plant has one, and the
+   * owner's "B" blows it down whole, so the containment receives the plant's WHOLE secondary inventory per
+   * unit of free volume. Paired here: the peak sits above 59.6 AND the building received at least 90 % of the
+   * generator's initial mass (MEASURED below). MISSING: Ginna's per-generator inventory is not in the corpus
+   * (find_source "steam generator mass|secondary inventory", 2026-12-15: no figure), so how much of the
+   * 10.6 psi excess the inventory explains is UNVERIFIED. */
+  ck('...above Ginna\'s licensed 59.6 psig because the WHOLE generator blows down: over 90 % of its initial mass reached containment',
+     pk > PS(59.6) && fBlow > 0.90, 'peak ' + PSIG(pk) + ', ' + (100 * fBlow).toFixed(1) + ' % of ' + m0.toFixed(0) + ' kg');
   ck('...the generator blows down to near containment pressure (steam pressure under 100 psia, 0.69 MPa, within 10 min) ' +
      'and the core stays covered',
      pSgMin < 0.69 && !((e._ts && e._ts.core_uncovered_frac) > 0),

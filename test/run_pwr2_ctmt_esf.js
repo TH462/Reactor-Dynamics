@@ -695,8 +695,10 @@ function regrade(r, ids) {
   no('src-setpoints', r.CTMT_ESF.si_psig === DOC.si_psig && r.CTMT_ESF.hihi_psig === DOC.hihi_psig);
   no('fan-self-limit', r.fan_kW_at_sink === 0 && r.fan_kW_below_sink === 0 && r.fan_kW_at_140 > 1000);
   no('act-si-backup', L2.cross_si !== null && L2.si !== null && L2.si <= L2.cross_si + 2.0 + 1.5);
-  no('act-hihi-msiv', L2.cross_hihi !== null && L2.msiv !== null && L2.msiv > L2.cross_hihi &&
-                      L2.msiv < L2.cross_hihi + 8);
+  /* the SAME window as the clean check (#799 critic M1: the old `msiv > cross` failed the unmutated plant) */
+  no('act-hihi-msiv', L2.cross_hihi !== null && L2.cse !== null && L2.cse >= L2.cross_hihi - 1 &&
+                      L2.cse < L2.cross_hihi + 8 && L2.msiv !== null && L2.msiv >= L2.cse - 1e-9 &&
+                      L2.msiv <= L2.cse + 1);
   no('act-hihi-spray', L2.spray_demand !== null && L2.msiv !== null &&
                        Math.abs(L2.spray_demand - L2.msiv) < 3);
   no('resp-spray', L2.spray !== null && L2.spray_demand !== null &&
