@@ -449,7 +449,8 @@
   SimulationService.prototype._checkStartRows = function (ts, ins) {
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
-    var done = ss.done || (ss.done = []), ids = {}, rows = [];
+    var done = ss.done || (ss.done = []), ids = {}, rows = [], now = this.simTime, held = this._startHeld || (this._startHeld = {});
+    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
      * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
@@ -472,6 +473,12 @@
       var met = function (c) { var x = (c.ch === 'instr' ? (ins || {}) : ts)[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
+      /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
+       * "settles"). Not saved: after a load or rewind the hold starts again. */
+      if (d.hold && at < 0) {
+        if (!ok) delete held[i];
+        else { if (held[i] == null) held[i] = now; ok = now - held[i] >= d.hold - 1e-6; }
+      }
       if (ok && at < 0) done.push(i);
       else if (!ok && at >= 0 && d.live) drop.push(i);
       if (d.id && (ok || at >= 0)) ids[d.id] = true;

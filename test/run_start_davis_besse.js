@@ -129,6 +129,23 @@ function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0])
      d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
 })();
 
+/* 2c. "SETTLES AT 99 %" MEANS IT HOLDS (critic round 2): the row grades the tile's channel (instruments.pzr_level, 99 when
+ * under 99.5) and needs it there for 60 s (`hold`). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
+ * the hold it ticked 1 s after the block valve on a noise dip, with the tile reading 100 a third of 20-22 min. Asserted: the
+ * tile read 99 for every second of the 60 s before the tick. INJECTION (INJECT=no_hold): the hold removed -> red. */
+(function () {
+  if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.hold;
+  var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 60;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, hist = [];
+  to(q, 378.6); q.handleCommand({ action: 'set_hpi', active: false }); to(q, 1109.3); q.handleCommand({ action: 'close_block_valve' });
+  for (var t = Math.ceil(1109.3 - t0); t <= 1800 && tick === null; t++) {
+    var z = to(q, t0 + t); hist.push(z.instruments.pzr_level);
+    if ((z.metadata.start_script.done || []).indexOf(9) >= 0) tick = t;
+  }
+  var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.every(function (x) { return x < 99.5; });
+  ck('his route: "PRESSURIZER LEVEL settles at 99 %" ticks only after the tile has read 99 for a full minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+})();
+
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
  * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged. */

@@ -90,15 +90,16 @@
           // (seed 4660, block at 18:23) 23:23, block at 40 min 47:56; so 5-8 min after the block valve. Then 99 -> 96 % took
           // 62 / 62 / 69 / 57 min (2.6-3.2 points an hour), 95 % at 1:45-2:01. Pressure 1,057-1,060 psia meanwhile.
           // GRADED ON THE TILE'S CHANNEL (critic round 1; CLAUDE.md: grade on the channel the tile draws): instruments.pzr_level
-          // <= 99.49, the tile's toFixed(0) reading 99. MEASURED 2026-12-15, first reading 99 after the block valve: seeds 42 / 7
+          // <= 99.49, the tile's toFixed(0) reading 99, HELD 60 s (critic round 2). MEASURED with the hold: 25:29 / 25:05 seeds
+          // 42 / 7, 23:29 his route (block valve 18:16). Without it, first reading 99 after the block valve: seeds 42 / 7
           // 21:47 / 20:17, his route 18:59, block at 40 min 40:56 (36-107 s after the valve; the true level is still 99-99.5 %,
           // the 0.3 % noise brings the 99 first). Before the valve the tile flickers 99 from 12:08, so `and` keeps the valve term.
           // Earlier: below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
           // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min). CE p. 2: "reduced from 2255 psig to 875 psig in
           // approximately twenty-one (21) minutes" (ML19322D924), the low; at 31 min it was recovering.
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
-          ['21 min', 'PRESSURIZER LEVEL settles at 99 %, then falls slowly.', 'About 3 points an hour; pressure near 1,060 psi.',
-            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
+          ['25 min', 'PRESSURIZER LEVEL settles at 99 %, then falls slowly.', 'About 3 points an hour; pressure near 1,060 psi.',
+            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, hold: 60, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
           // MEASURED: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
           // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump

@@ -53,7 +53,7 @@
           // isolates at 1:23, and left shut the pressurizer is solid at 43:30 and the PORV cycles near 2,330 psi from 48:33; OPEN at the
           // cue (3:14) keeps it off solid. Graded on the letdown flow itself, so the row stays open while letdown is isolated.
           ['1 min', 'If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.', 'Left shut, the pressurizer fills.',
-            { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'] }]] },
+            { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] },   // due: false: cued on a reading (critic round 2; the cue came at 3:14 on the playtest route)
         { head: 'Feed and hold the sealed-off generator', rows: [
           // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min.
           ['5 min', 'Steam pressure rises until the ADV (atmospheric dump valve) opens.', 'SG (steam generator) PRESS HI sounds.',
