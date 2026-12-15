@@ -22,8 +22,31 @@ export const FROM_LABELS = {
   header: 'the feedback button in the header',
   settings: 'Settings → Send feedback',
   level_complete: 'the "Send feedback" button on a finished level',
+  nudge: 'the one-time note pointing at the Feedback button',
+  rating: '"Tell us more" after a 👍/👎',
 };
-const EVENTS = "('feedback_open', 'feedback_send', 'feedback_close')";
+/* The nudge and the rating (owner, 2026-12-15: "Implement your three suggestions") ride the same two
+ * reads: feedback_nudge keys its act, rating keys id:kind:v (worker/src/index.js KEY_OF). */
+const EVENTS = "('feedback_open', 'feedback_send', 'feedback_close', 'feedback_nudge', 'rating')";
+const NUDGE_GONE = { timeout: 'went away on its own after 10 s', x: 'closed with ✕', outside: 'dismissed by a click elsewhere' };
+
+/* "WAS THIS CLEAR?" per walkthrough / guided scenario: sessions that tapped 👍 and 👎, and the share
+ * that was 👍. Keys that do not split into id:kind:v (none should) are left out rather than guessed. */
+export function ratingRows(byKey) {
+  const by = new Map();
+  for (const r of byKey) {
+    if (r.ev !== 'rating') continue;
+    const m = /^(.+):(walkthrough|guided|lesson|mission):(up|down)$/.exec(String(r.k || ''));
+    if (!m) continue;
+    const id = m[1] + ':' + m[2];
+    const o = by.get(id) || { id: m[1], kind: m[2], up: 0, down: 0 };
+    o[m[3]] += Number(r.n || 0);
+    by.set(id, o);
+  }
+  return [...by.values()].sort((a, b) => (b.up + b.down) - (a.up + a.down) || a.id.localeCompare(b.id))
+    .map((o) => ({ what: '<span class="mono">' + esc(o.id) + '</span> <span class="muted">' + ({ guided: 'scenario', lesson: 'lesson', mission: 'mission' }[o.kind] || 'walkthrough') + '</span>',
+      up: o.up, down: o.down, pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
+}
 
 // Bug reports the bucket received in the window: key bundles/<utc day>/<base36 ms>-<rand>.json[.gz].
 export async function bundlesInWindow(env, from, to) {
@@ -66,7 +89,7 @@ export async function feedbackSection(apiToken, env, from, to) {
   const bots = await botFilter(apiToken, since);
   const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev' AND ${since}${bots.where}`;
   const byKey = await sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
-      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 100`);
+      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 500`);
   const byEv = await sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`);
   const evN = (ev) => Number((byEv.find((r) => r.ev === ev) || {}).n || 0);
@@ -78,6 +101,9 @@ export async function feedbackSection(apiToken, env, from, to) {
   const failed = keyN('feedback_send', (k) => /:false$/.test(k));
   const quit = keyN('feedback_close', (k) => k === 'false');
   const bundles = await bundlesInWindow(env, from, to);
+  const shown = keyN('feedback_nudge', (k) => k === 'shown');
+  const clicked = keyN('feedback_nudge', (k) => k === 'clicked');
+  const rates = ratingRows(byKey);
 
   const pc = (n) => (opened ? pctBar((100 * n) / opened, Math.round((100 * n) / opened) + '%') : '');
   const rows = [{ step: '<b>Opened the feedback form</b>', n: opened, bar: pc(opened) }];
@@ -98,6 +124,21 @@ export async function feedbackSection(apiToken, env, from, to) {
       { key: 'bar', label: 'Of those that opened it', raw: true }])
     : '<p class="muted">No one opened the feedback form in this window — or the window is from before the '
       + 'simulator started recording it (2026-12-15 onward, once that release is live); a zero there is no data.</p>')
-    + bundleLine + botNote(bots, esc)
+    + bundleLine
+    + '<h3>The one-time note pointing at the Feedback button</h3>'
+    + (shown
+      ? table([{ step: '<b>Saw the note</b>', n: shown, bar: pctBar(100, '100%') },
+        { step: 'Pressed it (opened the form)', n: clicked, bar: pctBar((100 * clicked) / shown, Math.round((100 * clicked) / shown) + '%') }]
+        .concat(Object.keys(NUDGE_GONE).map((k) => { const n = keyN('feedback_nudge', (x) => x === k);
+          return { step: '&nbsp;&nbsp;&nbsp;' + esc(NUDGE_GONE[k]), n, bar: pctBar((100 * n) / shown, Math.round((100 * n) / shown) + '%') }; })),
+        [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },
+          { key: 'bar', label: 'Of those that saw it', raw: true }])
+      : '<p class="muted">No session was shown the note in this window, or the window is from before it shipped; a zero there is no data.</p>')
+    + '<h3>Was this clear?</h3>'
+    + (rates.length
+      ? table(rates, [{ key: 'what', label: 'Walkthrough or scenario', raw: true }, { key: 'up', label: '👍', num: true },
+        { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
+      : '<p class="muted">No ratings in this window, or the window is from before the 👍/👎 shipped; a zero there is no data.</p>')
+    + botNote(bots, esc)
     + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';
 }

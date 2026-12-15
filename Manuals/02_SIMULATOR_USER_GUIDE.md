@@ -334,6 +334,11 @@ The side panel's tabs are **Instructor** and **Indications**, plus **Inject Fail
 only — it is hidden while a walkthrough, lesson or mission runs. Settings, Help and Feedback sit
 in the top bar. Plant automation is not a tab — it lives on the board (§7.3).
 
+**Feedback** takes anything: something confusing, something wrong, or an idea. Send it from the
+form, or by email. Once per browser, after your first action (a tab opened, a step checked off, or
+two minutes of the plant running) outside a lesson or mission, a note above the button points it
+out and goes away after 10 seconds.
+
 ### 7.1 Operate
 
 - The plant and its starting condition are chosen in the **Main Menu** (§5.0).
@@ -488,6 +493,8 @@ During missions:
 - Follow **gates** — some actions blocked until the lesson allows them.
 - Procedure walkthroughs show step index and acceptance met/not met.
 - **Level complete** offers continue / retry / rewind when provided.
+- A finished walkthrough leg, lesson, mission or guided scenario asks **Was this clear?** One tap on 👍 or
+  👎 answers it; **Tell us more** then opens Feedback with the walkthrough or scenario named.
 
 **NOTE:** Rewind restores a checkpoint; use it after a failed recovery or softlock.
 

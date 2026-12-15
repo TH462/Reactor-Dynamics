@@ -301,6 +301,11 @@ const KEY_OF = {
   feedback_open: 'from',
   feedback_send: ['attached', 'ok'],
   feedback_close: 'sent',
+  /* The nudge and the rating (owner, 2026-12-15): `shown`, `outside`, `clicked`;
+   * `pwr_startup_1:walkthrough:up`. Both ride the key whole, so shown -> clicked and the
+   * per-walkthrough thumbs outlive the three-month edge. */
+  feedback_nudge: 'act',
+  rating: ['id', 'kind', 'v'],
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on
    * [day, channel, release, event, key_str, plant] and carries no numeric columns, so a

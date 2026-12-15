@@ -3964,6 +3964,14 @@
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       tr.classList.toggle('sl-done', done.indexOf(+tr.getAttribute('data-sl-row')) >= 0);
     });
+    /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
+     * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
+    var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
+    if (ss.armed_at != null && nRows && done.length >= nRows && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
+      var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
+      cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
+      fitStartList(cur.querySelector('.start-list'), true);
+    }
     fitStartList(cur.querySelector('.start-list'));
   }
   /* POINTING AT A ROW LIGHTS WHAT IT IS ABOUT *(OWNER, 2026-12-11: "on scenarios when you mouse over a
@@ -4418,7 +4426,7 @@
         }).join(' ');
         btns.innerHTML = '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
           (lc.outcome ? '<div class="m-note">' + mesc(lc.outcome) + '</div>' : '') +
-          '<div class="lc-actions">' + ab + '</div></div>';
+          '<div class="lc-actions">' + ab + '</div>' + lcRate(s, lc) + '</div>';
         logEl.scrollTop = logEl.scrollHeight;
       }
       return;
@@ -5865,6 +5873,7 @@
 
   function renderChecklist(s, ck) {
     cklSnap = s;
+    if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6672,6 +6681,7 @@
        * withheld here and the warning is the head line's (critic L-4). */
       if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
+      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
@@ -7631,12 +7641,26 @@
       '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
       (lc.outcome ? '<div class="m-note">' + mesc(lc.outcome) + '</div>' : '') +
       '<div class="lc-actions">' + btns + '</div>' +
+      lcRate(s, lc) +
       // Ask at endpoints, not only from a button (#438, spec §10): a completion point is
       // when the user has an opinion and no task in flight. A quiet offer, not a modal.
       '<div class="fb-hint lc-fb">Something read wrong, or an idea? ' +
       '<button class="btn" data-lc="feedback">Send feedback</button></div></div>';
     setFocus('instructor');
   }
+  /* The level-complete card's "Was this clear?" (critic round 1, 2026-12-15). A walkthrough never draws this card
+   * (renderInstructor returns into renderChecklist first, which rates it), so the card is: a FOLLOWED procedure
+   * (kind walkthrough, its procedure id), the opener lesson (kind lesson) or a mission such as TMI-2's chat
+   * (kind mission). No id, no thumbs. Called only when a NEW finished card is drawn. */
+  function lcRate(s, lc) {
+    var ins = (s && s.instructor) || {}, f = ins.follow, sid = ins.scenario_id;
+    var id = (f && f.procedure_id) || sid;
+    if (!id) return '';
+    var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
+    delete rateDone['lc|' + id];
+    return rateHtml(id, kind, lc.title || id, 'lc|' + id);
+  }
+  var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
@@ -10198,6 +10222,7 @@
   }
 
   function openModal(id) {
+    if (nudge.el) nudgeHide('outside');   // a window opening over it is the player moving on
     var wasRunning = service.running;
     pauseSim('modal');
     // Repaint once on the way down, or the board behind the modal keeps the last
@@ -10736,6 +10761,8 @@
       feedbackOpen: function (from) { ev('feedback_open', { from: String(from) }); },
       feedbackSend: function (attached, ok) { ev('feedback_send', { attached: !!attached, ok: !!ok }); },
       feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
+      feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
+      rating: function (id, kind, v) { ev('rating', { id: String(id), kind: String(kind), v: String(v) }); },
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -10877,6 +10904,7 @@
   }
   function diagTick(s) {
     TEL.tick(s);          // before the early return: usage data does not depend on the recorder
+    nudgeWatch(s);        // the feedback nudge's first-action trigger; outside TEL, it is not telemetry
     // `pendingDiagFine` is this broadcast's share of the fine sub-samples, set in the
     // three-way split in renderNow. Consumed here and cleared, so a broadcast that never
     // reached the render path cannot hand the same rows over twice.
@@ -10943,13 +10971,180 @@
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
   // the concrete contents of what "Attach this session's recording" would send, read from
   // the recorder at open time so the numbers describe the session being reported.
+  /* THE FEEDBACK NUDGE *(OWNER, 2026-12-15: "when they first opened something up it has a small
+   * pop-up in the corner that points to it that says something like please leave feedback. This
+   * little pop-up could appear for 10 seconds or so and then disappear on its own can also have a
+   * little X to close it and then clicking anywhere else can make it disappear.")*. A callout
+   * (above) the header Feedback button, ONCE PER BROWSER (`rd_seen_fbnudge`, a UI flag beside the coach
+   * marks' `rd_seen_*`, never sent). Trigger: the first walkthrough step or guided-list row checked
+   * off, the first tab opened, or 120 s of the plant running, whichever comes first; not at load.
+   * Held while any modal is up (the Main Menu opens at load) and shown when it closes. Never on a
+   * build with no telemetry endpoint, where the form has no send box, and never when the header
+   * button is not drawn. The outside click is a capture-phase pointerdown that does NOT stop the
+   * event, so the click that dismisses it still reaches the control under the pointer. Pressing the
+   * callout, or the Feedback button while it stands, opens the form with from:'nudge'. */
+  var NUDGE_KEY = 'rd_seen_fbnudge', NUDGE_MS = 10000, NUDGE_RUN_S = 120;
+  var nudge = { el: null, due: false, done: false, timer: null, tick: null, runS: 0, wt: null, gd: null };
+  function nudgeSeen() { try { return localStorage.getItem(NUDGE_KEY) === '1'; } catch (e) { return true; } }
+  function nudgeModalUp() {
+    return !!document.querySelector('.mission-overlay:not([hidden]), #manualOverlay:not([hidden]), #tourRoot:not([hidden])');
+  }
+  /* Opted out (privacy.html): no nudge — its shown/clicked events would not be sent, and a player who
+   * declined usage data has said enough about wanting to be asked things. */
+  function nudgeOff() {
+    var T = window.RD && RD.Telemetry, b = $('fbHeaderBtn');
+    return nudge.done || nudgeSeen() || !T || !T.enabled() || (T.granted && !T.granted()) || !b || !b.offsetParent;
+  }
+  /* NOT DURING A LESSON OR MISSION (critic round 1, 2026-12-15: at 118 s mid-opener it showed, so nearly every
+   * new player would have met it mid-lesson). While a scenario runs, triggers are DROPPED, not queued, and the
+   * clock does not count: the first real action after it ends is what shows it. Walkthroughs and guided starts
+   * are not scenarios here; their check-offs are the trigger. */
+  function nudgeHeld() {
+    var ins = latest && latest.instructor;
+    return !!(ins && ins.scenario_id && !ins.level_complete);
+  }
+  function nudgeTrigger(why) {
+    if (nudge.el || nudgeOff() || nudgeHeld()) return;
+    nudge.due = true;
+    nudgeTry();
+  }
+  function nudgeTry() {
+    if (nudgeHeld()) nudge.due = false;   // a trigger held behind a modal that opened a lesson is dropped
+    if (!nudge.due || nudge.el || nudgeModalUp() || nudgeOff()) return;
+    var b = $('fbHeaderBtn'), r = b.getBoundingClientRect();
+    try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) { return; }   // cannot promise once: never
+    nudge.done = true; nudge.due = false;
+    clearInterval(nudge.tick);
+    var el = document.createElement('div');
+    el.id = 'fbNudge'; el.className = 'fb-nudge'; el.setAttribute('role', 'status');
+    el.innerHTML = '<button type="button" class="fb-nudge-go" id="fbNudgeGo">Confused, spotted something wrong, ' +
+      'or have an idea? <b>Tell us here.</b></button>' +
+      '<button type="button" class="fb-nudge-x" id="fbNudgeX" aria-label="Close" title="Close">✕</button>';
+    /* Inside the button's own panel, placed in its offsetParent's coordinates: on a phone the BODY is the
+     * scroller (html does not scroll), so a callout hung off the page would stay put while the button
+     * scrolled away. */
+    (b.closest('.sim-controls') || document.body).appendChild(el);
+    /* CLAMPED TO WHAT CLIPS IT (critic round 1: at 1440x900 on the system font it spanned 1056-1396 px in a
+     * column that starts at 1072, and 16 px of text was cut). The box is the intersection of the viewport and
+     * every ancestor that clips; the callout is capped to its width, then slid inside it. */
+    var clip = { l: 0, r: document.documentElement.clientWidth };
+    for (var an = el.parentElement; an && an !== document.body; an = an.parentElement) {
+      var cs = getComputedStyle(an);
+      if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') {
+        var ar = an.getBoundingClientRect(); clip.l = Math.max(clip.l, ar.left); clip.r = Math.min(clip.r, ar.right);
+      }
+    }
+    el.style.maxWidth = Math.max(160, Math.min(340, clip.r - clip.l - 8)) + 'px';
+    var w = el.offsetWidth;
+    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));
+    var op = (el.offsetParent || document.body).getBoundingClientRect();
+    el.style.left = (left - op.left) + 'px';
+    /* ABOVE THE BUTTON, over the logo and the clock. The logo is a link home, and while the note stands a press
+     * there opens the form instead: harmless, it is not a plant control. Below it sat on the
+     * Play button and the speed ladder (measured at 1440x900), so a press meant for Play opened the
+     * form. Below only when there is no room above. */
+    var h = el.offsetHeight, top = r.top - 9 - h;
+    el.classList.add(top >= 2 ? 'fbn-above' : 'fbn-below');
+    el.style.top = ((top >= 2 ? top : r.bottom + 9) - op.top) + 'px';
+    el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
+    $('fbNudgeGo').addEventListener('click', nudgeOpen);
+    $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
+    document.addEventListener('pointerdown', nudgeOutside, true);
+    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);
+    nudge.el = el;
+    TEL.feedbackNudge('shown');
+  }
+  function nudgeOpen() { nudgeHide('clicked'); openFeedback('nudge'); }
+  function nudgeOutside(e) {
+    if (!nudge.el || !e.target || !e.target.closest) return;
+    if (e.target.closest('#fbNudge, #fbHeaderBtn')) return;   // its own buttons, and the button it points at
+    nudgeHide('outside');
+  }
+  function nudgeHide(act) {
+    if (!nudge.el) return;
+    clearTimeout(nudge.timer);
+    document.removeEventListener('pointerdown', nudgeOutside, true);
+    nudge.el.remove(); nudge.el = null;
+    TEL.feedbackNudge(act);
+  }
+  // The first CHECK-OFF: a step_index or a guided row that moves forward under the eye. What is
+  // already checked when a walkthrough or start is first seen (a restored save) is not an action.
+  function nudgeWatch(s) {
+    if (nudge.done || !s) return;
+    var ck = s.instructor && s.instructor.checklist;
+    if (ck && ck.procedure_id) {
+      var i = ck.step_index || 0;
+      if (nudge.wt && nudge.wt.id === ck.procedure_id && i > nudge.wt.i) nudgeTrigger('step');
+      nudge.wt = { id: ck.procedure_id, i: i };
+    }
+    var ss = s.metadata && s.metadata.start_script;
+    if (ss && ss.armed_at != null) {
+      var k = ss.id + '|' + ss.armed_at, n = (ss.done || []).length;
+      if (nudge.gd && nudge.gd.k === k && n > nudge.gd.n) nudgeTrigger('row');
+      nudge.gd = { k: k, n: n };
+    }
+  }
+  // The clock trigger counts WALL seconds with the plant running: a paused plant or an open window
+  // is not a session in progress. One-second ticks; stops for good once the nudge has been shown.
+  function nudgeStartClock() {
+    if (nudgeSeen()) return;
+    nudge.tick = setInterval(function () {
+      if (nudge.done) { clearInterval(nudge.tick); return; }
+      if (service.running && !nudgeModalUp() && !nudgeHeld() && ++nudge.runS >= NUDGE_RUN_S) nudgeTrigger('clock');
+      nudgeTry();   // a trigger held behind a modal shows once the modal is gone
+    }, 1000);
+  }
+
+  /* "WAS THIS CLEAR?" *(OWNER, 2026-12-15: "Implement your three suggestions")*. One tap, at the end
+   * of a walkthrough leg (the level-complete card, kind 'walkthrough') and of a guided scenario's list
+   * (kind 'guided'). One rating per completion: the thumbs are replaced by the thanks, so a second tap
+   * has nothing to land on. "Tell us more" opens the form from:'rating' with the one context line. */
+  /* `rateDone` holds the tap per completion (key kind|id, or the caller's run key), because the walkthrough's
+   * finished card is rebuilt on later paints: the rebuild draws the thanks, never fresh thumbs. A key is
+   * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
+  var rateDone = {};
+  var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
+  function rateHtml(id, kind, title, key) {
+    key = key || (kind + '|' + id);
+    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
+      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
+      '><span>Was this clear?</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
+      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
+  }
+  function rateClick(e) {
+    var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
+    var box = t && t.closest('.fb-rate');
+    if (!box) return;
+    var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
+    if (t.hasAttribute('data-rate-more')) {
+      openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
+      return;
+    }
+    var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
+    if (box.getAttribute('data-rated') || rateDone[key]) return;
+    rateDone[key] = v;
+    box.setAttribute('data-rated', v);
+    TEL.rating(box.getAttribute('data-rate-id'), kind, v);
+    box.innerHTML = RATE_THANKS;
+  }
+  document.addEventListener('click', rateClick);
+
   /* COUNTED (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen
    * that screen?"): `from` names the button — 'header', 'settings', 'level_complete'. One open
    * per showing; closeFeedback() files the close with whether an accepted send happened. */
   var fbShown = null;   // { sent } while the form is up
-  function openFeedback(from) {
+  /* `about` (the rating's "Tell us more", owner 2026-12-15): the walkthrough or scenario just
+   * finished. It shows as one ticked line above the box and, left ticked, rides at the head of the
+   * sent note. It is the only text the form ever fills in for the player. */
+  function openFeedback(from, about) {
     if (!fbShown) { fbShown = { sent: false }; TEL.feedbackOpen(from); }
     $('fbStatus').textContent = '';
+    var ab = $('fbAbout');
+    if (ab) {
+      ab.hidden = !about;
+      $('fbAboutOn').checked = true;
+      txt($('fbAboutTxt'), about ? 'About: ' + about : '');
+    }
     /* NO BUILD-STAMP LINE *(OWNER, 2026-09-14, #755 item 5: "also remove \"Build alpha · dev — quoting
      * this in a bug report says exactly which version you were on.\" since it should already tell me
      * what version they are on when they send a report.")*. It did, and it still does: the POSTed
@@ -10959,7 +11154,7 @@
     var ro = diag && diag.readout && diag.readout();
     if (ro && ro.samples) {
       txt($('fbAttachSum'),
-        'Attached: ' + String(ro.plant || '').toUpperCase() + ' session — ' + hms(ro.t) +
+        'Attached: a record of this session — ' + hms(ro.t) +   // plain words: "PWR2 session" read as jargon to a layman (playtest 2026-12-15)
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
         ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
         'or your device. Untick it to send just your message.');
@@ -11009,6 +11204,7 @@
   }
   function closeFeedback() {
     if ($('feedbackOverlay').hidden) return;
+    if ($('fbAbout')) $('fbAbout').hidden = true;
     closeModal('feedbackOverlay');
     if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }
   }
@@ -11358,6 +11554,7 @@
       if (name !== 'instructor') lastToolsTab = name;   // where the Instructor hands back to
       selectTab(name);
       TEL.panel(name);   // which parts of the board get used at all
+      nudgeTrigger('panel');
       // (the repaint-on-reveal and the state save both live in selectTab now)
     });
     // Persona header (now visible in every mode, chat included): collapse/expand
@@ -11889,6 +12086,8 @@
         var note = ($('fbNote').value || '').trim();
         var attach = $('fbAttach').checked;
         if (!note && !attach) { showToast('Add a message, or attach the session.', 'error'); return; }
+        var ab = $('fbAbout');   // the rating's context line, at the head of the note while ticked
+        if (ab && !ab.hidden && $('fbAboutOn').checked) note = $('fbAboutTxt').textContent + (note ? '\n\n' + note : '');
         var bundle = attach ? buildDiagBundle() : { kind: 'reactor_dynamics_note_only' };
         btn.disabled = true;
         txt($('fbStatus'), 'Sending…');
@@ -11926,7 +12125,10 @@
     }());
 
     $('fbBtn').addEventListener('click', function () { openFeedback('settings'); });
-    $('fbHeaderBtn').addEventListener('click', function () { openFeedback('header'); });
+    $('fbHeaderBtn').addEventListener('click', function () {
+      if (nudge.el) nudgeOpen(); else openFeedback('header');
+    });
+    nudgeStartClock();
     $('fbClose').addEventListener('click', closeFeedback);
     $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
@@ -13959,7 +14161,8 @@
       // a new cause and the test does not.
       RD.__dev = {
         service: function () { return service; },
-        holds: function () { return Object.keys(pauseWhy); },   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
+        holds: function () { return Object.keys(pauseWhy); },
+        nudge: function () { return nudge; },   // verify_feedback_ui: the feedback nudge's clock (runS) without a 120 s wait   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,
         tripCauses: function () { return TRIP_CAUSE; },
         /* The finished card's chain handoff, as the renderer calls it — see nextLegFor.

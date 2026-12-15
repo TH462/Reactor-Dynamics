@@ -34,7 +34,11 @@
  * every cookieless analytics product takes. What makes that defensible is not the
  * disclosure but invariants c/d/e below: no persistent id, no free text, no cookies,
  * and an IP used only as a rate-limit key and never stored. The Settings toggle is
- * the opt-out, and it is the only thing that ever writes to localStorage.
+ * the opt-out, and it is the only thing THIS FILE ever writes to localStorage. The
+ * simulator's other localStorage keys are UI state, not telemetry, and none is ever sent:
+ * panel layout, progress, autosave, coach marks, the feedback nudge's once-per-browser flag
+ * (`rd_seen_fbnudge`, ui/app.js), and the two device-local visit stamps
+ * (`rd_first_seen` / `rd_last_seen`, of which only a derived yes/no and a day count are sent).
  *
  * NOTE the limit honestly: EU/UK ePrivacy asks for consent before ANY non-essential
  * storage on the device, sessionStorage included. The consent-free reading rests on
@@ -201,9 +205,21 @@
      * openFeedback), `attached` whether the session recording rode along, `ok` whether the
      * POST came back accepted, `sent` whether an accepted send happened before the close.
      * Closing with sent:false is the drop-off. */
-    feedback_open:   { props: { from: ['header', 'settings', 'level_complete'] } },
+    feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating'] } },
     feedback_send:   { props: { attached: 'bool', ok: 'bool' } },
     feedback_close:  { props: { sent: 'bool' } },
+
+    /* --- the feedback NUDGE and the one-tap RATING (owner, 2026-12-15: "Implement your three
+     * suggestions"). `feedback_nudge` is the once-per-browser callout pointing at the header
+     * Feedback button: `act` is shown, how it went away (timeout | x | outside), or clicked
+     * (which then files feedback_open{from:'nudge'}). A player who opted out never sees the nudge:
+     * ui/app.js nudgeOff() requires enabled() AND granted(), so its shown -> clicked counts only players
+     * whose events are sent anyway. `rating` is the "Was this clear?"
+     * thumbs at the end of a walkthrough leg or a followed procedure (kind 'walkthrough'), a guided
+     * scenario's list (kind 'guided'), the opener lesson (kind 'lesson') or a mission (kind 'mission'): `id` the procedure / scenario / start id, an OPEN
+     * enum for the failure_inject reason; `v` up or down. One per completion. */
+    feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
+    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a
@@ -587,7 +603,7 @@
     }
     if (r && r.network) {
       return 'Could not send — no reply from the server. Check your connection and press ' +
-             'Send report again, or email instead.';
+             'Send again, or email instead.';
     }
     return 'Could not send — please email instead.';
   }
