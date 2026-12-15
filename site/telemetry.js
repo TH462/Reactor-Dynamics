@@ -212,12 +212,14 @@
     /* --- the feedback NUDGE and the one-tap RATING (owner, 2026-12-15: "Implement your three
      * suggestions"). `feedback_nudge` is the once-per-browser callout pointing at the header
      * Feedback button: `act` is shown, how it went away (timeout | x | outside), or clicked
-     * (which then files feedback_open{from:'nudge'}). `rating` is the "Was this clear?"
-     * thumbs at the end of a walkthrough leg (kind 'walkthrough', the level-complete card) or a
-     * guided scenario's list (kind 'guided'): `id` the procedure / scenario / start id, an OPEN
+     * (which then files feedback_open{from:'nudge'}). A player who opted out never sees the nudge:
+     * ui/app.js nudgeOff() requires enabled() AND granted(), so its shown -> clicked counts only players
+     * whose events are sent anyway. `rating` is the "Was this clear?"
+     * thumbs at the end of a walkthrough leg or a followed procedure (kind 'walkthrough'), a guided
+     * scenario's list (kind 'guided'), the opener lesson (kind 'lesson') or a mission (kind 'mission'): `id` the procedure / scenario / start id, an OPEN
      * enum for the failure_inject reason; `v` up or down. One per completion. */
     feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
-    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided'], v: ['up', 'down'] } },
+    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a

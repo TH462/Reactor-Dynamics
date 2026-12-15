@@ -53,6 +53,7 @@ var INJECTIONS = {
   'fb-empty-says-zero': ['feedback.js', '(opened || tried || quit', '(true'],
   'fb-nudge-pct-of-opened': ['feedback.js', "pctBar((100 * clicked) / shown, Math.round((100 * clicked) / shown) + '%')", "pctBar((100 * clicked) / opened, Math.round((100 * clicked) / opened) + '%')"],
   'fb-rating-kinds-merged': ['feedback.js', "const id = m[1] + ':' + m[2];", 'const id = m[1];'],
+  'fb-rating-lesson-dropped': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided):(up|down)'],
   'fb-rating-pct-of-down': ['feedback.js', 'Math.round((100 * o.up) / (o.up + o.down))', 'Math.round((100 * o.down) / (o.up + o.down))'],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
@@ -211,7 +212,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       { ev: 'feedback_nudge', k: 'shown', n: 10 }, { ev: 'feedback_nudge', k: 'clicked', n: 2 },
       { ev: 'feedback_nudge', k: 'timeout', n: 5 }, { ev: 'feedback_nudge', k: 'x', n: 1 }, { ev: 'feedback_nudge', k: 'outside', n: 2 },
       { ev: 'rating', k: 'pwr_startup_1:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup_1:walkthrough:down', n: 1 },
-      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 }],
+      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 },
+      { ev: 'rating', k: 'opener_pwr2_hfp:lesson:up', n: 1 }, { ev: 'rating', k: 'opener_pwr2_hfp:lesson:down', n: 1 }],
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   var key = function (ms) { return { key: 'bundles/x/' + ms.toString(36) + '-ab.json.gz' }; };
@@ -238,9 +240,9 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('opened from the note: its own row in the by-button list (0 in this fixture, never folded into header)',
      rowOf(f1, 'from the one-time note pointing at the Feedback button') === '0', rowOf(f1, 'from the one-time note pointing at the Feedback button'));
   var rateRow = function (h, id, kind) { var m = new RegExp('<span class="mono">' + id + '</span> <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
-  ck('"Was this clear?": startup leg 1 3/1 75%, the guided start 0/2 0%, and the same id as a scenario kept apart (1/0 100%)',
+  ck('"Was this clear?": startup leg 1 3/1 75%, the guided start 0/2 0%, the same id as a scenario kept apart (1/0 100%), the opener lesson 1/1 50%',
      rateRow(f1, 'pwr_startup_1', 'walkthrough') === '3 1 75%' && rateRow(f1, 'steam_break_inside', 'scenario') === '0 2 0%'
-     && rateRow(f1, 'pwr_startup_1', 'scenario') === '1 0 100%' && /<th class="num">% 👍<\/th>/.test(f1),
+     && rateRow(f1, 'pwr_startup_1', 'scenario') === '1 0 100%' && rateRow(f1, 'opener_pwr2_hfp', 'lesson') === '1 1 50%' && /<th class="num">% 👍<\/th>/.test(f1),
      [rateRow(f1, 'pwr_startup_1', 'walkthrough'), rateRow(f1, 'steam_break_inside', 'scenario'), rateRow(f1, 'pwr_startup_1', 'scenario')].join(' | '));
   ck('bug reports received in the window: 2 (Eastern midnight in, the next midnight out)',
      /Bug reports received in this window: <b>2<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);

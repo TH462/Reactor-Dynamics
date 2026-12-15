@@ -1413,6 +1413,8 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
   var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
   var nd = T._clean('feedback_nudge', { act: 'hovered' });
+  var kinds = ['walkthrough', 'guided', 'lesson', 'mission'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
+  ck('rating.kind takes walkthrough, guided, lesson and mission (the four places the thumbs are drawn)', kinds.length === 4, kinds.join());
   ck('rating refuses a v off up/down and any note; feedback_nudge refuses an act off its list',
     rt && rt.id === 'pwr_startup_1' && rt.kind === 'walkthrough' && !('v' in rt) && !('note' in rt) && nd && !('act' in nd),
     JSON.stringify(rt) + ' ' + JSON.stringify(nd));

@@ -36,7 +36,7 @@ export function ratingRows(byKey) {
   const by = new Map();
   for (const r of byKey) {
     if (r.ev !== 'rating') continue;
-    const m = /^(.+):(walkthrough|guided):(up|down)$/.exec(String(r.k || ''));
+    const m = /^(.+):(walkthrough|guided|lesson|mission):(up|down)$/.exec(String(r.k || ''));
     if (!m) continue;
     const id = m[1] + ':' + m[2];
     const o = by.get(id) || { id: m[1], kind: m[2], up: 0, down: 0 };
@@ -44,7 +44,7 @@ export function ratingRows(byKey) {
     by.set(id, o);
   }
   return [...by.values()].sort((a, b) => (b.up + b.down) - (a.up + a.down) || a.id.localeCompare(b.id))
-    .map((o) => ({ what: '<span class="mono">' + esc(o.id) + '</span> <span class="muted">' + (o.kind === 'guided' ? 'scenario' : 'walkthrough') + '</span>',
+    .map((o) => ({ what: '<span class="mono">' + esc(o.id) + '</span> <span class="muted">' + ({ guided: 'scenario', lesson: 'lesson', mission: 'mission' }[o.kind] || 'walkthrough') + '</span>',
       up: o.up, down: o.down, pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
 }
 

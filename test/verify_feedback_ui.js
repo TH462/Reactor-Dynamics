@@ -20,6 +20,7 @@
  * RD.Telemetry.event is wrapped and every call recorded as _clean() would send it.
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
+ * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
 'use strict';
@@ -35,6 +36,10 @@ var PATCH = {
   outside_blocks: ["    document.addEventListener('pointerdown', nudgeOutside, true);", "    document.addEventListener('pointerdown', nudgeOutside, true); document.addEventListener('click', function (e) { if (!e.target.closest('#fbNudge, #fbHeaderBtn')) e.stopPropagation(); }, true);"],
   placed_below: ['    var h = el.offsetHeight, top = r.top - 9 - h;', '    var h = el.offsetHeight, top = -1;'],
   rate_twice: ["    if (box.getAttribute('data-rated') || rateDone[key]) return;\n", ''],
+  no_clamp: ['    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));',
+    '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
+  no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
+  lesson_as_walkthrough: ["(RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';", "'walkthrough';"],
   no_timeout: ["    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);", ''],
 };
 function shadowRoot() {
@@ -61,7 +66,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     var p = await ctx.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); });
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
-    await p.addStyleTag({ content: FONT });
+    if (!process.env.NOFONT) await p.addStyleTag({ content: FONT });   // NOFONT=1: the system font, for screenshots
     await p.evaluate(function () {
       window.__ev = [];
       var o = RD.Telemetry.event;
@@ -109,7 +114,6 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     && Math.abs(geo.arrowX - geo.btnX) <= 2 && geo.inView && !geo.under.length && (await acts(p)) === 'shown', JSON.stringify(geo) + ' ' + await acts(p));
   ck('the wording', !!geo && geo.text === 'Confused, spotted something wrong, or have an idea? Tell us here.✕', geo && geo.text);
   ck('the flag is written when it shows (rd_seen_fbnudge = 1)', await p.evaluate(function () { return localStorage.getItem('rd_seen_fbnudge') === '1'; }));
-  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'nudge_1440.png') });
   await p.waitForFunction(function () { return !document.getElementById('fbNudge'); }, null, { timeout: 14000 }).catch(function () {});
   var lived = (Date.now() - t0) / 1000;
   ck('it goes away on its own at ~10 s and files {timeout}', !(await shown(p)) && lived > 9 && lived < 11.5 && (await acts(p)) === 'shown,timeout',
@@ -185,9 +189,64 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await f.p.evaluate(function () { document.body.scrollTop += 300; });   // the body is the phone's scroller await f.p.waitForTimeout(100);
   var ph2 = await f.p.evaluate(function () { var a = document.getElementById('fbNudge'), c = document.getElementById('fbHeaderBtn').getBoundingClientRect(); return a ? Math.round(c.top - a.getBoundingClientRect().bottom) : null; });
   ck('...and stays with the button when the page scrolls', ph2 === ph.gap, ph.gap + ' -> ' + ph2);
-  if (SHOTS) await f.p.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
-  if (SHOTS && ph.shown) { await f.p.click('#fbNudgeGo'); await f.p.waitForTimeout(300); await f.p.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
   await f.c.close();
+
+  /* ---- 2b. the system font, no override: inside the column that clips it, two screen sizes ---- */
+  for (var vp of [[1440, 900], [1366, 768]]) {
+    var cg = await ctxFor(vp[0], vp[1]), pg = await cg.newPage();
+    pg.on('pageerror', function (e) { errs.push(e.message); });
+    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
+    await closeMenu(pg); await pg.click('#tabbar button[data-tab="failures"]');
+    await pg.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+    var cl = await pg.evaluate(function () {
+      var n = document.getElementById('fbNudge'); if (!n) return null;
+      var a = n.getBoundingClientRect(), col = document.querySelector('.right-col').getBoundingClientRect();
+      var go = document.getElementById('fbNudgeGo');
+      return { l: Math.round(a.left), r: Math.round(a.right), colL: Math.round(col.left), colR: Math.round(col.right),
+        inside: a.left >= col.left && a.right <= col.right, full: go.scrollWidth <= go.clientWidth + 1 };
+    });
+    ck(vp[0] + 'x' + vp[1] + ', system font: the note sits inside its column, text uncut', !!cl && cl.inside && cl.full, JSON.stringify(cl));
+    if (SHOTS && vp[0] === 1440) await pg.screenshot({ path: path.join(SHOTS, 'nudge_1440.png') });
+    await cg.close();
+  }
+  var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
+  await pgp.goto(URL); await pgp.waitForSelector('#mainMenuBtn'); await closeMenu(pgp); await pgp.click('#tabbar button[data-tab="failures"]');
+  await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+  if (SHOTS) await pgp.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
+  if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
+  await cgp.close();
+
+  /* ---- 2c. the opener lesson: no nudge while it runs; its finished card rated as a lesson; armed after ---- */
+  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1';
+  var co = await ctxFor(1440, 900), po = await co.newPage();
+  po.on('pageerror', function (e) { errs.push(e.message); });
+  await po.goto(OURL); await po.waitForSelector('#mainMenuBtn');
+  await po.addStyleTag({ content: FONT });
+  await po.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
+  if (await po.isVisible('#missionOverlay')) await po.click('#missionClose');
+  var offer = await po.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 8000 }).catch(function () { return null; });
+  if (offer) await offer.click();
+  await po.waitForTimeout(1500);
+  var sid = await po.evaluate(function () { return RD.__dev.service().assembleSnapshot().instructor.scenario_id; });
+  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
+  await po.evaluate(function () { RD.__dev.nudge().runS = 118; });
+  await po.waitForTimeout(3500);
+  ck('mid-lesson (' + sid + '): a tab opened and the 120 s clock both show nothing', !!sid && !(await shown(po)) && (await acts(po)) === '',
+    await acts(po) + ' runS ' + await po.evaluate(function () { return RD.__dev.nudge().runS; }));
+  await po.click('#tabbar button[data-tab="instructor"]').catch(function () {});
+  await po.evaluate(function () { RD.__dev.nudge().runS = 0;   // the clock would show it on its own once the lesson ends; the tab is the trigger here
+    RD.__dev.service().instructor.levelComplete = { title: 'Full power', outcome: '', actions: ['continue'] }; });
+  await po.waitForSelector('.lc-panel .fb-rate', { timeout: 6000 }).catch(function () {});
+  var kindL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.getAttribute('data-rate-kind'); });
+  await po.click('.lc-panel [data-rate="down"]').catch(function () {});
+  await po.waitForTimeout(200);
+  var rl = await evs(po, 'rating');
+  ck('the finished lesson card rates as a lesson: rating {' + sid + ', lesson, down}', kindL === 'lesson' && rl.length === 1 && rl[0].id === sid
+    && rl[0].kind === 'lesson' && rl[0].v === 'down', kindL + ' ' + JSON.stringify(rl));
+  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
+  await po.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+  ck('after the lesson ends, the next tab opened shows it', await shown(po) && (await acts(po)) === 'shown', await acts(po));
+  await co.close();
 
   /* ---- 3. the thumbs at a walkthrough's finished card ---- */
   var c5 = await ctxFor(1440, 900);

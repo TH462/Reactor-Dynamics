@@ -4426,7 +4426,7 @@
         }).join(' ');
         btns.innerHTML = '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
           (lc.outcome ? '<div class="m-note">' + mesc(lc.outcome) + '</div>' : '') +
-          '<div class="lc-actions">' + ab + '</div></div>';
+          '<div class="lc-actions">' + ab + '</div>' + lcRate(s, lc) + '</div>';
         logEl.scrollTop = logEl.scrollHeight;
       }
       return;
@@ -7648,14 +7648,19 @@
       '<button class="btn" data-lc="feedback">Send feedback</button></div></div>';
     setFocus('instructor');
   }
-  // The level-complete card's "Was this clear?": the procedure (or scenario) id the TEL rows use.
+  /* The level-complete card's "Was this clear?" (critic round 1, 2026-12-15). A walkthrough never draws this card
+   * (renderInstructor returns into renderChecklist first, which rates it), so the card is: a FOLLOWED procedure
+   * (kind walkthrough, its procedure id), the opener lesson (kind lesson) or a mission such as TMI-2's chat
+   * (kind mission). No id, no thumbs. Called only when a NEW finished card is drawn. */
   function lcRate(s, lc) {
-    var ins = (s && s.instructor) || {};
-    var id = (ins.checklist && ins.checklist.procedure_id) || ins.scenario_id;
+    var ins = (s && s.instructor) || {}, f = ins.follow, sid = ins.scenario_id;
+    var id = (f && f.procedure_id) || sid;
     if (!id) return '';
-    delete rateDone['lc|' + id];   // called only when a NEW finished card is drawn (lastLcKey changed)
-    return rateHtml(id, 'walkthrough', lc.title || id, 'lc|' + id);
+    var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
+    delete rateDone['lc|' + id];
+    return rateHtml(id, kind, lc.title || id, 'lc|' + id);
   }
+  var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
@@ -10984,16 +10989,27 @@
   function nudgeModalUp() {
     return !!document.querySelector('.mission-overlay:not([hidden]), #manualOverlay:not([hidden]), #tourRoot:not([hidden])');
   }
+  /* Opted out (privacy.html): no nudge — its shown/clicked events would not be sent, and a player who
+   * declined usage data has said enough about wanting to be asked things. */
   function nudgeOff() {
     var T = window.RD && RD.Telemetry, b = $('fbHeaderBtn');
-    return nudge.done || nudgeSeen() || !T || !T.enabled() || !b || !b.offsetParent;
+    return nudge.done || nudgeSeen() || !T || !T.enabled() || (T.granted && !T.granted()) || !b || !b.offsetParent;
+  }
+  /* NOT DURING A LESSON OR MISSION (critic round 1, 2026-12-15: at 118 s mid-opener it showed, so nearly every
+   * new player would have met it mid-lesson). While a scenario runs, triggers are DROPPED, not queued, and the
+   * clock does not count: the first real action after it ends is what shows it. Walkthroughs and guided starts
+   * are not scenarios here; their check-offs are the trigger. */
+  function nudgeHeld() {
+    var ins = latest && latest.instructor;
+    return !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
-    if (nudge.el || nudgeOff()) return;
+    if (nudge.el || nudgeOff() || nudgeHeld()) return;
     nudge.due = true;
     nudgeTry();
   }
   function nudgeTry() {
+    if (nudgeHeld()) nudge.due = false;   // a trigger held behind a modal that opened a lesson is dropped
     if (!nudge.due || nudge.el || nudgeModalUp() || nudgeOff()) return;
     var b = $('fbHeaderBtn'), r = b.getBoundingClientRect();
     try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) { return; }   // cannot promise once: never
@@ -11008,11 +11024,23 @@
      * scroller (html does not scroll), so a callout hung off the page would stay put while the button
      * scrolled away. */
     (b.closest('.sim-controls') || document.body).appendChild(el);
-    var w = el.offsetWidth, vw = document.documentElement.clientWidth;
-    var left = Math.max(8, Math.min(vw - w - 8, r.left + r.width / 2 - w / 2));
+    /* CLAMPED TO WHAT CLIPS IT (critic round 1: at 1440x900 on the system font it spanned 1056-1396 px in a
+     * column that starts at 1072, and 16 px of text was cut). The box is the intersection of the viewport and
+     * every ancestor that clips; the callout is capped to its width, then slid inside it. */
+    var clip = { l: 0, r: document.documentElement.clientWidth };
+    for (var an = el.parentElement; an && an !== document.body; an = an.parentElement) {
+      var cs = getComputedStyle(an);
+      if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') {
+        var ar = an.getBoundingClientRect(); clip.l = Math.max(clip.l, ar.left); clip.r = Math.min(clip.r, ar.right);
+      }
+    }
+    el.style.maxWidth = Math.max(160, Math.min(340, clip.r - clip.l - 8)) + 'px';
+    var w = el.offsetWidth;
+    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));
     var op = (el.offsetParent || document.body).getBoundingClientRect();
     el.style.left = (left - op.left) + 'px';
-    /* ABOVE THE BUTTON, over the logo and the clock, where nothing is a control: below it sat on the
+    /* ABOVE THE BUTTON, over the logo and the clock. The logo is a link home, and while the note stands a press
+     * there opens the form instead: harmless, it is not a plant control. Below it sat on the
      * Play button and the speed ladder (measured at 1440x900), so a press meant for Play opened the
      * form. Below only when there is no room above. */
     var h = el.offsetHeight, top = r.top - 9 - h;
@@ -11062,7 +11090,7 @@
     if (nudgeSeen()) return;
     nudge.tick = setInterval(function () {
       if (nudge.done) { clearInterval(nudge.tick); return; }
-      if (service.running && !nudgeModalUp() && ++nudge.runS >= NUDGE_RUN_S) nudgeTrigger('clock');
+      if (service.running && !nudgeModalUp() && !nudgeHeld() && ++nudge.runS >= NUDGE_RUN_S) nudgeTrigger('clock');
       nudgeTry();   // a trigger held behind a modal shows once the modal is gone
     }, 1000);
   }
@@ -11089,7 +11117,7 @@
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
     if (t.hasAttribute('data-rate-more')) {
-      openFeedback('rating', title + (kind === 'guided' ? ' (scenario)' : ' (walkthrough)'));
+      openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
       return;
     }
     var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
