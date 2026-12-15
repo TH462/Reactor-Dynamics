@@ -3914,6 +3914,7 @@
    * because the fold-in was on the one branch that never fires during a walkthrough. */
   function renderInstructor(s) {
     renderInstructorInner(s);
+    startListGone();   // a start list's current-step glow leaves with the list (hidden, reset, a walkthrough)
     instrLogTick(s);
     coachToastTick(s);
   }
@@ -3921,7 +3922,7 @@
   /* A SCRIPTED FREE-PLAY START'S LIST (#934). `metadata.start_script` (simulation_service.js) names
    * the start; RD.FREE_PLAY_STARTS[id].list is what this draws in the idle Instructor tab: the start
    * button, then the clock since the trip, then the short list. Nothing here is graded. */
-  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1 };
+  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1, cur: -1, curEls: [] };
   function startDef(s) {
     var ss = s && s.metadata && s.metadata.start_script;
     var d = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
@@ -3966,10 +3967,19 @@
      * checking it clears it. Only once the accident has started: the clock counts from its first event. */
     list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
     var since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
+    /* THE CURRENT STEP *(OWNER, 2026-12-15: "Lets make the current step cyan and light up the appropriate parts of the
+     * board with the highlights for the current step. Keep highlights for mouse hovers over other steps.")*: the first
+     * row, in list order, not yet checked, once the start button has been pressed; none before it (the button is the
+     * step then) and none once every row is checked. Any row, event or action: the list reads as a story and the
+     * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
+     * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
+    var curN = -1;
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
+      if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
       if (late !== tr.classList.contains('sl-late')) {
         tr.classList.toggle('sl-late', late);
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
@@ -3984,6 +3994,29 @@
       fitStartList(cur.querySelector('.start-list'), true);
     }
     fitStartList(cur.querySelector('.start-list'));
+    if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
+  }
+  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
+   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
+   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurHl() {
+    var d = startDef(latest), all = [];
+    if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
+    var r = all[startUi.cur];
+    return (r && r[3] && r[3].hl) || [];
+  }
+  function startCurGlow(force) {
+    if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
+    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
+    glowLabels(startCurHl());
+    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+  }
+  function startListGone() {
+    if (startUi.cur < 0 && !startUi.curEls.length) return;
+    if (document.querySelector('.start-list')) return;
+    startUi.cur = -1; startUi.lit = -1;
+    if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; }
   }
   /* POINTING AT A ROW LIGHTS WHAT IT IS ABOUT *(OWNER, 2026-12-11: "on scenarios when you mouse over a
    * step, let's have it highlight the relevant equipment with that cayenne glow")*: the walkthrough's
@@ -3994,7 +4027,8 @@
     if (n === startUi.lit) return;
     var was = startUi.lit;
     startUi.lit = n;
-    if (n < 0) { if (was >= 0) clearHoverGlow(); return; }
+    if (n < 0) { if (was >= 0) { clearHoverGlow(); startUi.curEls = []; startCurGlow(true); } return; }
+    startUi.curEls = [];
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);

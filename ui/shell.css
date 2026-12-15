@@ -1790,6 +1790,12 @@ select.num-input { width: auto; }
 .sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
 .sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; font-weight: 700; }
 .sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* The current step *(OWNER, 2026-12-15: "Lets make the current step cyan")*: the board-glow cyan, and a bar in the
+   gutter left of the time so it does not rest on colour alone. Current and overdue: the amber and "!" above win the
+   text, the bar stays (the late rule follows this one in the cascade only for colour, so it is written to win here). */
+.sl-t tr.sl-cur td, .sl-t tr.sl-cur .sl-time { color: #7cf1ff; }
+.sl-t tr.sl-cur.sl-late td, .sl-t tr.sl-cur.sl-late .sl-time { color: var(--caution); }
+.sl-t tr.sl-cur .sl-time::before { content: ""; position: absolute; left: -6px; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 

@@ -1140,20 +1140,27 @@
     { id: 'bdSafetyLbl', kind: 'text', name: '', left: 786, top: 199, text: 'SAFETY', fontSize: 12, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdSafetyStatus', kind: 'value', name: 'PRESSURIZER SAFETY VALVE status: SHUT / OPEN  ·  sim: in.safety_relief_active / safety_lift_count',
       left: 884, top: 199, value: 'SHUT', unit: '', color: '#5aad7c', fontSize: 12 },
-    /* THE RELIEF TANK PRESSURE (owner request 2026-12-12: "Add the pressure indication inside the tank on the
-     * diagram."). A bare number and unit inside the tank art (885-935 x 265-300), the tailpipe reading's own 14 px,
+    /* THE RELIEF TANK PRESSURE (owner request 2026-12-12). A bare number and unit, the tailpipe reading's own 14 px,
      * no caption — the hover card names it. GAUGE on containment, the quantity TMI-2's transmitter sensed. Reads
-     * instruments.prt_pressure (HR1), never true_state. rAnchor: `left` is the RIGHT edge, 3 px inside the tank's. */
+     * instruments.prt_pressure (HR1), never true_state. rAnchor: `left` is the RIGHT edge.
+     * UNDER the tank, not in it (owner 2026-12-15: "ends up outside the tank with 2 digiti numbers. you could move
+     * it under the tank"): the tank art is 50 px wide and "-15 psig" draws 61. The range is -15..150 psig
+     * (instrument [-0.1034, 1.0342] MPa g), so the widest value is three characters; right edge 947 centres it
+     * under the tank (885-935), in the band the containment readout left (owner note 5). */
     { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
-      left: PRT_LEFT + 47, top: 272, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
+      left: PRT_LEFT + 54, top: 304, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
     /* CONTAINMENT PRESSURE (2026-12-14, inventory row #100). The containment model always ran (spray, fans, six
      * alarms) but its pressure lived only on a strip-chart series, so the LOCA-versus-tube-rupture tell — a leak
      * into containment raises it, a leak into the steam generator does not — was off the board. One number,
      * beside the relief tank the PORV discharges into, reading the INSTRUMENT `containment_pressure` (HR1) as
-     * gauge, the chart's own convention (app.js physPg: psig to 0.1, kPa g in SI). */
-    { id: 'bdCtmtLbl', kind: 'text', name: '', left: PRT_LEFT - 8, top: 307, text: 'CTMT', fontSize: 11, color: '#9fb3c4', weight: 600, mono: true },
+     * gauge, the chart's own convention (app.js physPg: psig to 0.1, kPa g in SI).
+     * MOVED (owner 2026-12-15, note 5: "move it to the blank area under SHUTDOWN ROD POSITION. its less crowded
+     * here"): the open space under the NUC INSTR card's SHUTDOWN ROD POSITION box (660-780 x 340-410), between the
+     * vessel's rod housings and the surge line (x 768). Caption spelled out, the steps' own word (note 4). Widest
+     * value "-14.7"/"275.4 psig" (instrument range 0-2 MPa abs), right edge 748 keeps it clear of the surge line. */
+    { id: 'bdCtmtLbl', kind: 'text', name: '', left: 663, top: 417, text: 'CONTAINMENT', fontSize: 10, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdCtmtPress', kind: 'value', name: 'CONTAINMENT PRESSURE  ·  sim: in.containment_pressure MPa abs → psig',
-      left: PRT_LEFT + 87, top: 305, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 12 },
+      left: 748, top: 433, value: '0.0', unit: 'psig', color: '#5aad7c', fontSize: 12 },
     { id: 'bdAdvAuto', kind: 'button', name: 'ADV auto  ·  sim: set_adv mode:auto',
       left: 1351, top: 458, label: 'AUTO', width: 40, height: 22, color: '#5aad7c', fontSize: 11 },
     { id: 'bdAdvClose', kind: 'button', name: 'ADV shut  ·  sim: set_adv mode:closed',
@@ -2206,7 +2213,9 @@
     imrpp2g2m8k: function (s) { return valveProps(s, 'afw', IN(s).afw_block_open === false ? 0 : 1, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
-    imrpp99kx2y: function (s) { return valveProps(s, 'steam', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'steam') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
+    // Its flow is the line DOWNSTREAM of it ('msl'): a shut MSIV passes nothing, whatever still leaves the generator
+    // upstream (the inside break, the ADV, the safeties all sit on the SG side; owner 2026-12-15, note 2).
+    imrpp99kx2y: function (s) { return valveProps(s, 'msl', IN(s).msiv_open ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'msl') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The relief tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
     // no level is drawn -- see comp_porv.js 'Relief Tank'. Its pressure is the bdPrtPress value drawn over it. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
@@ -2243,12 +2252,12 @@
     imsgu622dld: function (s) {
       return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
         flowing: LF(s).steam > 0 || (IN(s).adv_valve || 0) > 2, speed: sysSpeed(s, 'steam'),
-        legB: s.true_state && s.true_state.msiv_open === false ? 'off' : 'out',
+        legB: LF(s).msl > 0 ? 'out' : 'off',   // the MSIV leg: the indicated valve (HR1), was true_state.msiv_open
         legC: (IN(s).adv_valve || 0) > 2 ? 'out' : 'off' };
     },
     imsgu024ehh: function (s) {
       return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
-        flowing: LF(s).steam > 0 || LF(s).dump > 0, speed: sysSpeed(s, 'steam'),
+        flowing: LF(s).msl > 0, speed: sysSpeed(s, 'msl'),   // downstream of the MSIV: still while it is shut
         legB: (IN(s).steam_flow || 0) > 0.02 ? 'out' : 'off',
         legC: (IN(s).steam_dump_valve || 0) > 2 ? 'out' : 'off' };
     },
@@ -3251,6 +3260,11 @@
   function lineFrac(s) {
     var i = IN(s), c = CS(s);
     var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;
+    /* The MSIV's INDICATED position (HR1). Downstream of a shut MSIV nothing moves: `sg_steam_flow` is everything
+     * leaving the generator, and with the MSIV shut on an inside break that is the break (14 % severity), the ADV
+     * and the safeties, all on the SG side. Shut, it drew steam past the valve to a tripped turbine (owner
+     * 2026-12-15, note 2). An engine with no MSIV model reports no `msiv_open`: treated as open. */
+    var msivOpen = i.msiv_open !== false;
     var chg = (i.charging_flow || 0) / CHG_RATED;
     var eccs = i.hpi_flow || 0;
     return {
@@ -3267,8 +3281,9 @@
       // SG outlet and the header up to the TCV carry EVERYTHING leaving the generator;
       // the two branches past it carry their own share.
       steam:    i.sg_steam_flow || 0,
-      turbine:  i.steam_demand_low ? 0 : (i.steam_flow || 0),
-      dump:     dumpFrac(s),
+      msl:      msivOpen ? (i.sg_steam_flow || 0) : 0,   // the header past the MSIV, to the turbine/dump tee
+      turbine:  !msivOpen || i.steam_demand_low ? 0 : (i.steam_flow || 0),
+      dump:     msivOpen ? dumpFrac(s) : 0,
       // ADV (#371) — scaled by its own capacity, which is a quarter of the condenser
       // dump's, so a fully-open ADV animates slower than a fully-open bypass. That is
       // the honest picture: it is the smaller valve.
@@ -3423,7 +3438,7 @@
     pms2kupl3b2: 'surge',
     // main steam — SG outlet and the header carry the total; the TCV and dump branches
     // carry their own share, which is why they are separate systems (see lineFrac).
-    pmsgu7y5cn4: 'steam', pmsgu7yzs7q: 'steam', pmsgu7mar1c: 'steam', pmsgu156z57: 'steam',
+    pmsgu7y5cn4: 'steam', pmsgu7yzs7q: 'steam', pmsgu7mar1c: 'msl', pmsgu156z57: 'msl',   // 'msl': past the MSIV
     pmrr499yfkb: 'turbine', pmrr14xbt2h: 'turbine',
     pmsgu16h63l: 'dump', pmrr0u9nib3: 'dump',
     // The ADV branch is its own system — it must animate when the condenser dump is dead.
@@ -5160,6 +5175,12 @@
       ims2hnyt0jk: { props: { top: 362, left: 680 } },
       imrpk4pjcpd: { props: { top: 377 } },
       imrpnzfsfcx: { props: { top: 377 } },
+      // T-HOT / T-COLD readouts (owner 2026-12-15, note 8: "partially obscured by the reactor vessel. They just
+      // need to be moved a few pixles"): right-anchored at 745 the 3-digit value's left edge sat 2 px under the
+      // vessel's nozzle flange. +13 px clears it by 5 px under Verdana and keeps 8 px from the surge line (x 768). The range
+      // is 0-400 C (32-752 F), so three digits is the widest value.
+      imrr4fnxhlc: { props: { left: 758 } },
+      imrr4g29a7c: { props: { left: 758 } },
       // (TRIP BLOCKS carried a top/height patch here until the 2026-07-28t re-export —
       // the builder now authors it at 425/30, so the patch was pinning what the diagram
       // already says. Dropped rather than kept: a patch that agrees with the doc is a
