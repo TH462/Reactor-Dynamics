@@ -1221,6 +1221,8 @@
     stuck_porv_open: { blurb: 'The pressurizer relief valve sticks open the next time it opens.',
       armed_text: 'Armed — sticks open the next time pressure lifts the valve.',
       fired_text: 'Fired — the relief valve has lifted and is stuck open.' },
+    steam_line_break: { blurb: 'A main steam line breaks outside containment, past the steam line valve. Shutting the valve stops it.' },
+    steam_line_break_upstream: { blurb: 'A main steam line breaks inside containment, before the valve. The steam generator blows down into containment.' },
     cold_water_injection: { blurb: 'Extra water is pumped into the reactor coolant. Set its temperature, boron and flow; unborated water adds reactivity.' },
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
