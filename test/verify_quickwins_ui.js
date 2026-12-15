@@ -766,8 +766,14 @@ function ck(name, ok, detail) {
   await cm.page.waitForTimeout(1500);
   var bNud = await cmBor();
   ck('ROW3 the up arrow on a half-typed BORON entry steps from the standing target (701), never the typed text', bNud.csv === 701 && +bNud.box === 701, JSON.stringify(bNud));
-  await cbor.fill('700'); await cbor.press('Enter');
-  await cm.page.waitForTimeout(1500);
+  /* SETUP, not the claim (2026-12-14, rc28 CI flake): on a slow CI runner a board refresh landed between fill and
+   * Enter and the box committed nothing (b2 read 701, the nudged value; passed on the re-run and on every Mac run).
+   * Re-type until the box has taken 700, at most 3 tries, so QW11 below tests BORON STOP and not the typing race. */
+  for (var tries = 0; tries < 3; tries++) {
+    await cbor.fill('700'); await cbor.press('Enter');
+    await cm.page.waitForTimeout(1500);
+    if ((await cmBor()).csv === 700) break;
+  }
   await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();
