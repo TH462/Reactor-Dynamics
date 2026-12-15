@@ -144,10 +144,11 @@ namespace_id = "1003"
 # is sized for a telemetry client that beacons every 15 seconds, and a password form that
 # allowed 60 guesses a minute would be no throttle at all.
 #
-# 5 per 60 s, keyed on CF-Connecting-IP, and CHARGED ONLY BY A FAILED `action=login`. That
-# asymmetry is the point: a correct password never spends budget, so the owner cannot lock
-# himself out by signing in on several devices at once, while a brute force runs out after
-# five guesses a minute.
+# 5 per 60 s, keyed on CF-Connecting-IP, CHARGED BY EVERY `action=login` and checked BEFORE
+# the password is compared (dashboard review 2026-12-15). It was charged only by a failure,
+# after the comparison, so an IP over budget still had its guesses compared and a correct one
+# got in: unlimited guess rate. Five is four sign-ins (the owner's four devices in a minute)
+# plus a typo; a brute force gets five guesses a minute and none past them.
 #
 # NOT A KV COUNTER, and this was considered rather than overlooked. KV is eventually
 # consistent ACROSS COLOS: a read in one data centre does not see a write made in another
