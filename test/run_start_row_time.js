@@ -44,9 +44,9 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
  * `list.rev` and give `list.renumber` (critic, 2026-12-15). The fingerprint is the order of the rows' `done` channels
  * (p and id; text and thresholds may change freely). A new order with the same rev is red: bump rev, add the old -> new
  * map, then record the new fingerprint here. INJECTION, by hand 2026-12-15: Davis-Besse rows 6 and 7 swapped -> red. */
-var ORDER = { three_mile_island: [2, '11js0gg/15'], davis_besse: [1, 'pkaj6k/12'], steam_break_outside: [1, '14f9uz3/9'], steam_break_inside: [1, 'ovsr48/10'], small_break_loca: [1, 'z4xqw0/11'] };
+var ORDER = { three_mile_island: [2, '11js0gg.15'], davis_besse: [1, 'pkaj6k.12'], steam_break_outside: [1, '14f9uz3.9'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [1, 'z4xqw0.11'] };
 function orderFp(L) { var a = [], h = 5381, i, t; L.parts.forEach(function (p) { p.rows.forEach(function (r) { var d = r[3].done; a.push(d.p + ':' + (d.id || '')); }); });
-  t = a.join('|'); for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + '/' + a.length; }
+  t = a.join('|'); for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + '.' + a.length; }
 if (process.env.INJECT === 'swap') { var R0 = RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows, x = R0[6]; R0[6] = R0[7]; R0[7] = x; }
 Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
   var L = RD.FREE_PLAY_STARTS[id].list, rec = ORDER[id], f = orderFp(L), rev = L.rev || 1;
@@ -56,5 +56,5 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
     ck(id + ': renumber from rev ' + k + ' is a permutation of all ' + n + ' rows', m.length === n && m.slice().sort(function (a, b) { return a - b; }).join() === m.map(function (_, i) { return i; }).join()); });
 });
 
-console.log('\n' + (pass + fail) + 'checks ' + fail + 'failed');
+console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
