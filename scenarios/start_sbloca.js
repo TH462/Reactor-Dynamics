@@ -67,25 +67,30 @@
           // MEASURED 1:01. Steam stops at the trip while main feed coasts down over ~90 s: generator inventory +21 %, indicated
           // narrow range past 75 % at 2:46-2:52 (STEAM GENERATOR LEVEL HIGH), 83 % by 5 min. The AFW valve tapers shut across
           // 28-38 % (pwr2_shell AFW_LEVEL_CHANNEL, target 33 %; cut from the row for accessibility), so AFW delivers 0.000 all run.
+          // MEASURED 2026-12-15 (critic round 1): the pumps start at 1:02, level shrinks 63 -> 39.3-39.5 % at 1:16-1:19 (seeds 42, 7),
+          // just above the 28-38 % taper (33 +/- 5 %, WTSM 19.0 step 15), then main feed's coast-down lifts it past 75 %.
           // One lumped steam generator stands for Ginna's two: the row says it in the singular. Owner's run (2026-12-15): 87.1 % narrow range at 2:16 session time.
           // "Overfilled" cut (owner 2026-12-15, note 2): main feed runs on for the sourced 32 s isolation delay after SI (Table 15.0-6).
-          ['1 min', 'The AFW (auxiliary feedwater) pumps start.', 'They add no water: steam generator level is already high.',
-            { done: { p: 'afw_pump_running', v: true }, hl: ['AFW', 'SG Level'] }],
+          ['1 min', 'The AFW (auxiliary feedwater) pumps start.', 'They add no water: level dips to about 40 %, and they feed only below 38 %.',
+            { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 2:01: subcooling 0, the pressurizer empty.
           ['2 min', 'The water boils.', 'SUBCOOLING MARGIN reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }],
           // The rule (Ginna E-0 step 14): met at 1:49 (seed 42) and 1:46 (seed 7); the route presses 30 s later and the row ticks
           // at 2:25 / 2:19. MEASURED at 5 %: the core stays covered with the pumps on or off (peak clad 655 degF, the at-power
-          // value, both ways). Not without effect: see DESIGN_COMPANION 8.55 and run_start_sbloca section 4.
+          // value, both ways). Not without effect: see DESIGN_COMPANION 8.55 and run_start_sbloca section 4. The JPM's "[240 psi adverse
+          // CNMT]" variant: containment reads 5.31 psig at the rule (MEASURED, seed 42), but the adverse-containment threshold is not in
+          // the corpus (find_source "adverse (CNMT|containment)": 0 hits, workbench/backshop lanes absent), so the row keeps 210, UNVERIFIED.
           ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'] }]] },
         { head: 'Cool down to bring pressure down', rows: [
           // MEASURED 10:25 (seed 42) and 10:34 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
-          ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 25 min the break cools faster, so they shut, or stay shut.',
+          ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 25 min the break cools faster, so they shut; pressed later, they may never open.',
             { act: true, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: { p: 'steam_dump_valve_pct', min: 2 } }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
-          // MEASURED 25:34 / 25:31 at 900 psig (6.307 MPa absolute).
+          // MEASURED 25:34 / 25:31 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
+          // opened (critic 2026-12-15: after:'cd' left a late player's row open forever; late and hands-off routes tick near 27 min).
           ['25 min', 'Plant pressure follows steam pressure down.', 'The loop is boiling.',
-            { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'cd' }, hl: ['Plant Pressure', 'SG Pressure'] }],
+            { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 40:19 / 40:13 at 650 psig. Ginna's analysis: 714.7 psia.
           ['40 min', 'The accumulators inject.', 'Below about 650 psi.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],

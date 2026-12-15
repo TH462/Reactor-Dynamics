@@ -33,6 +33,7 @@ var R_OFF = rowIx('off'), R_CD = rowIx('cd'), R_FOLLOW = rowIx('follow'), R_ACC 
 /* the injections that edit the list (the rest edit the route or the plant) */
 if (INJ === 'setup_fail') DEF.setup = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }];
 if (INJ === 'no_and') delete ROWS[R_CD][3].done.and;
+if (INJ === 'follow_cd') ROWS[R_FOLLOW][3].done.after = 'cd';
 if (INJ === 'no_after_boil') delete ROWS[R_CD][3].done.after;
 if (INJ === 'sev2') DEF.events[0].commands[0].severity = 0.02;
 if (INJ === 'sev40') DEF.events[0].commands[0].severity = 0.40;
@@ -104,6 +105,8 @@ function ride(seed, o) {
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (o.stop && r.stopped === null && chk[R_BACK] != null) { q.handleCommand({ action: 'set_hpi', active: false }); r.stopped = t; }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
+    if (t >= 60 && t <= 180) r.sgMin = Math.min(r.sgMin == null ? 1e9 : r.sgMin, z.instruments.sg_level);
+    if (r.afwRowL == null && chk[3] != null) r.afwRowL = z.instruments.sg_level;
     if (t <= 300) { r.sgMax = Math.max(r.sgMax, z.instruments.sg_level); if (r.sgHi === null && z.alarms.some(function (a) { return a.id === 'sg_level_high' && a.state !== 'clear'; })) r.sgHi = t; }
     r.afwMax = Math.max(r.afwMax, ts.afw_flow_normalized || 0);
     /* the boiling loop's pressure is its steam's, from the boil to the accumulators */
@@ -156,6 +159,10 @@ var typ = {};
   /* The AFW row: main feed carried level past STEAM GENERATOR LEVEL HIGH (75 %) before it isolated, and AFW delivers nothing all run. */
   ck('seed ' + seed + ': STEAM GENERATOR LEVEL HIGH sounds between 2:00 and 3:30, and AFW delivers nothing all run', r.sgMax > 75 && r.sgHi !== null && r.sgHi >= 120 && r.sgHi <= 210 && r.afwMax === 0,
      'max ' + r.sgMax.toFixed(1) + ' %, alarm ' + mmss(r.sgHi) + ', AFW max ' + r.afwMax.toFixed(3), 'man100');
+  /* The AFW row: ticks with level above the 38 % top of the AFW band, and the dip it prints ("about N %") is the measured one. */
+  var afwN = +(/about (\d+) %/.exec(INJ === 'afw_text' ? 'about 30 %' : ROWS[3][2]) || [])[1];
+  ck('seed ' + seed + ': the AFW row ticks with level above 38 %; level dips to within 3 points of the "about ' + afwN + ' %" printed, never under 38 %',
+     r.afwRowL > 38 && r.sgMin > 38 && Math.abs(r.sgMin - afwN) < 3, 'at the tick ' + (r.afwRowL || 0).toFixed(1) + ' %, dip ' + (r.sgMin || 0).toFixed(1) + ' %', 'afw_text');
   /* 'sits close above' (the boil row) and 'follows' (the 25 min row): from the boil to the accumulators. */
   ck('seed ' + seed + ': from the boil to the accumulators, primary pressure stays within 120 psi of steam pressure', r.gapEarly < (INJ === 'gap_cut' ? 60 : 120), r.gapEarly.toFixed(1) + ' psi', 'gap_cut');
   /* The 50 min row: 50 min to 2 h 20 min primary pressure holds 540-700 psig, still boiling (subcooling under 8 degF; MEASURED max 5.3), while steam
@@ -187,8 +194,9 @@ var typ = {};
  * plant reaches the cut-back cue near 61 min and 440 psi at 56 min, about 85 min SOONER than the route. That is the RCP trip,
  * not the cooldown (section 4): DESIGN_COMPANION 8.55 "Contradicts the source". INJECT=hands_trip trips the RCPs here. */
 var ho = ride(42, { end: 4200, rcp: INJ === 'hands_trip', cd: null });
-ck('hands off: the RCP, steam-dump, follows and hold rows never check', ho.chk[R_OFF] == null && ho.chk[R_CD] == null && ho.chk[R_FOLLOW] == null && ho.chk[R_HOLD] == null,
-   [R_OFF, R_CD, R_FOLLOW, R_HOLD].map(function (i) { return mmss(ho.chk[i]); }).join(' '), 'no_and');
+/* The follows row is an event (after the boil, 2026-12-15): hands off it ticks on the plant near 27 min, as it should (HR9). */
+ck('hands off: the RCP, steam-dump and hold rows never check', ho.chk[R_OFF] == null && ho.chk[R_CD] == null && ho.chk[R_HOLD] == null,
+   [R_OFF, R_CD, R_HOLD].map(function (i) { return mmss(ho.chk[i]); }).join(' '), 'no_and');
 ck('hands off: the cut-back cue comes before 65 min, over 75 min sooner than on the route, the core covered', ho.cue !== null && ho.cue < 3900 && typ[42].cue - ho.cue > 4500 && ho.unc === 0,
    'cue ' + mmss(ho.cue) + ' vs ' + mmss(typ[42].cue), 'hands_trip');
 
@@ -213,7 +221,8 @@ ck('dumps in MAN at 100 %: Tavg falls faster than 500 degF/h and subcooling is a
 
 /* 6. THE COOLDOWN ROW MEANS WHAT IT SAYS: 135 typed with the dump still in TAVG moves nothing (TAVG ignores the box). */
 var ty = ride(42, { end: 1600, rcp: true, cd: 'type_only' });
-ck('135 typed without pressing AUTO: the steam-dump and pressure-follows rows stay unchecked at 26 min', ty.chk[R_CD] == null && ty.chk[R_FOLLOW] == null, mmss(ty.chk[R_CD]), 'with_auto');
+/* the follows row is an event since 2026-12-15 and may tick on the plant near 27 min; this asserts the step row only */
+ck('135 typed without pressing AUTO: the steam-dump row stays unchecked at 26 min', ty.chk[R_CD] == null, mmss(ty.chk[R_CD]), 'with_auto');
 
 /* 6b. LATE TO THE DUMPS (the owner's route, 2026-12-15, note 4): AUTO at 24 min, 135 typed 5 s later, the order he used.
  * The 10 min row says from about 25 min the break cools faster than the dumps' 60 degF an hour, so they stay shut. MEASURED on
@@ -222,6 +231,8 @@ ck('135 typed without pressing AUTO: the steam-dump and pressure-follows rows st
 var la = ride(42, { end: INJ === 'late_early' ? 1500 : 2340, rcp: true, cd: 'ramp', cdAt: INJ === 'late_early' ? 600 : 1440, typeLag: 5 });
 ck('AUTO pressed late (24 min), 135 typed 5 s after: the dumps stay under 2 % for 15 min and the card reads RAMPING', la.lateDump < 2 && la.lateRamp === true,
    'max ' + (la.lateDump || 0).toFixed(1) + ' %, RAMPING ' + la.lateRamp, 'late_early');
+ck('late to the dumps: the follows row still ticks on the plant before 30 min (an event, not gated on the dumps)', la.chk[R_FOLLOW] != null && la.chk[R_FOLLOW] <= 1800,
+   mmss(la.chk[R_FOLLOW]), 'follow_cd');
 
 /* 7. "LEAVE IT RUNNING" (the cut-back row and the end line): ECCS STOP pressed the second the cue comes. MEASURED seed 42: the
  * system's water falls from about 80 % to under 55 % by 4 h and is still falling. INJECT=no_stop leaves the pumps on. */

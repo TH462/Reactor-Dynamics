@@ -178,6 +178,9 @@
   var RAMP = {
     kind: '[declared departure — the rate is this plant\'s, measured]',
     cooldown_f_per_hr: 60,
+    stale_gap_mpa: 0.03,                  /* 4.4 psi: a parked working setpoint this far above the header is
+                                           * stale (the AUTO-then-type case, 44 psi on the owner's route), not
+                                           * the PI's own regulation error; under it a new entry walks as before */
     anchor_mpa: 7.03                      /* the no-load anchor (1020 psia): selecting pressure
                                            * mode walks from the header only to a target BELOW it */
   };
@@ -295,10 +298,13 @@
      * A LOWERED entry under a working setpoint already above the header starts from the header, as
      * the selection does; only ever DOWN (a header above the working setpoint is a walk the valves
      * are already following), and the integral wound down while the setpoint sat above the header
-     * is released so the first psi of walk opens them. */
+     * is released so the first psi of walk opens them. ONLY PAST RAMP.stale_gap_mpa (4.4 psi): without the
+     * floor every stair entry of the cooldown walkthrough snapped onto the PI's own regulation error, and
+     * its typical route's peak rate went 94.9 -> 95.1 degF/hr against a 95 band (MEASURED 2026-12-15,
+     * run_walkthrough_routes pwr_cooldown step 11); with it, 94.9 as before. */
     if (dc.mode === 'pressure' && wasPressure && prevTgt !== undefined && tgt < prevTgt &&
         drivers.steam_pressure_mpa !== undefined && tgt < RAMP.anchor_mpa &&
-        drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa) {
+        drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa - RAMP.stale_gap_mpa) {
       dc.pressure_setpoint_mpa = drivers.steam_pressure_mpa;
       if (dc.pErrInt < 0) dc.pErrInt = 0;
     }

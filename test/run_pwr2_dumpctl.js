@@ -453,7 +453,7 @@ var MUTATIONS = [
    'tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {',
    '(RD.water.T_sat(drivers.steam_pressure_mpa) - RD.water.T_sat(tgt)) * 1.8 > 15) {'],
   ['a lower target typed after AUTO walks from the anchor (the owner\'s 2026-12-15 playthrough)',
-   'drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa) {',
+   'drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa - RAMP.stale_gap_mpa) {',
    'false) {'],
   ['the entry under a wound-down integral keeps it (the dumps wait for the PI to unwind)',
    'if (dc.pErrInt < 0) dc.pErrInt = 0;', ''],
