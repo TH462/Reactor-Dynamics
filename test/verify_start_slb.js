@@ -87,6 +87,14 @@ var STARTS = [
     room(await fit(), 'with the break running');
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself near 100 s, spray at 2:08 and Containment past 35 psig at 2:11; #799 walls and the 0 psig start, was 110 s)', on === S.doneAt, on);
+    /* THE CHECK MARK SITS ON THE ROW'S FIRST LINE (layman replay 2026-12-15, a6722180): "by 30 s" wraps to two lines, the ✓
+     * fell to the second, beside "trips by itself.", and the replay read REACTOR POWER's row as unchecked at 45 s at 1x and
+     * at 109 s at 600x (the row was checked at 0:24-0:26 in both). Asserted: every checked row's ✓ is anchored at the top
+     * of its time cell. INJECTION: INJECT=tick_line drops the anchor (top: auto, the old rule) -> red. */
+    if (INJ === 'tick_line') await p.addStyleTag({ content: '.sl-t tr.sl-done .sl-time::after { top: auto !important; }' });
+    var mk = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row].sl-done .sl-time'), function () { return true; }).map(function (c) {
+      var a = getComputedStyle(c, '::after'); return a.content + '@' + a.top + (c.getBoundingClientRect().height > 20 ? ' 2 lines' : ''); }).join(', '); });
+    ck(T + 'every checked row\'s ✓ sits on its first line, wrapped time or not', mk !== '' && mk.split(', ').every(function (x) { return /^"✓"@[0-3]px/.test(x); }) && / 2 lines/.test(mk), mk);
     var dead = await p.evaluate(function (id) { var out = [];
       RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
