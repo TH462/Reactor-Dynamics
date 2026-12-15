@@ -31,30 +31,31 @@
       show: 'Show the steam break list',
       parts: [
         { head: 'Recognize the break', rows: [
-          // MEASURED: STEAM FLOW past 110 % at 0:0X.
-          ['0 s', 'A 6-inch steam pipe breaks in the turbine building.', 'STEAM FLOW jumps past 110 %.',
+          // MEASURED 0:01 both seeds. The feed card prints STEAM FLOW in gpm of feed (1.0 of rated = 1,000 gpm, pwr_board_wiring steamFlowDisp).
+          ['0 s', 'A 6-inch steam pipe breaks in the turbine building.', 'STEAM FLOW jumps past 1,100 gpm.',
             { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
-          // MEASURED 0:28 both seeds, high flux (peak 115.4 %).
+          // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
           ['30 s', 'Power rises as the water cools. The reactor trips.', 'On high power, near 115 %.',
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
-          // MEASURED: the turbine's STEAM at 0 with STEAM FLOW above 20 % and CTMT under 2 psig.
-          ['30 s', 'STEAM FLOW stays near 30 %; the turbine\'s STEAM reads 0 %.', 'CTMT holds near 1 psig: the leak is outside.',
-            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_out_total', min: 0.2 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
+          // `max: 0.4` waits out the steam dumps' trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). MEASURED: see
+          // run_start_slb section 2, the gauges at the tick. A plain trip with no break reads 29 gpm at 40 s.
+          ['40 s', 'STEAM FLOW stays near 300 gpm; the turbine\'s STEAM reads 0 %.', 'CTMT (containment pressure) holds near 1 psig: the leak is outside.',
+            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_out_total', min: 0.2 }, { p: 'steam_out_total', max: 0.4 }, { p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
           ['1 min', 'Press SHUT on the MSIV (main steam isolation valve).', 'The break is past it: the valve cuts it off.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
-          // MEASURED: STEAM FLOW under 1 % within 15 s of the press.
-          ['1 min', 'STEAM FLOW falls to 0. The break has stopped.', 'MSIV SHUT sounds; the generator is bottled.',
+          // MEASURED 1:05: STEAM FLOW under 10 gpm 5 s after the press; the break carries 0.0 kg/s 30 s after.
+          ['1 min', 'STEAM FLOW falls to near 0. The break has stopped.', 'MSIV SHUT sounds; the generator is sealed off.',
             { done: { id: 'stop', p: 'steam_out_total', max: 0.01, after: 'msiv' }, hl: ['Steam Flow'] }]] },
-        { head: 'Feed and hold the bottled generator', rows: [
-          // MEASURED: the steam pressure gauge past 1,060 psi.
-          ['5 min', 'Steam pressure climbs until the ADV (atmospheric dump) opens.', 'SG PRESS HI sounds; the ADV holds it.',
+        { head: 'Feed and hold the sealed-off generator', rows: [
+          // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min.
+          ['5 min', 'Steam pressure climbs until the ADV (atmospheric dump) opens.', 'SG (steam generator) PRESS HI sounds; the ADV holds it.',
             { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
-          // MEASURED: SG LEVEL falls into the AFW band and the AFW valve opens again.
+          // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
           ['14 min', 'AFW (auxiliary feed) feeds the generator again.', 'It holds SG LEVEL near 35 %.',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
-          // MEASURED: primary pressure back past 2,200 psi on the heaters, Tavg steady.
-          ['27 min', 'Primary pressure recovers to 2,200 psi.', 'Tavg holds near 553 °F. The plant is stable.',
+          // MEASURED 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
+          ['27 min', 'Primary pressure recovers to 2,200 psi.', 'Tavg (average coolant temperature) holds near 553 °F.',
             { done: { id: 'stable', p: 'pressure_mpa', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
       end: 'Before: left open, the break empties the pressurizer by 2 min 30 s. After: shut at 1 min, it never does.'
     }

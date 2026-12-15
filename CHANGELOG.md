@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — the two steam line break scenarios (2026-12-14)
+
+- **Main Menu → Scenarios → Steam break outside containment / inside containment** (owner ruling, "When done with the steam leaks, create scenerios for both leak locations"): the same 6-inch break (14 %) from full power on either side of the main steam isolation valve (MSIV), one underlined step each, SHUT on the MSIV. MEASURED seeds 42 and 7. **Outside:** trip on high flux at 25 s; the tell (40 s) is STEAM FLOW near 300 gpm (18.9 L/s) with the turbine's STEAM at 0 % and CTMT (containment pressure) at 1.0 psig (0.007 MPa); shut at 1 min, the break stops within 5 s, no safety injection, pressurizer low 24.4 %, the sealed-off generator held at 1060 psi (7.31 MPa) on the atmospheric dump and fed by aux feed from 14 min. Never shut: safety injection at 1:50, pressurizer empty at 2:19, Tavg 283.8 °F (139.9 °C) at 20 min. **Inside:** safety injection on containment pressure at 9 s; with the MSIV shut at 1:01 containment still climbs to 62.7 psig (0.432 MPa) at 8:41, above its 60 psig (0.414 MPa) design (strength above it UNVERIFIED), and falls under 35 psig (0.241 MPa) by 27 min on spray and fan coolers with aux feed on. Aux feed blocked at 10 min: the generator boils dry, the PORV opens at 21 min, Tavg 665.6 °F (352.0 °C) at 2 h. Manuals 02 §5.7, 09 §11.0 (Rev 33 item (rr)); DESIGN_COMPANION 8.56. Checks: `run_start_slb` 46, `verify_start_slb` 68/68.
+
 ## [Alpha 1.11.0-rc27] — 2026-12-14
 
 ### Added — steam line break, at two locations (2026-12-14)

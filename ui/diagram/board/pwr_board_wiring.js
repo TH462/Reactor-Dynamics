@@ -4187,6 +4187,9 @@
      * Subcooling Margin) and these are the same names. */
     'Pressurizer Level': 'ims2immon9z', 'Subcooling Margin': 'ims2immxl2s',
     'Steam Flow': 'ims3wm0d0bu', 'Feed Flow': 'imrsgkz4lq0',
+    /* THE STEAM LINE BREAK STARTS' TWO READINGS (2026-12-14-develop-q): the outside break's tell is the feed card's
+     * STEAM FLOW against the turbine's STEAM %, and both breaks are told apart by CTMT. One label per gauge. */
+    'Turbine Steam Flow': 'imsgupfprkp', 'Containment Pressure': 'bdCtmtPress',
     'Polisher Status': 'imrqrouhrdr',   // the TMI-2 initiator's step (owner ruling 2026-10-10)
     /* THE VESSEL DRAWING, as a WATCH target (OWNER, 2026-11-12: "highlight the important sections of
      * the diagram"): `pwr_tmi2_meltdown` 8 and 10 point at the water dropping out of the core. */

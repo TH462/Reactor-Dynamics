@@ -36,6 +36,7 @@ function ix(R, id) { for (var i = 0; i < R.length; i++) if (R[i][3].done.id === 
 /* the injections that edit the lists (the rest edit the routes or the plant) */
 if (INJ === 'setup_fail') DO.setup = DI.setup = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }];
 if (INJ === 'o_sev100') DO.events[0].commands[0].severity = 1.0;              // a size the isolation DOES catch
+if (INJ === 'o_no_cap') RO[ix(RO, 'tell')][3].done.and.splice(1, 2);
 if (INJ === 'o_inside') DO.events[0].commands[0].failure_id = 'steam_line_break_upstream';
 if (INJ === 'i_sev100') DI.events[0].commands[0].severity = 1.0;
 if (INJ === 'i_outside') DI.events[0].commands[0].failure_id = 'steam_line_break';
@@ -62,7 +63,7 @@ function ride(ic, seed, o) {
   var q = boot(seed, ic); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, unchk = {};
   var r = { trip: null, si: null, cause: null, msivShut: null, pzrEmpty: null, pzrMin: 1e9, tavgMin: 1e9, pwMax: 0, ctmtMax: 0, ctmtMaxT: null,
-            spray: null, unc: 0, dmg: false, clad: 0, sat: null, porv: null, sgSafety: false, invMin: 1e9, sgMassMin: 1e9, at: {}, al: {}, kgsAfterShut: null, ctmtAtShut: null };
+            spray: null, unc: 0, dmg: false, clad: 0, sat: null, porv: null, sgSafety: false, invMin: 1e9, sgMassMin: 1e9, at: {}, al: {}, gaugeAt: {}, kgsAfterShut: null, ctmtAtShut: null };
   q.timeAcceleration = 10;
   var eng = q.engine.eng || q.engine;
   for (var t = 0; t <= o.end; t++) {
@@ -73,14 +74,14 @@ function ride(ic, seed, o) {
     if (o.afwBlock != null && t === o.afwBlock) q.handleCommand({ action: 'set_afw_block', open: false });
     z.alarms.forEach(function (a) { if (a.state !== 'clear' && r.al[a.id] == null) r.al[a.id] = t; });
     var done = z.metadata.start_script.done || [];
-    done.forEach(function (i) { if (chk[i] == null) chk[i] = t; });
+    done.forEach(function (i) { if (chk[i] == null) { chk[i] = t; r.gaugeAt[i] = { flow: z.instruments.sg_steam_flow, turb: z.instruments.steam_flow, ctmt: psig(z.instruments.containment_pressure) }; } });
     Object.keys(chk).forEach(function (i) { if (done.indexOf(+i) < 0 && unchk[i] == null) unchk[i] = t; });
-    if (r.trip === null && ts.scrammed) r.trip = t;
+    if (r.trip === null && ts.scrammed) { r.trip = t; r.tripCause = (function f(o, d) { if (!o || d > 3) return undefined; if (o.trip_cause) return o.trip_cause; for (var k in o) if (o[k] && typeof o[k] === 'object' && k !== 'parent') { var c = f(o[k], d + 1); if (c) return c; } return undefined; })(q.engine, 0); }
     if (r.si === null && ts.eccs_pumps_running) { r.si = t; r.cause = siCause(q.engine, 0); }
     if (r.msivShut === null && !ts.msiv_open) { r.msivShut = t; r.ctmtAtShut = psig(ts.containment_pressure_mpa); }
     if (r.msivShut !== null && t === r.msivShut + 30) r.kgsAfterShut = eng._slbKgs || 0;
     if (r.pzrEmpty === null && ts.pzr_level_pct < 1) r.pzrEmpty = t;
-    if (r.spray === null && ts.ctmt_spray_active) r.spray = t;
+    if (r.spray === null && ts.ctmt_spray_active) { r.spray = t; r.ctmtAtSpray = psig(ts.containment_pressure_mpa); }
     if (r.sat === null && ts.subcooling_c <= 0.27) r.sat = t;
     if (r.porv === null && ts.porv_open) r.porv = t;
     r.sgSafety = r.sgSafety || ts.sg_safety_open;
@@ -89,7 +90,7 @@ function ride(ic, seed, o) {
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
     r.invMin = Math.min(r.invMin, ts.core_inventory_pct); r.sgMassMin = Math.min(r.sgMassMin, ts.sg_mass_frac);
     if (o.marks && o.marks.indexOf(t) >= 0) r.at[t] = { tavg: F(ts.tavg_c), P: psia(ts.pressure_mpa), Ps: psia(ts.steam_pressure_mpa), ctmt: cp, sg: z.instruments.sg_level,
-      mass: ts.sg_mass_frac, sub: ts.subcooling_c * 1.8, inv: ts.core_inventory_pct, flow: ts.steam_out_total, turb: ts.steam_flow_normalized, afw: ts.afw_flow_normalized, adv: z.instruments.adv_valve, kgs: eng._slbKgs || 0, msiv: ts.msiv_open };
+      mass: ts.sg_mass_frac, pzr: ts.pzr_level_pct, sub: ts.subcooling_c * 1.8, inv: ts.core_inventory_pct, flow: ts.steam_out_total, turb: ts.steam_flow_normalized, afw: ts.afw_flow_normalized, adv: z.instruments.adv_valve, kgs: eng._slbKgs || 0, msiv: ts.msiv_open };
   }
   cmd0.severity = sev0;
   r.chk = chk; r.unchk = unchk; r.q = q;
@@ -126,9 +127,13 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
   var off = rowTimes(RO, r, TOL);
   ck('outside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RO.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'o_late');
   ck('outside seed ' + seed + ': the reactor trips on its own, peak power 110-120 % ("near 115 %")', r.trip !== null && r.trip < 45 && r.pwMax > 110 && r.pwMax < 120, mmss(r.trip) + ', peak ' + r.pwMax.toFixed(1) + ' %', 'o_inside');
-  var tl = r.chk[ix(RO, 'tell')], m = r.at[40];
-  ck('outside seed ' + seed + ': the tell at 40 s: STEAM FLOW 20-40 % ("near 30 %"), turbine STEAM 0, CTMT under 2 psig', m.flow > 0.2 && m.flow < 0.4 && m.turb < 0.005 && m.ctmt < 2,
-     'tell row ' + mmss(tl) + '; STEAM FLOW ' + (m.flow * 100).toFixed(0) + ' %, STEAM ' + (m.turb * 100).toFixed(1) + ' %, CTMT ' + m.ctmt.toFixed(2) + ' psig', 'o_inside');
+  var tl = r.chk[ix(RO, 'tell')], m = r.at[40], g = r.gaugeAt[ix(RO, 'tell')] || {};
+  ck('outside seed ' + seed + ': the trip cause is high flux ("on high power")', /flux|power_range|pr_hi/i.test(String(r.tripCause)), String(r.tripCause), 'o_inside');
+  /* reviewer M1: the row must tick when the GAUGES say what it says, past the steam dumps' trip surge */
+  ck('outside seed ' + seed + ': when the tell row ticks the gauges read STEAM FLOW 200-400 gpm, STEAM under 0.5 %, CTMT under 2 psig', g.flow > 0.2 && g.flow < 0.4 && g.turb < 0.005 && g.ctmt < 2,
+     mmss(tl) + ': STEAM FLOW ' + ((g.flow || 0) * 1000).toFixed(0) + ' gpm, STEAM ' + ((g.turb || 0) * 100).toFixed(1) + ' %, CTMT ' + (g.ctmt || 0).toFixed(2) + ' psig', 'o_no_cap');
+  ck('outside seed ' + seed + ': the tell at 40 s: STEAM FLOW 200-400 gpm ("near 300"), turbine STEAM 0 %, CTMT under 2 psig', m.flow > 0.2 && m.flow < 0.4 && m.turb < 0.005 && m.ctmt < 2,
+     'tell row ' + mmss(tl) + '; STEAM FLOW ' + (m.flow * 1000).toFixed(0) + ' gpm, STEAM ' + (m.turb * 100).toFixed(1) + ' %, CTMT ' + m.ctmt.toFixed(2) + ' psig', 'o_inside');
   ck('outside seed ' + seed + ': shut at 60 s, the break stops (0.0 kg/s 30 s later) and MSIV SHUT sounds', r.kgsAfterShut === 0 && r.al.msiv_closed != null && r.al.msiv_closed <= O_MSIV + 2, r.kgsAfterShut + ' kg/s, MSIV SHUT ' + mmss(r.al.msiv_closed), 'o_inside');
   ck('outside seed ' + seed + ': SG PRESS HI sounds 4-6 min in and the ADV is open (holding it) at 25 min', r.al.sg_press_high >= 240 && r.al.sg_press_high <= 360 && r.at[1500].adv > 0,
      'SG PRESS HI ' + mmss(r.al.sg_press_high) + ', ADV ' + (+r.at[1500].adv).toFixed(1) + ' %', 'o_no_msiv_cmd');
@@ -156,7 +161,7 @@ ck('outside, MSIV shut at 2 min: SI comes and the pressurizer falls under 10 % (
 /* ---------------------------------------------------------------- 4. INSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s, AFW left on) */
 var iT = {};
 [42, 7].forEach(function (seed) {
-  var r = iT[seed] = ride(IN, seed, { end: 2100, msiv: 60, afwBlock: INJ === 'i_block' ? 600 : null, marks: [1800, 2100] });
+  var r = iT[seed] = ride(IN, seed, { end: 2100, msiv: 60, afwBlock: INJ === 'i_block' ? 600 : null, marks: [1500, 1800, 2100] });
   var off = rowTimes(RI, r, TOL);
   ck('inside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RI.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'i_sev100');
   ck('inside seed ' + seed + ': SI and the trip on CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press) inside 20 s', r.si !== null && r.si < 20 && r.trip !== null && r.trip <= r.si + 1 && r.cause === 'si_hi_ctmt_press',
@@ -165,6 +170,10 @@ var iT = {};
      r.kgsAfterShut.toFixed(1) + ' kg/s, CTMT ' + r.ctmtAtShut.toFixed(1) + ' -> peak ' + r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT), 'i_outside');
   ck('inside seed ' + seed + ': containment peaks 60.5-65 psig (above the 60 psig design), core covered, fuel intact', r.ctmtMax > 60.5 && r.ctmtMax < 65 && r.unc === 0 && !r.dmg,
      r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT) + ', clad ' + r.clad.toFixed(0) + ' degF', 'i_sev100');
+  ck('inside seed ' + seed + ': CONTAINMENT PRESSURE HIGH-HIGH (30 psig) sounds first; spray flows at 90-130 s ("2 min"), CTMT 30-45 psig, after the MSIV row', r.al.ctmt_press_hihi != null && r.spray > r.al.ctmt_press_hihi && r.spray > r.chk[ix(RI, 'msiv')] && r.spray >= 90 && r.spray <= 130 && r.ctmtAtSpray > 30 && r.ctmtAtSpray < 45,
+     'hi-hi ' + mmss(r.al.ctmt_press_hihi) + ', spray ' + mmss(r.spray) + ' at ' + r.ctmtAtSpray.toFixed(1) + ' psig', 'i_sev100');
+  ck('inside seed ' + seed + ': (02 section 5.7) the pressurizer empties at 2:00-2:20 and injection has it full (99 %+) by 25 min, the relief valve lifting', r.pzrEmpty >= 120 && r.pzrEmpty <= 140 && r.at[1500].pzr >= 99 && r.porv !== null,
+     'empty ' + mmss(r.pzrEmpty) + ', ' + r.at[1500].pzr.toFixed(1) + ' % at 25 min, PORV first open ' + mmss(r.porv), 'i_sev100');
   var f = r.at[1800];
   ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
      'CTMT ' + f.ctmt.toFixed(1) + ' -> ' + r.at[2100].ctmt.toFixed(1) + ' psig, SG ' + f.sg.toFixed(1) + ' %, Tavg ' + f.tavg.toFixed(1) + ' degF', 'i_block');

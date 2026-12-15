@@ -461,7 +461,12 @@
                   ['davis_besse', 'Davis-Besse, 1977',
                    'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.'],
                   ['small_break_loca', 'Small-break LOCA',
-                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.']],
+                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.'],
+                  /* OWNER, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations". */
+                  ['steam_break_outside', 'Steam break outside containment',
+                   'A steam pipe breaks in the turbine building, past the main steam valve. Find it and shut the valve: you can stop this one.'],
+                  ['steam_break_inside', 'Steam break inside containment',
+                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feeding and ride it out.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +

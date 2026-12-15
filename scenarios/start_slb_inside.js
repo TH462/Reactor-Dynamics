@@ -36,31 +36,31 @@
       show: 'Show the steam break list',
       parts: [
         { head: 'Recognize the break', rows: [
-          // MEASURED: CTMT past 2 psig.
-          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'CTMT starts to rise.',
+          // MEASURED 0:03 both seeds: CTMT past 2 psig (0.115 MPa absolute).
+          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'CTMT (containment pressure) starts to rise.',
             { done: { id: 'brk', p: 'containment_pressure_mpa', min: 0.11512 }, hl: ['Containment Pressure'] }],
-          // MEASURED 0:09, cause CONTAINMENT PRESSURE HIGH.
+          // MEASURED 0:09 both seeds, cause si_hi_ctmt_press.
           ['10 s', 'The reactor trips; safety injection starts.', 'On CONTAINMENT PRESSURE HIGH.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           ['1 min', 'Press SHUT on the MSIV (main steam isolation valve).', 'It would shut itself near 70 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
-          // MEASURED: containment spray on at 30 psig.
-          ['2 min', 'Containment spray starts at 30 psig.', 'The fan coolers are already running.',
+          // MEASURED 1:41: spray flowing. The high-high signal came at 1:13 (30 psig); the fans run from SI.
+          ['2 min', 'Containment spray starts.', 'Its signal came at 30 psig; the fan coolers already run.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure'] }],
-          // MEASURED: CTMT past 40 psig with the MSIV shut.
+          // MEASURED 2:07: CTMT past 40 psig (0.377 MPa absolute) with the MSIV shut since 1:01; 36.9 kg/s still out 30 s after.
           ['2 min', 'CTMT keeps rising with the MSIV shut.', 'The break is on the generator side of it.',
             { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.37717, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
         { head: 'Keep cooling and ride it out', rows: [
-          // live: un-checks if aux feed is blocked or its pumps stop.
+          // MEASURED 2:07 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
           ['2 min', 'Leave AFW (auxiliary feed) running.', 'The generator is still the only heat sink.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
-          // MEASURED: past 60 psig (0.515 MPa absolute).
+          // MEASURED 5:38; peak 62.7 psig (0.533 MPa) at 8:41-8:42, both seeds. UNVERIFIED: the real margin above 60 psig.
           ['6 min', 'CTMT passes 60 psig, the building\'s design pressure.', 'Its real limit above that: not modelled.',
             { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.51501, after: 'rise' }, hl: ['Containment Pressure'] }],
-          // MEASURED: back under 60 psig after the peak.
+          // MEASURED 12:54 both seeds.
           ['13 min', 'CTMT turns and falls back under 60 psig.', 'Spray and fan coolers remove the heat.',
             { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.51501, after: 'over' }, hl: ['Containment Pressure'] }],
-          // MEASURED: CTMT under 35 psig.
+          // MEASURED 27:27 at 35 psig (0.343 MPa absolute); 32.0-32.1 at 30 min, 27.2-27.3 at 35 min; SG LEVEL 31.6-31.7 % at 30 min.
           ['27 min', 'CTMT is down to 35 psig and still falling.', 'AFW refills the generator.',
             { done: { id: 'low', p: 'containment_pressure_mpa', max: 0.34264, after: 'fall' }, hl: ['Containment Pressure', 'SG Level'] }]] }],
       end: 'Before: AFW blocked at 10 min, the generator boils dry and the plant heats up. After: AFW on, the plant cools.'
