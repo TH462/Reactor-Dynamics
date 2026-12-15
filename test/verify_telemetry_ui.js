@@ -12,6 +12,7 @@
  * no failure id.
  * INJECTIONS (INJECT=<name>, each run and seen red 2026-12-15, lane/dash): no_tel drops the toggle's
  * TEL.failureInject call; slider_counts counts the slider's re-send; no_guided unwires TEL.guided from tick;
+ * no_instr drops the instrument panel's call; early_complete fires guided_complete after one row; refused_counts files a refused toggle;
  * from_snapshot counts injections off active_failures instead of the button (counts the scripted break).
  * A patched copy of ui/app.js is served from a shadow tree of symlinks in the OS temp dir. Run:
  * node test/verify_telemetry_ui.js */
@@ -25,6 +26,9 @@ var PATCH = {
   slider_counts: ["      if (row.classList.contains('active')) cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });",
     "      if (row.classList.contains('active')) { cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) }); TEL.failureInject(id); }"],
   no_guided: ['        this.guided(s);\n', ''],
+  no_instr: ["    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));", ''],
+  early_complete: ['        if (!gd.complete && total > 0 && gd.n >= total) {', '        if (!gd.complete && total > 0 && gd.n >= 1) {'],
+  refused_counts: ["        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);", '        TEL.failureInject(id);'],
   from_snapshot: ['        this.guided(s);\n', '        this.guided(s);\n        (s.active_failures || []).forEach(function (f) { if (!seen["fi:" + f.id]) { seen["fi:" + f.id] = true; this.failureInject(f.id); } }, this);\n'],
 };
 function shadowRoot() {
@@ -72,6 +76,7 @@ function shadowRoot() {
   var rows = gr.map(function (e) { return e.step; }).sort().join();
   ck('each checked row files ONE guided_row (rows ' + snap.done.join() + ')', snap.done.length >= 3 && rows === snap.done.join()
     && gr.every(function (e) { return e.id === 'steam_break_outside' && e.sim_seconds >= 0 && e.sim_seconds <= 50; }), rows + ' ' + JSON.stringify(gr));
+  ck('no guided_complete with 3 of 9 rows checked', (await evs('guided_complete')).length === 0, JSON.stringify(await evs('guided_complete')));
   ck('the start\'s scripted steam_line_break is active and filed NO failure_inject',
     snap.act.indexOf('steam_line_break') >= 0 && (await evs('failure_inject')).length === 0, snap.act.join() + ' / ' + JSON.stringify(await evs('failure_inject')));
 
@@ -88,6 +93,40 @@ function shadowRoot() {
   await p.click('#fail-stuck_porv_open .fail-toggle'); await p.waitForTimeout(300);
   var cleared = await p.evaluate(function () { return !RD.__dev.service().assembleSnapshot().active_failures.some(function (f) { return f.id === 'stuck_porv_open'; }); });
   ck('clearing it files none either', cleared && (await evs('failure_inject')).length === 1);
+  /* A REFUSED toggle files nothing: the service is made to refuse inject_failure for one press. */
+  var refused = await p.evaluate(function () {
+    var s = RD.__dev.service(), orig = s.handleCommand;
+    s.handleCommand = function (c) { return c && c.action === 'inject_failure' ? { type: 'blocked', code: 'TEST', message: 'refused' } : orig.apply(this, arguments); };
+    document.querySelector('#fail-sgtr .fail-toggle').click();
+    s.handleCommand = orig;
+    return true;
+  });
+  await p.waitForTimeout(300);
+  ck('a toggle the plant refuses files no failure_inject', refused && (await evs('failure_inject')).length === 1, JSON.stringify(await evs('failure_inject')));
+  /* AN ADVANCED INSTRUMENT FAILURE counts too (coordinator, 2026-12-15): instr.<mode>.<instrument>. */
+  var instr = await p.evaluate(function () {
+    var t = document.getElementById('advExpToggle'); if (t && document.getElementById('advFailPanel').hidden) t.click();
+    var sel = document.getElementById('advInstr'); if (!sel || !sel.options.length) return null;
+    document.getElementById('advMode').value = 'stuck';
+    document.getElementById('advApply').click();
+    return sel.value;
+  });
+  await p.waitForTimeout(300);
+  var fiAll = await evs('failure_inject');
+  ck('applying an Advanced instrument failure files ONE failure_inject, id instr.stuck.<instrument>',
+    !!instr && fiAll.length === 2 && fiAll[1].id === ('instr.stuck.' + instr).slice(0, 48), instr + ' ' + JSON.stringify(fiAll[1]));
+  /* COMPLETION ONLY AT THE LAST ROW: every row of the outside break checked (MSIV shut, then
+   * ride to 45 + 300 plant-s), and guided_complete files exactly once. */
+  await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
+    s.handleCommand({ action: 'close_msiv' });
+    var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
+    while (s.simTime < at + 1500 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
+    s.timeAcceleration = 1; s.start(); });
+  await p.waitForTimeout(1200);
+  var allDone = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().metadata.start_script.done.length; });
+  var gc = await evs('guided_complete');
+  ck('guided_complete files once, only when every row (' + allDone + '/9) has checked', allDone === 9 && gc.length === 1
+    && (await evs('guided_row')).length === 9, allDone + ' rows, ' + gc.length + ' complete');
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   if (R !== ROOT) {   // unlink each link by name, never a recursive delete: nothing here may walk into the real tree

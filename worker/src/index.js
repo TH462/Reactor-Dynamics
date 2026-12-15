@@ -132,7 +132,7 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *                                   the daily rollup; this column does not.
  *   doubles[0]  seconds
  *   doubles[1]  sim_seconds
- *   doubles[2]  mode                plant_mode only
+ *   doubles[2]  mode                plant_mode; failure_inject (2026-12-15) — the plant mode at the injection
  *   doubles[3]  beat                mission_abandon, opener_beat
  *   doubles[4]  t_page              seconds since PAGE LOAD (envelope `e.t`)
  *   doubles[5]  t_session           seconds since the session id was minted (`e.st`)

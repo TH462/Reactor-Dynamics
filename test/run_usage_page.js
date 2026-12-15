@@ -61,6 +61,12 @@ var INJECT = process.argv.indexOf('--inject') >= 0;
  * the gate is shown to catch the regression rather than merely claimed to. */
 function injectSrc(rel, src) {
   if (!INJECT) return src;
+  if (rel === 'filters.js') {
+    // 31. the bot list read but never applied; 32. a failed bot lookup swallowed.
+    return src.split("return { where: use.length ? ' AND blob4 NOT IN (' + use.map(q).join(', ') + ')' : '',")
+      .join("return { where: '',")
+      .split("  if (b.err) return '<p class=\"warn\">The bot filter").join("  if (false) return '<p class=\"warn\">The bot filter");
+  }
   if (rel === 'usage.js') {
     return src
       // 1. the funnel normalised on itself — every step 100 %.
@@ -164,11 +170,25 @@ function injectSrc(rel, src) {
       .split("WHERE blob1 = 'failure_inject' AND blob2 <> 'dev' AND")
       .join("WHERE blob1 = 'failure_inject' AND")
       // 26. the row-text copy drifts (one row reworded).
+      // 28. the blank channel back to the string '(none)' — filters to nothing.
+      .split("channel: String(r.channel == null ? '' : r.channel),")
+      .join("channel: String(r.channel || '(none)'),")
+      // 29. site-page visits counted as simulator sessions again.
+      .split("const popWhere = SIM_ROWS + bots.where;").join("const popWhere = bots.where;")
+      // 30. "All versions" back to the per-release sum.
+      .split('const allSessions = allDistinct > 0 ? allDistinct : summed;').join('const allSessions = summed;')
+      // 27. furthest row takes the LAST row returned, not the highest.
+      .split('if (!m.has(sid) || i > m.get(sid)) m.set(sid, i);')
+      .join('m.set(sid, i);')
       .split('"Power rises to near 115 %; the reactor trips.",')
       .join('"Power rises; the reactor trips.",');
   }
   if (rel === 'sessions.js') {
     return src
+      // review round 1: site visits back on the cards; seconds back; the literal back.
+      .split('${since}${SIM_ROWS}${filterWhere}').join('${since}${filterWhere}')
+      .split("ended: end ? dur(num(end.secs)) : '(no end row)',").join("ended: end ? num(end.secs) + ' s' : '(no end row)',")
+      .split("(longest >= 3600 ? ' — the longest here is '").join("(true ? ' — the longest here is 11h 34m' + ''")
       // dev-channel traffic back in the session_start query (defect 3, #791).
       .split("blob1 = 'session_start' AND blob2 <> 'dev' AND ${since}")
       .join("blob1 = 'session_start' AND ${since}")
@@ -245,11 +265,14 @@ function dispatch(rows, q) {
     // The version-filter dropdown's own query (#800) — distinct GROUP BY, cannot collide
     // with any query above or below it.
     if (has('GROUP BY release, channel')) return Promise.resolve(rows.releases || []);
+    if (has('WHERE double11 = 1')) return rows.botsErr ? Promise.reject(new Error('422 unable to find type')) : Promise.resolve(rows.bots || []);
+    if (has('SELECT count(DISTINCT blob4) AS n FROM')) return Promise.resolve(rows.distinctAll ? [{ n: rows.distinctAll }] : []);
     if (has("LIKE 'walkthrough_%'")) return Promise.resolve(rows.probe);
     // Guided scenarios and failures injected (owner, 2026-12-15).
     if (has("LIKE 'guided_%'")) return Promise.resolve(rows.gdProbe || []);
     if (has("blob1 = 'session_start' AND blob5 IN")) return Promise.resolve(rows.gdOpened || []);
     if (has("'guided_start', 'guided_complete'")) return Promise.resolve(rows.gdCounts || []);
+    if (has("blob1 = 'guided_row'", 'LIMIT 20000')) return Promise.resolve(rows.gdPerSession || []);
     if (has("blob1 = 'guided_row'")) return Promise.resolve(rows.gdFunnel || []);
     if (has("blob1 = 'failure_inject'")) return Promise.resolve(rows.fail || []);
     // Guided openers (#811). Probe first: it also names 'opener_beat'.
@@ -475,6 +498,7 @@ function dispatchSessions(rows, q) {
     return true;
   }
   var isDetail = asked.indexOf("blob4 = '") !== -1;
+  if (has('WHERE double11 = 1')) return Promise.resolve(rows.bots || []);
   /* THE PRIMARY QUERY — sort-aware, playing the role of Analytics Engine itself rather
    * than a canned fixture, because the sort-actually-reorders check (#797.4) has to prove
    * the RENDERED order changes, and `start_asc`'s effect is entirely in the SQL `ORDER BY`
@@ -604,12 +628,12 @@ async function renderSessionDetail(rows, sid, seen) {
   /* ------------------------------------------------------------------ 1. it is a page */
   head('1. the view renders, and knows which nav tab it is');
   ck('the page has the Feature usage heading', /<h1>Feature usage/.test(page));
-  ck('the Usage tab is marked current', /<a class="on" href="[^"]*view=usage"/.test(page));
+  ck('the Usage tab is marked current', /<a class="on" href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
   /* THE NAME COLLISION. `&view=features` is the feature FLAGS page and predates this one;
    * a rename would break every bookmark the owner holds, so the two live side by side and
    * BOTH must be reachable from here. */
   ck('the Features (flags) tab is still in the nav and is a different view',
-    /href="[^"]*view=features"/.test(page) && /href="[^"]*view=usage"/.test(page));
+    /href="[^"]*view=features"/.test(page) && /href="[^"]*view=usage(&amp;days=\d+)?"/.test(page));
 
   /* ---------------------------------------------------------- 2. started / ended / rate */
   head('2. started, finished, abandoned — and the completion rate');
@@ -1177,8 +1201,13 @@ async function renderSessionDetail(rows, sid, seen) {
                { ev: 'guided_complete', id: 'steam_break_outside', sessions: 1 }],
     gdFunnel: [{ k: 'steam_break_outside:03', sessions: 1 }, { k: 'steam_break_outside:00', sessions: 4 },
                { k: 'steam_break_outside:01', sessions: 3 }],
+    /* per-session rows: g1 reached 0,1,3 (best 3), g2 0,1 (best 1), g3 0,1 (best 1), g4 0 (best 0) */
+    gdPerSession: [{ s: 'g1', k: 'steam_break_outside:00' }, { s: 'g1', k: 'steam_break_outside:03' }, { s: 'g1', k: 'steam_break_outside:01' },
+                   { s: 'g2', k: 'steam_break_outside:00' }, { s: 'g2', k: 'steam_break_outside:01' },
+                   { s: 'g3', k: 'steam_break_outside:01' }, { s: 'g3', k: 'steam_break_outside:00' },
+                   { s: 'g4', k: 'steam_break_outside:00' }],
     fail: [{ id: 'sgtr', sessions: 1, n: 1 }, { id: 'stuck_porv_open', sessions: 3, n: 5 },
-           { id: 'future_failure_x', sessions: 2, n: 2 }],
+           { id: 'future_failure_x', sessions: 2, n: 2 }, { id: 'instr.stuck.pzr_level', sessions: 1, n: 3 }],
   });
   var seenGd = [];
   var pageGd = await render(gdRows, 't', seenGd);
@@ -1188,25 +1217,80 @@ async function renderSessionDetail(rows, sid, seen) {
     /<td>Steam break outside containment<\/td><td class="num">6<\/td><td class="num">4<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:25\.0%">/.test(gdSec));
   ck('...and a scenario opened but never started still shows (Davis-Besse 2 / 0 / 0, no rate)',
     /<td>Davis-Besse, 1977<\/td><td class="num">2<\/td><td class="num">0<\/td><td class="num">0<\/td><td>—<\/td>/.test(gdSec));
-  var fSec = gdSec.slice(gdSec.indexOf('Rows reached'));
+  var fSec = gdSec.slice(gdSec.indexOf('Rows reached'), gdSec.indexOf('Furthest row reached'));
   ck('row funnel is against the STARTERS: row 1 = 3 of 4 at 75 %, named by its text',
     /1 · Power rises to near 115 %; the reactor trips\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
   ck('every authored row is listed, reached or not (row 2 at 0 / 4, all 9 rows, in order)',
     /2 · Turbine STEAM 0 %[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
     && (fSec.match(/<td>Steam break outside containment<\/td>/g) || []).length === 9
     && fSec.indexOf('0 · A 6-inch') < fSec.indexOf('3 · Click the MSIV') && fSec.indexOf('3 · Click the MSIV') < fSec.indexOf('8 · Primary pressure'));
+  var fuSec = gdSec.slice(gdSec.indexOf('Furthest row reached'));
+  ck('furthest row: each session once at its HIGHEST row (row 0: 1, row 1: 2, row 3: 1, none: 0 of 4)',
+    /no row checked<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fuSec)
+    && /0 · A 6-inch[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
+    && /1 · Power rises[^<]*<\/td><td><div class="bar"><i style="width:50\.0%"><\/i><b>2 \/ 4<\/b>/.test(fuSec)
+    && /3 · Click the MSIV[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
+    && !/2 · Turbine/.test(fuSec), fuSec.slice(0, 300));
   var gq = seenGd.filter(function (q) { return /guided_|blob5 IN/.test(q); });
-  ck('all 4 guided queries issued (probe + 3), each excluding dev', gq.length === 4
+  ck('all 5 guided queries issued (probe + 4), each excluding dev', gq.length === 5
     && gq.every(function (q) { return q.indexOf("blob2 <> 'dev'") !== -1; }), gq.length + ' seen');
   ck('no guided rows: the probe guard prints the empty note, not empty tables',
     /No guided-scenario runs in this window/.test(await render(ROWS, 't')) && !/No guided-scenario runs/.test(pageGd));
   var flSec = pageGd.slice(pageGd.indexOf('<h2>Failures injected'));
-  ck('Failures injected: plain names, sessions x injections, most-tried first (PORV 3/5, raw id 2/2, SGTR 1/1)',
-    /<td>PORV Stuck Open<\/td><td class="num">3<\/td><td class="num">5<\/td><\/tr><tr><td>future_failure_x<\/td><td class="num">2<\/td><td class="num">2<\/td><\/tr><tr><td>Steam Generator Tube Rupture<\/td><td class="num">1<\/td><td class="num">1<\/td>/.test(flSec), flSec.slice(0, 400));
+  ck('Failures injected: plain names, sessions x injections, most-tried first (PORV 3/5, raw id 2/2, instrument 1/3, SGTR 1/1)',
+    /<td>PORV Stuck Open<\/td><td class="num">3<\/td><td class="num">5<\/td><\/tr><tr><td>future_failure_x<\/td><td class="num">2<\/td><td class="num">2<\/td><\/tr><tr><td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td><\/tr><tr><td>Steam Generator Tube Rupture<\/td><td class="num">1<\/td><td class="num">1<\/td>/.test(flSec), flSec.slice(0, 400));
   var fq = seenGd.filter(function (q) { return /'failure_inject'/.test(q); });
   ck('the failure query carries the window, the version filter slot and the dev exclusion',
     fq.length === 1 && /blob2 <> 'dev'/.test(fq[0]) && /INTERVAL '30' DAY/.test(fq[0]), fq.join(' | '));
+  ck('an Advanced instrument failure prints as one (instr.stuck.pzr_level -> Instrument failure: pzr_level (stuck))',
+    /<td>Instrument failure: pzr_level \(stuck\)<\/td><td class="num">1<\/td><td class="num">3<\/td>/.test(flSec));
+  /* ------------------------------------------------ review round 1 (2026-12-15): who is counted */
+  var popSeen = [];
+  var popRows = Object.assign({}, ROWS, {
+    releases: [{ release: 'Alpha 1.9.2', channel: '', last_seen: '2026-12-10 10:00:00', sessions: 3 },
+               { release: 'Alpha 1.11.0', channel: 'public', last_seen: '2026-12-14 10:00:00', sessions: 5 }],
+  });
+  var popPage = await renderQS(popRows, '?view=usage&days=7&version=' + encodeURIComponent('Alpha 1.9.2|'), popSeen);
+  var dataQ = popSeen.filter(function (q) { return /blob3 = /.test(q); });
+  ck('a blank-channel release filters on blob2 = \'\' (not \'(none)\') and is labelled (none)',
+    dataQ.length > 3 && dataQ.every(function (q) { return /blob2 = ''/.test(q) && !/'\(none\)'/.test(q); })
+    && /Alpha 1\.9\.2 — \(none\)/.test(popPage), dataQ.length + ' filtered queries');
+  ck('every filtered query counts SIMULATOR sessions only (page_view / cta_click excluded)',
+    dataQ.every(function (q) { return q.indexOf("blob1 NOT IN ('page_view', 'cta_click')") !== -1; }));
+  var botRows = Object.assign({}, ROWS, { bots: [{ s: 'botsess-1' }, { s: 'botsess-2' }] });
+  var botSeen = [];
+  await render(botRows, 't', botSeen);
+  var withVer = botSeen.filter(function (q) { return /'walkthrough_start'|'session_start'|'command'|'failure_inject'/.test(q); });
+  ck('the stored bot verdict is excluded: every in-sim query carries NOT IN (the bot sessions)',
+    withVer.length > 3 && withVer.every(function (q) { return /blob4 NOT IN \('botsess-1', 'botsess-2'\)/.test(q); }), withVer.length + ' queries');
+  var badBot = Object.assign({}, ROWS, { botsErr: true });
+  ck('a failed bot lookup is said on the page, not swallowed', /bot filter could not be read/.test(await render(badBot, 't')));
+  var allRows = Object.assign({}, ROWS, { distinctAll: 1225,
+    releases: [{ release: 'A', channel: 'public', last_seen: '2026-12-14 10:00:00', sessions: 700 },
+               { release: 'B', channel: 'public', last_seen: '2026-12-13 10:00:00', sessions: 549 }] });
+  var allPage = await renderQS(allRows, '?view=usage&days=7&version=all');
+  ck('"All versions" is the DISTINCT session count (1225), not the per-release sum (1249)',
+    /All versions \(1225 sessions\)/.test(allPage) && /All versions · 1225 sessions/.test(allPage));
+  ck('the "Moved here" line is gone and the source line folds into one <details>',
+    !/Moved here from the Analytics page/.test(pageGd) && (pageGd.match(/<details class="caveats">/g) || []).length === 1
+    && (pageGd.match(/Source: <b>Cloudflare Analytics Engine/g) || []).length === 1);
   ck('no failure rows: the table says so', /No failures injected in this window/.test(await render(ROWS, 't')));
+  var sRows = mkSessionsRows(3);
+  sRows.bots = [{ s: 'botsess-9' }];
+  sRows.counts[0].last_seen = '2026-09-19 12:10:00';     // s0 spans 2h 10m
+  // the fake answers the session_end query from `elapsed` (its max(double…) pattern matches first)
+  sRows.elapsed = [{ session: 's1', last_panel: 'instructor', secs: 3270, t_last: 0 }];
+  var sSeen = [], sPage = await renderSessionList(sRows, sSeen);
+  var cq = sSeen.filter(function (q) { return /GROUP BY session ORDER BY first_seen/.test(q); })[0] || '';
+  ck('Sessions: the card query counts simulator sessions only and leaves the bot sessions out',
+    cq.indexOf("blob1 NOT IN ('page_view', 'cta_click')") !== -1 && /blob4 NOT IN \('botsess-9'\)/.test(cq), cq.slice(0, 200));
+  ck('Sessions: "Since reset" reads 54m 30s, not 3270 s', /54m 30s/.test(sPage) && !/3270 s/.test(sPage));
+  ck('Sessions: the longest-tab figure is measured (2h 10m), never the old 11h 34m literal',
+    /the longest here is 2h 10m/.test(sPage) && !/11h 34m/.test(sPage));
+  ck('Sessions: one window control (7/14/30/90) carrying the window, and a sign-out in the nav',
+    /Window: <a class="pbtn[^"]*" href="\?view=sessions&amp;days=7"/.test(sPage) && /class="signout"/.test(sPage)
+    && /href="\?view=usage&amp;days=30"/.test(sPage));
+
   /* THE COPIES vs THE AUTHORED CONTENT. usage.js cannot load scenarios/ or layers/. */
   ['start_tmi2', 'start_davis_besse', 'start_sbloca', 'start_slb_outside', 'start_slb_inside'].forEach(function (f) {
     require(path.join(__dirname, '..', 'scenarios', f + '.js'));

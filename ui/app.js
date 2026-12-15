@@ -2541,6 +2541,7 @@
     var r = cmd(c);
     if (r && (r.type === 'error' || r.type === 'blocked')) return;
     advFailed[id] = mode; renderAdvActive();
+    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));   // a player-chosen instrument failure (coordinator, 2026-12-15): 'instr.<mode>.<instrument>'
   }
 
   /* updateSimSummary() IS GONE (#689). It wrote "plant · mode" into three places: #simPlantLbl

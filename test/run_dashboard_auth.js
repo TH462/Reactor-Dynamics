@@ -107,9 +107,10 @@ var INJECTIONS = {
   lockorder: { file: 'dashboard.js', red: '2 -- the 6th guess is compared (401) and a locked-out IP signs in on a correct guess',
                from: "      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429);\n",
                to: '' },
-  tokenhref: { file: 'analytics.js', red: '1 -- a credential back in an href',
-               from: "+ [7, 14, 30].map((n) => '<a class=\"pbtn\" href=\"?view=analytics&amp;from='",
-               to: "+ [7, 14, 30].map((n) => '<a class=\"pbtn\" href=\"?token=x&amp;view=analytics&amp;from='" },
+  /* REPOINTED 2026-12-15: the presets moved into render.js windowBar (one control for three views). */
+  tokenhref: { file: 'render.js', red: '1 -- a credential back in an href',
+               from: "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?view=' + view",
+               to: "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?token=x&amp;view=' + view" },
 };
 var INJECT = '';
 process.argv.forEach(function (a) {
@@ -458,8 +459,9 @@ function literals(src) {
      ctlOffenders.length ? ctlOffenders.join(' | ') : 'scanned ' + FILES.length + ' files');
 
   var navCode = stripComments(SRC['render.js']);
-  ck('nav() takes no credential — its signature is nav(current)',
-     /function nav\(current\)/.test(navCode) && !/function nav\(token/.test(navCode), '');
+  ck('nav() takes no credential — its signature is nav(current) or nav(current, days)',
+     /function nav\(current(, days)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
+       && !/function nav\([^)]*token/.test(navCode), '');
 
   var dashCode = stripComments(SRC['dashboard.js']);
   ck('the view dispatch passes no token to any page function',

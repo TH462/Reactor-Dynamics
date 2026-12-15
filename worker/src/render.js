@@ -440,22 +440,71 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
            background:#111823; border:1px solid #1c2531; color:#d7e0e8; font-size:12px;
            text-decoration:none; }
   a.pbtn:hover { border-color:#2a3646; color:#5fb3d9; }
+  a.pbtn.on { border-color:#5fb3d9; color:#5fb3d9; font-weight:600; }
+  nav form { display:inline; margin:0; }
+  nav button.signout { background:none; border:0; padding:0; color:#5fb3d9; font:inherit; cursor:pointer;
+                       text-decoration:underline; }
+  details.caveats { margin:0 0 16px; }
+  details.caveats summary { cursor:pointer; color:#8fa2b3; }
+  details.caveats > *:not(summary) { margin-left:16px; }
+  td.nw, .nw { white-space:nowrap; }
+  /* A PHONE (dashboard review 2026-12-15): at 390 px the page scrolled sideways to 764 px. A
+     wide table scrolls inside its own box instead of dragging the page, a chart keeps a
+     readable height, and the page padding shrinks. */
+  @media (max-width: 720px) {
+    body { padding:12px; }
+    table { display:block; overflow-x:auto; max-width:100%; }
+    svg { min-height:180px; max-width:100%; }
+    .cards { grid-template-columns:1fr; }
+    .bar { min-width:120px; }
+    pre { max-width:100%; }
+    form { max-width:100%; }
+    input, select { max-width:100%; }
+  }
 </style>`;
 
 /* NO CREDENTIAL IN A HREF (#764). The nav used to rewrite the shared secret onto every
  * internal link, which put it in browser history, in the address bar of every screenshot,
  * and one outbound click away from someone else's access log. Authentication is the
  * `rd_dash` cookie now; a link carries only what it is FOR — view, sid, key, raw, days. */
-export function nav(current) {
+/* THE WINDOW RIDES THE NAV (review 2026-12-15): `days`, when given, is carried onto the three
+ * windowed views so moving between Analytics, Usage and Sessions keeps the window picked. A
+ * window, never a credential (see the note above). */
+export function nav(current, days) {
+  const d = WINDOW_DAYS.indexOf(Number(days)) !== -1 ? '&amp;days=' + Number(days) : '';
   const link = (view, label) => {
-    const href = view ? '?view=' + view : '/dashboard';
+    const href = view ? '?view=' + view + (WINDOWED[view] ? d : '') : '/dashboard';
     return '<a class="' + (current === view ? 'on' : '') + '" href="' + href + '">' + label + '</a>';
   };
   /* `usage` is the FEATURE USAGE page (#674) and `features` is the feature FLAGS page.
    * Two different things with confusingly close names, and the flags view had the good
    * name first — renaming it would break every bookmark the owner holds. */
   return '<nav>' + link('', 'Bug reports') + link('analytics', 'Analytics')
-    + link('usage', 'Usage') + link('sessions', 'Sessions') + link('features', 'Features') + '</nav>';
+    + link('usage', 'Usage') + link('sessions', 'Sessions') + link('features', 'Features')
+    + '<form method="post" action="/dashboard"><input type="hidden" name="action" value="logout">'
+    + '<button type="submit" class="signout">Sign out</button></form></nav>';
+}
+
+/* ONE WINDOW CONTROL for Analytics, Usage and Sessions (review 2026-12-15) — anchors, for the
+ * `a.pbtn` reason. 90 days is Analytics Engine's whole retention, so on Usage and Sessions it is
+ * also "all"; Analytics adds its own All (the first-party store reaches further back) through
+ * `opts.allHref`. `opts.keep` carries the page's other parameters (version, sort, filters). */
+export const WINDOW_DAYS = [7, 14, 30, 90];
+const WINDOWED = { analytics: true, usage: true, sessions: true };
+export function windowBar(view, days, opts) {
+  const o = opts || {};
+  const keep = Object.keys(o.keep || {}).filter((k) => o.keep[k] != null && o.keep[k] !== '')
+    .map((k) => '&amp;' + encodeURIComponent(k) + '=' + encodeURIComponent(String(o.keep[k]))).join('');
+  const one = (n) => '<a class="pbtn' + (Number(days) === n && !o.allOn ? ' on' : '') + '" href="?view=' + view
+    + '&amp;days=' + n + keep + '">' + n + 'd' + (n === 90 && !o.allHref ? ' (all kept)' : '') + '</a>';
+  return '<p class="muted">Window: ' + WINDOW_DAYS.map(one).join(' ')
+    + (o.allHref ? ' <a class="pbtn' + (o.allOn ? ' on' : '') + '" href="' + o.allHref + '">All</a>' : '')
+    + '</p>';
+}
+
+/* THE CAVEATS FOLD (review 2026-12-15): one line stays on the page, the paragraphs behind it. */
+export function caveats(summary, bodyHtml) {
+  return '<details class="caveats"><summary>' + summary + '</summary>' + bodyHtml + '</details>';
 }
 
 /* A table that does not lie about an empty result — "(none)" rather than a blank frame.

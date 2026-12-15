@@ -78,7 +78,8 @@
  * spans channels (still under the existing `blob2 <> 'dev'` exclusion below).
  */
 
-import { esc, html, PAGE_HEAD, nav, table, dur, section, pctBar } from './render.js';
+import { esc, html, PAGE_HEAD, nav, table, dur, section, pctBar, windowBar, caveats } from './render.js';
+import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE } from './cfapi.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
@@ -188,9 +189,12 @@ async function releaseOptions(apiToken, since) {
     const t = Date.parse(String(s || '').trim().replace(' ', 'T') + 'Z');
     return isFinite(t) ? t : 0;
   };
+  /* THE RAW VALUES ARE THE FILTER, the labels are for show (review 2026-12-15): a release
+   * written with a blank channel ("Alpha 1.9.2") used to become the string '(none)', and
+   * filtering on blob2 = '(none)' matched nothing, so it read all zeros. */
   return rows.map((r) => ({
-    release: String(r.release || '(none)'),
-    channel: String(r.channel || '(none)'),
+    release: String(r.release == null ? '' : r.release),
+    channel: String(r.channel == null ? '' : r.channel),
     sessions: num(r.sessions),
     lastMs: lastMs(r.last_seen),
   })).sort((a, b) => b.lastMs - a.lastMs);
@@ -205,7 +209,7 @@ export async function usagePage(env, url) {
   const since = `timestamp > NOW() - INTERVAL '${days}' DAY`;
 
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Feature usage — Reactor Dynamics</title></head><body>' + nav('usage');
+    + '<title>Feature usage — Reactor Dynamics</title></head><body>' + nav('usage', days);
 
   if (!apiToken) {
     return html(head
@@ -221,9 +225,21 @@ export async function usagePage(env, url) {
    * doubles, so it is safe on a dataset with no walkthrough rows at all — and its
    * result decides everything below: the dropdown, the default selection, and the
    * WHERE-clause fragment every other query in this file now carries. */
-  let releases = [], releasesErr = '';
-  try { releases = await releaseOptions(apiToken, since); }
-  catch (e) { releasesErr = e.message; }
+  /* SIMULATOR SESSIONS, NO BOTS (review 2026-12-15) — filters.js. `popWhere` rides every query
+   * below through `versionWhere`, and the version list and its counts too. */
+  const bots = await botFilter(apiToken, since);
+  const popWhere = SIM_ROWS + bots.where;
+  let releases = [], releasesErr = '', allDistinct = 0;
+  try {
+    [releases, allDistinct] = await Promise.all([
+      releaseOptions(apiToken, since + popWhere),
+      /* "All versions" is DISTINCT sessions, not the per-release sum: a session that ran two
+       * builds (a reload across a deploy) is one session (1249 summed vs 1225 distinct). */
+      sql(apiToken, `SELECT count(DISTINCT blob4) AS n FROM ${DATASET}
+          WHERE blob2 <> 'dev' AND ${since}${popWhere}`).then((r) => num(r[0] && r[0].n)).catch(() => 0),
+    ]);
+  } catch (e) { releasesErr = e.message; }
+  const relLabel = (v) => (v === '' ? '(none)' : v);
 
   const rawVer = url.searchParams.get('version');
   let verParam = 'all';
@@ -238,17 +254,13 @@ export async function usagePage(env, url) {
   const selected = verParam === 'all' ? null : releases.find((r) => optKey(r) === verParam);
   // Only ever built from a value that came out of `releases` itself (never straight off
   // the URL), so `sqlStr` here is a second layer of defence, not the only one.
-  const versionWhere = selected
+  const versionWhere = (selected
     ? ` AND blob3 = ${sqlStr(selected.release)} AND blob2 = ${sqlStr(selected.channel)}`
-    : '';
-  const sampleSessions = selected ? selected.sessions
-    : releases.reduce((a, r) => a + r.sessions, 0);
-  const sampleLabel = selected ? (selected.release + ' — ' + selected.channel) : 'All versions';
-
-  const windowLink = (n) => {
-    const href = '?view=usage&days=' + n + '&version=' + encodeURIComponent(verParam);
-    return n === days ? '<b>' + n + 'd</b>' : '<a href="' + href + '">' + n + 'd</a>';
-  };
+    : '') + popWhere;
+  const summed = releases.reduce((a, r) => a + r.sessions, 0);
+  const allSessions = allDistinct > 0 ? allDistinct : summed;
+  const sampleSessions = selected ? selected.sessions : allSessions;
+  const sampleLabel = selected ? (relLabel(selected.release) + ' — ' + relLabel(selected.channel)) : 'All versions';
 
   const versionForm = releases.length ? ('<form method="GET" style="margin:8px 0">'
     + '<input type="hidden" name="view" value="usage">'
@@ -262,10 +274,10 @@ export async function usagePage(env, url) {
     + '<input type="hidden" name="days" value="' + days + '">'
     + '<select name="version">'
     + '<option value="all"' + (verParam === 'all' ? ' selected' : '') + '>All versions ('
-    + releases.reduce((a, r) => a + r.sessions, 0) + ' sessions)</option>'
+    + allSessions + ' sessions)</option>'
     + releases.map((r) => '<option value="' + esc(optKey(r)) + '"'
-        + (optKey(r) === verParam ? ' selected' : '') + '>' + esc(r.release) + ' — '
-        + esc(r.channel) + ' (' + r.sessions + ')</option>').join('')
+        + (optKey(r) === verParam ? ' selected' : '') + '>' + esc(relLabel(r.release)) + ' — '
+        + esc(relLabel(r.channel)) + ' (' + r.sessions + ')</option>').join('')
     + '</select> <button type="submit">Go</button>'
     + '</form>') : '';
 
@@ -338,9 +350,10 @@ export async function usagePage(env, url) {
 
   return html(head
     + '<h1>Feature usage <span class="muted">— last ' + days + ' days</span></h1>'
-    + '<p class="muted">Window: ' + windowLink(7) + ' · ' + windowLink(30) + ' · ' + windowLink(90)
-    + ' · in-sim usage only. Traffic and page performance are on '
-    + '<a href="?view=analytics">Analytics</a>.</p>'
+    + windowBar('usage', days, { keep: { version: verParam } })
+    + '<p class="muted">Simulator sessions only (bots and site-page-only visits excluded). '
+    + 'Traffic and page performance are on <a href="?view=analytics&amp;days=' + days + '">Analytics</a>.</p>'
+    + botNote(bots, esc)
     + versionForm
     + (releasesErr ? '<p class="err">version list query failed: ' + esc(releasesErr) + '</p>' : '')
     /* THE SAMPLE SIZE, STATED PROMINENTLY (#800) — every table and figure below is scoped
@@ -354,14 +367,13 @@ export async function usagePage(env, url) {
      * page is not Web Analytics and has no coarse tier — it is the sampled Analytics
      * Engine dataset, whose grain is the IN-SIM SESSION, so it says so rather than
      * borrowing the traffic page's wording. */
-    + '<p class="muted">Source: <b>Cloudflare Analytics Engine</b> — sampled '
-    + '(session counts are a floor), 3-month retention.</p>'
+    + caveats('Source: <b>Cloudflare Analytics Engine</b>, sampled; session counts are a floor; 3-month retention.',
+      '<p class="muted">Session counts are a <b>FLOOR</b>: this dataset is sampled, whole '
+      + 'rows are dropped, and no weighting recovers a session that vanished entirely. '
+      + 'Event counts use <span class="mono">sum(_sample_interval)</span>, which does correct '
+      + 'for sampling. Durations are <b>wall time</b>, not plant time — a step can burn a '
+      + 'minute of someone’s life and an hour of the clock at 600×.</p>')
     + '<h2>Walkthroughs <span class="muted">— how far people get, and where they stall</span></h2>'
-    + '<p class="muted">Session counts are a <b>FLOOR</b>: this dataset is sampled, whole '
-    + 'rows are dropped, and no weighting recovers a session that vanished entirely. '
-    + 'Event counts use <span class="mono">sum(_sample_interval)</span>, which does correct '
-    + 'for sampling. Durations are <b>wall time</b>, not plant time — a step can burn a '
-    + 'minute of someone’s life and an hour of the clock at 600×.</p>'
     + (haveWt > 0 ? wt.join('') : noData)
     + '<h2>Guided openers <span class="muted">— the five-minute instructor chat</span></h2>'
     + (haveOp > 0 ? op.join('') : noOp)
@@ -370,7 +382,6 @@ export async function usagePage(env, url) {
     + '<h2>The first 60 seconds <span class="muted">— what a new visitor does before they decide to stay</span></h2>'
     + firstMinute.join('')
     + '<h2>In the simulator <span class="muted">— everything else the sim reports</span></h2>'
-    + '<p class="muted">Moved here from the Analytics page, unchanged.</p>'
     + migrated.join('')
     + failures
     + '</body></html>');
@@ -867,7 +878,7 @@ async function guidedSections(apiToken, since, versionWhere) {
     return [];
   };
   const ids = Object.keys(GUIDED_STARTS).map(sqlStr).join(', ');
-  const [opened, counts, funnel] = await Promise.all([
+  const [opened, counts, funnel, perSession] = await Promise.all([
     sql(apiToken, `SELECT blob5 AS id, count(DISTINCT blob4) AS sessions
        FROM ${DATASET} WHERE blob1 = 'session_start' AND blob5 IN (${ids})
          AND blob2 <> 'dev' AND ${since}${versionWhere}
@@ -879,6 +890,12 @@ async function guidedSections(apiToken, since, versionWhere) {
     sql(apiToken, `SELECT blob5 AS k, count(DISTINCT blob4) AS sessions
        FROM ${DATASET} WHERE blob1 = 'guided_row' AND blob2 <> 'dev' AND ${since}${versionWhere}
        GROUP BY k`).catch(errRows('rows reached')),
+    /* FURTHEST ROW, per session (critic 2026-12-15): the first rows tick on plant timing with no
+     * player input (rows 0-2 inside 42 s on the outside break) and read near 100 % in the funnel,
+     * so "how far did they get" is each session's HIGHEST row. Raw rows, max taken here. */
+    sql(apiToken, `SELECT blob4 AS s, blob5 AS k
+       FROM ${DATASET} WHERE blob1 = 'guided_row' AND blob2 <> 'dev' AND ${since}${versionWhere}
+       LIMIT 20000`).catch(errRows('furthest row')),
   ]);
 
   const by = new Map();
@@ -923,8 +940,27 @@ async function guidedSections(apiToken, since, versionWhere) {
     });
   });
 
+  // ---- furthest row: each session's highest row in each scenario --------------
+  const best = new Map();   // id -> Map(session -> highest row)
+  perSession.forEach((r) => {
+    const k = keyParts(r.k), i = Number(k.b);
+    if (!isFinite(i)) return;
+    if (!best.has(k.id)) best.set(k.id, new Map());
+    const m = best.get(k.id), sid = String(r.s);
+    if (!m.has(sid) || i > m.get(sid)) m.set(sid, i);
+  });
+  const furthestRows = [];
+  order.forEach((id) => {
+    const b = by.get(id), m = best.get(id) || new Map(), cnt = new Map();
+    m.forEach((i) => cnt.set(i, (cnt.get(i) || 0) + 1));
+    const none = Math.max(0, b.started - m.size);
+    const cell = (n) => (b.started ? pctBar((n / b.started) * 100, n + ' / ' + b.started) : pctBar(0, String(n)));
+    if (b.started) furthestRows.push({ name: title(id), row: 'no row checked', bar: cell(none) });
+    [...cnt.keys()].sort((x, y) => x - y).forEach((i) => furthestRows.push({ name: title(id), row: rowName(id, i), bar: cell(cnt.get(i)) }));
+  });
+
   const errNote = failed.length
-    ? '<p class="err">' + failed.length + ' of the 3 guided-scenario queries failed, so the '
+    ? '<p class="err">' + failed.length + ' of the 4 guided-scenario queries failed, so the '
       + 'sections below are incomplete — this is NOT "no activity": '
       + failed.map((f) => '<span class="mono">' + esc(f) + '</span>').join(' · ') + '</p>'
     : '';
@@ -947,6 +983,15 @@ async function guidedSections(apiToken, since, versionWhere) {
       + '<p class="muted">Row = its number down the scenario’s list, then its text. A row '
       + 'counts the first time the plant checks it in a run. The rows are not a strict sequence: '
       + 'some check on the plant’s own timing whatever the player does.</p>'),
+    await section('Furthest row reached — where each run got to', async () =>
+      table(furthestRows, [
+        { key: 'name', label: 'Scenario' }, { key: 'row', label: 'Highest row checked' },
+        { key: 'bar', label: 'Sessions, of those who started', raw: true }])
+      + '<p class="muted">Each session counted once, at the HIGHEST-numbered row it checked. The '
+      + 'opening rows check on the plant’s own timing, so this, not the table above, is how far '
+      + 'people get. A session that ran a scenario twice counts at its best run.'
+      + (perSession.length >= 20000 ? ' <span class="warn">⚠ Hit the 20,000-row cap: drawn from part of the window.</span>' : '')
+      + '</p>'),
   ];
 }
 
@@ -989,6 +1034,15 @@ export const FAILURE_NAMES = {
   pzr_level_sensor_low: "Pressurizer Level Sensor Failed Low",
 };
 
+/* An Advanced instrument failure (coordinator, 2026-12-15: player-chosen, so counted) arrives as
+ * `instr.<mode>.<instrument id>` (ui/app.js advFailAction). The instrument id prints as sent: the
+ * Worker has no copy of the instrument labels. */
+function failureName(id) {
+  const m = /^instr\.([a-z]+)\.(.+)$/.exec(id);
+  if (m) return 'Instrument failure: ' + m[2] + ' (' + m[1] + ')';
+  return FAILURE_NAMES[id] || id || '(none)';
+}
+
 async function failureSection(apiToken, since, versionWhere) {
   versionWhere = versionWhere || '';
   return section('Failures injected', async () => {
@@ -998,14 +1052,15 @@ async function failureSection(apiToken, since, versionWhere) {
        GROUP BY id`);
     const out = rows.map((r) => {
       const id = String(r.id || '');
-      return { name: FAILURE_NAMES[id] || id || '(none)', sessions: num(r.sessions), n: num(r.n) };
+      return { name: failureName(id), sessions: num(r.sessions), n: num(r.n) };
     }).sort((a, b) => b.sessions - a.sessions || b.n - a.n || (a.name < b.name ? -1 : 1));
     return (out.length ? table(out, [
       { key: 'name', label: 'Failure' },
       { key: 'sessions', label: 'Sessions', num: true },
       { key: 'n', label: 'Injections', num: true }])
       : '<p class="muted">No failures injected in this window.</p>')
-      + '<p class="muted">From the Inject Failure tab only; a failure a guided scenario or a '
+      + '<p class="muted">From the Inject Failure tab only, its Advanced instrument failure panel '
+      + 'included; a failure a guided scenario or a '
       + 'walkthrough fires is not counted. Moving a slider on a failure already active is not '
       + 'a new injection. Most-tried first.</p>';
   });

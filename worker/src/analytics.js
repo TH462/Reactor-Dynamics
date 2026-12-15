@@ -49,7 +49,7 @@
 
 import { html, PAGE_HEAD, nav, table, errBlock, dayLabel, etDay, etDayStartMs,
          windowStartMs, RUM_FULL_RES_DAYS, barChart, bucketDays, lineChart, lineLabelStride,
-         section, esc } from './render.js';
+         section, esc, windowBar, WINDOW_DAYS, caveats } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
 import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { parseDay, storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer,
@@ -414,7 +414,10 @@ export async function analyticsPage(env, url) {
   const today = etDay(nowMs);
 
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Analytics — Reactor Dynamics</title></head><body>' + nav('analytics');
+    + '<title>Analytics — Reactor Dynamics</title></head><body>'
+    // the window the nav carries to Usage/Sessions: the days asked for, or the 7-day default
+    + nav('analytics', url.searchParams.get('from') || url.searchParams.get('to') ? null
+      : (Number(url.searchParams.get('days')) || 7));
 
   if (!db) {
     return html(head + '<h1>Analytics</h1>'
@@ -438,8 +441,17 @@ export async function analyticsPage(env, url) {
   }
 
   const w = resolveWindow(url, today);
-  const sr = await storeRange(db);   // { first, last } | null — clamps the picker
-  const pipelineLine = renderPipelineHealthLine(await rollupHealth(db), nowMs);
+  /* A STORE FAILURE DEGRADES, IT DOES NOT REPLACE THE PAGE (review 2026-12-15): a throw from the
+   * first-party store used to take the whole Analytics view down (locally, a stack trace). Each
+   * read falls back to "nothing recorded" and the failure is named once at the top in the same
+   * error block section() draws; the live and Cloudflare-only parts still render. */
+  const storeErrs = [];
+  const safeStore = async (what, fn, fallback) => {
+    try { return await fn(); }
+    catch (e) { storeErrs.push(what + ': ' + String((e && e.message) || e).slice(0, 200)); return fallback; }
+  };
+  const sr = await safeStore('history range', () => storeRange(db), null);   // { first, last } | null — clamps the picker
+  const pipelineLine = renderPipelineHealthLine(await safeStore('rollup health', () => rollupHealth(db), []), nowMs);
 
   const pickerMin = sr ? sr.first : null;
   /* "ALL" (owner request, 2026-09-20) opens on the first day the store has, reusing
@@ -457,21 +469,18 @@ export async function analyticsPage(env, url) {
     + '<label>To <input type="date" name="to" value="' + esc(toV) + '"'
       + (pickerMin ? ' min="' + esc(pickerMin) + '"' : '') + ' max="' + esc(today) + '"></label> '
     + '<button type="submit">Go</button> '
-    + '<span class="muted">Presets:</span> '
-    /* ANCHORS, NOT SUBMIT BUTTONS -- see `a.pbtn` in render.js for the measurement. A GET
-     * form throws away its action URL's query string, so the `formaction` these used to
-     * carry never reached the server and every preset re-submitted the date inputs as they
-     * stood: the 7d window redrew itself under a 14d label. An <a> navigates to the href
-     * verbatim. `&amp;` because this is HTML, not a URL. */
-    + [7, 14, 30].map((n) => '<a class="pbtn" href="?view=analytics&amp;from='
-        + stepBack(today, n - 1) + '&amp;to=' + today + '">' + n + 'd</a>').join(' ')
-    + (sr ? ' <a class="pbtn" href="?view=analytics&amp;from=' + allFrom
-        + '&amp;to=' + today + '">All</a>' : '')
     + '</form>'
+    /* THE SHARED WINDOW CONTROL (review 2026-12-15) — render.js windowBar, the same 7/14/30/90
+     * anchors Usage and Sessions draw (anchors for the `a.pbtn` reason), plus this page's All,
+     * which reaches back through the first-party store. */
+    + windowBar('analytics', presetDays(fromV, toV), { allHref: sr ? '?view=analytics&amp;from=' + allFrom
+        + '&amp;to=' + today : null, allOn: !!sr && fromV === allFrom && toV === today })
     + '<p class="muted">' + (sr
       ? 'Recorded history begins <b>' + esc(sr.first) + '</b>.'
       : 'No first-party history recorded yet — every figure below is Cloudflare-only.') + '</p>';
 
+  // The preset a window IS, if any (it ends today and spans 7/14/30/90 days) — for the bar and the nav.
+  const presetDays = (f, t) => (t === today ? WINDOW_DAYS.find((n) => stepBack(today, n - 1) === f) || null : null);
   if (w.error) {
     return html(head + '<h1>Analytics</h1>' + picker(today, today) + pipelineLine
       + errBlock(w.error) + '</body></html>');
@@ -498,16 +507,16 @@ export async function analyticsPage(env, url) {
 
   const includesToday = to === today;
   const closedTo = includesToday ? prevDay(today) : to;
-  const closedRows = from <= closedTo ? await dailyTotals(db, from, closedTo) : [];
+  const closedRows = from <= closedTo ? await safeStore('daily totals', () => dailyTotals(db, from, closedTo), []) : [];
   const closedByDay = new Map(closedRows.map((r) => [r.day, r]));
   // DEEP-LINK LANDINGS, PER DAY (owner, 2026-09-20: "show that per day and plot it") — same
   // closed/live split as everything else on this page, merged into the SAME by-day rows
   // below rather than a parallel array, so the chart and table read one source of truth.
-  const closedDeepLink = from <= closedTo ? await deepLinkLandingsByDay(db, from, closedTo) : [];
+  const closedDeepLink = from <= closedTo ? await safeStore('deep-link landings', () => deepLinkLandingsByDay(db, from, closedTo), []) : [];
   const closedDeepLinkByDay = new Map(closedDeepLink.map((r) => [r.day, r]));
 
   const priorR = priorRange(from, to);
-  const prevDays = await dailyTotals(db, priorR.from, priorR.to);   // same length as [from,to]
+  const prevDays = await safeStore('prior period', () => dailyTotals(db, priorR.from, priorR.to), []);   // same length as [from,to]
 
   // ---- today, live (only when the window reaches it) ------------------------------------
   let liveToday = { pageloads: 0, visits: 0, coarse: false, deepLink: 0, si: 1 };
@@ -569,8 +578,20 @@ export async function analyticsPage(env, url) {
 
   const curTotalVisits = rows.reduce((s, r) => s + r.visits, 0);
   const curTotalPageloads = rows.reduce((s, r) => s + r.pageloads, 0);
-  const delta = periodDelta(curTotalVisits, prevDays, rows,
-    { storeFirst: sr && sr.first, metric: 'visits' });
+  /* LIKE WITH LIKE (dashboard review 2026-12-15): the comparison runs over CLOSED days only. With
+   * today in the window it compared a partial day against whole prior days — 12-12..12-15 read
+   * "down 73.6 %" with 14 visits so far today. Today stays on the chart and in the tiles; the
+   * percentage is the closed days against the same number of days before them, and says so. */
+  const cmpRows = rows.filter((r) => !r.partial);
+  let delta, cmpR = null;
+  if (!cmpRows.length) {
+    delta = { ok: false, reason: 'the window is today alone, which is still partial' };
+  } else {
+    cmpR = priorRange(cmpRows[0].day, cmpRows[cmpRows.length - 1].day);
+    const cmpPrev = includesToday ? await safeStore('prior period', () => dailyTotals(db, cmpR.from, cmpR.to), []) : prevDays;
+    delta = periodDelta(cmpRows.reduce((s, r) => s + r.visits, 0), cmpPrev, cmpRows,
+      { storeFirst: sr && sr.first, metric: 'visits' });
+  }
 
   const anyCoarse = rows.some((r) => r.coarse);
   const anyMissing = rows.some((r) => r.missing);
@@ -602,14 +623,20 @@ export async function analyticsPage(env, url) {
        FROM ${DATASET} WHERE blob1 = 'rate_limited' AND timestamp > NOW() - INTERVAL '1' DAY
        GROUP BY route`);
     throttleLine = renderThrottleLine(tRows);
-  } catch (e) { /* best-effort: a failed probe must not take the whole page down with it */ }
+  } catch (e) {
+    // Best-effort, but never SILENT (review 2026-12-15): a failed probe reads as "nothing throttled".
+    throttleLine = '<p class="err">The rate-limit check failed, so throttled telemetry (if any) is not shown: '
+      + '<span class="mono">' + esc(String((e && e.message) || e).slice(0, 200)) + '</span></p>';
+  }
 
+  const cmpN = cmpRows.length, todayOut = includesToday ? ', today left out because it is partial' : '';
   const deltaLine = '<p>' + (delta.ok
     ? (delta.direction === 'flat'
-        ? 'Flat versus the prior ' + allDays.length + ' days'
-        : '<b>' + delta.direction + ' ' + Math.abs(delta.pct) + '%</b> on the prior '
-          + allDays.length + ' days (' + esc(priorR.from) + ' to ' + esc(priorR.to) + ', '
-          + delta.prevTotal + ' landing visits then vs ' + curTotalVisits + ' now)')
+        ? 'Flat: the ' + cmpN + ' closed day(s) versus the ' + cmpN + ' before them' + todayOut
+        : '<b>' + delta.direction + ' ' + Math.abs(delta.pct) + '%</b>: the ' + cmpN
+          + ' closed day(s) against the ' + cmpN + ' before them (' + esc(cmpR.from) + ' to '
+          + esc(cmpR.to) + ', ' + delta.prevTotal + ' landing visits then vs ' + delta.curTotal
+          + ' now' + todayOut + ')')
     : '<span class="muted">No comparable prior period — ' + esc(delta.reason) + '.</span>')
     + '</p>';
 
@@ -641,12 +668,16 @@ export async function analyticsPage(env, url) {
    * this render. `releaseAt` is positional against `rows`, which `bucketDays` preserves 1:1
    * (one bar per day, always, since the 2026-09-20 rewrite — see its own header), so the same
    * array indexes correctly into either chart's row shape. */
-  let releaseAt = rows.map(() => null);
+  let releaseAt = rows.map(() => null), releaseErr = '';
   try {
     const releaseRows = await fetchReleaseMarkers(apiToken);
     const releasesByDay = markersByDay(releaseRows, allDays);
     releaseAt = rows.map((r) => releasesByDay.get(r.day) || null);
-  } catch (e) { /* best-effort: release markers just don't draw this render */ }
+  } catch (e) {
+    // Best-effort, but said (review 2026-12-15): no markers must not read as "no releases".
+    releaseErr = '<p class="err">Release markers could not be read, so none are drawn: <span class="mono">'
+      + esc(String((e && e.message) || e).slice(0, 200)) + '</span></p>';
+  }
   const anyRelease = releaseAt.some((a) => a && a.length);
 
   const chartOpts = { labelA: 'Pageloads', labelB: 'Landing visits',
@@ -821,7 +852,9 @@ export async function analyticsPage(env, url) {
         + 'means a bookmark or a remembered URL. A non-home page reached FROM somewhere '
         + '(a search engine, another site) is excluded on purpose: that is discovery, the '
         + 'opposite of a return, not the thing this counts. No visitor identifier is stored '
-        + 'or read for this: cross-visit tracking was considered and declined (2026-09-20).</p>'
+        + 'or read for this. (The simulator separately reports whether a device had visited before, '
+        + 'from two device-local timestamps it never sends (#816): that is the '
+        + '<span class="mono">returning</span> flag on session_start, on Feature usage.)</p>'
         + '<p class="warn">This is a FLOOR on returning visitors, not a count of them — a '
         + 'returning visitor who lands on the homepage first is invisible to it, and a '
         + 'first-time visitor sent a bare deep link (no referrer) by a friend is counted '
@@ -960,7 +993,10 @@ export async function analyticsPage(env, url) {
    * `hybridBreakdown` does — a section deriving its own span is how one silently drifts onto
    * a different window than the picker shows. */
   async function hybridCountryReferrerDay(limit) {
-    const closed = from <= closedTo ? await dayCountryReferrer(db, from, closedTo, Math.max(limit, 500)) : [];
+    /* ASKED FOR MORE THAN IT SHOWS (review 2026-12-15): a 500-row cap dropped rows at 14+ days with
+     * no word. The store is asked for its 1000-row maximum and the page shows `limit`; past either,
+     * `capped` says so on the page. */
+    const closed = from <= closedTo ? await dayCountryReferrer(db, from, closedTo, 1000) : [];
     const by = new Map();
     closed.forEach((r) => {
       const k = [r.day, r.country, r.host].join('\u0001');
@@ -993,7 +1029,7 @@ export async function analyticsPage(env, url) {
     const rows = [...by.values()]
       .sort((a, b2) => (a.day === b2.day ? b2.pageloads - a.pageloads : (a.day < b2.day ? 1 : -1)))
       .slice(0, limit);
-    return { rows, anyCoarse: rows.some((r) => r.coarse) };
+    return { rows, anyCoarse: rows.some((r) => r.coarse), capped: closed.length >= 1000 || by.size > limit, total: by.size };
   }
   /* Same span-naming rule as `hybridSourceNote`, plus the one thing this table cannot say by
    * itself: a day this table has NO ROWS for could be a real zero or a day the nightly job
@@ -1032,7 +1068,11 @@ export async function analyticsPage(env, url) {
       const missingDays = allDays.filter((d) => d <= closedTo && (closedByDay.get(d) || { missing: true }).missing);
       // The WORST interval in the window, so the note cannot understate what a row shows.
       const worstSi = h.rows.reduce((m, r) => Math.max(m, r.coarse ? (r.si || 1) : 1), 1);
-      return countryReferrerDayNote(h.anyCoarse, missingDays, worstSi) + table(h.rows.map((r) => ({
+      const capNote = h.capped
+        ? '<p class="warn">⚠ Capped: showing the ' + h.rows.length + ' busiest rows of '
+          + (h.total > h.rows.length ? h.total : 'at least ' + h.rows.length) + (h.total >= 1000 ? '+' : '')
+          + ' (by pageloads). Smaller rows are missing, not zero. Narrow the window to see them all.</p>' : '';
+      return countryReferrerDayNote(h.anyCoarse, missingDays, worstSi) + capNote + table(h.rows.map((r) => ({
         day: r.day, country: r.country === '' ? '(unknown)' : r.country,
         referer: r.host || '(direct)', kind: r.kind, pageloads: r.pageloads,
         visits: landingVisitsCell(r.kind, r.visits),
@@ -1103,12 +1143,13 @@ export async function analyticsPage(env, url) {
     + '<p class="muted">Every date and time on this page is <b>Eastern</b>, measured '
     + 'midnight to midnight.</p>'
     + picker(from, to) + clampNote
+    + (storeErrs.length ? errBlock('The first-party store failed, so closed days below read as not captured — ' + storeErrs.join(' · ')) : '')
     + pipelineLine
     + GLOSSARY
     + tiles + deltaLine + throttleLine
     + sourceNoteFirstParty(anyCoarse, anyMissing)
     + (liveErr ? '<p class="warn">Today’s live figure failed to load: ' + esc(liveErr) + '</p>' : '')
-    + '<h2>By day</h2>' + chart + legend + dayTable
+    + '<h2>By day</h2>' + chart + legend + releaseErr + dayTable
     + '<h2>Traffic breakdown <span class="muted">— first-party for closed days, Cloudflare live for today</span></h2>'
     + migrated.join('') + referrerSections.join('') + countryReferrerDaySection.join('')
     + '<h2>Performance <span class="muted">— real visitors, last 7 days, Cloudflare-only</span></h2>'
