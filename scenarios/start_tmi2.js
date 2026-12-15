@@ -118,7 +118,7 @@
           // least 50 degrees below the saturation temperature"; on this list's branch SUBCOOLING MARGIN peaks at 34 degF
           // (3 h 35 min) and the pressurizer is full at 3 h 45 min before it reaches 50, so that cue never fires in time;
           // on the late branch it would (23 degF at 3 h 30 min, 101 degF at 3 h 35 min). PRESSURIZER LEVEL is the 1979 trap (below).
-          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. A teaching aid: TMI-2 had no such gauge.',
+          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. This graph is a teaching aid: TMI-2 had no such gauge.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -144,9 +144,12 @@
           // our margin over 1979's 1,000, not a sourced limit. 1,000 psig below 322 degF is a TMI-2 state, reachable only
           // because the PORV block valve is shut: that defeats the low-temperature overpressure protection that arms below
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
+          // LETDOWN'S REASON (critic round 1, 2026-12-15), MEASURED seed 42 to 10 h with the heater band as printed: late branch
+          // without letdown solid at 7.33 h, with it peak level 29.2 %, never solid; this list's branch peaks at 87.7 % either
+          // way (letdown changes nothing there to 10 h). Seed 7 not ridden.
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['from 3 h 39 min', 'Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950; then LETDOWN OPEN.', 'High pressure can crack cold steel.',
+          ['from 3 h 39 min', 'Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950; then LETDOWN OPEN.', 'Letdown keeps the pressurizer from filling; high pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'The core has flow again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],

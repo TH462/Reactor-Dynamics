@@ -648,7 +648,8 @@
     // their plant times): with the coolant saturated (true margin 0.00 for 59 samples, 11,083-11,385 s) the meter reads
     // -0.85 to +2.85 degF, so a bare 0 clear re-lit this CRITICAL tile unacknowledged every ~21 plant-seconds (7 arrivals
     // in 141 s; 0.35 s apart on the wall at 60x) -- each a fresh flash an ACK cannot hold, and the 2 s dropout cannot
-    // bridge a 21 s cycle. Clears only above +5 degF (2.8 degC), past that band; arrival is untouched.
+    // bridge a 21 s cycle. Clears only above +5 degF (2.8 degC), past that band; arrival is untouched. UNSOURCED: a
+    // simulator margin set past the measured meter swing; no source gives a plant reset differential (find_source: none).
     { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   clears_above: 2.8, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
     { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
     // PROGRAM-RELATIVE SINCE 2026-08-29 (#500) *(OWNER RULING, 2026-08-28: "go with as

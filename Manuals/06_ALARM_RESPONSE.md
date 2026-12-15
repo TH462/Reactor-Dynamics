@@ -227,7 +227,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Subcooling ≤ **0 °F** (0 °C) |
-| **Clears** | Only once the margin is back above **+5 °F** (2.8 °C). At saturation the meter swings about 3 °F either side of zero, and a clear at 0 re-lit this tile, unacknowledged, every 20 seconds or so. |
+| **Clears** | Only once the margin is back above **+5 °F** (2.8 °C). At saturation the meter swings between about −1 and +3 °F, and a clear at 0 re-lit this tile, unacknowledged, every 20 seconds or so. The +5 °F is a simulator margin set past that measured swing; no source gives a plant reset differential. |
 | **Means** | Coolant at/above saturation — boiling / voiding. |
 | **Actions** | 1) Verify SCRAM if not already. 2) **HPI On** — do not throttle on high PZR level. 3) Isolate stuck PORV path. 4) Restore heat sink. 5) Treat as LOCA-class event. → **PWR-E07**, **E09**, **X01** |
 

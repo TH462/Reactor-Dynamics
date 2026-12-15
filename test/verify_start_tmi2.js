@@ -143,6 +143,20 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
       setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
     ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
+    // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
+    // goes red would pass it). Strain held true: red inside 3.5 s; released: out of red inside 3.5 s.
+    // INJECTIONS: `straining = false` after the hold -> the first red; the hold latching true for ever -> the second red.
+    var held = await p.evaluate(function () { return new Promise(function (res) {
+      var real = RD.Perf.summary, on = true, el = document.getElementById('ffRate'), t0 = performance.now(), tRed = null, tOut = null;
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); x.interval_ms = { p95: on ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
+      RD.__dev.service().handleCommand({ action: 'set_speed', value: 2 });   // 2x: the plant clock stays under the save check's T+00:00:59 below
+      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad');
+        if (on && bad && tRed === null) { tRed = t; on = false; t0 = performance.now(); }
+        else if (!on && !bad && tOut === null) tOut = t;
+        if ((on && t > 4500) || (!on && (tOut !== null || t > 4500))) { clearInterval(iv); RD.Perf.summary = real;
+          RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ red: tRed, out: tOut }); } }, 50); }); });
+    ck(T + 'a strain verdict held true turns the rate badge red inside 3.5 s', held.red !== null && held.red <= 3500, JSON.stringify(held));
+    ck(T + 'and released, the badge leaves red inside 3.5 s', held.out !== null && held.out <= 3500, JSON.stringify(held));
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400);
     ck(T + 'the list closes to the idle tab with a button to bring it back', !(await text('.start-list')) && !!(await text('[data-sl-show]')));
     await p.click('[data-sl-show]'); await p.waitForTimeout(300);
