@@ -461,7 +461,12 @@
                   ['davis_besse', 'Davis-Besse, 1977',
                    'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.'],
                   ['small_break_loca', 'Small-break LOCA',
-                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.']],
+                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.'],
+                  /* OWNER, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations". */
+                  ['steam_break_outside', 'Steam break outside containment',
+                   'A steam pipe breaks in the turbine building, past the main steam valve. Find it and shut the valve: you can stop this one.'],
+                  ['steam_break_inside', 'Steam break inside containment',
+                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feeding and ride it out.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -3936,12 +3941,15 @@
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
     setInstrRole(list.title);
-    if (!cur.querySelector('.start-list')) {
+    /* KEYED ON THE START (playtest 2026-12-14): built only when absent, a list survived a switch to another start
+     * (Main Menu > Scenarios > B > Restart plant) and drew A's rows under B's title. Rebuild when the id differs. */
+    var slId = s.metadata.start_script.id, slEl = cur.querySelector('.start-list');
+    if (!slEl || slEl.getAttribute('data-sl-id') !== slId) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
       startUi.go = null;
       var rowN = 0;
-      cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
+      cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {

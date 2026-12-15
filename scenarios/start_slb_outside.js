@@ -1,0 +1,70 @@
+/* start_slb_outside.js — the "Steam break outside containment" free-play start (owner ruling 2026-12-14: "When done
+ * with the steam leaks, create scenerios for both leak locations"). Not a mission: nothing is graded. Same machinery
+ * as start_sbloca.js (simulation_service.js `_beginStartScript`, `_stepStartScript`, `_checkStartRows`); the
+ * Instructor tab draws `list`. Not a historical event. Its twin is start_slb_inside.js: the same 6-inch break, the
+ * other side of the valve.
+ *
+ * THE SHAPE: Manuals/07 PWR-E19 location (ii), downstream of the main steam isolation valve (MSIV), in the turbine
+ * building. A break this size is the operator's to isolate: "Steam line breaks which result in < 1.50E6 lbm/hr do not
+ * require automatic action to isolate" (Ginna TS Bases B 3.3.2 Function 4d, ML20339A221, as quoted in 07 E19 step 2).
+ * Recognize it (STEAM FLOW high after the trip while the turbine's STEAM reads 0 %, CTMT near 1 psig), shut the MSIV,
+ * watch the break stop, the bottled generator (alarm card PWR-A23) fed by aux feed and held on its atmospheric dump.
+ *
+ * THE BREAK: `steam_line_break` at 14 % = Ginna's largest branch line, 6 inches (UFSAR ch15 §15.1.5.7.2; 07 E19).
+ * The high-high steam flow isolation does not catch it (TUNING_LOG 2026-12-14-develop-p trap 1).
+ *
+ * Plant times MEASURED full stack from the press (test/run_start_slb.js), seeds 42 and 7, on the route the rows
+ * describe: MSIV SHUT pressed 60 s after the break. The rows read true_state fields that the board prints one-for-one:
+ * steam_out_total is the feed card's STEAM FLOW, steam_flow_normalized the turbine's STEAM, containment_pressure_mpa
+ * CTMT. */
+;(function (RD) {
+  'use strict';
+  RD.FREE_PLAY_STARTS = RD.FREE_PLAY_STARTS || {};
+  RD.FREE_PLAY_STARTS.steam_break_outside = {
+    plant_id: 'pwr2',
+    chart: ['sg_draw', 'steam_flow', 'steam_p', 'tavg'],
+    setup: [],
+    events: [{ at: 5, commands: [{ action: 'inject_failure', failure_id: 'steam_line_break', severity: 0.14 }] }],
+    list: {
+      title: 'Steam break outside containment',
+      button: 'Start the break',
+      show: 'Show the steam break list',
+      parts: [
+        { head: 'Recognize the break', rows: [
+          // MEASURED 0:01 both seeds. The feed card prints STEAM FLOW in gpm of feed (1.0 of rated = 1,000 gpm, pwr_board_wiring steamFlowDisp).
+          ['0 s', 'A 6-inch steam pipe breaks outside containment.', 'STEAM FLOW jumps past 1,000 gpm.',
+            { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
+          // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
+          ['30 s', 'Power rises to near 115 %; the reactor trips.', '',
+            { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
+          // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
+          // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
+          // section 2 (338 gpm, 0.0 %, 1.00 psig at 0:40). A plain trip with no break reads 29 gpm at 40 s.
+          ['40 s', 'Turbine STEAM 0 %; STEAM FLOW near 300 gpm until the MSIV shuts.', 'CTMT (containment pressure) stays near 1 psig (1 psi above outside air).',
+            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
+              hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
+          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', '',
+            { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
+          // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
+          ['1 min', 'STEAM FLOW drops under 100 gpm.', 'The break has stopped.',
+            { done: { id: 'stop', p: 'steam_out_total', max: 0.01, after: 'msiv' }, hl: ['Steam Flow'] }],
+          // THE LETDOWN CUE, the raise-power card's words (playtest 2026-12-14). MEASURED (run_start_slb section 3d): shut at 1:00 letdown
+          // never isolates (pressurizer low 24.4 %) and the row ticks with the stop row; shut at 1:40 the level falls to 10.1 %, letdown
+          // isolates at 1:23, and left shut the pressurizer is solid at 43:30 and the PORV cycles near 2,330 psi from 48:33; OPEN at the
+          // cue (3:14) keeps it off solid. Graded on the letdown flow itself, so the row stays open while letdown is isolated.
+          ['1 min', 'If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.', 'Left shut, the pressurizer fills.',
+            { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'] }]] },
+        { head: 'Feed and hold the sealed-off generator', rows: [
+          // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min.
+          ['5 min', 'Steam pressure rises until the ADV (atmospheric dump valve) opens.', 'SG (steam generator) PRESS HI sounds.',
+            { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
+          // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
+          ['14 min', 'AFW (auxiliary feed) holds SG LEVEL near 35 %.', '',
+            { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
+          // MEASURED 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
+          ['27 min', 'Primary pressure climbs back to 2,200 psi.', 'About half an hour if the MSIV shut at 1 min.',
+            { done: { id: 'stable', p: 'pressure_mpa', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
+      end: 'Before: left open, the pressurizer empties by 2 min 30 s. After: shut at 1 min, never.'
+    }
+  };
+})(globalThis.RD || (globalThis.RD = {}));

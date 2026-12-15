@@ -710,6 +710,8 @@ Measured from Hot Full Power and Hot Zero Power. Times are seconds after the bre
 ### Acceptance
 Downstream: break isolated. Upstream: generator blown down, containment coming back down on spray and fan coolers. In both, the reactor stays shut down and the core stays covered (measured: covered in every case, at both sizes and both starting conditions).
 
+**Guided:** **Main Menu → Scenarios → Steam break outside containment** and **Steam break inside containment** run this failure at 14 % (the 6-inch line) from full power, on either side of the MSIV: outside, your SHUT ends it; inside, the MSIV shuts and the break blows on, containment peaks above its design and you keep aux feed on (**02 §5.7**).
+
 > **Model honesty.** Safety injection comes from **low steam-line pressure, 328 psi (2.26 MPa)**, **low
 > pressurizer pressure, 1715 psi (11.824 MPa)** or **high containment pressure**, the signals Ginna lists
 > for a steam line break (UFSAR ch15 §15.1.5.3.1; TS Bases B 3.3.2 Functions 1d and 1e). On a 100 %
