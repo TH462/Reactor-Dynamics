@@ -465,6 +465,9 @@ function dispatchSql(q) {
     if (SQL_FAIL) throw new Error('run_dashboard_trend: simulated sql() upstream failure');
     return RELEASE_ROWS.slice();
   }
+  // Returning players (2026-12-15): the bot probe and the session_start read; detail in run_dashboard_players.
+  if (s.indexOf('WHERE double11 = 1') !== -1) return [];
+  if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
   // The rate-limit probe (review 2026-12-15: its failure is now SHOWN, so the fake answers it).
   if (s.indexOf("blob1 = 'rate_limited'") !== -1) {
     if (THROTTLE_FAIL) throw new Error('run_dashboard_trend: simulated throttle probe failure');
@@ -473,6 +476,7 @@ function dispatchSql(q) {
   throw new Error('run_dashboard_trend: unexpected sql() call: ' + s.slice(0, 150));
 }
 var SEEN_SQL = [];
+var RETURNING_ROWS = [{ s: 'a', r: 1, d: 3 }, { s: 'b', r: 0, d: 0 }];
 function fakeSql(token, q) {
   SEEN_SQL.push(q);
   try { return Promise.resolve(dispatchSql(q)); } catch (e) { return Promise.reject(e); }
@@ -556,6 +560,7 @@ var INJECTIONS = {
   'hourly-limit-26': ['analytics.js',
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 50,",
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 26,"],
+  'returning-not-wired': ['analytics.js', '    + returningHtml', ''],
   'glossary-unfolded': ['analytics.js',
     "    + tiles + deltaLine + throttleLine\n", "    + GLOSSARY + tiles + deltaLine + throttleLine\n"],
   'section-source-repeated': ['analytics.js',
@@ -800,6 +805,10 @@ async function threwAsync(fn) {
        /first-party exact/.test(p1));
     /* review 2026-12-15: ONE visible source line; the glossary and the long first-party note
      * fold into a <details> under it, and no other visible "Source:" line repeats it. */
+    /* Returning players (owner, 2026-12-15) is wired in under the source line, above By day; this
+     * pinned window (September) predates the 2026-10-01 edge, so it must say "not recorded", never 0 %. */
+    ck('Returning players sits between the source line and By day, and a pre-2026-10-01 window says not recorded',
+       /<\/details>(<p class="warn">[^<]*<\/p>)?<section><h2>Returning players<\/h2><p class="muted">Not recorded for this window[\s\S]*?<\/section><h2>By day<\/h2>/.test(p1));
     var p1Open = p1.replace(/<details[^>]*><summary>([\s\S]*?)<\/summary>[\s\S]*?<\/details>/g, '$1');
     ck('one visible "Source:" line; the glossary and first-party detail sit inside a closed <details>',
        (p1Open.match(/Source: /g) || []).length === 1 && !/Landing visit<\/b> —/.test(p1Open)

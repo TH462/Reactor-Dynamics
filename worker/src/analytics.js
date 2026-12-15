@@ -51,6 +51,7 @@ import { html, PAGE_HEAD, nav, table, errBlock, dayLabel, etDay, etDayStartMs,
          windowStartMs, RUM_FULL_RES_DAYS, barChart, bucketDays, lineChart, lineLabelStride,
          section, esc, windowBar, WINDOW_DAYS, caveats } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
+import { returningSection } from './returning.js';
 import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { parseDay, storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer,
          deepLinkLandings, deepLinkLandingsByDay, periodDelta, priorRange, dayRange, prevDay,
@@ -629,6 +630,10 @@ export async function analyticsPage(env, url) {
       + '<span class="mono">' + esc(String((e && e.message) || e).slice(0, 200)) + '</span></p>';
   }
 
+  /* RETURNING PLAYERS (owner, 2026-12-15: "Add the returning players to the analytics"),
+   * session_start's device-local pair, simulator sessions only — returning.js. */
+  const returningHtml = await section('Returning players', () => returningSection(apiToken, from, to));
+
   const cmpN = cmpRows.length, todayOut = includesToday ? ', today left out because it is partial' : '';
   const deltaLine = '<p>' + (delta.ok
     ? (delta.direction === 'flat'
@@ -858,7 +863,7 @@ export async function analyticsPage(env, url) {
         + 'opposite of a return, not the thing this counts. No visitor identifier is stored '
         + 'or read for this. (The simulator separately reports whether a device had visited before, '
         + 'from two device-local timestamps it never sends (#816): that is the '
-        + '<span class="mono">returning</span> flag on session_start, on Feature usage.)</p>'
+        + '<span class="mono">returning</span> flag on session_start, counted under Returning players above.)</p>'
         + '<p class="warn">This is a FLOOR on returning visitors, not a count of them — a '
         + 'returning visitor who lands on the homepage first is invisible to it, and a '
         + 'first-time visitor sent a bare deep link (no referrer) by a friend is counted '
@@ -1152,6 +1157,7 @@ export async function analyticsPage(env, url) {
     + caveats('Source: <b>first-party exact</b> for closed days; today is Cloudflare, live and partial. '
       + '<span class="mono">Terms and caveats</span>', GLOSSARY + sourceNoteFirstParty(anyCoarse, anyMissing))
     + (liveErr ? '<p class="warn">Today’s live figure failed to load: ' + esc(liveErr) + '</p>' : '')
+    + returningHtml
     + '<h2>By day</h2>' + chart + legend + releaseErr + dayTable
     + '<h2>Traffic breakdown <span class="muted">— ' + breakdownSpan + '</span></h2>'
     + migrated.join('') + referrerSections.join('') + countryReferrerDaySection.join('')
