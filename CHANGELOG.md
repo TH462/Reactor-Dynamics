@@ -37,6 +37,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — guided scenario text review: Three Mile Island, Davis-Besse, steam break outside (2026-12-15)
+
+- **One legend line on every list**: *Underlined steps are yours. The rest happens by itself.* Automatic events say "by itself"; cued steps put the cue first ("When PRESSURIZER LEVEL is below 95 %, press START…"); board labels as printed (PRIMARY PRESSURE, STEAM PRESS, AUX FEED WATER, the alarm *Steam Generator Pressure High*).
+- **The time column has six forms**: `8 min` a moment, `from 14 min` a state that starts, `by 27 min` a trend that has arrived, `25–30 min` a spread, `~1 h 50 min` a step cued on a reading, `if` a step most players never reach. `RD.startRowTime` parses them; a `~` or `if` step never turns amber, a range falls due at its upper end (`test/run_start_row_time.js`).
+- **Three Mile Island rows reordered to the board's order**: "The water boils" (SUBCOOLING MARGIN 6.4 °F (3.6 °C) at 8:00, 0 at 8:35) now follows the two 8 min steps; "The fuel is damaged" (2 h 27 min) follows the block valve (2 h 18 min). The START row said water waits ~10 min for 1,390 psi (9.58 MPa); on this route pressure is already 1,026 psi (7.07 MPa) and it goes in at once. The end line names the three actions: with the AFW never opened, block valve and START alone at 1 h 15 min still damage the fuel (1:33:35).
+- **Davis-Besse row 1** no longer says nothing on the board showed the lost feed: SG FEED reads NO FLOW from 0:20.
+- **Steam break outside**: the letdown row is an `if` (on the list's route LETDOWN reads NORMAL throughout; it isolates only with the MSIV shut late, 1:19 at a 1:40 shut); the Before/After end line is one *If the MSIV stays open…* sentence.
+- **Migration:** none. A save stores checked rows by number, and Three Mile Island's rows 4-6 and 9-10 changed places: a Three Mile Island save taken mid-run before this change shows those rows checked by their old numbers.
+
 ### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
 
 - **A step the player takes, still open past its time, turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). Rows that report the plant never fall due (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min late, gated); steps cued on a reading carry `due: false` (Davis-Besse START/STOP, TMI-2 STOP at 75 % and the hold after it).

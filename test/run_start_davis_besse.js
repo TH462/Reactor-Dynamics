@@ -86,11 +86,12 @@ function ride(seed, o) {
 }
 /* The rows' printed times, read back as plant seconds, and the window each must check off in (MEASURED both seeds:
  * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 25:17-25:23, 1:48:11-1:52:47, 2:16:53-2:21:50). */
-function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0]); if (!m) return null;
-  var v = parseFloat(m[2]) + (/½/.test(m[2]) ? 0.5 : 0); return (m[1] ? +m[1] * 3600 : 0) + (m[3] === 'min' ? v * 60 : v); }
+/* Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
+function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t;
+  function tol(p) { return Math.max(45, 0.05 * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
 [42, 7].forEach(function (seed) {
   var r = ride(seed, { end: 9000, block: true, stopAt: 600 });
-  var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > Math.max(45, 0.05 * p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
+  var off = ROWS.map(function (row, i) { var c = r.chk[i]; return c == null ? 'row ' + i + ' never' : offTime(row, c) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
   ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
   ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
   ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
@@ -143,7 +144,7 @@ function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0])
     if ((z.metadata.start_script.done || []).indexOf(9) >= 0) tick = t;
   }
   var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.every(function (x) { return x < 99.5; });
-  ck('his route: "PRESSURIZER LEVEL settles at 99 %" ticks only after the tile has read 99 for a full minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for a full minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
 })();
 
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer

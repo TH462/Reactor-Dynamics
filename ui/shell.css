@@ -1768,6 +1768,7 @@ select.num-input { width: auto; }
 .sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
 .sl-top:has(.sl-go:empty) { position: absolute; right: 0; top: 0; margin: 0; }   /* no button left: the × sits on the first heading's line */
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
+.sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
 .warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
@@ -1789,7 +1790,7 @@ select.num-input { width: auto; }
    turn that step yellow.")*: the board's caution amber, and a "!" in the tick's gutter so it does not rest on colour alone. */
 .sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
 .sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; font-weight: 700; }
-.sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-time { white-space: normal; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 

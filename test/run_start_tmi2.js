@@ -189,13 +189,13 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on these, the list's own times,
    * the steps the player takes check off before their due time (RD.startRowDue: `act` rows only, printed + 1 min or 10 %; the STOP at 75 % and the hold carry `due: false`). Row 13
    * waits on the heater press this ride delays to 5 h; row 14 (15 h 50 min) is not ridden: both check on the press.
-   * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 6 late, red. */
+   * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 5 late, red. */
   var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });
   var lateT = rowsT.slice(0, 13).map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(chk[i] <= due) ? 'row ' + i + ' at ' + chk[i] + ' s, due ' + due + ' s' : null; }).filter(Boolean);
   ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
 
-/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-14 the recovery. */
+/* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-8 the accident (4 is the AFW valve, 6 the boil, after the two 8 min steps), 9-14 the recovery (10 the fuel, after the block valve; text review 2026-12-15). */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false;
   var done = function () { return ss(q).done.slice().sort(function (a, b) { return a - b; }).join(); };
@@ -205,9 +205,9 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   to(q, 30); ck('the relief valve and the reactor trip check off by 30 s', done() === '0,1,2', done());
   q.timeAcceleration = 60; to(q, 200); ck('safety injection checks off when it starts', done() === '0,1,2,3', done());
   /* MEASURED (two pumps): boiling at 510 s (seed 42), 515 s (seed 7), 1,025 psig. */
-  to(q, 480); ck('at 8 minutes the stop row waits for the player', done().split(',').indexOf('6') < 0, done());
+  to(q, 480); ck('at 8 minutes the stop row waits for the player', done().split(',').indexOf('5') < 0, done());
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 600);
-  ck('by 10 minutes boiling has checked off, and stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,4,6', done());
+  ck('by 10 minutes boiling has checked off, and stopping ECCS checks that row, and not the restart', done() === '0,1,2,3,5,6', done());
   var sv = JSON.parse(JSON.stringify(q.saveState()));
   to(q, 4380);
   /* THE CODE SAFETIES LIFT ON THE SOLID PRESSURIZER, AND THE BOARD'S COUNT SAYS SO (owner 2026-12-11, the SAFETY indication).
@@ -216,30 +216,30 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   var sfN = q.assembleSnapshot().instruments.safety_lift_count;
   ck('the pressurizer safeties have lifted by 73 min with no AFW, and the plant counts it for the board', sfN >= 1, sfN);
   q.handleCommand({ action: 'set_rcp', running: false }); to(q, 4960);
-  ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,4,6,7,8', done());
+  ck('pumps off and the core uncovering check off; the AFW row waits for the player', done() === '0,1,2,3,5,6,7,8', done());
   q.handleCommand({ action: 'close_block_valve' }); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: true });
-  to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,10,11', done());
+  to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,9,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
-  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,10,11,14', done());
+  ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,9,11,14', done());
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
   /* letdown is still flowing here (the 17 % cut never isolated it), but the heaters are still shed from safety injection, so the
    * heaters-and-letdown row waits for the heater press (critic round 1). INJECTION: drop the row's `and` -> red here. */
   /* OWNER 2026-12-15 (Davis-Besse playthrough, the same START-then-STOP pair): the STOP row reverses the live START row,
    * so the START row stays checked (simulation_service.js `reversed`); this asserted the un-check before.
    * INJECTION, by hand 2026-12-15: `reversed` returning false -> 0-8,10,12,14 and red. */
-  ck('stopping the restarted ECCS checks the stop row and leaves the start row checked; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
+  ck('stopping the restarted ECCS checks the stop row and leaves the start row checked; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done());
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); var hz = to(q, q.simTime + 2).true_state, hpsig = hz.pressure_mpa * 145.038 - 14.7;
   /* MEASURED here: 2,019 psig, hot plant, letdown flowing, heaters unshed. The row also needs pressure under 1,100 psig
    * (critic round 2), so it stays unchecked; the band ride above proves it checks. */
   ck('heater MANUAL with letdown flowing but pressure above 1,100 psig leaves the heaters-and-letdown row unchecked',
-     hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
+     hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
-  ck('a second START leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
+  ck('a second START leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
   ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,14', done());
-  q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());
+  q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,5,6', done());
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
-  ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,4', done());
+  ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,6', done());
 })();
 
 /* 3. REWIND */

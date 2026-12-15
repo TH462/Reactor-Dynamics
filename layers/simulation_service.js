@@ -493,15 +493,39 @@
    * typical time, gated against the list's own route by each start's runner; the step falls due a minute or 10 %
    * after it, whichever is longer, so a player on pace never sees it late. `row[3].due`: a number overrides (any
    * row); `false` gives none (a step cued on the plant, "when level falls below 95 %", not on the clock). */
+  /* THE TIME COLUMN'S SIX FORMS (text review 2026-12-15, inbox/fable_text_review.md (a)): `5 min` a moment, `from 5 min`
+   * a state that starts, `by 5 min` a trend that ends, `1–5 min` a spread, `~1 h 50 min` a step cued on a reading,
+   * `if` a step most players never reach. RD.startRowTime returns { kind: 'at'|'from'|'by'|'range'|'cue'|'if', t, lo }
+   * in plant seconds (`t` the time the row is read against, a range's upper end; `lo` a range's lower end), or null.
+   * A step falls due only on the clock: a cued (`~`) or `if` step never does. test/run_start_row_time.js gates it. */
+  function startDur(str, unit) {
+    var m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s)?)?$/.exec(String(str).trim());
+    if (!m || !(m[1] || m[2])) return null;
+    var u = m[4] || (m[1] ? 'min' : unit);
+    if (m[2] && !u) return null;
+    return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (+m[2] + (m[3] ? 0.5 : 0)) * (u === 's' ? 1 : 60) : 0);
+  }
+  RD.startRowTime = function (text) {
+    var s = String(text == null ? '' : text).trim(), m, k = 'at', hi, lo, u;
+    if (!s) return null;
+    if (/^if\b/i.test(s)) return { kind: 'if', t: null };
+    if ((m = /^(~|from |by )\s*(.*)$/.exec(s))) { k = m[1] === '~' ? 'cue' : m[1].trim(); s = m[2]; }
+    if (k === 'at' && (m = /^(.+?)\s*[–-]\s*(.+)$/.exec(s))) {
+      hi = startDur(m[2]); u = /(min|s)\s*$/.exec(m[2]);
+      lo = hi == null ? null : startDur(m[1], u ? u[1] : null);
+      return hi == null || lo == null || lo > hi ? null : { kind: 'range', t: hi, lo: lo };
+    }
+    hi = startDur(s);
+    return hi == null ? null : { kind: k, t: hi };
+  };
   RD.startRowDue = function (row) {
-    var o = row && row[3], m;
+    var o = row && row[3];
     if (o && o.due === false) return null;
     if (o && typeof o.due === 'number') return o.due;
     if (!o || !o.act) return null;
-    m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s))?$/.exec(String((row && row[0]) || '').trim());
-    if (!m || !(m[1] || m[2])) return null;
-    var p = (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (+m[2] + (m[3] ? 0.5 : 0)) * (m[4] === 's' ? 1 : 60) : 0);
-    return Math.round(p + Math.max(60, 0.1 * p));
+    var w = RD.startRowTime(row[0]);
+    if (!w || w.kind === 'cue' || w.kind === 'if') return null;
+    return Math.round(w.t + Math.max(60, 0.1 * w.t));
   };
   // What the snapshot says about it: null, or the script with the plant seconds left to its first event.
   SimulationService.prototype._startScriptBlock = function () {
