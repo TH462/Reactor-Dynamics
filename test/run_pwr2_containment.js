@@ -200,15 +200,18 @@ function runSuite(C, rec, quiet) {
     return { cr: cr, at3: at3 };
   }
   var SI_MPA = (3.5 + 14.696) / 145.0377;
-  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 4 * 3600);
+  /* #799 (2026-12-15): with the structural heat sinks the no-fan leg crosses at 6.9 h (MEASURED, 24,938 s;
+   * 2.76 psig at 4 h), not inside 4 h — the walls take 0.13 MW of the leak's heat. Ridden 8 h. HR10: the
+   * claim (fans level a leak that would otherwise reach SI) is kept; only the horizon moved. */
+  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 8 * 3600);
   ckT('normal fans: a small leak LEVELS OFF under the 3.5 psig SI backup',
       lkF.cr.containment_pressure_mpa < SI_MPA &&
       Math.abs(lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377 < 0.02,
       (lkF.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h, moved ' +
       ((lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377).toFixed(4) + ' psi in the last hour');
-  ckT('...and the SAME leak with no fans crosses it (the other branch)',
+  ckT('...and the SAME leak with no fans crosses it inside 8 h (the other branch; the walls slow it, #799)',
       lkN.cr.containment_pressure_mpa > SI_MPA,
-      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h');
+      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 8 h');
   ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign, alone or with them, also runs four — it never drops a running fan',
       C.CS.crfc_units_normal === 4 && lkF.cr.fan_units === 4 && lkN.cr.fan_units === 0 &&
       C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units_normal &&

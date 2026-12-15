@@ -45,6 +45,10 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-15-develop-d — Containment structural heat sinks (#799, owner "Add the containment heat sinks")
+
+- **Decision:** Ginna UFSAR ch6 Tables 6.2-19/6.2-20 as layered slabs; Uchida (SRP 6.2.1.5 BTP CSB 6-1 Table 3) at 1.0×; sump rows excluded (licensing model: submerged); wall-hotter-than-air return at 2 Btu/hr-ft²-°F [open]; sink 11 read as 18,846 ft² (OCR "18.846"). Peaks fall (large break 49.2 → 40.6 psig; inside SLB 78.5 → 70.2). **Not achieved:** the small-break trip order — that is set by the 1.0 psig analysis initial condition; owner question (TUNING_LOG 2026-12-15-develop-d).
+
 ## 2026-12-14-develop-p — The steam line break: two locations, one lever; the high-high row reads the venturi
 
 **Decision (owner ruling 2026-12-14, "We should add a steam line break failure."; design by the coordinator, built by agent):** the two existing catalog ids are live on PWR2. `steam_line_break` is location (ii), downstream of the MSIV and outside containment. `steam_line_break_upstream` is location (i), inside containment and upstream of the MSIV. Both drive one engine lever, `steam_break {area_m2, inside}` (`pwr2_engine.js` `steamBreakKgs`). The ids were kept rather than merged into one row with a location parameter, because the catalog, the manual (E19/E19u), the UI groups and the casualty-menu gate already carried both. Flow is choked ideal-gas steam from `eng.sg.P`, Cd 1.0, k 1.135 (recalled, UNVERIFIED). Location (ii) is scaled by `msiv.pos`. Location (i) books mass into containment at h_g. The delivered flow (`eng._slbKgs`) joins `steam_out_total`, which `sg_steam_flow` reads. Severity 1.0 = 2 × 1.4 ft² × 300/1775 = 0.473 ft² (0.0440 m²) (`SLB_FULL_M2`). The doubling is critic HIGH-1: the lumped generator is both of Ginna's, and Ginna blows down one. 300/1775 is the pwr2_afw POWER_SCALE. Saved as `scalars.slb` / `_slbKgs`; an old save migrates to none. No `true_state` field was added, so CONTEXT §6.3 is unchanged (`steam_out_total` already exists).

@@ -54,9 +54,9 @@
  *   and nothing else.
  *   NO SUMP GEOMETRY, so `containment_sump_pct` stays missing: the mass is tracked, but turning it
  *   into a level needs a sump map this engine does not have and the corpus does not give.
- *   NO STRUCTURAL HEAT SINK. Real containment walls absorb a large fraction of the blowdown energy
- *   in the first minute. Without them this OVERSTATES peak pressure and temperature — the same
- *   direction as the break's own 2x, so the two compound rather than cancel.
+ *   THE STRUCTURAL HEAT SINKS ARE BUILT (#799, owner 2026-12-15: "Add the containment heat sinks"):
+ *   Ginna UFSAR ch6 Tables 6.2-19/6.2-20, the Uchida coefficient — see the HS block. Until then this
+ *   header said "NO STRUCTURAL HEAT SINK", and the peaks it overstated are re-measured there.
  */
 (function (root) {
   'use strict';
@@ -186,12 +186,9 @@
      *   system (the #778 figure), 70.0 psig on the fan coolers alone, 62.7 psig on spray and
      *   the isolation alone, 57.8 psig with both — and only the last TURNS OVER, peaking at
      *   402.7 s instead of still climbing at 600.
-     * ⚠ DO NOT RETUNE THIS TO BUY MARGIN AGAINST THE 59.7 psig. The mitigated peak sits 1.9 psi
-     * under it, which is thin, and the reason is NAMED four paragraphs up in this file's header:
-     * there is no structural heat sink, which the header already declares OVERSTATES peak
-     * pressure. Raising the fan coefficient until the number looks comfortable would hide a
-     * declared-missing term behind a fitted one, and would break the sourced ordering above.
-     * The term to build is the wall heat sink.
+     * ⚠ DO NOT RETUNE THIS TO BUY MARGIN AGAINST THE 59.7 psig. The figures above were measured
+     * with no structural heat sink; #799 (2026-12-15) built it (the HS block below), and the margin
+     * it bought is the walls', sourced, not a fitted coefficient's. The fan value was NOT moved.
      * #894 (2026-12-11) — A SOURCED DUTY NOW EXISTS, one the 2026-09-21 search could not see because
      * the UFSAR chapter carrying it was not in the corpus. Ginna UFSAR ch6 Rev 29 (ML20339A065)
      * §6.2.2.1.1.2: *"Each of the containment recirculation fan coolers (CRFC) installed during the
@@ -209,9 +206,9 @@
      * and that is a deliberate modelling choice with its own reason. Driving the removal off the
      * sourced 30 degF service water would let a realigned fan drag a RECOVERED containment ~95
      * degF below the state the source says it normally sits in — because this engine has no
-     * passive structural heat sink and no normal heat load from hot piping to hold it there, the
-     * two things that make a real fan cooler park at 125 degF instead of at the service-water
-     * temperature. #894: it is ALSO the normal-operation controller's setpoint — UFSAR ch6
+     * normal heat load from hot piping to hold it there (the structural heat sinks, #799, would
+     * only slow the fall: they give their heat back at the declared 2 Btu/hr-ft2-F), the thing that
+     * makes a real fan cooler park at 125 degF instead of at the service-water temperature. #894: it is ALSO the normal-operation controller's setpoint — UFSAR ch6
      * §6.2.2.1.2.3, service water *"throttled for containment temperature control purposes"*, and
      * §6.2.2.1.2.2 *"Normal operation atmosphere conditions are 125 F"*. Taking the sourced 125 degF as the sink makes the term
      * self-limiting at exactly the condition the plant is documented to sit at, which is what
@@ -262,6 +259,204 @@
            dT * volumeScale();
   }
 
+  /* ---- STRUCTURAL HEAT SINKS (#799) — THE WALLS AND THE STEEL INSIDE THE BUILDING ----------------
+   *
+   * OWNER RULING 2026-12-15: "Add the containment heat sinks". The concrete, the steel liner and the
+   * crane, beams and grating inside the building take heat out of the atmosphere from the first
+   * second of a break; the term this file's header declared missing.
+   *
+   * SOURCED, Ginna UFSAR ch6 Rev 29 (ML20339A065), the anchor plant's licensing containment model:
+   *   §6.2.1.2.2 (LOCA GOTHIC model): *"The containment structural heat sink input is provided in
+   *   Table 6.2-19, and the corresponding material properties are listed in Table 6.2-20."*
+   *   *"The heat sink data is based on conservatively low surface areas"*.
+   *   Table 6.2-19 "CONTAINMENT STRUCTURAL HEAT SINK INPUT" — area (ft2) and each layer's material
+   *   and thickness (inches), transcribed row by row in `HS.sinks`.
+   *   Table 6.2-20 "MATERIAL PROPERTIES FOR CONTAINMENT STRUCTURAL HEAT SINKS" — conductivity
+   *   (Btu/hr-ft-F) and, in the column printed "Specific Heat (Btu/lbm-F)", the VOLUMETRIC heat
+   *   capacity in Btu/ft3-F: the text says so, *"The volumetric heat capacity and thermal conductivity
+   *   for the heat sink materials is summarized in Table 6.2-20"* (31.5 for concrete is about 145
+   *   lb/ft3 x 0.22 Btu/lb-F; no solid has a specific heat of 31.5 Btu/lb-F).
+   *   The gap rows are AIR at the table's thickness, which reproduces the text's conductances:
+   *   *"A gap conductance of 10 Btu/hr/ft2/F is assumed between steel and concrete. A gap of 20
+   *   Btu/hr-ft2/F is assumed for the minimum gap conductance between layers of insulation and steel
+   *   or concrete"* — 0.0174 / (0.021/12) = 9.9 and 0.0174 / (0.010/12) = 20.9.
+   * EXCLUDED, sourced: sinks 3-7, the basement floor and the sumps. The same section, assumption 3:
+   *   *"For the GOTHIC LOCA model, all of the sump heat sinks (3, 4, 5, 6 and 7) are considered to be
+   *   submerged"*, *"The conductors assumed submerged are essentially insulated from the vapor after
+   *   the pools develop."* This model has no sump geometry to say when that happens, so it takes the
+   *   licensing model's choice — the smaller sink (9,192 ft2 left out of 153,210; 144,018 ft2 modelled).
+   * ⚠ SINK 11's AREA is printed "18.846" in the text extraction; read as 18,846 ft2 (the table's other
+   *   areas use a comma, and 18.8 ft2 of loop-compartment wall is not a structure). The older ch15
+   *   Table 15.6-18b gives 10,370 ft2 for the same row. DECLARED.
+   *
+   * THE CONDENSING COEFFICIENT — the UCHIDA data, as the U.S. NRC Standard Review Plan tabulates it.
+   *   Ginna's GOTHIC model uses the Diffusion Layer Model (§6.2.1.2.2: *"The DLM correlation does not
+   *   require the user to specify a revaporization input value, as was done in previous analyses using
+   *   the Uchida correlation"*), a mechanistic mass-transfer model with no closed form this file could
+   *   carry. Its predecessor, Uchida, is a table, and NUREG-0800 SRP 6.2.1.5 Draft Rev. 3 (April 1996,
+   *   ML052070492), Branch Technical Position CSB 6-1 Table 3 "UCHIDA HEAT TRANSFER COEFFICIENTS",
+   *   prints it (lb air / lb steam : Btu/hr-ft2-F): 50:2, 20:8, 18:9, 14:10, 10:14, 7:17, 5:21, 4:24,
+   *   3:29, 2.3:37, 1.8:46, 1.3:63, 0.8:98, 0.5:140, 0.1:280. Interpolated log-log, clamped at the ends.
+   *   ⚠ TAKEN AT 1.0x, NOT THE SRP's 1.2x, AND WITHOUT ITS TAGAMI BLOWDOWN PEAK. BTP CSB 6-1 B.3.b is
+   *   the MINIMUM-pressure analysis (it wants the walls to take as much as is credible, because ECCS
+   *   reflood improves with backpressure): *"assume condensing heat transfer coefficients 1.2 times
+   *   greater than those predicted by the Uchida data"* and, in blowdown, *"a peak value four times
+   *   greater than the maximum calculated condensing heat transfer coefficient at the end of blowdown,
+   *   using the Tagami correlation"*. Both point the other way from a plant as operated, so neither is
+   *   taken. Uchida is the low-turbulence, post-blowdown coefficient, so during a large break's first
+   *   ~20 s this UNDERSTATES what the walls take (the peak reads high). DECLARED.
+   *   Applied to every exposed surface, metal and concrete, painted or not — the SRP's *"The calculated
+   *   condensing heat transfer coefficients based on the above method should be applied to all exposed
+   *   passive heat sinks, both metal and concrete, and for both painted and unpainted surfaces"*; the
+   *   paint is in Table 6.2-19's layer stack as its own resistance.
+   *   WHEN THE WALL IS HOTTER THAN THE AIR (the atmosphere cooling below structures it heated) nothing
+   *   condenses and Uchida does not apply. The return path uses the table's 50:1 value, 2 Btu/hr-ft2-F,
+   *   the nearly-dry end of the same data. DECLARED, [open].
+   *
+   * THE MODEL: each sink is a one-dimensional slab, layered as the table gives it, with an adiabatic
+   *   back face (the outside of a 3.5 ft wall sees nothing for days). Backward-Euler conduction, so any
+   *   step size is stable and the energy the atmosphere loses equals, to rounding, the energy the slabs
+   *   gain — the implicit node equations sum to the surface flux. Condensation needs no term of its
+   *   own: the heat is debited from the atmosphere ledger and the flash solve below finds the colder,
+   *   lower-pressure state, condensing the vapour into the sump — the path the fan coolers take.
+   *   Mesh: steel, stainless, paint and gap layers under 1 inch are one node (Biot under 0.25 at the
+   *   table's top coefficient), thicker steel two; concrete and insulation are graded from 1 mm at the
+   *   face, x1.5 per node, because a minute's heat reaches about 8 mm into concrete and an hour's 5 cm.
+   *   AREA SCALES ON THE CONTAINMENT'S OWN FREE VOLUME (ct.V_m3 over the anchor's 1x10^6 ft3), the
+   *   free volume's basis, so the surface per cubic foot is the anchor's on any volume a caller builds.
+   *   The surface reads LAST STEP's atmosphere temperature — the house lag, as the fans do. */
+  var BTU_HR_FT2_F = 5.678263e-3;   /* kW/m2-K */
+  var BTU_HR_FT_F  = 1.730735e-3;   /* kW/m-K */
+  var BTU_FT3_F    = 67.0661;       /* kJ/m3-K */
+  var HS = {
+    kind: '[sourced]',
+    /* Table 6.2-20: k Btu/hr-ft-F, rho*cp Btu/ft3-F */
+    mat: {
+      concrete: [0.81, 31.5], steel: [28.0, 54.4], insulation: [0.0208, 1.11], ss: [8.8, 54.6],
+      overcoat: [0.1, 20.0], primer: [1.0, 20.0], gap: [0.0174, 0.241]
+    },
+    /* Table 6.2-19 (sinks 3-7 excluded, see above): [number, ft2, [[material, inches], ...]] */
+    sinks: [
+      [1,  36285, [['ss', 0.019], ['gap', 0.010], ['insulation', 1.250], ['gap', 0.010], ['steel', 0.375], ['gap', 0.021], ['concrete', 42.0]]],
+      [2,  12370, [['overcoat', 0.008], ['primer', 0.002], ['steel', 0.375], ['gap', 0.021], ['concrete', 30.0]]],
+      [8,   6132, [['overcoat', 0.005], ['concrete', 35.28]]],
+      [9,   5609, [['ss', 0.250], ['gap', 0.021], ['concrete', 24.0]]],
+      [10,  1143, [['ss', 0.250], ['gap', 0.021], ['concrete', 48.0]]],
+      [11, 18846, [['overcoat', 0.005], ['concrete', 16.938]]],
+      [12,  9672, [['overcoat', 0.005], ['concrete', 3.0]]],
+      [13, 15570, [['overcoat', 0.005], ['concrete', 12.0]]],
+      [14,  7225, [['overcoat', 0.004], ['primer', 0.002], ['steel', 0.750]]],
+      [15,  3374, [['overcoat', 0.004], ['primer', 0.002], ['steel', 0.415]]],
+      [16,  7678, [['overcoat', 0.004], ['primer', 0.002], ['steel', 0.260]]],
+      [17,  5536, [['overcoat', 0.004], ['primer', 0.002], ['steel', 0.703]]],
+      [18,   342, [['overcoat', 0.004], ['primer', 0.002], ['steel', 2.000]]],
+      [19,   236, [['overcoat', 0.004], ['primer', 0.002], ['steel', 1.440]]],
+      [20, 14000, [['overcoat', 0.004], ['primer', 0.002], ['steel', 0.062]]]
+    ],
+    /* SRP 6.2.1.5 BTP CSB 6-1 Table 3: [lb air / lb steam, Btu/hr-ft2-F] */
+    uchida: [[0.1, 280], [0.5, 140], [0.8, 98], [1.3, 63], [1.8, 46], [2.3, 37], [3, 29], [4, 24],
+             [5, 21], [7, 17], [10, 14], [14, 10], [18, 9], [20, 8], [50, 2]],
+    uchida_mult: 1.0,          /* not the SRP's 1.2 — see above */
+    reverse_btu: 2.0,          /* wall hotter than the air: the table's 50:1 value [open] */
+    src: 'Ginna UFSAR ch6 Rev 29 (ML20339A065) Tables 6.2-19, 6.2-20; NUREG-0800 SRP 6.2.1.5 ' +
+         'Draft Rev 3 (ML052070492) BTP CSB 6-1 Table 3 (Uchida)'
+  };
+  /* ONE PATCH POINT for the heat-sink gate's mutations (`run_pwr2_ctmt_hsink.js`). Inert. */
+  /*__HS_PATCH__*/
+
+  /* Uchida, kW/m2-K, at an air-to-steam mass ratio r */
+  function uchidaKW(r) {
+    var U = HS.uchida, h = U[U.length - 1][1];
+    if (!(r > U[0][0])) h = U[0][1];
+    else {
+      for (var i = 1; i < U.length; i++) {
+        if (r <= U[i][0]) {
+          var f = Math.log(r / U[i - 1][0]) / Math.log(U[i][0] / U[i - 1][0]);
+          h = Math.exp(Math.log(U[i - 1][1]) + f * Math.log(U[i][1] / U[i - 1][1]));
+          break;
+        }
+      }
+    }
+    return h * HS.uchida_mult * BTU_HR_FT2_F;
+  }
+
+  /* The mesh, built once: per sink, its area at the ANCHOR's scale (m2), node capacities C (kJ/K
+   * per m2) and the conductances G between node i and i+1 (kW/m2-K), surface node first. The
+   * caller's area factor is ct.V_m3 / the anchor free volume — `hsAreaFactor`. */
+  var _mesh = null;
+  function hsAreaFactor(ct) { return ct.V_m3 / (CTMT.ginna_free_volume_ft3 / FT3_PER_M3); }
+  function hsMesh() {
+    if (_mesh) return _mesh;
+    _mesh = HS.sinks.map(function (s) {
+      var cells = [];   /* [thickness m, k kW/m-K, rhoCp kJ/m3-K] */
+      s[2].forEach(function (ly) {
+        var m = HS.mat[ly[0]], L = ly[1] * 0.0254, k = m[0] * BTU_HR_FT_F, rc = m[1] * BTU_FT3_F;
+        var graded = ly[0] === 'concrete' || ly[0] === 'insulation';
+        if (!graded && ly[1] < 1.0) { cells.push([L, k, rc]); return; }
+        if (!graded) { cells.push([L / 2, k, rc]); cells.push([L / 2, k, rc]); return; }
+        var d = 0.001, done = 0;
+        while (done < L - 1e-9) {
+          var w = Math.min(d, L - done);
+          if (L - done - w < 0.5 * d) w = L - done;   /* no sliver at the back */
+          cells.push([w, k, rc]); done += w; d *= 1.5;
+        }
+      });
+      var C = cells.map(function (c) { return c[0] * c[2]; });
+      var G = [];
+      for (var i = 0; i < cells.length - 1; i++) {
+        G.push(1 / (cells[i][0] / (2 * cells[i][1]) + cells[i + 1][0] / (2 * cells[i + 1][1])));
+      }
+      /* the face node's own half-thickness sits between the surface film and its centre */
+      return { n: s[0], A: s[1] / 10.7639, C: C, G: G, Rface: cells[0][0] / (2 * cells[0][1]) };
+    });
+    return _mesh;
+  }
+  function createHeatSinks(T) {
+    return { T: hsMesh().map(function (m) { return m.C.map(function () { return T; }); }),
+             energy_kJ: 0 };
+  }
+
+  /* One backward-Euler step of every slab against an atmosphere at T_atm with condensing film
+   * coefficient h_cond (kW/m2-K), areas multiplied by fA. Returns the kW the atmosphere gave the
+   * structures (negative when the structures give heat back). Updates hs.T in place. */
+  function stepHeatSinks(hs, dt, T_atm, h_cond, fA) {
+    var mesh = hsMesh(), q = 0, hRev = HS.reverse_btu * BTU_HR_FT2_F;
+    for (var s = 0; s < mesh.length; s++) {
+      var m = mesh[s], T = hs.T[s], n = T.length;
+      var h = T_atm >= T[0] ? h_cond : hRev;
+      var Hs = 1 / (1 / h + m.Rface);            /* film + the face node's half-thickness */
+      /* tridiagonal: a_i T_{i-1} + b_i T_i + c_i T_{i+1} = d_i (Thomas algorithm) */
+      var a = new Array(n), b = new Array(n), c = new Array(n), d = new Array(n), i;
+      for (i = 0; i < n; i++) {
+        var Cdt = m.C[i] / dt, gl = i > 0 ? m.G[i - 1] : 0, gr = i < n - 1 ? m.G[i] : 0;
+        a[i] = -gl; c[i] = -gr; b[i] = Cdt + gl + gr; d[i] = Cdt * T[i];
+      }
+      b[0] += Hs; d[0] += Hs * T_atm;
+      for (i = 1; i < n; i++) { var w = a[i] / b[i - 1]; b[i] -= w * c[i - 1]; d[i] -= w * d[i - 1]; }
+      T[n - 1] = d[n - 1] / b[n - 1];
+      for (i = n - 2; i >= 0; i--) T[i] = (d[i] - c[i] * T[i + 1]) / b[i];
+      q += Hs * (T_atm - T[0]) * m.A * fA;
+    }
+    hs.energy_kJ += q * dt;
+    return q;
+  }
+  /* What the slabs hold above a reference temperature, kJ — the conservation check's other side. */
+  function heatSinkContent(hs, Tref, fA) {
+    var mesh = hsMesh(), E = 0;
+    for (var s = 0; s < mesh.length; s++) {
+      for (var i = 0; i < mesh[s].C.length; i++) E += mesh[s].C[i] * mesh[s].A * fA * (hs.T[s][i] - Tref);
+    }
+    return E;
+  }
+  function hsSurfaceC(hs) {
+    var mesh = hsMesh(), x = 0, A = 0;
+    for (var s = 0; s < mesh.length; s++) { x += hs.T[s][0] * mesh[s].A; A += mesh[s].A; }
+    return x / A;
+  }
+  function heatSinkArea(fA) {
+    return hsMesh().reduce(function (x, m) { return x + m.A; }, 0) * fA;
+  }
+
   function createContainment(opts) {
     opts = opts || {};
     var V = opts.free_volume_m3 === undefined ? freeVolumeM3() : opts.free_volume_m3;
@@ -298,7 +493,11 @@
       energy_in_kJ: opts.energy_in_kJ === undefined ? 0 : opts.energy_in_kJ,
       mass_in_kg: opts.mass_in_kg === undefined ? 0 : opts.mass_in_kg,
       /* the relief tank rides INSIDE containment's state, so it saves, loads and rewinds with it */
-      prt: createPrt({ ctmt_mpa: P })
+      prt: createPrt({ ctmt_mpa: P }),
+      /* #799: the structural heat sinks start at the atmosphere's own temperature — an intact
+       * building is in equilibrium with its walls, so the term is exactly zero until something heats
+       * the air. Rides the save and rewind inside `ctm` like the relief tank. */
+      hs: createHeatSinks(T)
     };
   }
 
@@ -315,6 +514,11 @@
      * lands on a NORMAL tank (three-quarters full, 120 degF, 3 psig, disc intact) — the state every
      * pre-tank plant implicitly had, since the discharge went nowhere that could fill one. */
     if (ct && !ct.prt) ct.prt = createPrt({});
+    /* #799: a save from before the structural heat sinks carries no `hs`. They are seeded at the
+     * SAVED atmosphere temperature, so a plant loaded mid-event resumes the pressure it was saved at
+     * (walls in equilibrium, zero flux) and the sinks start working from there — not at 125 degF,
+     * which would hand a hot building a cold wall it never had and drop the pressure on load. */
+    if (ct && !ct.hs) ct.hs = createHeatSinks(ct.T_c);
     return ct;
   }
 
@@ -562,8 +766,9 @@
      *
      * DECLARED SIMPLIFICATION: the drops are assumed to reach thermal equilibrium with the
      * atmosphere, i.e. a spray efficiency of 1.0. Real drops fall a finite distance and leave a
-     * little short of it, so this is OPTIMISTIC — the same direction as the absent structural
-     * heat sink is pessimistic, and the two are not claimed to cancel.
+     * little short of it, so this is OPTIMISTIC. (Until #799 this sentence set it against the
+     * then-absent structural heat sink; the sinks are now modelled, on the Uchida coefficient,
+     * which UNDERSTATES what the walls take in blowdown — the opposite direction again.)
      *
      * ⚠ THE FANS READ LAST STEP'S TEMPERATURE. One-step lag, the house convention, and here it
      * is also what keeps the explicit removal from fighting the implicit solve below: the
@@ -584,6 +789,19 @@
       fan_kW = fanRemovalKW(ct.T_c, fanUnits);
       ct.U_total_kJ -= fan_kW * dt;
       ct.fan_energy_kJ = (ct.fan_energy_kJ || 0) + fan_kW * dt;
+    }
+
+    /* #799: THE STRUCTURAL HEAT SINKS, on last step's atmosphere (the fans' lag). The coefficient
+     * is Uchida's at the air-to-steam mass ratio the atmosphere holds now; the vapour mass is the
+     * last solve's, recomputed from the state (saturation-capped, as the solve caps it). */
+    var hs_kW = 0, hs_h = 0, hs_ratio = Infinity;
+    if (ct.hs && dt > 0) {
+      var TKh = ct.T_c + 273.15;
+      var mvh = Math.min(ct.m_water, PSAT(ct.T_c) * 1000 * ct.V_m3 / (0.4615 * TKh));
+      hs_ratio = mvh > 0 ? ct.m_air / mvh : Infinity;
+      hs_h = uchidaKW(hs_ratio);
+      hs_kW = stepHeatSinks(ct.hs, dt, ct.T_c, hs_h, hsAreaFactor(ct));
+      ct.U_total_kJ -= hs_kW * dt;
     }
 
     /* ⚠ THE ATMOSPHERE IS SOLVED AS A FLASH EQUILIBRIUM, and the first version was not.
@@ -620,8 +838,10 @@
        * and then falls, and a bisection over the full range latches onto the wrong branch.
        * MEASURED with hi = 370: the INITIAL condition solved to 370 degC / 698 degF instead of the
        * sourced 125 degF -- the solver ran to its own upper bound on a state with almost no water
-       * in it. 200 degC is above any pressure this containment can reach without the spray and fan
-       * coolers that are declared missing, and reaching the clamp is REPORTED rather than hidden. */
+       * in it. 200 degC was above any pressure this containment reached before spray and the fan
+       * coolers were built; the whole-generator inside steam line break did reach it (392.0 degF,
+       * 2026-12-14) until the structural heat sinks (#799) brought that peak to 317.7 degF. Reaching
+       * the clamp is REPORTED rather than hidden. */
       var lo = 20, hi = 200;
       if (residual(lo) > 0) { ct.T_c = lo; }
       else if (residual(hi) < 0) { ct.T_c = hi; }
@@ -681,6 +901,10 @@
        * rather than that a driver was passed (the dark-wire rule, #507 wave 6 / #540) */
       spray_kgs: spray_kgs, fan_kW: fan_kW, fan_units: fanUnits,
       spray_mass_kg: ct.spray_mass_kg || 0, fan_energy_kJ: ct.fan_energy_kJ || 0,
+      /* #799: the structures' EFFECT this step and in total, the coefficient and the ratio it was
+       * read at, and the mean face temperature (area-weighted) */
+      hs_kW: hs_kW, hs_energy_kJ: ct.hs ? ct.hs.energy_kJ : 0, hs_h_kw_m2k: hs_h,
+      hs_air_steam_ratio: hs_ratio, hs_surface_c: ct.hs ? hsSurfaceC(ct.hs) : undefined,
       m_air: ct.m_air, m_water: ct.m_water,
       m_vapour_kg: m_vapour, m_sump_kg: m_sump,
       V_m3: ct.V_m3,
@@ -703,6 +927,8 @@
     sprayFlowKgs: sprayFlowKgs, sprayEnthalpy: sprayEnthalpy, fanRemovalKW: fanRemovalKW,
     createContainment: createContainment, stepContainment: stepContainment,
     migrateState: migrateState,
+    HS: HS, uchidaKW: uchidaKW, hsMesh: hsMesh, createHeatSinks: createHeatSinks,
+    stepHeatSinks: stepHeatSinks, heatSinkContent: heatSinkContent, heatSinkArea: heatSinkArea, hsAreaFactor: hsAreaFactor,
     PRT: PRT, createPrt: createPrt, stepPrt: stepPrt, prtVolume: prtVolume, prtDiscKgs: prtDiscKgs,
     PSI_PER_MPA: PSI_PER_MPA
   };

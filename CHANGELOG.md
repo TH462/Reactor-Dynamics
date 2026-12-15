@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — containment walls and internal steel absorb heat (2026-12-15, #799)
+
+- **The containment building's structures take heat**: the walls, liner, refueling cavity and crane/beam/grating steel of Ginna UFSAR ch6 Table 6.2-19, on the Uchida condensing coefficient (NRC SRP 6.2.1.5). Large break from full power peaks at 40.6 psig (0.381 MPa), was 49.2; the inside steam line break at 70.2 psig (0.585 MPa), was 78.5; at 14 % it peaks at 50.2 psig, now under the 60 psig design.
+- **A small break still trips on CONTAINMENT PRESSURE HIGH first** (3.5 psig at 60.3 s, plant at 1,760 psig at 76.6 s): the building starts at the analysis' 1.0 psig. Open question.
+- Saves from before migrate (walls at the saved temperature).
+
 ### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
 
 - **A step the player takes, still open past its time, turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). Rows that report the plant never fall due (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min late, gated); steps cued on a reading carry `due: false` (Davis-Besse START/STOP, TMI-2 STOP at 75 % and the hold after it).

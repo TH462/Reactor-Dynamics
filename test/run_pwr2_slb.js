@@ -213,16 +213,18 @@ head('G -- THE INSIDE BREAK BLOWS THE GENERATOR DOWN INTO CONTAINMENT  [OWNER RU
 wrapErr(function () {
   /* No stop: the generator blows down to containment pressure. Containment's real capacity above its
    * 60 psig design is UNVERIFIED (no Ginna ultimate-capacity figure in the corpus), so the peak is held
-   * to the MEASURED value band, 78.5 psig +/- 5 psi (TUNING_LOG 2026-12-14-develop-p). */
+   * to the MEASURED value band, 70.0 psig +/- 5 psi. #799 (2026-12-15) moved it: 78.5 psig with no structural
+   * heat sink (TUNING_LOG 2026-12-14-develop-p), 70.0 psig (0.584 MPa) with the Ginna Table 6.2-19 sinks;
+   * still above the 60 psig design, and the licensed Ginna MSLB peak is 59.6 psig (UFSAR ch6 6.2.1.2.3.11). */
   var e = mk('hot_full_power');
   run(e, 2);
   inj(e, 'steam_line_break_upstream', 1.0);
   var pk = 0, pSgMin = 99;
   for (var i = 0; i < 600 / 0.5; i++) { run(e, 0.5); pk = Math.max(pk, e.eng._ctP || 0); pSgMin = Math.min(pSgMin, e.eng.sg.P); }
   var PS = function (x) { return 0.101325 + x / 145.0377; };
-  ck('100 % inside break at full power: containment peaks in the measured band, 73.5-83.5 psig (0.608-0.677 MPa), ' +
+  ck('100 % inside break at full power: containment peaks in the measured band, 65.0-75.0 psig (0.549-0.618 MPa), ' +
      'above the 60 psig design (capacity UNVERIFIED)',
-     pk > PS(73.5) && pk < PS(83.5), 'peak ' + PSIG(pk));
+     pk > PS(65.0) && pk < PS(75.0), 'peak ' + PSIG(pk));
   ck('...the generator blows down to near containment pressure (steam pressure under 100 psia, 0.69 MPa, within 10 min) ' +
      'and the core stays covered',
      pSgMin < 0.69 && !((e._ts && e._ts.core_uncovered_frac) > 0),

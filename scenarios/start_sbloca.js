@@ -32,7 +32,7 @@
  * describe: RCP OFF 30 s after the rule is met, steam dump AUTO and 135 typed at 10 min. TWO high-head SI pumps (#140):
  * re-measured 2026-12-14 after the merge. On two pumps the loop parts from its steam at about 50 min and the cut-back
  * cue (Ginna UFSAR ch15 §15.6.3.3.3.1, tube-rupture case: subcooling above 18 degF, pressurizer level above 10 %; ES-1.2's
- * own numbers UNVERIFIED) comes for about 7 min at 2 h 28 min. The board's ECCS STOP stops both pumps (owner 2026-12-09),
+ * own numbers UNVERIFIED) comes for about 7 min at 2 h 29 min. The board's ECCS STOP stops both pumps (owner 2026-12-09),
  * so the cut-back is a row the player watches, not a step: pressed at the cue it drains the loop (run_start_sbloca §7). */
 ;(function (RD) {
   'use strict';
@@ -88,8 +88,8 @@
           ['50 min', 'Primary holds near 600 psi; steam keeps falling.', 'Injection holds it.',
             { done: { id: 'hold', p: 'steam_pressure_mpa', max: 3.204, after: 'acc', and: [{ p: 'pressure_mpa', min: 3.894 }, { p: 'subcooling_c', max: 0.27 }] }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level
-          // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:27:52 both seeds, then lost within 15 min.
-          ['2 h 28 min', 'Subcooling and level return briefly.', 'Leave ECCS on: STOP here drains the loop.',
+          // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:29:19 (seed 42) / 2:28:58 (seed 7) with the structural heat sinks (#799; 2:27:52 before), then lost within 15 min.
+          ['2 h 29 min', 'Subcooling and level return briefly.', 'Leave ECCS on: STOP here drains the loop.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       end: 'On this list\'s route the core stays covered. Leaving the RCPs on would have refilled the loop sooner, a known simulator gap.'   // the gap: #946

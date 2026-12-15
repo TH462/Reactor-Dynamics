@@ -691,7 +691,7 @@ Measured from Hot Full Power and Hot Zero Power. Times are seconds after the bre
 - **A large break isolates itself.** On a 100 % break, low steam-line pressure starts safety injection and trips the reactor at about 3.5 s (3.3–3.7 s). For a downstream break, high-high steam flow with safety injection then shuts the MSIV. Tavg bottoms at 537.3 °F (280.7 °C) from full power and at 490.9 °F (254.9 °C) from hot zero power. The pressurizer holds water: lowest 33.8 % from full power, 1.7 % from hot zero power.
 - **A small break does not.** A 14 % downstream break trips on high flux at 27.6 s at full power (peak 115.4 %) or on low pressurizer pressure at 48.3 s at hot zero power. The valve stays open, the generator blows down, and the pressurizer empties (144 s at full power, 43 s at hot zero power). Tavg falls to 319.1 °F (159.5 °C) and 251.8 °F (122.1 °C).
 - **Inside containment (`_upstream`)**: **CTMT** rises. Safety injection at 3.4–3.6 s (100 %) or 7–9 s (14 %, high containment pressure). At 30 psig (0.308 MPa) the spray starts. The MSIV shuts (on high-high steam flow with safety injection at 3.6 s on the 100 % break, or at 30 psig), which does not stop this break. The pressurizer empties (9–22 s at 100 %, 42–129 s at 14 %).
-- **Containment goes past its 60 psig (0.515 MPa) design pressure on a large break from power.** Measured peaks: 78.5 psig (0.643 MPa) at about 2 min (full power, 100 %), 62.7 psig (0.533 MPa) (full power, 14 %), 59.4 psig (0.511 MPa) (hot zero power, 100 %), 42.2 psig (0.392 MPa) (hot zero power, 14 %). This plant has no containment relief valve. Its real strength above the design pressure is not in the source set, so no failure point is modelled. Spray and fan coolers bring the building back to 29–32 psig (0.304–0.323 MPa) by 30 minutes from full power, and 10–11 psig (0.172–0.178 MPa) from hot zero power.
+- **Containment goes past its 60 psig (0.515 MPa) design pressure on a large break from power.** Measured peaks, with the building's walls and internal steel taking heat (2026-12-15, #799): 70.2 psig (0.585 MPa) at 1 min 44 s (full power, 100 %), 50.2 psig (0.447 MPa) at 7 min 21 s (full power, 14 %), 51.1 psig (0.454 MPa) (hot zero power, 100 %), 34.6 psig (0.340 MPa) (hot zero power, 14 %). Only the full-size break from full power passes the design pressure. This plant has no containment relief valve. Its real strength above the design pressure is not in the source set, so no failure point is modelled. Spray, the fan coolers and the walls bring the building back to 22–24 psig (0.253–0.269 MPa) by 30 minutes from full power, and 8 psig (0.153–0.158 MPa) from hot zero power.
 - **The generator blows down to containment pressure**, 25–50 psia (0.17–0.35 MPa). It does not boil dry while aux feed runs: the feed boils off through the break into containment. Tavg bottoms at 274.2 °F (134.6 °C) (full power, 100 %) and 240.2 °F (115.7 °C) (hot zero power, 100 %). Injection refills the pressurizer, and the primary holds near 490 psia (3.4 MPa), well subcooled.
 - **Downstream (`steam_line_break`)**: **CTMT** stays near 1 psig (0.108 MPa). After the turbine trips, **STEAM FLOW** stays high while the turbine's **STEAM** reads 0 %: the steam is going somewhere other than the turbine.
 - **MSIV SHUT** annunciates when the valve shuts, and the turbine trips with it.
@@ -723,7 +723,7 @@ Downstream: break isolated. Upstream: generator blown down, containment coming b
 > Ginna covers the middle sizes with a second function, high steam flow with safety injection and low
 > Tavg (Function 4d). It is not modelled, so a downstream break between that function's setpoint and
 > 1.55× waits for you. Measured: 30 % and 50 % at hot zero power and 50 % at full power, none isolated.
-> **Containment above design.** The inside break at full power peaks at 78.5 psig (0.643 MPa). Ginna's
+> **Containment above design.** The inside break at full power peaks at 70.2 psig (0.585 MPa). Ginna's
 > limiting case is 59.6 psig (UFSAR ch6 §6.2.1.2.3.11), because Ginna isolates the intact generator.
 > This plant's one generator blows down whole, which is the owner's ruling (2026-12-14). How far
 > above 60 psig a real containment holds is UNVERIFIED here, and nothing in the model fails it.
@@ -881,8 +881,9 @@ injection at **PZR LVL LO LO (12 %)**.
 Leak identified and its size trended, and — if containment is still rising — the shutdown begun
 deliberately, before containment pressure forces it through a safety injection and reactor trip.
 
-*Known model limits, declared:* this containment has **no structural heat sink**, which
-overstates its pressure rise and makes the 15 minutes shorter than a real plant's. The fan coolers'
+*Known model limits, declared:* the walls and internal steel take heat (Ginna UFSAR ch6 Table 6.2-19,
+**12** §12.4d), on the Uchida coefficient, which understates what they take while a break is violent;
+the 15 minutes above was measured before they were built and is not re-measured. The fan coolers'
 heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
 this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
 UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a

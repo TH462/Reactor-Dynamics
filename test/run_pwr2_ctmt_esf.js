@@ -99,7 +99,7 @@ function probe(engDir) {
       svc.handleCommand({ action: 'inject_failure', failure_id: inj.id, severity: inj.sev });
     });
     var o = { peak: 0, peak_t: 0, peak_T: 0, at_end: 0, at_end_T: 0, end_t: 0,
-              cross_si: null, cross_hihi: null, si: null, msiv: null,
+              cross_si: null, cross_hihi: null, si: null, msiv: null, cse: null,
               spray_demand: null, spray: null, fan_demand: null, fan: null,
               spray_kgs_max: 0, fan_kW_max: 0, spray_mass: 0, fan_energy: 0, fan_units_max: 0, fan_units_last: null,
               demand_no_delivery_s: 0, floored: false, clamped: false,
@@ -116,6 +116,7 @@ function probe(engDir) {
       if (o.cross_hihi === null && p >= P2.protection.CTMT_ESF.hihi_mpa) o.cross_hihi = t;
       if (o.si === null && (eng.pt && eng.pt.si === true)) o.si = t;
       if (o.msiv === null && ts.msiv_open === false) o.msiv = t;
+      if (o.cse === null && eng.pt && eng.pt.cse === true) o.cse = t;
       if (o.spray_demand === null && ts.ctmt_spray_demand === true) o.spray_demand = t;
       if (o.spray === null && ts.ctmt_spray_active === true) o.spray = t;
       if (o.fan_demand === null && ts.ctmt_fan_safety === true) o.fan_demand = t;
@@ -348,9 +349,15 @@ ck('act-si-backup', 'safety injection latches when containment crosses the sourc
     * ruling A, [derived]) — the window was cross + 1.5 while the hold was 0.0 */
    L.cross_si !== null && L.si !== null && L.si <= L.cross_si + 2.0 + 1.5,
    'crossed 3.5 psig at ' + fmt(L.cross_si) + ', SI latched at ' + fmt(L.si));
-ck('act-hihi-msiv', 'the main steam isolation valve SHUTS on the sourced 30 psig high-high',
-   L.cross_hihi !== null && L.msiv !== null && L.msiv > L.cross_hihi && L.msiv < L.cross_hihi + 8,
-   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', valve shut at ' + fmt(L.msiv));
+/* #799 (2026-12-15): with the structural heat sinks containment climbs through 30 psig slower, and the
+ * high-high latch (and the valve with it) now comes 0.36 s BEFORE the TRUE pressure crosses — 71.54 s
+ * against 71.90 s, MEASURED: the bistable reads the instrumented channel (HR1), whose noise reaches
+ * the setpoint first on a slow rise. The old `msiv > cross` assumed the instrument lags; the window is
+ * now 1 s either side of the true crossing for the latch, and the valve shut within 1 s of the latch. */
+ck('act-hihi-msiv', 'the 30 psig high-high latches at the crossing (instrument noise, 1 s either side) and SHUTS the main steam isolation valve',
+   L.cross_hihi !== null && L.cse !== null && L.cse >= L.cross_hihi - 1 && L.cse < L.cross_hihi + 8 &&
+   L.msiv !== null && L.msiv >= L.cse - 1e-9 && L.msiv <= L.cse + 1,
+   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', latch at ' + fmt(L.cse) + ', valve shut at ' + fmt(L.msiv));
 ck('act-hihi-spray', '...and containment spray is DEMANDED on the same bistable',
    L.spray_demand !== null && Math.abs(L.spray_demand - L.msiv) < 3,
    'spray demanded at ' + fmt(L.spray_demand) + ', valve at ' + fmt(L.msiv));
@@ -415,7 +422,10 @@ if (NO_MUT) {
      isFinite(P.spray) && isFinite(P.none) && P.none - P.spray > 1.0,
      (P.none - P.spray).toFixed(2) + ' psi lower than with neither');
   ck('eff-ordered', 'and BOTH is below EITHER, which no single half can satisfy',
-     P.both < P.fans - 0.5 && P.both < P.spray - 0.5 && P.fans < P.none && P.spray < P.none,
+     /* #799: margin 0.5 -> 2.0 psi. With the structural heat sinks, spray with its COLDNESS dropped leaves
+      * `both` within 0.06 psi of fans-alone at the peak (44.53 vs 44.59 psig, MEASURED) yet the 0.5 psi bar
+      * went BLIND at 450 s; the clean margins are 6.9 and 6.5 psi. */
+     P.both < P.fans - 2.0 && P.both < P.spray - 2.0 && P.fans < P.none && P.spray < P.none,
      'both ' + P.both.toFixed(2) + ' < fans ' + P.fans.toFixed(2) + ' and < spray ' +
      P.spray.toFixed(2) + ' < neither ' + P.none.toFixed(2) + ' psig');
   /* RESTATED 2026-12-10, and RED ON PURPOSE ON fix/batch2. The old form compared the single highest sample with
@@ -599,8 +609,10 @@ var MUTATIONS = [
    * (#907 + #872 shift the pre-LOCA state; unmutated peak 7.494 -> 7.482 MW): BLIND. At +20 %
    * (180) it is 8.902 MW at rc3, 0.6 MW past the line, and src-ordering is the only red
    * (MEASURED, 2026-12-12). The fan peak is not linear in the coefficient: +15 % gave +11 %. */
-  ['the fan coefficient rises 20 % (the fans overtake the sourced spray ordering; MEASURED red, 150 -> 180)', 'pwr2_containment.js',
-   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 180.0,',
+  /* #799: 20 % (150 -> 180) went BLIND once the walls cooled the atmosphere: fans peak 6.8 MW against spray's 9.1
+   * (was 7.5), so +20 % no longer overtakes. +50 % does (10.2 > 9.1). */
+  ['the fan coefficient rises 50 % (the fans overtake the sourced spray ordering; 150 -> 225)', 'pwr2_containment.js',
+   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 225.0,',
    ['src-ordering']],
   ['the fan term stops self-limiting at the sourced pre-accident condition', 'pwr2_containment.js',
    'var dT = T_c - f2c(CS.fan_sink_temp_f);', 'var dT = T_c - f2c(30.0);',
@@ -714,7 +726,7 @@ function regrade(r, ids) {
   if (LEGS && LEGS.none && LEGS.fans && LEGS.spray) {
     var pf = psig(LEGS.fans.loca.at_end), ps = psig(LEGS.spray.loca.at_end),
         pb = psig(L2.at_end);
-    no('eff-ordered', pb < pf - 0.5 && pb < ps - 0.5);
+    no('eff-ordered', pb < pf - 2.0 && pb < ps - 2.0);
     no('eff-turns-over', turnsOver(turn(r), turn(LEGS.none), turn(LEGS.fans)));
   }
   return out;
