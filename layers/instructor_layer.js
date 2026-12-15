@@ -74,7 +74,7 @@
        * channel `cooldown_rate_high` acts on. A param of its own, not `tavg_rate_c_per_hr`, which other legs grade on the engine's
        * 60 s truth and which this map entry would have moved to the slower readout. */
       tavg_rate_ind_c_per_hr: 'tavg_rate',
-      mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow',
+      mwe_output: 'mwe_output', fw_flow_normalized: 'fw_flow', governor_valve_pct: 'governor_valve',   /* #873: the GOVERNOR tile's channel */
       /* PRESSURIZER SPRAY FLOW (#729, added 2026-09-13). `pwr_cooldown` grades the spray on
        * DELIVERED flow, not on the AUTO lamp — the leg puts the spray in MANUAL at 50 %, so no
        * lamp is lit and `spray_auto` has nothing to say. It was grading `true_state`; the board
@@ -664,6 +664,25 @@
     return g;
   };
 
+  /* `hold_s: S` on any accs row (2026-12-14-develop-l, `pwr_raise_power` 4-9, owner realism ruling row 5:
+   * "the walkthrough gives you a target number to hold, and you move the rods to hold it"): the row's OWN
+   * reading must have met the row CONTINUOUSLY for S plant-seconds before it can tick. A reading that
+   * crosses into the band and straight out again never ticks, which is the rate guard: one lucky
+   * broadcast cannot pass. A broadcast gap longer than S / 4 (a WARP jump) restarts the count, so a span
+   * the grader never saw cannot certify the hold; so does the clock going back (a Rewind). ONE
+   * implementation for the live runtimes and the replay harness; `bag` is the caller's, per step. */
+  InstructorLayer.applyHold = function (g, bag, snapshot, en) {
+    if (!g || !en || !(en.hold_s > 0)) return g;
+    var t = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : null;
+    if (t == null || !isFinite(t)) { g.met = false; return g; }
+    var gapMax = Math.max(1, en.hold_s / 4);
+    if (!g.met || bag.since == null || bag.last == null || t < bag.last || t - bag.last > gapMax) bag.since = g.met ? t : null;
+    bag.last = t;
+    g.held = bag.since == null ? 0 : t - bag.since;
+    if (g.held < en.hold_s) g.met = false;
+    return g;
+  };
+
   /* HOW FAR A TIMED ROW HAS GOT (#818, persona review: "must stay, not just touch" with nothing on the
    * card to say the sim was counting). Four row kinds need plant time, not just a reading, before they
    * can tick: `stopped` and `still_s` (the rods unmoved for N s), `steady` (a full trailing window
@@ -683,6 +702,8 @@
       p = { k: 'steady', el: Math.min(W, t - s[0].t), need: W };
     } else if (en.op === 'moves' && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'moves', el: Math.min(en.window, t - s[0].t), need: en.window };
+    } else if (en.hold_s > 0 && g && typeof g.held === 'number') {
+      p = { k: 'hold', el: g.held, need: en.hold_s };
     } else if (en.mean_s > 0 && ax.bag && (s = ax.bag.s) && s.length && t != null) {
       p = { k: 'mean', el: Math.min(en.mean_s, t - s[0].t), need: en.mean_s };
       if (p.el >= en.mean_s && g && typeof g.value === 'number') p.mean = g.value;
@@ -828,7 +849,8 @@
       f = inj[i];
       this.below.handleCommand(typeof f === 'string'
         ? { action: 'inject_failure', failure_id: f }
-        : { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity });
+        : (f.params ? { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity, params: f.params }
+           : { action: 'inject_failure', failure_id: f.failure_id, severity: f.severity }));
     }
     var clr = beat.clear_failures || [];
     for (i = 0; i < clr.length; i++) this.below.handleCommand({ action: 'clear_failure', failure_id: clr[i] });
@@ -1223,7 +1245,7 @@
    * MEASURED on the shipped pwr2 pool (2026-09-19), and the two mechanisms are different, which
    * is why both clauses are needed:
    *   · `pwr_shutdown` step 2 — `cmd {action:'scram'}`, the planned trip.
-   *   · `pwr_tmi2_incident` step 7 — `acc {p:'scrammed', op:'>', v:0}`. It sends NO scram
+   *   · (retired 2026-12-12) `pwr_tmi2_incident` step 7 — `acc {p:'scrammed', op:'>', v:0}`. It sent NO scram
    *     command; the trip arrives out of the loss-of-feedwater transient its earlier steps
    *     inject, and the step's acceptance is what says the leg expects it.
    * The other five legs (`pwr_heatup`, `pwr_startup`, `pwr_raise_power`, `pwr_lower_power`,
@@ -1786,6 +1808,7 @@
         if (kind === 'i') {
           cmd = { action: 'inject_failure', failure_id: spec.failure };
           if (spec.severity != null) cmd.severity = spec.severity;
+          if (spec.params) cmd.params = spec.params;   /* a params_meta row's settings (cold_water_injection) */
         } else {
           cmd = { action: 'clear_failure', failure_id: spec.failure };
         }
@@ -1948,7 +1971,7 @@
   /* Flat control_state fields a checklist acc may name (#607). Same reason as ROD_PARAMS:
    * they are what the board shows, they are not in true_state, and minting contract
    * fields for the checklists alone is the wrong shape. */
-  /* `letdown_orifice_a`/`_b` are the OPERATOR'S ORIFICE LINEUP and live only in control_state
+  /* `letdown_open` is the OPERATOR'S LETDOWN SELECTION (OPEN/SHUT, row 4) and lives only in control_state
    * (#624 item 25): the heatup's letdown step is graded on the selector the player pressed,
    * which no true_state field carries — the plant publishes the resulting FLOW
    * (`letdown_flow_actual`), and a flow reads the same on a cold plant letting down through the
@@ -1991,12 +2014,14 @@
     return tb[id] ? 1 : 0;
   }
   var CTL_PARAMS = { feed_coupled: 1, steam_dump_setpoint: 1,
-                     letdown_orifice_a: 1, letdown_orifice_b: 1,
+                     letdown_open: 1,
                      heater_auto: 1, spray_auto: 1,
                      /* the operator's SELECTION, not the valve (#629) — a dump controller in
                       * service at its setpoint carries 0 % on a plant already on programme,
                       * so the valve position cannot tell AUTO from CLOSED */
                      steam_dump_auto: 1,
+                     /* the loss-of-load arm (C-7), latched until AUTO resets it (#881) — pwr_lower_power step 5's reset row */
+                     steam_dump_c7: 1,
                      /* HX SPLIT (#739) — the cooldown throttle. `getControlState()` is the only
                       * place it is published (`pwr2_shell.js` :1843, from `e.rh.hx_fraction`);
                       * `true_state` does not carry it, so without this line `paramValue` returns
@@ -2020,9 +2045,9 @@
    * graded the AUTO lamp instead — `steam_dump_auto` is `mode !== 'off'` and reads 1 in TAVG too.
    * Derived HERE, not minted as a true_state field: the mode is the operator's selection, which
    * lives in control_state beside the lamp (same reason as CTL_PARAMS above), and a contract field
-   * would exist for the checklists alone. Same test the board's status word uses
-   * (`imrppq5r7kw`, pwr_board_wiring.js: `m === 'pressure'` -> "PRESS"), so the row and the word
-   * cannot disagree. A plant that publishes no mode (the retired engine) resolves undefined,
+   * would exist for the checklists alone. The board's status word (`imrppq5r7kw`, pwr_board_wiring.js)
+   * reads STM PRESS or RAMPING in this mode, or NO VACUUM / NO CIRC WTR when C-9 holds the dump shut
+   * (2026-12-14): the row grades the MODE, which is right; the word can then differ. A plant that publishes no mode (the retired engine) resolves undefined,
    * which `_predMet` fails closed on. */
   var DERIVED_CTL_PARAMS = {
     steam_dump_press_mode: function (cs) {
@@ -2041,6 +2066,17 @@
      * false in manual), so a player on MAN ticked "CLOSE lit" with CLOSE dark and then typed
      * 1020 into a box that had become a 0-100 % position. Same test as the CLOSE lamp
      * (pwr_board_wiring `imrppqxggbj`: `m === 'off'`). */
+    /* THE ECCS PUMP SWITCH OUT OF AUTO (2026-12-14, cooldown 3c): the AUTO light dark. PWR2 publishes
+     * `eccs_auto`; absent = an engine without the switch, which fails closed (undefined). */
+    eccs_auto_off: function (cs) {
+      var a = cs ? cs.eccs_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 0 : 1) : undefined;
+    },
+    /* ...and back IN (critic round 2, 2026-12-14): heatup re-arms it before P-11, startup 1 checks it lit */
+    eccs_auto_on: function (cs) {
+      var a = cs ? cs.eccs_auto : undefined;
+      return typeof a === 'boolean' ? (a ? 1 : 0) : undefined;
+    },
     steam_dump_off_mode: function (cs) {
       var m = cs ? cs.steam_dump_mode : undefined;
       return typeof m === 'string' ? (m === 'off' ? 1 : 0) : undefined;
@@ -2061,9 +2097,10 @@
      * step for the A+B button"). The tile's own test (pwr_board_wiring `imrmtimyxef`: not
      * isolated, orifice A AND orifice B), so ONE row means both orifices are open. A row on
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
-    letdown_orifices_ab: function (cs) {
-      if (!cs || typeof cs.letdown_orifice_a !== 'boolean' || typeof cs.letdown_orifice_b !== 'boolean') return undefined;
-      return (cs.letdown_isolated !== true && cs.letdown_orifice_a && cs.letdown_orifice_b) ? 1 : 0;
+    /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
+    letdown_open_lit: function (cs) {
+      if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
+      return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
     },
     boron_status_hold: function (cs) {
       var r = cs ? cs.boron_adjust : undefined;
@@ -2778,6 +2815,10 @@
           if (!ax.stillBag) ax.stillBag = { s: [] };
           InstructorLayer.applyStill(g, ax.stillBag, snapshot, en);
         }
+        if (en.hold_s > 0) {               /* the band held for hold_s (develop-l) */
+          if (!ax.holdBag) ax.holdBag = {};
+          InstructorLayer.applyHold(g, ax.holdBag, snapshot, en);
+        }
         ax.obs = g.value; ax.graded_by = g.graded_by;
         ax.prog = InstructorLayer.holdProgress(ax, en, g, snapshot);   /* #818: the card's "holding… N of M s" */
         /* WITH A PREDICTION, A `reach_1m` ROW IS NOT A STILLNESS WAIT (layman chain pass 2, S-3, 2026-10-15): it ticks on
@@ -2844,6 +2885,9 @@
         if (en.overtaken.arises) { if (!otRow) ax.otClear = true; else if (!ax.otClear) otRow = false; }
         ax.otStreak = otRow ? (ax.otStreak || 0) + 1 : 0;
         if (ax.otStreak >= ACC_STABLE_N) ax.otArmed = true;
+        /* `live: true` (#873) -- the relief holds only while its condition still reads true: a GOVERNOR at 100 % earlier in a
+         * step must not skip a row on a plant that has since warmed (MEASURED past_619: armed cool, latched at 585.8 degF). */
+        if (en.overtaken.live && !otRow) ax.otArmed = false;
         if (ax.otArmed && !blocked) { ax.met = true; ax.overtaken = true; }
       }
       // a voided row neither holds the step nor blocks its successors — it is an

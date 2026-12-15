@@ -299,12 +299,12 @@ uploads.forEach(function (s) {
  * thrown away. Locally that is invisible twice over — Windows pipes are synchronous and a
  * developer running it by hand gets a TTY — and CI is where it would bite.
  */
-function runAll(args) {
+function runAll(args, env) {
   var tmp = path.join(os.tmpdir(), 'rd_ci_shards_' + process.pid + '_' +
     args.join('_').replace(/[^a-z0-9]+/gi, '_') + '.log');
   var fd = fs.openSync(tmp, 'w');
   var r = cp.spawnSync(process.execPath, [path.join(__dirname, 'run_all.js')].concat(args),
-    { cwd: ROOT, stdio: ['ignore', fd, fd] });
+    { cwd: ROOT, stdio: ['ignore', fd, fd], env: Object.assign({}, process.env, env || {}) });
   try { fs.closeSync(fd); } catch (e) { /* already closed */ }
   var out = '';
   try { out = fs.readFileSync(tmp, 'utf8'); } catch (e) { out = '<no output: ' + e.message + '>'; }
@@ -320,12 +320,14 @@ var discovered = fs.readdirSync(__dirname)
   .filter(function (f) { return /^(run|verify)_.*\.js$/.test(f) && f !== 'run_all.js'; })
   .sort();
 
-var seen = Object.create(null), dupes = [], sizes = [], shardMembers = [];
+function predOf(out) { var m = /\bpred (\d+)s\b/.exec(out); return m ? +m[1] : null; }
+var seen = Object.create(null), dupes = [], sizes = [], shardMembers = [], preds = [];
 if (N >= 2) {
   for (var s = 1; s <= N; s++) {
     var res = runAll(['--shard=' + s + '/' + N, '--list']);
     var mem = membersOf(res.out);
     sizes.push(mem.length);
+    preds.push(predOf(res.out));
     shardMembers.push(mem);
     check('SHARDS', 'shard ' + s + '/' + N, 'run_all --shard=' + s + '/' + N + ' --list exits ' +
       res.code + ', lists ' + mem.length + ' runners',
@@ -365,6 +367,34 @@ if (N >= 2) {
     sizes.reduce(function (a, b) { return a + b; }, 0),
     sizes.reduce(function (a, b) { return a + b; }, 0) === discovered.length
       ? 'independent of the set comparison above — a count, not a membership test' : null);
+
+  // PREDICTED WALL (2026-12-15, CI run 49644829686: shard 4 timed out at the 45-min step budget while the other
+  // five finished in 19-30 min, and `est` read 4523 s for every shard). run_all --list prints `pred`, the shard's
+  // CI wall list-scheduled on CI's 3 lanes from test/ci_times.json (tools/refresh_ci_times.js writes it from a CI
+  // log). The worst shard must sit under PRED_FRACTION of the gate step's budget: the model matched that run's
+  // finished shards to -1..+4 %, and the rest is the margin for runner-class spread and runners that grew since
+  // the table was refreshed. Red here means: refresh the table, split the runner that floors it, or raise N.
+  var PRED_FRACTION = 0.7;
+  var budgetS = typeof stepTo === 'number' ? Math.round(stepTo * 60 * PRED_FRACTION) : null;
+  var predOk = function (ps) { return budgetS != null && ps.length > 0 && ps.every(function (p) { return p != null && p <= budgetS; }); };
+  var maxPred = Math.max.apply(null, preds.map(function (p) { return p == null ? Infinity : p; }));
+  check('SHARDS', WF_REL, 'predicted shard walls ' + preds.join('/') + ' s; worst ' + maxPred + ' s (' +
+    (maxPred / 60).toFixed(1) + ' min) <= ' + budgetS + ' s, ' + PRED_FRACTION + ' of the ' + stepTo + '-min step budget',
+    predOk(preds) ? 'run_all\'s partition, scored on CI times, leaves the step budget its margin' : null);
+  // INJECTION: the same partition over a table in which one runner has grown past the budget on its own must
+  // read red — proves `pred` is computed from the table (not a constant) and that the check can fail.
+  var fat = discovered.filter(function (f) { return /^run_/.test(f); })[0];
+  var tmpTable = path.join(os.tmpdir(), 'rd_ci_shards_fat_' + process.pid + '.json');
+  var injPreds = [];
+  try {
+    var tbl = {}; try { tbl = JSON.parse(fs.readFileSync(path.join(__dirname, 'ci_times.json'), 'utf8')).secs || {}; } catch (e) { /* none */ }
+    tbl[fat] = (budgetS || 0) + 600;
+    fs.writeFileSync(tmpTable, JSON.stringify({ secs: tbl }));
+    for (var si = 1; si <= N; si++) injPreds.push(predOf(runAll(['--shard=' + si + '/' + N, '--list'], { RD_CI_TIMES: tmpTable }).out));
+  } finally { try { fs.unlinkSync(tmpTable); } catch (e) { /* best effort */ } }
+  check('SHARDS', 'injection', 'the predicted-wall check reddens when ' + fat + ' is set to ' + ((budgetS || 0) + 600) +
+    ' s in the table (worst pred ' + Math.max.apply(null, injPreds) + ' s)',
+    injPreds.length === N && !predOk(injPreds) ? 'the check can fail, and pred reads the table' : null);
 }
 
 // A malformed --shard must be exit 2 (bad invocation), never exit 0 with the WHOLE suite:

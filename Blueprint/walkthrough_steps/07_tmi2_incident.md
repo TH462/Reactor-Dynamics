@@ -21,7 +21,7 @@ Note: The failures arrive on their own.
 
 Background
 
-A turbine trip does not trip the reactor on this plant, as at Three Mile Island. Pressure reaches the relief valve before the reactor trips — the order that morning went in.
+A turbine trip does not trip the reactor directly on this plant, as at Three Mile Island. Pressure reaches the relief valve before the reactor trips — the order that morning went in.
 
 [HIGHLIGHTED: Reactor Power, Turbine Load (steady)]
 

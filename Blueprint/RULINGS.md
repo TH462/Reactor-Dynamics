@@ -74,6 +74,9 @@ and a quote.
   trees pushed to gh. Gh should only have main and develop.")*
 - **Never push until he says so.** *(OWNER DIRECTIVE, 2026-09-14: "Let's change the rule to don't
   push until I tell you to.")* — supersedes the same day's "push once a session, at the end".
+- **Push develop without asking.** *(OWNER DIRECTIVE, 2026-12-12: "You can push develop whenever you
+  want you don't have to wait for my permission any more.")* — supersedes 2026-09-14's never-push for
+  `develop`; `main` remains a release (skill `release-to-main`). One aggregate per push still binds.
 - **A stale lane tag is not occupancy.** *(OWNER DIRECTIVE, 2026-10-02, on #811 — untouched 3
   days, work released, tree clean: "Next time don't use that as an indication that the worktree is
   occupied.")*
@@ -88,6 +91,12 @@ and a quote.
   `C:/grok_build` on Windows so the old box still works.
 
 ## Design criteria, curriculum and the premise
+
+- **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
+  point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible"")* *(OWNER
+  DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
+  be simple for teaching. The hardest thing I've found is balancing realism with
+  simplicity/accessibility.")* Relayed by the coordinator. Written into `DESIGN_CRITERIA.md` §2.1.
 
 - **RBMK and BWR on hold.** *(OWNER RULING, 2026-10-18: "RBMK and BWR are on hold with no end
   date. I may or may not ever build them.")*
@@ -134,7 +143,7 @@ and a quote.
   without automatic mode first. Once proper manual behavior is established we test auto mode. This
   goes for all systems with an auto mode.")*
 
-- **A turbine trip does not trip the reactor (the P-9 trip is removed).** *(OWNER RULING, 2026-12-10,
+- **A turbine trip no longer trips the reactor directly (the P-9 trip is removed); at full power the pressure surge trips it seconds later on high pressurizer pressure, as at TMI-2 (8 s, Kemeny TATF).** (Headline reworded 2026-12-14 by the coordinator after measurement; the quote is unchanged.) *(OWNER RULING, 2026-12-10,
   #933: "I would like to remove that trip so I don't have to activate
   the p-9 failure. I think this would be more educational and intuitive
   for people trying to cause it on their own.")* First asked 2026-08-25 ("lets get rid of that
@@ -157,6 +166,37 @@ and a quote.
   too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
+- **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
+  2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
+  read `porv_indicator`; the tailpipe temperature stays the honest tell.
+- **The steam safety valve's part-open park stays (#871).** *(OWNER RULING, 2026-12-09: "Leave it")* Declined:
+  full lift on opening, measured at about 235 to 245 cycles an hour after a 12.8 MWe cut. Re-measured 2026-12-13:
+  still open at 1 h, 1080.3 psig (7.550 MPa), under the 1085 psig set. Ginna TS Bases (ML20339A221) name chatter, not
+  a stable partial lift, as the real behaviour when steam is too little to open a valve fully: a declared departure.
+- **A High Flux at Shutdown alarm, and the boron card warns on a shutdown dilution (#904).** *(OWNER RULING,
+  2026-12-13: "Add an alarm in the alarm panel. Would it make sense to add a warning to the boron status on the
+  boron card?", then "1" to option 1: the status word amber while diluting with the reactor shut down, red and
+  flashing while the High Flux at Shutdown alarm is in, normal colour when diluting at power.)* Startup rate amber
+  while positive with the reactor shut down (OWNER RULING, 2026-12-13: "Do the startup rate color").
+
+- **Rod motion stays allowed during a failure to scram (#903); supersedes the ATWS half of 2026-08-28 "Refuse both directions", the normal-trip half stands.** *(OWNER RULING, 2026-12-14: "1. A", to "allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says".)*
+- **Add the rod drive MG set trip control (#903).** *(OWNER RULING, 2026-12-14: "2. A", to "add one control that de-energizes the rod drive motor-generator sets so both banks fall by gravity with the trip breakers failed shut", Ginna UFSAR §15.8.3.2 D.)*
+- **PWR2 control rods stay manual; no automatic rod control.** *(OWNER RULING, 2026-12-14, to "Automatic rod control for PWR2 — my pick no": "Manual.")*
+- **The cooldown walkthrough's 95 °F/hr pacing gate stays at its 1 °F/hr margin; S-3 (a live reading beside a dark Continue) gets no change; no Beznau 1974 start.** *(OWNER RULINGS, 2026-12-14: "5. Leave it 6. No change. 7. Don't build it.")*
+- **#927 — full fix.** *(OWNER RULING, 2026-12-14: "1. Full fix")*. Re-put to him the same day: the defect no longer reproduces after the 2026-12-11 tmi-core commits, and the heat-sink half would move the model away from the sourced TMI-2 timeline. Only the guard check was built. The re-ruling is pending.
+- **#799 — add containment structural heat sinks** (walls and internal structures absorb heat, so a small break trips on low pressurizer pressure before containment pressure high, as Ginna UFSAR ch15 §15.6.4.1.3.4 gives). *(OWNER RULING, 2026-12-15: "Add the containment heat sinks")*, answering the fix-vs-declare choice after his small-break LOCA playthrough.
+- **Steam line break, two locations; the inside break blows the one generator down whole, no stop, no containment relief valve.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.")* Location (i) inside containment upstream of the MSIV, unisolable; (ii) outside, downstream, stopped by MSIV closure. Asked "Won't it seem weird that the steam leak stops with the sg half full?", then put "Go with B, steam generator blows dry and containment reaches 78 psig, without a relief valve?": *(OWNER RULING, 2026-12-14: "B")* — the half-mass stop (option A) was removed the same day. Measured peak 78.5 psig (0.643 MPa) from full power; containment capacity above its 60 psig design is UNVERIFIED (no source in the corpus).
+- **Four guided casualty scenarios: tube rupture, loss of all feedwater with feed and bleed, failure to scram, small-break LOCA.** *(OWNER, 2026-12-14: "Build 1-4 for now.")*
+
+- **No guided tube-rupture scenario; feed and bleed is diagnosed before it is built; the rod-drive power control is decided after the failure-to-scram fix.** *(OWNER RULINGS, 2026-12-14, to the scoping options: "1. C 2. B 3. Decide after.")* The plant has one steam generator, so the real procedure's isolate-and-cool-on-the-other cannot be shown.
+
+- **The steam dump card shows the condenser interlock (C-9) in AUTO as in MAN.** *(OWNER, 2026-12-14: "Make the dump-interlock change")*
+- **The pressurizer pressure trips vote two out of three channels; one failed gauge alarms and trips nothing (realism review row 1).** *(OWNER RULING, 2026-12-14: "1. Yes", to "Before: one broken pressure gauge trips the reactor. After: one broken gauge sets off an alarm; the reactor keeps running. Real plants work this way.")* Built on lane/vote: `pwr2_protection` PZR_PRESS_CHANNELS, DESIGN_COMPANION §8.11, Manuals 12 §10.8.
+- **No further protection voting; the board keeps one gauge per item, and a gauge failure is simulated as a failure, not answered with redundant channels.** *(OWNER RULING, 2026-12-14: "More reading means more load on the computer and more complication. I don't see a need to add voting. If we want to simulate a gauge failure we could do that, just simulate it.", on the develop-m table proposing voting for SG level, steam pressure, containment pressure, pressurizer level and power range; and earlier the same day: "Where are you finding the other gauges?  We usually have one per item. Why complicate it with more gauges?")* *(OWNER RULING, 2026-12-14: "B.", to "Option A: keep it… Option B: remove it. One failed pressure gauge trips the reactor again, as before, and the plant is simpler.")* — the rc23 pressurizer pressure vote (row above) is REMOVED; that row is superseded.
+- **Low-temperature overpressure protection (LTOP) arms automatically on temperature; no operator switch (#854, option A; a declared departure — a real plant arms it by an operator act).** *(OWNER RULING, 2026-12-11: "854 = A.")* Ledger row added 2026-12-14; the quote was recorded in BUILD_DECISIONS 2026-12-11-develop-h.
+- **Add a steam line break failure to the PWR.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.", on the develop-n finding that PWR2 has no steam line break model, so the corrected high-high steam flow isolation could not be measured on a real break.)*
+- **Build a guided scenario for each steam line break location (inside containment, outside containment), after the break itself is done.** *(OWNER RULING, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations")*
+- **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
 
 ## What binds, and document hygiene
 

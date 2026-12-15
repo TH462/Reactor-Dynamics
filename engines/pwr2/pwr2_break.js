@@ -63,10 +63,11 @@
     /* [sourced] "Primary NPP-discharge coefficients 0.75/1.0" — the working value sits inside
      * the App. K range, and 1.0 is the range's own upper bound. */
     cd_default: 1.0,
-    /* [sourced] Ginna UFSAR ch15 (ML20339A101) — containment pre-accident condition, which is
-     * what a break discharges INTO until a containment model exists. 1.0 psig. */
-    backpressure_mpa: (1.0 + 14.696) / 145.0377,
-    src: '10 CFR 50 App. K I.C.1.b; back-pressure from Ginna UFSAR ch15 (ML20339A101)'
+    /* [sourced] containment's initial condition, what a break discharges INTO until containment has
+     * stepped once: 0 psig, 14.7 psia, normal operation (Ginna UFSAR ch6 ML20339A065 §6.2.2.1.2.2;
+     * owner ruling 2026-12-15 — was the ch15 analysis value, 1.0 psig). Matches CTMT.initial_psig. */
+    backpressure_mpa: 14.696 / 145.0377,
+    src: '10 CFR 50 App. K I.C.1.b; back-pressure from Ginna UFSAR ch6 (ML20339A065) §6.2.2.1.2.2'
   };
 
   /* Cold-leg pipe area, for expressing a break as a FRACTION of the pipe it is in — which is how

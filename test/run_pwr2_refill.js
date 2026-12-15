@@ -12,13 +12,19 @@
  *
  * The EDGE is the model's and is not a claim about a real plant: asserted only to lie INSIDE the ladder
  * and to stay put, within a rung, at half the time step -- an edge that moves with the step is not a
- * property of anything. MEASURED 2026-12-11 (lane/tmi-core): 900 saved, 1,100 lost, at 0.02 and 0.01 s.
- * It was 1,900 / 2,100 while an uncovered rod still leaked heat to a saturated coolant through the
+ * property of anything. MEASURED 2026-12-14 (lane/fab, #140): 1,300 saved, 1,500 lost, at 0.02 and 0.01 s.
+ * It moved up two rungs when the high-head train became the two pumps Ginna's minimum safeguards run
+ * (pwr2_eccs.js HHSI_PUMPS = 2): twice the injected flow quenches the rods sooner after the press.
+ * ADJUDICATED (HR10, Hard Rule 10), MEASURED: the same ladder with the train held to one pump's flow
+ * (hhsiAvail 0.5) reproduces the old pattern exactly -- 700 saved (peak 1,505), 900 saved (1,969),
+ * 1,100 lost, at 0.02 s and 0.01 s -- so the move is the pump count and nothing else. Two pumps: 700
+ * -> 1,091, 900 -> 1,424, 1,100 -> 1,620, 1,300 -> 1,848, 1,500 lost. No cold-leg break here, so the
+ * spilling line (#140 M1) does not apply.
+ * It was 900 / 1,100 on one pump (2026-12-11), and 1,900 / 2,100 while an uncovered rod still leaked heat to a saturated coolant through the
  * unsourced 10 W/m2K floor; with that gone the rods heat ADIABATICALLY until the injected water reaches
  * them -- [sourced] Ginna UFSAR ch15 (ML20339A101) §15.6.4.2.3.4: "The hot assembly continues to
- * experience a nearly adiabatic heatup as the lower plenum fills with ECCS water". Measured, the cladding
- * climbs a further ~800-1,100 degF after the press (700 -> peak 1,507; 1,000 -> 2,166) and a press at
- * 1,100 degF reaches 2,200 nine minutes later, so the edge sits about that far below the limit.
+ * experience a nearly adiabatic heatup as the lower plenum fills with ECCS water". Measured on two
+ * pumps, the cladding climbs a further ~400-550 degF after the press (700 -> peak 1,091; 1,300 -> 1,848).
  *
  * Run: node test/run_pwr2_refill.js  [--no-mutations]
  */
@@ -88,12 +94,12 @@ ckT('...and waiting longer never leaves the cladding cooler at its peak',
     A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
 var e0 = sv.indexOf(false);
 /* PINNED to the measured pattern (critic round 1 M1, 2026-12-11): "any one edge" let the edge wander two rungs unseen. */
-ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 and 900 degF saved, 1,100 and above lost', sv.join() === 'true,true,false,false,false,false', show(A));
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,300 degF saved, 1,500 and above lost', sv.join() === 'true,true,true,true,false,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var fLo = 900, fHi = 1100;   /* pinned: the two rungs either side of the 0.02 s edge (M1) */
+var fLo = 1300, fHi = 1500;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
-ckT('the edge is the same at HALF the time step: 900 degF saved, 1,100 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+ckT('the edge is the same at HALF the time step: 1,300 degF saved, 1,500 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
 var n1 = ride(P, LADDER[0], 0.02, true), n2 = ride(P, LADDER[e0 - 1], 0.02, true);
 ckT('injection alone does it: accumulators ISOLATED, every press below the edge is still saved', n1.saved && n2.saved, LADDER[0] + ' and ' + LADDER[e0 - 1] + ' degF: peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
 

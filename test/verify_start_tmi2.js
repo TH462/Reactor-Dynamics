@@ -29,7 +29,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('[data-mmode="free"]');
     ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
     await p.click('[data-mmode="accidents"]');
-    ck(T + 'Scenarios offers the one start', (await p.$$('#mpContent .btn')).length === 1 && /Three Mile Island/.test(await p.textContent('#mpContent')));
+    // Two starts since Davis-Besse (2026-12-13), three since the small-break LOCA, five since the two steam breaks (2026-12-14): Three Mile Island first.
+    ck(T + 'Scenarios offers Three Mile Island first, then Davis-Besse, the small-break LOCA and the two steam breaks', (await p.$$('#mpContent .btn')).length === 5 && /Three Mile Island[\s\S]*Davis-Besse[\s\S]*Small-break LOCA[\s\S]*Steam break outside containment[\s\S]*Steam break inside containment/.test(await p.textContent('#mpContent')));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '_scenarios.png') });
     await p.click('[data-mscenario="three_mile_island"]');
     await p.waitForSelector('.start-list');
@@ -55,9 +56,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
-    ck(T + 'the seven steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+    ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '5,6,7,10,11,12,13' && /^If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,9,11,12,13,14' && /^With ECCS off the fuel was damaged\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -100,10 +101,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="1"]'); var on = await lit();
     await p.hover('[data-sl-row="9"]'); var swap = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it', on === 3 && swap === 1 && off === 0, [on, swap, off].join());
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
@@ -160,7 +163,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
     var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
     await p.click('[data-sl-start]');
-    await ride(11); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP
+    await ride(8); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
     await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
     await ride(85); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {

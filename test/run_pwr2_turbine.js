@@ -50,6 +50,8 @@ var DOC = {
   rpm: 1800,
   guaranteed_kW: 585000, guaranteed_mwt: 1775,      /* -> 32.96 % */
   verified_kW: 612855,                              /* -> 34.53 % */
+  max_gross_kW: 613640,       /* #873: the valves-wide-open output the generator accepts (§10.2.2) */
+  P_rated_psia: 825,          /* #873: 810 psig at the SG outlet nozzle (§10.3.2.2) */
   min_load_pct: 12.8, max_load_pct: 100.0, step_pct: 10.0, ramp_pct_per_min: 5.0
 };
 var MWE_RATED = 100.0, MWT_RATED = 300.0, P_NOM = 5.688;
@@ -187,6 +189,44 @@ function runSuite(T, rec, quiet) {
       half.specific_work_kJ_per_kg > 400 && half.specific_work_kJ_per_kg < 800,
       half.specific_work_kJ_per_kg.toFixed(1) + ' kJ/kg');
 
+  /* ---- RELATION 4 (#873): THE GOVERNOR VALVES LIMIT THE STEAM ------------------------------
+   * MANUAL FIRST: a FIXED wide-open valve passes flow proportional to throttle pressure (the
+   * Napier form pwr2_relief adopts; WAT 05 Transient 5.21: "the control valves remain at their
+   * initial positions, and load becomes a function of steam pressure"). Then AUTO: the governor
+   * opens to pass the demand and goes wide open when it cannot. */
+  head('THE GOVERNOR VALVES  [#873: rated output needs rated steam conditions, valves wide open]');
+  ck('the VWO margin is the sourced max-gross / guaranteed ratio', T.TURB.vwo_margin,
+     DOC.max_gross_kW / DOC.guaranteed_kW, 1e-12, '');
+  ck('the rated throttle pressure is the SG\'s own design point', T.TURB.P_rated_mpa,
+     G.createSG({}).P, 1e-12, 'MPa');
+  ck('...and it is the sourced 825 psia', T.TURB.P_rated_mpa * 145.038, DOC.P_rated_psia, 1e-9, 'psia');
+  var PR = T.TURB.P_rated_mpa;   /* exact — P_NOM above is the 4-figure 5.688 */
+  var RAT = 169.0;
+  ckT('MANUAL: a wide-open valve passes flow in proportion to pressure (half the pressure, half the flow)',
+      Math.abs(T.valveCapacity(PR / 2, RAT) - 0.5 * T.valveCapacity(PR, RAT)) < 1e-9 &&
+      Math.abs(T.valveCapacity(PR, RAT) - DOC.max_gross_kW / DOC.guaranteed_kW * RAT) < 1e-9,
+      T.valveCapacity(PR, RAT).toFixed(2) + ' kg/s at 825 psia, ' +
+      T.valveCapacity(PR / 2, RAT).toFixed(2) + ' at 412.5');
+  var tbG = T.createTurbine({ load_target_mwe: 100 });
+  var ratG = T.steamDemand(tbG, PR, HF);
+  var aR = T.governorAdmission(tbG, PR, HF, ratG);
+  ckT('AUTO at rated: the governor passes the whole demand and sits at 1/margin open',
+      Math.abs(aR.steam_kgs - ratG) < 1e-9 && !aR.limited &&
+      Math.abs(aR.valve_frac - DOC.guaranteed_kW / DOC.max_gross_kW) < 1e-9,
+      'valve ' + (aR.valve_frac * 100).toFixed(2) + ' %');
+  var P55 = 0.55 * PR, aL = T.governorAdmission(tbG, P55, HF, ratG);
+  var oL = T.stepTurbine(T.createTurbine({ load_target_mwe: 100 }), 1,
+    { steam_kgs: aL.steam_kgs, P_mpa: P55, h_feed: HF, valve_frac: aL.valve_frac, valve_limited: aL.limited });
+  ckT('AUTO at 55 % pressure: valves WIDE OPEN, flow is the capacity, output short of demand',
+      aL.valve_frac === 1 && aL.limited && aL.steam_kgs < aL.demand_kgs &&
+      Math.abs(aL.steam_kgs - 0.55 * T.TURB.vwo_margin * ratG) < 1e-9 &&
+      oL.mwe_output < 62 && oL.deficit_mwe > 38 && oL.valve_frac === 1 && oL.valve_limited,
+      'flow ' + (aL.steam_kgs / ratG).toFixed(3) + ' of rated, ' + oL.mwe_output.toFixed(1) +
+      ' MWe against 100 (was 100.0 before #873)');
+  ckT('a tripped turbine\'s governor is shut and admits nothing',
+      (function () { var a = T.governorAdmission(T.createTurbine({ tripped: true }), PR, HF, ratG);
+                     return a.steam_kgs === 0 && a.valve_frac === 0 && !a.limited; })(), '');
+
   /* ---- REFUSALS --------------------------------------------------------------------------- */
   head('REFUSALS  [this layer reads its output off the steam, and will not guess either input]');
   ckT('omitting the admitted steam throws rather than reading the demand', (function () {
@@ -254,6 +294,20 @@ var MUTATIONS = [
   ['caller generated total ignored at construction',
    'generated_kJ:    opts.generated_kJ === undefined ? 0 : opts.generated_kJ',
    'generated_kJ:    0'],
+  /* THE GOVERNOR VALVES (#873) */
+  ['THE VALVES PASS THE DEMAND AT ANY PRESSURE (#873, the shipped defect)',
+   'var steam = Math.min(demand, cap);', 'var steam = demand;'],
+  ['the valve capacity stops following pressure',
+   'return TURB.vwo_margin * rated_kgs * P_mpa / TURB.P_rated_mpa;',
+   'return TURB.vwo_margin * rated_kgs;'],
+  ['the VWO margin moves off the source', 'vwo_margin:   613640 / 585000,', 'vwo_margin:   1.10,'],
+  ['the rated throttle pressure moves off the SG design point', 'P_rated_mpa:  825 / 145.038,',
+   'P_rated_mpa:  850 / 145.038,'],
+  ['the governor position reads flow over rated, not over capacity',
+   'valve_frac:   tb.tripped ? 0 : (cap > 0 ? steam / cap : 0),',
+   'valve_frac:   tb.tripped ? 0 : steam / rated_kgs,'],
+  ['the limited flag is never raised', 'limited:      !tb.tripped && demand > cap', 'limited:      false'],
+  ['stepTurbine drops the governor position', 'valve_frac:      drivers.valve_frac,', 'valve_frac:      undefined,'],
   ['the default lineup ships TRIPPED',
    'tripped:         opts.tripped === undefined ? false : !!opts.tripped,',
    'tripped:         opts.tripped === undefined ? true : !!opts.tripped,']

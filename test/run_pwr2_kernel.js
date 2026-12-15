@@ -137,7 +137,7 @@ var ACTIONS = [
   { action: 'set_charging_pump', running: true },
   { action: 'set_charging_pump', running: false },
   { action: 'set_cvcs_auto', active: false },
-  { action: 'set_letdown_orifices', a: true, b: false },
+  { action: 'set_letdown', open: true },
   { action: 'set_letdown_flow', normalized: 0.0002 },
   { action: 'set_boron_adjust', rate: 1 },
   { action: 'take_boron_sample' },
@@ -242,7 +242,7 @@ function runSuite(rec, quiet, only) {
     /* the MENU, not the table: a `scripted_only` row (the TMI-2 polisher, 2026-10-10) is in
      * the table for the walkthrough and skipped by getFailureCatalog */
     var menu = Object.keys(cfg.failures).filter(function (id) { return !cfg.failures[id].scripted_only; });
-    ck('pre-menu-size', 'the shipped casualty menu is 21 rows', menu.length === 21,
+    ck('pre-menu-size', 'the shipped casualty menu is 25 rows (21 + cold_water_injection, owner request 2026-12-09, + condenser_air_leak #530, + the two steam line break locations, owner ruling 2026-12-14)', menu.length === 25,
        menu.length + ' rows');
     /* THE ROW THAT MAKES THE DIFFERENTIAL MEAN ANYTHING. If the retired table ever stops
      * typing these seven as command_override, band 1 becomes an assertion about nothing —
@@ -274,8 +274,8 @@ function runSuite(rec, quiet, only) {
     ck('pre-menu-fields', 'all 7 stripped rows keep display + category (the Failures tab reads them)',
        lost.length === 0, lost.length ? 'lost: ' + lost.join(',') : 'intact');
     var cat = new RD.ControlLayer(probe, cfg).getFailureCatalog();
-    ck('pre-catalog', 'getFailureCatalog still publishes all 21 rows with a display name',
-       cat.length === 21 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
+    ck('pre-catalog', 'getFailureCatalog still publishes all 25 rows (#530 added condenser_air_leak; 2026-12-14 the two steam line breaks) with a display name',
+       cat.length === 25 && cat.every(function (f) { return !!f.display; }), cat.length + ' entries');
     ck('pre-porv-slider', 'stuck_porv_open keeps its severity slider metadata',
        !!(cfg.failures.stuck_porv_open && cfg.failures.stuck_porv_open.severity_meta));
   }
@@ -288,7 +288,7 @@ function runSuite(rec, quiet, only) {
    * (control_kernel.js:378) — so no physics changes underfoot and the comparison is clean.
    * Band 2 then runs the REAL menu path with the real plant, which is the claim that matters. */
   if (grp('D')) {
-    head('1 -- THE DIFFERENTIAL: 21 casualty rows x ' + ACTIONS.length + ' board actions');
+    head('1 -- THE DIFFERENTIAL: 23 casualty rows x ' + ACTIONS.length + ' board actions');
     var w = mkWorld();
     var eng = w.svc.engine, real = eng.applyCommand.bind(eng), arrived = [];
     eng.applyCommand = function (c) { arrived.push(JSON.stringify(c)); return real(c); };
@@ -368,6 +368,88 @@ function runSuite(rec, quiet, only) {
        annA >= 4, annA + ' lit');
     ck('atws-self-limits', 'power self-limits through moderator feedback instead of standing at 99 %',
        tsA.power_pct < 80, tsA.power_pct.toFixed(2) + ' % / Tavg ' + U.F(tsA.tavg_c).toFixed(1) + ' F');
+    /* THE OPERATOR CAN STILL DRIVE THE RODS IN (#903, 2026-12-14). An ATWS is trip breakers that
+     * did not open (Ginna UFSAR ch15 §15.8.3.1, ML20339A101: "dominated by common mode failures
+     * of the trip breakers"), so the drive keeps its power, and manual rod insertion is the
+     * operator action the analysis assumes (§15.8.3.2 B). Measured before the fix: the INSERT
+     * press threw "ROD DRIVE BLOCKED: the reactor trip is LATCHED" and the bank sat at 606. */
+    var rodI0 = eA.rodSteps, tI0 = wA.svc.simTime;
+    var rIn = wA.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' });
+    while (wA.svc.simTime < tI0 + 60) wA.tick(1);
+    var dtI = wA.svc.simTime - tI0, dI = rodI0 - wA.eng().rodSteps;
+    var expI = globalThis.RD.pwr2.engine.ROD_SPEEDS.fast * dtI;
+    ck('atws-insert-accepted', 'ATWS: the board\'s INSERT is ACCEPTED — no latch refusal, the breakers are shut',
+       !!(rIn && rIn.ok === true) && !/LATCHED|BLOCKED/.test(JSON.stringify(rIn)), JSON.stringify(rIn).slice(0, 90));
+    ck('atws-insert-moves', 'ATWS: the bank drives IN at the selected speed (72 steps/min fast, WTSM 8.1)',
+       Math.abs(dI - expI) < 0.1 * expI && wA.eng().pt.reactor_trip === true,
+       rodI0.toFixed(1) + ' -> ' + wA.eng().rodSteps.toFixed(1) + ' steps in ' + dtI.toFixed(1) +
+       ' s (expected ' + expI.toFixed(1) + ')');
+    wA.cmd({ action: 'rod_stop', group_id: 'control_rods' });
+    /* ...AND THE RECOVERY (#903): clear the failure through the menu, press SCRAM — both banks on
+     * the bottom and the reset takes. Measured before the #903 engine fix: 627 before and after,
+     * reset refused RODS_NOT_INSERTED. */
+    wA.cmd({ action: 'clear_failure', failure_id: 'failure_to_scram' });
+    wA.cmd({ action: 'scram' });
+    var tR0 = wA.svc.simTime; while (wA.svc.simTime < tR0 + 10) wA.tick(1);
+    var eR = wA.eng(), rR = wA.cmd({ action: 'reset_rps' }); wA.tick(2);
+    ck('atws-recovery', 'cleared + SCRAM: both banks on the bottom, and the RPS reset is accepted',
+       eR.rodSteps === 0 && eR.sdSteps === 0 && wA.eng().pt.reactor_trip === false &&
+       !(rR && rR.type === 'error'),
+       'control ' + eR.rodSteps.toFixed(1) + ', shutdown ' + eR.sdSteps.toFixed(1) + ', reset ' +
+       JSON.stringify(rR).slice(0, 60));
+
+    /* THE ROD DRIVE MG SET TRIP (#903; OWNER RULING 2026-12-14, "2. A") — the cut upstream of
+     * the breakers that failed shut [Ginna UFSAR ch15 §15.8.3.2 D, ML20339A101]. ATWS plus a
+     * continuous withdrawal running: the trip must drop both banks within the scram time AND
+     * stop the drive fault, refuse the drive by name, and restore with the rods in. */
+    var wM = mkWorld();
+    wM.cmd({ action: 'inject_failure', failure_id: 'failure_to_scram', severity: 1.0 });
+    wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' });
+    var tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 30) wM.tick(1);
+    wM.cmd({ action: 'rod_stop', group_id: 'control_rods' });
+    wM.cmd({ action: 'inject_failure', failure_id: 'continuous_rod_withdrawal', severity: 1.0 });
+    wM.cmd({ action: 'scram' });
+    tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 10) wM.tick(1);
+    var cM0 = wM.eng().rodSteps, sM0 = wM.eng().sdSteps, runM = wM.eng().runaway !== null;
+    var rMg = wM.cmd({ action: 'trip_rod_mg' });
+    var tDrop = null; tM0 = wM.svc.simTime;
+    /* RESTORE WHILE THE BANKS ARE STILL FALLING is refused by name (critic M2) — the declared
+     * rods-in permissive, and the board's RODS OUT caption in the same instant */
+    while (wM.svc.simTime < tM0 + 0.5) wM.tick(1);
+    var rEarly = wM.cmd({ action: 'reset_rod_mg' });
+    var rodsEarly = wM.eng().rodSteps;
+    while (wM.svc.simTime < tM0 + 10) {
+      wM.tick(1);
+      if (tDrop === null && wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0) tDrop = wM.svc.simTime - tM0;
+    }
+    ck('mg-drops', 'ATWS: tripping the rod drive MG sets drops BOTH banks within the scram time (2.5 s)',
+       !!(rMg && rMg.ok === true) && tDrop !== null && tDrop <= 2.5 + 1.0 && runM && cM0 > 0 && sM0 > 600,
+       'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
+       (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
+    ck('mg-restore-early', 'RESTORE pressed 0.5 s into the fall is REFUSED by name — the banks are still out',
+       !!(rEarly && rEarly.type === 'error' && /ROD MG RESTORE BLOCKED/.test(rEarly.message)) && rodsEarly > 0.5 &&
+       wM.eng().rodMgTripped === true,
+       (rEarly && rEarly.message ? rEarly.message.slice(0, 60) : JSON.stringify(rEarly)) + '; control ' + rodsEarly.toFixed(1));
+    var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
+    /* a drive fault ARRIVING with the MG sets off has no power either — the integrator's half,
+     * which the door above cannot show (the trip itself released the first runaway) */
+    wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
+    wM.cmd({ action: 'inject_failure', failure_id: 'continuous_rod_withdrawal', severity: 1.0 });
+    tM0 = wM.svc.simTime; while (wM.svc.simTime < tM0 + 30) wM.tick(1);
+    var snM = wM.snap(), armM = wM.shell().getFailureArming();
+    ck('mg-arming', 'with the MG sets tripped the Failures tab reads the runaway as WAITING, not pulling out (critic M1)',
+       armM.continuous_rod_withdrawal === true, JSON.stringify(armM));
+    ck('mg-refuses', 'with the MG sets tripped WITHDRAW is refused by name and nothing moves — the runaway included',
+       !!(rW && rW.type === 'error' && /MG sets are tripped/.test(rW.message)) &&
+       wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0 && snM.instruments.rod_mg_tripped === true,
+       (rW && rW.message ? rW.message.slice(0, 70) : JSON.stringify(rW)) + '; rods ' +
+       wM.eng().rodSteps.toFixed(1) + '/' + wM.eng().sdSteps.toFixed(1));
+    wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
+    var rRs = wM.cmd({ action: 'reset_rod_mg' }); wM.tick(2);
+    ck('mg-restore', 'RESTORE with both banks in is accepted and leaves the demands at position',
+       !(rRs && rRs.type === 'error') && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
+       wM.eng().rodTarget === 0 && wM.snap().instruments.rod_mg_tripped === false,
+       JSON.stringify(rRs).slice(0, 60) + '; MG ' + wM.eng().rodMgTripped);
   }
 
   if (grp('B2')) {
@@ -817,6 +899,33 @@ var MUTS = [
    "      else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', true);",
    '', { grp: 'B1' }],
 
+  /* #903: the ATWS leaves the breakers SHUT — the drive keeps its power. Two halves, the door
+   * (refusal by name) and the integrator (delivered motion); each is anchored on its own. */
+  ['the ATWS door refuses the operator\'s INSERT with the latch message again (#903)', 'E',
+   '    if (eng.pt.reactor_trip && !eng.scramBlocked) {',
+   '    if (eng.pt.reactor_trip) {', { grp: 'B1' }],
+  ['the ATWS integrator holds the drive unpowered (accepted, then nothing moves) (#903)', 'E',
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = !eng.rodMgTripped && !eng.pt.reactor_trip;', { grp: 'B1' }],
+  ['the MG set trip drops nothing — the door records the state and starts no fall (#903)', 'E',
+   '          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;\n        }\n        eng.rodMgTripped = !!value; break;',
+   '        }\n        eng.rodMgTripped = !!value; break;', { grp: 'B1' }],
+  ['the MG set trip leaves the drive powered (the integrator ignores it) (#903)', 'E',
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = (!eng.pt.reactor_trip || eng.scramBlocked);', { grp: 'B1' }],
+  ['the MG set trip door accepts the drive silently (#903)', 'E',
+   '    if (eng.rodMgTripped) {\n      if (!moving) return;',
+   '    if (false) {\n      if (!moving) return;', { grp: 'B1' }],
+  ['the Failures tab ignores the MG trip and says the runaway is pulling out (#903, critic M1)', 'SH',
+   'out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps',
+   'out.continuous_rod_withdrawal = e.rodSteps', { grp: 'B1' }],
+  ['the MG restore takes with the banks still falling (#903, critic M2)', 'SH',
+   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw new Error('ROD MG RESTORE",
+   "      if (false) {\n        throw new Error('ROD MG RESTORE", { grp: 'B1' }],
+  ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
+   '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
+   '        if (false) {', { grp: 'B1' }],
+
   ['the menu\'s PORV stick never latches the valve (the close would then really shut it)', 'SH',
    "      else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', stickFrac(c));",
    '', { grp: 'B2' }],
@@ -844,7 +953,7 @@ var MUTS = [
    * in for coverage of the spray (#295/#545, plant the demand past the half you are not
    * testing). Each names one line in `pwr2_engine.js`'s containment ESF block. */
   ['the steam-line isolation never reaches the valve — PWR2\'s MSIV stays open on hi-hi', 'E',
-   '    if (ptr.msli_ctmt) eng.msiv.open = false;', '', { grp: 'A' }],
+   '    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;', '    if (ptr.msli_steam_flow) eng.msiv.open = false;', { grp: 'A' }],
 
   ['the spray DEMAND is never raised — the actuation fires and no water is delivered', 'E',
    '    eng.ctmtSprayDemand = !!ptr.ctmt_spray_demand;',

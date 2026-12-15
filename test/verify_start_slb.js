@@ -1,0 +1,238 @@
+/* verify_start_slb.js — the two steam line break free-play starts in the page, at 1440x900 and 1366x768, under CI's
+ * font metrics (Verdana override after load: TUNING_LOG 2026-12-14-develop-i, the rc20 overflow): Main Menu >
+ * Scenarios starts each, the chart opens on its channels, the WHOLE list shows with at least 30 px of room in every
+ * state of its button, the player's step is underlined, the end line is drawn, the button counts down and starts the
+ * break, the failure reads ACTIVE, every row lights equipment on the board, and Reset puts the button back. Modelled
+ * on verify_start_sbloca.js; the plant side is run_start_slb.js's. SHOTDIR=<dir> saves screenshots.
+ * INJECTIONS (each run and seen red 2026-12-14, lane/slbscen): ROOM=200 asks for 200 px of room (red on fit);
+ * a dropped `act` reds the underline check; a bogus `hl` label reds the light-up check. Run: node test/verify_start_slb.js */
+'use strict';
+var path = require('path');
+var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
+var SHOT = process.env.SHOTDIR, ROOM = +(process.env.ROOM || 30), INJ = process.env.INJECT || '', pass = 0, fail = 0, worst = {};
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+
+var STARTS = [
+  { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+  { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+
+(async function () {
+  var b = await require('playwright').chromium.launch({ headless: true });
+  for (var S of STARTS) for (var vp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    var p = await b.newPage({ viewport: vp }), T = S.id + ' ' + vp.width + 'x' + vp.height + ': ', errs = [];
+    p.on('pageerror', function (e) { errs.push(e.message); });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });   // CI's metrics, to the pixel (develop-i)
+    if (INJ === 'no_act') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act; }); }); }, S.id);
+    if (INJ === 'bad_hl') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts[0].rows[0][3].hl = ['Containment Pressur']; }, S.id);
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="accidents"]');
+    ck(T + 'Scenarios offers it with its own line', S.line.test(await p.textContent('#mpContent')) && !!(await p.$('[data-mscenario="' + S.id + '"]')));
+    await p.click('[data-mscenario="' + S.id + '"]');
+    await p.waitForSelector('.start-list');
+    await p.waitForTimeout(700);
+    var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).sort().join(); });
+    ck(T + 'the chart starts on its four channels', ln === S.lanes, ln);
+    /* ROOM: the least distance from the list's bottom to the bottom of each box that holds it, and of the window */
+    var fit = function () { return p.evaluate(function () {
+      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [], room = innerHeight - l.bottom;
+      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
+        var e = document.querySelector(q), r = e.getBoundingClientRect();
+        room = Math.min(room, r.bottom - l.bottom);
+        if (l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
+      });
+      return { room: Math.round(room), h: Math.round(l.height), bad: bad.join(' ') };
+    }); };
+    var room = function (f, state) { var k = S.id + ' ' + vp.width; worst[k] = Math.min(worst[k] == null ? 1e9 : worst[k], f.room);
+      ck(T + 'the list fits with ' + ROOM + ' px of room or more, nothing to scroll, ' + state, f.room >= ROOM && !f.bad && f.h > 200, f.room + ' px room, list ' + f.h + ' px ' + f.bad); };
+    var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
+    room(await fit(), 'button up');
+    ck(T + 'the button heads the list, under the title', /^Start the break$/.test(await text('.sl-start')) && (await p.textContent('#instructorCard')).indexOf(S.title) >= 0);
+    ck(T + 'every row of the list is drawn', await p.evaluate(function (a) {
+      var n = 0; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { n += x.rows.length; });
+      return document.querySelectorAll('.sl-t tr').length === n && n === a[1]; }, [S.id, S.n]));
+    var und = await p.evaluate(function () {
+      return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
+    ck(T + 'the player\'s steps (the MSIV; outside, the letdown cue) are underlined, no event is', und === S.act, und);
+    ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
+    if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
+    await p.waitForTimeout(800);
+    var fp = await p.evaluate(function () { return RD.PwrBoard.pipeFlowState('pmsgu7mar1c'); });
+    ck(T + 'at power before the break: the line past the MSIV runs', fp === 'running', fp);
+    await p.click('[data-sl-start]'); await p.waitForTimeout(300);
+    var t1 = await text('.sl-start');
+    ck(T + 'the button counts down', /^Starting in [1-5] s$/.test(t1 || ''), t1);
+    room(await fit(), 'counting down');
+    await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
+    await p.waitForTimeout(800);
+    var cs = await text('#clock');
+    ck(T + 'the clock counts T+ from the break, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
+    var ride = function (sec) { return p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, sec); };
+    var doneRows = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); }); };
+    var flow = function () { return p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
+      return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c') }; }); };
+    if (S.early) { await ride(S.early.at); await p.waitForTimeout(800); var e0 = await doneRows();
+      ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0);
+      /* MSIV OPEN, turbine tripped, dump shut: the inside break is upstream, so the line past the MSIV is a dead end and
+       * stands still (critic 2026-12-15). INJECTION: msl back on sg_steam_flow -> red. */
+      var f0 = await flow();
+      ck(T + 'MSIV open after the trip: the dead-end line past it stands still, the SG outlet runs', f0.msiv === true && f0.dn === 'paused' && f0.up === 'running', JSON.stringify(f0)); }
+    await p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, S.at);
+    await p.waitForTimeout(800);
+    room(await fit(), 'with the break running');
+    var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
+    ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself near 100 s, spray at 2:08 and Containment past 35 psig at 2:11; #799 walls and the 0 psig start, was 110 s)', on === S.doneAt, on);
+    /* THE CHECK MARK SITS ON THE ROW'S FIRST LINE (layman replay 2026-12-15, a6722180): "by 30 s" wraps to two lines, the ✓
+     * fell to the second, beside "trips by itself.", and the replay read REACTOR POWER's row as unchecked at 45 s at 1x and
+     * at 109 s at 600x (the row was checked at 0:24-0:26 in both). Asserted: every checked row's ✓ is anchored at the top
+     * of its time cell. INJECTION: INJECT=tick_line drops the anchor (top: auto, the old rule) -> red. */
+    if (INJ === 'tick_line') await p.addStyleTag({ content: '.sl-t tr.sl-done .sl-time::after { top: auto !important; }' });
+    var mk = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row].sl-done .sl-time'), function () { return true; }).map(function (c) {
+      var a = getComputedStyle(c, '::after'); return a.content + '@' + a.top + (c.getBoundingClientRect().height > 20 ? ' 2 lines' : ''); }).join(', '); });
+    ck(T + 'every checked row\'s ✓ sits on its first line, wrapped time or not', mk !== '' && mk.split(', ').every(function (x) { return /^"✓"@[0-3]px/.test(x); }) && / 2 lines/.test(mk), mk);
+    var dead = await p.evaluate(function (id) { var out = [];
+      RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) {
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
+      return out.join(); }, S.id);
+    ck(T + 'every row lights equipment that is on the board', dead === '', dead);
+    /* DOWNSTREAM OF A SHUT MSIV NOTHING FLOWS (owner 2026-12-15, note 2): inside, the MSIV shut itself at 72 s and the
+     * break, upstream, still blows down, so the SG outlet runs and the header past the valve stands still. Outside,
+     * the MSIV is still open at 45 s and the header runs. INJECTION (seen red 2026-12-15, lane/boardfix): the wiring
+     * with `msl` reading sg_steam_flow regardless of msiv_open (the old 'steam' gate) reds the inside check. */
+    var fl = await p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
+      return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c'), tcv: b.pipeFlowState('pmsgu156z57') }; });
+    ck(T + (S.id === 'steam_break_inside' ? 'MSIV shut: the line past it stands still, the SG outlet still runs' : 'MSIV open: the line past it runs'),
+      S.id === 'steam_break_inside' ? fl.msiv === false && fl.dn === 'paused' && fl.tcv === 'paused' && fl.up === 'running' : fl.msiv === true && fl.dn === 'running', JSON.stringify(fl));
+    var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    /* the MSIV step lights the valve symbol itself (bd-tile imrpp99kx2y) while the row is pointed at: the shared hover design.
+     * INJECTION: INJECT=msiv_hl points the row at 'Letdown — OPEN' -> red. */
+    if (INJ === 'msiv_hl') await p.evaluate(function (a) { var n = 0; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { x.rows.forEach(function (r) { if (n++ === a[1]) r[3].hl = ['Letdown — OPEN']; }); }); }, [S.id, +S.act.split(',')[0]]);
+    await p.hover('[data-sl-row="' + S.act.split(',')[0] + '"]');
+    var mv = await p.evaluate(function () { var e = RD.Highlight.resolve('MSIV'), t = e && e.closest('[data-item]');
+      return { glow: !!(e && e.classList.contains('ckl-glow')), item: t && t.getAttribute('data-item') }; });
+    ck(T + 'pointing at the MSIV row lights the MSIV valve symbol on the board', mv.glow && mv.item === 'imrpp99kx2y', JSON.stringify(mv));
+    /* THE CURRENT STEP (owner 2026-12-15, note 6): the first unchecked row is cyan with a gutter bar, and its `hl`
+     * items glow with no pointer; pointing at another row replaces them; leaving the rows brings them back.
+     * INJECTIONS (seen red 2026-12-15, lane/boardfix): INJECT=no_cur strips the sl-cur class each paint -> the
+     * class and colour checks red. From source, both startCurGlow calls dropped (renderStartList's and startRowGlow's
+     * mouse-out) -> the no-pointer and the restore checks red; either one alone still restores (paint or mouse-out). */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
+    if (INJ === 'no_cur') await p.evaluate(function () { setInterval(function () { document.querySelectorAll('.sl-cur').forEach(function (r) { r.classList.remove('sl-cur'); }); }, 20); });
+    await p.waitForTimeout(200);
+    var cur = await p.evaluate(function (id) {
+      var flat = []; RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      var done = RD.__dev.service().assembleSnapshot().metadata.start_script.done, want = -1;
+      for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { want = k; break; }
+      var tr = document.querySelector('.sl-cur'), n = tr ? +tr.getAttribute('data-sl-row') : -1;
+      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow')), hl = flat[want] ? flat[want][3].hl : [];
+      var res = hl.map(function (l) { return RD.Highlight.resolve(l); }).filter(Boolean);
+      var c = tr ? getComputedStyle(tr.querySelector('td b')).color : '', bar = tr ? getComputedStyle(tr.querySelector('.sl-time'), '::before').backgroundColor : '';
+      return { want: want, n: n, color: c, bar: bar, ok: res.length > 0 && res.every(function (e) { return e.classList.contains('ckl-glow'); }), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
+    }, S.id);
+    ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
+      (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
+    ck(T + 'with no pointer, the current step lights its board items', cur.ok, JSON.stringify(cur));
+    var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
+    await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
+    var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      return flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }); }, [S.id, other]);
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var back = await lit();
+    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit && back > 0, one + ',' + back + ' (current ' + cur.lit + ')');
+    /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
+    await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
+    ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);
+    await p.click('[data-sl-show]').catch(function () {}); await p.waitForTimeout(300);
+    await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
+    var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
+    ck(T + 'the break reads active on the Inject Failure tab', act === S.fid, act);
+    if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_running.png') });
+    await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
+    await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
+    await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);
+    ck(T + 'Reset puts the button back', /^Start the break$/.test(await text('.sl-start') || ''), await text('.sl-top'));
+    ck(T + 'no page errors', !errs.length, errs[0]);
+    await p.close();
+  }
+  /* SWITCHING STARTS (playtest 2026-12-14, H1): Main Menu > Scenarios > B > Restart plant must draw B's rows, not A's.
+   * INJECTION: run against the old build-once renderStartList (git show 8ae9f742:ui/app.js): all five switches red, each
+   * showing the outside list's first row; SBLOCA, TMI-2 and Davis-Besse had the same defect. */
+  var ids = ['steam_break_outside', 'steam_break_inside', 'small_break_loca', 'three_mile_island', 'davis_besse', 'small_break_loca'], chain = ids.slice(1).map(function (x, k) { return [ids[k], x]; });
+  var p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errs = [];
+  p.on('pageerror', function (e) { errs.push(e.message); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + chain[0][0] + '"]');
+  await p.waitForSelector('.start-list'); await p.waitForTimeout(500);
+  for (var pr of chain) {
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]');
+    await p.click('[data-mscenario="' + pr[1] + '"]');
+    await p.click('[data-mconfirm-go]').catch(function () {});
+    await p.waitForTimeout(900);
+    await p.click('#tabbar [data-tab="instructor"]').catch(function () {}); await p.waitForTimeout(400);
+    var got = await p.evaluate(function (id) { var d = RD.FREE_PLAY_STARTS[id].list, want = [], have;
+      d.parts.forEach(function (x) { x.rows.forEach(function (r) { want.push(r[1]); }); });
+      have = [].map.call(document.querySelectorAll('.sl-t tr b'), function (e) { return e.textContent; });
+      return { ok: have.join('|') === want.join('|') && (document.querySelector('#instructorCard').textContent.indexOf(d.title) >= 0), first: have[0] }; }, pr[1]);
+    ck('switch ' + pr[0] + ' -> ' + pr[1] + ': the list shows ' + pr[1] + '\'s own rows under its title', got.ok, got.first);
+  }
+  ck('switching: no page errors', !errs.length, errs[0]);
+  await p.close();
+  /* THE OTHER THREE LISTS GET THE SAME ROOM UNDER VERDANA (critic round 3, 2026-12-15): Three Mile Island had 3 px at
+   * 1440x900 and no room gate (its own runner checks a fit, not room). Freshly opened, button up, both viewports.
+   * INJECTION: ROOM=200 -> red on every one; measured before the TMI cuts, TMI 1440 read 3 px -> red. */
+  for (var oid of ['three_mile_island', 'davis_besse', 'small_break_loca']) for (var ovp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    p = await b.newPage({ viewport: ovp });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + oid + '"]');
+    await p.waitForSelector('.start-list'); await p.waitForTimeout(900);
+    var of = await p.evaluate(function () {
+      var l = document.querySelector('.start-list').getBoundingClientRect(), room = innerHeight - l.bottom, bad = [];
+      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) { var e = document.querySelector(q), r = e.getBoundingClientRect();
+        room = Math.min(room, r.bottom - l.bottom); if (l.top < r.top - 0.5 || e.scrollHeight > e.clientHeight) bad.push(q); });
+      return { room: Math.round(room), h: Math.round(l.height), bad: bad.join(' '), px: getComputedStyle(document.querySelector('.start-list')).fontSize };
+    });
+    worst[oid + ' ' + ovp.width] = of.room;
+    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more', of.room >= ROOM && !of.bad && of.h > 200,
+      of.room + ' px room at ' + of.px + ', list ' + of.h + ' px ' + of.bad);
+    await p.close();
+  }
+  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, opened the turbine
+   * valve that had been under the tag). Click the MSIV once, let the 3 s window lapse, click where CONFIRM? was at 3.5 s:
+   * the click reaches nothing under it, no command reaches the service, the MSIV is still open. MEASURED at 1440x900: under the
+   * tag is the Turbine Control Valve (imrr45syy4v), which has no click action, so his click opened nothing either; the guard
+   * is for any control a layout puts there. INJECTION, by hand 2026-12-15: the capture guard (msivGhostGuard in
+   * pwr_board_wiring.js) not installed -> red, 3 pointer events (pointerdown, mousedown, click) reach the valve's element. */
+  p = await b.newPage({ viewport: { width: 1440, height: 900 } }); errs = [];
+  p.on('pageerror', function (e) { errs.push(e.message); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="steam_break_outside"]');
+  await p.waitForSelector('.start-list'); await p.waitForTimeout(700);
+  await p.click('[data-item="imrpp99kx2y"]');
+  var tag = await p.evaluate(function () { var e = document.querySelector('.bd-msiv-confirm button'), r = e && e.getBoundingClientRect();
+    var s = RD.__dev.service(), h = s.handleCommand; window.__cmds = [];
+    s.handleCommand = function (c) { window.__cmds.push(c && c.action); return h.apply(this, arguments); };
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+  await p.waitForTimeout(3500);
+  /* the element under the tag gets a listener of its own: the guard must stop the click before any control's handler */
+  var under = tag && await p.evaluate(function (t) { var e = document.elementFromPoint(t.x, t.y), it = e && e.closest('[data-item]'); window.__hits = 0;
+    if (e) ['pointerdown', 'mousedown', 'click'].forEach(function (ev) { e.addEventListener(ev, function () { window.__hits++; }); }); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
+  if (tag) await p.mouse.click(tag.x, tag.y);
+  await p.waitForTimeout(400);
+  var after = await p.evaluate(function () { return { hits: window.__hits, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
+  ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, operates nothing', !!tag && after.hits === 0 && after.cmds === '' && after.msiv === true && !after.tag,
+    'under the tag: ' + under + ', pointer events reaching it ' + after.hits + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+  ck('MSIV guard: no page errors', !errs.length, errs[0]);
+  await p.close();
+  await b.close();
+  console.log('worst room under Verdana: ' + JSON.stringify(worst));
+  console.log('\n' + pass + '/' + (pass + fail));
+  process.exit(fail ? 1 : 0);
+})();

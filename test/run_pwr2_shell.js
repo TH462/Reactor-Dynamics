@@ -225,7 +225,7 @@ function runSuite(SH, rec, quiet, only) {
      isFinite(cs.pumps[0].flow_pct) &&                       /* the board SPINS on this — a
                                                               * missing field was NaN and froze
                                                               * the RCP impeller (#506.5) */
-     typeof cs.letdown_orifice_a === 'boolean' && typeof cs.letdown_orifice_b === 'boolean' &&
+     typeof cs.letdown_open === 'boolean' &&
      /* the protective isolate is its OWN field (#624 item 14) — a shut orifice lineup and an
       * isolated plant are indistinguishable on the two lamps above */
      typeof cs.letdown_isolated === 'boolean' &&
@@ -316,9 +316,11 @@ function runSuite(SH, rec, quiet, only) {
      globalThis.RD.PWR_CONFIG.protection.channels.filter(function (ch) { return ch.id === 'afw_level'; }).length === 0 &&
      pc.interlocks.length === 0 && pc.runbacks.length === 0 &&
      alarmsOk &&
-     /* 21 menu rows + the TMI-2 polisher (2026-10-10), which is scripted-only: in the table
-      * so the walkthrough can inject it, not on the menu */
-     Object.keys(pc.failures).length === 22 &&
+     /* 23 menu rows (cold_water_injection joined 2026-12-09, condenser_air_leak #530) + the TMI-2 polisher (2026-10-10), which is
+      * scripted-only: in the table so the walkthrough can inject it, not on the menu */
+     /* + the steam line break's two locations (owner ruling 2026-12-14) */
+     Object.keys(pc.failures).length === 26 && !!pc.failures.condenser_air_leak &&
+     !!pc.failures.steam_line_break && !!pc.failures.steam_line_break_upstream &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
      /* #933 — retired with the trip it failed */
@@ -673,11 +675,21 @@ function runSuite(SH, rec, quiet, only) {
     var si = [['fail_high'], ['stuck', 2.0]].map(function (m) {
       var eS = new SH.PWR2Engine({});
       for (var q = 0; q < 100; q++) eS.step(0.02);
-      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_flow', mode: m[0], value: m[1] });
+      /* the row reads the venturi channel, sg_steam_flow (hhsf critic MEDIUM-1, 2026-12-14) */
+      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'sg_steam_flow', mode: m[0], value: m[1] });
       for (q = 0; q < 500; q++) eS.step(0.02);
-      return eS.eng.pt.si_cause + '@gauge ' + eS.instruments.reading.steam_flow; });
-    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still starts safety ' +
-       'injection while its gauge pegs at 1.2', si.join() === 'hi_hi_steam_flow@gauge 1.2,hi_hi_steam_flow@gauge 1.2', si.join(', '));
+      var hh = (eS.eng.rpsReport.functions || []).filter(function (f) { return f.id === 'hi_hi_steam_flow'; })[0];
+      return (hh && hh.tripping ? 'tripping' : 'quiet') + '/si ' + eS.eng.pt.si + '@gauge ' + eS.instruments.reading.sg_steam_flow +
+             '/plant ' + eS.eng.ins.reading.sg_steam_flow; });
+    /* 2026-12-14: the row is steam-line isolation coincident with SI (Ginna B 3.3.2 Fn 4e), no
+     * longer an SI initiator. The check's point survives: the 1.2 gauge peg does not disarm the
+     * bistable, which still TRIPS — and, alone, starts nothing. It asserted SI until then. */
+    ck('...and the gauge scale never disarms protection: a total-steam-flow (venturi) channel failed high still trips the ' +
+       'high-high bistable while its gauge pegs at 2.0 and the plant channel reads its own 2.5 rail (and, with no SI, starts nothing)',
+       /* the venturi gauge spans 2.0, above the 1.55 setpoint, so the TRIP alone no longer proves the
+        * plant channel was not narrowed to the gauge (#899): the plant reading at its own 2.5 rail
+        * (failed high) and at the stuck 2.0 (inside both spans) carries that half now */
+       si.join() === 'tripping/si false@gauge 2/plant 2.5,tripping/si false@gauge 2/plant 2', si.join(', '));
 
     var eM = new SH.PWR2Engine({}), refused = 0, still;
     for (var j = 0; j < 50; j++) eM.step(0.02);
@@ -1169,10 +1181,14 @@ function runSuite(SH, rec, quiet, only) {
     var mIn = null;
     try { eA2.applyCommand({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }); }
     catch (x5) { mIn = x5.message; }
-    ck('ATWS: INSERT is refused too — with the breakers open the drive has no power either way ' +
-       '(OWNER RULING 2026-08-28, "Refuse both directions")',
-       mIn !== null && /ROD DRIVE BLOCKED/.test(mIn) && eA2.eng.rodSteps === rodA2,
-       mIn ? ('rods held at ' + eA2.eng.rodSteps.toFixed(0)) : 'ACCEPTED!');
+    for (i = 0; i < 1500; i++) eA2.step(0.02);
+    var expA2 = globalThis.RD.pwr2.engine.ROD_SPEEDS.fast * 30, dA2 = rodA2 - eA2.eng.rodSteps;
+    ck('ATWS: INSERT is accepted and drives the bank in — the breakers failed SHUT, the drive has ' +
+       'power (#903; Ginna UFSAR ch15 §15.8.3.2 B, "Manual rod insertion")',
+       mIn === null && Math.abs(dA2 - expA2) < 0.1 * expA2,
+       mIn ? ('THREW: ' + mIn.slice(0, 60)) : (rodA2.toFixed(1) + ' -> ' + eA2.eng.rodSteps.toFixed(1) +
+       ' steps in 30 s (expected ' + expA2.toFixed(1) + ')'));
+    eA2.applyCommand({ action: 'rod_stop', group_id: 'control_rods' });
     var mRA = null;
     try { eA2.applyCommand({ action: 'reset_rps' }); } catch (x6) { mRA = x6.message; }
     ck('#545: the FACADE reset is refused with the rods out — it had NO guard, only the kernel ' +
@@ -1757,9 +1773,9 @@ function runSuite(SH, rec, quiet, only) {
        * `letdownOpen x rated` painted 0 gpm on a plant passing the full normal magnitude. */
       var cs5 = e5.getControlState();
       ck('the cold board shows the orifices OUT and letdown STILL FLOWING (the cross-connect)',
-         cs5.letdown_orifice_a === false && cs5.letdown_orifice_b === false &&
+         cs5.letdown_open === false &&
          cs5.letdown_flow_normalized > 0 && cs5.letdown_isolated === false,
-         'A ' + cs5.letdown_orifice_a + ' / B ' + cs5.letdown_orifice_b + ', flow ' +
+         'open ' + cs5.letdown_open + ', flow ' +
          (cs5.letdown_flow_normalized * 450000).toFixed(2) + ' gpm — the lineup-derived form ' +
          'read 0.00 gpm here');
       /* AND THE PZR HEATERS / PZR SPRAY CARDS OPEN IN HAND ON BOTH COLD BOARDS (#624 / #619
@@ -2026,6 +2042,35 @@ function runSuite(SH, rec, quiet, only) {
     ck('ADV CLOSED holds the valve shut against the automatic relief, AUTO and MAN give it back, and an old save in CLOSED is shut (#875)',
        vAuto > 99 && vShut === 0 && vMan > 99 && vBack > 99 && vOld === 0,
        [vAuto, vShut, vMan, vBack, vOld].map(function (v) { return v.toFixed(0); }).join(' / ') + ' % (auto, closed, manual, auto, old save)');
+    /* ROW 4 (OWNER RULING 2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
+     * `_letdownAB`, and an A-only lineup left the half fraction. It loads OPEN at the full flow. */
+    var eLm = new SH.PWR2Engine({}); eLm.applyCommand({ action: 'set_letdown', open: true }); run(eLm, 2);
+    var svLm = JSON.parse(JSON.stringify(eLm.saveState()));
+    delete svLm.state.scalars._letdownOpen; svLm.state.scalars._letdownAB = { a: true, b: false }; svLm.state.cv.letdownOpen = 0.5;
+    var svLs = JSON.parse(JSON.stringify(svLm)); svLs.state.scalars._letdownAB = { a: false, b: false }; svLs.state.cv.letdownOpen = 0;
+    var eLm2 = new SH.PWR2Engine({}); eLm2.loadState(svLm);
+    var eLs2 = new SH.PWR2Engine({}); eLs2.loadState(svLs);
+    ck('an old save with orifice A only loads OPEN at the full letdown fraction, and both out loads SHUT (row 4 migration)',
+       eLm2.getControlState().letdown_open === true && eLm2.eng.cv.letdownOpen === 1 &&
+       eLs2.getControlState().letdown_open === false && eLs2.eng.cv.letdownOpen === 0,
+       'A only -> open ' + eLm2.getControlState().letdown_open + ', fraction ' + eLm2.eng.cv.letdownOpen +
+       '; both out -> open ' + eLs2.getControlState().letdown_open + ', fraction ' + eLs2.eng.cv.letdownOpen);
+    /* VOTE REMOVAL (OWNER RULING 2026-12-14, "B."): an rc23-rc25 save carries the retired 2-of-3
+     * pressure channels, the PORV pair's flags and the class's channel check. It loads with all of
+     * them gone, so no frozen deviation is republished and the failure map names only live channels. */
+    var svVo = JSON.parse(JSON.stringify(eLm.saveState()));
+    svVo.state.ins.failure.primary_pressure_3 = { mode: 'low' }; svVo.state.ins.reading.primary_pressure_3 = 0;
+    svVo.state.ins.failure.primary_pressure_2 = null; svVo.state.ins.reading.primary_pressure_2 = 15.4;
+    svVo.state.pz.porvOpenA = false; svVo.state.pz.porvOpenB = false;
+    svVo.state.shellIns.reading.pzr_press_channel_dev = 15.4; svVo.state.shellIns.lagged.pzr_press_channel_dev = 15.4;
+    var eVo = new SH.PWR2Engine({}); eVo.loadState(svVo); var tVo = run(eVo, 2);
+    var voLeft = ['primary_pressure_2', 'primary_pressure_3'].filter(function (id) {
+      return id in eVo.eng.ins.failure || id in eVo.eng.ins.reading; });
+    ck('an rc23-rc25 save with the retired pressure-vote fields loads clean: no channels 2/3, no PORV pair, no channel check (vote removal migration)',
+       voLeft.length === 0 && !('porvOpenA' in eVo.eng.pz) && !('porvOpenB' in eVo.eng.pz) &&
+       eVo.getInstruments().pzr_press_channel_dev === undefined && tVo.scrammed !== true,
+       'left: [' + voLeft.join(', ') + '], pz pair ' + ('porvOpenA' in eVo.eng.pz) + ', channel check ' +
+       eVo.getInstruments().pzr_press_channel_dev + ', scrammed ' + tVo.scrammed);
     eX.applyCommand({ action: 'set_steam_dump', pct: 40 });
     run(eX, 1);
     var pctMode = eX.getControlState();
@@ -2387,7 +2432,7 @@ function runSuite(SH, rec, quiet, only) {
   ck('every refusal carries a real reason', thin.length === 0, thin.join(', '));
   var threw = false;
   try { eng.applyCommand({ action: 'set_containment_spray', enabled: true }); }
-  catch (e) { threw = /REFUSED/.test(e.message) && /unmodeled/.test(e.message); }
+  catch (e) { threw = /REFUSED/.test(e.message) && e.message.indexOf(SH.REFUSED.set_containment_spray) !== -1; }   // the registry's own reason, not a word from it (#894 rewrote 'unmodeled' to 'modelled but automatic only')
   ck('a REFUSED command THROWS with its reason — never a silent swallow', threw === true, '');
   var threwU = false;
   try { eng.applyCommand({ action: 'no_such_action' }); } catch (e) { threwU = /unknown/.test(e.message); }
@@ -2502,6 +2547,44 @@ function runSuite(SH, rec, quiet, only) {
   var tR = eng.getTrueState();
   ck('reset() is a fresh plant', tR.scrammed === false && tR.sim_time_s < 1,
      't = ' + tR.sim_time_s.toFixed(2) + ' s, scrammed ' + tR.scrammed);
+  }
+
+  if (grp('V')) {
+  /* ---- THE CONDENSER AIR LEAK THROUGH THE CLASS (#530 critic H1 + L5) ------------------------ */
+  head('THE AIR LEAK  [the casualty door, the retired verb, and the save carries the leak]');
+  var eAL = new SH.PWR2Engine({});
+  run(eAL, 2);
+  eAL.applyCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 0.5 });
+  var alIn = eAL.eng.airLeak, alRow = eAL.getActiveFailures().indexOf('condenser_air_leak') >= 0;
+  eAL.applyCommand({ action: 'clear_failure', failure_id: 'condenser_air_leak' });
+  var alOut = eAL.eng.airLeak, alRowOut = eAL.getActiveFailures().indexOf('condenser_air_leak') >= 0;
+  ck('the casualty door sets the leak at its severity and the clear seals it (and the row follows)',
+     alIn === 0.5 && alRow && alOut === 0 && !alRowOut,
+     'inject 0.5 -> ' + alIn + ' (row ' + alRow + '), clear -> ' + alOut + ' (row ' + alRowOut + ')');
+  eAL.applyCommand({ action: 'vacuum_decay', severity: 0.3 });
+  var vdIn = eAL.eng.airLeak;
+  eAL.applyCommand({ action: 'vacuum_decay', severity: 0 });
+  ck('the retired vacuum_decay verb routes to the same leak (no longer refused)',
+     vdIn === 0.3 && eAL.eng.airLeak === 0, 'vacuum_decay 0.3 -> ' + vdIn + ', 0 -> ' + eAL.eng.airLeak);
+  /* H1: the save carries the leak. Inject, ride, save, load into a FRESH engine, ride both the
+   * same N steps: the leak survives and the vacuum agrees bit-for-bit. Measured before the fix:
+   * airLeak 0 after load, the row gone, 26.51 inHg against 20.20 at +300 s. */
+  var eSv = new SH.PWR2Engine({});
+  run(eSv, 2);
+  eSv.applyCommand({ action: 'inject_failure', failure_id: 'condenser_air_leak', severity: 1 });
+  run(eSv, quiet ? 30 : 60);
+  var blobAL = JSON.parse(JSON.stringify(eSv.saveState()));
+  var eLd = new SH.PWR2Engine({});
+  eLd.loadState(blobAL);
+  var vA, vB, same = true;
+  for (var iv = 0; iv < (quiet ? 500 : 1500); iv++) {
+    vA = eSv.step(DT).condenser_vacuum_kpa; vB = eLd.step(DT).condenser_vacuum_kpa;
+    if (vA !== vB) same = false;
+  }
+  ck('a save taken mid-leak carries it: airLeak survives, the row stands, and the vacuum matches ' +
+     'bit-for-bit afterwards (#530 critic H1)',
+     eLd.eng.airLeak === 1 && eLd.getActiveFailures().indexOf('condenser_air_leak') >= 0 && same,
+     'loaded airLeak ' + eLd.eng.airLeak + ', vacuum ' + vA.toFixed(4) + ' vs ' + vB.toFixed(4) + ' kPa');
   }
 
   if (grp('S')) {
@@ -2638,21 +2721,21 @@ function runSuite(SH, rec, quiet, only) {
      d4 === -1 ? 'feed valve ' + (+B4[N4 - 1].split('|')[3]).toFixed(6) + ' both sides'
                : 'first divergence at step ' + d4 + ': ' + A4[d4] + '  vs  ' + B4[d4]);
 
-  /* #548 — TWO smoothers share the name _pwrRate. The one in `scalars` is the inner engine's;
-   * the SHELL's own is the only driver of the board instrument layer's shrink-and-swell term,
-   * and it was never saved. The fixture is a save taken 1.0 s into a scram because that is
-   * where the term is load-bearing: a settled plant has _pwrRate ~0 and cannot tell the two
-   * builds apart. Measured before the fix: 7.4771 points of narrow range HIGH — optimistic —
-   * at t+2.44 s. After: 0.000000. */
+  /* #548, re-pointed by #872 — the shrink-and-swell filter state must ride the save. The
+   * driver is now ONE filter in the engine (`eng.swell`, a band-pass on steam flow) that both
+   * the internal channel and the board layer read; #548's defect was a second, unsaved copy.
+   * The fixture is a save taken 1.0 s into a scram (the turbine trips with it), where the
+   * filter is load-bearing: a settled plant has f_dev == f_rec and cannot tell the builds
+   * apart. Measured before #548: 7.4771 points of narrow range HIGH after the restore. */
   var SETP = quiet ? 120 : 300, NP = quiet ? 200 : 400;
   var pa = new SH.PWR2Engine({});
   run(pa, SETP);
   pa.applyCommand({ action: 'scram' });
   run(pa, 1.0);
-  var rateAtSave = pa._pwrRate;
+  var rateAtSave = pa.eng.swell.f_dev - pa.eng.swell.f_rec;
   var pb = new SH.PWR2Engine({});
   pb.loadState(pa.saveState());
-  var rateAfterLoad = pb._pwrRate;      /* read it HERE — the ride below moves both copies */
+  var rateAfterLoad = pb.eng.swell.f_dev - pb.eng.swell.f_rec;   /* HERE — the ride moves both */
   var worstSg = 0, worstAt = 0;
   for (i = 0; i < NP; i++) {
     pa.step(DT); pb.step(DT);
@@ -2661,7 +2744,7 @@ function runSuite(SH, rec, quiet, only) {
   }
   ck('the BOARD layer\'s shrink-and-swell driver survives a restore taken inside a scram',
      Math.abs(rateAfterLoad - rateAtSave) < 1e-9 && worstSg < 0.5,
-     '_pwrRate ' + rateAtSave.toFixed(4) + ' %/s at the save, ' + rateAfterLoad.toFixed(4) +
+     'swell f_dev-f_rec ' + rateAtSave.toFixed(4) + ' at the save, ' + rateAfterLoad.toFixed(4) +
      ' after the load; worst sg_level error ' + worstSg.toFixed(6) +
      ' % NR at t+' + worstAt.toFixed(2) + ' s');
 
@@ -2675,19 +2758,42 @@ function runSuite(SH, rec, quiet, only) {
   run(mg, quiet ? 60 : 120);
   var old = mg.saveState();
   delete old.state.shell;
+  delete old.state.scalars.swell;      /* #872: a pre-#872 save carries no swell filter */
   delete old.state.ins.nonFinite;
   delete old.state.scalars.rated_steam;
   var mgB = new SH.PWR2Engine({}), mgThrew = '';
   try { mgB.loadState(old); } catch (e) { mgThrew = e.message; }
   var ctorRated = new SH.PWR2Engine({}).eng.rated_steam;
-  var mgRate = mgB._pwrRate;          /* AT the load — the ride below moves it (see above) */
+  /* #872: no swell block in the save -> the constructor's filter (primed by its boot step) stands,
+   * i.e. a quiet gauge: f_dev == f_rec, shift 0 */
+  var mgRate = mgB.eng.swell && Math.abs((mgB.eng.swell.f_dev || 0) - (mgB.eng.swell.f_rec || 0)) < 1e-12 ? 0 : 1;
   var tsMg = mgThrew ? null : run(mgB, 10);
   ck('a PRE-CLUSTER pwr2-1.0 save still loads, on the constructor\'s values',
      !mgThrew && mgB.eng.rated_steam === ctorRated && mgRate === 0 &&
      !!tsMg && isFinite(tsMg.pressure_mpa) && isFinite(mgB.getInstruments().tavg),
      mgThrew ? 'THREW: ' + mgThrew
-             : 'rated_steam ' + mgB.eng.rated_steam.toFixed(4) + ', _pwrRate 0, plant at ' +
+             : 'rated_steam ' + mgB.eng.rated_steam.toFixed(4) + ', swell filter primes, plant at ' +
                (tsMg.pressure_mpa * 145.038).toFixed(1) + ' psia after 10 s');
+
+  /* #872 critic H1: the OLD save (no swell filter) into a DEFAULT shell. The fresh shell's boot primed its filter at
+   * full-power flow; unless loadState empties it, the saved plant's own (lower) flow reads as a rapid flow drop.
+   * MEASURED before the fix: gauge 40 % NR under true on a hot_zero_power save, sg_lolo_level trip inside 60 s.
+   * Assert the gauge (board AND internal channel) tracks true within 2 % NR (sensor noise alone reads 0.9-1.1 here; the bug was 40) and nothing trips over 60 s. */
+  ['hot_zero_power', 'low_power'].forEach(function (ic) {
+    var sa = new SH.PWR2Engine({ initial_state: ic });
+    run(sa, 60);
+    var sv = sa.saveState(); delete sv.state.scalars.swell;
+    var sb = new SH.PWR2Engine({}); sb.loadState(sv);
+    var worst = 0, worstI = 0, tsb;
+    for (var q = 0; q < 3000; q++) {
+      tsb = sb.step(0.02);
+      worst = Math.max(worst, Math.abs(sb.getInstruments().sg_level - tsb.sg_level_pct));
+      worstI = Math.max(worstI, Math.abs(sb.eng.ins.reading.sg_level - tsb.sg_level_pct));
+    }
+    ck('#872 an OLD save with no swell block (' + ic + ') loads onto a quiet gauge and does not trip',
+       worst < 2 && worstI < 2 && !sb.eng.pt.reactor_trip,
+       'board gauge vs true worst ' + worst.toFixed(2) + ' % NR, internal ' + worstI.toFixed(2) + ', trip ' + sb.eng.pt.reactor_trip + ' (' + sb.eng.pt.trip_cause + ')');
+  });
 
   /* THE CASUALTY SEATS RIDE THE SAVE (added on the #671 quality pass, 2026-09-18). Every other
    * row `engineActiveFailures` reports is derived from plant state this blob already carries;
@@ -2768,13 +2874,17 @@ function runSuite(SH, rec, quiet, only) {
      !abThrew && abCf.indexOf('afw_failure') === -1,
      abThrew ? 'THREW: ' + abThrew : '[' + abCf.join(',') + ']');
 
-  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 90 s into a large break, past both
+  /* THE CONTAINMENT ESF CLOCKS RIDE THE SAVE (#910). Saved 120 s into a large break, past both
    * sourced response times (28.5 s spray, 44 s fans): the loaded plant must be running both on
    * its first step, and stay bit-exact. Then the half SI masks: with SI reset, nothing
    * re-raises the one-shot fan realign, so a save that drops it loses the fans for good. */
   var cfA = new SH.PWR2Engine({});
   cfA.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
-  run(cfA, 90);
+  /* #872: 120 s, was 90. Main feed now chases the trip's indicated shrink, the generators take
+   * more heat, and containment reaches the hi-hi spray signal later (spray demand from ~62 s,
+   * MEASURED) — at 90 s spray was 0.5 s short of its 28.5 s response, which the check read as
+   * the save dropping it. Past both response times again. */
+  run(cfA, 120);
   var cfB = new SH.PWR2Engine({}); cfB.loadState(cfA.saveState());
   var cfDiff = null, cfOff = 0;
   for (var cfi = 0; cfi < 250; cfi++) {
@@ -2798,6 +2908,20 @@ function runSuite(SH, rec, quiet, only) {
   var cfD = new SH.PWR2Engine({});
   try { cfD.loadState(cfOld); run(cfD, 1); } catch (errCf) { cfThrew = errCf.message; }
   ck('...and a save without the clocks still loads and steps', !cfThrew, cfThrew || 'ok');
+
+  /* THE RUNBACK CYCLE LATCH MIGRATES (#907). A pre-#907 save has no `_rbOn`; its `_rbT` only ran
+   * while the approach signal stood, so `_rbT > 0` is a cycle mid-window and must resume, and
+   * `_rbT` 0 is idle. */
+  var rbS = new SH.PWR2Engine({});
+  run(rbS, 1);
+  var rbMig = [10, 0].map(function (t) {
+    var sv = JSON.parse(JSON.stringify(rbS.saveState()));
+    delete sv.state.scalars._rbOn; sv.state.scalars._rbT = t;
+    var e2 = new SH.PWR2Engine({}); e2.loadState(sv);
+    return e2.eng._rbOn;
+  });
+  ck('a pre-#907 save migrates the runback cycle: _rbT 10 resumes it, _rbT 0 lands idle (#907)',
+     rbMig[0] === true && rbMig[1] === false, '_rbT 10 -> ' + rbMig[0] + ', _rbT 0 -> ' + rbMig[1]);
 
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
@@ -3336,6 +3460,18 @@ var SHSRC = fs.readFileSync(path.join(SRC, 'pwr2_shell.js'), 'utf8').replace(/\r
  * runs only that group, and the BLIND check still reds the runner if the tag is wrong. */
 var NL_ = '\n';   /* the two-char escape a multi-line anchor needs */
 var MUTATIONS = [
+  /* #530 critic H1 / L5 — the air leak's three doors */
+  ['the save forgets the air leak (#530 critic H1)',
+   '        airLeak: e.airLeak,\n', '', { grp: 'V' }],
+  ['the casualty door drops the severity (every leak is the largest)',
+   "        EN.command(e, 'condenser_air_leak', c.severity !== undefined ? c.severity : 1.0);",
+   "        EN.command(e, 'condenser_air_leak', 1.0);", { grp: 'V' }],
+  ['clearing the air leak does nothing',
+   "      else if (c.failure_id === 'condenser_air_leak') EN.command(e, 'condenser_air_leak', 0);",
+   "      else if (c.failure_id === 'condenser_air_leak') {}", { grp: 'V' }],
+  ['the retired vacuum_decay verb drops its severity',
+   "      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)",
+   "      var v = (c && typeof c === 'object') ? 1.0", { grp: 'V' }],
   ['set_adv swallows an unknown mode again (#875)',
    "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
    "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],
@@ -3419,6 +3555,8 @@ var MUTATIONS = [
    '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
   ['the fan realign falls out of the save (#910)',
    ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
+  ['a pre-#907 save drops a mid-window runback cycle (no _rbOn migration, #907)',
+   '    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;\n', '', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
    * LOFW one above: sever the SET and an injected afw_failure goes invisible; revert the
    * detector to `eng.aw.blocked` and the board's own block-valve VALVE_TOGGLE files a casualty
@@ -3473,8 +3611,11 @@ var MUTATIONS = [
   ['the non-finite readings are not re-installed (a dead channel comes back a hard zero)',
    '    (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });',
    '', { grp: 'S' }],
-  ['the shell shrink-and-swell driver is dropped on load (the board reads level optimistic)',
-   '    this._pwrRate = (st.shell && typeof st.shell._pwrRate === \'number\') ? st.shell._pwrRate : 0;',
+  ['an OLD save keeps the fresh shell\'s full-power swell prime (#872 H1: a false ~40 % NR shrink on load)',
+   '    if (!st.scalars.swell) { e.swell = {}; e._sgShift = 0; }\n',
+   '', { grp: 'S' }],
+  ['the shrink-and-swell filter leaves the save (the board reads level optimistic, #548/#872)',
+   '        swell: e.swell,\n',
    '', { grp: 'S' }],
   /* #552 — the PORV demand channel had NO mutation of any kind before 2026-08-28: deleting
    * or corrupting either publish site was caught by nothing, which is how the operator's own

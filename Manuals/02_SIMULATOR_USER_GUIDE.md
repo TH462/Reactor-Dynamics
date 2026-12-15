@@ -2,7 +2,7 @@
 
 **Document:** PWR-SIM-01  
 **Title:** Reactor⚛️Dynamics — PWR Trainer Operation  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -247,7 +247,6 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 | **Lessons** | Short guided sessions with the Instructor (the full-power opener) |
 | **Scenarios** | A famous accident to recreate and recover yourself, with every Free Play control (§5.4) |
 
-Campaign missions are not offered in the Main Menu.
 
 ### 5.3 Initial conditions (PWR Free Play) and plant MODES
 
@@ -265,7 +264,43 @@ The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, o
 
 Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The strip chart starts on pressure, subcooling, pressurizer level and coolant inventory. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
-Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. Nothing is graded. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined, and the line above the list says so: *Underlined steps are yours. The rest happens by itself.* The time column has one form per kind of row: a bare time (`8 min`) is a moment, *from* a state that starts then (`from 14 min`), *by* a trend that has arrived by then (`by 27 min`), two times a spread (`25–30 min`), *~* a step cued on a reading rather than the clock (`~1 h 50 min`), and *if* a step most players never reach. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. An underlined step still open a minute (or a tenth of its time, if longer) past its listed time turns amber with a **!**, and clears when it checks off; the times are typical, steps cued on a reading ("When PRESSURIZER LEVEL is below 95 %", marked *~*) and *if* steps never turn amber, and nor do the rows that report what the plant did. A step that follows the plant, such as a valve left shut, un-checks if you undo it, unless a later step of the list undid it (STOP after START). Nothing is graded. The same holds in every Scenarios list. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+
+### 5.5 The Davis-Besse scenario
+
+Press **Main Menu → Scenarios → Davis-Besse, 1977 → Start**. State ID `davis_besse`. On 24 September 1977, eighteen months before Three Mile Island, the pressurizer relief valve at Davis-Besse Unit 1, a Babcock & Wilcox plant in Ohio, stuck open at 9.5 % power. The operators stopped high-pressure injection because pressurizer level looked normal, the error Three Mile Island repeated. Our plant is a single-loop Westinghouse-style plant; Davis-Besse was a B&W two-loop plant with once-through steam generators, so the scenario follows its sequence, not its every number.
+
+The plant runs at **9.5 %** power with the turbine off line and the steam dumps carrying the steam on steam pressure, as Davis-Besse's did (its turbine was down for a steam leak repair); the TURBINE TRIP alarm stands. The strip chart starts on the same four channels as §5.4. The PORV will stick open the next time it opens and its lamp will read CLOSED; both read active on the Inject Failure tab.
+
+Press **Start the incident** on the Instructor tab. Five plant-seconds later main feedwater is lost and the clock starts from T+0. At **58 s** the MSIV shuts and at **66 s** the PORV opens and sticks, both at the 1977 times. **The opening is scripted:** on this plant the heat-up peaks at 2,275 psig (15.79 MPa absolute), short of the 2,335 psig (16.20 MPa absolute) lift; Davis-Besse's valve lifted at its 2,255 psig setpoint, cycled nine times because a missing relay had removed its 50 psi deadband, and stuck. The list gives the rest at this plant's measured times, with 1977's beside them: the reactor trips on low pressure at 3½ min, ECCS starts at 4 min, you press STOP at 6 min, the coolant boils at 8 min, PRESSURIZER LEVEL reaches 100 % by 12 min, you close the block valve at 20 min, PRESSURIZER LEVEL drops to 99 % about 3 to 5 minutes after the block valve shuts (23–25 min), then falls only about 3 points an hour with pressure holding near 1059 psi (7.30 MPa), and you restart ECCS at about 1 h 50 min once level falls below 95 % (1977: 47 min; level fell much faster there). Done that way the core never uncovers.
+
+Leave the block valve open and ECCS stopped, and the pressurizer reads full while the water runs out: the core begins to uncover at **3 h 9 min** (seed 42). What saved Davis-Besse was low power on a nearly fresh core: decay heat 10 minutes after the trip is **0.26 %** of rated here. The list ends on the warning a B&W engineer wrote in 1978, which reached operators a week after Three Mile Island.
+
+### 5.6 The small-break LOCA scenario
+
+Press **Main Menu → Scenarios → Small-break LOCA → Start**. State ID `small_break_loca`. A guided small-break loss-of-coolant accident (LOCA) from full power. It is not a historical event. The list follows the shape of a Westinghouse crew's emergency procedure E-1, *Loss of Reactor or Secondary Coolant*, and its post-LOCA cooldown: recognize the break, verify the automatic actions, apply the reactor coolant pump (RCP) trip rule, keep the steam generator as the heat sink, then cool down through it to bring pressure down. The procedure's own step text is not in our source corpus, so the list quotes no step numbers from it. The plant is `hot_full_power` under its own name (**09 §11.0**); the strip chart starts on primary pressure, subcooling, RCS inventory and steam pressure.
+
+Press **Start the break** on the Instructor tab. Five plant-seconds later a cold-leg break of **0.155 in² (1.0 cm²)** opens, 5 % on the *Small-break LOCA (cold leg)* slider (**07 PWR-E09**), and the clock starts from T+0. Measured (seeds 42 and 7, the route the list describes, two high-head safety injection (SI) pumps): PRESSURIZER PRESSURE LOW at **13 s**; the reactor trips on **overtemperature delta-T at 1 min 10 s** at 1866 psig (12.866 MPa), and low pressurizer pressure starts safety injection at **1 min 25 s**. Ginna's analysis trips on low pressurizer pressure (UFSAR ch15 §15.6.4.1.3.4); this plant's overtemperature delta-T gets there 15 s sooner (DESIGN_COMPANION §8.55). Containment pressure stays below its 3.5 psig signal. The AFW pumps start and add no water: level first shrinks to about 40 % (40.4 to 40.9 %), just above the 28 to 38 % band the AFW valve feeds in. Steam has stopped at the trip, but main feed runs on until feedwater isolation shuts it 32 s after safety injection (Ginna UFSAR ch15 Table 15.0-6), so steam generator level climbs past STEAM GENERATOR LEVEL HIGH (**2 min 46 s to 2 min 52 s**, 83 % narrow range), and the AFW valve stays shut until level falls toward 33 %. This plant has one steam generator where Ginna has two, so the list speaks of one. The coolant is saturated and the pressurizer empty at **2 min 1 s**.
+
+The two steps are underlined. **The RCP trip rule** is Ginna's (E-0 step 14): "SI pumps - AT LEAST TWO RUNNING" and primary pressure less than **210 psi (1.45 MPa)** above steam pressure; it is met at **1 min 46 s**, with both pumps running. At this break size the core stays covered either way (cladding never above its 655 °F (346.1 °C) at-power value). **The cooldown** is AUTO on the steam dump card, which after a trip selects steam-pressure control (the card reads RAMPING), and **135** in DUMP SETPOINT: water boils at 350 °F (176.7 °C) at 135 psi (0.93 MPa), RHR's entry temperature. The dumps start steam pressure down at **60 °F (33.3 °C) an hour**, inside the 100 °F (55.6 °C) an hour cooldown limit, but only for the first quarter hour: from about 25 min the break cools the plant faster than the dumps would, and they sit shut. Between 25 and 40 min, with every leg boiling, the core exit falls **153 to 154 °F (85.0 to 85.6 °C) an hour**, half again the limit. From 40 to 55 min the cold leg, stagnant with the pumps off, fills with injection water and its temperature drops 416 to 444 °F (231.1 to 246.7 °C) an hour while the core exit falls only 37 to 43 °F (20.6 to 23.9 °C) an hour; the board's average temperature is the mean of the legs, so it reads that cold leg as a fast cooldown. Typed with the dump still in TAVG, the box does nothing. AUTO then 135, or 135 then AUTO: either order starts the walk from the steam pressure the plant is at. Pressed after about 25 min, the card reads RAMPING and the dumps may never open (the 10 min row then stays unchecked; the rows after it still check on the plant), because the break is already cooling the plant faster than 60 °F (33.3 °C) an hour (AUTO at 24 min, 135 typed 5 s later: under 2 % open for the next 15 min). Primary pressure follows steam (within 116 psi (0.80 MPa)) to 900 psi (6.205 MPa) at **25 min** and the accumulators at **40 min**, at 650 psi (4.48 MPa).
+
+**Then the two pressures part.** From **50 min** to 2 h 20 min primary pressure holds at **551 to 676 psi (3.80 to 4.66 MPa)**, still boiling, while steam pressure falls to 218 psi (1.50 MPa). With the RCPs off and two SI pumps feeding, the loop stops circulating to the steam generator (loop flow about 0.5 %); the core boils into the break and the pumps hold the pressure. With one pump from 45 min the loop holds less water, keeps circulating, and follows steam down to 305 psi (2.10 MPa) at 2½ hours. At **2 h 30 min** the loop refills enough that subcooling passes 18 °F (10.0 °C) and pressurizer level 10 %, the numbers Ginna's analysis uses to stop injection in its tube-rupture case (UFSAR ch15 §15.6.3.3.3.1; the cooldown procedure's own text is not in our corpus). It lasts about **7 minutes**. At 3 hours primary pressure is still **597 psi (4.12 MPa)**, above RHR's 425 psi (2.93 MPa) suction permissive.
+
+**What this plant cannot give you.** A crew then cuts injection back; this board's ECCS STOP stops both pumps. Pressed at the cue, it brings pressure under 425 psi (2.93 MPa) within minutes, but the break keeps draining the loop: **49 %** of its water at 4 hours and still falling. Leave it running. **The RCP trip costs time here.** Left alone (pumps on, no cooldown), the plant reaches the cue at **61 min** and 425 psi (2.93 MPa) before 57 min; with the pumps on and the cooldown, the cue comes at **57 min** and at 2 hours the loop holds **108 %** of its water against the route's **73 %**. That is the reverse of what the rule is for and is under investigation with the larger-break case (DESIGN_COMPANION §8.55, #946); the list teaches the sourced rule. Only the dumps in MAN at 100 % reach the cue sooner on the route, at 1360 °F (755.6 °C) an hour, over thirteen times the limit.
+
+### 5.7 The steam line break scenarios
+
+Press **Main Menu → Scenarios → Steam break outside containment** (State ID `steam_break_outside`) or **Steam break inside containment** (`steam_break_inside`) **→ Start**. Two guided starts on one break: a 6-inch steam line, 14 % on the *Steam line break* slider (**07 PWR-E19**), from full power. Only its place differs. The plant is `hot_full_power` under each name (**09 §11.0**). Neither is a historical event. Press **Start the break**; five plant-seconds later the line breaks and the clock starts from T+0. The step underlined in both lists is the MSIV (main steam isolation valve): click its valve symbol on the steam line, then **CONFIRM?** within 3 s, at about 1 minute.
+
+**Outside: you can stop it.** The break is in the turbine building, past the MSIV. Measured (seeds 42 and 7, SHUT pressed at 1 min): STEAM FLOW on the feed card jumps past 1000 gpm (63.1 L/s); the water cools, power rises to 115 % and the reactor trips on high flux at **25 s**. The tell, at **40 s** once the steam dumps' trip surge has passed: STEAM FLOW stays near 300 gpm (18.9 L/s) while the turbine's STEAM reads 0 %, and CTMT (containment pressure) holds at 0 psig: steam is leaving, and not into the building. A break this size is the operator's to isolate (Ginna TS Bases B 3.3.2 Function 4d: *"Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate"*); this plant's high-high steam flow isolation does not catch it. SHUT stops the break in about 5 s (the gauge reads under 100 gpm (6.3 L/s) 5 s after the press) and MSIV SHUT sounds (alarm card **PWR-A23**). The sealed-off generator ("bottled") climbs to 1060 psi (7.31 MPa) at **5 min**, *Steam Generator Pressure High* alarms, and the atmospheric dump valve (ADV) holds it below the 1099 psi (7.58 MPa) safeties. AFW (auxiliary feed) feeds it again from **14 min**, holding level near 35 %. Primary pressure is back to 2200 psi (15.17 MPa) at **27 min**, with Tavg at 553 °F (289.4 °C). No safety injection; the pressurizer never falls below 24 %.
+
+**Before and after, outside.** Never shut: safety injection at **1 min 50 s**, the pressurizer empty at **2 min 19 s**, Tavg down to 283.8 °F (139.9 °C) at 20 min, and the valve still open at 30 min. Shut at 1 min: Tavg's low is 521.8 °F (272.1 °C). Shut at 2 min: safety injection still comes and the pressurizer falls to 4.5 %. Shut early, at 32 s: no safety injection, pressurizer low 28.8 %. **Shut late, at 1 min 40 s:** the pressurizer falls to 8.5 % and letdown isolates at 1 min 19 s (seed 42; 9.3 % on seed 7), and primary pressure takes 45 min to an hour to reach 2200 psi (15.17 MPa) instead of 27 min (the list's last step says so). The list's second step is the raise-power card's: *if LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %*. Opened at 3 min 14 s, the pressurizer never goes solid and pressure stays at 2235 psi (15.41 MPa) or below. Left isolated, the pressurizer is solid at 43 min 30 s and the PORV cycles near 2333 psi (16.085 MPa) from 48 min 33 s.
+
+**Inside: you cannot stop it.** The same break, inside containment on the generator side of the MSIV. Measured (seeds 42 and 7): CTMT rises at once, and CONTAINMENT PRESSURE HIGH trips the reactor and actuates safety injection at **12 s**; injection flow begins at **2 min 22 s**, once primary pressure falls to 1379 psi (9.51 MPa), within the pumps' head. Shut the MSIV at 1 min (left alone, it shuts itself at 1 min 40 s on the 30 psig (0.207 MPa) high-high signal). CTMT keeps rising, past 35 psig (0.241 MPa) at 2 min 6 s, with 82 lbm/s (37.1 kg/s) still leaving 30 s after the shut. Spray flows at **2 min 8 s** and *Containment Spray Running* sounds. CTMT peaks at **49.4 psig (0.341 MPa)** at 7 min 22 s, under the building's 60 psig (0.414 MPa) design pressure (the walls and internal steel take heat, and the building starts at 0 psig, 2026-12-15), is back under 45 psig (0.310 MPa) at **13 min 37 s** and under 35 psig (0.241 MPa) at **20 min 3 s**. At **14 min 28 s** Tavg passes 322 °F (161.1 °C), low-temperature overpressure protection arms by itself (this plant has no arming switch, a declared departure: real plants arm it by hand), and the PORV (relief valve) opens at 1371 psi (9.45 MPa) and stays open: safety injection keeps running, the pressurizer is full from 16 min 51 s, and primary pressure settles near 520 psi (3.585 MPa). This is expected, not a fault. Leave AFW running: the one generator is still the only heat sink. Its water boils out the break, and the spray and fan coolers take that heat out of the building. **The overcooling is this break's real hazard.** Tavg falls from 580.2 °F (304.6 °C) to 271.3 °F (133.0 °C) in 30 min, about 600 °F (333.3 °C) an hour, six times the 100 °F (55.6 °C) an hour limit, and 1426 °F (792.2 °C) an hour over the fastest 10 minutes. With one generator there is no better choice: it is the only heat sink. The core stays covered.
+
+**Why 14 % and not 100 %.** At 100 % (Ginna's full break) safety injection, the trip and the MSIV all land within 4 s and containment peaks at 69.1 psig (0.476 MPa) at 1 min 45 s, before a first-time player has read the list. At 14 % the shut valve and the climbing CTMT sit 7 minutes apart. How far above 60 psig a real containment holds is not in our sources (UNVERIFIED); nothing in the model fails it.
+
+**Before and after, inside.** Ginna's analysis isolates aux feed to the broken generator at 10 minutes (UFSAR ch15 §15.1.5.8), and Ginna keeps its other generator. This plant has one. Blocked at 10 min, the cooldown is slower, so low-temperature protection opens the PORV later, at **21 min**; then the generator boils dry, the plant reheats, the PORV relieves again above 2000 psi (13.79 MPa) from **49 min**, the coolant saturates at **1 h 55 min** and Tavg reaches 665.6 °F (352.0 °C) at 2 hours. With AFW on, Tavg is 281.5 °F (138.6 °C) at 30 min. The list's AFW row un-checks the moment the block valve shuts.
 
 ---
 
@@ -288,7 +323,7 @@ changes what is *drawn*; it never changes what the plant decides.
 
 **WARNING:** in Realistic mode the PORV indicator can lie with **no** dual Actual column and
 **no** relief animation — exactly as at TMI-2. The tailpipe temperature is your only honest
-tell. Run the **TMI-2 module** (campaign Act V, missions 27–29) to practise it — see
+tell. Start the **Three Mile Island** scenario from the Main Menu to practise it — see
 `08_ACCIDENT_TMI.md`. You cannot reach that board state from Free Play.
 
 ---
@@ -298,6 +333,11 @@ tell. Run the **TMI-2 module** (campaign Act V, missions 27–29) to practise it
 The side panel's tabs are **Instructor** and **Indications**, plus **Inject Failure** in Free Play
 only — it is hidden while a walkthrough, lesson or mission runs. Settings, Help and Feedback sit
 in the top bar. Plant automation is not a tab — it lives on the board (§7.3).
+
+**Feedback** takes anything: something confusing, something wrong, or an idea. Send it from the
+form, or by email. Once per browser, after your first action (a tab opened, a step checked off, or
+two minutes of the plant running) outside a lesson or mission, a note above the button points it
+out and goes away after 10 seconds.
 
 ### 7.1 Operate
 
@@ -328,7 +368,7 @@ See **07** for the response procedure for each failure.
 
 Per-channel **AUTO / MAN** controllers that read **instruments** and issue plant
 commands. They live on the board's control cards (there is no separate tab):
-**STEAM GEN FEED → AUTO** (three-element SG level), **BORON → ON** (target ppm),
+**STEAM GEN FEED → AUTO** (three-element SG level), **BORON → type a target and press Enter**,
 **STEAM DUMP → AUTO**, **CHARGING → AUTO**. Rod control has no automatic channel on
 this plant, and since Rev 17 there is no button for one either (**03 §14.3**).
 
@@ -453,6 +493,8 @@ During missions:
 - Follow **gates** — some actions blocked until the lesson allows them.
 - Procedure walkthroughs show step index and acceptance met/not met.
 - **Level complete** offers continue / retry / rewind when provided.
+- A finished walkthrough leg, lesson, mission or guided scenario asks **Was this clear?** One tap on 👍 or
+  👎 answers it; **Tell us more** then opens Feedback with the walkthrough or scenario named.
 
 **NOTE:** Rewind restores a checkpoint; use it after a failed recovery or softlock.
 
@@ -566,19 +608,9 @@ machine actually achieves is shown beside the speed buttons.
 
 ---
 
-## 12.0 Training campaign overview (optional path)
+## 12.0 Training campaign (retired)
 
-Campaign **“Zero to Operator”** (six acts, **34 missions** plus one bonus) takes a novice from board familiarization through TMI and a senior operator exam. Recommended order is the campaign list; Free Play is always available. The mission-by-mission map, with the procedure each one exercises, is chapter **11**.
-
-| Act | Missions | Theme |
-|-----|----------|-------|
-| I | 3 | The Machine — energy path, chain reaction |
-| II | 6 | The Physics — criticality, feedback, xenon, boron |
-| III | 12 | The Controls — pressure, feed, rods AUTO, load follow, automation |
-| IV | 8 | When Things Go Wrong — protection, LOFW, RCP, LOCA-class drills |
-| V | 3 | Three Mile Island — the TMI-2 module (Parts 1–3) |
-| VI | 2 | The Reckoning — compressed TMI + qualification exam |
-
+The guided “Zero to Operator” campaign was retired on 2026-12-11. Train with the Scenarios, the Walkthroughs and the Lessons in the Main Menu.
 
 ---
 

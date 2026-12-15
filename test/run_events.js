@@ -33,6 +33,9 @@
  *         a second diff of s.alarms in this file's own code (a static check, because the
  *         duplicate would be invisible at runtime until the two disagreed).
  *   TR-6  wiring — the script tag, the load order, and the three call sites in app.js.
+ *   TR-7  the watch table names instrument fields the board reads (HR1, #918).
+ *   TR-10 the ribbon follows the PORV lamp: a stuck-open PORV commanded shut marks
+ *         "PORV shut" while the disc stays open (#918).
  *
  * LAYER: full stack (M4+M5+M6), driven by `svc.tick()` in a loop. NEVER `svc.start()`,
  * which arms setTimeout and advances in WALL time — see the table in test/measure_stack.js.
@@ -73,7 +76,7 @@ function run(opts) {
   rec.reset('init', null, 0, 'pwr');
 
   var sched = (opts.cmds || []).map(function (c) { return { at: c.at, body: c.body, sent: false }; });
-  var snap = svc.assembleSnapshot();
+  var snap = svc.assembleSnapshot(), kept = null;
   while (svc.simTime < opts.forSec) {
     for (var i = 0; i < sched.length; i++) {
       if (!sched[i].sent && svc.simTime >= sched[i].at) {
@@ -87,8 +90,11 @@ function run(opts) {
     snap = svc.tick();
     rec.tick(snap, svc.takeFine ? svc.takeFine() : null);
     ev.observe(snap);
+    if (opts.keepAt != null && !kept && svc.simTime >= opts.keepAt)
+      kept = { true_state: JSON.parse(JSON.stringify(snap.true_state)), instruments: JSON.parse(JSON.stringify(snap.instruments)),
+               metadata: JSON.parse(JSON.stringify(snap.metadata)) };
   }
-  return { svc: svc, ev: ev, rec: rec, snap: snap };
+  return { svc: svc, ev: ev, rec: rec, snap: snap, kept: kept };
 }
 function types(ev) { return ev.all().map(function (e) { return e.type; }); }
 function ofType(ev, t) { return ev.all().filter(function (e) { return e.type === t; }); }
@@ -175,18 +181,27 @@ head('TR-3  operator actions are distinguished from plant responses');
 // ==================================================================== TR-4: rewind
 head('TR-4  a rewind drops the future AND forgets the edge state');
 (function () {
-  var r = run({ forSec: 200, cmds: [{ at: 30, body: { action: 'scram' } }] });
+  var r = run({ forSec: 200, keepAt: 40, cmds: [{ at: 30, body: { action: 'scram' } }] });
   var before = r.ev.count();
-  var late = r.ev.all().filter(function (e) { return e.t > 60; }).length;
-  ck('there is a recorded future to drop', late > 0, late + ' events after t=60');
-  r.ev.rewind(60);
+  // The rewind point sits 10 s after the trip, ahead of the post-trip alarm cascade. It was
+  // t=60 until #872 (rc3): then the one later event was the AFW start at 65.3 s; SG shrink on
+  // the trip brought the low-low level and the AFW start to 54.9 s, leaving nothing after 60
+  // (MEASURED). At t=40 the future is four events: PZR pressure low 42.7 s, cooldown rate high
+  // 45.3 s, PZR level deviation high 47.9 s, AFW start 54.9 s (MEASURED, rc3).
+  var T_RW = 40;
+  var late = r.ev.all().filter(function (e) { return e.t > T_RW; }).length;
+  ck('there is a recorded future to drop', late > 0, late + ' events after t=' + T_RW);
+  r.ev.rewind(T_RW);
   ck('events after the rewind point are gone',
-    r.ev.all().every(function (e) { return e.t <= 60.001; }), before + ' -> ' + r.ev.count());
-  // The trap: the next observe() sees a plant whose booleans are the POST-trip ones (the
-  // service was not actually rewound here), and must treat them as a fresh seed rather
-  // than as edges against readings from a future that no longer exists.
+    r.ev.all().every(function (e) { return e.t <= T_RW + 0.001; }), before + ' -> ' + r.ev.count());
+  // The trap: the next observe() sees the plant as it was at the rewind point (the copy
+  // kept at t=40, AFW not yet started), and must treat it as a fresh seed rather than as
+  // edges against readings from a t=200 future that no longer exists. Until rc3 this fed
+  // the t=200 snapshot itself, which equals the stale edge state, so deleting the reset
+  // in rewind() passed (MEASURED BLIND, rc3); against the t=40 copy it invents an
+  // afw_stop.
   var n = r.ev.count();
-  r.ev.observe(r.snap);
+  r.ev.observe(r.kept);
   ck('the first observe() after a rewind re-seeds instead of emitting',
     r.ev.count() === n, (r.ev.count() - n) + ' invented events');
 }());
@@ -216,7 +231,9 @@ head('TR-6  the stream is actually wired into the shell');
   var app = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8');
   // observe() must ride diagTick — the SYNCHRONOUS per-broadcast subscriber. Inside the
   // rAF paint it would see rows one frame late, which is exactly the #432 defect.
-  var dt = app.slice(app.indexOf('function diagTick('), app.indexOf('function diagTick(') + 900);
+  // The function body to its closing brace, not a fixed 900 characters: rc29's nudge line pushed the
+  // call past that window and the check read a correct diagTick as wrong (2026-12-15).
+  var dt0 = app.indexOf('function diagTick('), dt = app.slice(dt0, app.indexOf('\n  }\n', dt0));
   ck('observe() is called from diagTick, the synchronous subscriber', /RD\.Events\.observe\(/.test(dt),
     dt.split('\n').slice(0, 3).join(' ').slice(0, 60));
   ck('commands reach the stream from cmd()', /RD\.Events\.command\(/.test(app));
@@ -227,10 +244,29 @@ head('TR-6  the stream is actually wired into the shell');
 head('TR-7  the watch table names fields and labels that exist');
 (function () {
   var r = run({ forSec: 10 });
-  var ts = r.snap.true_state;
-  var miss = RD.Events.WATCH.pwr.filter(function (w) { return !(w.f in ts); });
-  ck('every watched field exists in true_state', miss.length === 0,
+  /* THE ROWS READ THE BOARD'S CHANNELS (#918, HR1). Until #918 this asserted `w.f in
+   * true_state`, and it reddened an attempt to add the instrument-only safety_relief_active
+   * row; the rule it encoded (the ribbon watches the plant) is reversed. The new form keeps
+   * the old one's purpose — a watched field that does not exist is a row that never fires —
+   * against the channel the rows now read, and adds the claim the rule makes: each field is
+   * one the board itself draws from (IN(s).<f> in the wiring, or an `ins: '<f>'` chart series). */
+  var ins = r.snap.instruments;
+  var miss = RD.Events.WATCH.pwr.filter(function (w) { return ins[w.f] === undefined; });
+  ck('every watched field exists in instruments', miss.length === 0,
     miss.map(function (w) { return w.f; }).join(','));
+  // Comments stripped first, so a field named only in a comment does not count as read.
+  function code(src) { return src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/[^\n]*/g, '$1'); }
+  var wiringSrc = code(fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board_wiring.js'), 'utf8'));
+  var appSrc = code(fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'));
+  var unread = RD.Events.WATCH.pwr.filter(function (w) {
+    return wiringSrc.indexOf('IN(s).' + w.f) === -1 && appSrc.indexOf("ins: '" + w.f + "'") === -1;
+  });
+  ck('every watched field is one the board reads', unread.length === 0,
+    unread.map(function (w) { return w.f; }).join(','));
+  var evSrc = fs.readFileSync(path.join(ROOT, 'ui/event_stream.js'), 'utf8');
+  var obs = evSrc.slice(evSrc.indexOf('Stream.prototype.observe'), evSrc.indexOf('Stream.prototype.command'));
+  ck('observe() reads no true_state', obs.length > 100 && !/true_state/.test(obs),
+    (obs.match(/.{0,30}true_state.{0,20}/) || ['clean'])[0]);
   // The refs are CONTROL_LABEL_MAP labels. That file is browser-side (it pulls in the
   // board), so read it as TEXT — the point is that a ref cannot be a typo nobody notices
   // until the highlight bus silently fails to light anything.
@@ -385,6 +421,33 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   var ch = snap.automation.channels.filter(function (c) { return c.id === 'boron_conc'; })[0];
   ck('the fine sampler is handed the boron target the snapshot carries', seen.length > 0 && seen.every(function (v) { return v === 777; }) && ch.setpoint === 777,
     seen.length + ' samples, snapshot ' + (ch && ch.setpoint));
+}());
+
+// ================================================ TR-10: the ribbon follows the lamp (#918)
+head('TR-10 the ribbon tells what the PORV lamp tells, a stuck-open disc included');
+(function () {
+  /* HR1: the lamp is the commanded-position indication, so with `stuck_porv_open` latched a
+   * CLOSE command puts the lamp to CLOSED while the disc stays open. The ribbon, one panel
+   * away and always on, must record "PORV shut" at that moment, or it gives away what the
+   * lamp withholds (#918, audit #840 F3: no mark from 5.8 s to 13.6 s). Injected at 1 s, BEFORE
+   * the open at 2 s (the latch arms on the open, #670); close at 6 s. */
+  function porvRun(stuck) {
+    var cmds = [{ at: 2, body: { action: 'open_porv_manual' } }, { at: 6, body: { action: 'close_porv' } }];
+    if (stuck) cmds.unshift({ at: 1, body: { action: 'inject_failure', failure_id: 'stuck_porv_open' } });
+    return run({ forSec: 14, cmds: cmds });
+  }
+  [false, true].forEach(function (stuck) {
+    var r = porvRun(stuck), tag = stuck ? 'stuck-open: ' : 'healthy: ';
+    var op = ofType(r.ev, 'porv_open'), sh = ofType(r.ev, 'porv_shut');
+    var lamp = r.snap.instruments.porv_indicator, disc = r.snap.true_state.porv_open;
+    ck(tag + 'one "PORV open" mark, after the open command at 2 s', op.length === 1 && op[0].t >= 2 && op[0].t < 3,
+      op.map(function (e) { return e.t.toFixed(1); }).join(',') || 'none');
+    ck(tag + 'one "PORV shut" mark, when the lamp goes CLOSED after the close at 6 s',
+      sh.length === 1 && sh[0].t >= 6 && sh[0].t < 7 && lamp === 'closed',
+      (sh.map(function (e) { return e.t.toFixed(1); }).join(',') || 'none') + ', lamp ' + lamp);
+    ck(tag + 'the disc is ' + (stuck ? 'still OPEN (the lie the lamp tells)' : 'shut'), disc === stuck,
+      'true_state.porv_open=' + disc);
+  });
 }());
 
 // ============================================================ TR-8: the ring is bounded

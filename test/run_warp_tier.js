@@ -119,24 +119,38 @@ function leg(RD, ic, hours, scramAt, warpDt) {
     if (scramAt != null) { svc.handleCommand({ action: 'scram' }); runTo(svc, svc.simTime + scramAt); }
     var t0 = svc.simTime;
     svc.handleCommand({ action: 'set_speed', value: speed });
-    var at = {}, lastMin = -1, stops = 0;
+    var at = {}, series = [], lastMin = -1, stops = 0;
     runTo(svc, t0 + hours * 3600, function (s) {
       if (s.metadata.speed_snap) { stops++; svc.handleCommand({ action: 'set_speed', value: speed }); }
       var min = Math.floor((svc.simTime - t0) / 60 + 1e-9);
-      if (min !== lastMin) { lastMin = min; var row = {}; FIELDS.forEach(function (f) { row[f] = s.true_state[f]; }); at[min] = row; }
+      var row = {}; FIELDS.forEach(function (f) { row[f] = s.true_state[f]; }); row.__t = svc.simTime - t0;
+      series.push(row);
+      if (min !== lastMin) { lastMin = min; at[min] = row; }
     });
-    return { at: at, stops: stops, tier: svc._tier };
+    return { at: at, series: series, stops: stops, tier: svc._tier };
   }
   var ref = walk(60), wrp = walk(3600, warpDt);
   var worst = {};
   FIELDS.forEach(function (f) {
     var w = 0, wm = null;
-    Object.keys(ref.at).forEach(function (m) {
-      var a = ref.at[m][f], b = wrp.at[m] && wrp.at[m][f];
+    /* COMPARED AT THE SAME SIM INSTANT (#945). The minute key is "the first broadcast at or after
+     * the minute", and a broadcast is 6 s of PLAY (3 s on the transient cadence) — so one cadence
+     * flip moved every later PLAY sample 3 s off WARP's. On the scrammed leg xenon climbs
+     * 0.0073 %/s: MEASURED 0.0216 of a 0.01 band with the plant states equal at equal time
+     * (100.92537 vs 100.92536 at +6 s). PLAY is now interpolated to the WARP sample's own time;
+     * PLAY's 6 s spacing is 100x finer than WARP's 360 s, so this is not a smoothing. */
+    var n = 0;
+    Object.keys(wrp.at).forEach(function (m) {
+      var b = wrp.at[m][f], tw = wrp.at[m].__t, S = ref.series, a, k;
+      for (k = 1; k < S.length && S[k].__t < tw; k++);
+      if (k >= S.length || typeof S[k - 1][f] !== 'number' || typeof S[k][f] !== 'number') a = undefined;
+      else { var u = S[k].__t === S[k - 1].__t ? 0 : (tw - S[k - 1].__t) / (S[k].__t - S[k - 1].__t);
+             a = S[k - 1][f] + (S[k][f] - S[k - 1][f]) * Math.min(1, Math.max(0, u)); }
       if (typeof a !== 'number' || typeof b !== 'number') return;
+      n++;
       var d = Math.abs(a - b); if (d > w) { w = d; wm = m; }
     });
-    worst[f] = { d: w, min: wm };
+    worst[f] = { d: w, min: wm, n: n };
   });
   return { worst: worst, refStops: ref.stops, warpStops: wrp.stops, warpTier: wrp.tier };
 }
@@ -149,6 +163,7 @@ function ck(id, name, cond, note) {
 }
 function head(s) { console.log('\n' + s); }
 
+var MIN_CMP = 9;   /* of the 10 WARP instants in one hour (360 s apart) */
 function runFidelity(RD) {
   head('FIDELITY  [one sim hour on WARP vs the PLAY reference, five regimes]');
   var LEGS = [['hot_full_power', null], ['hot_full_power', 120], ['hot_zero_power', null],
@@ -156,9 +171,15 @@ function runFidelity(RD) {
   LEGS.forEach(function (L, i) {
     var r = leg(RD, L[0], 1, L[1]);
     var over = FIELDS.filter(function (f) { return r.worst[f].d > BAND[f]; });
-    var note = FIELDS.map(function (f) { return f + ' ' + r.worst[f].d.toFixed(4) + '/' + BAND[f]; }).join(', ');
+    /* A COMPARISON THAT COMPARES NOTHING CANNOT PASS (#945 critic L1): WARP broadcasts every 360 s,
+     * so an hour gives 10 matched instants per field; fewer than MIN_CMP fails the leg. NOTE: the
+     * bands still carry the minute-key provenance above, so with matched-time comparison they are
+     * now loose by about an order of magnitude for some fields (WT-1b xenon 0.0003 of 0.01) — not re-banded. */
+    var thin = FIELDS.filter(function (f) { return !(r.worst[f].n >= MIN_CMP); });
+    var note = FIELDS.map(function (f) { return f + ' ' + r.worst[f].d.toFixed(4) + '/' + BAND[f] + ' n' + r.worst[f].n; }).join(', ');
     ck('WT-1' + String.fromCharCode(97 + i), 'WARP stays inside the band: ' + L[0] + (L[1] != null ? ', scrammed ' + L[1] + ' s before the hour' : ''),
-       over.length === 0 && r.warpTier === 'warp',
+       over.length === 0 && thin.length === 0 && r.warpTier === 'warp',
+       (thin.length ? 'TOO FEW MATCHED SAMPLES (< ' + MIN_CMP + '): ' + thin.map(function (f) { return f + ' ' + r.worst[f].n; }).join(', ') + ' — ' : '') +
        (over.length ? 'OVER: ' + over.join(', ') + ' — ' : '') + 'worst/band ' + note + '; warp stops ' + r.warpStops + ', ended on ' + r.warpTier);
   });
   /* THE CLIFF: the band must be able to fail. 1.0 s trips the quiet plant. */
@@ -250,7 +271,12 @@ function runMechanics(RD, quiet) {
   var pt = mk(RD, 'hot_full_power');
   settle(pt, 10);
   pt.handleCommand({ action: 'scram' });
-  runTo(pt, 300);
+  /* #872: 420 s, was 300. Main feed now chases the trip's indicated shrink until isolation, the
+   * RCS cools ~4 degF (2.2 degC) further (Tavg 549.9 vs 553.8 degF at +60 s, MEASURED) and
+   * pressurizer pressure sits 17 psi (0.12 MPa) lower at +300 s (2138 vs 2155 psia), so PZR
+   * PRESS LOW still stood there and broke this fixture's "only the trip's tiles" precondition.
+   * Measured clear by +360 s. */
+  runTo(pt, 420);
   var lit = pt.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && (x.priority === 'critical' || x.priority === 'warning'); })
     .map(function (x) { return x.id; }).sort().join(',');
   pt.handleCommand({ action: 'open_porv_manual' });
@@ -481,13 +507,18 @@ function runMechanics(RD, quiet) {
   ck2('WT-4g', 'a WARP broadcast CUT at 375 steps is BIT-IDENTICAL to one that requested 375',
       wShared >= 10 && wWorst === 0, wShared + ' shared instants, worst |diff| ' + wWorst.toExponential(2));
 
-  if (!quiet) head('THE CADENCE  [a quiet plant at 600x on PLAY stays on the 100 ms broadcast]');
+  if (!quiet) head('THE CADENCE  [a slowly drifting plant at 600x on PLAY stays on the 100 ms broadcast]');
   /* 10 s of settle, not 60: the wall-scaled defect showed on the fresh plant's first minutes
    * (its lineup-engagement ring drifts ~10 psi per plant-minute, over the OLD 0.028 MPa per
    * broadcast and nowhere near the rate form's 40 psi/s), so this is where the mutation below
    * has to be visible. A fully settled plant drifts under both forms and would prove nothing. */
+  /* #884 (level-controller reset 15 s -> 60 s) quieted that ring below the mutation's 4 psi per
+   * plant-minute, and the mutation went blind even at settle 0. A slow, COMMANDED pressure fall
+   * restores the discrimination: spray held 10 % open, measured 2026-12-14: real form
+   * {"100":10}, wall-scaled form {"50":9,"100":5}. (20 % sets off an attention stop; not used.) */
   var q = mk(RD, 'hot_full_power', { warp: false });
   settle(q, 10);
+  q.handleCommand({ action: 'set_spray', pct: 10 });
   q.handleCommand({ action: 'set_speed', value: 600 });
   var hist = {};
   runTo(q, q.simTime + 600, function () { hist[q.broadcastMs] = (hist[q.broadcastMs] || 0) + 1; });

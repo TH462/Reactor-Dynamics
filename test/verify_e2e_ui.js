@@ -1186,8 +1186,11 @@ async function testEsfArmButtons(page) {
    * station (owner: "Can we make the steam dump Manual button work?"). `mustLive` pins that it
    * was made to work rather than deleted — the button must be on the board, captioned MAN and
    * ENABLED — and the ATMOS DUMP MAN button beside the ADV box must fit its card. */
-  var expect = { pwr2: 1 };
-  var mustInclude = ['AUTO'];
+  /* 1 -> 0 ON 2026-12-14, AND IT IS THE FIX DIRECTION: the ECCS AUTO button WORKS (owner, 2026-12-14: "Why not
+   * have the ECCS auto button actually work?"). The check below pins it on the board, captioned AUTO, an enabled
+   * <button> — made to work, not deleted. */
+  var expect = { pwr2: 0 };
+  var mustInclude = [];
   for (var i = 0; i < 1; i++) {
     var eng = 'pwr2';
     await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=' + eng,
@@ -1203,6 +1206,13 @@ async function testEsfArmButtons(page) {
     if (st.disabled.length !== expect[eng]) {
       throw new Error(eng + ': expected ' + expect[eng] + ' disabled board button(s), found ' +
         st.disabled.length + ' [' + st.disabled.join(',') + ']');
+    }
+    var lampSt = await page.evaluate(function () {
+      var e = document.querySelector('[data-item="imrle1mc0lk"] button.bd-btn');
+      return e ? { disabled: e.disabled, text: (e.textContent || '').trim() } : null;
+    });
+    if (!lampSt || lampSt.disabled || lampSt.text !== 'AUTO') {
+      throw new Error(eng + ': the ECCS AUTO button is missing, dark or re-captioned: ' + JSON.stringify(lampSt));
     }
     if (eng === 'pwr2') {
       /* the two MAN stations: present, live, and the ADV one inside its card clear of its neighbours
@@ -1636,6 +1646,48 @@ async function testMonitorList(page) {
  *     highlights empty space. So the tour is DRIVEN to the Main Menu step and its highlight
  *     rect is measured on the button, and the coach dot is forced on by clearing its
  *     localStorage key and read off the rendered ::after. A source scan cannot do either. */
+/* THE ROD DRIVE MG SET TRIP TAKES TWO PRESSES (#903; OWNER RULING 2026-12-14, "2. A"). A
+ * trip-class control with a one-click path is the #924 defect, so the claim is asserted on the
+ * PLANT, not the caption: after ONE press the MG sets are still running and the rods have not
+ * moved; the second press trips them and the button paints MG OFF. Then RESTORE (rods in). */
+async function testRodMgTwoPress(page) {
+  var log = [];
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&run=1&dev=1',
+    { waitUntil: 'networkidle', timeout: 90000 });
+  await dismissMission(page);
+  await waitBoardLive(page, 20000);
+  function plant() {
+    return page.evaluate(function () {
+      var e = RD.__dev.service().engine.eng;
+      var b = document.querySelectorAll('.bd-scram')[1];
+      return { mg: e.rodMgTripped === true, ctl: e.rodSteps, sd: e.sdSteps, text: b ? b.innerText.replace(/\n/g, ' ') : null };
+    });
+  }
+  var p0 = await plant();
+  if (!p0.text || !/ROD MG/.test(p0.text)) throw new Error('#903: no ROD MG two-press tile beside SCRAM (' + p0.text + ')');
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForTimeout(1200);
+  var p1 = await plant();
+  if (p1.mg || p1.sd < p0.sd - 0.5 || !/ARMED/.test(p1.text)) {
+    throw new Error('#903: ONE press of ROD MG must only ARM it — MG tripped ' + p1.mg + ', shutdown ' +
+      p0.sd.toFixed(1) + ' -> ' + p1.sd.toFixed(1) + ', caption "' + p1.text + '"');
+  }
+  log.push('one press: armed, MG sets running, shutdown bank ' + p1.sd.toFixed(1));
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForFunction(function () {
+    var e = RD.__dev.service().engine.eng; return e.rodMgTripped === true && e.rodSteps === 0 && e.sdSteps === 0;
+  }, null, { timeout: 15000, polling: 100 });
+  await page.waitForFunction(function () {
+    var b = document.querySelectorAll('.bd-scram')[1]; return b && /MG OFF/.test(b.innerText);
+  }, null, { timeout: 8000, polling: 100 });
+  log.push('second press: MG sets tripped, both banks 0, the tile reads MG OFF');
+  await page.click('.bd-scram >> nth=1');
+  await page.waitForFunction(function () { return RD.__dev.service().engine.eng.rodMgTripped === false; },
+    null, { timeout: 8000, polling: 100 });
+  log.push('RESTORE with the rods in: MG sets running again');
+  return log.join('\n') + '\n';
+}
+
 async function testMainMenuButton(page) {
   var log = [];
   await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2',
@@ -2821,6 +2873,75 @@ async function testAdvFailPanel(page) {
       'before "' + r.afterGood + '", after "' + r.afterRefused + '"');
   }
   log.push('refusal: the active list is unchanged by a refused injection ("' + r.afterRefused + '")');
+  return log.join('\n') + '\n';
+}
+
+/* COLD WATER INJECTION, THE THREE SETTINGS (owner request, 2026-12-09). The Failures tab draws
+ * one slider per `params_meta` row in its own unit (degF / ppm / gpm); Inject sends all three as
+ * `params`, a slider moved while injected re-sends them, and the plant holds exactly what the
+ * sliders say. Only a browser sees the DOM half: the sliders, their labels, and the click path.
+ * Control: the row is read before anything is touched, so a page that never drew it fails here,
+ * not later. */
+async function testColdWaterRow(page) {
+  var log = [];
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&run=1&dev=1',
+                  { waitUntil: 'networkidle', timeout: 90000 });
+  await dismissMission(page);
+  await waitBoardLive(page, 20000);
+  var r = await page.evaluate(function () {
+    var row = document.getElementById('fail-cold_water_injection');
+    if (!row) return { err: 'no cold_water_injection row on the Failures tab' };
+    var sl = row.querySelectorAll('input[type="range"][data-parfor="cold_water_injection"]');
+    var keys = Array.prototype.map.call(sl, function (x) { return x.getAttribute('data-par'); });
+    function set(key, v) {
+      var el = row.querySelector('[data-par="' + key + '"]');
+      el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    set('temp_f', 70); set('boron_ppm', 0); set('flow_gpm', 20);
+    var label = row.querySelector('[data-parlabel="cold_water_injection:flow_gpm"]').textContent;
+    row.querySelector('.fail-toggle').dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    var svc = globalThis.RD.__dev.service();
+    var cw1 = svc.engine.eng.cwi ? JSON.parse(JSON.stringify(svc.engine.eng.cwi)) : null;
+    row.classList.add('active');   /* the next broadcast paints this; the input path reads it */
+    set('boron_ppm', 1000);
+    var cw2 = svc.engine.eng.cwi ? JSON.parse(JSON.stringify(svc.engine.eng.cwi)) : null;
+    svc.handleCommand({ action: 'clear_failure', failure_id: 'cold_water_injection' });
+    return { keys: keys.join(','), label: label, cw1: cw1, cw2: cw2, cleared: svc.engine.eng.cwi === null };
+  });
+  if (r.err) throw new Error('cold water injection: ' + r.err);
+  if (r.keys !== 'temp_f,boron_ppm,flow_gpm') throw new Error('cold water injection: expected three sliders temp_f,boron_ppm,flow_gpm, got "' + r.keys + '"');
+  if (!/Flow: 20 gpm/.test(r.label)) throw new Error('cold water injection: the flow label must read the slider in gpm, read "' + r.label + '"');
+  log.push('three sliders drawn: ' + r.keys + '; label "' + r.label + '"');
+  if (!r.cw1 || r.cw1.temp_f !== 70 || r.cw1.boron_ppm !== 0 || r.cw1.flow_gpm !== 20) {
+    throw new Error('cold water injection: Inject must deliver the sliders\' settings to the plant, got ' + JSON.stringify(r.cw1));
+  }
+  log.push('Inject delivered ' + JSON.stringify(r.cw1));
+  if (!r.cw2 || r.cw2.boron_ppm !== 1000 || r.cw2.flow_gpm !== 20 || r.cw2.temp_f !== 70) {
+    throw new Error('cold water injection: moving a slider while injected must re-send all three, got ' + JSON.stringify(r.cw2));
+  }
+  log.push('slider moved while injected: ' + JSON.stringify(r.cw2));
+  if (!r.cleared) throw new Error('cold water injection: clear_failure left the stream running');
+  log.push('cleared');
+  /* THE SLIDERS FOLLOW THE INJECTED SETTINGS (critic round 1): inject through the service, as a
+   * load, a rewind or an instructor beat would, and the next paint must show those values —
+   * else a nudge of one slider re-sends the stale other two. */
+  await page.evaluate(function () {
+    globalThis.RD.__dev.service().handleCommand({ action: 'inject_failure', failure_id: 'cold_water_injection',
+      params: { temp_f: 100, boron_ppm: 1000, flow_gpm: 5 } });
+  });
+  await page.waitForTimeout(1500);
+  var sy = await page.evaluate(function () {
+    var row = document.getElementById('fail-cold_water_injection');
+    function v(k) { return +row.querySelector('[data-par="' + k + '"]').value; }
+    var out = { t: v('temp_f'), b: v('boron_ppm'), f: v('flow_gpm'),
+                lbl: row.querySelector('[data-parlabel="cold_water_injection:boron_ppm"]').textContent };
+    globalThis.RD.__dev.service().handleCommand({ action: 'clear_failure', failure_id: 'cold_water_injection' });
+    return out;
+  });
+  if (sy.t !== 100 || sy.b !== 1000 || sy.f !== 5 || !/1000 ppm/.test(sy.lbl)) {
+    throw new Error('cold water injection: the sliders must show the INJECTED settings after a service-side inject, read ' + JSON.stringify(sy));
+  }
+  log.push('sliders follow a service-side inject: ' + JSON.stringify(sy));
   return log.join('\n') + '\n';
 }
 
@@ -4071,7 +4192,7 @@ async function testWalkthroughWarpTogglePref(page) {
  * and a ring on the 1/M panel's plot button while that panel is `display:none` is counted and
  * invisible. Neither half can currently tell those apart.
  *
- * `pwr_tmi2_incident` is UNMEASURED by any DOM method: it carries `pause` steps, the panel stops
+ * `pwr_tmi2_meltdown` is UNMEASURED by any DOM method: it carries `pause_on_met` beats, the panel stops
  * re-rendering with the clock, and a fixed-sleep harness reads the PREVIOUS step's DOM — which is
  * exactly why `landOn` below waits for the panel to match the model instead of sleeping. The list
  * is a constant so the gap is visible and one line wide, not an omission.
@@ -4248,6 +4369,23 @@ async function testWatchGlowRendered(page) {
     }
     return { ok: false };
   });
+  /* RE-POINTED 2026-12-14 (#30): the last step that qualified, `pwr_startup` 17 (the PR block), became a row of the
+   * merged block step, which carries watch rings. The fixture is still REAL CONTENT: that merged step (found by its
+   * `set_trip_block` cmd), with its `hl_watch` stripped in the page for this half and put back at its end — which
+   * is exactly "a press step that authors no watch". */
+  if (!neg.ok) {
+    neg = await page.evaluate(function () {
+      var procs = (globalThis.RD.MANUAL_PROCEDURES || {}).pwr2 || [];
+      for (var a = 0; a < procs.length; a++) for (var b = 0; b < (procs[a].steps || []).length; b++) {
+        var st = procs[a].steps[b];
+        if (!(st.cmd && st.cmd.action === 'set_trip_block' && st.hl && st.hl.length && procs[a].id === 'pwr_startup')) continue;
+        globalThis.__negSaved = { st: st, hw: st.hl_watch, rows: (st.accs || []).map(function (e) { return { hl: e.hl, hw: e.hl_watch }; }) };
+        delete st.hl_watch; (st.accs || []).forEach(function (e) { delete e.hl; delete e.hl_watch; });
+        return { ok: true, pid: procs[a].id, idx: b, press: st.hl.slice(), stripped: true };
+      }
+      return { ok: false };
+    });
+  }
   if (!neg.ok) {
     throw new Error('#685 fixture: no pwr2 step anywhere authors press labels and no hl_watch, so ' +
       '"authors none paints none" cannot be asserted on real content — re-point this half.');
@@ -4426,6 +4564,8 @@ async function testWatchGlowRendered(page) {
   await page.evaluate(function () {
     var svc = globalThis.RD.__dev.service();
     if (svc.__origIB) { svc._instructorBlock = svc.__origIB; delete svc.__origIB; }
+    var ns = globalThis.__negSaved;   /* the #30 re-point: put the stripped watch rings back */
+    if (ns) { if (ns.hw) ns.st.hl_watch = ns.hw; (ns.st.accs || []).forEach(function (e, i) { var r = ns.rows[i] || {}; if (r.hl) e.hl = r.hl; if (r.hw) e.hl_watch = r.hw; }); delete globalThis.__negSaved; }
     svc.handleCommand({ action: 'stop_checklist' });
   });
   return log.join(String.fromCharCode(10)) + String.fromCharCode(10);
@@ -5737,7 +5877,7 @@ async function testWalkthroughPanelChrome(page) {
  * IT DOES NOT REPRODUCE ON THIS TREE, and the reason is dated: #660 items 17-18 (2026-09-08, the
  * day after the report) made Rewind + Continue unconditional on every active step, where the card
  * used to draw the acknowledge row only while `ck.awaiting_ack`. Swept 2026-09-11 in headless
- * Edge over 53 steps of three legs (pwr_raise_power, pwr_startup, pwr_tmi2_incident), including
+ * Edge over 53 steps of three legs (pwr_raise_power, pwr_startup, pwr_tmi2_incident, retired 2026-12-12), including
  * the six steps in the pwr2 pool that carry NO acceptance predicate at all: the button is drawn
  * 86x23 on every one of them, outside any collapsible block.
  *
@@ -5751,7 +5891,7 @@ async function testObservationStepAckButton(page) {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
-  await startWalkthrough(page, 'pwr_tmi2_incident');
+  await startWalkthrough(page, 'pwr_tmi2_meltdown');
 
   /* Find the step the report is about — NO predicate, so nothing can grade it and the only way
    * off it is the button. Derived from the running pool, never a hand-written index: the legs
@@ -5766,7 +5906,7 @@ async function testObservationStepAckButton(page) {
     return null;
   });
   if (!target) {
-    throw new Error('#656 control: pwr_tmi2_incident carries no predicate-free step any more — ' +
+    throw new Error('#656 control: pwr_tmi2_meltdown carries no predicate-free step any more — ' +
       'repoint this check at a leg that does, or the class is untested');
   }
   log.push('target: step ' + (target.i + 1) + ' (no acceptance predicate) — "' + target.text + '"');
@@ -5781,16 +5921,11 @@ async function testObservationStepAckButton(page) {
   var r = await page.evaluate(function () {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     var mk = document.querySelector('.ckl-step.ckl-active [data-ckl-check]');
-    /* A `callout: true` leg (TMI-2, 2026-10-10) draws the step on the board and hides the column's
-     * step card; its Continue is the card's, which forwards to this one. Same claim: a usable
-     * Continue, drawn, before anything is expanded. */
-    var co = document.querySelector('#instrCallout:not([hidden]) [data-ico-fwd="[data-ckl-check]"]');
-    if (co && mk && !mk.getClientRects().length) mk = co;
     var rc = mk ? mk.getBoundingClientRect() : null;
     return {
       idx: c.idx,
       anyCheck: document.querySelectorAll('[data-ckl-check]').length,
-      inActive: !!mk && (!!mk.closest('.ckl-step.ckl-active') || !!mk.closest('#instrCallout')),
+      inActive: !!mk && !!mk.closest('.ckl-step.ckl-active'),
       w: rc ? Math.round(rc.width) : 0, h: rc ? Math.round(rc.height) : 0,
       disp: mk ? getComputedStyle(mk).display : null,
       inCollapsible: !!(mk && mk.closest('details')),
@@ -6172,6 +6307,8 @@ async function main() {
     fs.writeFileSync(path.join(SCRATCH, 'chart-settings.log'), csLog);
     var mlLog = await testMonitorList(page);
     fs.writeFileSync(path.join(SCRATCH, 'monitor-list.log'), mlLog);
+    var rmLog = await testRodMgTwoPress(page);
+    fs.writeFileSync(path.join(SCRATCH, 'rod-mg-two-press.log'), rmLog);
     var mbLog = await testMainMenuButton(page);
     fs.writeFileSync(path.join(SCRATCH, 'main-menu-button.log'), mbLog);
     var lgLog = await testLogoGoesHome(page);
@@ -6204,6 +6341,8 @@ async function main() {
     fs.writeFileSync(path.join(SCRATCH, 'save-load-refusal.log'), slLog);
     var afLog = await testAdvFailPanel(page);
     fs.writeFileSync(path.join(SCRATCH, 'adv-fail-panel.log'), afLog);
+    var cwLog = await testColdWaterRow(page);
+    fs.writeFileSync(path.join(SCRATCH, 'cold-water-row.log'), cwLog);
     var hsLog = await testHeldSpeedClick(page);
     fs.writeFileSync(path.join(SCRATCH, 'held-speed-click.log'), hsLog);
     var wpLog = await testWalkthroughEventPause(page);

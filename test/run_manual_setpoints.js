@@ -161,10 +161,13 @@ var ROWS = [
    * §3.0's columns are Function | Instrument | Direction | Setpoint | Notes — the direction is
    * the THIRD cell, not the second, which is why tableRows takes a dirCol. */
   { m: /^Open PORV/,                        narrative: true },   /* setpoint-RELATIVE (SP+100); no single figure to pin */
+  { m: /^LTOP — open PORV/,                want: RD.pwr2.pressurizer.RELIEF.ltop_open_mpa * PSI, unit: 'psi', tol: 1 },   /* #854 */
+  { m: /^LTOP arming/,                      want: RD.pwr2.pressurizer.RELIEF.ltop_enable_c * 9 / 5 + 32, unit: 'F', tol: 0.5 },
   { m: /^Open PZR safety/,                  want: RD.pwr2.pressurizer.RELIEF.safety_open_mpa * PSI, unit: 'psi', tol: 2 },
   { m: /^HPI start \(Safety Injection\)/,    want: P.ESFAS.si_lo_pzr_press_psia,   unit: 'psi', tol: 1 },
   { m: /^HPI start \(SI on low steam pressure\)/, want: P.ESFAS.si_lo_steam_press_psia, unit: 'psi', tol: 1 },
-  { m: /^HPI start \(SI on high-high steam flow\)/, want: P.ESFAS.hi_hi_steam_flow_frac, unit: 'frac', tol: 0.01 },
+  /* 2026-12-14: steam line isolation coincident with SI (Ginna B 3.3.2 Fn 4e), not an SI row */
+  { m: /^MSLI \(high-high steam flow, coincident with SI\)/, want: P.ESFAS.hi_hi_steam_flow_frac, unit: 'frac', tol: 0.01 },
   { m: /^HPI start \(SI on PZR level lo-lo\)/, absent: true, what: 'a safety injection on low pressurizer level' },
   /* NO LONGER ABSENT (#624 item 14). The row said NOT MODELLED while the engine had carried the
    * cut all along — the same shape as #601's rod-stop row: the chapter contradicted itself two
@@ -206,6 +209,8 @@ var ROWS = [
   { m: /^SR re-energize assist/,            narrative: true },
   { m: /^Open SG safety/,                   want: RD.pwr2.relief.RELIEF.safety_pop_psig + 14.7, unit: 'psi', tol: 1 },
   { m: /^Turbine trip \(vacuum\)/,           narrative: true },
+  { m: /^Turbine trip \(circulating water\)/, narrative: true },   /* #874: a pump state, no number */
+  { m: /^Steam dump condenser interlock \(C-9\)/, want: RD.pwr2.condenser.COND.c9_removed_in_hg, unit: 'inHg abs', tol: 0.05 },   /* #530: the drop-out; the 5.0 re-arm is in the same cell */
   { m: /^Turbine trip \(overspeed\)/,        narrative: true },
   { m: /^Turbine trip \(SG hi-hi/,           want: P.SGLL.hi_hi_frac * 100,        unit: '%',   tol: 0.5 },
   /* NO LONGER NARRATIVE (#635 item 2). The row was marked "no single plant constant to check

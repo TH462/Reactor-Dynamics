@@ -176,7 +176,7 @@
       // but the board passes false when the block valve isolates a stuck-open PORV.
       var flowing = props.flowing != null ? !!props.flowing : open;
       openProp = open;
-      // Disc position + body-open glow track the VALVE (stays lifted while stuck open).
+      // Disc position + body-open glow track `open`, which the board feeds from the commanded-position indication (#943), not the true disc.
       if (open !== appliedOpen) {
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : '#46596a');
@@ -204,8 +204,9 @@
   }
 
   /* RELIEF (QUENCH) TANK -- the box the PORV tailpipe drops into (owner 2026-11-13: "the leak is nearly invisible").
-   * It was a bare box. The plant publishes NO relief-tank level or integrated relief mass, and none is added: this
-   * art shows only that coolant is ARRIVING (`receiving`, from true porv_open AND an open block valve) and what it is
+   * It was a bare box. The plant publishes NO relief-tank level, and none is added (its PRESSURE is modelled since 2026-12-12
+   * and drawn over this art as the board value bdPrtPress, not by this component): this
+   * art shows only that coolant is ARRIVING (`receiving`, from the indicated PORV position AND an open block valve (#943)) and what it is
    * (`contents`, steam or water). So it is a RECEIVING treatment -- a wash in the arriving phase's own colour, a falling
    * drip and an amber rim -- never a level, because a rising level would be a number nothing computed. CSS-driven, steady
    * under any sim speed; reduced motion keeps the wash and rim and drops the drip. */
@@ -232,8 +233,10 @@
       h('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: '#16202a', stroke: '#9fb3c4', strokeWidth: 1 }),
       wash, rim, d1, d2,
       h('circle', { cx: px, cy: 0, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }),
-      // the pressurizer code safeties' discharge, in through the bottom (owner 2026-12-11), only where the board asks for it
-      cfg.safetyPortX != null ? h('circle', { cx: cfg.safetyPortX, cy: H, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'down', 'data-size': 'small', 'data-out': '0' }) : null);
+      // the pressurizer code safeties' discharge, only where the board asks for it: through the left wall at safetyPortY
+      // (owner 2026-12-13, "goes into the tank from the left"), else through the bottom at safetyPortX (2026-12-11)
+      cfg.safetyPortY != null ? h('circle', { cx: 0, cy: cfg.safetyPortY, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'left', 'data-size': 'small', 'data-out': '0' })
+        : cfg.safetyPortX != null ? h('circle', { cx: cfg.safetyPortX, cy: H, r: 0.75, fill: 'none', 'data-port': 'safety', 'data-fluid': 'steam', 'data-dir': 'down', 'data-size': 'small', 'data-out': '0' }) : null);
     var lastRecv = null, lastContents = null;
     function update(props) {
       props = props || {};

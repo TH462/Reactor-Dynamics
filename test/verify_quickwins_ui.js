@@ -22,6 +22,7 @@
  */
 'use strict';
 var path = require('path');
+var fs = require('fs');
 var ROOT = path.join(__dirname, '..');
 var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
@@ -228,6 +229,11 @@ function ck(name, ok, detail) {
     await sq.page.evaluate(function () { RD.__dev.cmd({ action: 'set_instrument_failure', instrument_id: 'pzr_level', mode: 'stuck', value: 80 }); });
     await sq.page.waitForFunction(function () { return document.querySelectorAll('#alarmStack .alarm-tile').length > 0; }, null, { timeout: 20000 }).catch(function () {});
     await sq.page.waitForTimeout(600);
+    /* THE TOGGLE EXISTS ONLY FOR AN ENTRY WITH A FULL DESCRIPTION (#439), AND THE SCANNER KEEPS THE LAST THING POINTED AT.
+     * On CI (rc10/rc11, 2026-12-13) closing the welcome dialog left the pointer over Help, which has none, so the toggle
+     * was hidden and the click timed out; locally the pointer landed on nothing. Point at a board tile that has one. */
+    await sq.page.hover('.pwr-board-stage [data-item="imrsgch20pv"]');
+    await sq.page.waitForTimeout(300);
     var s0 = await sg();
     await shot(sq.page, 'qw1b_scanner_idle_' + stag);
     await sq.page.click('#scannerToggle');
@@ -522,7 +528,7 @@ function ck(name, ok, detail) {
     await w2.ctx.close();
     return fin;
   }
-  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup', 'pwr_tmi2_incident'];   // + pwr_startup: the third leg of the #825 layman chain
+  var legs = ['pwr_lower_power', 'pwr_raise_power', 'pwr_startup', 'pwr_tmi2_meltdown'];   // + pwr_startup: the third leg of the #825 layman chain
   for (var vi2 = 0; vi2 < VPS.length - 1; vi2++) {   // 1366x768 and 1600x1000
     for (var li = 0; li < legs.length; li++) {
       var fin = await finishLeg(VPS[vi2], legs[li]), tag = legs[li] + ' @' + VPS[vi2].width;
@@ -538,7 +544,7 @@ function ck(name, ok, detail) {
   // The completion scroll happens ONCE (#605: scroll on an event, never on a repaint). A reader who wheels down to the TMI-2 recap and
   // then presses a speed button (which changes the render key) must not be snapped back to the step head.
   var rs = await session({ width: 1366, height: 768 });
-  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_tmi2_incident');
+  await rs.page.evaluate(function (l) { var b = document.createElement('button'); b.setAttribute('data-ckl-start', l); document.body.appendChild(b); b.click(); }, 'pwr_tmi2_meltdown');
   await rs.page.waitForTimeout(800);
   for (var rk = 0; rk < 60; rk++) {
     var rst = await rs.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist; return c ? { c: c.complete, i: c.step_index } : null; });
@@ -746,10 +752,32 @@ function ck(name, ok, detail) {
   ck('QW11 Boron Target traces what the BORON card\'s box says', b1.val === '700 ppm' && b1.csv === 700 && +b1.box === 700, JSON.stringify(b1));
   ck('QW11 ...on the same ppm scale as Boron', !!b1.a && b1.a === b1.b && +b1.a.match(/(\d+) ppm$/)[1] >= 700, b1.a + ' / ' + b1.b);
   await shot(cm.page, 'qw11_boron');
-  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON OFF
+  /* ROW 3 (OWNER 2026-12-14, "stops two digits into a three digit number"): the BORON box doses on
+   * Enter only. A half-typed "92" left by a blur reverts to the standing 700 and orders nothing.
+   * INJECTION: drop the `commitOnEnterOnly` test in pwr_board.js's blur -> the box and boron_sp read 92. */
+  await cbor.fill('92'); await cbor.evaluate(function (e) { e.blur(); });
+  await cm.page.waitForTimeout(1500);
+  var bHalf = await cmBor();
+  ck('ROW3 a half-typed BORON entry left without Enter reverts and doses nothing', bHalf.csv === 700 && +bHalf.box === 700, JSON.stringify(bHalf));
+  /* ...and \u25b2 while half-typed steps from the standing 700, not from "92" (critic round 1). INJECTION: nudge() reading
+   * input.value in an Enter-only box -> boron_sp 93. */
+  await cbor.fill('92');
+  await cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] .bd-num-steps button').first().click();
+  await cm.page.waitForTimeout(1500);
+  var bNud = await cmBor();
+  ck('ROW3 the up arrow on a half-typed BORON entry steps from the standing target (701), never the typed text', bNud.csv === 701 && +bNud.box === 701, JSON.stringify(bNud));
+  /* SETUP, not the claim (2026-12-14, rc28 CI flake): on a slow CI runner a board refresh landed between fill and
+   * Enter and the box committed nothing (b2 read 701, the nudged value; passed on the re-run and on every Mac run).
+   * Re-type until the box has taken 700, at most 3 tries, so QW11 below tests BORON STOP and not the typing race. */
+  for (var tries = 0; tries < 3; tries++) {
+    await cbor.fill('700'); await cbor.press('Enter');
+    await cm.page.waitForTimeout(1500);
+    if ((await cmBor()).csv === 700) break;
+  }
+  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();
-  ck('QW11 ...and with BORON OFF it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
+  ck('QW11 ...and with BORON STOP it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
 
   // Rewind, save + load, Reset.
   var keep = await cm.page.evaluate(function () { return { n: RD.Events.actions().length, cps: RD.__dev.service().checkpoints.map(function (c) { return c.metadata.sim_time; }), save: RD.__dev.service().saveState(), acts: RD.Events.actions().map(function (m) { return m.t; }) }; });
@@ -857,7 +885,7 @@ function ck(name, ok, detail) {
       return { n: document.querySelectorAll('main section').length, nav: document.querySelectorAll('nav a').length, top: Math.round(s.top), bad: bad.length, side: document.documentElement.scrollWidth - innerWidth, title: document.title }; });
     await shot(tab, 'qw14_manual_tab'); await tab.reload().catch(function () {}); await tab.waitForTimeout(400); mtab.again = await tab.evaluate(function () { return document.querySelectorAll('main section').length; }); }
   ck('QW14 the manual opens in a new tab at the chapter being read, whole, with no dead links, and survives a refresh',
-     !!mtab && mtab.n === 14 && mtab.nav === 14 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 14, JSON.stringify(mtab));
+     !!mtab && mtab.n === 13 && mtab.nav === 13 && Math.abs(mtab.top) < 40 && mtab.bad === 0 && mtab.side <= 0 && mtab.again === 13   /* 14 -> 13 MEASURED 2026-12-12: stale since 510905aa removed chapter 11 from the pack (13 docs at f197d701) */, JSON.stringify(mtab));
   await qm.context().close();
   // ---- QW15: THE DRAG BARS (owner, 2026-12-11): drawn without a pointer near, in the gaps at the diagram's right and
   // bottom, over no board tile and no Scanner; each still drags, and the diagram grows.
@@ -879,7 +907,7 @@ function ck(name, ok, detail) {
        JSON.stringify([g0.view, g1.view, g2.view]));
     await gs.ctx.close();
   }
-  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits 12 to 16 plant-minutes before the
+  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits up to about 15 plant-minutes before the
   // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
@@ -889,7 +917,144 @@ function ck(name, ok, detail) {
   ck('QW13 raise power: the dilution wait before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
   await qg.c.close();
 
+  // ---- QW16: THE PAIR LINE, THE PAIR LANES AND THE ROW-LEVEL OVERTAKEN, moved here 2026-12-12 from verify_tmi_callout.js, which went with the
+  // retired pwr_tmi2_incident leg (f197d701 lines 425-580). These features still ship; the callout card did not need them. Not carried over: the
+  // `implied_by` draw on the callout card ("Covered by RCP FLOW"), which had one live carrier, the retired leg's step 9 -- no leg authors it now.
+  async function qwStart(page, id) {
+    await page.evaluate(function (p) {
+      var s = RD.__dev.service(); s.attentionStops = false;
+      var b = document.createElement('button'); b.setAttribute('data-ckl-start', p); document.body.appendChild(b); b.click(); b.remove();
+    }, id);
+    await page.waitForFunction(function (p) { var c = RD.__dev.service().instructor.checklist; return !!(c && c.proc && c.proc.id === p); }, id, { timeout: 15000 });
+    await page.waitForTimeout(800);
+  }
+  async function qwJump(page, i) {
+    await page.evaluate(function (k) {
+      var sv = RD.__dev.service(), c = sv.instructor.checklist;
+      c.idx = k; c.paused = false; c.awaitingAck = false;
+      if (!sv.running) sv.start();
+      for (var j = 0; j < c.done.length; j++) c.done[j] = j < k;
+    }, i);
+    await page.waitForTimeout(900);
+  }
+  var QG = await session({ width: 1366, height: 768 });
+  var qgOther = await QG.page.evaluate(function () {
+    return (RD.MANUAL_PROCEDURES.pwr2 || []).filter(function (p) { return p.from === 'hot_full_power' && p.steps.length > 2 && p.id !== 'pwr_tmi2_meltdown'; }).map(function (p) { return p.id; })[0];
+  });
+  await QG.page.evaluate(function (id) {
+    RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps[1].pair = ['tavg', 'tavg_tref_dev'];
+  }, qgOther);
+  await qwStart(QG.page, qgOther);
+  await qwJump(QG.page, 1);
+  await QG.page.evaluate(function () { RD.__dev.service().timeAcceleration = 10; });   // 5 plant-s of history for a direction
+  await QG.page.waitForTimeout(2500);
+  var qgp = await QG.page.evaluate(function () {
+    var e = document.querySelector('#cklRun [data-ckl-pair]');
+    return { txt: e ? e.textContent : null, shown: !!(e && e.getClientRects().length) };
+  });
+  ck('QW16 side panel: a step with pair [tavg, tavg_tref_dev] draws ONE line under the active step, two chart-series labels, each with a direction',
+     qgp.shown && /^AVG COOLANT TEMPERATURE .+ {2}\| {2}TAVG . TREF .+$/i.test(qgp.txt || '') && ((qgp.txt || '').match(/rising|falling|steady/g) || []).length === 2, JSON.stringify(qgp));
+  var qgd = await QG.page.evaluate(function () {
+    function snap(t, tv, dv) { return { metadata: { sim_time: t }, instruments: { tavg: tv, tavg_tref_dev: dv }, true_state: { tavg_c: tv, tref_c: tv - dv, plant_mode: 1 }, control_state: {} }; }
+    var P = ['tavg', 'tavg_tref_dev'], out = {};
+    function run(key, a, b) { RD.CklPairRow(snap(0, a[0], a[1]), key, P); return RD.CklPairRow(snap(10, b[0], b[1]), key, P); }
+    out.up = run('g-up', [300, 0], [305, 3]); out.flat = run('g-flat', [300, 0], [300, 0]); out.down = run('g-dn', [310, 3], [300, 0]);
+    RD.CklPairRow(snap(0, 300, 0), 'g-chg', P); RD.CklPairRow(snap(10, 305, 3), 'g-chg', P);
+    out.fresh = RD.CklPairRow(snap(11, 305, 3), 'g-chg2', P);      // a new key (step change) starts from nothing
+    RD.CklPairRow(snap(0, 300, 0), 'g-rw', P); RD.CklPairRow(snap(10, 305, 3), 'g-rw', P);
+    out.rew = RD.CklPairRow(snap(2, 305, 3), 'g-rw', P);           // the clock went back inside the step
+    var ts = { metadata: { sim_time: 5 }, instruments: { pzr_level: 50.4 }, true_state: { core_inventory_pct: 80.2 }, control_state: {} };
+    out.t1 = RD.CklPairRow(ts, 'g-t1', true); out.t2 = RD.CklPairRow(ts, 'g-t2');
+    return out;
+  });
+  var qdirs = function (t) { return ((t || '').match(/rising|falling|steady/g) || []).join(','); };
+  ck('QW16 direction words follow the trailing change: rising / steady / falling for a +5 / 0 / -10 degC move over 10 s',
+     qdirs(qgd.up) === 'rising,rising' && qdirs(qgd.flat) === 'steady,steady' && qdirs(qgd.down) === 'falling,falling', JSON.stringify([qgd.up, qgd.flat, qgd.down]));
+  ck('QW16 the pair clears on a step change (new key: no direction on a lone sample) and on a rewind (clock goes back)',
+     qdirs(qgd.fresh) === '' && qdirs(qgd.rew) === '', JSON.stringify([qgd.fresh, qgd.rew]));
+  ck('QW16 pair: true is unchanged byte for byte (PRESSURIZER LEVEL | RCS INVENTORY), with or without the spec argument',
+     qgd.t1 === 'PRESSURIZER LEVEL 50 %  |  RCS INVENTORY 80 %' && qgd.t2 === qgd.t1, JSON.stringify([qgd.t1, qgd.t2]));
+  /* THE GRADED SIDE (heatup step 11 review): the pair row reads the SUBCOOLING MARGIN INSTRUMENT the step's `moves` row grades (149 F pegged),
+   * not the true 297 F; CONTROL: the same snapshot without the step prints the truth. */
+  var qgh = await QG.page.evaluate(function () {
+    var st = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[9];
+    var sn = { metadata: { sim_time: 5, plant_id: 'pwr2' }, instruments: { tavg: 98.9, subcooling_margin: 83 },
+               true_state: { tavg_c: 98.9, subcooling_c: 165 }, control_state: {} };
+    return { pair: st.pair, row: RD.CklPairRow(sn, 'g-h11', st.pair, st), ctl: RD.CklPairRow(sn, 'g-h11c', st.pair) };
+  });
+  ck('QW16 heatup step 10: the pair row reads the SUBCOOLING MARGIN instrument its moves row grades (149 \u00B0F pegged), not the true 297 \u00B0F',
+     /^AVG COOLANT TEMPERATURE 210\u00B0F {2}\| {2}SUBCOOLING MARGIN 149\u00B0F$/.test(qgh.row || '') && /SUBCOOLING MARGIN 297\u00B0F/.test(qgh.ctl || ''), JSON.stringify(qgh));
+  /* THE DIRECTION SPAN: a `moves`-graded series is read over that row's own window, any other over 60 plant-s. */
+  var qgs = await QG.page.evaluate(function () {
+    var lp = { accs: RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].accs, pair: ['power', 'tavg'] };
+    function sn(t, pw, tv, sp) { return { metadata: { sim_time: t, plant_id: 'pwr2' }, instruments: { power_range: pw, tavg: tv, steam_pressure: sp },
+      true_state: { power_pct: pw, tavg_c: tv, steam_pressure_mpa: sp }, control_state: {} }; }
+    RD.CklPairRow(sn(0, 99.6, 304.5, 6.9), 'g-lp2', lp.pair, lp); RD.CklPairRow(sn(30, 97.0, 305.7, 6.9), 'g-lp2', lp.pair, lp);
+    var a = RD.CklPairRow(sn(60, 94.3, 305.4, 6.9), 'g-lp2', lp.pair, lp);
+    var cst = { accs: [{ p: 'steam_pressure_mpa', op: 'moves', dir: 'down', v: 0.1034, window: 600, with: { p: 'tavg_c', dir: 'down', v: 2.778 } }] };
+    var P = ['steam_p', 'tavg'], b = null, c = null, t;
+    for (t = 0; t <= 650; t += 50) b = RD.CklPairRow(sn(t, 0, 290 - 2.778 * t / 600, 6.9 - 0.1034 * t / 600), 'g-tail', P, cst);
+    for (t = 0; t <= 650; t += 50) c = RD.CklPairRow(sn(t, 0, 290 - 2.778 * t / 600, 6.9 - 0.1034 * t / 600), 'g-tailc', P);
+    return { pair: lp.pair, a: a, b: b, c: c };
+  });
+  ck('QW16 pair direction over the graded window: lower power 2 reads AVG COOLANT TEMPERATURE "rising" beside its tick (not the last-30 s "falling")',
+     /AVG COOLANT TEMPERATURE \S+ rising$/.test(qgs.a || '') && /^REACTOR POWER \S+ falling/.test(qgs.a || ''), JSON.stringify([qgs.pair, qgs.a]));
+  ck('QW16 pair direction on a slow tail (STEAM PRESS -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
+     /^STEAM PRESS \S+ \S+ falling/.test(qgs.b || '') && /^STEAM PRESS \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
+  await qwJump(QG.page, 0);
+  await QG.page.waitForTimeout(900);
+  var qgc = await QG.page.evaluate(function () { return !!document.querySelector('#cklRun [data-ckl-pair]'); });
+  ck('QW16 the side-panel line is gone when the active step authors no pair (step change)', !qgc, String(qgc));
+  await QG.ctx.close();
+  /* THE PAIR OWNS THE TOP TWO LANES, whatever order `trend` lists it in (1600x1000, the strip dragged to 176 px so two lanes fit). */
+  var QL = await session({ width: 1600, height: 1000 });
+  await QL.page.evaluate(function () { document.querySelector('.app.pwr-synoptic').style.setProperty('--bottomrow-h', '176px'); });
+  await QL.page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].trend = ['mwe', 'power', 'tavg', 'dump_valve']; });
+  await qwStart(QL.page, 'pwr_lower_power');
+  await qwJump(QL.page, 1);
+  await QL.page.waitForTimeout(2500);
+  var qln = await QL.page.evaluate(function () {
+    var lanes = Array.prototype.map.call(document.querySelectorAll('.lane-chrome[data-ser]'), function (e) { return e.getAttribute('data-ser'); });
+    return { idx: RD.__dev.service().instructor.checklist.idx, lanes: lanes };
+  });
+  ck('QW16 chart: a step\'s pair [power, tavg] draws as the TOP TWO traced lanes even when its trend lists it later (1600x1000, two lanes fit)',
+     qln.idx === 1 && qln.lanes.length >= 2 && qln.lanes.length < 4 && qln.lanes[0] === 'power' && qln.lanes[1] === 'tavg', JSON.stringify(qln));
+  await QL.ctx.close();
+  /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 4) draws as overtaken on the side card -- the arrow and the authored condition.
+   * Picked by op 'moves' (2026-12-14, rc25): row 5 gave 4a a dREF reading with an overtaken too, so "the first dREF row with an
+   * overtaken" became 4a while the check reads 4d's text -- MEASURED red (4d drawn plain), a stale fixture, not the plant. */
+  var QO = await session({ width: 1366, height: 768 });
+  await qwStart(QO.page, 'pwr_raise_power');
+  await QO.page.evaluate(function () {
+    var st = RD.__dev.service().instructor.checklist.proc.steps[3];
+    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; })];
+    st.accs_ordered = false; e.v = 99; e.overtaken.v = -99;
+  });
+  await qwJump(QO.page, 3);
+  await QO.page.waitForTimeout(1500);
+  var qot = await QO.page.evaluate(function () {
+    var c = RD.__dev.service().instructor.checklist;
+    var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
+    var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
+    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent; });
+    return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
+  });
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); })[0] || '';
+  ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods led the load..."), never a plain tick',
+     qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods led the load, so AVG COOLANT TEMPERATURE ran ahead of its program instead of lagging it/.test(qorow) &&
+     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF on ROD CONTROL has fallen 2 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow }));
+  await QO.ctx.close();
+
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);
-})().catch(function (e) { console.error(e); process.exit(2); });
+})().catch(function (e) {
+  console.error(e);
+  /* CI shows only the TAIL of a failing runner's output, which cut the locator out of a click timeout on rc10/rc11
+   * (2026-12-13). Repeat the head of the message, and the last check that passed, as the final lines, and keep a copy in
+   * Diagnostic/ (CI uploads that folder). */
+  var head = String(e && e.message || e).split('\n').slice(0, 4).join(' | ');
+  try { fs.writeFileSync(path.join(ROOT, 'Diagnostic', 'QW_FAIL.txt'), String(e && e.stack || e)); } catch (e2) {}
+  console.error('QW FAILED after ' + pass + ' passes: ' + head);
+  process.exit(2);
+});

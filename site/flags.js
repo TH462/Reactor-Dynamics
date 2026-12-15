@@ -124,41 +124,13 @@
   // that is the vetting record. Titles are NOT duplicated here; the Features
   // panel reads them off the artifacts (single source of truth).
   var ITEMS = {
-    // ---- PWR scenarios ----
-    'scenario:pwr_hook': 'preview',
-    'scenario:pwr_tour': 'preview',
-    'scenario:pwr_chain_reaction': 'preview',
-    'scenario:pwr_feedback': 'preview',
-    'scenario:pwr_xenon': 'preview',
-    'scenario:pwr_boron': 'preview',
-    'scenario:pwr_startup_challenge': 'preview',
-    'scenario:pwr_feed_pump': 'preview',
-    'scenario:pwr_rod_auto': 'preview',
-    'scenario:pwr_load_follow': 'preview',
-    'scenario:pwr_automation': 'preview',
-    'scenario:pwr_shift_exam': 'preview',
-    'scenario:pwr_mode5_to_mode3': 'preview',
-    'scenario:pwr_mode3_to_mode5': 'preview',
-    'scenario:pwr_return_to_mode1': 'preview',
-    'scenario:pwr_protection': 'preview',
-    'scenario:pwr_esf': 'preview',
-    'scenario:pwr_lof': 'preview',
-    'scenario:pwr_slb': 'preview',
-    'scenario:pwr_msiv': 'preview',
-    'scenario:pwr_sg_flood': 'preview',
-    'scenario:pwr_tmi': 'preview',
-    'scenario:pwr_tmi2_p1': 'preview',
-    'scenario:pwr_tmi2_p2': 'preview',
-    'scenario:pwr_tmi2_p3': 'preview',
-    'scenario:pwr_qualify': 'preview',
     // ---- PWR procedures (walkthrough + checklist) ----
     /* THE SIX OPERATING-CYCLE LEGS ARE PUBLIC *(OWNER RULING, 2026-09-12: "A", on #722)*.
      *
-     * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds seven
+     * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds the
      * non-narrative entries, and `run_checklist_pwr2` names the split — the six below are the
-     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the seventh
-     * (pwr_tmi2_incident) is a historical reconstruction that chains to nothing and stays
-     * preview by plan R4's ruling. Measured on the pool before flipping: every step of all six
+     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the incident
+     * leg (pwr_tmi2_meltdown) chains to nothing and stays preview. Measured on the pool before flipping: every step of all six
      * carries an acceptance (17/17, 18/18, 10/10, 5/5, 3/3, 15/15), each leg carries purpose,
      * outcome, prerequisites and cautions, and `run_checklist_pwr2` drives all six end to end.
      *
@@ -188,28 +160,11 @@
     'procedure:pwr_raise_power': 'public',
     'procedure:pwr_hold_power': 'preview',         // #932 *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*
     'procedure:pwr_lower_power': 'public',
-    'procedure:pwr_pressure_control': 'preview',   // retired pool only — no pwr2 leg
-    'procedure:pwr_sg_level': 'preview',           // retired pool only — no pwr2 leg
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',
-    'procedure:pwr_post_trip': 'preview',
-    'procedure:pwr_loss_of_feedwater': 'preview',
-    'procedure:pwr_rcp_trip': 'preview',
-    'procedure:pwr_stuck_porv': 'preview',
-    'procedure:pwr_turbine_trip': 'preview',
-    'procedure:pwr_rod_withdrawal': 'preview',
-    'procedure:pwr_atws': 'preview',
-    'procedure:pwr_sgtr': 'preview',
-    'procedure:pwr_seal_leak': 'preview',
-    'procedure:pwr_tmi': 'preview',
-    /* THE TMI-2 INCIDENT WALKTHROUGH (#670, plan R4 ruled 2026-09-08: preview-only "until a
-     * layman playthrough and an operator playthrough both complete it"). An unregistered id is
-     * already off in public — this row exists so the entry is VISIBLE in the Features panel and
-     * so flipping it to 'public' is the deliberate act the ruling asks for, not a side effect
-     * of someone registering ids in bulk. */
-    'procedure:pwr_tmi2_incident': 'preview',
-    /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
-     * column. Preview like its sibling: no layman or operator playthrough has run on it yet. */
+    /* THE TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
+     * column. Preview: no layman or operator playthrough has run on it yet. Its predecessor
+     * `procedure:pwr_tmi2_incident` was retired 2026-12-12 (OWNER: "That walkthrough is defunct."). */
     'procedure:pwr_tmi2_meltdown': 'preview',
     // ---- RBMK (plant on hold; its control room is not built) ----
     'scenario:rbmk_tour': 'preview',

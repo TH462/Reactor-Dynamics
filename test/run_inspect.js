@@ -426,6 +426,21 @@ test('app wiring', function (ck) {
   // moves it.
   ck('gauge detail is generated', /function gaugeDetail/.test(app) && /manualIndication\(/.test(app));
   ck('alarm detail is generated', /function alarmDetail/.test(app) && /alarmSpec\(/.test(app));
+  // #904: the trigger sentence is EXECUTED against the shipped HI FLUX AT SHUTDOWN row, which
+  // has no fixed setpoint — before the `rise` wording it read "Comes in when Source Range reaches."
+  (function () {
+    var m = /function alarmTriggerText\(sp, name, spStr\) \{[\s\S]*?\n  \}\n  \/\/ end alarmTriggerText/.exec(app);
+    var txt = null, row = null;
+    try {
+      var f = m && new Function(m[0].replace(/\n  \/\/ end alarmTriggerText$/, '') + '\nreturn alarmTriggerText;')();
+      global.RD = global.RD || {};
+      if (!RD.PWR_CONFIG) { require('../engines/load_mode.js'); require('../engines/pwr/pwr_config.js'); require('../layers/control/pwr_control.js'); }
+      row = RD.PWR_CONFIG.protection.alarms.filter(function (a) { return a.id === 'hi_flux_shutdown'; })[0];
+      txt = f && row ? f(row, 'Source Range', null) : null;
+    } catch (e) { txt = 'threw: ' + e.message; }
+    ck('the HI FLUX AT SHUTDOWN tile says what brings it in — 10x the shutdown count rate, not "reaches."',
+       !!txt && txt.indexOf('rises to ' + row.factor + '×') >= 0 && !/reaches\.$/.test(txt), txt);
+  })();
 
   ck('no hover-ring style ships', read('ui/shell.css').indexOf('.scan-glow {') < 0 &&
                                    read('ui/diagram/board/pwr_board.css').indexOf('scan-glow') < 0);

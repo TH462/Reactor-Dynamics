@@ -358,6 +358,12 @@
      * `=== 1` is also what makes the undeclared-caller path exactly the pre-#588 expression
      * rather than one float rounding away from it. */
     var U_eff = pf >= 1 ? sg.U : effectiveU(sg.U, pf);
+    /* THE HYDROGEN BLANKET (2026-12-11): the share of the tube volume a non-condensable gas holds
+     * stops condensing — a DECLARED fudge, an AREA cut like `wet`; the engine's H2 block has the
+     * why and the direction. Undeclared is 0, and the expression is then the pre-hydrogen one. */
+    var bl = drivers.blanket_frac > 0 ? Math.min(1, drivers.blanket_frac) : 0;
+    var wetSec = wet;                    /* the secondary's own wetted fraction, reported as wet_frac */
+    if (bl > 0) wet *= 1 - bl;
     var Q = U_eff * wet * sg.area * (primaryT - T_sec);  // kW, positive = into the secondary
 
     var feed = drivers.feed || 0, steam = drivers.steam || 0;
@@ -495,6 +501,7 @@
        * equilibrium (the limiter's own note has the 1.753e+6 kg/s measurement). Reported whether
        * or not the duty is 0. */
       UA_kW_per_K: U_eff * wet * sg.area,
+      blanket_frac: bl,                    /* the hydrogen's share of the tube volume, 0 without it */
       /* #588 — the primary-side film factor and the overall coefficient it produced, REPORTED.
        * A term whose only evidence is that a duty came out smaller is a dark wire; these are
        * what the gate asserts against, and what a reader watches collapse on a voided bundle. */
@@ -505,7 +512,7 @@
        * concern and inventing one here would be the "gauge-shaped quantity published inside
        * true_state" the review's F10 objected to. */
       mass_frac: sg.mass / SG.mass_nominal,
-      wet_frac: wet,
+      wet_frac: wetSec,
       steam_delivered_kgs: steam_eff,
       steam_starved: steam_eff < steam - 1e-9,
       /* WHICH WALL the export hit, reported separately — a mass-starved vessel is empty, an

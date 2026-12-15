@@ -10,7 +10,7 @@
 
 *Xenon, a gas the fission makes, is about to cool the plant. Boron takes half a plant-hour to answer, so start now.*
 
-()1a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
+()1a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW. If OUTPUT is short with GOVERNOR at 100 %, the water is too cool to carry the load: the dilution in this step brings it back.
 
 ()1b. Check AVG COOLANT TEMPERATURE reads 575 to 584 °F. If not, tap the rods once a plant-minute: INSERT 3 when hotter, WITHDRAW 2 when colder.
 
@@ -22,7 +22,7 @@ Background
 
 REACTOR POWER counts fission only. Part of the core's heat is decay heat, from what earlier fissions left behind. After a fresh climb that part is still building, so fission runs near 101 % to make up the difference. It drifts down to 100 % over the next plant-day.
 
-The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts.
+The turbine sets the power. With LOAD steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall short.
 
 
 
@@ -40,7 +40,7 @@ Note: Below 572 °F with the rods near the top? Lower the boron target another 1
 
 Background
 
-Xenon soaks up neutrons. The turbine still takes 100 MWe, so as xenon builds, the water cools. You could pull rods to warm it, but only about 25 steps are left above you.
+Xenon soaks up neutrons. The turbine keeps taking 100 MWe, so as xenon builds, the water cools. Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop. You could pull rods to warm it, but only about 25 steps are left above you.
 
 Less boron also warms the water. So dilute more than you need yet, and push the rods in to cancel it. Every step you push in is one you can pull out later.
 
@@ -56,7 +56,7 @@ Less boron also warms the water. So dilute more than you need yet, and push the 
 
 Suggested time warp: 60×; it drops to 5× while the rods move.
 
-Note: The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
+Note: If CONTROL ROD POSITION already reads 600 or more, skip the pulls: the step finishes once the water reads 580 °F or below. The rods stop by themselves above 103 % REACTOR POWER: wait a plant-minute. A missed pull does no harm: the plant takes hours to cool to a trip.
 
 Background
 
@@ -88,13 +88,15 @@ Most xenon is not made directly. Fission makes iodine, and the iodine turns into
 
 ()5a. Lower the boron target by 20 ppm again.
 
-()5b. Use the rods as before until BORON STATUS reads HOLD, CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
+()5b. Use the rods as before until BORON STATUS reads HOLD.
 
-()5c. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
-
-Suggested time warp: 60×; it drops to 5× while the rods move.
+()5c. Keep using the rods until CONTROL ROD POSITION reads 600 or more and AVG COOLANT TEMPERATURE reads 572 to 584 °F.
 
 Note: Below 572 °F with the rods near the top? Lower the boron target another 10 ppm.
+
+()5d. Check OUTPUT still reads 100 MW and REACTOR POWER near 100 %.
+
+Suggested time warp: 60×; it drops to 5× while the rods move.
 
 Background
 
@@ -116,3 +118,5 @@ Xenon stops building when it is used up as fast as it is made. It is nine tenths
 - **5× while the rods move** (`moving_speed`): MED is 0.8 steps a plant-second, 48 a wall-second at 60×.
 - **Left alone** (from 577 °F, no dilution): 563 °F at 1 h, 542 at 2 h, 516 at 3 h; safety injection trip at 4.2 h.
 - **Xenon and iodine as taught:** DOE-HDBK-1019/2-93, Vol 2 ("5% of xenon comes directly from fission and 95% comes from the decay of iodine").
+
+> **Record (2026-12-13, #873, lane/turbp).** 1a's OUTPUT 100 MW is relieved when GOVERNOR reads 100 % (graded on the GOVERNOR instrument at 99 %, held only while it still reads it): the late start (cold_start, MEASURED 95.9 MWe at 567.2 °F, bank 627) has no rod left to pull and stranded there. The two Background lines that said rods and boron never change the megawatts now name the limit: the valves reach full travel at Tavg 574.4 °F (MEASURED engine-direct, 785.4 psia (5.415 MPa), bank 582), then OUTPUT falls about 0.56 MWe per °F. 1b's floor (575 °F, graded 574.5) sits 0.1 °F above that point and still reads 100 MW; OUTPUT stays at or above 99.5 MW down to about 573.5 °F.

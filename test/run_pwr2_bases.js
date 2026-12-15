@@ -103,9 +103,10 @@ ck('CVCS NORMAL charging is on the VOLUME basis too',
    (46 * pow).toFixed(1) + ' -- the balance check cannot see this, because letdown derives from ' +
    'the same function and moves with it');
 ck('ECCS injection is on the POWER basis',
-   Math.abs(EC.hhsiFlow(1.0) - EC.gpmToKgs(300 * pow, 1000)) < 1e-9 &&
-   Math.abs(EC.hhsiFlow(1.0) - EC.gpmToKgs(300 * vol, 1000)) > 1e-4,
-   (EC.hhsiFlow(1.0) / 1000 * 264.172 * 60).toFixed(1) + ' gpm; the volume basis would give ' +
+   /* per pump (#140, 2026-12-14): the plant runs EC.ECCS.hhsi_pumps of them */
+   Math.abs(EC.hhsiFlow(1.0) / EC.ECCS.hhsi_pumps - EC.gpmToKgs(300 * pow, 1000)) < 1e-9 &&
+   Math.abs(EC.hhsiFlow(1.0) / EC.ECCS.hhsi_pumps - EC.gpmToKgs(300 * vol, 1000)) > 1e-4,
+   (EC.hhsiFlow(1.0) / EC.ECCS.hhsi_pumps / 1000 * 264.172 * 60).toFixed(1) + ' gpm per pump; the volume basis would give ' +
    (300 * vol).toFixed(1) + ' -- ECCS carries DECAY HEAT, a power fraction');
 ck('RHR is on the POWER basis, with ECCS', Math.abs(RH.RHR.POWER_SCALE - pow) < 1e-12,
    'same duty as ECCS one phase later');

@@ -37,6 +37,269 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.0] — 2026-12-15
+
+### Added — containment walls and internal steel absorb heat (2026-12-15, #799)
+
+- **The containment building's structures take heat**: the walls, liner, refueling cavity and crane/beam/grating steel of Ginna UFSAR ch6 Table 6.2-19, on the Uchida condensing coefficient (NRC SRP 6.2.1.5). Large break from full power peaks at 39.3 psig (0.373 MPa), was 46.6 (seed 4660); the inside steam line break at 69.1 psig (0.578 MPa), was 78.5; at 14 % it peaks at 49.4 psig, now under the 60 psig design.
+- **Containment starts at 0 psig, the plant as operated** (owner ruling; was the analysis' 1.0 psig). The 5 % small break no longer trips on CONTAINMENT PRESSURE HIGH (was 1:01): overtemperature delta-T trips it at 1:10 and low pressurizer pressure starts injection at 1:25. Small-break and steam-line-break lists re-timed; the inside list's two 60 psig rows now read the 49 psig peak and the fall under 45 psig.
+- Saves from before migrate (walls at the saved temperature).
+
+### Changed — guided scenario text review: Three Mile Island, Davis-Besse, steam break outside (2026-12-15)
+
+- **Guided lists check their rows every plant-second at any clock speed**: at 600x and faster the outside steam break's first rows never checked off.
+- **Layman-pass fixes**: a row graded over a window also needs the tile to agree when it ticks; Davis-Besse's level rows and the outside break's 2,200 psi row grade the tile's channel; the MSIV row says *CONFIRM? within 3 s*; the outside and Three Mile Island end lines say what happened, then the lesson; the heater row gives its band, 950–1,050 psi (6.55–7.24 MPa); *block valve*, *strip chart* and *cavitation* are glossed.
+- **One legend line on every list**: *Underlined steps are yours. The rest happens by itself.* Automatic events say "by itself"; cued steps put the cue first ("When PRESSURIZER LEVEL is below 95 %, press START…"); board labels as printed (PRIMARY PRESSURE, STEAM PRESS, AUX FEED WATER, the alarm *Steam Generator Pressure High*).
+- **The time column has six forms**: `8 min` a moment, `from 14 min` a state that starts, `by 27 min` a trend that has arrived, `25–30 min` a spread, `~1 h 50 min` a step cued on a reading, `if` a step most players never reach. `RD.startRowTime` parses them; a `~` or `if` step never turns amber, a range falls due at its upper end (`test/run_start_row_time.js`).
+- **Three Mile Island rows reordered to the board's order**: "The water boils" (SUBCOOLING MARGIN 6.4 °F (3.6 °C) at 8:00, 0 at 8:35) now follows the two 8 min steps; "The fuel is damaged" (2 h 27 min) follows the block valve (2 h 18 min). The START row said water waits ~10 min for 1,390 psi (9.58 MPa); on this route pressure is already 1,026 psi (7.07 MPa) and it goes in at once. The end line names the three actions: with the AFW never opened, block valve and START alone at 1 h 15 min still damage the fuel (1:33:35).
+- **Davis-Besse row 1** no longer says nothing on the board showed the lost feed: SG FEED reads NO FLOW from 0:20.
+- **Steam break outside**: the letdown row is an `if` (on the list's route LETDOWN reads NORMAL throughout; it isolates only with the MSIV shut late, 1:19 at a 1:40 shut); the Before/After end line is one *If the MSIV stays open…* sentence.
+- **Migration:** a save now records its list's revision (`list_rev`); a Three Mile Island save from before the reorder (rows 4-6 and 9-10 changed places) loads its checked rows renumbered (`list.renumber`). Steam break outside row 3 now reads *Containment pressure (CTMT) stays near 1 psig, so the break is outside* (MEASURED 1.00 psig at 0:40).
+
+### Changed — the small-break LOCA list, from the owner's playthrough (2026-12-15)
+
+- **The steam dump's AUTO-then-type order now walks from the plant.** Pressing AUTO first and then typing a lower DUMP SETPOINT walked down from 1020 psia (7.03 MPa) instead of the steam pressure: 44 psi (0.30 MPa) and about 5 min of shut dumps on his route. Either order now starts from the header.
+- **List text in plain words:** the AFW row no longer says main feed "overfilled the SGs" (one steam generator; level is high); the RCP row says when to stop the pumps; the dump row says pressing after about 25 min leaves the dumps shut because the break already cools faster; the end line says only that the fuel stays covered (the RCP-trip result stays in Manuals 02 §5.6).
+
+### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
+
+- **A step the player takes, still open past its time, turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). Rows that report the plant never fall due (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min late, gated); steps cued on a reading carry `due: false` (Davis-Besse START/STOP, TMI-2 STOP at 75 % and the hold after it).
+- **A live step the list itself reverses stays checked**: Davis-Besse's *press START below 95 %* went white again at the final STOP (seed 4660 replay, 2:11:23); now it stays green. TMI-2's restart row likewise. Block-valve and AFW rows still un-check when undone.
+- **Davis-Besse "Level comes back on scale" (25 min) → "PRESSURIZER LEVEL settles at 99 %, then falls slowly." (25 min)**, graded on the tile reading 99 for 60 s (`hold`): 25:05-25:29 typical, 23:29 on his route (a noise dip ticked it 1 s after his block valve without the hold); then 2.6-3.2 points an hour. It never visibly came back on scale.
+
+### Added — telemetry for guided-scenario progress and player-injected failures (2026-12-15)
+
+- **Four new anonymous events** (owner, 2026-12-15: "Add the failures injected table. Are you also going to include a section for the scenarios some can see how far people get in them?"): `guided_start`, `guided_row`, `guided_complete` (start id, row number, plant seconds) and `failure_inject` (failure id, running scenario id or `none`, plant mode). Before this, a guided start sent only its load and a bare start-button command, and an injection sent `command{inject_failure}` with no id (measured in the browser on develop eae4fcdb). Disclosed on privacy.html; the dashboard's Feature usage page gains "Guided scenarios" and "Failures injected".
+- **Dashboard: Returning players on Analytics** (owner, 2026-12-15: "Add the returning players to the analytics"): new vs returning simulator sessions for the window, % returning against the previous period of the same length, and how long since the last visit (same day, 1–7, 8–30, over 30 days). Reads `session_start`'s #816 pair from Analytics Engine only (not the rollup; 3-month retention covers the 90-day preset), from 2026-10-01 21:04:53 UTC, the first public report (measured; Alpha 1.8.1); a window before that says not recorded, and a previous period reaching it is not compared. Dev and bot sessions excluded. The Analytics page also prints one Source line, with the glossary and caveats folded under it, and the span once in the Traffic breakdown heading.
+- **Telemetry and dashboard: the feedback form** (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that screen? If we don't know, we should probably track that."): three new events, never the message — `feedback_open {from: header | settings | level_complete}`, `feedback_send {attached, ok}` on the POST result, `feedback_close {sent}` (closing unsent is the drop-off), keyed so they survive the rollup (Worker doubles 15–17 also, needs a Worker deploy). Analytics gains a Feedback block: sessions that opened the form by button, pressed Send, were accepted or failed, closed without sending, and the bug reports the server stored in the window. Before this release the form filed nothing, so earlier windows read as no data. privacy.html says so.
+
+### Added — the two steam line break scenarios (2026-12-14)
+
+- **Main Menu → Scenarios → Steam break outside containment / inside containment** (owner ruling, "When done with the steam leaks, create scenerios for both leak locations"): the same 6-inch break (14 %) from full power on either side of the main steam isolation valve (MSIV), one underlined step each, SHUT on the MSIV. MEASURED seeds 42 and 7. **Outside:** trip on high flux at 25 s; the tell (40 s) is STEAM FLOW near 300 gpm (18.9 L/s) with the turbine's STEAM at 0 % and CTMT (containment pressure) at 1.0 psig (0.007 MPa); shut at 1 min, the break stops within 5 s, no safety injection, pressurizer low 24.4 %, the sealed-off generator held at 1060 psi (7.31 MPa) on the atmospheric dump and fed by aux feed from 14 min. Never shut: safety injection at 1:50, pressurizer empty at 2:19, Tavg 283.8 °F (139.9 °C) at 20 min. **Inside:** safety injection on containment pressure at 9 s; with the MSIV shut at 1:01 containment still climbs to 62.7 psig (0.432 MPa) at 8:41, above its 60 psig (0.414 MPa) design (strength above it UNVERIFIED), and falls under 35 psig (0.241 MPa) by 27 min on spray and fan coolers with aux feed on. On that route low-temperature protection opens the PORV at 15 min (pressure settles near 520 psi (3.585 MPa)), and Tavg falls 300 °F (166.7 °C) in 30 min, six times the cooldown limit, the overcooling one generator cannot avoid. Aux feed blocked at 10 min: the PORV opens at 21 min on the same protection, the generator boils dry, the PORV relieves again above 2000 psi (13.79 MPa) from 49 min, Tavg 665.6 °F (352.0 °C) at 2 h. Manuals 02 §5.7, 09 §11.0 (Rev 33 item (rr)); DESIGN_COMPANION 8.56. A third outside route, the MSIV shut late at 1:40, brings the raise-power card's letdown cue onto the list: opened at the cue the pressurizer never goes solid; left isolated it is solid at 43:30 with the PORV cycling near 2333 psi (16.085 MPa). Switching from one Scenarios start to another no longer leaves the previous start's rows under the new title (all four starts had it). Checks: `run_start_slb` 57, `verify_start_slb` 80/80.
+
+### Added — steam line break, at two locations (2026-12-14)
+
+- **The steam line break is a casualty you can inject** (owner ruling, "We should add a steam line break failure."). Pick downstream of the main steam isolation valve, outside containment, where shutting the valve stops it. Or pick inside containment, upstream of the valve, where nothing stops it and the steam pressurizes the building. 100 % is 0.47 ft² (0.044 m²). Measured, 100 % downstream: safety injection on low steam-line pressure and the valve shut automatically at 3.3–3.7 s; Tavg bottoms at 537.3 °F (280.7 °C) from full power. Smaller downstream breaks (14 to 50 %) are not isolated automatically, so close the valve yourself. The core stays covered and there is no return to power. The inside break blows the one generator down into containment, which peaks at 78.5 psig (0.643 MPa) from full power, above its 60 psig (0.515 MPa) design; spray and fan coolers bring it back to about 30 psig (0.31 MPa) in 30 minutes.
+- **High-high steam flow reads total steam flow** (the venturi: turbine, dumps, relief valves and the break), not the turbine's draw, which reads near zero after a trip.
+
+### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
+
+- **The raise-power walkthrough's 15 rod rows now give a target on the ROD CONTROL card's ΔREF readout** (owner ruling, "5. Yes"): after each LOAD step, tap the rods to bring ΔREF back within ±1.5 °F (±0.8 °C) and hold it 2 plant-minutes, one tap per degree off, a plant-minute apart; the 95 MWe warm-up is ΔREF +7.0 °F (+3.9 °C); full power is held 5 plant-minutes in the band. Rows grade on the readout held continuously (`hold_s`, new), so a reading passing through the band cannot tick. Measured: the typical route takes 70 to 77 plant-minutes (was 50) because stage 1 rides the boron dilution; a player who pulls the old fixed steps without reading ΔREF strands at stage 1.
+- **Stages 1 and 2 say how to get letdown back** after a deep temperature sag: PRESSURIZER LEVEL under 17 % isolates it until OPEN is pressed above 20 %; left shut, the reheat fills the pressurizer and trips the reactor (measured on 4 of 6 late-rods runs).
+
+### Changed — the pressurizer pressure vote is removed (2026-12-14)
+
+- **The rc23 two-out-of-three pressure vote is removed** (owner ruling 2026-12-14, `Blueprint/RULINGS.md`): one pressure channel and one automatic PORV again, so one failed gauge trips the reactor as before (failed low: low-pressure trip and safety injection at 2.1 s), and the PZR PRESS CHANNEL DEVIATION alarm is gone; rc23-rc25 saves load (Rev 33 item oo).
+
+### Changed — letdown, boron and the steam dump AUTO (owner rulings 2026-12-14)
+
+- **Letdown is OPEN / SHUT.** The four orifice lineups (CLOSE / A 3 % / B 4 % / A+B 7 %) become two buttons; A alone and B alone were the same plant. OPEN is the old A+B flow, about 11.7 gpm at full pressure. Command `set_letdown {open}`; the old `set_letdown_orifices` still runs (any orifice in = OPEN, so an A-only or B-only command now gives the full A+B flow). **Migration:** a save with any orifice in loads OPEN at the full fraction; both out loads SHUT.
+- **The boron dose starts when you type the target and press Enter.** The BORON card's ON button is gone (pressing it while lit cancelled the dose); OFF is relabelled STOP. Leaving the box without Enter puts the old target back, so a half-typed number never doses. `set_auto_setpoint` takes `engage: true`, which engages an OFF channel first and never re-engages a running one. The four "Check ON is lit" walkthrough rows are gone.
+- **The steam dump AUTO turns amber when the dump is not in its normal mode:** after a turbine trip (the C-8 trip controller takes over by itself), in STM PRESS with the turbine on line, and while C-7 is ARMED with its dumps shut (an ARMED dump still open stays green). Pressing the amber AUTO returns it to normal (STM PRESS while the turbine stays tripped, TAVG on line) and it turns green. Four walkthrough asks now say "press the amber AUTO".
+
+
+### Changed — simpler where it costs no realism ("authentic but accessible", 2026-12-14)
+
+- **The ECCS AUTO button works:** AUTO arms the pumps so a safety injection signal starts them; START or STOP puts them in MAN, where the signal leaves them alone. AUTO still flashes amber while safety injection is latched. With the signal latched in MAN the MODE word reads MAN (Learning: NOT AUTO) in yellow, not ARMED.
+- **After a safety injection reset, the board shows that automatic injection is blocked:** the ECCS MODE word reads BLOCKED (pumps stopped) and the AUTO button reads RESET TRIP, in yellow, until the reactor trip is reset.
+- **Containment pressure on the board:** CTMT below the relief tank, about 1.0 psig at power; a large leak drives it to 31.9 psig in 3 min, a tube rupture leaves it unchanged.
+- **The charging flow box shows only in MANUAL.**
+- **Walkthroughs:** heatup and cooldown end on one Confirm step with every check listed (16 → 14 steps each); startup's two trip blocks are one step (18 → 17); the cooldown's ECCS STOP now does something: it takes the pumps out of AUTO, and the step checks the AUTO light; the heatup presses AUTO again before 1972 psi and the startup's first step checks it lit.
+- Manuals 03, 09 and 12 describe the high-head injection as one pump train at 118 gpm (Rev 33 item hh).
+
+### Fixed — under a failure to scram the rods can be driven in by hand (#903)
+
+- **INSERT works during an injected failure to scram (ATWS, anticipated transient without scram).** It was refused "ROD DRIVE BLOCKED: the reactor trip is LATCHED" because the plant treated the latch as open trip breakers. A real failure to scram is mostly breakers that stayed shut, so the drive keeps its power, and manual rod insertion is the first operator action (Ginna UFSAR ch15 §15.8.3.1–2, ML20339A101). Measured, full stack from Hot Full Power: 606 → 534 steps in 60 s at FAST (72 steps/min), true power 49.3 % at that point against 62.9 % with the rods held. Withdrawal is not refused either; the rod stops still apply. A continuous-withdrawal fault keeps driving under a failure to scram for the same reason.
+- **New: ROD MG, the rod drive motor-generator set trip** (owner, 2026-12-14), a two-press button beside SCRAM. It cuts the drive's supply upstream of the trip breakers, so both banks fall even when the breakers stayed shut: measured 582/627 → 0/0 in 2.5 s under a failure to scram with a rod runaway running, and the runaway stops. RESTORE once both banks are in. Ginna UFSAR ch15 §15.8.3.2 D. SCRAM's button is narrower to make room.
+- **Recovery confirmed:** clearing the casualty drops both banks (606/627 → 0/0 within 10 s); SCRAM and the RPS reset then take. Manuals 03 §3.5.1 and 07 PWR-E13 updated (Rev 33 item ff).
+- Checks: `run_pwr2_kernel` 42 → 45 (insert accepted, insert speed, recovery; three mutations), `run_pwr2_engine` two ATWS checks reversed and two mutations added, `run_pwr2_shell` one ATWS check reversed.
+
+### Fixed — last-resort bleed and feed now keeps the core covered (#140)
+
+- **Two high-head safety injection pumps deliver, not one.** The pump curve (Ginna UFSAR Table 15.6-17) is one pump's flow under the large-break single failure; Ginna's minimum safety injection is two of its three pumps, each feeding a cold leg (ch15 §15.1.5.4.1 F). The plant ran one curve as the whole high-head train.
+- **What it changes:** loss of all feed, bleed and feed at 10 % steam generator wide range: injection 2.46 → 4.9 kg/s at about 1010 psi (6.96 MPa) against 4.9 kg/s of saturated water out the open relief valve. Before: core uncovered at 77:42, cladding 1987 °F (1086 °C). After: never uncovered, inventory floor 87 %. Hands off, the core still heats (1453 °F (790 °C) at 150 min).
+- **Three Mile Island start:** press STOP on ECCS at 8 min (was 11), so with two pumps the core still uncovers at 1 h 43 min and the fuel is damaged at 2 h 27 min, inside the 1979 record (NUREG/CR-1250: 102-112 and 140-150 min). STOP at 75 % now 3 h 39 min (was 4 h 6).
+- **Davis-Besse start:** the second ECCS STOP (level back at 100 %) now comes at 2 h 1 min, was 2 h 20 min.
+- **Cold-leg break with two pumps (#946 probe, reactor coolant pumps tripped on the criterion):** 1, 3 and 5 % never uncover the core (inventory floor 92.2, 79.6, 54.3 %). 10 %: uncovered at 19:13, peak cladding 725 °F (385 °C), accumulators inject at 26:05, no damage. 35 %: peak 1901 °F (1038 °C), no damage in 60 min; 40 %: fuel damaged at 26:48; 45 %: at 23:29.
+- **TMI walkthrough on two pumps:** damage at 162 plant-minutes (was 156); the 932 °F recovery peaks at 1143 °F (617.2 °C), was 1306. The Physics tab's ECCS flow uses the PWR2 nameplate (355 gpm) and no longer the retired engine's 324.
+- Manuals 03, 09 and 12 say two pumps, print the power-scaled per-pump flow (59 gpm high head); 08 re-measured. Checks: new `run_pwr2_feed_bleed` (9: 10 / 30 / 3 % and seed 7, each ride must reach 100 min unheld; injections one pump and a forced hold); `run_pwr2_eccs` 39 → 40; `run_pwr2_engine_b` 72 → 73 (a cold-leg break with injection on: containment intake = break + relief-tank vent); `run_pwr2_refill` edge re-pinned 1,300 saved / 1,500 lost °F.
+
+### Added — the small-break LOCA scenario (owner, 2026-12-14: "Build 1-4 for now.")
+
+- **Main Menu → Scenarios → Small-break LOCA:** a 5 % (0.155 in², 1.0 cm²) cold-leg break from full power, on two high-head SI pumps, with an eleven-row list in the shape of a Westinghouse crew's E-1 (Loss of Reactor or Secondary Coolant): the board cues, the trip and SI by themselves (here on containment pressure; on a real plant, low pressurizer pressure), the RCP trip rule (Ginna E-0 step 14: at least two SI pumps running and primary pressure less than 210 psi (1.45 MPa) above steam pressure), then AUTO on the steam dump and 135 psi (0.93 MPa) typed, which walks steam pressure down at 60 °F (33 °C) an hour. MEASURED seeds 42 and 7: SI 1:01, boiling 2:01, rule met 1:46-1:49, accumulators 40:13-40:19 at 650 psi (4.48 MPa), then, with the dumps shut, the break cools the plant faster than the 100 °F (55.6 °C) an hour limit and primary holds near 600 psi (4.14 MPa) while steam falls; subcooling and pressurizer level pass 18 °F (10.0 °C) and 10 % at 2:27:52 for about 7 min. The core stays covered. The RCP trip delays that recovery by about 90 min at this size, and the list's last line says so (DESIGN_COMPANION 8.55, #946). Manuals 02 §5.6, 07 §PWR-E09, 09 §11.0 (Rev 33 item (ee)). Checks: `run_start_sbloca` 41, `verify_start_sbloca` 32/32.
+
+### Changed — the steam dump card shows the condenser interlock in AUTO (owner, 2026-12-14)
+
+- **NO VACUUM / NO CIRC WTR now reads in AUTO as well as MAN** when the condenser interlock (C-9) holds the dumps shut. AUTO used to keep reading TAVG or STM PRESS. C-9 outranks LO TAVG; a CLOSED dump keeps CLOSED. Manuals 03 §12.3, 06 §4.0, 07 E10 (Rev 33 item dd). Checks: `run_pwr2_board` 195 → 197.
+
+### Fixed — the pressurizer no longer hunts at low power; three hands-off drifts declared (#884)
+
+- **Charging no longer swings fully off and on every 9 minutes at the 25 % level floor.** The level controller's integral time was 15 s (its comment said ~5 min); against the ten-minute mixing of cold insurge water it limit-cycled whenever the loop ran colder than its program. Now 60 s. Measured at the startup's 10 MWe hand-over, 24 h hands off: level 22.9–27.1 % and 2183–2252 psi (15.05–15.53 MPa) before, 24.9–25.1 % and 2246–2249 psi after.
+- **Declared, not changed (each is the plant):** Mode 5 with the heaters off loses its steam bubble slowly, 362.6 → 311.0 psi (2.500 → 2.144 MPa) in 24 h (was 254.6 psi before the fix); the engine-only Mode 4 preset cools 0.75 °F (0.42 °C) an hour on the charging stream; at 10 MWe with rods in manual, xenon takes Tavg 550.3 → 442.3 °F (227.9 °C) in 24 h. `DESIGN_COMPANION` 8.52–8.54, manual 12 §4.6 and §7.1.
+- Checks: `run_pwr2_endurance` 26 → 31 (five hands-off rides, each with the cause removed as a twin).
+- Walkthrough checks re-measured on the slower controller (it lets a raise-power dilution land a little sooner): the raise-power replay inserts 5 more steps at stage 3 (Tavg 583.6 °F (306.4 °C), was 585.7); the no-INSERT-taps proof moved to the overpull route (591.3 °F against the 585 °F band top); the startup deep-insert proof retired, since no insert depth now plots low. `run_walkthrough_routes` 192 → 191.
+
+### Changed — the steam dump valves take time to open (#945)
+
+- **The condenser steam dumps now stroke instead of jumping.** On a turbine trip or a big load rejection they blow open in 3 s (Ginna UFSAR §10.7.1, "within 5 sec"); otherwise the positioner moves them at 10 s per full stroke, a pick inside Ginna's "3 to 20 sec". MAN positions stroke the same way. Losing the condenser interlock (C-9) still shuts them at once.
+- Measured: a turbine trip from full power peaks at 1105 psi (7.62 MPa), was 1101; the SG safety lifted before and still does. A load cut on 85 °F (29.4 °C) circulating water still cycles C-9 (70 changes in 1500 s at 60 MWe, was 76): the cause is the heat the condenser cannot take with rods in manual, not the valve speed; inserting rods ends it.
+- Saves: an older save's dump valve lands on its demand once, then strokes. Checks: `run_pwr2_dumpctl` 44 → 51, `run_pwr2_engine` 90 → 91; `run_warp_tier` WT-1 compares at matched sim time.
+
+### Fixed — the cooldown walkthrough is checked against the 100 °F/hr limit, by the hour (#882, audit #835)
+
+- **The cooldown walkthrough's rate check is the real limit now.** It fails if the water cools more than 100 °F (55.6 °C) in any one hour, the way the limit is written (NUREG-1431 Bases SR 3.4.3.1, "specified in hourly increments"). The old check only failed above 1080 °F/hr, ten times the limit: doubling the steam dump's cooldown ramp passed it, and fails the new one.
+- Measured, worst hour: 85.2 °F (47.3 °C) on the player's route, 84.6 °F (47.0 °C) on the replay, all in the RHR step. The plant is unchanged. Cooldown step 11's background now gives what the COOLDOWN RATE tile actually shows: a peak of about 85 to 95 °F/hr at 8 % (it said about 85), about 100 at 9 % (said 95) and about 125 at 12 % (said 110). Checks: `run_walkthrough_routes_b` 392 → 399 and `_c` 162 → 164 (the hourly check on every cooldown route, and its injection); manual 04 says what the limit is measured over.
+
+### Added — the Condenser Air Leak: a slow loss of vacuum you can inject (#530)
+
+- **New casualty, Condenser Air Leak** (Turbine & condenser group; slider sets the leak size). Air builds up in the condenser faster than the air ejectors remove it; the circulating-water pumps keep running. Cause sourced (Ginna UFSAR ch15 §15.2.4, "excessive air leakage through turbine gland packing"); the pace is fitted for training (DESIGN_COMPANION §8.50), not a real-plant rate.
+- **Full power, largest leak, measured:** COND VAC LO 96 s, steam dump blocked 276 s (in MAN the status word reads NO VACUUM; in AUTO the card does not show C-9 lost), turbine trip at 20 inHg (67.7 kPa) 412 s, reactor trip 418 s. Cleared 12 s before the trip, the turbine held; cutting load to 50 MWe moves the trip to 1024 s; a half-size leak blocks the dumps but never trips the turbine. Hot zero power: COND VAC LO 277 s, dumps blocked about 1130 s.
+- The retired engine's `vacuum_decay` command now drives this leak instead of being refused.
+- **The steam-dump condenser interlock (C-9) no longer chatters.** It drops out at 7.6 inHg absolute backpressure and comes back only below 5.0 (it used one point both ways). An air leak with a load cut to 50 MWe cycled the dumps fully open and shut 224 times in 600 s; now C-9 changes state 3 times.
+- Saves: a save taken during the leak carries it (leak size, the air in the condenser, the C-9 latch) and plays on identically; an older save loads with no air, no leak and C-9 not latched. Checks: `run_pwr2_condenser` 47 → 54, `run_pwr2_engine` 86 → 90, `run_pwr2_shell` 166 → 169.
+
+### Fixed — the condenser vacuum moves at the speed of its water, and the steam dumps heat it (#874, audit #834 F4)
+
+- **Losing both circulating-water pumps no longer drops the vacuum to zero in one step.** The turbine trips at once and the steam dumps are blocked at once (both sourced: Ginna UFSAR ch10 trips the turbine on "Trip of all circulating water pumps"; C-9 needs "at least one operating condenser circulating water pump", WTSM 11.2). Measured, full power: before, true vacuum 27.52 → 0 inHg within 0.2 s; after, it holds at 27.52 inHg (93.18 kPa), because nothing in this model heats the condenser once the turbine and dumps are off (understated; DESIGN_COMPANION §8.49).
+- **The turbine trips at 20 inHg (67.7 kPa) of vacuum** (Ginna's diaphragm trip), not at the dump interlock's 22.3 inHg. Slow loss, measured on a fouling ramp: COND VAC LO 181 s, dumps blocked 253 s, COND VAC TRIP 254 s, turbine trip 277 s. Before: the trip at 227 s took the vacuum back to 29.57 inHg and COND VAC TRIP never lit.
+- **The steam dumps heat the condenser.** Mode 3, dumps 100 % by hand: worst vacuum 28.87 inHg (97.77 kPa), was 29.57 inHg throughout; 26.96 inHg (91.30 kPa) at an 85 °F inlet. Full power unchanged at 27.52 inHg (93.20 kPa).
+- **The casualty is renamed Loss of Circulating Water** (the id `loss_of_condenser_vacuum` stays), and the manual-dump status word reads **NO CIRC WTR** when C-9 blocks on the pump term, NO VACUUM only on backpressure (new true_state field `dump_c9_cause`).
+- Saves: the condenser's new shell temperature is in the engine save; an older save starts it at that moment's steady value. Checks: `run_pwr2_condenser` 35 → 47, `run_pwr2_engine` 83 → 86.
+
+### Fixed — Raise power and Hold full power: the rod-limit way out is in the step, and the counts match the plant (#944)
+
+- **Raise power 8c names what to do when the rods reach 619** in the step itself: at CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead of pulling; its note gives the wait (10×, up to 40 plant-minutes). It was the second sentence of a note.
+- **The raise-power finish card's 855 ppm and about 600 steps are stated for the card's pace**; a long pause on the way ends with the boron lower (816–845 ppm measured).
+- **Raise power 9b says that moving the rods starts the 5-minute wait again.**
+- **Rod-step counts that no route measured are gone** from raise power 4, 5, 6d and 7 (measured 25–60 against "45 to 65", 5–30 against "20 to 30"); 6a's note reads "Up to about 15 plant-minutes" (measured 1.2–15.2).
+- **Raise power 9a and Hold full power 1 ask for REACTOR POWER near 100 %**, was 100 to 103 %: it ticks at 96–100 % after the governor change.
+- **Hold full power 5b is two rows**: BORON STATUS HOLD, then CONTROL ROD POSITION 600 with the temperature band. HOLD ticked about 40 plant-minutes before the rods got there.
+
+### Added — the Davis-Besse scenario: the stuck-open relief valve of 24 September 1977 (owner request 2026-12-13)
+
+- **Main Menu → Scenarios → Davis-Besse, 1977.** 9.5 % power, turbine off line, steam on the dumps; the PORV sticks open with its lamp reading CLOSED. Start the incident: feed lost at 0 s, MSIV shut at 58 s, PORV open and stuck at 66 s (the 1977 times; the opening is scripted, because this plant's heat-up peaks at 2,275 psig (15.79 MPa absolute) under its 2,335 psig lift).
+- **The list, measured full stack (seeds 42 and 7) beside 1977:** trip on low pressure 3½ min (1977: by hand at 1¾ min), ECCS 4 min (3), STOP 6 min (6 min 16 s, the error), boiling 8 min (7½), level off scale 12 min (8), block valve 20 min (about 21), level back on scale 25 min (31) at 1,043 psig (7.30 MPa absolute) against 1977's 875 psig, ECCS restart below 95 % level at about 1 h 50 min (47 min). Core covered throughout.
+- **Never close the block valve:** the pressurizer reads 100 % at 2 h 30 min with 29 % of the water left; the core starts to uncover at 3 h 9 min (seed 42). Decay heat 10 min after the trip: 0.26 % of rated.
+- The list ends on Bert Dunn's February 1978 warning (Kemeny TATF report, ML12167A079 p. 48), which reached operators a week after Three Mile Island.
+- New engine preset `davis_besse`; departures in DESIGN_COMPANION §8.48; manual 02 §5.5, 09 §11.0. Gates: `run_start_davis_besse.js` (23 checks), `verify_start_davis_besse.js` (34); `verify_start_tmi2.js` now expects two Scenarios starts.
+
+### Fixed — the turbine can no longer make rated output at low steam pressure (#873, audit #834 F3)
+
+- **The governor valves have a limit.** Wide open they pass a steam flow in proportion to steam pressure (1.049 × rated flow at 825 psia (5.688 MPa)); short of that the GOVERNOR reads 100 % and MWe falls short of the load demand. Sourced: Ginna UFSAR ch10 §10.2.2 ("control valves wide open at rated steam conditions"), HRTD WAT 05 §5.4.4; the straight-line shape is declared (`DESIGN_COMPANION` §8.47).
+- **Measured, full stack, 50 % Power walked to 100 MWe on untouched rods:** 81.7 MWe at 639 psia (4.403 MPa), governor 100 %, valves wide open from about 7 min. Before: 100.0 MWe at 492 psia (3.394 MPa) with the governor at 99 %.
+- **Full power is unchanged** (100.000 MWe, 825 psia (5.688 MPa)); the governor gauge now reads valve position — 95.3 % at full power, where it read steam flow (100 %). Load changes to 60 and 50 MWe, back to 100, and a turbine trip are unchanged in every plant number.
+- Engine-only: no save-format change. Checks: `run_pwr2_turbine` +7 (7 new mutations), `run_pwr2_engine` part C +3 in new group S (3 mutations, including the pre-fix line restored).
+
+### Added — High Flux at Shutdown alarm, and the boron and startup-rate readouts warn on a shutdown dilution (#904, owner rulings 2026-12-13)
+
+- **New annunciator HI FLUX AT SHUTDOWN ("Source Counts Rising at Shutdown"), warning, panel A.** Sourced: Ginna UFSAR ch15 §15.4.4.3.1.2 (the Modes 3–6 dilution warning; no trip) and WTSM 9.1 (*"approximately one decade above the steady-state shutdown flux level"*): it fires at 10× the shutdown count rate captured when it armed, which follows the counts down and never up. Armed while the source range is energized and the control bank is fully in; pulling the control bank stands in for the drawer's block switch (DESIGN_COMPANION §8.46).
+- **Measured, boron target 0 ppm, full stack:** the alarm is in 41.1 min before criticality from cold shutdown, 43.1 from hot shutdown, 7.1 from hot zero power (5.0 on Cold Water Injection at 17.5 gpm (1.10 kg/s)). The existing SR HI FLUX (5e4 cps) comes in 2.4–2.7 min **after** criticality in every case — it stays, as the rod-startup handoff cue. Quiet for 8 h at cold shutdown and 24 h after a trip from full power.
+- **Boron status word:** amber while diluting with the reactor shut down; red and flashing (steady red under reduced motion) while HI FLUX AT SHUTDOWN is in and the dose is still diluting; normal colour when diluting at power. **Startup rate:** amber while above +0.05 DPM with the reactor shut down (the meter's measured shutdown noise peaks at ±0.020 DPM). No interlock and no automatic stop (owner 2026-12-11: "Leave it to the operator").
+- **The trap:** the first build captured the baseline the instant the source range re-energized after a trip, while the detector was still climbing off its bottom-of-scale reading — a 2.3 cps baseline that lit the alarm 18 min after every trip on a falling count rate. The baseline now waits 10 s after arming (the climb measures 1.9 s).
+- New instrument `control_bank_in` (status passthrough); new kernel alarm direction `rise` with `factor`/`arm_delay_s`. Saves: the captured baselines are saved; an older save re-captures on its next armed sample. New runner `test/run_pwr2_hfas.js`.
+
+### Changed — the pressurizer top, spaced out (owner request 2026-12-13)
+
+- **The PORV riser and its block valve move 10 px left (the pressurizer's tap moves with them, so the riser stays plumb), the relief tank 8 px right, and the code-safety discharge now runs level into the tank's left wall** instead of down and under it. The tailpipe temperature moves 6 px right off the tailpipe; the SAFETY mark lies flat above its valve. `comp_pressurizer.js` gains `tapDx`; the relief tank gains `safetyPortY`. Measured in the page: the safety pipe's two ends sit 0.1 px apart vertically, tap to block valve 0.4 px.
+
+
+### Added — the pressurizer relief tank, and its pressure inside the tank on the schematic (owner request 2026-12-12)
+
+- **The PORV and safety discharge now goes into a modelled relief tank, and the tank pressure is drawn inside it ("3 psig").** WTSM §3.2 anchors (ML11223A213): three-quarters full, 120 °F (49 °C), disc 100 psig (0.69 MPa); volume = the pressurizer's (147.5 ft³, 4.18 m³); normal 3 psig (0.02 MPa) derived from the safeties' normal backpressure. Gauge on containment, as TMI-2's transmitter read (Rogovin). Measured at full power: a 5 s manual PORV lift 3.0 to 4.1 psig; a safety lift 3.0 to 3.6 psig; a stuck PORV bursts the disc at 11.7 min (12.2 min in the TMI-2 start; TMI-2's blew at about 15 min), after which the tank reads about 0.1 psig within 80 s and containment rises 1.6 psi (0.011 MPa) over the same 80 s. In a break that pressurizes containment the reading goes negative and pegs at −15 psig (−0.10 MPa).
+- **Containment no longer sees relief discharge before the disc blows** (it went straight to the building before). DESIGN_COMPANION §8.45 declares the simplifications.
+- **Save migration:** `true_state` gains `prt_pressure_mpa`, `prt_temp_c`, `prt_disc_ruptured`; the tank rides inside `ctm` (`ctm.prt`). A save without it lands on a normal tank (3 psig, 120 °F, disc intact) through `containment.migrateState`. New instrument `prt_pressure` (appended last, noise 0 + noise_failure: no PRNG draw).
+
+
+### Fixed — the chart's event ribbon follows the board's lamps, not the plant (#918, 2026-12-12)
+
+- **A stuck-open PORV commanded shut now marks "PORV shut" on the ribbon, as its lamp shows CLOSED.** The ribbon read the true valve, so the missing mark gave the stuck valve away (measured: no mark for 8 s after the close). Every ribbon row (turbine trip, safety injection, blackout, accumulators, hydrogen burn, PORV, MSIV, RCP, AFW, RHR, spray, condenser) now reads the indication the board shows; on healthy instruments the marks are unchanged. 
+### Fixed — the schematic PORV follows the lamp, not the disc (#943, 2026-12-12)
+
+- **A stuck-open PORV now draws shut, with no flow, on the schematic, as its lamp reads CLOSED.** The symbol, the flow on the relief line and the relief tank lit from the true disc, so they gave the leak away beside a lamp that denied it. They now read the commanded-position indication; the tailpipe temperature, the real plant's tell, is unchanged (owner ruling 2026-12-12). A healthy valve draws open and flowing exactly as before; the safety valves' drawing is unchanged.
+
+### Fixed — the delta-T turbine runback runs its 1.5-second-per-30-second cycle (#907, 2026-12-12)
+
+- **Each runback is one whole 5 % load cut, then a 30-second wait.** The timer restarted every time the approach signal flickered, so a signal at its line gave 28 bursts of 0.1–0.5 s in 19 minutes, some 0.2 s apart (full stack, pressurizer setpoint 1944 psi (13.4 MPa)). Now: 4 cuts, each 1.5 s and 5.0 MWe, at least 30 s apart. Sources: Ginna UFSAR ch7 §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec"; WAT 05 (ML11216A094), "each runback is accomplished by the reduction of the load demand by ~ 5% ... runbacks continue every 30 sec as long as the runback condition persists."
+- **The rod-stop half (shipped in Alpha 1.9.3) re-measured:** CONTROL WITHDRAW held at full power stops at the first 103 % rod stop, bank 612 of 627 steps, no resume.
+- Saves: a new runback cycle latch; old saves start a fresh cycle if the signal stands.
+
+### Changed — steam generator level shrink and swell follow steam flow (#872)
+
+- **The narrow-range steam generator level now shrinks when steam flow drops and swells when it rises**, at any power (it used to follow the reactor power rate, so only a scram showed it). Measured: a cut from 100 to 15 MWe puts the gauge 22 points below the true level at its worst (gauge minus true; the gauge itself falls further, because the true level moves too); opening the ADV at 10 MWe lifts it 2.6 points above the true level on the noisy board channel (2.2 on the noise-free channel the check reads). The true inventory does not move; the wide range is not affected.
+- **A full-power trip dips the gauge to about 38 % narrow range**, not off-scale low as on the source plant (this plant programs 65 %, and its dumps take 30 % of rated flow at once). The low-low level is not reached, so the auxiliary feed start after a trip still comes from the low-Tavg feedwater isolation.
+
+### Removed — the Instructor callout setting (owner, 2026-12-12: "Remove the dead instructor callout option")
+
+- **Settings > Instructor callout (Off / Auto / On) is gone**, with the board card it controlled: the guided opener's bubble, the walkthrough card (`callout: true`, no leg authors it since the first Three Mile Island walkthrough was retired), their placement code, CSS and `verify_opener_callout.js` (35 checks). Auto and Off were the same since the retired walkthrough; On still drew the opener's bubble beside the control, and a player who had chosen On loses it. A saved `rd_instr_callout` value and `?callout=` in a link are ignored. Kept: the pair line under the active step and the chart lanes (QW16).
+
+### Removed — the first Three Mile Island walkthrough (owner, 2026-12-12: "That walkthrough is defunct.")
+
+- **"Three Mile Island Unit 2, 28 March 1979 — the first four hours and the pump restart" (`pwr_tmi2_incident`) is deleted** (about 440 lines of `ui/manual_procedures.js`, the leg's route and mutation checks, and `test/verify_tmi_callout.js`). It stopped short of core damage because the core heat-up had not been built when it was written; "Three Mile Island Unit 2 — the chain of events to core damage" is now the only Three Mile Island walkthrough and is unchanged (route checks 62 passed before and after, measured on both trees).
+- **The Incidents group lists one walkthrough**, and its feature flag `procedure:pwr_tmi2_incident` is gone. Usage events already recorded under that id still decode; nothing emits them now.
+- **A save taken part-way through the retired walkthrough** loads with no checklist and keeps the failures it had injected, now active in free play (Failures tab, Clear all).
+- **Manual chapter 08** (Rev 33 (n)): "How to run it" names the surviving walkthrough, and the figures measured on the retired route are labelled as such, not re-taken.
+
+### Added - an alarm when cold overpressure protection lifts (2026-12-12)
+
+- **LTOP PORV OPEN** (Learning: "Cold Overpressure Relief Lifted (LTOP)") comes in on the alarm panel when the pressurizer relief valve opens on the low-temperature overpressure setpoint, 425 psi (2.93 MPa). It replaces PORV OPEN for that lift, so one tile shows, not two; a normal lift at 2335 psi (16.10 MPa), or a valve you open by hand, still reads PORV OPEN. Owner, 2026-12-12: "What if we put a message in the alarm panel when it lifts?" The real annunciator name is unverified, so the wording is plain language.
+
+### Changed — Three Mile Island recovery: ECCS STOP at 75 % RCS inventory (2026-12-12)
+
+- **The second ECCS STOP row now reads 75 %, and START again below 60 %** (was 100 % and 80 %). With hydrogen gas in the primary, the gas holds space water cannot fill: on the list's own times inventory peaks at 87.4 % with the pressurizer solid, so the 100 % cue never came. Measured 16 h, seeds 42 and 7, on the list's own times and on a late recovery: no safety lift, the pressurizer never fills, the core stays covered.
+
+### Added — Three Mile Island recovery: a heaters-and-letdown row (2026-12-11)
+
+- **A row after the second ECCS STOP** in the Post-Accident Recovery list: hold about 1,000 psi (6.9 MPa) with the pressurizer heaters (MANUAL raises pressure, OFF lets it fall), and press A and B on the LETDOWN card once pressure is above 500 psi (3.45 MPa). Owner ruling 2026-12-11. It is checked while the heaters have been pressed, letdown flows and pressure is under 1,100 psig (7.58 MPa).
+- **Why:** after the STOP, 5 gpm of seal injection keeps entering while the 17 % low-level cut holds letdown shut and nothing reopens it; on a late recovery the pressurizer filled at about 7 h and the safety valves lifted 9–12 times. Letdown passes nothing below its 300 psi (2.07 MPa) backpressure, and the heaters stay off after safety injection until pressed.
+- **Why 1,000 psi, not heater AUTO:** AUTO drives to 2235 psig (15.41 MPa) while a late recovery cools the cold legs to 242 °F (117 °C), below the 322 °F (161 °C) temperature where low-temperature overpressure protection arms; cold steel is brittle, so a cold vessel is kept at low pressure (Ginna Tech Spec Bases B 3.4.3). 1979: "Reduced RCS pressure to 1000 psig".
+- **Measured** over 16 h, seeds 42 and 7, on the list's own times and on a late recovery (AFW at 2 h 50 min, ECCS at 3 h): no safety lift after the STOP, the pressurizer never fills; on the late recovery 954–1,052 psig (6.58–7.25 MPa), five heater presses, level settles at 25 %. On the list's own times the coolant stays saturated near 1,010 psig (6.96 MPa), as it does without the row.
+- **The ECCS STOP cue stays on RCS INVENTORY (75 % since 2026-12-12, above).** On a late recovery it fires with the pressurizer low (inventory is reckoned against hot-plant mass); charging refills it.
+### Fixed — a cold plant now has low-temperature overpressure protection (#854)
+
+- **Below 322 °F (161.1 °C) on the indicated cold leg the automatic PORVs lift at a fixed 425 psi (2.928 MPa)** — Ginna's nominal 410 psig (FTI 86-1234820-03, 1997) — instead of 100 psi above the pressure setpoint. Automatic, no switch (owner ruling 2026-12-11, "854 = A."): armed when the pressurizer goes water-solid or the cooldown crosses 322 °F; disarmed by drawing a bubble back to 25 % level or above 323 °F (161.7 °C). Both temperature channels must read cold, so one failed sensor at power cannot open the PORV.
+- **Measured, cold_shutdown, charging at maximum, letdown shut:** before, 115 to 1818 psi (0.79 to 12.53 MPa) in 70 s with RHR isolating at 607 psi on the way; now peak 436 psi (3.01 MPa), RHR stays in service. Same with the heaters in AUTO or held at zero.
+- **Not yet on the board:** `control_state.ltop_armed` reports it; no lamp shows it.
+
+### Fixed — second-round audit items (2026-12-11)
+
+- **The power-reduction walkthrough resets the steam dump's loss-of-load arm (#881).** Its last step now asks for AUTO on the steam dump after the last cut: every 5 MWe cut arms the dump, and left armed it opens on a later coolant temperature rise at power.
+- **RCP FLOW and ΔREF no longer paint red and amber on a normal cold plant (#923).** In Mode 4 and Mode 5 the pumps may be secured by design and there is no Tavg program, so both read neutral there, as the Tavg tile already did.
+- **Closing the MSIV from the valve symbol takes a second press (#924).** The first click shows CONFIRM? beside the valve for 3 s; a second click (on the valve or on CONFIRM?) closes it, which trips the turbine and the reactor. Opening stays one click. The manual and the HMI spec already described it as two-press.
+- **A shut accumulator valve can be opened above the 1600 psig lock (#845).** The lock removes power so an open valve cannot close undetected (Ginna TS Bases B 3.5.1); it now refuses only CLOSE. Before, a heatup that crossed 1600 psig with the valve shut left the accumulators isolated for good (open refused at 2321 psig).
+- **The steam dump's loss-of-load arm (C-7) latches until AUTO is pressed (#881).** A load cut of more than 10 % arms it; the card reads ARMED, the dumps still shut within 5 °F (2.8 °C) of program, but rods pulled back out reopen them until AUTO resets the arm (WTSM §11.2, ML11223A294). The plateau itself is unchanged: with the rods left alone a 100 to 50 MWe cut still parks the reactor near 81 % with the dump at 100 % (manual rods, by design).
+### Changed — the TMI-2 meltdown walkthrough opens the AFW at eight minutes, as in 1979 (2026-12-11, owner ruling)
+
+- **Step 7 is now "Open the AFW block valve, as the crew did"**, pointing at the cue (DISCG about 1,200 psi with no flow), after the crew's STOP on injection; on this plant it comes about 12 plant-minutes in. The old feed step in the recovery is gone, so the recovery is the block valve and injection. Still 12 steps; the walk takes about three plant-hours (was two).
+- **The fuel is still damaged**, at 2 h 37 min (it was 1 h 31 min with the valves shut). Opening them at once, at 8 minutes or at 12 makes no difference here, as the 1979 report found: *"the 8-minute delay in restoring emergency flow did not directly affect the outcome"* (NUREG/CR-1250 Vol. I).
+- **Fed, the plant matches the 1979 log for the first hour**: 1028 psi (7.088 MPa) and a 548 °F (286.7 °C) hot leg at 1 h, against 1061 psig (7.315 MPa) and 550 °F (287.8 °C). After the pumps stop the fed steam generator keeps condensing the loop's steam, which is right for this plant, and pressure stays near 1025 psi (7.067 MPa). TMI-2 condensed too until hydrogen probably blocked its working generator at 06:12; then its hot legs went off scale and, after the block valve shut, its pressure climbed to 2055 psig (14.17 MPa). This model has no hydrogen in the loop, so neither happens here (declared, **08** §6.0).
+- **A save made inside the meltdown walkthrough may open on a different step.** Start it again.
+### Changed — the containment fan coolers run in normal operation (2026-12-11, #894)
+
+- **All four containment fan coolers now run at power** (Ginna UFSAR ch6 §6.2.2.1.2.1: "all four CRFC units during MODES 1 and 2"; owner ruling 2026-12-12, was two on the TS Bases floor), not only after a safety injection, and the realign keeps all four. RCP seal leak: 5 % levels off at 15.95 psi (0.110 MPa), 20 % at 16.33 psi (0.113 MPa), 40 % at 17.03 psi (0.117 MPa) and never trips; 100 % trips at about 15 minutes (was 10). Large cold-leg LOCA: peak 48.4 psig (0.434 MPa) at 230 s, was 50.4 psig at 460 s. An intact containment is unchanged: 15.70 psi (0.1082 MPa), 125 °F (51.7 °C) at full power, hot shutdown and cold shutdown over 12 hours.
+- **An RCP seal leak at 5 %, 20 % or 40 % now levels off under the 3.5 psig safety-injection backup** — 15.95, 16.33 and 17.03 psi (0.110, 0.113 and 0.117 MPa), held 12 hours. 100 % trips at about 15 minutes (was 8 before the fans). Before this every position tripped.
+- Small-break LOCA at full size: containment peak 50.4 psig (0.449 MPa), was 53.7; the core uncovers 74 s earlier. The Three Mile Island start, loss of heat sink and the 40 % small break are unchanged to the second. No new control: the "Fan Coolers (safety)" tile and A39 still report the realign only; the tile texts now say the fans run all the time.
+
+### Removed — the on-hold plants' manual reference (2026-12-11)
+
+- **The generated RBMK and BWR operator's-manual reference is deleted** (3,281 lines, 114 KB raw, owner ruling 2026-12-11), and `tools/gen_manual_reference.js` now generates only the PWR instrument names. Nothing a player can reach changes: neither plant can be selected. The RBMK and BWR walkthrough procedures and campaigns stay, because three runners drive them.
+
+### Removed — the old PWR missions (2026-12-11)
+
+- **The 27 old PWR scenarios, the 34-mission PWR campaign, and the retired PWR walkthrough profile are deleted** (about 5,950 lines, owner ruling 2026-12-11). They were written for the retired engine and no shipped page loaded them. Nothing a player can reach changes: the PWR2 walkthroughs, Three Mile Island start and the Hot Full Power opener are untouched. The only shipped file that shrank is `ui/manual_procedures.js` (about 1,045 lines of the retired profile) plus 39 lines of `site/flags.js`.
+
+### Added — Cold Water Injection, a failure with three settings (owner, 2026-12-09)
+
+- **Owner: "We should add a cold water injection failure with settings for temperature, boration and flow."** New Inject Failure row, PWR2 only: water pumped into the cold leg at the charging connection, on top of normal charging, at a set **temperature** (40 – 212 °F / 4.4 – 100 °C), **boron** (0 – 2,500 ppm) and **flow** (0 – 26.3 gpm / 0 – 1.66 kg/s, the plant's three-pump charging maximum). Three sliders on the row; moving one while injected updates the stream. Clearable; survives save/load; stopping the charging pump, isolating charging or a station blackout stops it.
+- MEASURED full stack, 70 °F (21.1 °C) unborated water: at full power 17.5 gpm trips the reactor on high pressurizer level at 8.1 min (26.3 gpm: 5.0 min), Tavg +8.5 °F (4.7 °C) on the way; at hot zero power the core goes critical at 74 / 38 / 22 min for 8.8 / 17.5 / 26.3 gpm. 2,500 ppm at full power cools the plant into a safety injection at 15.5 min.
+- Sourced: Ginna UFSAR ch. 15 (ML20339A101) §15.4.4 (boron dilution: 40 °F makeup water, 120 gpm, "about 25 minutes" for a 10 % dilution at hot zero power — this plant's scaled stream: 26½) and §15.5 (inventory increase, 180 gpm charging maximum).
+- Manual: chapter 07 PWR-E24. New gate `run_pwr2_cold_water` (36 checks, 18/18 mutations caught).
+- *Migration:* saves from before this change carry no injection field and load with none injected.
+
+### Changed — the offline download has its code comments removed (2026-12-11)
+
+- **`tools/make_portable.js` now strips comments from every inlined script**, with the same tool the deployed site uses (owner, 2026-12-11: "5. Yes"). Names and line structure are unchanged; no identifier minification. Measured on Alpha 1.10.2: 6.45 MB (6,763,724 bytes) to 3.18 MB (3,330,730 bytes); gzip -9 2.18 MB to 0.95 MB (2,281,392 to 991,006 bytes).
+- **The AGPL source offer travels with the file:** each script opens with the strip banner and the file head names https://github.com/TH462/Reactor-Dynamics and the licence. `test/run_portable.js` gains two checks (123 total); `download.html` does not describe the file's contents, so it is unchanged.
+
 ## [Alpha 1.10.2] — 2026-12-11
 
 ### Fixed — seal injection shown; letdown refuses under the low-level cut (2026-12-11)

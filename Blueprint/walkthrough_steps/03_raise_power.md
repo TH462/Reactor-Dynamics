@@ -124,7 +124,7 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: About 45 to 65 steps in all. Keep it under 590 °F on every stage: the plant trips on temperature before power.
+Note: Keep it under 590 °F on every stage: the plant trips on temperature before power.
 
 
 
@@ -154,7 +154,7 @@ Suggested time warp: 10×, while OUTPUT climbs.
 
 Suggested time warp: 5×.
 
-Note: About 10 to 30 steps in all. Heatup Rate High can light as the water warms back: expected.
+Note: Heatup Rate High can light as the water warms back: expected.
 
 
 
@@ -174,7 +174,7 @@ Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls wa
 
 Suggested time warp: 10×, while the dilution catches up.
 
-Note: About 12 to 16 plant-minutes, and 4 to 11 sets of taps a plant-minute apart.
+Note: Up to about 15 plant-minutes. Wait a plant-minute between sets of taps.
 
 ()6b. Set LOAD to 75 MW.
 
@@ -186,7 +186,7 @@ Note: Pressurizer Pressure Low and Heatup Rate High can light here too: expected
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F, 20 to 30 steps in all. Otherwise leave the rods.
+()6d. If AVG COOLANT TEMPERATURE reads below 571 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 571 °F. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -212,7 +212,7 @@ Suggested time warp: 1×.
 
 Suggested time warp: 10×, while OUTPUT climbs.
 
-()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F, 20 to 30 steps in all. Otherwise leave the rods.
+()7c. If AVG COOLANT TEMPERATURE reads below 576 °F, withdraw at MED in 5-step pulls a plant-minute apart until it reads 576 °F. Otherwise leave the rods.
 
 Suggested time warp: 5×.
 
@@ -236,19 +236,19 @@ Above 103 % power the plant stops the rods; at 115 % it trips the reactor. 100 M
 
 Suggested time warp: 1×.
 
-()8b. Wait for OUTPUT to reach 95 MW.
-
-Suggested time warp: 10×, while OUTPUT climbs.
-
-()8c. Wait for BORON CHEM to read 860 ppm or below.
+()8b. Wait for BORON CHEM to read 860 ppm or below.
 
 Suggested time warp: 10×.
 
-()8d. If AVG COOLANT TEMPERATURE reads below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart until it reads 586 °F.
+()8c. If AVG COOLANT TEMPERATURE is below 586 °F, withdraw at MED in 3-step pulls a plant-minute apart. At CONTROL ROD POSITION 619 or more, lower the boron target 20 ppm instead.
 
 Suggested time warp: 5×.
 
-Note: Heatup Rate High can light here: expected. If CONTROL ROD POSITION reaches 619, stop pulling, set the boron target 20 ppm lower once, and wait at 10× for 586 °F, up to 40 plant-minutes. Repeat only if it falls short.
+Note: Then wait at 10× for 586 °F, up to 40 plant-minutes. Lower the target another 20 ppm only if AVG COOLANT TEMPERATURE is still short. Heatup Rate High can light here: expected. GOVERNOR at 100 % with OUTPUT short of LOAD means the water is too cool to carry the load: this warm-up is what brings OUTPUT up.
+
+()8d. Wait for OUTPUT to reach 95 MW.
+
+Suggested time warp: 10×, while OUTPUT climbs.
 
 ()8e. Set LOAD to 100 MW.
 
@@ -274,9 +274,9 @@ At full load the 103 % rod stop cuts pulls short, so the pulling is done at 95 M
 
 *The climb is finished when the temperature holds with the rods still.*
 
-()9a. Check REACTOR POWER reads 100 to 103 % and OUTPUT 100 MW.
+()9a. Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.
 
-()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F.
+()9b. Leave the rods for 5 plant-minutes, then check AVG COOLANT TEMPERATURE reads 577 to 583 °F. Moving the rods starts the 5 minutes again.
 
 Note: Above 583 °F after that: tap INSERT 3 times each plant-minute until it reads 583 °F. Below 577 °F: set LOAD to 95 MW, warm to 586 °F as in step 8, then set LOAD to 100 MW.
 
@@ -778,3 +778,5 @@ concentration arrives about 45 plant-minutes later), and step 9's "BORON at or b
 ### Concise pass — 2026-10-02 (#819)
 
 2026-10-02 (#819): concise pass, owner directive 2026-10-01 ("we dont need to hide the background. we just need to clean up the steps and subtext to be more streamlined and concise."). Words/step 216 -> 156 (1946 -> 1403 over 9 steps; step line through Background, HIGHLIGHTED lines excluded). No predicate, target, band, hold, command, highlight or step/substep count changed; the pool is brought down word for word (script compare). pool-only paragraph kept: step 4 Background "Real plants switch rod control to automatic near 15 %; this simulator keeps rods manual by design." (was in the pool, missing from this file). Step 1 note removed (draft).
+
+> **Record (2026-12-13, #873, lane/turbp).** The governor valves now limit the steam, so a cool plant cannot reach its load: the GOVERNOR goes to 100 % and OUTPUT stops short. 8b–8d reordered: the OUTPUT 95 MW wait now follows the warm-up, because the pulls belong to the warm-up row and a xenon-cooled plant (dawdle_8, MEASURED 50.9 MWe at 473.6 °F, bank 577) stranded on the OUTPUT row when it came first. 8f (OUTPUT 100 MW) is relieved when GOVERNOR reads 100 % (graded on the GOVERNOR instrument at 99 %, which a pinned valve reads 99.53 to 100; it holds only while the governor still reads it, so an earlier pinned spell cannot skip the row on a plant since warmed); step 9's note is the way back for the player who skipped the warm-up (cool_landing, MEASURED 96.5 MWe at 568.1 °F).

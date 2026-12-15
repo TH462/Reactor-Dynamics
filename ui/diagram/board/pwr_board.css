@@ -168,7 +168,7 @@
 .bd-btn.bd-actuated:disabled {
   opacity: 1; color: #ff9e57; border-color: #ff9e57; cursor: default;
 }
-.bd-btn.bd-actuated { animation: bdActuatedFlash 1.1s ease-in-out infinite; }
+.bd-btn.bd-actuated { animation: bdActuatedFlash 1.1s ease-in-out infinite; will-change: opacity; }   /* compositor-run (std_pipe ALARM_FLASH) */
 @keyframes bdActuatedFlash { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 /* The board's reduced-motion answer, same as the highlight bus's: a standing cue rather than a
    pulse. The colour still says everything the flash does; only the attention-grab is dropped. */
@@ -224,7 +224,7 @@
    amber. It now sits immediately after bd-info. DO NOT SORT THESE RULES ALPHABETICALLY OR BY
    NAME; their order is the cascade and the cascade is the behaviour. */
 .bd-btn.bd-msg { background: #3a2408; border-color: #ffd166; color: #ffd166; }
-.bd-btn.bd-msg.bd-unack { animation: bdMsgFlash 1.0s ease-in-out infinite; }
+.bd-btn.bd-msg.bd-unack { animation: bdMsgFlash 1.0s ease-in-out infinite; will-change: opacity; }   /* compositor-run (std_pipe ALARM_FLASH) */
 @keyframes bdMsgFlash { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
 
 /* THE REDUCED-MOTION ANSWER, AND IT HAS TO SIT *AFTER* THE ANIMATION RULE. Same answer as
@@ -340,6 +340,9 @@
   font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   border-radius: 10px; cursor: pointer;
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.55);
+  /* one line per caption (#903): SCRAM shares its row with ROD MG, and the browser's default
+   * button padding wrapped "PRESS AGAIN TO TRIP" and "ROD MG" onto a second line */
+  padding: 0 2px; white-space: nowrap;
 }
 .bd-scram:active { transform: translateY(1px); }
 /* THE SCRAM BUTTON'S ARMED PULSE. ⚠ ITS ONLY CALLER IS JAVASCRIPT — `pwr_board.js` sets
@@ -484,6 +487,20 @@
    defect is recorded three times in this file already (`.bd-info`, `bdMsgFlash`, `.bd-refused`). */
 @media (prefers-reduced-motion: reduce) {
   .bd-value.bd-val-refused { animation: none; }
+}
+
+/* THE BORON WORD WHILE HIGH FLUX AT SHUTDOWN IS IN AND THE DOSE IS STILL DILUTING (#904,
+   OWNER RULING 2026-12-13 option 1: "RED and FLASHING ... until the dose stops or the alarm
+   clears"). Applied by the driver's valueCue; the driver also returns the same red as the inline
+   colour, so a renderer without the class still says red. Continuous (not 3 blinks like the
+   refusal) because it reports a standing condition; reuses the message button's bdMsgFlash keyframe. */
+.bd-value.bd-val-hfas {
+  color: #ff6a4d !important;
+  animation: bdMsgFlash 0.9s ease-in-out infinite; will-change: opacity;
+}
+/* After the rule it overrides — a media query adds no specificity (the trap recorded above). */
+@media (prefers-reduced-motion: reduce) {
+  .bd-value.bd-val-hfas { animation: none; }
 }
 
 /* ---- readout (caption + reading as one item; see buildReadout) ----

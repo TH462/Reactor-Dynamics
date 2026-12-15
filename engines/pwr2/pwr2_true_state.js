@@ -248,6 +248,8 @@
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);
     put('block_valve_open',  pz.block_valve_open);
+    put('ltop_armed',        pz.ltop_armed === true);   /* #854: the PORVs' low setpoint is live */
+    put('ltop_lift',         pz.ltop_lift === true);    /* #854: the LTOP controller itself is commanding a PORV open */
     put('porv_tailpipe_temp_c', pz.tailpipe_temp_c);
     if (pz.spray_frac !== undefined) put('spray_flow_pct', 100 * pz.spray_frac);
     /* the DEMAND beside the delivery (#564 item 1) — the gap between them is the whole reason
@@ -333,7 +335,11 @@
         rl.dump_demand !== undefined ? 100 * rl.dump_demand : undefined);
     put('sg_safety_open', rl.safety_open);
     if (tb.steam_kgs !== undefined && rl.total_kgs !== undefined && ctx.rated_steam_kgs) {
-      put('steam_out_total', (tb.steam_kgs + rl.total_kgs) / ctx.rated_steam_kgs);
+      /* + the steam line break (2026-12-14): the venturi sits between the generator's outlet
+       * restrictor and the MSSVs/ARV/MSIV (Ginna UFSAR ch10 §10.3), so it sees a break in the
+       * line too. The ctx field is absent on every caller but the engine: 0. */
+      put('steam_out_total', (tb.steam_kgs + rl.total_kgs + (ctx.steam_break_kgs || 0)) /
+                             ctx.rated_steam_kgs);
     }
 
     /* --- CVCS --- */
@@ -373,6 +379,12 @@
     /* --- containment --- */
     put('containment_pressure_mpa', ct.containment_pressure_mpa);
     put('containment_temp_c',       ct.containment_temp_c);
+    /* THE PRESSURIZER RELIEF TANK (owner request 2026-12-12) — the PORV and code-safety discharge
+     * lands here (pwr2_containment.js PRT block). Pressure is GAUGE ON THE BUILDING, the quantity
+     * TMI-2's transmitter sensed (Rogovin Vol 2 Pt 2 p. 318); the disc latch is persistent. */
+    put('prt_pressure_mpa', ct.prt_pressure_mpa);
+    put('prt_temp_c', ct.prt_temp_c);
+    put('prt_disc_ruptured', ct.prt_disc_ruptured === true);
     /* THE ENGINEERED SAFETY FEATURES, SUPPLIED (#784) — was four registered statics.
      * DEMANDED and DELIVERING are two fields because they answer two questions and can
      * disagree: in a station blackout the demand stands and nothing comes out, which is the
@@ -434,7 +446,10 @@
        * caution there rather than reading as an idle system. */
       var mode = 'standby';
       // ...or the player pressed START above the shutoff head: the pumps run, so never 'standby' (#934)
-      if (pt.si === true || ec.running === true) mode = 'armed';
+      /* 'armed' is the pumps RUNNING (critic round 2): with the switch in MAN (owner, 2026-12-14) an SI signal
+       * latches and the pumps stay off, so the word is 'man', a caution, never 'armed' over idle pumps */
+      if (ec.running === true) mode = 'armed';
+      else if (pt.si === true) mode = 'man';
       if (ec.hhsi_kgs > 0 && ec.lhsi_kgs > 0) mode = 'both';
       else if (ec.hhsi_kgs > 0) mode = 'hhsi';
       else if (ec.lhsi_kgs > 0) mode = 'lhsi';
@@ -721,11 +736,17 @@
      * also what keeps the field accounted for on engine-direct fixtures. --- */
     put('msiv_open', ctx.msiv_open !== false);
 
-    /* --- turbine valves: the governor IS the steam demand; the stop valve is the trip --- */
+    /* --- turbine valves: the governor is its VALVE POSITION; the stop valve is the trip ---
+     * #873: this read steam flow × 100, so the gauge said a normal 99 % while the plant made
+     * full output at 60 % of rated steam pressure. It now reads the position pwr2_turbine's
+     * governorAdmission reports — the fraction of the wide-open flow being passed, 100 exactly
+     * when the valves are the limit, 95.3 at rated (the VWO margin). The steam-flow fallback
+     * stays for a Layer-5 fixture with no valves. */
     var tripped = ctx.turbine_tripped === true;
     put('stop_valve_pct', tripped ? 0 : 100);
     put('governor_valve_pct', tripped ? 0 :
-        clip((ts.steam_flow_normalized !== undefined ? ts.steam_flow_normalized : 0) * 100, 0, 110));
+        (typeof tb.valve_frac === 'number' ? clip(tb.valve_frac * 100, 0, 100)
+        : clip((ts.steam_flow_normalized !== undefined ? ts.steam_flow_normalized : 0) * 100, 0, 110)));
 
     /* --- ADV (pwr2_relief.js, sec 48): direct reads, normalized to the valve's own RATED
      * CAPACITY — 1.0 is the sourced 329,000 lb/hr scaled to this plant, at the 1005 psig the
@@ -824,11 +845,17 @@
        * ruler for a model with no sump geometry (pwr2_containment.js names the absence) */
       put('containment_sump_pct', clip(100 * ct.m_sump_kg / ctx.M_nominal, 0, 100));
     }
+    /* THE HYDROGEN IN THE PRIMARY (2026-12-11), TRUTH ONLY: no plant gauge reads it. The player
+     * sees it through what it does — total pressure, a hot leg above saturation, the core-exit
+     * thermocouples. kg, from the engine's H2 block; a caller with no hydrogen ledger has none. */
+    put('rcs_h2_kg', ctx.h2 ? ctx.h2.rcs_kmol * 2.016 : 0);
     if (dg.oxidation_frac !== undefined && ct.m_air !== undefined) {
-      /* Zr + 2 H2O -> ZrO2 + 2 H2: oxidized clad (M_clad 2136 kg, pwr2_damage.js sec header)
-       * gives kmol H2 = ox * 2136 / 91.224 * 2; mole fraction against the tracked air +
-       * vapour atmosphere. A real translation — the H2 SOURCE is the damage model's own. */
-      var nH2 = dg.oxidation_frac * 2136 / 91.224 * 2;
+      /* Zr + 2 H2O -> ZrO2 + 2 H2 (the damage model's own source). SINCE 2026-12-11 the building
+       * gets only what the primary has VENTED to it (the engine's H2 block: relief and break,
+       * with the steam-space flow); before, it got every kilogram the instant it was made — kmol
+       * = ox * 2136 / 91.224 * 2 — which is the fallback for a caller that hands no ledger.
+       * Mole fraction against the tracked air + vapour atmosphere. */
+      var nH2 = ctx.h2 ? ctx.h2.ctmt_kmol : dg.oxidation_frac * 2136 / 91.224 * 2;
       var nTot = ct.m_air / 28.97 + (ct.m_vapour_kg || 0) / 18.02 + nH2;
       put('ctmt_h2_pct', nTot > 0 ? clip(100 * nH2 / nTot, 0, 100) : 0);
     }

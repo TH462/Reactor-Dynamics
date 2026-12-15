@@ -563,6 +563,12 @@ physical-quantity vocabulary.
                                       //   the valve demand (control_state.spray_valve_pct) AFTER the RCP-flow
                                       //   and Psat(Thot) authority terms. Reads 0 with the pumps stopped and
                                       //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
+    "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
+                                      //   410 psig (2.928 MPa). Automatic (owner 2026-12-11, "854 = A."); the same bit is
+                                      //   published as instruments.ltop_armed (the logic's output from instrumented inputs)
+    "ltop_lift": bool,                // PWR2 (#854, owner 2026-12-12): the LTOP controller is commanding a PORV open (armed AND the
+                                      //   controller's demand, not the operator's lever); also instruments.ltop_lift. Splits the LTOP PORV OPEN tile
+                                      //   from PORV OPEN. A command, so a stuck disc shows none (like porv_indicator)
     "block_valve_open": bool,         // PORV block (isolation) valve position — the memory-free isolation-grading
                                       //   hook for scenarios; shutting it is what stops a stuck-open PORV
     "porv_stuck": bool, "hpi_active": bool, "hpi_flow_normalized": float, "afw_active": bool,   // eccs_pumps_running (bool, PWR2 only, #934) = an injection pump is turning, however started and whether or not water flows; hpi_* = the ONE merged HPI/LPI emergency-injection system (two-segment pump curve; flow normalized to combined rated)
@@ -650,12 +656,19 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" — "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"hhsi"|"lhsi"|"both"|"rhr" — "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
                                       //   their backpressure. An SGTR discharges to the SG and moves it not at all
                                       //   — the one break that BYPASSES containment, the diagnosis lesson.
+    "prt_pressure_mpa": float,        // pressurizer relief tank pressure, GAUGE on the containment atmosphere (the
+                                      //   difference TMI-2's RCDT transmitter sensed). ~3 psig normal; rises as PORV /
+                                      //   code-safety discharge is quenched; the rupture disc blows at 100 psig and it
+                                      //   falls to near 0. Feeds instruments.prt_pressure (the in-tank board readout)
+    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); truth only, no instrument
+    "prt_disc_ruptured": bool,        // relief tank rupture disc has blown — PERSISTENT (saved); the tank then vents to
+                                      //   containment. Truth only: TMI-2 had "no direct indication" (Rogovin)
     "containment_temp_c": float,      // containment atmosphere temperature — saturation at the steam partial
                                       //   pressure, floored at ambient (~38 °C)
     "containment_sump_pct": float,    // integrated liquid on the containment floor, % of the sump reference.
@@ -676,6 +689,11 @@ physical-quantity vocabulary.
                                       //   while a containment-side path EXISTS (geometry-keyed), so an SGTR's
                                       //   hydrogen goes to the SG and this stays 0. The RCS-side ledger is
                                       //   private — no real board carries a truth channel for it.
+                                      //   PWR2 (2026-12-11): the building gets only what the primary VENTS
+                                      //   (relief and break, with the steam-space flow), not every kg made.
+    "rcs_h2_kg": number,              // PWR2: hydrogen held as gas in the primary (kg), TRUTH ONLY — no plant
+                                      //   gauge reads it. Its partial pressure is in pressure_mpa; it blankets
+                                      //   the generator tubes with the pump stopped. Old saves read 0.
     "ctmt_h2_burned": bool,           // the one-time burn latch *(OWNER RULING, 2026-08-05: selected
                                       //   "TMI-2-style burn" — spike + latched event, containment holds; a
                                       //   selection, not verbatim words)*. Set when TRUE concentration crosses
@@ -691,6 +709,7 @@ physical-quantity vocabulary.
     "runback_signal": bool, "runback_active": bool,   // turbine runback called for / running the load down
     "dump_controller": string,        // which steam-dump controller is in service (e.g. "loss_of_load")
     "dump_armed": bool, "dump_c7": bool, "dump_c9": bool,   // steam dump armed; C-7 loss of load; C-9 condenser available
+    "dump_c9_cause": "circ_water"|"vacuum"|null,   // which C-9 term blocks the dumps (#874): no circulating-water pump, or backpressure; null while C-9 is met
     "adv_flow_kgs": number, "sg_safety_kgs": number,   // steam to atmosphere through the relief (ADV) and the code safeties (kg/s)
     "pzr_surge_kgs": number,          // surge-line flow (kg/s)
     "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it
@@ -762,6 +781,10 @@ physical-quantity vocabulary.
     // PWR-specific:
     "porv_demand": string,           // "open" | "closed"
     "porv_block_open": bool,          // PORV block/isolation valve (B1 — TMI recovery)
+    "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
+                                      //   410 psig (2.928 MPa) instead of setpoint + 100 psi. Automatic, no switch (owner 2026-12-11,
+                                      //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
+                                      //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 

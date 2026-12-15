@@ -330,7 +330,7 @@ body {
 .gauge .g-value { flex: 0 0 auto; font-size: 22px; font-weight: 650; line-height: 1.05; color: #5aad7c; }
 .gauge .g-units { font-size: 10px; color: var(--clr-dim-label); }
 .gauge.warn  .g-value { color: #ffd166; }
-.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; }
+.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after */
 @keyframes gauge-alarm-flash { 50% { opacity: .4; } }
 /* trend arrow: dim at rest; color (not direction) signals deviation */
 .gauge .g-trend { font-size: 11px; color: #3a4e60; }
@@ -872,12 +872,21 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 @media (pointer: coarse) { .alarm-tile { padding-top: 7px; padding-bottom: 7px; } .alarm-tile .bar { margin: -7px 0; } }
 /* Only unacked critical tiles flash — warnings stay solid amber so a flood
    does not strobe the whole panel. */
-.alarm-tile.unack.crit {
+/* AN OPACITY OVERLAY, NOT A BACKGROUND KEYFRAME (owner 2026-12-15: "Some of the gauge flicker went away when I
+   acknowledged the alarms."). On his software-rendered machine the app paints ~4.6 times a second, and a main-thread
+   animation advanced only at paint aliased its 450 ms phases to 104 ms .. >1 s with skipped blinks. Opacity on its own
+   layer runs on the compositor, on the wall clock, whatever the paint rate; StdPipe.tickAnimations leaves the alarm
+   flashes alone (ALARM_FLASH there). Same colours: the tile is clear and the overlay tints it 0.18 red half the cycle. */
+/* isolate + z-index -1: the overlay sits under the tile's text, so only the background flashes, as it did (critic). */
+.alarm-tile.unack.crit { background: transparent; isolation: isolate; }
+.alarm-tile.unack.crit::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: rgba(229, 72, 77, 0.18); opacity: 0; will-change: opacity;
   animation: alarmCritFlash 0.9s steps(1, end) infinite;
 }
 @keyframes alarmCritFlash {
-  0%, 100% { background: transparent; }
-  50% { background: rgba(229, 72, 77, 0.18); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 /* (The `.alarm-tile.unack.crit` reduced-motion override that stood here is SUPERSEDED and was
    deleted at #740: the block at the end of this file re-states `animation: none` and replaces its
@@ -1284,6 +1293,28 @@ html[data-channel="dev"] .logo-test {
    stamp's margin, were REMOVED with their markup on 2026-09-14 — #755 item 5. Both were one-use
    rules; ui/shell.html carries the reason where each element stood.) */
 .lc-fb { margin-top: 10px; }
+/* "Was this clear?" (2026-12-15): one line, two thumbs, then the thanks. */
+.fb-rate { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.fb-thumb { min-width: 34px; padding: 2px 8px; font-size: 15px; line-height: 1.3; }
+/* The feedback nudge (2026-12-15): a callout under the header Feedback button, arrow up at it. */
+.fb-nudge {
+  position: absolute; z-index: 900; display: flex; align-items: flex-start; gap: 4px;
+  max-width: min(340px, calc(100vw - 16px)); padding: 6px 6px 6px 12px;
+  background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--normal); border-radius: 6px;
+}
+.fb-nudge::before {
+  content: ''; position: absolute; left: calc(var(--fbn-arrow, 50%) - 7px); border: 7px solid transparent;
+}
+.fb-nudge.fbn-above::before { bottom: -7px; border-bottom: 0; border-top-color: var(--normal); }
+.fb-nudge.fbn-below::before { top: -7px; border-top: 0; border-bottom-color: var(--normal); }
+.fb-field label.fb-about[hidden] { display: none; }
+.fb-field label.fb-about { display: flex; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
+.fb-nudge-go { all: unset; cursor: pointer; font-size: 13px; line-height: 1.4; }
+.fb-nudge-go b { color: var(--normal); font-weight: 600; }
+.fb-nudge-go:focus-visible { outline: 1px solid var(--normal); }
+.fb-nudge-x { all: unset; cursor: pointer; padding: 0 6px; font-size: 13px; color: var(--muted); }
+.fb-nudge-x:hover { color: var(--text); }
 .fb-send { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
 .fb-note {
   width: 100%; resize: vertical; min-height: 68px;
@@ -1746,6 +1777,7 @@ select.num-input { width: auto; }
 .sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
 .sl-top:has(.sl-go:empty) { position: absolute; right: 0; top: 0; margin: 0; }   /* no button left: the × sits on the first heading's line */
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
+.sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
 .warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
@@ -1762,8 +1794,19 @@ select.num-input { width: auto; }
    self check off to a light green color so they are still legible")*; the tick sits in the gutter
    beside the time, so checking a row off moves no text. 13:1 on the panel. */
 .sl-t tr.sl-done td, .sl-t tr.sl-done .sl-time { color: #a9ecc0; }
-.sl-t tr.sl-done .sl-time::after { content: "✓"; position: absolute; right: 3px; font-weight: 700; }
-.sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-t tr.sl-done .sl-time::after { content: "✓"; position: absolute; right: 3px; top: 1px; font-weight: 700; }   /* top: on the row's first line, not after a wrapped "by / 30 s" (layman replay 2026-12-15 read the mark on line 2 as not this row's) */
+/* Past its usual time and not yet checked *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step,
+   turn that step yellow.")*: the board's caution amber, and a "!" in the tick's gutter so it does not rest on colour alone. */
+.sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
+.sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; top: 1px; font-weight: 700; }
+.sl-time { white-space: normal; padding-right: 16px !important; padding-left: 6px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* The current step *(OWNER, 2026-12-15: "Lets make the current step cyan")*: the board-glow cyan, and a bar in the
+   gutter left of the time (6 px kept on every row, so the current row moving moves no text; a bar outside the cell is
+   clipped by the panel) so it does not rest on colour alone. Current and overdue: the amber and "!" above win the
+   text, the bar stays (the late rule follows this one in the cascade only for colour, so it is written to win here). */
+.sl-t tr.sl-cur td, .sl-t tr.sl-cur .sl-time { color: #7cf1ff; }
+.sl-t tr.sl-cur.sl-late td, .sl-t tr.sl-cur.sl-late .sl-time { color: var(--caution); }
+.sl-t tr.sl-cur .sl-time::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 
@@ -1941,7 +1984,7 @@ select.num-input { width: auto; }
 .pd-row.subcool { padding: 6px 0; border-top: 1px solid #141b24; border-bottom: 1px solid #141b24; }
 .pd-row.subcool .pv { font-size: 15px; }
 .pd-row.subcool .pv.warn { color: var(--caution); }
-.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; }
+.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; will-change: opacity; }
 .sat-badge { font-size: 8px; font-weight: 700; color: var(--critical); border: .5px solid #6a1808; background: #1a0600;
   border-radius: 2px; padding: 1px 4px; margin-left: 6px; letter-spacing: .05em; }
 
@@ -3154,6 +3197,9 @@ select.num-input { width: auto; }
 .wt-desc { font-size: 12px; color: var(--text); margin-top: 2px; line-height: 1.4; }
 .wt-modes { font-size: 11px; color: var(--text-2); margin-top: 2px; font-weight: 400; }
 .wt-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+/* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
+.wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
+.wt-row > .mp-confirm { flex: 1 0 100%; }
 .wt-next-tag {
   margin-left: 8px; display: inline-block; vertical-align: 1px; border-radius: 3px; padding: 0 4px;
   border: 1px solid #79d297; color: #79d297; font-size: 9px; font-weight: 700; letter-spacing: .08em;
@@ -3565,8 +3611,9 @@ select.num-input { width: auto; }
      items 7/10) so that particular collision is gone, but the message keeps DOTTED: the reason it
      moved was never the dash alone, it was that two walkthrough-adjacent signals on one board blur
      a vocabulary, and 59 steps still use one. Do not move the message back onto dashed. */
+  .alarm-tile.unack.crit::after { animation: none; opacity: 0; }   /* the flash lives on the overlay now */
   .alarm-tile.unack.crit {
-    animation: none;
+    animation: none; background: var(--bg-elevated);
     /* 5px, NOT 3px, AND THE DIFFERENCE IS VISIBLE RATHER THAN THEORETICAL. A `double` outline
        splits its width three ways, so 3px is 1px-1px-1px and the two lines merge into one thin
        stroke at button size — rendered and looked at (inbox/740/grey/), 3px came out FAINTER than
@@ -3646,84 +3693,6 @@ select.num-input { width: auto; }
   }
 }
 
-/* ============================================================ instructor CALLOUT (prototype, #811)
-   OWNER 2026-10-10: "Anchored callout" — the opener's current line on the board, a leader line to
-   what it is about. Iteration 2 (same day): "it blocks part of the diagram" -> compact (action
-   line only, "why?" behind a click), placed in low-value board space; "a light grey … background
-   … so it doesn't look like part of the plant" -> a LIGHT card with dark text on the dark board.
-   The card stays solid under the pointer (OWNER 2026-10-13: "they also shouldnt go clear when moused over").
-   Off by default (?callout=1, Settings). Below the modals (200). */
-.instr-callout {
-  --ico-bg: #dfe4ea; --ico-ink: #141a21; --ico-sub: #4a5562; --ico-edge: #8e9cab; --ico-link: #1f5fa8;
-  position: fixed; z-index: 55; box-sizing: border-box; min-width: 200px; max-width: 340px;
-  background: var(--ico-bg); color: var(--ico-ink); border: 1px solid var(--ico-edge); border-radius: 8px;
-  padding: 6px 10px 8px; box-shadow: 0 4px 16px rgba(0,0,0,.5);
-  transition: left .2s ease, top .2s ease;
-}
-.instr-callout[hidden] { display: none; }
-/* OBSERVATION: what to look at, not what to do — lighter still, no weight. */
-.instr-callout[data-kind="observe"] { --ico-bg: #eef1f4; border-style: dashed; }
-.ico-arrow { display: none; }
-.ico-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 2px; }
-.ico-who { font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--ico-sub); }
-.ico-hist-btn, .ico-more { background: none; border: none; color: var(--ico-link); font-size: 11px; cursor: pointer; padding: 0 2px; }
-.ico-hist-btn.on { text-decoration: underline; }
-.ico-more { display: inline-block; margin-top: 3px; text-decoration: underline; }
-.ico-hist { max-height: 30vh; overflow-y: auto; margin-bottom: 6px; padding: 6px; border: 1px solid var(--ico-edge); border-radius: 6px;
-  display: flex; flex-direction: column; gap: 6px; background: #f6f8fa; }
-.ico-hist[hidden] { display: none; }
-.ico-hist .chat-meta { color: var(--ico-sub); }
-.ico-hist .chat-txt { font-size: 12px; color: var(--ico-ink); background: #fff; border-color: #c9d1d9; }
-.ico-act { font-size: 16px; line-height: 1.3; font-weight: 700; color: var(--ico-ink); }
-.ico-why { font-size: 12px; line-height: 1.4; color: var(--ico-sub); margin-top: 3px; }
-.ico-say { font-size: 13.5px; line-height: 1.35; color: var(--ico-ink); }
-.instr-callout [data-point] { cursor: pointer; }
-.ico-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 7px; }
-.ico-btns[hidden] { display: none; }
-.ico-btns .btn { background: #fff; color: var(--ico-ink); border-color: var(--ico-edge); }
-.ico-btns .chat-btn { width: auto; flex: 1 1 auto; padding: 5px 10px; }
-.ico-btns .chat-btn-ack { border-color: #2f6f3a; border-width: 2px; }
-.ico-btns .chat-reveal-all, .ico-btns .chat-ff { color: var(--ico-sub); }
-.ico-btns .lc-panel { width: 100%; }
-/* No keep-out-free spot at full size: the action line (and its buttons) only. */
-.instr-callout.ico-compact .ico-head, .instr-callout.ico-compact .ico-more, .instr-callout.ico-compact .ico-why { display: none; }
-.instr-callout.ico-compact.ico-hist-open .ico-head { display: flex; }   /* the link that closes the open History */
-/* The LEADER: card edge -> anchor edge. Pointer-transparent; never covers anything that matters. */
-.ico-lead { position: fixed; z-index: 54; height: 0; border-top: 1.5px solid #dfe4ea; transform-origin: 0 0; pointer-events: none;
-  box-shadow: 0 0 2px rgba(0,0,0,.8); }
-.ico-lead[hidden] { display: none; }
-.ico-lead i { position: absolute; right: -4px; top: -4.75px; width: 7px; height: 7px; border-radius: 50%; background: #dfe4ea; }
-/* The chat panel keeps the record, collapsed: its transcript and buttons live in the bubble. */
-.instructor.callout-on #chatLog, .instructor.callout-on #chatBtns { display: none; }
-.instructor.callout-on .instr-current::before { content: 'The instructor is talking on the board. History is in the bubble.'; display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
-/* THE WALKTHROUGH CALLOUT (2026-10-10, TMI-2 leg: `callout: true`). The step is on the board; the
-   column keeps a step-progress list, and the step card (the engine of record) is hidden. */
-#cklRun.ckl-co .ckl-step:not(.ckl-last-kept) { display: none; }   /* the finished leg's kept last step stays, so Rewind is reachable (#825) */
-.ckl-prog-list { list-style: none; margin: 6px 0 4px; padding: 0; font-size: 12px; line-height: 1.35; }
-.ckl-prog-list li { display: flex; gap: 6px; padding: 2px 6px; border-radius: 4px; color: var(--text-2); white-space: nowrap; overflow: hidden; }
-.ckl-prog-list li.done { color: var(--muted); }
-.ckl-prog-list li.active { color: var(--text); font-weight: 600; background: rgba(120, 160, 200, .14); }
-.ckl-pl-ico { width: 1em; flex: none; text-align: center; }
-.ckl-pl-n { min-width: 1.4em; flex: none; text-align: right; }
-.ckl-pl-t { overflow: hidden; text-overflow: ellipsis; }
-.ico-story { font-size: 11.5px; line-height: 1.3; font-style: italic; color: var(--ico-sub); margin-top: 3px; }   /* below the action line (#670 redesign) */
 .ckl-complete .m-note { white-space: pre-line; }   /* a multi-line outcome recap (TMI-2, #670 redesign); single-line notes are unchanged */
 .ckl-complete .m-note-list { text-align: left; }   /* a numbered recap is a list: centred, every line starts somewhere else (quality pass 2026-10-14) */
-/* the live PRESSURIZER LEVEL | RCS INVENTORY pair on the TMI-2 deception beats (#670 redesign) */
-.ico-pair { font-size: 12px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ico-ink); margin-top: 4px; white-space: pre-wrap; }
-.ico-crew, .ico-tip, .ico-wait { font-size: 11px; line-height: 1.3; color: var(--ico-sub); margin-top: 3px; }
-.ico-tip { color: #6a4a00; }
-.ico-crit { font-size: 12px; line-height: 1.3; margin-top: 2px; color: var(--ico-ink); }
-.ico-crit.met { color: #2f6f3a; }
-.ico-crit.implied { color: var(--ico-sub); }   /* ticked by its `implied_by` sibling, not its own reading (#670 review) */
-.ico-impl { font-size: 11px; color: var(--ico-sub); }
-.ico-btns .ico-cont.ready { border-color: #2f6f3a; border-width: 2px; font-weight: 700; }
-.ico-btns .ico-rw { color: var(--ico-sub); }
-.ico-btns .btn[disabled] { opacity: .5; }
-.ico-h { font-size: 12px; line-height: 1.35; margin-bottom: 6px; color: var(--ico-ink); }
-.instr-callout.ico-compact .ico-story { display: none; }
-/* Compact still colliding: drop the step NOTE too (the teaching tip). An overtaken-step line (.ico-over),
-   the crew tag, the criteria and the buttons stay. CI fonts, run 38652572708: step 9's compact card was
-   394 px on a wider-than-Windows font, too tall for the gap it had. */
-.instr-callout.ico-compact.ico-tight .ico-tip:not(.ico-over) { display: none; }
 

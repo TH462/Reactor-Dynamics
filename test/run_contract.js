@@ -58,7 +58,7 @@ var PLANTS = [
   {
     id: 'PWR', heading: '**PWR:**',
     engine: function () { return new RD.pwr2.shell.PWR2Engine(); },
-    states: function () { return ['hot_full_power', '50_percent', 'three_mile_island', 'low_power', 'full_power_fresh', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown']; },
+    states: function () { return ['hot_full_power', '50_percent', 'three_mile_island', 'davis_besse', 'small_break_loca', 'steam_break_outside', 'steam_break_inside', 'low_power', 'full_power_fresh', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown']; },
   },
   { id: 'RBMK', heading: '**RBMK:**', skip: 'on hold — block never audited (#225 scope)' },
   { id: 'BWR',  heading: '**BWR:**',  skip: 'on hold — block never audited (#225 scope)' },

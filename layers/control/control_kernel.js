@@ -201,6 +201,10 @@
     // sim seconds. Reset to 0 on every true, so it measures quiet rather than age. The alarm
     // drops out once this reaches `alarm_min_on_s`. See _evalAlarms.
     this.alarmClearFor = {};
+    // Captured baselines of the `direction: 'rise'` alarms (#904), by alarm id — see
+    // _trackBaseline. Absent = disarmed.
+    this.alarmBaseline = {};
+    this.alarmArmFor = {};   // seconds each `rise` alarm's arming condition has held
     // For each low alarm, find a less-extreme low sibling on the same instrument;
     // an alarm with one is an escalation (lo_lo) and fires only with its lo active.
     this._loSibling = {};
@@ -235,7 +239,7 @@
       case 'clear_all_failures':       return this.clearAllFailures();
       case 'set_register':             this.register = command.value; return null;
       case 'set_auto_channel':         return this.setAutoChannel(command.channel_id, command.engaged);
-      case 'set_auto_setpoint':        return this.setAutoSetpoint(command.channel_id, command.value);
+      case 'set_auto_setpoint':        return this.setAutoSetpoint(command.channel_id, command.value, command.engage === true);
       case 'set_esf_auto':             return this.setEsfAuto(command.system, command.auto);
       case 'set_trip_block':
         /* PWR2 (#507 wave 7): its RPS lives in the ENGINE and this config's trips list is
@@ -372,21 +376,47 @@
     return clip((meta.default - meta.min) / (meta.max - meta.min), 0, 1);
   }
 
+  // A params_meta row's settings: clamp each to [min, max]; a missing or non-finite key keeps
+  // the previous value, else the row default. Inverted rows (min > max) clamp the same way.
+  function resolveParams(meta, given, prev) {
+    var out = {};
+    for (var i = 0; i < meta.length; i++) {
+      var m = meta[i], lo = Math.min(m.min, m.max), hi = Math.max(m.min, m.max);
+      var v = given && given[m.key] != null && given[m.key] !== '' ? +given[m.key] : NaN;
+      if (!isFinite(v)) v = prev && isFinite(prev[m.key]) ? prev[m.key] : m.default;
+      out[m.key] = clip(v, lo, hi);
+    }
+    return out;
+  }
+
   // ----------------------------------------------------------------- failures (§6)
   ControlLayer.prototype.injectFailure = function (command) {
     var id = command.failure_id, def = this.config.failures[id];
     if (!def) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown failure', received: command };
     var sev = def.severity_scales ? (command.severity != null ? command.severity : severityFromMeta(def.severity_meta)) : null;
+    /* SEVERAL SETTINGS, NOT ONE SLIDER (cold_water_injection, owner request 2026-12-09). A def
+     * with `params_meta` takes `command.params` {key: value}: each key is clamped to its row's
+     * [min, max], a missing key keeps the value already injected (a re-inject that moves ONE
+     * slider must not reset the other two), else the row's default. The layer-held and the
+     * engine-applied settings are the SAME object for the same reason as severity below. */
+    var existing = this._findFailure(id);
+    var params = def.params_meta ? resolveParams(def.params_meta, command.params,
+                                                 existing ? existing.params : null) : null;
     // Forward to the engine so its persistent effect takes hold (see seam note).
     // The layer-held and engine-applied severity must be the SAME number — a
     // defaulted severity used to forward 1.0 while the layer held default/max.
-    this.engine.applyCommand({ action: 'inject_failure', failure_id: id,
-                               severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) });
+    var fwd = { action: 'inject_failure', failure_id: id,
+                severity: sev != null ? sev : (command.severity != null ? command.severity : 1.0) };
+    if (params) fwd.params = Object.assign({}, params);
+    this.engine.applyCommand(fwd);
     // LISTED ONLY ONCE THE PLANT TOOK IT (#895): an engine that refuses THROWS, and listing first
     // left a casualty on the Failures tab that the plant never had.
-    var existing = this._findFailure(id);
-    if (existing) { existing.severity = sev; }                      // re-inject = severity update (in place)
-    else { this.activeFailures.push({ id: id, def: def, severity: sev }); }
+    if (existing) { existing.severity = sev; if (params) existing.params = params; }   // re-inject = update (in place)
+    else {
+      var rec = { id: id, def: def, severity: sev };
+      if (params) rec.params = params;
+      this.activeFailures.push(rec);
+    }
     return null;
   };
 
@@ -997,8 +1027,52 @@
       case 'is_true':  return v === true;
       case 'is_false': return v === false;
       case 'is_open':  return v === 'open';
+      // A RISE over a captured baseline (#904): `factor` times the lowest reading seen since
+      // the alarm armed. The baseline is kept by _trackBaseline (below), not here — this stays a
+      // pure comparison so the escalation pairing can call it twice in one evaluation.
+      case 'rise': {
+        var b = this.alarmBaseline && this.alarmBaseline[alarm.id];
+        return typeof b === 'number' && typeof v === 'number' && v > b * alarm.factor;
+      }
       default:         return false;
     }
+  };
+
+  // BASELINE-RELATIVE ALARMS (#904 — High Flux at Shutdown). A real source-range drawer's
+  // shutdown alarm is set "approximately one decade above the steady-state shutdown flux level"
+  // (WTSM 9.1, ML11223A263): the setpoint is relative to wherever the count rate settled, not a
+  // fixed number, because the shutdown count rate differs by an order of magnitude between a
+  // cold, heavily borated core and a hot one a few hundred pcm from critical. The kernel names
+  // no instrument (HR3): the row supplies the instrument, the arming `condition` and the factor.
+  //
+  //   - DISARMED (condition false, or the reading is not a positive number): no baseline, so the
+  //     alarm cannot be in. This is the plant's stand-in for the drawer's manual block switch.
+  //   - ARMING captures the current reading.
+  //   - ARMED, the baseline FOLLOWS THE COUNT RATE DOWN and never up. Down so a core still
+  //     decaying after a trip, or being borated, keeps a tight setpoint; never up so the slow rise
+  //     the alarm exists to catch cannot drag its own setpoint along with it.
+  //
+  //   - `arm_delay_s`: the condition must have held this long before the first capture. A
+  //     detector whose high voltage has just come on reads its range floor and climbs to the real
+  //     count rate over ~2 s (measured, #904: 3.6 -> 1420 cps in 1.9 s after a trip's P-6 reset).
+  //     Capturing that first sample set a 2.3 cps baseline and lit the alarm 18 min after EVERY
+  //     reactor trip, on a count rate that was falling. A caller that has never supplied a dt
+  //     (the no-dt harnesses) gets no delay — the floor is "arms at once", never "never arms".
+  //
+  // Called once per evaluation, before the comparison, so the arming sample sets the baseline
+  // and cannot itself be compared against a stale one.
+  ControlLayer.prototype._trackBaseline = function (alarm, ins, dt) {
+    if (!this.alarmBaseline) this.alarmBaseline = {};
+    if (!this.alarmArmFor) this.alarmArmFor = {};
+    var v = ins[alarm.instrument];
+    var armed = typeof v === 'number' && isFinite(v) && v > 0 &&
+                (!alarm.condition || this._evaluateCondition(alarm.condition, ins));
+    if (!armed) { delete this.alarmBaseline[alarm.id]; delete this.alarmArmFor[alarm.id]; return; }
+    var held = (this.alarmArmFor[alarm.id] || 0) + (dt || 0);
+    this.alarmArmFor[alarm.id] = held;
+    if (this._dtSeen && alarm.arm_delay_s && held < alarm.arm_delay_s) return;
+    var b = this.alarmBaseline[alarm.id];
+    if (typeof b !== 'number' || v < b) this.alarmBaseline[alarm.id] = v;
   };
 
   // MINIMUM ON-TIME (annunciator "fill"). An alarm whose instrument sits ON its setpoint
@@ -1044,6 +1118,7 @@
     dt = (typeof dt === 'number' && dt > 0) ? dt : 0;
     for (var i = 0; i < alarms.length; i++) {
       var alarm = alarms[i];
+      if (alarm.direction === 'rise') this._trackBaseline(alarm, ins, dt);
       var active = this._alarmRaw(alarm, ins);
       // RESET DIFFERENTIAL (#811) — the `clears_below`/`clears_above` idiom the interlocks and
       // runbacks already use, now on an alarm that declares one. A LIT alarm stays in until its
@@ -1234,6 +1309,7 @@
     var arm = (this.engine && this.engine.getFailureArming) ? this.engine.getFailureArming() : null;
     return this.activeFailures.map(function (f) {
       var o = { id: f.id, severity: f.severity };
+      if (f.params) o.params = Object.assign({}, f.params);
       if (arm && typeof arm[f.id] === 'boolean') o.armed = arm[f.id];
       return o;
     });
@@ -1356,6 +1432,7 @@
       if (def.scripted_only) continue;
       var entry = { id: id, display: def.display, category: def.category || 'safety_system' };
       if (def.severity_meta) entry.severity_meta = def.severity_meta;
+      if (def.params_meta) entry.params_meta = def.params_meta;
       /* player-facing copy for the Inject Failure tab (#818): one line on what it does, and
        * the armed/fired wording for a failure that waits for a trigger */
       if (def.blurb) entry.blurb = def.blurb;
@@ -1472,9 +1549,17 @@
     return null;
   };
 
-  ControlLayer.prototype.setAutoSetpoint = function (id, value) {
+  ControlLayer.prototype.setAutoSetpoint = function (id, value, engage) {
     var c = this.byId[id];
     if (!c || !c.def.sp || value == null || !isFinite(value)) return null;
+    /* TYPE THE AMOUNT AND IT STARTS (OWNER, 2026-12-14, row 3: "Yes", with "This might be an issue
+     * if some miss types or stops two digits into a three digit number"). `engage` is the board's
+     * BORON box commit, which fires only on Enter (pwr_board.js `commitOnEnterOnly`; a blur
+     * reverts). A channel that is OFF engages first — that opens the books at the current reading
+     * and stops the panel — and the target written after it is the dose. An engaged channel is
+     * NOT re-engaged: re-engaging re-captures the target and cancels the dose (#653), the trap the
+     * removed ON button carried. */
+    if (engage === true && c.def.kind === 'conc' && !c.engaged) this._toggleChannel(c, true);
     c.sp = clip(value, c.def.sp.min, c.def.sp.max);
     return null;
   };
@@ -2136,9 +2221,18 @@
     return {
       register: this.register,
       rps: { scrammed: this.rps.scrammed, last_trip_reason: this.rps.last_trip_reason },
-      activeFailures: this.activeFailures.map(function (f) { return { id: f.id, severity: f.severity }; }),
+      activeFailures: this.activeFailures.map(function (f) {
+        var o = { id: f.id, severity: f.severity };
+        if (f.params) o.params = Object.assign({}, f.params);   /* absent in older saves: no params row existed */
+        return o;
+      }),
       alarmStates: Object.assign({}, this.alarmStates),
       alarmAutoAcked: Object.assign({}, this.alarmAutoAcked),
+      // The `rise` alarms' captured baselines (#904). RETENTIVE like the latches: a restore that
+      // dropped them would re-capture at the restored count rate, which mid-dilution is already
+      // raised — the setpoint would move up and the alarm arrive late.
+      alarmBaseline: Object.assign({}, this.alarmBaseline || {}),
+      alarmArmFor: Object.assign({}, this.alarmArmFor || {}),
       actuationFired: this.actuationFired.slice(),
       interlockActive: this.interlockActive.slice(),
       // Protection-timing state (#408, #433): the `held_within_s` latch stamps and
@@ -2169,7 +2263,11 @@
     this.activeFailures = [];
     for (var i = 0; i < st.activeFailures.length; i++) {
       var f = st.activeFailures[i], def = this.config.failures[f.id];
-      if (def) this.activeFailures.push({ id: f.id, def: def, severity: f.severity });
+      if (def) {
+        var rf = { id: f.id, def: def, severity: f.severity };
+        if (f.params) rf.params = Object.assign({}, f.params);
+        this.activeFailures.push(rf);
+      }
     }
     this.alarmStates = Object.assign({}, st.alarmStates);
     // Absent in saves made before #240's follow-up: an old save's acknowledgments
@@ -2178,6 +2276,10 @@
     // conservative direction — the harmful error would be re-flashing a tile the
     // operator had already dealt with.
     this.alarmAutoAcked = Object.assign({}, st.alarmAutoAcked || {});
+    // Absent in saves made before #904: no baseline, so each armed `rise` alarm re-captures on
+    // the next evaluation. Late rather than false — a re-capture can only raise the setpoint.
+    this.alarmBaseline = Object.assign({}, st.alarmBaseline || {});
+    this.alarmArmFor = Object.assign({}, st.alarmArmFor || {});
     // Latches are POSITIONAL (no ids), so a length mismatch resets them all to
     // false rather than misaligning them. #369 shortened the PWR actuation
     // table (SG safety pop moved engine-side), so every pre-#369 save takes

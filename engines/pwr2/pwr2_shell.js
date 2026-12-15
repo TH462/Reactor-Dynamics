@@ -68,10 +68,20 @@
    * checklist already teach: heaters off, spray held open. */
   var ACC_LOCK_PSIG = (RD.pwr2 && RD.pwr2.eccs && RD.pwr2.eccs.ACC
                        && RD.pwr2.eccs.ACC.admin_lock_psig) || 1600;
+  /* ONE DIRECTION ONLY (#845). The source removes power so an OPEN valve cannot close
+   * undetected: "Verification that power is removed from each accumulator isolation valve
+   * operator when the pressurizer pressure is > 1600 psig ensures that an active failure could
+   * not result in the undetected closure of an accumulator motor operated isolation valve"
+   * (Ginna TS Bases B 3.5.1, ML20339A221), and above that pressure the valve is required open:
+   * "SR 3.5.1.1 Verify each accumulator isolation valve is fully open" (NUREG-1431 Rev 4,
+   * ML12100A222). A heatup that crosses the line with the valve still shut is out of that
+   * requirement, and the way back is to open it, so OPEN is not refused; CLOSE stays locked.
+   * The tanks' check valves hold against an RCS above the cover gas, so an open at pressure
+   * moves no water. MEASURED before the fix: crossed 1620 psig shut, open refused at 2321 psig. */
   function accValve(e, open) {
     var psig = (e.ins.reading.primary_pressure !== undefined
                 ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
-    if (psig > ACC_LOCK_PSIG) {
+    if (psig > ACC_LOCK_PSIG && open !== true) {
       throw new Error('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
         'above ' + ACC_LOCK_PSIG + ' psig pressurizer pressure (administrative lock, ' +
         'TS Bases B 3.5.1) — indicated ' + psig.toFixed(0) + ' psig. The Pressure SP dial ' +
@@ -180,6 +190,10 @@
    * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
    * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
   function eccsStop(e, c) {
+    /* AUTO (owner, 2026-12-14: "We have AUTO, MAN, OFF. Why not have it put it it auto when it's off or in
+     * man?"): arm the switch, so a safety injection signal starts the pumps; the running state is left alone.
+     * The post-reset re-arm block (pt.si_rearm_block) still holds the SIGNAL off until P-4 clears. */
+    if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
       var left = resetDelayS() - e.pt.si_t;
@@ -196,6 +210,7 @@
     }
     EN.command(e, 'hhsi', on);
     EN.command(e, 'lhsi', on);
+    EN.command(e, 'eccs_auto', false);   /* START or STOP takes the switch to MAN */
   }
   /* AUXILIARY FEEDWATER LEVEL HOLD — PWR2's SECOND automation channel (#562, 2026-08-27).
    *
@@ -562,6 +577,29 @@
       EN.command(e, 'reset_protection', true);
       e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
     },
+    /* THE ROD DRIVE MG SETS (#903; OWNER RULING 2026-12-14, "2. A") — trip their supply, and
+     * restore it. The trip is the Ginna EOP action "trip the buses feeding the rod drive
+     * motor-generator sets after failure of the control rods to insert" (Ginna UFSAR ch15
+     * §15.8.3.2, ML20339A101); the engine door drops both banks by gravity.
+     *
+     * THE RESTORE IS DECLARED, NOT SOURCED: no document in the corpus describes re-energizing
+     * the MG sets. It takes the RPS reset's own rods-in permissive, refused by name with a bank
+     * still falling, and leaves both demands at exactly 0, so restoring power drives nothing
+     * with no press behind it. Restored WITH A FAILURE TO SCRAM STILL STANDING, the drive does
+     * come back — the breakers are shut, and rod motion during an ATWS is ruled allowed
+     * (OWNER RULING 2026-12-14, "1. A"); the operator can then withdraw. That is the declared
+     * rule, kept. */
+    trip_rod_mg:      function (e, c) { EN.command(e, 'rod_mg_trip', true); },
+    reset_rod_mg:     function (e, c) {
+      if (!e.rodMgTripped) return;
+      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {
+        throw new Error('ROD MG RESTORE BLOCKED: the rods are not at the bottom of their travel ' +
+          '(control ' + e.rodSteps.toFixed(0) + ', shutdown ' + e.sdSteps.toFixed(0) + ' of ' +
+          bankSteps() + ' steps). The MG sets are restored with both banks in.');
+      }
+      EN.command(e, 'rod_mg_trip', false);
+      e.rodTarget = 0; e.sdTarget = 0;   /* on the bottom: the demand is the bottom, exactly */
+    },
     /* GROUP-ROUTED since #506.3-4 (two real banks): before this, group_id was DROPPED, so
      * the board's shutdown drive silently moved the CONTROL bank. The S/M/F selection rides
      * on the command (the board's convention) and lands in the engine's rod_speed door. */
@@ -701,14 +739,23 @@
       var ratedL = RD.cvcs.CVCS.charging_normal_gpm() + RD.cvcs.sealInjectionGpm();
       EN.command(e, 'letdown', gpmL / ratedL);
     },
+    /* LETDOWN OPEN / SHUT (OWNER RULING 2026-12-14, row 4, "Yes" to OPEN/SHUT in place of
+     * OFF/A/B/A+B). The engine keeps one fraction, and A-only and B-only were the same plant
+     * under different "3 % / 4 %" labels (fact-check 2026-12-14). OPEN is the old A+B flow
+     * (fraction 1), SHUT is 0. `_letdownOpen` is the selection, latched for the lamps. */
+    set_letdown: function (e, c) {
+      var open = c.open === true;
+      refuseLetdownUnderCut(e, open);
+      e._letdownOpen = open;
+      EN.command(e, 'letdown', open ? 1 : 0);
+    },
+    /* the retired orifice-pair command, kept so an old replay or bug-report log still runs:
+     * any orifice in = OPEN, the same map the save migration in loadState uses */
     set_letdown_orifices: function (e, c) {
-      var n = (c.a ? 1 : 0) + (c.b ? 1 : 0);                /* two-orifice lineup -> fraction */
-      refuseLetdownUnderCut(e, n > 0);
-      e._letdownAB = { a: !!c.a, b: !!c.b };                /* the PAIR, latched for the lamps —
-                                                             * the engine keeps only the fraction,
-                                                             * so A-only and B-only are the same
-                                                             * plant but different lineups (#506) */
-      EN.command(e, 'letdown', n / 2);
+      var open = !!(c.a || c.b);
+      refuseLetdownUnderCut(e, open);
+      e._letdownOpen = open;
+      EN.command(e, 'letdown', open ? 1 : 0);
     },
     /* the kernel and every real caller send {rate} in ppm/s — the shipped mapper read
      * c.mode (always undefined) and landed every dose as a no-shift 'match' lineup, the
@@ -996,6 +1043,7 @@
       if (c.mode === 'auto' || c.mode === 'closed' || c.mode === 'pressure' || c.mode === 'tavg') {
         EN.command(e, 'dump_manual_frac', 0);
       }
+      if (c.mode === 'auto') EN.command(e, 'dump_c7_reset');   /* #881: the press is also the loss-of-load reset */
       if (c.mode === 'auto') EN.command(e, 'dump_mode', e.tb.tripped ? 'pressure' : 'tavg');
       /* the explicit modes are the API for a checklist, a scenario or a gate that means ONE of
        * them — the board never sends these, and they exist so a test can say which it asserts */
@@ -1092,6 +1140,34 @@
 
   /* REHOMED (D4 §3): the old command wrote a derived quantity; the new one sets the actuator
    * that produces it. Each entry documents the re-homing. */
+  /* cold_water_injection's slider rows with the plant's own ceilings (see getProtectionConfig):
+   * flow max = CVCS.charging_max_gpm(), default = Ginna's 120 gpm limiting dilution rate
+   * (UFSAR §15.4.4.1) volume-scaled; boron max = CVCS.boric_acid_ppm. One derivation, two
+   * callers (the menu and the engine-door clamp). */
+  function cwiMeta() {
+    var CVm = root.RD.pwr2.cvcs.CVCS;
+    var base = root.RD.PWR_CONFIG.protection.failures.cold_water_injection.params_meta;
+    return base.map(function (m) {
+      var c = { key: m.key, label: m.label, unit: m.unit, min: m.min, max: m.max,
+                step: m.step, default: m.default };
+      if (m.key === 'flow_gpm') {
+        c.max = +CVm.charging_max_gpm().toFixed(1);
+        c.default = +(120 * root.RD.pwr2.cvcs.volumeScale()).toFixed(1);
+      }
+      if (m.key === 'boron_ppm') c.max = CVm.boric_acid_ppm;
+      return c;
+    });
+  }
+
+  /* the steam line break's full-scale area: Ginna's 1.4 ft2 (0.1301 m2, UFSAR ch15 §15.1.5.4.1 I —
+   * "limited to the 1.4 ft2 throat area of the steam generators") blows down ONE of Ginna's two
+   * generators (§15.1.5.3.1: "These four valves prevent blowdown of more than one steam generator").
+   * This plant's one lumped generator is BOTH of them power-scaled (pwr2_sg mass_nominal = 2 x 85,359
+   * lbm x 300/1775), so the break that empties it on Ginna's clock is twice the area: 2 x 1.4 x
+   * 300/1775 = 0.473 ft2 (0.0440 m2). The 300/1775 is the pwr2_afw / pwr2_condenser POWER_SCALE.
+   * [derived; critic HIGH-1 on lane/slb, 2026-12-14 — the first cut used one generator's area] */
+  var SLB_FULL_M2 = 2 * 1.4 * 0.09290304 * (300 / 1775);
+
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
      * [derived]: severity 1.0 = 20 cm2 (0.002 m2), the run_pwr2_coredamage class of small
@@ -1140,6 +1216,13 @@
       EN.command(e, 'afw_block', (c && c.open !== undefined ? c.open : c) === false);
     },
     block_afw:        function (e, c) { EN.command(e, 'afw_block', c !== false); },
+    /* the retired engine's effect name (#530): its condenser lost its cooling outright; here
+     * it is the air leak — {severity} or a bare value, false/0 seals it */
+    vacuum_decay:     function (e, c) {
+      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)
+            : (c === false ? 0 : (c === true || c === undefined ? 1.0 : +c));
+      EN.command(e, 'condenser_air_leak', v);
+    },
     degrade_hpi:      function (e, c) {
       e.ec.hhsiAvail = Math.max(0, 1 - (c && c.severity !== undefined ? c.severity : 0.5));
     },
@@ -1212,6 +1295,9 @@
         EN.command(e, 'station_blackout', true);
       }
       else if (c.failure_id === 'loss_of_condenser_vacuum') EN.command(e, 'cw_pumps', false);
+      /* the SLOW loss (#530): air in-leakage the ejectors cannot keep up with — pwr2_condenser */
+      else if (c.failure_id === 'condenser_air_leak')
+        EN.command(e, 'condenser_air_leak', c.severity !== undefined ? c.severity : 1.0);
       else if (c.failure_id === 'degraded_hpi') {
         /* LATENT DEFECT FIXED (#507 wave 6): wave 3 wrote e.ec.avail, which NOTHING in the
          * physics reads — stepECCS consumes hhsiAvail (pwr2_eccs.js) — so the row was inert
@@ -1228,10 +1314,26 @@
          * row is actually keyed on. */
         if (e.brk) e.brk.injected_id = 'large_loca';
       }
+      else if (c.failure_id === 'steam_line_break' || c.failure_id === 'steam_line_break_upstream') {
+        /* THE STEAM LINE BREAK (owner ruling 2026-12-14). One physics, two LOCATIONS: the plain id
+         * is downstream of the MSIV, outside containment (the valve stops it); `_upstream` is
+         * inside containment between the generator and the valve (nothing stops it). Severity
+         * 1.0 = Ginna's analysed 1.4 ft2 break on one of two generators, scaled to this plant's one (SLB_FULL_M2). One break at a time: re-injecting
+         * the same id is the slider; the other location is refused, not silently moved. */
+        var inside = c.failure_id === 'steam_line_break_upstream';
+        if (e.slb && e.slb.inside !== inside) {
+          throw new Error('BREAK BLOCKED: one steam line break at a time, and one is already open ' +
+            (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '. Clear that failure first.');
+        }
+        var sevB = c.severity !== undefined ? c.severity : 0.3;
+        EN.command(e, 'steam_break', { area_m2: Math.max(1e-5, sevB * SLB_FULL_M2), inside: inside });
+      }
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
+         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
+         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
@@ -1294,6 +1396,20 @@
       /* RETIRED (#933): it failed the turbine-trip reactor trip, which no longer exists. An old
        * script's inject is accepted and does nothing. */
       else if (c.failure_id === 'anticipatory_trip_failure') { /* accepted; no plant effect */ }
+      /* COLD WATER INJECTION (owner request 2026-12-09): the three settings, clamped to the
+       * catalog's own bounds (the kernel clamps too; this is the engine-door copy for a caller
+       * that comes straight here). A re-inject replaces the settings and keeps the running
+       * total. US units at the door (the slider's), SI inside pwr2_cvcs.coldWaterStream. */
+      else if (c.failure_id === 'cold_water_injection') {
+        var metaC = cwiMeta(), p = c.params || {}, prevC = e.cwi || {}, cw = {};
+        metaC.forEach(function (m) {
+          var v = p[m.key] != null ? +p[m.key] : NaN;
+          if (!isFinite(v)) v = isFinite(prevC[m.key]) ? prevC[m.key] : m.default;
+          cw[m.key] = Math.max(Math.min(m.min, m.max), Math.min(Math.max(m.min, m.max), v));
+        });
+        cw.injected_kg = prevC.injected_kg || 0;
+        e.cwi = cw;
+      }
       else throw new Error('pwr2_shell: failure "' + c.failure_id + '" REFUSED — not in ' +
         'PWR2\'s failure set yet (PORV stick, primary leak, instrument failures exist)');
     },
@@ -1309,6 +1425,11 @@
         }
       }
       else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', false);
+      else if (c.failure_id === 'steam_line_break' || c.failure_id === 'steam_line_break_upstream') {
+        /* only the location that IS open closes (the #895 rule) */
+        if (e.slb && e.slb.inside === (c.failure_id === 'steam_line_break_upstream'))
+          EN.command(e, 'steam_break', false);
+      }
       else if (c.failure_id === 'primary_leak' || c.failure_id === 'large_loca' ||
                c.failure_id === 'rcp_seal_leak' || c.failure_id === 'sgtr') {
         /* only the break that IS open closes (#895): clearing a tube rupture nobody injected used
@@ -1331,6 +1452,8 @@
       else if (c.failure_id === 'rcp_trip') e._rcpTripInjected = false;
       else if (c.failure_id === 'sg_overfeed') EN.command(e, 'feed_overfeed', false);
       else if (c.failure_id === 'loss_of_condenser_vacuum') EN.command(e, 'cw_pumps', true);
+      /* seals the leak; the ejectors draw the blanket down at their own (fitted) pace (#530) */
+      else if (c.failure_id === 'condenser_air_leak') EN.command(e, 'condenser_air_leak', 0);
       /* #551: this row fell off the end of the chain — the instructor could inject a turbine
        * trip and neither clear it nor see it listed. Clearing it LATCHES the machine, and it
        * goes through the same permissive as the operator's own command: a clear that silently
@@ -1341,6 +1464,7 @@
         if (EN.turbineTripCauses(e).length === 0) EN.command(e, 'turbine_trip', false);
       }
       else if (c.failure_id === 'degraded_hpi') e.ec.hhsiAvail = 1;
+      else if (c.failure_id === 'cold_water_injection') { e.cwi = null; e._cwiKgs = 0; }
       else if (c.failure_id === 'afw_failure') {
         EN.command(e, 'afw_block', false);
         /* #787: unset the SEAT only — leaves the operator's own valve position untouched, same
@@ -1379,16 +1503,16 @@
     set_adv_setpoint: 'the ADV auto setpoint is a sourced constant (1040 psig, §48); only demand is an operator lever',
     set_sr_detector:  'the SR detector high voltage goes with the SR trip block at P-6 — use the TRIP BLOCKS panel (set_trip_block sr_high)',
     set_condensate_pump: 'no discrete condensate pump lever — the feed train (pwr2_feedwater) models the pumps as the feed module\'s own A/B pair',
-    set_containment_spray: 'containment sprays are unmodeled (matches the shim\'s registered statics)',
-    set_ctmt_fans:    'containment fan coolers are unmodeled (registered static)',
+    set_containment_spray: 'containment spray is modelled but automatic only — no operator command (registered static)',
+    set_ctmt_fans:    'the fan coolers are modelled but automatic only — no operator command (registered static)',
     set_ctmt_recombiners: 'recombiners are unmodeled (registered static)',
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV
      * and the accumulator are real machinery now */
-    stuck_control_rod: 'one lumped bank; a single stuck rod has no representation',
-    secondary_depressurize: 'no steam-line break model yet',
-    secondary_depressurize_upstream: 'no steam-line break model yet',
-    vacuum_decay:     'no condenser vacuum failure lever yet'
+    stuck_control_rod: 'one lumped bank; a single stuck rod has no representation'
+    /* secondary_depressurize(_upstream) retired 2026-12-14: the steam line break is the
+     * catalog rows steam_line_break / steam_line_break_upstream (inject_failure) */
+    /* vacuum_decay moved to REHOMED at #530 — the condenser air leak is the lever now */
   };
 
   function PWR2Engine(opts) {
@@ -1439,7 +1563,6 @@
   }
 
   PWR2Engine.prototype.step = function (dt) {
-    var prevPwr = this._ts ? this._ts.power_pct : undefined;
     /* THE OPERATOR'S LOAD DIAL WALKS HERE, on the control side of the engine door — see the
      * long note over `stepLoadDial`. Before the step, so the turbine draws steam for the
      * reference the operator's ramp has actually reached; after it, the dial follows any
@@ -1448,12 +1571,6 @@
     var loadWas = this.eng.tb.load_target_mwe;
     this._ts = EN.step(this.eng, dt);
     syncLoadDial(this.eng, loadWas);
-    /* smoothed %/s power rate for the SG-level shrink-and-swell term — the OLD engine's own
-     * form (pwr_engine.js:582, tau 2 s), because the consumer is the old instrument model */
-    if (prevPwr !== undefined && dt > 0) {
-      var raw = (this._ts.power_pct - prevPwr) / dt, a = dt / (2.0 + dt);
-      this._pwrRate = (this._pwrRate || 0) + a * (raw - (this._pwrRate || 0));
-    }
     this.instruments.update(this._ts, dt, this._instrExtras());
     return this._ts;
   };
@@ -1508,6 +1625,8 @@
     var st = this.instruments.specs.status;
     for (var i = 0; i < st.length; i++) ex[st[i]] = ts[st[i]];
     ex.rps_scrammed = ts.scrammed === true;
+    /* the MG set supply breaker position (#903) — a switch-state lamp, like rcp_running below */
+    ex.rod_mg_tripped = e.rodMgTripped === true;
     /* the breaker, as ts.pump_running reads it */
     ex.rcp_running = !e.sys.pumpTripped;
     /* SECURED vs LOST is a real distinction since #507 wave 9: the operator's set_rcp OFF
@@ -1552,6 +1671,14 @@
      * shutdown bank seats FIRST (SD_SCRAM_S 2.0 s against SCRAM_S 2.5 s); measured wrong on
      * the failure-to-scram path, where rods 0/200 published `rods_fully_in: true`. */
     ex.rods_fully_in = e.rodSteps <= 0.5 && e.sdSteps <= 0.5;
+    /* THE CONTROL BANK ALONE IS ON THE BOTTOM (#904) — the High Flux at Shutdown alarm's arming
+     * indication, and the board's "reactor shut down" test for the boron and startup-rate
+     * colours. The control bank, not both banks: the shutdown bank is parked fully withdrawn in
+     * Mode 3 (hot_zero_power measures it out with the control bank in), and the real procedures
+     * block the alarm only at the start of the CONTROL-bank pull — North Anna 1-OP-1.5
+     * (ML042330022) 5.25 "Withdraw the Shutdown Rod Banks", then 5.26 "Block the High Flux at
+     * Shutdown Alarm". Same 0.5-step test as rods_fully_in beside it. */
+    ex.control_bank_in = e.rodSteps <= 0.5;
     /* THE RESET'S OTHER PERMISSIVE (#571), published in the POSITIVE so a `direction:
      * 'is_true'` row reads as the condition that must HOLD, like rods_fully_in beside it.
      * The board's caption (`SCRAM_RESET_NOTE.TRIP_SIGNAL_PRESENT` -> "TRIP SIGNAL STANDING")
@@ -1571,6 +1698,15 @@
      * alignment button would keep spinning on a dead bus. */
     ex.rhr_running = e.rh ? e.rh.running === true : undefined;
     ex.safety_relief_active = !!e.pz.safetyOpen;
+    /* LTOP ARMED (#854): the arming logic's own output, itself computed from the instrumented
+     * leg temperatures and level (pwr2_pressurizer ltopArmState) — the status bit a real panel's
+     * LTOP lamp would carry. No board lamp yet (owner layout question); published for grading. */
+    ex.ltop_armed = e.pz.ltopArmed === true;
+    /* LTOP LIFT (#854, owner 2026-12-12): the LTOP CONTROLLER is commanding a PORV open — armed
+     * AND pz.porvOpen (the controller's demand), not pz.porvManual (the operator's lever). It is
+     * the command, like porv_indicator, so a stuck disc shows no lift tile (the TMI lie kept, HR1).
+     * Splits LTOP PORV OPEN from PORV OPEN: a hand-opened valve while armed is the operator's. */
+    ex.ltop_lift = e.pz.ltopArmed === true && e.pz.porvOpen === true;
     ex.safety_lift_count = e.pz.safetyLifts || 0;   /* openings so far: a lift between two frames still lights the board's SAFETY word */
     ex.tref_c = ts.tref_c;   /* #818: the Tavg program the rods and dump hold to — tavg_tref_dev */
     ex.mfw_isolated = this.eng.fw.isolated === true;   /* REAL since the feed train (2026-08-21) */
@@ -1609,7 +1745,11 @@
      * `PUMP.mdot_rated` was derived from. The 31.1 was the outlier all along, and this comment
      * had the two figures side by side for nine days without either of us seeing it. */
     ex.otdt_form = otdtForm();
-    ex.power_rate = this._pwrRate || 0;
+    /* THE SG SHRINK/SWELL SHIFT (#872) — the engine's own number (pwr2_instruments
+     * `stepSwell`, a band-pass on steam flow), so the board gauge and the channel protection
+     * and the feed controller read cannot disagree. Until #872 this layer drew it from its own
+     * 2 s smoother on REACTOR POWER (`power_rate`), a variable no source names as the driver. */
+    ex.sg_level_shift = this.eng._sgShift || 0;
     return ex;
   };
 
@@ -1782,7 +1922,13 @@
           var keep = ['stuck_porv_open', 'rcp_trip', 'turbine_trip', 'loss_of_feedwater',
                       'sg_overfeed', 'loss_of_offsite_power', 'station_blackout',
                       'loss_of_condenser_vacuum',
+                      /* #530: the slow loss — the condenser air leak */
+                      'condenser_air_leak',
                       'degraded_hpi', 'large_loca', 'rcp_seal_leak', 'sgtr',
+                      /* owner ruling 2026-12-14: the steam line break, two locations */
+                      'steam_line_break', 'steam_line_break_upstream',
+                      /* owner request 2026-12-09: the three-setting stream (pwr2_engine) */
+                      'cold_water_injection',
                       /* wave 6 (#507): the failure levers + the two instrument rows the
                        * drift mode and the mirror-only porv channel unlocked */
                       'afw_failure', 'failure_to_scram', 'failed_pzr_heaters',
@@ -1843,6 +1989,22 @@
            * the label with the plant; the UI renders `min + severity x (max - min)`, which is
            * runawayRodSpeed's own map in steps/min, so the label and the plant agree by
            * construction rather than by maintenance. Rounded to 0.1 for display only. */
+          /* COLD WATER INJECTION'S TWO CEILINGS ARE THE PLANT'S OWN (owner request 2026-12-09):
+           * flow to the volume-scaled three-pump charging maximum (Ginna UFSAR §15.5: "can
+           * deliver a maximum of 180 gpm"), boron to the plant's one sourced tank concentration
+           * (pwr2_cvcs boric_acid_ppm, ML11223A220). Read here, not typed, so a CVCS retune moves
+           * the slider with the plant — the #662 idiom below. The temperature row stands as the
+           * shared table has it: 40 degF floor = the sourced makeup water ("The reactor makeup
+           * water is initially 40ºF", Ginna §15.4.4.4.5.1), 212 degF ceiling = an atmospheric
+           * tank boils there (every suction this stream can stand for is atmospheric). */
+          if (out.cold_water_injection) {
+            var cw = out.cold_water_injection;
+            out.cold_water_injection = {
+              type: cw.type, category: cw.category, effect: cw.effect, display: cw.display,
+              blurb: cw.blurb, pwr2_only: cw.pwr2_only,
+              params_meta: cwiMeta()
+            };
+          }
           if (out.continuous_rod_withdrawal) {
             var rs = EN.ROD_SPEEDS;
             out.continuous_rod_withdrawal = {
@@ -1923,7 +2085,7 @@
      * was that the panel could not tell a harmless release from one that scrams on the spot, so
      * it offered both with the same single click. `would_assert` is the ungated crossing
      * (pwr2_protection) and is the field this needs. The ESFAS row is the whole SI kind — the
-     * block disarms all three initiating rows together — so ANY of them crossing is the answer. */
+     * block disarms the pressure initiating rows together (high-high steam flow is kind 'msli' since 2026-12-14) — so ANY of them crossing is the answer. */
     var loAsserted = false, siAsserted = false;
     (rp.functions || []).forEach(function (f) {
       if (f.id === 'lo_pzr_press') {
@@ -2032,8 +2194,10 @@
      * made an injected LOFW invisible (the injection zeroes pumpAAvail/pumpBAvail instead, by
      * design) and made the operator's own OFF click file a casualty against itself. */
     if (eng._lofwInjected) out.push('loss_of_feedwater');
+    if (eng.slb) out.push(eng.slb.inside ? 'steam_line_break_upstream' : 'steam_line_break');
     if (eng.fw.overfeed) out.push('sg_overfeed');   /* the seat reports (#510 M-12) */
     if (!eng.cwPumps) out.push('loss_of_condenser_vacuum');
+    if (eng.airLeak > 0) out.push('condenser_air_leak');   /* the seat (#530) */
     if (eng.ec.hhsiAvail < 1) out.push('degraded_hpi');
     /* the electrical pair (#507 wave 4) — a blackout REPLACES the LOOP row rather than
      * stacking with it (it IS a LOOP plus dead diesels; one row, the worse one) */
@@ -2071,6 +2235,7 @@
     if (eng.pzDrivers.heaters_failed) out.push('failed_pzr_heaters');
     if (eng.pzDrivers.spray_stick) out.push('stuck_open_spray');
     if (eng.runaway) out.push('continuous_rod_withdrawal');
+    if (eng.cwi) out.push('cold_water_injection');   /* the settings object IS the seat */
     var f = eng.ins.failure;
     Object.keys(f).forEach(function (id) { if (f[id]) out.push('instrument:' + id); });
     return out;
@@ -2110,8 +2275,12 @@
      * no drive power while the reactor trip is latched — the breakers are open, the rods cannot
      * move (pwr2_engine's !rodDrivePowered branch). Measured before (#818 review): injected after
      * a trip it read "Acting — the control rods are pulling out" with the rods at 0. */
+    /* ...and none with the rod drive MG sets tripped (#903): the supply upstream of the breakers
+     * is gone, whatever the breakers or a failure to scram did. `true` here is "waiting", so the
+     * MG trip is OR-ed in — the Failures tab must not say "pulling out" with the rods at 0. */
     if (has('continuous_rod_withdrawal')) {
-      out.continuous_rod_withdrawal = e.rodSteps >= bankSteps() - 0.5 || e.pt.reactor_trip === true;
+      out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps >= bankSteps() - 0.5 ||
+        (e.pt.reactor_trip === true && !e.scramBlocked);   /* ATWS: the breakers are shut (#903) */
     }
     return out;
   };
@@ -2151,6 +2320,10 @@
        * from the retired plant on the same line */
       porv_demand: (e.pz.porvOpen || e.pz.porvManual) ? 'open' : 'closed',
       porv_block_open: e.pz.blockOpen !== false,
+      /* LTOP (#854): the low PORV setpoint is live — the control system's own state, armed off
+       * the instrumented cold leg below 322 F (pwr2_pressurizer RELIEF.ltop_*) */
+      ltop_armed: e.pz.ltopArmed === true,
+      ltop_lift: e.pz.ltopArmed === true && e.pz.porvOpen === true,   /* the controller, not the hand, has the valve open */
       /* DERIVED, not retyped (#538): this was the literal 157.8 — a second written-down copy
        * of the two bank constants, the protection-cadence failure mode. Deriving it makes the
        * drift structurally impossible instead of merely gated, and it is now the SAME currency
@@ -2260,11 +2433,10 @@
       rhr_active: e.rh.running === true,
       rhr_valve_open: e.rh.valve_open === true,
       rhr_hx_fraction: e.rh.hx_fraction,
-      /* the orifice PAIR from the shell latch; before the first command, derived from the
-       * boot letdownOpen (1.0 = both). The lamps read these — they were simply absent, so
-       * CLOSED was permanently lit (#506.2). */
-      letdown_orifice_a: e._letdownAB ? e._letdownAB.a : e.cv.letdownOpen >= 0.5,
-      letdown_orifice_b: e._letdownAB ? e._letdownAB.b : e.cv.letdownOpen >= 1.0,
+      /* the OPEN/SHUT selection from the shell latch (row 4, 2026-12-14); before the first
+       * command, derived from the boot letdownOpen. The lamps read it — the lineup was once
+       * simply absent, so CLOSED was permanently lit (#506.2). */
+      letdown_open: typeof e._letdownOpen === 'boolean' ? e._letdownOpen : e.cv.letdownOpen > 0,
       charging_pump_running: e._chargingPumpOn !== false,
       cvcs_auto: this.eng._plcsAuto !== false,
       /* the commanded boron rate — the board's BORATING/DILUTING/HOLD word and the
@@ -2305,6 +2477,10 @@
        * the unlatch (refused while the live signal stands). fwi_actuated covers BOTH
        * isolation drivers (the hi-hi latch and the feed module's held-SI isolation). */
       si_actuated: e.pt.si === true,
+      /* the post-reset re-arm block (2026-12-14, #35): automatic SI is held off until P-4 clears — the board's
+       * ECCS MODE word draws it */
+      si_rearm_blocked: e.pt.si_rearm_block === true,
+      eccs_auto: e.ec.auto !== false,   /* the ECCS pump switch in AUTO (2026-12-14) */
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,
       fwi_actuated: e.pt.fwi === true || e.pt.fwi_lo_tavg === true ||
                     (e.pt.si === true && e.fw.isolated === true),
@@ -2333,6 +2509,26 @@
        * commanded selection (dcDrivers.mode, forwarded each step); the controller default
        * is tavg = auto */
       steam_dump_auto: dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure',   /* not 'off', not 'manual' (2026-12-09) */
+      /* THE AMBER AUTO (OWNER RULING 2026-12-14, row 2: "Turbine trip: what if auto mode turns amber when
+       * in trip mode and pressing it switches it back to normal (green) mode."). AUTO is OFF-NORMAL, and
+       * draws amber, when the mode in service is not the one the turbine calls for — WTSM 11.2
+       * (ML11223A294): "Tavg mode at power, steam pressure mode at hot standby / startup / cooldown":
+       *   · Tavg mode with the turbine TRIPPED is the C-8 turbine-trip controller (pwr2_dumpctl), which
+       *     the trip selects by itself. Kept, not bypassed: the dump follows the trip on its own and
+       *     the amber says so.
+       *   · steam-pressure mode with the turbine ON LINE is a startup that has latched (startup 14c).
+       *   · C-7 (loss of load) armed WITH NO DUMP DEMAND — the stale arm lower power 5e resets (#881).
+       *     NOT while the loss-of-load controller is dumping (critic round 1, 2026-12-14, MEASURED: a
+       *     cut to 50 % lit amber at once with the dumps 100 % open, and the first press that took
+       *     disarmed C-7 mid-transient, dumps 100 -> 0 %, Tavg 588.5 -> 595.7 degF). While it dumps
+       *     the lamp stays green and the word says ARMED. The C-7 reset and the mode choice stay two
+       *     mechanisms behind one press (set_steam_dump above); the lamp only reports them.
+       * NORMAL WITH THE TURBINE STILL TRIPPED IS STEAM-PRESSURE MODE (STM PRESS): the source's hot-standby
+       * mode, and the mode the shutdown and cooldown walkthroughs already ask for after the trip. The
+       * press selects it (`e.tb.tripped ? 'pressure' : 'tavg'`), so pressing amber AUTO gives green. */
+      steam_dump_off_normal: (dumpMode(e) === 'tavg' || dumpMode(e) === 'pressure') &&
+        ((ts.dump_c7 === true && !!e._dcr && !(e._dcr.controller_output > 0) && !(e._dcr.dump_demand > 0)) ||
+         (dumpMode(e) === 'tavg') === (e.tb.tripped === true)),
       /* THE MODE ITSELF (#629): 'tavg' | 'pressure' | 'off'. `steam_dump_auto` is a boolean
        * over three states, and the two it collapses are the two that behave differently —
        * pressure mode holds the secondary at the DUMP SETPOINT, tavg mode ignores that box
@@ -2389,7 +2585,9 @@
       /* C-9 (condenser available) gates actuation in every mode (pwr2_dumpctl); published so a
        * manual demand that moves nothing says why on the card instead of reading as a dead box. */
       steam_dump_c9: ts.dump_c9 !== false,
+      steam_dump_c9_cause: ts.dump_c9_cause || null,   /* #874: circ_water | vacuum | null */
       steam_dump_p12: !!(e._dcr && e._dcr.p12),   /* held shut on low temperature (#893) */
+      steam_dump_c7: ts.dump_c7 === true,   /* loss-of-load armed, until AUTO resets it (#881) */
       /* the CONTROLLER's live setpoint, not the driver override: dcDrivers only carries a
        * value after the operator sets one, so the box read 0 psi until first touched —
        * dc.pressure_setpoint_mpa holds the 7.03 MPa (1019 psi) Ginna no-load anchor */
@@ -2523,7 +2721,6 @@
 
   PWR2Engine.prototype.reset = function () {
     var opts = this._opts || {};
-    this._pwrRate = 0;      /* #548: a fresh plant does not inherit the last run's smoother */
     this.eng = EN.createEngine(opts);
     this._ts = EN.step(this.eng, 0.02);
     this.instruments = new root.RD.PWRInstruments(root.RD.PWR_CONFIG, opts.seed);
@@ -2566,20 +2763,13 @@
              reading: insReading, nonFinite: insNonFinite },
       ts: this._ts,                                   /* the published snapshot, restored as-is */
       shellIns: this.instruments.save(),              /* pwr_instruments' own documented API */
-      /* #548: the SHELL's own smoothed power rate — the ONLY driver of the board instrument
-       * layer's shrink-and-swell term (set in step(), read as ex.power_rate in _instrExtras).
-       * `scalars` below is written back onto `e`, so the inner engine's identically named
-       * copy is a DIFFERENT number and restoring it does nothing for the board: measured
-       * 7.48 points of narrow range HIGH after a rewind taken inside a scram. An old save
-       * without this block lands on 0, which is the pre-fix state exactly. */
-      shell: { _pwrRate: this._pwrRate },
       scalars: {
         rodTarget: e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
         /* the second bank + the S/M/F selection + the shell display latches (#506) — an old
          * save without them lands on the constructor's withdrawn/normal defaults, which is
          * the pre-#506 state exactly */
         sdTarget: e.sdTarget, sdSteps: e.sdSteps, rodSpeedSel: e.rodSpeedSel,
-        _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownAB: e._letdownAB,
+        _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownOpen: e._letdownOpen,
         _rcpSecured: e._rcpSecured,   /* the handswitch's SECURED/LOST split (#507 wave 9) */
         /* THE OPERATOR'S DIALLED LOAD TARGET (#624 item 24) — the ask, distinct from the
          * ramping reference in `tb`. An old save without it lands on undefined and the first
@@ -2589,6 +2779,9 @@
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
+        /* the runback's cycle latch (#907) — an old save carries none; restore migrates it from
+         * `_rbT` (see the restore below) */
+        _rbOn: e._rbOn,
         /* the outsurge-heat and SI-boron one-step carriers (#510 batches 1+3) — old saves
          * land on 0, healthy */
         _pzSurgeHeat: e._pzSurgeHeat, _eccsKgs: e._eccsKgs,
@@ -2599,7 +2792,7 @@
         /* the SGTR stream's one-step carriers (#507 wave 5) — old saves land on 0, healthy */
         _sgtrKgs: e._sgtrKgs, _sgtrH: e._sgtrH,
         /* the break's live containment backpressure carrier (#543) — an old save lands on
-         * undefined and the break rides the sourced 1.0 psig default for ONE step, the
+         * undefined and the break rides the sourced 0 psig default for ONE step, the
          * pre-fix constant exactly */
         _ctP: e._ctP,
         /* CONTAINMENT ESF: the spray and fan response clocks and the one-shot fan realign (#910).
@@ -2611,6 +2804,14 @@
         /* the wave-6 failure levers (#507) — old saves land on the healthy defaults;
          * aw.blocked and the pzDrivers seats ride their own saved objects */
         scramBlocked: e.scramBlocked, runaway: e.runaway,
+        /* #903: the rod drive MG set trip. An old save has none: MG sets running (migrated below). */
+        rodMgTripped: e.rodMgTripped === true,
+        /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
+         * save lands on undefined: no injection, the pre-row plant exactly. */
+        cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
+        /* THE STEAM LINE BREAK (2026-12-14) — the break itself is the seat. An old save has none:
+         * no break (migrated below). */
+        slb: e.slb || null, _slbKgs: e._slbKgs || 0,
         /* THE CASUALTY SEATS THAT READ NOTHING ELSE (#551, #671 — added on the #671 quality
          * pass, 2026-09-18; joined by `_lofwInjected` on #785 and `_afwFailureInjected` on #787,
          * both 2026-09-18). Every other row in `engineActiveFailures` is derived from plant
@@ -2625,9 +2826,17 @@
         _rcpTripInjected: e._rcpTripInjected, tbTripFailed: e.tbTripFailed,
         _lofwInjected: e._lofwInjected, _afwFailureInjected: e._afwFailureInjected,
         _Qox: e._Qox, _cdAvail: e._cdAvail, _plcsAuto: e._plcsAuto,
-        _pwrRate: e._pwrRate, _prevPower: e._prevPower,
+        /* the SG shrink/swell filter state (#872) — BOTH gauges' driver (the shell reads the
+         * engine's `_sgShift`). #548's lesson: measured 7.48 % NR high after a rewind inside a
+         * scram when the old driver was left out. A save without it PRIMES to the present
+         * flow (stepSwell) — loadState empties the fresh shell's full-power prime first, else the
+         * save's own flow reads as a flow drop (a false ~40 % NR shrink, H1) — i.e. a quiet gauge. */
+        swell: e.swell,
         _tavgPrev: e._tavgPrev, _tavgRate: e._tavgRate, advDemand: e.advDemand,
         advBlock: e.advBlock, cwPumps: e.cwPumps,
+        /* the condenser air leak's severity (#530 critic H1) — an old save without it loads the
+         * constructor's 0, i.e. no leak; the air already in the shell rides cd.air_frac */
+        airLeak: e.airLeak,
         /* the electrical state (#507 wave 4) — an old save without it lands on the
          * constructor's healthy grid, which is the pre-wave-4 plant exactly */
         elec: e.elec,
@@ -2662,6 +2871,9 @@
      * region states — reconstruct the vessel the HEM enthalpy implied (pwr2_pressurizer
      * migrateState), BEFORE the seat is re-linked to it */
     PZ.migrateState(e.pz, e.sys.P);
+    /* M7 MIGRATION (2026-12-14): a save from before the ECCS AUTO/MAN switch has no `ec.auto`; it was AUTO
+     * then (every SI signal started the pumps), so absent = AUTO. */
+    if (e.ec && e.ec.auto === undefined) e.ec.auto = true;
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);
@@ -2678,6 +2890,14 @@
       c.lag1 = sc.lag1; c.lag2 = sc.lag2; c.noise = sc.noise; c.rngState = sc.rngState;
     });
     e.ins.failure = st.ins.failure;
+    /* VOTE-REMOVAL MIGRATION (owner ruling 2026-12-14, "B."): an rc23-rc25 save carries the
+     * retired 2-of-3 pressure channels (failure slot, reading) and the PORV pair's two flags.
+     * Drop them; the single valve's own `porvOpen` was already "either of the pair open". */
+    ['primary_pressure_2', 'primary_pressure_3'].forEach(function (id) {
+      if (e.ins.failure) delete e.ins.failure[id];
+      if (st.ins.reading) delete st.ins.reading[id];
+    });
+    if (e.pz) { delete e.pz.porvOpenA; delete e.pz.porvOpenB; }
     Object.keys(st.ins.reading || {}).forEach(function (id) { e.ins.reading[id] = st.ins.reading[id]; });
     /* #555: JSON wrote every non-finite reading out as null. Put the NaN back — the save
      * NAMES which ids were non-finite precisely so the load does not have to guess, and a
@@ -2685,6 +2905,32 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
+     * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
+     * OPEN at the full fraction; both out stays SHUT. */
+    if (st.scalars._letdownAB && typeof e._letdownOpen !== 'boolean') e._letdownOpen = !!(e._letdownAB.a || e._letdownAB.b);
+    delete e._letdownAB;
+    if (st.scalars._letdownAB && e.cv && e.cv.letdownOpen > 0 && e.cv.letdownOpen < 1) e.cv.letdownOpen = 1;   /* old saves only: set_letdown_flow still makes fractions */
+    /* #907 MIGRATION: a pre-#907 save has no `_rbOn`. Its `_rbT` only ever ran while the signal
+     * stood (it reset to 0 the step the signal dropped), so `_rbT > 0` means a cycle was running:
+     * resume it at that point in the window. `_rbT` 0 lands on an idle cycle. */
+    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;
+    /* #903 MIGRATION: a save from before the MG set trip has the MG sets running. Explicit,
+     * because a missing scalar would otherwise keep whatever the live session held. */
+    if (st.scalars.rodMgTripped === undefined) e.rodMgTripped = false;
+    /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
+     * for the same reason as the MG set above. */
+    if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }
+    /* a save from the short-lived option A (2026-12-14, removed by the owner's ruling "B") may
+     * carry `slbRec` and `slb.m0` / `slb.out_kg`: nothing reads them now, so drop them */
+    delete e.slbRec;
+    if (e.slb) { delete e.slb.m0; delete e.slb.out_kg; }
+    /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
+     * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
+     * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false
+     * shrink of about 40 % NR on a hot_zero_power save (sg_lolo_level trip). Emptying it lets
+     * stepSwell prime at the saved plant's OWN flow, i.e. a quiet gauge. */
+    if (!st.scalars.swell) { e.swell = {}; e._sgShift = 0; }
     if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup
@@ -2696,10 +2942,15 @@
     this._ts = st.ts;                          /* the same step's own snapshot — no re-derive */
     this.instruments.load(st.shellIns);
     this.seed = this.instruments.seed;   // #769: keep the stored copy in sync with a restore
-    /* #548 (and the #511 migration pattern): an old save carries no shell block — 0 is the
-     * pre-fix state. The service always restores into a FRESHLY CONSTRUCTED shell, so
-     * leaving this alone means undefined, and the swell term is simply missing. */
-    this._pwrRate = (st.shell && typeof st.shell._pwrRate === 'number') ? st.shell._pwrRate : 0;
+    /* VOTE-REMOVAL MIGRATION (owner ruling 2026-12-14, "B."): an rc23-rc25 save's class
+     * instruments carry the retired channel check and the two retired channels; drop them so
+     * nothing republishes a frozen value */
+    ['lagged', 'reading', 'failed'].forEach(function (k) {
+      var o = this.instruments[k];
+      if (o) ['pzr_press_channel_dev', 'primary_pressure_2', 'primary_pressure_3'].forEach(function (id) { delete o[id]; });
+    }, this);
+    /* #548's `shell._pwrRate` block retired with the power-rate swell term (#872); an old save
+     * still carrying it loads — the field is ignored. The swell state rides `scalars.swell`. */
   };
 
   root.RD = root.RD || {};

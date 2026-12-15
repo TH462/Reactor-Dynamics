@@ -2,7 +2,7 @@
  *
  * THE INITIAL CONDITION IS THE LOAD-BEARING CHECK, which is not obvious.
  *
- * Containment starts at a SOURCED state — 125 °F and 1.0 psig (Ginna ch15) — and reproducing it
+ * Containment starts at a SOURCED state — 125 °F and 0 psig (Ginna ch6 §6.2.2.1.2.2, normal operation; was ch15's 1.0 psig) — and reproducing it
  * requires the air-mass derivation, the vapour partial pressure and the flash solve to ALL be
  * right at once. Two separate defects in this file were caught by exactly that check and by
  * nothing else:
@@ -38,8 +38,10 @@ function loadFrom(src) {
 }
 
 /* THE SOURCE, RETYPED — Ginna UFSAR ch15 (ML20339A101): "Containment net free volume, ft3 1E6";
- * "initial (pre-accident) containment conditions of 125ºF and 1.0 psig". */
-var DOC = { free_volume_ft3: 1.0e6, init_f: 125.0, init_psig: 1.0 };
+ * and ch6 (ML20339A065) §6.2.2.1.2.2: "Normal operation atmosphere conditions are 125 °F ... and pressure
+ * of 14.7 psia" — the plant as operated (owner ruling 2026-12-15; the ch15 analysis value, "125ºF and
+ * 1.0 psig", is the conservative bound this plant departs from). */
+var DOC = { free_volume_ft3: 1.0e6, init_f: 125.0, init_psig: 0.0 };
 
 function runSuite(C, rec, quiet) {
   function ck(name, got, want, tol, unit) {
@@ -183,6 +185,46 @@ function runSuite(C, rec, quiet) {
   ckT('the air mass is CONSERVED — containment does not leak in this model',
       Math.abs(b60.cr.m_air - r0.m_air) < 1e-9, 'declared: no leakage path is modelled');
 
+  /* ---- NORMAL-OPERATION FAN COOLERS (#894) ---------------------------------------------------
+   * The bifurcation, not an absence: ONE small steady leak, ridden 4 h twice — with the normal fans
+   * it must level off under the 3.5 psig safety-injection backup, without them it must cross it.
+   * 0.152 kg/s is the full-stack 5 % seal-leak flow (#894, INHERITED from the audit); the water is
+   * cold-leg liquid at 2235 psig. An intact containment with the fans running must not move. */
+  head('NORMAL FAN COOLERS  [UFSAR ch6 6.2.2.1.2.1: "all four CRFC units during MODES 1 and 2"; TS Bases B 3.6.6 floor "at least two"]');
+  function leakRide(drv, secs) {
+    var ct = C.createContainment({}), cr = null, h = W.h_l(290, 15.51), at3 = null;
+    for (var i = 0; i < secs; i++) {
+      var d = { mdot_kgs: 0.152, h_kJkg: h };
+      Object.keys(drv).forEach(function (k) { d[k] = drv[k]; });
+      cr = C.stepContainment(ct, 1.0, d);
+      if (i === secs - 3600) at3 = cr.containment_pressure_mpa;
+    }
+    return { cr: cr, at3: at3 };
+  }
+  var SI_MPA = (3.5 + 14.696) / 145.0377;
+  /* #799 (2026-12-15): with the structural heat sinks the no-fan leg crosses at 6.9 h (MEASURED, 24,938 s;
+   * 2.76 psig at 4 h), not inside 4 h — the walls take 0.13 MW of the leak's heat. Ridden 8 h. HR10: the
+   * claim (fans level a leak that would otherwise reach SI) is kept; only the horizon moved. */
+  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 14 * 3600);
+  ckT('normal fans: a small leak LEVELS OFF under the 3.5 psig SI backup',
+      lkF.cr.containment_pressure_mpa < SI_MPA &&
+      Math.abs(lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377 < 0.02,
+      (lkF.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h, moved ' +
+      ((lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377).toFixed(4) + ' psi in the last hour');
+  ckT('...and the SAME leak with no fans crosses it inside 14 h (the other branch; the walls slow it, #799; from 0 psig, 2026-12-15: 18.202 psia at 12 h against 18.196)',
+      lkN.cr.containment_pressure_mpa > SI_MPA,
+      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 14 h');
+  ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign, alone or with them, also runs four — it never drops a running fan',
+      C.CS.crfc_units_normal === 4 && lkF.cr.fan_units === 4 && lkN.cr.fan_units === 0 &&
+      C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units_normal &&
+      C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units === C.CS.crfc_units_normal && C.CS.crfc_units === 2,
+      'normal ' + C.CS.crfc_units_normal + ', realign alone ' + C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units);
+  var intact = C.createContainment({}), qr = null;
+  for (var q = 0; q < 3600; q++) qr = C.stepContainment(intact, 1.0, { fan_normal: true });
+  ckT('an intact containment with the fans running stays at its sourced 125 degF and 0 psig',
+      Math.abs(qr.containment_temp_c - 51.6667) < 1e-3 && qr.fan_kW === 0,
+      (qr.containment_temp_c * 1.8 + 32).toFixed(3) + ' degF, ' + qr.fan_kW + ' kW');
+
   /* ---- REFUSAL ------------------------------------------------------------------------------ */
   head('REFUSAL  [the energy a discharge carries is the whole of what pressurises containment]');
   ckT('mass arriving without an enthalpy throws', (function () {
@@ -192,6 +234,117 @@ function runSuite(C, rec, quiet) {
   ckT('...but a quiet containment with no flow does not', (function () {
         try { C.stepContainment(C.createContainment({}), 0.02, {}); return true; }
         catch (e) { return false; }
+      })(), '');
+
+  /* ---- THE PRESSURIZER RELIEF TANK (owner request 2026-12-12) --------------------------------
+   * Sources RETYPED from WTSM §3.2 (ML11223A213), not read back from the module: three-quarters
+   * full, 120 degF initial, Table 3.2-4 normal backpressure 3 psig, Table 3.2-6 disc 100 psig. */
+  head('RELIEF TANK  [quench, cover-gas compression, a one-way disc that stays blown]');
+  var PSI = 145.0377, Pdis = (2235 + 14.7) / PSI, hS = W.h_g(Pdis), CT0 = 14.696 / PSI;   /* containment at its 0 psig initial condition (owner 2026-12-15) */
+  var tk = C.createContainment({}).prt, q0 = C.stepPrt(tk, 0.02, { ctmt_mpa: CT0 });
+  ck('a normal tank reads the WTSM 3 psig (gauge on containment)', q0.gauge_mpa * PSI, 3.0, 1e-6, 'psig');
+  ck('...at the WTSM 120 degF', q0.temp_c * 1.8 + 32, 120.0, 1e-3, 'degF');
+  ck('...three-quarters full of water', q0.level_frac, 0.75, 1e-9, '');
+  for (var qi = 0; qi < 3600; qi++) q0 = C.stepPrt(tk, 1.0, { ctmt_mpa: CT0 });
+  ckT('a quiet tank holds for an hour (nothing arrives, nothing changes)',
+      Math.abs(q0.gauge_mpa * PSI - 3.0) < 1e-6 && !q0.ruptured && q0.vent_kgs === 0,
+      (q0.gauge_mpa * PSI).toFixed(6) + ' psig');
+  function fill(kgs, secs) {
+    var t = C.createPrt({}), r = null, mono = true, prev = -1;
+    for (var k = 0; k < secs * 10; k++) {
+      r = C.stepPrt(t, 0.1, { mdot_kgs: kgs, h_kJkg: hS, ctmt_mpa: CT0 });
+      if (r.gauge_mpa < prev) mono = false; prev = r.gauge_mpa;
+    }
+    return { t: t, r: r, mono: mono };
+  }
+  var f1 = fill(1.0, 60), f2 = fill(2.0, 60);
+  ckT('PORV steam RAISES the tank pressure, monotonically, with nothing vented before the disc',
+      f1.mono && f1.r.gauge_mpa * PSI > 6 && f1.t.vent_kg === 0 && !f1.r.ruptured,
+      '60 kg of 2235 psig steam: ' + (f1.r.gauge_mpa * PSI).toFixed(2) + ' psig, ' + (f1.r.temp_c * 1.8 + 32).toFixed(1) + ' degF');
+  ckT('...and twice the flow raises it further',
+      f2.r.gauge_mpa > f1.r.gauge_mpa + 0.5 / PSI,
+      (f2.r.gauge_mpa * PSI).toFixed(2) + ' vs ' + (f1.r.gauge_mpa * PSI).toFixed(2) + ' psig');
+  ck('every kg that arrives is in the water (the quench is the whole sink before the disc)',
+     f1.t.m_w - C.createPrt({}).m_w, 60.0, 1e-6, 'kg');
+  /* THE DESIGN DISCHARGE, a cross-check and NOT a fit: WTSM sizes the tank on "a discharge of
+   * pressurizer steam equal to 110 percent of the volume above the zero power pressurizer water
+   * level set point (25%)" and says the cover gas limits it "to 50 psig", the water "increasing
+   * to a final temperature of 200°F". This model, which was not tuned to it, lands 40.7 psig. */
+  var dd = C.createPrt({}), ddKg = 1.1 * 0.75 * dd.V_m3 * W.rho_v_sat(Pdis), ddr = null;
+  for (var dk = 0; dk * 0.1 < ddKg; dk++) ddr = C.stepPrt(dd, 0.1, { mdot_kgs: 1.0, h_kJkg: hS, ctmt_mpa: CT0 });
+  ckT('the WTSM design discharge stays BELOW the disc and within 20 psi of the WTSM 50 psig',
+      !ddr.ruptured && Math.abs(ddr.gauge_mpa * PSI - 50) < 20,
+      ddKg.toFixed(0) + ' kg: ' + (ddr.gauge_mpa * PSI).toFixed(1) + ' psig, ' + (ddr.temp_c * 1.8 + 32).toFixed(0) + ' degF (WTSM: 50 psig, 200 degF)');
+  var bt = C.createPrt({}), br2 = null, prevG = 0, atBurst = null, afterBurst = null;
+  for (var bk = 0; bk < 20000 && !atBurst; bk++) {
+    br2 = C.stepPrt(bt, 0.1, { mdot_kgs: 2.0, h_kJkg: hS, ctmt_mpa: CT0 });
+    if (br2.burst) atBurst = { prev: prevG, k: bk };
+    prevG = br2.gauge_mpa;
+  }
+  ckT('the disc blows AT the WTSM 100 psig (the step before it read under, nothing vented before)',
+      atBurst && atBurst.prev * PSI < 100 && atBurst.prev * PSI > 95 && bt.ruptured === true,
+      atBurst ? 'previous step ' + (atBurst.prev * PSI).toFixed(2) + ' psig, burst after ' + (atBurst.k / 10).toFixed(1) + ' s at 2 kg/s' : 'never burst');
+  /* 300 s, not 10 (critic M1): a tank that bursts hot flashes its superheat out at up to the disc
+   * rating, which holds tens of psi for the first tens of seconds; the old 10 s "near 0" was the
+   * one-step dump of the first draft. */
+  for (var ak = 0; ak < 3000; ak++) afterBurst = C.stepPrt(bt, 0.1, { mdot_kgs: 2.0, h_kJkg: hS, ctmt_mpa: CT0 });
+  ckT('...after which the tank is open: within 5 min it reads under 5 psig and VENTS what arrives',
+      afterBurst && afterBurst.gauge_mpa * PSI < 5 && bt.vent_kg > 0,
+      afterBurst ? (afterBurst.gauge_mpa * PSI).toFixed(2) + ' psig, ' + bt.vent_kg.toFixed(0) + ' kg vented' : '');
+  ck('...and the ledger closes: in = still in the water + vented', bt.mass_in_kg,
+     bt.m_w - C.createPrt({}).m_w + bt.vent_kg, 1e-6 * bt.mass_in_kg, 'kg');
+  var held = JSON.parse(JSON.stringify(bt)), hr = null;
+  for (var hk = 0; hk < 36000; hk++) hr = C.stepPrt(held, 0.1, { ctmt_mpa: CT0 });
+  ckT('the latch is PERSISTENT: through a save/load round trip and an hour with no flow it stays blown',
+      held.ruptured === true && hr.ruptured === true && hr.gauge_mpa * PSI < 1,
+      'ruptured ' + hr.ruptured + ', ' + (hr.gauge_mpa * PSI).toFixed(3) + ' psig');
+  var old = C.createContainment({}); delete old.prt; C.migrateState(old);
+  ckT('an OLD save (no tank) migrates to a NORMAL tank: 3 psig, 120 degF, disc intact',
+      old.prt && !old.prt.ruptured && Math.abs((C.stepPrt(old.prt, 0.02, { ctmt_mpa: CT0 }).gauge_mpa) * PSI - 3) < 1e-6,
+      old.prt ? 'migrated' : 'no prt');
+  /* THE VENT AFTER THE DISC (critic rounds 1-2): solved with the step's own flow, the rating read as
+   * a flow AT 100 psi rather than a limit. Fixture A: 25 kg/s of steam, more than the 18.2 kg/s rating
+   * (PORV 8.90 + both safeties 14.33 is 23.2 kg/s, an ATWS with all relief open). The tank must ride
+   * ABOVE 100 psig and its water must stay at or below saturation at that pressure — a cap held it at
+   * 100.00 psig while the water climbed to the 350 degC clamp (critic round 2, MEASURED). */
+  var big = C.createPrt({}), bigB = null, bigR = null;
+  for (var bg = 0; bg < 20000; bg++) {
+    bigR = C.stepPrt(big, 0.1, { mdot_kgs: 25.0, h_kJkg: hS, ctmt_mpa: CT0 });
+    if (bigR.burst) bigB = bg;
+    if (bigB !== null && bg - bigB > 1200) break;
+  }
+  var bigHf = W.h_f(big.P_mpa);
+  ckT('25 kg/s through an 18.2 kg/s disc: the tank rides ABOVE 100 psig and its water stays at saturation, not past it',
+      bigB !== null && bigR.gauge_mpa * PSI > 100 && big.h_w <= bigHf + 0.5 && big.T_c < 349,
+      (bigR.gauge_mpa * PSI).toFixed(1) + ' psig, water ' + (big.T_c * 1.8 + 32).toFixed(1) + ' degF (h ' + big.h_w.toFixed(1) +
+      ' vs h_f ' + bigHf.toFixed(1) + ' kJ/kg), vent ' + bigR.vent_kgs.toFixed(2) + ' kg/s');
+  /* Fixture B: steady 5 kg/s of steam into a near-full tank, through the burst and 1,500 s on. */
+  var st5 = C.createPrt({}); st5.m_w = 0.92 * st5.V_m3 * W.rho_l_sat(st5.T_c);
+  var bS = null, vS = [], gS = [];
+  for (var sk = 0; sk < 40000; sk++) {
+    var sr5 = C.stepPrt(st5, 0.1, { mdot_kgs: 5.0, h_kJkg: hS, ctmt_mpa: CT0 });
+    if (sr5.burst) bS = sk;
+    if (bS !== null) { vS.push(sr5.vent_kgs); gS.push(sr5.gauge_mpa * PSI); if (sk - bS > 15000) break; }
+  }
+  var chat = 0;
+  for (var ci = 2; ci < vS.length; ci++) {
+    var d1 = vS[ci] - vS[ci - 1], d0 = vS[ci - 1] - vS[ci - 2];
+    if (Math.abs(d1) > 0.5 && Math.abs(d0) > 0.5 && d1 * d0 < 0) chat++;
+  }
+  var tail = vS.slice(3000), gt = gS.slice(3000), tailDev = 0;
+  tail.forEach(function (v) { tailDev = Math.max(tailDev, Math.abs(v - 5.0)); });
+  var gSpan = Math.max.apply(null, gt) - Math.min.apply(null, gt);
+  ckT('under steady inflow the vent SETTLES to the inflow and holds: no step-to-step reversal over 0.5 kg/s, within 0.005 kg/s and 0.05 psi after 300 s',
+      bS !== null && chat === 0 && tailDev < 0.005 && gSpan < 0.05,
+      'reversals ' + chat + ', max |vent - 5| ' + tailDev.toExponential(2) + ' kg/s, gauge span ' + gSpan.toFixed(4) + ' psi at ' +
+      (gt.length ? gt[gt.length - 1].toFixed(2) : '?') + ' psig');
+  var hd = C.createPrt({}); hd.ruptured = true; hd.h_w = W.h_f(CT0 + 50 / PSI);
+  var hd0 = JSON.stringify(hd), hdr = C.stepPrt(hd, 0, { mdot_kgs: 3, h_kJkg: hS, ctmt_mpa: CT0 });
+  ckT('a HELD step (dt 0) moves nothing: no arrival, no vent, the state byte-identical (critic L1)',
+      JSON.stringify(hd) === hd0 && hdr.vent_kgs === 0, 'vent ' + hdr.vent_kgs);
+  ckT('mass arriving at the tank without an enthalpy throws', (function () {
+        try { C.stepPrt(C.createPrt({}), 0.02, { mdot_kgs: 1 }); return false; }
+        catch (e) { return /h_kJkg/.test(e.message); }
       })(), '');
 }
 
@@ -227,11 +380,19 @@ var MUTATIONS = [
   ['the sourced free volume moves', 'ginna_free_volume_ft3: 1.0e6,', 'ginna_free_volume_ft3: 2.0e6,'],
   ['the sourced initial temperature moves', 'initial_temp_f:        125.0,',
    'initial_temp_f:        90.0,'],
-  ['the sourced initial pressure moves', 'initial_psig:          1.0,', 'initial_psig:          5.0,'],
+  ['the sourced initial pressure moves', 'initial_psig:          0.0,', 'initial_psig:          5.0,'],
   ['containment moves onto the POWER basis, breaking the declared reasoning',
    '    return RD.cvcs ? RD.cvcs.volumeScale() : 1;', '    return 300 / 1520;'],
   ['the solver clamp stops being reported', '      solver_clamped: ct.T_c >= 199.999,',
    '      solver_clamped: false,'],
+  /* #894 NORMAL FANS */
+  ['the normal-operation fans are dropped (no units when not realigned)',
+   '(drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;', 'drivers.fan_active ? CS.crfc_units : 0;'],
+  ['the normal-operation unit count leaves the source (four back to two)', 'crfc_units_normal:   4,', 'crfc_units_normal:   2,'],
+  ['the realign drops running fans to its credited two',
+   '(drivers.fan_active || drivers.fan_normal) ? CS.crfc_units_normal : 0;', 'drivers.fan_active ? CS.crfc_units : (drivers.fan_normal ? CS.crfc_units_normal : 0);'],
+  ['the normal fans stop self-limiting (sink at service water)',
+   '    var dT = T_c - f2c(CS.fan_sink_temp_f);', '    var dT = T_c - f2c(30.0);'],
   /* CONSTRUCTION */
   ['caller free volume ignored at construction',
    'var V = opts.free_volume_m3 === undefined ? freeVolumeM3() : opts.free_volume_m3;',
@@ -239,6 +400,21 @@ var MUTATIONS = [
   ['caller temperature ignored at construction',
    'var T = opts.temp_c === undefined ? f2c(CTMT.initial_temp_f) : opts.temp_c;',
    'var T = f2c(CTMT.initial_temp_f);'],
+  /* THE RELIEF TANK (owner request 2026-12-12) */
+  ['PRT: the disc setpoint leaves the source (100 -> 150 psig)', 'disc_psig: 100,', 'disc_psig: 150,'],
+  ['PRT: the disc never latches', '{ p.ruptured = true; burst = true; p.m_n2 = 0; }', '{ burst = true; }'],
+  ['PRT: the disc re-seats when the pressure falls (latch not persistent)',
+   '    if (!p.ruptured) {\n      p.P_mpa = prtGasPressure(p, p.T_c);', '    if (true) { p.ruptured = false;\n      p.P_mpa = prtGasPressure(p, p.T_c);'],
+  ['PRT: the arriving mass never reaches the water', '      p.m_w += dm;\n      p.mass_in_kg', '      p.mass_in_kg'],
+  ['PRT: the arriving enthalpy is ignored (no heating, no vapour pressure rise)',
+   '      p.h_w = (p.m_w * p.h_w + dm * drivers.h_kJkg) / (p.m_w + dm);', ''],
+  ['PRT: the normal pressure leaves the source (3 -> 10 psig)', 'normal_psig: 3,', 'normal_psig: 10,'],
+  ['PRT: the water fraction leaves the source', 'water_frac: 0.75,', 'water_frac: 0.5,'],
+  ['PRT: an old save is left with no tank', '    if (ct && !ct.prt) ct.prt = createPrt({});', ''],
+  ['PRT: the vent stops reaching the ledger', '        p.m_w -= tb; ventM += tb;', '        p.m_w -= tb;'],
+  ['PRT: the disc rating becomes a hard cap again (critic round 2, N1: 100 psig pinned, water to the clamp)', '      var lim = Infinity;', '      var lim = cap;'],
+  ['PRT: spill counts 1:1 toward the disc dp (the spill/flash limit cycle)', '(avail(m).boil + over / LIQ) / dt', '(avail(m).boil + over) / dt'],
+  ['PRT: a held step (dt 0) still steps the tank', '    if (!(dt > 0)) {\n      return {', '    if (false) {\n      return {'],
   ['caller pressure ignored at construction',
    'var P = opts.pressure_mpa === undefined ? psigToMpa(CTMT.initial_psig) : opts.pressure_mpa;',
    'var P = psigToMpa(CTMT.initial_psig);']

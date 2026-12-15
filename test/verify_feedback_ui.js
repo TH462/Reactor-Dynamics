@@ -1,0 +1,293 @@
+/* verify_feedback_ui.js — the feedback nudge and the "Was this clear?" thumbs, in the real control room
+ * (owner, 2026-12-15: "Implement your three suggestions. For mentioning it once maybe when they first
+ * opened something up it has a small pop-up in the corner that points to it ... for 10 seconds or so and
+ * then disappear on its own can also have a little X to close it and then clicking anywhere else can make
+ * it disappear.").
+ *
+ *   1. THE NUDGE: not at load and not with the plant merely running; a tab opened behind the Main Menu
+ *      holds it until the menu closes; shown ONCE (feedback_nudge{shown}); gone on its own at ~10 s
+ *      ({timeout}); never again after a reload. In fresh browsers: ✕ ({x}), a click elsewhere ({outside},
+ *      and that click still lands on the tab it was aimed at), pressing it (opens the form,
+ *      feedback_open{from:'nudge'}, {clicked}), the 120 s running clock, and no endpoint = no nudge.
+ *   2. THE THUMBS at a walkthrough's finished card: 👍 files ONE rating{id, kind:'walkthrough', v:'up'};
+ *      the thanks replaces the thumbs, so a second tap files nothing; "Tell us more" opens the form
+ *      from:'rating' with the one ticked context line.
+ * The completion is forced (the started leg's index set past its last step, the instructor's own way into
+ * `complete`): the finished card, not the walkthrough's route to it, is what is under test. The guided list's thumbs are driven
+ * on a real ride in verify_telemetry_ui.js.
+ *
+ * Telemetry: RD_TELEMETRY_ENDPOINT is set to a dead local port before load (the nudge needs a send form);
+ * RD.Telemetry.event is wrapped and every call recorded as _clean() would send it.
+ * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
+ * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
+ * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
+ * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
+ */
+'use strict';
+var path = require('path'), fs = require('fs'), os = require('os');
+var ROOT = path.join(__dirname, '..'), INJ = process.env.INJECT || '', SHOTS = process.env.SHOTS || '';
+var pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+
+var PATCH = {
+  at_load: ['    nudgeStartClock();\n', "    nudgeStartClock(); setTimeout(function () { nudgeTrigger('load'); }, 500);\n"],
+  no_modal_hold: ["    if (!nudge.due || nudge.el || nudgeModalUp() || nudgeOff()) return;", '    if (!nudge.due || nudge.el || nudgeOff()) return;'],
+  no_once: ["    try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) { return; }   // cannot promise once: never", ''],
+  outside_blocks: ["    document.addEventListener('pointerdown', nudgeOutside, true);", "    document.addEventListener('pointerdown', nudgeOutside, true); document.addEventListener('click', function (e) { if (!e.target.closest('#fbNudge, #fbHeaderBtn')) e.stopPropagation(); }, true);"],
+  placed_below: ['    var h = el.offsetHeight, top = r.top - 9 - h;', '    var h = el.offsetHeight, top = -1;'],
+  rate_twice: ["    if (box.getAttribute('data-rated') || rateDone[key]) return;\n", ''],
+  no_clamp: ['    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));',
+    '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
+  no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
+  lesson_as_walkthrough: ["(RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';", "'walkthrough';"],
+  no_timeout: ["    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);", ''],
+};
+function shadowRoot() {
+  if (!INJ) return ROOT;
+  var pt = PATCH[INJ]; if (!pt) throw new Error('unknown INJECT ' + INJ);
+  var src = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
+  if (src.indexOf(pt[0]) < 0) throw new Error('INJECT ' + INJ + ' did not match its anchor: the source moved');
+  var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_fb_'));
+  fs.readdirSync(ROOT).forEach(function (n) { if (n !== 'ui') fs.symlinkSync(path.join(ROOT, n), path.join(dir, n)); });
+  fs.mkdirSync(path.join(dir, 'ui'));
+  fs.readdirSync(path.join(ROOT, 'ui')).forEach(function (n) { if (n !== 'app.js') fs.symlinkSync(path.join(ROOT, 'ui', n), path.join(dir, 'ui', n)); });
+  fs.writeFileSync(path.join(dir, 'ui', 'app.js'), src.split(pt[0]).join(pt[1]));
+  return dir;
+}
+var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
+
+(async function () {
+  var R = shadowRoot();
+  var URL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
+  var b = await require('playwright').chromium.launch({ headless: true });
+  var errs = [];
+  async function open(ctx, opts) {
+    opts = opts || {};
+    var p = await ctx.newPage();
+    p.on('pageerror', function (e) { errs.push(e.message); });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    if (!process.env.NOFONT) await p.addStyleTag({ content: FONT });   // NOFONT=1: the system font, for screenshots
+    await p.evaluate(function () {
+      window.__ev = [];
+      var o = RD.Telemetry.event;
+      RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); };
+    });
+    return p;
+  }
+  async function ctxFor(w, h, endpoint) {
+    var ctx = await b.newContext({ viewport: { width: w, height: h } });
+    if (endpoint !== false) await ctx.addInitScript(function () {   // site/telemetry_endpoint.js writes '' over a plain assignment
+      Object.defineProperty(window, 'RD_TELEMETRY_ENDPOINT', { get: function () { return 'http://127.0.0.1:9/ingest'; }, set: function () {} });
+    });
+    return ctx;
+  }
+  var evs = function (p, name) { return p.evaluate(function (name) { return window.__ev.filter(function (e) { return e.n === name; }).map(function (e) { return e.p; }); }, name); };
+  var acts = async function (p) { return (await evs(p, 'feedback_nudge')).map(function (e) { return e.act; }).join(','); };
+  var shown = function (p) { return p.evaluate(function () { return !!document.getElementById('fbNudge'); }); };
+  async function closeMenu(p) { if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); } }
+  async function play(p) { if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn'); }
+
+  /* ---- 1. one browser: not at load, held behind a modal, timeout, once ---- */
+  var ctx = await ctxFor(1440, 900), p = await open(ctx);
+  await p.waitForTimeout(2500);
+  ck('not at load (2.5 s with the Main Menu up)', !(await shown(p)) && (await acts(p)) === '', await acts(p));
+  await closeMenu(p); await play(p);
+  await p.waitForTimeout(3000);
+  ck('not with the plant merely running (3 s, no action)', !(await shown(p)), String(await p.evaluate(function () { return RD.__dev.nudge().runS; })));
+  await p.click('#mainMenuBtn'); await p.waitForSelector('#missionOverlay:not([hidden])');
+  await p.evaluate(function () { document.querySelector('#tabbar button[data-tab="failures"]').click(); });   // a first tab, behind the menu
+  await p.waitForTimeout(2200);
+  ck('a tab opened behind the Main Menu does not show it over the menu', !(await shown(p)) && (await acts(p)) === '', await acts(p));
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+  var t0 = Date.now();
+  var geo = await p.evaluate(function () {
+    var n = document.getElementById('fbNudge'), f = document.getElementById('fbHeaderBtn');
+    if (!n) return null;
+    var a = n.getBoundingClientRect(), c = f.getBoundingClientRect();
+    return { text: n.textContent.replace(/\s+/g, ' ').trim(), gap: Math.round(c.top - a.bottom), top: Math.round(a.top), arrowX: Math.round(a.left + parseFloat(getComputedStyle(n).getPropertyValue('--fbn-arrow'))), btnX: Math.round(c.left + c.width / 2), inView: a.left >= 0 && a.right <= innerWidth,
+      under: (function () { var hit = {}; for (var x = a.left + 2; x < a.right; x += 6) for (var y = a.top + 2; y < a.bottom; y += 6) {
+        document.elementsFromPoint(x, y).forEach(function (e) { if (!n.contains(e) && e.matches('button, input, select, textarea, [data-tab]')) hit[e.id || e.className || e.tagName] = 1; }); }
+        return Object.keys(hit); })() };
+  });
+  ck('...and shows once the menu closes, above the Feedback button with its arrow at the button', !!geo && geo.gap > 0 && geo.gap < 16 && geo.top >= 0
+    && Math.abs(geo.arrowX - geo.btnX) <= 2 && geo.inView && !geo.under.length && (await acts(p)) === 'shown', JSON.stringify(geo) + ' ' + await acts(p));
+  ck('the wording', !!geo && geo.text === 'Confused, spotted something wrong, or have an idea? Tell us here.✕', geo && geo.text);
+  ck('the flag is written when it shows (rd_seen_fbnudge = 1)', await p.evaluate(function () { return localStorage.getItem('rd_seen_fbnudge') === '1'; }));
+  await p.waitForFunction(function () { return !document.getElementById('fbNudge'); }, null, { timeout: 14000 }).catch(function () {});
+  var lived = (Date.now() - t0) / 1000;
+  ck('it goes away on its own at ~10 s and files {timeout}', !(await shown(p)) && lived > 9 && lived < 11.5 && (await acts(p)) === 'shown,timeout',
+    lived.toFixed(1) + ' s, ' + await acts(p));
+  await p.reload(); await p.waitForSelector('#mainMenuBtn');
+  await p.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
+  await closeMenu(p); await p.click('#tabbar button[data-tab="instructor"]'); await p.click('#tabbar button[data-tab="failures"]');
+  await p.evaluate(function () { RD.__dev.nudge().runS = 200; });
+  await p.waitForTimeout(2500);
+  ck('after a reload it never shows again (tab opened, clock past 120 s)', !(await shown(p)) && (await acts(p)) === '', await acts(p));
+  await ctx.close();
+
+  /* ---- 2. fresh browsers: each way out ---- */
+  async function fresh(w, h) {
+    var c = await ctxFor(w || 1440, h || 900), q = await open(c);
+    await closeMenu(q);
+    await q.click('#tabbar button[data-tab="failures"]');
+    await q.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+    return { c: c, p: q };
+  }
+  var f = await fresh();
+  ck('a fresh browser: the first tab opened shows it', await shown(f.p) && (await acts(f.p)) === 'shown', await acts(f.p));
+  await f.p.click('#fbNudgeX'); await f.p.waitForTimeout(200);
+  ck('✕ closes it and files {x}', !(await shown(f.p)) && (await acts(f.p)) === 'shown,x', await acts(f.p));
+  await f.c.close();
+
+  f = await fresh();
+  var before = await f.p.evaluate(function () { var b = document.querySelector('#tabbar button.on'); return b && b.getAttribute('data-tab'); });
+  await f.p.click('#tabbar button[data-tab="instructor"]'); await f.p.waitForTimeout(200);
+  var after = await f.p.evaluate(function () { var b = document.querySelector('#tabbar button.on'); return b && b.getAttribute('data-tab'); });
+  ck('a click elsewhere closes it, files {outside}, and still lands (the tab it hit opened)', !(await shown(f.p)) && (await acts(f.p)) === 'shown,outside'
+    && after === 'instructor' && before !== 'instructor', before + ' -> ' + after + ', ' + await acts(f.p));
+  await f.c.close();
+
+  f = await fresh();
+  await f.p.click('#fbNudgeGo'); await f.p.waitForTimeout(300);
+  var fo = await evs(f.p, 'feedback_open');
+  ck('pressing it opens the form: feedback_open{from:nudge} and {clicked}', !(await shown(f.p)) && await f.p.isVisible('#feedbackOverlay')
+    && fo.length === 1 && fo[0].from === 'nudge' && (await acts(f.p)) === 'shown,clicked', JSON.stringify(fo) + ' ' + await acts(f.p));
+  ck('the form leads with the invitation and the new label', /Tell us anything: something confusing, something wrong, or an idea\./.test(await f.p.textContent('.fb-lead'))
+    && (await f.p.textContent('label[for="fbNote"]')).trim() === 'What did you notice, or what would you change?' && await f.p.isVisible('#fbNote') && !(await f.p.isVisible('#fbAbout')));
+  if (SHOTS) await f.p.screenshot({ path: path.join(SHOTS, 'form_1440.png') });
+  await f.c.close();
+
+  /* the 120 s clock: counted only while the plant runs and no modal is up, jumped to 118 here */
+  var c3 = await ctxFor(1440, 900), p3 = await open(c3);
+  await closeMenu(p3); await play(p3);
+  await p3.evaluate(function () { RD.__dev.nudge().runS = 118; });
+  await p3.waitForSelector('#fbNudge', { timeout: 4500 }).catch(function () {});
+  ck('120 s of the plant running shows it with no other action', await shown(p3) && (await acts(p3)) === 'shown', await acts(p3) + ' runS ' + await p3.evaluate(function () { return RD.__dev.nudge().runS; }));
+  await c3.close();
+  c3 = await ctxFor(1440, 900); p3 = await open(c3);
+  await p3.evaluate(function () { RD.__dev.nudge().runS = 118; });   // menu up: the plant is held, the clock must not run
+  await p3.waitForTimeout(3500);
+  ck('the clock does not run behind the Main Menu', !(await shown(p3)) && (await p3.evaluate(function () { return RD.__dev.nudge().runS; })) === 118);
+  await c3.close();
+
+  var c4 = await ctxFor(1440, 900, false), p4 = await open(c4);
+  await closeMenu(p4); await p4.click('#tabbar button[data-tab="failures"]'); await p4.waitForTimeout(2000);
+  ck('no endpoint (no send form): never shown', !(await shown(p4)) && (await acts(p4)) === '' && !(await p4.evaluate(function () { return localStorage.getItem('rd_seen_fbnudge'); })));
+  await c4.close();
+
+  /* phone width: the header Feedback button is drawn at 390 px? then the callout fits the screen */
+  f = await fresh(390, 844);
+  var ph = await f.p.evaluate(function () {
+    var n = document.getElementById('fbNudge'), btn = document.getElementById('fbHeaderBtn');
+    var a = n && n.getBoundingClientRect();
+    var c = btn.getBoundingClientRect();
+    return { btn: !!btn.offsetParent, shown: !!n, fits: a ? (a.left >= 0 && a.right <= innerWidth + 0.5) : null, w: a ? Math.round(a.width) : 0,
+      gap: a ? Math.round(c.top - a.bottom) : null, scrolled: Math.round(document.body.scrollTop) };
+  });
+  ck('390 px: shown just above the drawn button on the scrolled page, inside the screen', ph.btn ? (ph.shown && ph.fits && ph.gap > 0 && ph.gap < 16) : !ph.shown, JSON.stringify(ph));
+  await f.p.evaluate(function () { document.body.scrollTop += 300; });   // the body is the phone's scroller await f.p.waitForTimeout(100);
+  var ph2 = await f.p.evaluate(function () { var a = document.getElementById('fbNudge'), c = document.getElementById('fbHeaderBtn').getBoundingClientRect(); return a ? Math.round(c.top - a.getBoundingClientRect().bottom) : null; });
+  ck('...and stays with the button when the page scrolls', ph2 === ph.gap, ph.gap + ' -> ' + ph2);
+  await f.c.close();
+
+  /* ---- 2b. the system font, no override: inside the column that clips it, two screen sizes ---- */
+  for (var vp of [[1440, 900], [1366, 768]]) {
+    var cg = await ctxFor(vp[0], vp[1]), pg = await cg.newPage();
+    pg.on('pageerror', function (e) { errs.push(e.message); });
+    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
+    await closeMenu(pg); await pg.click('#tabbar button[data-tab="failures"]');
+    await pg.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+    var cl = await pg.evaluate(function () {
+      var n = document.getElementById('fbNudge'); if (!n) return null;
+      var a = n.getBoundingClientRect(), col = document.querySelector('.right-col').getBoundingClientRect();
+      var go = document.getElementById('fbNudgeGo');
+      return { l: Math.round(a.left), r: Math.round(a.right), colL: Math.round(col.left), colR: Math.round(col.right),
+        inside: a.left >= col.left && a.right <= col.right, full: go.scrollWidth <= go.clientWidth + 1 };
+    });
+    ck(vp[0] + 'x' + vp[1] + ', system font: the note sits inside its column, text uncut', !!cl && cl.inside && cl.full, JSON.stringify(cl));
+    if (SHOTS && vp[0] === 1440) await pg.screenshot({ path: path.join(SHOTS, 'nudge_1440.png') });
+    await cg.close();
+  }
+  var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
+  await pgp.goto(URL); await pgp.waitForSelector('#mainMenuBtn'); await closeMenu(pgp); await pgp.click('#tabbar button[data-tab="failures"]');
+  await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+  if (SHOTS) await pgp.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
+  if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
+  await cgp.close();
+
+  /* ---- 2c. the opener lesson: no nudge while it runs; its finished card rated as a lesson; armed after ---- */
+  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1';
+  var co = await ctxFor(1440, 900), po = await co.newPage();
+  po.on('pageerror', function (e) { errs.push(e.message); });
+  await po.goto(OURL); await po.waitForSelector('#mainMenuBtn');
+  await po.addStyleTag({ content: FONT });
+  await po.evaluate(function () { window.__ev = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, pr) { window.__ev.push({ n: n, p: RD.Telemetry._clean(n, pr) || {} }); return o.apply(this, arguments); }; });
+  if (await po.isVisible('#missionOverlay')) await po.click('#missionClose');
+  var offer = await po.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 8000 }).catch(function () { return null; });
+  if (offer) await offer.click();
+  await po.waitForTimeout(1500);
+  var sid = await po.evaluate(function () { return RD.__dev.service().assembleSnapshot().instructor.scenario_id; });
+  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
+  await po.evaluate(function () { RD.__dev.nudge().runS = 118; });
+  await po.waitForTimeout(3500);
+  ck('mid-lesson (' + sid + '): a tab opened and the 120 s clock both show nothing', !!sid && !(await shown(po)) && (await acts(po)) === '',
+    await acts(po) + ' runS ' + await po.evaluate(function () { return RD.__dev.nudge().runS; }));
+  await po.click('#tabbar button[data-tab="instructor"]').catch(function () {});
+  await po.evaluate(function () { RD.__dev.nudge().runS = 0;   // the clock would show it on its own once the lesson ends; the tab is the trigger here
+    RD.__dev.service().instructor.levelComplete = { title: 'Full power', outcome: '', actions: ['continue'] }; });
+  await po.waitForSelector('.lc-panel .fb-rate', { timeout: 6000 }).catch(function () {});
+  var kindL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.getAttribute('data-rate-kind'); });
+  await po.click('.lc-panel [data-rate="down"]').catch(function () {});
+  await po.waitForTimeout(200);
+  var rl = await evs(po, 'rating');
+  ck('the finished lesson card rates as a lesson: rating {' + sid + ', lesson, down}', kindL === 'lesson' && rl.length === 1 && rl[0].id === sid
+    && rl[0].kind === 'lesson' && rl[0].v === 'down', kindL + ' ' + JSON.stringify(rl));
+  await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
+  await po.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
+  ck('after the lesson ends, the next tab opened shows it', await shown(po) && (await acts(po)) === 'shown', await acts(po));
+  await co.close();
+
+  /* ---- 3. the thumbs at a walkthrough's finished card ---- */
+  var c5 = await ctxFor(1440, 900);
+  await c5.addInitScript(function () { try { localStorage.setItem('rd_seen_fbnudge', '1'); } catch (e) {} });
+  var p5 = await open(c5);
+  if (!(await p5.isVisible('#missionOverlay'))) await p5.click('#mainMenuBtn');
+  await p5.click('[data-mmode="walkthroughs"]');
+  await p5.click('[data-wtstart="pwr_heatup"]');
+  await p5.waitForTimeout(800);
+  if (await p5.isVisible('#missionOverlay')) { var go = await p5.$('#missionOverlay [data-wtstart="pwr_heatup"]'); if (go) await go.click(); await p5.waitForTimeout(800); }
+  var pid = await p5.evaluate(function () { var ck = RD.__dev.service().assembleSnapshot().instructor.checklist; return ck && ck.procedure_id; });
+  /* the leg's index set past its last step: the instructor's own "index already past the end" way into complete */
+  await p5.evaluate(function () { var s = RD.__dev.service(), c = s.instructor.checklist; c.idx = c.proc.steps.length; if (!s.running) s.start(); });
+  await p5.waitForSelector('#cklRun .fb-rate', { timeout: 6000 }).catch(function () {});
+  var card = await p5.evaluate(function () { var r = document.querySelector('#cklRun .fb-rate'); return { done: /Walkthrough complete/.test(document.getElementById('cklRun').textContent), rate: r ? r.textContent.replace(/\s+/g, ' ').trim() : null, n: r ? r.querySelectorAll('[data-rate]').length : 0 }; });
+  ck('the finished walkthrough card asks "Was this clear?" with 👍 and 👎', card.done && card.rate === 'Was this clear? 👍👎' && card.n === 2, pid + ' ' + JSON.stringify(card));
+  if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'rating_1440.png') });
+  await p5.click('#cklRun [data-rate="up"]'); await p5.waitForTimeout(200);
+  var rt = await evs(p5, 'rating');
+  ck('👍 files ONE rating {id: the walkthrough, kind walkthrough, v up}', rt.length === 1 && rt[0].id === pid && rt[0].kind === 'walkthrough' && rt[0].v === 'up', JSON.stringify(rt));
+  await p5.evaluate(function () { var box = document.querySelector('#cklRun .fb-rate'); var x = document.createElement('button'); x.setAttribute('data-rate', 'down'); box.appendChild(x); x.click(); });
+  await p5.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 60; });
+  await p5.waitForTimeout(1500);   // the finished card is rebuilt on later paints
+  ck('a second tap files nothing, and the card still says Thanks after it is redrawn', (await evs(p5, 'rating')).length === 1
+    && /Thanks\./.test(await p5.textContent('#cklRun .fb-rate')) && !(await p5.$('#cklRun [data-rate="up"]')), JSON.stringify(await evs(p5, 'rating')));
+  await p5.click('#cklRun [data-rate-more]'); await p5.waitForTimeout(300);
+  var fo5 = await evs(p5, 'feedback_open'), about = await p5.textContent('#fbAboutTxt');
+  ck('"Tell us more" opens the form from:rating with the ticked context line', await p5.isVisible('#feedbackOverlay') && fo5.length === 1 && fo5[0].from === 'rating'
+    && /^About: \S.* \(walkthrough\)$/.test(about) && await p5.isVisible('#fbAbout') && await p5.isChecked('#fbAboutOn') && (await p5.inputValue('#fbNote')) === '',
+    JSON.stringify(fo5) + ' ' + about);
+  if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'form_rating_1440.png') });
+  await c5.close();
+
+  ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
+  await b.close();
+  if (R !== ROOT) {   // unlink each link by name, never a recursive delete: nothing here may walk into the real tree
+    fs.readdirSync(path.join(R, 'ui')).forEach(function (n) { fs.unlinkSync(path.join(R, 'ui', n)); });
+    fs.rmdirSync(path.join(R, 'ui'));
+    fs.readdirSync(R).forEach(function (n) { fs.unlinkSync(path.join(R, n)); });
+    fs.rmdirSync(R);
+  }
+  console.log('\n' + pass + '/' + (pass + fail) + (INJ ? '  (INJECT=' + INJ + ')' : ''));
+  process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.log('FAIL  the run threw: ' + (e && e.stack || e)); process.exit(1); });

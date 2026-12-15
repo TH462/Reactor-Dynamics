@@ -2726,6 +2726,10 @@
       // CHARGING card's seal-injection readout; the number box there is DEMAND and read 0 on a
       // plant taking 5 gpm (WTSM 4.1). Appended LAST, noise 0 (no PRNG draw), the standing rule.
       seal_injection_flow:     { lag: 2.0, noise: 0, noise_failure: 1e-6,    range: [0, 4.4e-5] },
+      // Pressurizer relief tank pressure, MPa GAUGE on containment (owner request 2026-12-12). Range
+      // UNVERIFIED: -15 to 150 psig — the tank is designed for vacuum (WTSM §3.2) and 150 is 1.5x
+      // its 100 psig rupture disc. noise_failure 0.007 is containment_pressure's (1 psi).
+      prt_pressure:            { lag: 1.0, noise: 0, noise_failure: 0.007,   range: [-0.1034, 1.0342] },
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
       subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED
@@ -2827,6 +2831,10 @@
                // Rod bottom (#75) — read by the RPS-reset permissive in pwr_control.js, so
                // the board can say whether a reset will be accepted before it is attempted.
                'rods_fully_in',
+               // The control bank alone on the bottom (#904) — arms the High Flux at Shutdown
+               // alarm (pwr_control.js) and is the board's "shut down" test. PWR2 publishes it
+               // (pwr2_shell); a STATUS passthrough, so it draws no PRNG number.
+               'control_bank_in',
                // P-9 permissive (≥50 % power) that gates the high-high SG (P-14) reactor
                // trip — read as a condition by the p14_reactor_trip trip.
                'above_p9',
@@ -2857,6 +2865,9 @@
                // PRESSURIZER CODE-SAFETY OPENINGS SO FAR (2026-12-11): a count, so a lift shorter than a
                // rendered frame still reaches the board's SAFETY word. Status passthrough, no PRNG draw.
                'safety_lift_count',
+               // LTOP ARMED (#854): the low-temperature overpressure logic's output, a status bit (no
+               // PRNG draw). Its inputs are already instrumented (leg RTDs, pressurizer level).
+               'ltop_armed', 'ltop_lift',
                // PRESSURIZER HEATER BREAKER POSITION (#447) — the ESF load shed on a
                // safety injection or a loss of offsite power. A status passthrough, so
                // it draws no PRNG number and the instrument stream is unchanged; a
@@ -2887,7 +2898,11 @@
                // #386 stage 3: the one-time burn latch (A41 keys on it and never
                // clears — the ruled TMI-2-style event) and recombiner DELIVERY.
                // Status passthroughs — no PRNG draw.
-               'ctmt_h2_burned', 'ctmt_recomb_active'],
+               'ctmt_h2_burned', 'ctmt_recomb_active',
+               // The rod drive MG set supply trip (#903) — the ROD MG button's fired state on
+               // the board. PWR2 publishes it from pwr2_shell; a status passthrough, so no PRNG
+               // draw and the instrument noise stream is unchanged. Appended last.
+               'rod_mg_tripped'],
     },
 
     // ---------------------------------------------------------- named init states

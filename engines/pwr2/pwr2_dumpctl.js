@@ -14,11 +14,10 @@
  * 76 % across a 15 MWe span (#489). ⚠ THAT IS A STATEMENT ABOUT DISPATCH-RATE CHANGES ONLY
  * (#881): the board's load dial cuts in ONE step, so a cut of more than 10 % arms C-7, and with the
  * rods left alone (manual, by owner directive: DESIGN_COMPANION 8.36) the dump stays open until the
- * operator inserts them (Manuals/03 §14.3). OPEN, NOT RULED (#881): this plant ships the source's
- * sensitive C-7 arm with an AUTO-clear, where the source's "remains armed until the loss-of-load
- * signal is manually reset by a control room operator" (WTSM 11.2, ML11223A294). DESIGN_COMPANION
- * 8.30, written for the retired engine, forbids exactly that half: "do not build ... the sensitive
- * arm without the reset". The dump only acts when its sources say it should — a
+ * operator inserts them (Manuals/03 §14.3). C-7 then LATCHES until the operator resets it, as the
+ * source has it — "remains armed until the loss-of-load signal is manually reset by a control room
+ * operator" (WTSM 11.2, ML11223A294) — and the reset is the mode selector there too, so here it is
+ * the card's AUTO button (DESIGN_COMPANION 8.30). The dump only acts when its sources say it should — a
  * load rejection beyond the rod system's design capability, a turbine trip, or the operator's
  * pressure mode.
  *
@@ -65,8 +64,7 @@
  * conditions' fuel seed, not in the anchor — pwr2_engine's createReactor call carries it.
  *
  * [open] pieces, declared: the C-7 step-reference lowpass (~10 s; the rate unit's 120 s lag is
- * DERIVED — see C7DET); C-7's disarm (latched until the loss-of-load demand has returned to
- *  zero — the valves are fully closed within 5 degF of Tref, WAT 05); the pressure-mode PI
+ * DERIVED — see C7DET); the pressure-mode PI
  * gains (the source says PI, not numbers). No Tavg rate compensation (WAT 05 notes the real
  * signal is rate-compensated) — declared; its absence delays demand slightly on fast
  * transients, pessimistic for the dump's own response time.
@@ -180,6 +178,9 @@
   var RAMP = {
     kind: '[declared departure — the rate is this plant\'s, measured]',
     cooldown_f_per_hr: 60,
+    stale_gap_mpa: 0.03,                  /* 4.4 psi: a parked working setpoint this far above the header is
+                                           * stale (the AUTO-then-type case, 44 psi on the owner's route), not
+                                           * the PI's own regulation error; under it a new entry walks as before */
     anchor_mpa: 7.03                      /* the no-load anchor (1020 psia): selecting pressure
                                            * mode walks from the header only to a target BELOW it */
   };
@@ -195,6 +196,38 @@
      * instead of derived. At 120 s an exact 10 % step peaks at exactly 5.0 %/min, under the
      * strict inequality; a sustained faster ramp still trips within ~a minute. */
     rate_tau_s: 120
+  };
+
+  /* THE VALVE STROKE (#945). Until #945 `dump_demand` landed on the valve in one step, so when C-9
+   * re-armed with Tavg well above Tref every dump opened in 20 ms, the condenser lost C-9 again,
+   * and the dumps cycled 0 <-> 100 % (MEASURED 76 C-9 changes in 1500 s at 60 MWe, 85 degF inlet).
+   * [sourced] Ginna UFSAR §10.7.1 (ML20339A040), the anchor plant: "They are modulating valves, as
+   * determined by the air pressure signal converter via a valve positioner. On large temperature
+   * errors, provision is made for rapid opening of the dump valves by bypassing the positioner with
+   * full upstream air pressure (maximum open signal). The valve positioner can stroke a valve fully
+   * open in 3 to 20 sec while the trip open mode can stroke a valve open within 5 sec."
+   * WTSM 11.2.2.5 (ML11223A294): "When a high bistable setpoint is exceeded, the trip-open solenoid
+   * valves for the first two groups of valves (six valves total) reposition ... The steam dump
+   * valves then open fully within two to three seconds. When the bistable resets, ... the air
+   * signals from the valve positioners will modulate the steam dump valves closed. A high-high
+   * bistable, if actuated, opens the remaining two groups"; the bistables "are effective only in
+   * the Tavg mode of control". Setpoints (same section): loss-of-load high 10.7, high-high 16.4 degF;
+   * turbine-trip high 13.8, high-high 27.7 degF. On WAT 05's own bands (5-16.4 and 0-27.7 degF for
+   * 0-100 %) those are the controller at 50 % and 100 % ((10.7-5)/(16.4-5) = 0.50, 13.8/27.7 = 0.50),
+   * and the groups they blow open (two of four, then all four) are the same 50 % and 100 % of the
+   * sequential stroke — so here the bistables are written in the controller's own currency, which
+   * also carries them onto this plant's derived turbine-trip span (tt_full_c) without retyping a
+   * degree. Trip-open changes how FAST the valves reach the controller's demand, never where.
+   * [fitted inside the sourced band] modulate_s: Ginna gives 3 to 20 s; DESIGN_COMPANION 8.51.
+   * trip_open_s 3: inside both sources ("within 5 sec", "within two to three seconds").
+   * DECLARED: losing an arming signal, C-9 or P-12 vents the actuator (the series solenoids) and the
+   * spring shuts the valve in one step — no closing time is in the corpus. */
+  var STROKE = {
+    kind: '[sourced band; modulate_s fitted inside it]',
+    modulate_s: 10,                      /* [fitted] inside Ginna's 3-20 s; DESIGN_COMPANION 8.51 */
+    trip_open_s: 3,
+    trip_hi_frac: 0.5,                   /* loss-of-load 10.7 degF / turbine-trip 13.8 degF */
+    trip_hh_frac: 1.0                    /* loss-of-load 16.4 degF / turbine-trip 27.7 degF */
   };
 
   function tref(load_frac) {
@@ -236,6 +269,7 @@
     /* THE TYPED TARGET, and the WORKING setpoint walked down to it (RAMP above). A save from
      * before the limiter carries no target: it lands on its own working setpoint, which is
      * exactly the plant it saved (the CHANGELOG migration-note pattern). */
+    var prevTgt = dc.pressure_target_mpa;
     if (drivers.pressure_setpoint_mpa !== undefined) {
       dc.pressure_target_mpa = drivers.pressure_setpoint_mpa;
     }
@@ -256,6 +290,23 @@
     if (dc.mode === 'pressure' && !wasPressure && drivers.steam_pressure_mpa !== undefined &&
         tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {
       dc.pressure_setpoint_mpa = drivers.steam_pressure_mpa;
+    }
+    /* THE SAME RULE IN THE OTHER ORDER (owner's small-break LOCA playthrough, 2026-12-15): AUTO first
+     * lands the working setpoint on the 1020 psia anchor; a lower target typed AFTER that walked from
+     * the anchor, not the header. MEASURED, his route (seed 4660, AUTO at 24:29 with the header at
+     * 975 psia): 44 psi of walk, about 5 min, with the dumps shut before the walk reached the plant.
+     * A LOWERED entry under a working setpoint already above the header starts from the header, as
+     * the selection does; only ever DOWN (a header above the working setpoint is a walk the valves
+     * are already following), and the integral wound down while the setpoint sat above the header
+     * is released so the first psi of walk opens them. ONLY PAST RAMP.stale_gap_mpa (4.4 psi): without the
+     * floor every stair entry of the cooldown walkthrough snapped onto the PI's own regulation error, and
+     * its typical route's peak rate went 94.9 -> 95.1 degF/hr against a 95 band (MEASURED 2026-12-15,
+     * run_walkthrough_routes pwr_cooldown step 11); with it, 94.9 as before. */
+    if (dc.mode === 'pressure' && wasPressure && prevTgt !== undefined && tgt < prevTgt &&
+        drivers.steam_pressure_mpa !== undefined && tgt < RAMP.anchor_mpa &&
+        drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa - RAMP.stale_gap_mpa) {
+      dc.pressure_setpoint_mpa = drivers.steam_pressure_mpa;
+      if (dc.pErrInt < 0) dc.pErrInt = 0;
     }
     if (dc.mode !== 'pressure' || !(tgt < dc.pressure_setpoint_mpa)) {
       dc.pressure_setpoint_mpa = tgt;
@@ -287,6 +338,9 @@
     var c7Event = (dc.loadRef - load) > DUMP.c7_step_frac ||
                   (-dc.loadRate * 60) > DUMP.c7_ramp_frac_per_min;
 
+    /* THE RESET (#881): taken BEFORE the arm, so an arming signal still standing wins. */
+    if (dc.c7Reset) { dc.c7Armed = false; dc.c7Reset = false; }
+
     var demand = 0, controller = null, armed = false, tr = tref(load);
 
     if (dc.mode === 'pressure') {
@@ -314,13 +368,12 @@
         dc.c7Armed = false;
       } else {
         /* LOSS-OF-LOAD controller. Demand exists above the 5 degF deadband; the VALVES need
-         * C-7. The latch clears when the demand has returned to zero — "within 5 degF of
-         * Tref, the steam dumps are fully closed" (WAT 05). */
+         * C-7, which stays latched until the operator resets it (#881). The VALVES still shut
+         * themselves: "within 5 degF of Tref, the steam dumps are fully closed" (WAT 05). */
         controller = 'loss_of_load';
         var over = (tavg - tr) - DUMP.deadband_c;
         demand = clip(over / (DUMP.lol_full_c - DUMP.deadband_c), 0, 1);
         if (c7Event) dc.c7Armed = true;
-        else if (demand <= 0) dc.c7Armed = false;
         armed = dc.c7Armed;
       }
     } else if (dc.mode === 'manual') {
@@ -345,11 +398,33 @@
     var p12 = demand > 0 && dc.lowTavg &&
               (dc.mode === 'tavg' || (dc.mode === 'pressure' && RD.water.T_sat(tgt) >= P12.tavg_c + P12.reset_c));
 
+    /* THE VALVE STROKES TOWARD THE COMMAND (STROKE above). A controller built before #945, and a
+     * save from before it, carry no position: the valve lands on its command this once, which is
+     * exactly the plant that was saved (the CHANGELOG migration-note pattern). */
+    var open = armed && c9 && !p12;
+    var cmd = open ? demand : 0;
+    var pos = dc.valvePos;
+    if (pos === undefined || pos === null || !isFinite(pos)) pos = cmd;
+    else if (!open) pos = 0;                               /* solenoids vent: the spring shuts it */
+    else if (dt > 0) {
+      var fastTo = dc.mode !== 'tavg' ? 0
+        : (demand >= STROKE.trip_hh_frac ? 1 : (demand >= STROKE.trip_hi_frac ? STROKE.trip_hi_frac : 0));
+      if (cmd > pos) {
+        pos = pos < fastTo ? Math.min(fastTo, cmd, pos + dt / STROKE.trip_open_s)
+                           : Math.min(cmd, pos + dt / STROKE.modulate_s);
+      } else {
+        pos = Math.max(cmd, pos - dt / STROKE.modulate_s);
+      }
+    }
+    dc.valvePos = pos;
+
     return {
       /* the demand the caller hands to pwr2_relief — zero unless ARMED, which is the whole
        * point of the interlock structure: a controller output with no arming signal moves
        * nothing, exactly as the source's solenoid arrangement has it. */
-      dump_demand: armed && c9 && !p12 ? demand : 0,
+      dump_demand: pos,                                    /* the VALVE POSITION (#945) */
+      dump_command: cmd,                                   /* what the positioner is driving it to */
+      trip_open: open && dc.mode === 'tavg' && demand >= STROKE.trip_hi_frac,
       controller_output: demand,                           /* pre-arming, the indication WAT 05
                                                             * warns "does not necessarily mean
                                                             * that the steam dumps are opening" */
@@ -369,7 +444,7 @@
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
   root.RD.pwr2.dumpctl = {
-    DUMP: DUMP, P12: P12, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP,
+    DUMP: DUMP, P12: P12, PI_PRESS: PI_PRESS, C7DET: C7DET, RAMP: RAMP, STROKE: STROKE,
     createDumpCtl: createDumpCtl,
     stepDumpCtl: stepDumpCtl,
     tref: tref

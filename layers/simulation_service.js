@@ -418,6 +418,19 @@
    * `startScript` is { id, armed_at (sim time of the press, or null), fired (events gone) }. It
    * rides the save, so a rewind or a load puts back the countdown, the press and what has fired. */
   function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice(), tag_off: !!ss.tag_off } : null; }
+  /* A SAVE STORES CHECKED ROWS BY NUMBER, so it records the list's revision (`list.rev`, 1 when absent) and a load from an
+   * older revision renumbers through `list.renumber[savedRev]` (old index -> new index). Text review 2026-12-15: Three Mile
+   * Island's rows 4-6 and 9-10 changed places; test/run_start_tmi2.js loads a rev-1 save. */
+  SimulationService.prototype._startScriptSave = function () {
+    var b = copyScript(this.startScript), def = b && this._startDef(b.id, this.activePlantId);
+    if (b) b.list_rev = (def && def.list && def.list.rev) || 1;
+    return b;
+  };
+  function renumberDone(done, def, savedRev) {
+    var L = def && def.list, cur = (L && L.rev) || 1, map = L && L.renumber && L.renumber[savedRev || 1];
+    if ((savedRev || 1) === cur || !map) return done;
+    return done.map(function (i) { return map[i] == null ? i : map[i]; });
+  }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
     return d && d.plant_id === plantId ? d : null;
@@ -446,21 +459,98 @@
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */
-  SimulationService.prototype._checkStartRows = function (ts) {
+  SimulationService.prototype._checkStartRows = function (ts, ins, at) {
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
-    var done = ss.done || (ss.done = []), ids = {}, n = 0;
-    def.list.parts.forEach(function (part) {
-      part.rows.forEach(function (row) {
-        var d = row[3] && row[3].done, i = n++, at = done.indexOf(i);
-        if (!d) return;
-        var x = ts[d.p], ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) &&
-          (d.min != null ? x >= d.min : d.max != null ? x <= d.max : x === d.v);
-        if (ok && at < 0) done.push(i);
-        else if (!ok && at >= 0 && d.live) done.splice(at, 1);
-        if (d.id && (ok || at >= 0)) ids[d.id] = true;
-      });
+    var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
+    var share = this._startShare || (this._startShare = {});
+    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
+    /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
+     * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
+     * plant value, checked after this one, is the list itself asking for the opposite (START, then STOP), so this
+     * row stops following the plant. A live row nothing later reverses (a block valve, AFW left running) still
+     * follows it both ways. `done` is kept in check-off order, so this needs no new saved state. Un-checks are decided
+     * after the pass: the reversing row checks in the same pass, later in the list (the STOP that stops the START). */
+    var drop = [];
+    function reversed(i, p) {
+      for (var j = i + 1; j < rows.length; j++) {
+        var dj = rows[j][3] && rows[j][3].done;
+        if (dj && dj.p === p && done.indexOf(j) > done.indexOf(i)) return true;
+      }
+      return false;
+    }
+    rows.forEach(function (row, i) {
+      var d = row[3] && row[3].done, at = done.indexOf(i);
+      if (!d) return;
+      /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
+      var met = function (c) { var x = (c.ch === 'instr' ? (ins || {}) : ts)[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+      /* `and`: more conditions, same shape (one or an array), that must all hold too */
+      var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
+      /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
+       * "settles"). Not saved: after a load or rewind the hold starts again. */
+      if (d.hold && at < 0) {
+        if (!ok) delete held[i];
+        else { if (held[i] == null) held[i] = now; ok = now - held[i] >= d.hold - 1e-6; }
+      }
+      /* `share: [f, w]`: the condition held for at least the fraction f of the last w plant-seconds, time-weighted (critic,
+       * 2026-12-15). A `hold` restarts on every noise crossing, so how often this runs (the clock speed) moved Davis-Besse's
+       * level row by minutes; a share reads the trend. Not saved: after a load or rewind the window fills again. */
+      if (d.share && at < 0) {
+        var hs = share[i] || (share[i] = []), w = d.share[1], on = 0;
+        hs.push([now, ok]);
+        while (hs.length > 1 && hs[1][0] <= now - w) hs.shift();
+        for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
+        // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
+        ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
+      }
+      if (ok && at < 0) done.push(i);
+      else if (!ok && at >= 0 && d.live) drop.push(i);
+      if (d.id && (ok || at >= 0)) ids[d.id] = true;
     });
+    drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });
+  };
+  /* WHEN A ROW IS OVERDUE *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step, turn that step
+   * yellow.")*: plant seconds from the accident's first event (the clock the panel shows), or null for none. ONLY A
+   * STEP THE PLAYER TAKES (`act`) falls due (critic round 1): a row that reports what the plant did is late only
+   * because of something earlier (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min past due), so
+   * amber there would blame the wrong row. The printed time (`row[0]`: "8 min", "1 h 50 min", "2½ min") is the
+   * typical time, gated against the list's own route by each start's runner; the step falls due a minute or 10 %
+   * after it, whichever is longer, so a player on pace never sees it late. `row[3].due`: a number overrides (any
+   * row); `false` gives none (a step cued on the plant, "when level falls below 95 %", not on the clock). */
+  /* THE TIME COLUMN'S SIX FORMS (text review 2026-12-15, inbox/fable_text_review.md (a)): `5 min` a moment, `from 5 min`
+   * a state that starts, `by 5 min` a trend that ends, `1–5 min` a spread, `~1 h 50 min` a step cued on a reading,
+   * `if` a step most players never reach. RD.startRowTime returns { kind: 'at'|'from'|'by'|'range'|'cue'|'if', t, lo }
+   * in plant seconds (`t` the time the row is read against, a range's upper end; `lo` a range's lower end), or null.
+   * A step falls due only on the clock: a cued (`~`) or `if` step never does. test/run_start_row_time.js gates it. */
+  function startDur(str, unit) {
+    var m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s)?)?$/.exec(String(str).trim());
+    if (!m || !(m[1] || m[2])) return null;
+    var u = m[4] || (m[1] ? 'min' : unit);
+    if (m[2] && !u) return null;
+    return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (+m[2] + (m[3] ? 0.5 : 0)) * (u === 's' ? 1 : 60) : 0);
+  }
+  RD.startRowTime = function (text) {
+    var s = String(text == null ? '' : text).trim(), m, k = 'at', hi, lo, u;
+    if (!s) return null;
+    if (/^if\b/i.test(s)) return { kind: 'if', t: null };
+    if ((m = /^(~|from |by )\s*(.*)$/.exec(s))) { k = m[1] === '~' ? 'cue' : m[1].trim(); s = m[2]; }
+    if (k === 'at' && (m = /^(.+?)\s*[–-]\s*(.+)$/.exec(s))) {
+      hi = startDur(m[2]); u = /(min|s)\s*$/.exec(m[2]);
+      lo = hi == null ? null : startDur(m[1], u ? u[1] : null);
+      return hi == null || lo == null || lo > hi ? null : { kind: 'range', t: hi, lo: lo };
+    }
+    hi = startDur(s);
+    return hi == null ? null : { kind: k, t: hi };
+  };
+  RD.startRowDue = function (row) {
+    var o = row && row[3];
+    if (o && o.due === false) return null;
+    if (o && typeof o.due === 'number') return o.due;
+    if (!o || !o.act) return null;
+    var w = RD.startRowTime(row[0]);
+    if (!w || w.kind === 'cue' || w.kind === 'if') return null;
+    return Math.round(w.t + Math.max(60, 0.1 * w.t));
   };
   // What the snapshot says about it: null, or the script with the plant seconds left to its first event.
   SimulationService.prototype._startScriptBlock = function () {
@@ -492,6 +582,11 @@
      * is the same plant: only the broadcast instant moves. */
     var gradeEvery = steps * dt > GRADE_S + 1e-9 && this.instructor.gradeWalkthrough ? GRADE_S : 0;
     var sinceGrade = 0, gradedStep = -1;
+    /* A GUIDED START'S ROWS ARE CHECKED ONCE PER PLANT-SECOND TOO (critic round 3, 2026-12-15). They were checked once
+     * per broadcast (in _plantSnapshot), 60 plant-s at 600x and 360 at 3600x: the outside break's first row (break flow
+     * high for ~25 s) was stepped over, and the trip row after it never ticked. Same GRADE_S as the walkthrough; 1x to
+     * 10x never enter this path, and the broadcast's own check below still runs on the final readings. */
+    var ssRows = this.startScript, rowEvery = steps * dt > GRADE_S + 1e-9 && ssRows && ssRows.fired ? GRADE_S : 0, sinceRows = 0;
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
@@ -582,6 +677,11 @@
           if (why) { this._dropWarp(why); break; }
           if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
+      }
+      sinceRows += dt;
+      if (rowEvery && sinceRows >= rowEvery - 1e-9 && i < steps - 1) {
+        sinceRows = 0;
+        this._checkStartRows(this.engine.getTrueState(), this.engine.getInstruments(), this.simTime + stepped * dt);
       }
       sinceGrade += dt;
       if (gradeEvery && sinceGrade >= gradeEvery - 1e-9 && i < steps - 1) {
@@ -1070,7 +1170,7 @@
   // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
   SimulationService.prototype._plantSnapshot = function () {
     var trueState = this.engine.getTrueState();
-    this._checkStartRows(trueState);   // before the block below copies what is checked
+    this._checkStartRows(trueState, this.engine.getInstruments());   // before the block below copies what is checked
     return {
       type: 'state',
       schema_version: '1.0',
@@ -1637,7 +1737,7 @@
         plant_id: this.activePlantId, design_version: this.activeDesignVersion,
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
-        start_script: copyScript(this.startScript),   // #934; absent in an old save
+        start_script: this._startScriptSave(),   // #934; absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -1708,7 +1808,7 @@
     var ss = m.start_script;
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
-        done: Array.isArray(ss.done) ? ss.done.slice() : [], tag_off: !!ss.tag_off } : null;
+        done: renumberDone(Array.isArray(ss.done) ? ss.done.slice() : [], this._startDef(ss.id, m.plant_id), ss.list_rev), tag_off: !!ss.tag_off } : null;
     /* ...and with a scripted start (#934), whose own failures are part of the starting condition */
     if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
 

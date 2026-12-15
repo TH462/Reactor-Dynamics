@@ -116,6 +116,20 @@
     walkthrough you are following, which step you are on, how long each step took,
     whether the step checked itself off or you ticked it by hand, when you rewind a
     step, and where you were if you stopped part way through</li>
+    <li data-collects="guided_start.id guided_start.steps guided_row.id guided_row.step guided_row.sim_seconds guided_complete.id guided_complete.sim_seconds">which
+    guided scenario you start, which of its list's rows you reach and how many plant seconds after
+    the accident, and whether you reached them all</li>
+    <li data-collects="failure_inject.id failure_inject.start failure_inject.mode">which failure you
+    inject from the Inject Failure tab, which scenario or walkthrough was running (if any), and the
+    plant mode at the time</li>
+    <li data-collects="feedback_open.from feedback_send.attached feedback_send.ok feedback_close.sent">that
+    you opened the feedback form and from which button, whether a report you sent included the
+    session recording and was accepted, and whether you closed the form without sending — never
+    what you wrote</li>
+    <li data-collects="feedback_nudge.act rating.id rating.kind rating.v">whether the one-time
+    note pointing at the Feedback button was shown, closed or pressed, and your thumbs-up or
+    thumbs-down answer to "Was this clear?" at the end of a walkthrough or guided scenario, with
+    which one it was</li>
     <li data-collects="page_view.page cta_click.to cta_click.device cta_click.width">which
     page of this site you are reading, and — if you press a button that opens the
     simulator or the download — that you pressed it, whether your device has a touch

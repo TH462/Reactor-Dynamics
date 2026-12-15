@@ -34,7 +34,11 @@
  * every cookieless analytics product takes. What makes that defensible is not the
  * disclosure but invariants c/d/e below: no persistent id, no free text, no cookies,
  * and an IP used only as a rate-limit key and never stored. The Settings toggle is
- * the opt-out, and it is the only thing that ever writes to localStorage.
+ * the opt-out, and it is the only thing THIS FILE ever writes to localStorage. The
+ * simulator's other localStorage keys are UI state, not telemetry, and none is ever sent:
+ * panel layout, progress, autosave, coach marks, the feedback nudge's once-per-browser flag
+ * (`rd_seen_fbnudge`, ui/app.js), and the two device-local visit stamps
+ * (`rd_first_seen` / `rd_last_seen`, of which only a derived yes/no and a day count are sent).
  *
  * NOTE the limit honestly: EU/UK ePrivacy asks for consent before ANY non-essential
  * storage on the device, sessionStorage included. The consent-free reading rests on
@@ -164,6 +168,58 @@
      * abandon at both come out of this one row. */
     walkthrough_end:   { props: { id: 'enum', step: 'num', steps: 'num', seconds: 'num',
                                   reason: ['complete', 'stopped', 'switched', 'left'] } },
+
+    /* --- the guided scenarios (owner, 2026-12-15) ----------------------------
+     * "Are you also going to include a section for the scenarios some can see how far
+     * people get in them?" A guided start (RD.FREE_PLAY_STARTS, scenarios/start_*.js)
+     * reported only its session_start and a bare command{begin_start_script}: its list's
+     * rows check themselves off from the plant (simulation_service _checkStartRows) and
+     * nothing followed. SIBLINGS OF walkthrough_*, NOT REUSES: a start's rows are not a
+     * sequence (a row can check in any order, a `live` row un-checks), there is no Rewind
+     * button or done_by verdict, and the clock that matters is the PLANT's since the
+     * accident — the list prints plant times.
+     *
+     * `guided_start` is the press of the start button, not the load: the load is already
+     * session_start{initial_state}. `guided_row` fires the FIRST time a row is checked in
+     * a run (un-checked and re-checked is not a second row). `guided_complete` fires once
+     * every row of the list has been checked in the run. Ids and indices only. `step` is
+     * the ROW's number down the whole list and `steps` the list's length, named for the
+     * walkthrough columns they share (doubles[8]/[9] at the Worker). */
+    guided_start:    { props: { id: 'enum', steps: 'num' } },
+    guided_row:      { props: { id: 'enum', step: 'num', sim_seconds: 'num' } },
+    guided_complete: { props: { id: 'enum', sim_seconds: 'num' } },
+
+    /* --- failures the PLAYER injects (owner, 2026-12-15: "Add the failures injected
+     * table.") — from the Inject Failure tab's toggle only, so a failure a guided start or
+     * a walkthrough fires (both go to the service directly, never through that button) is
+     * not counted. `id` is the failure id (layers/control/pwr_control.js PWR_FAILURES):
+     * an OPEN enum like every other content id here, because this file loads on site
+     * pages that never load the control layer, and a hand-copied closed list would drop a
+     * newly authored failure without a sound. `start` is the guided start, walkthrough or
+     * scenario running at the time, 'none' in plain free play; `mode` the plant mode. */
+    failure_inject:  { props: { id: 'enum', start: 'enum', mode: 'num' } },
+
+    /* --- the feedback form (owner, 2026-12-15: "Has anybody actually clicked on the feedback
+     * button and seen that screen? If we don't know, we should probably track that."). NEVER
+     * the message: `from` is which button opened it (closed list — every caller of
+     * openFeedback), `attached` whether the session recording rode along, `ok` whether the
+     * POST came back accepted, `sent` whether an accepted send happened before the close.
+     * Closing with sent:false is the drop-off. */
+    feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating'] } },
+    feedback_send:   { props: { attached: 'bool', ok: 'bool' } },
+    feedback_close:  { props: { sent: 'bool' } },
+
+    /* --- the feedback NUDGE and the one-tap RATING (owner, 2026-12-15: "Implement your three
+     * suggestions"). `feedback_nudge` is the once-per-browser callout pointing at the header
+     * Feedback button: `act` is shown, how it went away (timeout | x | outside), or clicked
+     * (which then files feedback_open{from:'nudge'}). A player who opted out never sees the nudge:
+     * ui/app.js nudgeOff() requires enabled() AND granted(), so its shown -> clicked counts only players
+     * whose events are sent anyway. `rating` is the "Was this clear?"
+     * thumbs at the end of a walkthrough leg or a followed procedure (kind 'walkthrough'), a guided
+     * scenario's list (kind 'guided'), the opener lesson (kind 'lesson') or a mission (kind 'mission'): `id` the procedure / scenario / start id, an OPEN
+     * enum for the failure_inject reason; `v` up or down. One per completion. */
+    feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
+    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a
@@ -547,7 +603,7 @@
     }
     if (r && r.network) {
       return 'Could not send — no reply from the server. Check your connection and press ' +
-             'Send report again, or email instead.';
+             'Send again, or email instead.';
     }
     return 'Could not send — please email instead.';
   }

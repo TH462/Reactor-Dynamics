@@ -422,7 +422,7 @@ chain (seed 42) one cut peaks 584.8 °F at step 2 (walked: 584.7), 576.3 at step
 at step 5 (walked 567.9), **no alarm on any**: a step over 10 % arms C-7 and the loss-of-load dump carries
 it, while the 5 MW walk does not arm it. The 2b/4b/5b sentences "taken in one cut ... climbs to about
 595/585/575 °F and brings in the alarms" were false on this plant and are cut. What the notes still claim
-holds: the walk with its 3-step inserts off peaks 589.3 °F at step 2 against "under about 587".
+holds: the walk with its 3-step inserts off peaks 589.3 °F at step 2 against "under about 587". **Superseded 2026-12-14:** after #884 the card's walk peaks 588.3 °F against "under about 593", and the walk without inserts scatters 588.3–596.4 °F by stair shape, so the injection (`lower_no_inserts_2`) pinned a bifurcation and was retired; the peak comparison is proven by a synthetic self-test.
 
 ### Concise pass — 2026-10-02 (#819)
 

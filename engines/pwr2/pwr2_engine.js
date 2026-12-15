@@ -284,6 +284,20 @@
     /* TMI-2 AT 97 % (#934): the free-play accident start's plant, hot_full_power at 97 MWe. The
      * failures and the timed trip are not here: scenarios/start_tmi2.js, run by the service. */
     three_mile_island: { pf: 0.97, load_mwe: 97, ctrl_steps: 606 },
+    /* DAVIS-BESSE AT 9.5 % (24 September 1977): the free-play start's plant. low_power's dispatch and bank (10 MWe
+     * costs 9.604 % thermal; 1977's 263 MWt is 9.5 %, ML19322C511 p. 3), with xenon at its equilibrium instead of
+     * xenon_free, so the plant holds still while the player waits. The turbine trip and the dumps that carry the
+     * steam are the start's `setup`; the failures and the timed feed loss are scenarios/start_davis_besse.js. */
+    davis_besse: { pf: 0.09604, load_mwe: 10, ctrl_steps: 507 },
+    /* SMALL-BREAK LOCA (owner, 2026-12-14: "Build 1-4 for now."): the guided free-play start's plant,
+     * hot_full_power unchanged. Its own id only so the start can carry its break and its list; the
+     * break and the timed injection are scenarios/start_sbloca.js. */
+    small_break_loca: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
+    /* STEAM LINE BREAKS (owner, 2026-12-14: "When done with the steam leaks, create scenerios for both leak
+     * locations"): the two guided free-play starts' plants, hot_full_power unchanged. Their own ids only so each
+     * start carries its break and its list: scenarios/start_slb_outside.js and start_slb_inside.js. */
+    steam_break_outside: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
+    steam_break_inside:  { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
     /* THE BEGINNING OF ASCENSION *(OWNER, 2026-09-04, #619 item 28 / #624: "50% power was an
      * arbitrary choice. Why don't we start at the beginning of ascension instead.")*.
      *
@@ -418,9 +432,10 @@
      * and a preset is that procedure already performed (the #460 rods-in-MANUAL argument).
      * THE SETPOINT SEED IS NOT THE SAME THING AS THE HEATERS BEING IN AUTO, and since #624 BOTH
      * cold lineups boot them OFF — the seed is what the ladder comes back to when the heatup
-     * step presses AUTO. This comment used to end "without a hold the bubble bleeds down against
-     * the surge-line exchange (~16 kW measured) at ~68 psi/hr": measured 2026-09-04, it does
-     * not — +0.3 psi/hr over 60 plant-minutes with the heaters off. See the pzDrivers note.
+     * step presses AUTO. With the heaters OFF the bubble DOES decay, slowly, and that is the
+     * plant, not a leak (#884, DESIGN_COMPANION 8.52): MEASURED 2026-12-14, full stack, 362.6 ->
+     * 311.0 psia in 24 h (-2.1 psi/hr). The 2026-09-04 "+0.3 psi/hr" predates the stratified
+     * layer's mixing (tau_mix_s, 2026-09-25). See the pzDrivers note.
      *
      * AND THE SEED IS NOW FLOORED AT THE BOARD SPAN'S OWN BOTTOM (#755 item 11)
      * *(OWNER RULING, 2026-09-15: selected "Floor the Mode 5 seed to 1700 psi" from three
@@ -619,6 +634,8 @@
     var eng = {
       sys: sys, pz: pz, rx: rx, sg: sg, tb: tb,
       rl: RL.createRelief({}),
+      /* the SG shrink/swell filter (#872, pwr2_instruments stepSwell) — primed on the first step */
+      swell: {},
       cd: CD.createCondenser({}),
       /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
        * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
@@ -679,8 +696,10 @@
       rodSpeedSel: 'normal',
       /* failure levers (#507 wave 6) */
       scramBlocked: false,        /* ATWS — the RPS latches, the rods do not drop */
+      rodMgTripped: false,        /* the rod drive MG sets' supply is tripped (#903) — no drive power */
       runaway: null,              /* {rate steps/s} — continuous outward rod drive */
       cwPumps: true,
+      airLeak: 0,                 /* condenser air in-leakage severity 0..1 (#530) — pwr2_condenser */
       /* THE ELECTRICAL STATE (#507 wave 4). Two booleans, not a bus model: `offsite` is the
        * grid, `blackout` is "the diesels did not answer" (10 CFR 50.2's SBO, the old engine's
        * reading). Derived each step: acAvail (vital buses, = !blackout — the diesels carry
@@ -723,6 +742,19 @@
        * 75 min) was a SINCE-FIXED CONFIGURATION: seal injection with no letdown path below
        * 300 psia. The RHR-to-CVCS cross-connect (#624 item 25) closes that balance now.
        *
+       * ⚠ SUPERSEDED 2026-12-14 (#884): the paragraph below was TRUE ON 2026-09-04 AND IS NOT
+       * ON THIS TREE. Since the stratified layer mixes into the pool (pwr2_pressurizer
+       * STRATIFY.tau_mix_s, 2026-09-25), every cold insurge the charging controller makes is
+       * mixed into the saturated pool, condenses steam, and the outsurge carries the heat to the
+       * loop: the heaters-OFF bubble DECAYS. MEASURED engine-direct, cold_shutdown, heaters 0:
+       * -1.8 psi in the first hour, -4.1 psi in 2 h (full stack: 362.6 -> 311.0 psia in 24 h);
+       * with charging held in manual (no net surge) -0.009 psi in 1 h — no leak, the surge path
+       * is the whole mechanism. That is the sourced direction (WTSM 10.3, ML11223A290: "over time
+       * the cooler water that has entered the pressurizer would cause a pressure reduction";
+       * WTSM 19, ML11223A342: with a bubble, "RCS pressure is controlled ... by pressurizer
+       * heater and spray valve operation"), and it UNDERSTATES a real vessel, which also loses
+       * heat through its insulation (Ginna TS Bases B 3.4.9) — this model has none. Pinned by
+       * run_pwr2_endurance "mode5-bubble-*"; declared in DESIGN_COMPANION 8.52.
        * THE SECOND CLAIM — "the surge-line exchange bleeds ~16 kW, −68 psi/hr" — WAS NEVER
        * MEASURED ON THIS ENGINE AND IS FALSE HERE. Measured 2026-09-04, cold_shutdown with
        * `heaters_manual: 0` and `spray_manual: 0`, 60 plant-minutes at DT 0.02:
@@ -768,14 +800,20 @@
        * turbine-driven aux feed pump keep their steam. ~5 s stroke [derived, valve class];
        * `open` is the demanded position (the board lamp), `pos` the travel the flow sees. */
       msiv: { open: true, pos: 1 },
+      /* THE STEAM LINE BREAK (owner ruling 2026-12-14: "We should add a steam line break
+       * failure."). null = no break; else { area_m2, inside } — `inside` is location (i), in
+       * containment upstream of the MSIV (not isolable, discharges into containment); false is
+       * location (ii), downstream of the MSIV outside containment (the MSIV stops it).
+       * `_slbKgs` is the flow the generator actually delivered to the break last step. */
+      slb: null, _slbKgs: 0,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
-       * sourced 1.0 psig pre-accident default until containment has stepped once (#543). */
-      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
+       * sourced 0 psig initial default until containment has stepped once (#543; owner 2026-12-15, was 1.0). */
+      _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
       _letdownKgs: 0,
       _ctP: undefined,
       _pzr: null, _dcr: null, _lastTrip: false,
       _scramT: null, _manualTrip: false, _rodStopSig: false, _runbackSig: false,
-      _rbT: 0, _rbActive: false,
+      _rbT: 0, _rbActive: false, _rbOn: false,   /* _rbOn: a runback cycle is running (#907) */
       ins: IN.createInstruments(opts.instruments),
       rh: RD.rhr.createRHR({})
     };
@@ -932,7 +970,18 @@
   function rodDriveDoor(eng, value, steps) {
     var target = Math.max(0, Math.min(BANK(), value));
     var moving = Math.abs(target - steps) > 1e-9;
-    if (eng.pt.reactor_trip) {
+    /* THE MG SETS TRIPPED (#903): the supply upstream of the trip breakers is gone, so there
+     * is no drive power whatever the breakers did. Checked first — it is the more upstream cut. */
+    if (eng.rodMgTripped) {
+      if (!moving) return;
+      throw new Error('ROD DRIVE BLOCKED: the rod drive MG sets are tripped — the motor-generator ' +
+        'sets that power the control rod drive mechanisms have no supply, so the rods cannot be ' +
+        'driven either way. Restore the MG sets (ROD MG on the ROD CONTROL card) once both banks ' +
+        'are on the bottom.');
+    }
+    /* UNDER AN ATWS THE BREAKERS ARE SHUT, so the drive has power (see rodDrivePowered in the
+     * step). The latch below speaks for open breakers only. */
+    if (eng.pt.reactor_trip && !eng.scramBlocked) {
       if (!moving) return;
       throw new Error('ROD DRIVE BLOCKED: the reactor trip is LATCHED — the reactor trip ' +
         'breakers are open and power to the control rod drive mechanisms is interrupted ' +
@@ -1089,12 +1138,14 @@
       case 'porv_manual':    eng.pzDrivers.porv_manual = !!value; break;  /* the operator's lift */
       case 'block_valve':    eng.pzDrivers.block_valve = !!value; break;
       case 'dump_mode':      eng.dcDrivers.mode = value; break;    /* 'tavg'|'pressure'|'off'|'manual' */
+      case 'dump_c7_reset':  eng.dc.c7Reset = true; break;         /* the selector's RESET position (#881) */
       case 'dump_pressure_setpoint_mpa': eng.dcDrivers.pressure_setpoint_mpa = +value; break;
       case 'dump_manual_frac': eng.dcDrivers.manual_frac = Math.max(0, Math.min(1, +value || 0)); break;
       case 'adv_demand':     eng.advDemand = Math.max(0, Math.min(1, +value)); break;
       case 'adv_block':      eng.advBlock = !!value; break;
       case 'hhsi':           eng.ec.hhsiRunning = !!value; break;
       case 'lhsi':           eng.ec.lhsiRunning = !!value; break;
+      case 'eccs_auto':      eng.ec.auto = !!value; break;   /* the pump switch AUTO/MAN (2026-12-14) */
       /* Manual initiation is PER PUMP [sourced] — Ginna TS Bases B 3.3.2 (a): "one switch for
        * each pump". 'afw' is the motor-driven switch (kept under its old name — the shell's
        * set_afw/set_afw_flow route here); 'afw_tdafw' is the turbine-driven pump's own. */
@@ -1133,6 +1184,10 @@
         eng.fw.isolated = !!value;
         break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
+      /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
+       * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
+      case 'condenser_air_leak':
+        eng.airLeak = isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0; break;
       /* CIRCULATING-WATER INLET TEMPERATURE, degC (#591 item 1). NOT a plant control — it is
        * the heat sink the site is given, and the door exists so the coupling the condenser
        * module was built around is reachable rather than asserted. `pwr2_condenser` owns the
@@ -1205,6 +1260,15 @@
         IN.restore(eng.ins, typeof value === 'string' ? value : null); break;
       /* ---- the wave-6 failure levers (#507): each a persistent physical state, never a
        * rewritten demand (#200) ---- */
+      case 'steam_break':
+        /* value: { area_m2, inside } opens (or resizes) the steam line break; false/null closes
+         * it. The location and size are the instructor's; nothing in the plant closes it. */
+        /* location (i) blows the generator dry (OWNER RULING 2026-12-14: "B" — no one-generator
+         * stop; the 2026-12-14 option A half-mass stop was removed) */
+        eng.slb = (value && +value.area_m2 > 0)
+          ? { area_m2: +value.area_m2, inside: value.inside === true } : null;
+        if (!eng.slb) eng._slbKgs = 0;
+        break;
       case 'msiv':
         /* #511 — demanded position; the step strokes eng.msiv.pos toward it (~5 s class).
          * WHO may close it and when is the caller's law (HR5) — this is the valve. */
@@ -1229,6 +1293,22 @@
           eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
         }
         eng.scramBlocked = !!value; break;
+      case 'rod_mg_trip':
+        /* THE ROD DRIVE MG SETS LOSE THEIR SUPPLY (#903; OWNER RULING 2026-12-14, "2. A")
+         * [sourced] — Ginna UFSAR ch15 §15.8.3.2 (ML20339A101), D: "Tripping rod drive
+         * motor-generator sets or completing manual insertion of the RCCAs into the core within
+         * 10 minutes"; "Ginna EOPs instruct the operator to immediately trip the buses feeding
+         * the rod drive motor-generator sets after failure of the control rods to insert". WTSM
+         * 8.1 §8.1.6 (ML11223A252): the MG sets supply the power cabinets "through two,
+         * redundant, series-connected reactor trip breakers" — so this cut is UPSTREAM of the
+         * breakers and works when they failed shut. With the coils de-energized the rods fall
+         * by gravity: the scram ramp, and a drive fault (runaway) has no power either — the
+         * same "gravity beats a drive" release the trip edge makes. The RPS is untouched: this
+         * is not a reactor trip signal. The reset is the shell's (reset_rod_mg), DECLARED. */
+        if (value && !eng.rodMgTripped) {
+          eng.rodTarget = 0; eng.sdTarget = 0; eng._scramT = 0; eng.runaway = null;
+        }
+        eng.rodMgTripped = !!value; break;
       case 'turbine_trip_failed':
         /* THE INJECTED TURBINE TRIP, as a SEAT (#551). The menu row has set `turbine_trip`
          * since it was built, but a bare state cannot be reported or cleared — the Failures
@@ -1344,6 +1424,184 @@
     }
   }
 
+  /* ---- PRIMARY HYDROGEN (owner, 2026-12-11: "Why not add hydrogen or a simplified fudge?") ------
+   *
+   * SOURCE. The zirconium-steam reaction pwr2_damage.js already integrates; its cumulative
+   * `h2_kg` is Zr + 2 H2O -> ZrO2 + 2 H2, 2 mol H2 per mol Zr (GEND-061 §4.3: "1 mol of zirconium
+   * reacting with 2 mol of water liberates 2 mol of hydrogen"). Every kilogram it makes now
+   * enters the PRIMARY as gas; before this, true_state put it straight into the containment
+   * atmosphere the instant it was made and the primary never held any.
+   *
+   * WHERE IT COLLECTS — a lumped gas volume, DECLARED. GEND-061 §4.3.2: "The large regions of the
+   * RCS that held hydrogen during the accident are the reactor dome, pressurizer, hot legs, and
+   * the upper sections of OTSG-A and OTSG-B." Layer 2 (`pwr2_core` gasAlloc) gives it room in the
+   * loop nodes, highest first — the generator tubes (z 8.0 m), the vessel head, the upper plenum,
+   * the hot leg, then the rest — each up to 90 % of its volume. NOT the pressurizer (its volume is
+   * Layer 5's own; DECLARED omission). The gas is ideal, at its node's temperature, and its volume
+   * is solved inside the pressure root, so the plant pressure IS the total pressure, steam plus
+   * hydrogen (Amagat = Dalton for ideal gases; GEND-061 reads the hydrogen the same way: "any
+   * difference between the system total pressure and the steam pressure can be attributed to the
+   * presence of a noncondensable gas").
+   *
+   * THE BLANKET — the Piston Model's area law (see H2_HOSTS below): with the pump stopped, tube gas
+   * past the outlet plenum shortens the condensing length in proportion. The sourced U-tube
+   * behaviour (NUREG/CR-5855 §3.3.2, App. D-2.4; FLECHT SEASET NUREG/CR-4167 p. 3-265) is that
+   * pressure rises only until the active length carries decay heat; reflux is tolerant of gas.
+   * TMI-2's 603 -> 2,119 psig climb (GEND-061 Table 4-1) is a once-through generator effect,
+   * "opposite to the effect observed for the U-tube steam generators" (NUREG/CR-5855 p. 20), and
+   * GEND-061's "possibly less than 1 kg" blocks an OTSG; GEND-061 offers the blocking only as "One
+   * explanation for this behavior". So on this U-tube plant neither the climb nor a superheated hot
+   * leg is a target. MEASURED 2026-12-12, Three Mile Island start, 1979 actions: 19.9 kg made; the
+   * blanket settles at 0.85 and pressure near 1,027 psia (7.08 MPa) after the block valve shuts.
+   * DECLARED AND OPEN: the core still re-covers within ~10 min of the damage latch with gas present
+   * (uncovered 0.66 -> 0.01; without hydrogen it stays ~0.6 until injection restarts), and the
+   * vapour-first displacement (pwr2_core gasTakesSteam) did not remove it — the generator node
+   * now keeps its liquid (void 0.52 against 0.73) — so the cause is not liquid pushed out of the
+   * tubes; it is unmeasured.
+   *
+   * THE VENT. It leaves with the steam-space flow: the pressurizer relief and the break take
+   * n * (vapour volume out) / (gas + vapour volume in the primary) per second — the gas's share of
+   * the steam space, well mixed for this purpose (DECLARED: the same gas is stratified for the
+   * blanket). A water-solid discharge carries none. What leaves goes to the containment ledger
+   * (`dm.h2_ctmt_kmol`), which `ctmt_h2_pct` reads. Gas made (`dm.h2_gas_kg`, cladding at or above
+   * GEND-061's 1,200 °F onset) = primary + containment, exactly.
+   *
+   * STATE rides `eng.dm` (saved with it). An old save has none of it: the primary reads 0, and
+   * hydrogen made before the save is not counted again. */
+  /* THE PISTON MODEL (NUREG/CR-5855 App. B-2.1, Eqs. B-1 to B-4; validated there against
+   * Semiscale S-NC-6, Table B-2). Steam compresses the gas into a "passive" region of the
+   * generator that condenses nothing, at the SECONDARY temperature: "In the noncondensing region
+   * of the steam generator, steam and noncondensable gas are mixed together and have the same
+   * temperature as the secondary side of the steam generator." Its volume (Eq. B-3) is
+   *   Vnc = V_outlet-tubesheet + V_outlet-plenum + V_loop-seal-gas + V_tubes (1 - Lc/L_tubes)
+   * so the gas fills the outlet tubesheet, the outlet plenum and the gas space above the cold-leg
+   * loop seal BEFORE it shortens the condensing length Lc. Here:
+   *   - the loop-seal gas space is the `crossover` node, first host, capped at HALF its volume —
+   *     the downflow leg above the seal (DECLARED: no source sizes it for this plant);
+   *   - the outlet plenum + tubesheet are not nodes; their volume, H2_PASSIVE_FRAC of the tube
+   *     bore, is housed in `sg_primary` and blankets nothing. 0.2035 = (0.5420 + 3.2600) /
+   *     (2 x 9.3434) m3, H. B. Robinson's per-loop deck (NUREG/CR-5855 Fig. B-5: Outlet Tube
+   *     Sheet, SG Outlet Plenum, Hot + Cold Straight Section) — a Westinghouse 3-loop, applied
+   *     by ratio [derived];
+   *   - the tube gas past that cuts the condensing area in proportion: Lc/L = 1 - V_tube-gas /
+   *     V_tubes, the Eq. B-3 term (h2Blanket).
+   * Both passive-region temperatures and the order hold only with the pump stopped (forced flow
+   * sweeps the gas round the loop; DECLARED). */
+  var H2_HOSTS = ['crossover', 'sg_primary', 'vessel_heads', 'upper_plenum', 'hot_leg', 'core',
+                  'cold_leg', 'downcomer', 'rcp', 'lower_plenum'];
+  var H2_CAP_FRAC = 0.9;
+  var H2_CAPS = { crossover: 0.5 };
+  var H2_PASSIVE_FRAC = (0.5420 + 3.2600) / (2 * 9.3434);
+  /* THE DISSOLVED FLOOR. Below 1 mol (2 g) the hydrogen is counted but given no room and no vent:
+   * it is in solution. Rogovin (NUREG/CR-1250 Vol. II Pt 2): "Pressurized water reactors are
+   * operated with dissolved hydrogen to promote recombination." The floor's SIZE is a numerical
+   * choice, not a solubility (no capacity figure in the corpus): it keeps the healthy plant, whose
+   * cladding makes ~1 mg of hydrogen an hour at 572 degF (300 degC), bit-identical to the plant
+   * before this block. A damaging core passes it in seconds. */
+  var H2_DISSOLVED_KMOL = 0.001;
+  function h2Room(eng) {
+    var sys = eng.sys, n = eng.dm.h2_rcs_kmol || 0;
+    if (!(n > H2_DISSOLVED_KMOL)) { if (sys.gas) sys.gas = null; return; }
+    var order = [], caps = [], T_over = null;
+    var Tsec = sys.pumpTripped && eng.sg && eng.sg.P > 0 ? W.T_sat(eng.sg.P) + 273.15 : 0;
+    H2_HOSTS.forEach(function (id) {
+      for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === id) {
+        order.push(i); caps.push(H2_CAPS[id] || H2_CAP_FRAC);
+        if (Tsec > 0 && (id === 'sg_primary' || id === 'crossover')) { T_over = T_over || {}; T_over[i] = Tsec; }
+        break;
+      }
+    });
+    sys.gas = { n_kmol: n, order: order, cap_frac: H2_CAP_FRAC, caps: caps, T_over: T_over,
+                vapourFirst: true };   /* gas takes steam room first (pwr2_core gasTakesSteam) */
+  }
+  function h2Blanket(eng) {
+    var g = eng.sys._gasReport;
+    if (!g || !eng.sys.pumpTripped || !g.byNode.sg_primary) return 0;
+    for (var i = 0; i < eng.sys.nodes.length; i++) {
+      var nd = eng.sys.nodes[i];
+      /* against the gas's own room there (H2_CAP_FRAC of the node): the cap is a solver guard that
+       * keeps water in the node, not physics — gas spilling past the generator means its tubes are
+       * full, and a full bundle condenses nothing */
+      if (nd.id === 'sg_primary') {
+        var V0 = nd.V0 || nd.V, Vp = H2_PASSIVE_FRAC * V0;   /* outlet plenum + tubesheet: no area */
+        return Math.max(0, Math.min(1, (g.byNode.sg_primary - Vp) / (H2_CAP_FRAC * V0 - Vp)));
+      }
+    }
+    return 0;
+  }
+  function h2Account(eng, dr, dtAcc, mPz, mBr, br) {
+    var dm = eng.dm, sys = eng.sys, P = sys.P;
+    if (dm.h2_gen_kg === undefined) dm.h2_gen_kg = dr.h2_kg;       /* old save: count from here */
+    var dGen = dr.h2_kg - dm.h2_gen_kg;
+    dm.h2_gen_kg = dr.h2_kg;
+    /* ONLY THE ACCIDENT'S HYDROGEN IS GAS. GEND-061 §4.3: "very little hydrogen is generated until
+     * zirconium temperatures exceed 1,200 °F (650 °C)" (pwr2_damage TMI.onset_f). Below it the
+     * Baker-Just law still integrates — MEASURED 0.43 mol (0.86 g) an hour at full power — and that
+     * is the normal-operation corrosion hydrogen, which stays with the clad and the coolant's own
+     * dissolved inventory. Counting it as gas would put a bubble in every healthy plant after a few
+     * hours at power. `h2_gas_kg` is the ledger the closure check reads: gas made = primary +
+     * containment. */
+    var cladF = DG.LIM.pct_limit_f - dr.pct_margin_f;
+    if (dGen > 0 && cladF >= DG.TMI.onset_f) {
+      dm.h2_rcs_kmol = (dm.h2_rcs_kmol || 0) + dGen / DG.M_H2;
+      dm.h2_gas_kg = (dm.h2_gas_kg || 0) + dGen;
+    }
+    var n = dm.h2_rcs_kmol || 0;
+    if (!(n > H2_DISSOLVED_KMOL) || !(dtAcc > 0)) return;
+    var g = sys._gasReport, Vg = g ? g.V_m3 : 0, Vvap = 0, i;
+    for (i = 0; i < sys.nodes.length; i++) {
+      Vvap += sys.nodes[i].V * W.voidFraction(sys.nodes[i].h, P);
+    }
+    Vvap += Math.max(0, eng.pz.V - (eng.pz.V_liq || 0));
+    function qv(m, h) { return m > 0 && h !== undefined ? m / W.rho_from_h(h, P) * W.voidFraction(h, P) : 0; }
+    var Qv = qv(mPz, eng._pzReliefH) + qv(mBr, mBr > 0 ? br.source.h : undefined);
+    var out = Qv > 0 && Vg + Vvap > 0 ? Math.min(n, n * Qv * dtAcc / (Vg + Vvap)) : 0;
+    /* THE OVERFLOW. Gas the loop has no room for (every node at H2_CAP_FRAC — `unplaced_kmol`) is
+     * gas expanding out of an open primary, and it leaves through the open path this step. MEASURED
+     * without this line: a 10 cm2 break with high-pressure injection failed filled every node by
+     * 33 min at ~150 psia (11 kg, 18.1 m3), the remainder had no volume to hold pressure, and the plant
+     * left the property range at 34 min (`model_held`). With no open path the remainder stays in the
+     * inventory, reported, and unplaced (DECLARED; no ride measured reaches it). */
+    if (g && g.unplaced_kmol > 0 && (mPz > 0 || mBr > 0)) out = Math.min(n, out + g.unplaced_kmol);
+    if (!(out > 0)) return;
+    dm.h2_rcs_kmol = n - out;
+    dm.h2_ctmt_kmol = (dm.h2_ctmt_kmol || 0) + out;
+  }
+
+  /* THE STEAM LINE BREAK FLOW (owner ruling 2026-12-14). An AREA, discharged as steam from the
+   * generator's own pressure into what is behind the break: containment (location i, the live
+   * containment pressure, one step old — the primary break's #543 convention) or the atmosphere
+   * (location ii, downstream of the MSIV, so the flow rides the valve's travel).
+   *
+   * THE SHAPE IS SOURCED: Ginna UFSAR ch15 §15.1.5.1 (ML20339A101) — "The steam release results
+   * in an initial increase in steam flow, which decreases during the accident as the steam
+   * pressure falls"; §15.1.5.4.1 I — "A steam line rupture break area of 1.4 ft2 ... The rupture
+   * size is limited to the 1.4 ft2 throat area of the steam generators. The steam flows out of
+   * the breaks assume no friction losses" (so Cd = 1.0). Ginna ch6 names the class: "superheated
+   * break flow" by a critical-flow calculation.
+   *
+   * THE LAW IS DERIVED, AND ITS ONE CONSTANT IS NOT SOURCED: ideal-gas isentropic nozzle flow,
+   * choked below the critical pressure ratio, with rho from Layer 0's saturated vapour density
+   * and k = 1.135 — the textbook isentropic exponent for dry saturated steam, RECALLED, UNVERIFIED
+   * (`node tools/find_source.js "1\.135|isentropic exponent"` finds nothing). Dry steam only: no
+   * liquid carryover, no two-phase (Moody) discharge — a real large break entrains water, which
+   * this model leaves in the generator. */
+  var SLB_K = 1.135;
+  var SLB_PCRIT = Math.pow(2 / (SLB_K + 1), SLB_K / (SLB_K - 1));
+  function steamBreakKgs(eng) {
+    var b = eng.slb;
+    if (!b || !(b.area_m2 > 0)) return 0;
+    var P1 = eng.sg.P;
+    var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.101325) : 0.101325;   /* 0 psig initial (owner 2026-12-15; was 0.1082) */
+    if (!(P1 > P2)) return 0;
+    var pr = Math.max(P2 / P1, SLB_PCRIT);
+    var rho = W.rho_v_sat(P1);
+    var G2 = 2 * SLB_K / (SLB_K - 1) * P1 * 1e6 * rho *
+             (Math.pow(pr, 2 / SLB_K) - Math.pow(pr, (SLB_K + 1) / SLB_K));
+    var mdot = b.area_m2 * Math.sqrt(Math.max(0, G2));
+    return b.inside ? mdot : mdot * eng.msiv.pos;
+  }
+
   function stepInner(eng, dt) {
     var sys = eng.sys;
 
@@ -1372,12 +1630,32 @@
      * 0.350 setpoint, tripping, held 751.6 s, and could do nothing — the latch it would set
      * was already set. One step old, the house lag convention.
      *
-     * The ATWS is where the BOTH-DIRECTIONS half is observable (under a normal trip the rods
-     * are already at 0): with the drop failed the operator can no longer walk the rods back
-     * in by hand, and the response is emergency boration, which is the prototypical one
-     * *(OWNER RULING, 2026-08-28: selected "Refuse both directions" over allowing inward
-     * motion — a menu selection, cited in that form)*. */
-    var rodDrivePowered = !eng.pt.reactor_trip;
+     * BOTH DIRECTIONS while the breakers are open *(OWNER RULING, 2026-08-28: selected "Refuse
+     * both directions" over allowing inward motion — a menu selection, cited in that form)*.
+     *
+     * AN ATWS IS BREAKERS THAT DID NOT OPEN, SO THE DRIVE STAYS POWERED (#903, 2026-12-14)
+     * [sourced]. Ginna UFSAR ch15 §15.8.3.1 (ML20339A101): "The functional failure can occur if
+     * RTS signals and actuation logic fail in both trains, the shunt and undervoltage coils fail
+     * to open the trip breakers, or multiple rod cluster control assemblies (RCCAs) fail to
+     * insert after the trip breakers open. The functional failure is dominated by common mode
+     * failures of the trip breakers." §15.8.3.2, the operator actions assumed: "B. Manual rod
+     * insertion initiated within the first 60 seconds of the event. The operator starts to
+     * drive in at least one bank of rod cluster control assemblies (RCCAs)." and "D. Tripping
+     * rod drive motor-generator sets or completing manual insertion of the RCCAs into the core
+     * within 10 minutes". NRC HRTD WAT 5.77 (ML11216A094), Loss-of-Feedwater ATWS: "Reactor
+     * trip breakers are failed in the closed position" and the rod control system inserts "at
+     * the maximum rate (72 steps/min)". This plant models the dominant case: the injected
+     * failure holds the breakers shut, the drive keeps its power, and the rods move at the
+     * selected manual speed (WTSM 8.1: 48 steps/min normal, 72 maximum). The 2026-08-28
+     * menu selection above was put on the premise that an ATWS leaves the breakers open; the
+     * source says the opposite. ITS ATWS HALF IS SUPERSEDED *(OWNER RULING, 2026-12-14: "1. A"
+     * — allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says)*; its
+     * normal-trip half stands. Withdrawal is not refused either — no source puts a trip-signal
+     * block on the drive; the rod stops still apply.
+     *
+     * THE MG SETS' SUPPLY is the one cut upstream of both (rod_mg_trip, OWNER RULING 2026-12-14
+     * "2. A"): tripped, the drive has no power whatever the breakers or the casualty say. */
+    var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);
 
     /* rods: slew toward target; a scram overrides the slew. TWO BANKS since #506.3 —
      * both insert on a trip, shutdown slightly faster (the pwr1 2.5/2.0 pair). */
@@ -1393,11 +1671,12 @@
        * -24 pcm delivered; the latched trip then refused the drive and the reset alike. */
       if (eng.rodSteps === 0 && eng.sdSteps === 0 && eng.rodTarget === 0) eng._scramT = null;
     } else if (!rodDrivePowered) {
-      /* THE BREAKERS ARE OPEN — neither bank moves under drive. Ahead of the runaway branch
-       * on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
-       * supply, so it stops too. The scram edge below already clears `eng.runaway` ("gravity
-       * beats a drive"), but the ATWS path never reaches that edge, and this is the branch
-       * that catches it. The demands are NOT rewritten here — the demand-heals-itself trap
+      /* NO DRIVE POWER — the breakers are open (a trip without a failure to scram), or the rod
+       * drive MG sets are tripped (#903) — neither bank moves under drive. Ahead of the runaway
+       * branch on purpose: a continuous-withdrawal DRIVE fault is downstream of the same power
+       * supply, so it stops too. The scram edge and the MG trip door both clear `eng.runaway`
+       * ("gravity beats a drive"); this branch catches a fault that arrives afterwards. Under a
+       * failure to scram with the MG sets running the drive IS powered and never comes here. The demands are NOT rewritten here — the demand-heals-itself trap
        * (#200/#329/#332): take the delivered motion away, leave the operator's latched
        * target where the operator put it. The RPS reset snaps them to position, which is the
        * only place a demand may legitimately be cleared (pwr2_shell's reset_rps). */
@@ -1442,20 +1721,34 @@
     var rawRate = (tavg - eng._tavgPrev) / dt * 3600;
     eng._tavgPrev = tavg;
     eng._tavgRate += (dt / 60) * (rawRate - eng._tavgRate);
-    /* THE TURBINE RUNBACK [sourced, ch7 §7.2.2.4.1]: "200%/min for 1.5 sec every 30 sec"
-     * while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
-     * (rod stop)" — i.e. the cycle repeats only while the signal persists, and the timer
-     * resets when it clears. 200 %/min of rated = 3.333 MWe/s on this plant; one 1.5 s
-     * nibble is 5 MWe. A tripped turbine has nothing to run back. */
-    if (eng._runbackSig && !eng.tb.tripped) {
-      eng._rbT += dt;
-      if (eng._rbT >= 30.0) eng._rbT -= 30.0;
-      if (eng._rbT < 1.5) {
-        eng.tb.load_target_mwe = Math.max(0,
+    /* THE TURBINE RUNBACK [sourced, INHERITED — Ginna ch7 §7.2.2.4.1 and WTSM 11.3 are not in
+     * this machine's corpus]: "200%/min for 1.5 sec every 30 sec" while the delta-T approach signal stands (one step old), "until [delta]T < [delta]T
+     * (rod stop)". 200 %/min of rated = 3.333 MWe/s on this plant; one 1.5 s nibble is 5 MWe.
+     * A tripped turbine has nothing to run back.
+     * THE CYCLE KEEPS ITS OWN CLOCK (#907). The timer used to reset whenever the signal dropped,
+     * so a signal flickering at its line started a fresh window on every re-assertion: 28
+     * bursts of 0.1-0.5 s in 19 min, some 0.2 s apart (MEASURED, full stack). WAT_05
+     * (ML11216A094) point 6 describes the real shape: "each runback is accomplished by the
+     * reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every
+     * 30 sec as long as the runback condition persists." (WAT 05, in the corpus, describes a
+     * GE EHC plant: ~5 % in 2.3 s. The 1.5 s here is Ginna's, the anchor plant.) So a runback is a whole ~5 %
+     * quantum: the signal STARTS a cycle, the 1.5 s nibble runs to completion, and the next
+     * nibble comes 30 s after the last one began, only if the signal stands at that moment.
+     * A re-assertion inside the 30 s does nothing. [derived] that a started nibble completes
+     * after the signal clears — read from "each runback is ... ~5%", not stated outright. */
+    if (eng.tb.tripped) { eng._rbOn = false; eng._rbT = 0; eng._rbActive = false; }
+    else {
+      if (!eng._rbOn && eng._runbackSig) { eng._rbOn = true; eng._rbT = 0; }
+      if (eng._rbOn) {
+        eng._rbActive = eng._rbT < 1.5 - 1e-9;
+        if (eng._rbActive) eng.tb.load_target_mwe = Math.max(0,
           eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);
-        eng._rbActive = true;
+        eng._rbT += dt;
+        if (eng._rbT >= 30.0 - 1e-9) {
+          if (eng._runbackSig) eng._rbT = 0; else { eng._rbOn = false; eng._rbT = 0; }
+        }
       } else eng._rbActive = false;
-    } else { eng._rbT = 0; eng._rbActive = false; }
+    }
 
     /* THE MSIV STROKE (#511): ~5 s travel [derived, valve class] toward the demanded
      * position. Closing it at load TRIPS the turbine [sourced — Ginna TS Bases B 3.7.2:
@@ -1473,15 +1766,28 @@
     /* turbine steam is gated by the MSIV; the MSSVs and the ADV are UPSTREAM of it and keep
      * flowing (stepRelief's msiv_frac gates only the dumps), as is the TDAFW steam supply
      * (pwr2_afw's turbine pump is deliberately ungated — WTSM 5.7.5 + B 3.7.2) */
-    var steam = TB.steamDemand(eng.tb, eng.sg.P, G.SG.h_feed) * eng.msiv.pos;
+    /* THE GOVERNOR VALVES LIMIT IT (#873): the load controller asks for steamDemand, the valves
+     * pass at most their wide-open capacity at the TRUE steam pressure (a valve sees the
+     * steam, not the gauge). Short of steam pressure the valves sit wide open and output falls
+     * short of demand — pwr2_turbine TURB.vwo_margin for the law and its sources. */
+    var gov = TB.governorAdmission(eng.tb, eng.sg.P, G.SG.h_feed, eng.rated_steam);
+    var steam = gov.steam_kgs * eng.msiv.pos;
 
     var cr = CD.stepCondenser(eng.cd, dt, {
       duty_kW: steam * (W.h_g(eng.sg.P) - G.SG.h_feed) * (1 - TB.etaCycle()),
+      /* THE DUMPS' HEAT (#874 b): the dump flow the relief layer passed LAST step (it steps
+       * after this, on this step's P_cond — one step old, the house convention), at the
+       * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
+       * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
+      dump_kgs: eng.cd.last_dump_kgs || 0,
+      dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
-      cw_pumps_running: eng.cwPumps && offsiteOk
+      cw_pumps_running: eng.cwPumps && offsiteOk,
+      air_leak: eng.airLeak || 0   /* #530; a pre-#530 save carries no field */
     });
     eng._cdAvail = cr.available;
+    eng._lastCr = cr;   /* the condenser result, for a gate asserting the dump heat's EFFECT (the _lastSr shelf, #874) */
     /* TURBINE TRIP ON CONDENSER LOSS (#510 M-6) [sourced, Ginna UFSAR ch.10 §10.1.3.1 —
      * the turbine trips on "Loss of both circulating water pumps" and "Low condenser
      * vacuum"]. Level, not edge, the same shape as the sourced main-feed trip below.
@@ -1489,7 +1795,12 @@
      * the vacuum at this fidelity: pwr2_condenser computes it from the saturation state,
      * and before this wire a plant at zero vacuum made 100.0000 MWe while the board lit
      * COND VAC TRIP. */
-    if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;
+    /* #874: the wire used to be '!cr.available' — the C-9 state — so the turbine tripped at the
+     * 7.6 in Hg C-9 removal point, a dump interlock, not a turbine trip. Now the two SOURCED
+     * trips, each on its own condition (pwr2_condenser reports both): the solenoid on loss of
+     * ALL circulating water, and the mechanical diaphragm at 20 in Hg of TRUE vacuum. On a
+     * slow loss the order is therefore COND VAC LO, C-9 lost (dumps blocked), then the trip. */
+    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;
     /* HR1: the dump AND the ADV's automatic demand read this gauge; the safeties are springs on true. */
     var pSteamInd = eng.ins.reading.steam_pressure !== undefined ? eng.ins.reading.steam_pressure : eng.sg.P;
     var dcr = DC.stepDumpCtl(eng.dc, dt, Object.assign({
@@ -1521,7 +1832,12 @@
       /* the dumps are DOWNSTREAM of the MSIV (#511 — B 3.7.2); safeties/ADV are upstream */
       msiv_frac: eng.msiv.pos
     });
-    var out = steam + rr.total_kgs;
+    eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
+    /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
+     * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
+     * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
+    var slbDemand = steamBreakKgs(eng);
+    var out = steam + rr.total_kgs + slbDemand;
     /* THE FEED TRAIN (2026-08-21) — feed ≡ steam is RETIRED. Main feed is the module's
      * delivered fraction of rated; the three-element controller reads the INDICATED
      * channels (HR1, the §55 split — one step old, the house convention), and the SG's
@@ -1628,16 +1944,23 @@
                                            * house instrument-lag convention, ~1 kg standing
                                            * inventory at full-rupture flow. DECLARED. */
                                           tube_leak_kgs: eng._sgtrKgs || 0,
-                                          tube_leak_h: eng._sgtrH || 0 });
+                                          tube_leak_h: eng._sgtrH || 0,
+                                          /* the hydrogen blanket (see H2 below), one step old */
+                                          blanket_frac: h2Blanket(eng) });
     /* A starving SG delivers less than the demand (#510 H-1): the turbine gets its prorated
      * share of what the vessel actually exported. The relief/dump share is NOT re-prorated
      * (their modules already stepped on demand this cycle) — a starving SG rides a tripped
      * turbine within seconds, so the one-step overstatement is report-side only, DECLARED.
      * The condenser duty at the stepCondenser call keeps the demand figure for the same
      * reason. */
+    eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
+    /* the break's share of what the generator actually exported — what reaches containment
+     * (location i) and what the steam-flow venturi sees */
+    eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
-                                          h_feed: G.SG.h_feed });
+                                          h_feed: G.SG.h_feed,
+                                          valve_frac: gov.valve_frac, valve_limited: gov.limited });
 
     /* charging and the SI pumps are VITAL loads — diesel-carried through a LOOP, dead in a
      * blackout (WTSM 5.7.5's "all decay heat removal systems ... also fail"); the avail
@@ -1651,6 +1974,21 @@
     var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
+    /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
+     * An instructor-set stream at the charging connection, ON TOP of normal charging: letdown is
+     * untouched, so it is pure inventory addition and the pressurizer level controller is the
+     * plant's own answer to it. It rides the charging pumps, so it stops with them: pumps
+     * stopped or charging isolated (the board's own levers — "isolating this source can
+     * terminate inadvertent dilution", Ginna UFSAR §15.4.4.1), no AC (a vital load, the rule
+     * above), and no flow into a held plant (#585 — mass into a frozen fluid state would be
+     * destroyed). Boron joins the one ledger now; the reactor reads it next
+     * step, the house one-step lag. The source joins the plant's list below. */
+    var cwS = CV.coldWaterStream(eng.cwi, sys.P);
+    if (!acAvail || sys.beyond_model === true) cwS.kgs = 0;
+    if (eng._chargingPumpOn === false || eng.cv.isolated) cwS.kgs = 0;
+    CV.mixBoronStream(eng.cv, sys.M_total, cwS.kgs, cwS.ppm, dt);
+    eng._cwiKgs = cwS.kgs;
+    if (eng.cwi) eng.cwi.injected_kg = (eng.cwi.injected_kg || 0) + cwS.kgs * dt;
     /* THE STEPPED LETDOWN FLOW, for the board (#624 item 14). `letdownOpen x normal` is NOT
      * this number on either side of the split: on a cold plant the cross-connect carries the
      * full magnitude through a SHUT orifice lineup, and under the 17 % isolate the lineup still
@@ -1667,7 +2005,7 @@
      * break discharges against LIVE containment pressure (#543) — LAST step's, since
      * containment steps below this (one-step lag, the house convention; the retired engine's
      * pwr_primary.js carried the same coupling the same way). Undefined on the first step
-     * (and on an old save) falls to the sourced 1.0 psig pre-accident default in pwr2_break.
+     * (and on an old save) falls to the sourced 0 psig initial default in pwr2_break (1.0 psig before 2026-12-15).
      * Without this a large break kept discharging against a frozen 1.0 psig after containment
      * passed RCS pressure: measured, 12,857 kg moved UP a 19.6 psi adverse gradient and total
      * discharge ran 15 % high at 1800 s. */
@@ -1732,6 +2070,7 @@
 
     var srcs = (cvr.sources || []).slice();
     if (ecr.sources) srcs = srcs.concat(ecr.sources);
+    if (cwS.kgs > 0) srcs.push({ node: 'cold_leg', mdot: cwS.kgs, h: cwS.h, tag: 'cold_water_injection' });
     if (br) srcs.push(br.source);
     if (eng._pzRelief > 0) {
       /* THE LOOP-SIDE SINK IS AT THE HOT LEG'S OWN ENTHALPY, NOT THE DISCHARGE'S (#563 item
@@ -1789,6 +2128,7 @@
                     G_kW_per_K: rhrR.G_kW_per_K * f });
       });
     }
+    h2Room(eng);
     var pr = S.stepPlant(sys, dt, { heats: heats, sgDuty: sr.duty_kW, sources: srcs,
                                     sgTarget_c: sr.T_sec, sgG_kW_per_K: sr.UA_kW_per_K,
                                     exchanges: exch });
@@ -1812,6 +2152,10 @@
       tavg_c: eng.ins.reading.tavg !== undefined ? eng.ins.reading.tavg : tavg,
       indicated_pressure_mpa: eng.ins.reading.primary_pressure,
       indicated_level_pct: eng.ins.reading.pzr_level,
+      /* LTOP's arming channel (#854): the cold-leg RTD, the lowest-reading leg NUREG-1431
+       * B 3.4.12 auctioneers to; undefined on the pre-reading first step (falls to tavg_c) */
+      indicated_tcold_c: eng.ins.reading.tcold,
+      indicated_thot_c: eng.ins.reading.thot,     /* LTOP's 2-of-2 arming partner */
       si_active: eng.pt.si,
       /* the heater banks are VITAL loads with their own NUREG-0737 shed — the module has
        * consumed ac_available since it was built; the facade finally supplies it (#507
@@ -1852,7 +2196,16 @@
       power_frac: (rd.power_range !== undefined ? rd.power_range : rrx.power_pct) / 100,
       flow_frac: (rd.loop_flow !== undefined ? rd.loop_flow : 100 * sys.mdot_loop / 1630) / 100,
       steam_pressure_mpa: rd.steam_pressure !== undefined ? rd.steam_pressure : sr.P_sec,
-      steam_flow_frac: rd.steam_flow !== undefined ? rd.steam_flow : out / eng.rated_steam,
+      /* THE VENTURI, NOT THE TURBINE (2026-12-14, hhsf critic MEDIUM-1). The high-high row reads
+       * TOTAL steam leaving the generator — turbine + dumps + ADV + safeties + a steam line break
+       * (`sg_steam_flow`, src steam_out_total). Ginna UFSAR ch10 §10.3: the steam "exits the steam
+       * generator through an integral flow restrictor ... after which it passes through a flow
+       * venturi to measure steam flow. It then enters the main steam line where it passes by the
+       * main steam safety valves (MSSV) and an atmospheric relief valve (ARV), then through an
+       * isolation valve (MSIV)". The turbine channel reads ~0 after a trip, so a break could
+       * never reach the row. Fallbacks kept for a harness with no instrument layer. */
+      steam_flow_frac: rd.sg_steam_flow !== undefined ? rd.sg_steam_flow
+                     : (rd.steam_flow !== undefined ? rd.steam_flow : out / eng.rated_steam),
       /* no truth-fill here on purpose: sg_level_frac is an OPTIONAL driver (the hi_pzr_level
        * precedent), so on the pre-reading first step the lo-lo row reports available:false
        * for 0.02 s instead of borrowing truth */
@@ -1928,7 +2281,9 @@
      * this file for one. It had one: `if (ptr.fwi) { eng.fw.isolated = true; eng.tb.tripped =
      * true; }`, carrying the WTSM 3.2 citation in its own comment. Inherited claims are the
      * risky ones, and a module header is an inherited claim. */
-    if (ptr.si) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }
+    /* An SI signal starts the pumps only with their switch in AUTO (owner, 2026-12-14). In MAN (the operator's
+     * last press was START or STOP) the latch still trips the reactor, isolates feed and starts aux feed. */
+    if (ptr.si && eng.ec.auto !== false) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }
     /* The AFW starts, same caller's-half law: level-held while the latch stands, so the
      * operator cannot secure an actuated pump until reset_protection clears the latch —
      * after which the per-pump switches work again (the demand itself is never rewritten,
@@ -1962,7 +2317,8 @@
      * resumes the moment a bus comes back — the `afw_pump_running` / `afw_flow_normalized`
      * split, which is this house's idiom for exactly this. */
     /* steam-line isolation, sealed in — a valve that shut on the containment signal stays shut */
-    if (ptr.msli_ctmt) eng.msiv.open = false;
+    /* ...and on high-high steam flow coincident with SI (Ginna B 3.3.2 Fn 4e, 2026-12-14) */
+    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;
     /* the CRFC safety realign is ON ANY SAFETY INJECTION, not on containment pressure
      * [sourced — Ginna TS Bases B 3.6.6 (ML20339A221): "In post accident operation following a
      * SI actuation signal, the CRFC System fans are designed to start automatically if not
@@ -1984,8 +2340,10 @@
     var fanActive   = eng.ctmtFanDemand   && eng._fan_t   >= CT.CS.crfc_response_s  && acAvail;
     eng._sprayActive = sprayActive; eng._fanActive = fanActive;
 
-    /* containment receives the break AND the pressurizer relief (PORV/safety discharge ends
-     * up there via the relief tank; the tank itself is unmodelled, declared). An SGTR is
+    /* containment receives the break AND what the pressurizer relief tank VENTS (owner request
+     * 2026-12-12: the tank is modelled — pwr2_containment.js PRT block). The PORV and code-safety
+     * discharge goes INTO the tank, which condenses it under water and passes nothing to the
+     * building until its rupture disc blows; after that the tank vents what arrives. An SGTR is
      * EXCLUDED — the tube discharges into the SG, a closed receiver, and containment seeing
      * nothing is the accident's containment-bypass signature (#507 wave 5).
      * EACH STREAM CARRIES ITS OWN ENTHALPY (#566): the relief is pressurizer steam or hot
@@ -1998,7 +2356,21 @@
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
     var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
-    var ctIn = mBr + mPz;
+    if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
+    /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
+     * would have made is never stepped rather than stepped and dropped (critic L1) */
+    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
+      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
+    var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
+    /* THE STEAM LINE BREAK INSIDE CONTAINMENT (location i) discharges saturated steam into the
+     * building at the generator's own enthalpy (a throttle is isenthalpic). Location (ii) is
+     * outside containment and books nothing here. Mass the generator lost over `dt` arrives
+     * over the containment interval, so a partial step does not drop it; a fully REFUSED step
+     * (dtAcc 0) books none of it — DECLARED, the same rule the primary streams follow. */
+    var mSlb = eng.slb && eng.slb.inside && eng._slbKgs > 0
+      ? eng._slbKgs * (dtAcc > 0 ? dt / dtAcc : 1) : 0;
+    var hSlb = mSlb > 0 ? W.h_g(sr.P_sec) : 0;
+    var ctIn = mBr + mVent + mSlb;
     /* #784: the active systems ride the SAME call, so they are stepped over the same interval
      * the discharge is. DECLARED: on a REFUSED or PARTIAL step that interval is `dtAcc`, the
      * time the PRIMARY lost inventory over, and spray and the fan coolers are credited for that
@@ -2008,20 +2380,27 @@
      * atmosphere and the discharge disagree about what time it is, which is worse. */
     var ctDrv = ctIn > 0 && dtAcc > 0
       ? { mdot_kgs: ctIn,
-          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mPz * eng._pzReliefH) / ctIn }
+          h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mVent * prtR.vent_h + mSlb * hSlb) / ctIn }
       : { mdot_kgs: 0 };
     ctDrv.spray_active = sprayActive;
     ctDrv.fan_active = fanActive;
+    /* #894: the fan coolers run in NORMAL operation too [sourced — UFSAR ch6 §6.2.2.1.2.1 "all four
+     * CRFC units during MODES 1 and 2", owner 2026-12-12; TS Bases B 3.6.6 floor "at least two"]. AC loads like the
+     * realign, so a blackout stops them; `ctmt_fan_active` stays the REALIGN's flag (A39 and the
+     * board's "SI MODE" tile read it), so a normal-running fan lights nothing. */
+    ctDrv.fan_normal = acAvail;
     var ctr = CT.stepContainment(eng.ctm, dtAcc > 0 ? dtAcc : dt, ctDrv);
     /* the two-field split the contract asks for: DEMANDED, and DELIVERING */
     ctr.spray_demand = eng.ctmtSprayDemand === true;
     ctr.spray_active = sprayActive === true;
     ctr.fan_safety   = eng.ctmtFanDemand === true;
     ctr.fan_active   = fanActive === true;
+    ctr.prt = prtR;   /* the relief tank's step (vent, burst edge); its published face rides ctr.prt_* */
     eng._ctP = ctr.containment_pressure_mpa;   /* next step's break backpressure (#543) */
     /* #784: the containment result itself, for a gate that must assert the EFFECT — the
      * kg/s and kW the active systems actually moved — rather than that a flag was set. */
     eng._lastCtr = ctr;
+    h2Account(eng, dr, dtAcc, mPz, mBr, br);
 
     eng.simTime += dt;
     eng._pzr = pzr; eng._dcr = dcr;
@@ -2032,7 +2411,9 @@
       rhr: rhrR, break_: br || {}, containment: ctr, condenser: cr,
       eccs: ecr, afw: awr, damage: dr, protection: ptr, pressurizer: pzr,
       feedwater: fwr,
+      h2: { rcs_kmol: eng.dm.h2_rcs_kmol || 0, ctmt_kmol: eng.dm.h2_ctmt_kmol || 0 },
       boron_ppm: cvr.boron_ppm, rated_steam_kgs: eng.rated_steam,
+      steam_break_kgs: eng._slbKgs || 0,   /* the venturi sees the break (steam_out_total) */
       mdot_rated: 1630, natcirc_frac: 0.15, M_nominal: eng.M_nominal,
       tavg: tavg,     /* #514: stepInner's own — buildTrueState no longer re-inverts the legs */
       /* stage B1 ctx: contract-completion inputs */
@@ -2184,6 +2565,11 @@
     ts.dump_armed = dcr.armed;
     ts.dump_c7 = dcr.c7;
     ts.dump_c9 = dcr.c9;   /* C-9 condenser available — the board's manual-dump status says when it blocks (2026-12-09) */
+    /* WHICH C-9 term blocks (#874 critic H1): since #874 the shell holds its vacuum when the
+     * circulating water is lost, so "NO VACUUM" read false beside a 29.7 inHg gauge. The pump
+     * term (WTSM 11.2) wins the name when both stand — it is the one the operator restores. */
+    ts.dump_c9_cause = dcr.c9 !== false ? null
+      : ((eng._lastCr && eng._lastCr.cw_lost) ? 'circ_water' : 'vacuum');
     ts.tref_c = dcr.tref_c;
     ts.adv_flow_kgs = rr.adv_kgs;
     ts.sg_safety_kgs = rr.safety_kgs;
@@ -2203,16 +2589,14 @@
     ts.pzr_heater_kw = pzr.heater_energized_kW;
     ts.oxidation_frac = dr.oxidation_frac;
     /* the instruments read THIS step's truth; every consumer sees them NEXT step.
-     * The sg_level SHIFT is the downcomer shrink/swell — swell_factor × smoothed dPower/dt,
-     * [adopted tune] the current engine's pwr_instruments term (0.8, 2.0 s smoother)
-     * verbatim, which the A/B pre-registration A9 requires reproducing as an INSTRUMENT
-     * effect (true_state stays the mass ledger; D3 §3's lumped-SG ruling stands). */
-    if (dt > 0) {
-      var rawRate = eng._prevPower === undefined ? 0 : (ts.power_pct - eng._prevPower) / dt;
-      eng._pwrRate = (eng._pwrRate || 0) + (dt / (2.0 + dt)) * (rawRate - (eng._pwrRate || 0));
-    }
-    eng._prevPower = ts.power_pct;
-    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: 0.8 * (eng._pwrRate || 0) } });
+     * The sg_level SHIFT is the downcomer shrink/swell (#872) — a band-pass on the steam
+     * leaving the generator, pwr2_instruments `stepSwell` (sources and the UNVERIFIED fit
+     * there). An INSTRUMENT effect: true_state stays the mass ledger (HR1; D3 §3's lumped-SG
+     * ruling stands). Computed ONCE, here; the shell hands the same number to the board's
+     * instrument layer, so the two gauges cannot disagree about it. */
+    if (!eng.swell) eng.swell = {};
+    eng._sgShift = IN.stepSwell(eng.swell, ts.steam_out_total, dt);
+    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: eng._sgShift } });
     return ts;
   }
 

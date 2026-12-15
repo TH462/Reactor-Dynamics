@@ -921,7 +921,7 @@ RD.MANUAL_PROCEDURES.pwr2.push({
 
 /* A STEP'S `pair: [a, b]` IS ON THE CHART IT DRAWS (lower power 2 review, 2026-10-15). The trend a step draws is the
  * LAST `trend` at or before it (ui/app.js applyCklChart); drawChart spares the active pair from numeric-row demotion and
- * stacks it on top (browser-gated in verify_tmi_callout section 10, at 1600x1000 where two lanes fit), but it can only
+ * stacks it on top (browser-gated in verify_quickwins_ui QW16, at 1600x1000 where two lanes fit), but it can only
  * do that for a series the trend pinned. A pair series missing from the trend draws no trace at all. Anti-vacuity: the
  * shipped pool carries at least three array pairs. INJECTION (2026-10-15): 'tavg' dropped from lower power 2's trend
  * -> red. */

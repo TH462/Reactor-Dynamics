@@ -2,7 +2,7 @@
 
 **Document:** PWR-ARP-01  
 **Title:** Annunciator Response — PWR  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -113,6 +113,8 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A42 | H2 RECOMB ON | status | B |
 | PWR-A43 | PZR HTRS SHED | caution | B |
 | PWR-A44 | PZR LVL DEV HI | caution | A |
+| PWR-A45 | LTOP PORV OPEN | warning | A |
+| PWR-A46 | HI FLUX AT SHUTDOWN | warning | A |
 
 ---
 
@@ -184,7 +186,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `porv_indicator` shows open |
+| **Logic** | `porv_indicator` shows open **and the low-temperature overpressure protection (LTOP) controller is not the one commanding it**. When it is, the same indication comes in as **A45** instead |
 | **Means** | PORV is **indicated** open. Indicator can **lie closed** when actually open. |
 | **Actions** | 1) If pressure still high, opening may be proper — wait for reseat ~**2320 psi (15.996 MPa)**. 2) If should be shut: command **PORV Close**. 3) Cross-check **subcooling**, pressure trend, **tailpipe temperature**. 4) If leak continues → **Isolate block valve** (**PWR-E07**). |
 
@@ -316,7 +318,7 @@ equivalent annunciator.
 |-------|---------|
 | **Setpoint** | ≥ **88 %** (alarm); **P-14 protection at 90 %** |
 | **Means** | Overfeed / level swell approaching the moisture-carryover limit. |
-| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding). From full power the reactor trips on high pressure about 12 s later; from lower power it stays up. |
+| **P-14 actuation (90 %)** | Automatic **turbine trip** + **main-feedwater isolation** (AFW keeps feeding). From full power the reactor trips on high pressure about 8.5 s later; from lower power it stays up. |
 | **Actions** | 1) Expect turbine trip + feed isolation. 2) **SCRAM** — at power, AFW alone cannot hold level. 3) Verify feed isolated and AFW carrying the heat sink. 4) Restore main feed only after level is controlled. → **PWR-E03 / PWR-E01** |
 
 ---
@@ -355,7 +357,7 @@ equivalent annunciator.
 
 | Field | Content |
 |-------|---------|
-| **Logic** | `hpi_active` true — the SAFETY INJECTION SIGNAL, not delivered flow. The signal latches when any of the three actuation channels asserts: low pressurizer pressure (1715 psi), low steam-line pressure (327.7 psi), or high-high steam flow. It stays latched until you reset it. |
+| **Logic** | `hpi_active` true — the SAFETY INJECTION SIGNAL, not delivered flow. The signal latches when any of the three actuation channels asserts: low pressurizer pressure (1715 psi (11.824 MPa)), low steam-line pressure (327.7 psi (2.259 MPa)), or high containment pressure (3.5 psig). High-high steam flow is **not** one of them (corrected 2026-12-14): with SI latched it closes the main steam isolation valve (Ginna TS Bases B 3.3.2 Function 4e). It stays latched until you reset it. |
 | **Means** | The plant has fired its emergency core cooling. Both injection pumps are running. **You may see no flow**: above the pump shutoff heads — 1389 psi (9.58 MPa) high-head, 215 psi (1.48 MPa) low-head — the pumps run against shut check valves and deliver nothing. Zero flow is not "it did not happen". Read the ECCS mode: **ARMED** is pumps running and not delivering, whether this signal or your START started them; HHSI / LHSI / BOTH is actuated and injecting. |
 | **Actions** | 1) Establish WHY — check pressurizer pressure, steam-line pressure and steam flow against the three setpoints above. 2) If expected (low pressure / LOCA): leave running; monitor subcooling and inventory. 3) If SPURIOUS — the commonest cause on this plant is crossing the P-11 permissive during a heatup with the steam generator still cold, which re-arms the blocked low-steam-pressure channel onto a standing condition — stabilise, then secure injection per PWR-E14. 4) The pressurizer heaters shed on this signal (**PWR-A43**) and will not come back on their own. 5) Do not secure early on rising PZR level alone during a LOCA. |
 | **Note** | Prevention for the heatup case: stage the pressurization. Hold the Pressure SP at its 1700 psig floor until the secondary is bottled up at the no-load anchor, then complete to 2235 psi — the P-11 crossing then happens onto a clear plant. Measured on this plant: staged, the steam generator is at 1040 psi when P-11 is crossed against a 327.7 psi setpoint; dialled straight to 2235 it is at 78 psi and safety injection actuates. |
@@ -378,7 +380,7 @@ equivalent annunciator.
 |-------|---------|
 | **Logic** | `steam_demand_low` true |
 | **Means** | Turbine not accepting load / tripped. |
-| **Actions** | 1) **The reactor does not trip with the turbine.** From full power it trips on high pressure at about 9 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
+| **Actions** | 1) **The turbine trip does not trip the reactor directly.** From full power it trips on high pressure at about 8 s. If it stays up, insert rods to bring power under the steam dumps' 28 %, or scram. 2) Check the pressurizer relief valve has shut again: from full power it opens within about 5 s. 3) Steam dump for pressure. 4) Control SG level. → **PWR-E03** |
 | **NOTE** | A **planned offline** (generator **OFF**) is not a turbine trip. |
 
 ---
@@ -408,8 +410,8 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | ≤ **25 inHg (84.7 kPa)** |
-| **Means** | Vacuum degrading. |
-| **Actions** | 1) Reduce load. 2) Check vacuum failure injection. 3) Prepare for turbine trip. |
+| **Means** | Vacuum degrading: warm circulating water (above about 76 °F (24.4 °C) at full power), or a slow loss — the **Condenser Air Leak** casualty (PWR-E10): from full power with the largest leak, this alarm comes in at about 96 s, the dumps block at 276 s and the turbine trips at 412 s. The Loss of Circulating Water casualty does **not** light it: the turbine trips first and the vacuum holds. |
+| **Actions** | 1) Reduce load. 2) Check the CW INLET TEMP setting. 3) Prepare for the steam dumps to block at 22.3 inHg (75.6 kPa) and the turbine trip at 20 inHg (67.7 kPa). |
 
 ---
 
@@ -418,8 +420,8 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | ≤ **22 inHg (74.5 kPa)** |
-| **Means** | Turbine protection vacuum trip region. |
-| **Actions** | 1) Verify turbine trip. 2) Control reactor/SG. → **PWR-E10** |
+| **Means** | Two inches above the turbine low-vacuum trip at **20 inHg (67.7 kPa)**. The steam dumps were blocked at **22.3 inHg (75.6 kPa)** (C-9). |
+| **Actions** | 1) Expect the turbine trip at 20 inHg; verify it. 2) Control reactor/SG on the atmospheric dump valve. → **PWR-E10** |
 
 ---
 
@@ -546,9 +548,9 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Containment pressure above **18.1 psi (0.125 MPa)** absolute — the sourced **3.5 psig** safety-injection backup signal (WTSM 12.3) |
-| **Means** | A high-energy line is discharging **inside the building** — a primary break, an open relief path, or a steam line break upstream of the isolation valve. **This signal starts safety injection, and it is the backup entry — automatic only.** WTSM 12.3: *"The setpoint for this protection signal is 3.5 psig … This SI actuation signal cannot be blocked by the operator."* Unlike the plant's other three SI paths it is **not** gated by permissive P-11, so a break that pressurizes containment without depressurizing the loop or the steam side still starts injection here. This is a real, live pressure reading and a real alarm on the same signal that acts. An SGTR does *not* light this alarm: that break discharges into the steam generator — the one leak containment cannot see. |
+| **Means** | A high-energy line is discharging **inside the building** — a primary break, an open relief path once the relief tank's rupture disc has blown (before that the tank holds the discharge; watch its pressure inside the tank on the schematic), or a steam line break upstream of the isolation valve. **This signal starts safety injection, and it is the backup entry — automatic only.** WTSM 12.3: *"The setpoint for this protection signal is 3.5 psig … This SI actuation signal cannot be blocked by the operator."* Unlike the plant's other three SI paths it is **not** gated by permissive P-11, so a break that pressurizes containment without depressurizing the loop or the steam side still starts injection here. This is a real, live pressure reading and a real alarm on the same signal that acts. An SGTR does *not* light this alarm: that break discharges into the steam generator — the one leak containment cannot see. |
 | **Automatic actions** | Safety injection latches on this signal alone if none of the other three SI paths has already latched it. No isolation and no spray at this setpoint — those wait for **A37**, ten psig higher. |
-| **Immediate operator actions** | 1) Confirm SI actually latched (**A02**) — this signal joins primary pressure ≤ 1715 psi (11.824 MPa), steam pressure ≤ 328 psi (2.26 MPa) and steam flow ≥ 1.55× rated as a fourth, independent path to the same latch. 2) Diagnose the discharge path: RCS pressure/inventory falling → LOCA (**E09**); PORV tailpipe hot → stuck relief valve (**E07**); steam pressure collapsing with the MSIV shut → upstream steam break. 3) Watch the sump — rising level with steady pressure is the small-cold-leak signature. |
+| **Immediate operator actions** | 1) Confirm SI actually latched (**A02**) — this signal joins primary pressure ≤ 1715 psi (11.824 MPa) and steam pressure ≤ 328 psi (2.26 MPa) as a third, independent path to the same latch (high-high steam flow is not an SI path; corrected 2026-12-14). 2) Diagnose the discharge path: RCS pressure/inventory falling → LOCA (**E09**); PORV tailpipe hot → stuck relief valve (**E07**); steam pressure collapsing with the MSIV shut → upstream steam break. 3) Watch the sump — rising level with steady pressure is the small-cold-leak signature. 4) A small leak can sit just under this setpoint for hours: the four normal-operation fan coolers carry an RCP seal leak at 40 % at **17.03 psi (0.117 MPa)**, 1.1 psi under it (**E23**) — a reading a psi or two above the normal 15.70 psi (0.1082 MPa) that has stopped rising is a leak the fans are holding, not a quiet building. |
 
 ---
 
@@ -578,7 +580,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Logic** | `ctmt_fan_safety` / `ctmt_fan_active` — **live and built**. `ctmt_fan_safety` lights on **any safety injection**, not on a containment setpoint of its own [sourced — Ginna TS Bases B 3.6.6: *"In post accident operation following a SI actuation signal, the CRFC System fans are designed to start automatically if not already running"*]; `ctmt_fan_active` lights **44 s** later, once AC power is available, when they are actually delivering. |
-| **Means** | The diverse, slower heat-removal train: two fan units credited (post-single-failure), pulling heat out of the building atmosphere down to its pre-accident condition. Measured at the mitigated peak, the fan coolers remove **3.9 MWt** against spray's **9.2 MWt** — sourced ordering, GEND-061: *"Heat transfer from the containment atmosphere to containment sprays is rapid compared to heat removal by containment coolers."* **One-shot, no automatic securing** — once realigned the fans stay realigned; this auto-only build has no operator surface to restore normal mode. |
+| **Means** | The diverse, slower heat-removal train: two fan units credited in the licensed post-single-failure analysis, pulling heat out of the building atmosphere down to its pre-accident condition. **The fans are already running before this tile lights**: all four units run at power (UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*; TS Bases B 3.6.6 gives only the floor, *"at least two fan units are typically operating"*), holding the building at 125 °F (51.7 °C); the realign trips their dampers to the accident position and this tile reports it. On this plant the realign keeps all four running, so it adds no capacity — what changes is that the building is now in an accident. A small leak the normal fans can carry (an RCP seal leak at 5 %, 20 % or 40 %, **E23**) never reaches **A36** and never lights this tile. Measured at their own peaks (separate ride maxima, full stack), the fan coolers remove **7.5 MWt** (four units) against spray's **9.1 MWt** — sourced ordering, GEND-061: *"Heat transfer from the containment atmosphere to containment sprays is rapid compared to heat removal by containment coolers."* **One-shot, no automatic securing** — once realigned the fans stay realigned; this auto-only build has no operator surface to restore normal mode. |
 | **Actions** | None to take — auto-only, no board control. In a **station blackout this tile stays dark**: the fans are AC loads, and `ctmt_fan_safety` can still be lit with nothing delivering. See **A36/A37** for the signal that drives safety injection. |
 
 ---
@@ -631,9 +633,32 @@ equivalent annunciator.
 | **Means** | **Letdown is no longer holding.** The mirror of **A31**, on the same deviation channel and at the same ten points. Level is programmed against Tavg, so it is *supposed* to rise as the plant heats up — this alarm measures the gap between where level is and where the program says it should be, which only opens when mass is entering the system faster than letdown removes it, or when the water already in it is expanding faster than letdown can take the surplus away. |
 | **Why a deviation and not a high level** | The absolute high-level alarm, **A12** (PZR LVL HI), sits at **75 %**. The level program runs **25 %** at no load to **61.5 %** at full power, so at the cold end of that span 75 % is fifty points away and an excursion can run the whole heatup without touching it. Measured on the shipped Mode 5 → Mode 3 heatup: level ran **20.4 points above a 25.00 % program (peak 45.37 %) for 11.6 of the leg's 13.4 plant-hours** and **nothing annunciated**. A31 and A44 do not move on load at all; A12 and the 97 % trip do the absolute job. |
 | **Automatic actions** | None at this alarm. The **backup heaters** have already come on by themselves five points earlier, at program **+5 %** — an automatic action with no lamp of its own, so this tile is also the first thing that tells you it happened. |
-| **Immediate operator actions** | 1) Check letdown — orifice selection, and whether the 17 % low-level cutoff has latched letdown shut from an earlier excursion (**A13a**). 2) Check charging: if it is at its floor and level is still rising, letdown capacity is the constraint, not make-up. 3) Check the heatup or cooldown rate — during a heatup the surplus is thermal expansion, and slowing the rate with RHR heat-exchanger flow is the lever that works. 4) Confirm the excursion is inventory and not indication: cross-check level against Tavg and the loop temperatures. |
+| **Immediate operator actions** | 1) Check letdown — OPEN or SHUT, and whether the 17 % low-level cutoff has latched letdown shut from an earlier excursion (**A13a**). 2) Check charging: if it is at its floor and level is still rising, letdown capacity is the constraint, not make-up. 3) Check the heatup or cooldown rate — during a heatup the surplus is thermal expansion, and slowing the rate with RHR heat-exchanger flow is the lever that works. 4) Confirm the excursion is inventory and not indication: cross-check level against Tavg and the loop temperatures. |
 | **Where you will see it** | The heatup and the cooldown, where the program sits on its **25 %** floor while the plant's own expansion outruns a pressure-starved letdown path; a fast unload, where level swells above a program that has not caught up; and the **TMI-2** deception, where level pegs at **100 %** against a 25 % program while the reactor coolant system is emptying through a stuck relief valve. The last one is the reason to read this tile as *"level has left its program"* and never as *"there is plenty of water."* |
 | **If it comes in with LO SUBCOOL** | Stop treating it as an inventory surplus. High indicated level with subcooling falling is the stuck-relief pattern — voiding in the reactor coolant system pushing water up into the pressurizer. See **07** PWR-E07 and **08**. |
+
+---
+
+## PWR-A45 — Cold Overpressure Relief Lifted (LTOP PORV OPEN)
+
+| Field | Content |
+|-------|---------|
+| **Logic** | `porv_indicator` shows open **and** `ltop_lift`: the low-temperature overpressure protection (LTOP) controller itself is commanding the relief valve open (LTOP armed and the controller's demand, not the operator's lever) |
+| **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed: below **322 °F (161.1 °C)** on a cooldown, or water-solid below it; disarmed by drawing the bubble (**09** §3.0). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together (except up to 2 s at an arming edge). The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
+| **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) If pressure keeps falling below 410 psi (2.83 MPa) after the tile clears, the valve may be stuck: check tailpipe temperature, then isolate the block valve (as **A07** steps 3 and 4). |
+| **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
+
+---
+
+## PWR-A46 — Source Counts Rising at Shutdown (HI FLUX AT SHUTDOWN)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint / logic** | `source_range` above **10 times** the count rate it settled at after the plant shut down — one decade, the real setting (WTSM 9.1: *"approximately one decade above the steady-state shutdown flux level"*). Armed while the source range is energized **and** the control bank is fully inserted; the remembered count rate follows the counts **down**, never up. It is set 10 s after arming, so a source-range detector just switched back on does not set it from its bottom-of-scale reading. |
+| **Means** | The core is gaining reactivity while it should be shut down — almost always **boron dilution**: the boron dilution system, or water coming in that carries no boron (**07** PWR-E24). In Modes 3 to 6 this alarm is the warning; the source range has **no trip for a dilution** (Ginna UFSAR ch15 §15.4.4.3.1.2). The boron status word turns **red and flashes** only while a dilution **you started** (boron control) is still running; on Cold Water Injection (**07** PWR-E24) the water is not yours, and the word reads HOLD in its normal colour while the alarm is in. |
+| **Actions** | 1) **Stop the dilution**: boron control OFF (or a target at or above the present boron), or stop the charging pump if the water is not yours. 2) Watch **STARTUP RATE** and the source-range counts: they should stop rising. 3) Borate back to the boron you started from to restore shutdown margin. 4) The alarm clears when the counts fall back under the setpoint. **Nothing stops the dose for you** — no interlock, no automatic stop. |
+| **How long you have** | Measured, boron target 0 ppm on the free-play lineup: from cold shutdown the alarm is in **41 min** before the core goes critical; from hot shutdown **43 min**; from hot zero power only **7 min**, because that core is closest to critical (about 1,140 pcm). Cold Water Injection from hot zero power (17.5 gpm (1.10 kg/s), 0 ppm, 70 °F (21.1 °C)): **5 min**. Ginna's analysis requires at least 15 min **from the start of the dilution** to the loss of shutdown margin (§15.4.4.3.2); every case here takes longer than that to reach criticality. |
+| **Not the same as** | **SR HI FLUX** (**A09**), a fixed 5e4 cps caution for the hand-off to the intermediate range during a rod startup. On a dilution it comes in only **after** criticality (measured 2.4 to 2.7 min after). Withdrawing the control bank turns this alarm off — the moment a real crew blocks it at the drawers. With the control bank in after a trip, **xenon decay alone can bring it in**: one ride measured it 42.2 h after a trip, shutdown bank pulled, boron 613 ppm — −905 pcm, 648 cps against a 74.8 cps baseline. That is a real loss of shutdown margin, not a nuisance: borate. That block switch is not modelled (**DESIGN_COMPANION** §8.46). |
 
 ---
 
@@ -647,7 +672,8 @@ equivalent annunciator.
 | RCP CAVITATION + LO SUBCOOL / SUBCOOL LOST | Primary voiding — RCS at saturation (**E07**, **X01**) |
 | TURB TRIP + HI TAVG + PZR PRESS HI | Load rejection (**E03**) |
 | PZR PRESS LO LO + HPI ACTIVE + inventory drop | LOCA (**E09**) |
-| COND VAC LO → TURB TRIP | Vacuum event (**E10**) |
+| TURB TRIP + steam dump NO CIRC WTR, vacuum still normal | Loss of circulating water (**E10**) |
+| COND VAC LO → COND VAC TRIP → TURB TRIP (steam dump reads NO VACUUM in MAN or AUTO) | Slow vacuum loss — Condenser Air Leak (**E10**) |
 
 ---
 

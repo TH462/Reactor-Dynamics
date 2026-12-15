@@ -125,6 +125,9 @@ jobs:
         # 3 -> 4 (2026-09-29, Alpha 1.8.0 release): shards 2 and 3 hit the 30-min step budget
         # (4 of the 6 runs since 2026-09-26 failed that way; shard 3 reached 18/43 runners). The
         # suite outgrew three lanes; a fourth cuts each shard's CPU by a quarter.
+        # Balance (2026-12-15, run 49644829686): run_all partitions on test/ci_times.json, each
+        # runner's CI wall; refresh it with `node tools/refresh_ci_times.js <run-id>` after a run.
+        # run_ci_shards reddens when the worst predicted shard exceeds 0.7 of the step budget.
         shard: [1, 2, 3, 4, 5, 6]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
@@ -170,17 +173,24 @@ jobs:
       # "the job exceeded the maximum execution time" — which reads as a slow test suite and is
       # what sent the first diagnosis chasing runner contention. 5 min is ~3x the worst healthy
       # figure and well under the stalls, so a stall now fails fast and NAMES ITSELF.
+      # ONE RETRY (2026-12-14): two stalls in three pushes (rc20, rc23) each cost a whole re-run
+      # for a registry hiccup. Each attempt is bounded at 4 min by `timeout`, so a real stall
+      # still fails in ~8 min and names itself; the step's own ceiling is 9.
       - name: Vendor playwright into ./node_modules (no manifest in the repo)
-        timeout-minutes: 5
+        timeout-minutes: 9
         run: |
           # cd in a subshell, NOT `npm --prefix`: npm init honours --prefix
           # inconsistently across versions, and the version that ignores it writes
           # package.json into the repo root — the one outcome this must never have.
-          mkdir -p "$RUNNER_TEMP/pw"
-          ( cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && \
-            npm install --no-audit --no-fund "playwright@$PW_VERSION" )
-          cp -r "$RUNNER_TEMP/pw/node_modules" ./node_modules
-          npx playwright install --with-deps chromium
+          vendor() {
+            rm -rf "$RUNNER_TEMP/pw" ./node_modules && mkdir -p "$RUNNER_TEMP/pw" &&
+            ( cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && \
+              npm install --no-audit --no-fund "playwright@$PW_VERSION" ) &&
+            cp -r "$RUNNER_TEMP/pw/node_modules" ./node_modules &&
+            npx playwright install --with-deps chromium
+          }
+          export -f vendor
+          timeout 240 bash -c vendor || { echo "::warning::playwright vendor attempt 1 failed or stalled; retrying once"; timeout 240 bash -c vendor; }
 
       # node_modules/ is gitignored, so the checkout must still be clean here. If it
       # is not, the install leaked a manifest or a lockfile into the repo root and the

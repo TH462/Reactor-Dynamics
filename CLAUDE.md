@@ -85,8 +85,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
   place; no edits, probe files or commits until he answers — absent a reply, stay read-only.
 - **Merge into `develop` as needed** (owner, 2026-12-11; supersedes 2026-07-31's "never merge"
   and the PWR2 hold): finished, gated lane work only; re-run the touched gates on the merged tree.
-- **NEVER PUSH UNTIL HE SAYS SO** (owner, 2026-09-14). Ending a session with nothing pushed is
-  correct. A push is what triggers the aggregate gate (below).
+- **Push `develop` whenever it is ready** (owner, 2026-12-12; supersedes 2026-09-14's never-push):
+  no permission needed. `main` stays a release. A push still triggers the aggregate gate (below).
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub
   carries only `main` and `develop`. `tools/hook_guard_push_merge.js` asks on a push or a
   develop-moving merge and denies a lane push; approval in the prompt is his permission.

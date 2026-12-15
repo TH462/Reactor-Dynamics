@@ -45,6 +45,157 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-15-develop-e — Containment structural heat sinks (#799, owner "Add the containment heat sinks")
+
+- **Decision:** Ginna UFSAR ch6 Tables 6.2-19/6.2-20 as layered slabs; Uchida (SRP 6.2.1.5 BTP CSB 6-1 Table 3) at 1.0×; sump rows excluded (licensing model: submerged); wall-hotter-than-air return at 2 Btu/hr-ft²-°F [open]; sink 11 read as 18,846 ft² (OCR "18.846"). Peaks fall (large break 49.1 → 40.6 psig at seed 0xC7E84, 46.6 → 41.1 at seed 4660; inside SLB 78.5 → 70.2). **Not achieved:** the small-break trip order — that is set by the 1.0 psig analysis initial condition; owner question (TUNING_LOG 2026-12-15-develop-e). **Then (owner ruling 2026-12-15, "Yes"):** containment starts at 0 psig (UFSAR ch6 §6.2.2.1.2.2, normal operation), departing from the TS Bases B 3.6.4 1.0 psig analysis value; the 5 % break now trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure (was CONTAINMENT PRESSURE HIGH at 1:01). Peaks from 0 psig: large break 39.3 psig (seed 4660), inside SLB 69.1 (100 %) / 49.4 (14 %).
+
+## 2026-12-14-develop-p — The steam line break: two locations, one lever; the high-high row reads the venturi
+
+**Decision (owner ruling 2026-12-14, "We should add a steam line break failure."; design by the coordinator, built by agent):** the two existing catalog ids are live on PWR2. `steam_line_break` is location (ii), downstream of the MSIV and outside containment. `steam_line_break_upstream` is location (i), inside containment and upstream of the MSIV. Both drive one engine lever, `steam_break {area_m2, inside}` (`pwr2_engine.js` `steamBreakKgs`). The ids were kept rather than merged into one row with a location parameter, because the catalog, the manual (E19/E19u), the UI groups and the casualty-menu gate already carried both. Flow is choked ideal-gas steam from `eng.sg.P`, Cd 1.0, k 1.135 (recalled, UNVERIFIED). Location (ii) is scaled by `msiv.pos`. Location (i) books mass into containment at h_g. The delivered flow (`eng._slbKgs`) joins `steam_out_total`, which `sg_steam_flow` reads. Severity 1.0 = 2 × 1.4 ft² × 300/1775 = 0.473 ft² (0.0440 m²) (`SLB_FULL_M2`). The doubling is critic HIGH-1: the lumped generator is both of Ginna's, and Ginna blows down one. 300/1775 is the pwr2_afw POWER_SCALE. Saved as `scalars.slb` / `_slbKgs`; an old save migrates to none. No `true_state` field was added, so CONTEXT §6.3 is unchanged (`steam_out_total` already exists).
+
+**hhsf critic MEDIUM-1 (option a):** the protection driver `steam_flow_frac` reads `rd.sg_steam_flow` (fallbacks kept). Ginna UFSAR ch10 §10.3 puts the venturi after the outlet restrictor and before the MSSVs, ARV and MSIV. TS Bases B 3.3.2 Fn 4d says "The steam flow transmitters provide control inputs", so one channel feeding both feed control and isolation is prototypical.
+
+**Declared / found (TUNING_LOG 2026-12-14-develop-p):**
+- A 100 % downstream break isolates automatically: SI on low steam pressure at 3.3–3.7 s, then Fn 4e. Fn 4d (high steam flow + SI + low Tavg) is NOT built (coordinator's call, after the owner's "More reading means more load… more complication"), so 14–50 % downstream breaks wait for the operator. Ginna's Bases: "Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate".
+- No 7.0 s isolation delay from the coincidence (Ginna Table 15.0-6). It needs a saved timer; noted, not built.
+- Containment, OWNER RULING 2026-12-14 "B" (asked "Go with B, steam generator blows dry and containment reaches 78 psig, without a relief valve?"): the inside break blows the one generator down whole, no stop. The half-mass stop (option A, `eng.slb.m0`/`out_kg`) built earlier the same day is removed; loadState drops those fields from old saves. Peak 78.5 psig (0.643 MPa) from full power against Ginna's 59.6 (Ginna keeps an intact generator, §15.1.5.3.1). Containment capacity above 60 psig: UNVERIFIED, so no failure modelled; the gate holds the peak to the measured band 73.5–83.5 psig. With aux feed running the generator does not boil dry (mass floor 34 %, feed boils out the break); AFW blocked at 10 min leaves 0.3 % narrow range at 30 min, core covered.
+- SI comes later than Ginna's 1.4 s.
+- No stuck rod and no return to power.
+- Dry steam only.
+- The 0.02 s refused-step case books no containment mass.
+
+## 2026-12-14-develop-o — The pressurizer pressure vote is removed (owner ruling, `RULINGS.md`)
+
+- **Decision:** the rc23 2-of-3 pressure vote (develop-j, merge 23c4add8) is removed. Protection, P-11 and the automatic PORV read the single `primary_pressure` channel; one automatic PORV at the full lumped area; no channel-deviation alarm. One failed gauge trips the reactor again (failed low, hot full power: `lo_pzr_press` 2.12 s, SI 2.06 s, MEASURED, identical to 23c4add8^1).
+- **Save contract:** rc23-rc25 saves load; `pwr2_shell.loadState` drops `primary_pressure_2`/`_3` (engine failure and reading slots, class instruments), `pzr_press_channel_dev` and `pz.porvOpenA`/`porvOpenB`. No `true_state` field changes (the vote added none), so CONTEXT §6.3 is untouched.
+- **What stays:** DESIGN_COMPANION §8.11 is again "No sensor redundancy / voting"; the develop-m single-channel measurements stand as record.
+
+## 2026-12-14-develop-n — High-high steam flow is steam line isolation coincident with SI, not an SI initiator
+
+**Decision (agent, on the defect filed in TUNING_LOG 2026-12-14-develop-m):** `pwr2_protection.js` row `hi_hi_steam_flow` is kind `'msli'` (was `'esfas'`); new report field `msli_steam_flow` = the row tripping AND the SI latch, a LIVE coincidence, not a latch; `pwr2_engine.js` closes the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55 and delay 2.0 s unchanged. No saved field added (the MSIV's own demanded position is the memory), so no save migration and no CONTEXT §6.3 change.
+
+**Source:** Ginna TS Bases B 3.3.2 (ML20339A221) Function 4e: "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." SI on a steam line break is Functions 1d (pressurizer pressure low) and 1e (steam line pressure low).
+
+**Declared:** 1-of-2 per steam line collapses to the one lumped channel; P-11's SI block does not gate the row (blocking SI removes the coincidence); Function 4d (high steam flow with SI and low Tavg) stays unmodelled. **No steam line break exists in PWR2**, so the isolation is reachable only with a failed flow channel plus an SI from elsewhere. Measured: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-n.
+
+## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
+
+**Decision (agent, under the owner's 2026-12-14 ruling "2. B": find why bleed and feed fails first):** `pwr2_eccs.js` `HHSI_PUMPS = 2`; `hhsiFlow(P)` is two pumps on the power basis, `hhsiFlow(P, scale)` stays one pump's document curve.
+
+**Sources:** Ginna UFSAR ch15 (ML20339A101) Table 15.6-17 is the large-break curve: §15.6.4.2.4.1 e "Minimum SI flow is assumed"; Table 15.6-16 3.0 i "Loss of one train of SI"; §15.6.4.1.4.2, one injection line "spilling rather than injecting" (a stated licensing conservatism, not modelled; below). §15.1.5.4.1 F: "Minimum safety injection consists of two-out-of-three safety injection pumps in operation with each pump delivering flow to a cold leg". Ginna UFSAR ch6 (ML20339A065) Table 6.3-3: "Number 3 ... Design flow rate, gpm 300"; §6.3.2.1.2: "Three safety injection pumps (50% capacity each)". *Table 15.6-17 = one pump* is [derived] from those statements.
+
+**Measured:** bleed and feed at 10 % wide range, one pump: core uncovered 77:42, cladding 1987 °F (1086 °C). Two pumps: never uncovered, inventory floor 87 %. Detail and probes: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-g.
+
+**Declared:** two pumps, not three (the single-failure minimum; how the third pump splits across the lines is not in the corpus).
+
+**Removed, the spilling line (coordinator decision 2026-12-14, after critic round 3):** no high-head line spills on any break; every delivered kg reaches the vessel and the break is one stream into containment. Ginna's large-break analysis spills one of two cold-leg injection lines, but the source names it a method choice: "Westinghouse LOCA methodology conservatively assumes that one of the injection lines is spilling during a LOCA" (ch15 §15.6.4.1.4.2, ML20339A101). That is licensing conservatism, and this plant has one well-mixed cold leg, so best-estimate physics (HR9) is no spill. `HHSI_PUMPS = 2` stays (sourced minimum safeguards). The break-before-ECCS reorder that the displacement form needed is reverted with it (the engine file is byte-identical to before the spill).
+
+**History of the three forms** (10 % cold-leg break, INHERITED from critic rounds 2 and 3): **additive** (half the high-head flow left through the break on top of its critical flow): peak 1632 °F (888.9 °C), not damaged. **Displacement** (the spill in place of coolant, f3000e32): uncovered 16:51, damaged 41:03, peak 3187 °F (1752.8 °C). RCS pressure hung at 720–1000 psia (4.96–6.89 MPa), so the accumulators never fired, and the spilled cold water left the plant unmixed, so the RCS kept about 3 MW it would otherwise have given up to that water. **No spill**: uncovered 19:15, not damaged, peak 725 °F (385 °C), accumulators at 26:09.
+
+**#946's probe, no spill, MEASURED 2026-12-14** (hot_full_power, seed 42, `large_loca`, reactor coolant pumps tripped once SI is active and RCS − SG < 210 psi (1.45 MPa); 40 min, 60 min for 35–45 %; times from the break):
+
+| Break | RCPs tripped | Uncovered | Damaged | Peak cladding | Accumulators first inject | Inventory floor |
+|---|---|---|---|---|---|---|
+| 1 % | never | never | never | 656 °F (346.7 °C) | never | 92.2 % |
+| 3 % | 3:26 | never | never | 656 °F | never | 79.6 % |
+| 5 % | 1:48 | never | never | 656 °F | never | 54.3 % |
+| 10 % | 0:54 | 19:13 | never | 725 °F (385 °C) | 26:05 | 19.5 % |
+| 35 % | 0:20 | 5:15 | never (60 min) | 1901 °F (1037.8 °C) | 6:22 | 5.1 % |
+| 40 % | 0:19 | 4:59 | **26:48** | 2259 °F (1237.2 °C) | 5:23 | 3.4 % |
+| 45 % | 0:18 | 5:07 | **23:29** | 3362 °F (1850 °C) | 4:39 | 1.7 % |
+
+**The damage boundary on this build sits between 35 % and 40 %, monotonic over 35/40/45 %.** It moved with each spill form (additive: 35 % survived, 40/45 % damaged; displacement: 35 % damaged, 40/45 % survived), which says the boundary is sensitive to how injected water is booked, not that the large break is understood. The large break stays a declared demonstration (owner ruling 2026-08-14); #946 owns it.
+
+## 2026-12-14-develop-f — Failure to scram: the rod drive stays powered; the rod drive MG set trip (#903)
+
+- **Supersedes the ATWS half of `2026-08-28-develop-a` (#545) "Refuse both directions".** *(OWNER RULING, 2026-12-14: "1. A" — allow rod motion during a failure to scram as Ginna UFSAR §15.8.3 says.)* The 2026-08-28 selection was put as if an ATWS leaves the trip breakers open; Ginna UFSAR ch15 §15.8.3.1 (ML20339A101) says the failure is "dominated by common mode failures of the trip breakers", so they stay shut and the drive keeps its power. The normal-trip half (breakers open, no drive power either direction) stands. `rodDrivePowered = !rodMgTripped && (!reactor_trip || scramBlocked)`.
+- **New control: ROD MG, the rod drive motor-generator set trip.** *(OWNER RULING, 2026-12-14: "2. A".)* Ginna UFSAR §15.8.3.2 D ("Tripping rod drive motor-generator sets") and the Ginna EOP action "trip the buses feeding the rod drive motor-generator sets after failure of the control rods to insert". Cuts the supply upstream of the trip breakers: both banks fall at scram speed, the drive (and a runaway) has no power, the RPS is untouched. Two-press (SCRAM's own arm/confirm) in SCRAM's row; SCRAM narrows 185 → 126 px. Commands `trip_rod_mg` / `reset_rod_mg`; instrument `rod_mg_tripped`; save scalar `rodMgTripped` (old saves migrate to running).
+- **Restore is DECLARED, not sourced:** no document in the corpus describes re-energizing the MG sets. It takes the RPS reset's rods-in permissive and demand snap.
+
+## 2026-12-12-develop-m — Steam generator shrink and swell follow steam flow (#872)
+
+**Decision (coordinator under the First Principles rule, #251; owner may veto):** the narrow-range SG level's shrink/swell is a band-pass on the steam leaving the generator (`steam_out_total`), `60 × (lag(f, 5 s) − lag(f, 60 s))` % NR, in `pwr2_instruments` `stepSwell`. Computed once in the engine (`eng.swell`), handed to the internal channel and to the board layer (`sg_level_shift`). Reactor power is no longer an input (it was 0.8 × smoothed power rate, which no source names). Wide range unshifted (WAT 05 §5.4.11).
+
+**Sources:** WAT 05 §5.2.3 and Transient 5.11 item 9 (ML11216A094); WTSM 3.2 §3.2.3.4 (ML11223A213); WTSM 11.1 (ML11223A293). **All three numbers UNVERIFIED**, fitted to WAT 05 plot reads: Transient 5.04 (p. 5-47, 100 → 15 %: −21 points for a ~0.47 flow drop) and 5.12 (p. 5-59: trough ~14 s). Measured here: 100 → 15 MWe cut −22.3 points, 100 → 50 MWe −8.8.
+
+**What is the truth:** `sg_mass_frac` (and `sg_level_pct` / `sg_level_wide_pct`, which are the mass read through the full-power level map) is the INVENTORY truth. The shrink/swell is on the gauge only (HR1, Hard Rule 1).
+
+**Declared consequence (critic M1):** the feed controller chases the indicated shrink, so after a full-power turbine trip the true level peaks at 89.7 % NR at +70 s (0.3 under the 90 % P-14 high-high; was 68.9 %) and pressure bottoms at 2039 psia (14.06 MPa) (was 2060). Direction sourced, WAT 05 Transient 5.11 item 10 ("...increases feed flow in response to ... (2) the steam generator level error (level < setpoint) resulting from the trip-induced shrink"); size UNVERIFIED. Manual 12 §10.5 carries it.
+
+**Declared departure:** the full-power trip does **not** reach off-scale low (source: "below the bottom of the narrow-range indicating range"). This plant programs 65 % NR (#355) and its dumps take 0.3 of rated flow within 1 s; at the plot-fitted gain the gauge bottoms at **38.2 % NR at +19 s** (MEASURED). Fitting the trip instead (gain 125) over-shrinks every load cut 2–4× against the same plots. So the #818 stand-in AFW start stays.
+
+**Rejected:** a static void hold-up (more mass at no load; WTSM 3.2, Ginna UFSAR §15.6), fitted to the trip: 4× the plots' magnitude and low-low trips on ordinary load cuts. Record: `inbox/option1_static_void.patch` on lane/swell (not committed).
+
+## 2026-12-12-develop-l — The turbine runback keeps its own 30-second clock (#907, second half)
+
+**Decision.** A runback is a whole quantum: the delta-T approach signal STARTS a cycle; the 1.5 s nibble (200 %/min, 5 MWe) runs to completion; the next nibble comes 30 s after the last began, only if the signal stands then; a re-assertion inside the 30 s does nothing. New engine field `_rbOn` (cycle running), saved with the shell scalars; an old save lands on false. Sources: Ginna UFSAR ch7 (ML20339A027) §7.2.2.4.1, "200%/min for 1.5 sec every 30 sec" (INHERITED: the text is not in this machine's corpus); WAT 05 (ML11216A094) point 6, verbatim in corpus: "each runback is accomplished by the reduction of the load demand by ~ 5% in a 2.3-sec interval; runbacks continue every 30 sec as long as the runback condition persists." [derived] that a started nibble completes after the signal clears, read from "each runback is ... ~5%". The rate stays Ginna's (the anchor plant), not WAT's 2.3 s.
+
+**Rejected:** a differential on the flux rod stops, and a pulse gated by the live signal. Neither gives the sourced 5 % quantum.
+
+**Measured cost (engine-direct, group C of `run_pwr2_engine`):** the sourced-loop ride's old "rods IN at FAST, no trip in 240 s" was bought by the defect, which took 36.3 MWe off the turbine in one 30 s window, 7.3 times the sourced 5. On the sourced cycle the rods-IN plant trips +209.1 s on low pressurizer pressure; untouched it trips +73.1 s (was +28.0 s). The check asserts the extension against the plant's own untouched ride and passes both ways.
+
+---
+
+## 2026-12-12-develop-j — The first Three Mile Island walkthrough is retired
+
+**Decision (owner, 2026-12-12):** "The first walkthrough I think has the text that it stops short of core damage because at the time we just hadn't modeled it yet. That walkthrough is defunct." `pwr_tmi2_incident` is deleted; `pwr_tmi2_meltdown` is the only Three Mile Island walkthrough.
+
+**Kept, and why.** The Three Mile Island start state (`scenarios/start_tmi2.js`) and the shared walkthrough fields, because the meltdown leg and the start row use them. The usage-event decoders in `worker/src/index.js`, `worker/src/usage.js` and `site/telemetry.js` name `pwr_tmi2_incident` only in comments (events already recorded decode by key; nothing emits it now). The `callout: true` machinery in `ui/app.js` stays, with no leg that sets it. **Removed:** the feature flag `procedure:pwr_tmi2_incident`, the leg's route and mutation cases, its pin-map rows, its manual-map block, and `verify_tmi_callout.js`. **Moved to the meltdown leg:** the polisher lamp checks in `run_pwr2_board` (step 2 now), and the browser runners that needed an incident leg (`verify_quickwins_ui`, `verify_e2e_ui`, `verify_flags_ui`, `verify_ckl_relevance`).
+
+---
+
+## 2026-12-12-develop-c - LTOP lift annunciator (#854)
+
+**Ruling:** *(OWNER RULING, 2026-12-12: "What if we put a message in the alarm panel when it lifts?")* answering whether the board should show LTOP armed.
+
+- **Mechanism: a new alarm `ltop_porv_lift` plus `porv_open` gated `!ltop_lift`** (`layers/control/pwr_control.js`), both on `porv_indicator` open, split on the `ltop_lift` instrument (armed AND the controller's PORV demand, not `porvManual`; critic round 1 found a hand-opened valve at 29 psia while armed read as LTOP when the split was `ltop_armed`) (Hard Rule 1: instruments only). A `reclassify` on `porv_open` was rejected: the UI prints reclassified tiles as "normally classed X, shown lower here" (`ui/app.js` 1788), false for a same-priority relabel. One tile per regime, never both (measured: 0 s of overlap in the fixture).
+- **Name UNVERIFIED.** `find_source.js 'LTOP|cold overpressure|COMS|overpressure protection'` finds Ginna TS Bases B 3.4.12 (ML20339A221) and WCAP-14040, no annunciator legend; labels are plain-language.
+- **Stuck disc:** `ltop_lift` is the command, like `porv_indicator`: a stuck disc the controller is not commanding shows no LTOP tile. The 2 s alarm hold at the arming edge is not separately measured.
+- **Fixture** (`test/run_m4.js`): cold_shutdown, charging 400 gpm against closed letdown, lift at 2540 s, 19 s open of 120 s sampled, tile in every open second; hot `open_porv_manual` shows PORV OPEN only. Injections: ungate either tile, wrong Industry label, dead alarm, latched-while-armed alarm each turn a check red.
+- Manuals: 06 PWR-A45 + A07 logic, 09 alarm table and LTOP row, revision row (pending) extended.
+
+---
+
+## 2026-12-12-develop-b — Containment fan coolers: FOUR at power (#894 follow-up)
+
+- **OWNER RULING 2026-12-12**, asked "two or four containment fan coolers at power?": "4". `CS.crfc_units_normal` 2 → 4, sourced to Ginna UFSAR ch6 Rev 29 (ML20339A065) §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*; the TS Bases B 3.6.6 "at least two" was a floor.
+- **The SI realign keeps all four** (critic round 1 confirmed against the UFSAR: two fans are diverted through charcoal but their coils still cool, ch6 L3024-3027; two is the minimum-safeguards case, L2252-2263; L3205-3207). With AC power either signal means four (`fan_active || fan_normal`); `crfc_units` = 2 stays as the credited constant, no longer used in the step. Realign-alone is four too (TS Bases: fans "start automatically if not already running"). Coefficient unchanged (84 % of the UFSAR 54.6e6 Btu/hr per unit; no ruling to raise it).
+- **Declared (L4):** the UFSAR says "MODES 1 and 2"; the model runs four in every mode with AC power, Mode 5 included. No effect without a break.
+- **Consequence in a test:** `run_pwr2_ctmt_esf` `src-ordering` margin 1.5 → 1.1 (spray 9.1 MW vs fans 7.5 MW, 1.21). The source says "rapid compared to"; 1.5 was authored, not sourced.
+
+---
+
+## 2026-12-11-develop-h — #854 low-temperature overpressure protection (LTOP), automatic
+
+**Ruling:** *(OWNER RULING, 2026-12-11: "854 = A.")* — option A of the #854 report: automatic arming, no operator switch.
+
+- **Lift 410 psig (424.7 psia, 2.928 MPa), reseat 395 psig** on the indicated pressure channel; enable 322 °F (161.1 °C). Ginna FTI 86-1234820-03 (1997, ML17264B045); Westinghouse Ginna LTOPS Phase II (1991, ML17262A378). Reseat 15 psi and the 1 °F arming band are [open].
+- **Arm/disarm** (`ltopArmState` in `pwr2_pressurizer.js`): armed on the cooldown crossing of 322 °F or while water-solid; disarmed by the bubble draw to the 25 % no-load level (1991 §1.2) or above 323 °F. The draw needs the solid plant first, because the 1991 cooldown text arms LTOP with a bubble at normal level.
+- **Declared departure: 2-of-2 temperature** (cold-leg and hot-leg channels both ≤ 322 °F). NUREG-1431 B 3.4.12 auctioneers the lowest channel, but a real plant arms by an operator act; automatic arming on one channel let a stuck-cold Tcold at full power lift the PORV at 2236 psia and hold it to SI (critic round 1, H1). Now identical to develop on that probe.
+- **The mirror of the 2-of-2, accepted (critic round 2):** one RTD failed HIGH on a cold solid plant blocks arming (that plant relieves only at setpoint + 100 psi, as before #854); one level channel stuck HIGH on a cold plant with a bubble reads solid and arms LTOP until 323 °F. Failing to arm cold was preferred to failing open at power.
+- **Published:** `true_state.ltop_armed` and `instruments.ltop_armed` (status passthrough of the logic's output), plus `control_state.ltop_armed`. No board lamp (owner layout question).
+- **Not modelled:** RHR suction relief valve (Ginna's LTOP is PORVs or a vent), arming annunciator, board lamp.
+
+## 2026-12-11-develop-g — Containment fan coolers run in normal operation (#894)
+
+*(OWNER, 2026-12-11: "We should add containment cooling and at least see how it affects things.")*
+
+- **Two units in normal operation** (`CS.crfc_units_normal`), sourced to Ginna TS Bases B 3.6.6 ("at least two fan units are typically operating"). SUPERSEDED 2026-12-12-develop-b: four, see the heading above.
+- **Same fitted coefficient, same 125 °F sink** as the realign: the sink doubles as the normal temperature controller (UFSAR §6.2.2.1.2.3, throttled service water). With no break the term is zero, so no initial condition moves. No normal heat load from piping is modelled.
+- **One term, never both**: a delivering realign takes precedence over the normal units (`fanUnits`), since they are the same fans. AC-gated (`acAvail`). `ctmt_fan_active` keeps its meaning (realign delivering), so A39 and the board tile are unchanged; no contract field added (`fan_units` lives on the containment result only).
+
+---
+
+## 2026-12-11-develop-f — Cold Water Injection: a failure with three settings
+
+*(OWNER, 2026-12-09: "We should add a cold water injection failure with settings for temperature, boration and flow.")*
+
+1. **Where it enters: the cold leg, at the charging connection** — the CVCS-malfunction events it stands for (Ginna UFSAR §15.4.4 dilution, §15.5 inventory increase) both arrive through the charging pumps, and ECCS ties in at the same node. **Pure addition**: on top of normal charging, letdown untouched; the pressurizer level controller is the plant's own answer (it drives charging to zero, then level rises to the high-level trip at power). Rides the charging pumps' vital bus: a blackout stops it.
+2. **Flow is a volume at the suction** (positive-displacement pumps, sourced), converted at the tank's density; enthalpy is compressed liquid at the set temperature and RCS pressure; **no regenerative heat exchanger** on this stream (declared, the colder case); the relief-valve bypass at full pressure (§15.5) is not modelled.
+3. **Ranges:** flow 0 – `CVCS.charging_max_gpm()` (26.3 gpm, Ginna 180 gpm volume-scaled), default Ginna's 120 gpm dilution limit scaled (17.5); boron 0 – `CVCS.boric_acid_ppm` (2,500); temperature 40 °F (Ginna's analysed makeup water) – 212 °F (an atmospheric tank boils). Hotter-than-RCS water is allowed at low RCS temperature — the row is named for its common case, not forced cold.
+4. **Mechanism:** `params_meta` on a failure row = several settings; the kernel clamps and keeps unsent keys, forwards `params`, saves them. Boron joins the one ledger through `pwr2_cvcs.mixBoronStream` after `stepCVCS` (linear balance, same term; the `stepCVCS` call line is a `run_pwr2_engine` mutation anchor, left untouched).
+5. **Found, not fixed:** the board's SR HI FLUX alarm (50,000 cps) comes in AFTER criticality in a hot-zero-power dilution (critical 37.7 min, alarm 40.1 min at 17.5 gpm); Ginna credits a high-flux-at-shutdown alarm. A setpoint change is the owner's call.
+
 ## 2026-12-10-develop-b — #868 cold boron worth, #866 xenon burnout
 
 - **#868: the BEAVRS moderator fit is not extrapolated colder than no-load, 547 °F (286 °C).** Its three points

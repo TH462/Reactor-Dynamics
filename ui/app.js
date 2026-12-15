@@ -86,6 +86,8 @@
      * series ids differ between profiles. */
     monitor: {},
   };
+  /* The label register for drivers outside this file (the board's ECCS MODE latch word, #35, 2026-12-14). */
+  RD.uiRegister = function () { return ui.register; };
   var service, latest = null, lastScrammed = false;
   // Operator automation now lives IN-STACK (layers/control/control_kernel.js);
   // the Automate tab is a pure face over snapshot.automation, issuing
@@ -290,10 +292,22 @@
   }
   // Combined ECCS rated injection in gpm — the SAME derivation as the board's GPM_HPI
   // (pwr_board_wiring.js), read from config so a retune moves both.
+  // #140 critic L3 (2026-12-14): on PWR2 the two normalizations are DIFFERENT denominators, so each is
+  // turned back into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (both trains at
+  // 0 psia, HHSI_PUMPS high-head pumps, power-scaled) and `accumulator_flow_normalized` is over the tank's
+  // design-basis dump rate (pwr2_true_state). The retired engine's config (324 gpm) is the fallback only.
+  function kgsToGpm(k) { return k / 1000 * 264.172 * 60; }
   function eccsRatedGpm() {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    if (E && E.hhsiFlow) return kgsToGpm(E.hhsiFlow(0) + E.lhsiFlow(0));
     var em = (RD.PWR_CONFIG && RD.PWR_CONFIG.emergency) || {};
     return ((em.hpi_flow_max || 2.0e-4) +
             (em.lpi_flow_max || 1.0) * (em.lpi_inventory_gain || 5.2e-4)) * GPM_PER_FRAC;
+  }
+  function eccsGpm(t) {
+    var E = RD.pwr2 && RD.pwr2.eccs;
+    var accRated = E && E.accK ? kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2)) : eccsRatedGpm();
+    return (t.hpi_flow_normalized || 0) * eccsRatedGpm() + (t.accumulator_flow_normalized || 0) * accRated;
   }
   function fuelDamageC() {
     var th = RD.PWR_CONFIG && RD.PWR_CONFIG.thermal;
@@ -443,7 +457,16 @@
                               ['cold_shutdown', 'Cold Shutdown (Mode 5)']],
                  // Main Menu > Scenarios (#934): starts that bring their own accident. Not Free Play conditions.
                  scenarioStarts: [['three_mile_island', 'Three Mile Island',
-                   'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.']],
+                   'A mechanical failure and operator confusion lead to a partial meltdown in America\'s worst commercial nuclear accident.'],
+                  ['davis_besse', 'Davis-Besse, 1977',
+                   'Eighteen months before Three Mile Island, a relief valve sticks open at a plant in Ohio, as one would at TMI. Low power saves the core, and the warning goes unheard.'],
+                  ['small_break_loca', 'Small-break LOCA',
+                   'A small pipe breaks at full power and the coolant boils. Cool the plant down through its steam generator to bring the pressure down.'],
+                  /* OWNER, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations". */
+                  ['steam_break_outside', 'Steam break outside containment',
+                   'A steam pipe breaks in the turbine building, past the main steam valve. Find it and shut the valve: you can stop this one.'],
+                  ['steam_break_inside', 'Steam break inside containment',
+                   'The same pipe breaks inside containment, on the generator side of the valve. Nothing can isolate it: keep feeding and ride it out.']],
                  freePlayOnly: true,
                  label: 'PWR', sub: 'Pressurized Water Reactor',
                  desc: 'The SLS-100: real break locations, emergent natural circulation, the ' +
@@ -639,7 +662,9 @@
         { id: 'boron_seq',instr: 'boron_sample_seq', grp: 'Reactor core', label: 'Boron Sample Count', c: '#584878', get: function (i) { return i.boron_sample_seq; }, range: [0, 50], fmt: function (v) { return v.toFixed(0); }, hint: 'how many chemistry samples have been drawn this run.', detail: 'A counter, not a plant quantity — it exists so a new result can be told from a repeat of the old one. Useful mainly as a trace: a flat count during a boration means you are reading a number the plant has moved past.' },
         // Reactor state.
         stat({ id: 'scrammed', grp: 'Reactor core', label: 'Reactor Scrammed', c: '#d04a4a', ins: 'rps_scrammed', tru: 'scrammed', on: 'SCRAM', off: 'no', alarm: 'on', hint: 'whether the reactor protection system has tripped the rods in.', detail: 'The trip breakers are open and every control rod has been released to gravity. Fission power collapses in seconds; decay heat does not, which is why the plant still needs a heat sink afterwards and why "scrammed" is the beginning of a transient rather than the end of one. It latches until the operator resets it.' }),
+        stat({ id: 'rod_mg_tripped', grp: 'Reactor core', label: 'Rod Drive MG Sets Tripped', c: '#d8a657', ins: 'rod_mg_tripped', on: 'MG OFF', off: 'no', hint: 'whether the rod drive motor-generator sets are tripped (ROD MG): the drives have no power and the rods fall, even with the trip breakers failed shut (#903)' }),
         stat({ id: 'rods_in',  grp: 'Reactor core', label: 'Rods Fully Inserted', c: '#a05858', ins: 'rods_fully_in', on: 'IN', off: 'no', hint: 'whether every rod bank has reached the bottom of its travel.', detail: 'Distinct from the scram signal beside it: the signal says the rods were RELEASED, this says they arrived. A rod that hangs up on its way in leaves reactivity in the core that the trip was counting on removing, so the two disagreeing is a serious condition rather than a timing artefact.' }),
+        stat({ id: 'ctl_bank_in', grp: 'Reactor core', label: 'Control Bank Fully Inserted', c: '#a07058', ins: 'control_bank_in', on: 'IN', off: 'no', hint: 'whether the control bank alone is on the bottom (the shutdown bank may be parked out).', detail: 'With the source range energized, this is what arms HI FLUX AT SHUTDOWN and what the board reads as "reactor shut down" for the boron and startup-rate colours (#904). Withdrawing the control bank turns the alarm off, the way a real crew blocks it at the source-range drawers before a startup.' }),
         { id: 'plant_mode',instr: 'plant_mode', grp: 'Reactor core', label: 'Plant Mode', c: '#788ca0', get: function (i) { return i.plant_mode; }, tru: function (t) { return t.plant_mode; }, range: [1, 6], fmt: function (v) { return 'Mode ' + v.toFixed(0); }, hint: 'the commercial operating mode the plant is currently in, 1 through 5.', detail: 'Mode 1 is at power, Mode 2 startup, Mode 3 hot standby, Mode 4 hot shutdown and Mode 5 cold shutdown. The mode sets which Technical Specifications apply, which equipment must be available and which procedures are legal — it is the plant\'s legal state as much as its physical one, and most procedures are written to move it deliberately from one to the next.' },
 
         // ---------------------------------------------------------------- core damage
@@ -751,6 +776,15 @@
         { id: 'porv',     instr: 'porv_indicator', grp: 'Pressure boundary', label: 'PORV Open', c: '#e08050',
           hint: 'the relief valve itself, open or shut. The relief-valve light on the board shows the commanded position, so a stuck-open valve reads OPEN here beside a CLOSED light.',
           get: function (i) { return i.porv_indicator === 'open' ? 1 : 0; }, tru: function (t) { return t.porv_open ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'OPEN' : 'shut'; } },
+        // #854 LTOP: the armed state and the controller's own lift, both instrument channels
+        // (pwr2_true_state.js put(); the alarm tiles read them). Charted so a cold lift can be
+        // seen against PZR PRESSURE; run_inspect requires a series for every indication.
+        { id: 'ltop_armed', instr: 'ltop_armed', grp: 'Pressure boundary', label: 'LTOP Armed', c: '#c0a060',
+          hint: 'cold overpressure protection is armed: below 322 °F, or water-solid below it, the relief valve lifts at 410 psig.',
+          get: function (i) { return i.ltop_armed ? 1 : 0; }, tru: function (t) { return t.ltop_armed ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'ARMED' : 'off'; } },
+        { id: 'ltop_lift', instr: 'ltop_lift', grp: 'Pressure boundary', label: 'LTOP Lift', c: '#d07040',
+          hint: 'the cold overpressure controller itself is holding the relief valve open. A valve opened by hand does not show here.',
+          get: function (i) { return i.ltop_lift ? 1 : 0; }, tru: function (t) { return t.ltop_lift ? 1 : 0; }, range: [0, 1], dHi: 1, fmt: function (v) { return v > 0.5 ? 'LIFT' : 'shut'; } },
         // NO SERIES for `block_valve_open`, `porv_stuck` or `spray_stuck`, deliberately. All
         // three are true-state-only, so they are absent from the Indications list by its own
         // rule (channels and commands), and the Physics rows that own them already print
@@ -773,11 +807,12 @@
         // #386. Building pressure traces in GAUGE units, like the physics row and the board —
         // the sourced setpoints are psig and an intact building must read 0, not 14.7.
         { id: 'ctmt_p',   instr: 'containment_pressure', grp: 'Containment', label: 'Containment Press', c: '#a878c0', get: function (i) { return i.containment_pressure; }, tru: function (t) { return t.containment_pressure_mpa; }, range: [0.1, 0.55], dHi: 0.3081, fmt: function (v) { return physPg(v); } },
+        { id: 'prt_p',    instr: 'prt_pressure', grp: 'Pressure boundary', label: 'Relief Tank Press', c: '#b08a5a', get: function (i) { return i.prt_pressure; }, tru: function (t) { return t.prt_pressure_mpa; }, range: [-0.1034, 1.0342], dHi: 0.6895, fmt: function (v) { return ui.units === 'SI' ? (v * 1000).toFixed(0) + ' kPa g' : (v * 145.038).toFixed(1) + ' psig'; } },   // gauge on containment; disc at 100 psig
         { id: 'ctmt_t',   instr: 'containment_temp', grp: 'Containment', label: 'Containment Temp', c: '#c08890', get: function (i) { return i.containment_temp; }, tru: function (t) { return t.containment_temp_c; }, range: [20, 200], dHi: 100, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d05070', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
-        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'The fan coolers run all the time for ordinary building heat, and realign to a slower, higher-capacity safety lineup on any safety injection signal. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
+        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
         stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e04060', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
@@ -838,7 +873,7 @@
         // every motor load's behaviour changes, and a step line marks it exactly.
         { id: 'ac_avail', grp: 'Support systems', label: 'AC Available', c: '#e0c060', tru: function (t) { return t.ac_available ? 1 : 0; }, range: [0, 1], dLo: 0, fmt: function (v) { return v > 0.5 ? 'available' : 'LOST'; } },
         stat({ id: 'sbo',       grp: 'Support systems', label: 'Station Blackout', c: '#e08040', ins: 'station_blackout', tru: 'station_blackout', on: 'SBO', off: 'no', alarm: 'on', hint: 'whether the plant has lost both offsite power and its emergency diesels.', detail: 'A station blackout takes every motor at once: reactor coolant pumps, main feed pumps, charging, and emergency injection. What is left is whatever runs on steam, gravity or stored pressure. It is what happened at Fukushima Daiichi, and it is the condition every passive system on the plant exists for.' }),
-        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm(); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
+        { id: 'eccs_flow',grp: 'Support systems', label: 'ECCS Injection', c: '#50c090', tru: function (t) { return eccsGpm(t); }, range: [0, 400], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
         // The individual injection paths and the heads behind them. The merged HPI/LPI line and
         // the passive accumulators arrive at very different pressures, so the discharge-pressure
         // traces are what say WHY a path is or is not delivering.
@@ -1175,7 +1210,7 @@
             } },
           { k: 'Heat removal',
             hint: 'which containment heat-removal trains are running — sprays and safety-realigned fan coolers.',
-            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Normal-mode fan cooling is part of the passive heat sink. PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
+            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this tile shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
             v: function (t) {
               var s = t.ctmt_spray_active ? 'SPRAY' : null, f = t.ctmt_fan_active ? 'FANS-SI' : null;
               return s && f ? 'SPRAY + FANS-SI' : (s || f || 'PASSIVE');
@@ -1191,6 +1226,12 @@
             detail: 'Every pound the primary loses to the building ends up here — spilled liquid directly, flashed steam after the structures condense it back out. A climbing sump with steady pressure is the signature of a small cold leak, which is exactly the diagnosis the alarm-response procedures send you here for. Indication only: this plant models no recirculation from the sump.',
             v: function (t) { return (t.containment_sump_pct != null ? t.containment_sump_pct : 0).toFixed(1) + ' %'; },
             cls: nzCls('containment_sump_pct') },
+          // Primary hydrogen (2026-12-11, PWR2): TRUTH only — no plant gauge reads it.
+          { k: 'Primary hydrogen (truth)',
+            hint: 'hydrogen gas held inside the reactor coolant system, pounds — truth only; no real board has this gauge.',
+            detail: 'Hot cladding in steam makes hydrogen, and it collects as gas at the top of the loop: the steam-generator tubes first, then the vessel head and the hot leg. Its pressure adds to the plant pressure, and with the reactor coolant pump stopped the tubes it fills stop condensing steam. No real plant measures it directly; operators infer it from pressure that does not match the temperatures, from a weakening steam-generator heat sink, and from the core-exit thermocouples. It reaches the building only through the relief valves or a break.',
+            v: function (t) { return ((t.rcs_h2_kg || 0) * 2.20462).toFixed(1) + ' lb'; },
+            cls: function (t) { return (t.rcs_h2_kg || 0) > 0.05 ? 'q-caution' : 'q-ok'; } },
           // Hydrogen (#386 stage 3). One concentration row + a status row; the burn
           // annunciator (A41) carries the event, this is the trend the operator watches.
           { k: 'Containment hydrogen', ser: 'ctmt_h2',
@@ -1270,7 +1311,7 @@
             hint: 'which emergency core cooling path is delivering, and how much water it is putting in.',
             detail: 'The only thing on the plant that ADDS inventory during a loss-of-coolant accident. High-pressure injection works against a nearly intact primary and delivers little; the passive accumulators fire on their own when pressure falls below their check valves and empty in minutes; residual heat removal takes over at low pressure and can carry the plant indefinitely. The mode word says which regime you are in, and the flow says whether it is keeping up with the leak — compare it against the primary leak flow row.',
             v: function (t) {
-              var g = ((t.hpi_flow_normalized || 0) + (t.accumulator_flow_normalized || 0)) * eccsRatedGpm();
+              var g = eccsGpm(t);
               var m = String(t.eccs_mode || 'off').toUpperCase();
               if (t.rhr_active) m += ' + RHR';
               return m + ' · ' + conv(g, 'flow').toFixed(0) + ' ' + unit('flow');
@@ -1308,6 +1349,8 @@
       // anything missing from this table under a trailing heading rather than dropping it.
       // A new failure therefore SHOWS UP misfiled instead of disappearing, and
       // `run_inspect` asserts every catalog entry is placed.
+      // 2026-12-14: `steam_line_break` and `steam_line_break_upstream` are LIVE on PWR2 (owner
+      // ruling, the steam line break); the note below now holds for `stuck_rod_on_scram` alone.
       // #671: `stuck_rod_on_scram`, `steam_line_break` and `steam_line_break_upstream` are
       // PLACEHOLDERS on PWR2 and are deliberately KEPT here. PWR2's own keep-list
       // (pwr2_shell.js REHOMED wrapper, ~:1504) filters all three out, so on the shipped
@@ -1321,10 +1364,10 @@
       // steam-line break on PWR2; `stuck_rod_on_scram` has no PWR2 issue yet.
       failGroups: [
         { title: 'Reactivity & rods',        ids: ['continuous_rod_withdrawal', 'stuck_rod_on_scram', 'failure_to_scram'] },
-        { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip'] },
+        { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip', 'cold_water_injection'] },
         { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters'] },
         { title: 'Steam & feedwater',        ids: ['loss_of_feedwater', 'sg_overfeed', 'steam_line_break', 'steam_line_break_upstream'] },
-        { title: 'Turbine & condenser',      ids: ['turbine_trip', 'loss_of_condenser_vacuum'] },
+        { title: 'Turbine & condenser',      ids: ['turbine_trip', 'loss_of_condenser_vacuum', 'condenser_air_leak'] },
         { title: 'Electrical & safeguards',  ids: ['loss_of_offsite_power', 'station_blackout', 'degraded_hpi', 'afw_failure'] },
         { title: 'Instruments',              ids: ['porv_indicator_stuck_closed', 'tavg_sensor_failure', 'pzr_level_sensor_stuck', 'pzr_level_sensor_low'] },
       ],
@@ -1765,6 +1808,17 @@
     var m = /^(.*?[.!?])\s+[A-Z(]/.exec(t);
     return m ? m[1] : t;
   }
+  // The trigger sentence, pure (run_inspect executes it). A `rise` alarm (#904, HI FLUX AT
+  // SHUTDOWN) has no fixed setpoint — it is `factor` times the count rate captured when it armed —
+  // and without its own wording it read "Comes in when Source Range reaches."
+  function alarmTriggerText(sp, name, spStr) {
+    if (sp.direction === 'rise')
+      return 'Comes in when ' + name + ' rises to ' + sp.factor + '× the count rate it settled at with the reactor shut down.';
+    var dir = { high: 'rises to', low: 'falls to', is_true: 'goes true',
+                is_open: 'shows open', is_false: 'goes false' }[sp.direction] || 'reaches';
+    return 'Comes in when ' + name + ' ' + dir + (spStr != null ? ' ' + spStr : '') + '.';
+  }
+  // end alarmTriggerText
   // Fuller account of an active alarm (M8 §11): what condition brought it in,
   // sourced per-alarm from the plant's own protection table.
   function alarmDetail(a) {
@@ -1772,10 +1826,7 @@
     if (sp) {
       var ind = manualIndication(sp.instrument);
       var name = (ind && ind.name) || sp.instrument;
-      var dir = { high: 'rises to', low: 'falls to', is_true: 'goes true',
-                  is_open: 'shows open', is_false: 'goes false' }[sp.direction] || 'reaches';
-      out.push('Comes in when ' + name + ' ' + dir +
-               (sp.setpoint != null ? ' ' + fmtInstrValue(sp.setpoint, ind && ind.unit, sp.instrument) : '') + '.');
+      out.push(alarmTriggerText(sp, name, sp.setpoint != null ? fmtInstrValue(sp.setpoint, ind && ind.unit, sp.instrument) : null));
       out.push('Annunciated off the INSTRUMENT: a failed transmitter can bring this in with the ' +
                'plant healthy, or stay dark with the plant in trouble.');
     }
@@ -2396,6 +2447,19 @@
         '<span class="sv mono" data-svlabel="' + f.id + '">' + m.label + ': ' + m.default + ' ' + m.unit + '</span></div>';
       row.setAttribute('data-meta', JSON.stringify(m));
     }
+    /* SEVERAL SETTINGS (cold_water_injection, owner request 2026-12-09): one slider per
+     * params_meta row, in the row's own unit and step — no 0-100 indirection, so the number
+     * beside the slider IS the value sent. */
+    if (f.params_meta) {
+      f.params_meta.forEach(function (pm) {
+        html += '<div class="fail-slider"><input type="range" min="' + pm.min + '" max="' + pm.max +
+          '" step="' + (pm.step || 'any') + '" value="' + pm.default + '" data-parfor="' + f.id +
+          '" data-par="' + pm.key + '" aria-label="' + mesc(pm.label) + '">' +
+          '<span class="sv mono" data-parlabel="' + f.id + ':' + pm.key + '">' + mesc(pm.label) + ': ' +
+          pm.default + ' ' + pm.unit + '</span></div>';
+      });
+      row.setAttribute('data-pmeta', JSON.stringify(f.params_meta));
+    }
     row.innerHTML = html;
     return row;
   }
@@ -2477,6 +2541,7 @@
     var r = cmd(c);
     if (r && (r.type === 'error' || r.type === 'blocked')) return;
     advFailed[id] = mode; renderAdvActive();
+    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));   // a player-chosen instrument failure (coordinator, 2026-12-15): 'instr.<mode>.<instrument>'
   }
 
   /* updateSimSummary() IS GONE (#689). It wrote "plant · mode" into three places: #simPlantLbl
@@ -3110,8 +3175,18 @@
     if (!stacked) requestAnimationFrame(function () { if (latest) drawChart(); });
   }
   function alarmScrollTop(stack) { var c = stack.querySelectorAll('.alarm-col'); return c.length ? c[c.length - 1].scrollTop : 0; }
+  /* A TILE ADDED, MOVED OR UN-ACKED STARTS ITS FLASH AT "OFF" until something puts it back on the one flasher. Waiting
+   * for the next paint (tickAnimations) left it off-phase for a whole paint under load: verify_alarm_flash saw 2 of 120
+   * samples off the origin with 12 browsers running. A microtask after the DOM change lands before the frame does. */
+  var alarmFlashObs = null;
+  function watchAlarmFlashes(stack) {
+    if (alarmFlashObs || !stack || typeof MutationObserver === 'undefined') return;
+    alarmFlashObs = new MutationObserver(function () { if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes(); });
+    alarmFlashObs.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
   function layoutAlarms(top) {
     var stack = $('alarmStack'), panel = stack && stack.parentNode, row = panel && panel.parentNode;
+    watchAlarmFlashes(stack);
     if (!row || !stack.clientHeight) return;
     var tiles = [].slice.call(stack.querySelectorAll('.alarm-tile'));
     if (top == null) top = alarmScrollTop(stack);
@@ -3143,6 +3218,7 @@
       c.forEach(function (t) { el.appendChild(t); });
       stack.appendChild(el); el.scrollTop = top;
     });
+    if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes();   // re-parenting restarted every flash: back on the one flasher
     settleAlarmCols(panel, cap, stacked);
   }
   function settleAlarmCols(panel, cap, stacked) {
@@ -3680,7 +3756,8 @@
       /* a walkthrough step's own `tag: true` -- the compact CAUTION tag; the scenario prop wins */
       var cklTagA = tagId ? null : cklActiveStep(s);
       var startTag = !tagId && startDef(s) && startDef(s).tag;   // a scripted start's tag, until the player lifts it
-      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', true, { compact: true });
+      /* the tag comes off once the AFW block valve is open (layman pass 2026-12-11 S-2), as the scripted start's does when lifted */
+      if (cklTagA && cklTagA.st.tag) pwrDisp.setTag('ckl', !(s.instruments && s.instruments.afw_block_open === true), { compact: true });
       else if (startTag) pwrDisp.setTag('start', !s.metadata.start_script.tag_off, { tip: startTag.tip });
       else pwrDisp.setTag(tagId || null, !!tagId && !granted);
     }
@@ -3848,6 +3925,7 @@
    * because the fold-in was on the one branch that never fires during a walkthrough. */
   function renderInstructor(s) {
     renderInstructorInner(s);
+    startListGone();   // a start list's current-step glow leaves with the list (hidden, reset, a walkthrough)
     instrLogTick(s);
     coachToastTick(s);
   }
@@ -3855,7 +3933,7 @@
   /* A SCRIPTED FREE-PLAY START'S LIST (#934). `metadata.start_script` (simulation_service.js) names
    * the start; RD.FREE_PLAY_STARTS[id].list is what this draws in the idle Instructor tab: the start
    * button, then the clock since the trip, then the short list. Nothing here is graded. */
-  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1 };
+  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1, cur: -1, curEls: [] };
   function startDef(s) {
     var ss = s && s.metadata && s.metadata.start_script;
     var d = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
@@ -3872,30 +3950,89 @@
     }
     return '';   // the clock at the top of the panel counts from the accident now
   }
+  /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
+   * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
+  function slTimeHtml(t) { return mesc(t).replace(/ /g, '\u00a0').replace(/^(from|by)\u00a0/, '$1 '); }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
     setInstrRole(list.title);
-    if (!cur.querySelector('.start-list')) {
+    /* KEYED ON THE START (playtest 2026-12-14): built only when absent, a list survived a switch to another start
+     * (Main Menu > Scenarios > B > Restart plant) and drew A's rows under B's title. Rebuild when the id differs. */
+    var slId = s.metadata.start_script.id, slEl = cur.querySelector('.start-list');
+    if (!slEl || slEl.getAttribute('data-sl-id') !== slId) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
       startUi.go = null;
       var rowN = 0;
-      cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
+      cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
+        /* THE LEGEND, one line on every list (text review 2026-12-15, adopted): the underline is the only mark a DO row carries. */
+        '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
-    var done = s.metadata.start_script.done || [];
+    var done = s.metadata.start_script.done || [], sst = s.metadata.start_script, flat = [];
+    /* OVERDUE: an unchecked row past its due time (RD.startRowDue) turns caution amber with a "!" in the tick's
+     * gutter *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step, turn that step yellow.")*;
+     * checking it clears it. Only once the accident has started: the clock counts from its first event. */
+    list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+    var since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
+    /* THE CURRENT STEP *(OWNER, 2026-12-15: "Lets make the current step cyan and light up the appropriate parts of the
+     * board with the highlights for the current step. Keep highlights for mouse hovers over other steps.")*: the first
+     * row, in list order, not yet checked, once the start button has been pressed; none before it (the button is the
+     * step then) and none once every row is checked. Any row, event or action: the list reads as a story and the
+     * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
+     * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
+    var curN = -1;
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
-      tr.classList.toggle('sl-done', done.indexOf(+tr.getAttribute('data-sl-row')) >= 0);
+      var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
+      var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
+      tr.classList.toggle('sl-done', isDone);
+      if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
+      if (late !== tr.classList.contains('sl-late')) {
+        tr.classList.toggle('sl-late', late);
+        if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
+      }
     });
+    /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
+     * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */
+    var ss = s.metadata.start_script, runK = slId + '|' + ss.armed_at, nRows = cur.querySelectorAll('[data-sl-row]').length;
+    if (ss.armed_at != null && nRows && done.length >= nRows && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]')) {
+      var old = cur.querySelector('.start-list .fb-rate'); if (old) old.remove();
+      cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
+      fitStartList(cur.querySelector('.start-list'), true);
+    }
     fitStartList(cur.querySelector('.start-list'));
+    if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
+  }
+  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
+   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
+   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurHl() {
+    var d = startDef(latest), all = [];
+    if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
+    var r = all[startUi.cur];
+    return (r && r[3] && r[3].hl) || [];
+  }
+  function startCurGlow(force) {
+    if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
+    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
+    glowLabels(startCurHl());
+    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+  }
+  function startListGone() {
+    if (startUi.cur < 0 && !startUi.curEls.length) return;
+    if (document.querySelector('.start-list')) return;
+    startUi.cur = -1; startUi.lit = -1;
+    if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; }
   }
   /* POINTING AT A ROW LIGHTS WHAT IT IS ABOUT *(OWNER, 2026-12-11: "on scenarios when you mouse over a
    * step, let's have it highlight the relevant equipment with that cayenne glow")*: the walkthrough's
@@ -3906,7 +4043,8 @@
     if (n === startUi.lit) return;
     var was = startUi.lit;
     startUi.lit = n;
-    if (n < 0) { if (was >= 0) clearHoverGlow(); return; }
+    if (n < 0) { if (was >= 0) { clearHoverGlow(); startUi.curEls = []; startCurGlow(true); } return; }
+    startUi.curEls = [];
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
@@ -3937,7 +4075,9 @@
     fitBusy = true;
     for (var px = 12; px >= 10; px -= 0.5) {
       el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
-      if (log.scrollHeight <= log.clientHeight) break;
+      /* and 30 px to spare (text review 2026-12-15): a list that fits by a hair in one font overruns in another, and
+       * verify_start_slb asks for 30 px under Verdana; past the 10 px floor the plain fit is all there is. */
+      if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
     }
     fitBusy = false;
   }
@@ -4118,16 +4258,14 @@
     if (ui.follow) ui.follow = null;              // the snapshot says the follow ended
     // Chat-mode scenarios (TMI-2 M5): a scrolling multi-speaker transcript
     // replaces the single-slot commentary card. Level-complete renders inline.
-    if (s.instructor && s.instructor.chat) { syncInstrNav('chat'); renderChat(s); calloutSync(); return; }
+    if (s.instructor && s.instructor.chat) { syncInstrNav('chat'); renderChat(s); return; }
     if (chatState.sid) resetChat();
-    if (callout.el && !callout.el.hidden) calloutSync();   // the opener ended: the bubble goes with it
     // Auto-checklist (Path 3): painted in the Checklists tab, not this card.
     var ckb = s.instructor && s.instructor.checklist;
     if (ckb) {
       /* The walkthrough IS the Instructor's card (#660 item 15): the step card above, the
        * instructor's own line (check-offs, overtaken notes) as plain text beneath it. */
       renderChecklist(s, ckb);
-      calloutSync();
       syncInstrNav('idle');
       instrHeaderless(true);   /* #687 item 1 — no "Walkthrough" heading, and no empty strip */
       var curW = $('instrCurrent');
@@ -4351,7 +4489,7 @@
         }).join(' ');
         btns.innerHTML = '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
           (lc.outcome ? '<div class="m-note">' + mesc(lc.outcome) + '</div>' : '') +
-          '<div class="lc-actions">' + ab + '</div></div>';
+          '<div class="lc-actions">' + ab + '</div>' + lcRate(s, lc) + '</div>';
         logEl.scrollTop = logEl.scrollHeight;
       }
       return;
@@ -4414,431 +4552,6 @@
     cmd(style === 'show_me' || style === 'carry_on' ? { action: 'instructor_continue', button: style } : { action: 'instructor_continue' });
   }
 
-  /* ============================================================ instructor CALLOUT (prototype)
-   * OWNER, 2026-10-10: the chat panel makes the eye shuttle between the instructor's text and the
-   * board; he chose the "anchored callout": the current line in a bubble BESIDE the highlighted
-   * control with a pointer, bottom-centre over the board when nothing is highlighted, the history
-   * collapsed, and the chat buttons in the bubble. And (same day): "nobody reads any of the fine
-   * text … They read only enough to accomplish a step" — so the ACTION sentence leads, big; the
-   * explanation follows, small. The split is presentational (sentence-level, by an imperative
-   * verb); the opener's wording is untouched.
-   *
-   * OFF BY DEFAULT: `?callout=1` or Settings > Instructor callout. Openers only (RD.OPENERS).
-   * The chat panel stays the engine of record: the bubble MIRRORS its revealed lines and its
-   * button row, and a bubble click is forwarded to the matching button in #chatBtns, so every
-   * button keeps exactly one handler (chatButtonAction / the level-complete card). */
-  var CALLOUT_LS = 'rd_instr_callout';
-  function calloutPref() {
-    var m = /[?&]callout=([01])/.exec(location.search || '');
-    if (m) return m[1] === '1';
-    // TRI-STATE (2026-10-10): null = never chosen. The opener needs an explicit On; a walkthrough
-    // authored `callout: true` (TMI-2) draws it unless the player chose Off.
-    try { var v = localStorage.getItem(CALLOUT_LS); return v === '1' ? true : v === '0' ? false : null; } catch (e) { return null; }
-  }
-  // v: true (On), false (Off) or null (Auto: unset; only a `callout: true` walkthrough draws it)
-  function setCalloutPref(v) {
-    var on = v === true;
-    ui.callout = on; ui.calloutSet = v === null ? null : on;
-    cklState.key = null;   // the walkthrough column swaps step card <-> progress list
-    if (latest && latest.instructor && latest.instructor.checklist) renderChecklist(latest, latest.instructor.checklist);
-    try { if (v === null) localStorage.removeItem(CALLOUT_LS); else localStorage.setItem(CALLOUT_LS, on ? '1' : '0'); } catch (e) { /* private mode */ }
-    syncCalloutSeg();
-    calloutSync();
-  }
-  function syncCalloutSeg() {
-    var seg = $('calloutSeg'); if (!seg) return;
-    [].forEach.call(seg.querySelectorAll('[data-callout]'), function (b) {
-      // the EFFECTIVE state: Auto when the player has not chosen (the TMI-2 walkthrough draws it)
-      var cur = ui.calloutSet === true ? 'on' : ui.calloutSet === false ? 'off' : 'auto';
-      b.classList.toggle('on', b.getAttribute('data-callout') === cur);
-    });
-  }
-  var callout = { el: null, histOpen: false, key: null, timer: null, raf: 0, obs: null, points: [] };
-  function calloutActive() {
-    var s = latest, sid = s && s.instructor && s.instructor.chat && s.instructor.scenario_id;
-    return !!(ui.callout && ui.plant === 'pwr' && sid && RD.OPENERS && RD.OPENERS[sid] && chatState.sid === sid);
-  }
-  // Sentence split + action test. An ACTION sentence starts (after an optional "Your turn:" style
-  // lead-in) with an imperative the player can carry out on the board.
-  // "Watch …" is not an action: the player is told where to look, which is what an OBSERVATION
-  // callout is for (owner refinement 2026-10-10: a concise "what matters about what you are
-  // seeing", anchored to the board item, lighter, no control asked for).
-  var CALLOUT_VERBS = /^(set|press|hold|put|type|drive|trip|restart|reduce|select|insert|return|open|close|click|turn)\b/i;
-  function calloutSentences(txt) {
-    return String(txt || '').split(/(?<=[.!?])\s+(?=[A-Z0-9"'])/).filter(function (x) { return x.trim(); });
-  }
-  function calloutIsAction(sen) {
-    return CALLOUT_VERBS.test(sen.replace(/^(?:[A-Z][a-z]+(?: [a-z]+)?:\s*)/, ''));
-  }
-  // The CURRENT message: the trailing revealed lines that arrived together (one beat's dialogue
-  // shares its sim time), the player's own echo excluded.
-  function calloutGroup() {
-    var log = (latest && latest.instructor.chat && latest.instructor.chat.log) || [];
-    var n = Math.min(chatState.shown, log.length), out = [], t = null;
-    for (var i = n - 1; i >= 0; i--) {
-      var e = log[i];
-      if (e.speaker === 'player') { if (out.length) break; else continue; }
-      if (t === null) t = e.t; else if (e.t !== t) break;
-      out.unshift(e);
-    }
-    return out;
-  }
-  function calloutEl() {
-    if (callout.el && callout.el.isConnected) return callout.el;
-    var el = document.createElement('div');
-    el.id = 'instrCallout'; el.className = 'instr-callout'; el.hidden = true;
-    el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="ico-arrow"></div>' +
-      '<div class="ico-head"><span class="ico-who">Instructor</span>' +
-      '<button type="button" class="ico-hist-btn" data-ico-hist="1" data-scanner-hint="Show or hide everything the instructor has said so far.">History</button></div>' +
-      '<div class="ico-hist" hidden></div><div class="ico-body"></div><div class="ico-btns"></div>';
-    el.addEventListener('click', function (e) {
-      if (e.target.closest('[data-ico-why]')) { callout.whyOpen = !callout.whyOpen; callout.key = null; calloutSync(); return; }
-      if (e.target.closest('[data-ico-hist]')) {
-        callout.histOpen = !callout.histOpen; callout.key = null; calloutSync(); return;
-      }
-      // A walkthrough button forwards to the real one in #cklRun (hidden under the callout).
-      var fw = e.target.closest('[data-ico-fwd]');
-      if (fw) { var rb = document.querySelector('#cklRun ' + fw.getAttribute('data-ico-fwd')); if (rb && !rb.disabled) rb.click(); return; }
-      // Forward to the real button in the chat panel — one handler per button, always.
-      var b = e.target.closest('[data-chatbtn],[data-chatrevealall],[data-lc]');
-      if (b) {
-        var attr = b.hasAttribute('data-chatbtn') ? 'data-chatbtn' : b.hasAttribute('data-lc') ? 'data-lc' : 'data-chatrevealall';
-        var real = document.querySelector('#chatBtns [' + attr + '="' + b.getAttribute(attr) + '"]');
-        if (real) real.click();
-        return;
-      }
-      var pl = e.target.closest('[data-point]');
-      if (pl) chatPoint(pl.getAttribute('data-point').split('|'));   // click the line: show it again
-    });
-    document.body.appendChild(el);
-    callout.el = el;
-    window.addEventListener('resize', calloutPlaceSoon);
-    window.addEventListener('scroll', calloutPlaceSoon, true);
-    return el;
-  }
-  /* OPEN, THE HISTORY LINK IS THE ONLY WAY TO CLOSE IT, so the card keeps its head while it is open (`ico-hist-open`):
-   * the taller card falls to the compact layout, which hides the head (layman pass 2026-12-10, S-8). */
-  function calloutHistBtn(el) {
-    var b = el.querySelector('.ico-hist-btn');
-    b.classList.toggle('on', callout.histOpen);
-    b.textContent = callout.histOpen ? 'Close history' : 'History';
-    el.classList.toggle('ico-hist-open', !!callout.histOpen);
-  }
-  function calloutSync() {
-    var card = $('instructorCard');
-    var on = calloutActive(), ckOn = !on && cklCalloutActive();
-    if (card) { card.classList.toggle('callout-on', on); card.classList.toggle('ckl-callout-on', ckOn); }
-    var mode = on ? 'chat' : ckOn ? 'ckl' : null;
-    if (mode !== callout.mode) { callout.mode = mode; callout.key = null; callout.pos = null; callout.histOpen = false; }
-    if (!on && !ckOn) {
-      if (callout.el) callout.el.hidden = true;
-      if (callout.lead) callout.lead.hidden = true;
-      if (callout.boardObs) { callout.boardObs.disconnect(); callout.boardObs = null; }
-      clearInterval(callout.timer); callout.timer = null; callout.key = null;
-      return;
-    }
-    var el = calloutEl();
-    if (!callout.obs && $('instrCurrent') && window.MutationObserver) {
-      callout.obs = new MutationObserver(function () { if (ui.callout) calloutSyncSoon(); });
-      callout.obs.observe($('instrCurrent'), { childList: true, subtree: true });
-    }
-    calloutWatchBoard();
-    if (ckOn) {
-      cklCalloutFill(el);
-      calloutPlace();
-      if (!callout.timer) callout.timer = setInterval(calloutPlace, 400);
-      return;
-    }
-    var grp = calloutGroup();
-    var btnSrc = $('chatBtns');
-    var btnHtml = btnSrc ? btnSrc.innerHTML : '';
-    var key = JSON.stringify([grp.map(function (e) { return e.t + '|' + (e[ui.register] || e.learning); }), btnHtml, callout.histOpen, callout.whyOpen, ui.register]);
-    if (key !== callout.key) {
-      callout.key = key;
-      var acts = [], rests = [], pts = [];
-      // Only an ASK (a beat whose `ask_buttons` are up: the player is being asked to operate
-      // something) is an ACTION callout. Everything else — the hello, the watch beats, the
-      // instructor doing it for you — is an OBSERVATION callout, whatever its verbs.
-      var pb = latest && chatPendingBeat(latest);
-      var isAsk = !!(pb && pb.ask_buttons && latest.instructor.branch_beat_id === pb.id);
-      grp.forEach(function (e) {
-        calloutSentences(e[ui.register] || e.learning || '').forEach(function (x) { (isAsk && calloutIsAction(x) ? acts : rests).push(x); });
-        if (e.point) pts = pts.concat(e.point);
-      });
-      var ptAttr = pts.length ? ' data-point="' + mesc(pts.join('|')) + '" data-scanner-hint="Click to show it on the board again."' : '';
-      // COMPACT (owner 2026-10-10: the card "blocks part of the diagram"; players read only enough
-      // to do the step). An ask shows its ACTION only; the explanation waits behind "why?". An
-      // observation shows ONE sentence (the "Watch …" one, else the first that is not a clock
-      // note); the rest of it is in History.
-      var gk = JSON.stringify(grp.map(function (e) { return e.t; }));
-      if (gk !== callout.groupKey) { callout.groupKey = gk; callout.whyOpen = false; }
-      var body = '';
-      if (acts.length) {
-        body += '<div class="ico-act"' + ptAttr + '>' + acts.map(mesc).join(' ') + '</div>';
-        if (rests.length) {
-          body += '<button type="button" class="ico-more" data-ico-why="1">' + (callout.whyOpen ? 'hide' : 'why?') + '</button>';
-          if (callout.whyOpen) body += '<div class="ico-why">' + rests.map(mesc).join(' ') + '</div>';
-        }
-      } else if (rests.length) {
-        var one = rests.filter(function (x) { return /^watch\b/i.test(x); })[0] ||
-          rests.filter(function (x) { return !/^clock\b/i.test(x); })[0] || rests[0];
-        body += '<div class="ico-say"' + ptAttr + '>' + mesc(one) + '</div>';
-        if (rests.length > 1) body += '<button type="button" class="ico-more" data-ico-hist="1">more</button>';
-      }
-      el.querySelector('.ico-body').innerHTML = body;
-      var bEl = el.querySelector('.ico-btns');
-      bEl.innerHTML = btnHtml; bEl.hidden = !btnHtml.trim();
-      var hist = el.querySelector('.ico-hist');
-      hist.hidden = !callout.histOpen;
-      calloutHistBtn(el);
-      if (callout.histOpen) {
-        var log = $('chatLog');
-        hist.innerHTML = log ? log.innerHTML : '';
-        hist.scrollTop = hist.scrollHeight;
-      }
-      el.querySelector('.ico-who').textContent = 'Instructor';
-      callout.points = pts;
-      callout.kind = acts.length ? 'act' : 'observe';
-      el.setAttribute('data-kind', callout.kind);
-      el.hidden = !(body || btnHtml.trim());
-    }
-    calloutPlace();
-    if (!callout.timer) callout.timer = setInterval(calloutPlace, 400);   // the board can move under it (splitters)
-  }
-  function calloutSyncSoon() {
-    if (callout.raf) return;
-    callout.raf = requestAnimationFrame(function () { callout.raf = 0; calloutSync(); });
-  }
-  function calloutPlaceSoon() { if (callout.el && !callout.el.hidden) requestAnimationFrame(calloutPlace); }
-  /* PLACEMENT (iteration 2, OWNER 2026-10-10: "it blocks part of the diagram and it might block
-   * important info"). The card no longer sits flush against the control: it goes in the board's
-   * LOW-VALUE space and a thin leader line runs to the anchor.
-   *
-   * KEEP-OUT (hard): the six top tiles (REACTOR POWER … STEAM GENERATOR LEVEL), the highlighted
-   * control's PANEL, every item the line points at. SOFT: any other board tile it covers (by
-   * area), and ×6 for a tile whose readout text changed in the last 4 s (a moving number is the
-   * thing being watched). Plus distance to the anchor, so it stays near. A grid search over the
-   * board area takes the least cost; a spot that still touches a keep-out shrinks the card to its
-   * action line and searches again. The current spot is kept unless a new one is clearly better
-   * (no jitter as readouts tick). No anchor -> the same search with no distance pull, from the
-   * bottom centre. */
-  var CALLOUT_TOP_TILES = ['reactor power', 'avg coolant temperature', 'subcooling margin', 'primary pressure', 'pressurizer level', 'steam generator level'];
-  function calloutStage() { return document.querySelector('#viewArea .pwr-board-stage'); }
-  // The smallest board tile whose text names the gauge. Cached per mounted stage.
-  function calloutTopTiles() {
-    var st = calloutStage();
-    if (!st) return [];
-    if (callout.topFor === st && callout.top && callout.top.every(function (t) { return t.isConnected; })) return callout.top;
-    var kids = [].slice.call(st.children), out = [];
-    CALLOUT_TOP_TILES.forEach(function (lab) {
-      var best = null, ba = Infinity;
-      kids.forEach(function (t) {
-        var tx = (t.textContent || '').toLowerCase();
-        if (tx.indexOf(lab) === -1) return;
-        var q = t.getBoundingClientRect(), a = q.width * q.height;
-        if (a > 0 && a < ba) { best = t; ba = a; }
-      });
-      if (best) out.push(best);
-    });
-    callout.topFor = st; callout.top = out;
-    return out;
-  }
-  // Readouts that just changed: one observer on the stage while the callout is up.
-  function calloutWatchBoard() {
-    var st = calloutStage();
-    if (!st || !window.MutationObserver) return;
-    if (callout.boardObs && callout.boardFor === st) return;
-    if (callout.boardObs) callout.boardObs.disconnect();
-    callout.changed = new Map();
-    callout.boardFor = st;
-    callout.boardObs = new MutationObserver(function (recs) {
-      var now = Date.now();
-      for (var i = 0; i < recs.length; i++) {
-        var n = recs[i].target;
-        while (n && n.parentNode !== st) n = n.parentNode;
-        if (n) callout.changed.set(n, now);
-      }
-    });
-    callout.boardObs.observe(st, { subtree: true, characterData: true, childList: true });
-  }
-  function rectOk(r) { return r && r.width > 2 && r.height > 2; }
-  function overlapArea(a, b) {
-    var w = Math.min(a.right, b.right) - Math.max(a.left, b.left), h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-    return w > 0 && h > 0 ? w * h : 0;
-  }
-  function rectGap(a, b) {
-    var dx = Math.max(0, b.left - a.right, a.left - b.right), dy = Math.max(0, b.top - a.bottom, a.top - b.bottom);
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-  // The smallest board tile containing a rect (and not most of the board): a control's PANEL.
-  function calloutPanelOf(r) {
-    var st = calloutStage();
-    if (!r || !st) return r;
-    var S = st.getBoundingClientRect(), best = null, ba = Infinity;
-    [].forEach.call(st.children, function (t) {
-      var q = t.getBoundingClientRect(), a = q.width * q.height;
-      if (a < S.width * S.height / 6 && a < ba && a > r.width * r.height * 1.05 && q.left <= r.left + 1 && q.top <= r.top + 1 && q.right >= r.right - 1 && q.bottom >= r.bottom - 1) { best = q; ba = a; }
-    });
-    return best ? { left: Math.min(best.left, r.left), top: Math.min(best.top, r.top), right: Math.max(best.right, r.right), bottom: Math.max(best.bottom, r.bottom) } : r;
-  }
-  // What the placement must not cover, and what it points at.
-  function calloutKeepOut() {
-    if (callout.mode === 'ckl') return cklCalloutKeepOut();
-    var glow = null;
-    [].some.call(document.querySelectorAll('#viewArea .instr-glow'), function (g) {
-      var r = g.getBoundingClientRect(); if (rectOk(r)) { glow = r; return true; } return false;
-    });
-    var panel = glow ? calloutPanelOf(glow) : null;
-    var pts = [];
-    var PB = scopeBoard();
-    if (PB && PB.pointTargets && callout.points && callout.points.length) {
-      PB.pointTargets(callout.points).forEach(function (t) { var r = t.getBoundingClientRect(); if (rectOk(r)) pts.push(r); });
-    }
-    var top = calloutTopTiles().map(function (t) { return t.getBoundingClientRect(); }).filter(rectOk);
-    var hard = top.concat(panel ? [panel] : [], pts);
-    var anchor = (callout.kind === 'observe' && pts[0]) ? pts[0] : panel;
-    return { hard: hard, top: top, panel: panel, points: pts, anchor: anchor };
-  }
-  function calloutPlace() {
-    var el = callout.el;
-    if (!el || el.hidden) return;
-    var host = $('viewArea'), st = calloutStage();
-    var vw = window.innerWidth, vh = window.innerHeight, M = 8;
-    var hb = host ? host.getBoundingClientRect() : { left: 0, top: 0, right: vw, bottom: vh };
-    var B = { left: Math.max(M, hb.left + M), top: Math.max(M, hb.top + M), right: Math.min(vw - M, hb.right - M), bottom: Math.min(vh - M, hb.bottom - M) };
-    el.style.maxWidth = Math.max(230, Math.min(340, Math.round((B.right - B.left) * 0.3))) + 'px';
-    var K = calloutKeepOut();
-    var A = K.anchor;
-    var S = st ? st.getBoundingClientRect() : null, soft = [], now = Date.now();
-    var dimming = !!(st && st.classList.contains('bd-dimming'));
-    if (st) [].forEach.call(st.children, function (t) {
-      var q = t.getBoundingClientRect();
-      if (!rectOk(q)) return;
-      var ch = callout.changed && callout.changed.get(t);
-      // A big tile (the vessel, the steam generator art) is still the plant: covered at a quarter
-      // of the cost of a panel or readout, so the card prefers the gaps between components.
-      // Under a beat's SCOPE the dimmed board is, by the instructor's own say, not what matters
-      // now: the cheapest place for the card. A lit tile costs double.
-      var big = q.width * q.height > S.width * S.height / 6;
-      var wt = big ? 0.25 : 1;
-      if (dimming) wt *= t.classList.contains('bd-lit') ? 2 : 0.3;
-      if (ch && now - ch < 4000) wt *= 4;
-      soft.push({ r: q, wt: wt });
-    });
-    function search(w, h, HK) {
-      HK = HK || K.hard;
-      var best = null, STEP = 16;
-      for (var y = B.top; y <= B.bottom - h; y += STEP) {
-        for (var x = B.left; x <= B.right - w; x += STEP) {
-          var R = { left: x, top: y, right: x + w, bottom: y + h };
-          var hard = 0, s2 = 0, i;
-          for (i = 0; i < HK.length; i++) hard += overlapArea(R, HK[i]);
-          for (i = 0; i < soft.length; i++) s2 += soft[i].wt * overlapArea(R, soft[i].r);
-          var d = A ? rectGap(R, A) : Math.abs((y + h) - B.bottom) + Math.abs(x + w / 2 - (B.left + B.right) / 2) * 0.5;
-          var c = hard * 1000 + s2 + d * 60;
-          if (!best || c < best.c) best = { x: x, y: y, c: c, hard: hard };
-        }
-      }
-      return best;
-    }
-    el.classList.remove('ico-compact', 'ico-tight');
-    var w = el.offsetWidth, h = el.offsetHeight;
-    var pick = search(w, h);
-    // the acted-on control's margin is wanted, not required: full size without it beats compact
-    if (pick && pick.hard > 0 && K.hardTight) pick = search(w, h, K.hardTight);
-    /* No pick at all = the full card is TALLER than the board area: that is the case compact exists for,
-     * not a reason to skip it (CI fonts, run 38652572708: step 9 at 444 px fell to the top-left corner
-     * over the top tiles and the pressurizer). */
-    if (!pick || pick.hard > 0) {              // nothing clear at full size: action line only
-      el.classList.add('ico-compact');
-      w = el.offsetWidth; h = el.offsetHeight;
-      var pc = search(w, h);
-      if (pc && pc.hard > 0 && K.hardTight) pc = search(w, h, K.hardTight);
-      if (!pc || pc.hard > 0) {                // still no room: drop the step note too
-        el.classList.add('ico-tight');
-        w = el.offsetWidth; h = el.offsetHeight;
-        var pt = search(w, h);
-        if (pt && pt.hard > 0 && K.hardTight) pt = search(w, h, K.hardTight);
-        /* ...and still colliding: WIDEN it, which shortens every wrapped line (CI run 38685630351,
-         * verify_tmi_callout 26/27). MEASURED at 1366x768, board area 458 px tall: step 9 tight is
-         * 346 px on Windows fonts and 397 px on Verdana (the CI stand-in) at the 242 px width, so it
-         * sat on the top tiles (9,655 px2). Kept only if it buys a clear spot. */
-        if (!pt || pt.hard > 0) {
-          var mw0 = el.style.maxWidth;
-          el.style.maxWidth = Math.min(340, Math.round(w * 1.3)) + 'px';
-          var w2 = el.offsetWidth, h2 = el.offsetHeight, pw = search(w2, h2);
-          if (pw && pw.hard > 0 && K.hardTight) pw = search(w2, h2, K.hardTight);
-          if (pw && pw.hard === 0) { pt = pw; w = w2; h = h2; }
-          else { el.style.maxWidth = mw0; }
-        }
-        if (pt) pc = pt;
-        else if (pc) { el.classList.remove('ico-tight'); w = el.offsetWidth; h = el.offsetHeight; }
-      }
-      pick = pc || pick;
-    }
-    if (!pick) pick = { x: B.left, y: B.top, c: 0, hard: 0 };
-    // Hysteresis: stay put unless the new spot is clearly better (a ticking readout must not
-    // make the card hop).
-    var P = callout.pos;
-    if (P && P.w === w && P.h === h && P.key === callout.key) {
-      var R0 = { left: P.x, top: P.y, right: P.x + w, bottom: P.y + h };
-      var hard0 = 0;
-      K.hard.forEach(function (r) { hard0 += overlapArea(R0, r); });
-      var s0 = 0;
-      soft.forEach(function (o) { s0 += o.wt * overlapArea(R0, o.r); });
-      var c0 = hard0 * 1000 + s0 + (A ? rectGap(R0, A) : 0) * 60;
-      if (hard0 === 0 && R0.left >= B.left && R0.right <= B.right && R0.top >= B.top && R0.bottom <= B.bottom && c0 <= pick.c * 1.25 + 4000) pick = { x: P.x, y: P.y };
-    }
-    callout.pos = { x: pick.x, y: pick.y, w: w, h: h, key: callout.key };
-    el.style.left = Math.round(pick.x) + 'px';
-    el.style.top = Math.round(pick.y) + 'px';
-    el.setAttribute('data-side', 'none');
-    calloutLead(A, { left: pick.x, top: pick.y, right: pick.x + w, bottom: pick.y + h });
-  }
-  // The LEADER: a thin line from the card's nearest edge to the anchor's nearest edge, with a dot.
-  function calloutLead(A, R) {
-    var ln = callout.lead;
-    if (!ln || !ln.isConnected) {
-      ln = document.createElement('div');
-      ln.className = 'ico-lead'; ln.id = 'instrCalloutLead';
-      ln.innerHTML = '<i></i>';
-      document.body.appendChild(ln);
-      callout.lead = ln;
-    }
-    if (!A) { ln.hidden = true; return; }
-    var ax = Math.max(A.left, Math.min(A.right, (R.left + R.right) / 2)), ay = Math.max(A.top, Math.min(A.bottom, (R.top + R.bottom) / 2));
-    var bx = Math.max(R.left, Math.min(R.right, ax)), by = Math.max(R.top, Math.min(R.bottom, ay));
-    var dx = ax - bx, dy = ay - by, len = Math.sqrt(dx * dx + dy * dy);
-    if (len < 4) { ln.hidden = true; return; }
-    ln.hidden = false;
-    ln.style.left = Math.round(bx) + 'px'; ln.style.top = Math.round(by) + 'px';
-    ln.style.width = Math.round(len) + 'px';
-    ln.style.transform = 'rotate(' + Math.atan2(dy, dx) + 'rad)';
-  }
-
-  /* ---- THE WALKTHROUGH CALLOUT (2026-10-10, OWNER: "We should build TMI with the concise
-   * callouts like the starting instruction.") ------------------------------------------------
-   * The opener's card, driven by the ACTIVE WALKTHROUGH STEP instead of the chat log. Only a
-   * procedure that authors `callout: true` (the TMI-2 incident) gets it — its steps are written
-   * for it (one action line, one short why); the other legs' step prose is not, so they never
-   * draw it. The player's Settings > Instructor callout = Off turns it off here too.
-   *
-   *   step with `hl` (a control to act on) -> ACTION card: the step line big, its `why` behind
-   *     "why?", anchored to the control's panel.
-   *   otherwise (verify / watch / narrated)  -> OBSERVATION card: the step line and its `why`
-   *     small beneath it, dashed, anchored to the first watched item.
-   * Both carry the story clock in the head, the event's one `story.line`, a `note` only where the
-   * step cannot be done without it, the done-when rows when there are several, and Rewind /
-   * Continue — forwarded to the real buttons in #cklRun, so each keeps exactly one handler.
-   * History lists the morning so far (clock + saw / knew / did) — the long form lives there. */
-  function cklCalloutOn(pr) {
-    return !!(pr && pr.callout && ui.plant === 'pwr' && ui.calloutSet !== false);
-  }
-  function cklCalloutActive() {
-    var a = latest && cklActiveStep(latest);
-    return !!(a && cklState.view === 'run' && cklCalloutOn(a.pr));
-  }
   /* THE LIVE PAIR on the TMI-2 deception beats (#670 redesign, OWNER RULING 2026-10-14). A step that
    * authors `pair: true` draws PRESSURIZER LEVEL (the board's gauge) beside RCS INVENTORY (the
    * plant's true coolant mass) with the direction each is moving, so the deciding card shows the
@@ -4980,183 +4693,15 @@
   /* The side-panel half: one line under the ACTIVE step, filled IN PLACE every broadcast (its text moves
    * with the plant, so it stays out of the render key -- the whole column rebuilding per broadcast would
    * reset scroll). The history is fed every call, drawn or not, so a step's first paint already has a
-   * direction. Callout legs draw the row on the card instead (cklCalloutFill). */
+   * direction. */
   function cklPairPanel(s, ck, pr) {
     var cur = $('cklRun'), el = cur && cur.querySelector('[data-ckl-pair]');
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
-    if (!st || !Array.isArray(st.pair) || cklCalloutOn(pr)) { if (el) el.hidden = true; return; }
+    if (!st || !Array.isArray(st.pair)) { if (el) el.hidden = true; return; }
     var txt = cklPairRow(s, pr.id + '#' + ck.step_index, st.pair, st);
     if (el) { el.textContent = txt || ''; el.hidden = !txt; }
   }
   RD.CklPairRow = cklPairRow;
-  function cklCalloutFill(el) {
-    var s = latest, a = cklActiveStep(s);
-    if (!a) { el.hidden = true; return; }
-    var st = a.st, ck = a.ck, pr = a.pr, idx = ck.step_index;
-    // the AUTHORED kind: once its rows are met the step lights nothing, but it is still an ask
-    var act = !!((st.hl && st.hl.length) || (stepHlLabels(st, ck) || []).length);
-    var rc = document.querySelector('#cklRun [data-ckl-check]'), rw = document.querySelector('#cklRun [data-wt-rewind]');
-    var sp = (cklIsWaitStep(st) && !ck.awaiting_ack && !ck.acc_met) ? cklStepSpeed(s, a) : 1;
-    /* THE WAIT LINE NAMES THE CLOCK THE PLANT IS ON, NOT THE RUNG AUTO ASKED FOR (TMI layman pass,
-     * 2026-10-10, S-2). It printed `sp` — the step's wanted rung — so after a WARP drop the card
-     * read "Waiting at 600×" beside a speed bar on 60× and a red "actual 6×" badge, for 7.5 min of
-     * wall time on step 18. The drop is the service's (`_dropWarp`) and auto does not re-raise it:
-     * the player does, which is what the speed-bar flash is for, so the card says which button.
-     * MEASURED (inbox/tmi_review2/route2.js, re-pressing after each drop): 600× on step 16 kept
-     * 1560 of 1855 plant-s at 600× through 124 drops; 3600× on step 18 held 3600 of 3604 plant-s.
-     * "actual" (the board badge's own word) only when the computer delivers under half the clock. */
-    var spCur = (s.metadata && s.metadata.time_acceleration) || 1, spTxt = '';
-    if (sp > 1) {
-      var spAch = s.metadata && s.metadata.pacing ? s.metadata.pacing.achieved : null;
-      spTxt = '⏩ Waiting at ' + spCur + '×' + (spCur < sp ? ' — press ' + sp + '× to skip ahead'
-        : (spAch != null && spAch < spCur / 2 ? ' · actual ' + (spAch >= 100 ? Math.round(spAch / 10) * 10 : Math.max(1, Math.round(spAch))) + '×' : ''));
-    }
-    var gk = pr.id + '#' + idx;
-    if (gk !== callout.groupKey) { callout.groupKey = gk; callout.whyOpen = false; }
-    var pairTxt = st.pair ? cklPairRow(s, gk, st.pair, st) : null;
-    /* THE PLANT MOVED THE LEG ON, SO SAY WHY ON THE CARD (#670, 2026-10-14). MEASURED in the browser on
-     * the never-STOP route: step 6's and step 9's overtaken text reached only the column's bottom line,
-     * under the card's own step 7 / step 10 text. The overtaken `label`, on a step that authors
-     * `on_card` (6 and 9: a branch the rest of the leg reads), while the instructor still holds the full
-     * line. Not every overtake: step 5's put step 6's card 6 px from its control at 1366x768 (needs 10).
-     * Only this text joins the key (any other message repainting the card moved it off its placement). */
-    var prevSt = idx > 0 ? pr.steps[idx - 1] : null;
-    var overTxt = (prevSt && prevSt.overtaken && prevSt.overtaken.on_card && ck.done_by && ck.done_by[idx - 1] === 'overtaken' &&
-        s.instructor && s.instructor.message === prevSt.overtaken.text) ? 'Skipped step ' + idx + ' (' + (prevSt.overtaken.label || 'the plant moved past it') + ')' : '';
-    var key = JSON.stringify(['ckl', gk, pairTxt, (ck.accs || []).map(function (x) { return x && x.met ? (x.overtaken ? 4 : x.implied ? 2 : 1) : 0; }), !!ck.acc_met,
-      !!ck.awaiting_ack, !!ck.rewind_ready, rc ? rc.disabled : null, spTxt, callout.whyOpen, callout.histOpen,
-      overTxt]);
-    if (key === callout.key) return;
-    callout.key = key;
-    var sy = st.story || {};
-    el.querySelector('.ico-who').textContent = 'Step ' + (idx + 1) + ' of ' + pr.steps.length + (sy.clock ? ' · ' + sy.clock + (pr.story_year ? ' (' + pr.story_year + ')' : '') : '');
-    var b = '';
-    /* ACTION FIRST (#670 redesign; OWNER 2026-10-10: players read only the action line). The
-     * event's one line follows it; a pair step draws its two numbers there instead, which keeps the
-     * card small enough to clear the control it asks for at 1366x768 (verify_tmi_callout). */
-    if (act) {
-      b += '<div class="ico-act">' + mesc(st.text) + '</div>';
-      if (sy.line && !pairTxt) b += '<div class="ico-story">' + mesc(sy.line) + '</div>';   // a pair step trades it for the two numbers (it stays in History)
-      if (pairTxt) b += '<div class="ico-pair">' + mesc(pairTxt) + '</div>';
-      // the deciding beat's reason is drawn, not hidden behind "why?" (plan §1 item 3)
-      if (st.why && pairTxt) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-      else if (st.why) {
-        b += '<button type="button" class="ico-more" data-ico-why="1">' + (callout.whyOpen ? 'hide' : 'why?') + '</button>';
-        if (callout.whyOpen) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-      }
-    } else {
-      b += '<div class="ico-say">' + mesc(st.text) + '</div>';
-      if (sy.line && !pairTxt) b += '<div class="ico-story">' + mesc(sy.line) + '</div>';   // a pair step trades it for the two numbers (it stays in History)
-      if (pairTxt) b += '<div class="ico-pair">' + mesc(pairTxt) + '</div>';
-      if (st.why) b += '<div class="ico-why">' + mesc(st.why) + '</div>';
-    }
-    if (st.crew) b += '<div class="ico-crew">The crew\'s action, as taken — not a recommendation.</div>';
-    if (overTxt) b += '<div class="ico-tip ico-over">' + mesc(overTxt) + '</div>';
-    var stNote = cklRouteField(st, ck, 'note');
-    if (stNote) b += '<div class="ico-tip">' + mesc(stNote) + '</div>';
-    var rows = (st.accs || []).map(function (en, k) { var v = (ck.accs && ck.accs[k]) || {}; return { en: en, av: v, met: !!v.met, implied: !!(v.met && v.implied), overtaken: !!(v.met && v.overtaken) }; })
-      .filter(function (r) { return !r.en.hidden && !r.en.cont; });
-    if (rows.length > 1) {
-      b += rows.map(function (r) {
-        /* A ROW TICKED BY ITS `implied_by` SIBLING IS NOT A PLAIN ✓ (#670 review, 2026-10-14). MEASURED, routes
-         * afw_late seed 42: TMI-2 step 9's relation row latched by the -50 °F peg at 17.75 plant-min with PRESSURIZER
-         * LEVEL reading 74 %, so a ✓ beside "...while PRESSURIZER LEVEL still reads 90 % or more" stood for a reading
-         * the board was not showing. Same `implied` verdict and wording as the side card's row. */
-        /* A ROW STOOD DOWN BY ITS OWN `overtaken` (2026-10-15) IS NOT A PLAIN ✓ EITHER: it names the condition. */
-        if (r.overtaken) return '<div class="ico-crit met implied">↳ ' + mesc(r.en.ask || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) +
-          '<div class="ico-impl">' + mesc(cklOvertakenSay(r.en)) + '</div></div>';
-        if (r.implied) return '<div class="ico-crit met implied">↳ ' + mesc(r.en.ask || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) +
-          '<div class="ico-impl">Covered by ' + mesc(impliedSay(st, r.en, idx + 1, true)) + ' — not checked on its own.</div></div>';
-        return '<div class="ico-crit' + (r.met ? ' met' : '') + '">' + (r.met ? '✓ ' : '○ ') +
-          mesc(cklAskText(r.en, r.av) || r.en.label || (r.en.p ? fmtPredicate(r.en) : '')) + '</div>';
-      }).join('');
-    }
-    /* THE STEP'S OWN `wait_hint` RIDES WITH THE WAIT LINE (TMI-2 layman pass 4, S-2): the card built
-     * `spTxt` itself and never read the field, so step 9's "reaches the bottom of its scale about an hour
-     * in" reached only the Instructor-tab card and the floating card printed "⏩ Waiting at 60×" alone.
-     * Same route-true read and same condition (a wait step still waiting) as the side card's line. */
-    var spHint = spTxt ? cklRouteField(st, ck, 'wait_hint') : null;
-    if (spTxt) b += '<div class="ico-wait">' + mesc(spTxt + (typeof spHint === 'string' ? ' · ' + spHint : '')) + '</div>';
-    el.querySelector('.ico-body').innerHTML = b;
-    var bEl = el.querySelector('.ico-btns');
-    bEl.innerHTML =
-      '<button type="button" class="btn ico-rw" data-ico-fwd="[data-wt-rewind]"' + (rw && !rw.disabled ? '' : ' disabled') + '>⏪ Rewind</button>' +
-      '<button type="button" class="btn ico-cont' + (ck.awaiting_ack ? ' ready' : '') + '" data-ico-fwd="[data-ckl-check]"' +
-        (rc && !rc.disabled ? '' : ' disabled') + '>Continue ▶</button>';
-    bEl.hidden = false;
-    var hist = el.querySelector('.ico-hist');
-    hist.hidden = !callout.histOpen;
-    calloutHistBtn(el);
-    if (callout.histOpen) {
-      var hh = '';
-      for (var k = 0; k <= idx && k < pr.steps.length; k++) {
-        // a step that folds several sourced beats lists them all (`history`, #670 redesign)
-        var ys = pr.steps[k].history || (pr.steps[k].story ? [pr.steps[k].story] : []);
-        for (var yi = 0; yi < ys.length; yi++) { var y = ys[yi];
-        hh += '<div class="ico-h"><b>' + mesc(y.clock || '') + '</b> ' + mesc(y.saw || y.line || '') +
-          (y.knew ? '<div><i>They knew:</i> ' + mesc(y.knew) + '</div>' : '') +
-          (y.did ? '<div><i>They did:</i> ' + mesc(y.did) + '</div>' : '') + '</div>';
-        }
-      }
-      hist.innerHTML = hh;
-      hist.scrollTop = hist.scrollHeight;
-    }
-    callout.points = [];
-    callout.kind = act ? 'act' : 'observe';
-    el.setAttribute('data-kind', callout.kind);
-    el.hidden = false;
-  }
-  /* THE PLANT ITSELF IS A KEEP-OUT on a callout walkthrough (2026-10-10, OWNER: "it blocks part of the
-   * diagram and it might block important info"). On TMI-2 the pressurizer's level and the vessel's
-   * water are the lesson, and the opener's placement treats a big drawing as cheap to cover. Board
-   * item ids (pwr_board_data.js): the two component drawings and the PZR SPRAY / PZR TEMP / HTR PWR
-   * label+value pairs beside the pressurizer. PRESSURIZER LEVEL and PRIMARY PRESSURE are top tiles.
-   * verify_tmi_callout asserts all eight resolve, so a board re-export that renames one goes red. */
-  var CKL_CALLOUT_PLANT = ['pressurizer', 'reactorVessel', 'imsgt6tl11c', 'imsgt6qmdgx', 'ims5gp0aicx', 'ims5gq44zgr', 'ims5gpdv96m', 'ims5gprvl7n'];
-  RD.CklCalloutPlant = CKL_CALLOUT_PLANT;
-  function cklCalloutPlantRects() {
-    var st = calloutStage(), out = [];
-    if (!st) return out;
-    CKL_CALLOUT_PLANT.forEach(function (id) {
-      var t = st.querySelector('[data-item="' + id + '"]');
-      var r = t && t.getBoundingClientRect();
-      if (r && rectOk(r)) out.push(r);
-    });
-    return out;
-  }
-  // Keep-outs for a walkthrough step: the six top tiles, every lit control / watched item / lit
-  // card on the board, and the acted-on control's panel. Anchor: that panel (action) or the
-  // first watched item (observation).
-  function cklCalloutKeepOut() {
-    function rects(sel) {
-      var out = [];
-      [].forEach.call(document.querySelectorAll(sel), function (g) { var r = g.getBoundingClientRect(); if (rectOk(r)) out.push(r); });
-      return out;
-    }
-    var acts = rects('#viewArea .ckl-step-glow');
-    var watches = rects('#viewArea .ckl-watch-glow, #viewArea .ckl-check-glow');
-    var cards = rects('#viewArea .ckl-panel-glow');
-    var panel = acts[0] ? calloutPanelOf(acts[0]) : null;
-    var top = calloutTopTiles().map(function (t) { return t.getBoundingClientRect(); }).filter(rectOk);
-    var plant = cklCalloutPlantRects();
-    /* THE ACTED-ON CONTROL GETS A 12 px MARGIN (TMI layman pass, 2026-10-10, S-10). Measured on step
-     * 14 at 1366x768: the card stood 7 px right of the AFW block valve's halo (0 px2 overlap) with
-     * the leader's dot on the halo's corner, and the reviewer read that as the card covering the
-     * symbol. A control the player must find and click wants clear air round it, not a tangent. */
-    var PAD = 12;
-    var actsPad = acts.map(function (r) { return { left: r.left - PAD, top: r.top - PAD, right: r.right + PAD, bottom: r.bottom + PAD }; });
-    var hard = top.concat(plant, panel ? [panel] : [], actsPad, watches, cards);
-    /* The fallback keeps the REQUIRED floor: 10 px clear (verify_tmi_callout), +1 px for the rounding of
-     * left/top and offsetWidth. At 0 px it placed step 6 7 px off STOP on CI fonts (run 38652572708). */
-    var actsMin = acts.map(function (r) { return { left: r.left - 11, top: r.top - 11, right: r.right + 11, bottom: r.bottom + 11 }; });
-    var hardTight = top.concat(plant, panel ? [panel] : [], actsMin, watches, cards);
-    /* ACTION: THE CONTROL ITSELF, NOT ITS PANEL (review 2026-10-10). The panel is the smallest board
-     * tile around the lit control; for a valve drawn ON a component that tile is the component, so
-     * on step 18 the leader ran to the pressurizer's edge and ended on PZR SPRAY, 50 px from the
-     * block valve the step is about. The panel stays a hard keep-out above. */
-    var anchor = callout.kind === 'act' ? (acts[0] || panel || null) : (watches[0] || cards[0] || null);
-    return { hard: hard, hardTight: hardTight, top: top, panel: panel, points: watches, anchor: anchor };
-  }
 
   // ============================================================ auto-checklists (Path 3)
   // Renders instructor.checklist as a chat-style bubble list: every step is a
@@ -5918,11 +5463,9 @@
    * scroller. Resolve it rather than naming one, so the scroll-preservation above cannot be
    * silently pointed at an element that never scrolls — which would read as "the fix works"
    * while the panel jumped exactly as before. */
-  /* The row that stands for the active step in the log: on a callout leg the step card is hidden
-   * (display:none, so its offsets read 0) and the progress list's row is what the reader sees
-   * (review 2026-10-10: at 1366x768 step 20 fell off the bottom of the list unscrolled). */
+  /* The row that stands for the active step in the log: the active step's card. */
   function cklActiveRow(log) {
-    return log.querySelector('#cklRun.ckl-co .ckl-prog-list li.active') || log.querySelector('.ckl-active');
+    return log.querySelector('.ckl-active');
   }
   function cklScroller() {
     var el = $('cklLog');
@@ -6005,6 +5548,7 @@
     reactivity_pcm:         { label: 'Net reactivity', u: 'pcm' },
     boron_ppm:              { label: 'Boron in the loop (BORON CHEM after a sample)', u: 'ppm' },
     mwe_output:             { label: 'OUTPUT', u: 'MWe' },
+    governor_valve_pct:     { label: 'GOVERNOR', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
     load_target_mwe:        { label: 'LOAD', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
     decay_heat_pct:         { label: 'Decay heat', u: '%' },
@@ -6034,24 +5578,27 @@
     si_trip_blocked:         { bool: 'SI REACTOR TRIP is blocked on the TRIP BLOCKS panel' },
     steam_dump_setpoint:    { label: 'DUMP SETPOINT', dim: 'pressure' },
     pressure_setpoint:      { label: 'SET PZR PRESSURE', dim: 'pressure' },   // #809: pwr_heatup 13a (14a before #823)
-    letdown_orifices_ab:    { bool: 'A+B 7 % is lit on the LETDOWN card' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
+    letdown_open_lit:       { bool: 'OPEN is lit on the LETDOWN card' },   // #809: pwr_heatup 6a (7a before #823), derived by the instructor layer
     accumulator_volume_pct: { label: 'ACCUMULATORS', u: '%' },
     steam_dump_valve_pct:   { label: 'STEAM DUMP opening', u: '%' },
     /* the dump SELECTION and the atmospheric dump valve (#629) — the heatup's Mode 3
      * confirmation reads both, because "the dumps are in service" and "the ADV is shut" are
      * the two halves of the claim that the condenser, not the atmosphere, is the heat sink */
     steam_dump_auto:        { bool: 'AUTO is lit on the STEAM DUMP card' },
+    steam_dump_c7:          { bool: 'the STEAM DUMP status word reads ARMED (a load cut armed it; AUTO resets it)' },   /* #881 */
     /* the dump's MODE, as the card's status word reads it (OWNER RULING 2026-09-24, "Grade the
      * mode") — derived by the instructor layer from `control_state.steam_dump_mode` */
-    steam_dump_press_mode:  { bool: 'STEAM DUMP status reads STM PRESS or RAMPING' },
+    steam_dump_press_mode:  { bool: 'STEAM DUMP in steam-pressure mode (status STM PRESS or RAMPING; NO VACUUM or NO CIRC WTR if C-9 is lost)' },
     steam_dump_tavg_mode:   { bool: 'STEAM DUMP status reads TAVG' },
     steam_dump_off_mode:    { bool: 'STEAM DUMP CLOSE lit' },
+    eccs_auto_off:          { bool: 'ECCS AUTO dark' },
+    eccs_auto_on:           { bool: 'ECCS AUTO lit' },
     /* the BORON card's status word (#807 item 5, pwr_heatup 15d; 16d before #823) — derived by the instructor layer
      * from `control_state.boron_adjust` with the tile's own test */
     boron_status_hold:      { bool: 'BORON STATUS reads HOLD' },
     /* the BORON card's ON lamp and target box (2026-09-25, pwr_startup 2a/2b) — read off the
      * `boron_conc` automation channel by the instructor layer (AUTO_CHAN_PARAMS there) */
-    boron_auto_on:          { bool: 'ON is lit on the BORON card' },
+    boron_auto_on:          { bool: 'boron control is running (STOP is dark on the BORON card)' },
     boron_target_ppm:       { label: 'BORON target', u: 'ppm' },
     boron_target_descent_err_ppm: { label: 'BORON target, off the number the step asks for', u: 'ppm' },
     adv_valve_pct:         { label: 'ATMOS DUMP opening', u: '%' },
@@ -6079,8 +5626,7 @@
     /* the letdown pair (#624 items 14/25): the SELECTOR is control_state, the FLOW is
      * true_state, and the heatup's transfer step needs both — one is what you pressed, the
      * other is what the plant did about it */
-    letdown_orifice_a:      { bool: 'letdown orifice A is in service' },
-    letdown_orifice_b:      { bool: 'letdown orifice B is in service' },
+    letdown_open:           { bool: 'letdown is OPEN' },
     /* the two pressurizer AUTO lamps (#624 item 14) — the heatup grades the MODE the operator
      * selected, which is control_state; the kW and the spray flow in true_state cannot tell an
      * AUTO selection from a manual demand that happens to sit at the same output */
@@ -6279,7 +5825,7 @@
   /* The sibling an `implied_by` row was covered by, as the player sees it: its own letter when
    * the step draws letters, else its done-when line. Mirrors the out-of-turn line's derivation
    * (#759) — letters count VISIBLE entries, so a hidden cmd twin does not consume one. */
-  function impliedSay(st, en, stepNo, bare) {   // bare: no letter (the callout card draws none)
+  function impliedSay(st, en, stepNo) {
     // `cont` rows are skipped from the letter count here too (walkthrough-step-format project) —
     // the same non-letter, non-group-starting entries the render loop above excludes, so this
     // function's `j`-th letter cannot drift from the one actually printed on the card.
@@ -6290,7 +5836,7 @@
     }
     if (j === -1) return 'another line on this step';
     var lbl = accs[j].label || (accs[j].p ? fmtPredicate(accs[j]) : String(accs[j].cmd || ''));
-    if (!bare && visN > 1 && !accs[j].hidden && !accs[j].cont) {
+    if (visN > 1 && !accs[j].hidden && !accs[j].cont) {
       var seen = 0;
       for (i = 0; i < j; i++) if (!accs[i].hidden && !accs[i].cont) seen++;
       return String(stepNo) + String.fromCharCode(97 + seen) + ': ' + lbl;
@@ -6366,6 +5912,8 @@
     } else if (p.k === 'steady') {
       t = el < need ? 'Watching it settle… ' + el + ' of ' + need + ' plant-seconds of readings'
                     : 'Still changing — this ticks once the last ' + need + ' plant-seconds read steady';
+    } else if (p.k === 'hold') {
+      t = 'Holding in the band… ' + el + ' of ' + need + ' plant-seconds' + (restarted ? ' — started again when it left the band' : '');
     } else if (p.k === 'mean') {
       var pd = PRED_DISPLAY[en.p];
       t = (p.mean == null) ? 'Averaging… ' + el + ' of ' + need + ' plant-seconds'
@@ -6388,6 +5936,7 @@
 
   function renderChecklist(s, ck) {
     cklSnap = s;
+    if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6486,7 +6035,6 @@
        * churn: `time_acceleration` moves only when the player, this walkthrough, or an attention
        * stop moves it, which is a handful of times in a whole leg. */
       (s && s.metadata && s.metadata.time_acceleration) || 1,
-      cklCalloutOn(pr) ? 'co' : '',
       cklState.view].join('|');
     if (key === cklState.key) { cklPairPanel(s, ck, pr); return; }
     var firstBuild = !cklState.key;
@@ -6631,18 +6179,6 @@
           return '<div class="ckl-caut-l">' + mesc(c) + '</div>';
         }).join('') : '') +
         '</div>';
-    }
-    /* THE CALLOUT LEG'S COLUMN IS A PROGRESS LIST (2026-10-10, OWNER: "We should build TMI with the
-     * concise callouts like the starting instruction."). The step itself is drawn on the board by
-     * cklCalloutFill; the step card below is still built (the engine of record: its Continue and
-     * Rewind are the buttons the callout forwards to) and hidden by `#cklRun.ckl-co`. */
-    var coOn = cklCalloutOn(pr);
-    if (coOn) {
-      h += '<ol class="ckl-prog-list">' + pr.steps.map(function (sx, k) {
-        var dn = !!(ck.steps_done && ck.steps_done[k]), ac = !ck.complete && k === ck.step_index;
-        return '<li class="' + (dn ? 'done' : ac ? 'active' : 'pend') + '"><span class="ckl-pl-ico">' + (dn ? '✓' : ac ? '▸' : '○') +
-          '</span><span class="ckl-pl-n">' + (k + 1) + '</span><span class="ckl-pl-t">' + mesc(sx.text) + '</span></li>';
-      }).join('') + '</ol>';
     }
     /* THE COMPLETION LINE SITS ABOVE THE KEPT STEP (#825 layman pass, S-3). With the banner only BELOW the kept last
      * step, MEASURED (verify_quickwins_ui finishLeg idiom): its title fell outside the log on lower power and raise power
@@ -7160,7 +6696,7 @@
         det += '<div class="ckl-why"><span class="ckl-why-lbl">Background</span>' +
           mesc(st.why) + '</div>';
       }
-      if (active && Array.isArray(st.pair) && !coOn) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
+      if (active && Array.isArray(st.pair)) h += '<div class="ckl-pair" data-ckl-pair="1" hidden></div>';   // filled in place by cklPairPanel
       if (det) {
         /* THE ACTIVE STEP'S DETAILS ARE ALWAYS OPEN *(OWNER, 2026-09-08, #660: "The current step
          * should have the why section automatically open.")*. The "other steps keep the toggle"
@@ -7208,6 +6744,7 @@
        * withheld here and the warning is the head line's (critic L-4). */
       if (outTxt && outcomeOk) h += '<div class="ckl-complete"><div class="m-note' + (outTxt.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(outTxt) + '</div></div>';   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
+      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
@@ -7254,7 +6791,6 @@
     /* `why_fold`: the rebuild replaced the disclosure the keyboard was on; put focus back on the new one
      * (here, not in the click handler: the card is rebuilt on the paint after it) */
     if (cklWhyFocus) { cklWhyFocus = false; var wfB = cur.querySelector('[data-ckl-whyfold]'); if (wfB) wfB.focus(); }
-    cur.classList.toggle('ckl-co', coOn);
     cklPairPanel(s, ck, pr);
     // Persistent highlight for the up-next step (#244 item 5) — applied on every key
     // change so it survives step advances and hover churn; cleared when the run ends.
@@ -7408,6 +6944,23 @@
           }
         }
       }
+      /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1). A step taller than the log opens at its top and its
+       * Continue is brought up when ready (above), but nothing followed the rows in between: raise power 4 (11 rows) left 4f-4h
+       * below the fold for about 12 plant-minutes. When the live row (the `.ckl-crit` neither met nor waiting) CHANGES inside
+       * the same step, scroll the least distance that shows it with its tail -- never on the advance itself (the step opens at
+       * its top), never for a reader who scrolled away or whose pointer is in the log. */
+      var liveEl = null;
+      (function () { var a = log.querySelector('.ckl-active'); if (!a) return;
+        var rs = a.querySelectorAll('.ckl-crit');
+        for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { liveEl = rs[q]; break; } } })();
+      var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) : null;
+      if (liveEl && !ck.complete && !advanced && !firstBuild && cklState.liveKey !== liveKey && !cklState.userScrolled && !pointerInside(log)) {
+        var lr = liveEl.getBoundingClientRect(), tl = liveEl.nextElementSibling, gr = log.getBoundingClientRect();
+        var lb = (tl && tl.classList.contains('ckl-crit-tail')) ? tl.getBoundingClientRect().bottom : lr.bottom;
+        if (lb > gr.bottom) log.scrollTop = log.scrollTop + Math.min(Math.ceil(lb - gr.bottom) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
+        else if (lr.top < gr.top) log.scrollTop = log.scrollTop - Math.ceil(gr.top - lr.top) - 4;
+      }
+      cklState.liveKey = liveKey;
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
       setTimeout(function () { cklAutoScroll = false; }, 0);
@@ -8151,16 +7704,30 @@
       '<div class="lc-panel"><div class="lc-title">🏁 ' + mesc(lc.title) + '</div>' +
       (lc.outcome ? '<div class="m-note">' + mesc(lc.outcome) + '</div>' : '') +
       '<div class="lc-actions">' + btns + '</div>' +
+      lcRate(s, lc) +
       // Ask at endpoints, not only from a button (#438, spec §10): a completion point is
       // when the user has an opinion and no task in flight. A quiet offer, not a modal.
       '<div class="fb-hint lc-fb">Something read wrong, or an idea? ' +
       '<button class="btn" data-lc="feedback">Send feedback</button></div></div>';
     setFocus('instructor');
   }
+  /* The level-complete card's "Was this clear?" (critic round 1, 2026-12-15). A walkthrough never draws this card
+   * (renderInstructor returns into renderChecklist first, which rates it), so the card is: a FOLLOWED procedure
+   * (kind walkthrough, its procedure id), the opener lesson (kind lesson) or a mission such as TMI-2's chat
+   * (kind mission). No id, no thumbs. Called only when a NEW finished card is drawn. */
+  function lcRate(s, lc) {
+    var ins = (s && s.instructor) || {}, f = ins.follow, sid = ins.scenario_id;
+    var id = (f && f.procedure_id) || sid;
+    if (!id) return '';
+    var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
+    delete rateDone['lc|' + id];
+    return rateHtml(id, kind, lc.title || id, 'lc|' + id);
+  }
+  var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
-    if (a === 'feedback') { openFeedback(); return; }
+    if (a === 'feedback') { openFeedback('level_complete'); return; }
     // Rewind from a failure card opens the picker like every other ⏪ (#137), so
     // escaping back to the decision point is one click on it rather than repeated
     // presses walking backwards. The commentary queue is dropped at the pick.
@@ -8212,7 +7779,6 @@
       var cs = p.completed_scenarios || [];
       if (cs.indexOf(ui.scenario) === -1) cs.push(ui.scenario);
       var patch = { completed_scenarios: cs };
-      if (ui.scenario === 'pwr_hook') patch.hook_done = true;
       saveProgress(patch);
     } else if (ui.follow) {
       var cp = p.completed_procedures || [];
@@ -8280,7 +7846,7 @@
   }
   function campaignHtml(key) {
     var c = campaign(key);
-    if (!c) return '<div class="m-note">No campaign for this plant yet — try the PWR.</div>';
+    if (!c) return '<div class="m-note">No campaign is offered for this plant.</div>';
     var p = progress();
     // Progress counts what is OFFERED, so "12 / 12 missions" stays true on a
     // channel that ships a subset rather than reading as a permanent shortfall.
@@ -8709,7 +8275,7 @@
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
   var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_lower_power: 10,
-                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_incident: 15, pwr_tmi2_meltdown: 15 };
+                  pwr_shutdown: 5, pwr_cooldown: 15, pwr_tmi2_meltdown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -8781,7 +8347,7 @@
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] },
       { title: 'Incidents', note: 'Real events, replayed on this plant.',
-        ids: ['pwr_tmi2_incident', 'pwr_tmi2_meltdown'] }
+        ids: ['pwr_tmi2_meltdown'] }
     ] : [];
     function row(x) {
       var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
@@ -9495,6 +9061,17 @@
         var m = JSON.parse(row.getAttribute('data-meta'));
         sl.value = Math.round(act[id].severity * 100);
         txt(row.querySelector('[data-svlabel="' + id + '"]'), m.label + ': ' + Math.round(m.min + act[id].severity * (m.max - m.min)) + ' ' + m.unit);
+      }
+      /* the settings sliders read the INJECTED values (a load, a rewind, an instructor beat) so a
+       * nudge of one slider cannot silently re-send stale values for the other two */
+      if (on && act[id].params) {
+        var pmeta = JSON.parse(row.getAttribute('data-pmeta') || '[]');
+        pmeta.forEach(function (pm) {
+          var ps = row.querySelector('[data-par="' + pm.key + '"]'), v = act[id].params[pm.key];
+          if (!ps || v == null || document.activeElement === ps) return;
+          if (+ps.value !== v) ps.value = String(v);
+          txt(row.querySelector('[data-parlabel="' + id + ':' + pm.key + '"]'), pm.label + ': ' + v + ' ' + pm.unit);
+        });
       }
     });
   }
@@ -10627,7 +10204,7 @@
       return [].filter.call(document.querySelectorAll(q), function (e) { return e !== btn && !btn.contains(e); })
         .map(function (e) { return e.getBoundingClientRect(); }).filter(function (r) { return r.width > 0; });
     }
-    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"], #instrCallout');
+    var controls = rects('#viewArea button, #viewArea input, #viewArea select, #viewArea [style*="cursor: pointer"]');
     // Off the board altogether where there is room (a phone); else clear of the controls.
     [controls.concat(rects('#viewArea [data-item]')), controls].forEach(function (hits) {
       if (best) return;
@@ -10708,6 +10285,7 @@
   }
 
   function openModal(id) {
+    if (nudge.el) nudgeHide('outside');   // a window opening over it is the player moving on
     var wasRunning = service.running;
     pauseSim('modal');
     // Repaint once on the way down, or the board behind the modal keeps the last
@@ -11036,6 +10614,7 @@
      * and the by-step mix counts events. The two columns mean different things on the
      * dashboard and are labelled so. */
     var wt = null;
+    var gd = null;   // the guided-scenario run in flight: { id, armedAt, seen, n, complete } (see guided below)
     // session_start fires during BOOT, which on a first visit is before the consent
     // prompt has been answered — so it would be dropped, and first visits are exactly
     // the sessions worth having. Hold the facts locally (the app knows them anyway)
@@ -11194,7 +10773,59 @@
 
         this.walkthrough(s.instructor && s.instructor.checklist);
         this.openerBeat(s.instructor);
+        this.guided(s);
       },
+
+      /* THE GUIDED SCENARIOS, ROW BY ROW (owner, 2026-12-15: "a section for the scenarios some can see
+       * how far people get in them"). `metadata.start_script` is the service's own account of a run:
+       * `armed_at` is the press of the start button and `done` the list rows the plant has checked
+       * (simulation_service _checkStartRows). A RUN is one press: a rewind to before the press clears
+       * `armed_at`, and pressing again is a second run with its own guided_start. A row counts the first
+       * time it checks in a run; a `live` row that un-checks and re-checks is not a second row. Rows
+       * already checked when a run is first seen (a restored save) are taken as read, not as progress. */
+      guided: function (s) {
+        var ss = s.metadata && s.metadata.start_script;
+        var def = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
+        if (!def || !def.list || ss.armed_at == null) { gd = null; return; }
+        var total = 0;
+        def.list.parts.forEach(function (p) { total += p.rows.length; });
+        var done = ss.done || [], i;
+        if (!gd || gd.id !== ss.id || gd.armedAt !== ss.armed_at) {
+          gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
+          for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
+          ev('guided_start', { id: ss.id, steps: total });
+        }
+        var t = Math.max(0, Math.round((s.metadata.sim_time || 0) - (ss.starts_at == null ? ss.armed_at : ss.starts_at)));
+        for (i = 0; i < done.length; i++) {
+          if (gd.seen[done[i]]) continue;
+          gd.seen[done[i]] = true; gd.n++;
+          ev('guided_row', { id: gd.id, step: done[i], sim_seconds: t });
+        }
+        if (!gd.complete && total > 0 && gd.n >= total) {
+          gd.complete = true;
+          ev('guided_complete', { id: gd.id, sim_seconds: t });
+        }
+      },
+
+      /* A FAILURE THE PLAYER INJECTED (owner, 2026-12-15). Called from the Inject Failure tab's toggle
+       * only, after the service accepted it: a guided start's timed events and a walkthrough's
+       * inject_failure go to the service directly and never pass that button. A severity or setting
+       * slider moved on a failure already active re-sends inject_failure and is NOT counted (it is not
+       * called there). `start`: the guided start, else the walkthrough, else the scenario, else 'none'. */
+      failureInject: function (id) {
+        var s = latest || {}, m = s.metadata || {}, ins = s.instructor || {};
+        var start = (m.start_script && m.start_script.id) || (ins.checklist && ins.checklist.procedure_id) ||
+                    ins.scenario_id || 'none';
+        var p = { id: String(id), start: String(start) };
+        if (s.true_state && typeof s.true_state.plant_mode === 'number') p.mode = s.true_state.plant_mode;
+        ev('failure_inject', p);
+      },
+      // The feedback form (owner, 2026-12-15). Never the message.
+      feedbackOpen: function (from) { ev('feedback_open', { from: String(from) }); },
+      feedbackSend: function (attached, ok) { ev('feedback_send', { attached: !!attached, ok: !!ok }); },
+      feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
+      feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
+      rating: function (id, kind, v) { ev('rating', { id: String(id), kind: String(kind), v: String(v) }); },
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -11328,20 +10959,21 @@
     // ui/diag_recorder.js falls back to FIELDS.pwr for any key it does not recognise, so an
     // unexpected engId() never throws, only under-reports.
     diag.reset(reason, meta, t, engId());
-    // The SOE stream stays keyed on `ui.plant`: its WATCH table is boolean board channels
-    // (turbine_tripped, hpi_active, …) that both engines publish identically, so nothing is
+    // The SOE stream stays keyed on `ui.plant`: its WATCH table is the board's instrument
+    // channels (turbine_tripped, porv_indicator, …, #918), one table for the plant, so nothing is
     // lost by not splitting it the way the recorder's field list had to be.
     if (RD.Events) RD.Events.reset(t, ui.plant);
     TEL.sessionStart(reason, meta);
   }
   function diagTick(s) {
     TEL.tick(s);          // before the early return: usage data does not depend on the recorder
+    nudgeWatch(s);        // the feedback nudge's first-action trigger; outside TEL, it is not telemetry
     // `pendingDiagFine` is this broadcast's share of the fine sub-samples, set in the
     // three-way split in renderNow. Consumed here and cleared, so a broadcast that never
     // reached the render path cannot hand the same rows over twice.
     var fine = pendingDiagFine; pendingDiagFine = null;
     diag.tick(s, fine);
-    // Plant-state edges for the SOE stream (#437) ride this same synchronous subscriber:
+    // Indication edges for the SOE stream (#437, #918: what the board shows) ride this same synchronous subscriber:
     // it sees every broadcast the recorder does, and it is NOT inside the rAF paint —
     // the seam #432 was fixed on. `diag.tick` runs first so a rewind truncation lands
     // before this broadcast's edges are compared against it.
@@ -11402,8 +11034,180 @@
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
   // the concrete contents of what "Attach this session's recording" would send, read from
   // the recorder at open time so the numbers describe the session being reported.
-  function openFeedback() {
+  /* THE FEEDBACK NUDGE *(OWNER, 2026-12-15: "when they first opened something up it has a small
+   * pop-up in the corner that points to it that says something like please leave feedback. This
+   * little pop-up could appear for 10 seconds or so and then disappear on its own can also have a
+   * little X to close it and then clicking anywhere else can make it disappear.")*. A callout
+   * (above) the header Feedback button, ONCE PER BROWSER (`rd_seen_fbnudge`, a UI flag beside the coach
+   * marks' `rd_seen_*`, never sent). Trigger: the first walkthrough step or guided-list row checked
+   * off, the first tab opened, or 120 s of the plant running, whichever comes first; not at load.
+   * Held while any modal is up (the Main Menu opens at load) and shown when it closes. Never on a
+   * build with no telemetry endpoint, where the form has no send box, and never when the header
+   * button is not drawn. The outside click is a capture-phase pointerdown that does NOT stop the
+   * event, so the click that dismisses it still reaches the control under the pointer. Pressing the
+   * callout, or the Feedback button while it stands, opens the form with from:'nudge'. */
+  var NUDGE_KEY = 'rd_seen_fbnudge', NUDGE_MS = 10000, NUDGE_RUN_S = 120;
+  var nudge = { el: null, due: false, done: false, timer: null, tick: null, runS: 0, wt: null, gd: null };
+  function nudgeSeen() { try { return localStorage.getItem(NUDGE_KEY) === '1'; } catch (e) { return true; } }
+  function nudgeModalUp() {
+    return !!document.querySelector('.mission-overlay:not([hidden]), #manualOverlay:not([hidden]), #tourRoot:not([hidden])');
+  }
+  /* Opted out (privacy.html): no nudge — its shown/clicked events would not be sent, and a player who
+   * declined usage data has said enough about wanting to be asked things. */
+  function nudgeOff() {
+    var T = window.RD && RD.Telemetry, b = $('fbHeaderBtn');
+    return nudge.done || nudgeSeen() || !T || !T.enabled() || (T.granted && !T.granted()) || !b || !b.offsetParent;
+  }
+  /* NOT DURING A LESSON OR MISSION (critic round 1, 2026-12-15: at 118 s mid-opener it showed, so nearly every
+   * new player would have met it mid-lesson). While a scenario runs, triggers are DROPPED, not queued, and the
+   * clock does not count: the first real action after it ends is what shows it. Walkthroughs and guided starts
+   * are not scenarios here; their check-offs are the trigger. */
+  function nudgeHeld() {
+    var ins = latest && latest.instructor;
+    return !!(ins && ins.scenario_id && !ins.level_complete);
+  }
+  function nudgeTrigger(why) {
+    if (nudge.el || nudgeOff() || nudgeHeld()) return;
+    nudge.due = true;
+    nudgeTry();
+  }
+  function nudgeTry() {
+    if (nudgeHeld()) nudge.due = false;   // a trigger held behind a modal that opened a lesson is dropped
+    if (!nudge.due || nudge.el || nudgeModalUp() || nudgeOff()) return;
+    var b = $('fbHeaderBtn'), r = b.getBoundingClientRect();
+    try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) { return; }   // cannot promise once: never
+    nudge.done = true; nudge.due = false;
+    clearInterval(nudge.tick);
+    var el = document.createElement('div');
+    el.id = 'fbNudge'; el.className = 'fb-nudge'; el.setAttribute('role', 'status');
+    el.innerHTML = '<button type="button" class="fb-nudge-go" id="fbNudgeGo">Confused, spotted something wrong, ' +
+      'or have an idea? <b>Tell us here.</b></button>' +
+      '<button type="button" class="fb-nudge-x" id="fbNudgeX" aria-label="Close" title="Close">✕</button>';
+    /* Inside the button's own panel, placed in its offsetParent's coordinates: on a phone the BODY is the
+     * scroller (html does not scroll), so a callout hung off the page would stay put while the button
+     * scrolled away. */
+    (b.closest('.sim-controls') || document.body).appendChild(el);
+    /* CLAMPED TO WHAT CLIPS IT (critic round 1: at 1440x900 on the system font it spanned 1056-1396 px in a
+     * column that starts at 1072, and 16 px of text was cut). The box is the intersection of the viewport and
+     * every ancestor that clips; the callout is capped to its width, then slid inside it. */
+    var clip = { l: 0, r: document.documentElement.clientWidth };
+    for (var an = el.parentElement; an && an !== document.body; an = an.parentElement) {
+      var cs = getComputedStyle(an);
+      if (cs.overflowX !== 'visible' || cs.overflow !== 'visible') {
+        var ar = an.getBoundingClientRect(); clip.l = Math.max(clip.l, ar.left); clip.r = Math.min(clip.r, ar.right);
+      }
+    }
+    el.style.maxWidth = Math.max(160, Math.min(340, clip.r - clip.l - 8)) + 'px';
+    var w = el.offsetWidth;
+    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));
+    var op = (el.offsetParent || document.body).getBoundingClientRect();
+    el.style.left = (left - op.left) + 'px';
+    /* ABOVE THE BUTTON, over the logo and the clock. The logo is a link home, and while the note stands a press
+     * there opens the form instead: harmless, it is not a plant control. Below it sat on the
+     * Play button and the speed ladder (measured at 1440x900), so a press meant for Play opened the
+     * form. Below only when there is no room above. */
+    var h = el.offsetHeight, top = r.top - 9 - h;
+    el.classList.add(top >= 2 ? 'fbn-above' : 'fbn-below');
+    el.style.top = ((top >= 2 ? top : r.bottom + 9) - op.top) + 'px';
+    el.style.setProperty('--fbn-arrow', (r.left + r.width / 2 - left) + 'px');
+    $('fbNudgeGo').addEventListener('click', nudgeOpen);
+    $('fbNudgeX').addEventListener('click', function () { nudgeHide('x'); });
+    document.addEventListener('pointerdown', nudgeOutside, true);
+    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);
+    nudge.el = el;
+    TEL.feedbackNudge('shown');
+  }
+  function nudgeOpen() { nudgeHide('clicked'); openFeedback('nudge'); }
+  function nudgeOutside(e) {
+    if (!nudge.el || !e.target || !e.target.closest) return;
+    if (e.target.closest('#fbNudge, #fbHeaderBtn')) return;   // its own buttons, and the button it points at
+    nudgeHide('outside');
+  }
+  function nudgeHide(act) {
+    if (!nudge.el) return;
+    clearTimeout(nudge.timer);
+    document.removeEventListener('pointerdown', nudgeOutside, true);
+    nudge.el.remove(); nudge.el = null;
+    TEL.feedbackNudge(act);
+  }
+  // The first CHECK-OFF: a step_index or a guided row that moves forward under the eye. What is
+  // already checked when a walkthrough or start is first seen (a restored save) is not an action.
+  function nudgeWatch(s) {
+    if (nudge.done || !s) return;
+    var ck = s.instructor && s.instructor.checklist;
+    if (ck && ck.procedure_id) {
+      var i = ck.step_index || 0;
+      if (nudge.wt && nudge.wt.id === ck.procedure_id && i > nudge.wt.i) nudgeTrigger('step');
+      nudge.wt = { id: ck.procedure_id, i: i };
+    }
+    var ss = s.metadata && s.metadata.start_script;
+    if (ss && ss.armed_at != null) {
+      var k = ss.id + '|' + ss.armed_at, n = (ss.done || []).length;
+      if (nudge.gd && nudge.gd.k === k && n > nudge.gd.n) nudgeTrigger('row');
+      nudge.gd = { k: k, n: n };
+    }
+  }
+  // The clock trigger counts WALL seconds with the plant running: a paused plant or an open window
+  // is not a session in progress. One-second ticks; stops for good once the nudge has been shown.
+  function nudgeStartClock() {
+    if (nudgeSeen()) return;
+    nudge.tick = setInterval(function () {
+      if (nudge.done) { clearInterval(nudge.tick); return; }
+      if (service.running && !nudgeModalUp() && !nudgeHeld() && ++nudge.runS >= NUDGE_RUN_S) nudgeTrigger('clock');
+      nudgeTry();   // a trigger held behind a modal shows once the modal is gone
+    }, 1000);
+  }
+
+  /* "WAS THIS CLEAR?" *(OWNER, 2026-12-15: "Implement your three suggestions")*. One tap, at the end
+   * of a walkthrough leg (the level-complete card, kind 'walkthrough') and of a guided scenario's list
+   * (kind 'guided'). One rating per completion: the thumbs are replaced by the thanks, so a second tap
+   * has nothing to land on. "Tell us more" opens the form from:'rating' with the one context line. */
+  /* `rateDone` holds the tap per completion (key kind|id, or the caller's run key), because the walkthrough's
+   * finished card is rebuilt on later paints: the rebuild draws the thanks, never fresh thumbs. A key is
+   * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
+  var rateDone = {};
+  var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
+  function rateHtml(id, kind, title, key) {
+    key = key || (kind + '|' + id);
+    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
+      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
+      '><span>Was this clear?</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
+      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
+  }
+  function rateClick(e) {
+    var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
+    var box = t && t.closest('.fb-rate');
+    if (!box) return;
+    var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
+    if (t.hasAttribute('data-rate-more')) {
+      openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
+      return;
+    }
+    var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
+    if (box.getAttribute('data-rated') || rateDone[key]) return;
+    rateDone[key] = v;
+    box.setAttribute('data-rated', v);
+    TEL.rating(box.getAttribute('data-rate-id'), kind, v);
+    box.innerHTML = RATE_THANKS;
+  }
+  document.addEventListener('click', rateClick);
+
+  /* COUNTED (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen
+   * that screen?"): `from` names the button — 'header', 'settings', 'level_complete'. One open
+   * per showing; closeFeedback() files the close with whether an accepted send happened. */
+  var fbShown = null;   // { sent } while the form is up
+  /* `about` (the rating's "Tell us more", owner 2026-12-15): the walkthrough or scenario just
+   * finished. It shows as one ticked line above the box and, left ticked, rides at the head of the
+   * sent note. It is the only text the form ever fills in for the player. */
+  function openFeedback(from, about) {
+    if (!fbShown) { fbShown = { sent: false }; TEL.feedbackOpen(from); }
     $('fbStatus').textContent = '';
+    var ab = $('fbAbout');
+    if (ab) {
+      ab.hidden = !about;
+      $('fbAboutOn').checked = true;
+      txt($('fbAboutTxt'), about ? 'About: ' + about : '');
+    }
     /* NO BUILD-STAMP LINE *(OWNER, 2026-09-14, #755 item 5: "also remove \"Build alpha · dev — quoting
      * this in a bug report says exactly which version you were on.\" since it should already tell me
      * what version they are on when they send a report.")*. It did, and it still does: the POSTed
@@ -11413,7 +11217,7 @@
     var ro = diag && diag.readout && diag.readout();
     if (ro && ro.samples) {
       txt($('fbAttachSum'),
-        'Attached: ' + String(ro.plant || '').toUpperCase() + ' session — ' + hms(ro.t) +
+        'Attached: a record of this session — ' + hms(ro.t) +   // plain words: "PWR2 session" read as jargon to a layman (playtest 2026-12-15)
         ' of plant readings (' + ro.samples + ' samples), ' + ro.events + ' alarm/plant events, ' +
         ro.commands + ' commands you issued, and an end-of-session snapshot. Nothing about you ' +
         'or your device. Untick it to send just your message.');
@@ -11460,6 +11264,12 @@
       };
       putCaret();
     }
+  }
+  function closeFeedback() {
+    if ($('feedbackOverlay').hidden) return;
+    if ($('fbAbout')) $('fbAbout').hidden = true;
+    closeModal('feedbackOverlay');
+    if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }
   }
   function copyFeedbackEmail() {
     var status = $('fbStatus');
@@ -11522,13 +11332,9 @@
     // gpm → frac/s on the declared 7,500 gal (#408). The old /1000 was the retired
     // currency: typing 30 gpm commanded 0.03 frac/s ≈ 13,500 gpm, unclamped (see issue).
     'charge-set': function () { cmd({ action: 'set_charging_flow', normalized: inputVal('chargeSet') / GPM_PER_FRAC }); },
-    // Letdown: two independent orifices (off / A / B / A+B). Each toggle preserves the
-    // other orifice (the engine command only touches the field it's given). Flow is
-    // pressure-driven off the cold-leg node, not a commanded setpoint.
-    'letdown-a-in': function () { cmd({ action: 'set_letdown_orifices', a: true }); },
-    'letdown-a-out': function () { cmd({ action: 'set_letdown_orifices', a: false }); },
-    'letdown-b-in': function () { cmd({ action: 'set_letdown_orifices', b: true }); },
-    'letdown-b-out': function () { cmd({ action: 'set_letdown_orifices', b: false }); },
+    // Letdown OPEN / SHUT (row 4, 2026-12-14). Flow is pressure-driven, not a commanded setpoint.
+    'letdown-open': function () { cmd({ action: 'set_letdown', open: true }); },
+    'letdown-shut': function () { cmd({ action: 'set_letdown', open: false }); },
     'cvcs-auto': function () { cmd({ action: 'set_cvcs_auto', active: true }); },
     'cvcs-manual': function () { cmd({ action: 'set_cvcs_auto', active: false }); },
     // (No eccs-on/off/auto or afw-auto handlers: the CG_ECCS card that emitted them was
@@ -11758,9 +11564,20 @@
       var b = e.target.closest('.fail-toggle'); if (!b) return;
       var id = b.getAttribute('data-fail'), row = $('fail-' + id);
       if (row.classList.contains('active')) cmd({ action: 'clear_failure', failure_id: id });
-      else cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });
+      else {
+        var fr = cmd(failCmd(id));
+        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);   // the player's injection, counted once
+      }
     });
     $('failList').addEventListener('input', function (e) {
+      var ps = e.target.closest('[data-parfor]');
+      if (ps) {
+        var pid = ps.getAttribute('data-parfor'), prow = $('fail-' + pid), key = ps.getAttribute('data-par');
+        var pm = JSON.parse(prow.getAttribute('data-pmeta')).filter(function (m) { return m.key === key; })[0];
+        prow.querySelector('[data-parlabel="' + pid + ':' + key + '"]').textContent = pm.label + ': ' + (+ps.value) + ' ' + pm.unit;
+        if (prow.classList.contains('active')) cmd(failCmd(pid));
+        return;
+      }
       var sl = e.target.closest('[data-sevfor]'); if (!sl) return;
       var id = sl.getAttribute('data-sevfor'), row = $('fail-' + id), m = JSON.parse(row.getAttribute('data-meta'));
       row.querySelector('[data-svlabel="' + id + '"]').textContent = m.label + ': ' + Math.round(m.min + (+sl.value / 100) * (m.max - m.min)) + ' ' + m.unit;
@@ -11780,6 +11597,17 @@
     });
   }
   function sevOf(id) { var sl = document.querySelector('[data-sevfor="' + id + '"]'); return sl ? +sl.value / 100 : 1; }
+  /* the inject command for a row: severity always (the kernel ignores it on a row without
+   * severity_scales), plus `params` read off the row's own setting sliders when it has them */
+  function failCmd(id) {
+    var c = { action: 'inject_failure', failure_id: id, severity: sevOf(id) };
+    var ps = document.querySelectorAll('[data-parfor="' + id + '"]');
+    if (ps.length) {
+      c.params = {};
+      Array.prototype.forEach.call(ps, function (el) { c.params[el.getAttribute('data-par')] = +el.value; });
+    }
+    return c;
+  }
 
   // ============================================================ lifecycle/UI
   function bindUI() {
@@ -11789,6 +11617,7 @@
       if (name !== 'instructor') lastToolsTab = name;   // where the Instructor hands back to
       selectTab(name);
       TEL.panel(name);   // which parts of the board get used at all
+      nudgeTrigger('panel');
       // (the repaint-on-reveal and the state save both live in selectTab now)
     });
     // Persona header (now visible in every mode, chat included): collapse/expand
@@ -11887,11 +11716,6 @@
     // the plant display itself (#pdOverlaySeg). Register + physOverlay keep
     // their defaults; stack still accepts set_register for tests.
     $('unitsSeg').addEventListener('click', function (e) { var b = e.target.closest('[data-units]'); if (!b) return; applyUnitsMode(b.getAttribute('data-units')); });
-    ui.calloutSet = calloutPref();
-    ui.callout = ui.calloutSet === true;
-    syncCalloutSeg();
-    var cseg = $('calloutSeg');
-    if (cseg) cseg.addEventListener('click', function (e) { var b = e.target.closest('[data-callout]'); if (b) { var cv = b.getAttribute('data-callout'); setCalloutPref(cv === 'on' ? true : cv === 'off' ? false : null); } });
     var aseg = $('attnSeg');
     if (aseg) aseg.addEventListener('click', function (e) {
       var b = e.target.closest('[data-attn]'); if (!b) return;
@@ -12114,7 +11938,7 @@
       if (cb) {
         /* "SHOW ME" ANSWERS AT ONCE (quick win 7): the do-it-for-me step takes ~1.5 s of plant time
          * before the instructor's next line appears, and until then the press looked dead. Acknowledge
-         * on the press itself -- the button (and the callout's mirror of it) reads "Doing it..." and
+         * on the press itself -- the button reads "Doing it..." and
          * goes inert. The next render re-keys the buttons and replaces them; if nothing does within 4 s
          * (a refused step) the label is handed back so it can never strand. */
         if (cb.getAttribute('data-chatbtn') === 'show_me') {
@@ -12325,6 +12149,8 @@
         var note = ($('fbNote').value || '').trim();
         var attach = $('fbAttach').checked;
         if (!note && !attach) { showToast('Add a message, or attach the session.', 'error'); return; }
+        var ab = $('fbAbout');   // the rating's context line, at the head of the note while ticked
+        if (ab && !ab.hidden && $('fbAboutOn').checked) note = $('fbAboutTxt').textContent + (note ? '\n\n' + note : '');
         var bundle = attach ? buildDiagBundle() : { kind: 'reactor_dynamics_note_only' };
         btn.disabled = true;
         txt($('fbStatus'), 'Sending…');
@@ -12352,6 +12178,8 @@
           // way a follow-up conversation can say WHICH report, since two sent the same
           // evening are otherwise told apart by upload time alone. It rides in the message.
           if (r && r.ok) $('fbNote').value = '';
+          TEL.feedbackSend(attach, !!(r && r.ok));
+          if (r && r.ok && fbShown) fbShown.sent = true;
         }
         T.sendBundle(bundle, note).then(settle, function (e) {
           settle({ ok: false, network: true, reason: String(e) });
@@ -12359,10 +12187,13 @@
       });
     }());
 
-    $('fbBtn').addEventListener('click', openFeedback);
-    $('fbHeaderBtn').addEventListener('click', openFeedback);
-    $('fbClose').addEventListener('click', function () { closeModal('feedbackOverlay'); });
-    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeModal('feedbackOverlay'); });
+    $('fbBtn').addEventListener('click', function () { openFeedback('settings'); });
+    $('fbHeaderBtn').addEventListener('click', function () {
+      if (nudge.el) nudgeOpen(); else openFeedback('header');
+    });
+    nudgeStartClock();
+    $('fbClose').addEventListener('click', closeFeedback);
+    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
     $('fbDiag').addEventListener('click', function () { exportDiag(); });
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
@@ -12615,7 +12446,7 @@
         if (!$('settingsOverlay').hidden) closeModal('settingsOverlay');
         if (tourOn) closeTour();
         if (!$('featureOverlay').hidden) closeFeaturePanel();
-        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');
+        if (!$('feedbackOverlay').hidden) closeFeedback();
         if ($('docOverlay') && !$('docOverlay').hidden) closeModal('docOverlay');
         if (RD.Highlight && RD.Highlight.hasPin()) RD.Highlight.clearPin();
         if (ui.rewindPick) toggleRewindPick(false);
@@ -13590,7 +13421,7 @@
       h += '</table>';
     }
     h += '<h3>Alarms</h3><table class="m-table"><tr><th>Alarm</th><th>Instrument</th><th>Setpoint</th><th>Priority</th></tr>';
-    s.alarms.forEach(function (a) { var spStr = a.setpoint == null ? '—' : fmtManualStr(a.instrument, a.setpoint, 1); h += '<tr><td>' + mesc(a.name) + '</td><td class="mono">' + mesc(a.instrument) + '</td><td class="mono">' + mesc(spStr) + '</td><td><span class="m-pill m-prio-' + mesc(a.priority) + '">' + mesc(a.priority) + '</span></td></tr>'; });
+    s.alarms.forEach(function (a) { var spStr = a.direction === 'rise' && a.factor ? a.factor + '× shutdown baseline' : a.setpoint == null ? '—' : fmtManualStr(a.instrument, a.setpoint, 1); h += '<tr><td>' + mesc(a.name) + '</td><td class="mono">' + mesc(a.instrument) + '</td><td class="mono">' + mesc(spStr) + '</td><td><span class="m-pill m-prio-' + mesc(a.priority) + '">' + mesc(a.priority) + '</span></td></tr>'; });
     h += '</table>';
     h += '<h3>Safety limits</h3><table class="m-table"><tr><th>Limit</th><th>Value</th><th>Note</th></tr>';
     (p.safety_limits || []).forEach(function (l) {
@@ -14393,7 +14224,8 @@
       // a new cause and the test does not.
       RD.__dev = {
         service: function () { return service; },
-        holds: function () { return Object.keys(pauseWhy); },   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
+        holds: function () { return Object.keys(pauseWhy); },
+        nudge: function () { return nudge; },   // verify_feedback_ui: the feedback nudge's clock (runS) without a 120 s wait   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,
         tripCauses: function () { return TRIP_CAUSE; },
         /* The finished card's chain handoff, as the renderer calls it — see nextLegFor.
@@ -14410,10 +14242,10 @@
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the
-         * live pair keys its Hard Rule 1 gate on; verify_tmi_callout reads and drives them. */
+         * live pair keys its Hard Rule 1 gate on; verify_quickwins_ui reads and drives them. */
         chart: function () { return { series: Object.keys(ui.series).filter(function (k) { return ui.series[k]; }).sort(), window: ui.window, windowAuto: ui.windowAuto, record: CHART_RECORD_SEC,
           lit: (function () { var b = document.querySelector('#graphWindow [data-win].on'); return b ? +b.getAttribute('data-win') : null; })() }; },   // the ladder rung the player reads as the width
-        setDiagMode: function (m) { ui.diagMode = m; callout.key = null; },
+        setDiagMode: function (m) { ui.diagMode = m; },
       };
     }
     // Fine strip-chart sampling. The service calls this on a fixed SIM-time interval inside

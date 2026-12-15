@@ -2,7 +2,7 @@
 
 **Document:** PWR-EOP-01  
 **Title:** Failure Response — PWR Trainer  
-**Revision:** 32  
+**Revision:** 33  
 
 ---
 
@@ -25,7 +25,7 @@ Provide symptoms, automatic response, immediate operator actions, recovery, and 
 | PWR-E07 | PORV Stuck Open (SBLOCA) | coolant |
 | PWR-E08 | PORV Indicator Stuck Closed | instrument |
 | PWR-E09 | Small-break LOCA (cold leg) | coolant |
-| PWR-E10 | Loss of Condenser Vacuum | power |
+| PWR-E10 | Loss of Circulating Water | power |
 | PWR-E11 | Degraded HPI | safety_system |
 | PWR-E12 | Auxiliary Feedwater Failure | safety_system |
 | PWR-E13 | Failure to Scram (ATWS) | safety_system |
@@ -40,6 +40,7 @@ Provide symptoms, automatic response, immediate operator actions, recovery, and 
 | PWR-E21 | Pressurizer Level Sensor Stuck | instrument |
 | PWR-E22 | Pressurizer Level Sensor Failed Low | instrument |
 | PWR-E23 | Reactor Coolant Pump Seal Leak | coolant |
+| PWR-E24 | Cold Water Injection | coolant |
 
 **Combined drills:** E07 + E08 = TMI indicator deception (see **PWR-X01**).
 
@@ -55,9 +56,14 @@ is the failure's physical size — the response procedures below apply at any se
 | Small-break LOCA, cold leg (E09) | Break Size | 0 – 100 % — 100 % is a 3.1 in² (20 cm²) hole | 40 % |
 | Continuous Rod Withdrawal (E17) | Withdrawal Rate | 8 – 72 steps/min — the drive's own slow-to-fast band | 40 |
 | Rod Stuck on Scram (E18) | Rod Worth Held | 0 – 40 % of total | 20 % |
-| Main Steam Line Break, downstream (E19) | Break Size | 0 – 100 % effective area | 30 % |
-| Main Steam Line Break, upstream (E19u) | Break Size | 0 – 100 % effective area | 30 % |
+| Main Steam Line Break, downstream (E19) | Break Size | 0 – 100 % — 100 % is 0.47 ft² (0.044 m²) | 30 % |
+| Main Steam Line Break, upstream (E19u) | Break Size | 0 – 100 % — same scale, inside containment | 30 % |
 | RCP Seal Leak (E23) | Leak Rate | 0 – 100 % of make-up capacity | 40 % |
+
+**Cold Water Injection (E24) has three settings instead of one slider** — water temperature
+40 – 212 °F (4.4 – 100 °C, default 40 °F), boron 0 – 2,500 ppm (default 0 ppm) and flow
+0 – 26.3 gpm (0 – 1.66 kg/s, default 17.5 gpm). Moving any of them while the failure is in
+changes the stream at once.
 
 ---
 
@@ -70,7 +76,7 @@ is the failure's physical size — the response procedures below apply at any se
 | 3 | **Inventory & subcooling:** pressure, HPI, isolate open relief path |
 | 4 | **Load:** turbine disconnected or matched |
 | 5 | **Diagnose** on diverse instruments — never one light |
-| 6 | **Securing an engineered-safeguards actuation is a RESET, not a MANUAL selection** — there is no ESF arm on this plant, and the pumps are held running until the reset permissive is satisfied (**03 §17.4**) |
+| 6 | **Securing an engineered-safeguards actuation is a RESET, not a MANUAL selection** — the signal itself cannot be disarmed, and the pumps are held running until the reset permissive is satisfied (**03 §17.4**). The ECCS switch's **AUTO/MAN** (2026-12-14) decides only whether a signal starts the pumps: **STOP** after the reset leaves them in MAN, **AUTO** re-arms them (**03 §11.0**). In MAN the pumps stay off even on a safety-injection signal: a simulator design choice (owner's request, 2026-12-14), not sourced to a plant |
 
 ---
 
@@ -96,8 +102,8 @@ is the failure's physical size — the response procedures below apply at any se
 
 From a total loss of main feedwater at full power, measured: the turbine trips and
 the AFW pump starts at once, the pressurizer relief valve opens at about **5 s**, and the reactor
-trips on high pressure at about **9 s** (pressure peaks at **2375 psi (16.375 MPa)**). The valve shuts
-again about 7 s after it opened. Steam generator level bottoms at about **34 %**.
+trips on high pressure at about **8 s** (pressure peaks at **2376 psi (16.38 MPa)**). The valve shuts
+again about 6 s after it opened. Steam generator level bottoms at about **34 %**.
 
 **Expect the trip. You are not going to prevent it.** Check the relief valve shut again, and that AFW
 is lined up and coming. On a real plant of this type the trip comes with the turbine, and the
@@ -155,7 +161,7 @@ Shutdown; cooled without fuel damage.
 ### Symptoms
 - TURB TRIP / steam demand low  
 - Tavg and pressure rise; from 50 % power or more the pressurizer relief valve opens briefly  
-- **From full power the reactor trips on high pressure at about 9 s.** From about 90 % power and below it
+- **From full power the reactor trips on high pressure at about 8 s.** From about 90 % power and below it
   stays up  
 - Steam dump drives open on Tavg error, then the atmospheric and safety valves    
 
@@ -166,18 +172,20 @@ Three Mile Island Unit 2 did. Measured hands off:
 
 | Turbine trip from | Peak pressure | Relief valve opens | Reactor trip | Power after 30 min |
 |---|---|---|---|---|
-| **100 %** | **2375 psi (16.375 MPa)** | 5 s | high pressure, 9 s | — |
-| **100 %, vacuum lost** | **2421 psi (16.69 MPa)** | 4 s | high pressure, 7 s | — |
+| **100 %** | **2374 psi (16.37 MPa)** | 5 s | high pressure, 8 s | — |
+| **100 %, vacuum lost** | **2419 psi (16.68 MPa)** | 4 s | high pressure, 7 s | — |
 | **90 %** | **2355 psi (16.24 MPa)** | 6 s | none | 62 % |
 | **50 %** | **2337 psi (16.11 MPa)** | 11 s | none | 33 % |
 | **10 %** | **2270 psi (15.65 MPa)** | no | none | 8 % |
 
 From 90 % the pressure only just misses the trip. Expect it either way.
 
+**Warm circulating water (#945).** With the circulating-water inlet at about 80.6 °F (27 °C) or warmer, a large load cut from full power with the rods in manual heats the condenser past the C-9 (condenser-available interlock) limit: the dumps block, the vacuum recovers, they re-open and block again, about every 30 s (measured full stack, cut to 60 MWe: no crossing at 78.8 °F (26 °C), 54 changes in 1500 s at 80.6 °F (27 °C)). Inserting about 80 rod steps ends it (6 changes, the last at 404.5 s). The rods are the cure, not the dumps.
+
 **A planned offline is not a turbine trip.** Taking the generator off line with the **OFF**
 selector (`disconnect_grid`) opens the breaker: load goes to zero, the stop valves stay open
 and the turbine does not trip. It is reversible with **FOLLOW** or **MAN**. See `03` §12.1. From full
-power the reactor still trips on high pressure, at about 9 s, and takes the turbine with it.
+power the reactor still trips on high pressure, at about 8 s, and takes the turbine with it.
 
 ### Immediate actions
 
@@ -197,7 +205,7 @@ dryout or flood.
 ### Note — high-high SG level (P-14)
 A **high-high SG level (≥90 %)** — from overfeed or a steam-line-break level swell — trips the
 turbine automatically to protect it from moisture carryover and **isolates main feedwater** (AFW keeps
-feeding). From full power the reactor then trips on high pressure about 12 s later; from lower power it
+feeding). From full power the reactor then trips on high pressure about 8.5 s later; from lower power it
 stays up, so **SCRAM**. Main feed stays isolated until you restore it deliberately once level is controlled; verify
 AFW is carrying the heat sink in the meantime. Annunciates as **SG LVL HI HI** (PWR-A16b).
 
@@ -375,16 +383,49 @@ A primary-coolant leak from the cold leg. Severity is the break size: 0 – 100 
 ### Acceptance
 Core cooling maximized; damage avoided if injection timely. Large breaks are severe — success = covered core / no melt when systems work.
 
+**Guided:** **Main Menu → Scenarios → Small-break LOCA** runs this failure at 5 %, 0.155 in² (1.0 cm²), from full power, with a list that walks the RCP trip rule, the cooldown on the steam dumps to the accumulators, and the plateau near 600 psi (4.14 MPa) that two SI pumps hold until subcooling and pressurizer level return for a few minutes at 2 h 28 min (**02 §5.6**).
+
 ---
 
-## PWR-E10 — Loss of Condenser Vacuum
+## PWR-E10 — Loss of Circulating Water
 
 ### Failure
-`loss_of_condenser_vacuum` — vacuum decay.
+`loss_of_condenser_vacuum` — both circulating-water pumps stop.
 
 ### Symptoms
-- COND VAC LO → COND VAC TRIP  
-- Turbine trip at vacuum trip setpoint  
+- **TURBINE TRIP at once**, before the vacuum moves: the turbine trips on loss of all circulating-water pumps (Ginna UFSAR ch10).
+- **Steam dump blocked at once**: the condenser-available interlock (C-9) needs a running circulating-water pump; the dump status word reads **NO CIRC WTR** in manual or auto. The atmospheric dump valve and the safety valves carry the steam.
+- **The vacuum gauge holds near 27.5 inHg (93.2 kPa)** — measured 27.52 inHg true 120 s after the pumps stop. Once the turbine and the dumps are off, no heat reaches the condenser in this model. A real condenser keeps losing vacuum; this model understates that (DESIGN_COMPANION §8.49).
+- **The slow loss is a separate casualty: Condenser Air Leak** (`condenser_air_leak`, below).
+
+### The slow loss — Condenser Air Leak
+
+`condenser_air_leak` — air leaks into the condenser faster than the air ejectors remove it (Ginna UFSAR ch15 §15.2.4 names *"excessive air leakage through turbine gland packing"* as a cause of lost vacuum). The slider sets the leak size. The circulating-water pumps keep running, so with the steam dump in MAN its status word reads **NO VACUUM**, not NO CIRC WTR. In AUTO the dump card does not show that C-9 is lost. **How fast the vacuum falls is fitted for training, not a real-plant rate** (DESIGN_COMPANION §8.50).
+
+Measured on the full stack from full power, largest leak, steam dump in automatic (manual reads the same: the dumps are shut at power):
+
+| Event | Time after the leak starts |
+|---|---|
+| **COND VAC LO**, 25 inHg (84.7 kPa) | 96 s (the gauge's noise lights it early; the true vacuum crosses 25 inHg at about 125 s) |
+| **COND VAC TRIP**, 22 inHg (74.5 kPa) | 263 s |
+| **Steam dump blocked**, C-9 lost at 22.3 inHg (75.6 kPa); the status word reads **NO VACUUM** in MAN or AUTO | 276 s |
+| **Turbine trip** at 20 inHg (67.7 kPa) | 412 s |
+| **Reactor trip** on high pressurizer pressure (the dumps are blocked) | 418 s |
+
+About five minutes pass from COND VAC LO to the turbine trip. **Clearing the leak** seals it and the air ejectors pull the vacuum back. Cleared at 330 s, after the dumps were already blocked, the vacuum bottomed at 21.4 inHg (72.4 kPa) and the turbine stayed on line. Cleared at 400 s, 12 s before the trip, it bottomed at 20.2 inHg (68.4 kPa) and the turbine still held. Once blocked, the dumps come back only when the vacuum is better than about 24.9 inHg (5.0 inHg (16.9 kPa) absolute backpressure): at 651 s and 772 s in those two runs. A half-size leak settles at about 22.0 inHg (74.4 kPa): the dumps block at 1178 s, but the turbine never trips. At hot zero power the largest leak lights COND VAC LO at 277 s and blocks the dumps at about 1130 s. Steam pressure then climbs toward the atmospheric dump valve setpoint (1019 to 1052 psi (7.03 to 7.25 MPa) over the next 370 s).
+
+**Reducing load buys time; only sealing the leak stops it.** Measured with the largest leak and the load cut at 100 s:
+
+| Load after the cut | Turbine trip |
+|---|---|
+| 100 MWe (no cut) | 412 s |
+| 70 MWe | 674 s |
+| 50 MWe | 1024 s |
+| 30 MWe | none in 1800 s; the vacuum sat at 20.6 inHg (69.8 kPa), just above the trip |
+
+In AUTO a load cut opens the steam dumps. Their steam heats the condenser, so the dumps block sooner: 196 s at 50 MWe, against 276 s with no cut. Then they stay blocked.
+
+**Actions:** reduce load as soon as COND VAC LO comes in, because less steam means a better vacuum. Clear the casualty (find and seal the leak) before 20 inHg. If the dumps block with the turbine still on line, expect a reactor trip on pressure when the turbine trips. *Practice at Watts Bar, not this plant's procedure:* its power-ascension test trips the turbine if CONDENSER VACUUM LO has not cleared within five minutes (ML073600888).
 
 ### Immediate actions
 
@@ -454,7 +495,9 @@ Core protected if any heat sink restored; recognize dual failure severity.
 ### Failure
 `failure_to_scram` — the rods fail to drop. The trip itself is **not** blocked: the pushbutton
 is accepted, the trip latches, annunciators come in and the turbine trips. It is the rod
-insertion that fails.
+insertion that fails: the reactor trip breakers stay shut, which is the commonest way a real
+plant fails to scram. Because the breakers are shut, **the rod drive still has power** and the
+INSERT buttons work. Clearing the casualty opens the breakers and both banks fall.
 
 ### Symptoms
 - SCRAM commanded or trip condition but rods do not fully insert / power remains  
@@ -465,14 +508,19 @@ insertion that fails.
 | Step | Action |
 |------|--------|
 | 1 | Attempt manual SCRAM again (may still fail) |
-| 2 | **Emergency boration** (CVCS Borate, charging On) — max rate |
-| 3 | Insert rods manually if any motion possible |
-| 4 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
-| 5 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
-| 6 | Lower power by heat-up / MTC if plant allows while borating |
+| 2 | **Trip the rod drive MG sets** — **ROD MG** beside SCRAM, press twice (03 §3.5.2). Both banks fall |
+| 3 | If the rods are still out: **insert rods manually** — speed FAST (72 steps/min), drive the control and shutdown banks IN and keep driving |
+| 4 | **Emergency boration** (CVCS Borate, charging On) — max rate, whatever the rods did |
+| 5 | Reduce turbine load carefully or trip turbine per power/heat sink strategy |
+| 6 | Maintain feed/AFW — ATWS + dry SG is catastrophic  
+| 7 | Lower power by heat-up / MTC if plant allows while borating |
 
 ### Acceptance
 Power driven down; core cooled; eventually subcritical. Stuck-rod partial ATWS see **E18**.
+
+Tripping the rod drive MG sets is the Ginna emergency procedure's own action after the rods
+fail to insert (Ginna UFSAR ch15 §15.8.3.2). Restore them (**RESTORE** on the same button) once
+both banks are on the bottom.
 
 ---
 
@@ -622,51 +670,68 @@ Power reduced by boron/feedback; core cooled; damage avoided.
 ## PWR-E19 — Main Steam Line Break
 
 ### Failure
-`steam_line_break` — break **downstream** of the MSIV (turbine hall); severity break size %.  
-`steam_line_break_upstream` — break **upstream** of the MSIV (between generator and valve);
-same severity scale.
+`steam_line_break` — location (ii): the break is **downstream** of the MSIV, outside containment (turbine building). Severity is break size.  
+`steam_line_break_upstream` — location (i): the break is **inside containment**, between the generator and the MSIV. Same scale.
 
-> **NOT INJECTABLE ON THIS PLANT** — neither of them. The MSIV itself is built and works, and the
-> automatic isolation signal is not — so the break that would exercise it has no lever in the
-> failure menu. The procedure is kept: the location-decides-the-outcome reasoning below is the
-> whole lesson of the event and it is true of the plant's steam path as modelled. Read it as
-> reference, not as a drill you can run.
+**100 %** is Ginna's analysed break, the 1.4 ft² throat of one steam generator's outlet (UFSAR ch15 §15.1.5.4.1). This plant's one generator stands in for both of Ginna's, so the area is doubled, then scaled to this plant's power: 0.47 ft² (0.044 m²). **14 %** is Ginna's largest branch line, 6 inches (§15.1.5.7.2). Only one break can be open at a time.
 
 **The location decides whether you can end it.** The MSIV sits between the steam generator and
 the turbine. A break downstream of the valve is on the far side of it, so shutting the MSIV puts
 steel between the generator and the break and the blowdown **stops**. A break upstream is on the
-generator side, where no isolation this plant owns can reach it — it blows the generator down
-whatever you shut. A multi-loop plant answers a steam line break by isolating the faulted
-generator and steaming the intact ones; **this plant has one generator**, so against an upstream
-break there is nothing to fall back on. Trip, and ride the cooldown out.
+generator side, where no isolation this plant owns can reach it. A real plant has two or more
+generators and keeps the intact ones (*"These four valves prevent blowdown of more than one steam
+generator"*, Ginna UFSAR ch15 §15.1.5.3.1). **This plant has one**, so an upstream break blows the
+whole generator down into containment. Trip, and ride the cooldown out.
 
 ### Symptoms
-- Steam pressure falling; severe overcooling  
-- Tavg drop → reactivity add → power rise possible  
-- MSIV SHUT annunciates if you isolate (turbine trips with it)  
-- DNB / core-exit boiling risk at power in model  
+Measured from Hot Full Power and Hot Zero Power. Times are seconds after the break.
+
+- **STEAM FLOW** on the STEAM GEN FEED card (Learning: all the steam leaving the generator; Industry: main steam line flow, the venturi) jumps. The turbine's **STEAM** % does not show the break.
+- Steam pressure falls. Tavg falls (overcooling). At power, reactor power rises as the water cools.
+- **A large break isolates itself.** On a 100 % break, low steam-line pressure starts safety injection and trips the reactor at about 3.5 s (3.3–3.7 s). For a downstream break, high-high steam flow with safety injection then shuts the MSIV. Tavg bottoms at 537.3 °F (280.7 °C) from full power and at 490.9 °F (254.9 °C) from hot zero power. The pressurizer holds water: lowest 33.8 % from full power, 1.7 % from hot zero power.
+- **A small break does not.** A 14 % downstream break trips on high flux at 27.6 s at full power (peak 115.4 %) or on low pressurizer pressure at 48.3 s at hot zero power. The valve stays open, the generator blows down, and the pressurizer empties (144 s at full power, 43 s at hot zero power). Tavg falls to 319.1 °F (159.5 °C) and 251.8 °F (122.1 °C).
+- **Inside containment (`_upstream`)**: **CTMT** rises. Safety injection at 3.4–3.6 s (100 %) or 7–9 s (14 %, high containment pressure). At 30 psig (0.308 MPa) the spray starts. The MSIV shuts (on high-high steam flow with safety injection at 3.6 s on the 100 % break, or at 30 psig), which does not stop this break. The pressurizer empties (9–22 s at 100 %, 42–129 s at 14 %).
+- **Containment goes past its 60 psig (0.515 MPa) design pressure on a large break from power.** Measured peaks, with the building's walls and internal steel taking heat and the building starting at 0 psig (2026-12-15, #799): 69.1 psig (0.476 MPa) at 1 min 45 s (full power, 100 %), 49.4 psig (0.341 MPa) at 7 min 22 s (full power, 14 %), 49.9 psig (0.344 MPa) at 1 min 31 s (hot zero power, 100 %), 33.6 psig (0.232 MPa) at 4 min 37 s (hot zero power, 14 %). Only the full-size break from full power passes the design pressure. This plant has no containment relief valve. Its real strength above the design pressure is not in the source set, so no failure point is modelled. Spray, the fan coolers and the walls bring the building back to 21–24 psig (0.145–0.165 MPa) by 30 minutes from full power, and 7 psig (0.048 MPa) from hot zero power.
+- **The generator blows down to containment pressure**, 25–50 psia (0.17–0.35 MPa). It does not boil dry while aux feed runs: the feed boils off through the break into containment. Tavg bottoms at 274.2 °F (134.6 °C) (full power, 100 %) and 240.2 °F (115.7 °C) (hot zero power, 100 %). Injection refills the pressurizer, and the primary holds near 490 psia (3.4 MPa), well subcooled.
+- **Downstream (`steam_line_break`)**: **CTMT** stays near 0 psig. After the turbine trips, **STEAM FLOW** stays high while the turbine's **STEAM** reads 0 %: the steam is going somewhere other than the turbine.
+- **MSIV SHUT** annunciates when the valve shuts, and the turbine trips with it.
 
 ### Immediate actions
 
 | Step | Action |
 |------|--------|
-| 1 | **SCRAM**  
-| 2 | **MSIV Close** (two-press). **Downstream break: this terminates it** — steam pressure stops falling and the bottled generator re-pressurizes to its code safeties — a staggered bank, first lift **1099 psi (7.58 MPa)** and the rest at **1155 psi (7.96 MPa)** (**09 §3.0**) (formerly stated as a single 1350 psi (9.31 MPa) lift / 9.0 reseat), and you are now in the bottled-SG condition of alarm card **PWR-A23**. **Upstream break: it will not help** — steam pressure keeps falling; do not wait on it  
-| 3 | Stop AFW/feed overfill into faulted path if level high  
-| 4 | Control pressure (spray/heaters) as primary cools  
-| 5 | Borate if return-to-power risk  
-| 6 | Stabilize intact heat sink — after a successful isolation the generator is bottled and dry-heading toward the low-level trip; feed it (AFW) and control pressure per **PWR-A23**  
+| 1 | **SCRAM** if the reactor has not tripped  
+| 2 | **MSIV**: check it, and close it (two-press) if it is still open. A large downstream break is isolated automatically: high-high steam flow coincident with safety injection shut it within 4 s in every 100 % case measured. **A smaller break is yours to isolate.** Ginna's own basis says so: *"Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate"* (TS Bases B 3.3.2 Function 4d). On this plant the middle sizes wait for you too (see Model honesty). Measured: 30 % at hot zero power, the valve still open and the break still blowing at 60 s. **Downstream: closing the valve ends it.** The bottled generator re-pressurizes toward its code safeties (first lift **1099 psi (7.58 MPa)**, **09 §3.0**), and you are in the bottled-SG condition of alarm card **PWR-A23**. **Upstream: closing it will not help.** The generator blows down whatever you shut  
+| 3 | Verify safety injection. On an inside break, verify containment spray at 30 psig (0.308 MPa)  
+| 4 | Feed. **Downstream, isolated:** feed the bottled generator with AFW per **PWR-A23**. **Upstream:** the broken generator is still the only heat sink, and aux feed into it boils out the break into containment, where the spray and fan coolers remove the heat. Measured with AFW left running for 30 minutes: the core stays covered, Tavg holds near 275–280 °F (135–137.8 °C) from full power, and containment comes down to about 30 psig (0.31 MPa). Ginna assumes the operator isolates aux feed to a faulted generator at 10 minutes (UFSAR ch15 §15.1.5.8). Here, blocking it at 10 minutes leaves the generator at 0.2–0.3 % narrow range by 30 minutes, with containment at 33.8 psig (0.334 MPa) from full power and the core still covered. Either way, injection keeps the primary subcooled; feed and bleed was not needed  
+| 5 | Control pressurizer pressure and level as the primary cools; injection refills the pressurizer  
+| 6 | Borate if you see power returning  
 
 ### Acceptance
-Break isolated (downstream) or effects mitigated (upstream); reactor shut down; core cooled
-without melt.
+Downstream: break isolated. Upstream: generator blown down, containment coming back down on spray and fan coolers. In both, the reactor stays shut down and the core stays covered (measured: covered in every case, at both sizes and both starting conditions).
 
-> **Model honesty.** There is **no automatic safety injection on low steam-line pressure** in
-> this plant, and none is needed — the scrammed core holds more than 9,600 pcm subcritical
-> through a full blowdown even with the maximum stuck rod, so there is no return-to-power to
-> borate against. Real plants carry the interlock; here it would inject into an intact primary
-> with nothing to make up. Pressurized thermal shock — a cold, deeply subcooled primary held at
-> full pressure — is a genuine concern this model does **not** represent.
+**Guided:** **Main Menu → Scenarios → Steam break outside containment** and **Steam break inside containment** run this failure at 14 % (the 6-inch line) from full power, on either side of the MSIV: outside, your SHUT ends it; inside, the MSIV shuts and the break blows on, containment peaks above its design and you keep aux feed on (**02 §5.7**).
+
+> **Model honesty.** Safety injection comes from **low steam-line pressure, 328 psi (2.26 MPa)**, **low
+> pressurizer pressure, 1715 psi (11.824 MPa)** or **high containment pressure**, the signals Ginna lists
+> for a steam line break (UFSAR ch15 §15.1.5.3.1; TS Bases B 3.3.2 Functions 1d and 1e). On a 100 %
+> break the low steam-line pressure setpoint is reached at about 1.3–1.7 s, against Ginna's 1.4 s (UFSAR
+> Table 15.1-6). Safety injection latches 2.0 s later, at 3.3–3.7 s, after the channel delay (Table 15.0-6).
+> **Isolation.** High-high steam flow (1.55× rated) with safety injection latched closes the MSIV
+> (Function 4e). It reads total steam flow, which counts the break. Ginna isolates 7.0 s after the
+> coincidence (Table 15.0-6), 8.4 s in all. Here the valve starts to close as soon as the coincidence is made.
+> Ginna covers the middle sizes with a second function, high steam flow with safety injection and low
+> Tavg (Function 4d). It is not modelled, so a downstream break between that function's setpoint and
+> 1.55× waits for you. Measured: 30 % and 50 % at hot zero power and 50 % at full power, none isolated.
+> **Containment above design.** The inside break at full power peaks at 69.1 psig (0.476 MPa). Ginna's
+> limiting case is 59.6 psig (UFSAR ch6 §6.2.1.2.3.11), because Ginna isolates the intact generator.
+> This plant's one generator blows down whole, which is the owner's ruling (2026-12-14). How far
+> above 60 psig a real containment holds is UNVERIFIED here, and nothing in the model fails it.
+> **No return to power.** Ginna's analysis assumes one stuck rod and goes critical at 22.7 s (peak
+> heat flux 13.3 %, §15.1.5.4.4). This plant has one lumped rod bank, so nothing can stick, and it
+> stayed more than 3900 pcm subcritical in every case measured.
+> The break passes dry steam only: no water carryover. Pressurized thermal shock (a cold, deeply
+> subcooled primary held at full pressure) is a real concern that this model does **not** represent.
 
 ---
 
@@ -745,7 +810,7 @@ One failed sensor removes the very protection sized for the error it causes.
 | 1 | Cross-check: pressure + subcooling + charging/letdown totals vs the level reading |
 | 2 | CVCS inventory → **MANUAL** — stop the auto-charge chasing a phantom low level |
 | 3 | Manage inventory on the diverse evidence (pressure response to heaters/spray is the honest level-proxy) |
-| 4 | Treat the 97 % high-level trip as **inoperable** — do not lean on it while the channel is failed |
+| 4 | Treat the 87 % high-level trip as **inoperable** — do not lean on it while the channel is failed |
 
 ### Acceptance
 No solid-pressurizer event; inventory managed on diverse indications.
@@ -762,12 +827,22 @@ chapter, **every setting of this slider is inside what charging can replace.**
 ### Why this one is different
 E06 (SGTR) and E09 (the cold-leg small-break LOCA) are casualties: they outrun make-up, force a trip and drive an
 EOP. This one does not outrun make-up: charging comes up and holds the inventory. **What it does
-not hold is containment.** The leak goes to the containment atmosphere, and at power containment
-pressure climbs until the **3.5 psig safety-injection backup** actuates — and **every safety
-injection trips the reactor** (§3.0 of `09`). Measured, full stack, full power, the default 40 %:
-containment rises about **0.14 psi a minute** and SI plus the reactor trip arrive at about **18½ minutes**. It is the everyday leak the
-chemical and volume control system exists to make up — and the one that teaches you to read the
-board rather than react to it.
+not always hold is containment.** The leak goes to the containment atmosphere. Four containment fan
+coolers run at power (Ginna UFSAR ch6 §6.2.2.1.2.1: *"all four CRFC units during MODES 1 and 2"*) and pull that heat back out, so a small leak parks containment a
+little above normal and stays there; a bigger one outruns them, and containment pressure climbs until
+the **3.5 psig safety-injection backup** actuates — and **every safety injection trips the reactor**
+(§3.0 of `09`). Measured, full stack, full power, no operator action, leak started at 30 s:
+
+| Slider | Containment | Safety injection and reactor trip |
+|---|---|---|
+| 5 % | levels off at **15.95 psi (0.110 MPa) absolute, 128.3 °F (53.5 °C)** within about 1 hour | **never** — held over 12 hours |
+| 20 % | levels off at **16.33 psi (0.113 MPa) absolute, 132.8 °F (56.0 °C)**, 1.8 psi under the setpoint | **never** — held over 12 hours |
+| 40 % (default) | levels off at **17.03 psi (0.117 MPa) absolute, 140.3 °F (60.2 °C)**, 1.1 psi under the setpoint | **never** — held over 12 hours |
+| 100 % | climbs past what four fans and the walls remove | at **31.6 minutes** after the leak starts (14.6 minutes with the walls taking no heat; measured 2026-12-15, seed 4660) |
+
+Only a leak near the top of the slider outruns the fans (the threshold lies between 40 % and 100 %, not measured); make-up never runs out.
+It is the everyday leak the chemical and volume control system exists to make up — and the one that
+teaches you to read the board rather than react to it.
 
 It is also **not ΔP-modulated**. An SGTR stops when you depressurize to steam-generator pressure;
 this one does not care what the primary is at. You do not terminate it from the control room.
@@ -776,7 +851,8 @@ this one does not care what the primary is at. You do not terminate it from the 
 - **CHG FLOW HI (A30)** — the cue, and usually the only alarm you get
 - Charging flow steady and high; letdown unchanged
 - Pressurizer level a per cent or two below program, and *stable* there — not falling
-- Containment pressure rising steadily — the clock on this procedure
+- Containment pressure up a psi or two and levelling off (small leak), or rising steadily (the default
+  and above) — the clock on this procedure
 - No subcooling loss; no trip **until** containment reaches the safety-injection backup
 - At low severity, no alarm at all — only an elevated charging trend
 
@@ -794,7 +870,7 @@ shift. Likewise **PZR LVL DEV LO (A31) stays clear** — the deviation only open
 | 2 | Rule out the impostors — letdown isolated or throttled, or a deliberate level-setpoint change, produce the same alarm |
 | 3 | Locate it: containment sump level and humidity, pressurizer relief tank pressure/temperature (a weeping PORV or safety), steam generator activity (a tube leak is **E06** territory) |
 | 4 | Trend the charging demand at steady load. Flat = a stable leak you can plan around; rising = it is growing |
-| 5 | Shut down on your own terms **before containment reaches 3.5 psig** — at the default leak that is under twenty minutes, and SI will trip the reactor if you do not |
+| 5 | If containment is still rising, shut down on your own terms **before it reaches 3.5 psig** — at the default leak that is under an hour, and SI will trip the reactor if you do not. If it has levelled off below the setpoint, the fan coolers are carrying the leak and you have time to plan |
 
 ### If it grows past make-up
 **PZR LVL DEV LO (A31)** comes in, charging saturates, and level starts a genuine descent. That
@@ -802,11 +878,95 @@ is no longer this procedure — go to the loss-of-coolant response and be ready 
 injection at **PZR LVL LO LO (12 %)**.
 
 ### Acceptance
-Leak identified and its size trended, and the shutdown begun deliberately, before containment
-pressure forces it through a safety injection and reactor trip.
+Leak identified and its size trended, and — if containment is still rising — the shutdown begun
+deliberately, before containment pressure forces it through a safety injection and reactor trip.
 
-*Known model limits, declared:* this containment has **no structural heat sink**, which
-overstates its pressure rise and makes the 18½ minutes shorter than a real plant's.
+*Known model limits, declared:* the walls and internal steel take heat (Ginna UFSAR ch6 Table 6.2-19,
+**12** §12.4d), on the Uchida coefficient, which understates what they take while a break is violent;
+they doubled the 100 % row's time to safety injection (14.6 to 31.6 minutes, measured 2026-12-15). The fan coolers'
+heat-transfer coefficient is fitted (Ginna UFSAR ch6 gives one unit's accident duty, **12** §12.4d), and
+this plant runs all **four** units at power, as the UFSAR states; the per-unit coefficient is 84 % of the
+UFSAR's printed minimum duty and was not raised. Nothing models the normal heat load from hot piping that the fans also carry on a
+real plant, so an intact containment here simply sits at 125 °F (51.7 °C) and 15.70 psi (0.1082 MPa).
+
+---
+
+## PWR-E24 — Cold Water Injection
+
+### Failure
+`cold_water_injection` — extra water pumped into the cold leg at the charging connection, on
+top of normal charging; letdown is not changed. The instructor sets three things: the water's
+**temperature**, its **boron concentration** and its **flow**. It stands for three real events
+(Ginna UFSAR chapter 15, ML20339A101): the chemical and volume control system malfunction that
+**dilutes the boron** (§15.4.4, *"feeding unborated, primary grade water into the reactor
+coolant system"*), the malfunction that **adds inventory** (§15.5, *"the charging pumps are
+capable of increasing RCS inventory"*), and — with the boron set high — an unplanned
+**boration**.
+
+- **Flow** is a volume at the pumps' suction, the way the positive-displacement charging pumps
+  deliver it. The ceiling, 26.3 gpm (1.66 kg/s), is this plant's three-pump charging maximum
+  (Ginna's 180 gpm, scaled to this plant's coolant volume). The default, 17.5 gpm (1.10 kg/s),
+  is Ginna's 120 gpm limiting dilution rate scaled the same way.
+- **Temperature** runs from 40 °F (4.4 °C), the makeup-water temperature Ginna's analysis
+  assumes, to 212 °F (100 °C), where an open tank boils.
+- **Boron** runs from 0 ppm (pure makeup water) to 2,500 ppm, the plant's borated-water
+  concentration.
+- The stream rides the charging pumps, so **stopping the charging pumps, isolating charging or a
+  station blackout stops it**.
+- **A declared simplification:** this injection always adds inventory. A real dilution arrives
+  as make-up water replacing letdown, so the volume control tank keeps the inventory balanced;
+  here the high pressurizer level trip ends it first at power.
+
+### Symptoms
+- **PZR LVL DEV HI** — level climbing above program, usually the first alarm, then **PZR LVL HI**
+- **Charging flow falls to zero** as level control tries to hold level. Charging never shows
+  the extra water, because it does not come through the charging flow meter.
+- Unborated: boron falling and **Tavg rising with no rod motion** at power; **source-range
+  counts climbing** when shut down
+- Borated: boron rising and **Tavg falling** at power — **RCS COOLDOWN RATE HI**, then **LO TAVG**
+- The **lab boron sample does not move until you ask for one** — the boron analyzer follows the
+  real value within about 2 ppm, so trend it, not the last sample
+
+### Timing — what to expect
+Measured on the full stack (free-play lineup, rods in manual), water at 70 °F (21.1 °C):
+
+| Starting point | Setting | What happens |
+|---|---|---|
+| Full power | 17.5 gpm (1.10 kg/s), 0 ppm | PZR LVL DEV HI at 3.0 min, PZR LVL HI at 4.1 min, **reactor trip on high pressurizer level at 8.1 min**. Tavg rises 8.5 °F (4.7 °C), from 580.1 °F (304.5 °C) to 588.6 °F (309.2 °C), and boron falls about 2.4 ppm a minute |
+| Full power | 26.3 gpm (1.66 kg/s), 0 ppm | the same alarms at 1.9 and 2.5 min; **trip at 5.0 min** |
+| Full power | 17.5 gpm, 2,500 ppm | boron rises about 7.2 ppm a minute; Tavg falls 95.2 °F (52.9 °C) in 15 minutes with power held near 95 %; RCS COOLDOWN RATE HI at 4.5 min, LO TAVG at 9.1 min, **safety injection and reactor trip at 15.5 min** |
+| Hot zero power (about 1,140 pcm shut down) | 8.8 / 17.5 / 26.3 gpm, 0 ppm | **critical at 74 / 38 / 22 minutes** |
+| Hot zero power | 17.5 gpm, 0 ppm | PZR LVL DEV HI at 6.0 min, PZR LVL HI at 26.7 min, **HI FLUX AT SHUTDOWN at 32.8 min**, **critical at 37.7 min**, pressurizer full at about 40 min, SR HI FLUX at 40.1 min, reactor trip on source-range high flux at 41.0 min |
+
+Ginna's own startup analysis (§15.4.4.4.5) takes "about 25 minutes" to dilute its coolant by
+10 %; this plant's scaled stream takes about 26½ minutes for the same 10 %.
+
+**The trip does not end it.** At hot zero power the rods are already near the bottom, so the
+trip adds little. If the water keeps coming, the core goes critical again **with every rod in**
+and settles near 5 % power, held there only by the coolant heating up. This is the reason
+the real analysis requires at least 15 minutes for the operator to stop the dilution before
+shutdown margin is lost.
+
+### Immediate actions
+
+| Step | Action |
+|------|--------|
+| 1 | Level above program with charging at zero means water is coming from somewhere else. Treat it as a dilution until boron says otherwise |
+| 2 | Stop the source: **stop the charging pump** (or isolate charging) — the stream stops with it |
+| 3 | Watch boron (analyzer trend), Tavg and the rods at power; source-range counts and startup rate when shut down |
+| 4 | Shut down: borate to restore shutdown margin; at power, insert rods to hold Tavg on program |
+| 5 | Restore pressurizer level to program — letdown is the only way out for the extra water |
+
+### Acceptance
+Source stopped, boron restored to at least its starting concentration, shutdown margin back,
+and pressurizer level on program.
+
+*Known model limits, declared:* the stream does not pass the regenerative heat exchanger, so it
+arrives at the set temperature (the colder, conservative case). The charging pumps' relief
+valves, which on a real plant send part of the flow back at full pressure, are not modelled. The board's
+**SR HI FLUX alarm (50,000 cps) comes in after criticality**, not before. The warning when shut
+down is **HI FLUX AT SHUTDOWN** (**06** PWR-A46), the alarm the plant this one is scaled from relies
+on: at hot zero power it comes in about 5 minutes before criticality.
 
 ---
 

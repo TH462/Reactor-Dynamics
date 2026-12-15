@@ -410,8 +410,9 @@
 
       clickBtn('imro900yzeq'); ck('func: spray MANUAL -> spray_auto false', cs().spray_auto === false);
       clickBtn('imro96h8lip'); ticks(10); ck('func: heater OFF -> heater_auto false & 0%', cs().heater_auto === false && Math.round(cs().heater_power_pct) === 0, cs().heater_auto + ' ' + cs().heater_power_pct);
-      clickBtn('imrmtimrch3'); ck('func: letdown A -> orifice A on / B off', cs().letdown_orifice_a === true && cs().letdown_orifice_b === false);
-      clickBtn('imrmtimyxef'); ck('func: letdown A+B -> both on', cs().letdown_orifice_a === true && cs().letdown_orifice_b === true);
+      // Letdown is OPEN / SHUT since the realism rows (owner 2026-12-14, row 4): the A and B lineups are gone.
+      clickBtn('imrmtin8wm3'); ck('func: letdown SHUT -> letdown_open false', cs().letdown_open === false);
+      clickBtn('imrmtimyxef'); ck('func: letdown OPEN -> letdown_open true', cs().letdown_open === true);
       // THIS TILE IS THE TURBINE **TRIP** NOW (#551/#559/#567) — it was MAN, a dispatch-mode
       // selector that on PWR2 could only throw. Clicking it here would trip the machine and
       // scram the plant, which cascades into every check below (measured: 8 failures from this
@@ -917,10 +918,12 @@
 
       // --- boron control now runs in the control/automation layer ---
       function chanOf(id) { return svc.assembleSnapshot().automation.channels.filter(function (c) { return c.id === id; })[0]; }
-      clickBtn('imrqp6com2b'); ticks(2);
-      ck('func: BORON ON engages boron_conc channel', !!(chanOf('boron_conc') && chanOf('boron_conc').engaged));
-      setNum('imrpq29jo7t', 850); ticks(2);
-      ck('func: boron target 850 -> channel setpoint', Math.abs((chanOf('boron_conc') || {}).setpoint - 850) < 1);
+      // The dose starts on Enter only (owner 2026-12-14, row 3: a half-typed number must not dose); ON is gone.
+      function setNumEnter(id, v) { var i = document.querySelector('[data-item="' + id + '"] input'); if (!i) return false; i.focus(); i.value = String(v); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); i.blur(); return true; }
+      setNumEnter('imrpq29jo7t', 850); ticks(2);
+      ck('func: boron target 850 + Enter -> channel engaged at 850', !!(chanOf('boron_conc') && chanOf('boron_conc').engaged) && Math.abs((chanOf('boron_conc') || {}).setpoint - 850) < 1);
+      setNum('imrpq29jo7t', 92); ticks(2);
+      ck('func: a typed 92 left by clicking away does not commit (setpoint stays 850)', Math.abs((chanOf('boron_conc') || {}).setpoint - 850) < 1, (chanOf('boron_conc') || {}).setpoint);
       clickBtn('imrqp6avzkw'); ticks(2);
       ck('func: BORON OFF disengages the channel', !(chanOf('boron_conc') && chanOf('boron_conc').engaged));
       // ROD AUTO's three toggle checks RETIRED WITH THE BUTTON (#598 items 9/10). It armed
@@ -1982,7 +1985,7 @@
           var fT = titleEl ? titleEl.style.fontFamily : '', fW = wEl ? wEl.style.fontFamily : '';
           if (ci && titleEl && wEl) { titleEl.style.fontFamily = dejavu(titleEl); wEl.style.fontFamily = dejavu(wEl); }
           title = textRect(titleEl);
-          ['STM PRESS', 'RAMPING', 'TAVG', 'MANUAL', 'CLOSED', 'MAN 100%', 'NO VACUUM', 'NORMAL', 'DUMPING'].forEach(function (wd) {
+          ['STM PRESS', 'RAMPING', 'TAVG', 'ARMED', 'MANUAL', 'CLOSED', 'MAN 100%', 'NO VACUUM', 'NORMAL', 'DUMPING'].forEach(function (wd) {
             if (!wEl || !wEl.firstChild) { bad.push(wd + ' (no tile)'); return; }
             wEl.firstChild.nodeValue = wd;
             var r = textRect(wEl);

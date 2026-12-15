@@ -102,9 +102,15 @@ var INJECTIONS = {
    * an href. THIRD blind anchor found today (with `token-leak` in run_dashboard_trend.js and
    * `legacystrip` above): an anchor is a dependency on someone else's line, and nothing
    * warns you when they move it. */
-  tokenhref: { file: 'analytics.js', red: '1 -- a credential back in an href',
-               from: "+ [7, 14, 30].map((n) => '<a class=\"pbtn\" href=\"?view=analytics&amp;from='",
-               to: "+ [7, 14, 30].map((n) => '<a class=\"pbtn\" href=\"?token=x&amp;view=analytics&amp;from='" },
+  /* THE LOCKOUT THAT WAS A MESSAGE (review 2026-12-15, HIGH): the throttle back AFTER the
+   * password comparison, so a locked-out IP's correct guess still gets a cookie. */
+  lockorder: { file: 'dashboard.js', red: '2 -- the 6th guess is compared (401) and a locked-out IP signs in on a correct guess',
+               from: "      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429);\n",
+               to: '' },
+  /* REPOINTED 2026-12-15: the presets moved into render.js windowBar (one control for three views). */
+  tokenhref: { file: 'render.js', red: '1 -- a credential back in an href',
+               from: "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?view=' + view",
+               to: "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?token=x&amp;view=' + view" },
 };
 var INJECT = '';
 process.argv.forEach(function (a) {
@@ -239,6 +245,36 @@ function literals(src) {
 
   var hour = 3600 * 1000;
   var goodCookie = 'rd_dash=' + await cookieFor(Date.now() + hour);
+
+  /* ------------------------------------------------------------- 0. the login throttle
+   * The reviewer's sequence (2026-12-15): five wrong guesses, a 429, then the CORRECT password
+   * from the same IP inside the window must NOT get a cookie. A fake LOGIN_LIMITER with the
+   * binding's contract (5 per 60 s per key, `limit()` charges and answers) stands in. */
+  head('0. the login throttle locks, it does not just say so');
+  function fakeLimiter(max) {
+    var n = {};
+    return { limit: function (o) { n[o.key] = (n[o.key] || 0) + 1; return Promise.resolve({ success: n[o.key] <= max }); } };
+  }
+  function postIp(ip, pw) {
+    var u = 'https://telemetry.example/dashboard';
+    var fd = new FormData(); fd.append('action', 'login'); fd.append('password', pw);
+    return mod.handleDashboard(ENV, new URL(u), new Request(u, { method: 'POST', body: fd, headers: { 'CF-Connecting-IP': ip } }));
+  }
+  ENV.LOGIN_LIMITER = fakeLimiter(5);
+  var seq = [];
+  for (var w = 0; w < 5; w++) seq.push((await postIp('203.0.113.9', 'wrong-' + w)).status);
+  var sixth = await postIp('203.0.113.9', 'wrong-5');
+  var afterLock = await postIp('203.0.113.9', PASSWORD);
+  ck('5 wrong guesses are 401, the 6th is 429', seq.join() === '401,401,401,401,401' && sixth.status === 429, seq.join() + ' then ' + sixth.status);
+  ck('...and the CORRECT password inside the window gets no cookie (429, no Set-Cookie)',
+     afterLock.status === 429 && !afterLock.headers.get('Set-Cookie'), 'status ' + afterLock.status + ', cookie ' + !!afterLock.headers.get('Set-Cookie'));
+  ENV.LOGIN_LIMITER = fakeLimiter(5);
+  var devices = [];
+  for (var d = 0; d < 4; d++) devices.push(await postIp('198.51.100.4', PASSWORD));
+  ck('four correct sign-ins from one IP in a minute all get a cookie (the owner\'s four devices)',
+     devices.every(function (r) { return r.status === 303 && /rd_dash=/.test(r.headers.get('Set-Cookie') || ''); }),
+     devices.map(function (r) { return r.status; }).join());
+  delete ENV.LOGIN_LIMITER;
 
   /* ------------------------------------------------------------- 1. the cookie */
   head('1. a session cookie is only as good as its signature');
@@ -423,8 +459,9 @@ function literals(src) {
      ctlOffenders.length ? ctlOffenders.join(' | ') : 'scanned ' + FILES.length + ' files');
 
   var navCode = stripComments(SRC['render.js']);
-  ck('nav() takes no credential — its signature is nav(current)',
-     /function nav\(current\)/.test(navCode) && !/function nav\(token/.test(navCode), '');
+  ck('nav() takes no credential — its signature is nav(current) or nav(current, days)',
+     /function nav\(current(, days)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
+       && !/function nav\([^)]*token/.test(navCode), '');
 
   var dashCode = stripComments(SRC['dashboard.js']);
   ck('the view dispatch passes no token to any page function',

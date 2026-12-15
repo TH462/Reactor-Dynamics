@@ -95,7 +95,7 @@ modelled**; measurements are full stack, `hot_full_power`, free-play lineup.
 | **A6** | **A reactor cannot be switched off** | decay heat; subcritical ≠ cooled down | post-scram tail; the Mode 5 cooldown; SBO |
 | **A7** | **Xenon is a slow, invisible reactivity load** | ¹³⁵I decays to ¹³⁵Xe faster than flux burns it out, so poison *builds* after a power cut | run A1 (100 → 80 MWe, rods MANUAL) and wait. **Measured 2026-12-10 on PWR2 (#866):** `xenon_pct_eq` **100.0 → 108.7 %** peaking at **6.5–7 h**, back through 100 % at 20 h — **−218 pcm** into the peak (`xenon_worth` 0.025, so one point of `xenon_pct_eq` is 25 pcm). From 4.5 h, with load holding power at 79 %, average coolant temperature sags **580.3 → 578.1 °F (304.6 → 303.4 °C)**, then climbs to **592.0 °F (311.1 °C)** by 24 h as the poison burns off. The steam dumps hold reactor power at 91 to 83 % until they shut at 4.5 h, which is why the peak is at 6.5–7 h and not 4.6 (reactor held straight at 80 %). **There is no xenon gauge**: with rods in MANUAL the player sees the temperature wander; in AUTO, the rods walk out |
 | **A8** | **Boron sets WHERE critical is; rods set HOW FAST you get there** | boron is slow, bulk, bank-wide; rods are fast and local | **the live one, and it is board-reachable:** at full power set the BORON target up 618 → 700 ppm and watch. **Measured 2026-08-03, full stack, rods in AUTO:** the control bank withdraws 839 → **912/912 and pegs at its stop** inside ten minutes, then Tavg falls away to **40.6 °F below its own program** because the rod channel has no travel left — 82 ppm of boron outruns the rods entirely, power settles 100 → 75.5 %. *Boron won.* (Also, statically: **#303 record** — 857 ppm → ~561 steps critical, 683 ppm → 319, ~1830 pcm apart.) |
-| **A9** | **The gauge moves the wrong way on the SECONDARY side too** | shrink-and-swell: indicated SG level leads on smoothed `power_rate` — an **instrument** effect (`swell_factor` 0.8, `M1` §8.4), not SG void physics | **a turbine trip from full power** — *not* the A1 drop, which is far too gentle to show it (see the note below). **Measured 2026-08-17:** at t+6 s the gauge reads **59.73 %** while truth is **69.96 %** and still *rising* to 71.47 — **−10.2 %**, ~10× the measured **±1.0 %** noise band (31 samples of quiet full power: spread −0.55 to +0.96, σ 0.34). Converged again by t+21 s. Why three-element feed exists |
+| **A9** | **The gauge moves the wrong way on the SECONDARY side too** | shrink-and-swell: indicated SG level moves with **steam flow** (a band-pass, `stepSwell`, #872: 5 s / 60 s lags, 60 % NR per unit of rated steam flow, all three UNVERIFIED) — an **instrument** effect, not SG void physics | **a turbine trip from full power** — *not* the A1 drop, which is far too gentle to show it (see the note below). **Re-measured 2026-12-12 (#872):** full stack, gauge minus true is **−25.4 % NR at t+10 s** and **−10.1 % at +2 min** (full-stack turbine trip; the −8.5 % figure was the scram ride); shell-direct, noise off, hot full power: −24.9 % at t+10 s (gauge minimum 42.2 % at t+14 s) and −10.2 % at +2 min. About 25× the measured **±1.0 %** noise band (31 samples of quiet full power: spread −0.55 to +0.96, σ 0.34). It fades over minutes, not seconds (60 s recovery lag). *(Superseded: 2026-08-17, −10.2 % at t+6 s on the old power-rate term, converged by t+21 s.)* Why three-element feed exists |
 
 **A1's arithmetic is itself the lesson.** Tavg rose **10.1 °F (5.6 °C)** against a measured MTC of
 **−26.8 pcm/°C** (`run_reactivity`, at the full-power reference, 618 ppm) → **−150 pcm**; the fuel
@@ -329,7 +329,7 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 
 | Casualty | Tier A coupling it stresses | Response | Runnable? |
 |---|---|---|---|
-| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; the reactor does not trip with the turbine (#933); power must go somewhere | 40 % dump + 10 % rod step | **yes** — `pwr_turbine_trip` |
+| Turbine trip / load rejection (E03) | **A1/A2** — the dump is finite; the turbine trip no longer trips the reactor directly (#933), but from full power the pressure surge trips it on high pressurizer pressure within seconds (MEASURED 2026-12-14: 2376 psia (16.38 MPa) peak, 100 % dump), as at TMI-2; power must go somewhere | 40 % dump + 10 % rod step (at lower power) | **yes** — `pwr_turbine_trip` |
 | Loss of main feedwater (E01) | **A5/A9** — the SG is the only heat sink; AFW auto-start | yes | yes |
 | RCP trip / loss of flow (E02) | **A1** — flow → DNB margin; the P-7 gating | partial | yes |
 | Small RCS leak, seal leak (E23) | **A4** — CVCS holds it, and *charging flow* is the cue, not level | yes (#262) | **yes** — `pwr_seal_leak` |
@@ -338,8 +338,8 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 | Loss of offsite power / SBO (E04/E05) | **A6** — everything at once, on batteries | yes | **no — unblocked 2026-08-04** |
 | Steam line break (E19/E19u) | **A1** — overcooling is a reactivity event, through the same moderator coefficient A1 runs on (was mis-cited as A9, which is the SG-level *instrument* effect) | **no auto isolation** (#295 F5) | **no** |
 | Loss of shutdown cooling, Mode 5 (#287) | **A6** — decay heat with no SG | annunciator only | **no** |
-| **ATWS** (E13, `failure_to_scram`) | **A6 inverted + A8** — the reactor that will *not* switch off; boration is the only reactivity control left | yes | **no** |
-| **Uncontrolled rod withdrawal** (E17) | **A8** — rods fast, boron slow, in its dangerous direction | 1.5 DPM block (§8.18) | **no** |
+| **ATWS** (E13, `failure_to_scram`) | **A6 inverted + A8** — the reactor that will *not* switch off; the rods still drive in and the rod drive MG sets can be tripped (#903, 2026-12-14), with boration for the long term | yes | **no** |
+| **Uncontrolled rod withdrawal** (E17) | **A8** — rods fast, boron slow, in its dangerous direction | 1.5 DPM block (§8.18; retired engine only, PWR2 has none, 2026-12-14) | **no** |
 
 **ONE CORE ROW DOES NOT SATISFY THE CORE TEST, and it is flagged rather than quietly rewritten**
 (found 2026-08-03 auditing this table against its own rule). **RCP trip / loss of flow (E02)** cites
@@ -411,7 +411,7 @@ already have one). Ranked cheapest-and-most-built first, blocked last:
 | 2 | SGTR (E06) | mechanism and response both exist |
 | 3 | Small RCS leak (E23) | mechanism exists; the charging-flow cue is authored (#262) |
 | 4 | ATWS (E13) | mechanism exists; unlocks the code-safety demonstration |
-| 5 | Uncontrolled rod withdrawal (E17) | casualty and the 1.5 DPM block exist today |
+| 5 | Uncontrolled rod withdrawal (E17) | casualty exists today (the 1.5 DPM block was the retired engine's; PWR2 has none, 2026-12-14) |
 | 6 | Loss of offsite power / SBO (E04/E05) | long evolution, response only partial |
 | 7 | Loss of shutdown cooling, Mode 5 (#287) | response is annunciator-only, so the checklist would be thin |
 | 8 | Steam line break (E19/E19u) | **blocked** — no auto isolation until #295 F5 |

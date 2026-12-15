@@ -99,9 +99,9 @@ function probe(engDir) {
       svc.handleCommand({ action: 'inject_failure', failure_id: inj.id, severity: inj.sev });
     });
     var o = { peak: 0, peak_t: 0, peak_T: 0, at_end: 0, at_end_T: 0, end_t: 0,
-              cross_si: null, cross_hihi: null, si: null, msiv: null,
+              cross_si: null, cross_hihi: null, si: null, msiv: null, cse: null,
               spray_demand: null, spray: null, fan_demand: null, fan: null,
-              spray_kgs_max: 0, fan_kW_max: 0, spray_mass: 0, fan_energy: 0,
+              spray_kgs_max: 0, fan_kW_max: 0, spray_mass: 0, fan_energy: 0, fan_units_max: 0, fan_units_last: null,
               demand_no_delivery_s: 0, floored: false, clamped: false,
               si_row: null, hihi_row: null, si_blocked_but_armed: null };
     var N = Math.round((opts.secs || 300) / 0.1), tailA = [], tailB = [];
@@ -116,6 +116,7 @@ function probe(engDir) {
       if (o.cross_hihi === null && p >= P2.protection.CTMT_ESF.hihi_mpa) o.cross_hihi = t;
       if (o.si === null && (eng.pt && eng.pt.si === true)) o.si = t;
       if (o.msiv === null && ts.msiv_open === false) o.msiv = t;
+      if (o.cse === null && eng.pt && eng.pt.cse === true) o.cse = t;
       if (o.spray_demand === null && ts.ctmt_spray_demand === true) o.spray_demand = t;
       if (o.spray === null && ts.ctmt_spray_active === true) o.spray = t;
       if (o.fan_demand === null && ts.ctmt_fan_safety === true) o.fan_demand = t;
@@ -125,6 +126,9 @@ function probe(engDir) {
       if (cr) {
         if (cr.spray_kgs > o.spray_kgs_max) o.spray_kgs_max = cr.spray_kgs;
         if (cr.fan_kW > o.fan_kW_max) o.fan_kW_max = cr.fan_kW;
+        /* #894: how many units the containment layer actually ran, normal or realigned */
+        o.fan_units_last = cr.fan_units;
+        if (!(cr.fan_units <= (o.fan_units_max || 0))) o.fan_units_max = cr.fan_units;
         o.spray_mass = cr.spray_mass_kg; o.fan_energy = cr.fan_energy_kJ;
         if (cr.solver_floored) o.floored = true;
         if (cr.solver_clamped) o.clamped = true;
@@ -318,10 +322,13 @@ ck('fan-self-limit', 'the fan-cooler term is ZERO at and below the sourced pre-a
    (B.fan_kW_at_140 / 1000).toFixed(2) + ' MW');
 /* GEND-061, verbatim: "Heat transfer from the containment atmosphere to containment sprays is
  * rapid compared to heat removal by containment coolers". The ORDERING is sourced even though
- * the fan coefficient is fitted, so it is asserted. */
+ * the fan coefficient is fitted, so it is asserted. MARGIN 1.5 -> 1.1 (2026-12-12, four units at power,
+ * owner ruling): the source says "rapid compared to", an ORDERING; 1.5 was an authored buffer, not a
+ * sourced ratio. With all four fans kept through the realign the measured ratio is 9.1/7.5 = 1.21
+ * (was 9.1/3.8 = 2.4 on two). 1.1 still reddens if the fans overtake spray. */
 ck('src-ordering', 'spray outruns the fan coolers, as the source orders them',
    B.loca.spray_kgs_max > 0 && B.loca.fan_kW_max > 0 &&
-   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.5,
+   B.loca.spray_kgs_max * 550 > B.loca.fan_kW_max * 1.1,
    'spray ~' + (B.loca.spray_kgs_max * 550 / 1000).toFixed(1) + ' MW vs fans ' +
    (B.loca.fan_kW_max / 1000).toFixed(1) + ' MW at their peaks');
 ck('rows-declared', 'both rows are in the protection table, on the containment channel',
@@ -342,9 +349,15 @@ ck('act-si-backup', 'safety injection latches when containment crosses the sourc
     * ruling A, [derived]) — the window was cross + 1.5 while the hold was 0.0 */
    L.cross_si !== null && L.si !== null && L.si <= L.cross_si + 2.0 + 1.5,
    'crossed 3.5 psig at ' + fmt(L.cross_si) + ', SI latched at ' + fmt(L.si));
-ck('act-hihi-msiv', 'the main steam isolation valve SHUTS on the sourced 30 psig high-high',
-   L.cross_hihi !== null && L.msiv !== null && L.msiv > L.cross_hihi && L.msiv < L.cross_hihi + 8,
-   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', valve shut at ' + fmt(L.msiv));
+/* #799 (2026-12-15): with the structural heat sinks containment climbs through 30 psig slower, and the
+ * high-high latch (and the valve with it) now comes 0.36 s BEFORE the TRUE pressure crosses — 71.54 s
+ * against 71.90 s, MEASURED: the bistable reads the instrumented channel (HR1), whose noise reaches
+ * the setpoint first on a slow rise. The old `msiv > cross` assumed the instrument lags; the window is
+ * now 1 s either side of the true crossing for the latch, and the valve shut within 1 s of the latch. */
+ck('act-hihi-msiv', 'the 30 psig high-high latches at the crossing (instrument noise, 1 s either side) and SHUTS the main steam isolation valve',
+   L.cross_hihi !== null && L.cse !== null && L.cse >= L.cross_hihi - 1 && L.cse < L.cross_hihi + 8 &&
+   L.msiv !== null && L.msiv >= L.cse - 1e-9 && L.msiv <= L.cse + 1,
+   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', latch at ' + fmt(L.cse) + ', valve shut at ' + fmt(L.msiv));
 ck('act-hihi-spray', '...and containment spray is DEMANDED on the same bistable',
    L.spray_demand !== null && Math.abs(L.spray_demand - L.msiv) < 3,
    'spray demanded at ' + fmt(L.spray_demand) + ', valve at ' + fmt(L.msiv));
@@ -369,7 +382,7 @@ ck('act-fan-on-si', 'the fan realign keys on the SAFETY INJECTION, not on contai
 ck('eff-spray-mass', 'spray puts REAL WATER into containment while it runs',
    L.spray_mass > 100 && Math.abs(L.spray_kgs_max - B.spray_kgs) < 0.01,
    L.spray_mass.toFixed(0) + ' kg delivered at ' + L.spray_kgs_max.toFixed(2) + ' kg/s');
-ck('eff-fan-energy', 'the fan coolers remove REAL ENERGY while they run',
+ck('eff-fan-energy', 'the fan coolers remove REAL ENERGY while they run (normal or realigned — #894)',
    L.fan_energy > 1e5 && L.fan_kW_max > 1000,
    (L.fan_energy / 1e6).toFixed(2) + ' GJ removed, peak ' + (L.fan_kW_max / 1000).toFixed(2) + ' MW');
 ck('solver-sane', 'the containment solver sits on neither of its bounds through all of it',
@@ -409,7 +422,10 @@ if (NO_MUT) {
      isFinite(P.spray) && isFinite(P.none) && P.none - P.spray > 1.0,
      (P.none - P.spray).toFixed(2) + ' psi lower than with neither');
   ck('eff-ordered', 'and BOTH is below EITHER, which no single half can satisfy',
-     P.both < P.fans - 0.5 && P.both < P.spray - 0.5 && P.fans < P.none && P.spray < P.none,
+     /* #799: margin 0.5 -> 2.0 psi. With the structural heat sinks, spray with its COLDNESS dropped leaves
+      * `both` within 0.06 psi of fans-alone at the peak (44.53 vs 44.59 psig, MEASURED) yet the 0.5 psi bar
+      * went BLIND at 450 s; the clean margins are 6.9 and 6.5 psi. */
+     P.both < P.fans - 2.0 && P.both < P.spray - 2.0 && P.fans < P.none && P.spray < P.none,
      'both ' + P.both.toFixed(2) + ' < fans ' + P.fans.toFixed(2) + ' and < spray ' +
      P.spray.toFixed(2) + ' < neither ' + P.none.toFixed(2) + ' psig');
   /* RESTATED 2026-12-10, and RED ON PURPOSE ON fix/batch2. The old form compared the single highest sample with
@@ -458,6 +474,16 @@ ck('quiet-nothing', 'nothing actuates on a plant with no casualty',
 ck('quiet-vs-fired', '...on the same plant that fired all four on band 1',
    L.si !== null && L.msiv !== null && L.spray !== null && L.fan !== null,
    'the absence above is one branch of a measurement, not a non-event');
+
+/* #894: the fan coolers RUN in normal operation (TS Bases B 3.6.6, "During normal operation, at least two
+ * fan units are typically operating"; UFSAR 6.2.2.1.2.1 design: "all four CRFC units during MODES 1 and 2", owner 2026-12-12) — on the quiet plant, with the SI realign tile still dark — and a
+ * blackout stops them like every other AC load. Paired: the same count on the healthy ride, zero on the SBO. */
+ck('normal-fans-run', 'the fan coolers run in NORMAL operation on the quiet plant, realign still dark',
+   H.fan_units_last === B.CS.crfc_units_normal && B.CS.crfc_units_normal === 4 && H.fan === null,
+   H.fan_units_last + ' units running, realign ' + (H.fan === null ? 'not lit' : 'LIT'));
+ck('normal-fans-ac', '...and a station blackout stops them (an AC load, like the realign)',
+   B.sbo.fan_units_max === 0 && H.fan_units_last > 0,
+   'blackout ride ran at most ' + B.sbo.fan_units_max + ' units');
 
 /* -------------------------------------------------- band 5: "cannot be blocked by the operator" */
 head('5 -- WTSM 12.3: the containment SI "cannot be blocked by the operator"');
@@ -544,11 +570,14 @@ function mutate(pairs, file) {
 var MUTATIONS = [
   /* engine wiring — the lines a refactor deletes */
   ['the steam-line isolation line is deleted', 'pwr2_engine.js',
-   'if (ptr.msli_ctmt) eng.msiv.open = false;', '',
+   'if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;', 'if (ptr.msli_steam_flow) eng.msiv.open = false;',
    ['act-hihi-msiv', 'sbo-msiv-still-shuts']],
   ['the fan realign stops keying on the safety injection', 'pwr2_engine.js',
    'if (ptr.si) eng.ctmtFanDemand = true;', '',
-   ['act-fan-on-si', 'eff-fan-energy', 'resp-fan', 'eff-ordered']],
+   /* #894: only the FLAG checks can see this now — the normal-operation fans run the same four units at the
+    * same coefficient, so the realign moves no energy of its own and `eff-fan-energy` / `eff-ordered`
+    * measure the fans in EITHER mode. Measured: 5 kg/s for 1800 s, normal only vs normal + realign, 0 psi. */
+   ['act-fan-on-si', 'resp-fan']],
   ['the spray demand never reaches the plant', 'pwr2_engine.js',
    'eng.ctmtSprayDemand = !!ptr.ctmt_spray_demand;', 'eng.ctmtSprayDemand = false;',
    ['act-hihi-spray', 'resp-spray', 'eff-spray-mass', 'eff-ordered', 'sbo-demand-stands']],
@@ -562,6 +591,12 @@ var MUTATIONS = [
   ['the sourced spray response time is skipped (demand = delivery)', 'pwr2_engine.js',
    'eng._spray_t >= CT.CS.spray_response_s', 'true',
    ['resp-spray']],
+  ['#894: the normal-operation fans never reach the containment layer', 'pwr2_engine.js',
+   'ctDrv.fan_normal = acAvail;', 'ctDrv.fan_normal = false;',
+   ['normal-fans-run']],
+  ['#894: the normal-operation fans ignore the AC gate', 'pwr2_engine.js',
+   'ctDrv.fan_normal = acAvail;', 'ctDrv.fan_normal = true;',
+   ['normal-fans-ac']],
   /* the containment physics */
   ['spray adds its mass but not its COLDNESS (the energy term is dropped)', 'pwr2_containment.js',
    'ct.U_total_kJ += dms * sprayEnthalpy();', 'ct.U_total_kJ += dms * W.h_l_sat(ct.T_c);',
@@ -569,6 +604,16 @@ var MUTATIONS = [
   ['the fan removal is booked and never subtracted', 'pwr2_containment.js',
    'ct.U_total_kJ -= fan_kW * dt;', '',
    ['eff-ordered']],
+  /* +20 %, was +15 %. The check reds when fan peak x 1.1 > spray 9.138 MW, i.e. fans > 8.307 MW.
+   * At +15 % (172.5) the fan peak was 8.322 MW at rc2, caught by 0.015 MW, and 8.285 MW at rc3
+   * (#907 + #872 shift the pre-LOCA state; unmutated peak 7.494 -> 7.482 MW): BLIND. At +20 %
+   * (180) it is 8.902 MW at rc3, 0.6 MW past the line, and src-ordering is the only red
+   * (MEASURED, 2026-12-12). The fan peak is not linear in the coefficient: +15 % gave +11 %. */
+  /* #799: 20 % (150 -> 180) went BLIND once the walls cooled the atmosphere: fans peak 6.8 MW against spray's 9.1
+   * (was 7.5), so +20 % no longer overtakes. +50 % does (10.2 > 9.1). */
+  ['the fan coefficient rises 50 % (the fans overtake the sourced spray ordering; 150 -> 225)', 'pwr2_containment.js',
+   'crfc_ua_kw_per_k_per_unit: 150.0,', 'crfc_ua_kw_per_k_per_unit: 225.0,',
+   ['src-ordering']],
   ['the fan term stops self-limiting at the sourced pre-accident condition', 'pwr2_containment.js',
    'var dT = T_c - f2c(CS.fan_sink_temp_f);', 'var dT = T_c - f2c(30.0);',
    ['fan-self-limit']],
@@ -650,8 +695,10 @@ function regrade(r, ids) {
   no('src-setpoints', r.CTMT_ESF.si_psig === DOC.si_psig && r.CTMT_ESF.hihi_psig === DOC.hihi_psig);
   no('fan-self-limit', r.fan_kW_at_sink === 0 && r.fan_kW_below_sink === 0 && r.fan_kW_at_140 > 1000);
   no('act-si-backup', L2.cross_si !== null && L2.si !== null && L2.si <= L2.cross_si + 2.0 + 1.5);
-  no('act-hihi-msiv', L2.cross_hihi !== null && L2.msiv !== null && L2.msiv > L2.cross_hihi &&
-                      L2.msiv < L2.cross_hihi + 8);
+  /* the SAME window as the clean check (#799 critic M1: the old `msiv > cross` failed the unmutated plant) */
+  no('act-hihi-msiv', L2.cross_hihi !== null && L2.cse !== null && L2.cse >= L2.cross_hihi - 1 &&
+                      L2.cse < L2.cross_hihi + 8 && L2.msiv !== null && L2.msiv >= L2.cse - 1e-9 &&
+                      L2.msiv <= L2.cse + 1);
   no('act-hihi-spray', L2.spray_demand !== null && L2.msiv !== null &&
                        Math.abs(L2.spray_demand - L2.msiv) < 3);
   no('resp-spray', L2.spray !== null && L2.spray_demand !== null &&
@@ -660,10 +707,13 @@ function regrade(r, ids) {
                  Math.abs((L2.fan - L2.fan_demand) - DOC.crfc_response_s) < 1.0);
   no('act-fan-on-si', L2.fan_demand !== null && L2.si !== null &&
                       Math.abs(L2.fan_demand - L2.si) < 0.3 && L2.fan_demand < L2.cross_hihi);
+  no('src-ordering', L2.spray_kgs_max > 0 && L2.fan_kW_max > 0 && L2.spray_kgs_max * 550 > L2.fan_kW_max * 1.1);
   no('eff-spray-mass', L2.spray_mass > 100);
   no('eff-fan-energy', L2.fan_energy > 1e5 && L2.fan_kW_max > 1000);
   no('no-ride-held', heldRides({ m: r }).length === 0);
   no('sbo-no-delivery', S2.spray === null && S2.fan === null);
+  no('normal-fans-run', r.healthy.fan_units_last === 4 && r.healthy.fan === null);
+  no('normal-fans-ac', S2.fan_units_max === 0);
   no('sbo-demand-stands', S2.spray_demand !== null && S2.demand_no_delivery_s > 50);
   no('sbo-msiv-still-shuts', S2.msiv !== null && S2.cross_hihi !== null && S2.msiv > S2.cross_hihi);
   no('sbo-unchanged', LEGS && LEGS.none && LEGS.none.sbo &&
@@ -678,7 +728,7 @@ function regrade(r, ids) {
   if (LEGS && LEGS.none && LEGS.fans && LEGS.spray) {
     var pf = psig(LEGS.fans.loca.at_end), ps = psig(LEGS.spray.loca.at_end),
         pb = psig(L2.at_end);
-    no('eff-ordered', pb < pf - 0.5 && pb < ps - 0.5);
+    no('eff-ordered', pb < pf - 2.0 && pb < ps - 2.0);
     no('eff-turns-over', turnsOver(turn(r), turn(LEGS.none), turn(LEGS.fans)));
   }
   return out;

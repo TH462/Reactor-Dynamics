@@ -102,6 +102,9 @@
     ctmt_h2: 'ctmt_h2_pct',
     // RCP seal injection, delivered (PWR2 true_state field; absent on the retired engine). Appended LAST, noise 0.
     seal_injection_flow: 'seal_injection_flow_actual',
+    // Pressurizer relief tank pressure, GAUGE on containment (owner request 2026-12-12) — the
+    // in-tank readout on the schematic. Appended LAST, noise 0 + noise_failure: no PRNG draw.
+    prt_pressure: 'prt_pressure_mpa',
   };
 
   function PWRInstruments(config, seed) {
@@ -420,7 +423,10 @@
       // Shrink-and-swell: SG level indication moves the wrong way on a fast
       // power change, then the lag filter lets it fade (§8.4).
       if (id === 'sg_level') {
-        trueVal = trueVal + this.swell_factor * (extras.power_rate || 0);
+        /* a host that computes its own downcomer shift hands it over whole (PWR2, #872 — a
+         * band-pass on steam flow); otherwise the retired engine's power-rate term */
+        trueVal = trueVal + (typeof extras.sg_level_shift === 'number'
+          ? extras.sg_level_shift : this.swell_factor * (extras.power_rate || 0));
       }
       /* THE ELBOW TAP, when the plant publishes one *(OWNER RULING, 2026-09-04, #619 item 1)*.
        * `SOURCE.rcs_flow` is `pump_flow_pct`, the true MASS flow, and reading that straight is

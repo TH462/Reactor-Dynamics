@@ -289,6 +289,14 @@ async function reportDetail(env, key) {
     + '</body></html>');
 }
 
+// One charge against LOGIN_LIMITER for this attempt; false = over budget. No binding = no throttle.
+async function loginAllowed(env, request) {
+  if (!env.LOGIN_LIMITER) return true;
+  const ip = (request.headers.get('CF-Connecting-IP')) || 'unknown';
+  const { success } = await env.LOGIN_LIMITER.limit({ key: ip });
+  return !!success;
+}
+
 export async function handleDashboard(env, url, request) {
   if (!env.DASHBOARD_PASSWORD || !env.DASHBOARD_HMAC_KEY) {
     return html('dashboard not configured — DASHBOARD_PASSWORD and DASHBOARD_HMAC_KEY '
@@ -304,6 +312,21 @@ export async function handleDashboard(env, url, request) {
     if (action === 'logout') return loginPage('Signed out.', { 'Set-Cookie': clearCookie() });
 
     if (action === 'login') {
+      /* THE THROTTLE IS CHARGED BY EVERY ATTEMPT, AND BEFORE THE PASSWORD IS LOOKED AT
+       * (dashboard review 2026-12-15, HIGH). It used to be charged only by a FAILURE, after
+       * the comparison — so an IP over budget still had its next guess COMPARED, and a correct
+       * one walked in: the 429 was a message, not a lock, and the guess rate was unlimited.
+       * Now no password is compared while the IP is over budget.
+       *
+       * WHY "CHARGE EVERY ATTEMPT" and not "limit() first only after a recent failure": the
+       * ratelimit binding has no peek, so remembering the failure needs state. A cookie flag is
+       * the attacker's to drop; a KV flag is eventually consistent across colos (the reason the
+       * binding was chosen over KV, wrangler.toml) and costs a write per guess. Charging every
+       * attempt needs neither. The budget (5 per 60 s, wrangler.toml) is four sign-ins — the
+       * owner's four devices inside one minute — plus one typo; the session cookie lasts, so a
+       * sign-in is rare. The IP is the limiter KEY and is never written anywhere — same promise
+       * index.js makes for the ingest endpoint, and privacy.html depends on it. */
+      if (!await loginAllowed(env, request)) return loginPage('Too many attempts — wait a minute.', {}, 429);
       if (safeEqual(String(form.get('password') || ''), env.DASHBOARD_PASSWORD)) {
         return new Response(null, {
           status: 303,
@@ -314,17 +337,6 @@ export async function handleDashboard(env, url, request) {
             'Referrer-Policy': 'no-referrer',
           },
         });
-      }
-      /* THE THROTTLE IS CHARGED ONLY BY A FAILURE, which is what makes it safe to put in
-       * front of a password the owner sometimes fat-fingers: a correct password never
-       * consumes budget, so he cannot lock himself out by signing in on four devices.
-       * Every wrong guess does consume one, so a brute force runs out at five a minute.
-       * The IP is the limiter KEY and is never written anywhere — same promise index.js
-       * makes for the ingest endpoint, and privacy.html depends on it. */
-      if (env.LOGIN_LIMITER) {
-        const ip = (request.headers.get('CF-Connecting-IP')) || 'unknown';
-        const { success } = await env.LOGIN_LIMITER.limit({ key: ip });
-        if (!success) return loginPage('Too many attempts — wait a minute.', {}, 429);
       }
       return loginPage('Wrong password.', {}, 401);
     }

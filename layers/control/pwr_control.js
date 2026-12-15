@@ -462,10 +462,10 @@
     // makes it physically impossible to drain the plant through CVCS — the bleed
     // shuts before the 12 % pzr-level reactor trip, arresting the drop. Latched:
     // reset_below only re-arms the fire latch when level recovers past 20 %; there
-    // is NO reset_action, so letdown stays isolated until the operator re-opens an
-    // orifice (letdown restoration is a deliberate operator action, not automatic).
+    // is NO reset_action, so letdown stays isolated until the operator presses OPEN
+    // again (letdown restoration is a deliberate operator action, not automatic).
     { instrument: 'pzr_level', direction: 'low', setpoint: 17.0,
-      action: 'set_letdown_orifices', params: { a: false, b: false }, reset_below: 20.0 },
+      action: 'set_letdown', params: { open: false }, reset_below: 20.0 },
   ];
 
   // Mechanical protections moved in-stack (2026-07 ruling): relief-valve pops
@@ -576,7 +576,19 @@
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
     { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected, plant depressurized', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
-    { id: 'porv_open',         instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressure Relief Valve Open',      label_industry: 'PORV OPEN' },
+    // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
+    // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):
+    // the LTOP controller itself is commanding the valve open (armed AND the controller's demand,
+    // not the operator's lever). That is the cold-overpressure relief working, a different message
+    // to a 2335 psi (16.10 MPa) hot lift or a valve opened by hand while armed, which stays PORV
+    // OPEN. One of the two tiles shows (measured, no overlap; the 2 s alarm hold at the arming
+    // edge is not separately measured; a standing duplicate is the flood #240 exists to break). Real
+    // annunciator name: UNVERIFIED — `find_source.js 'LTOP|cold overpressure|COMS|overpressure
+    // protection'` finds Ginna TS Bases B 3.4.12 (ML20339A221) and WCAP-14040 but no window text,
+    // so the labels are plain-language wording, not a quoted legend. `ltop_lift` is the COMMAND, like
+    // porv_indicator: a disc stuck open while the controller does not command it shows no LTOP tile.
+    { id: 'porv_open',         instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', condition: '!ltop_lift', label_learning: 'Pressure Relief Valve Open',      label_industry: 'PORV OPEN' },
+    { id: 'ltop_porv_lift',    instrument: 'porv_indicator',   direction: 'is_open', setpoint: null,  priority: 'warning',  panel: 'A', category: 'coolant', condition: 'ltop_lift', label_learning: 'Cold Overpressure Relief Lifted (LTOP)', label_industry: 'LTOP PORV OPEN' },
     // 2.0 → 1.0 DPM (issue #134): the alarm sat above the rate a real startup
     // ever reaches, so it never warned before the withdrawal block. 1.0 is the
     // admin startup-rate limit the checklist teaches, and lands one step below
@@ -604,6 +616,32 @@
     // "the handoff is about to happen by itself" cue `Manuals/06` PWR-A09 teaches. The number is
     // marked, not defended: re-derive it if a source-range alarm setpoint ever turns up.
     { id: 'sr_high_flux',      instrument: 'source_range',     direction: 'high',    setpoint: 5.0e4, priority: 'caution',  panel: 'A', category: 'reactivity', label_learning: 'Source Range Count Rate High',    label_industry: 'SR HI FLUX' },
+    // HIGH FLUX AT SHUTDOWN (#904) *(OWNER RULING, 2026-12-13: "Add an alarm in the alarm
+    // panel")*. The source-range alarm that warns of a boron dilution in Modes 3-6. Ginna UFSAR
+    // ch15 (ML20339A101) §15.4.4.3.1.2: in Modes 3 to 6 the source-range channels give "1. High
+    // flux at shutdown alarm 2. Audible count rate ... 3. Indicated source range neutron flux",
+    // and "do not provide a reactor protective trip for boron dilution events" — the operator
+    // must end the dilution (15 min, 30 min refuelling, §15.4.4.3.2). No interlock, no auto stop:
+    // *(OWNER, 2026-12-11: "Leave it to the operator")*.
+    //
+    // THE SETPOINT IS SOURCED: WTSM 9.1 (ML11223A263), "The high flux at shutdown alarm setpoint
+    // is normally set at approximately one decade above the steady-state shutdown flux level" —
+    // so `factor: 10` over a baseline the kernel captures (control_kernel _trackBaseline:
+    // captured on arming, follows the count rate down, never up). `arm_delay_s: 10` lets a
+    // freshly energized detector climb off its range floor first — measured, it takes 1.9 s.
+    //
+    // ARMED while the source range is energized AND the control bank is on the bottom. A real
+    // drawer is armed until the operator blocks it at the start of a startup ("The bistable alarm
+    // function is manually blocked by deliberate operator action during a reactor startup",
+    // WTSM 9.1); North Anna 1-OP-1.5 blocks it right after the shutdown banks are withdrawn and
+    // before the control banks. Withdrawing the control bank is that block here — DECLARED in
+    // DESIGN_COMPANION §8.46: no block switch, and so no BLOCKED annunciator.
+    //
+    // KEPT BESIDE `sr_high_flux`, not replacing it. That row is an ABSOLUTE 5e4 cps caution for
+    // the source-to-intermediate handoff during a rod startup, the one moment this row is
+    // disarmed; measured on a dilution from cold shutdown it arrives only after criticality
+    // (Diagnostic/TUNING_LOG.md, 2026-12-13-develop-a). This one is relative, and arrives first.
+    { id: 'hi_flux_shutdown',  instrument: 'source_range',     direction: 'rise',    setpoint: null,  factor: 10, arm_delay_s: 10, priority: 'warning',  panel: 'A', category: 'reactivity', condition: ['sr_energized', 'control_bank_in'], label_learning: 'Source Counts Rising at Shutdown', label_industry: 'HI FLUX AT SHUTDOWN' },
     { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
     { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
     { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
@@ -1000,6 +1038,14 @@
     // `large_loca` is severity 0.01 = 5.0e-3 frac/s, about 7x beyond what charging can hold.
     // You could not get there by turning the LOCA down; the control has no such position.
     //
+    // ⚠ HOLDABLE BY CHARGING, NOT BY CONTAINMENT (#894, re-measured 2026-12-11). Make-up holds
+    // pressurizer level across the range, but the leak heats containment, and only the two
+    // normal-operation fan coolers (TS Bases B 3.6.6, built #894) take that heat back out.
+    // MEASURED full stack, hot_full_power, no operator action, injected at 30 s: 5 % levels off at
+    // 16.22 psia (0.112 MPa) and 20 % at 17.03 psia (0.117 MPa), both held 12 h; 40 % reaches the
+    // 3.5 psig SI backup and trips at 51.4 min, 100 % at 10.1 min. Before the normal fans every
+    // position tripped (86.9 / 37.7 / 19.0 / 8.1 min). So the claim below is about charging only.
+    //
     // THE RANGE IS THE WHOLE POINT: every position on this slider is HOLDABLE. leak_flow is
     // `severity · (meta.max/100) · leak_scale`, so 0–100 maps onto 0 → 3.5e-4 inventory-frac/s.
     //
@@ -1035,7 +1081,7 @@
     rcp_seal_leak:               { type: 'physics_parameter', category: 'coolant', effect: 'primary_leak', severity_scales: 'leak_rate', leak_scale: 6.5e-5,
                                    severity_meta: { label: 'Leak Rate', unit: '% of make-up capacity', min: 0, max: 100, default: 40 }, display: 'Reactor Coolant Pump Seal Leak' },
     rcp_trip:                    { type: 'physics_parameter', category: 'coolant', effect: 'stop_pump', display: 'RCP Trip' },
-    loss_of_condenser_vacuum:    { type: 'physics_parameter', category: 'power', effect: 'vacuum_decay', display: 'Loss of Condenser Vacuum' },
+    loss_of_condenser_vacuum:    { type: 'physics_parameter', category: 'power', effect: 'vacuum_decay', display: 'Loss of Circulating Water' },   // id kept for saves/scripts; renamed #874 (the pumps stop, the shell holds its vacuum)
     // degraded_hpi and afw_failure are PHYSICS-side (HR7): both are persistent
     // physical states in the engine (a degraded pump curve; tagged-shut AFW
     // discharge valves), not command interceptions — the old command_override
@@ -1059,6 +1105,35 @@
     // is the walkthrough's next step (`loss_of_feedwater`). `scripted_only`: kept OUT of the
     // Failures tab (getFailureCatalog) — in free play it would be a lamp with no consequence, a
     // Design Criteria Q4 orphan — and cleared when the walkthrough stops (InstructorLayer).
+    // COLD WATER INJECTION (owner request, 2026-12-09: "We should add a cold water injection
+    // failure with settings for temperature, boration and flow."). A water stream pumped into the
+    // COLD LEG at the CHARGING connection, at an instructor-set temperature, boron concentration
+    // and flow — the one failure that stands for three sourced events at once (Ginna UFSAR ch15,
+    // ML20339A101): the CVCS-malfunction BORON DILUTION (§15.4.4, the SRP 15.4.6 event: "feeding
+    // unborated, primary grade water into the reactor coolant system"), the CVCS malfunction that
+    // INCREASES INVENTORY (§15.5: "the charging pumps are capable of increasing RCS inventory"),
+    // and, at a high boron setting, an inadvertent BORATION. PURE ADDITION: letdown is untouched,
+    // and the plant's own pressurizer level control answers it (pwr2_engine, cold-water block).
+    // `params_meta` is the three-setting form of `severity_meta` (control_kernel injectFailure
+    // clamps to it; ui/app.js draws one slider per row). The flow and boron ceilings are
+    // RE-DERIVED from pwr2_cvcs by the PWR2 shell's getProtectionConfig, so these two numbers are
+    // the shipped values for reading, not the authority. NEW PHYSICS ENGINE ONLY (`pwr2_only`).
+    // CONDENSER AIR LEAK (#530) — the SLOW loss of vacuum, beside loss_of_condenser_vacuum's fast one
+    // (the circulating-water pumps stopping). The cause is sourced (Ginna UFSAR ch15 §15.2.4,
+    // ML20339A101: "excessive air leakage through turbine gland packing"); the pace is NOT — the
+    // air blanket's law and both its numbers are fitted (pwr2_condenser COND.air_*,
+    // DESIGN_COMPANION §8.50). Severity = the leak as a fraction of the largest one the slider
+    // offers, self-referential on purpose (no scfm: the corpus gives no in-leakage rate to quote).
+    // Clearing it seals the leak and the air ejectors draw the vacuum back. NEW PHYSICS ENGINE ONLY.
+    condenser_air_leak:          { type: 'physics_parameter', category: 'power', effect: 'air_leak', pwr2_only: true,
+                                   severity_meta: { label: 'Air Leak Size', unit: '% of largest', min: 0, max: 100, default: 100 },
+                                   display: 'Condenser Air Leak' },
+    cold_water_injection:        { type: 'physics_parameter', category: 'coolant', effect: 'cold_water_injection', pwr2_only: true,
+                                   params_meta: [
+                                     { key: 'temp_f',    label: 'Water Temperature', unit: '°F',  min: 40, max: 212,  step: 1,   default: 40 },
+                                     { key: 'boron_ppm', label: 'Boron',             unit: 'ppm', min: 0,  max: 2500, step: 10,  default: 0 },
+                                     { key: 'flow_gpm',  label: 'Flow',              unit: 'gpm', min: 0,  max: 26.3, step: 0.1, default: 17.5 } ],
+                                   display: 'Cold Water Injection' },
     condensate_polisher_trip:    { type: 'indicator_only', category: 'power', pwr2_only: true, scripted_only: true, display: 'Condensate Polisher Failure' },
     stuck_open_spray:            { type: 'command_override', category: 'coolant', intercepts: ['set_spray'], override_value: true, display: 'Pressurizer Spray Stuck Open' },
     failed_pzr_heaters:          { type: 'command_override', category: 'coolant', intercepts: ['set_heater'], override_value: 0.0, display: 'Pressurizer Heaters Failed' },
@@ -1116,9 +1191,9 @@
     // cannot do. Before the split the break ignored the MSIV entirely, so the
     // manual's "MSIV Close if it terminates break (as modeled)" hedge was a no-op.
     steam_line_break:            { type: 'physics_parameter', category: 'power', effect: 'secondary_depressurize', severity_scales: 'break_size',
-                                   severity_meta: { label: 'Break Size', unit: '% effective area', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Downstream — MSIV Isolable)' },
+                                   severity_meta: { label: 'Break Size', unit: '%', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Downstream — MSIV Isolable)' },
     steam_line_break_upstream:   { type: 'physics_parameter', category: 'power', effect: 'secondary_depressurize_upstream', severity_scales: 'break_size',
-                                   severity_meta: { label: 'Break Size', unit: '% effective area', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Upstream of MSIV — Not Isolable)' },
+                                   severity_meta: { label: 'Break Size', unit: '%', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Upstream of MSIV — Not Isolable)' },
     tavg_sensor_failure:         { type: 'instrument', category: 'instrument', instrument_id: 'tavg', mode: 'drift', display: 'Tavg Sensor Drifting' },
     pzr_level_sensor_stuck:      { type: 'instrument', category: 'instrument', instrument_id: 'pzr_level', mode: 'stuck', display: 'Pressurizer Level Sensor Stuck' },
     // CA-4: fails LOW (reads 20 %) — auto make-up floods the plant chasing it, and
@@ -1146,13 +1221,17 @@
     stuck_porv_open: { blurb: 'The pressurizer relief valve sticks open the next time it opens.',
       armed_text: 'Armed — sticks open the next time pressure lifts the valve.',
       fired_text: 'Fired — the relief valve has lifted and is stuck open.' },
+    steam_line_break: { blurb: 'A main steam line breaks outside containment, past the steam line valve. Shutting the valve stops it.' },
+    steam_line_break_upstream: { blurb: 'A main steam line breaks inside containment, before the valve. The steam generator blows down into containment.' },
+    cold_water_injection: { blurb: 'Extra water is pumped into the reactor coolant. Set its temperature, boron and flow; unborated water adds reactivity.' },
     rcp_trip: { blurb: 'The reactor coolant pump stops, and flow through the core coasts down.' },
     stuck_open_spray: { blurb: 'The pressurizer spray valve sticks fully open, pulling pressure down.' },
     failed_pzr_heaters: { blurb: 'The pressurizer heaters stop working, so they cannot add heat to hold pressure.' },
     loss_of_feedwater: { blurb: 'The main feedwater pumps stop; the steam generator gets no more feed.' },
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
-    loss_of_condenser_vacuum: { blurb: 'The condenser cooling-water pumps stop, so condenser vacuum is lost.' },
+    loss_of_condenser_vacuum: { blurb: 'Both circulating-water pumps stop: the turbine trips at once and the steam dumps are blocked (C-9).' },
+    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the ejectors remove it; vacuum falls slowly. Slider sets leak size.' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },
     degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. Slider sets how much is lost.',
@@ -1474,6 +1553,9 @@
     message_learning: 'Containment spray started automatically on high-high building pressure and stays in until pressure falls back below the safety-injection signal.',
     message_industry: 'CTMT SPRAY SECURE BLOCKED — hi-hi actuation sealed in',
   };
+  // ⚠ SUPERSEDED IN PART: PWR2 has modelled spray, the fan realign and the steam-line isolation in
+  // its own engine since #784, and runs four fan coolers at power since #894 (two until 2026-12-12); the rows
+  // below are still the retired engine's path. The #778 paragraph is kept as the record.
   // ⚠ ALL FOUR ROWS BELOW ARE DEAD FOR PWR2, MEASURED (#778) — the array declaration at the
   // top of this file says why, and the statement is the WHOLE array, not this section.
   // Full stack, hot full power, large loss-of-coolant accident: the retired engine crosses

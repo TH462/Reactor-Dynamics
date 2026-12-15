@@ -67,7 +67,7 @@ require(path.join(ROOT, 'engines/load_mode.js'));
  'engines/pwr/pwr_instruments.js'
 ].forEach(function (f) { require(path.join(ROOT, f)); });
 require(path.join(ROOT, 'ui/manual_procedures.js'));
-var PROCS = (globalThis.RD.MANUAL_PROCEDURES && globalThis.RD.MANUAL_PROCEDURES.pwr) || [];
+var PROCS = (globalThis.RD.MANUAL_PROCEDURES && globalThis.RD.MANUAL_PROCEDURES.pwr2) || [];
 
 console.log('\n' + B + 'Checklist → manual procedure' + X);
 var claimed = {};

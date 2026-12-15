@@ -435,10 +435,10 @@
   }
 
   function buildScram(it) {
-    var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
+    var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: it.labelSpacing || '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
     // marginTop clears the SCRAM word above it — the flex `gap` alone left the small caps
     // crowding the descender line of the big label, which read as one cramped block.
-    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: '0.16em', opacity: 0.85, marginTop: '3px' } }, 'PRESS TO ARM');
+    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '3px' } }, it.subIdle || 'PRESS TO ARM');
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
@@ -472,13 +472,27 @@
     // driver each render; absent one the old unconditional "PRESS TO RESET" stands, which
     // is what every non-PWR board still gets.
     var note = fired ? (rec.note || null) : null;
-    rec.labelEl.textContent = fired ? 'SCRAMMED' : (armed ? 'CONFIRM' : (it.label || 'SCRAM'));
-    rec.subEl.textContent = fired ? (note ? note.text : 'PRESS TO RESET')
-                                  : (armed ? 'PRESS AGAIN TO TRIP' : 'PRESS TO ARM');
-    rec.btn.style.background = fired ? '#3a0e0e' : (armed ? '#5a1408' : '#0a2417');
-    rec.btn.style.border = '3px solid ' + (fired ? '#ff5a4d' : (armed ? '#ffb400' : '#3d7a58'));
-    rec.btn.style.color = fired ? '#ff7a6a' : (armed ? '#ffd166' : '#5a9575');
-    rec.btn.classList.toggle('bd-alarm-hue', fired);   // SCRAMMED keeps its red under scope dimming (#811)
+    /* A SECOND TRIP-CLASS CONTROL REUSES THIS TWO-PRESS (#903, the rod drive MG sets): the
+     * item may name its own words; absent them every caption is the SCRAM button's, unchanged. */
+    rec.labelEl.textContent = fired ? (it.firedLabel || 'SCRAMMED') : (armed ? (it.armedLabel || 'CONFIRM') : (it.label || 'SCRAM'));
+    rec.subEl.textContent = fired ? (note ? note.text : (it.subFired || 'PRESS TO RESET'))
+                                  : (armed ? (it.subArmed || 'PRESS AGAIN') : (it.subIdle || 'PRESS TO ARM'));
+    if (it.neutral) {
+      /* A BACKUP, NOT A SECOND SCRAM (#903 design review): idle in the WITHDRAW/INSERT slate with
+       * a thin border and no inset glow; ARMED keeps SCRAM's amber (the arm is the same act);
+       * fired is slate with an amber border. Red stays SCRAM's alone — two red trip buttons
+       * would read as two authorities over one trip (DESIGN_CRITERIA Q4). */
+      rec.btn.style.background = armed ? '#5a1408' : '#10161d';
+      rec.btn.style.border = (armed ? '2px' : '1.5px') + ' solid ' + (fired || armed ? '#ffb400' : '#2f3f4b');
+      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#7c93a4');
+      rec.btn.style.borderRadius = '4px';
+      rec.btn.style.boxShadow = 'none';
+    } else {
+      rec.btn.style.background = fired ? '#3a0e0e' : (armed ? '#5a1408' : '#0a2417');
+      rec.btn.style.border = '3px solid ' + (fired ? '#ff5a4d' : (armed ? '#ffb400' : '#3d7a58'));
+      rec.btn.style.color = fired ? '#ff7a6a' : (armed ? '#ffd166' : '#5a9575');
+    }
+    rec.btn.classList.toggle('bd-alarm-hue', fired && !it.neutral);   // SCRAMMED keeps its red under scope dimming (#811)
     /* THE ARMED PULSE HONOURS prefers-reduced-motion, AND IT HAS TO BE DONE HERE (#740).
      * This is an INLINE style, so it beats every stylesheet rule — the `@media
      * (prefers-reduced-motion: reduce)` blocks that stop the board's other animations cannot touch
@@ -492,7 +506,7 @@
     var reduceMotion = typeof window !== 'undefined' && window.matchMedia
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches : false;
     rec.btn.style.animation = (armed && !reduceMotion) ? 'bdScramPulse 0.8s ease-in-out infinite' : 'none';
-    rec.btn.style.boxShadow = (armed && reduceMotion) ? '0 0 0 4px rgba(255, 180, 0, 0.85)' : '';
+    rec.btn.style.boxShadow = (armed && reduceMotion) ? '0 0 0 4px rgba(255, 180, 0, 0.85)' : (it.neutral ? 'none' : '');
     // A blocked reset is dimmed rather than hidden — the operator can still press it and
     // get the full reason in the scanner bar, which is how they learn what to wait for.
     rec.subEl.style.opacity = (note && !note.ready) ? '0.6' : '0.85';
@@ -596,8 +610,18 @@
       if (d && d.onNumber) d.onNumber(it, v);
     }
     input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
-    input.addEventListener('blur', function () { commit(parseFloat(input.value)); });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') input.blur(); });
+    /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
+     * be an issue if some miss types or stops two digits into a three digit number"). A box the
+     * driver names in `commitOnEnterOnly` commits on Enter alone; leaving it any other way (a click
+     * elsewhere, Tab) reverts the half-typed entry, so "92" on the way to "920" never doses. */
+    var enterCommit = false;
+    input.addEventListener('blur', function () {
+      var d = driver();
+      var viaEnter = enterCommit; enterCommit = false;
+      if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
+      commit(parseFloat(input.value));
+    });
+    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterCommit = true; input.blur(); } });
 
     /* ▲/▼ ARE PRESS-AND-HOLD *(OWNER, 2026-09-02 playtest: "I should be able to hold the arrow
      * on a number box to quickly scroll through values.")*. A tap is still exactly one step —
@@ -619,7 +643,11 @@
      * other held control on this board. One teardown path, not a second one to forget. */
     function makeStepBtn(dir, glyph) {
       function nudge(mult) {
-        commit((parseFloat(input.value) || 0) + dir * stepSize() * (mult || 1));
+        /* ROW 3 (critic round 1, 2026-12-14): in an Enter-only box a half-typed entry is not a value —
+         * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
+        var dN = driver(), base = input.value;
+        if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
+        commit((parseFloat(base) || 0) + dir * stepSize() * (mult || 1));
       }
       function down(e) {
         if (input.disabled || !editable) return;
@@ -1860,6 +1888,10 @@
         // Disabled outranks everything: the running engine has no machinery behind this box
         // (#506 — the mirror of buttonDisabled below; same honest-absent rule).
         var ndis = d.numberDisabled ? !!d.numberDisabled(rec.item, s) : false;
+        /* Hidden (#69, 2026-12-14): driver.numberHidden — a box whose demand nothing reads right now. Visibility,
+         * not display, so the board's geometry never moves. */
+        var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
+        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; }
         if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
@@ -1943,6 +1975,19 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
+         * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
+        if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
+          var bl = d.buttonLabel(it, s), lt = bl || it.label || 'BUTTON';
+          if (btn.firstChild.nodeValue !== lt) {
+            btn.firstChild.nodeValue = lt;
+            var fs0 = it.fontSize || 11;
+            var shrink = !!(bl && lt.length > (it.label || '').length + 4);
+            btn.style.fontSize = (shrink ? Math.max(8, Math.round(fs0 * 0.8)) : fs0) + 'px';
+            btn.style.letterSpacing = shrink ? '0' : '';
+            btn.style.whiteSpace = shrink ? 'nowrap' : '';
+          }
+        }
       });
       // components
       Object.keys(comps).forEach(function (id) {
@@ -1954,13 +1999,13 @@
       // scram buttons: fired state tracks the plant
       Object.keys(scramEls).forEach(function (id) {
         var rec = scramEls[id];
-        var fired = d.scramFired ? !!d.scramFired(s) : false;
+        var fired = d.scramFired ? !!d.scramFired(s, rec.item) : false;
         var want = fired ? 'fired' : (rec.state === 'fired' ? 'idle' : rec.state);
         // The reset permissive can change WITHOUT the fired state changing — rods seating,
         // a trip signal clearing — so the note is compared on its own. Repainting only on
         // a state transition would freeze the caption at whatever it read the instant the
         // scram latched, which is exactly the case the operator is waiting on.
-        var note = (fired && d.scramResetNote) ? d.scramResetNote(s) : null;
+        var note = (fired && d.scramResetNote) ? d.scramResetNote(s, rec.item) : null;
         var noteKey = note ? note.text + '|' + note.ready : '';
         if (want !== rec.state || noteKey !== rec.noteKey) {
           rec.state = want; rec.note = note; rec.noteKey = noteKey;
@@ -2043,12 +2088,6 @@
       return o;
     },
     isArt: function (id) { return isArt(id); },
-    // The ELEMENTS a pointer would outline (halo where there is one), for the instructor callout
-    // (#811 prototype) to measure and keep clear of. Read-only; draws nothing.
-    pointTargets: function (names) {
-      if (!stage) return [];
-      return focusResolve([].concat(names || []), false).map(function (id) { return haloFor(id) || tiles[id]; }).filter(Boolean);
-    },
     // Read accessor for harnesses: what is scoped, lit, dimmed and pointed at right now.
     scopeState: function () {
       return { key: focus.key, names: focus.names.slice(), lit: focus.lit.slice(),

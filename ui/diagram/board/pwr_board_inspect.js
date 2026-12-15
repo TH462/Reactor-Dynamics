@@ -165,6 +165,14 @@
       'seconds, the turbine goes offline and decay heat remains — which is why the steps that follow ' +
       'a trip are about the heat sink (Steam Generator (SG) level, Auxiliary Feedwater (AFW)) and inventory, not about the reactor. The ' +
       'REACTOR TRIP tile names the first-out cause.', CI, '3.5'),
+    bdRodMg: e('ROD MG',
+      'Cuts power to the rod drive motor-generator sets, so every rod falls in. Arm, then confirm.',
+      'SCRAM opens the reactor trip breakers; this trips the supply that feeds them. Use it when ' +
+      'SCRAM did not put the rods in: in a failure to scram the breakers stayed shut. With the MG ' +
+      'sets off the rods cannot be driven either way. RESTORE once both banks are on the bottom. ' +
+      'It does not trip the reactor protection system: pressed at power, the reactor trip comes ' +
+      'about 25 s later on low pressurizer pressure, because this plant has no negative flux-rate ' +
+      'trip (#948).', CI, '3.5'),
     imrsk4xz2dm: e('TRIP BLOCKS',
       'Opens the startup trip-block panel — deliberately blocking a protection trip during startup.',
       'On the way up three trips stand in the way of a normal ascent and are blocked on purpose: the ' +
@@ -361,9 +369,9 @@
     porv: e('PORV',
       'Power-operated relief valve — the pressurizer\'s controlled steam vent.',
       'Opens automatically near 2335 psi (16.10 MPa) and reseats about 2320 psi (15.996 MPa), relieving primary pressure ' +
-      'into the relief line. The schematic shows TRUE disc position; the PORV status light beside it ' +
-      'shows the COMMAND. At Three Mile Island Unit 2 (TMI-2) those two disagreed for over two hours — a stuck-open valve with a ' +
-      'light reading closed drained the core.', CI, '6.1'),
+      'into the relief line. The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
+      'status light beside it; neither shows the disc itself. At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
+      'for over two hours and drained the core. The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.', CI, '6.1'),
     bdSafetyValve: e('Pressurizer Safety Valves',
       'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
       'They open at 2500 psi (17.24 MPa), the 2485 psig nominal setpoint, and reseat 5 % lower, ' +
@@ -391,7 +399,7 @@
        * walkthrough's step 4 as well, where the layman pass caught it against a board reading
        * 122 °F on the same screen. */
       'A seated valve leaves the tailpipe at a leaky-seat baseline around 120 °F (48.9 °C); a passing ' +
-      'valve cooks it toward 300 °F (148.9 °C) and it turns amber as it climbs. The Three Mile Island Unit 2 (TMI-2) crew had this reading and ' +
+      'valve drives it up, amber as it climbs and pegged at 482 °F (250 °C) within a minute if it stays open. The Three Mile Island Unit 2 (TMI-2) crew had this reading and ' +
       'read it as normal residual heat. Compare it against the PORV light, never in isolation.', TMI, '4.0'),
     imrppb3kuav: e('Power-Operated Relief Valve (PORV) Block Valve',
       'Motor-operated isolation valve upstream of the PORV. Normally open.',
@@ -404,11 +412,20 @@
        * shell's handleCommand instrumented: ten clicks on the symbol emit ten commands,
        * close/open/close/open — `comp_valve_vertical`'s hit circle is a plain toggle. */
       'One click shuts it; a second click opens it again.', CI, '6.2'),
-    imrsi2svtgn: e('Power-Operated Relief Valve (PORV) Discharge',
-      'Where the relief line goes — the pressurizer relief path downstream of the valves.',
-      'The plant models the relief path, not a relief tank: there is no tank level or rupture disc ' +
-      'here. What matters operationally is upstream — the tailpipe temperature and the block valve.', CI, '6.0'),
+    imrsi2svtgn: e('Pressurizer Relief Tank',
+      'Where the PORV (power-operated relief valve) and the code safety valves discharge. Steam is condensed under water inside it.',
+      'The number inside is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
+      'and holds after the valve shuts, because nothing cools the tank. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
+      'opens to containment and the reading falls to about 1 psig while containment pressure rises.', CI, '6.0'),
+    bdPrtPress: e('Relief Tank Pressure',
+      'The pressurizer relief tank pressure, measured above containment pressure.',
+      'About 3 psig (0.02 MPa) normally. A steady climb means a relief valve is still passing, even with its lamp shut. ' +
+      'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to about 0.1 psig on a stuck PORV (power-operated relief valve) while relief continues. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', CI, '6.0'),
 
+    bdCtmtPress: e('Containment Pressure',
+      'The pressure inside the containment building, above atmosphere.',
+      'About 1 psig (0.007 MPa) at power. A leak inside the building raises it as the water flashes to steam; a leak into a ' +
+      'steam generator does not, which is how you tell the two apart.', CI, '6.0'),
     // ------------------------------------------------------------- reactor / RCS
     reactorVessel: e('Reactor Vessel',
       'The core, its control rods and the coolant flowing through them.',
@@ -520,31 +537,23 @@
 
     imrmslvu2c0: e('Letdown',
       'The letdown orifices — coolant OUT of the primary. Lowers inventory and pressurizer level.',
-      'Two fixed orifices, each independently in or out, giving four lineups: CLOSE, A at about 3 %, ' +
-      'B at about 4 %, A+B at about 7 % of rated. Flow is pressure-driven, not a throttled setpoint, ' +
-      'so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. A+B uncompensated walks level down ' +
-      'about 5 % a minute. The status word at the bottom of the card reads NORMAL while letdown is ' +
+      'Two buttons: OPEN puts letdown in service, SHUT takes it out. Flow is pressure-driven, not a ' +
+      'throttled setpoint, so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. ' +
+      'OPEN with the charging pump off walks level down about 2 % a minute. The status word at the bottom of the card reads NORMAL while letdown is ' +
       'flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.',
       CI, '7.3'),
-    imrmtin8wm3: e('CLOSE (letdown)',
-      'Both orifices out — letdown isolated, no flow.',
+    imrmtin8wm3: e('SHUT (letdown)',
+      'Letdown out of service — no flow through the orifices.',
       'The lineup for raising level quickly, and the automatic response to a low pressurizer level ' +
-      '(17 %), which isolates letdown to protect inventory. When that cut is standing, all four ' +
-      'lineup lamps go dark — the valves are shut whatever you last selected — CLOSE lights amber ' +
-      'to say the plant did it rather than you, and the status word reads ISOLATED. Press any ' +
-      'orifice to line letdown back up once level is above 20 %.', CI, '7.3'),
-    imrmtimrch3: e('A 3% (letdown)',
-      'Orifice A only — the smallest letdown lineup.',
-      'Roughly 3 % of rated flow. Uncompensated by charging it walks pressurizer level down about ' +
-      '2 % a minute — a controllable rate for trimming level.', CI, '7.3'),
-    imrmtimhz4g: e('B 4% (letdown)',
-      'Orifice B only — the middle letdown lineup.',
-      'Roughly 4 % of rated flow. A and B are separate orifices, not a redundant pair: the point of ' +
-      'having both is the four-step lineup they make together.', CI, '7.3'),
-    imrmtimyxef: e('A+B 7% (letdown)',
-      'Both orifices in — maximum letdown, a net drain against normal charging.',
-      'About 7 % of rated flow, which exceeds normal charging: use it to reduce level or to ' +
-      'depressurize the pressurizer deliberately, and watch it, because it will keep draining.', CI, '7.3'),
+      '(17 %), which isolates letdown to protect inventory. When that cut is standing, OPEN goes ' +
+      'dark — the valves are shut whatever you last selected — SHUT lights amber ' +
+      'to say the plant did it rather than you, and the status word reads ISOLATED. Press OPEN ' +
+      'to line letdown back up once level is above 20 %.', CI, '7.3'),
+    imrmtimyxef: e('OPEN (letdown)',
+      'Letdown in service — coolant leaves the primary through the orifices.',
+      'Normal letdown, about 11.7 gpm at full pressure. Against normal charging the Chemical and Volume ' +
+      'Control System (CVCS) Inventory Control holds level; with charging in MANUAL it is a net drain, so watch it. ' +
+      'A real plant picks among several orifices; this plant has one letdown flow, so one button.', CI, '7.3'),
     imrmsjta95r: e('Chemical and Volume Control System (CVCS) Flow Indications',
       'Letdown out, charging in, and the boron dose status — the primary inventory balance.',
       'Read as a pair: charging above letdown fills the plant, letdown above charging drains it, and ' +
@@ -555,19 +564,16 @@
     imrmtlyf64y: e('Boron Control',
       'Sets the boron concentration target — the slow reactivity control. Borate down, dilute up.',
       'Raising the target BORATES (removes reactivity, adds shutdown margin); lowering it DILUTES ' +
-      '(adds reactivity). Entering a target meters the change as a batch dose at about 0.05 ppm/s and ' +
+      '(adds reactivity). Typing a target and pressing Enter meters the change as a batch dose at about 0.05 ppm/s and ' +
       'stops itself on arrival. It needs the charging pump running to deliver. At full power dilution ' +
       'moves Tavg, not power — the reactor self-regulates back to rated.', CI, '7.5'),
-    imrqp6com2b: e('ON (boron)',
-      'Engages the boron channel — the target you set is delivered as a metered dose.',
-      'The dose is stopped by a flow totalizer rather than by time, so it lands on the ppm you asked ' +
-      'for without overshoot. Any change of target executes, however small.', CI, '7.5'),
-    imrqp6avzkw: e('OFF (boron)',
-      'Disengages the boron channel — no dose in progress.',
-      'A running dose stops here; boron concentration stays wherever it got to. Direct borate/dilute ' +
-      'commands from a procedure also take the channel out of automatic.', CI, '7.5'),
+    imrqp6avzkw: e('STOP (boron)',
+      'Stops the boron dose — no dose in progress.',
+      'A running dose stops here; boron concentration stays wherever it got to. The next target you ' +
+      'type and Enter starts a new dose. Direct borate/dilute commands from a procedure also take the ' +
+      'channel out of automatic.', CI, '7.5'),
     imrpq29jo7t: e('Boron target',
-      'Target Reactor Coolant System (RCS) boron concentration in ppm. Setting it orders a batch dose.',
+      'Target Reactor Coolant System (RCS) boron concentration in ppm. Type it and press Enter: the batch dose starts.',
       'This is what you ASKED for, not what is in the water — the measurement is the CHEM reading ' +
       'below it, which tracks the loop continuously. Watch the two converge as a dose runs: the ' +
       'target stands still and CHEM walks toward it. A real control room has no continuous boron ' +
@@ -614,10 +620,10 @@
        * so, and nothing read it. */
       'in one button — the crew throttled injection on a rising level while the core was uncovering.', TMI, '3.2'),
     imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
-      'Arms automatic actuation on low primary pressure.',
-      'Lit means armed and waiting. This is the standing lineup at power: the system does nothing ' +
-      'visible until pressure falls to the actuation setpoint, and then it starts without being ' +
-      'asked.', CI, '11.0'),
+      'Puts the injection pumps in AUTO: a safety injection signal starts them.',
+      'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
+      'It flashes amber while safety injection is actuated. After a reset no signal can start the pumps until the ' +
+      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', CI, '11.0'),
     ims3vqox0fc: e('Emergency Core Cooling System (ECCS) Indications',
       'Injection flow, pump discharge pressure, and which alignment the train is in.',
       'One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +
@@ -1016,8 +1022,15 @@
       'through the steam generator on a controlled cooldown.', CI, '12.3'),
     imrppqg6mcc: e('AUTO (steam dump)',
       'Picks the dump mode when pressed: STM PRESS with the turbine tripped, TAVG with it on line.',
-      'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; TAVG opens the dump only if the ' +
-      'coolant runs hot. The status line shows which. Press it again once the turbine is on line to switch. ' +
+      'STM PRESS holds Steam Generator (SG) pressure at the dump setpoint; in TAVG the dump stays shut ' +
+      'unless a load cut of more than 10 % armed it, or the turbine trips. The status line shows which. ' +
+      'Green is normal. It turns AMBER when the dump is not in its normal mode: after a turbine trip (the ' +
+      'trip controller takes over by itself), in STM PRESS once the turbine is on line, or while ARMED. ' +
+      'Press the amber AUTO to return it to normal: STM PRESS with the turbine tripped, TAVG with it on line. ' +
+      'It is also the reset: a load cut of more than 10 % arms the dump, the status reads ARMED, and it ' +
+      'stays armed until you press AUTO; wait about 3 minutes after the cut, or the press does nothing. ' +
+      'Insert rods first: reset with the coolant still hot and the dump ' +
+      'shuts, so steam pressure climbs to the safeties. MAN reopens it. ' +
       'At power the generator sits about 825 psi (5.69 MPa) against a setpoint near 1020 psi (7.03 MPa), which is why the ' +
       'dump is shut: there is nothing to relieve. Drop the setpoint below actual pressure and it ' +
       'opens. A lowered setpoint is a target: the dump walks the pressure it holds down to it at ' +
@@ -1044,13 +1057,16 @@
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', MT, 'PWR-T21'),
     imrppq5r7kw: e('Dump Status',
-      'STM PRESS, RAMPING, TAVG, MAN n%, NO VACUUM, LO TAVG or CLOSED.',
+      'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
-      'of cooling, and reads STM PRESS once it arrives. TAVG means AUTO ' +
-      'is following coolant temperature (turbine on line); the DUMP SETPOINT box is dark then. MAN n% is ' +
-      'the manual position you set with MAN; NO VACUUM means that position is held shut because the ' +
-      'condenser has no vacuum (C-9). LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
+      'of cooling, and reads STM PRESS once it arrives. TAVG means the ' +
+      'turbine is on line and the dump stays shut unless a load cut of more than 10 % arms it, or the turbine ' +
+      'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
+      'coolant runs hot, until AUTO resets it. MAN n% is ' +
+      'the manual position you set with MAN. NO VACUUM means the condenser interlock (C-9) is holding the dump shut, ' +
+      'in AUTO or MAN, because the condenser has lost its vacuum; NO CIRC WTR means the same with no circulating-water ' +
+      'pump running. Either outranks LO TAVG. LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
       'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', CI, '12.3'),
     imrprmm4u5q: e('Steam Dump Valve',
@@ -1059,7 +1075,9 @@
       'passing steam.', CI, '12.3'),
     imrr45syy4v: e('Turbine Control Valve',
       'The governor valve — how much steam the turbine is allowed to take.',
-      'Position IS the turbine\'s load command. A tripped or unloaded turbine shuts it to a crack, so ' +
+      'Position follows the turbine\'s load command until the valve is wide open; past that the turbine ' +
+      'can take no more steam at this pressure and its output falls short of the load target. ' +
+      'A tripped or unloaded turbine shuts it to a crack, so ' +
       'the inlet line goes still even though the valve is not fully closed.', CI, '12.4'),
 
     imro8k5pzem: e('Turbine-Generator',
@@ -1089,7 +1107,7 @@
       'This is the difference from TRIP beside it, and it is worth knowing before you need it. ' +
       'UNLOAD sets the MWe target to zero: load goes to zero, the steam dump takes over the heat, ' +
       'and the machine stays LATCHED and rolling — one entry in the load box and you are back. ' +
-      'From full power, high pressure trips the reactor in about 9 s; reduce load first. ' +
+      'From full power, high pressure trips the reactor in about 8 s; reduce load first. ' +
       'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. Same place on the ' +
       'board, minutes apart in consequence. The lamp lights while the load target is at zero.',
       CI, '12.1'),
@@ -1120,7 +1138,8 @@
     imrppej8ulo: e('Governor Valve',
       'Steam admission valve position, 0–100 %.',
       'The turbine\'s throttle. It shuts on a trip and opens to take load; watching it against steam ' +
-      'flow tells you whether the turbine or the dump is carrying the generator.', CI, '12.4'),
+      'flow tells you whether the turbine or the dump is carrying the generator. About 95 % at full ' +
+      'power; pinned at 100 % with MWe below the target means low steam pressure is limiting the turbine.', CI, '12.4'),
 
     // ------------------------------------------------------------- condenser
     condenser: e('Condenser',
@@ -1218,6 +1237,7 @@
     imsgt8to27x: 'imsgupfprkp',         // its surround
     imsgurhunn9: 'imrsgch20pv',         // "PORV" caption beside the relief-line temperature
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
+    bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading

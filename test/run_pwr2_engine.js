@@ -109,7 +109,7 @@ var GROUPS = (function () {
  * time greedy over the table above, with I taken out first because nothing balances it.
  * The rule for moving one: re-measure with --groups=, do not guess. */
 var PART_B = ['B', 'C', 'D', 'H', 'K', 'Q', 'R'];
-var PART_C = ['I'];
+var PART_C = ['I', 'S'];   /* S: the governor valves (#873), ~1000 s of engine-direct plant time */
 /* PART_D: group J, the IR rod stop block, cut out of group I (CI 38700124714: part C alone ran
  * 1754 s and set the shard wall). I and J are one section 8 and were ONE group until 2026-10-15. */
 var PART_D = ['J'];
@@ -1200,7 +1200,17 @@ function runSuite(RD, rec, quiet, only) {
    * so the operator's extension is >217.6 s where it was 7.8 s, and the check — which asserts
    * the extension against this plant's OWN do-nothing trajectory in the same run, not against a
    * literal — passes unchanged on all three builds. That is the whole argument for writing it
-   * that way. Do not "fix" this check by widening it. */
+   * that way. Do not "fix" this check by widening it.
+   *
+   * ⚠ #907 MOVED BOTH RIDES, AND THE OLD NUMBERS WERE THE DEFECT'S (2026-12-12, MEASURED dt 0.02).
+   * The runback timer restarted on every flicker of the signal, so this ride's first 20 s ran the
+   * turbine 99.1 -> 63.3 MWe: 36.3 MWe in one 30 s window, 7.3x the sourced 5 MWe nibble. That
+   * unsourced load cut is what held the rods-IN plant untripped for 240 s. On the sourced cycle:
+   *     untouched            trip +28.0 s (before)   +73.1 s (after)
+   *     rods IN at FAST      no trip in 240 s        trip +209.1 s on LOW PRESSURIZER PRESSURE,
+   *                                                  1763 psia (12.13 MPa): the bank driven to 354
+   *                                                  steps with the turbine still at 95 MWe
+   * The opportunity is still bought (+136 s); the check is unchanged and passes both ways. */
   var eng7c = EN.createEngine({});
   run(eng7c, 60);                               /* same settle as eng7 -- see there */
   var onset7c = false, ts7c = null, d7c;
@@ -1223,6 +1233,85 @@ function runSuite(RD, rec, quiet, only) {
       'FAST it ' + (trip7 ? 'trips +' + tAct7.toFixed(1) + ' s' : 'has not tripped at +' +
       tAct7.toFixed(1) + ' s') + ' — the sourced purpose verbatim: "gives the operator the ' +
       'opportunity to make appropriate adjustments before a reactor trip occurs"');
+
+  /* #907 (a): THE RUNBACK RUNS ITS SOURCED CYCLE ON ITS OWN CLOCK. Ginna ch7 7.2.2.4.1: "200%/min
+   * for 1.5 sec every 30 sec"; WAT_05 (ML11216A094) point 6: "each runback is accomplished by the
+   * reduction of the load demand by ~ 5% ... runbacks continue every 30 sec as long as the
+   * runback condition persists." WHITE-BOX on the signal (the run_pwr2_shell precedent): the
+   * subject is the facade's timer, so the signal is DRIVEN — a flicker (0.2 s on in every 0.5 s,
+   * the shape a signal at its line takes) and a lone 0.2 s blip. Before the fix the timer reset
+   * whenever the signal dropped: the flicker read as a 0.2 s burst every 0.5 s, the blip as one
+   * 0.2 s burst (MEASURED full stack on the issue's ride: 28 bursts of 0.1-0.5 s in 19 min). */
+  function rbRide(sigAt, secs) {
+    var e = EN.createEngine({});
+    run(e, 10);
+    var bursts = [], cur = null;
+    for (var q = 0; q < secs / DT; q++) {
+      e._runbackSig = sigAt(q * DT);
+      var l0 = e.tb.load_target_mwe;
+      EN.step(e, DT);
+      if (e._rbActive) {
+        if (!cur) cur = { t: q * DT, n: 0, cut: 0 };
+        cur.n++; cur.cut += l0 - e.tb.load_target_mwe;
+      } else if (cur) { bursts.push(cur); cur = null; }
+    }
+    if (cur) bursts.push(cur);
+    return bursts;
+  }
+  function rbShape(b) {
+    return b.length + ' bursts: ' + b.slice(0, 4).map(function (x) {
+      return (x.n * DT).toFixed(2) + ' s/' + x.cut.toFixed(2) + ' MWe at ' + x.t.toFixed(1) + ' s';
+    }).join(', ') + (b.length > 4 ? ', ...' : '');
+  }
+  var rbFlick = rbRide(function (t) { return (t % 0.5) < 0.2 - 1e-9; }, 65);
+  var rbBlip = rbRide(function (t) { return t < 0.2 - 1e-9; }, 40);
+  var nibble = function (x) { return Math.abs(x.n * DT - 1.5) <= DT + 1e-9 && Math.abs(x.cut - 5.0) < 0.1; };
+  ckT('the RUNBACK keeps its own 30 s clock: a flickering signal gets one whole 1.5 s, 5 MWe nibble ' +
+      'per 30 s, never a fresh window per flicker (#907)',
+      rbFlick.length === 3 && rbFlick.every(nibble) &&
+      rbFlick.slice(1).every(function (x, i) { return x.t - rbFlick[i].t >= 30 - DT - 1e-9; }),
+      'flicker 0.2 s in 0.5 s for 65 s -> ' + rbShape(rbFlick));
+  ckT('...and a started nibble completes: a 0.2 s blip gets the whole 1.5 s, 5 MWe, and no second ' +
+      'nibble once the signal has gone',
+      rbBlip.length === 1 && nibble(rbBlip[0]),
+      'blip 0.2 s, ride 40 s -> ' + rbShape(rbBlip));
+
+  /* #907 (b): THE POWER-RANGE ROD STOP (103 %) HOLDS AGAINST A HELD PRESS. The issue's own ride,
+   * engine-direct: hot full power, CONTROL WITHDRAW to full out at FAST. WTSM 8.1 (ML11223A252):
+   * "These interlocks or rod stops only prevent outward rod motion." Two invariants, each read
+   * per step against the signal the step itself saw (one step old): NO outward motion on a step
+   * that began with the stop standing, and NO outward motion at all after the stop first stood —
+   * the demand is cancelled, so a resume needs a new press. Before #907's first half: 66
+   * assertions and the bank to 627 (MEASURED full stack, the clamp-only form). */
+  var eS = EN.createEngine({});
+  run(eS, 10);
+  EN.command(eS, 'rod_speed', 'fast');
+  EN.command(eS, 'rod_target', bank());
+  var stS = false, edgesS = 0, underS = 0, afterS = 0, atS = null, prS = false, pkS = 0, byPR = false;
+  for (var qS = 0; qS < 60 / DT; qS++) {
+    var sig0 = eS._rodStopSig === true, r0 = eS.rodSteps;
+    var tsS = EN.step(eS, DT);
+    var dS = eS.rodSteps - r0;
+    if (sig0 && dS > 1e-9) underS += dS;
+    if (stS && !sig0 && dS > 1e-9) afterS += dS;
+    if (eS._rodStopSig && !prS) edgesS++;
+    if (eS._rodStopSig && !stS) {
+      stS = true; atS = eS.rodSteps;
+      byPR = !!(eS.rpsReport.rod_stop_causes && eS.rpsReport.rod_stop_causes.pr_high_flux);
+    }
+    prS = eS._rodStopSig === true;
+    if (tsS.power_pct > pkS) pkS = tsS.power_pct;
+    if (tsS.scrammed) break;
+  }
+  ckT('the 103 % ROD STOP holds a held withdrawal: no outward step while it stands, none after it ' +
+      'first stood, the demand cancelled (#907)',
+      stS && byPR && underS === 0 && afterS === 0 && eS.rodSteps < bank() - 5 &&
+      Math.abs(eS.rodTarget - eS.rodSteps) < 1e-9 && !tsS.scrammed,
+      'stop at ' + (atS === null ? '--' : atS.toFixed(1)) + ' steps (power range ' + byPR + '), ' +
+      edgesS + ' assertion(s); ' +
+      'moved ' + underS.toFixed(3) + ' steps under the stop and ' + afterS.toFixed(3) +
+      ' after it; bank ' + eS.rodSteps.toFixed(1) + ' of ' + bank() + ', peak ' +
+      pkS.toFixed(2) + ' % true power');
 
   }
 
@@ -1416,7 +1505,7 @@ function runSuite(RD, rec, quiet, only) {
       'si ' + eng9.pt.si + ', mdafw ' + eng9.aw.mdafwRunning + ', tdafw ' + eng9.aw.tdafwRunning);
   /* ...and the same SI, held the sourced 32 s, ISOLATES main feed (Table 15.0-6; the delay
    * itself is pinned at the module gate — here the WIRE) */
-  run(eng9, 40);
+  run(eng9, 50);   /* #872: 32 s hold + ~2 pump lags — the feed the controller added chasing the trip shrink decays through the 8 s pump lag (measured 0.091 at 40 s) */
   ckT('...and the held SI isolates main feedwater through the facade wire',
       eng9.fw.isolated === true && eng9.fw.feed_frac < 0.05,
       'isolated ' + eng9.fw.isolated + ', delivered ' + eng9.fw.feed_frac.toFixed(3));
@@ -1569,22 +1658,46 @@ function runSuite(RD, rec, quiet, only) {
       tFwi === null ? 'never reached hi-hi in 400 s'
                     : 'fwi at ' + tFwi.toFixed(1) + ' s, indicated level ' +
                       (engD.ins.reading.sg_level || 0).toFixed(1) + ' %');
-  /* THE SHRINK, on the indicated channel only: at engC's trip the power collapse shifts the
-   * INDICATED level below TRUE (swell_factor x power rate, the adopted instrument-side
-   * term) — the mass ledger does not move that fast. */
-  var engE2 = EN.createEngine({});
-  run(engE2, quiet ? 60 : 120);
-  EN.command(engE2, 'scram', true);
-  var maxGap = 0;
-  for (var ke = 0; ke < 10 / DT; ke++) {
-    var tsE2 = EN.step(engE2, DT);
-    var gap = tsE2.sg_level_pct - engE2.ins.reading.sg_level;
-    if (gap > maxGap) maxGap = gap;
+  /* SHRINK AND SWELL FOLLOW STEAM FLOW, NOT REACTOR POWER (#872). WAT 05 §5.2.3: "with an
+   * increase in steam flow, indicated level inherently rises ... With a drop in steam flow,
+   * indicated level inherently drops." Driven at STEADY REACTOR POWER on purpose — the ADV
+   * moves steam flow and nothing else — because the retired term (0.8 x smoothed power rate)
+   * read ZERO here at every power level the audit tried, and only a scram showed it. AT LOW
+   * POWER on purpose too: at full power the ADV is ~5 % of the steam and the overcooling lifts
+   * reactor power ~3 %, enough that a POWER-keyed term passed the same check (measured, the
+   * mutation below was BLIND); at `low_power` the ADV is +48 % of the steam and the reactor
+   * holds. The claim is the SIGN, on the GAUGE, not the inventory (HR1): indicated minus true. */
+  var engE2 = EN.createEngine({ initial_state: 'low_power' });
+  /* NOISE OFF: at the plot-fitted gain the ADV's swell is ~3 % NR against a +/-1 % noise band,
+   * so the claim is read on the clean channel and the threshold sits clear of both sides: clean +2.2 / -1.9 against
+   * +/-1.0 (critic L1); both mutations (shrink dropped, power-keyed driver) still turn both checks red (re-proved). */
+  engE2.ins.noiseScale = 0;
+  run(engE2, 60);
+  EN.command(engE2, 'adv_block', true);
+  EN.command(engE2, 'adv_demand', 1);
+  var maxSwell = -Infinity, ke, tsE2, gap;
+  for (ke = 0; ke < 40 / DT; ke++) {
+    tsE2 = EN.step(engE2, DT);
+    gap = engE2.ins.reading.sg_level - tsE2.sg_level_pct;
+    if (gap > maxSwell) maxSwell = gap;
   }
-  ckT('a scram SHRINKS the indicated level below true — the downcomer effect, instrument-side',
-      maxGap > 3,
-      'max true-minus-indicated ' + maxGap.toFixed(1) + ' points in the first 10 s — A9\'s ' +
-      'effect reproduced on PWR2\'s own channel');
+  var pSw = tsE2.power_pct;
+  run(engE2, 240);                                   /* let the gauge come home first */
+  EN.command(engE2, 'adv_demand', 0);
+  var maxShrink = Infinity;
+  for (ke = 0; ke < 40 / DT; ke++) {
+    tsE2 = EN.step(engE2, DT);
+    gap = engE2.ins.reading.sg_level - tsE2.sg_level_pct;
+    if (gap < maxShrink) maxShrink = gap;
+  }
+  ckT('a steam-flow RISE at steady power SWELLS the indicated level above true (A9, #872)',
+      maxSwell > 1.0,
+      'ADV opened: max indicated-minus-true +' + maxSwell.toFixed(1) + ' % NR in 40 s, reactor ' +
+      'at ' + pSw.toFixed(1) + ' % — the shift, not the inventory');
+  ckT('a steam-flow DROP at steady power SHRINKS the indicated level below true (A9, #872)',
+      maxShrink < -1.0,
+      'ADV closed: max indicated-minus-true ' + maxShrink.toFixed(1) + ' % NR in 40 s, reactor ' +
+      'at ' + tsE2.power_pct.toFixed(1) + ' %');
   }
 
   if (grp('G')) {
@@ -1689,6 +1802,125 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(tsP2.seal_injection_flow_actual * 450000 - 5) < 0.05,
       'running ' + (tsP0.seal_injection_flow_actual * 450000).toFixed(2) + ' gpm, stopped ' +
       (tsP1.seal_injection_flow_actual * 450000).toFixed(2) + ', restarted ' + (tsP2.seal_injection_flow_actual * 450000).toFixed(2));
+
+  /* ---- THE CONDENSER WIRES (#874) — one probe per half, each with its own injection. ---- */
+  head('THE CONDENSER WIRES  [dump heat reaches the shell; the two sourced turbine trips]');
+  var IHG = 0.2953;
+  /* (b) a turbine trip onto the dumps: the shell must feel the dump steam. No heat would put
+   * it at the circulating-water saturation value (the 29.57 inHg the audit measured). */
+  var engV = EN.createEngine({});
+  run(engV, 10);
+  EN.command(engV, 'turbine_trip', true);
+  var tsV = run(engV, 10);
+  var vNoHeat = 101.325 - W.P_sat(engV.cd.cw_inlet_c) * 1000;
+  ckT('a turbine trip onto the dumps: the dump steam HEATS the shell (vacuum well short of the ' +
+      'no-heat value) — #874 b',
+      engV.cd.last_dump_kgs > 1 && tsV.condenser_vacuum_kpa < vNoHeat - 2 &&
+      engV._lastCr.dump_duty_kW > engV.cd.last_dump_kgs * 2000,
+      'dumps ' + engV.cd.last_dump_kgs.toFixed(1) + ' kg/s, ' + (engV._lastCr.dump_duty_kW / 1000).toFixed(1) + ' MW to the shell, vacuum ' + (tsV.condenser_vacuum_kpa * IHG).toFixed(2) +
+      ' inHg (' + tsV.condenser_vacuum_kpa.toFixed(2) + ' kPa) vs no-heat ' + (vNoHeat * IHG).toFixed(2) + ' inHg');
+  /* (a1) the solenoid: losing ALL circulating water trips the turbine at once, with the vacuum
+   * still good — the shell has a heat capacity now, so it is NOT the vacuum that trips it */
+  var engW = EN.createEngine({});
+  run(engW, 10);
+  EN.command(engW, 'cw_pumps', false);
+  var tsW = run(engW, 0.5);
+  ckT('loss of ALL circulating water trips the turbine by itself (Ginna ch10 solenoid), the ' +
+      'vacuum still above the 20 inHg diaphragm',
+      engW.tb.tripped === true && tsW.condenser_vacuum_kpa * IHG > 25,
+      'tripped ' + engW.tb.tripped + ' at ' + (tsW.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg true');
+  /* (a2) a slow loss: C-9 goes first, the turbine at the sourced 20 inHg of TRUE vacuum */
+  var engX = EN.createEngine({}), tX = 0, c9At = null, trAt = null, vAt = null;
+  run(engX, 5);
+  while (tX < 420 && trAt === null) {
+    engX.cd.fouling = Math.min(0.97, tX / 400);
+    var tsX = EN.step(engX, DT); tX += DT;
+    if (c9At === null && engX._cdAvail === false) c9At = tX;
+    if (trAt === null && engX.tb.tripped) { trAt = tX; vAt = tsX.condenser_vacuum_kpa * IHG; }
+  }
+  ckT('a slow vacuum loss removes C-9 BEFORE the turbine trips, and the trip comes at the sourced ' +
+      '20 inHg — the old wire tripped on C-9 itself',
+      c9At !== null && trAt !== null && trAt - c9At > 1 && Math.abs(vAt - 20) < 0.3,
+      'C-9 removed ' + (c9At === null ? '-' : c9At.toFixed(1)) + ' s, trip ' +
+      (trAt === null ? '-' : trAt.toFixed(1)) + ' s at ' + (vAt === null ? '-' : vAt.toFixed(2)) + ' inHg');
+  /* (c) THE AIR LEAK (#530) — the injectable slow loss. One ride to the trip: the true vacuum
+   * crosses the COND VAC LO setpoint (84.7 kPa, layers/control/pwr_control.js cond_vac_low),
+   * then C-9 goes with dump_c9_cause 'vacuum' (null on every step before — the #874 critic's
+   * open LOW: the engine's vacuum branch had never been reached with the pumps running), then
+   * the turbine at the sourced 20 inHg. The pace is FITTED (DESIGN_COMPANION §8.50). */
+  var engY = EN.createEngine({}), tY = 0, loY = null, c9Y = null, trY = null, vtrY = null,
+      causeBefore = 'none-seen', causeAt = null;
+  run(engY, 5);
+  EN.command(engY, 'condenser_air_leak', 1);
+  while (tY < 700 && trY === null) {
+    var tsY = EN.step(engY, DT); tY += DT;
+    if (loY === null && tsY.condenser_vacuum_kpa <= 84.7) loY = tY;
+    if (c9Y === null) {
+      if (tsY.dump_c9 === false) { c9Y = tY; causeAt = tsY.dump_c9_cause; }
+      else if (tsY.dump_c9_cause !== null) causeBefore = tsY.dump_c9_cause;
+      else if (causeBefore === 'none-seen') causeBefore = null;
+    }
+    if (trY === null && engY.tb.tripped) { trY = tY; vtrY = tsY.condenser_vacuum_kpa * IHG; }
+  }
+  ckT('an air leak takes the vacuum in order: COND VAC LO level, then C-9, then the 20 inHg trip, ' +
+      'each at least a minute apart (#530)',
+      loY !== null && c9Y !== null && trY !== null && c9Y - loY > 60 && trY - c9Y > 60 &&
+      Math.abs(vtrY - 20) < 0.3,
+      'LO level ' + (loY === null ? '-' : loY.toFixed(1)) + ' s, C-9 ' + (c9Y === null ? '-' : c9Y.toFixed(1)) +
+      ' s, trip ' + (trY === null ? '-' : trY.toFixed(1)) + ' s at ' + (vtrY === null ? '-' : vtrY.toFixed(2)) + ' inHg');
+  ckT('the dump card names the cause: dump_c9_cause null while C-9 stands, \'vacuum\' when an air ' +
+      'leak takes it with the pumps running (#874 critic LOW)',
+      causeBefore === null && causeAt === 'vacuum',
+      'before ' + JSON.stringify(causeBefore) + ', at the loss ' + JSON.stringify(causeAt));
+  /* (d) RECOVERY: the same leak cleared a minute after C-9 goes — the ejectors draw the air
+   * down and the turbine is saved, C-9 comes back. */
+  var engZ = EN.createEngine({}), tZ = 0, c9Z = null, clrZ = null, backZ = null, vMinZ = 99, tsZ;
+  run(engZ, 5);
+  EN.command(engZ, 'condenser_air_leak', 1);
+  while (tZ < 900) {
+    tsZ = EN.step(engZ, DT); tZ += DT;
+    if (c9Z === null && tsZ.dump_c9 === false) c9Z = tZ;
+    if (c9Z !== null && clrZ === null && tZ >= c9Z + 60) { EN.command(engZ, 'condenser_air_leak', 0); clrZ = tZ; }
+    if (clrZ !== null) vMinZ = Math.min(vMinZ, tsZ.condenser_vacuum_kpa * IHG);
+    if (clrZ !== null && backZ === null && tsZ.dump_c9 !== false) backZ = tZ;
+  }
+  ckT('clearing the leak a minute after C-9 is lost saves the turbine: the ejectors recover the ' +
+      'vacuum and C-9 returns (#530)',
+      clrZ !== null && !engZ.tb.tripped && backZ !== null && vMinZ > 20 &&
+      tsZ.condenser_vacuum_kpa * IHG > 25,
+      'cleared ' + (clrZ === null ? '-' : clrZ.toFixed(1)) + ' s, lowest ' + vMinZ.toFixed(2) + ' inHg, C-9 back ' +
+      (backZ === null ? '-' : backZ.toFixed(1)) + ' s, tripped ' + engZ.tb.tripped + ', ' +
+      (tsZ.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 900 s');
+  /* (e) THE C-9 BAND IS A LATCH (#530 critic H2): the leak plus a cut to 50 MWe at 100 s parks
+   * the shell near the removal point. With the removal point used both ways the dumps cycled
+   * 0 <-> 100 %: MEASURED 224 C-9 transitions in 600 s (full stack). Latched, a handful. */
+  var engC = EN.createEngine({}), tC = 0, flipsC = 0, prevC = true, tsC;
+  run(engC, 5);
+  EN.command(engC, 'condenser_air_leak', 1);
+  while (tC < 600) {
+    if (tC >= 100 && tC < 100 + DT) EN.command(engC, 'load_mwe', 50);
+    tsC = EN.step(engC, DT); tC += DT;
+    if (tsC.dump_c9 !== prevC) { flipsC++; prevC = tsC.dump_c9; }
+  }
+  ckT('an air leak with a load cut does not chatter C-9: at most 3 changes of state in 600 s ' +
+      '(out at 7.6 inHg abs, back only below 5.0) — #530 critic H2',
+      flipsC >= 1 && flipsC <= 3, flipsC + ' C-9 transitions, vacuum ' + (tsC.condenser_vacuum_kpa * IHG).toFixed(2) + ' inHg at 600 s');
+  /* (f) THE DUMP VALVE STROKES (#945). A turbine trip from full power puts the turbine-trip
+   * controller at 100 % and both trip-open bistables in: the valve the relief layer passes steam
+   * through must take the sourced trip-open stroke (3 s; Ginna UFSAR 10.7.1 "within 5 sec", WTSM
+   * 11.2.2.5 "within two to three seconds"), not land in one 20 ms step as it did before #945. */
+  var engS = EN.createEngine({}), tS = 0, at1 = null, fullS = null, tsS;
+  run(engS, 5);
+  EN.command(engS, 'turbine_trip', true);
+  while (tS < 5) {
+    tsS = EN.step(engS, DT); tS += DT;
+    if (at1 === null && tS >= 1 - 1e-9) at1 = tsS.steam_dump_valve_pct;
+    if (fullS === null && tsS.steam_dump_valve_pct >= 99.9) fullS = tS;
+  }
+  ckT('a turbine trip strokes the dumps open over the trip-open stroke, not in one step (#945)',
+      at1 !== null && at1 > 25 && at1 < 45 && fullS !== null && fullS > 2.5 && fullS < 3.5,
+      'dump ' + (at1 === null ? '-' : at1.toFixed(1)) + ' % at 1 s, full at ' + (fullS === null ? '-' : fullS.toFixed(2)) + ' s');
+
   }
 
   if (grp('H')) {
@@ -1709,10 +1941,29 @@ function runSuite(RD, rec, quiet, only) {
       leak0 > 15 && leak0 < 30, leak0.toFixed(1) + ' kg/s initial (full DER measures ~52; ' +
       'the "1982 Ginna ~48" comparison is RECALLED and in no corpus — UNVERIFIED, #510 M-15 ' +
       '— the declared ~2x break-model overstatement is the honest error bar)');
-  var tsT = run(engT, 300);
+  /* THE SG LEDGER, not a level (#872 critic M3): dM_sg - integral(main feed + aux feed - steam delivered) is what the
+   * LEAK added, whatever the feed controller did with the gauge. Wrapped around stepSG for the 300 s. */
+  var sgRaw = G.stepSG, sgLeakIn = 0, sgNet = 0, sgM0 = engT.sg.mass;
+  G.stepSG = function (sgx, tav, dtx, d) {
+    var m0 = sgx.mass, leakNow = engT._sgtrKgs || 0;
+    var r = sgRaw(sgx, tav, dtx, d);
+    sgNet += (sgx.mass - m0) - dtx * ((d.feed || 0) + (d.afw_kgs || 0) - r.steam_delivered_kgs);
+    sgLeakIn += dtx * leakNow;
+    return r;
+  };
+  var tsT;
+  try { tsT = run(engT, 300); } finally { G.stepSG = sgRaw; }
   var leak300 = engT._sgtrKgs, dP300 = engT.sys.P - engT.sg.P;
-  ckT('the SG OVERFILLS on the leak — the sourced hazard (§15.6.3), mass frac > 1.1 at 300 s',
-      tsT.sg_mass_frac > 1.1, 'mass frac ' + tsT.sg_mass_frac.toFixed(2));
+  /* #872: 1.34, not 1.1. Since the steam-flow shrink, main feed chases the trip's indicated
+   * shrink until isolation and adds ~0.29 of nominal mass ON ITS OWN — MEASURED 2026-12-12:
+   * 1.39 with the leak, 1.29 with the leak severed (the 'SG never consumes the stream' mutation),
+   * so a level threshold sat on a bifurcation (0.05 each side). Re-cast as the SG's own mass ledger
+   * (critic M3): the claim is unchanged, the LEAK's mass lands in the SG, and it no longer depends
+   * on what the feed controller does with the gauge. */
+  ckT('the leak\'s mass LANDS IN the SG ledger — the sourced overfill hazard (§15.6.3): dM - int(feed + AFW - steam) >= 0.8 x int(leak) over 300 s',
+      sgLeakIn > 1000 && sgNet >= 0.8 * sgLeakIn,
+      'leaked ' + sgLeakIn.toFixed(0) + ' kg, SG ledger gained ' + sgNet.toFixed(0) + ' kg beyond feed - steam (' +
+      (sgNet / Math.max(1, sgLeakIn)).toFixed(3) + ' of it), mass frac ' + tsT.sg_mass_frac.toFixed(2));
   ckT('the plant answers unscripted: reactor trip and safety injection both latched',
       tsT.scrammed === true && engT.pt.si === true,
       'trip ' + engT.pt.trip_cause + ', SI ' + engT.pt.si_cause);
@@ -1758,16 +2009,118 @@ function runSuite(RD, rec, quiet, only) {
     ctExp += ctBrH + ctPzH;
     return r;
   };
-  var ctE0 = engCT.ctm.energy_in_kJ;
+  /* SINCE THE RELIEF TANK (owner request 2026-12-12) the relief no longer reaches containment
+   * directly: it lands in the tank, and containment receives the break plus what the tank VENTS.
+   * The #566 claim is unchanged and asserted on both receivers — each stream at its OWN enthalpy:
+   * containment = break + tank vent, and the tank = the relief. Old form re-checked: the sum of the
+   * two ledgers' receipts minus the vent is the old containment expectation exactly. */
+  var ctE0 = engCT.ctm.energy_in_kJ, prE0 = engCT.ctm.prt.energy_in_kJ, prV0 = engCT.ctm.prt.vent_kJ;
+  var ctBrSum = 0, ctPzSum = 0, ctWrapBr = ctBK.stepBreak;
+  ctBK.stepBreak = function (bk, sy, dt, d) { var r = ctWrapBr(bk, sy, dt, d); ctBrSum += ctBrH; return r; };
+  var ctWrapPz = PZ.stepPressurizer;
+  PZ.stepPressurizer = function (pz, sy, dt, d) { var r = ctWrapPz(pz, sy, dt, d); ctPzSum += ctPzH; return r; };
   try { run(engCT, 60); }
   finally { ctBK.stepBreak = ctRawBreak; PZ.stepPressurizer = ctRawPz; }
-  var ctGot = engCT.ctm.energy_in_kJ - ctE0;
-  ckT('containment books the break AND the relief at their OWN enthalpies (both flowing)',
-      ctBoth > 0.9 * ctSteps && ctExp > 0 &&
-      Math.abs(ctGot - ctExp) < 1e-6 * ctExp,
-      'ledger ' + (ctGot / 1000).toFixed(2) + ' MJ vs reconstructed ' +
-      (ctExp / 1000).toFixed(2) + ' MJ over 60 s, both streams live on ' + ctBoth + '/' +
-      ctSteps + ' steps (pick-one books the relief at the break\'s h and diverges in MJ)');
+  var ctGot = engCT.ctm.energy_in_kJ - ctE0, prGot = engCT.ctm.prt.energy_in_kJ - prE0,
+      prVent = engCT.ctm.prt.vent_kJ - prV0;
+  ckT('containment books the break and the relief TANK\'s vent, and the tank the relief, each at its OWN enthalpy (both flowing)',
+      ctBoth > 0.9 * ctSteps && ctExp > 0 && ctPzSum > 0 &&
+      Math.abs(ctGot - (ctBrSum + prVent)) < 1e-6 * ctExp &&
+      Math.abs(prGot - ctPzSum) < 1e-6 * ctPzSum &&
+      Math.abs((ctGot + prGot - prVent) - ctExp) < 1e-6 * ctExp,
+      'containment ' + (ctGot / 1000).toFixed(2) + ' MJ vs break ' + (ctBrSum / 1000).toFixed(2) + ' + vent ' +
+      (prVent / 1000).toFixed(2) + '; tank ' + (prGot / 1000).toFixed(2) + ' MJ vs relief ' + (ctPzSum / 1000).toFixed(2) +
+      ' over 60 s, both streams live on ' + ctBoth + '/' + ctSteps + ' steps');
+  /* SINGLE-STREAM BREAK ACCOUNTING (#140, spill removed 2026-12-14). A 20 cm2 cold-leg break, safety injection on:
+   * containment's mass intake must equal the break's booked discharge + the relief tank's vent, to the gram --
+   * every injected kg reaches the vessel and nothing else rides the break into the building. */
+  var engSp = EN.createEngine({});
+  run(engSp, 10);
+  EN.command(engSp, 'break_open', { area_m2: 2e-3, node: 'cold_leg' });
+  engSp.ec.hhsiRunning = true; engSp.ec.lhsiRunning = true;
+  var spM0 = engSp.ctm.mass_in_kg, spB0 = engSp.brk.discharged_kg, spV0 = engSp.ctm.prt.vent_kg, spI0 = engSp.ec.injected_kg;
+  run(engSp, 240);
+  var spIn = engSp.ctm.mass_in_kg - spM0, spBr = engSp.brk.discharged_kg - spB0, spV = engSp.ctm.prt.vent_kg - spV0,
+      spI = engSp.ec.injected_kg - spI0;
+  ckT('a cold-leg break with safety injection on: containment intake = break + tank vent, to the gram (no second stream)',
+      engSp.sys.beyond_model !== true && spI > 0 && spBr > 0 && Math.abs(spIn - (spBr + spV)) < 1e-6 * spIn,
+      'over 240 s: containment took ' + spIn.toFixed(1) + ' kg = break ' + spBr.toFixed(1) + ' + vent ' + spV.toFixed(1) +
+      ' kg; SI injected ' + spI.toFixed(1) + ' kg');
+  /* A HELD STEP (critic round 1, L1): the plant accepted none of the step, so the relief tank must
+   * not step either — the old form stepped it over `dt` while containment booked its vent only on an
+   * accepted step, so a held step's vent left the tank and arrived nowhere. Fixture: an OPEN, hot
+   * tank (venting every step), one step forced held. Then the ledger across ordinary steps: every
+   * kg the tank vents arrives in containment (no break open). */
+  var engHS = EN.createEngine({});
+  run(engHS, 2);
+  engHS.ctm.prt.ruptured = true; engHS.ctm.prt.h_w = RD.water.h_f(0.5); engHS.ctm.prt.T_c = RD.water.T_sat(0.5);
+  var hsRaw = S.stepPlant, hsHold = 1;
+  S.stepPlant = function (sy, dt, d) { var r = hsRaw(sy, dt, d); if (hsHold-- > 0) { r.dt_accepted = 0; } return r; };
+  var hsV0 = engHS.ctm.prt.vent_kg, hsC0 = engHS.ctm.mass_in_kg, hsW0 = engHS.ctm.prt.m_w;
+  try { EN.step(engHS, 0.02); } finally { S.stepPlant = hsRaw; }
+  var hsHeldOk = engHS.ctm.prt.vent_kg === hsV0 && engHS.ctm.mass_in_kg === hsC0 && engHS.ctm.prt.m_w === hsW0;
+  var hsV1 = engHS.ctm.prt.vent_kg, hsC1 = engHS.ctm.mass_in_kg;
+  run(engHS, 2);
+  var hsDv = engHS.ctm.prt.vent_kg - hsV1, hsDc = engHS.ctm.mass_in_kg - hsC1;
+  ckT('a HELD step moves the relief tank not at all, and across ordinary steps every kg it vents arrives in containment',
+      hsHeldOk && hsDv > 1 && Math.abs(hsDc - hsDv) < 1e-9 * hsDv,
+      'held step: tank vent +' + (engHS.ctm.prt.vent_kg - hsV0 - hsDv).toExponential(1) + ' kg; then vented ' + hsDv.toFixed(3) +
+      ' kg, containment received ' + hsDc.toFixed(3) + ' kg');
+  }
+
+  if (grp('S')) {
+  /* ---- THE GOVERNOR VALVES (#873) ------------------------------------------------------------
+   * The defect: 50 % Power, load demand to 100 MWe, rods untouched — the plant made 100.0 MWe at
+   * 492 psia (3.394 MPa) with the governor reading 99 %, because the turbine was admitted
+   * whatever flow its demand needed at any pressure. The claim pinned here is the INVARIANT the
+   * defect violated: steam flow can never exceed what the wide-open valves pass at the steam
+   * pressure there is, and when that is the limit the valves read wide open and output falls
+   * short of demand. Ginna UFSAR ch10 §10.2.2; WAT 05 (ML11216A094) §5.4.4. */
+  head('THE GOVERNOR VALVES  [short of steam pressure the valves go wide open and output falls short]');
+  var engS = EN.createEngine({ initial_state: 'hot_full_power' });
+  var tsS0 = run(engS, 30);
+  ckT('at rated the valves have the sourced VWO margin and the plant makes rated',
+      Math.abs(tsS0.mwe_output - 100) < 0.1 &&
+      Math.abs(tsS0.governor_valve_pct - 100 / TB.TURB.vwo_margin) < 0.5,
+      'MWe ' + tsS0.mwe_output.toFixed(3) + ', governor ' + tsS0.governor_valve_pct.toFixed(2) +
+      ' % (want ' + (100 / TB.TURB.vwo_margin).toFixed(2) + ')');
+  var engS2 = EN.createEngine({ initial_state: '50_percent' });
+  EN.command(engS2, 'load_mwe', 100);
+  var tsS = run(engS2, quiet ? 600 : 900);
+  var capS = TB.TURB.vwo_margin * tsS.steam_pressure_mpa / TB.TURB.P_rated_mpa;
+  ckT('50 % Power dialled to 100 MWe on untouched rods: valves wide open, output short of demand',
+      tsS.governor_valve_pct > 99.9 && tsS.mwe_output < 95 && tsS.load_imbalance_mwe > 5 &&
+      tsS.steam_pressure_mpa < TB.TURB.P_rated_mpa,
+      'MWe ' + tsS.mwe_output.toFixed(1) + ' against 100, governor ' +
+      tsS.governor_valve_pct.toFixed(1) + ' %, steam ' + (tsS.steam_pressure_mpa * 145.038).toFixed(0) +
+      ' psia (' + tsS.steam_pressure_mpa.toFixed(3) + ' MPa)');
+  ckT('...and the steam flow is the wide-open capacity at that pressure, not the demand',
+      Math.abs(tsS.steam_flow_normalized - capS) < 0.01 * capS,
+      'flow ' + tsS.steam_flow_normalized.toFixed(4) + ' of rated, capacity ' + capS.toFixed(4));
+
+  /* ---- HIGH-HIGH STEAM FLOW IS STEAM-LINE ISOLATION WITH SI (2026-12-14) ---------------------
+   * Ginna TS Bases B 3.3.2 Fn 4e (ML20339A221): "The main steam lines isolate only if the
+   * high-high steam flow signal occurs coincident with an SI signal." The defect: one steam-flow
+   * channel failed high started SI and tripped the reactor at 2.1 s (MEASURED, TUNING_LOG
+   * develop-n). Here the ENGINE half: the failed channel alone moves nothing; with the SI latch
+   * standing (a fixture — manual SI is unmodeled) the MSIV strokes shut. The logic half rides
+   * run_pwr2_protection. */
+  head('HIGH-HIGH STEAM FLOW  [alone: nothing; with SI standing: the MSIV shuts]');
+  var engH = EN.createEngine({ initial_state: 'hot_full_power' });
+  run(engH, 2);
+  /* the row reads the VENTURI channel since the hhsf critic (MEDIUM-1): sg_steam_flow */
+  EN.command(engH, 'instrument_fail', { id: 'sg_steam_flow', mode: 'high' });
+  var tsH = run(engH, 10);
+  ckT('one steam-flow channel failed high, 10 s: no SI, no reactor trip, MSIV open',
+      engH.pt.si === false && engH.pt.reactor_trip === false && engH.msiv.pos === 1 &&
+      engH.rpsReport.msli_asserted_now === true,
+      'si ' + engH.pt.si + ', trip ' + engH.pt.reactor_trip + ' (' + engH.pt.trip_cause + '), MSIV ' +
+      engH.msiv.pos.toFixed(2) + ', bistable ' + engH.rpsReport.msli_asserted_now);
+  engH.pt.si = true; engH.pt.si_cause = 'fixture';
+  run(engH, 8);
+  ckT('...and with the SI latch standing the MSIV strokes shut (eng.msiv.pos < 0.05 in 8 s)',
+      engH.rpsReport.msli_steam_flow === true && engH.msiv.open === false && engH.msiv.pos < 0.05,
+      'msli_steam_flow ' + engH.rpsReport.msli_steam_flow + ', MSIV ' + engH.msiv.pos.toFixed(2));
   }
 
   if (grp('I')) {
@@ -1896,11 +2249,13 @@ function runSuite(RD, rec, quiet, only) {
       'control ' + cV0 + ' -> ' + engV.rodSteps.toFixed(1) + ', shutdown ' + sdV0 + ' -> ' +
       engV.sdSteps.toFixed(1) + ' (pre-fix: 627 -> 620.7)');
 
-  /* THE ATWS IS WHERE THE BOTH-DIRECTIONS HALF IS OBSERVABLE — under a normal trip the rods
-   * are already at 0, so in/out cannot be told apart. With the drop failed the operator can no
-   * longer walk the bank back in by hand and the response is emergency boration, which is the
-   * prototypical one *(OWNER RULING, 2026-08-28: selected "Refuse both directions" over
-   * allowing inward motion — a menu selection, cited in that form)*. */
+  /* UNDER AN ATWS THE BREAKERS ARE SHUT, SO THE DRIVE STILL WORKS (#903, 2026-12-14) [sourced,
+   * Ginna UFSAR ch15 §15.8.3.1-2, ML20339A101: the failure is "dominated by common mode failures
+   * of the trip breakers", and the operator action assumed is "Manual rod insertion initiated
+   * within the first 60 seconds"]. This check refused INSERT under the 2026-08-28 menu selection
+   * "Refuse both directions", put on the premise that an ATWS leaves the breakers open; the
+   * normal-trip half of that ruling is the engT block above, unchanged. MEASURED before: the
+   * command threw ROD DRIVE BLOCKED and the bank held. */
   var engU = EN.createEngine({});
   run(engU, quiet ? 20 : 30);
   var rodU0 = engU.rodSteps;                     /* where the bank sits, not where the stop is (#704) */
@@ -1910,9 +2265,12 @@ function runSuite(RD, rec, quiet, only) {
   var thrU = false, thrBoron = null;
   try { EN.command(engU, 'rod_target', 0); } catch (eU) { thrU = /ROD DRIVE BLOCKED/.test(eU.message); }
   try { EN.command(engU, 'boron_rate', 0.05); } catch (eU2) { thrBoron = eU2.message; }
-  ckT('ATWS: the INWARD command is refused too — the breakers are open, not the drive selective',
-      thrU === true && engU.rodSteps === rodU0, 'rods held at ' + engU.rodSteps.toFixed(0));
-  ckT('...and emergency boration is still reachable, which is the response that is left',
+  run(engU, 30);
+  var expU = EN.ROD_SPEEDS.normal * 30, dU = rodU0 - engU.rodSteps;
+  ckT('ATWS: the INWARD command is accepted and drives the bank in at the selected speed (48 steps/min)',
+      thrU === false && Math.abs(dU - expU) < 0.1 * expU && engU.pt.reactor_trip === true,
+      rodU0.toFixed(1) + ' -> ' + engU.rodSteps.toFixed(1) + ' steps in 30 s (expected ' + expU.toFixed(1) + ')');
+  ckT('...and emergency boration is reachable alongside it',
       thrBoron === null, thrBoron ? ('THREW: ' + thrBoron.slice(0, 50)) : 'boron_rate accepted, ' + engU.cv.boron_rate_cmd + ' ppm/s');
   /* ...AND CLEARING THE FAILURE LETS THEM FALL (#903). The breakers are open and the failure was
    * all that held the rods up; the drop used to start only on the trip's rising edge, long past.
@@ -1928,10 +2286,10 @@ function runSuite(RD, rec, quiet, only) {
       engU.rodSteps === 0 && engU.sdSteps === 0 && engW.rodSteps === rodW0 && engW.sdSteps === bank(),
       'tripped: control ' + rodU0 + ' -> ' + engU.rodSteps.toFixed(1) + ', shutdown -> ' +
       engU.sdSteps.toFixed(1) + '; untripped: ' + rodW0 + ' -> ' + engW.rodSteps.toFixed(1));
-  /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. The scram edge
-   * clears eng.runaway ("gravity beats a drive"), but the ATWS path never reaches that edge —
-   * this is the branch that catches it. Measured 175.0 -> 175.1 steps over 120 s: one step of
-   * the house one-step lag, against an uncapped 200. */
+  /* a continuous-withdrawal DRIVE fault is downstream of the same power supply. Under an ATWS
+   * that supply is NOT interrupted (#903: the breakers failed shut), so the fault keeps driving —
+   * which is why the source's long-term action is "Tripping rod drive motor-generator sets"
+   * (Ginna UFSAR ch15 §15.8.3.2 D). Was: held by the latch, 175.0 -> 175.1 steps over 120 s. */
   var engV = EN.createEngine({});
   run(engV, quiet ? 20 : 30);
   EN.command(engV, 'load_mwe', 60);
@@ -1943,10 +2301,10 @@ function runSuite(RD, rec, quiet, only) {
   var sV0 = engV.rodSteps;
   EN.command(engV, 'scram');
   run(engV, 120);
-  ckT('ATWS + rod runaway: the latch stops the DRIVE FAULT too, one step of lag and no further',
-      engV.runaway !== null && engV.rodSteps - sV0 < 0.3 && engV.pt.reactor_trip === true,
-      sV0.toFixed(1) + ' -> ' + engV.rodSteps.toFixed(1) + ' steps in 120 s at 5.0/s ' +
-      '(unheld it caps at 200)');
+  ckT('ATWS + rod runaway: the breakers are shut, so the DRIVE FAULT keeps withdrawing',
+      engV.runaway !== null && engV.rodSteps >= bank() - 0.5 && engV.rodSteps - sV0 > 50 &&
+      engV.pt.reactor_trip === true,
+      sV0.toFixed(1) + ' -> ' + engV.rodSteps.toFixed(1) + ' steps in 120 s at 5.0/s (full out is ' + bank() + ')');
 
   /* #898: the ADV's automatic demand reads the GAUGE. Both directions, at power, true steam 827 psia. */
   var engAdv = EN.createEngine({});
@@ -2591,10 +2949,31 @@ function runSuite(RD, rec, quiet, only) {
     if (!swL.hi || tsL.power_pct > swL.hi.p) swL.hi = { p: tsL.power_pct, r: engL._rilSteps };
   }
   var rilIns = engL._rilSteps, marginIns = engL._rodLimitMargin, pwrIns = tsL.power_pct;
+  /* ⚠ RE-POINTED 2026-12-13 (#873), the claim kept, the plant changed. This check and the
+   * AT-LIMIT one below read the margin off THIS insert ride, and both were measured on a turbine
+   * that took its load at any steam pressure: the insert cooled the plant and the turbine held
+   * power near 98 % by overcooling it, so the bank closed on a limit that stayed put. With the
+   * governor valves limited (#873) the same insert drops steam pressure, the valves go wide open
+   * and power follows the reactor down — 79.9 % at the insert end, RIL 353, margin 98 — and the
+   * limit recedes with it. No held load keeps the valves off their limit through an insert this
+   * deep (measured at 80-100 MWe: a 40-65 degF cooldown every time), and a direct placement
+   * prompt-drops power 99.6 -> 30.8 % in one step.
+   * So the limit is reached THE WAY A PLANT REACHES IT AT POWER: boron too low, rods deep.
+   * engR is hot_full_power with boron 90 ppm lower and the bank built at 450, at 95 MWe, settled
+   * 300 s (MEASURED: 94.4 %, Tavg 585.1 degF, governor 84.9 %, RIL 415, margin 35). HR10, both
+   * plants: the same fixture on the PRE-#873 engine also passes both checks (margin 35, at limit
+   * at +75 s) — the re-point does not depend on the fix. */
+  var engR = EN.createEngine({});
+  run(engR, 5);
+  engR.cv.boron_ppm -= 90; engR.rodSteps = 450; engR.rodTarget = 450;
+  EN.command(engR, 'load_mwe', 95);
+  var tsR = run(engR, 300);
   ckT('the limit is LIVE under a deep insert: the bank is inside it, the margin is finite',
-      rilIns > 0 && marginIns > 0 && marginIns < 60 && engL._rodAtLimit === false &&
-      tsL.scrammed === false,
-      'RIL ' + rilIns + ', margin ' + marginIns + ' at ' + pwrIns.toFixed(1) + ' % power');
+      engR._rilSteps > 0 && engR._rodLimitMargin > 0 && engR._rodLimitMargin < 60 &&
+      engR._rodLimitMargin === Math.max(0, Math.round(engR.rodSteps - engR._rilSteps)) &&
+      engR._rodAtLimit === false && tsR.scrammed === false && tsR.governor_valve_pct < 99,
+      'RIL ' + engR._rilSteps + ', margin ' + engR._rodLimitMargin + ' at ' + tsR.power_pct.toFixed(1) +
+      ' % power, governor ' + tsR.governor_valve_pct.toFixed(1) + ' % (off the valve limit)');
   /* DILUTE, and watch the LIMIT follow the power — up while power rises, down as it settles.
    *
    * ⚠ THIS TOOK TWO INSTANTS OF A NON-MONOTONE TRAJECTORY AND CALLED THEM THE CLAIM (#650,
@@ -2646,16 +3025,16 @@ function runSuite(RD, rec, quiet, only) {
    *
    * Driven DIRECTLY instead of through the dilution story that no longer has a window: put the
    * bank under the live limit and read the flag. The fact does not need the story. */
-  var rilNow = engL._rilSteps;
-  EN.command(engL, 'boron_rate', 0);
-  EN.command(engL, 'rod_target', rilNow - 5);
+  /* on engR, the low-boron plant above (#873 re-point) — see the note at the LIVE check */
+  EN.command(engR, 'rod_speed', 'normal');
+  EN.command(engR, 'rod_target', engR._rilSteps - 5);
   var tAL = 0;
-  while (tAL < 300 && !engL._rodAtLimit && !tsL.scrammed) { tsL = run(engL, 5); tAL += 5; }
+  while (tAL < 300 && !engR._rodAtLimit && !tsR.scrammed) { tsR = run(engR, 5); tAL += 5; }
   ckT('...and AT-LIMIT is a real computed fact: park the bank under the live limit and the ' +
       'flag sets (the ROD LIMIT LO-LO row reads it)',
-      engL._rodAtLimit === true && engL.rodSteps <= engL._rilSteps && tsL.scrammed === false,
-      'bank ' + engL.rodSteps.toFixed(0) + ' <= RIL ' + engL._rilSteps + ' at ' +
-      tsL.power_pct.toFixed(1) + ' % (t=+' + tAL + ' s)');
+      engR._rodAtLimit === true && engR.rodSteps <= engR._rilSteps && tsR.scrammed === false,
+      'bank ' + engR.rodSteps.toFixed(0) + ' <= RIL ' + engR._rilSteps + ' at ' +
+      tsR.power_pct.toFixed(1) + ' %, governor ' + tsR.governor_valve_pct.toFixed(1) + ' % (t=+' + tAL + ' s)');
   }
 
   if (grp('M')) {
@@ -3166,6 +3545,10 @@ function runSuite(RD, rec, quiet, only) {
    * ⚠ THE CLAIM THE OLD NOTE MADE IS FALSE ON THIS ENGINE AND THESE CHECKS SAY SO. It read
    * "the surge-line exchange bleeds ~16 kW, -68 psi/hr", and the build plan for this change
    * asked for a check that pressure FALLS. Measured 2026-09-04, 60 plant-minutes from the boot
+   * ⚠ SUPERSEDED 2026-12-14 (#884): the +0.3 psi/hr below predates the stratified layer's mixing
+   * (tau_mix_s, 2026-09-25); on this tree the heaters-off bubble decays, -1.8 psi in the first hour
+   * engine-direct, 362.6 -> 311.0 psia in 24 h full stack (DESIGN_COMPANION 8.52). This check's
+   * 3 psi band over 15 min still holds; the -68 psi/hr claim stays false.
    * with the heaters off: 362.59 -> 362.85 psia, i.e. +0.3 psi/hr, RISING by a whisker. It is
    * structural: `surge_heat_kW` in pwr2_pressurizer is a MASS-TRANSPORT term (an outsurge
    * debiting its donor enthalpy to the hot leg) and this model carries no standing conduction
@@ -3216,7 +3599,7 @@ function runSuite(RD, rec, quiet, only) {
       Math.abs(tsR15.pzr_level_pct - lR0) < 3.0 && engR5.pz.lowLevelCut === false,
       pR0.toFixed(2) + ' -> ' + pR15.toFixed(2) + ' psia over ' + (quiet ? 5 : 15) +
       ' plant-min (' + ((pR15 - pR0) * 60 / (quiet ? 5 : 15)).toFixed(2) + ' psi/hr; 60-min ' +
-      'measurement 362.59 -> 362.85, +0.3 psi/hr), level ' + lR0.toFixed(2) + ' -> ' +
+      'measurement 362.59 -> 362.85 on 2026-09-04, SUPERSEDED: -1.8 psi in 1 h since #884), level ' + lR0.toFixed(2) + ' -> ' +
       tsR15.pzr_level_pct.toFixed(2) + ' %');
 
   /* R2b. AND SO DOES MODE 4's, WHICH IS THE CLAIM THAT MOVED THE SCOPE. Asserted separately
@@ -3392,7 +3775,7 @@ var MUTATIONS = [
    "if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) {\n      eng.rodTarget = 0; eng._scramT = 0; eng.runaway = null;\n    }",
    '', { grp: 'A' }],
   ['SI never starts the ECCS',
-   'if (ptr.si) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }',
+   'if (ptr.si && eng.ec.auto !== false) { eng.ec.hhsiRunning = true; eng.ec.lhsiRunning = true; }',
    '', { grp: 'D' }],
   ['the oxidation heat is never fed back',
    'eng._Qox = dr.Q_ox_kW;',
@@ -3430,8 +3813,16 @@ var MUTATIONS = [
    * guard this named no longer exists. It went ANCHOR MISS rather than blind, which is the
    * louder of the two failures and the reason the runner reports them separately. */
   ['the rod drive door accepts silently instead of refusing by name',
-   "    if (eng.pt.reactor_trip) {\n      if (!moving) return;",
+   "    if (eng.pt.reactor_trip && !eng.scramBlocked) {\n      if (!moving) return;",
    "    if (false) {\n      if (!moving) return;", { grp: 'I' }],
+  /* #903: the ATWS halves — the breakers are shut, so the door and the integrator both let the
+   * drive work. Each anchored on its own; the INSERT ride discriminates both. */
+  ['the ATWS door refuses INSERT by the latch again (#903)',
+   "    if (eng.pt.reactor_trip && !eng.scramBlocked) {\n      if (!moving) return;",
+   "    if (eng.pt.reactor_trip) {\n      if (!moving) return;", { grp: 'I' }],
+  ['the ATWS integrator holds the drive unpowered (#903)',
+   'var rodDrivePowered = !eng.rodMgTripped && (!eng.pt.reactor_trip || eng.scramBlocked);',
+   'var rodDrivePowered = !eng.rodMgTripped && !eng.pt.reactor_trip;', { grp: 'I' }],
   /* #572: the ROD STOP half of the same door. Separate anchor because it fails separately —
    * the trip branch above refuses BOTH directions and this one refuses OUTWARD only, and a
    * single mutation could not tell the two apart. */
@@ -3451,7 +3842,22 @@ var MUTATIONS = [
    'manual_trip: eng._manualTrip',
    'manual_trip: eng._manualTrip || eng.tb.tripped', { grp: 'B' }],
   ['the runback never reaches the turbine (the RPS warns into a void)',
-   "        eng.tb.load_target_mwe = Math.max(0,\n          eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);",
+   "        if (eng._rbActive) eng.tb.load_target_mwe = Math.max(0,\n          eng.tb.load_target_mwe - (2.0 * MWE_RATED / 60) * dt);",
+   '', { grp: 'C' }],
+  /* #907: the runback's two halves and the 103 % power-range stop's two halves, each reverted
+   * alone. Anchored in group C, where the forced-signal rides and the held-press ride live. */
+  ['every re-assertion of the runback signal restarts the 30 s cycle (the pre-#907 timer, #907)',
+   '      if (!eng._rbOn && eng._runbackSig) { eng._rbOn = true; eng._rbT = 0; }',
+   '      if (eng._runbackSig && !eng._rbPrevSig) { eng._rbOn = true; eng._rbT = 0; }\n' +
+   '      eng._rbPrevSig = eng._runbackSig;', { grp: 'C' }],
+  ['a runback nibble stops the moment the signal drops (no whole 5 % quantum, #907)',
+   '        eng._rbActive = eng._rbT < 1.5 - 1e-9;',
+   '        eng._rbActive = eng._rbT < 1.5 - 1e-9 && eng._runbackSig;', { grp: 'C' }],
+  ['the 103 % rod stop only pauses a held withdrawal: the standing demand resumes it (#907)',
+   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'C' }],
+  ['the 103 % rod stop never blocks a held withdrawal (#907)',
+   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
    '', { grp: 'C' }],
   /* ⚠ RE-GROUPED C -> I at #574. The checks that catch this live in group I (the IR rod stop
    * during a controlled withdrawal); the tag said C, so the grp:-scoped replay ran a group with
@@ -3541,8 +3947,12 @@ var MUTATIONS = [
    '      si_active: false,\n      /* main feed pumps are NONVITAL loads',
    { grp: 'E' }],
   ['the shrink/swell shift is dropped from the internal channel',
-   "    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: 0.8 * (eng._pwrRate || 0) } });",
+   "    IN.stepInstruments(eng.ins, dt, ts, { shift: { sg_level: eng._sgShift } });",
    '    IN.stepInstruments(eng.ins, dt, ts);', { grp: 'F' }],
+  /* #872: the driver is STEAM flow — key it back to reactor power and both A9 checks redden */
+  ['the shrink/swell is driven by reactor power instead of steam flow (#872 regression)',
+   '    eng._sgShift = IN.stepSwell(eng.swell, ts.steam_out_total, dt);',
+   '    eng._sgShift = IN.stepSwell(eng.swell, ts.power_pct / 100, dt);', { grp: 'F' }],
   /* THE ELECTRICAL PAIR (#507 wave 4) — one mutation per wire */
   ['the AFAS LOOP-start driver is cut (the sourced ch10 start never fires)',
    '      loss_of_offsite: !offsiteOk,',
@@ -3550,6 +3960,29 @@ var MUTATIONS = [
   ['the feed train\'s grid wire is cut (blacked-out feed pumps keep feeding)',
    '      power_ok: offsiteOk\n    });',
    '      power_ok: true\n    });', { grp: 'G' }],
+  /* #874 — each half of the condenser fix reverted on its own */
+  ['the dump flow never reaches the condenser call (dumps heat-free again, #874 b)',
+   '      dump_kgs: eng.cd.last_dump_kgs || 0,', '      dump_kgs: 0,', { grp: 'G' }],
+  ['the relief layer\'s dump flow is never stored for the next condenser step (#874 b)',
+   '    eng.cd.last_dump_kgs = rr.dump_kgs;', '    eng.cd.last_dump_kgs = 0;', { grp: 'G' }],
+  ['the turbine trips on the C-9 state again, not the sourced trips (#874 a)',
+   '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
+   '    if (!cr.available && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
+  ['the 20 inHg diaphragm trip is cut — only the CW solenoid remains (#874 critic L3)',
+   '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
+   '    if ((cr.cw_lost) && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
+  ['the circulating-water solenoid trip is cut (#874 a)',
+   '    if ((cr.cw_lost || cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;',
+   '    if ((cr.low_vacuum_trip) && !eng.tb.tripped) eng.tb.tripped = true;', { grp: 'G' }],
+  /* #530 — the air leak, one mutation per half */
+  ['the air leak never reaches the condenser call (#530)',
+   '      air_leak: eng.airLeak || 0', '      air_leak: 0', { grp: 'G' }],
+  ['the C-9 cause always reads circ_water (#874 critic LOW — the vacuum branch untested)',
+   "      : ((eng._lastCr && eng._lastCr.cw_lost) ? 'circ_water' : 'vacuum');",
+   "      : 'circ_water';", { grp: 'G' }],
+  ['the air leak cannot be cleared — the command ignores 0 (#530)',
+   "        eng.airLeak = isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0; break;",
+   "        eng.airLeak = Math.max(eng.airLeak || 0, isFinite(+value) ? Math.max(0, Math.min(1, +value)) : 0); break;", { grp: 'G' }],
   ['the condenser\'s grid wire is cut (CW pumps spin with no electricity)',
    '      cw_pumps_running: eng.cwPumps && offsiteOk',
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
@@ -3565,6 +3998,8 @@ var MUTATIONS = [
   ['the MDAFW power wire is cut (a blacked-out motor pump keeps pumping)',
    "    var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });",
    '    var awr = AW.stepAFW(eng.aw, dt, {});', { grp: 'G' }],
+  ['the engine hands the relief layer the dump COMMAND, not the stroked valve position (#945)',
+   '      dump_demand: dcr.dump_demand,', '      dump_demand: dcr.dump_command,', { grp: 'G' }],
   /* NO blackout-forgets-offsite mutation: `offsiteOk = offsite && !blackout` already makes
    * that write redundant, so the mutation could never red — the hollow-mutation trap the
    * house rule forbids. The write stays in the command as documented intent. */
@@ -3586,7 +4021,11 @@ var MUTATIONS = [
    * Severed, the building never leaves its 1.0 psig initial condition (MEASURED: peak
    * 0.1082 MPa / 15.7 psia, against 0.4852 built and 0.6888 pre-#784) and the peak clause reds. */
   ['the discharge never reaches containment (the building stays at its initial condition)',
-   '    var ctIn = mBr + mPz;', '    var ctIn = 0;', { grp: 'D' }],
+   '    var ctIn = mBr + mVent + mSlb;', '    var ctIn = 0;', { grp: 'D' }],
+  /* #140: a second stream rides the break into containment (the withdrawn additive spill's shape) --
+   * the single-stream intake check must red */
+  ['a second stream rides ON TOP of the break into containment (intake exceeds break + vent)',
+   '    var ctIn = mBr + mVent + mSlb;', '    var ctIn = mBr * 1.01 + mVent + mSlb;', { grp: 'H' }],
   ['the SGTR stash is severed (primary water leaves and never reaches the SG)',
    '    eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;',
    '    eng._sgtrKgs = 0;', { grp: 'H' }],
@@ -3597,9 +4036,14 @@ var MUTATIONS = [
    '    var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;',
    '    var mBr = br && br.mdot_kgs > 0 ? br.mdot_kgs : 0;',
    { grp: 'H' }],
-  ['the containment inlet books ONE enthalpy again (#566 — the relief rides at the break\'s h)',
-   'h_kJkg: (mBr * (mBr > 0 ? br.source.h : 0) + mPz * eng._pzReliefH) / ctIn }',
-   'h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH }',
+  /* #566 since the relief tank (2026-12-12): the relief's enthalpy now lands in the TANK, so the one-enthalpy defect
+   * is planted there — the relief booked at the break's h. (Planted at the containment inlet it would be blind on
+   * this ride: the tank vents nothing before its disc, so containment receives one stream.) */
+  ['a held step still steps the relief tank over dt (critic L1: its vent arrives nowhere)',
+   '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,', '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc > 0 ? dtAcc : dt,', { grp: 'H' }],
+  ['the relief rides at the break\'s h again (#566 — ONE enthalpy, now at the relief tank inlet)',
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });',
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH, ctmt_mpa: eng._ctP });',
    { grp: 'H' }],
   ['the ADV auto demand reads TRUE steam pressure again (#898)',
    '      adv_press_mpa: pSteamInd,', '', { grp: 'I' }],
@@ -3797,7 +4241,21 @@ var MUTATIONS = [
    { grp: 'R' }],
   ['the spray is left in AUTO on the cold plants (a valve armed with no pump head behind it)',
    '      pzDrivers: ic.cold ? { heaters_manual: 0, spray_manual: 0 } : {},',
-   '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }]
+   '      pzDrivers: ic.cold ? { heaters_manual: 0 } : {},', { grp: 'R' }],
+  /* 2026-12-14 — high-high steam flow coincident with SI: the engine wire to the valve */
+  ['the high-high steam flow isolation never reaches the MSIV',
+   '    if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;',
+   '    if (ptr.msli_ctmt) eng.msiv.open = false;', { grp: 'S' }],
+  /* THE GOVERNOR VALVES (#873) — the first is the shipped defect, restored exactly */
+  ['THE TURBINE TAKES ITS DEMAND AT ANY PRESSURE (#873, the pre-fix line)',
+   '    var steam = gov.steam_kgs * eng.msiv.pos;',
+   '    var steam = TB.steamDemand(eng.tb, eng.sg.P, G.SG.h_feed) * eng.msiv.pos;', { grp: 'S' }],
+  ['the valves size off the IC\'s own pressure instead of the true steam pressure',
+   '    var gov = TB.governorAdmission(eng.tb, eng.sg.P, G.SG.h_feed, eng.rated_steam);',
+   '    var gov = TB.governorAdmission(eng.tb, TB.TURB.P_rated_mpa, G.SG.h_feed, eng.rated_steam);', { grp: 'S' }],
+  ['the governor position is not forwarded (the gauge falls back to steam flow)',
+   '                                          valve_frac: gov.valve_frac, valve_limited: gov.limited });',
+   '                                          valve_limited: gov.limited });', { grp: 'S' }]
 ];
 var CORESRC = fs.readFileSync(path.join(SRC, 'pwr2_core.js'), 'utf8').replace(/\r\n/g, '\n');
 
