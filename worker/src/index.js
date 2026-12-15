@@ -180,6 +180,14 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *                                   on RETURNING_SINCE (the Worker deploy time) AND
  *                                   `double13 >= 0`.
  *
+ *   --- 2026-12-15: the feedback form, -1 on every other row ----------------------------
+ *   doubles[14] attached            feedback_send: the session recording rode along (1/0).
+ *   doubles[15] ok                  feedback_send: the POST came back accepted (1/0).
+ *   doubles[16] sent                feedback_close: an accepted send happened before the
+ *                                   close (1/0); 0 is the drop-off. All three are also in
+ *                                   blob5, which survives the rollup; these need a
+ *                                   since-guard (older rows read 0) if ever queried.
+ *
  *   --- 2026-09-20: coarse DEVICE / BROWSER / OS, derived at this Worker ---------------
  *   blobs[12]   device              OUR classification, from the User-Agent, by
  *                                   deviceClass() below: mobile | tablet | desktop |
@@ -287,6 +295,12 @@ const KEY_OF = {
   guided_row: ['id', 'step'],
   guided_complete: 'id',
   failure_inject: ['id', 'start'],
+  /* The feedback form (owner, 2026-12-15): which button opened it, and whether it was sent —
+   * all three ride the key so the funnel outlives the three-month edge. `header`,
+   * `true:true` (attached, accepted), `false` (closed without sending). */
+  feedback_open: 'from',
+  feedback_send: ['attached', 'ok'],
+  feedback_close: 'sent',
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on
    * [day, channel, release, event, key_str, plant] and carries no numeric columns, so a
@@ -725,6 +739,11 @@ async function handleEvents(request, env, origin) {
          * on a client that predates the props. See the column map for the since-guard. */
         bool(p.returning),
         num(p.days_since_last),
+        /* THE FEEDBACK FORM (2026-12-15) — feedback_send / feedback_close only, -1 elsewhere.
+         * Also in blob5 (KEY_OF), which is what the dashboard reads; these are for GROUP BY. */
+        bool(p.attached),
+        bool(p.ok),
+        bool(p.sent),
 
       ],
     });

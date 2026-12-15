@@ -1,7 +1,9 @@
 /*
  * run_dashboard_players.js — the player blocks on the dashboard's Analytics page:
  * Returning players (worker/src/returning.js; owner, 2026-12-15: "Add the returning players to
- * the analytics").
+ * the analytics"). And Feedback (worker/src/feedback.js; owner, 2026-12-15: "Has anybody actually
+ * clicked on the feedback button and seen that screen?"): opened by button, sent, closed unsent,
+ * and bug reports received in the window, edges included.
  *
  * Renders from FIXTURE ROWS through a fake cfapi.sql keyed on the window each query asks for, so
  * every number below is one the fixture fixes. What it guards:
@@ -41,6 +43,14 @@ var INJECTIONS = {
   'prior-reaches-edge': ['returning.js', 'if (prior.from <= RETURNING_SINCE_DAY) {', "if (prior.from < '2026-01-01') {"],
   'edge-note-missing': ['returning.js', 'const edge = from < nextDay(RETURNING_SINCE_DAY)', 'const edge = false'],
   'pre-edge-reads-zero': ['returning.js', 'if (to < RETURNING_SINCE_DAY) {', 'if (false) {'],
+  'fb-close-counts-sent': ['feedback.js', "(k) => k === 'false'", '(k) => true'],
+  'fb-accepted-any': ['feedback.js', '(k) => /:true$/.test(k)', '(k) => true'],
+  'fb-bundle-upper-inclusive': ['feedback.js', 'ms >= lo && ms < hi', 'ms >= lo && ms <= hi'],
+  'fb-bundle-all': ['feedback.js', 'if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;', 'n++;'],
+  'fb-no-dev': ['feedback.js', "AND blob2 <> 'dev' AND ${since}${bots.where}`", 'AND ${since}${bots.where}`'],
+  'fb-no-bots': ['feedback.js', '${since}${bots.where}`;', '${since}`;'],
+  'fb-from-mislabel': ['feedback.js', "keyN('feedback_open', (x) => x === k)", "keyN('feedback_open', (x) => x === 'header')"],
+  'fb-empty-says-zero': ['feedback.js', '(opened || tried || quit', '(true'],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -75,12 +85,21 @@ function rowsFor(q) {
   var m = /timestamp >= toDateTime\('(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)'\)/.exec(q);
   return (m && SESSIONS[m[1]]) || [];
 }
+var FB = {};          // windowStartUtc -> { byKey, byEv }
+function rowsForFb(q) {
+  var m = /timestamp >= toDateTime\('(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d)'\)/.exec(q);
+  return (m && FB[m[1]]) || { byKey: [], byEv: [] };
+}
 function fakeSql(token, q) {
   var s = String(q).replace(/\s+/g, ' ');
   SEEN_SQL.push(s);
   if (s.indexOf('WHERE double11 = 1') !== -1) {
     if (BOT_FAIL) return Promise.reject(new Error('simulated bot probe failure'));
     return Promise.resolve(BOTS.map(function (b) { return { s: b }; }));
+  }
+  if (s.indexOf("blob1 IN ('feedback_open', 'feedback_send', 'feedback_close')") !== -1) {
+    var fx = rowsForFb(s);
+    return Promise.resolve(s.indexOf('blob5 AS k') !== -1 ? fx.byKey : fx.byEv);
   }
   if (s.indexOf("blob1 = 'session_start'") !== -1) {
     // Honour the filters the query actually carries, so dropping one lets the fixture's bad rows in.
@@ -172,6 +191,49 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      /The bot filter could not be read/.test(h4) && /<div class="v">11<\/div><div class="k">Simulator sessions<\/div>/.test(h4));
   ck('the block says what one count is and that no identifier is sent',
      /One count per simulator session \(a browser visit\), not per person/.test(h1));
+
+  /* 4. FEEDBACK (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
+   *    screen?"). The same December week: 7 sessions opened (5 header, 2 settings, 1 level-complete — one
+   *    session opened from two buttons), 3 pressed Send (2+1 accepted, 1 failed: one failed then
+   *    succeeded), 4 closed without sending. Four stored reports straddle the window's edges; 2 fall in. */
+  head('4. the feedback funnel');
+  var FBM = await loadEsm(ROOT, 'feedback.js', { 'cfapi.js': FAKE_CFAPI });
+  FB['2026-12-01 05:00:00'] = {
+    byKey: [{ ev: 'feedback_open', k: 'header', n: 5 }, { ev: 'feedback_open', k: 'settings', n: 2 },
+      { ev: 'feedback_open', k: 'level_complete', n: 1 }, { ev: 'feedback_send', k: 'true:true', n: 2 },
+      { ev: 'feedback_send', k: 'false:true', n: 1 }, { ev: 'feedback_send', k: 'true:false', n: 1 },
+      { ev: 'feedback_close', k: 'false', n: 4 }, { ev: 'feedback_close', k: 'true', n: 3 }],
+    byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
+  };
+  var key = function (ms) { return { key: 'bundles/x/' + ms.toString(36) + '-ab.json.gz' }; };
+  var BUCKET = { list: function () { return Promise.resolve({ truncated: false, objects: [
+    key(Date.UTC(2026, 11, 1, 4, 59)), key(Date.UTC(2026, 11, 1, 5, 0)), key(Date.UTC(2026, 11, 7, 23, 0)), key(Date.UTC(2026, 11, 8, 5, 0))] }); } };
+  BOTS = ['cbot'];
+  SEEN_SQL.length = 0;
+  var f1 = await FBM.feedbackSection('tok', { BUNDLES: BUCKET }, '2026-12-01', '2026-12-07');
+  var rowOf = function (h, label) { var m = new RegExp(label + '</td><td class="num">(\\d+)</td><td>([^<]*(?:<div class="bar"><i[^>]*></i><b>([^<]*)</b>)?)').exec(h); return m ? m[1] + (m[3] ? ' ' + m[3] : '') : '?'; };
+  ck('opened the form: 7 sessions, 100%', rowOf(f1, '<b>Opened the feedback form</b>') === '7 100%', rowOf(f1, '<b>Opened the feedback form</b>'));
+  ck('by button: header 5, Settings 2, finished level 1',
+     rowOf(f1, 'from the feedback button in the header') === '5' && rowOf(f1, 'from Settings → Send feedback') === '2'
+     && rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level') === '1',
+     [rowOf(f1, 'from the feedback button in the header'), rowOf(f1, 'from Settings → Send feedback'), rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level')].join(' '));
+  ck('pressed Send 3 (43%): accepted 3, failed 1', rowOf(f1, 'Pressed Send') === '3 43%'
+     && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
+     [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
+  ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
+  ck('bug reports received in the window: 2 (Eastern midnight in, the next midnight out)',
+     /Bug reports received in this window: <b>2<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
+  var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
+  ck('both reads exclude dev rows and bot sessions, over the Eastern window',
+     fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
+       && s.indexOf("timestamp >= toDateTime('2026-12-01 05:00:00') AND timestamp < toDateTime('2026-12-08 05:00:00')") !== -1; }), (fq[0] || '').slice(0, 200));
+  var f2 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.resolve({ objects: [], truncated: false }); } } }, '2026-11-10', '2026-11-12');
+  ck('an empty window says no one opened it OR it predates the tracking — never a table of zeros',
+     /No one opened the feedback form in this window — or the window is from before/.test(f2) && !/<table>/.test(f2)
+     && /Bug reports received in this window: <b>0<\/b>/.test(f2));
+  var f3 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.reject(new Error('r2 down')); } } }, '2026-12-01', '2026-12-07');
+  ck('a bucket failure is said, not printed as 0', /<p class="err">Bug reports received could not be counted: <span class="mono">r2 down/.test(f3)
+     && !/received in this window: <b>/.test(f3));
 
   tally();
 })().catch(function (e) {

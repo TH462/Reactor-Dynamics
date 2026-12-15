@@ -467,6 +467,7 @@ function dispatchSql(q) {
   }
   // Returning players (2026-12-15): the bot probe and the session_start read; detail in run_dashboard_players.
   if (s.indexOf('WHERE double11 = 1') !== -1) return [];
+  if (s.indexOf("blob1 IN ('feedback_open'") !== -1) return [];
   if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
   // The rate-limit probe (review 2026-12-15: its failure is now SHOWN, so the fake answers it).
   if (s.indexOf("blob1 = 'rate_limited'") !== -1) {
@@ -476,6 +477,7 @@ function dispatchSql(q) {
   throw new Error('run_dashboard_trend: unexpected sql() call: ' + s.slice(0, 150));
 }
 var SEEN_SQL = [];
+var FAKE_BUNDLES = { list: function () { return Promise.resolve({ objects: [], truncated: false }); } };
 var RETURNING_ROWS = [{ s: 'a', r: 1, d: 3 }, { s: 'b', r: 0, d: 0 }];
 function fakeSql(token, q) {
   SEEN_SQL.push(q);
@@ -561,6 +563,7 @@ var INJECTIONS = {
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 50,",
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 26,"],
   'returning-not-wired': ['analytics.js', '    + returningHtml', ''],
+  'feedback-not-wired': ['analytics.js', '    + feedbackHtml', ''],
   'glossary-unfolded': ['analytics.js',
     "    + tiles + deltaLine + throttleLine\n", "    + GLOSSARY + tiles + deltaLine + throttleLine\n"],
   'section-source-repeated': ['analytics.js',
@@ -768,7 +771,7 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok' }, url);
+    var res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url);
     var body = await res.text();
     ALL_HTML.push(body);
     return body;
@@ -780,7 +783,7 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok' }, url);
+    var res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url);
     var body = await res.text();
     ALL_HTML.push(body);
     return body;
@@ -807,8 +810,8 @@ async function threwAsync(fn) {
      * fold into a <details> under it, and no other visible "Source:" line repeats it. */
     /* Returning players (owner, 2026-12-15) is wired in under the source line, above By day; this
      * pinned window (September) predates the 2026-10-01 edge, so it must say "not recorded", never 0 %. */
-    ck('Returning players sits between the source line and By day, and a pre-2026-10-01 window says not recorded',
-       /<\/details>(<p class="warn">[^<]*<\/p>)?<section><h2>Returning players<\/h2><p class="muted">Not recorded for this window[\s\S]*?<\/section><h2>By day<\/h2>/.test(p1));
+    ck('Returning players then Feedback sit between the source line and By day, and a pre-2026-10-01 window says not recorded',
+       /<\/details>(<p class="warn">[^<]*<\/p>)?<section><h2>Returning players<\/h2><p class="muted">Not recorded for this window[\s\S]*?<\/section><section><h2>Feedback<\/h2>[\s\S]*?<\/section><h2>By day<\/h2>/.test(p1));
     var p1Open = p1.replace(/<details[^>]*><summary>([\s\S]*?)<\/summary>[\s\S]*?<\/details>/g, '$1');
     ck('one visible "Source:" line; the glossary and first-party detail sit inside a closed <details>',
        (p1Open.match(/Source: /g) || []).length === 1 && !/Landing visit<\/b> —/.test(p1Open)

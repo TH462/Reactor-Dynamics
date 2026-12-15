@@ -52,6 +52,7 @@ import { html, PAGE_HEAD, nav, table, errBlock, dayLabel, etDay, etDayStartMs,
          section, esc, windowBar, WINDOW_DAYS, caveats } from './render.js';
 import { gql, sql, ACCOUNT, SITE_TAG, DATASET } from './cfapi.js';
 import { returningSection } from './returning.js';
+import { feedbackSection } from './feedback.js';
 import { referrerKind, RETAIN_DAYS } from './rollup.js';
 import { parseDay, storeRange, dailyTotals, groupBy, referrerBreakdown, dayCountryReferrer,
          deepLinkLandings, deepLinkLandingsByDay, periodDelta, priorRange, dayRange, prevDay,
@@ -633,6 +634,9 @@ export async function analyticsPage(env, url) {
   /* RETURNING PLAYERS (owner, 2026-12-15: "Add the returning players to the analytics"),
    * session_start's device-local pair, simulator sessions only — returning.js. */
   const returningHtml = await section('Returning players', () => returningSection(apiToken, from, to));
+  /* FEEDBACK (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
+   * screen?") — the form's funnel and the reports received — feedback.js. */
+  const feedbackHtml = await section('Feedback', () => feedbackSection(apiToken, env, from, to));
 
   const cmpN = cmpRows.length, todayOut = includesToday ? ', today left out because it is partial' : '';
   const deltaLine = '<p>' + (delta.ok
@@ -1158,6 +1162,7 @@ export async function analyticsPage(env, url) {
       + '<span class="mono">Terms and caveats</span>', GLOSSARY + sourceNoteFirstParty(anyCoarse, anyMissing))
     + (liveErr ? '<p class="warn">Today’s live figure failed to load: ' + esc(liveErr) + '</p>' : '')
     + returningHtml
+    + feedbackHtml
     + '<h2>By day</h2>' + chart + legend + releaseErr + dayTable
     + '<h2>Traffic breakdown <span class="muted">— ' + breakdownSpan + '</span></h2>'
     + migrated.join('') + referrerSections.join('') + countryReferrerDaySection.join('')

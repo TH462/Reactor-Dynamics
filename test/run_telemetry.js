@@ -258,6 +258,10 @@ var INJECTIONS = {
   // The row number out of the key: the funnel collapses to one bucket in the rollup.
   'wk-guided-key-no-row': ['worker/src/index.js', "  guided_row: ['id', 'step'],", "  guided_row: 'id',"],
   // A hand-copied closed list in the schema: a failure missing from it is dropped silently.
+  'wk-feedback-close-no-key': ['worker/src/index.js', "  feedback_close: 'sent',", ''],
+  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete'] } },", "feedback_open:   { props: { from: 'enum' } },"],
+  'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
+  'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
   'wk-throttle-line-not-warn': ['worker/src/analytics.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
@@ -892,6 +896,11 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
       ck('failure_inject keys id:start (stuck_porv_open:none)',
         keyOf('failure_inject', { id: 'stuck_porv_open', start: 'none', mode: 1 }) === 'stuck_porv_open:none',
         keyOf('failure_inject', { id: 'stuck_porv_open', start: 'none', mode: 1 }));
+      ck('feedback events key on their props: header | true:false | false',
+        keyOf('feedback_open', { from: 'header' }) === 'header'
+        && keyOf('feedback_send', { attached: true, ok: false }) === 'true:false'
+        && keyOf('feedback_close', { sent: false }) === 'false',
+        [keyOf('feedback_open', { from: 'header' }), keyOf('feedback_send', { attached: true, ok: false }), keyOf('feedback_close', { sent: false })].join(' '));
     }
   }
 }());
@@ -1346,6 +1355,19 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     ck('failure_inject carries id, the running start / walkthrough / none, and the mode',
       fi === 'steam_line_break|steam_break_outside|3 stuck_porv_open|pwr_tmi2_incident|1 sgtr|none|undefined', fi);
 
+    /* The feedback form (owner, 2026-12-15): the real TEL helpers, then every caller names its button. */
+    var f = loadTEL();
+    f.TEL.feedbackOpen('header'); f.TEL.feedbackSend(1, undefined); f.TEL.feedbackSend(false, { ok: 1 }); f.TEL.feedbackClose(0);
+    var fe = f.events.map(function (e) { return e.name + JSON.stringify(e.props); }).join(' ');
+    ck('feedback_open{from}, feedback_send{attached, ok} as booleans (a missing result is not ok), feedback_close{sent}',
+      fe === 'feedback_open{"from":"header"} feedback_send{"attached":true,"ok":false} feedback_send{"attached":false,"ok":true} feedback_close{"sent":false}', fe);
+    var appSrc = readSrc('ui/app.js');
+    var calls = [], cm, cre = /openFeedback\(([^)]*)\)/g;
+    while ((cm = cre.exec(appSrc))) if (!/function openFeedback/.test(appSrc.slice(Math.max(0, cm.index - 9), cm.index + 12))) calls.push(cm[1]);
+    ck('every openFeedback() caller names its button from the closed list (header, settings, level_complete)',
+      calls.length >= 3 && calls.every(function (x) { return /^'(header|settings|level_complete)'$/.test(x); })
+      && ['header', 'settings', 'level_complete'].every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
+
   } finally {
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
   }
@@ -1370,6 +1392,11 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   var hostile = T._clean('failure_inject', { id: 'stuck porv open', start: 'https://x.example/?q=me', mode: 'three', note: 'hi' });
   ck('failure_inject refuses free text, a URL, a string mode and an undeclared prop',
     hostile && !('id' in hostile) && !('start' in hostile) && !('mode' in hostile) && !('note' in hostile), JSON.stringify(hostile));
+  var fo = T._clean('feedback_open', { from: 'chat_bubble', message: 'the plant is broken' });
+  var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
+  ck('feedback_open refuses a from outside its list and any message; feedback_send drops a note',
+    fo && !('from' in fo) && !('message' in fo) && fs2 && fs2.attached === true && fs2.ok === true && !('note' in fs2),
+    JSON.stringify(fo) + ' ' + JSON.stringify(fs2));
   var gr = T._clean('guided_row', { id: 'steam_break_inside', step: 4, sim_seconds: 75, by: 'auto' });
   ck('guided_row keeps id/step/sim_seconds and drops a walkthrough-only prop',
     gr && gr.id === 'steam_break_inside' && gr.step === 4 && gr.sim_seconds === 75 && !('by' in gr), JSON.stringify(gr));

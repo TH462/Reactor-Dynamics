@@ -13,7 +13,9 @@
  * INJECTIONS (INJECT=<name>, each run and seen red 2026-12-15, lane/dash): no_tel drops the toggle's
  * TEL.failureInject call; slider_counts counts the slider's re-send; no_guided unwires TEL.guided from tick;
  * no_instr drops the instrument panel's call; early_complete fires guided_complete after one row; refused_counts files a refused toggle;
- * from_snapshot counts injections off active_failures instead of the button (counts the scripted break).
+ * from_snapshot counts injections off active_failures instead of the button (counts the scripted break);
+ * fb_unnamed files the header button as settings; fb_no_close drops the close; fb_sent_true closes as sent;
+ * fb_esc_bypass closes on Escape without the event.
  * A patched copy of ui/app.js is served from a shadow tree of symlinks in the OS temp dir. Run:
  * node test/verify_telemetry_ui.js */
 'use strict';
@@ -29,6 +31,10 @@ var PATCH = {
   no_instr: ["    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));", ''],
   early_complete: ['        if (!gd.complete && total > 0 && gd.n >= total) {', '        if (!gd.complete && total > 0 && gd.n >= 1) {'],
   refused_counts: ["        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);", '        TEL.failureInject(id);'],
+  fb_unnamed: ["$('fbHeaderBtn').addEventListener('click', function () { openFeedback('header'); });", "$('fbHeaderBtn').addEventListener('click', function () { openFeedback('settings'); });"],
+  fb_no_close: ['    if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }', '    fbShown = null;'],
+  fb_sent_true: ['TEL.feedbackClose(fbShown.sent);', 'TEL.feedbackClose(true);'],
+  fb_esc_bypass: ["        if (!$('feedbackOverlay').hidden) closeFeedback();", "        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');"],
   from_snapshot: ['        this.guided(s);\n', '        this.guided(s);\n        (s.active_failures || []).forEach(function (f) { if (!seen["fi:" + f.id]) { seen["fi:" + f.id] = true; this.failureInject(f.id); } }, this);\n'],
 };
 function shadowRoot() {
@@ -127,6 +133,22 @@ function shadowRoot() {
   var gc = await evs('guided_complete');
   ck('guided_complete files once, only when every row (' + allDone + '/9) has checked', allDone === 9 && gc.length === 1
     && (await evs('guided_row')).length === 9, allDone + ' rows, ' + gc.length + ' complete');
+  /* THE FEEDBACK FORM (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
+   * screen?"): the header button files ONE feedback_open{from:'header'}; closing unsent files feedback_close
+   * {sent:false}; a second showing closed with Escape files its own pair, and nothing carries the message. */
+  await p.click('#fbHeaderBtn'); await p.waitForTimeout(300);
+  var fo = await evs('feedback_open');
+  ck('the header feedback button files exactly ONE feedback_open {from: header}, and no close yet',
+    await p.isVisible('#feedbackOverlay') && fo.length === 1 && fo[0].from === 'header' && (await evs('feedback_close')).length === 0, JSON.stringify(fo));
+  await p.fill('#fbNote', 'private words').catch(function () {});
+  await p.click('#fbClose'); await p.waitForTimeout(300);
+  var fc = await evs('feedback_close');
+  ck('closing it without sending files ONE feedback_close {sent: false}', fc.length === 1 && fc[0].sent === false, JSON.stringify(fc));
+  await p.click('#fbHeaderBtn'); await p.waitForTimeout(300); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  var fbAll = await p.evaluate(function () { return window.__ev.filter(function (e) { return /^feedback_/.test(e.n); }); });
+  ck('a second showing closed with Escape files one more open and one more close; no event carries the message',
+    fbAll.map(function (e) { return e.n; }).join() === 'feedback_open,feedback_close,feedback_open,feedback_close'
+    && JSON.stringify(fbAll).indexOf('private') < 0, JSON.stringify(fbAll));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   if (R !== ROOT) {   // unlink each link by name, never a recursive delete: nothing here may walk into the real tree

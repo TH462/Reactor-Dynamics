@@ -7640,7 +7640,7 @@
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
-    if (a === 'feedback') { openFeedback(); return; }
+    if (a === 'feedback') { openFeedback('level_complete'); return; }
     // Rewind from a failure card opens the picker like every other ⏪ (#137), so
     // escaping back to the decision point is one click on it rather than repeated
     // presses walking backwards. The commentary queue is dropped at the pick.
@@ -10732,6 +10732,10 @@
         if (s.true_state && typeof s.true_state.plant_mode === 'number') p.mode = s.true_state.plant_mode;
         ev('failure_inject', p);
       },
+      // The feedback form (owner, 2026-12-15). Never the message.
+      feedbackOpen: function (from) { ev('feedback_open', { from: String(from) }); },
+      feedbackSend: function (attached, ok) { ev('feedback_send', { attached: !!attached, ok: !!ok }); },
+      feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -10939,7 +10943,12 @@
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
   // the concrete contents of what "Attach this session's recording" would send, read from
   // the recorder at open time so the numbers describe the session being reported.
-  function openFeedback() {
+  /* COUNTED (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen
+   * that screen?"): `from` names the button — 'header', 'settings', 'level_complete'. One open
+   * per showing; closeFeedback() files the close with whether an accepted send happened. */
+  var fbShown = null;   // { sent } while the form is up
+  function openFeedback(from) {
+    if (!fbShown) { fbShown = { sent: false }; TEL.feedbackOpen(from); }
     $('fbStatus').textContent = '';
     /* NO BUILD-STAMP LINE *(OWNER, 2026-09-14, #755 item 5: "also remove \"Build alpha · dev — quoting
      * this in a bug report says exactly which version you were on.\" since it should already tell me
@@ -10997,6 +11006,11 @@
       };
       putCaret();
     }
+  }
+  function closeFeedback() {
+    if ($('feedbackOverlay').hidden) return;
+    closeModal('feedbackOverlay');
+    if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }
   }
   function copyFeedbackEmail() {
     var status = $('fbStatus');
@@ -11902,6 +11916,8 @@
           // way a follow-up conversation can say WHICH report, since two sent the same
           // evening are otherwise told apart by upload time alone. It rides in the message.
           if (r && r.ok) $('fbNote').value = '';
+          TEL.feedbackSend(attach, !!(r && r.ok));
+          if (r && r.ok && fbShown) fbShown.sent = true;
         }
         T.sendBundle(bundle, note).then(settle, function (e) {
           settle({ ok: false, network: true, reason: String(e) });
@@ -11909,10 +11925,10 @@
       });
     }());
 
-    $('fbBtn').addEventListener('click', openFeedback);
-    $('fbHeaderBtn').addEventListener('click', openFeedback);
-    $('fbClose').addEventListener('click', function () { closeModal('feedbackOverlay'); });
-    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeModal('feedbackOverlay'); });
+    $('fbBtn').addEventListener('click', function () { openFeedback('settings'); });
+    $('fbHeaderBtn').addEventListener('click', function () { openFeedback('header'); });
+    $('fbClose').addEventListener('click', closeFeedback);
+    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
     $('fbDiag').addEventListener('click', function () { exportDiag(); });
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
@@ -12165,7 +12181,7 @@
         if (!$('settingsOverlay').hidden) closeModal('settingsOverlay');
         if (tourOn) closeTour();
         if (!$('featureOverlay').hidden) closeFeaturePanel();
-        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');
+        if (!$('feedbackOverlay').hidden) closeFeedback();
         if ($('docOverlay') && !$('docOverlay').hidden) closeModal('docOverlay');
         if (RD.Highlight && RD.Highlight.hasPin()) RD.Highlight.clearPin();
         if (ui.rewindPick) toggleRewindPick(false);

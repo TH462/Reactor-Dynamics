@@ -195,6 +195,16 @@
      * scenario running at the time, 'none' in plain free play; `mode` the plant mode. */
     failure_inject:  { props: { id: 'enum', start: 'enum', mode: 'num' } },
 
+    /* --- the feedback form (owner, 2026-12-15: "Has anybody actually clicked on the feedback
+     * button and seen that screen? If we don't know, we should probably track that."). NEVER
+     * the message: `from` is which button opened it (closed list — every caller of
+     * openFeedback), `attached` whether the session recording rode along, `ok` whether the
+     * POST came back accepted, `sent` whether an accepted send happened before the close.
+     * Closing with sent:false is the drop-off. */
+    feedback_open:   { props: { from: ['header', 'settings', 'level_complete'] } },
+    feedback_send:   { props: { attached: 'bool', ok: 'bool' } },
+    feedback_close:  { props: { sent: 'bool' } },
+
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a
     // threshold invented here. `true_state.plant_mode` is the DERIVED commercial
