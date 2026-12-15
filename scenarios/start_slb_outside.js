@@ -35,7 +35,7 @@
           ['0 s', 'A 6-inch steam pipe breaks outside containment.', 'STEAM FLOW jumps past 1,000 gpm.',
             { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
           // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
-          ['by 30 s', 'REACTOR POWER nears 115 %; the reactor trips.', '',
+          ['by 30 s', 'REACTOR POWER nears 115 %; the reactor trips by itself.', '',
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb

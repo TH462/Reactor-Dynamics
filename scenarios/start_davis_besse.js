@@ -60,11 +60,11 @@
       parts: [
         { head: 'Recreate the incident', rows: [
           // MEASURED: feed flow under 1 % at 25 s; SG FEED reads NO FLOW from 0:20 to 3:55, then ISOLATED (seeds 42 / 7, text review 2026-12-15); MSIV shut at 59 s; the valve open at 67 s (the start opens it, see the header).
-          ['0 s', 'The feed is lost: SG FEED reads NO FLOW.', 'A false signal shut the feed valve. The 1977 board did not show it.',
+          ['0 s', 'The feed is lost: SG FEED (steam generator feed) reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
-          ['1 min', 'The MSIV (main steam isolation valve) shuts by itself.', 'Steam stops leaving, so the reactor coolant heats up.',
+          ['1 min', 'The MSIV (main steam isolation valve) shuts by itself.', 'Steam stops leaving; the coolant heats up.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
-          ['1 min', 'The relief valve (PORV) opens and sticks.', 'Its lamp reads CLOSED. In 1977 there was no lamp at all.',
+          ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Its lamp reads CLOSED; 1977\'s board had no lamp.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
           // MEASURED 3 min 36 s, on low pressurizer pressure at 1,747 psig (12.15 MPa absolute). IR p. 21: tripped by hand at 1:47.
           ['3½ min', 'The reactor trips on low pressure.', '(1977: tripped by hand at 1¾ min.)',
@@ -97,16 +97,21 @@
           // Earlier: below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
           // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min). CE p. 2: "reduced from 2255 psig to 875 psig in
           // approximately twenty-one (21) minutes" (ML19322D924), the low; at 31 min it was recovering.
+          // SHARE, NOT HOLD (critic, 2026-12-15): a 60 s hold restarts on every noise crossing, so the tick depended on the clock
+          // speed: STOP 6:00, seeds 42 / 7, 31:01 / 33:31 at 1x, 27:03 / 27:17 at 10x, 25:29 / 25:05 at 60x. Now the tile's channel
+          // under 99.5 for 80 % of the last 60 s. MEASURED (script, 1 s samples): STOP 5:30 / 6:00 / 6:30 / 7:00 at 60x, seeds 42 / 7:
+          // 23:11 / 23:11 / 23:11 / 25:23 and 22:47 / 22:47 / 23:11 / 24:59; STOP 6:00 at 1x 22:58 / 23:01, at 10x 23:13 / 23:01.
+          // Printed 23–25 min. run_start_davis_besse 2d rides STOP 6:00 at 1x and 60x.
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
-          ['25–30 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
-            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, hold: 60, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
+          ['23–25 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
+            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, share: [0.8, 60], after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
           // MEASURED: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
           // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
-          ['~1 h 50 min', 'When PRESSURIZER LEVEL is below 95 %, press START on the ECCS card.', 'Cold water condenses the steam, so level dips first. (1977: 47 min.)',
+          ['~1 h 50 min', 'When PRESSURIZER LEVEL is below 95 %, press START on the ECCS card.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'], due: false }],
           // MEASURED 2026-12-14 on two high-head pumps (#140): 2 h 0 min (seed 42) and 2 h 3 min (seed 7), printed 2 h 1 min; was 2 h 22 / 2 h 17 on
           // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.

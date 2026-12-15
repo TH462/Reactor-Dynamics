@@ -130,12 +130,12 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
      d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
 })();
 
-/* 2c. "SETTLES AT 99 %" MEANS IT HOLDS (critic round 2): the row grades the tile's channel (instruments.pzr_level, 99 when
- * under 99.5) and needs it there for 60 s (`hold`). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
+/* 2c. "DROPS TO 99 %" MEANS IT STAYS (critic round 2; `share` since 2026-12-15): the row grades the tile's channel
+ * (instruments.pzr_level, 99 when under 99.5) and needs it there for 80 % of the last 60 s (`share: [0.8, 60]`). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
  * the hold it ticked 1 s after the block valve on a noise dip, with the tile reading 100 a third of 20-22 min. Asserted: the
- * tile read 99 for every second of the 60 s before the tick. INJECTION (INJECT=no_hold): the hold removed -> red. */
+ * tile read 99 for at least 80 % of the 60 s before the tick. INJECTION (INJECT=no_hold): the share removed -> red. */
 (function () {
-  if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.hold;
+  if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.share;
   var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 60;
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, hist = [];
   to(q, 378.6); q.handleCommand({ action: 'set_hpi', active: false }); to(q, 1109.3); q.handleCommand({ action: 'close_block_valve' });
@@ -143,8 +143,28 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
     var z = to(q, t0 + t); hist.push(z.instruments.pzr_level);
     if ((z.metadata.start_script.done || []).indexOf(9) >= 0) tick = t;
   }
-  var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.every(function (x) { return x < 99.5; });
-  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for a full minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+  var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.filter(function (x) { return x < 99.5; }).length >= 48;
+  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for 80 % of a minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+})();
+
+/* 2d. THE CLOCK SPEED DOES NOT MOVE THE LEVEL ROW (critic, 2026-12-15): STOP at 6:00 and the block valve at 20:00, the
+ * list's printed route, ridden at 1x and at 60x (seed 42). With the old 60 s `hold` the row ticked 31:01 at 1x and 25:29
+ * at 60x (the hold restarts on every noise crossing, and 1x checks more often). Asserted: both inside the printed
+ * 23–25 min (give or take 45 s) and within a minute of each other. INJECTION (INJECT=hold_back): `share` swapped back for
+ * `hold: 60` -> red. */
+(function () {
+  if (process.env.INJECT === 'hold_back') { delete ROWS[9][3].done.share; ROWS[9][3].done.hold = 60; }
+  var w = RD.startRowTime(ROWS[9][0]), at = {};
+  [1, 60].forEach(function (acc) {
+    var q = boot(42); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+    var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = acc;
+    to(q, t0 + 360); q.handleCommand({ action: 'set_hpi', active: false });
+    to(q, t0 + 1200); q.handleCommand({ action: 'close_block_valve' });
+    for (var t = 1200; t <= 2400 && at[acc] == null; t++) if ((to(q, t0 + t).metadata.start_script.done || []).indexOf(9) >= 0) at[acc] = t;
+  });
+  ck('STOP at 6:00, block valve at 20:00: the level row ticks inside its printed ' + ROWS[9][0] + ' at 1x and at 60x, within a minute of each other',
+     at[1] != null && at[60] != null && [at[1], at[60]].every(function (c) { return c >= w.lo - 45 && c <= w.t + 45; }) && Math.abs(at[1] - at[60]) <= 60,
+     '1x ' + mmss(at[1]) + ', 60x ' + mmss(at[60]));
 })();
 
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer

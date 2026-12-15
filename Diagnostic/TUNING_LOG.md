@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-15-develop-d (lane/text1: the guided-list text review on Three Mile Island, Davis-Besse and the outside steam break)
+
+- **A `hold` on a noisy channel is a clock-speed dependency.** Davis-Besse's level row (tile under 99.5 for 60 s) ticked, STOP 6:00, seeds 42 / 7, at 31:01 / 33:31 at 1x, 27:03 / 27:17 at 10x, 25:29 / 25:05 at 60x: the hold restarts on every noise crossing and a slower clock checks more often. `share: [0.8, 60]` (time-weighted) gives 22:47–25:23 across STOP 5:30–7:00 and 1x / 10x / 60x. Printed 23–25 min; run_start_davis_besse 2d rides 1x and 60x.
+- **Under Verdana, Three Mile Island overflowed its tab by 42 px at 1440×900 at HEAD**: the 10 px floor was reached and the list still did not fit. One unbreakable time string (`from 3 h 39 min`) widened the time column for every row. Now the time breaks only after its prefix and the fitter keeps 30 px spare; every list has 32 px or more at both viewports.
+- **A save keeps checked rows by number.** Three Mile Island's rows 4-6 and 9-10 changed places; saves now carry `list_rev` and an older save renumbers (`list.renumber`); run_start_row_time fingerprints each list's row order against its rev.
+- **FOLLOW-UP, not built:** telemetry keys guided rows by number with no revision (`worker/src/usage.js` GUIDED_STARTS, rowName; `guided_row` key `id:NN`). Three Mile Island events filed before this change name the wrong rows 4-6 and 9-10 on the dashboard. Keys left as they are (coordinator, 2026-12-15).
+
 ## Session log — 2026-12-15-develop-c (lane/sblfix: the small-break LOCA list from the owner's playthrough, recording inbox/2026-12-15_mxonxuea-nzj70ka9.json)
 
 - **The dump that "never opened" was the plant, mostly.** Replay of his commands (seed 4660): AUTO at 24:29, 135 psia typed 5 s later. Steam saturation was already falling about 130 °F (72 °C) an hour on the break alone, past AUTO's ruled 60 °F (33 °C) an hour walk, so the dumps stayed at 0.0 % through 31 min. One real defect under it: AUTO first, then a lower target, walked from the 1020 psia (7.03 MPa) anchor, not the header (44 psi (0.30 MPa), about 5 min). Fixed in `pwr2_dumpctl`; the list route is unchanged (10:25 / 10:34). **Trap:** the first form snapped on every lowered entry, and the cooldown walkthrough's stair entries snapped onto the PI's own regulation error: peak rate 94.9 → 95.1 °F (52.7 → 52.8 °C) an hour against a 95 band (A/B on the reverted file). The snap now needs the header more than 4.4 psi (0.03 MPa) under the working setpoint; back to 94.9.

@@ -43,15 +43,15 @@
         { head: 'Recreate the accident', rows: [
           // MEASURED: a turbine trip alone gives the same spike; feed lost with the turbine held on
           // reaches the valve but never the trip. So the turbine is the cause the line names.
-          ['0 s', 'The CONDENSATE POLISHER (a feedwater filter) trips.', 'Feed pumps and turbine trip.',
+          ['0 s', 'The CONDENSATE POLISHER trips.', 'It filters the feedwater; feed pumps and turbine trip.',
             { done: { p: 'turbine_tripped', v: true }, hl: ['Polisher Status', 'Feed Pump', 'Turbine Load'] }],
-          ['5 s', 'PRIMARY PRESSURE spikes and the relief valve (PORV) opens.', 'The valve sticks open; its lamp reads CLOSED.',
+          ['5 s', 'PRIMARY PRESSURE spikes; the relief valve (PORV) opens by itself.', 'It sticks open; its lamp reads CLOSED.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status', 'Plant Pressure'] }],
-          ['9 s', 'The reactor trips on high pressure.', '',
+          ['9 s', 'The reactor trips by itself on high pressure.', '',
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
           ['2½ min', 'ECCS (emergency cooling) starts by itself.', '',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
-          ['8 min', 'Click the yellow TAGGED label above AFW FLOW, then the valve under it.', 'In 1979 a tag hid this valve\'s lamp.',
+          ['8 min', 'Click the yellow TAGGED label above AFW FLOW, then the valve under it.', 'In 1979 a tag hid this auxiliary feedwater (AFW) valve\'s lamp.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
           // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced
@@ -66,7 +66,7 @@
           // stopped, 9:40; STOP at 4½ min, 7:25.
           ['8½ min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN reads 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
-          ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'Before the shaking wrecks them.',
+          ['1 h 13 min', 'Press OFF on the RCP FLOW card (reactor coolant pumps).', 'Shaking would wreck them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
           ['1 h 43 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %; they thought it too full.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }]] },
@@ -106,7 +106,7 @@
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['~3 h 39 min', 'When RCS Inventory (strip chart) reaches 75 %, press STOP on the ECCS card.', 'Below 60 %, START again.',
+          ['~3 h 39 min', 'When RCS Inventory (reactor coolant, strip chart) reaches 75 %, press STOP on the ECCS card.', 'Restart below 60 %.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -134,7 +134,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['from 3 h 39 min', 'Hold PRIMARY PRESSURE near 1,000 psi: HEATER MANUAL raises it, OFF lowers it. Above 500 psi, press LETDOWN OPEN.', 'Pressure can crack cold steel.',
+          ['from 3 h 39 min', 'Hold PRIMARY PRESSURE near 1,000 psi: HEATER MANUAL raises it, OFF lowers it. Then press LETDOWN OPEN.', 'Pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],

@@ -1221,7 +1221,7 @@ async function renderSessionDetail(rows, sid, seen) {
     /<td>Davis-Besse, 1977<\/td><td class="num">2<\/td><td class="num">0<\/td><td class="num">0<\/td><td>—<\/td>/.test(gdSec));
   var fSec = gdSec.slice(gdSec.indexOf('Rows reached'), gdSec.indexOf('Furthest row reached'));
   ck('row funnel is against the STARTERS: row 1 = 3 of 4 at 75 %, named by its text',
-    /1 · REACTOR POWER nears 115 %; the reactor trips\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
+    /1 · REACTOR POWER nears 115 %; the reactor trips by itself\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
   ck('every authored row is listed, reached or not (row 2 at 0 / 4, all 9 rows, in order)',
     /2 · The turbine takes 0 % steam[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
     && (fSec.match(/<td>Steam break outside containment<\/td>/g) || []).length === 9

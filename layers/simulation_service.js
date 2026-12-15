@@ -463,7 +463,8 @@
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [], now = this.simTime, held = this._startHeld || (this._startHeld = {});
-    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    var share = this._startShare || (this._startShare = {});
+    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
      * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
@@ -491,6 +492,16 @@
       if (d.hold && at < 0) {
         if (!ok) delete held[i];
         else { if (held[i] == null) held[i] = now; ok = now - held[i] >= d.hold - 1e-6; }
+      }
+      /* `share: [f, w]`: the condition held for at least the fraction f of the last w plant-seconds, time-weighted (critic,
+       * 2026-12-15). A `hold` restarts on every noise crossing, so how often this runs (the clock speed) moved Davis-Besse's
+       * level row by minutes; a share reads the trend. Not saved: after a load or rewind the window fills again. */
+      if (d.share && at < 0) {
+        var hs = share[i] || (share[i] = []), w = d.share[1], on = 0;
+        hs.push([now, ok]);
+        while (hs.length > 1 && hs[1][0] <= now - w) hs.shift();
+        for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
+        ok = now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
       }
       if (ok && at < 0) done.push(i);
       else if (!ok && at >= 0 && d.live) drop.push(i);

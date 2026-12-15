@@ -798,9 +798,9 @@ async function openerSections(apiToken, since, versionWhere) {
  * number past the list (a start re-authored after the row was written) prints bare. */
 export const GUIDED_STARTS = {
   davis_besse: { title: "Davis-Besse, 1977", rows: [
-    "The feed is lost: SG FEED reads NO FLOW.",
+    "The feed is lost: SG FEED (steam generator feed) reads NO FLOW.",
     "The MSIV (main steam isolation valve) shuts by itself.",
-    "The relief valve (PORV) opens and sticks.",
+    "The relief valve (PORV) opens by itself and sticks.",
     "The reactor trips on low pressure.",
     "ECCS (emergency cooling) starts by itself.",
     "Press STOP on the ECCS card.",
@@ -838,7 +838,7 @@ export const GUIDED_STARTS = {
   ] },
   steam_break_outside: { title: "Steam break outside containment", rows: [
     "A 6-inch steam pipe breaks outside containment.",
-    "REACTOR POWER nears 115 %; the reactor trips.",
+    "REACTOR POWER nears 115 %; the reactor trips by itself.",
     "The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.",
     "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?",
     "STEAM FLOW drops under 100 gpm.",
@@ -848,20 +848,20 @@ export const GUIDED_STARTS = {
     "PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.",
   ] },
   three_mile_island: { title: "Three Mile Island", rows: [
-    "The CONDENSATE POLISHER (a feedwater filter) trips.",
-    "PRIMARY PRESSURE spikes and the relief valve (PORV) opens.",
-    "The reactor trips on high pressure.",
+    "The CONDENSATE POLISHER trips.",
+    "PRIMARY PRESSURE spikes; the relief valve (PORV) opens by itself.",
+    "The reactor trips by itself on high pressure.",
     "ECCS (emergency cooling) starts by itself.",
     "Click the yellow TAGGED label above AFW FLOW, then the valve under it.",
     "Press STOP on the ECCS card.",
     "The water boils and the pumps shake.",
-    "Press OFF on the RCP FLOW card.",
+    "Press OFF on the RCP FLOW card (reactor coolant pumps).",
     "The core uncovers.",
     "Close the PORV block valve:",
     "The fuel is damaged.",
     "Press START on the ECCS card.",
-    "When RCS Inventory (strip chart) reaches 75 %, press STOP on the ECCS card.",
-    "Hold PRIMARY PRESSURE near 1,000 psi: HEATER MANUAL raises it, OFF lowers it. Above 500 psi, press LETDOWN OPEN.",
+    "When RCS Inventory (reactor coolant, strip chart) reaches 75 %, press STOP on the ECCS card.",
+    "Hold PRIMARY PRESSURE near 1,000 psi: HEATER MANUAL raises it, OFF lowers it. Then press LETDOWN OPEN.",
     "Press ON on the RCP FLOW card.",
   ] },
 };
