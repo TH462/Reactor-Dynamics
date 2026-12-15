@@ -231,7 +231,9 @@ head('TR-6  the stream is actually wired into the shell');
   var app = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8');
   // observe() must ride diagTick — the SYNCHRONOUS per-broadcast subscriber. Inside the
   // rAF paint it would see rows one frame late, which is exactly the #432 defect.
-  var dt = app.slice(app.indexOf('function diagTick('), app.indexOf('function diagTick(') + 900);
+  // The function body to its closing brace, not a fixed 900 characters: rc29's nudge line pushed the
+  // call past that window and the check read a correct diagTick as wrong (2026-12-15).
+  var dt0 = app.indexOf('function diagTick('), dt = app.slice(dt0, app.indexOf('\n  }\n', dt0));
   ck('observe() is called from diagTick, the synchronous subscriber', /RD\.Events\.observe\(/.test(dt),
     dt.split('\n').slice(0, 3).join(' ').slice(0, 60));
   ck('commands reach the stream from cmd()', /RD\.Events\.command\(/.test(app));
