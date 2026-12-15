@@ -116,6 +116,33 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
     ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
     await wide.evaluate(function (e) { e.remove(); });
+    // SCRAMMED FITS ITS BUTTON (owner's playtest 2026-12-15: "the new smaller scram button has the text spill over it when
+    // scrammed"). MEASURED before the fit, at 1440: SCRAMMED overhung both edges by 0.9 px on the default fonts and 13.1 px
+    // on Verdana (CI's override). INJECTION: drop the fitScram call in paintScram -> both checks red.
+    var scramFit = function () { return p.evaluate(function () { var bad = [];
+      [].forEach.call(document.querySelectorAll('button.bd-scram'), function (btn) { var r = btn.getBoundingClientRect();
+        [].forEach.call(btn.querySelectorAll('span'), function (e) { var q = e.getBoundingClientRect();
+          if (q.left < r.left + 2 || q.right > r.right - 2) bad.push('"' + e.textContent + '" ' + (q.left - r.left).toFixed(1) + '/' + (r.right - q.right).toFixed(1)); }); });
+      return bad.join('; ') || 'ok ' + document.querySelector('button.bd-scram span').textContent; }); };
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await p.waitForTimeout(1200);
+    var sf1 = await scramFit();
+    var vd = await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'trip_rod_mg' }); }); await p.waitForTimeout(1200);
+    var sf2 = await scramFit();
+    await vd.evaluate(function (e) { e.remove(); });
+    ck(T + 'scrammed, SCRAM and ROD MG captions sit inside their buttons', sf1 === 'ok SCRAMMED', sf1);
+    ck(T + 'and on a wide font (Verdana) as well', sf2 === 'ok SCRAMMED', sf2);
+    // THE RATE BADGE DOES NOT STROBE (owner's playtest 2026-12-15, "actual time acceleration indicator" flashing; MEASURED
+    // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
+    // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
+    var flips = await p.evaluate(function () { return new Promise(function (res) {
+      var real = RD.Perf.summary, n = 0, ch = 0, el = document.getElementById('ffRate'), last = null;
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
+      RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
+      var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
+      mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+      setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400);
     ck(T + 'the list closes to the idle tab with a button to bring it back', !(await text('.start-list')) && !!(await text('[data-sl-show]')));
     await p.click('[data-sl-show]'); await p.waitForTimeout(300);

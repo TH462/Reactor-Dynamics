@@ -3544,7 +3544,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _strainShown = false, _strainSince = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3558,6 +3558,16 @@
         straining = !!(iv && iv.p95 > sm.nominal_ms * 1.6) || (sm.fps !== null && sm.fps < 20 && sm.coalesced > sm.paints);
       } catch (e) {}
     }
+    /* THE RED VERDICT HOLDS 3 s OF WALL TIME BEFORE IT CHANGES (owner's TMI-2 playtest 2026-12-15, SwiftShader at 4.8
+     * frames/s: "lots of things flashing ... actual time acceleration indicator"). Both terms are re-tested every broadcast
+     * and sit on their lines on a slow machine, so the badge painted red and amber in turn. MEASURED headless, 6x CPU
+     * throttle, TMI-2 at 60x, 12 s: 23 red/amber flips before this hold, 0 after (verify_e2e_ui pins it). */
+    var nowW = Date.now();
+    if (straining !== _strainShown) {
+      if (!_strainSince) _strainSince = nowW;
+      if (nowW - _strainSince >= 3000) { _strainShown = straining; _strainSince = 0; }
+    } else _strainSince = 0;
+    straining = _strainShown;
     var cls = '', text = '';
     if (req > 1 && ach != null) {
       var ratio = ach / req;

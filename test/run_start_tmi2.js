@@ -299,5 +299,22 @@ l.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: IC }); press
 l.handleCommand({ action: 'start_opener', opener_id: 'opener_pwr2_hfp' });
 ck('so does the guided opener', ss(l) === null && !ids(l).length);
 
+/* SUBCOOLING LOST DOES NOT CHATTER AT SATURATION (owner's playtest 2026-12-15: "it came back later ... and the ack all
+ * didn't help"). MEASURED, his bundle replayed (seed 4660): true margin 0.00 for 11,083-11,385 s while the meter read
+ * -0.85 to +2.85 degF in a ~21 s swing; with a bare 0 clear the CRITICAL tile re-arrived unacknowledged 7 times in
+ * 141 s, with the 2.8 degC (5 degF) clear twice in 900 s (both at real events). Fed here to the PWR2 alarm evaluator at
+ * the measured range and period: lit once, it stays lit, and a real recovery past +5 degF still clears it.
+ * INJECTION: drop `clears_above` from subcooling_lost -> the first check goes red (8 arrivals). */
+(function () {
+  var q = boot(), L = q.layer, ins = JSON.parse(JSON.stringify(to(q, 1).instruments)), arr = 0, prev = 'clear', st;
+  function step(m) { ins.subcooling_margin = m; L._evalAlarms(ins, 0.1); st = L.alarmStates.subcooling_lost || 'clear';
+    if (prev === 'clear' && st !== 'clear') arr++; prev = st; }
+  for (var t = 0; t < 5; t += 0.1) step(-0.3);
+  for (t = 0; t < 141; t += 0.1) step((1.0 + 1.85 * Math.sin(2 * Math.PI * t / 21)) / 1.8);
+  ck('subcooling lost, metered -0.85 to +2.85 degF around saturation for 141 s: arrives once and stays lit', arr === 1 && st !== 'clear', arr + ' arrivals');
+  for (t = 0; t < 5; t += 0.1) step(6 / 1.8);
+  ck('and clears once the margin is really back (+6 degF)', st === 'clear', st);
+})();
+
 console.log('\nSTART: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

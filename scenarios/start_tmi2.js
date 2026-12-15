@@ -106,7 +106,19 @@
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %.',
+          // A TEACHING TRACE, AND THE ROW SAYS SO (owner's playtest 2026-12-15: "in the real plant is there an indication
+          // for RCS inventory?"). No: "The TMI-2 plant did not have instrumentation for directly measuring water inventory
+          // or water level" (NUREG/CR-1250 Vol. II Pt 2, Rogovin); "The plant did not have instrumentation showing the level
+          // of reactor coolant in the main reactor vessel. The only level indicator showed water level in the pressurizer"
+          // (NUREG/CR-1250 Vol. I). Vessel level came after: NUREG-0737 (ML051400209) II.F.2, "The evaluation is to include
+          // reactor-water-level indication"; Ginna's RVLIS "indicates the fluid fraction of the RCS" with the RCPs running
+          // (Ginna TS Bases, ML20339A221, B 3.3.3 item 7). The strip chart traces it as truth (no instrument, HR1).
+          // WHY NOT A 1979 INDICATION (MEASURED 2026-12-15, seeds 42 and 7, both branches): the first post-accident rule,
+          // IE Bulletin 79-06A item 7.b(2) (April 14, 1979), keeps HPI on until "all hot and cold leg temperatures are at
+          // least 50 degrees below the saturation temperature"; on this list's branch SUBCOOLING MARGIN peaks at 34 degF
+          // (3 h 35 min) and the pressurizer is full at 3 h 45 min before it reaches 50, so that cue never fires in time;
+          // on the late branch it would (23 degF at 3 h 30 min, 101 degF at 3 h 35 min). PRESSURIZER LEVEL is the 1979 trap (below).
+          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. A teaching aid: TMI-2 had no such gauge.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -134,7 +146,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['from 3 h 39 min', 'Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950; then LETDOWN OPEN.', 'Cold steel can crack.',
+          ['from 3 h 39 min', 'Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950; then LETDOWN OPEN.', 'High pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'The core has flow again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],

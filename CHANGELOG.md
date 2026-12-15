@@ -77,6 +77,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc31] — 2026-12-15
 
+### Fixed — Three Mile Island playtest: the inventory step, two explanations, the scram caption, board flicker (2026-12-15)
+
+- **The ECCS STOP step says RCS Inventory is a teaching aid**: TMI-2 had no instrument for the water in the system (NUREG/CR-1250, Rogovin); vessel level came after the accident (NUREG-0737 II.F.2). The heater/letdown row's reason now reads *High pressure can crack cold steel.*
+- **SUBCOOL LOST clears only above +5 °F (2.8 °C) of margin**: at saturation the meter swings −0.85 to +2.85 °F and the critical tile re-lit unacknowledged 7 times in 141 plant-seconds, which ACK ALL could not hold (the owner's bundle replayed: 2 arrivals in 900 s after).
+- **The achieved-rate badge holds its red for 3 s** before it changes: on a slow computer it alternated red and amber (23 flips in 12 s at 6× CPU throttle, 0 after).
+- **SCRAMMED fits the narrower SCRAM button**: each caption steps down to the button's width on any font (Verdana overhung 13 px a side).
+
 ### Added — steam line break, at two locations (2026-12-14)
 
 - **The steam line break is a casualty you can inject** (owner ruling, "We should add a steam line break failure."). Pick downstream of the main steam isolation valve, outside containment, where shutting the valve stops it. Or pick inside containment, upstream of the valve, where nothing stops it and the steam pressurizes the building. 100 % is 0.47 ft² (0.044 m²). Measured, 100 % downstream: safety injection on low steam-line pressure and the valve shut automatically at 3.3–3.7 s; Tavg bottoms at 537.3 °F (280.7 °C) from full power. Smaller downstream breaks (14 to 50 %) are not isolated automatically, so close the valve yourself. The core stays covered and there is no return to power. The inside break blows the one generator down into containment, which peaks at 78.5 psig (0.643 MPa) from full power, above its 60 psig (0.515 MPa) design; spray and fan coolers bring it back to about 30 psig (0.31 MPa) in 30 minutes.

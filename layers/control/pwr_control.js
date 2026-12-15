@@ -643,7 +643,13 @@
     // (Diagnostic/TUNING_LOG.md, 2026-12-13-develop-a). This one is relative, and arrives first.
     { id: 'hi_flux_shutdown',  instrument: 'source_range',     direction: 'rise',    setpoint: null,  factor: 10, arm_delay_s: 10, priority: 'warning',  panel: 'A', category: 'reactivity', condition: ['sr_energized', 'control_bank_in'], label_learning: 'Source Counts Rising at Shutdown', label_industry: 'HI FLUX AT SHUTDOWN' },
     { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
-    { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
+    // RESET DIFFERENTIAL (owner's TMI-2 playtest 2026-12-15: "lots of things flashing ... pressing ack all ... stopped it
+    // but it came back later ... and the ack all didn't help"). MEASURED, his bundle replayed (seed 4660, the commands at
+    // their plant times): with the coolant saturated (true margin 0.00 for 59 samples, 11,083-11,385 s) the meter reads
+    // -0.85 to +2.85 degF, so a bare 0 clear re-lit this CRITICAL tile unacknowledged every ~21 plant-seconds (7 arrivals
+    // in 141 s; 0.35 s apart on the wall at 60x) -- each a fresh flash an ACK cannot hold, and the 2 s dropout cannot
+    // bridge a 21 s cycle. Clears only above +5 degF (2.8 degC), past that band; arrival is untouched.
+    { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   clears_above: 2.8, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
     { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
     // PROGRAM-RELATIVE SINCE 2026-08-29 (#500) *(OWNER RULING, 2026-08-28: "go with as
     // recommended for all")*. It was a FIXED 25 % and that number IS this plant's own sourced
