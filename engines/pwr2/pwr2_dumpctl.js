@@ -266,6 +266,7 @@
     /* THE TYPED TARGET, and the WORKING setpoint walked down to it (RAMP above). A save from
      * before the limiter carries no target: it lands on its own working setpoint, which is
      * exactly the plant it saved (the CHANGELOG migration-note pattern). */
+    var prevTgt = dc.pressure_target_mpa;
     if (drivers.pressure_setpoint_mpa !== undefined) {
       dc.pressure_target_mpa = drivers.pressure_setpoint_mpa;
     }
@@ -286,6 +287,20 @@
     if (dc.mode === 'pressure' && !wasPressure && drivers.steam_pressure_mpa !== undefined &&
         tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {
       dc.pressure_setpoint_mpa = drivers.steam_pressure_mpa;
+    }
+    /* THE SAME RULE IN THE OTHER ORDER (owner's small-break LOCA playthrough, 2026-12-15): AUTO first
+     * lands the working setpoint on the 1020 psia anchor; a lower target typed AFTER that walked from
+     * the anchor, not the header. MEASURED, his route (seed 4660, AUTO at 24:29 with the header at
+     * 975 psia): 44 psi of walk, about 5 min, with the dumps shut before the walk reached the plant.
+     * A LOWERED entry under a working setpoint already above the header starts from the header, as
+     * the selection does; only ever DOWN (a header above the working setpoint is a walk the valves
+     * are already following), and the integral wound down while the setpoint sat above the header
+     * is released so the first psi of walk opens them. */
+    if (dc.mode === 'pressure' && wasPressure && prevTgt !== undefined && tgt < prevTgt &&
+        drivers.steam_pressure_mpa !== undefined && tgt < RAMP.anchor_mpa &&
+        drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa) {
+      dc.pressure_setpoint_mpa = drivers.steam_pressure_mpa;
+      if (dc.pErrInt < 0) dc.pErrInt = 0;
     }
     if (dc.mode !== 'pressure' || !(tgt < dc.pressure_setpoint_mpa)) {
       dc.pressure_setpoint_mpa = tgt;

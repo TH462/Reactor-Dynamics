@@ -29,7 +29,7 @@
  * at 5 % the core stays covered either way. Departures and what the plant cannot reach: DESIGN_COMPANION 8.55.
  *
  * Plant times MEASURED full stack from the press (test/run_start_sbloca.js), seeds 42 and 7, on the route the rows
- * describe: RCP OFF 30 s after the rule is met, steam dump AUTO and 135 typed at 10 min. TWO high-head SI pumps (#140):
+ * describe: RCP OFF 30 s after the rule is met, steam dump AUTO and 135 typed at 10 min (either order: pwr2_dumpctl walks from the header). TWO high-head SI pumps (#140):
  * re-measured 2026-12-14 after the merge. On two pumps the loop parts from its steam at about 50 min and the cut-back
  * cue (Ginna UFSAR ch15 §15.6.3.3.3.1, tube-rupture case: subcooling above 18 degF, pressurizer level above 10 %; ES-1.2's
  * own numbers UNVERIFIED) comes for about 7 min at 2 h 28 min. The board's ECCS STOP stops both pumps (owner 2026-12-09),
@@ -54,17 +54,22 @@
           ['0 s', 'A small pipe breaks in the coolant loop.', 'No alarm names it.',
             { done: { p: 'leak_flow', min: 1e-5 }, hl: ['Reactor Vessel'] }],
           // MEASURED: PRESSURIZER PRESSURE LOW at 0:13; level under 40 % at 0:34 (2,014 psig, 13.99 MPa absolute).
-          ['30 s', 'Primary pressure and pressurizer level fall.', 'PRESSURIZER PRESSURE LOW sounds.',
+          ['30 s', 'Plant pressure and pressurizer level fall.', 'PRESSURIZER PRESSURE LOW sounds.',
             { done: { p: 'pzr_level_pct', max: 40 }, hl: ['Plant Pressure', 'Pressurizer Level'] }],
           // MEASURED 1:01, both seeds, cause si_hi_ctmt_press (CONTAINMENT PRESSURE HIGH at 0:55) at 1,862-1,903 psig. Ginna
-          // UFSAR ch15 §15.6.4.1.3.4 has trip and SI on low pressurizer pressure; ours wins on containment only because this
-          // containment has no structural heat sink (#799). DESIGN_COMPANION 8.55, "Contradicts the source".
-          ['1 min', 'The reactor trips; safety injection starts.', 'Here on CONTAINMENT PRESSURE HIGH; real plants, low pressure.',
+          // UFSAR ch15 §15.6.4.1.3.4 has trip and SI on low pressurizer pressure (Table 15.6-13: trip signal 51.0 s, S-signal 58.6 s
+          // at 1.5 inch); ours wins on containment only because this containment has no structural heat sink (#799). DESIGN_COMPANION
+          // 8.55, "Contradicts the source". MEASURED 2026-12-15 on the owner's route (seed 4660): containment SI and trip at 1:22 sim,
+          // 1,917 psig; with that row disabled, overtemperature delta-T trips at 1:33.5 (1,873 psig); with both disabled, the
+          // low-pressure trip (1,760 psig) at 1:57.
+          ['1 min', 'The reactor trips; safety injection starts.', 'Tripped here by CONTAINMENT PRESSURE HIGH. A real plant trips first on low pressure; this model\'s containment builds pressure too fast.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           // MEASURED 1:01. Steam stops at the trip while main feed coasts down over ~90 s: generator inventory +21 %, indicated
           // narrow range past 75 % at 2:46-2:52 (STEAM GENERATOR LEVEL HIGH), 83 % by 5 min. The AFW valve tapers shut across
           // 28-38 % (pwr2_shell AFW_LEVEL_CHANNEL, target 33 %; cut from the row for accessibility), so AFW delivers 0.000 all run.
-          ['1 min', 'The AFW (auxiliary feed) pumps start.', 'They feed nothing: main feed overfilled the SGs.',
+          // One lumped steam generator stands for Ginna's two: the row says it in the singular. Owner's run (2026-12-15): 87.1 % narrow range at 2:16 session time.
+          // "Overfilled" cut (owner 2026-12-15, note 2): main feed runs on for the sourced 32 s isolation delay after SI (Table 15.0-6).
+          ['1 min', 'The AFW (auxiliary feedwater) pumps start.', 'They add no water: steam generator level is already high.',
             { done: { p: 'afw_pump_running', v: true }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 2:01: subcooling 0, the pressurizer empty.
           ['2 min', 'The water boils.', 'SUBCOOLING MARGIN reads 0.',
@@ -72,27 +77,27 @@
           // The rule (Ginna E-0 step 14): met at 1:49 (seed 42) and 1:46 (seed 7); the route presses 30 s later and the row ticks
           // at 2:25 / 2:19. MEASURED at 5 %: the core stays covered with the pumps on or off (peak clad 655 degF, the at-power
           // value, both ways). Not without effect: see DESIGN_COMPANION 8.55 and run_start_sbloca section 4.
-          ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Rule: SI running, primary less than 210 psi above steam.',
+          ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'] }]] },
         { head: 'Cool down to bring pressure down', rows: [
           // MEASURED 10:25 (seed 42) and 10:34 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
-          ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'From 25 min the break cools faster; they shut.',
+          ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 25 min the break cools faster, so they shut, or stay shut.',
             { act: true, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: { p: 'steam_dump_valve_pct', min: 2 } }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 25:34 / 25:31 at 900 psig (6.307 MPa absolute).
-          ['25 min', 'Primary pressure follows steam pressure down.', 'The loop is boiling.',
+          ['25 min', 'Plant pressure follows steam pressure down.', 'The loop is boiling.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'cd' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 40:19 / 40:13 at 650 psig. Ginna's analysis: 714.7 psia.
           ['40 min', 'The accumulators inject.', 'Below about 650 psi.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // Steam under 450 psig (3.204 MPa abs) while primary stays above 550 psig (3.894 MPa abs) and still boils. MEASURED in run_start_sbloca.
-          ['50 min', 'Primary holds near 600 psi; steam keeps falling.', 'Injection holds it.',
+          ['50 min', 'Plant pressure holds near 600 psi; steam pressure keeps falling.', 'Injection holds it.',
             { done: { id: 'hold', p: 'steam_pressure_mpa', max: 3.204, after: 'acc', and: [{ p: 'pressure_mpa', min: 3.894 }, { p: 'subcooling_c', max: 0.27 }] }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level
           // above 10 % (and pressure steady or rising, AFW available). MEASURED 2:27:52 both seeds, then lost within 15 min.
-          ['2 h 28 min', 'Subcooling and level return briefly.', 'Leave ECCS on: STOP here drains the loop.',
+          ['2 h 28 min', 'Subcooling and level return briefly.', 'Leave safety injection on: ECCS STOP here drains the loop.',
             { done: { id: 'back', p: 'subcooling_c', min: 10, after: 'acc', and: { p: 'pzr_level_pct', min: 10 } }, hl: ['Subcooling Margin', 'Pressurizer Level', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
-      end: 'On this list\'s route the core stays covered. Leaving the RCPs on would have refilled the loop sooner, a known simulator gap.'   // the gap: #946
+      end: 'Follow these steps and the fuel stays covered with water the whole way.'   // the RCP-trip result (#946) is declared in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

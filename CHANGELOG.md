@@ -37,6 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the small-break LOCA list, from the owner's playthrough (2026-12-15)
+
+- **The steam dump's AUTO-then-type order now walks from the plant.** Pressing AUTO first and then typing a lower DUMP SETPOINT walked down from 1020 psia (7.03 MPa) instead of the steam pressure: 44 psi (0.30 MPa) and about 5 min of shut dumps on his route. Either order now starts from the header.
+- **List text in plain words:** the AFW row no longer says main feed "overfilled the SGs" (one steam generator; level is high); the RCP row says when to stop the pumps; the dump row says pressing after about 25 min leaves the dumps shut because the break already cools faster; the end line says only that the fuel stays covered (the RCP-trip result stays in Manuals 02 §5.6).
+
 ### Added — telemetry for guided-scenario progress and player-injected failures (2026-12-15)
 
 - **Four new anonymous events** (owner, 2026-12-15: "Add the failures injected table. Are you also going to include a section for the scenarios some can see how far people get in them?"): `guided_start`, `guided_row`, `guided_complete` (start id, row number, plant seconds) and `failure_inject` (failure id, running scenario id or `none`, plant mode). Before this, a guided start sent only its load and a bare start-button command, and an injection sent `command{inject_failure}` with no id (measured in the browser on develop eae4fcdb). Disclosed on privacy.html; the dashboard's Feature usage page gains "Guided scenarios" and "Failures injected".

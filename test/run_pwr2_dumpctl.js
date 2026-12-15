@@ -306,6 +306,25 @@ function runSuite(RD, rec, quiet) {
       'working ' + selS.pressure_setpoint_mpa.toFixed(3) + ' MPa, demand ' + selS.dump_demand.toFixed(3) +
       ' (landing at once would read ~1)');
 
+  /* THE OTHER ORDER (owner's small-break LOCA playthrough, 2026-12-15): AUTO first lands on the
+   * 1020 psia anchor with the header already at 975 psia (6.723 MPa); 135 psia typed after must walk
+   * from the header, not from the anchor (44 psi, about 5 min of shut dumps on his route). */
+  var dcO = DC.createDumpCtl({ mode: 'tavg' });
+  var hdrO = 975 / 145.038, drvO = function (sp) { var d = { steam_pressure_mpa: hdrO, load_frac: 0,
+    turbine_tripped: true, condenser_available: true }; if (sp !== undefined) d.pressure_setpoint_mpa = sp; return d; };
+  var dO = drvO(); dO.mode = 'pressure'; DC.stepDumpCtl(dcO, DT, dO);
+  for (var kO = 0; kO < 500; kO++) DC.stepDumpCtl(dcO, DT, drvO());   // 10 s on the anchor, the integral winding down
+  var onAnchor = dcO.pressure_setpoint_mpa;
+  var selO = DC.stepDumpCtl(dcO, DT, drvO(135 / 145.038));
+  ckT('AUTO first, THEN a lower target typed: the walk starts from the steam header, not the 1020 psia anchor',
+      onAnchor === DC.RAMP.anchor_mpa && Math.abs(selO.pressure_setpoint_mpa - hdrO) < 0.002 && selO.dump_demand < 0.05,
+      'on the anchor ' + onAnchor + ' MPa, then working ' + selO.pressure_setpoint_mpa.toFixed(4) + ' MPa vs header ' +
+      hdrO.toFixed(4) + ', demand ' + selO.dump_demand.toFixed(3));
+  var raO = selO;
+  for (kO = 0; kO < 1500; kO++) raO = DC.stepDumpCtl(dcO, DT, drvO(135 / 145.038));
+  ckT('...and the dumps begin to open within 30 s of the entry (the walk under a still header)',
+      raO.dump_demand > 0.02, 'demand ' + raO.dump_demand.toFixed(3) + ' after 30 s');
+
   head('C-9 AND THE INDICATION  [a demand with no path must stay visible]');
   var dcD = DC.createDumpCtl({});
   drive(dcD, 30, function (t) { return t < 10 ? 1.0 : 0.80; });
@@ -433,6 +452,11 @@ var MUTATIONS = [
   ['the 15 degF entry gap is back (a small lowered target lands in one step)',
    'tgt < RAMP.anchor_mpa && drivers.steam_pressure_mpa > tgt) {',
    '(RD.water.T_sat(drivers.steam_pressure_mpa) - RD.water.T_sat(tgt)) * 1.8 > 15) {'],
+  ['a lower target typed after AUTO walks from the anchor (the owner\'s 2026-12-15 playthrough)',
+   'drivers.steam_pressure_mpa > tgt && drivers.steam_pressure_mpa < dc.pressure_setpoint_mpa) {',
+   'false) {'],
+  ['the entry under a wound-down integral keeps it (the dumps wait for the PI to unwind)',
+   'if (dc.pErrInt < 0) dc.pErrInt = 0;', ''],
   ['arming is ignored (controller output goes straight to the valves)',
    'var open = armed && c9 && !p12;',
    'var open = c9 && !p12;'],

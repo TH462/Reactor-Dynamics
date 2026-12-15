@@ -1,6 +1,6 @@
 /* verify_start_sbloca.js — the Small-break LOCA free-play start in the page, at 1440x900 and 1366x768:
  * Main Menu > Scenarios starts it, the chart opens on its channels, the WHOLE list shows without scrolling in
- * every state of its button, the player's steps are underlined, the list ends on what this plant cannot reach,
+ * every state of its button, the player's steps are underlined, the list ends on the plain promise that the fuel stays covered,
  * the button counts down and starts the break, the failure reads ACTIVE, every row lights equipment on the
  * board, and Reset puts the button back. Modelled on verify_start_davis_besse.js; the plant side is
  * run_start_sbloca.js's. SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_sbloca.js */
@@ -44,7 +44,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the two steps the player takes are underlined, no event is', und === '5,6', und);
-    ck(T + 'the list ends on what this plant cannot reach', /^On this list's route the core stays covered\./.test(await text('.sl-end') || '') && /a known simulator gap\.$/.test(await text('.sl-end') || ''));
+    ck(T + 'the list ends on the plain promise: follow the steps and the fuel stays covered', /^Follow these steps and the fuel stays covered with water the whole way\.$/.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_ready.png') });
     // the press, on a running clock
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
