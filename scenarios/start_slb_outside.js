@@ -40,7 +40,7 @@
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
           // section 2 (338 gpm, 0.0 %, 1.00 psig at 0:40). A plain trip with no break reads 29 gpm at 40 s.
-          ['40 s', 'STEAM FLOW stays near 300 gpm; the turbine\'s STEAM reads 0 %.', 'CTMT (containment pressure) holds near 1 psig: the leak is outside.',
+          ['40 s', 'Turbine STEAM reads 0 %, yet STEAM FLOW stays high until you shut the MSIV.', 'CTMT (containment pressure) holds near 1 psig: the leak is outside.',
             { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
           ['1 min', 'Press SHUT on the MSIV (main steam isolation valve).', 'The break is past it: the valve cuts it off.',
