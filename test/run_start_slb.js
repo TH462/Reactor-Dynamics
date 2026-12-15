@@ -169,8 +169,8 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
 var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, marks: [1200] });
 ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
    'MSIV shut ' + mmss(oN.msivShut), 'o_sev100');
-ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty before 2 min 30 s; on the route it never empties',
-   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /If the MSIV stays open, the pressurizer empties by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
+ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty by 2 min 30 s (the end line says 2 min 20 s, MEASURED 2:19); on the route it never empties',
+   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /Left open, the break empties the pressurizer by 2 min 20 s\./.test(INJ === 'o_end_text' ? '' : DO.list.end),
    'SI ' + mmss(oN.si) + ', empty ' + mmss(oN.pzrEmpty) + ' vs ' + mmss(oT[42].pzrEmpty), 'o_shut_anyway; INJECT=o_end_text');
 ck('outside, MSIV never shut: Tavg below 320 degF by 20 min against above 515 on the route, core still covered', oN.at[1200].tavg < 320 && oN.unc === 0,
    'Tavg ' + oN.at[1200].tavg.toFixed(1) + ' degF at 20 min, low ' + oN.tavgMin.toFixed(1) + ' vs ' + oT[42].tavgMin.toFixed(1), 'o_shut_anyway');

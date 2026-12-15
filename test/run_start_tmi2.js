@@ -149,11 +149,12 @@ var recov = (function () {
   var stop = null, hOn = null, ld = false, lifts0 = 0, maxL = 0, coldP = 0, minTc = 999, z;
   for (var t = 60; t <= 36000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
-    z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7, tc = ts.tcold_c * 1.8 + 32;
+    z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7, tile = z.instruments.primary_pressure * 145.038, tc = ts.tcold_c * 1.8 + 32;
     if (stop === null && t > 10860 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; }
     if (stop === null) continue;
-    if (hOn !== true && psig < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
-    else if (hOn === true && psig > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
+    /* the band as printed, on the tile (psia; text review round 3, 2026-12-15) */
+    if (hOn !== true && tile < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
+    else if (hOn === true && tile > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
     if (!ld && psig > 500) { ld = true; q.handleCommand({ action: 'set_letdown', open: true }); }
     maxL = Math.max(maxL, ts.pzr_level_pct); minTc = Math.min(minTc, tc);
     if (tc < 322) coldP = Math.max(coldP, psig);

@@ -43,7 +43,7 @@
           ['from 40 s', 'The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.', 'Containment pressure (CTMT) stays near 0 psig, so the break is outside.',
             { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
-          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?', '',
+          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s.', '',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
           ['1 min', 'STEAM FLOW drops under 100 gpm.', 'The break has stopped.',
@@ -63,10 +63,12 @@
           // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
           ['from 14 min', 'AUX FEED WATER holds STEAM GENERATOR LEVEL near 35 %.', '',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
-          // MEASURED 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
-          ['by 27 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'Later if the MSIV shut late.',
-            { done: { id: 'stable', p: 'pressure_mpa', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
-      end: 'If the MSIV stays open, the pressurizer empties by 2 min 30 s. Shut at 1 min, never.'
+          // MEASURED post-heat-sinks (2026-12-15, tile channel): 26:52 / 26:58 seeds 42 / 7 at 60x, 27:00 at 1x; MSIV shut at 1:40,
+          // 1:00:31 / 45:25 (the layman's 2,071 psi at 28 min was a late MSIV). Earlier: 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
+          ['by 27 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'With the MSIV shut 40 s late, this takes 45 min to an hour.',
+            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
+      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, it reads 0 at 2:19 both. */
+      end: 'The MSIV shut at 1 min and stopped the break: PRESSURIZER LEVEL bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2 min 20 s.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

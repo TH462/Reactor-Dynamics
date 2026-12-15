@@ -14,7 +14,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^If the MSIV stays open[\s\S]*never\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2 min 20 s\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
     lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 

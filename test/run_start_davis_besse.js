@@ -147,6 +147,21 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for 80 % of a minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
 })();
 
+/* 2c'. AND THE TILE READS 99 WHEN IT TICKS (layman pass 2026-12-15: it ticked with the tile on 100, inside the 20 % a share
+ * allows). MEASURED without the share's now-term, STOP 6:00, block valve 20:00, seeds 1-24: seed 2 ticked 23:05 with the
+ * level at 99.58 % (tile 100), seed 12 at 99.50; 22 seeds under 99.5. INJECTION, by hand 2026-12-15: `ok && ` dropped from the
+ * share line in layers/simulation_service.js -> red (99.58 %). */
+(function () {
+  var q = boot(2); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 60;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, lvl = null;
+  to(q, t0 + 360); q.handleCommand({ action: 'set_hpi', active: false }); to(q, t0 + 1200); q.handleCommand({ action: 'close_block_valve' });
+  for (var t = 1201; t <= 1800 && tick === null; t++) {
+    var z = to(q, t0 + t);
+    if ((z.metadata.start_script.done || []).indexOf(9) >= 0) { tick = t; lvl = z.instruments.pzr_level; }
+  }
+  ck('seed 2: the tile reads 99 at the moment "drops to 99 %" ticks', tick !== null && lvl < 99.5, 'tick ' + mmss(tick) + ', level ' + (lvl == null ? '-' : lvl.toFixed(2)) + ' %');
+})();
+
 /* 2d. THE CLOCK SPEED DOES NOT MOVE THE LEVEL ROW (critic, 2026-12-15): STOP at 6:00 and the block valve at 20:00, the
  * list's printed route, ridden at 1x and at 60x (seed 42). With the old 60 s `hold` the row ticked 31:01 at 1x and 25:29
  * at 60x (the hold restarts on every noise crossing, and 1x checks more often). Asserted: both inside the printed

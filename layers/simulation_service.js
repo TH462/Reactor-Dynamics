@@ -501,7 +501,8 @@
         hs.push([now, ok]);
         while (hs.length > 1 && hs[1][0] <= now - w) hs.shift();
         for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
-        ok = now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
+        // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
+        ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
       }
       if (ok && at < 0) done.push(i);
       else if (!ok && at >= 0 && d.live) drop.push(i);

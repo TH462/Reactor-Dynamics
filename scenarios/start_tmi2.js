@@ -64,7 +64,7 @@
           // MOVED below the two 8 min steps (text review 2026-12-15: it ticked after them). MEASURED seeds 42 / 7, AFW and STOP at
           // 8:00: SUBCOOLING MARGIN reads 6.4 / 6.0 degF at 8:00 and 0 at 8:35 (the row ticks 8:35). Off the route: ECCS never
           // stopped, 9:40; STOP at 4½ min, 7:25.
-          ['8½ min', 'The water boils and the pumps shake.', 'SUBCOOLING MARGIN reads 0.',
+          ['8½ min', 'The water boils; steam shakes the pumps (cavitation).', 'SUBCOOLING MARGIN reads 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card (reactor coolant pumps).', 'Shaking would wreck them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
@@ -78,7 +78,7 @@
         // Re-ridden with the core flood tanks valved off (2026-12-11, one-pump times): every time was unchanged. With them in service they
         // first discharged at 3 h 28 min, after the damage; isolated, pressure falls to 371 psia (2.56 MPa) and nothing enters.
         { head: 'Recover the plant', rows: [
-          ['2 h 18 min', 'Close the PORV block valve:', 'click the valve left of the PORV.',
+          ['2 h 18 min', 'Close the PORV block valve:', 'the shut-off left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // MOVED below the block valve (text review 2026-12-15: it falls 9 min after it). MEASURED seeds 42 / 7, block valve at
           // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
@@ -106,7 +106,7 @@
           // below 60 % and the heater/letdown row below: no safety lift, never solid; this branch restarts ECCS 4 times, peak
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
-          ['~3 h 39 min', 'When RCS Inventory (reactor coolant, strip chart) reaches 75 %, press STOP on the ECCS card.', 'Restart below 60 %.',
+          ['~3 h 39 min', 'When RCS Inventory (on the graph) reaches 75 %, press STOP on the ECCS card.', 'Restart below 60 %.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -134,7 +134,7 @@
           // 322 degF (once lane/ltop merges). Kept on fidelity: "1000 psia and 280 degF" (Rogovin Vol. II Pt 2, item 476).
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
-          ['from 3 h 39 min', 'Hold PRIMARY PRESSURE near 1,000 psi: HEATER MANUAL raises it, OFF lowers it. Then press LETDOWN OPEN.', 'Pressure can crack cold steel.',
+          ['from 3 h 39 min', 'Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950. Then press LETDOWN OPEN.', 'Pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
@@ -142,7 +142,11 @@
        * 1 h 40 min keep the core covered (at 2 h 20 min it uncovers 1:42:10 but the fuel is never damaged); with the AFW never
        * opened, those two alone at 1 h 15 min do not (uncovered 1:19:15, damaged 1:33:35: pressure stays above the pumps' head),
        * all three at 1 h 25 min save the fuel, all three at 1 h 40 min do not (damaged 1:33:35). Hence AFW in the line. */
-      end: 'To save the core, open the AFW valve, shut the block valve and press ECCS START before the core uncovers.'
+      /* MEASURED post-heat-sinks 2026-12-15, list route seeds 42 / 7: uncovered 1:41:40 / 1:41:55, damaged 2:26:30 / 2:26:40;
+       * block valve shut and ECCS START at 1 h 40 min: never uncovers either seed (at 1 h 45 min: uncovers 1:41:40, never damaged).
+       * At the end (16 h 40 min, MANUAL pressed at the STOP, band 950-1,050 psi on the tile): 984-1,027 psi after 4 h, no safety lift,
+       * true subcooling 0.0 degF from 8 min 31 s to the end (Thot 547-548 degF, saturated); MANUAL alone does not move it on this route. */
+      end: 'ECCS off from 8 min: the core uncovered and the fuel was damaged. Block valve shut and ECCS START by 1 h 40 min save it.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

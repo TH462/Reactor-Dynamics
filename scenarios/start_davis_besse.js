@@ -80,9 +80,9 @@
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin'] }],
           // MEASURED 12 min 5 s; the tile (toFixed(0)) reads 100 from 12:05, 98 at 12:00 (seeds 42 / 7, 2026-12-15). BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
           ['by 12 min', 'PRESSURIZER LEVEL climbs to 100 %.', 'Steam pushes the water up. (1977: 8 min.)',
-            { done: { id: 'full', p: 'pzr_level_pct', min: 99.5 }, hl: ['Pressurizer Level'] }],
+            { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
-          ['20 min', 'Close the PORV block valve:', 'click the valve left of the PORV. (1977: about 21 min.)',
+          ['20 min', 'Close the PORV block valve:', 'the shut-off left of the PORV. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // REWORDED 2026-12-15 (owner's playthrough: "the pzr didnt drop at 25 minutes. the text here is a little confusing"):
           // "Level comes back on scale" promised a fall the board does not show; the tile (toFixed(0)) only steps 100 -> 99.
