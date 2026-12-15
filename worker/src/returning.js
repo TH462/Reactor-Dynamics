@@ -13,7 +13,10 @@
  *
  * THE SINCE-EDGE: a session_start written before the Worker carried the pair reads 0 ("first
  * visit"), not -1, so rows older than RETURNING_SINCE are excluded by time AND `double13 >= 0`.
- * The timestamp is INHERITED from tools/site_report.js (#816), not re-measured here.
+ * MEASURED 2026-12-15 against the live store: the last row the old Worker wrote is 2026-10-01
+ * 19:04:27 UTC, the new Worker's first (-1 sentinel) 19:06:16, and the FIRST PUBLIC session_start
+ * carrying `returning` 21:04:53 (the 1.8.1 PR merged 20:51). Rows between read -1 and are excluded
+ * by `double13 >= 0` anyway; the edge is the first real report.
  *
  * Simulator sessions only by construction (session_start is filed by the simulator, never by a
  * site page); dev rows and bot sessions excluded the same way as Feature usage and Sessions. */
@@ -22,7 +25,7 @@ import { botFilter, botNote } from './filters.js';
 import { etDayStartMs, esc, table, pctBar } from './render.js';
 import { priorRange, nextDay, dayRange } from './stats.js';
 
-export const RETURNING_SINCE_TS = '2026-10-01 19:04:32';
+export const RETURNING_SINCE_TS = '2026-10-01 21:04:53';
 export const RETURNING_SINCE_DAY = '2026-10-01';
 const SINCE_SQL = `toDateTime('${RETURNING_SINCE_TS}')`;
 const CAP = 20000;
@@ -89,8 +92,8 @@ export async function returningSection(apiToken, from, to) {
   const share = pct(cur.ret, cur.total);
   const tiles = '<div class="tiles">'
     + '<div class="tile"><div class="v">' + cur.total + '</div><div class="k">Simulator sessions</div></div>'
-    + '<div class="tile"><div class="v">' + cur.first + '</div><div class="k">New players</div></div>'
-    + '<div class="tile"><div class="v">' + cur.ret + '</div><div class="k">Returning players</div></div>'
+    + '<div class="tile"><div class="v">' + cur.first + '</div><div class="k">First-visit sessions</div></div>'
+    + '<div class="tile"><div class="v">' + cur.ret + '</div><div class="k">Returning sessions</div></div>'
     + '<div class="tile"><div class="v">' + (share == null ? '—' : share + '%') + '</div><div class="k">Returning</div></div>'
     + '</div>';
   const rows = BUCKETS.map((b, i) => ({
@@ -102,9 +105,9 @@ export async function returningSection(apiToken, from, to) {
       + 'reporting it; sessions earlier in this window are not counted.</p>' : '';
   return tiles + '<p>' + cmp + '</p>' + edge + botNote(cur.bots, esc)
     + (cur.capped ? '<p class="warn">⚠ Capped at the first ' + CAP + ' sessions.</p>' : '')
-    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning players who…' },
+    + (cur.ret ? table(rows, [{ key: 'when', label: 'Returning sessions that…' },
       { key: 'n', label: 'Sessions', num: true }, { key: 'bar', label: 'Share of returning', raw: true }])
-      : '<p class="muted">No returning players in this window.</p>')
+      : '<p class="muted">No returning sessions in this window.</p>')
     + '<p class="muted">One count per simulator session (a browser visit), not per person: the device '
     + 'remembers the date of its last visit locally and sends only "been here before" and the days since. '
     + 'Dev builds and bot sessions are left out.</p>';

@@ -390,8 +390,9 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
   pre { background:#111823; padding:12px; border-radius:6px; overflow:auto; white-space:pre-wrap; }
   section { margin-bottom:24px; }
   .backlink { display:inline-block; margin-bottom:16px; }
-  nav { margin-bottom:20px; padding-bottom:12px; border-bottom:1px solid #1c2531; }
-  nav a { margin-right:16px; }
+  /* WRAPS on a phone (critic, 2026-12-15): one row pushed Sign out to 402 px on a 390 px screen. */
+  nav { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 16px; margin-bottom:20px; padding-bottom:12px; border-bottom:1px solid #1c2531; }
+  nav a { margin-right:0; white-space:nowrap; }
   nav a.on { color:#d7e0e8; font-weight:600; text-decoration:none; }
   .tiles { display:flex; gap:12px; flex-wrap:wrap; margin-bottom:24px; }
   .tile { background:#111823; border-radius:6px; padding:12px 18px; min-width:120px; }
@@ -441,7 +442,7 @@ export const PAGE_HEAD = `<meta name="viewport" content="width=device-width,init
            text-decoration:none; }
   a.pbtn:hover { border-color:#2a3646; color:#5fb3d9; }
   a.pbtn.on { border-color:#5fb3d9; color:#5fb3d9; font-weight:600; }
-  nav form { display:inline; margin:0; }
+  nav form { display:inline; margin:0 0 0 auto; }
   nav button.signout { background:none; border:0; padding:0; color:#5fb3d9; font:inherit; cursor:pointer;
                        text-decoration:underline; }
   details.caveats { margin:0 0 16px; }

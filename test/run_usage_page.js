@@ -65,7 +65,9 @@ function injectSrc(rel, src) {
     // 31. the bot list read but never applied; 32. a failed bot lookup swallowed.
     return src.split("return { where: use.length ? ' AND blob4 NOT IN (' + use.map(q).join(', ') + ')' : '',")
       .join("return { where: '',")
-      .split("  if (b.err) return '<p class=\"warn\">The bot filter").join("  if (false) return '<p class=\"warn\">The bot filter");
+      .split("  if (b.err) return '<p class=\"warn\">The bot filter").join("  if (false) return '<p class=\"warn\">The bot filter")
+      // 33. the empty session id of a throttle row counted as a session (critic, 2026-12-15).
+      .split(" AND blob4 <> ''\";").join("\";");
   }
   if (rel === 'usage.js') {
     return src
@@ -1257,6 +1259,8 @@ async function renderSessionDetail(rows, sid, seen) {
     && /Alpha 1\.9\.2 — \(none\)/.test(popPage), dataQ.length + ' filtered queries');
   ck('every filtered query counts SIMULATOR sessions only (page_view / cta_click excluded)',
     dataQ.every(function (q) { return q.indexOf("blob1 NOT IN ('page_view', 'cta_click')") !== -1; }));
+  ck('...and never an empty session id (a rate_limited throttle row has blob4 = \'\')',
+    dataQ.length > 3 && dataQ.every(function (q) { return q.indexOf("blob4 <> ''") !== -1; }));
   var botRows = Object.assign({}, ROWS, { bots: [{ s: 'botsess-1' }, { s: 'botsess-2' }] });
   var botSeen = [];
   await render(botRows, 't', botSeen);

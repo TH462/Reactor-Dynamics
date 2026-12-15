@@ -30,14 +30,22 @@ export async function bundlesInWindow(env, from, to) {
   if (!env || !env.BUNDLES) return { n: null, err: 'no bucket bound' };
   const lo = etDayStartMs(from), hi = etDayStartMs(nextDay(to));
   try {
-    const listed = await env.BUNDLES.list({ prefix: 'bundles/', limit: 1000 });
+    /* R2 list() is ASCENDING by key, so one list({limit:1000}) over 'bundles/' reads the OLDEST 1000
+     * (critic, 2026-12-15). List each UTC day the Eastern window touches, following the cursor. */
     let n = 0;
-    for (const o of listed.objects) {
-      const id = (String(o.key).split('/')[2] || '');
-      const ms = parseInt(id.split('-')[0], 36);
-      if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;
+    for (let day = from; day <= nextDay(to); day = nextDay(day)) {
+      let cursor;
+      do {
+        const listed = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor });
+        for (const o of listed.objects) {
+          const id = (String(o.key).split('/')[2] || '');
+          const ms = parseInt(id.split('-')[0], 36);
+          if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;
+        }
+        cursor = listed.truncated ? listed.cursor : undefined;
+      } while (cursor);
     }
-    return { n, capped: !!listed.truncated, err: '' };
+    return { n, capped: false, err: '' };
   } catch (e) {
     return { n: null, err: String((e && e.message) || e).slice(0, 200) };
   }
@@ -73,7 +81,7 @@ export async function feedbackSection(apiToken, env, from, to) {
 
   const bundleLine = bundles.err
     ? '<p class="err">Bug reports received could not be counted: <span class="mono">' + esc(bundles.err) + '</span></p>'
-    : '<p>Bug reports received in this window: <b>' + bundles.n + '</b>' + (bundles.capped ? ' (of the newest 1000 stored)' : '')
+    : '<p>Bug reports received in this window: <b>' + bundles.n + '</b>' 
       + ' <span class="muted">— every report the server stored, from any build, including ones sent before this was tracked.</span></p>';
   return (opened || tried || quit
     ? table(rows, [{ key: 'step', label: 'Simulator sessions that…', raw: true }, { key: 'n', label: 'Sessions', num: true },

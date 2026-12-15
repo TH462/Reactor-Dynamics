@@ -771,7 +771,10 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url);
+    /* A THROWING PAGE IS A COUNTED RED, not a dead runner (critic, 2026-12-15): the run goes on. */
+    var res;
+    try { res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url); }
+    catch (e) { ck('the page rendered without throwing (' + (qs || 'default') + ')', false, String(e && e.message || e).slice(0, 160)); return ''; }
     var body = await res.text();
     ALL_HTML.push(body);
     return body;
@@ -783,7 +786,10 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url);
+    /* A THROWING PAGE IS A COUNTED RED, not a dead runner (critic, 2026-12-15): the run goes on. */
+    var res;
+    try { res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url); }
+    catch (e) { ck('the page rendered without throwing (' + (qs || 'default') + ')', false, String(e && e.message || e).slice(0, 160)); return ''; }
     var body = await res.text();
     ALL_HTML.push(body);
     return body;

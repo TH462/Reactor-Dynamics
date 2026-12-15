@@ -18,7 +18,9 @@
 import { sql, DATASET } from './cfapi.js';
 import { OWN_COLUMNS_SINCE } from './rollup.js';
 
-export const SIM_ROWS = " AND blob1 NOT IN ('page_view', 'cta_click')";
+/* AND NO EMPTY SESSION ID (critic, 2026-12-15): a rate_limited throttle row (index.js recordThrottle)
+ * carries blob4 = '', which `count(DISTINCT blob4)` counted as one extra session. */
+export const SIM_ROWS = " AND blob1 NOT IN ('page_view', 'cta_click') AND blob4 <> ''";
 const BOT_CAP = 500;
 const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 

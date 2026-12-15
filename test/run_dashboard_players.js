@@ -8,7 +8,7 @@
  * Renders from FIXTURE ROWS through a fake cfapi.sql keyed on the window each query asks for, so
  * every number below is one the fixture fixes. What it guards:
  *   - the since-edge: rows before the Worker carried the pair read 0 = "first visit", so the read
- *     must carry the 2026-10-01 19:04:32 timestamp AND double13 >= 0;
+ *     must carry the 2026-10-01 21:04:53 UTC timestamp (measured) AND double13 >= 0;
  *   - dev rows and bot sessions are excluded the same way as Feature usage / Sessions;
  *   - the days-since buckets at their boundaries (0 | 1–7 | 8–30 | >30);
  *   - the previous period is the same length, and is refused when it reaches the edge;
@@ -43,9 +43,13 @@ var INJECTIONS = {
   'prior-reaches-edge': ['returning.js', 'if (prior.from <= RETURNING_SINCE_DAY) {', "if (prior.from < '2026-01-01') {"],
   'edge-note-missing': ['returning.js', 'const edge = from < nextDay(RETURNING_SINCE_DAY)', 'const edge = false'],
   'pre-edge-reads-zero': ['returning.js', 'if (to < RETURNING_SINCE_DAY) {', 'if (false) {'],
+  'tile-says-players': ['returning.js', '<div class="k">Returning sessions</div>', '<div class="k">Returning players</div>'],
+  'nav-no-wrap': ['render.js', 'nav { display:flex; flex-wrap:wrap;', 'nav { display:flex; flex-wrap:nowrap;'],
   'fb-close-counts-sent': ['feedback.js', "(k) => k === 'false'", '(k) => true'],
   'fb-accepted-any': ['feedback.js', '(k) => /:true$/.test(k)', '(k) => true'],
   'fb-bundle-upper-inclusive': ['feedback.js', 'ms >= lo && ms < hi', 'ms >= lo && ms <= hi'],
+  'fb-bundle-no-cursor': ['feedback.js', 'cursor = listed.truncated ? listed.cursor : undefined;', 'cursor = undefined;'],
+  'fb-bundle-oldest-1000': ['feedback.js', "prefix: 'bundles/' + day + '/'", "prefix: 'bundles/'"],
   'fb-bundle-all': ['feedback.js', 'if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;', 'n++;'],
   'fb-no-dev': ['feedback.js', "AND blob2 <> 'dev' AND ${since}${bots.where}`", 'AND ${since}${bots.where}`'],
   'fb-no-bots': ['feedback.js', '${since}${bots.where}`;', '${since}`;'],
@@ -106,7 +110,7 @@ function fakeSql(token, q) {
     var out = rowsFor(s).filter(function (r) {
       if (r.dev && s.indexOf("blob2 <> 'dev'") === -1) return true;
       if (r.dev) return false;
-      if (r.pre && s.indexOf("timestamp >= toDateTime('2026-10-01 19:04:32')") !== -1) return false;
+      if (r.pre && s.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1) return false;
       if (r.bot && s.indexOf("'" + r.s + "'") !== -1 && s.indexOf('blob4 NOT IN') !== -1) return false;
       return true;
     });
@@ -136,10 +140,10 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   BOTS = ['cbot'];
   SEEN_SQL.length = 0;
   var h1 = await RT.returningSection('tok', '2026-12-01', '2026-12-07');
-  ck('tiles: 10 simulator sessions, 4 new, 6 returning, 60% returning',
+  ck('tiles count SESSIONS, not players: 10 simulator sessions, 4 first-visit, 6 returning, 60% returning',
      /<div class="v">10<\/div><div class="k">Simulator sessions<\/div>/.test(h1)
-     && /<div class="v">4<\/div><div class="k">New players<\/div>/.test(h1)
-     && /<div class="v">6<\/div><div class="k">Returning players<\/div>/.test(h1)
+     && /<div class="v">4<\/div><div class="k">First-visit sessions<\/div>/.test(h1)
+     && /<div class="v">6<\/div><div class="k">Returning sessions<\/div>/.test(h1)
      && /<div class="v">60%<\/div><div class="k">Returning<\/div>/.test(h1),
      (h1.match(/<div class="v">[^<]*<\/div><div class="k">[^<]*/g) || []).join(' | '));
   ck('previous period is the 7 days before, 20% (1 of 5), "up 40 points"',
@@ -154,7 +158,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      && /1–7 days<\/td><td class="num">2<\/td><td><div class="bar"><i style="width:33.3%"><\/i><b>33.3%<\/b>/.test(h1));
   var q1 = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 = 'session_start'") !== -1; })[0] || '';
   ck('the read carries the since-edge, the dev filter, double13 >= 0 and the bot exclusion',
-     q1.indexOf("timestamp >= toDateTime('2026-10-01 19:04:32')") !== -1 && q1.indexOf("blob2 <> 'dev'") !== -1
+     q1.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1 && q1.indexOf("blob2 <> 'dev'") !== -1
      && q1.indexOf('double13 >= 0') !== -1 && q1.indexOf("blob4 NOT IN ('cbot')") !== -1, q1.slice(0, 160));
   ck('the window is Eastern midnight to midnight: 2026-12-01 05:00Z up to 2026-12-08 05:00Z',
      q1.indexOf("timestamp >= toDateTime('2026-12-01 05:00:00') AND timestamp < toDateTime('2026-12-08 05:00:00')") !== -1);
@@ -183,7 +187,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var h3 = await RT.returningSection('tok', '2026-11-10', '2026-11-12');
   ck('an empty window prints a dash, refuses the comparison, and says no returning players',
      /<div class="v">—<\/div><div class="k">Returning<\/div>/.test(h3)
-     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning players in this window\./.test(h3));
+     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning sessions in this window\./.test(h3));
   BOT_FAIL = true;
   var h4 = await RT.returningSection('tok', '2026-12-01', '2026-12-07');
   BOT_FAIL = false;
@@ -205,9 +209,24 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       { ev: 'feedback_close', k: 'false', n: 4 }, { ev: 'feedback_close', k: 'true', n: 3 }],
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
-  var key = function (ms) { return { key: 'bundles/x/' + ms.toString(36) + '-ab.json.gz' }; };
-  var BUCKET = { list: function () { return Promise.resolve({ truncated: false, objects: [
-    key(Date.UTC(2026, 11, 1, 4, 59)), key(Date.UTC(2026, 11, 1, 5, 0)), key(Date.UTC(2026, 11, 7, 23, 0)), key(Date.UTC(2026, 11, 8, 5, 0))] }); } };
+  /* An R2-shaped fake: ASCENDING keys, prefix, limit, cursor. bundles/<utc day>/<base36 ms>-<n>. 1500 old
+   * reports on 2026-11-20 and 1200 inside the window: one unprefixed list({limit:1000}) would see only the old
+   * ones (critic, 2026-12-15). Plus four at the window's edges, of which 2 fall in. In: 1200 + 2 = 1202. */
+  var keyAt = function (ms, i) { return 'bundles/' + new Date(ms).toISOString().slice(0, 10) + '/' + ms.toString(36) + '-' + (i || 0) + '.json.gz'; };
+  var makeBucket = function (keys) {
+    keys = keys.slice().sort();
+    return { calls: 0, list: function (o) {
+      this.calls++;
+      var all = keys.filter(function (k) { return k.indexOf(o.prefix) === 0; });
+      var start = o.cursor ? Number(o.cursor) : 0, lim = Math.min(o.limit || 1000, 1000);
+      var page = all.slice(start, start + lim), more = start + lim < all.length;
+      return Promise.resolve({ objects: page.map(function (k) { return { key: k }; }), truncated: more, cursor: more ? String(start + lim) : undefined });
+    } };
+  };
+  var bkeys = [keyAt(Date.UTC(2026, 11, 1, 4, 59)), keyAt(Date.UTC(2026, 11, 1, 5, 0)), keyAt(Date.UTC(2026, 11, 7, 23, 0)), keyAt(Date.UTC(2026, 11, 8, 5, 0))];
+  for (var bi = 0; bi < 1500; bi++) bkeys.push(keyAt(Date.UTC(2026, 10, 20, 12, 0) + bi, bi));
+  for (bi = 0; bi < 1200; bi++) bkeys.push(keyAt(Date.UTC(2026, 11, 3, 12, 0) + bi, bi));
+  var BUCKET = makeBucket(bkeys);
   BOTS = ['cbot'];
   SEEN_SQL.length = 0;
   var f1 = await FBM.feedbackSection('tok', { BUNDLES: BUCKET }, '2026-12-01', '2026-12-07');
@@ -221,8 +240,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
      [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
   ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
-  ck('bug reports received in the window: 2 (Eastern midnight in, the next midnight out)',
-     /Bug reports received in this window: <b>2<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
+  ck('bug reports received in the window: 1202 — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
+     /Bug reports received in this window: <b>1202<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
@@ -234,6 +253,15 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var f3 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.reject(new Error('r2 down')); } } }, '2026-12-01', '2026-12-07');
   ck('a bucket failure is said, not printed as 0', /<p class="err">Bug reports received could not be counted: <span class="mono">r2 down/.test(f3)
      && !/received in this window: <b>/.test(f3));
+
+  /* 5. THE PHONE NAV (critic, 2026-12-15): one row pushed Sign out to 402 px on a 390 px screen
+   *    (measured in Chromium at 390 px: Analytics 402 -> 390, Usage 397 -> 390 with this rule). */
+  head('5. the nav wraps on a phone');
+  var RN = await loadEsm(ROOT, 'render.js', {});
+  var nm = /<style>[\s\S]*?<\/style>/.exec(RN.PAGE_HEAD || '') || [''];
+  ck('the dashboard nav is a wrapping flex row with Sign out pushed to the end',
+     /nav \{ display:flex; flex-wrap:wrap;/.test(nm[0]) && /nav form \{ display:inline; margin:0 0 0 auto; \}/.test(nm[0]),
+     (nm[0].match(/nav \{[^}]*\}/) || ['(no nav rule)'])[0]);
 
   tally();
 })().catch(function (e) {
