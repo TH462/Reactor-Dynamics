@@ -2541,6 +2541,7 @@
     var r = cmd(c);
     if (r && (r.type === 'error' || r.type === 'blocked')) return;
     advFailed[id] = mode; renderAdvActive();
+    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));   // a player-chosen instrument failure (coordinator, 2026-12-15): 'instr.<mode>.<instrument>'
   }
 
   /* updateSimSummary() IS GONE (#689). It wrote "plant · mode" into three places: #simPlantLbl
@@ -7639,7 +7640,7 @@
   function levelCompleteAction(a) {
     // Feedback offer on the completion card (#438) — opens the form and leaves the
     // card standing, so Continue/Retry are still there when the form closes.
-    if (a === 'feedback') { openFeedback(); return; }
+    if (a === 'feedback') { openFeedback('level_complete'); return; }
     // Rewind from a failure card opens the picker like every other ⏪ (#137), so
     // escaping back to the decision point is one click on it rather than repeated
     // presses walking backwards. The commentary queue is dropped at the pick.
@@ -10525,6 +10526,7 @@
      * and the by-step mix counts events. The two columns mean different things on the
      * dashboard and are labelled so. */
     var wt = null;
+    var gd = null;   // the guided-scenario run in flight: { id, armedAt, seen, n, complete } (see guided below)
     // session_start fires during BOOT, which on a first visit is before the consent
     // prompt has been answered — so it would be dropped, and first visits are exactly
     // the sessions worth having. Hold the facts locally (the app knows them anyway)
@@ -10683,7 +10685,57 @@
 
         this.walkthrough(s.instructor && s.instructor.checklist);
         this.openerBeat(s.instructor);
+        this.guided(s);
       },
+
+      /* THE GUIDED SCENARIOS, ROW BY ROW (owner, 2026-12-15: "a section for the scenarios some can see
+       * how far people get in them"). `metadata.start_script` is the service's own account of a run:
+       * `armed_at` is the press of the start button and `done` the list rows the plant has checked
+       * (simulation_service _checkStartRows). A RUN is one press: a rewind to before the press clears
+       * `armed_at`, and pressing again is a second run with its own guided_start. A row counts the first
+       * time it checks in a run; a `live` row that un-checks and re-checks is not a second row. Rows
+       * already checked when a run is first seen (a restored save) are taken as read, not as progress. */
+      guided: function (s) {
+        var ss = s.metadata && s.metadata.start_script;
+        var def = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
+        if (!def || !def.list || ss.armed_at == null) { gd = null; return; }
+        var total = 0;
+        def.list.parts.forEach(function (p) { total += p.rows.length; });
+        var done = ss.done || [], i;
+        if (!gd || gd.id !== ss.id || gd.armedAt !== ss.armed_at) {
+          gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
+          for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
+          ev('guided_start', { id: ss.id, steps: total });
+        }
+        var t = Math.max(0, Math.round((s.metadata.sim_time || 0) - (ss.starts_at == null ? ss.armed_at : ss.starts_at)));
+        for (i = 0; i < done.length; i++) {
+          if (gd.seen[done[i]]) continue;
+          gd.seen[done[i]] = true; gd.n++;
+          ev('guided_row', { id: gd.id, step: done[i], sim_seconds: t });
+        }
+        if (!gd.complete && total > 0 && gd.n >= total) {
+          gd.complete = true;
+          ev('guided_complete', { id: gd.id, sim_seconds: t });
+        }
+      },
+
+      /* A FAILURE THE PLAYER INJECTED (owner, 2026-12-15). Called from the Inject Failure tab's toggle
+       * only, after the service accepted it: a guided start's timed events and a walkthrough's
+       * inject_failure go to the service directly and never pass that button. A severity or setting
+       * slider moved on a failure already active re-sends inject_failure and is NOT counted (it is not
+       * called there). `start`: the guided start, else the walkthrough, else the scenario, else 'none'. */
+      failureInject: function (id) {
+        var s = latest || {}, m = s.metadata || {}, ins = s.instructor || {};
+        var start = (m.start_script && m.start_script.id) || (ins.checklist && ins.checklist.procedure_id) ||
+                    ins.scenario_id || 'none';
+        var p = { id: String(id), start: String(start) };
+        if (s.true_state && typeof s.true_state.plant_mode === 'number') p.mode = s.true_state.plant_mode;
+        ev('failure_inject', p);
+      },
+      // The feedback form (owner, 2026-12-15). Never the message.
+      feedbackOpen: function (from) { ev('feedback_open', { from: String(from) }); },
+      feedbackSend: function (attached, ok) { ev('feedback_send', { attached: !!attached, ok: !!ok }); },
+      feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -10891,7 +10943,12 @@
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
   // the concrete contents of what "Attach this session's recording" would send, read from
   // the recorder at open time so the numbers describe the session being reported.
-  function openFeedback() {
+  /* COUNTED (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen
+   * that screen?"): `from` names the button — 'header', 'settings', 'level_complete'. One open
+   * per showing; closeFeedback() files the close with whether an accepted send happened. */
+  var fbShown = null;   // { sent } while the form is up
+  function openFeedback(from) {
+    if (!fbShown) { fbShown = { sent: false }; TEL.feedbackOpen(from); }
     $('fbStatus').textContent = '';
     /* NO BUILD-STAMP LINE *(OWNER, 2026-09-14, #755 item 5: "also remove \"Build alpha · dev — quoting
      * this in a bug report says exactly which version you were on.\" since it should already tell me
@@ -10949,6 +11006,11 @@
       };
       putCaret();
     }
+  }
+  function closeFeedback() {
+    if ($('feedbackOverlay').hidden) return;
+    closeModal('feedbackOverlay');
+    if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }
   }
   function copyFeedbackEmail() {
     var status = $('fbStatus');
@@ -11243,7 +11305,10 @@
       var b = e.target.closest('.fail-toggle'); if (!b) return;
       var id = b.getAttribute('data-fail'), row = $('fail-' + id);
       if (row.classList.contains('active')) cmd({ action: 'clear_failure', failure_id: id });
-      else cmd(failCmd(id));
+      else {
+        var fr = cmd(failCmd(id));
+        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);   // the player's injection, counted once
+      }
     });
     $('failList').addEventListener('input', function (e) {
       var ps = e.target.closest('[data-parfor]');
@@ -11851,6 +11916,8 @@
           // way a follow-up conversation can say WHICH report, since two sent the same
           // evening are otherwise told apart by upload time alone. It rides in the message.
           if (r && r.ok) $('fbNote').value = '';
+          TEL.feedbackSend(attach, !!(r && r.ok));
+          if (r && r.ok && fbShown) fbShown.sent = true;
         }
         T.sendBundle(bundle, note).then(settle, function (e) {
           settle({ ok: false, network: true, reason: String(e) });
@@ -11858,10 +11925,10 @@
       });
     }());
 
-    $('fbBtn').addEventListener('click', openFeedback);
-    $('fbHeaderBtn').addEventListener('click', openFeedback);
-    $('fbClose').addEventListener('click', function () { closeModal('feedbackOverlay'); });
-    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeModal('feedbackOverlay'); });
+    $('fbBtn').addEventListener('click', function () { openFeedback('settings'); });
+    $('fbHeaderBtn').addEventListener('click', function () { openFeedback('header'); });
+    $('fbClose').addEventListener('click', closeFeedback);
+    $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
     $('fbDiag').addEventListener('click', function () { exportDiag(); });
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
@@ -12114,7 +12181,7 @@
         if (!$('settingsOverlay').hidden) closeModal('settingsOverlay');
         if (tourOn) closeTour();
         if (!$('featureOverlay').hidden) closeFeaturePanel();
-        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');
+        if (!$('feedbackOverlay').hidden) closeFeedback();
         if ($('docOverlay') && !$('docOverlay').hidden) closeModal('docOverlay');
         if (RD.Highlight && RD.Highlight.hasPin()) RD.Highlight.clearPin();
         if (ui.rewindPick) toggleRewindPick(false);

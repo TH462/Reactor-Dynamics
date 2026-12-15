@@ -132,14 +132,16 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *                                   the daily rollup; this column does not.
  *   doubles[0]  seconds
  *   doubles[1]  sim_seconds
- *   doubles[2]  mode                plant_mode only
+ *   doubles[2]  mode                plant_mode; failure_inject (2026-12-15) — the plant mode at the injection
  *   doubles[3]  beat                mission_abandon, opener_beat
  *   doubles[4]  t_page              seconds since PAGE LOAD (envelope `e.t`)
  *   doubles[5]  t_session           seconds since the session id was minted (`e.st`)
  *   doubles[6]  blocked             1 the plant refused it, 0 it went through
  *   doubles[7]  errored             1 the command errored, 0 it did not
- *   doubles[8]  step                walkthrough_* only — the 0-based step index
- *   doubles[9]  steps               walkthrough_start / _end only — the leg's length
+ *   doubles[8]  step                walkthrough_* — the 0-based step index; guided_row
+ *                                   (2026-12-15) — the guided list's 0-based row number
+ *   doubles[9]  steps               walkthrough_start / _end — the leg's length; guided_start —
+ *                                   the guided list's length
  *
  *   --- 2026-09-20: what the Cloudflare RUM beacon reports and this stream did not ---
  *   blobs[8]    ref_host            the HOST of the referrer and never the URL, cut by
@@ -177,6 +179,14 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *                                   "first visit" — not -1. tools/site_report.js filters
  *                                   on RETURNING_SINCE (the Worker deploy time) AND
  *                                   `double13 >= 0`.
+ *
+ *   --- 2026-12-15: the feedback form, -1 on every other row ----------------------------
+ *   doubles[14] attached            feedback_send: the session recording rode along (1/0).
+ *   doubles[15] ok                  feedback_send: the POST came back accepted (1/0).
+ *   doubles[16] sent                feedback_close: an accepted send happened before the
+ *                                   close (1/0); 0 is the drop-off. All three are also in
+ *                                   blob5, which survives the rollup; these need a
+ *                                   since-guard (older rows read 0) if ever queried.
  *
  *   --- 2026-09-20: coarse DEVICE / BROWSER / OS, derived at this Worker ---------------
  *   blobs[12]   device              OUR classification, from the User-Agent, by
@@ -233,7 +243,7 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  * doubles[8]/[9] (2026-09-09, #674) NEED NO `COLUMNS_SINCE` GUARD, and the reason is
  * specific rather than an exemption: 0 is a VALID step index, so the -1 sentinel could
  * not tell a pre-column row from step 0 — but the only events that populate them are
- * `walkthrough_*`, which did not exist before the columns did. Every row carrying that
+ * `walkthrough_*` and (2026-12-15) `guided_*`, neither of which existed before the columns did. Every row carrying that
  * event name necessarily carries the columns. **If a LATER change ever writes double9
  * or double10 from an event that already existed, that reasoning dies with it** and the
  * query needs a since-guard of its own.
@@ -276,6 +286,21 @@ const KEY_OF = {
   walkthrough_step: ['id', 'step', 'by'],
   walkthrough_rewind: ['id', 'step'],
   walkthrough_end: ['id', 'reason'],
+  /* The guided scenarios and player-injected failures (owner, 2026-12-15). The row index and
+   * the context ride in the key for the opener_beat reason: the funnel and the failure table
+   * must outlive the three-month edge, and no double does. `guided_row` -> `steam_break_outside:03`;
+   * `failure_inject` -> `stuck_porv_open:none`. The plant mode (doubles[2]) and plant seconds
+   * (doubles[1]) are Analytics-Engine-only. */
+  guided_start: 'id',
+  guided_row: ['id', 'step'],
+  guided_complete: 'id',
+  failure_inject: ['id', 'start'],
+  /* The feedback form (owner, 2026-12-15): which button opened it, and whether it was sent —
+   * all three ride the key so the funnel outlives the three-month edge. `header`,
+   * `true:true` (attached, accepted), `false` (closed without sending). */
+  feedback_open: 'from',
+  feedback_send: ['attached', 'ok'],
+  feedback_close: 'sent',
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on
    * [day, channel, release, event, key_str, plant] and carries no numeric columns, so a
@@ -714,6 +739,11 @@ async function handleEvents(request, env, origin) {
          * on a client that predates the props. See the column map for the since-guard. */
         bool(p.returning),
         num(p.days_since_last),
+        /* THE FEEDBACK FORM (2026-12-15) — feedback_send / feedback_close only, -1 elsewhere.
+         * Also in blob5 (KEY_OF), which is what the dashboard reads; these are for GROUP BY. */
+        bool(p.attached),
+        bool(p.ok),
+        bool(p.sent),
 
       ],
     });

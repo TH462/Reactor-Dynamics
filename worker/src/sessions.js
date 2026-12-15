@@ -46,7 +46,8 @@
  *    `>= 0` reads a whole release as a plant that never refused anything.
  */
 
-import { esc, html, PAGE_HEAD, nav, table, cards, errBlock, etWithDow, dur } from './render.js';
+import { esc, html, PAGE_HEAD, nav, table, cards, errBlock, etWithDow, dur, windowBar, caveats } from './render.js';
+import { SIM_ROWS, botFilter, botNote } from './filters.js';
 import { sql, DATASET, COLUMNS_SINCE, COLUMNS_SINCE_TS } from './cfapi.js';
 // OWN_COLUMNS_SINCE guards the 2026-09-20 device/country/referrer columns (blob10/11/13)
 // the same way COLUMNS_SINCE above guards the 2026-08-10 set — see rollup.js's own
@@ -141,12 +142,14 @@ const sqlStr = (s) => "'" + String(s == null ? '' : s).replace(/'/g, "''") + "'"
 export async function sessionList(env, url) {
   const apiToken = env.CF_ANALYTICS_TOKEN;
   const days = Math.max(1, Math.min(90, Number(url.searchParams.get('days')) || 30));
-  const since = `timestamp > NOW() - INTERVAL '${days}' DAY`;
   const head = '<!doctype html><html><head>' + PAGE_HEAD
-    + '<title>Sessions — Reactor Dynamics</title></head><body>' + nav('sessions');
+    + '<title>Sessions — Reactor Dynamics</title></head><body>' + nav('sessions', days);
 
   if (!apiToken) return html(head + '<h1>Sessions</h1><p class="warn">No '
     + '<span class="mono">CF_ANALYTICS_TOKEN</span> secret is set on this Worker.</p></body></html>');
+  /* NO BOTS (review 2026-12-15, filters.js): the bot sessions ride `since` into every query here. */
+  const bots = await botFilter(apiToken, `timestamp > NOW() - INTERVAL '${days}' DAY`);
+  const since = `timestamp > NOW() - INTERVAL '${days}' DAY` + bots.where;
 
   const rawSort = url.searchParams.get('sort') || 'start_desc';
   const sort = SORTS.indexOf(rawSort) !== -1 ? rawSort : 'start_desc';
@@ -233,14 +236,14 @@ export async function sessionList(env, url) {
       + '">clear</a>' : '')
     + '</form>';
 
-  let body, truncated = false, filterErr = '';
+  let body, truncated = false, filterErr = '', longest = 0;
   try {
     // Six queries rather than one: Analytics Engine SQL has no subqueries, and the
     // fields wanted here live on different event rows. Merged by session id below.
     const countsQuery = `SELECT blob4 AS session,
               min(timestamp) AS first_seen, max(timestamp) AS last_seen,
               count() AS raw, sum(_sample_interval) AS est
-         FROM ${DATASET} WHERE blob2 <> 'dev' AND ${since}${filterWhere}
+         FROM ${DATASET} WHERE blob2 <> 'dev' AND ${since}${SIM_ROWS}${filterWhere}
          GROUP BY session ORDER BY first_seen ${fetchDir} LIMIT 100`;
 
     const [counts, starts, elapsed, ends, meta, scrams] = await Promise.all([
@@ -364,7 +367,7 @@ export async function sessionList(env, url) {
         rows_est: num(r.est),
         scrams: scramBy[r.session] || 0,
         // Absent is not zero: no session_end row means the tab never closed cleanly.
-        ended: end ? num(end.secs) + ' s' : '(no end row)',
+        ended: end ? dur(num(end.secs)) : '(no end row)',
       };
     });
 
@@ -382,6 +385,7 @@ export async function sessionList(env, url) {
     // comment above `SORTS`. The two `start_*` sorts need no re-sort here: the SQL
     // `ORDER BY first_seen ${fetchDir}` already put them in the right order, and
     // filtering by scram above only removes rows, never reorders the survivors.
+    longest = rows.reduce((m, r) => Math.max(m, r.span_secs), 0);   // measured, never a literal (review 2026-12-15)
     if (sort === 'dur_desc') rows = rows.slice().sort((a, b) => b.span_secs - a.span_secs);
     else if (sort === 'dur_asc') rows = rows.slice().sort((a, b) => a.span_secs - b.span_secs);
 
@@ -436,25 +440,27 @@ export async function sessionList(env, url) {
 
   return html(head
     + '<h1>Sessions <span class="muted">— last ' + days + ' days</span></h1>'
+    + windowBar('sessions', days, { keep: { sort: sort === 'start_desc' ? null : sort,
+        device: device === 'all' ? null : device, ref: refKind === 'all' ? null : refKind,
+        country: country === 'all' ? null : country, scram: scram === 'all' ? null : scram } })
+    + '<p class="muted">Simulator sessions only: bots and site-page-only visits are left out.</p>'
+    + botNote(bots, esc)
     + sortBar + filterForm
     + (filterErr ? '<p class="err">The filtered query failed — most likely no session in '
       + 'this window matches this combination: <span class="mono">' + esc(filterErr)
       + '</span></p>' : '')
     + capNote
-    + '<p class="muted">A session is a browser TAB, not a sitting: the id lives in '
-    + 'sessionStorage, so a tab left open spans hours — the longest here is 11h 34m and '
-    + 'nobody played for 11 hours. <b>Lasted ≥</b> is a FLOOR, the better of two lower '
+    + caveats('Source: <b>Cloudflare Analytics Engine</b>, sampled; session counts are a floor; 3-month retention. Times are Eastern.',
+      '<p class="muted">A session is a browser TAB, not a sitting: the id lives in '
+    + 'sessionStorage, so a tab left open spans hours' + (longest >= 3600 ? ' — the longest here is '
+      + esc(dur(longest)) + ', and nobody plays that long without a break' : '') + '. <b>Lasted ≥</b> is a FLOOR, the better of two lower '
     + 'bounds (the span of write times, and the client\'s own clock at its last event); '
     + 'it is time the tab was <i>open</i>, never time spent playing. <b>Since reset</b> '
     + 'is the client\'s own figure at <span class="mono">session_end</span> — measured '
     + 'from the last plant reset rather than from the start of the session, and absent '
     + 'entirely when a tab did not close cleanly. <b>Rows</b> is what was stored, '
     + '<b>Est</b> what was sampled away — where they differ, presses are missing. '
-    + 'Times are <b>Eastern</b>.</p>'
-    // The per-view source line (#764) — see the note in usage.js for why this page's
-    // wording is not the traffic page's.
-    + '<p class="muted">Source: <b>Cloudflare Analytics Engine</b> — sampled '
-    + '(session counts are a floor), 3-month retention.</p>'
+    + 'Times are <b>Eastern</b>.</p>')
     + body + '</body></html>');
 }
 

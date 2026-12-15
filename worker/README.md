@@ -386,7 +386,7 @@ costs differ by orders of magnitude:
 |---|---|---|---|
 | `LIMITER` | 1001 | 300 / 60s | Event ingest. The client batches every 60 s, so a session is ~1 request/minute: this covers ~300 concurrent users behind ONE address. It used to be 60 — one person's budget — which for an educational sim silently lost a whole classroom behind a NAT. |
 | `BUNDLE_LIMITER` | 1003 | 5 / 60s | Bug-report uploads. A report is one human POST of up to 2 MB into R2; it used to share the ingest budget, so an upload cost the same as a tiny event batch. |
-| `LOGIN_LIMITER` | 1002 | 5 / 60s | Dashboard password, charged ONLY by a failure, so signing in on several devices cannot lock you out. |
+| `LOGIN_LIMITER` | 1002 | 5 / 60s | Dashboard password, charged by EVERY attempt and checked before the password is compared (2026-12-15): four sign-ins plus a typo per minute; an IP over budget has no guess compared. |
 
 **None of these is the cost protection** and the config says so: the Workers daily ceiling
 (100,000/day on the free plan) and, on paid, the bill are. A limiter's job is to stop one

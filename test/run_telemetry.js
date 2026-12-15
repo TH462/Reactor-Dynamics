@@ -250,6 +250,19 @@ var INJECTIONS = {
     '  if (!throttled) return \'\';', ''],
   // `.warn` dropped: a non-zero count would render, but as neutral text indistinguishable
   // from every other line on the page — the one thing the task called out by name.
+  /* --- guided scenarios and player failures (owner, 2026-12-15) --- */
+  // A row filed again every broadcast it stays checked: the funnel counts check-ticks, not rows.
+  'tel-guided-row-repeats': ['ui/app.js', '          if (gd.seen[done[i]]) continue;\n', ''],
+  // The context dropped: every injection reads as plain free play.
+  'tel-failure-no-start': ['ui/app.js', "        var p = { id: String(id), start: String(start) };", "        var p = { id: String(id), start: 'none' };"],
+  // The row number out of the key: the funnel collapses to one bucket in the rollup.
+  'wk-guided-key-no-row': ['worker/src/index.js', "  guided_row: ['id', 'step'],", "  guided_row: 'id',"],
+  // A hand-copied closed list in the schema: a failure missing from it is dropped silently.
+  'wk-feedback-close-no-key': ['worker/src/index.js', "  feedback_close: 'sent',", ''],
+  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete'] } },", "feedback_open:   { props: { from: 'enum' } },"],
+  'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
+  'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
+  'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
   'wk-throttle-line-not-warn': ['worker/src/analytics.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
     "  return '<p><b>' + throttled + '</b> request'"],
@@ -777,7 +790,8 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
 (function () {
   var fs = require('fs');
   var wsrc;
-  try { wsrc = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8'); }
+  // readSrc, not readFileSync: a worker/src/index.js --inject= has to reach the composer it targets.
+  try { wsrc = readSrc('worker/src/index.js'); }
   catch (e) { ck('the Worker source is present', false, String(e)); return; }
 
   var m = /const KEY_OF = \{([\s\S]*?)\n\};/.exec(wsrc);
@@ -871,6 +885,22 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
       ck('a missing key prop composes to empty rather than "undefined"',
         keyOf('walkthrough_step', { id: 'x', step: 3 }) === 'x:03:',
         keyOf('walkthrough_step', { id: 'x', step: 3 }));
+      /* THE GUIDED FUNNEL AND THE FAILURE TABLE (owner, 2026-12-15) live in this string past the
+       * three-month edge: the row number padded like a step, the failure's context beside its id. */
+      ck('guided_row keys id:row, padded (steam_break_outside:03)',
+        keyOf('guided_row', { id: 'steam_break_outside', step: 3, sim_seconds: 61 }) === 'steam_break_outside:03',
+        keyOf('guided_row', { id: 'steam_break_outside', step: 3, sim_seconds: 61 }));
+      ck('guided_start / guided_complete key on the start id alone',
+        keyOf('guided_start', { id: 'davis_besse', steps: 12 }) === 'davis_besse'
+        && keyOf('guided_complete', { id: 'davis_besse', sim_seconds: 900 }) === 'davis_besse');
+      ck('failure_inject keys id:start (stuck_porv_open:none)',
+        keyOf('failure_inject', { id: 'stuck_porv_open', start: 'none', mode: 1 }) === 'stuck_porv_open:none',
+        keyOf('failure_inject', { id: 'stuck_porv_open', start: 'none', mode: 1 }));
+      ck('feedback events key on their props: header | true:false | false',
+        keyOf('feedback_open', { from: 'header' }) === 'header'
+        && keyOf('feedback_send', { attached: true, ok: false }) === 'true:false'
+        && keyOf('feedback_close', { sent: false }) === 'false',
+        [keyOf('feedback_open', { from: 'header' }), keyOf('feedback_send', { attached: true, ok: false }), keyOf('feedback_close', { sent: false })].join(' '));
     }
   }
 }());
@@ -1271,6 +1301,105 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     if (hadUi) global.ui = oldUi; else delete global.ui;
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
   }
+}());
+
+// =========================================== ui/app.js: guided scenarios and player failures (2026-12-15)
+/* Owner, 2026-12-15: "Add the failures injected table. Are you also going to include a section for
+ * the scenarios some can see how far people get in them?" The REAL TEL.guided / TEL.failureInject,
+ * driven with snapshots shaped like `metadata.start_script` (simulation_service _startScriptBlock).
+ * A run is one press of the start button; a row counts once per run; a re-press after a rewind to
+ * before the press is a second run. The schema half: every catalog failure id is identifier-shaped,
+ * so the open enum takes it, and free text is refused. */
+(function () {
+  var hadLatest = Object.prototype.hasOwnProperty.call(global, 'latest'), oldLatest = global.latest;
+  try {
+    var a = loadTEL();
+    global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'b']] }, { rows: [['', 'c']] }] } } };
+    var gs = function (armed, done, t) {
+      return { metadata: { sim_time: t, start_script: { id: 'st_x', armed_at: armed, starts_at: armed == null ? null : armed + 5, done: done } } };
+    };
+    a.TEL.guided(gs(null, [], 0));                       // loaded, not pressed
+    var pre = a.events.length;
+    a.TEL.guided(gs(100, [], 100));                      // pressed
+    a.TEL.guided(gs(100, [0], 110));
+    a.TEL.guided(gs(100, [0, 2], 125));                  // out of order: row 2 before row 1
+    a.TEL.guided(gs(100, [0], 130));                     // a live row un-checks...
+    a.TEL.guided(gs(100, [0, 2], 140));                  // ...and re-checks: not a second row
+    a.TEL.guided(gs(100, [0, 2, 1], 160));               // the last row: complete
+    a.TEL.guided(gs(100, [0, 2, 1], 170));
+    var ev = a.events.slice(pre).map(function (e) { return e.name + (e.props.step != null ? ':' + e.props.step : ''); }).join(' ');
+    ck('loading a guided start files nothing; the press files guided_start with the list length (3)',
+      pre === 0 && a.events[0] && a.events[0].name === 'guided_start' && a.events[0].props.steps === 3, JSON.stringify(a.events[0]));
+    ck('each row files once, in the order it checked, and the run completes once',
+      ev === 'guided_start guided_row:0 guided_row:2 guided_row:1 guided_complete', ev);
+    var r2 = a.events.filter(function (e) { return e.name === 'guided_row' && e.props.step === 2; })[0];
+    ck('a row carries plant seconds since the accident (125 - 105 = 20)', r2 && r2.props.sim_seconds === 20, JSON.stringify(r2));
+    a.TEL.guided(gs(null, [], 99));                      // rewound to before the press
+    a.TEL.guided(gs(99, [], 99));                        // pressed again
+    ck('a re-press after a rewind past the press is a second run',
+      a.events.filter(function (e) { return e.name === 'guided_start'; }).length === 2);
+    var b2 = loadTEL();
+    global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'b']] }] } } };
+    b2.TEL.guided(gs(100, [0], 300));                    // a restored save, mid-run
+    ck('rows already checked when a run is first seen are not filed as progress',
+      names(b2.events).join(' ') === 'guided_start', names(b2.events).join(' '));
+
+    var c = loadTEL();
+    global.latest = { metadata: { start_script: { id: 'steam_break_outside' } }, true_state: { plant_mode: 3 }, instructor: {} };
+    c.TEL.failureInject('steam_line_break');
+    global.latest = { metadata: {}, true_state: { plant_mode: 1 }, instructor: { checklist: { procedure_id: 'pwr_tmi2_incident' } } };
+    c.TEL.failureInject('stuck_porv_open');
+    global.latest = { metadata: {}, true_state: {}, instructor: {} };
+    c.TEL.failureInject('sgtr');
+    var fi = c.events.map(function (e) { return e.props.id + '|' + e.props.start + '|' + e.props.mode; }).join(' ');
+    ck('failure_inject carries id, the running start / walkthrough / none, and the mode',
+      fi === 'steam_line_break|steam_break_outside|3 stuck_porv_open|pwr_tmi2_incident|1 sgtr|none|undefined', fi);
+
+    /* The feedback form (owner, 2026-12-15): the real TEL helpers, then every caller names its button. */
+    var f = loadTEL();
+    f.TEL.feedbackOpen('header'); f.TEL.feedbackSend(1, undefined); f.TEL.feedbackSend(false, { ok: 1 }); f.TEL.feedbackClose(0);
+    var fe = f.events.map(function (e) { return e.name + JSON.stringify(e.props); }).join(' ');
+    ck('feedback_open{from}, feedback_send{attached, ok} as booleans (a missing result is not ok), feedback_close{sent}',
+      fe === 'feedback_open{"from":"header"} feedback_send{"attached":true,"ok":false} feedback_send{"attached":false,"ok":true} feedback_close{"sent":false}', fe);
+    var appSrc = readSrc('ui/app.js');
+    var calls = [], cm, cre = /openFeedback\(([^)]*)\)/g;
+    while ((cm = cre.exec(appSrc))) if (!/function openFeedback/.test(appSrc.slice(Math.max(0, cm.index - 9), cm.index + 12))) calls.push(cm[1]);
+    ck('every openFeedback() caller names its button from the closed list (header, settings, level_complete)',
+      calls.length >= 3 && calls.every(function (x) { return /^'(header|settings|level_complete)'$/.test(x); })
+      && ['header', 'settings', 'level_complete'].every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
+
+  } finally {
+    if (hadLatest) global.latest = oldLatest; else delete global.latest;
+  }
+}());
+(function () {
+  /* loadTEL replaced global.RD with its fake, so the real schema is loaded afresh, in a scratch RD. */
+  var savedRD = global.RD, T = null;
+  try {
+    global.RD = {};
+    require('vm').runInThisContext(readSrc('site/telemetry.js'), { filename: path.join(ROOT, 'site', 'telemetry.js') });
+    T = global.RD.Telemetry;
+  } catch (e) { T = null; } finally { global.RD = savedRD; }
+  if (!T || !T._clean) { ck('telemetry.js clean() reachable for the failure_inject schema checks', false); return; }
+  var ids = [];
+  try {
+    var src = require('fs').readFileSync(path.join(ROOT, 'layers', 'control', 'pwr_control.js'), 'utf8');
+    var m = /var PWR_FAILURES = \{([\s\S]*?)\r?\n  \};/.exec(src);
+    (m ? m[1] : '').replace(/^\s{4}([a-z0-9_]+):\s*\{/gm, function (_, id) { ids.push(id); });
+  } catch (e) { /* ids stays empty: the check below names it */ }
+  var bad = ids.filter(function (id) { var o = T._clean('failure_inject', { id: id, start: 'none', mode: 1 }); return !o || o.id !== id; });
+  ck('every PWR failure id (' + ids.length + ') passes failure_inject\'s open enum', ids.length >= 20 && !bad.length, bad.join(',') || ids.length + ' ids');
+  var hostile = T._clean('failure_inject', { id: 'stuck porv open', start: 'https://x.example/?q=me', mode: 'three', note: 'hi' });
+  ck('failure_inject refuses free text, a URL, a string mode and an undeclared prop',
+    hostile && !('id' in hostile) && !('start' in hostile) && !('mode' in hostile) && !('note' in hostile), JSON.stringify(hostile));
+  var fo = T._clean('feedback_open', { from: 'chat_bubble', message: 'the plant is broken' });
+  var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
+  ck('feedback_open refuses a from outside its list and any message; feedback_send drops a note',
+    fo && !('from' in fo) && !('message' in fo) && fs2 && fs2.attached === true && fs2.ok === true && !('note' in fs2),
+    JSON.stringify(fo) + ' ' + JSON.stringify(fs2));
+  var gr = T._clean('guided_row', { id: 'steam_break_inside', step: 4, sim_seconds: 75, by: 'auto' });
+  ck('guided_row keeps id/step/sim_seconds and drops a walkthrough-only prop',
+    gr && gr.id === 'steam_break_inside' && gr.step === 4 && gr.sim_seconds === 75 && !('by' in gr), JSON.stringify(gr));
 }());
 
 // =========================================== ui/app.js: state-derived milestones (TEL)

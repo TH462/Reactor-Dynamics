@@ -458,16 +458,27 @@ function fakeGql(token, q) {
  * unconditional stub carried, so the throttle line's own try/catch keeps swallowing it exactly
  * as before and no existing check's behaviour moves. */
 var RELEASE_ROWS = [];
-var SQL_FAIL = false;
+var SQL_FAIL = false, THROTTLE_FAIL = false;
 function dispatchSql(q) {
   var s = String(q).replace(/\s+/g, ' ');
   if (s.indexOf('blob3 AS release') !== -1) {
     if (SQL_FAIL) throw new Error('run_dashboard_trend: simulated sql() upstream failure');
     return RELEASE_ROWS.slice();
   }
+  // Returning players (2026-12-15): the bot probe and the session_start read; detail in run_dashboard_players.
+  if (s.indexOf('WHERE double11 = 1') !== -1) return [];
+  if (s.indexOf("blob1 IN ('feedback_open'") !== -1) return [];
+  if (s.indexOf("blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0") !== -1) return RETURNING_ROWS.slice();
+  // The rate-limit probe (review 2026-12-15: its failure is now SHOWN, so the fake answers it).
+  if (s.indexOf("blob1 = 'rate_limited'") !== -1) {
+    if (THROTTLE_FAIL) throw new Error('run_dashboard_trend: simulated throttle probe failure');
+    return [];
+  }
   throw new Error('run_dashboard_trend: unexpected sql() call: ' + s.slice(0, 150));
 }
 var SEEN_SQL = [];
+var FAKE_BUNDLES = { list: function () { return Promise.resolve({ objects: [], truncated: false }); } };
+var RETURNING_ROWS = [{ s: 'a', r: 1, d: 3 }, { s: 'b', r: 0, d: 0 }];
 function fakeSql(token, q) {
   SEEN_SQL.push(q);
   try { return Promise.resolve(dispatchSql(q)); } catch (e) { return Promise.reject(e); }
@@ -492,7 +503,7 @@ var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null;
  * which is worse than no injection). */
 var INJECTIONS = {
   'closed-days-blind': ['analytics.js',
-    'const closedRows = from <= closedTo ? await dailyTotals(db, from, closedTo) : [];',
+    "const closedRows = from <= closedTo ? await safeStore('daily totals', () => dailyTotals(db, from, closedTo), []) : [];",
     'const closedRows = [];'],
   'today-not-live': ['analytics.js', 'if (includesToday) {', 'if (false) {'],
   'window-error-swallowed': ['analytics.js',
@@ -507,22 +518,27 @@ var INJECTIONS = {
     'return { day, pageloads: c.pageloads, visits: c.visits, coarse: c.coarse || dl.coarse,',
     'return { day, pageloads: c.pageloads, visits: c.visits, coarse: false,'],
   'delta-always-ok': ['analytics.js',
-    "const deltaLine = '<p>' + (delta.ok", "const deltaLine = '<p>' + (true"],
+    "const deltaLine = '<p>' + (delta.ok", "const deltaLine = '<p>' + (delta.ok || !!cmpR"],
   'ghost-draws-to-zero': ['render.js',
     'if (v == null) { if (cur.length > 1) segs.push(cur); cur = []; return; }', ''],
   'legacy-days-ignored': ['analytics.js',
     'const n = Math.max(1, Math.min(90, Math.floor(Number(qDays)) || 7));', 'const n = 7;'],
-  'token-leak': ['analytics.js',
-    '<a class="pbtn" href="?view=analytics&amp;from=\'',
-    '<a class="pbtn" href="?view=analytics&amp;token=x&amp;from=\''],
+  /* review round 1 (2026-12-15) */
+  'store-failure-crashes': ['analytics.js', '    catch (e) { storeErrs.push(', '    catch (e) { throw e; storeErrs.push('],
+  'countryday-cap-silent': ['analytics.js', '      const capNote = h.capped', '      const capNote = false'],
+  'deeplink-says-declined': ['analytics.js', "        + 'or read for this. (The simulator separately reports",
+    "        + 'or read for this: cross-visit tracking was considered and declined (2026-09-20). (The simulator separately reports"],
+  'token-leak': ['render.js',
+    "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?view=' + view",
+    "(Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?token=x&amp;view=' + view"],
   /* THE DEFECT THE PRESETS SHIPPED WITH (2026-09-20). Puts the `<button formaction=>`
    * form back: on a GET submission the browser DISCARDS the action URL's query string and
    * sends the form's own fields instead, so every preset redrew the window already on
    * screen. Measured in headless Edge before the fix — the 14d button, whose formaction
    * asked for from=2026-09-07, navigated to from=2026-09-14, the date input's own value. */
-  'preset-not-a-link': ['analytics.js',
-    '<a class="pbtn" href="?view=analytics&amp;from=\'',
-    '<button type="submit" formaction="?view=analytics&amp;from=\''],
+  'preset-not-a-link': ['render.js',
+    "const one = (n) => '<a class=\"pbtn' + (Number(days) === n && !o.allOn ? ' on' : '') + '\" href=\"?view=' + view",
+    "const one = (n) => '<button type=\"submit\" formaction=\"?view=' + view"],
   'breakdown-skips-d1': ['analytics.js',
     'const closed = from <= closedTo ? await groupBy(db, dim, from, closedTo, Math.max(limit, 200)) : [];',
     'const closed = [];'],
@@ -546,6 +562,12 @@ var INJECTIONS = {
   'hourly-limit-26': ['analytics.js',
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 50,",
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 26,"],
+  'returning-not-wired': ['analytics.js', '    + returningHtml', ''],
+  'feedback-not-wired': ['analytics.js', '    + feedbackHtml', ''],
+  'glossary-unfolded': ['analytics.js',
+    "    + tiles + deltaLine + throttleLine\n", "    + GLOSSARY + tiles + deltaLine + throttleLine\n"],
+  'section-source-repeated': ['analytics.js',
+    "  function hybridSourceNote(anyCoarse) {\n", "  function hybridSourceNote(anyCoarse) { return '<p class=\"muted\">Source: <b>first-party exact</b>.</p>' + hsn0(anyCoarse); }\n  function hsn0(anyCoarse) {\n"],
   'breakdown-span-drift': ['analytics.js',
     "+ esc(from) + ' to ' + esc(closedTo) + ')'", "+ esc(from) + ' to ' + esc(nextDay(closedTo)) + ')'"],
   'referrer-kind-recomputed': ['analytics.js',
@@ -566,8 +588,8 @@ var INJECTIONS = {
   'referrer-fetch-crashes-page': ['analytics.js',
     '} catch (e) { referrerErr = e.message; }', '} catch (e) { throw e; }'],
   'all-preset-missing': ['analytics.js',
-    "+ (sr ? ' <a class=\"pbtn\" href=\"?view=analytics&amp;from=' + allFrom",
-    "+ (false ? ' <a class=\"pbtn\" href=\"?view=analytics&amp;from=' + allFrom"],
+    "{ allHref: sr ? '?view=analytics&amp;from=' + allFrom",
+    "{ allHref: false ? '?view=analytics&amp;from=' + allFrom"],
   /* THE LINE CHART (2026-09-20): "for the 30 day and all can you make them a line graph and
    * show data from every day not the weekly average." Six injections, one per new behaviour. */
   'line-threshold-wrong': ['analytics.js',
@@ -594,7 +616,7 @@ var INJECTIONS = {
   /* "COUNTRY × REFERRER × DAY" MIGRATED OFF CLOUDFLARE-ONLY (#791 follow-up): four
    * behaviours, four injections. */
   'countryday-skips-d1': ['analytics.js',
-    'const closed = from <= closedTo ? await dayCountryReferrer(db, from, closedTo, Math.max(limit, 500)) : [];',
+    'const closed = from <= closedTo ? await dayCountryReferrer(db, from, closedTo, 1000) : [];',
     'const closed = [];'],
   /* THE ONE THE TASK NAMES DIRECTLY: "falls back to the live Cloudflare query". A window that
    * never reaches today must never touch Cloudflare for this dimension combination at all —
@@ -636,7 +658,7 @@ var INJECTIONS = {
    * day and plot it on the main plot"). Four behaviours, same shapes the sections above
    * already prove for the TOTAL form, now for the per-day merge that feeds the chart/table. */
   'deeplink-byday-skips-store': ['analytics.js',
-    'const closedDeepLink = from <= closedTo ? await deepLinkLandingsByDay(db, from, closedTo) : [];',
+    "const closedDeepLink = from <= closedTo ? await safeStore('deep-link landings', () => deepLinkLandingsByDay(db, from, closedTo), []) : [];",
     'const closedDeepLink = [];'],
   'deeplink-byday-live-not-merged': ['analytics.js',
     "const dl = rumRows(await gql(apiToken, rumGroup('requestPath refererHost requestHost',",
@@ -684,8 +706,8 @@ var INJECTIONS = {
     "     FROM ${DATASET} WHERE blob2 = 'public' AND blob3 <> '' GROUP BY release`);",
     "     FROM ${DATASET} WHERE blob2 <> 'dev' AND blob3 <> '' GROUP BY release`);"],
   'release-marker-sql-not-guarded': ['analytics.js',
-    "} catch (e) { /* best-effort: release markers just don't draw this render */ }",
-    '} catch (e) { throw e; }'],
+    "    releaseAt = rows.map((r) => releasesByDay.get(r.day) || null);\n  } catch (e) {",
+    "    releaseAt = rows.map((r) => releasesByDay.get(r.day) || null);\n  } catch (e) { throw e;"],
   /* INTERNAL ROWS SHOW A DASH, NOT THE NUMBER (#797 item 8). */
   'internal-visits-not-dashed': ['analytics.js',
     "if (kind !== 'internal') return String(Number(visits) || 0);",
@@ -749,7 +771,10 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok' }, url);
+    /* A THROWING PAGE IS A COUNTED RED, not a dead runner (critic, 2026-12-15): the run goes on. */
+    var res;
+    try { res = await A.analyticsPage({ STATS: db, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url); }
+    catch (e) { ck('the page rendered without throwing (' + (qs || 'default') + ')', false, String(e && e.message || e).slice(0, 160)); return ''; }
     var body = await res.text();
     ALL_HTML.push(body);
     return body;
@@ -761,7 +786,10 @@ async function threwAsync(fn) {
     SEEN.length = 0;
     SEEN_SQL.length = 0;
     var url = new URL('https://example.invalid/dashboard?view=analytics' + (qs || ''));
-    var res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok' }, url);
+    /* A THROWING PAGE IS A COUNTED RED, not a dead runner (critic, 2026-12-15): the run goes on. */
+    var res;
+    try { res = await A.analyticsPage({ STATS: db2, CF_ANALYTICS_TOKEN: 'tok', BUNDLES: FAKE_BUNDLES }, url); }
+    catch (e) { ck('the page rendered without throwing (' + (qs || 'default') + ')', false, String(e && e.message || e).slice(0, 160)); return ''; }
     var body = await res.text();
     ALL_HTML.push(body);
     return body;
@@ -784,6 +812,17 @@ async function threwAsync(fn) {
        (p1.match(/<div class="v">(\d+)<\/div><div class="k">(Pageloads|Landing visits)/g) || []).join(' | '));
     ck('the by-day source note claims first-party, not Cloudflare, for this window',
        /first-party exact/.test(p1));
+    /* review 2026-12-15: ONE visible source line; the glossary and the long first-party note
+     * fold into a <details> under it, and no other visible "Source:" line repeats it. */
+    /* Returning players (owner, 2026-12-15) is wired in under the source line, above By day; this
+     * pinned window (September) predates the 2026-10-01 edge, so it must say "not recorded", never 0 %. */
+    ck('Returning players then Feedback sit between the source line and By day, and a pre-2026-10-01 window says not recorded',
+       /<\/details>(<p class="warn">[^<]*<\/p>)?<section><h2>Returning players<\/h2><p class="muted">Not recorded for this window[\s\S]*?<\/section><section><h2>Feedback<\/h2>[\s\S]*?<\/section><h2>By day<\/h2>/.test(p1));
+    var p1Open = p1.replace(/<details[^>]*><summary>([\s\S]*?)<\/summary>[\s\S]*?<\/details>/g, '$1');
+    ck('one visible "Source:" line; the glossary and first-party detail sit inside a closed <details>',
+       (p1Open.match(/Source: /g) || []).length === 1 && !/Landing visit<\/b> —/.test(p1Open)
+       && /<details class="caveats"><summary>Source: <b>first-party exact<\/b>[\s\S]*?<b>Landing visit<\/b> —[\s\S]*?<\/details>/.test(p1),
+       (p1Open.match(/Source: /g) || []).length + ' visible Source line(s)');
 
     /* =================================================================== 2. today, live */
     head('2. TODAY comes from Cloudflare, live, and is marked partial — never blended in solid');
@@ -797,9 +836,21 @@ async function threwAsync(fn) {
        (p2.match(/<div class="v">(\d+)<\/div><div class="k">(Pageloads|Landing visits)/g) || []).join(' | '));
     ck('today’s row is labelled (partial) and "today, live" in the by-day table',
        /2026-09-18[^<]*\(partial\)/.test(p2) && /today, live/.test(p2));
-    ck('period-over-period reads DOWN 30% against the prior 7 days (40 -> 28 visits) — proves '
-     + 'the live figure feeds the comparison, not just the tiles',
-       /<b>down 30%<\/b>/.test(p2), (p2.match(/<b>(up|down|flat)[^<]*<\/b>/) || ['(none)'])[0]);
+    /* LIKE WITH LIKE (review 2026-12-15). This check used to assert DOWN 30 % (40 -> 28), which
+     * put today's PARTIAL 7 visits against seven WHOLE prior days — the defect the review measured
+     * live ("down 73.6 %" with 14 visits today). Re-pointed, not relaxed: the comparison is now the
+     * 6 closed days (21 visits) against the 6 before them (09-06..09-11, 36), and the live figure
+     * still feeds the tiles (the check above). Old form validated against the old behaviour: 30 %. */
+    ck('period-over-period compares CLOSED days only: down 41.7% (36 -> 21 over 6 days), today left out and said so',
+       /<b>down 41\.7%<\/b>: the 6 closed day\(s\) against the 6 before them \(2026-09-06 to 2026-09-11, 36 landing visits then vs 21 now, today left out because it is partial\)/.test(p2),
+       (p2.match(/<b>(up|down|flat)[^<]*<\/b>[^<]*/) || ['(none)'])[0]);
+    var p2t = await renderPage('&from=2026-09-18&to=2026-09-18');
+    ck('a window of today alone makes no percentage claim', /No comparable prior period — the window is today alone/.test(p2t));
+    THROTTLE_FAIL = true;
+    var p2f = await renderPage('');
+    THROTTLE_FAIL = false;
+    ck('a failed rate-limit probe is SAID on the page, not read as "nothing throttled"',
+       /The rate-limit check failed/.test(p2f) && /<h2>By day<\/h2>/.test(p2f));
 
     /* =================================================================== 3. bad windows */
     head('3. a malformed or out-of-range date is REJECTED or CLAMPED — never drawn as zero');
@@ -1005,10 +1056,13 @@ async function threwAsync(fn) {
      + 'States" only — no "France", which only appears the prior week)',
        /<h2>Countries<\/h2>[\s\S]*?<td>United States<\/td><td class="num">56<\/td><td class="num">28<\/td>/.test(p10)
        && !/<h2>Countries<\/h2>[\s\S]*?France/.test(p10));
-    ck('that section’s OWN source note says first-party, names this exact span, and never '
-     + 'says Cloudflare',
-       /<h2>Countries<\/h2><p class="muted">Source: <b>first-party exact<\/b> \(2026-09-01 to 2026-09-07\)/.test(p10)
-       && !/<h2>Countries<\/h2>[\s\S]{0,300}Cloudflare/.test(p10));
+    /* RE-POINTED (review 2026-12-15): the span is printed ONCE, in the Traffic breakdown heading,
+     * from the same from/closedTo every section reads; sections no longer repeat it. */
+    ck('the breakdown heading names this exact span as first-party, never Cloudflare, and the '
+     + 'Countries section does not repeat a source line',
+       /<h2>Traffic breakdown <span class="muted">— first-party exact \(2026-09-01 to 2026-09-07\)<\/span><\/h2>/.test(p10)
+       && /<h2>Countries<\/h2>(<p class="muted">A row marked[\s\S]{0,120}?<\/p>)?<table>/.test(p10)
+       && !/Source: <b>first-party exact<\/b> \(/.test(p10));
 
     head('11. today folds INTO the migrated breakdown totals too, not just the by-day chart');
     var p11 = await renderPage('');   // default window, ends today — same fixture as check 2
@@ -1018,7 +1072,7 @@ async function threwAsync(fn) {
      + '3 visits (48 / 24), not the D1 total alone',
        /<h2>Countries<\/h2>[\s\S]*?<td>United States<\/td><td class="num">48<\/td><td class="num">24<\/td>/.test(p11));
     ck('...and its source note says so — "plus today (...) live from Cloudflare"',
-       /<h2>Countries<\/h2>[\s\S]{0,300}plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(p11));
+       /<h2>Traffic breakdown <span class="muted">— first-party exact \([^)]*\), plus today \(2026-09-18\) live from Cloudflare<\/span>/.test(p11));
     /* THE SAME live batch also carries a COARSE Germany row (GENERIC_BREAKDOWN's second
      * row, sampleInterval 10) beside the EXACT United States one. A per-key merge must mark
      * coarseness off each row's OWN sample interval — the defect was `if (g.coarse > 1)`,
@@ -1042,9 +1096,11 @@ async function threwAsync(fn) {
     var spanRe = /\((\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})\)/g;
     var sm;
     while ((sm = spanRe.exec(breakdownHtml))) spans.push(sm[1] + '..' + sm[2]);
-    ck('at least one span was found per breakdown section (6 migrated, incl. Deep-link '
-     + 'landings, + 2 referrer + 3 Cloudflare-only = 11)',
-       spans.length === 11, spans.length + ' span(s) found: ' + spans.join(', '));
+    /* RE-POINTED (review 2026-12-15): the span is printed ONCE, in the heading, from the same
+     * from/closedTo the sections read — no longer once per section (was 11). */
+    ck('the span is printed once, in the Traffic breakdown heading, not repeated per section',
+       spans.length === 1 && /<h2>Traffic breakdown <span class="muted">— first-party exact \(/.test(breakdownHtml),
+       spans.length + ' span(s) found: ' + spans.join(', '));
     ck('...and EVERY one of them is exactly the picked range, 2026-09-01..2026-09-07 — no '
      + 'section quietly used a different window',
        spans.length > 0 && spans.every(function (s) { return s === '2026-09-01..2026-09-07'; }),
@@ -1096,18 +1152,45 @@ async function threwAsync(fn) {
      *
      * Today is pinned to 2026-09-18, so 7d opens 09-12, 14d opens 09-05 and 30d 08-20. */
     var p15 = await renderPage('');
-    [[7, '2026-09-12'], [14, '2026-09-05'], [30, '2026-08-20']].forEach(function (pair) {
-      var n = pair[0], from = pair[1];
-      ck(n + 'd is an <a> whose href opens on ' + from,
-         p15.indexOf('<a class="pbtn" href="?view=analytics&amp;from=' + from
-                     + '&amp;to=2026-09-18">' + n + 'd</a>') >= 0);
+    /* RE-POINTED (review 2026-12-15): the presets are the shared window control now, carrying
+     * `days=N` (resolveWindow's own form, check 8) instead of a from/to pair; still anchors. The
+     * default 7-day window marks 7d as current. */
+    [7, 14, 30, 90].forEach(function (n) {
+      ck(n + 'd is an <a> whose href carries days=' + n,
+         new RegExp('<a class="pbtn( on)?" href="\\?view=analytics&amp;days=' + n + '">' + n + 'd</a>').test(p15));
     });
+    ck('the default window marks 7d as the current preset', /<a class="pbtn on" href="\?view=analytics&amp;days=7">7d<\/a>/.test(p15));
+    var p15b = await renderPage('&days=14');
+    ck('...and days=14 opens on 2026-09-05 (14 days)', /2026-09-05 to 2026-09-18/.test(p15b) && />14<\/div><div class="k">Days<\/div>/.test(p15b));
     /* `<button[^>]*formaction`, not a bare /formaction/: the stylesheet's own comment
      * explains this defect and ships on every page, so the loose form fails on the fix's
      * documentation rather than on the markup. Caught by this check going red on its
      * first run — the word is in render.js's PAGE_HEAD. */
     ck('no preset is a submit button — a formaction query never reaches the server',
        !/<button[^>]*formaction/.test(p15));
+
+    /* ======================== review round 1 (2026-12-15): degrade, warn, say it straight */
+    head('review 2026-12-15: a store failure degrades; a capped table says so; the deep-link text');
+    var storeDown = { prepare: function () { throw new Error('D1 binding unavailable'); } };
+    var pDown = await renderPageOn(storeDown, '&from=2026-09-01&to=2026-09-07');
+    ck('a first-party store failure leaves the page standing, with one error block naming it',
+       /<h1>Analytics/.test(pDown) && /The first-party store failed/.test(pDown) && /<h2>By day<\/h2>/.test(pDown)
+       && /D1 binding unavailable/.test(pDown), (pDown.match(/class="err"[^<]{0,120}/) || ['(no err)'])[0]);
+    var dbCap = { prepare: function (q) {
+      if (/GROUP BY day, country, referrer_host/.test(q)) {
+        var many = [];
+        for (var c = 0; c < 1000; c++) many.push({ day: '2026-09-0' + (1 + (c % 7)), country: 'C' + c, host: 'h' + c + '.example', kind: 'external', pageloads: 1000 - c, visits: 1, si: 1 });
+        var m = { bind: function () { return m; }, all: function () { return Promise.resolve({ results: many }); } };
+        return m;
+      }
+      return db.prepare(q);
+    } };
+    var pCap = await renderPageOn(dbCap, '&from=2026-09-01&to=2026-09-07');
+    ck('Country × referrer × day past its cap says it is capped (500 shown of 1000+), not silent',
+       /Capped: showing the 500 busiest rows of 1000\+/.test(pCap), (pCap.match(/Capped[^<]*/) || ['(no cap note)'])[0]);
+    ck('...and an uncapped window carries no cap note', !/Capped: showing/.test(p15));
+    ck('the deep-link note no longer says returning-visitor tracking was declined (#816 sends `returning`)',
+       !/considered and declined/.test(p15) && /<span class="mono">returning<\/span> flag on session_start/.test(p15));
 
     /* ====================== 16. an EMPTY arrivals set is not a vacuous "finding" ======== */
     head('16. "How people arrive" says nothing about an EMPTY arrivals set — [].every(...) is '
@@ -1188,7 +1271,7 @@ async function threwAsync(fn) {
        p18 ? 'checked' : '(no page — see previous check)');
     ck('...and the rest of the page rendered normally — By day and Countries are unaffected',
        !!p18 && /<h2>By day<\/h2>/.test(p18)
-       && /<h2>Countries<\/h2><p class="muted">Source: <b>first-party exact<\/b>/.test(p18),
+       && /<h2>Countries<\/h2>(<p class="muted">A row marked[\s\S]{0,120}?<\/p>)?<table>/.test(p18),
        p18 ? 'checked' : '(no page — see previous check)');
 
     /* ========================= 19. the "All" range preset (feature) ===================== */
@@ -1229,8 +1312,8 @@ async function threwAsync(fn) {
        !/preview\.example\.net[\s\S]{0,80}<td class="num">2<\/td>/.test(cday20a));
     ck('the section’s own source note says first-party exact for this exact span, and never '
      + 'mentions today — the window does not reach it',
-       /Source: <b>first-party exact<\/b> \(2026-09-01 to 2026-09-07\)/.test(cday20a)
-       && !/plus <b>today<\/b>/.test(cday20a));
+       /— first-party exact \(2026-09-01 to 2026-09-07\)<\/span><\/h2>/.test(p20a)
+       && !/plus today/.test(p20a));
 
     /* =========== 21. today folds in live, per-row coarse never taints the batch ========== */
     head('21. today folds INTO "Country × referrer × day" live, and per-row coarse never '
@@ -1249,7 +1332,7 @@ async function threwAsync(fn) {
     ck('...and the exact United States row on the SAME day is not tainted by Germany’s coarseness',
        !/United States[\s\S]{0,10}coarse/.test(cday20b));
     ck('the source note says "plus today (...) live from Cloudflare"',
-       /plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(cday20b));
+       /, plus today \(2026-09-18\) live from Cloudflare<\/span><\/h2>/.test(p20b));
 
     /* ====== 22. an uncaptured day never renders as a zero row, and the note says so ====== */
     head('22. an uncaptured day never renders as a zero row in "Country × referrer × day" — '
@@ -1294,8 +1377,8 @@ async function threwAsync(fn) {
        /<td>\/ui\/shell<\/td><td class="num">6<\/td><td class="num">5<\/td>/.test(dl23a)
        && !/\/about/.test(dl23a), 'checked');
     ck('its own source note names this exact span and never mentions today',
-       /<h2>Deep-link landings<\/h2><p class="muted">Source: <b>first-party exact<\/b> \(2026-09-09 to 2026-09-09\)/.test(p23a)
-       && !/<h2>Deep-link landings<\/h2>[\s\S]{0,400}plus <b>today<\/b>/.test(p23a));
+       /— first-party exact \(2026-09-09 to 2026-09-09\)<\/span><\/h2>/.test(p23a)
+       && !/plus today/.test(p23a));
 
     /* A window that DOES reach today, so the SAME direct-vs-external exclusion is proven on
      * the LIVE half of the merge too: `DEEPLINK_LIVE` carries a direct home row, a direct
@@ -1313,7 +1396,7 @@ async function threwAsync(fn) {
        && !/\/about/.test(dl23b) && !/<td>\/<\/td>/.test(dl23b), 'checked');
     ck('its source note says "plus today (...) live from Cloudflare", same as every other '
      + 'migrated section on a window that reaches it',
-       /plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(dl23b));
+       /, plus today \(2026-09-18\) live from Cloudflare<\/span><\/h2>/.test(p23b));
 
     // A window with NO non-home landings of any kind (the SHARED store, day 2026-09-01,
     // read-only — no rows added, safe alongside every other check on that store) — the
