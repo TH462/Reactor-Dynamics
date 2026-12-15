@@ -3281,7 +3281,7 @@
       // SG outlet and the header up to the TCV carry EVERYTHING leaving the generator;
       // the two branches past it carry their own share.
       steam:    i.sg_steam_flow || 0,
-      msl:      msivOpen ? (i.sg_steam_flow || 0) : 0,   // the header past the MSIV, to the turbine/dump tee
+      msl:      mslFrac(s, msivOpen),   // the header past the MSIV, to the turbine/dump tee
       turbine:  !msivOpen || i.steam_demand_low ? 0 : (i.steam_flow || 0),
       dump:     msivOpen ? dumpFrac(s) : 0,
       // ADV (#371) — scaled by its own capacity, which is a quarter of the condenser
@@ -3304,6 +3304,21 @@
       chgsuct:  Math.max(chg, eccs),
       accum:    i.accumulators_discharging ? Math.max(0.15, i.accumulator_flow || 0) : 0
     };
+  }
+
+  /* Steam PAST THE MSIV, fraction of rated: only what leaves downstream of it — the turbine, the condenser dump and a
+   * break outside containment (downstream of the MSIV). Not `sg_steam_flow`: that is everything leaving the generator,
+   * and with the inside break it drew 0.30 of rated down a header whose turbine and dump were both shut (critic,
+   * 2026-12-15). Like the surge line (surgeRate), this is a picture of a pipe, not a gauge: no transmitter sits on
+   * this stretch, so it reads the plant's own total less the SG-side branches (ADV, safeties), and the break's
+   * location off the active failure, the shell's own name for it (`steam_line_break_upstream` = inside). */
+  function mslFrac(s, msivOpen) {
+    if (!msivOpen) return 0;
+    var i = IN(s), t = (s && s.true_state) || {}, af = (s && s.active_failures) || [], inside = false;
+    for (var k = 0; k < af.length; k++) if (af[k] && af[k].id === 'steam_line_break_upstream') inside = true;
+    var turb = i.steam_demand_low ? 0 : (i.steam_flow || 0), dn = turb + dumpFrac(s);
+    if (inside || typeof t.steam_out_total !== 'number') return inside ? dn : (i.sg_steam_flow || 0);
+    return Math.max(dn, t.steam_out_total - ((t.adv_flow_kgs || 0) + (t.sg_safety_kgs || 0)) / RATED_STEAM_KGS);
   }
 
   /* Steam the condenser dump is PASSING, fraction of rated. Its valve position is a demand: late in the Three Mile Island

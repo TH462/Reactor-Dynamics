@@ -877,9 +877,10 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
    animation advanced only at paint aliased its 450 ms phases to 104 ms .. >1 s with skipped blinks. Opacity on its own
    layer runs on the compositor, on the wall clock, whatever the paint rate; StdPipe.tickAnimations leaves the alarm
    flashes alone (ALARM_FLASH there). Same colours: the tile is clear and the overlay tints it 0.18 red half the cycle. */
-.alarm-tile.unack.crit { background: transparent; }
+/* isolate + z-index -1: the overlay sits under the tile's text, so only the background flashes, as it did (critic). */
+.alarm-tile.unack.crit { background: transparent; isolation: isolate; }
 .alarm-tile.unack.crit::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
   background: rgba(229, 72, 77, 0.18); opacity: 0; will-change: opacity;
   animation: alarmCritFlash 0.9s steps(1, end) infinite;
 }

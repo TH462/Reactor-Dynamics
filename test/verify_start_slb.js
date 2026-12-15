@@ -59,6 +59,9 @@ var STARTS = [
     ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
+    await p.waitForTimeout(800);
+    var fp = await p.evaluate(function () { return RD.PwrBoard.pipeFlowState('pmsgu7mar1c'); });
+    ck(T + 'at power before the break: the line past the MSIV runs', fp === 'running', fp);
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
     ck(T + 'the button counts down', /^Starting in [1-5] s$/.test(t1 || ''), t1);
@@ -70,8 +73,14 @@ var STARTS = [
     var ride = function (sec) { return p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, sec); };
     var doneRows = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); }); };
+    var flow = function () { return p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
+      return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c') }; }); };
     if (S.early) { await ride(S.early.at); await p.waitForTimeout(800); var e0 = await doneRows();
-      ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0); }
+      ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0);
+      /* MSIV OPEN, turbine tripped, dump shut: the inside break is upstream, so the line past the MSIV is a dead end and
+       * stands still (critic 2026-12-15). INJECTION: msl back on sg_steam_flow -> red. */
+      var f0 = await flow();
+      ck(T + 'MSIV open after the trip: the dead-end line past it stands still, the SG outlet runs', f0.msiv === true && f0.dn === 'paused' && f0.up === 'running', JSON.stringify(f0)); }
     await p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, S.at);
     await p.waitForTimeout(800);
