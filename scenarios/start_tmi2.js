@@ -27,8 +27,11 @@
      * NUREG/CR-1250 Vol. II Pt 2 App. II.1 (Blueprint/TMI_WALKTHROUGH_PLAN.md section 2). */
     /* A row is [time, what happens, why, { done, hl }]. `done` checks it off against true_state once
      * the accident has begun (simulation_service.js `_checkStartRows`): equal to `v`, or at or past
-     * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways; `after` waits
-     * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. */
+     * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways until a later row on the same value checks
+     * after it (START then STOP: the list reversed it, so it stays checked; simulation_service.js `reversed`); `after` waits
+     * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. A step the player takes
+     * (`act`) still open past its printed time plus 1 min or 10 % turns amber (RD.startRowDue, owner 2026-12-15); `due: false`
+     * exempts a step cued on the plant rather than the clock (the STOP at 75 % below, and the hold that follows it). */
     list: {
       title: 'Three Mile Island',
       button: 'Start the accident',
@@ -92,7 +95,7 @@
           // level 84 %, peak 1,146 psig; the late branch never restarts, peak 1,060 psig, Tcold down to 243 degF.
           // INJECTION: the cue back at 100 % -> run_start_tmi2's two list-branch letdown checks red (solid at 1,351 psig).
           ['3 h 39 min', 'Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.', 'Past 75 % it only fills the pressurizer. Below 60 %, press START again.',
-            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'] }],
+            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
           // and nothing reopens it (WTSM 4.1.3.1, ML11223A214), and the orifice passes nothing below its 300 psi backpressure.
@@ -120,7 +123,7 @@
           // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
           // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
           ['3 h 39 min', 'Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, LETDOWN OPEN.', 'Letdown drains the seal water; cold steel is brittle.',
-            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'] }],
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 }] }, hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'Water flows through the core again.',
             { act: true, done: { p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       end: 'If you want to rewrite history and save the core, perform the recovery actions before the fuel uncovers.'

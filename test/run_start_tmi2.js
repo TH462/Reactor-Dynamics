@@ -174,10 +174,11 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, stop = null;
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
-            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]];
+            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {};
   for (var t = 60; t <= 18000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
-    var ts = to(q, t0 + t).true_state;
+    var zz = to(q, t0 + t), ts = zz.true_state;
+    (zz.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (stop === null && t > 12060 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); }
   }
   var d = function () { return ss(q).done.indexOf(13) >= 0; }, psig = ts.pressure_mpa * 145.038 - 14.7;
@@ -185,6 +186,13 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
      stop !== null && !d() && ts.letdown_flow_actual > 0 && psig < 1100 && ts.pzr_heaters_shed === true, psig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); to(q, q.simTime + 120);
   ck('and heater MANUAL checks it', d());
+  /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on these, the list's own times,
+   * the steps the player takes check off before their due time (RD.startRowDue: `act` rows only, printed + 1 min or 10 %; the STOP at 75 % and the hold carry `due: false`). Row 13
+   * waits on the heater press this ride delays to 5 h; row 14 (15 h 50 min) is not ridden: both check on the press.
+   * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 6 late, red. */
+  var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });
+  var lateT = rowsT.slice(0, 13).map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(chk[i] <= due) ? 'row ' + i + ' at ' + chk[i] + ' s, due ' + due + ' s' : null; }).filter(Boolean);
+  ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
 
 /* 2b. THE LIST CHECKS ITSELF OFF (owner, 2026-12-11). Rows count down the whole list: 0-9 the accident (5 is the AFW valve), 10-14 the recovery. */
@@ -216,14 +224,17 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
   /* letdown is still flowing here (the 17 % cut never isolated it), but the heaters are still shed from safety injection, so the
    * heaters-and-letdown row waits for the heater press (critic round 1). INJECTION: drop the row's `and` -> red here. */
-  ck('stopping the restarted ECCS checks the stop row and un-checks the start row; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,10,12,14', done());
+  /* OWNER 2026-12-15 (Davis-Besse playthrough, the same START-then-STOP pair): the STOP row reverses the live START row,
+   * so the START row stays checked (simulation_service.js `reversed`); this asserted the un-check before.
+   * INJECTION, by hand 2026-12-15: `reversed` returning false -> 0-8,10,12,14 and red. */
+  ck('stopping the restarted ECCS checks the stop row and leaves the start row checked; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); var hz = to(q, q.simTime + 2).true_state, hpsig = hz.pressure_mpa * 145.038 - 14.7;
   /* MEASURED here: 2,019 psig, hot plant, letdown flowing, heaters unshed. The row also needs pressure under 1,100 psig
    * (critic round 2), so it stays unchecked; the band ride above proves it checks. */
   ck('heater MANUAL with letdown flowing but pressure above 1,100 psig leaves the heaters-and-letdown row unchecked',
-     hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,10,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
+     hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
-  ck('a second START re-checks the start row and leaves the stop row checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
+  ck('a second START leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,10,11,12,14', done());
   q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
   ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,14', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,4,6', done());

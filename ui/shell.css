@@ -1785,6 +1785,10 @@ select.num-input { width: auto; }
    beside the time, so checking a row off moves no text. 13:1 on the panel. */
 .sl-t tr.sl-done td, .sl-t tr.sl-done .sl-time { color: #a9ecc0; }
 .sl-t tr.sl-done .sl-time::after { content: "✓"; position: absolute; right: 3px; font-weight: 700; }
+/* Past its usual time and not yet checked *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step,
+   turn that step yellow.")*: the board's caution amber, and a "!" in the tick's gutter so it does not rest on colour alone. */
+.sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
+.sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; font-weight: 700; }
 .sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }

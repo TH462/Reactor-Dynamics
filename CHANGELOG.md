@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
+
+- **A step the player takes, still open past its time, turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). Rows that report the plant never fall due (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min late, gated); steps cued on a reading carry `due: false` (Davis-Besse START/STOP, TMI-2 STOP at 75 % and the hold after it).
+- **A live step the list itself reverses stays checked**: Davis-Besse's *press START below 95 %* went white again at the final STOP (seed 4660 replay, 2:11:23); now it stays green. TMI-2's restart row likewise. Block-valve and AFW rows still un-check when undone.
+- **Davis-Besse "Level comes back on scale" (25 min) → "PRESSURIZER LEVEL settles at 99 %, then falls slowly." (25 min)**, graded on the tile reading 99 for 60 s (`hold`): 25:05-25:29 typical, 23:29 on his route (a noise dip ticked it 1 s after his block valve without the hold); then 2.6-3.2 points an hour. It never visibly came back on scale.
+
 ### Added — telemetry for guided-scenario progress and player-injected failures (2026-12-15)
 
 - **Four new anonymous events** (owner, 2026-12-15: "Add the failures injected table. Are you also going to include a section for the scenarios some can see how far people get in them?"): `guided_start`, `guided_row`, `guided_complete` (start id, row number, plant seconds) and `failure_inject` (failure id, running scenario id or `none`, plant mode). Before this, a guided start sent only its load and a bare start-button command, and an injection sent `command{inject_failure}` with no id (measured in the browser on develop eae4fcdb). Disclosed on privacy.html; the dashboard's Feature usage page gains "Guided scenarios" and "Failures injected".
