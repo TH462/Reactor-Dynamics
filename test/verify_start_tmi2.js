@@ -58,7 +58,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,9,11,12,13,14' && /^ECCS off from 8 min[\s\S]*save it\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,9,11,12,13,14' && /^With ECCS off the fuel was damaged\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {

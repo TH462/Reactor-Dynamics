@@ -14,7 +14,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2 min 20 s\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
     lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
@@ -174,12 +174,33 @@ var STARTS = [
   }
   ck('switching: no page errors', !errs.length, errs[0]);
   await p.close();
+  /* THE OTHER THREE LISTS GET THE SAME ROOM UNDER VERDANA (critic round 3, 2026-12-15): Three Mile Island had 3 px at
+   * 1440x900 and no room gate (its own runner checks a fit, not room). Freshly opened, button up, both viewports.
+   * INJECTION: ROOM=200 -> red on every one; measured before the TMI cuts, TMI 1440 read 3 px -> red. */
+  for (var oid of ['three_mile_island', 'davis_besse', 'small_break_loca']) for (var ovp of [{ width: 1440, height: 900 }, { width: 1366, height: 768 }]) {
+    p = await b.newPage({ viewport: ovp });
+    await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+    await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+    if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+    await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + oid + '"]');
+    await p.waitForSelector('.start-list'); await p.waitForTimeout(900);
+    var of = await p.evaluate(function () {
+      var l = document.querySelector('.start-list').getBoundingClientRect(), room = innerHeight - l.bottom, bad = [];
+      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) { var e = document.querySelector(q), r = e.getBoundingClientRect();
+        room = Math.min(room, r.bottom - l.bottom); if (l.top < r.top - 0.5 || e.scrollHeight > e.clientHeight) bad.push(q); });
+      return { room: Math.round(room), h: Math.round(l.height), bad: bad.join(' '), px: getComputedStyle(document.querySelector('.start-list')).fontSize };
+    });
+    worst[oid + ' ' + ovp.width] = of.room;
+    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more', of.room >= ROOM && !of.bad && of.h > 200,
+      of.room + ' px room at ' + of.px + ', list ' + of.h + ' px ' + of.bad);
+    await p.close();
+  }
   /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, opened the turbine
    * valve that had been under the tag). Click the MSIV once, let the 3 s window lapse, click where CONFIRM? was at 3.5 s:
    * the click reaches nothing under it, no command reaches the service, the MSIV is still open. MEASURED at 1440x900: under the
    * tag is the Turbine Control Valve (imrr45syy4v), which has no click action, so his click opened nothing either; the guard
    * is for any control a layout puts there. INJECTION, by hand 2026-12-15: the capture guard (msivGhostGuard in
-   * pwr_board_wiring.js) not installed -> red, 1 click reaches the valve's element. */
+   * pwr_board_wiring.js) not installed -> red, 3 pointer events (pointerdown, mousedown, click) reach the valve's element. */
   p = await b.newPage({ viewport: { width: 1440, height: 900 } }); errs = [];
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
@@ -194,12 +215,12 @@ var STARTS = [
   await p.waitForTimeout(3500);
   /* the element under the tag gets a listener of its own: the guard must stop the click before any control's handler */
   var under = tag && await p.evaluate(function (t) { var e = document.elementFromPoint(t.x, t.y), it = e && e.closest('[data-item]'); window.__hits = 0;
-    if (e) e.addEventListener('click', function () { window.__hits++; }); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
+    if (e) ['pointerdown', 'mousedown', 'click'].forEach(function (ev) { e.addEventListener(ev, function () { window.__hits++; }); }); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
   if (tag) await p.mouse.click(tag.x, tag.y);
   await p.waitForTimeout(400);
   var after = await p.evaluate(function () { return { hits: window.__hits, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
   ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, operates nothing', !!tag && after.hits === 0 && after.cmds === '' && after.msiv === true && !after.tag,
-    'under the tag: ' + under + ', clicks reaching it ' + after.hits + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+    'under the tag: ' + under + ', pointer events reaching it ' + after.hits + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
   ck('MSIV guard: no page errors', !errs.length, errs[0]);
   await p.close();
   await b.close();

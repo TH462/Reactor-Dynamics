@@ -459,10 +459,10 @@
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */
-  SimulationService.prototype._checkStartRows = function (ts, ins) {
+  SimulationService.prototype._checkStartRows = function (ts, ins, at) {
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
-    var done = ss.done || (ss.done = []), ids = {}, rows = [], now = this.simTime, held = this._startHeld || (this._startHeld = {});
+    var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
     var share = this._startShare || (this._startShare = {});
     if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
@@ -582,6 +582,11 @@
      * is the same plant: only the broadcast instant moves. */
     var gradeEvery = steps * dt > GRADE_S + 1e-9 && this.instructor.gradeWalkthrough ? GRADE_S : 0;
     var sinceGrade = 0, gradedStep = -1;
+    /* A GUIDED START'S ROWS ARE CHECKED ONCE PER PLANT-SECOND TOO (critic round 3, 2026-12-15). They were checked once
+     * per broadcast (in _plantSnapshot), 60 plant-s at 600x and 360 at 3600x: the outside break's first row (break flow
+     * high for ~25 s) was stepped over, and the trip row after it never ticked. Same GRADE_S as the walkthrough; 1x to
+     * 10x never enter this path, and the broadcast's own check below still runs on the final readings. */
+    var ssRows = this.startScript, rowEvery = steps * dt > GRADE_S + 1e-9 && ssRows && ssRows.fired ? GRADE_S : 0, sinceRows = 0;
     /* THE STEP BUDGET (#625). `steps` is a REQUEST; the loop below stops when the wall budget
      * is spent and credits only what it stepped. Armed on the timer path only, so
      * advanceCycles() and every headless runner still get the full count. The plant is the
@@ -672,6 +677,11 @@
           if (why) { this._dropWarp(why); break; }
           if (this._stepDt() < dt) break;      // a leak just opened: the rest at the finer step (next tick)
         }
+      }
+      sinceRows += dt;
+      if (rowEvery && sinceRows >= rowEvery - 1e-9 && i < steps - 1) {
+        sinceRows = 0;
+        this._checkStartRows(this.engine.getTrueState(), this.engine.getInstruments(), this.simTime + stepped * dt);
       }
       sinceGrade += dt;
       if (gradeEvery && sinceGrade >= gradeEvery - 1e-9 && i < steps - 1) {

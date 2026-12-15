@@ -808,8 +808,8 @@ export const GUIDED_STARTS = {
     "PRESSURIZER LEVEL climbs to 100 %.",
     "Close the PORV block valve:",
     "PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.",
-    "When PRESSURIZER LEVEL is below 95 %, press START on the ECCS card.",
-    "When PRESSURIZER LEVEL is back at 100 %, press STOP on the ECCS card.",
+    "When PRESSURIZER LEVEL is below 95 %, press ECCS START.",
+    "When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.",
   ] },
   small_break_loca: { title: "Small-break LOCA", rows: [
     "A small pipe breaks in the coolant loop.",
@@ -860,8 +860,8 @@ export const GUIDED_STARTS = {
     "Close the PORV block valve:",
     "The fuel is damaged.",
     "Press START on the ECCS card.",
-    "When RCS Inventory (on the graph) reaches 75 %, press STOP on the ECCS card.",
-    "Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950. Then press LETDOWN OPEN.",
+    "When RCS Inventory (graph) hits 75 %, press ECCS STOP.",
+    "Press HEATER MANUAL; OFF above 1,050 psi, MANUAL below 950; then LETDOWN OPEN.",
     "Press ON on the RCP FLOW card.",
   ] },
 };

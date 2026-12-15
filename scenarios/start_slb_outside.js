@@ -67,8 +67,8 @@
           // 1:00:31 / 45:25 (the layman's 2,071 psi at 28 min was a late MSIV). Earlier: 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
           ['by 27 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'With the MSIV shut 40 s late, this takes 45 min to an hour.',
             { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
-      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, it reads 0 at 2:19 both. */
-      end: 'The MSIV shut at 1 min and stopped the break: PRESSURIZER LEVEL bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2 min 20 s.'
+      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". */
+      end: 'The MSIV shut at 1 min and stopped the break: PRESSURIZER LEVEL bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2½ min.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

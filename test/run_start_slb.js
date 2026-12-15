@@ -169,8 +169,8 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
 var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, marks: [1200] });
 ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
    'MSIV shut ' + mmss(oN.msivShut), 'o_sev100');
-ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty by 2 min 30 s (the end line says 2 min 20 s, MEASURED 2:19); on the route it never empties',
-   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /Left open, the break empties the pressurizer by 2 min 20 s\./.test(INJ === 'o_end_text' ? '' : DO.list.end),
+ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty by 2 min 30 s (the end line says 2½ min: true level 0 at 2:19, the tile 2:23 / 2:24); on the route it never empties',
+   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /Left open, the break empties the pressurizer by 2½ min\./.test(INJ === 'o_end_text' ? '' : DO.list.end),
    'SI ' + mmss(oN.si) + ', empty ' + mmss(oN.pzrEmpty) + ' vs ' + mmss(oT[42].pzrEmpty), 'o_shut_anyway; INJECT=o_end_text');
 ck('outside, MSIV never shut: Tavg below 320 degF by 20 min against above 515 on the route, core still covered', oN.at[1200].tavg < 320 && oN.unc === 0,
    'Tavg ' + oN.at[1200].tavg.toFixed(1) + ' degF at 20 min, low ' + oN.tavgMin.toFixed(1) + ' vs ' + oT[42].tavgMin.toFixed(1), 'o_shut_anyway');
@@ -252,6 +252,23 @@ ck('inside, AFW blocked at 10 min: the AFW row un-checks when the block valve sh
 ck('inside, AFW blocked at 10 min (the end line\'s Before): by 2 h the generator is dry and the primary heats past 600 degF, against under 300 degF with AFW on',
    iB.at[7200].mass < 0.02 && iB.at[7200].tavg > 600 && iT[42].at[1800].tavg < 300 && /AFW blocked at 10 min, the plant reheats past 600 °F/.test(INJ === 'i_end_text' ? '' : DI.list.end),
    'SG mass ' + iB.at[7200].mass.toFixed(3) + ', Tavg ' + iB.at[7200].tavg.toFixed(1) + ' degF, subcooling ' + iB.at[7200].sub.toFixed(0) + ' degF, inventory ' + iB.at[7200].inv.toFixed(0) + ' %, PORV open at ' + mmss(iB.porv) + ', saturated at ' + mmss(iB.sat) + ', PORV first (LTOP) ' + mmss(iB.porv) + ', again above 2,000 psi ' + mmss(iB.porvHi), 'i_no_block; INJECT=i_end_text');
+
+/* THE ROWS TICK AT ANY CLOCK SPEED (critic round 3, 2026-12-15). Rows were checked once per broadcast: 60 plant-s at 600x,
+ * 360 at 3600x. The outside break's first row (break flow over 1.1 kg/s, ~25 s) was stepped over and the trip row after it
+ * never ticked. Now checked every plant-second inside the broadcast. Ridden with no action, seed 42, against
+ * what 10x checks: outside 0-2 by 15 min, inside 0-9 by 3 h. MEASURED per broadcast (old): outside none at 600x or 3600x,
+ * inside 0-5 at 3600x; Davis-Besse, Three Mile Island and the small break LOCA lost none (3 h, 600x and 3600x).
+ * INJECTION: INJECT=row_speed checks once per broadcast again (the in-loop calls dropped) -> red at 600x and 3600x. */
+[[OUT, '0,1,2', 900], [IN, '0,1,2,3,4,5,6,7,8,9', 10800]].forEach(function (c) {
+  [600, 3600].forEach(function (acc) {
+    var q = boot(42, c[0]); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+    if (INJ === 'row_speed') { var f0 = q._checkStartRows; q._checkStartRows = function (a, b, at) { if (at == null) return f0.call(this, a, b); }; }
+    var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = acc;
+    var d = (to(q, t0 + c[2]).metadata.start_script.done || []), want = c[1].split(',').map(Number);
+    ck((c[0] === OUT ? 'outside' : 'inside') + ' at ' + acc + 'x: the rows that need no player (' + c[1] + ') tick, as at 10x, by ' + c[2] / 60 + ' min', want.every(function (n) { return d.indexOf(n) >= 0; }),
+       'checked [' + d.slice().sort(function (a, b) { return a - b; }).join() + ']', 'row_speed');
+  });
+});
 
 console.log('\nSTEAM LINE BREAK STARTS: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

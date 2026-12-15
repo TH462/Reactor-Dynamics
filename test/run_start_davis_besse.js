@@ -136,7 +136,7 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
  * tile read 99 for at least 80 % of the 60 s before the tick. INJECTION (INJECT=no_hold): the share removed -> red. */
 (function () {
   if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.share;
-  var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 60;
+  var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;   /* 10x: one broadcast per plant-second, so the 1 s samples here are the rows' own instants (rows check every plant-second inside a longer broadcast since critic round 3) */
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, hist = [];
   to(q, 378.6); q.handleCommand({ action: 'set_hpi', active: false }); to(q, 1109.3); q.handleCommand({ action: 'close_block_valve' });
   for (var t = Math.ceil(1109.3 - t0); t <= 1800 && tick === null; t++) {
@@ -148,18 +148,18 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
 })();
 
 /* 2c'. AND THE TILE READS 99 WHEN IT TICKS (layman pass 2026-12-15: it ticked with the tile on 100, inside the 20 % a share
- * allows). MEASURED without the share's now-term, STOP 6:00, block valve 20:00, seeds 1-24: seed 2 ticked 23:05 with the
- * level at 99.58 % (tile 100), seed 12 at 99.50; 22 seeds under 99.5. INJECTION, by hand 2026-12-15: `ok && ` dropped from the
- * share line in layers/simulation_service.js -> red (99.58 %). */
+ * allows). MEASURED without the share's now-term, STOP 6:00, block valve 20:00, seeds 1-24 at 10x: seed 13 ticked 23:19 with the
+ * level at 99.55 % (tile 100), 23 seeds under 99.5 (at 60x, before rows were checked every plant-second: seeds 2 and 12).
+ * INJECTION, by hand 2026-12-15: `ok && ` dropped from the share line in layers/simulation_service.js -> red. */
 (function () {
-  var q = boot(2); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 60;
+  var q = boot(13); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;   /* 10x: the reading at the tick is the tick's own */
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, lvl = null;
   to(q, t0 + 360); q.handleCommand({ action: 'set_hpi', active: false }); to(q, t0 + 1200); q.handleCommand({ action: 'close_block_valve' });
   for (var t = 1201; t <= 1800 && tick === null; t++) {
     var z = to(q, t0 + t);
     if ((z.metadata.start_script.done || []).indexOf(9) >= 0) { tick = t; lvl = z.instruments.pzr_level; }
   }
-  ck('seed 2: the tile reads 99 at the moment "drops to 99 %" ticks', tick !== null && lvl < 99.5, 'tick ' + mmss(tick) + ', level ' + (lvl == null ? '-' : lvl.toFixed(2)) + ' %');
+  ck('seed 13: the tile reads 99 at the moment "drops to 99 %" ticks', tick !== null && lvl < 99.5, 'tick ' + mmss(tick) + ', level ' + (lvl == null ? '-' : lvl.toFixed(2)) + ' %');
 })();
 
 /* 2d. THE CLOCK SPEED DOES NOT MOVE THE LEVEL ROW (critic, 2026-12-15): STOP at 6:00 and the block valve at 20:00, the
