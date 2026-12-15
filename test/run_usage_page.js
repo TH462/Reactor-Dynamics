@@ -1306,7 +1306,7 @@ async function renderSessionDetail(rows, sid, seen) {
     copy[id] = { title: starts[id].list.title, rows: rws }; });
   ck('GUIDED_STARTS covers every guided start with a list (' + listed.length + ')', listed.length >= 5
     && JSON.stringify(Object.keys(umod.GUIDED_STARTS).sort()) === JSON.stringify(listed), Object.keys(umod.GUIDED_STARTS).join(','));
-  ck('...and each title and row text matches the authored list exactly', listed.every(function (id) {
+  ck('...and each title and row text matches the authored list exactly (on drift: node tools/gen_guided_starts.js)', listed.every(function (id) {
     return JSON.stringify(umod.GUIDED_STARTS[id]) === JSON.stringify(copy[id]); }),
     listed.filter(function (id) { return JSON.stringify(umod.GUIDED_STARTS[id]) !== JSON.stringify(copy[id]); }).join(','));
   require(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_config.js'));
