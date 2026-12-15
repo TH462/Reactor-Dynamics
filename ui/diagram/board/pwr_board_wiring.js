@@ -3042,7 +3042,24 @@
    * Manuals/03 §2.0 list it as a two-press control, and the old board armed it with the same
    * CONFIRM? for 3 s that SCRAM uses (ui/app.js armedConfirm). The first press puts a CONFIRM?
    * button beside the valve; the valve or that button within 3 s closes it. Opening is one click. */
-  var MSIV_ID = 'imrpp99kx2y', msivArm = null;
+  var MSIV_ID = 'imrpp99kx2y', msivArm = null, msivGhost = null, MSIV_GHOST_MS = 1000;
+  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15): the tag expires after 3 s and the layman's second
+   * click, at ~8 s, landed on the turbine valve that had been under it. For 1 s after the tag times out, a click inside
+   * the rectangle it covered is swallowed (capture phase, before any control sees it); clicks anywhere else are
+   * untouched, and the 3 s window stays (the SCRAM precedent). test/verify_start_slb.js gates it. */
+  function msivGhostGuard(e) {
+    var g = msivGhost;
+    if (!g || Date.now() > g.until) { msivGhost = null; return; }
+    if (e.clientX >= g.l && e.clientX <= g.r && e.clientY >= g.t && e.clientY <= g.b) { e.stopPropagation(); e.preventDefault(); }
+  }
+  function expireMsiv() {
+    var el = msivArm && msivArm.el;
+    if (el && el.getBoundingClientRect) {
+      var r = el.getBoundingClientRect();
+      msivGhost = { l: r.left, r: r.right, t: r.top, b: r.bottom, until: Date.now() + MSIV_GHOST_MS };
+    }
+    disarmMsiv();
+  }
   function disarmMsiv() {
     if (!msivArm) return;
     clearTimeout(msivArm.timer);
@@ -3052,7 +3069,7 @@
   function fireMsivClose() { disarmMsiv(); cmd({ action: 'close_msiv' }); }
   function armMsivClose() {
     disarmMsiv();
-    msivArm = { el: null, timer: setTimeout(disarmMsiv, 3000) };
+    msivArm = { el: null, timer: setTimeout(expireMsiv, 3000) };
     var stage = refs && refs.stage, item = null;
     if (!stage || typeof document === 'undefined') return;   /* headless: the arm still stands */
     ((window.RD_PWR_BOARD_DOC && window.RD_PWR_BOARD_DOC.items) || []).forEach(function (it) { if (it.id === MSIV_ID) item = it; });
@@ -3070,6 +3087,7 @@
     pop.appendChild(b);
     stage.appendChild(pop);
     msivArm.el = pop;
+    if (!stage._msivGhostGuard) { stage._msivGhostGuard = true; stage.addEventListener('click', msivGhostGuard, true); }
   }
 
   // Clickable-valve toggle targets (component onControl 'toggle')

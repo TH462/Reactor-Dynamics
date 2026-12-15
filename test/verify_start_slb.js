@@ -174,6 +174,34 @@ var STARTS = [
   }
   ck('switching: no page errors', !errs.length, errs[0]);
   await p.close();
+  /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, opened the turbine
+   * valve that had been under the tag). Click the MSIV once, let the 3 s window lapse, click where CONFIRM? was at 3.5 s:
+   * the click reaches nothing under it, no command reaches the service, the MSIV is still open. MEASURED at 1440x900: under the
+   * tag is the Turbine Control Valve (imrr45syy4v), which has no click action, so his click opened nothing either; the guard
+   * is for any control a layout puts there. INJECTION, by hand 2026-12-15: the capture guard (msivGhostGuard in
+   * pwr_board_wiring.js) not installed -> red, 1 click reaches the valve's element. */
+  p = await b.newPage({ viewport: { width: 1440, height: 900 } }); errs = [];
+  p.on('pageerror', function (e) { errs.push(e.message); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="steam_break_outside"]');
+  await p.waitForSelector('.start-list'); await p.waitForTimeout(700);
+  await p.click('[data-item="imrpp99kx2y"]');
+  var tag = await p.evaluate(function () { var e = document.querySelector('.bd-msiv-confirm button'), r = e && e.getBoundingClientRect();
+    var s = RD.__dev.service(), h = s.handleCommand; window.__cmds = [];
+    s.handleCommand = function (c) { window.__cmds.push(c && c.action); return h.apply(this, arguments); };
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; });
+  await p.waitForTimeout(3500);
+  /* the element under the tag gets a listener of its own: the guard must stop the click before any control's handler */
+  var under = tag && await p.evaluate(function (t) { var e = document.elementFromPoint(t.x, t.y), it = e && e.closest('[data-item]'); window.__hits = 0;
+    if (e) e.addEventListener('click', function () { window.__hits++; }); return it ? it.getAttribute('data-item') : (e && e.tagName); }, tag);
+  if (tag) await p.mouse.click(tag.x, tag.y);
+  await p.waitForTimeout(400);
+  var after = await p.evaluate(function () { return { hits: window.__hits, cmds: window.__cmds.join(','), msiv: RD.__dev.service().assembleSnapshot().instruments.msiv_open, tag: !!document.querySelector('.bd-msiv-confirm') }; });
+  ck('MSIV: a click where CONFIRM? was, 0.5 s after it expired, operates nothing', !!tag && after.hits === 0 && after.cmds === '' && after.msiv === true && !after.tag,
+    'under the tag: ' + under + ', clicks reaching it ' + after.hits + ', commands [' + after.cmds + '], MSIV open ' + after.msiv);
+  ck('MSIV guard: no page errors', !errs.length, errs[0]);
+  await p.close();
   await b.close();
   console.log('worst room under Verdana: ' + JSON.stringify(worst));
   console.log('\n' + pass + '/' + (pass + fail));
