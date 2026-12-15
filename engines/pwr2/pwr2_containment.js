@@ -8,8 +8,9 @@
  * ---------------------------------------------------------------------------------------
  * SOURCED, both Ginna UFSAR ch15 (ML20339A101) — the anchor plant:
  *   NET FREE VOLUME **1×10⁶ ft³**  — *"Containment net free volume, ft3 1E6"*
- *   PRE-ACCIDENT CONDITION **125 °F and 1.0 psig** — *"initial (pre-accident) containment
- *   conditions of 125ºF and 1.0 psig"*
+ *   INITIAL CONDITION **125 °F and 0 psig (14.7 psia)**, normal operation, UFSAR ch6 §6.2.2.1.2.2 (owner
+ *   ruling 2026-12-15) — NOT the analysis' *"initial (pre-accident) containment conditions of 125ºF and
+ *   1.0 psig"* (ch15; TS Bases B 3.6.4). See CTMT.initial_psig.
  *
  * ⚠ THERE IS NO SOURCED DESIGN PRESSURE, and the near-miss is worth recording. The only hit in the
  * corpus is NUREG-1431 Rev 4 Bases: *"[44.1] psig results from the LOCA analysis… maximum peak
@@ -78,8 +79,16 @@
   var CTMT = {
     ginna_free_volume_ft3: 1.0e6,     /* [sourced] Ginna UFSAR ch15 */
     initial_temp_f:        125.0,     /* [sourced] pre-accident */
-    initial_psig:          1.0,       /* [sourced] pre-accident */
-    src: 'Ginna UFSAR ch15 (ML20339A101) — free volume and pre-accident conditions'
+    /* [sourced, OWNER RULING 2026-12-15] 0 psig, the plant AS OPERATED: Ginna UFSAR ch6 (ML20339A065)
+     * §6.2.2.1.2.2 item 2, "Normal operation atmosphere conditions are 125 °F, density of 0.0717 lb/ft3,
+     * and pressure of 14.7 psia." DEPARTS from the analysis value, TS Bases B 3.6.4 (ML20339A221):
+     * "The initial pressure condition used in the containment analysis was 15.7 psia (1.0 psig)" —
+     * a conservative licensing bound, which made a 5 % small break trip on CONTAINMENT PRESSURE HIGH
+     * before low pressurizer pressure, against UFSAR ch15 §15.6.4.1.3.4 (#799). Owner: "Yes" to
+     * "Start containment at 0 psig (normal operation), so the small break trips on low pressure
+     * first?" (RULINGS.md). 125 °F is common to both sources. */
+    initial_psig:          0.0,
+    src: 'Ginna UFSAR ch15 (ML20339A101) free volume; ch6 (ML20339A065) §6.2.2.1.2.2 normal-operation 125 °F, 14.7 psia'
   };
 
   /* ---- ACTIVE HEAT REMOVAL (#784) — CONTAINMENT SPRAY AND THE RECIRCULATION FAN COOLERS ----
@@ -468,7 +477,7 @@
     var T = opts.temp_c === undefined ? f2c(CTMT.initial_temp_f) : opts.temp_c;
     var P = opts.pressure_mpa === undefined ? psigToMpa(CTMT.initial_psig) : opts.pressure_mpa;
     /* AIR MASS IS DERIVED FROM THE SOURCED INITIAL CONDITION, not chosen. The atmosphere starts at
-     * 125 degF and 1.0 psig, and the air that produces that in this volume is m = PV/RT. Steam
+     * 125 degF and 0 psig (normal operation, CTMT.initial_psig), and the air that produces that in this volume is m = PV/RT. Steam
      * partial pressure at 125 degF is small but not zero, and it is subtracted rather than ignored
      * so the air mass is the air's. */
     var Pv0 = W.P_sat(T);

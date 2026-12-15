@@ -2792,7 +2792,7 @@
         /* the SGTR stream's one-step carriers (#507 wave 5) — old saves land on 0, healthy */
         _sgtrKgs: e._sgtrKgs, _sgtrH: e._sgtrH,
         /* the break's live containment backpressure carrier (#543) — an old save lands on
-         * undefined and the break rides the sourced 1.0 psig default for ONE step, the
+         * undefined and the break rides the sourced 0 psig default for ONE step, the
          * pre-fix constant exactly */
         _ctP: e._ctP,
         /* CONTAINMENT ESF: the spray and fan response clocks and the one-shot fan realign (#910).

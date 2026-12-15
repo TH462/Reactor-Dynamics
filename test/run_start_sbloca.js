@@ -102,6 +102,7 @@ function ride(seed, o) {
     if (o.cdAt && t >= cdAt && t <= cdAt + 900) { r.lateDump = Math.max(r.lateDump || 0, ts.steam_dump_valve_pct || 0);
       if (t === cdAt + 60) r.lateRamp = z.control_state.steam_dump_ramping === true; }
     if (r.eccs === null && ts.eccs_pumps_running) { r.eccs = t; r.siCause = siCause(q.engine, 0); }
+    if (r.trip == null && ts.scrammed) { r.trip = t; r.tripP = P; var pto = find(q.engine, 'trip_cause', 0); r.tripCause = pto ? pto.trip_cause : undefined; }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (o.stop && r.stopped === null && chk[R_BACK] != null) { q.handleCommand({ action: 'set_hpi', active: false }); r.stopped = t; }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
@@ -139,16 +140,18 @@ var typ = {};
   var r = typ[seed] = ride(seed, { end: seed === 42 ? 10800 : 9900, rcp: TYP.rcp, cd: TYP.cd });
   var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > Math.max(45, 0.05 * p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
   ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'no_after_boil');
-  /* MEASURED 1:01 on cause si_hi_ctmt_press. The row says CONTAINMENT PRESSURE HIGH gets there first HERE and names the
-   * real plant's low pressurizer pressure (Ginna UFSAR ch15 15.6.4.1.3.4). HR10: this asserts what the row promises the
+  /* MEASURED 1:25 on cause si_lo_pzr_press (0 psig start, owner 2026-12-15; 1:01 on si_hi_ctmt_press before). HR10: this asserts what the row promises the
    * player, SI by itself inside 90 s, by ANY cause; the cause is printed, not graded, because the containment-first order
    * is a known departure (#799, DESIGN_COMPANION 8.55) and a fix to it must not redden the list. */
   ck('seed ' + seed + ': the reactor trips and SI starts by itself inside the first 90 s (any cause)', r.eccs !== null && r.eccs < 90,
      'ECCS ' + mmss(r.eccs) + ', cause ' + r.siCause, 'sev2');
-  /* MEASURED 1:49 (seed 42) and 1:46 (seed 7). The row prints 2 min; the route presses 30 s after. */
-  /* The row names CONTAINMENT PRESSURE HIGH as what gets there first HERE (#799, no containment heat sink). Asserted so a fix to
-   * #799 reddens this as a canary that the row is stale (HR9); the any-cause check above is what the player is promised. */
-  ck('seed ' + seed + ': here the SI cause is CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press), as the row says', r.siCause === 'si_hi_ctmt_press', String(r.siCause), 'porv');
+  /* MEASURED 1:46 both seeds (0 psig start; 1:49 / 1:46 before). The row prints 2 min; the route presses 30 s after. */
+  /* The row names what happens since containment starts at 0 psig (owner ruling 2026-12-15, #799): MEASURED trip 1:10 on
+   * overtemperature delta-T (1,866 psig), SI 1:25 on low pressurizer pressure; before it, CONTAINMENT PRESSURE HIGH won both at
+   * 1:01. Ginna UFSAR ch15 §15.6.4.1.3.4 trips on low pressurizer pressure; the OT delta-T lead is a finding, not graded away.
+   * Asserted so a change in either cause reddens the row (HR9). */
+  ck('seed ' + seed + ': as the row says, the trip is OVERTEMPERATURE DELTA-T at 1:00-1:20 and SI comes on LOW PRESSURIZER PRESSURE, not containment', r.siCause === 'si_lo_pzr_press' && r.trip != null && r.trip >= 60 && r.trip <= 80 && r.tripCause === 'ot_delta_t',
+     'trip ' + mmss(r.trip) + ' (' + r.tripCause + ', ' + (r.tripP || 0).toFixed(0) + ' psig), SI ' + String(r.siCause), 'porv');
   ck('seed ' + seed + ': the RCP rule (ECCS running, plant minus SG pressure under 210 psi) is met between 1:30 and 2:00', r.crit !== null && r.crit >= 90 && r.crit <= 120, mmss(r.crit), 'sev2');
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
@@ -180,8 +183,8 @@ var typ = {};
   ck('seed ' + seed + ': by the end of the ride every row is checked', Object.keys(r.chk).length === ROWS.length, Object.keys(r.chk).join(), 'no_cd');
   /* The cut-back row: the cue comes at 2 h 27-30 min and is gone again inside 20 min ("for a few minutes"). #799 (2026-12-15):
    * the structural heat sinks moved it 2:27:52 -> 2:29:19 (seed 42, MEASURED); the window moved with the measurement. */
-  ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 27-30 min and is lost inside 20 min',
-     r.cue !== null && r.cue >= 8820 && r.cue <= 9000 && r.cueLost !== null && r.cueLost - r.cue < 1200, 'cue ' + mmss(r.cue) + ', lost ' + mmss(r.cueLost), 'man100');
+  ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 28-31 min and is lost inside 20 min',
+     r.cue !== null && r.cue >= 8880 && r.cue <= 9060 && r.cueLost !== null && r.cueLost - r.cue < 1200, 'cue ' + mmss(r.cue) + ', lost ' + mmss(r.cueLost), 'man100');
   if (seed === 42) {
     ck('15 min: the dump card reads RAMPING (pressure mode walking down to the typed 135)', r.ramping === true, String(r.ramping), 'auto_only');
     /* THE END LINE: at 3 h primary pressure 560-640 psig, above RHR's 440 psi permissive; subcooling gone again. */

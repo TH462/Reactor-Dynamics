@@ -807,7 +807,7 @@
        * `_slbKgs` is the flow the generator actually delivered to the break last step. */
       slb: null, _slbKgs: 0,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
-       * sourced 1.0 psig pre-accident default until containment has stepped once (#543). */
+       * sourced 0 psig initial default until containment has stepped once (#543; owner 2026-12-15, was 1.0). */
       _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
       _letdownKgs: 0,
       _ctP: undefined,
@@ -1592,7 +1592,7 @@
     var b = eng.slb;
     if (!b || !(b.area_m2 > 0)) return 0;
     var P1 = eng.sg.P;
-    var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.1082) : 0.101325;
+    var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.101325) : 0.101325;   /* 0 psig initial (owner 2026-12-15; was 0.1082) */
     if (!(P1 > P2)) return 0;
     var pr = Math.max(P2 / P1, SLB_PCRIT);
     var rho = W.rho_v_sat(P1);
@@ -2005,7 +2005,7 @@
      * break discharges against LIVE containment pressure (#543) — LAST step's, since
      * containment steps below this (one-step lag, the house convention; the retired engine's
      * pwr_primary.js carried the same coupling the same way). Undefined on the first step
-     * (and on an old save) falls to the sourced 1.0 psig pre-accident default in pwr2_break.
+     * (and on an old save) falls to the sourced 0 psig initial default in pwr2_break (1.0 psig before 2026-12-15).
      * Without this a large break kept discharging against a frozen 1.0 psig after containment
      * passed RCS pressure: measured, 12,857 kg moved UP a 19.6 psi adverse gradient and total
      * discharge ran 15 % high at 1800 s. */

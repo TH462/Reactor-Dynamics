@@ -432,7 +432,7 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
 ### 6.5 Containment pressure (indication only, 2026-12-14)
 
 - The number marked **CTMT** just below the relief tank, in **psig**: the pressure inside the
-  containment building, from its instrument. About **1.0 psig (0.007 MPa)** at power.  
+  containment building, from its instrument. About **0 psig** at power (Ginna's normal operation, 14.7 psi absolute).  
 - A leak **inside** the building raises it as the water flashes to steam; a leak into a steam
   generator does not. That is the quickest way to tell a loss-of-coolant accident from a tube rupture.  
 - The relief tank's reading (§6.4) is measured **against** this one. The containment alarms are on

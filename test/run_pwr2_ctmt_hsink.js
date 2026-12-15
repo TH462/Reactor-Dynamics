@@ -113,8 +113,8 @@ ck('cond-matches', 'the heat the walls take comes out as condensate: extra sump 
 var ctI = C.createContainment({}), rI, mx = 0;
 for (var j = 0; j < 3600; j++) { rI = C.stepContainment(ctI, 1.0, { fan_normal: true }); mx = Math.max(mx, Math.abs(rI.hs_kW)); }
 /* not exactly zero: the atmosphere solve settles 1e-7 degC off its seed, MEASURED 0.015 kW at most */
-ck('heat-intact', 'an intact building does not move: 1 h, no break, the walls exchange under 1 kW and it holds 1.0 psig, 125 degF',
-   mx < 1 && Math.abs(rI.pressure_psig - 1.0) < 1e-3 && Math.abs(F(rI.containment_temp_c) - 125) < 1e-3,
+ck('heat-intact', 'an intact building does not move: 1 h, no break, the walls exchange under 1 kW and it holds 0 psig, 125 degF',
+   mx < 1 && Math.abs(rI.pressure_psig - 0.0) < 1e-3 && Math.abs(F(rI.containment_temp_c) - 125) < 1e-3,
    'max |q| ' + mx + ' kW, ' + rI.pressure_psig.toFixed(4) + ' psig, ' + F(rI.containment_temp_c).toFixed(3) + ' degF');
 /* migration: a mid-event save from before #799 (no hs) resumes at the pressure it was saved at */
 var ctM = C.createContainment({}), rm;
@@ -194,11 +194,12 @@ if (!FAST) {
        rf > 0.80 && rf < 0.95, (r.Ea_pk / 1e6).toFixed(3) + ' GJ of ' + (r.Ef_pk / 1e6).toFixed(3) + ' = ' + rf.toFixed(3) + ' (peak ' + r.pk.toFixed(2) + ' psig)');
   });
 }
-/* ⚠ TRACKED RED (2026-12-15, #799). Ginna UFSAR ch15 §15.6.4.1.3.4: "Reactor trip occurs when the
- * reactor trip low pressurizer pressure setpoint is reached." MEASURED with the sourced walls at the
- * sourced 1.0 psig initial condition: containment reaches 3.5 psig at 60.3 s, the plant 1,760 psig at
- * 76.6 s — the walls bought 5.1 s of a 21 s gap. Starting at the 14.7 psia NORMAL condition (UFSAR ch6
- * §6.2.2.1.2.2) the order is the source's (96.1 vs 78.7 s). Owner question, see TUNING_LOG. */
+/* THE TRIP ORDER (#799; owner ruling 2026-12-15, containment starts at 0 psig). Ginna UFSAR ch15
+ * §15.6.4.1.3.4: "Reactor trip occurs when the reactor trip low pressurizer pressure setpoint is
+ * reached." The walls alone did not win it: at the analysis' 1.0 psig start containment reached 3.5 psig
+ * at 60.3 s, the plant 1,760 psig at 76.6 s (the walls bought 5.1 s of a 21 s gap). At the normal-
+ * operation 0 psig (UFSAR ch6 §6.2.2.1.2.2) the order is the source's — numbers in the detail.
+ * Injection: the initial condition put back to 1.0 psig reddens it. */
 var SB = ride('large_loca', 0.05, 200, true);
 ck('plant-sbloca-order', 'small break (5 %, 1.0 cm2): the plant reaches the 1,760 psig low-pressure trip before containment reaches 3.5 psig',
    SB.lp !== null && (SB.ct35 === null || SB.lp < SB.ct35), 'low pressure ' + (SB.lp || 0).toFixed(1) + ' s, containment 3.5 psig ' + (SB.ct35 || 0).toFixed(1) + ' s');
@@ -224,6 +225,8 @@ var MUT = [
    'A: s[1] / 10.7639,', 'A: 2 * s[1] / 10.7639,', ['plant-walls-film-a', 'plant-walls-film-b', 'plant-walls-film-c', 'plant-walls-film-d'], 'all'],
   ['the walls under-absorb: coefficient halved', 'pwr2_containment.js',
    'uchida_mult: 1.0,', 'uchida_mult: 0.5,', ['plant-walls-film-a', 'plant-walls-film-b', 'plant-walls-film-c', 'plant-walls-film-d'], 'all'],
+  ['containment starts at the analysis\' 1.0 psig instead of the normal 0 psig', 'pwr2_containment.js',
+   'initial_psig:          0.0,', 'initial_psig:          1.0,', ['plant-sbloca-order', 'heat-intact']],
   ['the SRP 1.2x multiplier taken', 'pwr2_containment.js',
    'uchida_mult: 1.0,', 'uchida_mult: 1.2,', ['src-uchida']],
   ['the sump rows put back (sink 3, the basement floor)', 'pwr2_containment.js',

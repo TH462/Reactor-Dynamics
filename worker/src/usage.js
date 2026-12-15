@@ -831,7 +831,7 @@ export const GUIDED_STARTS = {
     "Spray starts (30 psig signal).",
     "Containment keeps rising with the MSIV shut.",
     "Leave AFW (auxiliary feed) running.",
-    "Containment peaks near 50 psig.",
+    "Containment peaks near 49 psig.",
     "Containment falls under 45 psig.",
     "The PORV (relief valve) opens and stays open.",
     "Containment under 35 psig, falling.",

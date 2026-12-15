@@ -2,7 +2,7 @@
  *
  * THE INITIAL CONDITION IS THE LOAD-BEARING CHECK, which is not obvious.
  *
- * Containment starts at a SOURCED state — 125 °F and 1.0 psig (Ginna ch15) — and reproducing it
+ * Containment starts at a SOURCED state — 125 °F and 0 psig (Ginna ch6 §6.2.2.1.2.2, normal operation; was ch15's 1.0 psig) — and reproducing it
  * requires the air-mass derivation, the vapour partial pressure and the flash solve to ALL be
  * right at once. Two separate defects in this file were caught by exactly that check and by
  * nothing else:
@@ -38,8 +38,10 @@ function loadFrom(src) {
 }
 
 /* THE SOURCE, RETYPED — Ginna UFSAR ch15 (ML20339A101): "Containment net free volume, ft3 1E6";
- * "initial (pre-accident) containment conditions of 125ºF and 1.0 psig". */
-var DOC = { free_volume_ft3: 1.0e6, init_f: 125.0, init_psig: 1.0 };
+ * and ch6 (ML20339A065) §6.2.2.1.2.2: "Normal operation atmosphere conditions are 125 °F ... and pressure
+ * of 14.7 psia" — the plant as operated (owner ruling 2026-12-15; the ch15 analysis value, "125ºF and
+ * 1.0 psig", is the conservative bound this plant departs from). */
+var DOC = { free_volume_ft3: 1.0e6, init_f: 125.0, init_psig: 0.0 };
 
 function runSuite(C, rec, quiet) {
   function ck(name, got, want, tol, unit) {
@@ -203,15 +205,15 @@ function runSuite(C, rec, quiet) {
   /* #799 (2026-12-15): with the structural heat sinks the no-fan leg crosses at 6.9 h (MEASURED, 24,938 s;
    * 2.76 psig at 4 h), not inside 4 h — the walls take 0.13 MW of the leak's heat. Ridden 8 h. HR10: the
    * claim (fans level a leak that would otherwise reach SI) is kept; only the horizon moved. */
-  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 8 * 3600);
+  var lkF = leakRide({ fan_normal: true }, 4 * 3600), lkN = leakRide({}, 14 * 3600);
   ckT('normal fans: a small leak LEVELS OFF under the 3.5 psig SI backup',
       lkF.cr.containment_pressure_mpa < SI_MPA &&
       Math.abs(lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377 < 0.02,
       (lkF.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 4 h, moved ' +
       ((lkF.cr.containment_pressure_mpa - lkF.at3) * 145.0377).toFixed(4) + ' psi in the last hour');
-  ckT('...and the SAME leak with no fans crosses it inside 8 h (the other branch; the walls slow it, #799)',
+  ckT('...and the SAME leak with no fans crosses it inside 14 h (the other branch; the walls slow it, #799; from 0 psig, 2026-12-15: 18.202 psia at 12 h against 18.196)',
       lkN.cr.containment_pressure_mpa > SI_MPA,
-      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 8 h');
+      (lkN.cr.containment_pressure_mpa * 145.0377).toFixed(3) + ' psia at 14 h');
   ckT('normal operation runs the sourced FOUR units (UFSAR 6.2.2.1.2.1); the realign, alone or with them, also runs four — it never drops a running fan',
       C.CS.crfc_units_normal === 4 && lkF.cr.fan_units === 4 && lkN.cr.fan_units === 0 &&
       C.stepContainment(C.createContainment({}), 0.02, { fan_normal: true, fan_active: true }).fan_units === C.CS.crfc_units_normal &&
@@ -219,7 +221,7 @@ function runSuite(C, rec, quiet) {
       'normal ' + C.CS.crfc_units_normal + ', realign alone ' + C.stepContainment(C.createContainment({}), 0.02, { fan_active: true }).fan_units);
   var intact = C.createContainment({}), qr = null;
   for (var q = 0; q < 3600; q++) qr = C.stepContainment(intact, 1.0, { fan_normal: true });
-  ckT('an intact containment with the fans running stays at its sourced 125 degF and 1.0 psig',
+  ckT('an intact containment with the fans running stays at its sourced 125 degF and 0 psig',
       Math.abs(qr.containment_temp_c - 51.6667) < 1e-3 && qr.fan_kW === 0,
       (qr.containment_temp_c * 1.8 + 32).toFixed(3) + ' degF, ' + qr.fan_kW + ' kW');
 
@@ -238,7 +240,7 @@ function runSuite(C, rec, quiet) {
    * Sources RETYPED from WTSM §3.2 (ML11223A213), not read back from the module: three-quarters
    * full, 120 degF initial, Table 3.2-4 normal backpressure 3 psig, Table 3.2-6 disc 100 psig. */
   head('RELIEF TANK  [quench, cover-gas compression, a one-way disc that stays blown]');
-  var PSI = 145.0377, Pdis = (2235 + 14.7) / PSI, hS = W.h_g(Pdis), CT0 = (1.0 + 14.696) / PSI;
+  var PSI = 145.0377, Pdis = (2235 + 14.7) / PSI, hS = W.h_g(Pdis), CT0 = 14.696 / PSI;   /* containment at its 0 psig initial condition (owner 2026-12-15) */
   var tk = C.createContainment({}).prt, q0 = C.stepPrt(tk, 0.02, { ctmt_mpa: CT0 });
   ck('a normal tank reads the WTSM 3 psig (gauge on containment)', q0.gauge_mpa * PSI, 3.0, 1e-6, 'psig');
   ck('...at the WTSM 120 degF', q0.temp_c * 1.8 + 32, 120.0, 1e-3, 'degF');
@@ -378,7 +380,7 @@ var MUTATIONS = [
   ['the sourced free volume moves', 'ginna_free_volume_ft3: 1.0e6,', 'ginna_free_volume_ft3: 2.0e6,'],
   ['the sourced initial temperature moves', 'initial_temp_f:        125.0,',
    'initial_temp_f:        90.0,'],
-  ['the sourced initial pressure moves', 'initial_psig:          1.0,', 'initial_psig:          5.0,'],
+  ['the sourced initial pressure moves', 'initial_psig:          0.0,', 'initial_psig:          5.0,'],
   ['containment moves onto the POWER basis, breaking the declared reasoning',
    '    return RD.cvcs ? RD.cvcs.volumeScale() : 1;', '    return 300 / 1520;'],
   ['the solver clamp stops being reported', '      solver_clamped: ct.T_c >= 199.999,',

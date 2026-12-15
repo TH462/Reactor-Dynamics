@@ -38,8 +38,9 @@ function loadFrom(src) {
 
 /* THE SOURCE, RETYPED — 10 CFR 50 App. K I.C.1.b: a discharge coefficient applied to the postulated
  * break area, "these values spanning the range from 0.6 to 1.0". Back-pressure is Ginna's
- * pre-accident containment condition, 1.0 psig (ML20339A101). */
-var DOC = { cd_min: 0.6, cd_max: 1.0, back_psig: 1.0 };
+ * normal-operation containment condition, 0 psig / 14.7 psia (UFSAR ch6 ML20339A065 §6.2.2.1.2.2; owner
+ * ruling 2026-12-15 — was the ch15 analysis value, 1.0 psig). */
+var DOC = { cd_min: 0.6, cd_max: 1.0, back_psig: 0.0 };
 function plant(opts) { return S.createPlant(Object.assign({ h: W.h_l(304.5, 15.41), P: 15.41 }, opts || {})); }
 
 function runSuite(B, rec, quiet) {
@@ -84,7 +85,7 @@ function runSuite(B, rec, quiet) {
   ckT('the default coefficient sits INSIDE the sourced range',
       B.BREAK.cd_default >= DOC.cd_min && B.BREAK.cd_default <= DOC.cd_max,
       'Cd = ' + B.BREAK.cd_default);
-  ck('back-pressure is the sourced containment pre-accident condition',
+  ck('back-pressure is the sourced containment normal-operation condition',
      B.BREAK.backpressure_mpa * 145.0377 - 14.696, DOC.back_psig, 0.01, 'psig');
 
   /* ---- THE DISCHARGE LAW ------------------------------------------------------------------ */
@@ -234,7 +235,7 @@ var MUTATIONS = [
   ['the held-plant guard is removed — a frozen plant goes on discharging (#585)',
    '    if (sys.beyond_model === true) open = false;', ''],
   ['the App. K coefficient range moves', 'cd_min: 0.6, cd_max: 1.0,', 'cd_min: 0.3, cd_max: 1.5,'],
-  ['the sourced back-pressure moves', 'backpressure_mpa: (1.0 + 14.696) / 145.0377,',
+  ['the sourced back-pressure moves', 'backpressure_mpa: 14.696 / 145.0377,',
    'backpressure_mpa: 0.5,'],
   ['a missing node is tolerated instead of throwing',
    "      throw new Error('pwr2_break: no node \"' + br.node + '\" in this plant — a break must be ' +\n                      'somewhere, and a silently-missing node would discharge nothing for ever.');",
