@@ -37,6 +37,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the small-break LOCA list, from the owner's playthrough (2026-12-15)
+
+- **The steam dump's AUTO-then-type order now walks from the plant.** Pressing AUTO first and then typing a lower DUMP SETPOINT walked down from 1020 psia (7.03 MPa) instead of the steam pressure: 44 psi (0.30 MPa) and about 5 min of shut dumps on his route. Either order now starts from the header.
+- **List text in plain words:** the AFW row no longer says main feed "overfilled the SGs" (one steam generator; level is high); the RCP row says when to stop the pumps; the dump row says pressing after about 25 min leaves the dumps shut because the break already cools faster; the end line says only that the fuel stays covered (the RCP-trip result stays in Manuals 02 §5.6).
+
 ### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
 
 - **A step the player takes, still open past its time, turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). Rows that report the plant never fall due (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min late, gated); steps cued on a reading carry `due: false` (Davis-Besse START/STOP, TMI-2 STOP at 75 % and the hold after it).
