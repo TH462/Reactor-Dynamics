@@ -101,10 +101,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="1"]'); var on = await lit();
     await p.hover('[data-sl-row="9"]'); var swap = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it', on === 3 && swap === 1 && off === 0, [on, swap, off].join());
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });

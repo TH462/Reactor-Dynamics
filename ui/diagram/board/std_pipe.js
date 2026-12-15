@@ -217,6 +217,32 @@
    * samples `document.getAnimations()` ten times: it fails if a running CSSTransition ever
    * targets a rect/line/g inside `.pwr-board-stage` on height/y/transform. Restore one of those
    * declarations and it goes red — so this rule is enforced, not just written down. */
+  /* THE ALARM FLASHES ARE NOT DECORATION AND ARE NOT ADVANCED HERE (owner 2026-12-15: "Some of the gauge flicker went
+   * away when I acknowledged the alarms."). Paused and stepped from the paint, their phases aliased to the app's paint
+   * rate (4.6/s on his machine: 104 ms .. >1 s, blinks skipped). Left running they are opacity animations on their own
+   * layer (ui/shell.css), which the compositor keeps on the wall clock. Keyed on the keyframe name. */
+  /* bdActuatedFlash (protection latch) and bdMsgFlash (board message) joined 2026-12-15 (critic): opacity too, so the
+   * compositor runs them. They sit on the board, so a FROZEN board still holds them (syncFlash), as before. */
+  var ALARM_FLASH = { alarmCritFlash: 1, 'gauge-alarm-flash': 1, bdActuatedFlash: 1, bdMsgFlash: 1 };
+  /* ONE FLASHER: every alarm flash runs, anchored to the document timeline's origin, so all of them blink together
+   * and a tile re-parented by the alarm layout (which restarts its CSS animation: layoutAlarms moves every tile through
+   * a probe column) picks the common phase back up instead of restarting at "off". Measured before: one tile's flash
+   * restarted 3 times in 10 s. A real annunciator panel has one flasher too. */
+  function syncFlash(a, frozen) {
+    var el = a.effect && a.effect.target;
+    if (el && el.style && el.style.animationPlayState === 'paused') return;
+    try {
+      if (frozen && el && frozen.contains(el)) { if (a.playState === 'running') a.pause(); return; }
+      if (a.playState === 'paused') a.play();
+      if (a.startTime !== 0) a.startTime = 0;
+    } catch (e) {}
+  }
+  function syncAlarmFlashes() {
+    if (!document.getAnimations) return;
+    var list; try { list = document.getAnimations(); } catch (e) { return; }
+    var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
+    for (var i = 0; i < list.length; i++) if (ALARM_FLASH[list[i].animationName]) syncFlash(list[i], frozen);
+  }
   var animPrevMs = 0;
   function tickAnimations(now) {
     if (!document.getAnimations) return;
@@ -232,6 +258,7 @@
       var a = list[i];
       var cn = a.constructor && a.constructor.name;
       if (cn === 'CSSTransition') continue;
+      if (ALARM_FLASH[a.animationName]) { syncFlash(a, frozen); continue; }
       var st = a.playState;
       if (st === 'finished' || st === 'idle') continue;
       todo.push({ a: a, running: st === 'running', t: a.currentTime || 0 });
@@ -603,5 +630,5 @@
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
   window.StdPipe = { paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { flowMode = 'paint'; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
