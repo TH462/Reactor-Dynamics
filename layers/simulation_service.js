@@ -449,19 +449,48 @@
   SimulationService.prototype._checkStartRows = function (ts) {
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
-    var done = ss.done || (ss.done = []), ids = {}, n = 0;
-    def.list.parts.forEach(function (part) {
-      part.rows.forEach(function (row) {
-        var d = row[3] && row[3].done, i = n++, at = done.indexOf(i);
-        if (!d) return;
-        var met = function (c) { var x = ts[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
-        /* `and`: more conditions, same shape (one or an array), that must all hold too */
-        var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
-        if (ok && at < 0) done.push(i);
-        else if (!ok && at >= 0 && d.live) done.splice(at, 1);
-        if (d.id && (ok || at >= 0)) ids[d.id] = true;
-      });
+    var done = ss.done || (ss.done = []), ids = {}, rows = [];
+    def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
+    /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
+     * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
+     * plant value, checked after this one, is the list itself asking for the opposite (START, then STOP), so this
+     * row stops following the plant. A live row nothing later reverses (a block valve, AFW left running) still
+     * follows it both ways. `done` is kept in check-off order, so this needs no new saved state. Un-checks are decided
+     * after the pass: the reversing row checks in the same pass, later in the list (the STOP that stops the START). */
+    var drop = [];
+    function reversed(i, p) {
+      for (var j = i + 1; j < rows.length; j++) {
+        var dj = rows[j][3] && rows[j][3].done;
+        if (dj && dj.p === p && done.indexOf(j) > done.indexOf(i)) return true;
+      }
+      return false;
+    }
+    rows.forEach(function (row, i) {
+      var d = row[3] && row[3].done, at = done.indexOf(i);
+      if (!d) return;
+      var met = function (c) { var x = ts[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+      /* `and`: more conditions, same shape (one or an array), that must all hold too */
+      var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
+      if (ok && at < 0) done.push(i);
+      else if (!ok && at >= 0 && d.live) drop.push(i);
+      if (d.id && (ok || at >= 0)) ids[d.id] = true;
     });
+    drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });
+  };
+  /* WHEN A ROW IS OVERDUE *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step, turn that step
+   * yellow.")*: plant seconds from the accident's first event (the clock the panel shows), or null for none. The
+   * printed time (`row[0]`: "8 min", "1 h 50 min", "2½ min") is the typical time, gated against the list's own route
+   * by each start's runner (within 45 s or 5 %, or 20 s or 10 %); the row falls due a minute or 10 % after it,
+   * whichever is longer, so a player on pace never sees it late. `row[3].due`: a number overrides; `false` gives
+   * none (a row a recovering player is meant to prevent, such as TMI-2's core uncovering). */
+  RD.startRowDue = function (row) {
+    var o = row && row[3], m;
+    if (o && o.due === false) return null;
+    if (o && typeof o.due === 'number') return o.due;
+    m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s))?$/.exec(String((row && row[0]) || '').trim());
+    if (!m || !(m[1] || m[2])) return null;
+    var p = (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (+m[2] + (m[3] ? 0.5 : 0)) * (m[4] === 's' ? 1 : 60) : 0);
+    return Math.round(p + Math.max(60, 0.1 * p));
   };
   // What the snapshot says about it: null, or the script with the plant seconds left to its first event.
   SimulationService.prototype._startScriptBlock = function () {

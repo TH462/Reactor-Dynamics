@@ -103,8 +103,17 @@ function printed(r) { var m = /^(?:(\d+) h )?(\d+(?:½)?)\s*(min|s)$/.exec(r[0])
   ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,
      'dip ' + r.dip.toFixed(1) + ' %, STOP at ' + mmss(r.stop2) + ', peak ' + r.peakAfter.toFixed(0) + ' psig, lifts ' + r.lifts);
   ck('seed ' + seed + ': the core never uncovers and the fuel is undamaged', r.unc === 0 && !r.dmg, r.unc.toFixed(4));
-  ck('seed ' + seed + ': at the end every row is checked except the live restart row, unchecked by the second STOP',
-     (r.q.assembleSnapshot().metadata.start_script.done || []).slice().sort(function (a, b) { return a - b; }).join() === '0,1,2,3,4,5,6,7,8,9,11', (r.q.assembleSnapshot().metadata.start_script.done || []).join());
+  /* OWNER 2026-12-15 ("After the last step and the pzr filled again, the "when level falls below..." step became white
+   * again."): the second STOP is the list reversing the live START row, so that row stays checked (simulation_service.js
+   * _checkStartRows `reversed`). This check asserted the opposite before. INJECTION, by hand 2026-12-15: `reversed` made
+   * to return false -> done is 0-9,11 and this goes red. */
+  ck('seed ' + seed + ': at the end every row is checked, the restart row too: the second STOP does not un-check it',
+     (r.q.assembleSnapshot().metadata.start_script.done || []).slice().sort(function (a, b) { return a - b; }).join() === '0,1,2,3,4,5,6,7,8,9,10,11', (r.q.assembleSnapshot().metadata.start_script.done || []).join());
+  /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on the list's own route no row is
+   * still unchecked at its due time (RD.startRowDue: the printed time plus 1 min or 10 %), so a player on pace sees no amber.
+   * INJECTION, by hand: grace cut to 0 -> rows that check after their printed time (row 0 at 0:25) go red. */
+  var lateRows = ROWS.map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(r.chk[i] <= due) ? 'row ' + i + ' at ' + mmss(r.chk[i]) + ' due ' + mmss(due) : null; }).filter(Boolean);
+  ck('seed ' + seed + ': on the list\'s route every row checks off before its due time', !lateRows.length, lateRows.join('; ') || 'dues ' + ROWS.map(function (x) { return mmss(RD.startRowDue(x)); }).join(' '));
   if (seed === 42) ck('decay heat 10 min after the trip is under 0.3 % of rated', r.heat10 < 0.3, r.heat10.toFixed(3) + ' %');
 });
 

@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — guided scenario lists: late steps turn amber, a reversed step stays checked, Davis-Besse's level row (2026-12-15)
+
+- **A list step still open past its time turns amber with a "!"** (owner: "for all scenarios, when the time is up for a step, turn that step yellow"). Due = the printed time plus 1 min or 10 %, whichever is longer (`RD.startRowDue`); on every list's own route no row is late (gated). TMI-2's *core uncovers* and *fuel damaged* rows carry `due: false`: a player who saves the core should not see them warn.
+- **A live step the list itself reverses stays checked**: Davis-Besse's *press START below 95 %* went white again at the final STOP (seed 4660 replay, 2:11:23); now it stays green. TMI-2's restart row likewise. Block-valve and AFW rows still un-check when undone.
+- **Davis-Besse "Level comes back on scale" → "Level eases off 100 %."** Measured: level goes ≤ 99 % 5-8 min after the block valve (25:17-25:23 typical, 23:23 his route, 47:56 with the valve at 40 min), then falls 2.6-3.2 points an hour; it never visibly came back on scale.
+
 ### Added — telemetry for guided-scenario progress and player-injected failures (2026-12-15)
 
 - **Four new anonymous events** (owner, 2026-12-15: "Add the failures injected table. Are you also going to include a section for the scenarios some can see how far people get in them?"): `guided_start`, `guided_row`, `guided_complete` (start id, row number, plant seconds) and `failure_inject` (failure id, running scenario id or `none`, plant mode). Before this, a guided start sent only its load and a bare start-button command, and an injection sent `command{inject_failure}` with no id (measured in the browser on develop eae4fcdb). Disclosed on privacy.html; the dashboard's Feature usage page gains "Guided scenarios" and "Failures injected".

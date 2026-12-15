@@ -84,13 +84,18 @@
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
           ['20 min', 'Close the PORV block valve:', 'click the valve left of the PORV. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
-          // MEASURED below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
+          // REWORDED 2026-12-15 (owner's playthrough: "the pzr didnt drop at 25 minutes. the text here is a little confusing"):
+          // "Level comes back on scale" promised a fall the board does not show; the tile (toFixed(0)) only steps 100 -> 99.
+          // MEASURED 2026-12-15, level <= 99 % after the block valve: seeds 42 / 7 (block at 20 min) 25:23 / 25:17, his route
+          // (seed 4660, block at 18:23) 23:23, block at 40 min 47:56; so 5-8 min after the block valve. Then 99 -> 96 % took
+          // 62 / 62 / 69 / 57 min (2.6-3.2 points an hour), 95 % at 1:45-2:01. Pressure 1,057-1,060 psia meanwhile.
+          // Earlier: below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
           // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min). CE p. 2: "reduced from 2255 psig to 875 psig in
           // approximately twenty-one (21) minutes" (ML19322D924), the low; at 31 min it was recovering.
           // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
-          ['25 min', 'Level comes back on scale.', 'Pressure holds near 1,060 psi. (1977: 31 min; pressure had bottomed at 875 psig at 21 min.)',
+          ['25 min', 'Level eases off 100 %.', 'Then it falls only about 3 points an hour. Pressure holds near 1,060 psi. (1977: 31 min.)',
             { done: { p: 'pzr_level_pct', max: 99, after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
-          // MEASURED: the level drains about 2 points an hour; 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
+          // MEASURED: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
           // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
           // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
           // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.

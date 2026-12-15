@@ -73,6 +73,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.hover('[data-sl-row="8"]'); var one = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
     ck(T + 'pointing at the block-valve row lights it, leaving clears it', one === 1 && off === 0, one + ',' + off);
+    /* OVERDUE (owner 2026-12-15: "for all scenarios, when the time is up for a step, turn that step yellow."): at 7 min 30 s
+     * with STOP not pressed, the 6 min STOP row (due 7 min) is amber with a "!" and no other row is; pressing STOP checks it
+     * and clears the amber. INJECTION, by hand 2026-12-15: the sl-late toggle in renderStartList removed -> red. */
+    var ride = function (sec, cmd) { return p.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      if (a.cmd) s.handleCommand(a.cmd); var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + a.sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, { sec: sec, cmd: cmd || null }); };
+    var lateNow = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-late'); }).map(function (r) {
+      var td = r.querySelector('td'); return r.getAttribute('data-sl-row') + ':' + getComputedStyle(td).color + ':' + getComputedStyle(r.querySelector('.sl-time'), '::after').content; }).join(); }); };
+    await ride(450); await p.waitForTimeout(800);
+    var ln5 = await lateNow();
+    ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
+    f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
+    if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
+    await ride(455, { action: 'set_hpi', active: false }); await p.waitForTimeout(800);
+    var ln6 = await lateNow(), d5 = await p.evaluate(function () { return document.querySelector('[data-sl-row="5"]').classList.contains('sl-done'); });
+    ck(T + 'pressing STOP checks the row and clears the amber', ln6 === '' && d5, ln6 + ' done ' + d5);
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the failures read active on the Inject Failure tab', act === 'fail-loss_of_feedwater,fail-porv_indicator_stuck_closed,fail-stuck_porv_open', act);

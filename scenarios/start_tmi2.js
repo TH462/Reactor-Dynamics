@@ -28,7 +28,9 @@
     /* A row is [time, what happens, why, { done, hl }]. `done` checks it off against true_state once
      * the accident has begun (simulation_service.js `_checkStartRows`): equal to `v`, or at or past
      * `min` / `max`, and `and` (the same shape) too if given. It stays checked unless `live`, which follows the plant both ways; `after` waits
-     * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. */
+     * for a row with one of those `id`s. `hl` is the board labels the row lights under the pointer. A row unchecked past its
+     * printed time plus 1 min or 10 % turns amber (RD.startRowDue, owner 2026-12-15); `due: false` exempts a row a player
+     * who saves the core is meant never to see: the two below, which would otherwise light amber as if the core were going. */
     list: {
       title: 'Three Mile Island',
       button: 'Start the accident',
@@ -60,9 +62,9 @@
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'They stopped the pumps before the shaking wrecked them.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
           ['1 h 43 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %, so they thought they had too much water.',
-            { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
+            { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'], due: false }],
           ['2 h 27 min', 'The fuel is damaged.', '',
-            { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
+            { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'], due: false }]] },
         // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7 (2026-12-14, two high-head pumps, STOP at 8 min): with the AFW
         // opened at 8 min the core still uncovers (102.5 min) and the fuel is damaged (147.0-147.5 min; 1979: 102-112 and
         // 140-150); the block valve closed and ECCS started at 1 h 25 min keep it covered. With the AFW never opened (1 h 19½ min,
