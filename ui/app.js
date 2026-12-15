@@ -10525,6 +10525,7 @@
      * and the by-step mix counts events. The two columns mean different things on the
      * dashboard and are labelled so. */
     var wt = null;
+    var gd = null;   // the guided-scenario run in flight: { id, armedAt, seen, n, complete } (see guided below)
     // session_start fires during BOOT, which on a first visit is before the consent
     // prompt has been answered — so it would be dropped, and first visits are exactly
     // the sessions worth having. Hold the facts locally (the app knows them anyway)
@@ -10683,6 +10684,52 @@
 
         this.walkthrough(s.instructor && s.instructor.checklist);
         this.openerBeat(s.instructor);
+        this.guided(s);
+      },
+
+      /* THE GUIDED SCENARIOS, ROW BY ROW (owner, 2026-12-15: "a section for the scenarios some can see
+       * how far people get in them"). `metadata.start_script` is the service's own account of a run:
+       * `armed_at` is the press of the start button and `done` the list rows the plant has checked
+       * (simulation_service _checkStartRows). A RUN is one press: a rewind to before the press clears
+       * `armed_at`, and pressing again is a second run with its own guided_start. A row counts the first
+       * time it checks in a run; a `live` row that un-checks and re-checks is not a second row. Rows
+       * already checked when a run is first seen (a restored save) are taken as read, not as progress. */
+      guided: function (s) {
+        var ss = s.metadata && s.metadata.start_script;
+        var def = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
+        if (!def || !def.list || ss.armed_at == null) { gd = null; return; }
+        var total = 0;
+        def.list.parts.forEach(function (p) { total += p.rows.length; });
+        var done = ss.done || [], i;
+        if (!gd || gd.id !== ss.id || gd.armedAt !== ss.armed_at) {
+          gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
+          for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
+          ev('guided_start', { id: ss.id, steps: total });
+        }
+        var t = Math.max(0, Math.round((s.metadata.sim_time || 0) - (ss.starts_at == null ? ss.armed_at : ss.starts_at)));
+        for (i = 0; i < done.length; i++) {
+          if (gd.seen[done[i]]) continue;
+          gd.seen[done[i]] = true; gd.n++;
+          ev('guided_row', { id: gd.id, step: done[i], sim_seconds: t });
+        }
+        if (!gd.complete && total > 0 && gd.n >= total) {
+          gd.complete = true;
+          ev('guided_complete', { id: gd.id, sim_seconds: t });
+        }
+      },
+
+      /* A FAILURE THE PLAYER INJECTED (owner, 2026-12-15). Called from the Inject Failure tab's toggle
+       * only, after the service accepted it: a guided start's timed events and a walkthrough's
+       * inject_failure go to the service directly and never pass that button. A severity or setting
+       * slider moved on a failure already active re-sends inject_failure and is NOT counted (it is not
+       * called there). `start`: the guided start, else the walkthrough, else the scenario, else 'none'. */
+      failureInject: function (id) {
+        var s = latest || {}, m = s.metadata || {}, ins = s.instructor || {};
+        var start = (m.start_script && m.start_script.id) || (ins.checklist && ins.checklist.procedure_id) ||
+                    ins.scenario_id || 'none';
+        var p = { id: String(id), start: String(start) };
+        if (s.true_state && typeof s.true_state.plant_mode === 'number') p.mode = s.true_state.plant_mode;
+        ev('failure_inject', p);
       },
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
@@ -11243,7 +11290,10 @@
       var b = e.target.closest('.fail-toggle'); if (!b) return;
       var id = b.getAttribute('data-fail'), row = $('fail-' + id);
       if (row.classList.contains('active')) cmd({ action: 'clear_failure', failure_id: id });
-      else cmd(failCmd(id));
+      else {
+        var fr = cmd(failCmd(id));
+        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);   // the player's injection, counted once
+      }
     });
     $('failList').addEventListener('input', function (e) {
       var ps = e.target.closest('[data-parfor]');

@@ -147,7 +147,25 @@ function injectSrc(rel, src) {
       .join("'o4_wrong',")
       // 21. the row-cap warning never fires.
       .split('const capped = beatRows.length >= 20000 || times.length >= 20000;')
-      .join('const capped = false;');
+      .join('const capped = false;')
+      /* --- guided scenarios + failures injected (owner, 2026-12-15) --- */
+      // 22. the row funnel normalised on itself — every reached row 100 %.
+      .split('bar: b.started ? pctBar((s / b.started) * 100, s')
+      .join('bar: b.started ? pctBar(100, s')
+      // 23. only reached rows listed — the row nobody reaches vanishes.
+      .split('const idx = new Set([...Array(n).keys(), ...b.rows.keys()]);')
+      .join('const idx = new Set([...b.rows.keys()]);')
+      // 24. the failure table prints raw ids, ordered by name.
+      .split("return { name: FAILURE_NAMES[id] || id || '(none)',")
+      .join("return { name: id || '(none)',")
+      .split('}).sort((a, b) => b.sessions - a.sessions || b.n - a.n || (a.name < b.name ? -1 : 1));')
+      .join('}).sort((a, b) => (a.name < b.name ? -1 : 1));')
+      // 25. dev traffic back in the failure table.
+      .split("WHERE blob1 = 'failure_inject' AND blob2 <> 'dev' AND")
+      .join("WHERE blob1 = 'failure_inject' AND")
+      // 26. the row-text copy drifts (one row reworded).
+      .split('"Power rises to near 115 %; the reactor trips.",')
+      .join('"Power rises; the reactor trips.",');
   }
   if (rel === 'sessions.js') {
     return src
@@ -228,6 +246,12 @@ function dispatch(rows, q) {
     // with any query above or below it.
     if (has('GROUP BY release, channel')) return Promise.resolve(rows.releases || []);
     if (has("LIKE 'walkthrough_%'")) return Promise.resolve(rows.probe);
+    // Guided scenarios and failures injected (owner, 2026-12-15).
+    if (has("LIKE 'guided_%'")) return Promise.resolve(rows.gdProbe || []);
+    if (has("blob1 = 'session_start' AND blob5 IN")) return Promise.resolve(rows.gdOpened || []);
+    if (has("'guided_start', 'guided_complete'")) return Promise.resolve(rows.gdCounts || []);
+    if (has("blob1 = 'guided_row'")) return Promise.resolve(rows.gdFunnel || []);
+    if (has("blob1 = 'failure_inject'")) return Promise.resolve(rows.fail || []);
     // Guided openers (#811). Probe first: it also names 'opener_beat'.
     if (has("blob1 = 'opener_beat' OR")) return Promise.resolve(rows.opProbe || []);
     if (has("'opener_beat'", 'timestamp AS t')) return Promise.resolve(rows.opBeatRows || []);
@@ -1139,6 +1163,72 @@ async function renderSessionDetail(rows, sid, seen) {
   ck('...and each copy matches the authored beat list exactly', authored.every(function (id) {
     return JSON.stringify(umod.OPENER_BEATS[id]) === JSON.stringify(RD.OPENERS[id].beats.map(function (x) { return x.id; }));
   }));
+
+  /* ---------------------------------------------- guided scenarios + failures injected (2026-12-15)
+   * Owner: "Add the failures injected table. Are you also going to include a section for the
+   * scenarios some can see how far people get in them?" Fixture: steam_break_outside opened by 6,
+   * started by 4, rows 0/1/3 reached by 4/3/1, finished by 1; davis_besse opened by 2, never
+   * started. Failures: stuck_porv_open 3 sessions / 5 injections, sgtr 1 / 1, a raw unknown id 2 / 2. */
+  head('Guided scenarios and failures injected');
+  var gdRows = Object.assign({}, ROWS, {
+    gdProbe: [{ n: 9 }],
+    gdOpened: [{ id: 'steam_break_outside', sessions: 6 }, { id: 'davis_besse', sessions: 2 }],
+    gdCounts: [{ ev: 'guided_start', id: 'steam_break_outside', sessions: 4 },
+               { ev: 'guided_complete', id: 'steam_break_outside', sessions: 1 }],
+    gdFunnel: [{ k: 'steam_break_outside:03', sessions: 1 }, { k: 'steam_break_outside:00', sessions: 4 },
+               { k: 'steam_break_outside:01', sessions: 3 }],
+    fail: [{ id: 'sgtr', sessions: 1, n: 1 }, { id: 'stuck_porv_open', sessions: 3, n: 5 },
+           { id: 'future_failure_x', sessions: 2, n: 2 }],
+  });
+  var seenGd = [];
+  var pageGd = await render(gdRows, 't', seenGd);
+  var gdSec = pageGd.slice(pageGd.indexOf('<h2>Guided scenarios'), pageGd.indexOf('The first 60 seconds'));
+  ck('the guided-scenarios block renders after the openers', gdSec.length > 0 && pageGd.indexOf('<h2>Guided scenarios') > pageGd.indexOf('Guided openers'));
+  ck('overview: Steam break outside containment opened 6, started 4, finished 1, 25 %',
+    /<td>Steam break outside containment<\/td><td class="num">6<\/td><td class="num">4<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:25\.0%">/.test(gdSec));
+  ck('...and a scenario opened but never started still shows (Davis-Besse 2 / 0 / 0, no rate)',
+    /<td>Davis-Besse, 1977<\/td><td class="num">2<\/td><td class="num">0<\/td><td class="num">0<\/td><td>—<\/td>/.test(gdSec));
+  var fSec = gdSec.slice(gdSec.indexOf('Rows reached'));
+  ck('row funnel is against the STARTERS: row 1 = 3 of 4 at 75 %, named by its text',
+    /1 · Power rises to near 115 %; the reactor trips\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
+  ck('every authored row is listed, reached or not (row 2 at 0 / 4, all 9 rows, in order)',
+    /2 · Turbine STEAM 0 %[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
+    && (fSec.match(/<td>Steam break outside containment<\/td>/g) || []).length === 9
+    && fSec.indexOf('0 · A 6-inch') < fSec.indexOf('3 · Click the MSIV') && fSec.indexOf('3 · Click the MSIV') < fSec.indexOf('8 · Primary pressure'));
+  var gq = seenGd.filter(function (q) { return /guided_|blob5 IN/.test(q); });
+  ck('all 4 guided queries issued (probe + 3), each excluding dev', gq.length === 4
+    && gq.every(function (q) { return q.indexOf("blob2 <> 'dev'") !== -1; }), gq.length + ' seen');
+  ck('no guided rows: the probe guard prints the empty note, not empty tables',
+    /No guided-scenario runs in this window/.test(await render(ROWS, 't')) && !/No guided-scenario runs/.test(pageGd));
+  var flSec = pageGd.slice(pageGd.indexOf('<h2>Failures injected'));
+  ck('Failures injected: plain names, sessions x injections, most-tried first (PORV 3/5, raw id 2/2, SGTR 1/1)',
+    /<td>PORV Stuck Open<\/td><td class="num">3<\/td><td class="num">5<\/td><\/tr><tr><td>future_failure_x<\/td><td class="num">2<\/td><td class="num">2<\/td><\/tr><tr><td>Steam Generator Tube Rupture<\/td><td class="num">1<\/td><td class="num">1<\/td>/.test(flSec), flSec.slice(0, 400));
+  var fq = seenGd.filter(function (q) { return /'failure_inject'/.test(q); });
+  ck('the failure query carries the window, the version filter slot and the dev exclusion',
+    fq.length === 1 && /blob2 <> 'dev'/.test(fq[0]) && /INTERVAL '30' DAY/.test(fq[0]), fq.join(' | '));
+  ck('no failure rows: the table says so', /No failures injected in this window/.test(await render(ROWS, 't')));
+  /* THE COPIES vs THE AUTHORED CONTENT. usage.js cannot load scenarios/ or layers/. */
+  ['start_tmi2', 'start_davis_besse', 'start_sbloca', 'start_slb_outside', 'start_slb_inside'].forEach(function (f) {
+    require(path.join(__dirname, '..', 'scenarios', f + '.js'));
+  });
+  var starts = RD.FREE_PLAY_STARTS || {};
+  var listed = Object.keys(starts).filter(function (id) { return starts[id].list; }).sort();
+  var copy = {};
+  listed.forEach(function (id) { var rws = []; starts[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { rws.push(r[1]); }); });
+    copy[id] = { title: starts[id].list.title, rows: rws }; });
+  ck('GUIDED_STARTS covers every guided start with a list (' + listed.length + ')', listed.length >= 5
+    && JSON.stringify(Object.keys(umod.GUIDED_STARTS).sort()) === JSON.stringify(listed), Object.keys(umod.GUIDED_STARTS).join(','));
+  ck('...and each title and row text matches the authored list exactly', listed.every(function (id) {
+    return JSON.stringify(umod.GUIDED_STARTS[id]) === JSON.stringify(copy[id]); }),
+    listed.filter(function (id) { return JSON.stringify(umod.GUIDED_STARTS[id]) !== JSON.stringify(copy[id]); }).join(','));
+  require(path.join(__dirname, '..', 'engines', 'pwr', 'pwr_config.js'));
+  require(path.join(__dirname, '..', 'layers', 'control', 'pwr_control.js'));
+  var FL = (RD.PWR_PROTECTION || {}).failures || {};
+  var menu = Object.keys(FL).filter(function (id) { return !FL[id].scripted_only; }).sort();
+  ck('FAILURE_NAMES is the Inject Failure menu exactly (' + menu.length + ' ids, display names)', menu.length >= 20
+    && JSON.stringify(Object.keys(umod.FAILURE_NAMES).sort()) === JSON.stringify(menu)
+    && menu.every(function (id) { return umod.FAILURE_NAMES[id] === FL[id].display; }),
+    menu.filter(function (id) { return umod.FAILURE_NAMES[id] !== FL[id].display; }).join(','));
 
   console.log('\n' + BOLD + (nFail ? RED + 'FAIL' : GREEN + 'PASS') + RST
     + '  ' + nPass + ' passed, ' + nFail + ' failed'

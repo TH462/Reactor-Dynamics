@@ -301,6 +301,20 @@ export async function usagePage(env, url) {
     haveOp = num(r[0] && r[0].n);
   } catch (e) { opProbeErr = e.message; }
   const op = haveOp > 0 ? await openerSections(apiToken, since, versionWhere) : [];
+  /* Same guard for the guided scenarios: names no doubles, so it is safe on a window with none. */
+  let haveGd = 0, gdProbeErr = '';
+  try {
+    const r = await sql(apiToken, `SELECT sum(_sample_interval) AS n FROM ${DATASET}
+        WHERE blob1 LIKE 'guided_%' AND blob2 <> 'dev' AND ${since}${versionWhere}`);
+    haveGd = num(r[0] && r[0].n);
+  } catch (e) { gdProbeErr = e.message; }
+  const gd = haveGd > 0 ? await guidedSections(apiToken, since, versionWhere) : [];
+  const noGd = '<p class="muted">No guided-scenario runs in this window'
+    + (selected ? ' for <b>' + esc(sampleLabel) + '</b>' : '') + '. The '
+    + '<span class="mono">guided_*</span> events ship with the client release after 2026-12-15.'
+    + (gdProbeErr ? ' The probe itself errored: <span class="mono">' + esc(gdProbeErr) + '</span>' : '')
+    + '</p>';
+  const failures = await failureSection(apiToken, since, versionWhere);
   const noOp = '<p class="muted">No opener sessions in this window'
     + (selected ? ' for <b>' + esc(sampleLabel) + '</b>' : '') + '. Openers are public from '
     + 'Alpha 1.8.0 on.'
@@ -351,11 +365,14 @@ export async function usagePage(env, url) {
     + (haveWt > 0 ? wt.join('') : noData)
     + '<h2>Guided openers <span class="muted">— the five-minute instructor chat</span></h2>'
     + (haveOp > 0 ? op.join('') : noOp)
+    + '<h2>Guided scenarios <span class="muted">— how far people get in each</span></h2>'
+    + (haveGd > 0 ? gd.join('') : noGd)
     + '<h2>The first 60 seconds <span class="muted">— what a new visitor does before they decide to stay</span></h2>'
     + firstMinute.join('')
     + '<h2>In the simulator <span class="muted">— everything else the sim reports</span></h2>'
     + '<p class="muted">Moved here from the Analytics page, unchanged.</p>'
     + migrated.join('')
+    + failures
     + '</body></html>');
 }
 
@@ -754,6 +771,244 @@ async function openerSections(apiToken, since, versionWhere) {
       + '<p class="muted">Each unfinished session’s LAST beat — where they were when they '
       + 'left, or where they are now if the session is still open.</p>'),
   ];
+}
+
+// ============================================================ the guided scenarios
+/* THE GUIDED SCENARIOS (owner, 2026-12-15: "Are you also going to include a section for the
+ * scenarios some can see how far people get in them?"). A guided start (scenarios/start_*.js,
+ * RD.FREE_PLAY_STARTS) files `guided_start` when the start button is pressed, `guided_row` the
+ * first time each row of its list checks in that run (key `id:NN`, NN the row's number down the
+ * whole list), and `guided_complete` once every row has checked. OPENED is the session_start
+ * that loaded it (key = initial_state = the start id). All four counts come off blob5, the key,
+ * so the funnel survives the daily rollup (index.js KEY_OF).
+ *
+ * THE TITLES AND ROW TEXT are copied because the Worker cannot load scenarios/. A copy can rot,
+ * so `test/run_usage_page.js` compares it to RD.FREE_PLAY_STARTS and reddens on drift. A row
+ * number past the list (a start re-authored after the row was written) prints bare. */
+export const GUIDED_STARTS = {
+  three_mile_island: { title: "Three Mile Island", rows: [
+    "The polisher trips.",
+    "Pressure spikes and the relief valve (PORV) opens.",
+    "The reactor trips on high pressure.",
+    "ECCS starts by itself.",
+    "The water boils and the pumps shake.",
+    "Lift the tag over the AFW valve, then click the valve.",
+    "Press STOP on the ECCS card.",
+    "Press OFF on the RCP FLOW card.",
+    "The core uncovers.",
+    "The fuel is damaged.",
+    "Close the PORV block valve:",
+    "Press START on the ECCS card.",
+    "Press STOP on the ECCS card when RCS INVENTORY reaches 75 %.",
+    "Hold 1,000 psi: heater MANUAL up, OFF down. Over 500 psi, LETDOWN OPEN.",
+    "Press ON on the RCP FLOW card.",
+] },
+  davis_besse: { title: "Davis-Besse, 1977", rows: [
+    "The feed is lost.",
+    "The MSIV shuts.",
+    "The relief valve (PORV) opens and sticks.",
+    "The reactor trips on low pressure.",
+    "ECCS starts by itself.",
+    "Press STOP on the ECCS card.",
+    "The water boils.",
+    "Pressurizer level goes off scale high.",
+    "Close the PORV block valve:",
+    "Level comes back on scale.",
+    "When level falls below 95 %, press START on the ECCS card.",
+    "Press STOP on the ECCS card when level is back at 100 %.",
+] },
+  small_break_loca: { title: "Small-break LOCA", rows: [
+    "A small pipe breaks in the coolant loop.",
+    "Primary pressure and pressurizer level fall.",
+    "The reactor trips; safety injection starts.",
+    "The AFW (auxiliary feed) pumps start.",
+    "The water boils.",
+    "Press OFF on the RCP (reactor coolant pump) card.",
+    "Steam dump card: press AUTO, type 135 in DUMP SETPOINT.",
+    "Primary pressure follows steam pressure down.",
+    "The accumulators inject.",
+    "Primary holds near 600 psi; steam keeps falling.",
+    "Subcooling and level return briefly.",
+] },
+  steam_break_outside: { title: "Steam break outside containment", rows: [
+    "A 6-inch steam pipe breaks outside containment.",
+    "Power rises to near 115 %; the reactor trips.",
+    "Turbine STEAM 0 %; STEAM FLOW near 300 gpm until the MSIV shuts.",
+    "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.",
+    "STEAM FLOW drops under 100 gpm.",
+    "If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.",
+    "Steam pressure rises until the ADV (atmospheric dump valve) opens.",
+    "AFW (auxiliary feed) holds SG LEVEL near 35 %.",
+    "Primary pressure climbs back to 2,200 psi.",
+] },
+  steam_break_inside: { title: "Steam break inside containment", rows: [
+    "A 6-inch steam pipe breaks inside containment.",
+    "The reactor trips; safety injection actuates.",
+    "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.",
+    "Spray starts (30 psig signal).",
+    "CTMT keeps rising with the MSIV shut.",
+    "Leave AFW (auxiliary feed) running.",
+    "CTMT passes 60 psig, its design pressure.",
+    "CTMT falls back under 60 psig.",
+    "The PORV (relief valve) opens and stays open.",
+    "CTMT under 35 psig, still falling.",
+] },
+};
+const rowName = (id, i) => {
+  const t = ((GUIDED_STARTS[id] || {}).rows || [])[i];
+  return t ? i + ' · ' + t : String(i);
+};
+
+async function guidedSections(apiToken, since, versionWhere) {
+  versionWhere = versionWhere || '';
+  const failed = [];
+  const errRows = (what) => (e) => {
+    failed.push(what + ': ' + String((e && e.message) || e).slice(0, 200));
+    return [];
+  };
+  const ids = Object.keys(GUIDED_STARTS).map(sqlStr).join(', ');
+  const [opened, counts, funnel] = await Promise.all([
+    sql(apiToken, `SELECT blob5 AS id, count(DISTINCT blob4) AS sessions
+       FROM ${DATASET} WHERE blob1 = 'session_start' AND blob5 IN (${ids})
+         AND blob2 <> 'dev' AND ${since}${versionWhere}
+       GROUP BY id`).catch(errRows('opened')),
+    sql(apiToken, `SELECT blob1 AS ev, blob5 AS id, count(DISTINCT blob4) AS sessions
+       FROM ${DATASET} WHERE blob1 IN ('guided_start', 'guided_complete')
+         AND blob2 <> 'dev' AND ${since}${versionWhere}
+       GROUP BY ev, id`).catch(errRows('started/finished')),
+    sql(apiToken, `SELECT blob5 AS k, count(DISTINCT blob4) AS sessions
+       FROM ${DATASET} WHERE blob1 = 'guided_row' AND blob2 <> 'dev' AND ${since}${versionWhere}
+       GROUP BY k`).catch(errRows('rows reached')),
+  ]);
+
+  const by = new Map();
+  const get = (id) => {
+    if (!by.has(id)) by.set(id, { opened: 0, started: 0, finished: 0, rows: new Map() });
+    return by.get(id);
+  };
+  opened.forEach((r) => { get(String(r.id || '')).opened += num(r.sessions); });
+  counts.forEach((r) => {
+    const b = get(String(r.id || ''));
+    if (r.ev === 'guided_start') b.started += num(r.sessions);
+    else if (r.ev === 'guided_complete') b.finished += num(r.sessions);
+  });
+  funnel.forEach((r) => {
+    const k = keyParts(r.k), i = Number(k.b);
+    if (!isFinite(i)) return;
+    get(k.id).rows.set(i, num(r.sessions));
+  });
+  const title = (id) => (GUIDED_STARTS[id] ? GUIDED_STARTS[id].title : id);
+  const order = [...by.keys()].filter((id) => {
+    const b = by.get(id);
+    return b.opened || b.started || b.finished || b.rows.size;
+  }).sort((a, b) => by.get(b).started - by.get(a).started || (title(a) < title(b) ? -1 : 1));
+
+  const overview = order.map((id) => {
+    const b = by.get(id);
+    const rate = b.started ? Math.round((b.finished / b.started) * 100) : null;
+    return { name: title(id), opened: b.opened, started: b.started, finished: b.finished,
+      rate: rate == null ? '—' : pctBar(rate, rate + '%') };
+  });
+  /* EVERY AUTHORED ROW IS LISTED, reached or not: a row nobody reaches is the finding, and a
+   * funnel that printed only the rows someone reached would hide it. Against the STARTERS, the
+   * walkthrough funnel's rule. */
+  const funnelRows = [];
+  order.forEach((id) => {
+    const b = by.get(id), n = ((GUIDED_STARTS[id] || {}).rows || []).length;
+    const idx = new Set([...Array(n).keys(), ...b.rows.keys()]);
+    [...idx].sort((x, y) => x - y).forEach((i) => {
+      const s = b.rows.get(i) || 0;
+      funnelRows.push({ name: title(id), row: rowName(id, i),
+        bar: b.started ? pctBar((s / b.started) * 100, s + ' / ' + b.started) : pctBar(0, String(s)) });
+    });
+  });
+
+  const errNote = failed.length
+    ? '<p class="err">' + failed.length + ' of the 3 guided-scenario queries failed, so the '
+      + 'sections below are incomplete — this is NOT "no activity": '
+      + failed.map((f) => '<span class="mono">' + esc(f) + '</span>').join(' · ') + '</p>'
+    : '';
+  return [
+    errNote,
+    await section('Guided scenarios opened, started, finished', async () =>
+      table(overview, [
+        { key: 'name', label: 'Scenario' },
+        { key: 'opened', label: 'Opened', num: true },
+        { key: 'started', label: 'Started', num: true },
+        { key: 'finished', label: 'Finished', num: true },
+        { key: 'rate', label: 'Finished, of started', raw: true }])
+      + '<p class="muted">Counts are SESSIONS. <b>Opened</b> is the scenario loaded from Main '
+      + 'Menu &gt; Scenarios; <b>Started</b> is its start button pressed; <b>Finished</b> is every '
+      + 'row of its list checked at least once in one run.</p>'),
+    await section('Rows reached — how far people get', async () =>
+      table(funnelRows, [
+        { key: 'name', label: 'Scenario' }, { key: 'row', label: 'Row' },
+        { key: 'bar', label: 'Sessions reaching it, of those who started', raw: true }])
+      + '<p class="muted">Row = its number down the scenario’s list, then its text. A row '
+      + 'counts the first time the plant checks it in a run. The rows are not a strict sequence: '
+      + 'some check on the plant’s own timing whatever the player does.</p>'),
+  ];
+}
+
+// ============================================================ failures injected
+/* FAILURES THE PLAYER INJECTED (owner, 2026-12-15: "Add the failures injected table."), from the
+ * Inject Failure tab only: a failure a guided start or a walkthrough fires is not a
+ * `failure_inject` row (ui/app.js TEL.failureInject). Sessions off blob8 (the id column), so a
+ * session that injected one failure three times counts once there and three times under
+ * Injections. Names no double, so it is safe on a window with no rows.
+ *
+ * THE PLAIN NAMES are the Inject Failure tab's own (`display`, layers/control/pwr_control.js),
+ * copied because the Worker cannot load layers/; `test/run_usage_page.js` reddens on drift. An
+ * id not in the copy prints raw. */
+export const FAILURE_NAMES = {
+  stuck_porv_open: "PORV Stuck Open",
+  porv_indicator_stuck_closed: "PORV Indicator Stuck Closed",
+  loss_of_feedwater: "Loss of Main Feedwater",
+  turbine_trip: "Turbine Trip",
+  loss_of_offsite_power: "Loss of Offsite Power",
+  station_blackout: "Station Blackout",
+  sgtr: "Steam Generator Tube Rupture",
+  rcp_seal_leak: "Reactor Coolant Pump Seal Leak",
+  rcp_trip: "RCP Trip",
+  loss_of_condenser_vacuum: "Loss of Circulating Water",
+  degraded_hpi: "Degraded HPI",
+  afw_failure: "Auxiliary Feedwater Failure",
+  failure_to_scram: "Failure to Scram (ATWS)",
+  condenser_air_leak: "Condenser Air Leak",
+  cold_water_injection: "Cold Water Injection",
+  stuck_open_spray: "Pressurizer Spray Stuck Open",
+  failed_pzr_heaters: "Pressurizer Heaters Failed",
+  sg_overfeed: "SG Overfeed / Overcooling",
+  large_loca: "Small-break LOCA (cold leg)",
+  continuous_rod_withdrawal: "Continuous Rod Withdrawal",
+  stuck_rod_on_scram: "Control Rod Stuck on Scram",
+  steam_line_break: "Main Steam Line Break (Downstream — MSIV Isolable)",
+  steam_line_break_upstream: "Main Steam Line Break (Upstream of MSIV — Not Isolable)",
+  tavg_sensor_failure: "Tavg Sensor Drifting",
+  pzr_level_sensor_stuck: "Pressurizer Level Sensor Stuck",
+  pzr_level_sensor_low: "Pressurizer Level Sensor Failed Low",
+};
+
+async function failureSection(apiToken, since, versionWhere) {
+  versionWhere = versionWhere || '';
+  return section('Failures injected', async () => {
+    const rows = await sql(apiToken, `SELECT blob8 AS id, count(DISTINCT blob4) AS sessions,
+            sum(_sample_interval) AS n
+       FROM ${DATASET} WHERE blob1 = 'failure_inject' AND blob2 <> 'dev' AND ${since}${versionWhere}
+       GROUP BY id`);
+    const out = rows.map((r) => {
+      const id = String(r.id || '');
+      return { name: FAILURE_NAMES[id] || id || '(none)', sessions: num(r.sessions), n: num(r.n) };
+    }).sort((a, b) => b.sessions - a.sessions || b.n - a.n || (a.name < b.name ? -1 : 1));
+    return (out.length ? table(out, [
+      { key: 'name', label: 'Failure' },
+      { key: 'sessions', label: 'Sessions', num: true },
+      { key: 'n', label: 'Injections', num: true }])
+      : '<p class="muted">No failures injected in this window.</p>')
+      + '<p class="muted">From the Inject Failure tab only; a failure a guided scenario or a '
+      + 'walkthrough fires is not counted. Moving a slider on a failure already active is not '
+      + 'a new injection. Most-tried first.</p>';
+  });
 }
 
 // ============================================================ the first 60 seconds

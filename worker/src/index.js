@@ -138,8 +138,10 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  *   doubles[5]  t_session           seconds since the session id was minted (`e.st`)
  *   doubles[6]  blocked             1 the plant refused it, 0 it went through
  *   doubles[7]  errored             1 the command errored, 0 it did not
- *   doubles[8]  step                walkthrough_* only — the 0-based step index
- *   doubles[9]  steps               walkthrough_start / _end only — the leg's length
+ *   doubles[8]  step                walkthrough_* — the 0-based step index; guided_row
+ *                                   (2026-12-15) — the guided list's 0-based row number
+ *   doubles[9]  steps               walkthrough_start / _end — the leg's length; guided_start —
+ *                                   the guided list's length
  *
  *   --- 2026-09-20: what the Cloudflare RUM beacon reports and this stream did not ---
  *   blobs[8]    ref_host            the HOST of the referrer and never the URL, cut by
@@ -233,7 +235,7 @@ const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocati
  * doubles[8]/[9] (2026-09-09, #674) NEED NO `COLUMNS_SINCE` GUARD, and the reason is
  * specific rather than an exemption: 0 is a VALID step index, so the -1 sentinel could
  * not tell a pre-column row from step 0 — but the only events that populate them are
- * `walkthrough_*`, which did not exist before the columns did. Every row carrying that
+ * `walkthrough_*` and (2026-12-15) `guided_*`, neither of which existed before the columns did. Every row carrying that
  * event name necessarily carries the columns. **If a LATER change ever writes double9
  * or double10 from an event that already existed, that reasoning dies with it** and the
  * query needs a since-guard of its own.
@@ -276,6 +278,15 @@ const KEY_OF = {
   walkthrough_step: ['id', 'step', 'by'],
   walkthrough_rewind: ['id', 'step'],
   walkthrough_end: ['id', 'reason'],
+  /* The guided scenarios and player-injected failures (owner, 2026-12-15). The row index and
+   * the context ride in the key for the opener_beat reason: the funnel and the failure table
+   * must outlive the three-month edge, and no double does. `guided_row` -> `steam_break_outside:03`;
+   * `failure_inject` -> `stuck_porv_open:none`. The plant mode (doubles[2]) and plant seconds
+   * (doubles[1]) are Analytics-Engine-only. */
+  guided_start: 'id',
+  guided_row: ['id', 'step'],
+  guided_complete: 'id',
+  failure_inject: ['id', 'start'],
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on
    * [day, channel, release, event, key_str, plant] and carries no numeric columns, so a

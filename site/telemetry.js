@@ -165,6 +165,36 @@
     walkthrough_end:   { props: { id: 'enum', step: 'num', steps: 'num', seconds: 'num',
                                   reason: ['complete', 'stopped', 'switched', 'left'] } },
 
+    /* --- the guided scenarios (owner, 2026-12-15) ----------------------------
+     * "Are you also going to include a section for the scenarios some can see how far
+     * people get in them?" A guided start (RD.FREE_PLAY_STARTS, scenarios/start_*.js)
+     * reported only its session_start and a bare command{begin_start_script}: its list's
+     * rows check themselves off from the plant (simulation_service _checkStartRows) and
+     * nothing followed. SIBLINGS OF walkthrough_*, NOT REUSES: a start's rows are not a
+     * sequence (a row can check in any order, a `live` row un-checks), there is no Rewind
+     * button or done_by verdict, and the clock that matters is the PLANT's since the
+     * accident — the list prints plant times.
+     *
+     * `guided_start` is the press of the start button, not the load: the load is already
+     * session_start{initial_state}. `guided_row` fires the FIRST time a row is checked in
+     * a run (un-checked and re-checked is not a second row). `guided_complete` fires once
+     * every row of the list has been checked in the run. Ids and indices only. `step` is
+     * the ROW's number down the whole list and `steps` the list's length, named for the
+     * walkthrough columns they share (doubles[8]/[9] at the Worker). */
+    guided_start:    { props: { id: 'enum', steps: 'num' } },
+    guided_row:      { props: { id: 'enum', step: 'num', sim_seconds: 'num' } },
+    guided_complete: { props: { id: 'enum', sim_seconds: 'num' } },
+
+    /* --- failures the PLAYER injects (owner, 2026-12-15: "Add the failures injected
+     * table.") — from the Inject Failure tab's toggle only, so a failure a guided start or
+     * a walkthrough fires (both go to the service directly, never through that button) is
+     * not counted. `id` is the failure id (layers/control/pwr_control.js PWR_FAILURES):
+     * an OPEN enum like every other content id here, because this file loads on site
+     * pages that never load the control layer, and a hand-copied closed list would drop a
+     * newly authored failure without a sound. `start` is the guided start, walkthrough or
+     * scenario running at the time, 'none' in plain free play; `mode` the plant mode. */
+    failure_inject:  { props: { id: 'enum', start: 'enum', mode: 'num' } },
+
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a
     // threshold invented here. `true_state.plant_mode` is the DERIVED commercial
