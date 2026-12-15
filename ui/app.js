@@ -3960,9 +3960,20 @@
     }
     var go = startGoHtml(s, list);
     if (go !== startUi.go) { cur.querySelector('.sl-go').innerHTML = go; startUi.go = go; }
-    var done = s.metadata.start_script.done || [];
+    var done = s.metadata.start_script.done || [], sst = s.metadata.start_script, flat = [];
+    /* OVERDUE: an unchecked row past its due time (RD.startRowDue) turns caution amber with a "!" in the tick's
+     * gutter *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step, turn that step yellow.")*;
+     * checking it clears it. Only once the accident has started: the clock counts from its first event. */
+    list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
+    var since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
-      tr.classList.toggle('sl-done', done.indexOf(+tr.getAttribute('data-sl-row')) >= 0);
+      var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
+      var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
+      tr.classList.toggle('sl-done', isDone);
+      if (late !== tr.classList.contains('sl-late')) {
+        tr.classList.toggle('sl-late', late);
+        if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
+      }
     });
     /* EVERY ROW CHECKED: "Was this clear?" under the list, once per run (the guided_complete
      * condition, rows counted on the list). It stays once drawn, though a `live` row un-checks. */

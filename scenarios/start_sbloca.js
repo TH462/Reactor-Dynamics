@@ -82,7 +82,7 @@
           // CNMT]" variant: containment reads 5.31 psig at the rule (MEASURED, seed 42), but the adverse-containment threshold is not in
           // the corpus (find_source "adverse (CNMT|containment)": 0 hits, workbench/backshop lanes absent), so the row keeps 210, UNVERIFIED.
           ['2 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure.',
-            { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'] }]] },
+            { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // MEASURED 10:25 (seed 42) and 10:34 (seed 7) for the press at 10:00 (steam under 1,000 psig with the dump open past 2 %).
           ['10 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 25 min the break cools faster, so they shut; pressed later, they may never open.',

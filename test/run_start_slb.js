@@ -44,6 +44,7 @@ if (INJ === 'i_sev100') DI.events[0].commands[0].severity = 1.0;
 if (INJ === 'i_sev3') DI.events[0].commands[0].severity = 0.03;   // a break too small to overcool 300 degF in 30 min
 if (INJ === 'i_outside') DI.events[0].commands[0].failure_id = 'steam_line_break';
 if (INJ === 'i_no_live') delete RI[ix(RI, 'afw')][3].done.live;
+if (INJ === 'i_due_all') { var dueOrig = RD.startRowDue; RD.startRowDue = function (r) { return dueOrig([r[0], r[1], r[2], Object.assign({}, r[3], { act: true })]); }; }   // every row falls due, as first built
 
 function ck(name, ok, note, inj) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '') + (inj ? '   [red: INJECT=' + inj + ']' : '')); }
 function boot(seed, ic) { var s = new RD.SimulationService({ seed: seed || 42 }); s.selectPlant('pwr2', ic, null); s.attentionStops = false; return s; }
@@ -191,6 +192,15 @@ ck('outside, SHUT at 1:40, OPEN at the letdown cue: never solid, no PORV lift ab
 var oLn = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ === 'o_cue_anyway' });
 ck('outside, SHUT at 1:40, letdown left isolated: the cue row stays open, the pressurizer is solid before 50 min and the PORV lifts above 2,000 psi', oLn.chk[lr] == null && oLn.solid != null && oLn.solid < 3000 && oLn.porvHi != null,
    'row ' + mmss(oLn.chk[lr]) + ', solid ' + mmss(oLn.solid) + ', PORV above 2,000 psi ' + mmss(oLn.porvHi) + ', ' + oLn.porvN + ' openings, max ' + (oLn.Pmax || 0).toFixed(0) + ' psi', 'o_cue_anyway');
+
+/* 3d. INSIDE, MSIV SHUT AT 5 s: A ROW THAT REPORTS THE PLANT NEVER GOES AMBER (critic round 1, 2026-12-15). Only a step
+ * the player takes falls due (RD.startRowDue, `act`); MEASURED (critic) on this route "CTMT falls back under 60 psig" checks
+ * 16:51 against a 14:18 due, "PORV opens" 16:51 against 16:30, "CTMT under 35 psig" 30:18 against 29:42, so with every row
+ * due they would light amber for being late through no step of the player's. INJECT=i_due_all: every row falls due -> red. */
+var iE = ride(IN, 42, { end: 1860, msiv: 5 });
+var iLate = RI.map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(iE.chk[i] <= due) ? 'row ' + i + ' at ' + mmss(iE.chk[i]) + ' due ' + mmss(due) : null; }).filter(Boolean);
+ck('inside, MSIV shut at 5 s: no row is ever past its due time (the late CTMT and PORV rows report the plant, and do not fall due)', !iLate.length,
+   iLate.join('; ') || RI.map(function (x, i) { return mmss(iE.chk[i]); }).join(' '), 'i_due_all');
 
 /* ---------------------------------------------------------------- 4. INSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s, AFW left on) */
 var iT = {};
