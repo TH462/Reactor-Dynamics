@@ -1221,16 +1221,16 @@ async function renderSessionDetail(rows, sid, seen) {
     /<td>Davis-Besse, 1977<\/td><td class="num">2<\/td><td class="num">0<\/td><td class="num">0<\/td><td>—<\/td>/.test(gdSec));
   var fSec = gdSec.slice(gdSec.indexOf('Rows reached'), gdSec.indexOf('Furthest row reached'));
   ck('row funnel is against the STARTERS: row 1 = 3 of 4 at 75 %, named by its text',
-    /1 · Power rises to near 115 %; the reactor trips\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
+    /1 · REACTOR POWER nears 115 %; the reactor trips by itself\.<\/td><td><div class="bar"><i style="width:75\.0%"><\/i><b>3 \/ 4<\/b>/.test(fSec));
   ck('every authored row is listed, reached or not (row 2 at 0 / 4, all 9 rows, in order)',
-    /2 · Turbine STEAM 0 %[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
+    /2 · The turbine takes 0 % steam[^<]*<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fSec)
     && (fSec.match(/<td>Steam break outside containment<\/td>/g) || []).length === 9
-    && fSec.indexOf('0 · A 6-inch') < fSec.indexOf('3 · Click the MSIV') && fSec.indexOf('3 · Click the MSIV') < fSec.indexOf('8 · Primary pressure'));
+    && fSec.indexOf('0 · A 6-inch') < fSec.indexOf('3 · Click the MSIV') && fSec.indexOf('3 · Click the MSIV') < fSec.indexOf('8 · PRIMARY PRESSURE'));
   var fuSec = gdSec.slice(gdSec.indexOf('Furthest row reached'));
   ck('furthest row: each session once at its HIGHEST row (row 0: 1, row 1: 2, row 3: 1, none: 0 of 4)',
     /no row checked<\/td><td><div class="bar"><i style="width:0\.0%"><\/i><b>0 \/ 4<\/b>/.test(fuSec)
     && /0 · A 6-inch[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
-    && /1 · Power rises[^<]*<\/td><td><div class="bar"><i style="width:50\.0%"><\/i><b>2 \/ 4<\/b>/.test(fuSec)
+    && /1 · REACTOR POWER nears[^<]*<\/td><td><div class="bar"><i style="width:50\.0%"><\/i><b>2 \/ 4<\/b>/.test(fuSec)
     && /3 · Click the MSIV[^<]*<\/td><td><div class="bar"><i style="width:25\.0%"><\/i><b>1 \/ 4<\/b>/.test(fuSec)
     && !/2 · Turbine/.test(fuSec), fuSec.slice(0, 300));
   var gq = seenGd.filter(function (q) { return /guided_|blob5 IN/.test(q); });

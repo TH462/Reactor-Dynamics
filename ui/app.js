@@ -3938,6 +3938,9 @@
     }
     return '';   // the clock at the top of the panel counts from the accident now
   }
+  /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
+   * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
+  function slTimeHtml(t) { return mesc(t).replace(/ /g, '\u00a0').replace(/^(from|by)\u00a0/, '$1 '); }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -3952,9 +3955,11 @@
       var rowN = 0;
       cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
+        /* THE LEGEND, one line on every list (text review 2026-12-15, adopted): the underline is the only mark a DO row carries. */
+        '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
@@ -4025,7 +4030,9 @@
     fitBusy = true;
     for (var px = 12; px >= 10; px -= 0.5) {
       el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
-      if (log.scrollHeight <= log.clientHeight) break;
+      /* and 30 px to spare (text review 2026-12-15): a list that fits by a hair in one font overruns in another, and
+       * verify_start_slb asks for 30 px under Verdana; past the 10 px floor the plain fit is all there is. */
+      if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
     }
     fitBusy = false;
   }
