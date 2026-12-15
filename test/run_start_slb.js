@@ -1,0 +1,190 @@
+/* run_start_slb.js — the two steam line break free-play starts, FULL STACK (service + control layer + instructor + the
+ * shipped engine): "Steam break outside containment" (scenarios/start_slb_outside.js) and "Steam break inside
+ * containment" (start_slb_inside.js). What it gates: each lineup and a plant that holds still until the press; the
+ * rows checking off at the times they print on the route they describe (seeds 42 and 7); the claims the rows and the
+ * end lines make; and the mistake routes (outside: the MSIV never shut; inside: aux feed blocked at 10 min, Ginna's
+ * isolation time). The press/countdown/Rewind/save machinery is shared and gated by run_start_tmi2.js; the lists in
+ * the page are verify_start_slb.js's.
+ *
+ * INJECTIONS: every check names the INJECT=<name> that turns it red (`INJECT=o_sev100 node test/run_start_slb.js`).
+ * Each was run and seen red on 2026-12-14 (lane/slbscen). Run: node test/run_start_slb.js */
+'use strict';
+var path = require('path');
+var ROOT = path.join(__dirname, '..');
+global.window = global;
+require(path.join(ROOT, 'engines', 'load_mode.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_config.js'));
+require(path.join(ROOT, 'layers', 'control', 'control_kernel.js'));
+require(path.join(ROOT, 'layers', 'control', 'pwr_control.js'));
+require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
+['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_loop', 'pwr2_kinetics',
+ 'pwr2_fuel', 'pwr2_reactor', 'pwr2_sources', 'pwr2_sg', 'pwr2_turbine', 'pwr2_relief',
+ 'pwr2_condenser', 'pwr2_cvcs', 'pwr2_eccs', 'pwr2_afw', 'pwr2_damage', 'pwr2_protection',
+ 'pwr2_pressurizer', 'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr',
+ 'pwr2_true_state', 'pwr2_instruments', 'pwr2_feedwater', 'pwr2_engine', 'pwr2_shell'
+].forEach(function (f) { require(path.join(ROOT, 'engines', 'pwr2', f + '.js')); });
+require(path.join(ROOT, 'layers', 'simulation_service.js'));
+require(path.join(ROOT, 'layers', 'instructor_layer.js'));
+require(path.join(ROOT, 'scenarios', 'start_slb_outside.js'));
+require(path.join(ROOT, 'scenarios', 'start_slb_inside.js'));
+var RD = globalThis.RD, INJ = process.env.INJECT || '', pass = 0, fail = 0;
+var OUT = 'steam_break_outside', IN = 'steam_break_inside', DO = RD.FREE_PLAY_STARTS[OUT], DI = RD.FREE_PLAY_STARTS[IN];
+function rows(def) { var a = []; def.list.parts.forEach(function (p) { p.rows.forEach(function (r) { a.push(r); }); }); return a; }
+var RO = rows(DO), RI = rows(DI);
+function ix(R, id) { for (var i = 0; i < R.length; i++) if (R[i][3].done.id === id) return i; return -1; }
+
+/* the injections that edit the lists (the rest edit the routes or the plant) */
+if (INJ === 'setup_fail') DO.setup = DI.setup = [{ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 1 }];
+if (INJ === 'o_sev100') DO.events[0].commands[0].severity = 1.0;              // a size the isolation DOES catch
+if (INJ === 'o_inside') DO.events[0].commands[0].failure_id = 'steam_line_break_upstream';
+if (INJ === 'i_sev100') DI.events[0].commands[0].severity = 1.0;
+if (INJ === 'i_outside') DI.events[0].commands[0].failure_id = 'steam_line_break';
+if (INJ === 'i_no_live') delete RI[ix(RI, 'afw')][3].done.live;
+
+function ck(name, ok, note, inj) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '') + (inj ? '   [red: INJECT=' + inj + ']' : '')); }
+function boot(seed, ic) { var s = new RD.SimulationService({ seed: seed || 42 }); s.selectPlant('pwr2', ic, null); s.attentionStops = false; return s; }
+function to(s, t) { var sn = null; while (s.simTime < t - 1e-6) sn = s.advanceCycles(1); return sn || s.assembleSnapshot(); }
+function ids(s) { return s.layer.getActiveFailures().map(function (f) { return f.id; }).sort().join(); }
+function psia(mpa) { return mpa * 145.038; }
+function psig(mpa) { return mpa * 145.038 - 14.696; }
+function F(c) { return c * 1.8 + 32; }
+function mmss(t) { return t == null ? 'never' : Math.floor(t / 60) + ':' + ('0' + Math.round(t % 60)).slice(-2); }
+function printed(r) { var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
+  return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (m[3] === 'min' ? 60 : 1) * +m[2] : 0); }
+function siCause(o, d) { if (!o || d > 3) return undefined; if (o.si_cause) return o.si_cause; for (var k in o) if (o[k] && typeof o[k] === 'object' && k !== 'parent') { var c = siCause(o[k], d + 1); if (c) return c; } return undefined; }
+
+/* ONE RIDE from the press. 10x (one broadcast per plant-second) for the first 15 min, where the cues are seconds apart,
+ * then 60x. `o.msiv`: seconds after the break the player presses SHUT (null: never); `o.afwBlock`: seconds after the
+ * break the AFW block valve is shut (the board's set_afw_block open:false). */
+function ride(ic, seed, o) {
+  var cmd0 = RD.FREE_PLAY_STARTS[ic].events[0].commands[0], sev0 = cmd0.severity;
+  if (o.sev != null) cmd0.severity = o.sev;
+  var q = boot(seed, ic); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, unchk = {};
+  var r = { trip: null, si: null, cause: null, msivShut: null, pzrEmpty: null, pzrMin: 1e9, tavgMin: 1e9, pwMax: 0, ctmtMax: 0, ctmtMaxT: null,
+            spray: null, unc: 0, dmg: false, clad: 0, sat: null, porv: null, sgSafety: false, invMin: 1e9, sgMassMin: 1e9, at: {}, al: {}, kgsAfterShut: null, ctmtAtShut: null };
+  q.timeAcceleration = 10;
+  var eng = q.engine.eng || q.engine;
+  for (var t = 0; t <= o.end; t++) {
+    if (t === 900) q.timeAcceleration = 60;
+    var z = to(q, t0 + t), ts = z.true_state;
+    if (o.msiv != null && t === o.msiv && INJ !== 'o_no_msiv_cmd') q.handleCommand({ action: 'close_msiv' });
+    if (INJ === 'o_adv_shut' && ic === OUT && t === 0) q.handleCommand({ action: 'set_adv', mode: 'closed' });   // nothing holds the bottled generator
+    if (o.afwBlock != null && t === o.afwBlock) q.handleCommand({ action: 'set_afw_block', open: false });
+    z.alarms.forEach(function (a) { if (a.state !== 'clear' && r.al[a.id] == null) r.al[a.id] = t; });
+    var done = z.metadata.start_script.done || [];
+    done.forEach(function (i) { if (chk[i] == null) chk[i] = t; });
+    Object.keys(chk).forEach(function (i) { if (done.indexOf(+i) < 0 && unchk[i] == null) unchk[i] = t; });
+    if (r.trip === null && ts.scrammed) r.trip = t;
+    if (r.si === null && ts.eccs_pumps_running) { r.si = t; r.cause = siCause(q.engine, 0); }
+    if (r.msivShut === null && !ts.msiv_open) { r.msivShut = t; r.ctmtAtShut = psig(ts.containment_pressure_mpa); }
+    if (r.msivShut !== null && t === r.msivShut + 30) r.kgsAfterShut = eng._slbKgs || 0;
+    if (r.pzrEmpty === null && ts.pzr_level_pct < 1) r.pzrEmpty = t;
+    if (r.spray === null && ts.ctmt_spray_active) r.spray = t;
+    if (r.sat === null && ts.subcooling_c <= 0.27) r.sat = t;
+    if (r.porv === null && ts.porv_open) r.porv = t;
+    r.sgSafety = r.sgSafety || ts.sg_safety_open;
+    r.pzrMin = Math.min(r.pzrMin, ts.pzr_level_pct); r.tavgMin = Math.min(r.tavgMin, F(ts.tavg_c)); r.pwMax = Math.max(r.pwMax, ts.power_pct);
+    var cp = psig(ts.containment_pressure_mpa); if (cp > r.ctmtMax) { r.ctmtMax = cp; r.ctmtMaxT = t; }
+    r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
+    r.invMin = Math.min(r.invMin, ts.core_inventory_pct); r.sgMassMin = Math.min(r.sgMassMin, ts.sg_mass_frac);
+    if (o.marks && o.marks.indexOf(t) >= 0) r.at[t] = { tavg: F(ts.tavg_c), P: psia(ts.pressure_mpa), Ps: psia(ts.steam_pressure_mpa), ctmt: cp, sg: z.instruments.sg_level,
+      mass: ts.sg_mass_frac, sub: ts.subcooling_c * 1.8, inv: ts.core_inventory_pct, flow: ts.steam_out_total, turb: ts.steam_flow_normalized, afw: ts.afw_flow_normalized, adv: z.instruments.adv_valve, kgs: eng._slbKgs || 0, msiv: ts.msiv_open };
+  }
+  cmd0.severity = sev0;
+  r.chk = chk; r.unchk = unchk; r.q = q;
+  return r;
+}
+function rowTimes(R, r, tol) {
+  return R.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > tol(p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
+}
+/* A row prints a rounded time: within 20 s, or 10 % past a few minutes. */
+function TOL(p) { return Math.max(20, 0.1 * p); }
+
+/* ---------------------------------------------------------------- 1. THE LINEUPS, AND PLANTS THAT WAIT */
+[OUT, IN].forEach(function (ic) {
+  var s = boot(42, ic), sn = to(s, 0.1);
+  ck(ic + ': boots with no failure active, at full power, the script armed but not pressed', ids(s) === '' && Math.abs(sn.true_state.power_pct - 99.6) < 0.6 && sn.metadata.start_script && sn.metadata.start_script.armed_at == null,
+     ids(s) + ' ' + sn.true_state.power_pct.toFixed(2) + ' %', 'setup_fail');
+  s.timeAcceleration = 60;
+  if (INJ === 'press') s.handleCommand({ action: 'begin_start_script' });
+  var lo = 1e9, hi = 0, al = {};
+  while (s.simTime < 300) { sn = s.advanceCycles(1); sn.alarms.forEach(function (a) { if (a.state !== 'clear') al[a.id] = 1; }); lo = Math.min(lo, sn.true_state.power_pct); hi = Math.max(hi, sn.true_state.power_pct); }
+  ck(ic + ': for 5 min before the press the plant holds 99-100.5 %, no alarm, MSIV open, nothing fired', lo > 99 && hi < 100.5 && !Object.keys(al).length && sn.metadata.start_script.fired === 0 && sn.true_state.msiv_open,
+     lo.toFixed(2) + '-' + hi.toFixed(2) + ' %, ' + Object.keys(al), 'press');
+  var other = INJ === 'ic_diff' ? '50_percent' : 'hot_full_power';
+  var a = boot(42, ic), b = boot(42, other); a.timeAcceleration = b.timeAcceleration = 10;
+  var x = to(a, 70).true_state, y = to(b, 70).true_state, keys = ['power_pct', 'tavg_c', 'pressure_mpa', 'pzr_level_pct', 'boron_ppm', 'steam_pressure_mpa'];
+  var diff = keys.filter(function (k) { return Math.abs(x[k] - y[k]) > 1e-9; });
+  ck(ic + ': the preset reads exactly as hot_full_power 70 s after boot at 10x', !diff.length, diff.join() || 'identical on ' + keys.length + ' fields', 'ic_diff');
+});
+
+/* ---------------------------------------------------------------- 2. OUTSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s) */
+var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
+[42, 7].forEach(function (seed) {
+  var r = oT[seed] = ride(OUT, seed, { end: 1800, msiv: O_MSIV, marks: [40, 1500, 1800] });
+  var off = rowTimes(RO, r, TOL);
+  ck('outside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RO.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'o_late');
+  ck('outside seed ' + seed + ': the reactor trips on its own, peak power 110-120 % ("near 115 %")', r.trip !== null && r.trip < 45 && r.pwMax > 110 && r.pwMax < 120, mmss(r.trip) + ', peak ' + r.pwMax.toFixed(1) + ' %', 'o_inside');
+  var tl = r.chk[ix(RO, 'tell')], m = r.at[40];
+  ck('outside seed ' + seed + ': the tell at 40 s: STEAM FLOW 20-40 % ("near 30 %"), turbine STEAM 0, CTMT under 2 psig', m.flow > 0.2 && m.flow < 0.4 && m.turb < 0.005 && m.ctmt < 2,
+     'tell row ' + mmss(tl) + '; STEAM FLOW ' + (m.flow * 100).toFixed(0) + ' %, STEAM ' + (m.turb * 100).toFixed(1) + ' %, CTMT ' + m.ctmt.toFixed(2) + ' psig', 'o_inside');
+  ck('outside seed ' + seed + ': shut at 60 s, the break stops (0.0 kg/s 30 s later) and MSIV SHUT sounds', r.kgsAfterShut === 0 && r.al.msiv_closed != null && r.al.msiv_closed <= O_MSIV + 2, r.kgsAfterShut + ' kg/s, MSIV SHUT ' + mmss(r.al.msiv_closed), 'o_inside');
+  ck('outside seed ' + seed + ': SG PRESS HI sounds 4-6 min in and the ADV is open (holding it) at 25 min', r.al.sg_press_high >= 240 && r.al.sg_press_high <= 360 && r.at[1500].adv > 0,
+     'SG PRESS HI ' + mmss(r.al.sg_press_high) + ', ADV ' + (+r.at[1500].adv).toFixed(1) + ' %', 'o_no_msiv_cmd');
+  ck('outside seed ' + seed + ': no safety injection, pressurizer above 20 %, Tavg above 515 degF, core covered', r.si === null && r.pzrMin > 20 && r.tavgMin > 515 && r.unc === 0 && !r.dmg,
+     'SI ' + mmss(r.si) + ', pzr min ' + r.pzrMin.toFixed(1) + ' %, Tavg min ' + r.tavgMin.toFixed(1) + ' degF', 'o_late');
+  var e = r.at[1500], f = r.at[1800];
+  ck('outside seed ' + seed + ': at 25-30 min Tavg 548-558 degF ("near 553"), SG LEVEL 30-40 % ("near 35"), steam under the 1099 psi safeties', e.tavg > 548 && e.tavg < 558 && f.tavg > 548 && f.tavg < 558 && f.sg > 30 && f.sg < 40 && !r.sgSafety,
+     'Tavg ' + e.tavg.toFixed(1) + ' / ' + f.tavg.toFixed(1) + ' degF, SG ' + f.sg.toFixed(1) + ' %, steam ' + f.Ps.toFixed(0) + ' psi, safety lifted ' + r.sgSafety, 'o_adv_shut');
+});
+
+/* 3. OUTSIDE, HANDS OFF (the scripted mistake: the MSIV never shut). The isolation does not catch a 6-inch break. */
+var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, marks: [1200] });
+ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
+   'MSIV shut ' + mmss(oN.msivShut), 'o_sev100');
+ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty before 2 min 30 s; on the route it never empties',
+   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /left open, the break empties the pressurizer by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
+   'SI ' + mmss(oN.si) + ', empty ' + mmss(oN.pzrEmpty) + ' vs ' + mmss(oT[42].pzrEmpty), 'o_shut_anyway; INJECT=o_end_text');
+ck('outside, MSIV never shut: Tavg below 320 degF by 20 min against above 515 on the route, core still covered', oN.at[1200].tavg < 320 && oN.unc === 0,
+   'Tavg ' + oN.at[1200].tavg.toFixed(1) + ' degF at 20 min, low ' + oN.tavgMin.toFixed(1) + ' vs ' + oT[42].tavgMin.toFixed(1), 'o_shut_anyway');
+/* 3b. OUTSIDE, LATE (printed, not graded beyond the monotone claim): the cost of each minute */
+var oL = ride(OUT, 42, { end: 600, msiv: 120 });
+ck('outside, MSIV shut at 2 min: SI comes and the pressurizer falls under 10 % (the cost of a minute)', oL.si !== null && oL.pzrMin < 10 && oL.pzrMin > oN.pzrMin,
+   'SI ' + mmss(oL.si) + ', pzr min ' + oL.pzrMin.toFixed(1) + ' %, Tavg min ' + oL.tavgMin.toFixed(1) + ' degF', 'o_shut_anyway');
+
+/* ---------------------------------------------------------------- 4. INSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s, AFW left on) */
+var iT = {};
+[42, 7].forEach(function (seed) {
+  var r = iT[seed] = ride(IN, seed, { end: 2100, msiv: 60, afwBlock: INJ === 'i_block' ? 600 : null, marks: [1800, 2100] });
+  var off = rowTimes(RI, r, TOL);
+  ck('inside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RI.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'i_sev100');
+  ck('inside seed ' + seed + ': SI and the trip on CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press) inside 20 s', r.si !== null && r.si < 20 && r.trip !== null && r.trip <= r.si + 1 && r.cause === 'si_hi_ctmt_press',
+     mmss(r.si) + ', ' + r.cause, 'i_outside');
+  ck('inside seed ' + seed + ': the MSIV does not stop it: still over 20 kg/s 30 s after the shut, CTMT climbs over 20 psi more', r.kgsAfterShut > 20 && r.ctmtMax - r.ctmtAtShut > 20,
+     r.kgsAfterShut.toFixed(1) + ' kg/s, CTMT ' + r.ctmtAtShut.toFixed(1) + ' -> peak ' + r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT), 'i_outside');
+  ck('inside seed ' + seed + ': containment peaks 60.5-65 psig (above the 60 psig design), core covered, fuel intact', r.ctmtMax > 60.5 && r.ctmtMax < 65 && r.unc === 0 && !r.dmg,
+     r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT) + ', clad ' + r.clad.toFixed(0) + ' degF', 'i_sev100');
+  var f = r.at[1800];
+  ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
+     'CTMT ' + f.ctmt.toFixed(1) + ' -> ' + r.at[2100].ctmt.toFixed(1) + ' psig, SG ' + f.sg.toFixed(1) + ' %, Tavg ' + f.tavg.toFixed(1) + ' degF', 'i_block');
+});
+/* 5. INSIDE, HANDS OFF: the MSIV shuts itself (the 30 psig high-high) "near 70 s", as the MSIV row says. */
+var iH = ride(IN, 42, { end: 240, msiv: null });
+ck('inside, hands off: the MSIV shuts itself at 60-80 s ("near 70 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 60 && iH.msivShut <= 80 && iH.chk[ix(RI, 'msiv')] != null,
+   'shut ' + mmss(iH.msivShut) + ', row ' + mmss(iH.chk[ix(RI, 'msiv')]), 'i_sev100');
+/* 5b. THE SIZE (the header's choice): at 100 % SI, the trip and the MSIV land inside 5 s and the peak passes 75 psig before 3 min. */
+var i100 = ride(IN, 42, { end: 300, msiv: null, sev: INJ === 'i_size' ? 0.14 : 1 });
+ck('inside at 100 % (why the list is built at 14 %): SI, trip and MSIV inside 5 s, the peak past 75 psig before 3 min; at 14 % the MSIV shuts after 60 s and the peak comes after 6 min',
+   i100.si <= 5 && i100.trip <= 5 && i100.msivShut <= 5 && i100.ctmtMax > 75 && i100.ctmtMaxT < 180 && iT[42].msivShut >= 55 && iH.msivShut >= 60 && iT[42].ctmtMaxT > 360,
+   '100 %: SI ' + mmss(i100.si) + ', MSIV ' + mmss(i100.msivShut) + ', spray ' + mmss(i100.spray) + ', peak ' + i100.ctmtMax.toFixed(1) + ' psig at ' + mmss(i100.ctmtMaxT) + '; 14 %: MSIV (hands off) ' + mmss(iH.msivShut) + ', peak at ' + mmss(iT[42].ctmtMaxT), 'i_size');
+/* 6. INSIDE, AUX FEED BLOCKED AT 10 MIN (the scripted mistake; Ginna's isolation time, UFSAR ch15 15.1.5.8). */
+var iB = ride(IN, 42, { end: 7200, msiv: 60, afwBlock: INJ === 'i_no_block' ? null : 600, marks: [1800, 7200] });
+ck('inside, AFW blocked at 10 min: the AFW row un-checks when the block valve shuts', iB.unchk[ix(RI, 'afw')] != null && Math.abs(iB.unchk[ix(RI, 'afw')] - 600) <= 2,
+   'un-checked ' + mmss(iB.unchk[ix(RI, 'afw')]), 'i_no_live');
+ck('inside, AFW blocked at 10 min (the end line\'s Before): by 2 h the generator is dry and the primary heats past 600 degF, against under 300 degF with AFW on',
+   iB.at[7200].mass < 0.02 && iB.at[7200].tavg > 600 && iT[42].at[1800].tavg < 300 && /AFW blocked at 10 min, the generator boils dry and the plant heats up/.test(INJ === 'i_end_text' ? '' : DI.list.end),
+   'SG mass ' + iB.at[7200].mass.toFixed(3) + ', Tavg ' + iB.at[7200].tavg.toFixed(1) + ' degF, subcooling ' + iB.at[7200].sub.toFixed(0) + ' degF, inventory ' + iB.at[7200].inv.toFixed(0) + ' %, PORV open at ' + mmss(iB.porv) + ', saturated at ' + mmss(iB.sat), 'i_no_block; INJECT=i_end_text');
+
+console.log('\nSTEAM LINE BREAK STARTS: ' + (pass + fail) + ' checks, ' + fail + ' failed');
+process.exit(fail ? 1 : 0);

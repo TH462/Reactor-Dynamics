@@ -293,6 +293,11 @@
      * hot_full_power unchanged. Its own id only so the start can carry its break and its list; the
      * break and the timed injection are scenarios/start_sbloca.js. */
     small_break_loca: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
+    /* STEAM LINE BREAKS (owner, 2026-12-14: "When done with the steam leaks, create scenerios for both leak
+     * locations"): the two guided free-play starts' plants, hot_full_power unchanged. Their own ids only so each
+     * start carries its break and its list: scenarios/start_slb_outside.js and start_slb_inside.js. */
+    steam_break_outside: { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
+    steam_break_inside:  { pf: 1.0, load_mwe: 100, ctrl_steps: 606 },
     /* THE BEGINNING OF ASCENSION *(OWNER, 2026-09-04, #619 item 28 / #624: "50% power was an
      * arbitrary choice. Why don't we start at the beginning of ascension instead.")*.
      *
