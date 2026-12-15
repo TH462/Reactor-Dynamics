@@ -335,7 +335,11 @@
         rl.dump_demand !== undefined ? 100 * rl.dump_demand : undefined);
     put('sg_safety_open', rl.safety_open);
     if (tb.steam_kgs !== undefined && rl.total_kgs !== undefined && ctx.rated_steam_kgs) {
-      put('steam_out_total', (tb.steam_kgs + rl.total_kgs) / ctx.rated_steam_kgs);
+      /* + the steam line break (2026-12-14): the venturi sits between the generator's outlet
+       * restrictor and the MSSVs/ARV/MSIV (Ginna UFSAR ch10 §10.3), so it sees a break in the
+       * line too. The ctx field is absent on every caller but the engine: 0. */
+      put('steam_out_total', (tb.steam_kgs + rl.total_kgs + (ctx.steam_break_kgs || 0)) /
+                             ctx.rated_steam_kgs);
     }
 
     /* --- CVCS --- */

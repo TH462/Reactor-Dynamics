@@ -39,6 +39,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.0-rc26] — 2026-12-14
 
+### Added — steam line break, at two locations (2026-12-14)
+
+- **The steam line break is a casualty you can inject** (owner ruling, "We should add a steam line break failure."). Pick downstream of the main steam isolation valve, outside containment, where shutting the valve stops it. Or pick inside containment, upstream of the valve, where nothing stops it and the steam pressurizes the building. 100 % is 0.47 ft² (0.044 m²). Measured, 100 % downstream: safety injection on low steam-line pressure and the valve shut automatically at 3.3–3.7 s; Tavg bottoms at 537.3 °F (280.7 °C) from full power. Smaller downstream breaks (14 to 50 %) are not isolated automatically, so close the valve yourself. The core stays covered and there is no return to power. The inside break blows the one generator down into containment, which peaks at 78.5 psig (0.643 MPa) from full power, above its 60 psig (0.515 MPa) design; spray and fan coolers bring it back to about 30 psig (0.31 MPa) in 30 minutes.
+- **High-high steam flow reads total steam flow** (the venturi: turbine, dumps, relief valves and the break), not the turbine's draw, which reads near zero after a trip.
+
 ### Changed — raise power holds a number instead of a rod recipe (2026-12-14)
 
 - **The raise-power walkthrough's 15 rod rows now give a target on the ROD CONTROL card's ΔREF readout** (owner ruling, "5. Yes"): after each LOAD step, tap the rods to bring ΔREF back within ±1.5 °F (±0.8 °C) and hold it 2 plant-minutes, one tap per degree off, a plant-minute apart; the 95 MWe warm-up is ΔREF +7.0 °F (+3.9 °C); full power is held 5 plant-minutes in the band. Rows grade on the readout held continuously (`hold_s`, new), so a reading passing through the band cannot tick. Measured: the typical route takes 70 to 77 plant-minutes (was 50) because stage 1 rides the boron dilution; a player who pulls the old fixed steps without reading ΔREF strands at stage 1.

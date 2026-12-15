@@ -45,11 +45,34 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-14-develop-p — The steam line break: two locations, one lever; the high-high row reads the venturi
+
+**Decision (owner ruling 2026-12-14, "We should add a steam line break failure."; design by the coordinator, built by agent):** the two existing catalog ids are live on PWR2. `steam_line_break` is location (ii), downstream of the MSIV and outside containment. `steam_line_break_upstream` is location (i), inside containment and upstream of the MSIV. Both drive one engine lever, `steam_break {area_m2, inside}` (`pwr2_engine.js` `steamBreakKgs`). The ids were kept rather than merged into one row with a location parameter, because the catalog, the manual (E19/E19u), the UI groups and the casualty-menu gate already carried both. Flow is choked ideal-gas steam from `eng.sg.P`, Cd 1.0, k 1.135 (recalled, UNVERIFIED). Location (ii) is scaled by `msiv.pos`. Location (i) books mass into containment at h_g. The delivered flow (`eng._slbKgs`) joins `steam_out_total`, which `sg_steam_flow` reads. Severity 1.0 = 2 × 1.4 ft² × 300/1775 = 0.473 ft² (0.0440 m²) (`SLB_FULL_M2`). The doubling is critic HIGH-1: the lumped generator is both of Ginna's, and Ginna blows down one. 300/1775 is the pwr2_afw POWER_SCALE. Saved as `scalars.slb` / `_slbKgs`; an old save migrates to none. No `true_state` field was added, so CONTEXT §6.3 is unchanged (`steam_out_total` already exists).
+
+**hhsf critic MEDIUM-1 (option a):** the protection driver `steam_flow_frac` reads `rd.sg_steam_flow` (fallbacks kept). Ginna UFSAR ch10 §10.3 puts the venturi after the outlet restrictor and before the MSSVs, ARV and MSIV. TS Bases B 3.3.2 Fn 4d says "The steam flow transmitters provide control inputs", so one channel feeding both feed control and isolation is prototypical.
+
+**Declared / found (TUNING_LOG 2026-12-14-develop-p):**
+- A 100 % downstream break isolates automatically: SI on low steam pressure at 3.3–3.7 s, then Fn 4e. Fn 4d (high steam flow + SI + low Tavg) is NOT built (coordinator's call, after the owner's "More reading means more load… more complication"), so 14–50 % downstream breaks wait for the operator. Ginna's Bases: "Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate".
+- No 7.0 s isolation delay from the coincidence (Ginna Table 15.0-6). It needs a saved timer; noted, not built.
+- Containment, OWNER RULING 2026-12-14 "B" (asked "Go with B, steam generator blows dry and containment reaches 78 psig, without a relief valve?"): the inside break blows the one generator down whole, no stop. The half-mass stop (option A, `eng.slb.m0`/`out_kg`) built earlier the same day is removed; loadState drops those fields from old saves. Peak 78.5 psig (0.643 MPa) from full power against Ginna's 59.6 (Ginna keeps an intact generator, §15.1.5.3.1). Containment capacity above 60 psig: UNVERIFIED, so no failure modelled; the gate holds the peak to the measured band 73.5–83.5 psig. With aux feed running the generator does not boil dry (mass floor 34 %, feed boils out the break); AFW blocked at 10 min leaves 0.3 % narrow range at 30 min, core covered.
+- SI comes later than Ginna's 1.4 s.
+- No stuck rod and no return to power.
+- Dry steam only.
+- The 0.02 s refused-step case books no containment mass.
+
 ## 2026-12-14-develop-o — The pressurizer pressure vote is removed (owner ruling, `RULINGS.md`)
 
 - **Decision:** the rc23 2-of-3 pressure vote (develop-j, merge 23c4add8) is removed. Protection, P-11 and the automatic PORV read the single `primary_pressure` channel; one automatic PORV at the full lumped area; no channel-deviation alarm. One failed gauge trips the reactor again (failed low, hot full power: `lo_pzr_press` 2.12 s, SI 2.06 s, MEASURED, identical to 23c4add8^1).
 - **Save contract:** rc23-rc25 saves load; `pwr2_shell.loadState` drops `primary_pressure_2`/`_3` (engine failure and reading slots, class instruments), `pzr_press_channel_dev` and `pz.porvOpenA`/`porvOpenB`. No `true_state` field changes (the vote added none), so CONTEXT §6.3 is untouched.
 - **What stays:** DESIGN_COMPANION §8.11 is again "No sensor redundancy / voting"; the develop-m single-channel measurements stand as record.
+
+## 2026-12-14-develop-n — High-high steam flow is steam line isolation coincident with SI, not an SI initiator
+
+**Decision (agent, on the defect filed in TUNING_LOG 2026-12-14-develop-m):** `pwr2_protection.js` row `hi_hi_steam_flow` is kind `'msli'` (was `'esfas'`); new report field `msli_steam_flow` = the row tripping AND the SI latch, a LIVE coincidence, not a latch; `pwr2_engine.js` closes the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55 and delay 2.0 s unchanged. No saved field added (the MSIV's own demanded position is the memory), so no save migration and no CONTEXT §6.3 change.
+
+**Source:** Ginna TS Bases B 3.3.2 (ML20339A221) Function 4e: "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." SI on a steam line break is Functions 1d (pressurizer pressure low) and 1e (steam line pressure low).
+
+**Declared:** 1-of-2 per steam line collapses to the one lumped channel; P-11's SI block does not gate the row (blocking SI removes the coincidence); Function 4d (high steam flow with SI and low Tavg) stays unmodelled. **No steam line break exists in PWR2**, so the isolation is reachable only with a failed flow channel plus an SI from elsewhere. Measured: `Diagnostic/TUNING_LOG.md` 2026-12-14-develop-n.
 
 ## 2026-12-14-develop-g — The high-head safety injection train is two pumps (#140)
 

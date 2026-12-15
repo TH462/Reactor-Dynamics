@@ -39,6 +39,20 @@
  *     Low Steam Pressure Safety Injection .................... 327.7 psia (lead/lag=12/2)  2.0 s
  *     High-High Steam Flow Setpoint .......................... 155 % of nominal            2.0 s
  *
+ * ⚠ THE LAST ROW IS NOT A SAFETY INJECTION (2026-12-14, TUNING_LOG develop-n). The table lists
+ * it among the ESFAS functions; what it DOES is Ginna TS Bases B 3.3.2 (ML20339A221) Function 4e,
+ * verbatim: "e. Steam Line Isolation-High High Steam Flow Coincident With Safety Injection. This
+ * Function provides closure of the MSIVs during a large steam line break to maintain at least one
+ * unfaulted SG as a heat sink for the reactor, and to limit the mass and energy release to
+ * containment." ... "The main steam lines isolate only if the high-high steam flow signal occurs
+ * coincident with an SI signal." What starts SI on a steam line break is Function 1 — 1d
+ * Pressurizer Pressure-Low and 1e Steam Line Pressure-Low both name "SLB"; high-high steam flow
+ * is not in Function 1. The row ran as an SI initiator until 2026-12-14: MEASURED, one steam-flow
+ * channel failed high started SI and tripped the reactor at 2.1 s from hot full power and hot
+ * zero power. It is now kind 'msli' — its own kind, the 'fwi'/'cse' precedent — and its only
+ * consequence is `msli_steam_flow`, a live coincidence of the tripped bistable with the SI LATCH.
+ * 1-of-2 per steam line ("one-out-of-two logic") collapses to the one lumped channel here.
+ *
  * The high-flux HIGH setting appears twice in the table: "115%" in the 15.4.2 row (RCCA
  * withdrawal at power) and "118% (high setting)" in the 15.4.5 row (RCCA ejection). **115 % is
  * used (2026-09-27, #808), and the split is NOT an OCR artifact** -- an earlier version of this
@@ -182,8 +196,8 @@
    *   coincident with ..."*).
    *
    * ⚠ "CANNOT BE BLOCKED BY THE OPERATOR" IS MODELLED, not just quoted. P-11 disarms the whole
-   * `esfas` kind below — all three of the pressure/flow initiating rows — and that is right for
-   * those three and WRONG for this one. `unblockable` on the row is the sourced exception; it is
+   * `esfas` kind below — both pressure initiating rows (high-high steam flow left the kind 2026-12-14) — and that is right for
+   * those two and WRONG for this one. `unblockable` on the row is the sourced exception; it is
    * a named property rather than an id test so the next row that needs it cannot inherit the
    * wrong behaviour silently (the `blockable` lesson from #601, one door over).
    *
@@ -685,7 +699,12 @@
       { id: 'si_lo_steam_press', name: 'Safety injection on low steam pressure', kind: 'esfas',
         dir: -1, sp: ESFAS.si_lo_steam_press_psia / PSIA_PER_MPA, unit: 'MPa',
         read: 'steam_pressure_mpa', delay: DELAY.si_lo_steam_press, leadlag: true },
-      { id: 'hi_hi_steam_flow', name: 'High-high steam flow', kind: 'esfas', dir: +1,
+      /* kind 'msli', NOT 'esfas' (2026-12-14, see the header's Table 15.0-6 note): steam-line
+       * isolation coincident with SI, Ginna B 3.3.2 Fn 4e. Starts nothing, trips nothing; the
+       * coincidence with the SI latch is formed after the latch block below. P-11's SI block does
+       * not reach the row — blocking SI removes the coincidence, which is the same disarm. */
+      { id: 'hi_hi_steam_flow', name: 'High-high steam flow (steam line isolation with SI)',
+        kind: 'msli', dir: +1,
         sp: ESFAS.hi_hi_steam_flow_frac, unit: 'frac', read: 'steam_flow_frac',
         delay: DELAY.hi_hi_steam_flow },
       /* THE TWO CONTAINMENT ROWS (#784) — see the CTMT_ESF block for the source and for why the
@@ -932,7 +951,7 @@
     var blockEffective = pr.blockLowFlux;
 
     var out = [], fns = functions(), anyRps = null, anyEsfas = null, sgLolo = false, anyFwi = null,
-        anyCse = null;
+        anyCse = null, anyMsli = null;
     for (var i = 0; i < fns.length; i++) {
       var f = fns[i];
       var raw = drivers[f.read];
@@ -968,7 +987,7 @@
         crossing = asserted;
         if (f.blockable && BLOCK_REQUEST[f.blockable] === true) { asserted = false; gated = true; }
         /* P-11's two blocks (#507 wave 10): the low-pressure REACTOR trip and the whole
-         * esfas kind (the SI actuation — all three initiating rows are the one disarm the
+         * esfas kind (the SI actuation — both pressure initiating rows are the one disarm the
          * sources describe). Assertion-gated like P-7, so no hold time accumulates. */
         if (f.id === 'lo_pzr_press' && pr.blockLoPress) { asserted = false; gated = true; }
         /* `unblockable` is the SOURCED exception (#784): WTSM 12.3 says of the containment
@@ -1009,6 +1028,7 @@
         if (f.id === 'sg_lolo_level') sgLolo = true;   /* the bistable's second consumer */
         if (f.kind === 'fwi' && !anyFwi) anyFwi = f.id;
         if (f.kind === 'cse' && !anyCse) anyCse = f.id;   /* #784 */
+        if (f.kind === 'msli' && !anyMsli) anyMsli = f.id;   /* 2026-12-14, Fn 4e */
       }
       out.push({
         id: f.id, name: f.name, kind: f.kind, dir: f.dir, available: available,
@@ -1052,6 +1072,15 @@
      * turbine trip. Invisible until #784: every other SI path sits past a condition that has
      * already tripped the reactor; the 3.5 psig containment backup reached SI 78.2 s at power. */
     if (pr.si && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = 'safety_injection'; }
+
+    /* STEAM LINE ISOLATION ON HIGH-HIGH STEAM FLOW COINCIDENT WITH SI [sourced — Ginna TS Bases
+     * B 3.3.2 Fn 4e, quoted in the header]: "The main steam lines isolate only if the high-high
+     * steam flow signal occurs coincident with an SI signal." Read AFTER the SI latch so an SI
+     * arriving this step counts. LIVE, not a latch: it is a close DEMAND to the MSIV, whose own
+     * demanded position (pwr2_engine eng.msiv.open) is the memory — a shut valve stays shut until
+     * an operator opens it, and an open_msiv while the coincidence stands is overridden again.
+     * No new saved field, by construction. */
+    var msliSteamFlow = !!(anyMsli && pr.si);
 
     /* THE AFW STARTS [sourced — the SGLL block]. Same latch law as si; evaluated AFTER the SI
      * latch so a safety injection arriving this very step starts the MDAFW pumps this step.
@@ -1311,6 +1340,8 @@
       cse_cause: pr.cse_cause,
       cse_live: pr.cse_live,
       msli_ctmt: !!pr.cse,
+      /* the OTHER steam-line isolation (2026-12-14): high-high steam flow AND the SI latch */
+      msli_steam_flow: msliSteamFlow,
       ctmt_spray_demand: !!pr.cse &&
         drivers.containment_pressure_mpa !== undefined &&
         drivers.containment_pressure_mpa >= CTMT_ESF.si_mpa,
@@ -1335,7 +1366,8 @@
        * once and recovered. */
       rps_asserted_now: !!anyRps,
       esfas_asserted_now: !!anyEsfas,
-      cse_asserted_now: !!anyCse
+      cse_asserted_now: !!anyCse,
+      msli_asserted_now: !!anyMsli
     };
   }
 

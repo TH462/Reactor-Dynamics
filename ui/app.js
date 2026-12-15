@@ -1344,6 +1344,8 @@
       // anything missing from this table under a trailing heading rather than dropping it.
       // A new failure therefore SHOWS UP misfiled instead of disappearing, and
       // `run_inspect` asserts every catalog entry is placed.
+      // 2026-12-14: `steam_line_break` and `steam_line_break_upstream` are LIVE on PWR2 (owner
+      // ruling, the steam line break); the note below now holds for `stuck_rod_on_scram` alone.
       // #671: `stuck_rod_on_scram`, `steam_line_break` and `steam_line_break_upstream` are
       // PLACEHOLDERS on PWR2 and are deliberately KEPT here. PWR2's own keep-list
       // (pwr2_shell.js REHOMED wrapper, ~:1504) filters all three out, so on the shipped

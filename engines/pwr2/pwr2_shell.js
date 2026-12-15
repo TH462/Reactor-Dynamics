@@ -1159,6 +1159,15 @@
     });
   }
 
+  /* the steam line break's full-scale area: Ginna's 1.4 ft2 (0.1301 m2, UFSAR ch15 §15.1.5.4.1 I —
+   * "limited to the 1.4 ft2 throat area of the steam generators") blows down ONE of Ginna's two
+   * generators (§15.1.5.3.1: "These four valves prevent blowdown of more than one steam generator").
+   * This plant's one lumped generator is BOTH of them power-scaled (pwr2_sg mass_nominal = 2 x 85,359
+   * lbm x 300/1775), so the break that empties it on Ginna's clock is twice the area: 2 x 1.4 x
+   * 300/1775 = 0.473 ft2 (0.0440 m2). The 300/1775 is the pwr2_afw / pwr2_condenser POWER_SCALE.
+   * [derived; critic HIGH-1 on lane/slb, 2026-12-14 — the first cut used one generator's area] */
+  var SLB_FULL_M2 = 2 * 1.4 * 0.09290304 * (300 / 1775);
+
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
      * [derived]: severity 1.0 = 20 cm2 (0.002 m2), the run_pwr2_coredamage class of small
@@ -1305,6 +1314,20 @@
          * row is actually keyed on. */
         if (e.brk) e.brk.injected_id = 'large_loca';
       }
+      else if (c.failure_id === 'steam_line_break' || c.failure_id === 'steam_line_break_upstream') {
+        /* THE STEAM LINE BREAK (owner ruling 2026-12-14). One physics, two LOCATIONS: the plain id
+         * is downstream of the MSIV, outside containment (the valve stops it); `_upstream` is
+         * inside containment between the generator and the valve (nothing stops it). Severity
+         * 1.0 = Ginna's analysed 1.4 ft2 break on one of two generators, scaled to this plant's one (SLB_FULL_M2). One break at a time: re-injecting
+         * the same id is the slider; the other location is refused, not silently moved. */
+        var inside = c.failure_id === 'steam_line_break_upstream';
+        if (e.slb && e.slb.inside !== inside) {
+          throw new Error('BREAK BLOCKED: one steam line break at a time, and one is already open ' +
+            (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '. Clear that failure first.');
+        }
+        var sevB = c.severity !== undefined ? c.severity : 0.3;
+        EN.command(e, 'steam_break', { area_m2: Math.max(1e-5, sevB * SLB_FULL_M2), inside: inside });
+      }
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
@@ -1402,6 +1425,11 @@
         }
       }
       else if (c.failure_id === 'stuck_porv_open') EN.command(e, 'porv_stick', false);
+      else if (c.failure_id === 'steam_line_break' || c.failure_id === 'steam_line_break_upstream') {
+        /* only the location that IS open closes (the #895 rule) */
+        if (e.slb && e.slb.inside === (c.failure_id === 'steam_line_break_upstream'))
+          EN.command(e, 'steam_break', false);
+      }
       else if (c.failure_id === 'primary_leak' || c.failure_id === 'large_loca' ||
                c.failure_id === 'rcp_seal_leak' || c.failure_id === 'sgtr') {
         /* only the break that IS open closes (#895): clearing a tube rupture nobody injected used
@@ -1481,9 +1509,9 @@
     set_steam_demand: 'the turbine is dispatched by load target only',
     /* open/close_msiv and open/close_accumulator_valve moved to MAPPED at #511 — the MSIV
      * and the accumulator are real machinery now */
-    stuck_control_rod: 'one lumped bank; a single stuck rod has no representation',
-    secondary_depressurize: 'no steam-line break model yet',
-    secondary_depressurize_upstream: 'no steam-line break model yet'
+    stuck_control_rod: 'one lumped bank; a single stuck rod has no representation'
+    /* secondary_depressurize(_upstream) retired 2026-12-14: the steam line break is the
+     * catalog rows steam_line_break / steam_line_break_upstream (inject_failure) */
     /* vacuum_decay moved to REHOMED at #530 — the condenser air leak is the lever now */
   };
 
@@ -1897,6 +1925,8 @@
                       /* #530: the slow loss — the condenser air leak */
                       'condenser_air_leak',
                       'degraded_hpi', 'large_loca', 'rcp_seal_leak', 'sgtr',
+                      /* owner ruling 2026-12-14: the steam line break, two locations */
+                      'steam_line_break', 'steam_line_break_upstream',
                       /* owner request 2026-12-09: the three-setting stream (pwr2_engine) */
                       'cold_water_injection',
                       /* wave 6 (#507): the failure levers + the two instrument rows the
@@ -2055,7 +2085,7 @@
      * was that the panel could not tell a harmless release from one that scrams on the spot, so
      * it offered both with the same single click. `would_assert` is the ungated crossing
      * (pwr2_protection) and is the field this needs. The ESFAS row is the whole SI kind — the
-     * block disarms all three initiating rows together — so ANY of them crossing is the answer. */
+     * block disarms the pressure initiating rows together (high-high steam flow is kind 'msli' since 2026-12-14) — so ANY of them crossing is the answer. */
     var loAsserted = false, siAsserted = false;
     (rp.functions || []).forEach(function (f) {
       if (f.id === 'lo_pzr_press') {
@@ -2164,6 +2194,7 @@
      * made an injected LOFW invisible (the injection zeroes pumpAAvail/pumpBAvail instead, by
      * design) and made the operator's own OFF click file a casualty against itself. */
     if (eng._lofwInjected) out.push('loss_of_feedwater');
+    if (eng.slb) out.push(eng.slb.inside ? 'steam_line_break_upstream' : 'steam_line_break');
     if (eng.fw.overfeed) out.push('sg_overfeed');   /* the seat reports (#510 M-12) */
     if (!eng.cwPumps) out.push('loss_of_condenser_vacuum');
     if (eng.airLeak > 0) out.push('condenser_air_leak');   /* the seat (#530) */
@@ -2778,6 +2809,9 @@
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
+        /* THE STEAM LINE BREAK (2026-12-14) — the break itself is the seat. An old save has none:
+         * no break (migrated below). */
+        slb: e.slb || null, _slbKgs: e._slbKgs || 0,
         /* THE CASUALTY SEATS THAT READ NOTHING ELSE (#551, #671 — added on the #671 quality
          * pass, 2026-09-18; joined by `_lofwInjected` on #785 and `_afwFailureInjected` on #787,
          * both 2026-09-18). Every other row in `engineActiveFailures` is derived from plant
@@ -2884,6 +2918,13 @@
     /* #903 MIGRATION: a save from before the MG set trip has the MG sets running. Explicit,
      * because a missing scalar would otherwise keep whatever the live session held. */
     if (st.scalars.rodMgTripped === undefined) e.rodMgTripped = false;
+    /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
+     * for the same reason as the MG set above. */
+    if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }
+    /* a save from the short-lived option A (2026-12-14, removed by the owner's ruling "B") may
+     * carry `slbRec` and `slb.m0` / `slb.out_kg`: nothing reads them now, so drop them */
+    delete e.slbRec;
+    if (e.slb) { delete e.slb.m0; delete e.slb.out_kg; }
     /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
      * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
      * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false

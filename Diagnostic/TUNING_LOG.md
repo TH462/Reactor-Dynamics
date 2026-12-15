@@ -29,6 +29,89 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-14-develop-p (lane/slb: the steam line break, measured as built, before any tuning)
+
+- **Owner ruling, 2026-12-14:** "We should add a steam line break failure." Built as the two existing catalog ids (`steam_line_break` = location (ii), downstream of the main steam isolation valve (MSIV), outside containment; `steam_line_break_upstream` = location (i), inside containment, upstream of the MSIV) over ONE engine lever, `steam_break {area_m2, inside}` (`pwr2_engine.js` `steamBreakKgs`). Severity 1.0 = Ginna's 1.4 ft² break power-scaled 300/1775 = 0.237 ft² (0.0220 m²). Flow: ideal-gas isentropic nozzle, choked, Cd 1.0, k 1.135 (recalled, UNVERIFIED). The break counts on the venturi channel `sg_steam_flow` (`steam_out_total`), and the high-high steam flow row now reads that channel (hhsf critic MEDIUM-1). Location (i) feeds containment at h_g(P_sg).
+- **Sources (Ginna UFSAR ch15, ML20339A101):** §15.1.5.3 Case (1) "Complete severance of a steam line at initial no-load conditions ... The equivalent break area is 1.4 ft2"; §15.1.5.4.1 I "limited to the 1.4 ft2 throat area of the steam generators. The steam flows out of the breaks assume no friction losses"; §15.1.5.7.2 "the largest line is 6 inches" (small size here: 6 in = 0.196 ft², 14 %); §15.1.5.3.1 SI from 2/3 low pressurizer pressure, 2/3 low steam line pressure, 2/3 high containment pressure; Table 15.1-6 Case (1): low steamline pressure 1.4 s, high-high flow coincidence with SI 1.4 s, "Peak return to power and minimum DNBR occur 54.2" s; §15.1.5.4.4 "The core becomes critical ... at 22.7 seconds ... The peak core heat flux is 13.3% of 1811 MWt" (one stuck rod, 1.3 % Δk shutdown margin). Ginna UFSAR ch6 §6.2.1.2.3.11: inside-containment break "peak containment pressure of 59.6 psig" (design 60 psig). Ginna UFSAR ch10 §10.3: the venturi sits after the outlet restrictor, before the MSSVs, ARV and MSIV. TS Bases B 3.3.2 Fn 4d (ML20339A221): "The steam flow transmitters provide control inputs" — the same transmitters feed control and isolation (answers the hhsf critic's question).
+- **MEASURED, full stack (`SimulationService.tick()`), seed 42, break at t = 10 s, 15 plant-min; probe `inbox/slb_probe.js`:**
+
+| IC | Location | Size | SI (initiator) | Reactor trip (initiator) | MSIV shut | min Tavg | Pzr level min / empties | Ctmt peak | Stops after MSIV | Core uncovered | Return to power |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Hot full power | (ii) outside | 14 % | none | none (power peaks 109.7 %, settles 104.5 %) | never | 575.3 °F (301.8 °C) | 56.3 % / no | — | not shut; 24.2 kg/s at 15 min | 0.000 | n/a, no trip |
+| Hot full power | (ii) outside | 100 % | 30.5 s, low pzr pressure | 6.9 s, high flux (peak 119.0 %) | **never** | 225.8 °F (107.6 °C) | 0 % / 38 s | — | not shut | 0.000 | no (max −5209 pcm) |
+| Hot full power | (i) inside | 14 % | 15.7 s, high ctmt pressure | 15.7 s, SI | 157.1 s (ctmt hi-hi) | 378.6 °F (192.5 °C) | 0 % / 355 s | 52.7 psig (0.465 MPa) at 662 s | no: 19.8 kg/s 30 s after | 0.000 | no (−5119 pcm) |
+| Hot full power | (i) inside | 100 % | 4.3 s, high ctmt pressure | 4.3 s, SI | 4.3 s | 301.6 °F (149.8 °C) | 0 % / 37 s | **78.1 psig (0.640 MPa)** at 203 s | no: 94.7 kg/s | 0.000 | no (−5209 pcm) |
+| Hot zero power | (ii) outside | 14 % | 103.2 s, low pzr pressure | 99.1 s, low pzr pressure | never | 320.7 °F (160.4 °C) | 0 % / 88 s | — | not shut | 0.000 | no (−4197 pcm) |
+| Hot zero power | (ii) outside | 100 % | 17.7 s, low pzr pressure | 17.2 s, low pzr pressure | **never** | 212.3 °F (100.1 °C) | 0 % / 14 s | — | not shut | 0.000 | no (−4046 pcm) |
+| Hot zero power | (i) inside | 14 % | 12.6 s, high ctmt pressure | 12.6 s, SI | 217.2 s | 321.1 °F (160.6 °C) | 0 % / 83 s | 33.8 psig (0.334 MPa) at 402 s | no: 9.9 kg/s | 0.000 | no (−4203 pcm) |
+| Hot zero power | (i) inside | 100 % | 4.1 s, high ctmt pressure | 4.1 s, SI | 21.0 s | 266.2 °F (130.1 °C) | 0 % / 14 s | 55.2 psig (0.482 MPa) at 167 s | no: 42.9 kg/s | 0.000 | no (−4046 pcm) |
+
+  Return to power = the largest reactivity from 20 s after the trip to the end; every case stays more than 4000 pcm subcritical. Operator closes the MSIV at 60 s, 100 % break: location (ii) 0.0 kg/s 30 s later at both ICs (min Tavg 424.9 °F (218.3 °C) at hot full power, 356.7 °F (180.4 °C) at hot zero power); location (i) blows down unchanged.
+- **The traps (findings, not tuned):**
+  1. **Automatic isolation never stops a location (ii) break.** The high-high coincidence needs ≥ 1.55 of rated AND SI at the same moment. At hot full power the venturi reads ≥ 1.55 from 0.7 s to 7.1 s; the turbine trips with the reactor at 6.9 s and the flow falls back to the break alone (1.09 of rated) before SI at 30.5 s. At hot zero power the break alone peaks at 1.10. Ginna covers no-load breaks with Fn 4d (high steam flow coincident with SI and Tavg-Low), not built here: the Tavg-Low setpoint is not in the corpus (`find_source "Tavg.{0,4}Low[^ -]|..."`: 8 hits, all function names, no value; workbench and backshop lanes absent). The contrast survives through the operator: shutting the MSIV by hand ends (ii) and not (i).
+  2. **SI comes late.** Steam pressure falls slowly enough that low pressurizer pressure or containment pressure gets there first. Hot zero power, 100 %: the steam pressure gauge crosses 327.7 psia (2.26 MPa) at 38.7 s, against 1.4 s in Ginna Table 15.1-6.
+  3. **Containment overshoots Ginna's 59.6 psig.** Measured 78.1 psig (0.640 MPa) for the inside break at hot full power. The one lumped generator (both of Ginna's, scaled) blows down into containment, where Ginna's analysis isolates the intact generator.
+  4. **No return to power.** There is no stuck rod ("one lumped bank"), and the shutdown margin is more than 4000 pcm against Ginna's 1300.
+  5. The pressurizer empties in every case except the small break at hot full power, which never trips.
+- **hhsf critic MEDIUM-1, re-measured on the venturi channel (same probe; `sg_steam_flow` failed `fail_high`, full stack, seed 42, 15 min):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | venturi gauge peak / true total |
+|---|---|---|---|---|---|---|
+| Hot full power, ADV + dumps 100 % | 113.5 s, low pzr pressure | 27.5 s, high flux | never | 313.1 °F (156.2 °C) | 677 psia (4.67 MPa) | 1.283 / 1.271 |
+| Hot full power, venturi channel failed high | none | **111.7 s, high pzr pressure** | never | 550.2 °F (287.9 °C) | 2069 psia (14.27 MPa) | 2.500 / 1.000 |
+| Hot full power, failed high + ADV + dumps 100 % | 111.1 s, low pzr pressure | 25.1 s | 111.1 s | 489.6 °F (254.2 °C) | 1558 psia (10.74 MPa) | 2.500 / 1.269 |
+| Hot zero power, ADV + dumps 100 % | 52.3 s | 50.5 s, low pzr pressure | never | 250.5 °F (121.4 °C) | 409 psia (2.82 MPa) | 0.375 / 0.360 |
+| Hot zero power, venturi channel failed high | none | none | never | 547.2 °F (286.2 °C) | 2236 psia (15.42 MPa) | 2.500 / 0.017 |
+| Hot zero power, failed high + ADV + dumps 100 % | 52.3 s | 50.5 s | 52.3 s | 395.6 °F (202.0 °C) | 1341 psia (9.25 MPa) | 2.500 / 0.360 |
+
+  The critic's 1.271 is confirmed (true total; the gauge peaks at 1.283). **New:** a failed-high venturi channel at full power trips the reactor at 111.7 s on high pressurizer pressure, through feed control rather than protection (`sg_steam_flow` is element 2 of the three-element feed controller). The same channel served both before this change; this change made it the protection channel too, which Ginna's Fn 4d Bases call prototypical ("The steam flow transmitters provide control inputs"). Not investigated further. The old turbine-channel fixtures moved to `sg_steam_flow` (run_pwr2_engine group S, run_pwr2_shell D3). The shell check now also asserts the plant channel at its 2.5 rail, because the venturi gauge's 2.0 peg is above 1.55 and the trip alone could no longer prove the channel was not narrowed (#899 mutation).
+
+- **Critic round 1, HIGH-1: the break area doubled.** The first table above used one Ginna generator's 1.4 ft². This plant's generator is both of Ginna's (mass_nominal = 2 × 85,359 lbm × 300/1775), and Ginna blows down one ("These four valves prevent blowdown of more than one steam generator", §15.1.5.3.1). `SLB_FULL_M2` = 2 × 1.4 × 300/1775 = 0.473 ft² (0.0440 m²). The 14 % (6-inch) mapping holds, because both areas scale by the same factor. The first table stands as the record of the half-size break: its 100 % rows are this table's 50 %, reproduced to the digit. **Re-MEASURED, same probe:**
+
+| IC | Location | Size | SI (initiator) | Reactor trip | MSIV shut | min Tavg | Pzr level min / empties | Ctmt peak | Stops after MSIV | Return to power |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Hot full power | (ii) | 14 % | 111.2 s, low pzr pressure | 27.6 s, high flux (115.4 %) | never | 319.1 °F (159.5 °C) | 0 % / 144 s | — | not shut | no (−5263 pcm) |
+| Hot full power | (ii) | 100 % | **3.7 s, low steam pressure** | 3.7 s, SI | **3.7 s** | 537.3 °F (280.7 °C) | 33.8 % / no | — | yes, 0 kg/s | no (−6040 pcm) |
+| Hot full power | (i) | 14 % | 8.7 s, high ctmt pressure | 8.7 s | 72.3 s | 322.3 °F (161.3 °C) | 0 % / 129 s | 62.7 psig (0.533 MPa) | no: 33.6 kg/s | no (−5268 pcm) |
+| Hot full power | (i) | 100 % | 3.6 s, high ctmt pressure | 3.6 s | 3.6 s | 299.1 °F (148.4 °C) | 0 % / 22 s | 78.5 psig (0.643 MPa) | no: 103.6 kg/s | no (−5098 pcm) |
+| Hot zero power | (ii) | 14 % | 50.1 s, low pzr pressure | 48.3 s, low pzr pressure | never | 251.8 °F (122.1 °C) | 0 % / 43 s | — | not shut | no (−4215 pcm) |
+| Hot zero power | (ii) | 100 % | **3.3 s, low steam pressure** | 3.3 s | **3.3 s** | 490.9 °F (254.9 °C) | 1.7 % / no | — | yes, 0 kg/s | no (−4279 pcm) |
+| Hot zero power | (i) | 14 % | 7.1 s, high ctmt pressure | 7.1 s | 88.8 s | 270.7 °F (132.6 °C) | 0 % / 42 s | 42.2 psig (0.392 MPa) | no: 20.5 kg/s | no (−4216 pcm) |
+| Hot zero power | (i) | 100 % | 3.4 s, low steam pressure | 3.4 s | 3.4 s | 265.8 °F (129.9 °C) | 0 % / 9 s | 59.4 psig (0.511 MPa) | no: 60.9 kg/s | no (−3963 pcm) |
+
+  The core stays covered in every case. **The Function 4d gap (MEDIUM-1; 4d not built, coordinator's call):** downstream 30 % at hot zero power (venturi peak 0.71) and 50 % (1.10) are never isolated, with SI from low pressurizer pressure at 25.7 s and 17.7 s. At hot full power 50 % passes 1.55 only from 0.7 to 7.1 s, then SI at 30.5 s, and is never isolated. **Timing:** the valve starts closing on the coincidence itself. Ginna adds a 7.0 s delay from the coincidence (Table 15.0-6: "Steam Line Isolation Delay from SI Coincident with High-High Steam Flow ... 7.0"; isolation 8.4 s in Table 15.1-6). That needs a saved timer, more than a one-line change, so it is NOTED and not built. **run_pwr2_slb** now has 14 checks (group F: a large downstream break isolates with no operator, a 30 % break is still blowing at 60 s). Groups A and B were moved to sizes and locations the plant does not isolate by itself. The flow-law checks assert flow / √(P·ρ) constant (severity ratio 0.1395; 0.9967 between 981 and 450 psia). 13 of 13 injections caught.
+
+- **Containment option A (coordinator, owner default): the inside break stops after one generator's worth** [derived]. Location (i) stops once it has carried out half the generator's mass at break start (`eng.slb.m0` / `out_kg`, saved in `scalars.slb`; an older save migrates m0 = mass at load). Basis: Ginna UFSAR ch15 §15.1.5.3.1, "These four valves prevent blowdown of more than one steam generator for any break location"; §15.1.5.4.4. Location (ii) is unchanged. **Re-MEASURED, location (i):**
+
+| IC | Size | SI | MSIV | Break stops | Ctmt peak (Ginna 59.6 psig) | min Tavg | SG at stop → 15 min | AFW |
+|---|---|---|---|---|---|---|---|---|
+| Hot full power | 14 % | 8.7 s ctmt | 72.3 s | 162 s | 46.0 psig (0.418 MPa) | 454.9 °F (234.9 °C) | mass 0.70, 419 psia (2.89 MPa), NR 27 % → 0.75, 909 psia (6.27 MPa), NR 38.9 % | both running, level recovered |
+| Hot full power | 100 % | 3.6 s ctmt | 3.6 s | 31 s | **58.2 psig (0.503 MPa)** (was 78.5) | 441.0 °F (227.2 °C) | 0.63, 298 psia (2.05 MPa), NR 15 % → 0.75, 792 psia (5.46 MPa), NR 38.3 % | recovered |
+| Hot zero power | 14 % | 7.1 s ctmt | 88.8 s | 135 s | 34.4 psig (0.338 MPa) | 394.7 °F (201.5 °C) | 0.41, 314 psia (2.17 MPa), NR 1 % → 0.73, 232 psia (1.60 MPa), NR 36.1 % | recovered |
+| Hot zero power | 100 % | 3.4 s low steam pressure | 3.4 s | 23 s | 44.3 psig (0.406 MPa) (was 59.4) | 382.0 °F (194.4 °C) | 0.37, 274 psia (1.89 MPa), NR 31 % → 0.73, 200 psia (1.38 MPa), NR 36.0 % | recovered |
+
+  Core covered and no return to power in every row (at least 3976 pcm subcritical). Mass at the stop sits above 0.5 because feed keeps arriving during the blowdown. run_pwr2_slb group G was added: the stop, more than 30 % mass kept, peak under 65 psig. The injection "the inside break never stops" is caught (14/14).
+
+- **Critic round 2:**
+  - **07 E19:** step 4 split (feed goes out the break until it stops, then feed the remaining generator per PWR-A23). The downstream cue is back in the board's words: STEAM GEN FEED card **STEAM FLOW** (`sg_steam_flow`) high while the turbine's **STEAM** % (`steam_flow`) reads 0, and **CTMT** near 1 psig. Model honesty compares the setpoint at 1.3–1.7 s with Ginna's 1.4 s; that is SI at 3.3–3.7 s less the 2.0 s channel delay of Table 15.0-6, DERIVED and not separately probed.
+  - **Group G** now asserts the containment peak under 60 psig, the design pressure.
+  - **LOW-1:** a cleared inside break files `eng.slbRec {m0, out_kg}` (saved in `scalars.slbRec`, old saves migrate to null). A re-injected inside break carries on from it: MEASURED 0.00 kg/s after clear, save, load and re-inject, record m0 12786 kg and out 6395 kg.
+  - **LOW-3:** the slider keeps the count (out 2670 kg before and after).
+  - **run_pwr2_slb** 15 → 17 checks, 16/16 injections (new: `keepB` dropped; record dropped).
+
+### 2026-12-14-develop-p, round 4 — the inside break blows the generator down, option A removed *(OWNER RULING, 2026-12-14: "B")*
+
+Half-mass stop removed (engine, save; loadState drops `slb.m0`/`out_kg`/`slbRec`). MEASURED, 30 plant-min, AFW left running:
+
+| Case | SI | Ctmt peak | Ctmt @30 min | SG mass min | SG @30 min | min Tavg | Primary @30 min | Core |
+|---|---|---|---|---|---|---|---|---|
+| HFP 100 % | 3.6 s | 78.5 psig (0.643 MPa) @124 s | 29.4 psig | 34 % | 71 %, 44 psia | 274.2 °F (134.6 °C) | 496 psia, 191 °F (106 °C) subcooled | covered |
+| HFP 14 % | 8.7 s | 62.7 psig (0.533 MPa) @521 s | 32.1 psig | 45 % | 69 %, 50 psia | 281.6 °F (138.6 °C) | 521 psia | covered |
+| HZP 100 % | 3.4 s | 59.4 psig (0.511 MPa) @49 s | 10.3 psig | 16 % | 74 %, 25 psia | 240.2 °F (115.6 °C) | 469 psia | covered |
+| HZP 14 % | 7.1 s | 42.2 psig (0.392 MPa) @352 s | 11.1 psig | 31 % | 74 %, 26 psia | 242.5 °F (116.9 °C) | 485 psia | covered |
+
+**Trap: "blows dry" does not happen while aux feed runs.** The generator blows DOWN to containment pressure; AFW refills it and boils out the break, and spray + fan coolers remove that heat. AFW blocked at 600 s (Ginna's 10-minute isolation, UFSAR ch15 §15.1.5.8): SG 12 % mass, 0.3 % NR at 30 min, ctmt 33.8 psig, Tavg 282.2 °F, core covered. SI keeps the primary subcooled (pressurizer refilled to 100 %); feed and bleed not needed. Containment capacity above 60 psig: `find_source` found no Ginna figure (only TMI-2's ~135 psia expected building failure, Rogovin) — UNVERIFIED. Gate G: peak in 73.5–83.5 psig + SG under 100 psia + core covered; new injection (h_f instead of h_g into containment) caught. run_pwr2_slb 16/0, 14/14 mutations.
+
 ## Session log — 2026-12-14-develop-o (lane/unvote, owner ruling "B.": the rc23 pressurizer pressure vote removed)
 
 - **Critic LOW-1, recorded:** an rc25 save with channel 2 or 3 failed loads with that failure silently dropped (the channel no longer exists); one with channel 1 failed keeps it, so that plant trips about 2 s after load. Both follow the ruling; no code change.
@@ -37,6 +120,36 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **One failed-low pressure channel, hot full power, full stack, seed 42 (MEASURED, probe in the session scratchpad):** pre-vote develop (23c4add8^1) `lo_pzr_press` trip at 2.12 s, SI at 2.06 s, true pressure 2238.0 psia (15.43 MPa); rc25 (vote) no trip and no SI in 900 s; this lane: 2.12 s / 2.06 s / 2238.0 psia, identical to pre-vote.
 - **TMI stuck-PORV leak (MEASURED, same harness, `stuck_porv_open` + turbine trip):** this lane and pre-vote identical: sticks at 4.54 s; relief 0.969 / 0.878 / 0.651 / 0.502 kg/s at 60 / 120 / 300 / 600 s, 1906.8 / 1745.4 / 1320.6 / 1031.8 psia (13.15 / 12.03 / 9.11 / 7.11 MPa). rc25: sticks at 4.66 s, 0.973 kg/s at 60 s, 0.502 at 600 s (the pair's lift history, not the stuck-area law, which the vote never touched).
 - **Trap: a save carries the class instruments too.** Stripping the engine's failure/reading slots was not enough: an rc25 save restored `pzr_press_channel_dev` 15.4 MPa into the class's `pwr_instruments` reading map, frozen and republished for ever. `loadState` now drops the retired ids from both, and the PORV pair's flags. Guard: `run_pwr2_shell` group M, injection-proved on both halves.
+
+## Session log — 2026-12-14-develop-n (lane/hhsf: high-high steam flow isolates the steam line, coincident with safety injection)
+
+- **Source (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221):** "e. Steam Line Isolation-High High Steam Flow Coincident With Safety Injection. This Function provides closure of the MSIVs during a large steam line break to maintain at least one unfaulted SG as a heat sink for the reactor, and to limit the mass and energy release to containment." … "≥ 155% RTP analytical limit steam flow" … "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." What starts SI on a steam line break is Function 1: 1d Pressurizer Pressure-Low ("SLB" in its accident list) and 1e Steam Line Pressure-Low ("SLB; Feed line break; …"). High-high steam flow is not in Function 1.
+- **BEFORE (MEASURED, full stack, `SimulationService.tick()`, seed 42, 15 plant-min, event at t = 10 s; probe in the session scratchpad, `hhsf_probe.js`):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | core uncovered |
+|---|---|---|---|---|---|---|
+| Hot full power, steam-flow channel failed high | 2.1 s, `hi_hi_steam_flow` | 2.1 s, `safety_injection` | never | 549.7 °F (287.6 °C) | 1954 psia (13.48 MPa) | 0.000 |
+| Hot zero power, same | 2.1 s, `hi_hi_steam_flow` | 2.1 s, `safety_injection` | never | 547.1 °F (286.2 °C) | 2231 psia (15.38 MPa) | 0.000 |
+| Hot full power, ADV 100 % + dumps 100 % manual | 113.4 s, `si_lo_pzr_press` | 27.4 s, `hi_flux_hi` | never | 314.3 °F (156.8 °C) | 755 psia (5.21 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s, `lo_pzr_press` | never | 251.3 °F (121.8 °C) | 388 psia (2.68 MPa) | 0.000 |
+
+- **The trap: there is no steam line break in PWR2.** `pwr2_shell` REFUSED lists `secondary_depressurize` as "no steam-line break model yet". The largest reachable steam demand (ADV + dumps wide open) peaks the steam-flow gauge at 1.03 of rated at power and 0.043 at hot zero power, never near 1.55. The only path to the high-high row today is a failed channel, so before this fix the row's one reachable effect was a spurious SI and reactor trip.
+- **The fix:** `hi_hi_steam_flow` is kind `'msli'`; `msli_steam_flow` = row tripping AND the SI latch (live, read after the SI latch); the engine shuts the MSIV on `msli_ctmt || msli_steam_flow`. Setpoint 1.55, delay 2.0 s kept. No saved field, so no migration.
+- **AFTER (MEASURED, same probe):**
+
+| Case | SI | Reactor trip | MSIV shut | min Tavg | min pzr pressure | core uncovered |
+|---|---|---|---|---|---|---|
+| Hot full power, steam-flow channel failed high | none | none | never | 580.2 °F (304.6 °C) | 2237 psia (15.42 MPa) | 0.000 |
+| Hot zero power, same | none | none | never | 547.2 °F (286.2 °C) | 2236 psia (15.42 MPa) | 0.000 |
+| Hot full power, ADV + dumps 100 % | 113.4 s, `si_lo_pzr_press` | 27.4 s, `hi_flux_hi` | never | 314.3 °F (156.8 °C) | 755 psia (5.21 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s, `lo_pzr_press` | never | 251.3 °F (121.8 °C) | 388 psia (2.68 MPa) | 0.000 |
+| Hot full power, channel failed high + ADV + dumps 100 % | 113.4 s, `si_lo_pzr_press` | 27.4 s | 115.9 s | 476.3 °F (246.8 °C) | 1559 psia (10.75 MPa) | 0.000 |
+| Hot zero power, same | 52.2 s, `si_lo_pzr_press` | 50.5 s | 54.6 s | 396.3 °F (202.4 °C) | 1342 psia (9.25 MPa) | 0.000 |
+
+  The ADV/dump rows are identical before and after: the steam-flow gauge never nears 1.55, so the change is inert on every reachable steam-demand event. The last two rows stand in for a break (a failed channel plus a real SI): the valve shuts 2.4–2.5 s after SI and the dumps, downstream of it, stop cooling the plant.
+- **Reds adjudicated (HR10):** `run_pwr2_protection` CASES row `hi_hi_steam_flow` 'esfas' — stale fixture, it asserted the defect (SI on flow alone); now 'msli': row trips, no SI, no trip, no isolation. Staged-cascade pair (2 checks) — stale fixture, used high-high flow as the later-in-table SI; moved to containment SI (0.20 MPa, 14.3 psig), same ordering property. `run_pwr2_shell` gauge-peg check — stale, asserted `si_cause` = `hi_hi_steam_flow`; now asserts the bistable still TRIPS at the 1.2 peg and SI stays false (its point, the peg never disarms protection, kept). `run_pwr2_ctmt_esf` / `run_pwr2_kernel` mutation anchors — moved to the new line, still deleting only the containment half.
+- **Checks + injections added:** protection: alone / with SI / SI without flow (3 checks); mutations "SI initiator again" (3 red), "ignores the SI coincidence" (2 red), "coincidence dropped" (1 red). Engine group S: failed channel alone, then fixture SI shuts the MSIV (2 checks); mutation "never reaches the MSIV" (1 red).
+- **Findings, not fixed (outside this change):** (1) the steam-flow gauge reads 0.043 with the dumps and ADV wide open at hot zero power, so it does not see dump/ADV steam; Ginna's FT-464/465 sit in the steam line. (2) At power with the dumps and ADV open, steam pressure fell to 80 psia (0.55 MPa) and `si_lo_steam_press` (327.7 psia, 2.26 MPa) never fired; SI came from low pressurizer pressure at 113.4 s. Not investigated.
 
 ## Session log — 2026-12-14-develop-m (lane/votes, measurement only: which protection functions still read one channel, and what one failed gauge does)
 

@@ -318,7 +318,9 @@ function runSuite(SH, rec, quiet, only) {
      alarmsOk &&
      /* 23 menu rows (cold_water_injection joined 2026-12-09, condenser_air_leak #530) + the TMI-2 polisher (2026-10-10), which is
       * scripted-only: in the table so the walkthrough can inject it, not on the menu */
-     Object.keys(pc.failures).length === 24 && !!pc.failures.condenser_air_leak &&
+     /* + the steam line break's two locations (owner ruling 2026-12-14) */
+     Object.keys(pc.failures).length === 26 && !!pc.failures.condenser_air_leak &&
+     !!pc.failures.steam_line_break && !!pc.failures.steam_line_break_upstream &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
      /* #933 — retired with the trip it failed */
@@ -673,11 +675,21 @@ function runSuite(SH, rec, quiet, only) {
     var si = [['fail_high'], ['stuck', 2.0]].map(function (m) {
       var eS = new SH.PWR2Engine({});
       for (var q = 0; q < 100; q++) eS.step(0.02);
-      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'steam_flow', mode: m[0], value: m[1] });
+      /* the row reads the venturi channel, sg_steam_flow (hhsf critic MEDIUM-1, 2026-12-14) */
+      eS.applyCommand({ action: 'set_instrument_failure', instrument_id: 'sg_steam_flow', mode: m[0], value: m[1] });
       for (q = 0; q < 500; q++) eS.step(0.02);
-      return eS.eng.pt.si_cause + '@gauge ' + eS.instruments.reading.steam_flow; });
-    ck('...and the gauge scale never disarms protection: a steam-flow channel failed high still starts safety ' +
-       'injection while its gauge pegs at 1.2', si.join() === 'hi_hi_steam_flow@gauge 1.2,hi_hi_steam_flow@gauge 1.2', si.join(', '));
+      var hh = (eS.eng.rpsReport.functions || []).filter(function (f) { return f.id === 'hi_hi_steam_flow'; })[0];
+      return (hh && hh.tripping ? 'tripping' : 'quiet') + '/si ' + eS.eng.pt.si + '@gauge ' + eS.instruments.reading.sg_steam_flow +
+             '/plant ' + eS.eng.ins.reading.sg_steam_flow; });
+    /* 2026-12-14: the row is steam-line isolation coincident with SI (Ginna B 3.3.2 Fn 4e), no
+     * longer an SI initiator. The check's point survives: the 1.2 gauge peg does not disarm the
+     * bistable, which still TRIPS — and, alone, starts nothing. It asserted SI until then. */
+    ck('...and the gauge scale never disarms protection: a total-steam-flow (venturi) channel failed high still trips the ' +
+       'high-high bistable while its gauge pegs at 2.0 and the plant channel reads its own 2.5 rail (and, with no SI, starts nothing)',
+       /* the venturi gauge spans 2.0, above the 1.55 setpoint, so the TRIP alone no longer proves the
+        * plant channel was not narrowed to the gauge (#899): the plant reading at its own 2.5 rail
+        * (failed high) and at the stuck 2.0 (inside both spans) carries that half now */
+       si.join() === 'tripping/si false@gauge 2/plant 2.5,tripping/si false@gauge 2/plant 2', si.join(', '));
 
     var eM = new SH.PWR2Engine({}), refused = 0, still;
     for (var j = 0; j < 50; j++) eM.step(0.02);

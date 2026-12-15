@@ -1191,9 +1191,9 @@
     // cannot do. Before the split the break ignored the MSIV entirely, so the
     // manual's "MSIV Close if it terminates break (as modeled)" hedge was a no-op.
     steam_line_break:            { type: 'physics_parameter', category: 'power', effect: 'secondary_depressurize', severity_scales: 'break_size',
-                                   severity_meta: { label: 'Break Size', unit: '% effective area', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Downstream — MSIV Isolable)' },
+                                   severity_meta: { label: 'Break Size', unit: '%', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Downstream — MSIV Isolable)' },
     steam_line_break_upstream:   { type: 'physics_parameter', category: 'power', effect: 'secondary_depressurize_upstream', severity_scales: 'break_size',
-                                   severity_meta: { label: 'Break Size', unit: '% effective area', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Upstream of MSIV — Not Isolable)' },
+                                   severity_meta: { label: 'Break Size', unit: '%', min: 0, max: 100, default: 30 }, display: 'Main Steam Line Break (Upstream of MSIV — Not Isolable)' },
     tavg_sensor_failure:         { type: 'instrument', category: 'instrument', instrument_id: 'tavg', mode: 'drift', display: 'Tavg Sensor Drifting' },
     pzr_level_sensor_stuck:      { type: 'instrument', category: 'instrument', instrument_id: 'pzr_level', mode: 'stuck', display: 'Pressurizer Level Sensor Stuck' },
     // CA-4: fails LOW (reads 20 %) — auto make-up floods the plant chasing it, and
