@@ -32,20 +32,21 @@
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:01 both seeds. The feed card prints STEAM FLOW in gpm of feed (1.0 of rated = 1,000 gpm, pwr_board_wiring steamFlowDisp).
-          ['0 s', 'A 6-inch steam pipe breaks in the turbine building.', 'STEAM FLOW jumps past 1,100 gpm.',
+          ['0 s', 'A 6-inch steam pipe breaks in the turbine building.', 'STEAM FLOW jumps past 1,000 gpm.',
             { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
           // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
           ['30 s', 'Power rises as the water cools. The reactor trips.', 'On high power, near 115 %.',
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
-          // `max: 0.4` waits out the steam dumps' trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). MEASURED: see
-          // run_start_slb section 2, the gauges at the tick. A plain trip with no break reads 29 gpm at 40 s.
+          // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
+          // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
+          // section 2 (338 gpm, 0.0 %, 1.00 psig at 0:40). A plain trip with no break reads 29 gpm at 40 s.
           ['40 s', 'STEAM FLOW stays near 300 gpm; the turbine\'s STEAM reads 0 %.', 'CTMT (containment pressure) holds near 1 psig: the leak is outside.',
-            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_out_total', min: 0.2 }, { p: 'steam_out_total', max: 0.4 }, { p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
+            { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
           ['1 min', 'Press SHUT on the MSIV (main steam isolation valve).', 'The break is past it: the valve cuts it off.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
-          // MEASURED 1:05: STEAM FLOW under 10 gpm 5 s after the press; the break carries 0.0 kg/s 30 s after.
-          ['1 min', 'STEAM FLOW falls to near 0. The break has stopped.', 'MSIV SHUT sounds; the generator is sealed off.',
+          // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
+          ['1 min', 'STEAM FLOW drops under 100 gpm. The break has stopped.', 'MSIV SHUT sounds; the generator is sealed off.',
             { done: { id: 'stop', p: 'steam_out_total', max: 0.01, after: 'msiv' }, hl: ['Steam Flow'] }]] },
         { head: 'Feed and hold the sealed-off generator', rows: [
           // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min.

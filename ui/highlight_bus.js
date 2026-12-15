@@ -119,7 +119,9 @@
    * `run_manual_controls`, because the label is not in the board's CONTROL_LABEL_MAP. A shell
    * target only belongs here if a step can name it. */
   var SHELL_TARGETS = {
-    'Plot point': '#oomWin [data-oom="plot"]'
+    'Plot point': '#oomWin [data-oom="plot"]',
+    /* the inside steam break's spray row (2026-12-14-develop-q): the annunciator tile, present only while it sounds */
+    'Containment Spray Alarm': '#alarmStack .alarm-tile[data-ack="ctmt_spray_on"]'
   };
   function shellTarget(label) {
     var sel = SHELL_TARGETS[label];
