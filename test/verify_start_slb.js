@@ -84,6 +84,13 @@ var STARTS = [
       return out.join(); }, S.id);
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    /* the MSIV step lights the valve symbol itself (bd-tile imrpp99kx2y) while the row is pointed at: the shared hover design.
+     * INJECTION: INJECT=msiv_hl points the row at 'Letdown — OPEN' -> red. */
+    if (INJ === 'msiv_hl') await p.evaluate(function (a) { var n = 0; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { x.rows.forEach(function (r) { if (n++ === a[1]) r[3].hl = ['Letdown — OPEN']; }); }); }, [S.id, +S.act.split(',')[0]]);
+    await p.hover('[data-sl-row="' + S.act.split(',')[0] + '"]');
+    var mv = await p.evaluate(function () { var e = RD.Highlight.resolve('MSIV'), t = e && e.closest('[data-item]');
+      return { glow: !!(e && e.classList.contains('ckl-glow')), item: t && t.getAttribute('data-item') }; });
+    ck(T + 'pointing at the MSIV row lights the MSIV valve symbol on the board', mv.glow && mv.item === 'imrpp99kx2y', JSON.stringify(mv));
     await p.hover('[data-sl-row="' + S.hover + '"]'); var one = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
     ck(T + 'pointing at a one-label row lights one item, leaving clears it', one === 1 && off === 0, one + ',' + off);

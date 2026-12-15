@@ -62,7 +62,7 @@
           ['14 min', 'AFW (auxiliary feed) holds SG LEVEL near 35 %.', '',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
-          ['27 min', 'Primary pressure recovers to 2,200 psi.', 'Tavg (average coolant temperature) holds near 553 °F.',
+          ['27 min', 'Primary pressure climbs back to 2,200 psi.', 'About half an hour if the MSIV shut at 1 min.',
             { done: { id: 'stable', p: 'pressure_mpa', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
       end: 'Before: left open, the pressurizer empties by 2 min 30 s. After: shut at 1 min, never.'
     }

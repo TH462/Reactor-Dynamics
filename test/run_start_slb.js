@@ -186,8 +186,8 @@ ck('outside, SHUT at 32 s: every row still checks, the tell at 30-50 s, no safet
  * (the raise-power card's words) is what keeps the pressurizer off solid. */
 var oLc = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ !== 'o_no_ltdn' });
 var lr = ix(RO, 'ltdn');
-ck('outside, SHUT at 1:40, OPEN at the letdown cue: never solid, no PORV lift above 2,000 psi, the cue row ticks within 30 s of the press', oLc.ltdnIso != null && oLc.ltdnPressed != null && oLc.solid == null && oLc.porvHi == null && oLc.chk[lr] != null && oLc.chk[lr] - oLc.ltdnPressed <= 30,
-   'isolated ' + mmss(oLc.ltdnIso) + ', OPEN ' + mmss(oLc.ltdnPressed) + ', row ' + mmss(oLc.chk[lr]) + ', pzr low ' + oLc.pzrMin.toFixed(1) + ' %, solid ' + mmss(oLc.solid) + ', max ' + (oLc.Pmax || 0).toFixed(0) + ' psi', 'o_no_ltdn');
+ck('outside, SHUT at 1:40, OPEN at the letdown cue: never solid, no PORV lift above 2,000 psi, the cue row ticks within 30 s of the press, and the pressure row takes over 40 min ("about half an hour if the MSIV shut at 1 min")', oLc.chk[ix(RO, 'stable')] > 2400 && oLc.ltdnIso != null && oLc.ltdnPressed != null && oLc.solid == null && oLc.porvHi == null && oLc.chk[lr] != null && oLc.chk[lr] - oLc.ltdnPressed <= 30,
+   'stable row ' + mmss(oLc.chk[ix(RO, 'stable')]) + '; isolated ' + mmss(oLc.ltdnIso) + ', OPEN ' + mmss(oLc.ltdnPressed) + ', row ' + mmss(oLc.chk[lr]) + ', pzr low ' + oLc.pzrMin.toFixed(1) + ' %, solid ' + mmss(oLc.solid) + ', max ' + (oLc.Pmax || 0).toFixed(0) + ' psi', 'o_no_ltdn');
 var oLn = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ === 'o_cue_anyway' });
 ck('outside, SHUT at 1:40, letdown left isolated: the cue row stays open, the pressurizer is solid before 50 min and the PORV lifts above 2,000 psi', oLn.chk[lr] == null && oLn.solid != null && oLn.solid < 3000 && oLn.porvHi != null,
    'row ' + mmss(oLn.chk[lr]) + ', solid ' + mmss(oLn.solid) + ', PORV above 2,000 psi ' + mmss(oLn.porvHi) + ', ' + oLn.porvN + ' openings, max ' + (oLn.Pmax || 0).toFixed(0) + ' psi', 'o_cue_anyway');
