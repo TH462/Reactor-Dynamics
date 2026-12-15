@@ -34,6 +34,9 @@
      * exempts a step cued on the plant rather than the clock (the STOP at 75 % below, and the hold that follows it). */
     list: {
       title: 'Three Mile Island',
+      /* rev 2 (text review 2026-12-15): the boil row moved below the two 8 min steps, the fuel row below the block valve.
+       * A save stores checked rows by number; a rev-1 save renumbers old index -> new (simulation_service.js renumberDone). */
+      rev: 2, renumber: { 1: [0, 1, 2, 3, 6, 4, 5, 7, 8, 10, 9, 11, 12, 13, 14] },
       button: 'Start the accident',
       show: 'Show the Three Mile Island list',
       parts: [

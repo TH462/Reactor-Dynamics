@@ -238,6 +238,10 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   q.handleCommand({ action: 'open_block_valve' }); to(q, q.simTime + 5);
   ck('reopening the block valve un-checks its row and no other', done() === '0,1,2,3,4,5,6,7,8,11,12,14', done());
   q.loadState(JSON.parse(JSON.stringify(sv))); ck('a save brings back the rows checked when it was made', done() === '0,1,2,3,5,6', done());
+  /* A SAVE FROM BEFORE THE REORDER (rev 1, no list_rev) checked the same rows under their old numbers: boil 4, STOP 6. It loads
+   * renumbered (simulation_service.js renumberDone). INJECTION, by hand 2026-12-15: `renumber` deleted from start_tmi2.js -> '0,1,2,3,4,6', red. */
+  var old = JSON.parse(JSON.stringify(sv)); delete old.metadata.start_script.list_rev; old.metadata.start_script.done = [0, 1, 2, 3, 4, 6];
+  q.loadState(old); ck('a save from before the 2026-12-15 reorder loads its checked rows renumbered (boil 4 -> 6, STOP 6 -> 5)', done() === '0,1,2,3,5,6' && sv.metadata.start_script.list_rev === 2, done() + ' rev ' + sv.metadata.start_script.list_rev);
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,6', done());
 })();

@@ -418,6 +418,19 @@
    * `startScript` is { id, armed_at (sim time of the press, or null), fired (events gone) }. It
    * rides the save, so a rewind or a load puts back the countdown, the press and what has fired. */
   function copyScript(ss) { return ss ? { id: ss.id, armed_at: ss.armed_at, fired: ss.fired, done: (ss.done || []).slice(), tag_off: !!ss.tag_off } : null; }
+  /* A SAVE STORES CHECKED ROWS BY NUMBER, so it records the list's revision (`list.rev`, 1 when absent) and a load from an
+   * older revision renumbers through `list.renumber[savedRev]` (old index -> new index). Text review 2026-12-15: Three Mile
+   * Island's rows 4-6 and 9-10 changed places; test/run_start_tmi2.js loads a rev-1 save. */
+  SimulationService.prototype._startScriptSave = function () {
+    var b = copyScript(this.startScript), def = b && this._startDef(b.id, this.activePlantId);
+    if (b) b.list_rev = (def && def.list && def.list.rev) || 1;
+    return b;
+  };
+  function renumberDone(done, def, savedRev) {
+    var L = def && def.list, cur = (L && L.rev) || 1, map = L && L.renumber && L.renumber[savedRev || 1];
+    if ((savedRev || 1) === cur || !map) return done;
+    return done.map(function (i) { return map[i] == null ? i : map[i]; });
+  }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
     return d && d.plant_id === plantId ? d : null;
@@ -1702,7 +1715,7 @@
         plant_id: this.activePlantId, design_version: this.activeDesignVersion,
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
-        start_script: copyScript(this.startScript),   // #934; absent in an old save
+        start_script: this._startScriptSave(),   // #934; absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -1773,7 +1786,7 @@
     var ss = m.start_script;
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
-        done: Array.isArray(ss.done) ? ss.done.slice() : [], tag_off: !!ss.tag_off } : null;
+        done: renumberDone(Array.isArray(ss.done) ? ss.done.slice() : [], this._startDef(ss.id, m.plant_id), ss.list_rev), tag_off: !!ss.tag_off } : null;
     /* ...and with a scripted start (#934), whose own failures are part of the starting condition */
     if (!this.startScript && this.instructor.releaseOrphanScriptedFailures) this.instructor.releaseOrphanScriptedFailures();
 
