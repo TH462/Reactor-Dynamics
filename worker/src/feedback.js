@@ -32,9 +32,14 @@ export async function bundlesInWindow(env, from, to) {
   try {
     /* R2 list() is ASCENDING by key, so one list({limit:1000}) over 'bundles/' reads the OLDEST 1000
      * (critic, 2026-12-15). List each UTC day the Eastern window touches, following the cursor. */
-    let n = 0;
-    for (let day = from; day <= nextDay(to); day = nextDay(day)) {
-      let cursor;
+    /* At most the last 92 UTC days: reports expire at 90 days, so an "All" window older than that
+     * has nothing to list. Days run 10 at a time in parallel; with one page per day that is <= 92
+     * list calls, well under the Worker's 1000-subrequest limit (a day past 1000 reports adds a page). */
+    const days = [];
+    for (let day = from; day <= nextDay(to); day = nextDay(day)) days.push(day);
+    const use = days.slice(-92);
+    const countDay = async (day) => {
+      let n = 0, cursor;
       do {
         const listed = await env.BUNDLES.list({ prefix: 'bundles/' + day + '/', limit: 1000, cursor });
         for (const o of listed.objects) {
@@ -44,6 +49,11 @@ export async function bundlesInWindow(env, from, to) {
         }
         cursor = listed.truncated ? listed.cursor : undefined;
       } while (cursor);
+      return n;
+    };
+    let n = 0;
+    for (let k = 0; k < use.length; k += 10) {
+      n += (await Promise.all(use.slice(k, k + 10).map(countDay))).reduce((a, b) => a + b, 0);
     }
     return { n, capped: false, err: '' };
   } catch (e) {

@@ -50,6 +50,8 @@ var INJECTIONS = {
   'fb-bundle-upper-inclusive': ['feedback.js', 'ms >= lo && ms < hi', 'ms >= lo && ms <= hi'],
   'fb-bundle-no-cursor': ['feedback.js', 'cursor = listed.truncated ? listed.cursor : undefined;', 'cursor = undefined;'],
   'fb-bundle-oldest-1000': ['feedback.js', "prefix: 'bundles/' + day + '/'", "prefix: 'bundles/'"],
+  'fb-bundle-last-evening': ['feedback.js', 'day <= nextDay(to)', 'day <= to'],
+  'fb-bundle-no-cap': ['feedback.js', 'days.slice(-92)', 'days.slice(0)'],
   'fb-bundle-all': ['feedback.js', 'if (Number.isFinite(ms) && ms >= lo && ms < hi) n++;', 'n++;'],
   'fb-no-dev': ['feedback.js', "AND blob2 <> 'dev' AND ${since}${bots.where}`", 'AND ${since}${bots.where}`'],
   'fb-no-bots': ['feedback.js', '${since}${bots.where}`;', '${since}`;'],
@@ -223,7 +225,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       return Promise.resolve({ objects: page.map(function (k) { return { key: k }; }), truncated: more, cursor: more ? String(start + lim) : undefined });
     } };
   };
-  var bkeys = [keyAt(Date.UTC(2026, 11, 1, 4, 59)), keyAt(Date.UTC(2026, 11, 1, 5, 0)), keyAt(Date.UTC(2026, 11, 7, 23, 0)), keyAt(Date.UTC(2026, 11, 8, 5, 0))];
+  var bkeys = [keyAt(Date.UTC(2026, 11, 1, 4, 59)), keyAt(Date.UTC(2026, 11, 1, 5, 0)), keyAt(Date.UTC(2026, 11, 7, 23, 0)), keyAt(Date.UTC(2026, 11, 8, 3, 0)), keyAt(Date.UTC(2026, 11, 8, 5, 0))];
   for (var bi = 0; bi < 1500; bi++) bkeys.push(keyAt(Date.UTC(2026, 10, 20, 12, 0) + bi, bi));
   for (bi = 0; bi < 1200; bi++) bkeys.push(keyAt(Date.UTC(2026, 11, 3, 12, 0) + bi, bi));
   var BUCKET = makeBucket(bkeys);
@@ -240,12 +242,19 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
      [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
   ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
-  ck('bug reports received in the window: 1202 — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
-     /Bug reports received in this window: <b>1202<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
+  ck('bug reports received in the window: 1203 (one filed 22:00 EST on the last day, UTC 12-08) — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
+     /Bug reports received in this window: <b>1203<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
        && s.indexOf("timestamp >= toDateTime('2026-12-01 05:00:00') AND timestamp < toDateTime('2026-12-08 05:00:00')") !== -1; }), (fq[0] || '').slice(0, 200));
+  var pref = [], seenList = BUCKET.list;
+  BUCKET.list = function (o) { pref.push(o.prefix); return seenList.call(this, o); };
+  var fAll = await FBM.feedbackSection('tok', { BUNDLES: BUCKET }, '2026-03-01', '2026-12-07');
+  BUCKET.list = seenList;
+  var dset = {}; pref.forEach(function (x) { dset[x] = 1; });
+  ck('an "All" window lists at most the last 92 UTC days (reports expire at 90), and still counts every stored report in them (2704: the window now holds the November 1500 and the 12-01 04:59Z one)',
+     Object.keys(dset).length <= 92 && /Bug reports received in this window: <b>2704<\/b>/.test(fAll), Object.keys(dset).length + ' days listed');
   var f2 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.resolve({ objects: [], truncated: false }); } } }, '2026-11-10', '2026-11-12');
   ck('an empty window says no one opened it OR it predates the tracking — never a table of zeros',
      /No one opened the feedback form in this window — or the window is from before/.test(f2) && !/<table>/.test(f2)
