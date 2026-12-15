@@ -35,15 +35,15 @@
           ['0 s', 'A 6-inch steam pipe breaks outside containment.', 'STEAM FLOW jumps past 1,000 gpm.',
             { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
           // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
-          ['30 s', 'Power rises to near 115 %; the reactor trips.', '',
+          ['by 30 s', 'REACTOR POWER nears 115 %; the reactor trips by itself.', '',
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
           // section 2 (322 gpm, 0.0 %, 0.00 psig at 0:40; containment starts at 0 psig, owner 2026-12-15). A plain trip with no break reads 29 gpm at 40 s.
-          ['40 s', 'Turbine STEAM 0 %; STEAM FLOW near 300 gpm until the MSIV shuts.', 'CTMT (containment pressure) stays near 0 psig (outside air).',
+          ['from 40 s', 'The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.', 'Containment pressure (CTMT) stays near 0 psig, so the break is outside.',
             { done: { id: 'tell', p: 'steam_flow_normalized', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
-          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', '',
+          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?', '',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
           ['1 min', 'STEAM FLOW drops under 100 gpm.', 'The break has stopped.',
@@ -52,19 +52,21 @@
           // never isolates (pressurizer low 24.4 %) and the row ticks with the stop row; shut at 1:40 the level falls to 10.1 %, letdown
           // isolates at 1:23, and left shut the pressurizer is solid at 43:30 and the PORV cycles near 2,330 psi from 48:33; OPEN at the
           // cue (3:14) keeps it off solid. Graded on the letdown flow itself, so the row stays open while letdown is isolated.
-          ['1 min', 'If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.', 'Left shut, the pressurizer fills.',
+          // `if` (text review 2026-12-15): MEASURED seeds 42 / 7 on the route (SHUT at 1:00) the card reads NORMAL throughout; SHUT at 1:40, ISOLATED from 1:19.
+          ['if', 'If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.', 'Else the pressurizer fills.',
             { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] },   // due: false: cued on a reading (critic round 2; the cue came at 3:14 on the playtest route)
         { head: 'Feed and hold the sealed-off generator', rows: [
-          // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min.
-          ['5 min', 'Steam pressure rises until the ADV (atmospheric dump valve) opens.', 'SG (steam generator) PRESS HI sounds.',
+          // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min. Text review 2026-12-15, a
+          // range: MEASURED seeds 42 / 7, STEAM PRESS 805 psi at 1:10, 1,008 at 4:00, ADV open 4:52, the alarm 4:58; MSIV shut at 1:40, ADV 10:28.
+          ['1–5 min', 'STEAM PRESS rises; the ADV (atmospheric dump valve) opens by itself.', 'Steam Generator Pressure High alarms.',
             { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
           // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
-          ['14 min', 'AFW (auxiliary feed) holds SG LEVEL near 35 %.', '',
+          ['from 14 min', 'AUX FEED WATER holds STEAM GENERATOR LEVEL near 35 %.', '',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
-          ['27 min', 'Primary pressure climbs back to 2,200 psi.', 'About half an hour if the MSIV shut at 1 min.',
+          ['by 27 min', 'PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.', 'Later if the MSIV shut late.',
             { done: { id: 'stable', p: 'pressure_mpa', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg'] }]] }],
-      end: 'Before: left open, the pressurizer empties by 2 min 30 s. After: shut at 1 min, never.'
+      end: 'If the MSIV stays open, the pressurizer empties by 2 min 30 s. Shut at 1 min, never.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

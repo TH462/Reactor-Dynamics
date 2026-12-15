@@ -330,7 +330,7 @@ body {
 .gauge .g-value { flex: 0 0 auto; font-size: 22px; font-weight: 650; line-height: 1.05; color: #5aad7c; }
 .gauge .g-units { font-size: 10px; color: var(--clr-dim-label); }
 .gauge.warn  .g-value { color: #ffd166; }
-.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; }
+.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after */
 @keyframes gauge-alarm-flash { 50% { opacity: .4; } }
 /* trend arrow: dim at rest; color (not direction) signals deviation */
 .gauge .g-trend { font-size: 11px; color: #3a4e60; }
@@ -872,12 +872,21 @@ button.armed { background: #3a1618 !important; color: #ff9d9d !important; border
 @media (pointer: coarse) { .alarm-tile { padding-top: 7px; padding-bottom: 7px; } .alarm-tile .bar { margin: -7px 0; } }
 /* Only unacked critical tiles flash — warnings stay solid amber so a flood
    does not strobe the whole panel. */
-.alarm-tile.unack.crit {
+/* AN OPACITY OVERLAY, NOT A BACKGROUND KEYFRAME (owner 2026-12-15: "Some of the gauge flicker went away when I
+   acknowledged the alarms."). On his software-rendered machine the app paints ~4.6 times a second, and a main-thread
+   animation advanced only at paint aliased its 450 ms phases to 104 ms .. >1 s with skipped blinks. Opacity on its own
+   layer runs on the compositor, on the wall clock, whatever the paint rate; StdPipe.tickAnimations leaves the alarm
+   flashes alone (ALARM_FLASH there). Same colours: the tile is clear and the overlay tints it 0.18 red half the cycle. */
+/* isolate + z-index -1: the overlay sits under the tile's text, so only the background flashes, as it did (critic). */
+.alarm-tile.unack.crit { background: transparent; isolation: isolate; }
+.alarm-tile.unack.crit::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: rgba(229, 72, 77, 0.18); opacity: 0; will-change: opacity;
   animation: alarmCritFlash 0.9s steps(1, end) infinite;
 }
 @keyframes alarmCritFlash {
-  0%, 100% { background: transparent; }
-  50% { background: rgba(229, 72, 77, 0.18); }
+  0%, 100% { opacity: 0; }
+  50% { opacity: 1; }
 }
 /* (The `.alarm-tile.unack.crit` reduced-motion override that stood here is SUPERSEDED and was
    deleted at #740: the block at the end of this file re-states `animation: none` and replaces its
@@ -1768,6 +1777,7 @@ select.num-input { width: auto; }
 .sl-top { display: flex; align-items: center; gap: 6px; margin-bottom: 5px; }
 .sl-top:has(.sl-go:empty) { position: absolute; right: 0; top: 0; margin: 0; }   /* no button left: the × sits on the first heading's line */
 .sl-act { text-decoration: underline; text-underline-offset: 2px; }   /* what the player does, against what happens */
+.sl-legend { margin: 0 0 2px; color: var(--text-2); }   /* the one line that says what the underline means */
 .sl-end { margin: 6px 0 0; font-weight: 600; }
 .warp-label { font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--text-2); margin-bottom: -5px; }
 /* #ffRate on the label line: no padding or border-growth, so showing or hiding it never moves the row below */
@@ -1789,7 +1799,14 @@ select.num-input { width: auto; }
    turn that step yellow.")*: the board's caution amber, and a "!" in the tick's gutter so it does not rest on colour alone. */
 .sl-t tr.sl-late td, .sl-t tr.sl-late .sl-time { color: var(--caution); }
 .sl-t tr.sl-late .sl-time::after { content: "!"; position: absolute; right: 5px; font-weight: 700; }
-.sl-time { white-space: nowrap; padding-right: 16px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+.sl-time { white-space: normal; padding-right: 16px !important; padding-left: 6px !important; position: relative; color: var(--text-2); font-variant-numeric: tabular-nums; }
+/* The current step *(OWNER, 2026-12-15: "Lets make the current step cyan")*: the board-glow cyan, and a bar in the
+   gutter left of the time (6 px kept on every row, so the current row moving moves no text; a bar outside the cell is
+   clipped by the panel) so it does not rest on colour alone. Current and overdue: the amber and "!" above win the
+   text, the bar stays (the late rule follows this one in the cascade only for colour, so it is written to win here). */
+.sl-t tr.sl-cur td, .sl-t tr.sl-cur .sl-time { color: #7cf1ff; }
+.sl-t tr.sl-cur.sl-late td, .sl-t tr.sl-cur.sl-late .sl-time { color: var(--caution); }
+.sl-t tr.sl-cur .sl-time::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
 
@@ -1967,7 +1984,7 @@ select.num-input { width: auto; }
 .pd-row.subcool { padding: 6px 0; border-top: 1px solid #141b24; border-bottom: 1px solid #141b24; }
 .pd-row.subcool .pv { font-size: 15px; }
 .pd-row.subcool .pv.warn { color: var(--caution); }
-.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; }
+.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; will-change: opacity; }
 .sat-badge { font-size: 8px; font-weight: 700; color: var(--critical); border: .5px solid #6a1808; background: #1a0600;
   border-radius: 2px; padding: 1px 4px; margin-left: 6px; letter-spacing: .05em; }
 
@@ -3594,8 +3611,9 @@ select.num-input { width: auto; }
      items 7/10) so that particular collision is gone, but the message keeps DOTTED: the reason it
      moved was never the dash alone, it was that two walkthrough-adjacent signals on one board blur
      a vocabulary, and 59 steps still use one. Do not move the message back onto dashed. */
+  .alarm-tile.unack.crit::after { animation: none; opacity: 0; }   /* the flash lives on the overlay now */
   .alarm-tile.unack.crit {
-    animation: none;
+    animation: none; background: var(--bg-elevated);
     /* 5px, NOT 3px, AND THE DIFFERENCE IS VISIBLE RATHER THAN THEORETICAL. A `double` outline
        splits its width three ways, so 3px is 1px-1px-1px and the two lines merge into one thin
        stroke at button size — rendered and looked at (inbox/740/grey/), 3px came out FAINTER than

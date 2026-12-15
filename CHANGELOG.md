@@ -43,6 +43,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Containment starts at 0 psig, the plant as operated** (owner ruling; was the analysis' 1.0 psig). The 5 % small break no longer trips on CONTAINMENT PRESSURE HIGH (was 1:01): overtemperature delta-T trips it at 1:10 and low pressurizer pressure starts injection at 1:25. Small-break and steam-line-break lists re-timed; the inside list's two 60 psig rows now read the 49 psig peak and the fall under 45 psig.
 - Saves from before migrate (walls at the saved temperature).
 
+### Changed — guided scenario text review: Three Mile Island, Davis-Besse, steam break outside (2026-12-15)
+
+- **One legend line on every list**: *Underlined steps are yours. The rest happens by itself.* Automatic events say "by itself"; cued steps put the cue first ("When PRESSURIZER LEVEL is below 95 %, press START…"); board labels as printed (PRIMARY PRESSURE, STEAM PRESS, AUX FEED WATER, the alarm *Steam Generator Pressure High*).
+- **The time column has six forms**: `8 min` a moment, `from 14 min` a state that starts, `by 27 min` a trend that has arrived, `25–30 min` a spread, `~1 h 50 min` a step cued on a reading, `if` a step most players never reach. `RD.startRowTime` parses them; a `~` or `if` step never turns amber, a range falls due at its upper end (`test/run_start_row_time.js`).
+- **Three Mile Island rows reordered to the board's order**: "The water boils" (SUBCOOLING MARGIN 6.4 °F (3.6 °C) at 8:00, 0 at 8:35) now follows the two 8 min steps; "The fuel is damaged" (2 h 27 min) follows the block valve (2 h 18 min). The START row said water waits ~10 min for 1,390 psi (9.58 MPa); on this route pressure is already 1,026 psi (7.07 MPa) and it goes in at once. The end line names the three actions: with the AFW never opened, block valve and START alone at 1 h 15 min still damage the fuel (1:33:35).
+- **Davis-Besse row 1** no longer says nothing on the board showed the lost feed: SG FEED reads NO FLOW from 0:20.
+- **Steam break outside**: the letdown row is an `if` (on the list's route LETDOWN reads NORMAL throughout; it isolates only with the MSIV shut late, 1:19 at a 1:40 shut); the Before/After end line is one *If the MSIV stays open…* sentence.
+- **Migration:** a save now records its list's revision (`list_rev`); a Three Mile Island save from before the reorder (rows 4-6 and 9-10 changed places) loads its checked rows renumbered (`list.renumber`). Steam break outside row 3 now reads *Containment pressure (CTMT) stays near 1 psig, so the break is outside* (MEASURED 1.00 psig at 0:40).
+
 ### Changed — the small-break LOCA list, from the owner's playthrough (2026-12-15)
 
 - **The steam dump's AUTO-then-type order now walks from the plant.** Pressing AUTO first and then typing a lower DUMP SETPOINT walked down from 1020 psia (7.03 MPa) instead of the steam pressure: 44 psi (0.30 MPa) and about 5 min of shut dumps on his route. Either order now starts from the header.

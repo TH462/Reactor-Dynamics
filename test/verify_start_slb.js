@@ -14,7 +14,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^Before: left open[\s\S]*never\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^If the MSIV stays open[\s\S]*never\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
     lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
@@ -59,6 +59,9 @@ var STARTS = [
     ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
+    await p.waitForTimeout(800);
+    var fp = await p.evaluate(function () { return RD.PwrBoard.pipeFlowState('pmsgu7mar1c'); });
+    ck(T + 'at power before the break: the line past the MSIV runs', fp === 'running', fp);
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
     ck(T + 'the button counts down', /^Starting in [1-5] s$/.test(t1 || ''), t1);
@@ -70,8 +73,14 @@ var STARTS = [
     var ride = function (sec) { return p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, sec); };
     var doneRows = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); }); };
+    var flow = function () { return p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
+      return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c') }; }); };
     if (S.early) { await ride(S.early.at); await p.waitForTimeout(800); var e0 = await doneRows();
-      ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0); }
+      ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0);
+      /* MSIV OPEN, turbine tripped, dump shut: the inside break is upstream, so the line past the MSIV is a dead end and
+       * stands still (critic 2026-12-15). INJECTION: msl back on sg_steam_flow -> red. */
+      var f0 = await flow();
+      ck(T + 'MSIV open after the trip: the dead-end line past it stands still, the SG outlet runs', f0.msiv === true && f0.dn === 'paused' && f0.up === 'running', JSON.stringify(f0)); }
     await p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, S.at);
     await p.waitForTimeout(800);
@@ -83,6 +92,14 @@ var STARTS = [
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
       return out.join(); }, S.id);
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
+    /* DOWNSTREAM OF A SHUT MSIV NOTHING FLOWS (owner 2026-12-15, note 2): inside, the MSIV shut itself at 72 s and the
+     * break, upstream, still blows down, so the SG outlet runs and the header past the valve stands still. Outside,
+     * the MSIV is still open at 45 s and the header runs. INJECTION (seen red 2026-12-15, lane/boardfix): the wiring
+     * with `msl` reading sg_steam_flow regardless of msiv_open (the old 'steam' gate) reds the inside check. */
+    var fl = await p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
+      return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c'), tcv: b.pipeFlowState('pmsgu156z57') }; });
+    ck(T + (S.id === 'steam_break_inside' ? 'MSIV shut: the line past it stands still, the SG outlet still runs' : 'MSIV open: the line past it runs'),
+      S.id === 'steam_break_inside' ? fl.msiv === false && fl.dn === 'paused' && fl.tcv === 'paused' && fl.up === 'running' : fl.msiv === true && fl.dn === 'running', JSON.stringify(fl));
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the MSIV step lights the valve symbol itself (bd-tile imrpp99kx2y) while the row is pointed at: the shared hover design.
      * INJECTION: INJECT=msiv_hl points the row at 'Letdown — OPEN' -> red. */
@@ -91,9 +108,37 @@ var STARTS = [
     var mv = await p.evaluate(function () { var e = RD.Highlight.resolve('MSIV'), t = e && e.closest('[data-item]');
       return { glow: !!(e && e.classList.contains('ckl-glow')), item: t && t.getAttribute('data-item') }; });
     ck(T + 'pointing at the MSIV row lights the MSIV valve symbol on the board', mv.glow && mv.item === 'imrpp99kx2y', JSON.stringify(mv));
-    await p.hover('[data-sl-row="' + S.hover + '"]'); var one = await lit();
-    await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at a one-label row lights one item, leaving clears it', one === 1 && off === 0, one + ',' + off);
+    /* THE CURRENT STEP (owner 2026-12-15, note 6): the first unchecked row is cyan with a gutter bar, and its `hl`
+     * items glow with no pointer; pointing at another row replaces them; leaving the rows brings them back.
+     * INJECTIONS (seen red 2026-12-15, lane/boardfix): INJECT=no_cur strips the sl-cur class each paint -> the
+     * class and colour checks red. From source, both startCurGlow calls dropped (renderStartList's and startRowGlow's
+     * mouse-out) -> the no-pointer and the restore checks red; either one alone still restores (paint or mouse-out). */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
+    if (INJ === 'no_cur') await p.evaluate(function () { setInterval(function () { document.querySelectorAll('.sl-cur').forEach(function (r) { r.classList.remove('sl-cur'); }); }, 20); });
+    await p.waitForTimeout(200);
+    var cur = await p.evaluate(function (id) {
+      var flat = []; RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      var done = RD.__dev.service().assembleSnapshot().metadata.start_script.done, want = -1;
+      for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { want = k; break; }
+      var tr = document.querySelector('.sl-cur'), n = tr ? +tr.getAttribute('data-sl-row') : -1;
+      var lit = [].slice.call(document.querySelectorAll('#viewArea .ckl-glow')), hl = flat[want] ? flat[want][3].hl : [];
+      var res = hl.map(function (l) { return RD.Highlight.resolve(l); }).filter(Boolean);
+      var c = tr ? getComputedStyle(tr.querySelector('td b')).color : '', bar = tr ? getComputedStyle(tr.querySelector('.sl-time'), '::before').backgroundColor : '';
+      return { want: want, n: n, color: c, bar: bar, ok: res.length > 0 && res.every(function (e) { return e.classList.contains('ckl-glow'); }), lit: lit.length, late: !!(tr && tr.classList.contains('sl-late')) };
+    }, S.id);
+    ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
+      (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
+    ck(T + 'with no pointer, the current step lights its board items', cur.ok, JSON.stringify(cur));
+    var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
+    await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
+    var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
+      return flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }); }, [S.id, other]);
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(150); var back = await lit();
+    ck(T + 'pointing at another row lights its items instead; leaving brings the current step\'s back', oneOk && back === cur.lit && back > 0, one + ',' + back + ' (current ' + cur.lit + ')');
+    /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
+    await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
+    ck(T + 'closing the list clears the current step\'s glow', gone === 0, gone);
+    await p.click('[data-sl-show]').catch(function () {}); await p.waitForTimeout(300);
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the break reads active on the Inject Failure tab', act === S.fid, act);

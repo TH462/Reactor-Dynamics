@@ -3175,8 +3175,18 @@
     if (!stacked) requestAnimationFrame(function () { if (latest) drawChart(); });
   }
   function alarmScrollTop(stack) { var c = stack.querySelectorAll('.alarm-col'); return c.length ? c[c.length - 1].scrollTop : 0; }
+  /* A TILE ADDED, MOVED OR UN-ACKED STARTS ITS FLASH AT "OFF" until something puts it back on the one flasher. Waiting
+   * for the next paint (tickAnimations) left it off-phase for a whole paint under load: verify_alarm_flash saw 2 of 120
+   * samples off the origin with 12 browsers running. A microtask after the DOM change lands before the frame does. */
+  var alarmFlashObs = null;
+  function watchAlarmFlashes(stack) {
+    if (alarmFlashObs || !stack || typeof MutationObserver === 'undefined') return;
+    alarmFlashObs = new MutationObserver(function () { if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes(); });
+    alarmFlashObs.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
   function layoutAlarms(top) {
     var stack = $('alarmStack'), panel = stack && stack.parentNode, row = panel && panel.parentNode;
+    watchAlarmFlashes(stack);
     if (!row || !stack.clientHeight) return;
     var tiles = [].slice.call(stack.querySelectorAll('.alarm-tile'));
     if (top == null) top = alarmScrollTop(stack);
@@ -3208,6 +3218,7 @@
       c.forEach(function (t) { el.appendChild(t); });
       stack.appendChild(el); el.scrollTop = top;
     });
+    if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes();   // re-parenting restarted every flash: back on the one flasher
     settleAlarmCols(panel, cap, stacked);
   }
   function settleAlarmCols(panel, cap, stacked) {
@@ -3914,6 +3925,7 @@
    * because the fold-in was on the one branch that never fires during a walkthrough. */
   function renderInstructor(s) {
     renderInstructorInner(s);
+    startListGone();   // a start list's current-step glow leaves with the list (hidden, reset, a walkthrough)
     instrLogTick(s);
     coachToastTick(s);
   }
@@ -3921,7 +3933,7 @@
   /* A SCRIPTED FREE-PLAY START'S LIST (#934). `metadata.start_script` (simulation_service.js) names
    * the start; RD.FREE_PLAY_STARTS[id].list is what this draws in the idle Instructor tab: the start
    * button, then the clock since the trip, then the short list. Nothing here is graded. */
-  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1 };
+  var startUi = { hiddenEpoch: null, html: null, go: null, lit: -1, cur: -1, curEls: [] };
   function startDef(s) {
     var ss = s && s.metadata && s.metadata.start_script;
     var d = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
@@ -3938,6 +3950,9 @@
     }
     return '';   // the clock at the top of the panel counts from the accident now
   }
+  /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
+   * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
+  function slTimeHtml(t) { return mesc(t).replace(/ /g, '\u00a0').replace(/^(from|by)\u00a0/, '$1 '); }
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -3952,9 +3967,11 @@
       var rowN = 0;
       cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
+        /* THE LEGEND, one line on every list (text review 2026-12-15, adopted): the underline is the only mark a DO row carries. */
+        '<p class="sl-legend">Underlined steps are yours. The rest happens by itself.</p>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {
-            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + mesc(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
+            return '<tr data-sl-row="' + rowN++ + '"><td class="sl-time">' + slTimeHtml(r[0]) + '</td><td><b' + (r[3] && r[3].act ? ' class="sl-act"' : '') + '>' + mesc(r[1]) + '</b> ' + mesc(r[2] || '') + '</td></tr>';
           }).join('') + '</table>';
         }).join('') + (list.end ? '<p class="sl-end">' + mesc(list.end) + '</p>' : '') + '</div>';
     }
@@ -3966,10 +3983,19 @@
      * checking it clears it. Only once the accident has started: the clock counts from its first event. */
     list.parts.forEach(function (p) { flat = flat.concat(p.rows); });
     var since = sst.fired ? s.metadata.sim_time - sst.starts_at : -Infinity;
+    /* THE CURRENT STEP *(OWNER, 2026-12-15: "Lets make the current step cyan and light up the appropriate parts of the
+     * board with the highlights for the current step. Keep highlights for mouse hovers over other steps.")*: the first
+     * row, in list order, not yet checked, once the start button has been pressed; none before it (the button is the
+     * step then) and none once every row is checked. Any row, event or action: the list reads as a story and the
+     * current row is where it has got to. It is cyan with a cyan bar in the gutter (the shape cue); a current row that
+     * is also overdue keeps the bar and takes the overdue amber and "!", because late is the louder fact. */
+    var curN = -1;
+    if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0) { curN = k; break; }
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
+      if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
       if (late !== tr.classList.contains('sl-late')) {
         tr.classList.toggle('sl-late', late);
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
@@ -3984,6 +4010,29 @@
       fitStartList(cur.querySelector('.start-list'), true);
     }
     fitStartList(cur.querySelector('.start-list'));
+    if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
+  }
+  /* The current row's board glow: the same steady cyan halo a pointed-at row draws (.ckl-glow), standing while it
+   * is current. Pointing at another row replaces it; leaving the rows brings it back (startRowGlow). Re-applied when
+   * the board has re-drawn a tile out from under it. `startListGone` takes it back when the list leaves the tab. */
+  function startCurHl() {
+    var d = startDef(latest), all = [];
+    if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
+    var r = all[startUi.cur];
+    return (r && r[3] && r[3].hl) || [];
+  }
+  function startCurGlow(force) {
+    if (startUi.lit >= 0) return;   // a pointed-at row owns the glow until the pointer leaves the rows
+    if (startUi.cur < 0) { if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; } return; }
+    if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
+    glowLabels(startCurHl());
+    startUi.curEls = [].slice.call(document.querySelectorAll('.ckl-glow'));
+  }
+  function startListGone() {
+    if (startUi.cur < 0 && !startUi.curEls.length) return;
+    if (document.querySelector('.start-list')) return;
+    startUi.cur = -1; startUi.lit = -1;
+    if (startUi.curEls.length) { clearHoverGlow(); startUi.curEls = []; }
   }
   /* POINTING AT A ROW LIGHTS WHAT IT IS ABOUT *(OWNER, 2026-12-11: "on scenarios when you mouse over a
    * step, let's have it highlight the relevant equipment with that cayenne glow")*: the walkthrough's
@@ -3994,7 +4043,8 @@
     if (n === startUi.lit) return;
     var was = startUi.lit;
     startUi.lit = n;
-    if (n < 0) { if (was >= 0) clearHoverGlow(); return; }
+    if (n < 0) { if (was >= 0) { clearHoverGlow(); startUi.curEls = []; startCurGlow(true); } return; }
+    startUi.curEls = [];
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
     glowLabels((all[n] && all[n][3] && all[n][3].hl) || []);
@@ -4025,7 +4075,9 @@
     fitBusy = true;
     for (var px = 12; px >= 10; px -= 0.5) {
       el.style.fontSize = px + 'px'; el.style.lineHeight = px < 12 ? '1.25' : '';
-      if (log.scrollHeight <= log.clientHeight) break;
+      /* and 30 px to spare (text review 2026-12-15): a list that fits by a hair in one font overruns in another, and
+       * verify_start_slb asks for 30 px under Verdana; past the 10 px floor the plain fit is all there is. */
+      if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
     }
     fitBusy = false;
   }

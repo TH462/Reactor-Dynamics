@@ -76,7 +76,8 @@ function startServer() {
 /* The board's attention vocabulary. `anim` is what each MUST run when motion is allowed — naming it
  * rather than accepting "something" is what stops a renamed keyframe passing silently. */
 var SIGNALS = [
-  { key: 'critical alarm',                tag: 'div',    cls: ['alarm-tile', 'unack', 'crit'], anim: 'alarmCritFlash' },
+  /* the flash is on the tile's ::after opacity overlay since 2026-12-15 (compositor-run, verify_alarm_flash.js) */
+  { key: 'critical alarm',                tag: 'div',    cls: ['alarm-tile', 'unack', 'crit'], anim: 'alarmCritFlash', pseudo: '::after' },
   { key: 'protection latch (ACTUATED)',   tag: 'button', cls: ['bd-btn', 'bd-actuated'],       anim: 'bdActuatedFlash' },
   { key: 'trip-block message',            tag: 'button', cls: ['bd-btn', 'bd-msg', 'bd-unack'], anim: 'bdMsgFlash' },
   /* `reduceAnim`: the ONE declared exception to claim 1 *(OWNER, 2026-10-02: "i also want the dashed
@@ -135,7 +136,7 @@ function probeAll() {
       host.appendChild(el);
       var cs = getComputedStyle(el);
       out[s.key] = {
-        anim: cs.animationName,
+        anim: s.pseudo && getComputedStyle(el, s.pseudo).animationName !== 'none' ? getComputedStyle(el, s.pseudo).animationName : cs.animationName,
         style: cs.outlineStyle, width: cs.outlineWidth, offset: cs.outlineOffset,
         shadow: (cs.boxShadow || 'none'),
         /* THE FIFTH TERM (#752). The tuple was (outline-style, width, offset, box-shadow) and could

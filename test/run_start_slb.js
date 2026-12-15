@@ -54,8 +54,9 @@ function psia(mpa) { return mpa * 145.038; }
 function psig(mpa) { return mpa * 145.038 - 14.696; }
 function F(c) { return c * 1.8 + 32; }
 function mmss(t) { return t == null ? 'never' : Math.floor(t / 60) + ':' + ('0' + Math.round(t % 60)).slice(-2); }
-function printed(r) { var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
-  return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (m[3] === 'min' ? 60 : 1) * +m[2] : 0); }
+/* Off its printed time, read by the service's own parser (RD.startRowTime): a range checks anywhere in it, give or take the
+ * tolerance; `from`, `by` and `~` read the time they print; an `if` row prints none. */
+function offTime(r, c, tol) { var w = RD.startRowTime(r[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t; return c < lo - tol(lo) || c > w.t + tol(w.t); }
 function siCause(o, d) { if (!o || d > 3) return undefined; if (o.si_cause) return o.si_cause; for (var k in o) if (o[k] && typeof o[k] === 'object' && k !== 'parent') { var c = siCause(o[k], d + 1); if (c) return c; } return undefined; }
 
 /* ONE RIDE from the press. 10x (one broadcast per plant-second) for the first 15 min, where the cues are seconds apart,
@@ -114,7 +115,7 @@ function ride(ic, seed, o) {
   return r;
 }
 function rowTimes(R, r, tol) {
-  return R.map(function (row, i) { var p = printed(row), c = r.chk[i]; return c == null ? 'row ' + i + ' never' : Math.abs(c - p) > tol(p) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
+  return R.map(function (row, i) { var c = r.chk[i]; return c == null ? 'row ' + i + ' never' : offTime(row, c, tol) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
 }
 /* A row prints a rounded time: within 20 s, or 10 % past a few minutes. */
 function TOL(p) { return Math.max(20, 0.1 * p); }
@@ -169,7 +170,7 @@ var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, m
 ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
    'MSIV shut ' + mmss(oN.msivShut), 'o_sev100');
 ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty before 2 min 30 s; on the route it never empties',
-   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /left open, the pressurizer empties by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
+   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /If the MSIV stays open, the pressurizer empties by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
    'SI ' + mmss(oN.si) + ', empty ' + mmss(oN.pzrEmpty) + ' vs ' + mmss(oT[42].pzrEmpty), 'o_shut_anyway; INJECT=o_end_text');
 ck('outside, MSIV never shut: Tavg below 320 degF by 20 min against above 515 on the route, core still covered', oN.at[1200].tavg < 320 && oN.unc === 0,
    'Tavg ' + oN.at[1200].tavg.toFixed(1) + ' degF at 20 min, low ' + oN.tavgMin.toFixed(1) + ' vs ' + oT[42].tavgMin.toFixed(1), 'o_shut_anyway');

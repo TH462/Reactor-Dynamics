@@ -70,9 +70,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return out.join(); });
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="8"]'); var one = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at the block-valve row lights it, leaving clears it', one === 1 && off === 0, one + ',' + off);
+    ck(T + 'pointing at the block-valve row lights it, leaving brings back the current step\'s', one === 1 && base > 0 && off === base, one + ',' + off + ' (current ' + base + ')');
     /* OVERDUE (owner 2026-12-15: "for all scenarios, when the time is up for a step, turn that step yellow."): at 7 min 30 s
      * with STOP not pressed, the 6 min STOP row (due 7 min) is amber with a "!" and no other row is; pressing STOP checks it
      * and clears the amber. INJECTION, by hand 2026-12-15: the sl-late toggle in renderStartList removed -> red. */
