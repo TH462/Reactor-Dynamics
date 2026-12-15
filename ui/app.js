@@ -3208,6 +3208,7 @@
       c.forEach(function (t) { el.appendChild(t); });
       stack.appendChild(el); el.scrollTop = top;
     });
+    if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes();   // re-parenting restarted every flash: back on the one flasher
     settleAlarmCols(panel, cap, stacked);
   }
   function settleAlarmCols(panel, cap, stacked) {
