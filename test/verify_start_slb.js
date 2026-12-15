@@ -14,9 +14,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 8, act: '3', end: /^Before: left open[\s\S]*it never does\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^Before: left open[\s\S]*never\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
-    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*no better way\.$/, fid: 'fail-steam_line_break_upstream', at: 110, doneAt: '0,1,2,3', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 110, doneAt: '0,1,2,3', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
@@ -55,7 +55,7 @@ var STARTS = [
       return document.querySelectorAll('.sl-t tr').length === n && n === a[1]; }, [S.id, S.n]));
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
-    ck(T + 'the one step the player takes (MSIV SHUT) is underlined, no event is', und === S.act, und);
+    ck(T + 'the player\'s steps (the MSIV; outside, the letdown cue) are underlined, no event is', und === S.act, und);
     ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
@@ -98,6 +98,30 @@ var STARTS = [
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();
   }
+  /* SWITCHING STARTS (playtest 2026-12-14, H1): Main Menu > Scenarios > B > Restart plant must draw B's rows, not A's.
+   * INJECTION: run against the old build-once renderStartList (git show 8ae9f742:ui/app.js): all five switches red, each
+   * showing the outside list's first row; SBLOCA, TMI-2 and Davis-Besse had the same defect. */
+  var ids = ['steam_break_outside', 'steam_break_inside', 'small_break_loca', 'three_mile_island', 'davis_besse', 'small_break_loca'], chain = ids.slice(1).map(function (x, k) { return [ids[k], x]; });
+  var p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errs = [];
+  p.on('pageerror', function (e) { errs.push(e.message); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + chain[0][0] + '"]');
+  await p.waitForSelector('.start-list'); await p.waitForTimeout(500);
+  for (var pr of chain) {
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]');
+    await p.click('[data-mscenario="' + pr[1] + '"]');
+    await p.click('[data-mconfirm-go]').catch(function () {});
+    await p.waitForTimeout(900);
+    await p.click('#tabbar [data-tab="instructor"]').catch(function () {}); await p.waitForTimeout(400);
+    var got = await p.evaluate(function (id) { var d = RD.FREE_PLAY_STARTS[id].list, want = [], have;
+      d.parts.forEach(function (x) { x.rows.forEach(function (r) { want.push(r[1]); }); });
+      have = [].map.call(document.querySelectorAll('.sl-t tr b'), function (e) { return e.textContent; });
+      return { ok: have.join('|') === want.join('|') && (document.querySelector('#instructorCard').textContent.indexOf(d.title) >= 0), first: have[0] }; }, pr[1]);
+    ck('switch ' + pr[0] + ' -> ' + pr[1] + ': the list shows ' + pr[1] + '\'s own rows under its title', got.ok, got.first);
+  }
+  ck('switching: no page errors', !errs.length, errs[0]);
+  await p.close();
   await b.close();
   console.log('worst room under Verdana: ' + JSON.stringify(worst));
   console.log('\n' + pass + '/' + (pass + fail));

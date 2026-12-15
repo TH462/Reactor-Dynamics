@@ -3941,12 +3941,15 @@
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
     setInstrRole(list.title);
-    if (!cur.querySelector('.start-list')) {
+    /* KEYED ON THE START (playtest 2026-12-14): built only when absent, a list survived a switch to another start
+     * (Main Menu > Scenarios > B > Restart plant) and drew A's rows under B's title. Rebuild when the id differs. */
+    var slId = s.metadata.start_script.id, slEl = cur.querySelector('.start-list');
+    if (!slEl || slEl.getAttribute('data-sl-id') !== slId) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');
       startUi.go = null;
       var rowN = 0;
-      cur.innerHTML = '<div class="start-list"><div class="sl-top"><div class="sl-go"></div>' +
+      cur.innerHTML = '<div class="start-list" data-sl-id="' + mesc(slId) + '"><div class="sl-top"><div class="sl-go"></div>' +
         '<button type="button" class="sl-x" data-sl-hide="1" aria-label="Close the list" title="Close the list. A button on this tab brings it back.">×</button></div>' +
         list.parts.map(function (p) {
           return '<div class="sl-h">' + mesc(p.head) + '</div><table class="sl-t">' + p.rows.map(function (r) {

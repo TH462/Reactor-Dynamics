@@ -3154,6 +3154,9 @@ select.num-input { width: auto; }
 .wt-desc { font-size: 12px; color: var(--text); margin-top: 2px; line-height: 1.4; }
 .wt-modes { font-size: 11px; color: var(--text-2); margin-top: 2px; font-weight: 400; }
 .wt-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+/* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
+.wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
+.wt-row > .mp-confirm { flex: 1 0 100%; }
 .wt-next-tag {
   margin-left: 8px; display: inline-block; vertical-align: 1px; border-radius: 3px; padding: 0 4px;
   border: 1px solid #79d297; color: #79d297; font-size: 9px; font-weight: 700; letter-spacing: .08em;

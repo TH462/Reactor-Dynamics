@@ -37,38 +37,38 @@
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:03 both seeds: CTMT past 2 psig (0.115 MPa absolute).
-          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'CTMT (containment pressure) starts to rise.',
+          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'CTMT (containment pressure, psig) rises.',
             { done: { id: 'brk', p: 'containment_pressure_mpa', min: 0.11512 }, hl: ['Containment Pressure'] }],
-          // MEASURED 0:09 both seeds, cause si_hi_ctmt_press.
-          ['10 s', 'The reactor trips; safety injection starts.', 'On CONTAINMENT PRESSURE HIGH.',
+          // MEASURED 0:09 both seeds, cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' head).
+          ['10 s', 'The reactor trips; safety injection actuates.', 'On CONTAINMENT PRESSURE HIGH. Flow starts near 2 min.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
-          ['1 min', 'Press SHUT on the MSIV (main steam isolation valve).', 'Or it shuts itself near 70 s.',
+          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', 'Or it shuts itself near 70 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 1:41: spray flowing. The high-high signal came at 1:13 (30 psig); the fans run from SI.
-          ['2 min', 'Spray starts (30 psig signal).', 'Alarm: CTMT SPRAY ON.',
+          ['2 min', 'Spray starts (30 psig signal).', 'Containment Spray Running sounds.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure', 'Containment Spray Alarm'] }],
           // MEASURED 2:07: CTMT past 40 psig (0.377 MPa absolute) with the MSIV shut since 1:01; 36.9 kg/s still out 30 s after.
-          ['2 min', 'CTMT keeps rising with the MSIV shut.', 'The break is upstream of it.',
+          ['2 min', 'CTMT keeps rising with the MSIV shut.', 'Upstream of the valve.',
             { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.37717, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
         { head: 'Keep cooling and ride it out', rows: [
           // MEASURED 2:07 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
-          ['2 min', 'Leave AFW (auxiliary feed) running.', 'It is the only heat sink.',
+          ['2 min', 'Leave AFW (auxiliary feed) running.', 'The only heat sink: core heat goes there.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
           // MEASURED 5:38; peak 62.7 psig (0.533 MPa) at 8:41-8:42, both seeds. UNVERIFIED: the real margin above 60 psig.
           ['6 min', 'CTMT passes 60 psig, its design pressure.', 'Its real limit: not modelled.',
             { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.51501, after: 'rise' }, hl: ['Containment Pressure'] }],
           // MEASURED 12:54 both seeds.
-          ['13 min', 'CTMT turns and falls back under 60 psig.', 'Spray and fan coolers win.',
+          ['13 min', 'CTMT falls back under 60 psig.', 'Spray and fan coolers.',
             { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.51501, after: 'over' }, hl: ['Containment Pressure'] }],
           // MEASURED 15:18 both seeds: Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
           // (OWNER RULING 2026-12-11 "854 = A.", BUILD_DECISIONS develop-h; 410 psig lift, Ginna FTI ML17264B045) and the PORV
           // opens at 1,376 psia and stays open: 542 psia at 20 min, 520 at 30, 486 at 1 h; pressurizer 100 % from 17:48.
-          ['15 min', 'The PORV (relief valve) opens and stays open.', 'Low-temperature protection: expected. Near 520 psi.',
+          ['15 min', 'The PORV (relief valve) opens and stays open.', 'LTOP (low-temperature overpressure protection): expected.',
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
           // MEASURED 27:27 at 35 psig (0.343 MPa absolute); 32.0-32.1 at 30 min, 27.2-27.3 at 35 min; SG LEVEL 31.6-31.7 % at 30 min.
-          ['27 min', 'CTMT under 35 psig, still falling.', 'AFW refills the generator.',
+          ['27 min', 'CTMT under 35 psig, still falling.', '',
             { done: { id: 'low', p: 'containment_pressure_mpa', max: 0.34264, after: 'fall' }, hl: ['Containment Pressure', 'SG Level'] }]] }],
-      end: 'Before: AFW blocked at 10 min, the plant reheats past 600 °F. After: AFW on, Tavg falls 300 °F in 30 min, six times the limit: one generator, no better way.'
+      end: 'Before: AFW blocked at 10 min, the plant reheats past 600 °F. After: AFW on, Tavg falls 300 °F in 30 min, six times the 100 °F an hour cooldown limit; with one generator, unavoidable.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

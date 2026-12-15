@@ -89,6 +89,13 @@ function ride(ic, seed, o) {
     if (r.porvHi == null && ts.porv_open && psia(ts.pressure_mpa) > 2000) r.porvHi = t;
     if (r.porv === null && ts.porv_open) { r.porv = t; r.porvP = psia(ts.pressure_mpa); r.porvTavg = F(ts.tavg_c); r.porvArmed = ts.ltop_armed; }
     if (r.ltop == null && ts.ltop_armed) r.ltop = t;
+    if (r.siFlow == null && (ts.hpi_flow_normalized || 0) > 0.001) { r.siFlow = t; r.siFlowP = psia(ts.pressure_mpa); }
+    var iso = z.control_state && z.control_state.letdown_isolated === true;
+    if (r.ltdnIso == null && iso) r.ltdnIso = t;
+    if (o.ltdn && r.ltdnPressed == null && iso && ts.pzr_level_pct > 20) { q.handleCommand({ action: 'set_letdown', open: true }); r.ltdnPressed = t; }
+    r.ltdnMax = Math.max(r.ltdnMax || 0, ts.letdown_flow_actual || 0); if (t === 0) r.ltdn0 = ts.letdown_flow_actual;
+    r.porvN = r.porvN || 0; if (ts.porv_open && !r.porvWas) r.porvN++; r.porvWas = ts.porv_open;
+    r.Pmax = Math.max(r.Pmax || 0, t > 600 ? psia(ts.pressure_mpa) : 0);
     if (r.solid == null && ts.pzr_level_pct >= 99.5) r.solid = t;
     if (t === 0) r.tavg0 = F(ts.tavg_c);
     r.tw = r.tw || []; r.tw.push(F(ts.tavg_c)); if (r.tw.length > 601) r.tw.shift();
@@ -161,7 +168,7 @@ var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, m
 ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
    'MSIV shut ' + mmss(oN.msivShut), 'o_sev100');
 ck('outside, MSIV never shut (the end line\'s Before): SI by itself and the pressurizer empty before 2 min 30 s; on the route it never empties',
-   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /left open, the break empties the pressurizer by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
+   oN.si !== null && oN.pzrEmpty !== null && oN.pzrEmpty < 150 && oT[42].pzrEmpty === null && /left open, the pressurizer empties by 2 min 30 s/.test(INJ === 'o_end_text' ? '' : DO.list.end),
    'SI ' + mmss(oN.si) + ', empty ' + mmss(oN.pzrEmpty) + ' vs ' + mmss(oT[42].pzrEmpty), 'o_shut_anyway; INJECT=o_end_text');
 ck('outside, MSIV never shut: Tavg below 320 degF by 20 min against above 515 on the route, core still covered', oN.at[1200].tavg < 320 && oN.unc === 0,
    'Tavg ' + oN.at[1200].tavg.toFixed(1) + ' degF at 20 min, low ' + oN.tavgMin.toFixed(1) + ' vs ' + oT[42].tavgMin.toFixed(1), 'o_shut_anyway');
@@ -175,6 +182,16 @@ var oE = ride(OUT, 42, { end: 1800, msiv: 32 });
 ck('outside, SHUT at 32 s: every row still checks, the tell at 30-50 s, no safety injection', Object.keys(oE.chk).length === RO.length && oE.chk[ix(RO, 'tell')] >= 30 && oE.chk[ix(RO, 'tell')] <= 50 && oE.si === null && (oE.gaugeAt[ix(RO, 'stop')] || {}).flow < 0.1,
    RO.map(function (x, i) { return mmss(oE.chk[i]); }).join(' ') + '; STEAM FLOW ' + (((oE.gaugeAt[ix(RO, 'stop')] || {}).flow || 0) * 1000).toFixed(0) + ' gpm at the stop row; pzr min ' + oE.pzrMin.toFixed(1) + ' %', 'o_band');
 
+/* 3d. OUTSIDE, SHUT LATE (1:40, the playtest's route): the pressurizer falls under 20 %, letdown isolates, and the list's letdown cue
+ * (the raise-power card's words) is what keeps the pressurizer off solid. */
+var oLc = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ !== 'o_no_ltdn' });
+var lr = ix(RO, 'ltdn');
+ck('outside, SHUT at 1:40, OPEN at the letdown cue: never solid, no PORV lift above 2,000 psi, the cue row ticks within 30 s of the press', oLc.ltdnIso != null && oLc.ltdnPressed != null && oLc.solid == null && oLc.porvHi == null && oLc.chk[lr] != null && oLc.chk[lr] - oLc.ltdnPressed <= 30,
+   'isolated ' + mmss(oLc.ltdnIso) + ', OPEN ' + mmss(oLc.ltdnPressed) + ', row ' + mmss(oLc.chk[lr]) + ', pzr low ' + oLc.pzrMin.toFixed(1) + ' %, solid ' + mmss(oLc.solid) + ', max ' + (oLc.Pmax || 0).toFixed(0) + ' psi', 'o_no_ltdn');
+var oLn = ride(OUT, 42, { end: 3600, msiv: 100, ltdn: INJ === 'o_cue_anyway' });
+ck('outside, SHUT at 1:40, letdown left isolated: the cue row stays open, the pressurizer is solid before 50 min and the PORV lifts above 2,000 psi', oLn.chk[lr] == null && oLn.solid != null && oLn.solid < 3000 && oLn.porvHi != null,
+   'row ' + mmss(oLn.chk[lr]) + ', solid ' + mmss(oLn.solid) + ', PORV above 2,000 psi ' + mmss(oLn.porvHi) + ', ' + oLn.porvN + ' openings, max ' + (oLn.Pmax || 0).toFixed(0) + ' psi', 'o_cue_anyway');
+
 /* ---------------------------------------------------------------- 4. INSIDE: THE ROUTE THE LIST DESCRIBES (MSIV SHUT at 60 s, AFW left on) */
 var iT = {};
 [42, 7].forEach(function (seed) {
@@ -183,6 +200,8 @@ var iT = {};
   ck('inside seed ' + seed + ': every row checks off within 20 s (or 10 %) of the time it prints', !off.length, off.join('; ') || RI.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'i_sev100');
   ck('inside seed ' + seed + ': SI and the trip on CONTAINMENT PRESSURE HIGH (si_hi_ctmt_press) inside 20 s', r.si !== null && r.si < 20 && r.trip !== null && r.trip <= r.si + 1 && r.cause === 'si_hi_ctmt_press',
      mmss(r.si) + ', ' + r.cause, 'i_outside');
+  ck('inside seed ' + seed + ': SI actuates inside 20 s; injection flow begins at 1:40-2:40 ("near 2 min"), below the pumps\' head', r.siFlow != null && r.siFlow >= 100 && r.siFlow <= 160 && r.si < 20,
+     'actuated ' + mmss(r.si) + ', flow ' + mmss(r.siFlow) + ' at ' + (r.siFlowP || 0).toFixed(0) + ' psi', 'i_sev100');
   ck('inside seed ' + seed + ': the MSIV does not stop it: still over 20 kg/s 30 s after the shut, CTMT climbs over 20 psi more', r.kgsAfterShut > 20 && r.ctmtMax - r.ctmtAtShut > 20,
      r.kgsAfterShut.toFixed(1) + ' kg/s, CTMT ' + r.ctmtAtShut.toFixed(1) + ' -> peak ' + r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT), 'i_outside');
   ck('inside seed ' + seed + ': containment peaks 60.5-65 psig (above the 60 psig design), core covered, fuel intact', r.ctmtMax > 60.5 && r.ctmtMax < 65 && r.unc === 0 && !r.dmg,
@@ -199,7 +218,7 @@ var iT = {};
   /* critic round 2 MEDIUM-2: the overcooling the end line names */
   var drop = r.tavg0 - r.at[1800].tavg;
   ck('inside seed ' + seed + ': Tavg falls 270-330 degF in 30 min ("300"), 5.4-6.6 times the 100 degF/h limit ("six times"), as the end line says',
-     drop > 270 && drop < 330 && /Tavg falls 300 °F in 30 min, six times the limit/.test(INJ === 'i_end_text' ? '' : DI.list.end),
+     drop > 270 && drop < 330 && /Tavg falls 300 °F in 30 min, six times the 100 °F an hour cooldown limit/.test(INJ === 'i_end_text' ? '' : DI.list.end),
      r.tavg0.toFixed(1) + ' -> ' + r.at[1800].tavg.toFixed(1) + ' degF = ' + (drop * 2).toFixed(0) + ' degF/h average; the fastest 10 min ' + r.rate10.toFixed(0) + ' degF/h', 'i_sev3; INJECT=i_end_text');
   var f = r.at[1800];
   ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
