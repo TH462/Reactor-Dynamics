@@ -37,12 +37,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.1-rc1] — 2026-12-15
+
 ### Fixed — Three Mile Island playtest: the inventory step, two explanations, the scram caption, board flicker (2026-12-15)
 
 - **The ECCS STOP step says RCS Inventory is a teaching aid**: TMI-2 had no instrument for the water in the system (NUREG/CR-1250, Rogovin); vessel level came after the accident (NUREG-0737 II.F.2). The heater/letdown row's reason now reads *Letdown keeps the pressurizer from filling; high pressure can crack cold steel.* (without letdown a late recovery's pressurizer goes solid at 7.3 h).
 - **SUBCOOL LOST clears only above +5 °F (2.8 °C) of margin**: at saturation the meter swings −0.85 to +2.85 °F and the critical tile re-lit unacknowledged 7 times in 141 plant-seconds, which ACK ALL could not hold (the owner's bundle replayed: 2 arrivals in 900 s after). The +5 °F is a simulator margin set past the measured meter swing; no source gives a plant reset differential.
 - **The achieved-rate badge holds its red for 3 s** before it changes: on a slow computer it alternated red and amber (23 flips in 12 s at 6× CPU throttle, 0 after).
 - **SCRAMMED fits the narrower SCRAM button**: each caption steps down to the button's width on any font (Verdana overhung 13 px a side).
+
+## [Alpha 1.11.0] — 2026-12-15
 
 ### Added — containment walls and internal steel absorb heat (2026-12-15, #799)
 
@@ -81,8 +85,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Added — the two steam line break scenarios (2026-12-14)
 
 - **Main Menu → Scenarios → Steam break outside containment / inside containment** (owner ruling, "When done with the steam leaks, create scenerios for both leak locations"): the same 6-inch break (14 %) from full power on either side of the main steam isolation valve (MSIV), one underlined step each, SHUT on the MSIV. MEASURED seeds 42 and 7. **Outside:** trip on high flux at 25 s; the tell (40 s) is STEAM FLOW near 300 gpm (18.9 L/s) with the turbine's STEAM at 0 % and CTMT (containment pressure) at 1.0 psig (0.007 MPa); shut at 1 min, the break stops within 5 s, no safety injection, pressurizer low 24.4 %, the sealed-off generator held at 1060 psi (7.31 MPa) on the atmospheric dump and fed by aux feed from 14 min. Never shut: safety injection at 1:50, pressurizer empty at 2:19, Tavg 283.8 °F (139.9 °C) at 20 min. **Inside:** safety injection on containment pressure at 9 s; with the MSIV shut at 1:01 containment still climbs to 62.7 psig (0.432 MPa) at 8:41, above its 60 psig (0.414 MPa) design (strength above it UNVERIFIED), and falls under 35 psig (0.241 MPa) by 27 min on spray and fan coolers with aux feed on. On that route low-temperature protection opens the PORV at 15 min (pressure settles near 520 psi (3.585 MPa)), and Tavg falls 300 °F (166.7 °C) in 30 min, six times the cooldown limit, the overcooling one generator cannot avoid. Aux feed blocked at 10 min: the PORV opens at 21 min on the same protection, the generator boils dry, the PORV relieves again above 2000 psi (13.79 MPa) from 49 min, Tavg 665.6 °F (352.0 °C) at 2 h. Manuals 02 §5.7, 09 §11.0 (Rev 33 item (rr)); DESIGN_COMPANION 8.56. A third outside route, the MSIV shut late at 1:40, brings the raise-power card's letdown cue onto the list: opened at the cue the pressurizer never goes solid; left isolated it is solid at 43:30 with the PORV cycling near 2333 psi (16.085 MPa). Switching from one Scenarios start to another no longer leaves the previous start's rows under the new title (all four starts had it). Checks: `run_start_slb` 57, `verify_start_slb` 80/80.
-
-## [Alpha 1.11.0-rc31] — 2026-12-15
 
 ### Added — steam line break, at two locations (2026-12-14)
 

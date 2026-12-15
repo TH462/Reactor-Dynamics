@@ -167,8 +167,22 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>Three Mile Island playtest fixes</h2>
+      <span class="log-ver mono">Alpha 1.11.1-rc1</span>
+      <time class="log-date mono" datetime="2026-12-15">15 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: the ECCS STOP step says the RCS Inventory graph is a teaching aid, because TMI-2 had no such gauge. The heater and letdown step now gives letdown its own reason.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only once the margin is back above +5 °F. With the coolant boiling it no longer comes back every few seconds after ACK ALL.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The actual-speed readout</strong> under TIME WARP no longer flickers between red and amber on slow computers.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>SCRAMMED</strong> fits inside the SCRAM button on every font.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry" open>
+    <summary class="log-head">
       <h2>Hydrogen, containment fan coolers and cold overpressure protection</h2>
-      <span class="log-ver mono">Alpha 1.11.0-rc31</span>
+      <span class="log-ver mono">Alpha 1.11.0</span>
       <time class="log-date mono" datetime="2026-12-15">15 December 2026</time>
     </summary>
     <ul>

@@ -2471,14 +2471,19 @@ var PART_C = ['pwr_cooldown_muts', 'chain'];
 /* PART D (CI run 38652572708, 2026-10-14): the TMI-2 leg left part A. MEASURED solo, 8-way: its 12
  * jobs cost 993 job-s beside pwr_startup's 1295 (part A 302 s wall, 2288 job-s), and shard 3 timed out. */
 var PART_D = ['pwr_tmi2_meltdown'];
-PART_B.concat(PART_C, PART_D).forEach(function (g) {
+/* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
+ * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
+ * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
+var PART_E = ['pwr_cooldown', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
+PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0; });
+PART_B.concat(PART_C, PART_D, PART_E).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
@@ -2587,7 +2592,7 @@ function launch() {
   }
 }
 var PART_LABEL = ALL ? 'the UNSPLIT whole (--all)' : FILTERED ? 'a FILTERED subset (--leg/--route, ignores the split)'
-  : 'part ' + ['A', 'B', 'C', 'D'][PART];
+  : 'part ' + ['A', 'B', 'C', 'D', 'E'][PART];
 console.log(B + '\nWALKTHROUGH ROUTES — each leg on a typical-player route and on scripted mistakes (live runtime)' + X);
 console.log(D + '  ' + PART_LABEL + ' — ' + jobs.length + ' runs, ' + JOBS + ' at a time' + X);
 if (!jobs.length) { console.log('no jobs match'); process.exit(1); }

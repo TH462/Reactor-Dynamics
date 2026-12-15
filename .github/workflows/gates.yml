@@ -125,6 +125,9 @@ jobs:
         # 3 -> 4 (2026-09-29, Alpha 1.8.0 release): shards 2 and 3 hit the 30-min step budget
         # (4 of the 6 runs since 2026-09-26 failed that way; shard 3 reached 18/43 runners). The
         # suite outgrew three lanes; a fourth cuts each shard's CPU by a quarter.
+        # Balance (2026-12-15, run 49644829686): run_all partitions on test/ci_times.json, each
+        # runner's CI wall; refresh it with `node tools/refresh_ci_times.js <run-id>` after a run.
+        # run_ci_shards reddens when the worst predicted shard exceeds 0.7 of the step budget.
         shard: [1, 2, 3, 4, 5, 6]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner

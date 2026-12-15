@@ -570,13 +570,23 @@ head('LONG CASUALTIES  [green today — the window is the point]');
      ts.pzr_level_pct > 15 && psia > SI_LO_PSIA &&
      eng.pt.si_cause !== 'si_lo_pzr_press' && !eng.sys.beyond_model,
      'level ' + ts.pzr_level_pct.toFixed(1) + ' %, P ' + psia.toFixed(0) + ' psia at 30 min');
-  ck('seal-leak-30min-ctmt-backup',
-     'and the safety injection that DOES latch is the unblockable containment backup (#784) — ' +
-     'an unmitigated 30 min of seal discharge reaches the sourced 3.5 psig, and that signal, ' +
-     'not low pressurizer pressure, is what actuates',
-     ctmt_psig >= 3.5 && eng.pt.si === true && eng.pt.si_cause === 'si_hi_ctmt_press',
+  /* ⚠ 2026-12-15, #799 BUILT — ADJUDICATED, FIXTURE STALE, PLANT RIGHT. The comment above predicted
+   * every sink would cross 3.5 psig inside 1800 s; that was a lumped-sink guess. The sourced Ginna
+   * sinks (UFSAR Tables 6.2-19/20, ML20339A065) plus the 0 psig start (RULINGS 2026-12-15) give,
+   * MEASURED on this fixture: 2.37 psig at 30 min, 2.84 at 60, 3.16 at 120, still creeping ~0.02 psi
+   * per 5 min — the 2.3 MW leak is now NOT "large enough to cause a sufficient increase" (the
+   * ML11223A310 §12.3 condition quoted above), so the backup does not latch here. The backup itself
+   * stays gated where a break IS large enough: run_pwr2_ctmt_esf (row, setpoint 3.5 psig),
+   * run_start_slb and run_start_sbloca (si_hi_ctmt_press actuating). What this row keeps is the
+   * part still true: containment visibly rises, held below the setpoint by the walls, and nothing
+   * actuated on low pressurizer pressure (asserted in the row above). */
+  ck('seal-leak-30min-ctmt-rising',
+     'and containment shows the leak — up past 2 psig in 30 min — but the #799 heat sinks hold it ' +
+     'under the sourced 3.5 psig safety-injection setpoint (a 2.3 MW leak is not large enough), ' +
+     'and no safety injection has latched',
+     ctmt_psig > 2.0 && ctmt_psig < 3.5 && eng.pt.si !== true,
      'containment ' + ctmt_psig.toFixed(2) + ' psig, si ' + eng.pt.si +
-     ' on ' + (eng.pt.si_cause || 'nothing'));
+     ' on ' + (eng.pt.si_cause || 'nothing') + ' at 30 min');
 })();
 
 /* ================= 4. THE HANDS-OFF WALKS (#884) — each drift is the plant; pin its CAUSE ===
