@@ -46,12 +46,8 @@ var MUTATIONS = [
    'var mSlb = eng.slb && eng.slb.inside && eng._slbKgs > 0', 'var mSlb = false && eng._slbKgs > 0'],
   ['flow independent of steam pressure', 'engines/pwr2/pwr2_engine.js',
    'var mdot = b.area_m2 * Math.sqrt(Math.max(0, G2));', 'var mdot = b.area_m2 * 8000;'],
-  ['the inside break never stops (no one-generator stop)', 'engines/pwr2/pwr2_engine.js',
-   'if (b.inside && b.m0 > 0 && b.out_kg >= 0.5 * b.m0) return 0;', ''],
-  ['a slider move restarts the inside break\'s count (keepB dropped)', 'engines/pwr2/pwr2_engine.js',
-   'var keepB = prevB && prevB.inside === inB;', 'var keepB = false;'],
-  ['a cleared inside break forgets what it drained (second half drains)', 'engines/pwr2/pwr2_engine.js',
-   '          eng.slbRec = { m0: prevB.m0, out_kg: prevB.out_kg || 0 };', '          ;'],
+  ['the inside break discharges water, not steam, into containment', 'engines/pwr2/pwr2_engine.js',
+   'var hSlb = mSlb > 0 ? W.h_g(sr.P_sec) : 0;', 'var hSlb = mSlb > 0 ? W.h_f(sr.P_sec) : 0;'],
   ['severity ignored', 'engines/pwr2/pwr2_shell.js',
    'area_m2: Math.max(1e-5, sevB * SLB_FULL_M2)', 'area_m2: 0.3 * SLB_FULL_M2'],
   ['clear does nothing', 'engines/pwr2/pwr2_shell.js',
@@ -213,36 +209,24 @@ wrapErr(function () {
      'MSIV open ' + m.eng.msiv.open + ', break ' + m.eng._slbKgs.toFixed(1) + ' kg/s, SI ' + m.eng.pt.si);
 });
 
-head('G -- THE INSIDE BREAK STOPS AFTER ONE GENERATOR\'S WORTH  [Ginna ch15 §15.1.5.3.1; option A, derived]');
+head('G -- THE INSIDE BREAK BLOWS THE GENERATOR DOWN INTO CONTAINMENT  [OWNER RULING 2026-12-14: "B"]');
 wrapErr(function () {
+  /* No stop: the generator blows down to containment pressure. Containment's real capacity above its
+   * 60 psig design is UNVERIFIED (no Ginna ultimate-capacity figure in the corpus), so the peak is held
+   * to the MEASURED value band, 78.5 psig +/- 5 psi (TUNING_LOG 2026-12-14-develop-p). */
   var e = mk('hot_full_power');
   run(e, 2);
-  var m0 = e.eng.sg.mass;
   inj(e, 'steam_line_break_upstream', 1.0);
-  run(e, 10);
-  var out10 = e.eng.slb.out_kg;
-  inj(e, 'steam_line_break_upstream', 0.5);   /* the slider: same location, new size */
-  ck('a severity change on an open inside break keeps its count (same starting mass, kg already out kept)',
-     e.eng.slb.m0 === m0 && e.eng.slb.out_kg === out10 && out10 > 0,
-     'm0 ' + (e.eng.slb.m0 === m0) + ', out ' + out10.toFixed(0) + ' -> ' + e.eng.slb.out_kg.toFixed(0) + ' kg');
-  inj(e, 'steam_line_break_upstream', 1.0);
-  var pk = 0, mMin = 1e9;
-  for (var i = 0; i < 300 / 0.5; i++) { run(e, 0.5); pk = Math.max(pk, e.eng._ctP || 0); mMin = Math.min(mMin, e.eng.sg.mass); }
-  ck('100 % inside break at full power: the break stops once half the generator\'s starting mass is out; ' +
-     'the generator keeps more than 30 % of its mass and containment peaks under the 60 psig (0.515 MPa) ' +
-     'design pressure (Ginna limiting case 59.6 psig); without the stop it peaks at 78.5 psig',
-     e.eng._slbKgs === 0 && e.eng.slb.out_kg >= 0.5 * m0 && mMin > 0.3 * m0 && pk < 0.101325 + 60 / 145.0377,
-     'out ' + (e.eng.slb.out_kg / m0).toFixed(3) + ' of m0, min mass ' + (mMin / m0).toFixed(3) + ' of m0, ctmt peak ' + PSIG(pk) +
-     ', break ' + e.eng._slbKgs.toFixed(2) + ' kg/s');
-  e.applyCommand({ action: 'clear_failure', failure_id: 'steam_line_break_upstream' });
-  run(e, 5);
-  var st = e.saveState(), e2 = mk('hot_full_power');
-  e2.loadState(st);
-  inj(e2, 'steam_line_break_upstream', 1.0);
-  run(e2, 30);
-  ck('...and the faulted generator drains once: cleared, saved, loaded and re-injected, the break carries nothing',
-     e2.eng._slbKgs === 0 && e2.eng.slbRec && e2.eng.slbRec.out_kg >= 0.5 * e2.eng.slbRec.m0,
-     'break ' + e2.eng._slbKgs.toFixed(2) + ' kg/s, record ' + JSON.stringify(e2.eng.slbRec && { m0: Math.round(e2.eng.slbRec.m0), out: Math.round(e2.eng.slbRec.out_kg) }));
+  var pk = 0, pSgMin = 99;
+  for (var i = 0; i < 600 / 0.5; i++) { run(e, 0.5); pk = Math.max(pk, e.eng._ctP || 0); pSgMin = Math.min(pSgMin, e.eng.sg.P); }
+  var PS = function (x) { return 0.101325 + x / 145.0377; };
+  ck('100 % inside break at full power: containment peaks in the measured band, 73.5-83.5 psig (0.608-0.677 MPa), ' +
+     'above the 60 psig design (capacity UNVERIFIED)',
+     pk > PS(73.5) && pk < PS(83.5), 'peak ' + PSIG(pk));
+  ck('...the generator blows down to near containment pressure (steam pressure under 100 psia, 0.69 MPa, within 10 min) ' +
+     'and the core stays covered',
+     pSgMin < 0.69 && !((e._ts && e._ts.core_uncovered_frac) > 0),
+     'SG minimum ' + (pSgMin * 145.04).toFixed(0) + ' psia, uncovered ' + (e._ts && e._ts.core_uncovered_frac));
 });
 
 head('E -- ONE BREAK, CLEAR, SAVE');

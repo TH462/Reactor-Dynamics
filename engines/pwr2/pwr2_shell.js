@@ -2816,7 +2816,7 @@
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
         /* THE STEAM LINE BREAK (2026-12-14) — the break itself is the seat. An old save has none:
          * no break (migrated below). */
-        slb: e.slb || null, _slbKgs: e._slbKgs || 0, slbRec: e.slbRec || null,
+        slb: e.slb || null, _slbKgs: e._slbKgs || 0,
         /* THE CASUALTY SEATS THAT READ NOTHING ELSE (#551, #671 — added on the #671 quality
          * pass, 2026-09-18; joined by `_lofwInjected` on #785 and `_afwFailureInjected` on #787,
          * both 2026-09-18). Every other row in `engineActiveFailures` is derived from plant
@@ -2923,10 +2923,10 @@
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */
     if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }
-    if (st.scalars.slbRec === undefined) e.slbRec = null;
-    /* ...and a save from before the inside break's one-generator stop (option A) carries no m0:
-     * count from the generator as loaded (the stop then comes after half of what is left). */
-    if (e.slb && e.slb.inside && !(e.slb.m0 > 0)) { e.slb.m0 = e.sg.mass; e.slb.out_kg = 0; }
+    /* a save from the short-lived option A (2026-12-14, removed by the owner's ruling "B") may
+     * carry `slbRec` and `slb.m0` / `slb.out_kg`: nothing reads them now, so drop them */
+    delete e.slbRec;
+    if (e.slb) { delete e.slb.m0; delete e.slb.out_kg; }
     /* #872 MIGRATION: a save from before the swell filter carries no `scalars.swell`. The fresh
      * shell's reset() PRIMED eng.swell at ITS full-power flow (f_dev = f_rec = 1), and the next
      * step against the saved plant's own flow read that as a rapid flow drop: MEASURED a false

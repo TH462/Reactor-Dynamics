@@ -99,6 +99,19 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   - **LOW-3:** the slider keeps the count (out 2670 kg before and after).
   - **run_pwr2_slb** 15 → 17 checks, 16/16 injections (new: `keepB` dropped; record dropped).
 
+### 2026-12-14-develop-p, round 4 — the inside break blows the generator down, option A removed *(OWNER RULING, 2026-12-14: "B")*
+
+Half-mass stop removed (engine, save; loadState drops `slb.m0`/`out_kg`/`slbRec`). MEASURED, 30 plant-min, AFW left running:
+
+| Case | SI | Ctmt peak | Ctmt @30 min | SG mass min | SG @30 min | min Tavg | Primary @30 min | Core |
+|---|---|---|---|---|---|---|---|---|
+| HFP 100 % | 3.6 s | 78.5 psig (0.643 MPa) @124 s | 29.4 psig | 34 % | 71 %, 44 psia | 274.2 °F (134.6 °C) | 496 psia, 191 °F (106 °C) subcooled | covered |
+| HFP 14 % | 8.7 s | 62.7 psig (0.533 MPa) @521 s | 32.1 psig | 45 % | 69 %, 50 psia | 281.6 °F (138.6 °C) | 521 psia | covered |
+| HZP 100 % | 3.4 s | 59.4 psig (0.511 MPa) @49 s | 10.3 psig | 16 % | 74 %, 25 psia | 240.2 °F (115.6 °C) | 469 psia | covered |
+| HZP 14 % | 7.1 s | 42.2 psig (0.392 MPa) @352 s | 11.1 psig | 31 % | 74 %, 26 psia | 242.5 °F (116.9 °C) | 485 psia | covered |
+
+**Trap: "blows dry" does not happen while aux feed runs.** The generator blows DOWN to containment pressure; AFW refills it and boils out the break, and spray + fan coolers remove that heat. AFW blocked at 600 s (Ginna's 10-minute isolation, UFSAR ch15 §15.1.5.8): SG 12 % mass, 0.3 % NR at 30 min, ctmt 33.8 psig, Tavg 282.2 °F, core covered. SI keeps the primary subcooled (pressurizer refilled to 100 %); feed and bleed not needed. Containment capacity above 60 psig: `find_source` found no Ginna figure (only TMI-2's ~135 psia expected building failure, Rogovin) — UNVERIFIED. Gate G: peak in 73.5–83.5 psig + SG under 100 psia + core covered; new injection (h_f instead of h_g into containment) caught. run_pwr2_slb 16/0, 14/14 mutations.
+
 ## Session log — 2026-12-14-develop-n (lane/hhsf: high-high steam flow isolates the steam line, coincident with safety injection)
 
 - **Source (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221):** "e. Steam Line Isolation-High High Steam Flow Coincident With Safety Injection. This Function provides closure of the MSIVs during a large steam line break to maintain at least one unfaulted SG as a heat sink for the reactor, and to limit the mass and energy release to containment." … "≥ 155% RTP analytical limit steam flow" … "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." What starts SI on a steam line break is Function 1: 1d Pressurizer Pressure-Low ("SLB" in its accident list) and 1e Steam Line Pressure-Low ("SLB; Feed line break; …"). High-high steam flow is not in Function 1.
