@@ -92,6 +92,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
   Core covered and no return to power in every row (at least 3976 pcm subcritical). Mass at the stop sits above 0.5 because feed keeps arriving during the blowdown. run_pwr2_slb group G was added: the stop, more than 30 % mass kept, peak under 65 psig. The injection "the inside break never stops" is caught (14/14).
 
+- **Critic round 2:**
+  - **07 E19:** step 4 split (feed goes out the break until it stops, then feed the remaining generator per PWR-A23). The downstream cue is back in the board's words: STEAM GEN FEED card **STEAM FLOW** (`sg_steam_flow`) high while the turbine's **STEAM** % (`steam_flow`) reads 0, and **CTMT** near 1 psig. Model honesty compares the setpoint at 1.3–1.7 s with Ginna's 1.4 s; that is SI at 3.3–3.7 s less the 2.0 s channel delay of Table 15.0-6, DERIVED and not separately probed.
+  - **Group G** now asserts the containment peak under 60 psig, the design pressure.
+  - **LOW-1:** a cleared inside break files `eng.slbRec {m0, out_kg}` (saved in `scalars.slbRec`, old saves migrate to null). A re-injected inside break carries on from it: MEASURED 0.00 kg/s after clear, save, load and re-inject, record m0 12786 kg and out 6395 kg.
+  - **LOW-3:** the slider keeps the count (out 2670 kg before and after).
+  - **run_pwr2_slb** 15 → 17 checks, 16/16 injections (new: `keepB` dropped; record dropped).
+
 ## Session log — 2026-12-14-develop-n (lane/hhsf: high-high steam flow isolates the steam line, coincident with safety injection)
 
 - **Source (Ginna TS Bases B 3.3.2 Function 4e, ML20339A221):** "e. Steam Line Isolation-High High Steam Flow Coincident With Safety Injection. This Function provides closure of the MSIVs during a large steam line break to maintain at least one unfaulted SG as a heat sink for the reactor, and to limit the mass and energy release to containment." … "≥ 155% RTP analytical limit steam flow" … "The main steam lines isolate only if the high-high steam flow signal occurs coincident with an SI signal." What starts SI on a steam line break is Function 1: 1d Pressurizer Pressure-Low ("SLB" in its accident list) and 1e Steam Line Pressure-Low ("SLB; Feed line break; …"). High-high steam flow is not in Function 1.

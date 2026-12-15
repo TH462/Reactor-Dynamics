@@ -688,12 +688,13 @@ the break opened. What is left is your intact generator. Trip, and ride the cool
 ### Symptoms
 Measured from Hot Full Power and Hot Zero Power. Times are seconds after the break.
 
-- **TOTAL STEAM FLOW** (Learning: steam leaving the generator; Industry: the steam flow venturi) jumps. A 100 % break pegs it at full power. The turbine's **Steam Flow** does not show the break.
+- **STEAM FLOW** on the STEAM GEN FEED card (Learning: all the steam leaving the generator; Industry: main steam line flow, the venturi) jumps. The turbine's **STEAM** % does not show the break.
 - Steam pressure falls. Tavg falls (overcooling). At power, reactor power rises as the water cools.
 - **A large break isolates itself.** On a 100 % break, low steam-line pressure starts safety injection and trips the reactor at about 3.5 s (3.3–3.7 s). For a downstream break, high-high steam flow with safety injection then shuts the MSIV. Tavg bottoms at 537.3 °F (280.7 °C) from full power and at 490.9 °F (254.9 °C) from hot zero power. The pressurizer holds water: lowest 33.8 % from full power, 1.7 % from hot zero power.
 - **A small break does not.** A 14 % downstream break trips on high flux at 27.6 s at full power (peak 115.4 %) or on low pressurizer pressure at 48.3 s at hot zero power. The valve stays open, the generator blows down, and the pressurizer empties (144 s at full power, 43 s at hot zero power). Tavg falls to 319.1 °F (159.5 °C) and 251.8 °F (122.1 °C).
 - **Inside containment (`_upstream`)**: CTMT pressure rises. Safety injection at 3.4–3.6 s (100 %) or 7–9 s (14 %, high containment pressure). At 30 psig (0.308 MPa) the spray starts and the MSIV shuts, which does not stop this break. The pressurizer empties (9–22 s at 100 %, 42–129 s at 14 %).
 - **Then the inside break stops by itself.** At 100 % that comes at 23 s (hot zero power) or 31 s (full power); at 14 %, at 135 s or 162 s. Containment peaks there: 58.2 psig (0.503 MPa) from full power, 44.3 psig (0.406 MPa) from hot zero power. Steam pressure stops falling and recovers. From full power it comes back to 792–909 psi (5.46–6.27 MPa); from hot zero power, with the primary already cold, it holds 200–232 psi (1.38–1.60 MPa). Aux feed brings the narrow-range level back to 36–39 % by 15 minutes. Tavg bottoms at 441.0 °F (227.2 °C) (full power, 100 %) and 382.0 °F (194.4 °C) (hot zero power, 100 %).
+- **Downstream (`steam_line_break`)**: **CTMT** stays near 1 psig (0.108 MPa). After the turbine trips, **STEAM FLOW** stays high while the turbine's **STEAM** reads 0 %: the steam is going somewhere other than the turbine.
 - **MSIV SHUT** annunciates when the valve shuts, and the turbine trips with it.
 
 ### Immediate actions
@@ -703,7 +704,7 @@ Measured from Hot Full Power and Hot Zero Power. Times are seconds after the bre
 | 1 | **SCRAM** if the reactor has not tripped  
 | 2 | **MSIV**: check it, and close it (two-press) if it is still open. A large downstream break is isolated automatically: high-high steam flow coincident with safety injection shut it within 4 s in every 100 % case measured. **A smaller break is yours to isolate.** Ginna's own basis says so: *"Steam line breaks which result in < 1.50E6 lbm/hr do not require automatic action to isolate"* (TS Bases B 3.3.2 Function 4d). On this plant the middle sizes wait for you too (see Model honesty). Measured: 30 % at hot zero power, the valve still open and the break still blowing at 60 s. **Downstream: closing the valve ends it.** The bottled generator re-pressurizes toward its code safeties (first lift **1099 psi (7.58 MPa)**, **09 §3.0**), and you are in the bottled-SG condition of alarm card **PWR-A23**. **Upstream: closing it will not help.** The break stops on its own once one generator's worth is out  
 | 3 | Verify safety injection. On an inside break, verify containment spray at 30 psig (0.308 MPa)  
-| 4 | Feed: downstream and isolated, feed the bottled generator with AFW per **PWR-A23**. Upstream, every gallon you feed boils out into containment, so throttle AFW to what keeps heat removal (Ginna assumes the operator isolates aux feed to the faulted generator at 10 minutes, UFSAR ch15 §15.1.5.8)  
+| 4 | Feed. **Downstream, isolated:** feed the bottled generator with AFW per **PWR-A23**. **Upstream, before the break stops:** what you feed goes out the break and into containment. Ginna assumes the operator isolates aux feed to the faulted generator at 10 minutes (UFSAR ch15 §15.1.5.8). **Upstream, after it stops** (steam pressure stops falling and recovers): the generator left is your only heat sink, so feed it per **PWR-A23**  
 | 5 | Control pressurizer pressure and level as the primary cools; injection refills the pressurizer  
 | 6 | Borate if you see power returning  
 
@@ -713,7 +714,8 @@ Downstream: break isolated. Upstream: the break has stopped, containment held un
 > **Model honesty.** Safety injection comes from **low steam-line pressure, 328 psi (2.26 MPa)**, **low
 > pressurizer pressure, 1715 psi (11.824 MPa)** or **high containment pressure**, the signals Ginna lists
 > for a steam line break (UFSAR ch15 §15.1.5.3.1; TS Bases B 3.3.2 Functions 1d and 1e). On a 100 %
-> break the low steam-line pressure signal comes at about 3.5 s, against Ginna's 1.4 s (UFSAR Table 15.1-6).
+> break the low steam-line pressure setpoint is reached at about 1.3–1.7 s, against Ginna's 1.4 s (UFSAR
+> Table 15.1-6). Safety injection latches 2.0 s later, at 3.3–3.7 s, after the channel delay (Table 15.0-6).
 > **Isolation.** High-high steam flow (1.55× rated) with safety injection latched closes the MSIV
 > (Function 4e). It reads total steam flow, which counts the break. Ginna isolates 7.0 s after the
 > coincidence (Table 15.0-6), 8.4 s in all. Here the valve starts to close as soon as the coincidence is made.

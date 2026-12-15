@@ -800,7 +800,7 @@
        * containment upstream of the MSIV (not isolable, discharges into containment); false is
        * location (ii), downstream of the MSIV outside containment (the MSIV stops it).
        * `_slbKgs` is the flow the generator actually delivered to the break last step. */
-      slb: null, _slbKgs: 0,
+      slb: null, _slbKgs: 0, slbRec: null,
       /* one-step-lag carriers. _ctP starts UNDEFINED on purpose: pwr2_break falls to its
        * sourced 1.0 psig pre-accident default until containment has stepped once (#543). */
       _Qox: 0, _pzRelief: 0, _pzReliefH: 0, _pzSurgeHeat: 0, _eccsKgs: 0, cwi: null, _cwiKgs: 0, _sgtrKgs: 0, _sgtrH: 0,
@@ -1264,10 +1264,16 @@
          * break has carried out since; a re-inject at the same location (the slider) keeps both */
         var prevB = eng.slb, inB = !!(value && value.inside === true);
         var keepB = prevB && prevB.inside === inB;
+        /* the faulted generator drains ONCE per plant: closing an inside break files its count in
+         * `slbRec`, and a later inside break carries on from it rather than draining a second half
+         * (critic round 2 LOW-1) */
+        if (prevB && prevB.inside && !(value && +value.area_m2 > 0))
+          eng.slbRec = { m0: prevB.m0, out_kg: prevB.out_kg || 0 };
+        var recB = !keepB && inB && eng.slbRec ? eng.slbRec : null;
         eng.slb = (value && +value.area_m2 > 0)
           ? { area_m2: +value.area_m2, inside: inB,
-              m0: keepB && prevB.m0 > 0 ? prevB.m0 : eng.sg.mass,
-              out_kg: keepB && prevB.out_kg > 0 ? prevB.out_kg : 0 } : null;
+              m0: keepB && prevB.m0 > 0 ? prevB.m0 : (recB ? recB.m0 : eng.sg.mass),
+              out_kg: keepB && prevB.out_kg > 0 ? prevB.out_kg : (recB ? recB.out_kg : 0) } : null;
         if (!eng.slb) eng._slbKgs = 0;
         break;
       case 'msiv':
