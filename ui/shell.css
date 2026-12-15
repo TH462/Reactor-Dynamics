@@ -1284,6 +1284,28 @@ html[data-channel="dev"] .logo-test {
    stamp's margin, were REMOVED with their markup on 2026-09-14 — #755 item 5. Both were one-use
    rules; ui/shell.html carries the reason where each element stood.) */
 .lc-fb { margin-top: 10px; }
+/* "Was this clear?" (2026-12-15): one line, two thumbs, then the thanks. */
+.fb-rate { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
+.fb-thumb { min-width: 34px; padding: 2px 8px; font-size: 15px; line-height: 1.3; }
+/* The feedback nudge (2026-12-15): a callout under the header Feedback button, arrow up at it. */
+.fb-nudge {
+  position: absolute; z-index: 900; display: flex; align-items: flex-start; gap: 4px;
+  max-width: min(340px, calc(100vw - 16px)); padding: 6px 6px 6px 12px;
+  background: var(--bg-elevated); color: var(--text);
+  border: 1px solid var(--normal); border-radius: 6px;
+}
+.fb-nudge::before {
+  content: ''; position: absolute; left: calc(var(--fbn-arrow, 50%) - 7px); border: 7px solid transparent;
+}
+.fb-nudge.fbn-above::before { bottom: -7px; border-bottom: 0; border-top-color: var(--normal); }
+.fb-nudge.fbn-below::before { top: -7px; border-top: 0; border-bottom-color: var(--normal); }
+.fb-field label.fb-about[hidden] { display: none; }
+.fb-field label.fb-about { display: flex; text-transform: none; letter-spacing: 0; font-size: 13px; color: var(--text); }
+.fb-nudge-go { all: unset; cursor: pointer; font-size: 13px; line-height: 1.4; }
+.fb-nudge-go b { color: var(--normal); font-weight: 600; }
+.fb-nudge-go:focus-visible { outline: 1px solid var(--normal); }
+.fb-nudge-x { all: unset; cursor: pointer; padding: 0 6px; font-size: 13px; color: var(--muted); }
+.fb-nudge-x:hover { color: var(--text); }
 .fb-send { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 14px; }
 .fb-note {
   width: 100%; resize: vertical; min-height: 68px;

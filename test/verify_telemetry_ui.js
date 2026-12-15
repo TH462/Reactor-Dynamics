@@ -15,7 +15,7 @@
  * no_instr drops the instrument panel's call; early_complete fires guided_complete after one row; refused_counts files a refused toggle;
  * from_snapshot counts injections off active_failures instead of the button (counts the scripted break);
  * fb_unnamed files the header button as settings; fb_no_close drops the close; fb_sent_true closes as sent;
- * fb_esc_bypass closes on Escape without the event.
+ * fb_esc_bypass closes on Escape without the event; no_guided_rate drops the guided list's thumbs.
  * A patched copy of ui/app.js is served from a shadow tree of symlinks in the OS temp dir. Run:
  * node test/verify_telemetry_ui.js */
 'use strict';
@@ -35,6 +35,7 @@ var PATCH = {
   fb_no_close: ['    if (fbShown) { TEL.feedbackClose(fbShown.sent); fbShown = null; }', '    fbShown = null;'],
   fb_sent_true: ['TEL.feedbackClose(fbShown.sent);', 'TEL.feedbackClose(true);'],
   fb_esc_bypass: ["        if (!$('feedbackOverlay').hidden) closeFeedback();", "        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');"],
+  no_guided_rate: ["    if (ss.armed_at != null && nRows && done.length >= nRows && ", "    if (false && "],
   from_snapshot: ['        this.guided(s);\n', '        this.guided(s);\n        (s.active_failures || []).forEach(function (f) { if (!seen["fi:" + f.id]) { seen["fi:" + f.id] = true; this.failureInject(f.id); } }, this);\n'],
 };
 function shadowRoot() {
@@ -133,6 +134,17 @@ function shadowRoot() {
   var gc = await evs('guided_complete');
   ck('guided_complete files once, only when every row (' + allDone + '/9) has checked', allDone === 9 && gc.length === 1
     && (await evs('guided_row')).length === 9, allDone + ' rows, ' + gc.length + ' complete');
+  /* "WAS THIS CLEAR?" at the guided list's end (2026-12-15): every row checked puts the thumbs under the
+   * list; 👎 files ONE rating {steam_break_outside, guided, down} and a second tap files none. */
+  await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(600);
+  var gRate = await p.evaluate(function () { var r = document.querySelector('.start-list .fb-rate'); return r ? r.textContent.replace(/\s+/g, ' ').trim() : null; });
+  ck('the finished guided list asks "Was this clear?"', gRate === 'Was this clear? 👍👎', gRate);
+  await p.click('.start-list [data-rate="down"]').catch(function () {}); await p.waitForTimeout(200);
+  await p.evaluate(function () { var b = document.querySelector('.start-list .fb-rate'); if (!b) return; var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); b.appendChild(x); x.click(); });
+  var rg = await evs('rating');
+  ck('👎 files ONE rating {steam_break_outside, guided, down}; a re-tap files none', rg.length === 1 && rg[0].id === 'steam_break_outside'
+    && rg[0].kind === 'guided' && rg[0].v === 'down', JSON.stringify(rg));
+
   /* THE FEEDBACK FORM (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
    * screen?"): the header button files ONE feedback_open{from:'header'}; closing unsent files feedback_close
    * {sent:false}; a second showing closed with Escape files its own pair, and nothing carries the message. */

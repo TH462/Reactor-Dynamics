@@ -51,6 +51,9 @@ var INJECTIONS = {
   'fb-no-bots': ['feedback.js', '${since}${bots.where}`;', '${since}`;'],
   'fb-from-mislabel': ['feedback.js', "keyN('feedback_open', (x) => x === k)", "keyN('feedback_open', (x) => x === 'header')"],
   'fb-empty-says-zero': ['feedback.js', '(opened || tried || quit', '(true'],
+  'fb-nudge-pct-of-opened': ['feedback.js', "pctBar((100 * clicked) / shown, Math.round((100 * clicked) / shown) + '%')", "pctBar((100 * clicked) / opened, Math.round((100 * clicked) / opened) + '%')"],
+  'fb-rating-kinds-merged': ['feedback.js', "const id = m[1] + ':' + m[2];", 'const id = m[1];'],
+  'fb-rating-pct-of-down': ['feedback.js', 'Math.round((100 * o.up) / (o.up + o.down))', 'Math.round((100 * o.down) / (o.up + o.down))'],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -97,7 +100,7 @@ function fakeSql(token, q) {
     if (BOT_FAIL) return Promise.reject(new Error('simulated bot probe failure'));
     return Promise.resolve(BOTS.map(function (b) { return { s: b }; }));
   }
-  if (s.indexOf("blob1 IN ('feedback_open', 'feedback_send', 'feedback_close')") !== -1) {
+  if (s.indexOf("blob1 IN ('feedback_open', 'feedback_send', 'feedback_close', 'feedback_nudge', 'rating')") !== -1) {
     var fx = rowsForFb(s);
     return Promise.resolve(s.indexOf('blob5 AS k') !== -1 ? fx.byKey : fx.byEv);
   }
@@ -202,7 +205,13 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
     byKey: [{ ev: 'feedback_open', k: 'header', n: 5 }, { ev: 'feedback_open', k: 'settings', n: 2 },
       { ev: 'feedback_open', k: 'level_complete', n: 1 }, { ev: 'feedback_send', k: 'true:true', n: 2 },
       { ev: 'feedback_send', k: 'false:true', n: 1 }, { ev: 'feedback_send', k: 'true:false', n: 1 },
-      { ev: 'feedback_close', k: 'false', n: 4 }, { ev: 'feedback_close', k: 'true', n: 3 }],
+      { ev: 'feedback_close', k: 'false', n: 4 }, { ev: 'feedback_close', k: 'true', n: 3 },
+      // The nudge: 10 shown, 2 pressed, 5 timed out, 1 ✕, 2 clicked elsewhere. Ratings: startup leg 1
+      // 3 up 1 down, a guided start 0 up 2 down, and the same id under the other kind kept apart.
+      { ev: 'feedback_nudge', k: 'shown', n: 10 }, { ev: 'feedback_nudge', k: 'clicked', n: 2 },
+      { ev: 'feedback_nudge', k: 'timeout', n: 5 }, { ev: 'feedback_nudge', k: 'x', n: 1 }, { ev: 'feedback_nudge', k: 'outside', n: 2 },
+      { ev: 'rating', k: 'pwr_startup_1:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup_1:walkthrough:down', n: 1 },
+      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 }],
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   var key = function (ms) { return { key: 'bundles/x/' + ms.toString(36) + '-ab.json.gz' }; };
@@ -221,6 +230,18 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
      [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
   ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
+  ck('the nudge: saw it 10 (100%), pressed it 2 (20%); timed out 5, ✕ 1, clicked elsewhere 2',
+     rowOf(f1, '<b>Saw the note</b>') === '10 100%' && rowOf(f1, 'Pressed it \\(opened the form\\)') === '2 20%'
+     && rowOf(f1, 'went away on its own after 10 s') === '5 50%' && rowOf(f1, 'closed with ✕') === '1 10%'
+     && rowOf(f1, 'dismissed by a click elsewhere') === '2 20%',
+     [rowOf(f1, '<b>Saw the note</b>'), rowOf(f1, 'Pressed it \\(opened the form\\)'), rowOf(f1, 'went away on its own after 10 s'), rowOf(f1, 'closed with ✕'), rowOf(f1, 'dismissed by a click elsewhere')].join(' | '));
+  ck('opened from the note: its own row in the by-button list (0 in this fixture, never folded into header)',
+     rowOf(f1, 'from the one-time note pointing at the Feedback button') === '0', rowOf(f1, 'from the one-time note pointing at the Feedback button'));
+  var rateRow = function (h, id, kind) { var m = new RegExp('<span class="mono">' + id + '</span> <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
+  ck('"Was this clear?": startup leg 1 3/1 75%, the guided start 0/2 0%, and the same id as a scenario kept apart (1/0 100%)',
+     rateRow(f1, 'pwr_startup_1', 'walkthrough') === '3 1 75%' && rateRow(f1, 'steam_break_inside', 'scenario') === '0 2 0%'
+     && rateRow(f1, 'pwr_startup_1', 'scenario') === '1 0 100%' && /<th class="num">% 👍<\/th>/.test(f1),
+     [rateRow(f1, 'pwr_startup_1', 'walkthrough'), rateRow(f1, 'steam_break_inside', 'scenario'), rateRow(f1, 'pwr_startup_1', 'scenario')].join(' | '));
   ck('bug reports received in the window: 2 (Eastern midnight in, the next midnight out)',
      /Bug reports received in this window: <b>2<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });

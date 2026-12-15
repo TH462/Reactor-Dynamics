@@ -259,7 +259,12 @@ var INJECTIONS = {
   'wk-guided-key-no-row': ['worker/src/index.js', "  guided_row: ['id', 'step'],", "  guided_row: 'id',"],
   // A hand-copied closed list in the schema: a failure missing from it is dropped silently.
   'wk-feedback-close-no-key': ['worker/src/index.js', "  feedback_close: 'sent',", ''],
-  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete'] } },", "feedback_open:   { props: { from: 'enum' } },"],
+  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating'] } },", "feedback_open:   { props: { from: 'enum' } },"],
+  // The nudge and the rating (2026-12-15): the rating's kind dropped from the key folds the
+  // walkthrough and guided tables together; a nudge caller that stops naming its button.
+  'wk-rating-key-no-kind': ['worker/src/index.js', "  rating: ['id', 'kind', 'v'],", "  rating: ['id', 'v'],"],
+  'tel-nudge-caller-unnamed': ['ui/app.js', "function nudgeOpen() { nudgeHide('clicked'); openFeedback('nudge'); }", "function nudgeOpen() { nudgeHide('clicked'); openFeedback('header'); }"],
+  'tel-rating-v-free': ['site/telemetry.js', "v: ['up', 'down'] } },", "v: 'enum' } },"],
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
@@ -901,6 +906,10 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
         && keyOf('feedback_send', { attached: true, ok: false }) === 'true:false'
         && keyOf('feedback_close', { sent: false }) === 'false',
         [keyOf('feedback_open', { from: 'header' }), keyOf('feedback_send', { attached: true, ok: false }), keyOf('feedback_close', { sent: false })].join(' '));
+      ck('the nudge keys its act (outside); a rating keys id:kind:v (pwr_startup_1:walkthrough:up)',
+        keyOf('feedback_nudge', { act: 'outside' }) === 'outside'
+        && keyOf('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'up' }) === 'pwr_startup_1:walkthrough:up',
+        keyOf('feedback_nudge', { act: 'outside' }) + ' ' + keyOf('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'up' }));
     }
   }
 }());
@@ -1363,10 +1372,18 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
       fe === 'feedback_open{"from":"header"} feedback_send{"attached":true,"ok":false} feedback_send{"attached":false,"ok":true} feedback_close{"sent":false}', fe);
     var appSrc = readSrc('ui/app.js');
     var calls = [], cm, cre = /openFeedback\(([^)]*)\)/g;
-    while ((cm = cre.exec(appSrc))) if (!/function openFeedback/.test(appSrc.slice(Math.max(0, cm.index - 9), cm.index + 12))) calls.push(cm[1]);
-    ck('every openFeedback() caller names its button from the closed list (header, settings, level_complete)',
-      calls.length >= 3 && calls.every(function (x) { return /^'(header|settings|level_complete)'$/.test(x); })
-      && ['header', 'settings', 'level_complete'].every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
+    while ((cm = cre.exec(appSrc))) if (!/function openFeedback/.test(appSrc.slice(Math.max(0, cm.index - 9), cm.index + 12))) calls.push(cm[1].split(',')[0].trim());
+    var FROMS = ['header', 'settings', 'level_complete', 'nudge', 'rating'];
+    ck('every openFeedback() caller names its button from the closed list (' + FROMS.join(', ') + '), and each is called',
+      calls.length >= 5 && calls.every(function (x) { return /^'(header|settings|level_complete|nudge|rating)'$/.test(x); })
+      && FROMS.every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
+    /* The nudge and the rating (owner, 2026-12-15): the real TEL helpers file closed enums, and the
+     * client's schema refuses anything else (a rating's free text, a nudge act off the list). */
+    var g = loadTEL();
+    g.TEL.feedbackNudge('shown'); g.TEL.feedbackNudge('outside'); g.TEL.rating('pwr_startup_1', 'walkthrough', 'up');
+    var ge = g.events.map(function (e) { return e.name + JSON.stringify(e.props); }).join(' ');
+    ck('TEL.feedbackNudge files feedback_nudge{act}; TEL.rating files rating{id, kind, v}',
+      ge === 'feedback_nudge{"act":"shown"} feedback_nudge{"act":"outside"} rating{"id":"pwr_startup_1","kind":"walkthrough","v":"up"}', ge);
 
   } finally {
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
@@ -1394,6 +1411,11 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     hostile && !('id' in hostile) && !('start' in hostile) && !('mode' in hostile) && !('note' in hostile), JSON.stringify(hostile));
   var fo = T._clean('feedback_open', { from: 'chat_bubble', message: 'the plant is broken' });
   var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
+  var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
+  var nd = T._clean('feedback_nudge', { act: 'hovered' });
+  ck('rating refuses a v off up/down and any note; feedback_nudge refuses an act off its list',
+    rt && rt.id === 'pwr_startup_1' && rt.kind === 'walkthrough' && !('v' in rt) && !('note' in rt) && nd && !('act' in nd),
+    JSON.stringify(rt) + ' ' + JSON.stringify(nd));
   ck('feedback_open refuses a from outside its list and any message; feedback_send drops a note',
     fo && !('from' in fo) && !('message' in fo) && fs2 && fs2.attached === true && fs2.ok === true && !('note' in fs2),
     JSON.stringify(fo) + ' ' + JSON.stringify(fs2));
@@ -1781,7 +1803,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
             JSON.stringify(res));
           ck('...so the form gets a sentence with a retry in it',
             /Could not send/.test(dead.T.sendResultMessage(res)) &&
-            /Send report again/.test(dead.T.sendResultMessage(res)),
+            /press Send again/.test(dead.T.sendResultMessage(res)),
             dead.T.sendResultMessage(res));
         });
       })
