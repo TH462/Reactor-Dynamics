@@ -187,7 +187,7 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); to(q, q.simTime + 120);
   ck('and heater MANUAL checks it', d());
   /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on these, the list's own times,
-   * rows 0-12 check off before their due time (RD.startRowDue: printed + 1 min or 10 %; rows 8-9 carry `due: false`). Row 13
+   * the steps the player takes check off before their due time (RD.startRowDue: `act` rows only, printed + 1 min or 10 %; the STOP at 75 % and the hold carry `due: false`). Row 13
    * waits on the heater press this ride delays to 5 h; row 14 (15 h 50 min) is not ridden: both check on the press.
    * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 6 late, red. */
   var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });

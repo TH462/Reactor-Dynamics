@@ -446,7 +446,7 @@
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */
-  SimulationService.prototype._checkStartRows = function (ts) {
+  SimulationService.prototype._checkStartRows = function (ts, ins) {
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [];
@@ -468,7 +468,8 @@
     rows.forEach(function (row, i) {
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
-      var met = function (c) { var x = ts[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+      /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
+      var met = function (c) { var x = (c.ch === 'instr' ? (ins || {}) : ts)[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       if (ok && at < 0) done.push(i);
@@ -478,15 +479,18 @@
     drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });
   };
   /* WHEN A ROW IS OVERDUE *(OWNER, 2026-12-15: "for all scenarios, when the time is up for a step, turn that step
-   * yellow.")*: plant seconds from the accident's first event (the clock the panel shows), or null for none. The
-   * printed time (`row[0]`: "8 min", "1 h 50 min", "2½ min") is the typical time, gated against the list's own route
-   * by each start's runner (within 45 s or 5 %, or 20 s or 10 %); the row falls due a minute or 10 % after it,
-   * whichever is longer, so a player on pace never sees it late. `row[3].due`: a number overrides; `false` gives
-   * none (a row a recovering player is meant to prevent, such as TMI-2's core uncovering). */
+   * yellow.")*: plant seconds from the accident's first event (the clock the panel shows), or null for none. ONLY A
+   * STEP THE PLAYER TAKES (`act`) falls due (critic round 1): a row that reports what the plant did is late only
+   * because of something earlier (an MSIV shut at 5 s puts the inside break's CTMT rows 0.5-2.5 min past due), so
+   * amber there would blame the wrong row. The printed time (`row[0]`: "8 min", "1 h 50 min", "2½ min") is the
+   * typical time, gated against the list's own route by each start's runner; the step falls due a minute or 10 %
+   * after it, whichever is longer, so a player on pace never sees it late. `row[3].due`: a number overrides (any
+   * row); `false` gives none (a step cued on the plant, "when level falls below 95 %", not on the clock). */
   RD.startRowDue = function (row) {
     var o = row && row[3], m;
     if (o && o.due === false) return null;
     if (o && typeof o.due === 'number') return o.due;
+    if (!o || !o.act) return null;
     m = /^(?:(\d+) h)?\s*(?:(\d+)(½)?\s*(min|s))?$/.exec(String((row && row[0]) || '').trim());
     if (!m || !(m[1] || m[2])) return null;
     var p = (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (+m[2] + (m[3] ? 0.5 : 0)) * (m[4] === 's' ? 1 : 60) : 0);
@@ -1100,7 +1104,7 @@
   // The snapshot without its instructor block: what the in-loop walkthrough grading reads.
   SimulationService.prototype._plantSnapshot = function () {
     var trueState = this.engine.getTrueState();
-    this._checkStartRows(trueState);   // before the block below copies what is checked
+    this._checkStartRows(trueState, this.engine.getInstruments());   // before the block below copies what is checked
     return {
       type: 'state',
       schema_version: '1.0',
