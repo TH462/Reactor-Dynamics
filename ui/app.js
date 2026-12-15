@@ -3175,8 +3175,18 @@
     if (!stacked) requestAnimationFrame(function () { if (latest) drawChart(); });
   }
   function alarmScrollTop(stack) { var c = stack.querySelectorAll('.alarm-col'); return c.length ? c[c.length - 1].scrollTop : 0; }
+  /* A TILE ADDED, MOVED OR UN-ACKED STARTS ITS FLASH AT "OFF" until something puts it back on the one flasher. Waiting
+   * for the next paint (tickAnimations) left it off-phase for a whole paint under load: verify_alarm_flash saw 2 of 120
+   * samples off the origin with 12 browsers running. A microtask after the DOM change lands before the frame does. */
+  var alarmFlashObs = null;
+  function watchAlarmFlashes(stack) {
+    if (alarmFlashObs || !stack || typeof MutationObserver === 'undefined') return;
+    alarmFlashObs = new MutationObserver(function () { if (window.StdPipe && StdPipe.syncAlarmFlashes) StdPipe.syncAlarmFlashes(); });
+    alarmFlashObs.observe(stack, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'] });
+  }
   function layoutAlarms(top) {
     var stack = $('alarmStack'), panel = stack && stack.parentNode, row = panel && panel.parentNode;
+    watchAlarmFlashes(stack);
     if (!row || !stack.clientHeight) return;
     var tiles = [].slice.call(stack.querySelectorAll('.alarm-tile'));
     if (top == null) top = alarmScrollTop(stack);

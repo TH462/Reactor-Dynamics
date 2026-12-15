@@ -8,6 +8,9 @@
  * opacity overlay (compositor-run), through at least one re-parent of the tiles.
  * INJECTIONS (each run and seen red 2026-12-15, lane/boardfix): from source, tickAnimations without its ALARM_FLASH
  * branch -> "running" and "phase" red; syncFlash without the startTime anchor -> "one flasher" red.
+ * LOAD (2026-12-15): 4/6 twice in 8 parallel copies ("one flasher" and "phase", 2 samples) — a re-parented tile sat off
+ * the origin until the next paint's sync. app.js's watchAlarmFlashes now re-syncs in the microtask after the DOM
+ * change: 10/10 and 12/12 parallel copies 6/6; both injections above still red.
  * Run: node test/verify_alarm_flash.js */
 'use strict';
 var path = require('path');
