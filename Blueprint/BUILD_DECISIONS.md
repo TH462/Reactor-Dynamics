@@ -45,9 +45,9 @@ where the two differ or where judgment was exercised.
 
 ---
 
-## 2026-12-15-develop-d — Containment structural heat sinks (#799, owner "Add the containment heat sinks")
+## 2026-12-15-develop-e — Containment structural heat sinks (#799, owner "Add the containment heat sinks")
 
-- **Decision:** Ginna UFSAR ch6 Tables 6.2-19/6.2-20 as layered slabs; Uchida (SRP 6.2.1.5 BTP CSB 6-1 Table 3) at 1.0×; sump rows excluded (licensing model: submerged); wall-hotter-than-air return at 2 Btu/hr-ft²-°F [open]; sink 11 read as 18,846 ft² (OCR "18.846"). Peaks fall (large break 49.1 → 40.6 psig at seed 0xC7E84, 46.6 → 41.1 at seed 4660; inside SLB 78.5 → 70.2). **Not achieved:** the small-break trip order — that is set by the 1.0 psig analysis initial condition; owner question (TUNING_LOG 2026-12-15-develop-d). **Then (owner ruling 2026-12-15, "Yes"):** containment starts at 0 psig (UFSAR ch6 §6.2.2.1.2.2, normal operation), departing from the TS Bases B 3.6.4 1.0 psig analysis value; the 5 % break now trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure (was CONTAINMENT PRESSURE HIGH at 1:01). Peaks from 0 psig: large break 39.3 psig (seed 4660), inside SLB 69.1 (100 %) / 49.4 (14 %).
+- **Decision:** Ginna UFSAR ch6 Tables 6.2-19/6.2-20 as layered slabs; Uchida (SRP 6.2.1.5 BTP CSB 6-1 Table 3) at 1.0×; sump rows excluded (licensing model: submerged); wall-hotter-than-air return at 2 Btu/hr-ft²-°F [open]; sink 11 read as 18,846 ft² (OCR "18.846"). Peaks fall (large break 49.1 → 40.6 psig at seed 0xC7E84, 46.6 → 41.1 at seed 4660; inside SLB 78.5 → 70.2). **Not achieved:** the small-break trip order — that is set by the 1.0 psig analysis initial condition; owner question (TUNING_LOG 2026-12-15-develop-e). **Then (owner ruling 2026-12-15, "Yes"):** containment starts at 0 psig (UFSAR ch6 §6.2.2.1.2.2, normal operation), departing from the TS Bases B 3.6.4 1.0 psig analysis value; the 5 % break now trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure (was CONTAINMENT PRESSURE HIGH at 1:01). Peaks from 0 psig: large break 39.3 psig (seed 4660), inside SLB 69.1 (100 %) / 49.4 (14 %).
 
 ## 2026-12-14-develop-p — The steam line break: two locations, one lever; the high-high row reads the venturi
 
