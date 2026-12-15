@@ -140,10 +140,10 @@ function uchidaRef(r) {
 }
 /* Table 6.2-19 less sinks 3-7, 144,018 ft2, on this plant's free-volume scale (typed, not the module's sum) */
 var AREA_M2 = 144018 / 10.7639 * (C.freeVolumeM3() / (1.0e6 / 35.3147));
-function ride(id, sev, secs, walls) {
+function ride(id, sev, secs, walls, seed) {
   var keep = C.HS.uchida_mult;
   if (!walls) C.HS.uchida_mult = 0;
-  var svc = new RD.SimulationService({ seed: 4660 });
+  var svc = new RD.SimulationService({ seed: seed || 4660 });
   svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
   svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
   for (var i = 0; i < 20; i++) svc.tick();
@@ -159,10 +159,13 @@ function ride(id, sev, secs, walls) {
     var cr = svc.engine.eng._lastCtr;
     if (cr && walls) {
       o.Eb += uchidaRef(cr.hs_air_steam_ratio) * AREA_M2 * Math.max(0, ts.containment_temp_c - T0) * (t - tPrev);
+      /* critic round 2: the FILM bound — the same coefficient and area against the walls' OWN face temperature,
+       * so conduction into the slab (which depends on the time to peak) drops out */
+      o.Ef = (o.Ef || 0) + uchidaRef(cr.hs_air_steam_ratio) * AREA_M2 * Math.max(0, ts.containment_temp_c - cr.hs_surface_c) * (t - tPrev);
       o.Ea = cr.hs_energy_kJ;
     }
     tPrev = t;
-    if (p > o.pk) { o.pk = p; o.Eb_pk = o.Eb; o.Ea_pk = o.Ea; }
+    if (p > o.pk) { o.pk = p; o.Eb_pk = o.Eb; o.Ea_pk = o.Ea; o.Ef_pk = o.Ef; }
     if (o.ct35 === null && p >= 3.5) o.ct35 = t;
     if (o.lp === null && psig(ts.pressure_mpa) <= 1760) o.lp = t;
     if (o.ct35 !== null && o.lp !== null && secs < 300) break;
@@ -177,15 +180,19 @@ if (!FAST) {
    * psig and 285.0 F" (DEHL, EPU). A conservative analysis bounds a plant as operated from above. */
   ck('plant-lloca-peak', 'large break: the peak is under the licensed 55.42 psig (UFSAR ch6 6.2.1.2.2.8) and lower with the walls than without',
      LW.pk < 55.42 && LW.pk < LN.pk - 3, LW.pk.toFixed(2) + ' psig with, ' + LN.pk.toFixed(2) + ' without');
-  /* OVER-ABSORPTION (critic M2): at the peak the walls hold no more than the independent bound (faces held at
-   * the initial temperature, Uchida typed here, Table 6.2-19 area typed here) and no less than BAND_LO of it
-   * (they do warm, so they take less). MEASURED 0.211 at seed 4660, sev 1.0; the coefficient at 0.5x / 2x / 4x gives 0.174 / 0.271 / 0.306
-   * and a peak of 41.77 / 39.66 / 38.97 psig against 41.06 — the uptake is conduction-limited, so the Uchida-vs-DLM
-   * choice moves the large-break peak about 1 psi per factor of two; a coefficient, area or face-temperature defect
-   * that over- or under-absorbs leaves the band. */
-  var rk = LW.Ea_pk / LW.Eb_pk;
-  ck('plant-walls-bounded', 'large break: heat in the walls at the peak is 0.19-0.24x the bound "Uchida x Table 6.2-19 area x (air - initial)"',
-     rk > 0.19 && rk < 0.24, (LW.Ea_pk / 1e6).toFixed(3) + ' GJ of a ' + (LW.Eb_pk / 1e6).toFixed(3) + ' GJ bound = ' + rk.toFixed(3));
+  /* THE WALLS' FILM, GRADED ON FOUR RUNS (critic rounds 2 and 3). The first form (heat held at the peak against
+   * "Uchida x area x (air - INITIAL)") moved 0.141-0.234 with seed and severity, because the uptake is
+   * conduction-limited and conduction depends on the time to peak. This form takes the walls' OWN face
+   * temperature: the bound is the test's own Uchida table x the Table 6.2-19 area x (air - face), integrated to
+   * the peak, so conduction drops out and what is left is the film — coefficient and area. MEASURED 0.859-0.895
+   * on every grade (below 1: the paint and the face node's half-thickness sit in series with the film; a one-tick
+   * lag on the face temperature). Coefficient x2 reads 1.49-1.64, x0.5 0.46-0.47, area x2 about 1.7. */
+  [['a', 1.0, 4660], ['b', 1.0, 819844], ['c', 0.5, 4660], ['d', 0.25, 4660]].forEach(function (q) {
+    var r = q[1] === 1.0 && q[2] === 4660 ? LW : ride('large_loca', q[1], 400, true, q[2]);
+    var rf = r.Ea_pk / r.Ef_pk;
+    ck('plant-walls-film-' + q[0], 'large_loca ' + q[1] + ', seed ' + q[2] + ': heat in the walls at the peak is 0.80-0.95x "Uchida x Table 6.2-19 area x (air - face)"',
+       rf > 0.80 && rf < 0.95, (r.Ea_pk / 1e6).toFixed(3) + ' GJ of ' + (r.Ef_pk / 1e6).toFixed(3) + ' = ' + rf.toFixed(3) + ' (peak ' + r.pk.toFixed(2) + ' psig)');
+  });
 }
 /* ⚠ TRACKED RED (2026-12-15, #799). Ginna UFSAR ch15 §15.6.4.1.3.4: "Reactor trip occurs when the
  * reactor trip low pressurizer pressure setpoint is reached." MEASURED with the sourced walls at the
@@ -212,11 +219,11 @@ var MUT = [
   ['a new building seeds its walls cold (68 degF) instead of at the air', 'pwr2_containment.js',
    'hs: createHeatSinks(T)', 'hs: createHeatSinks(20)', ['heat-intact']],
   ['the walls over-absorb: coefficient doubled', 'pwr2_containment.js',
-   'uchida_mult: 1.0,', 'uchida_mult: 2.0,', ['plant-walls-bounded']],
+   'uchida_mult: 1.0,', 'uchida_mult: 2.0,', ['plant-walls-film-a', 'plant-walls-film-b', 'plant-walls-film-c', 'plant-walls-film-d'], 'all'],
   ['the walls over-absorb: every area doubled', 'pwr2_containment.js',
-   'A: s[1] / 10.7639,', 'A: 2 * s[1] / 10.7639,', ['plant-walls-bounded']],
+   'A: s[1] / 10.7639,', 'A: 2 * s[1] / 10.7639,', ['plant-walls-film-a', 'plant-walls-film-b', 'plant-walls-film-c', 'plant-walls-film-d'], 'all'],
   ['the walls under-absorb: coefficient halved', 'pwr2_containment.js',
-   'uchida_mult: 1.0,', 'uchida_mult: 0.5,', ['plant-walls-bounded']],
+   'uchida_mult: 1.0,', 'uchida_mult: 0.5,', ['plant-walls-film-a', 'plant-walls-film-b', 'plant-walls-film-c', 'plant-walls-film-d'], 'all'],
   ['the SRP 1.2x multiplier taken', 'pwr2_containment.js',
    'uchida_mult: 1.0,', 'uchida_mult: 1.2,', ['src-uchida']],
   ['the sump rows put back (sink 3, the basement floor)', 'pwr2_containment.js',
@@ -240,6 +247,7 @@ if (!NOMUT) {
     var line = (r.stdout || '').split('\n').filter(function (l) { return l.indexOf('@@JSON@@') === 0; })[0];
     var res = line ? JSON.parse(line.slice(8)) : null;
     var red = res ? res.filter(function (x) { return !x.ok && m[4].indexOf(x.id) >= 0; }).map(function (x) { return x.id; }) : ['(crashed)'];
+    if (m[5] === 'all' && res && red.length < m[4].length) red = [];   /* red on EVERY grade, or blind */
     if (red.length) { caught++; console.log('  caught    ' + m[0] + '  ' + red.join(', ')); }
     else { blind++; console.log('  BLIND     ' + m[0]); }
   });

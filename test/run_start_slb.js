@@ -214,7 +214,7 @@ var iT = {};
      'actuated ' + mmss(r.si) + ', flow ' + mmss(r.siFlow) + ' at ' + (r.siFlowP || 0).toFixed(0) + ' psi', 'i_sev100');
   ck('inside seed ' + seed + ': the MSIV does not stop it: still over 20 kg/s 30 s after the shut, CTMT climbs over 20 psi more', r.kgsAfterShut > 20 && r.ctmtMax - r.ctmtAtShut > 20,
      r.kgsAfterShut.toFixed(1) + ' kg/s, CTMT ' + r.ctmtAtShut.toFixed(1) + ' -> peak ' + r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT), 'i_outside');
-  ck('inside seed ' + seed + ': containment peaks 60.5-65 psig (above the 60 psig design), core covered, fuel intact', r.ctmtMax > 60.5 && r.ctmtMax < 65 && r.unc === 0 && !r.dmg,
+  ck('inside seed ' + seed + ': containment peaks 48-53 psig (under the 60 psig design since the #799 walls; was 62.7), core covered, fuel intact', r.ctmtMax > 48 && r.ctmtMax < 53 && r.unc === 0 && !r.dmg,
      r.ctmtMax.toFixed(1) + ' psig at ' + mmss(r.ctmtMaxT) + ', clad ' + r.clad.toFixed(0) + ' degF', 'i_sev100');
   ck('inside seed ' + seed + ': CONTAINMENT PRESSURE HIGH-HIGH (30 psig) sounds first; spray flows at 90-130 s ("2 min"), CTMT 30-45 psig, after the MSIV row', r.al.ctmt_press_hihi != null && r.spray > r.al.ctmt_press_hihi && r.spray > r.chk[ix(RI, 'msiv')] && r.spray >= 90 && r.spray <= 130 && r.ctmtAtSpray > 30 && r.ctmtAtSpray < 45,
      'hi-hi ' + mmss(r.al.ctmt_press_hihi) + ', spray ' + mmss(r.spray) + ' at ' + r.ctmtAtSpray.toFixed(1) + ' psig', 'i_sev100');
@@ -234,14 +234,15 @@ var iT = {};
   ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
      'CTMT ' + f.ctmt.toFixed(1) + ' -> ' + r.at[2100].ctmt.toFixed(1) + ' psig, SG ' + f.sg.toFixed(1) + ' %, Tavg ' + f.tavg.toFixed(1) + ' degF', 'i_block');
 });
-/* 5. INSIDE, HANDS OFF: the MSIV shuts itself (the 30 psig high-high) "near 70 s", as the MSIV row says. */
+/* 5. INSIDE, HANDS OFF: the MSIV shuts itself (the 30 psig high-high) "near 95 s", as the MSIV row says (#799: was near 70 s). */
 var iH = ride(IN, 42, { end: 240, msiv: null });
-ck('inside, hands off: the MSIV shuts itself at 60-80 s ("near 70 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 60 && iH.msivShut <= 80 && iH.chk[ix(RI, 'msiv')] != null,
+ck('inside, hands off: the MSIV shuts itself at 85-110 s ("near 95 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 85 && iH.msivShut <= 110 && iH.chk[ix(RI, 'msiv')] != null,
    'shut ' + mmss(iH.msivShut) + ', row ' + mmss(iH.chk[ix(RI, 'msiv')]), 'i_sev100');
-/* 5b. THE SIZE (the header's choice): at 100 % SI, the trip and the MSIV land inside 5 s and the peak passes 75 psig before 3 min. */
+/* 5b. THE SIZE (the header's choice): at 100 % SI, the trip and the MSIV land inside 5 s and the peak passes 65 psig before 3 min
+ * (#799 walls: 70.2 psig at 1:44; was past 75). */
 var i100 = ride(IN, 42, { end: 300, msiv: null, sev: INJ === 'i_size' ? 0.14 : 1 });
-ck('inside at 100 % (why the list is built at 14 %): SI, trip and MSIV inside 5 s, the peak past 75 psig before 3 min; at 14 % the MSIV shuts after 60 s and the peak comes after 6 min',
-   i100.si <= 5 && i100.trip <= 5 && i100.msivShut <= 5 && i100.ctmtMax > 75 && i100.ctmtMaxT < 180 && iT[42].msivShut >= 55 && iH.msivShut >= 60 && iT[42].ctmtMaxT > 360,
+ck('inside at 100 % (why the list is built at 14 %): SI, trip and MSIV inside 5 s, the peak past 65 psig before 3 min; at 14 % the MSIV shuts after 60 s and the peak comes after 6 min',
+   i100.si <= 5 && i100.trip <= 5 && i100.msivShut <= 5 && i100.ctmtMax > 65 && i100.ctmtMaxT < 180 && iT[42].msivShut >= 55 && iH.msivShut >= 60 && iT[42].ctmtMaxT > 360,
    '100 %: SI ' + mmss(i100.si) + ', MSIV ' + mmss(i100.msivShut) + ', spray ' + mmss(i100.spray) + ', peak ' + i100.ctmtMax.toFixed(1) + ' psig at ' + mmss(i100.ctmtMaxT) + '; 14 %: MSIV (hands off) ' + mmss(iH.msivShut) + ', peak at ' + mmss(iT[42].ctmtMaxT), 'i_size');
 /* 6. INSIDE, AUX FEED BLOCKED AT 10 MIN (the scripted mistake; Ginna's isolation time, UFSAR ch15 15.1.5.8). */
 var iB = ride(IN, 42, { end: 7200, msiv: 60, afwBlock: INJ === 'i_no_block' ? null : 600, marks: [1800, 7200] });

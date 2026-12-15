@@ -16,7 +16,7 @@ var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
     lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^Before: left open[\s\S]*never\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
-    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 110, doneAt: '0,1,2,3', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
@@ -77,7 +77,7 @@ var STARTS = [
     await p.waitForTimeout(800);
     room(await fit(), 'with the break running');
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
-    ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself at 72 s)', on === S.doneAt, on);
+    ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself near 95 s, spray at 2:02 and Containment past 35 psig at 2:04; #799 walls, was 110 s)', on === S.doneAt, on);
     var dead = await p.evaluate(function (id) { var out = [];
       RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) {
         if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });

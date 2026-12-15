@@ -12,8 +12,8 @@
  *
  * THE SIZE: 14 % (6 inches, UFSAR ch15 §15.1.5.7.2), chosen over 100 % on MEASURED timing (run_start_slb.js section 5):
  * at 100 % the trip, safety injection and the MSIV all land inside 4 s, the spray at 40 s and the peak at about 2 min,
- * before a player has read the first row; at 14 % the MSIV shuts at about 72 s and CTMT keeps climbing for another
- * 7 minutes, which is the lesson. Both sizes pass the 60 psig design pressure (62.7 and 78.5 psig). How far above 60 psig
+ * before a player has read the first row; at 14 % the MSIV shuts at about 95 s and CTMT keeps climbing for another
+ * 7 minutes, which is the lesson. With the structural heat sinks (#799) only 100 % passes the 60 psig design pressure (70.2 psig; 14 % peaks at 50.2). How far above 60 psig
  * a real containment holds is UNVERIFIED here, and nothing in the model fails it (07 E19 Model honesty).
  *
  * AUX FEED. Ginna's analysis assumes the operator isolates aux feed to the faulted generator at 10 minutes (UFSAR ch15
@@ -42,31 +42,32 @@
           // MEASURED 0:09 both seeds, cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' head).
           ['10 s', 'The reactor trips; safety injection actuates.', 'On CONTAINMENT PRESSURE HIGH. Flow starts near 2 min.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
-          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', 'Or it shuts itself near 70 s.',
+          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', 'Or it shuts itself near 95 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
-          // MEASURED 1:41: spray flowing. The high-high signal came at 1:13 (30 psig); the fans run from SI.
+          // MEASURED 2:02: spray flowing at 35.6 psig. The high-high signal came at 1:35 (30 psig); the fans run from SI. (#799 walls, 2026-12-15)
           ['2 min', 'Spray starts (30 psig signal).', 'Containment Spray Running sounds.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure', 'Containment Spray Alarm'] }],
-          // MEASURED 2:07: CTMT past 40 psig (0.377 MPa absolute) with the MSIV shut since 1:01; 36.9 kg/s still out 30 s after.
-          ['2 min', 'CTMT keeps rising with the MSIV shut.', 'Upstream of the valve.',
-            { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.37717, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
+          // MEASURED 2:04: containment past 35 psig (0.343 MPa absolute) with the MSIV shut since 1:00; 36.8 kg/s still out 30 s after. (#799 walls; was 40 psig at 2:07)
+          ['2 min', 'Containment keeps rising with the MSIV shut.', 'Upstream of the valve.',
+            { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.34264, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
         { head: 'Keep cooling and ride it out', rows: [
-          // MEASURED 2:07 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
+          // MEASURED 2:04 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
           ['2 min', 'Leave AFW (auxiliary feed) running.', 'The only heat sink: core heat goes there.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
-          // MEASURED 5:38; peak 62.7 psig (0.533 MPa) at 8:41-8:42, both seeds. UNVERIFIED: the real margin above 60 psig.
-          ['6 min', 'CTMT passes 60 psig, its design pressure.', 'Its real limit: not modelled.',
-            { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.51501, after: 'rise' }, hl: ['Containment Pressure'] }],
-          // MEASURED 12:54 both seeds.
-          ['13 min', 'CTMT falls back under 60 psig.', 'Spray and fan coolers.',
-            { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.51501, after: 'over' }, hl: ['Containment Pressure'] }],
-          // MEASURED 15:18 both seeds: Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
+          // MEASURED 5:24 past 49 psig (0.439 MPa absolute); peak 50.2 psig (0.447 MPa) at 7:21-7:26, both seeds. With the structural heat
+          // sinks (#799, 2026-12-15) it no longer reaches the 60 psig design (was 62.7 psig at 8:41).
+          ['5 min', 'Containment peaks near 50 psig.', 'Under its 60 psig design.',
+            { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.43917, after: 'rise' }, hl: ['Containment Pressure'] }],
+          // MEASURED 14:27 under 45 psig (0.412 MPa absolute). (#799; was under 60 psig at 12:54)
+          ['14 min', 'Containment falls under 45 psig.', 'Spray and fan coolers.',
+            { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.41160, after: 'over' }, hl: ['Containment Pressure'] }],
+          // MEASURED 14:28 both seeds (15:18 before the #799 walls): Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
           // (OWNER RULING 2026-12-11 "854 = A.", BUILD_DECISIONS develop-h; 410 psig lift, Ginna FTI ML17264B045) and the PORV
           // opens at 1,376 psia and stays open: 542 psia at 20 min, 520 at 30, 486 at 1 h; pressurizer 100 % from 17:48.
           ['15 min', 'The PORV (relief valve) opens and stays open.', 'LTOP (low-temperature overpressure protection): expected.',
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
-          // MEASURED 27:27 at 35 psig (0.343 MPa absolute); 32.0-32.1 at 30 min, 27.2-27.3 at 35 min; SG LEVEL 31.6-31.7 % at 30 min.
-          ['27 min', 'CTMT under 35 psig, still falling.', '',
+          // MEASURED 20:40 at 35 psig (0.343 MPa absolute); 24.2 at 30 min, 20.5 at 35 min; SG LEVEL 29.0 % at 30 min. (#799; was 27:27)
+          ['21 min', 'Containment under 35 psig, falling.', '',
             { done: { id: 'low', p: 'containment_pressure_mpa', max: 0.34264, after: 'fall' }, hl: ['Containment Pressure', 'SG Level'] }]] }],
       end: 'Before: AFW blocked at 10 min, the plant reheats past 600 °F. After: AFW on, Tavg falls 300 °F in 30 min, six times the 100 °F an hour cooldown limit; with one generator, unavoidable.'
     }
