@@ -1351,7 +1351,7 @@ var BASELINES = {
   // And against run_all itself: the unknown-baseline guard neutered 1, a runner dropped from
   // discovery 5, a runner placed in two shards 2, the whole suite forced into shard 1 2, and a
   // malformed --shard exiting 0 rather than 2, 4.
-  'run_ci_shards.js':      { code: 0, score: '39checks 0failed', secs: 1 },   // 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
+  'run_ci_shards.js':      { code: 0, score: '41checks 0failed', secs: 1 },   // 39 -> 41 MEASURED 2026-12-15 (CI run 49644829686, shard 4 timeout): the worst shard's predicted CI wall (pred, from test/ci_times.json) <= 0.7 of the step budget + its injection (one runner set past the budget in an RD_CI_TIMES table -> red). 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
   /* #639 (2026-09-05). NEW: a shipped release is history, not a draft. Alpha 1.7.2 merged to main at 08:50 and a change hours later rewrote its CHANGELOG.md section and its manual Rev 17 row IN PLACE -- with run_release and run_manual_rev both green, because a consistency check is satisfied by a coherent rewrite and neither holds any record of what shipped. test/released_seals.json is that record. NOT GIT-BASED, deliberately: gates.yml checks out with actions/checkout@v7 and no fetch-depth/fetch-tags, so CI has ONE COMMIT AND NO TAGS and `git show v1.7.2:...` would find nothing to compare and report green on every CI run. Six injections: rewriting the released 1.7.2 CHANGELOG section, its changelog.html entry, or the released Rev 17 row each redden; extending the PENDING -rc entry or the pending Rev 18 row does not; and cutting a release without sealing reddens with "PUBLISHED but never sealed", which is what makes the procedure self-enforcing rather than remembered. */
   'run_released_frozen.js': { code: 0, score: '5checks 0failed' },
   // NEW 2026-08-06 — the public site's SOCIAL CARDS. Every page carried a RELATIVE
@@ -2087,7 +2087,37 @@ function discover() {
  * the planner treats one as ~2 ordinary runners and does not stack two in a shard (CI run 38685630351: b + c
  * co-located, 16 procs on 4 cores, warp_tier 402 -> 1201 s, pwr2_shell 1356 -> 1739 s, shard 1 timed out).
  * run_pwr2_fwi_stack / run_pwr2_ctmt_esf use spawnSync (children SEQUENTIAL) -- weight 1. */
-function shardCost(f) { return Math.max(1, (BASELINES[f] && BASELINES[f].secs) || 0) * Math.max(1, (BASELINES[f] && BASELINES[f].lanes) || 1); }
+/* CI TIMES OVER HINTS (2026-12-15, CI run 49644829686). The partition used to read `secs` alone, and the hints had
+ * drifted so far that `--shard=i/6 --list` estimated 4523 s for EVERY shard while CI's gate steps ran 1154 / 1172 /
+ * 1456 / 1776 / 1354 s and a 45-min timeout (shard 4: run_pwr2_shell 1467 s, run_walkthrough_routes_c 1054 s and
+ * run_checklist_pwr2 still running at 2713 s, all in one shard). test/ci_times.json holds each runner's CI wall as
+ * CI printed it, written by tools/refresh_ci_times.js from a run's log — refresh it, never hand-edit it. A runner
+ * the table has not seen falls back to its `secs` hint. RD_CI_TIMES=<file> points at another table (run_ci_shards
+ * injects through it). Like the hint, the table decides balance and scheduling only — never a score or a verdict. */
+var CI_TIMES = (function () {
+  var p = process.env.RD_CI_TIMES || path.join(TEST_DIR, 'ci_times.json');
+  try { return JSON.parse(fs.readFileSync(p, 'utf8')).secs || {}; } catch (e) { return {}; }
+})();
+var CI_LANES = 3;   // CI's pool width: min(10, cores - 1) on a 4-core ubuntu-latest runner (see JOBS in main())
+function hintSecs(f) {
+  if (typeof CI_TIMES[f] === 'number') return CI_TIMES[f];
+  return (BASELINES[f] && BASELINES[f].secs) || 0;
+}
+/* PREDICTED WALL of one shard on CI: the shard's own longest-first order list-scheduled onto CI_LANES workers,
+ * each runner taking its CI time. Checked against run 49644829686's own gate steps, predicted vs measured:
+ * 1456/1456, 1172/1172, 1842/1776, >=2713/timeout, 1340/1354, 1138/1154 s. Unlike `est` it sees the floor a
+ * long runner sets, which a sum cannot. */
+function predictWall(files) {
+  var lanes = [];
+  for (var k = 0; k < CI_LANES; k++) lanes.push(0);
+  files.slice().sort(function (a, z) { return hintSecs(z) - hintSecs(a) || (a < z ? -1 : 1); }).forEach(function (f) {
+    var m = 0;
+    for (var j = 1; j < lanes.length; j++) if (lanes[j] < lanes[m]) m = j;
+    lanes[m] += hintSecs(f);
+  });
+  return Math.round(Math.max.apply(null, lanes));
+}
+function shardCost(f) { return Math.max(1, hintSecs(f)) * Math.max(1, (BASELINES[f] && BASELINES[f].lanes) || 1); }
 function shardLoad(files) {
   return files.reduce(function (s, f) { return s + shardCost(f); }, 0);
 }
@@ -2113,8 +2143,56 @@ function partitionShards(files, n) {
     bins[pick].files.push(f);
     bins[pick].load += shardCost(f);
   });
+  refineShards(bins);
   bins.forEach(function (x) { x.files.sort(); });   // back into discovery order within a shard
   return bins;
+}
+/* REFINE ON THE PREDICTED WALL (2026-12-15). LPT balances the cost SUM, and the sum is blind to the floor one long
+ * runner sets on 3 lanes: on run 49644829686's times LPT alone left 2713 / 1420 / 1436 / 1507 / 1789 / 1548 s
+ * predicted. So after LPT, repeatedly take the shard with the worst predictWall and apply the single move or swap
+ * with another shard that lowers the worse of the two the most, until none does. Deterministic (first best wins,
+ * in index order); keeps the one-multi-process-runner-per-shard rule; membership stays total and disjoint because
+ * it only moves files between bins — main()'s self-check still asserts that on every sharded run. */
+function refineShards(bins) {
+  var isMulti = function (f) { return ((BASELINES[f] && BASELINES[f].lanes) || 1) > 1; };
+  var multiOk = function (files) { return files.filter(isMulti).length <= 1; };
+  var preds = bins.map(function (x) { return predictWall(x.files); });
+  // Shards are tried worst first, so a shard floored by one runner nobody can split (it improves no move) does
+  // not stop the rest balancing: each accepted move lowers the worse of its pair, the descending vector of
+  // predictions falls lexicographically, and the loop ends.
+  for (var iter = 0; iter < 500; iter++) {
+    var order = bins.map(function (x, k) { return k; }).sort(function (a, z) { return preds[z] - preds[a] || a - z; });
+    var best = null, w = -1;
+    for (var oi = 0; oi < order.length && !best; oi++) best = bestMove(order[oi]);
+    if (!best) break;
+    w = best.w;
+    bins[w].files = best.nw; bins[best.j].files = best.nj;
+    preds[w] = best.pw; preds[best.j] = best.pj;
+  }
+  bins.forEach(function (x) { x.load = shardLoad(x.files); });
+  function bestMove(w) {
+    var best = null, bestMax = preds[w];
+    var W = bins[w].files;
+    for (var j = 0; j < bins.length; j++) {
+      if (j === w) continue;
+      var J = bins[j].files;
+      for (var a = 0; a < W.length; a++) {
+        var cands = [null].concat(J);   // null = a plain move of W[a]; else a swap with that file
+        for (var c = 0; c < cands.length; c++) {
+          var g = cands[c];
+          var nw = W.filter(function (x, i) { return i !== a; }), nj = J.slice();
+          if (g !== null) { nj = J.filter(function (x) { return x !== g; }); nw.push(g); }
+          nj.push(W[a]);
+          if (!nw.length || !multiOk(nw) || !multiOk(nj)) continue;
+          // A move that leaves the receiving shard no worse than it was (room in a long-floored shard's other
+          // lanes) is scored by the giving shard alone; otherwise by the worse of the two.
+          var pw = predictWall(nw), pj = predictWall(nj), mx = pj <= preds[j] ? pw : Math.max(pw, pj);
+          if (mx < bestMax) { bestMax = mx; best = { w: w, j: j, nw: nw, nj: nj, pw: pw, pj: pj }; }
+        }
+      }
+    }
+    return best;
+  }
 }
 
 function usage(msg) {
@@ -2309,14 +2387,14 @@ async function main() {
   // stay derived. It still honours the unknown/missing guard — a dry run that could not
   // go red would be a way around the one check this file exists to make impossible.
   if (list) {
-    // `est` is the floored-hint sum, printed because it is the only visible sign that the
-    // partition is BALANCED rather than merely total — three equal COUNTS can still be
-    // 20 min and 2 min if the heavy runners land together. It is a hint sum, not a
-    // prediction: 29 of the 107 runners contribute the 1 s floor rather than a measurement.
+    // `est` is the floored cost sum (CI time, else hint, x lanes) — what LPT balances. `pred` is
+    // the shard's predicted CI wall (predictWall), the number that has to fit the step budget:
+    // three equal sums can still be 25 min and 45 min if one runner floors a shard.
     console.log((shard ? 'shard ' + shard.i + '/' + shard.n + ': ' : 'no shard: ') +
       scripts.length + ' of ' + filtered.length + ' runners' +
       (filtered.length === found.length ? '' : ' (of ' + found.length + ' discovered)') +
-      '  est ' + shardLoad(scripts) + 's of ' + shardLoad(filtered) + 's');
+      '  est ' + Math.round(shardLoad(scripts)) + 's of ' + Math.round(shardLoad(filtered)) + 's' +
+      '  pred ' + predictWall(scripts) + 's');   // pred: CI wall on CI_LANES lanes (predictWall); run_ci_shards gates it
     scripts.forEach(function (f) { console.log('  ' + f); });
     if (unknown.length) console.log(C.red + 'Runners with no baseline: ' + unknown.join(', ') + C.off);
     if (missing.length) console.log(C.red + 'Baselines with no runner: ' + missing.join(', ') + C.off);
@@ -2332,7 +2410,7 @@ async function main() {
   // stale or missing number costs a slightly worse wall time and can never change a score, a
   // drift verdict or an exit code. Do not maintain them as if they were baselines.
   var order = scripts.slice().sort(function (a, b) {
-    var sa = (BASELINES[a] && BASELINES[a].secs) || 0, sb = (BASELINES[b] && BASELINES[b].secs) || 0;
+    var sa = hintSecs(a), sb = hintSecs(b);   // CI time, else the `secs` hint — the order predictWall assumes
     return sb - sa || (a < b ? -1 : 1);
   });
 

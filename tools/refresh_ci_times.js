@@ -1,0 +1,117 @@
+/* refresh_ci_times.js — refresh test/ci_times.json from a CI run's log (2026-12-15).
+ *
+ *   node tools/refresh_ci_times.js <run-id>          # reads `gh run view <id> --log`
+ *   node tools/refresh_ci_times.js --log <file>      # a log saved earlier
+ *   ... [--dry]                                       # print, do not write
+ *
+ * WHY. run_all's --shard partition and its "pred" wall are only as good as the per-runner
+ * seconds behind them. The hand-kept `secs` hints in BASELINES drifted until every shard of
+ * CI run 49644829686 was estimated at 4523 s while the real walls ran 1154 s to a 45-min
+ * timeout. The table this writes is the CI wall of each runner as CI printed it
+ * (`PASS  run_x.js ... 1053.5s  [1/26]`) — a contention time on CI's 3-way pool, which is
+ * the quantity a shard's wall is made of. run_all prefers it over `secs`; `secs` stays the
+ * fallback for a runner the table has not seen yet.
+ *
+ * MERGE, NOT REPLACE. Runners the log does not show keep their previous value, so a run with
+ * a cancelled shard refreshes what it can and loses nothing.
+ *
+ * A RUNNER THAT NEVER FINISHED (its shard timed out) is a censored measurement: it ran at least
+ * the shard's gate-step wall in THAT placement. A FINISHED time already in the table wins over it
+ * (the floor is printed and kept in source.unfinished, not used); with no finished time the floor
+ * is recorded, so the planner gives it room until a green run replaces it. Why finished wins,
+ * MEASURED 2026-12-15: run_checklist_pwr2 finished in 1519.5 s on run 49558371823 and was still
+ * running at 2713 s on 49644829686, yet solo on one machine the two trees took 437.1 s and 460.5 s
+ * (+5 %) — the runner had not grown 1.8x, its placement had. Unfinished runners are attributed
+ * only when exactly one shard is unfinished, named from the discovered set minus every runner the
+ * log shows finished — run this on the tree that ran, or on one with the same runners.
+ *
+ * Several logs: `--log a --log b` (or run ids) are applied OLDEST FIRST, each merging over the last.
+ */
+'use strict';
+var fs = require('fs');
+var path = require('path');
+var cp = require('child_process');
+
+var ROOT = path.join(__dirname, '..');
+var OUT = path.join(ROOT, 'test', 'ci_times.json');
+
+var argv = process.argv.slice(2);
+var dry = argv.indexOf('--dry') >= 0;
+var sources = [];
+for (var ai = 0; ai < argv.length; ai++) {
+  if (argv[ai] === '--log' && argv[ai + 1]) sources.push({ log: argv[++ai] });
+  else if (/^\d+$/.test(argv[ai])) sources.push({ run: argv[ai] });
+}
+if (!sources.length) { console.log('usage: node tools/refresh_ci_times.js <run-id>|--log <file> [...more, oldest first] [--dry]'); process.exit(2); }
+
+var table = {}, prevSource = null;
+try { var old = JSON.parse(fs.readFileSync(OUT, 'utf8')); table = old.secs || {}; prevSource = old.source || null; } catch (e) { /* first run */ }
+var discovered = fs.readdirSync(path.join(ROOT, 'test'))
+  .filter(function (f) { return /^(run|verify)_.*\.js$/.test(f) && f !== 'run_all.js'; }).sort();
+var finished = {};   // runner -> true once a finished time is in the table (this refresh or before it)
+Object.keys(table).forEach(function (f) { finished[f] = !(prevSource && (prevSource.unfinished || []).some(function (u) { return (u.runner || u) === f && !u.ignored; })); });
+var unfinishedOut = [], runs = [], lastN = null;
+
+sources.forEach(function (src) {
+  var text = src.log ? fs.readFileSync(src.log, 'utf8')
+    : cp.execFileSync('gh', ['run', 'view', src.run, '--log'], { cwd: ROOT, maxBuffer: 512 * 1024 * 1024, encoding: 'utf8' });
+  var label = src.run || path.basename(src.log);
+  var r = parseLog(text);
+  var keys = Object.keys(r.shards).sort(function (a, b) { return a - b; });
+  if (!keys.length) { console.log(label + ': no "Aggregate gate (shard i of N)" lines'); process.exit(1); }
+  runs.push(label); lastN = r.shards[keys[0]].n;
+  keys.forEach(function (k) {
+    var s = r.shards[k];
+    console.log(label + ' shard ' + k + '/' + s.n + ': ' + s.done.length + ' of ' + s.count + ' finished, gate step ' +
+      ((s.t1 - s.t0) / 1000).toFixed(0) + ' s');
+  });
+  Object.keys(r.times).forEach(function (f) { table[f] = r.times[f]; finished[f] = true; });
+  var unf = keys.filter(function (k) { return r.shards[k].count != null && r.shards[k].done.length < r.shards[k].count; });
+  var unseen = discovered.filter(function (f) { return !(f in r.times); });
+  if (unf.length === 1) {
+    var us = r.shards[unf[0]], wall = Math.round((us.t1 - us.t0) / 1000);
+    if (unseen.length === us.count - us.done.length) {
+      unseen.forEach(function (f) {
+        var keep = finished[f];
+        unfinishedOut.push({ runner: f, run: label, floor: wall, ignored: !!keep });
+        if (keep) console.log('  unfinished: ' + f + ' still running at ' + wall + ' s — kept its finished time ' + table[f] + ' s');
+        else { table[f] = Math.max(table[f] || 0, wall); console.log('  unfinished: ' + f + ' recorded at its ' + wall + ' s floor (no finished time)'); }
+      });
+    } else console.log('  shard ' + unf[0] + ': ' + (us.count - us.done.length) + ' unfinished but ' + unseen.length + ' unseen — not attributing');
+  } else if (unf.length > 1) console.log('  shards ' + unf.join(', ') + ' unfinished; unseen runners keep their previous value');
+});
+
+var sorted = {};
+Object.keys(table).filter(function (f) { return discovered.indexOf(f) >= 0; }).sort().forEach(function (f) { sorted[f] = table[f]; });
+
+var out = {
+  note: 'CI wall seconds per runner on the 3-way pool, written by tools/refresh_ci_times.js; ' +
+        'run_all --shard partitions on these (BASELINES secs is the fallback). Refresh after a CI run, never hand-edit.',
+  source: { runs: runs, refreshed: new Date().toISOString().slice(0, 10), shards: lastN, unfinished: unfinishedOut },
+  secs: sorted
+};
+console.log(Object.keys(sorted).length + ' runners in the table, ' +
+  discovered.filter(function (f) { return !(f in sorted); }).length + ' discovered runners not in it (they use BASELINES secs)');
+if (dry) process.exit(0);
+fs.writeFileSync(OUT, JSON.stringify(out, null, 1) + '\n');
+console.log('wrote ' + path.relative(ROOT, OUT));
+
+function parseLog(text) {
+  text = text.replace(/\x1b\[[0-9;]*m/g, '').replace(/\^\[\[[0-9;]*m/g, '');
+  var shards = {}, times = {};
+  text.split('\n').forEach(function (line) {
+    var cols = line.split('\t');
+    if (cols.length < 3 || !/^Aggregate gate \(shard \d+ of \d+\)/.test(cols[1])) return;
+    var sh = /shard (\d+) of (\d+)/.exec(cols[1]);
+    var ts = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s?(.*)$/.exec(cols.slice(2).join('\t'));
+    if (!ts) return;
+    var t = Date.parse(ts[1]), msg = ts[2];
+    var s = shards[sh[1]] = shards[sh[1]] || { n: +sh[2], count: null, done: [], t0: t, t1: t };
+    s.t0 = Math.min(s.t0, t); s.t1 = Math.max(s.t1, t);
+    var hd = /Aggregate gate — (\d+) runners/.exec(msg);
+    if (hd) s.count = +hd[1];
+    var m = /^\s+[A-Z]+\s+((?:run|verify)_[A-Za-z0-9_]+\.js).*?\s([\d.]+)s\s+\[\d+\/\d+\]\s*$/.exec(msg);
+    if (m) { s.done.push(m[1]); times[m[1]] = +m[2]; }
+  });
+  return { shards: shards, times: times };
+}
