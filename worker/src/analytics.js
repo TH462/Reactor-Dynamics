@@ -815,11 +815,15 @@ export async function analyticsPage(env, url) {
   /* THE SPAN, PRINTED LITERALLY, on every migrated section — the coordinator's item 2. If a
    * future edit makes one section derive its own window instead of reusing `from`/`closedTo`,
    * the mismatch is readable on the page, not just theoretically possible. */
+  /* ONE SPAN, PRINTED ONCE (review 2026-12-15: twelve repeated "Source: first-party exact…" lines).
+   * The span every migrated section reads is printed in the Traffic breakdown heading, built from
+   * the SAME `from`/`closedTo` the sections use (#764 item 2's drift guard, now in one place). A
+   * section prints a line of its own only when it has something to warn about. */
   function hybridSourceNote(anyCoarse) {
-    return '<p class="muted">Source: <b>first-party exact</b> (' + esc(from) + ' to ' + esc(closedTo) + ')'
-      + (anyCoarse ? ', a row marked <b>coarse</b> below was captured late and is Cloudflare-rounded' : '')
-      + (includesToday ? ', plus <b>today</b> (' + esc(today) + ') live from Cloudflare' : '') + '.</p>';
+    return anyCoarse ? '<p class="muted">A row marked <b>coarse</b> below was captured late and is Cloudflare-rounded.</p>' : '';
   }
+  const breakdownSpan = 'first-party exact (' + esc(from) + ' to ' + esc(closedTo) + ')'
+    + (includesToday ? ', plus today (' + esc(today) + ') live from Cloudflare' : '');
   function breakdownTable(rows, keyLabel, emptyLabel) {
     return table(rows.map((r) => ({
       key: r.key === '' || r.key == null ? (emptyLabel || '(unknown)') : r.key,
@@ -1055,10 +1059,8 @@ export async function analyticsPage(env, url) {
       + 'referrer means the visitor was already on the site.">—</span>';
   }
   function countryReferrerDayNote(anyCoarse, missingDays, worstSi) {
-    return '<p class="muted">Source: <b>first-party exact</b> (' + esc(from) + ' to ' + esc(closedTo) + ')'
-      + (anyCoarse ? ', a row marked <b>coarse</b> below was captured late and is'
-          + ' Cloudflare-rounded to the nearest ' + (worstSi || 10) : '')
-      + (includesToday ? ', plus <b>today</b> (' + esc(today) + ') live from Cloudflare' : '') + '.</p>'
+    return (anyCoarse ? '<p class="muted">A row marked <b>coarse</b> below was captured late and is'
+          + ' Cloudflare-rounded to the nearest ' + (worstSi || 10) + '.</p>' : '')
       + (missingDays.length ? '<p class="warn"><b>No data captured</b> for ' + missingDays.map(esc).join(', ')
           + ' — absent from the table below, which is NOT the same as a zero.</p>' : '');
   }
@@ -1145,12 +1147,13 @@ export async function analyticsPage(env, url) {
     + picker(from, to) + clampNote
     + (storeErrs.length ? errBlock('The first-party store failed, so closed days below read as not captured — ' + storeErrs.join(' · ')) : '')
     + pipelineLine
-    + GLOSSARY
     + tiles + deltaLine + throttleLine
-    + sourceNoteFirstParty(anyCoarse, anyMissing)
+    /* ONE SOURCE LINE, the terms and caveats behind it (review 2026-12-15). */
+    + caveats('Source: <b>first-party exact</b> for closed days; today is Cloudflare, live and partial. '
+      + '<span class="mono">Terms and caveats</span>', GLOSSARY + sourceNoteFirstParty(anyCoarse, anyMissing))
     + (liveErr ? '<p class="warn">Today’s live figure failed to load: ' + esc(liveErr) + '</p>' : '')
     + '<h2>By day</h2>' + chart + legend + releaseErr + dayTable
-    + '<h2>Traffic breakdown <span class="muted">— first-party for closed days, Cloudflare live for today</span></h2>'
+    + '<h2>Traffic breakdown <span class="muted">— ' + breakdownSpan + '</span></h2>'
     + migrated.join('') + referrerSections.join('') + countryReferrerDaySection.join('')
     + '<h2>Performance <span class="muted">— real visitors, last 7 days, Cloudflare-only</span></h2>'
     + '<p class="muted">Core Web Vitals from real page loads, at the 75th percentile — the '

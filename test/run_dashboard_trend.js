@@ -556,6 +556,10 @@ var INJECTIONS = {
   'hourly-limit-26': ['analytics.js',
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 50,",
     "      const g = rumRows(await gql(apiToken, rumGroup('datetimeHour', 'datetimeHour_ASC', 26,"],
+  'glossary-unfolded': ['analytics.js',
+    "    + tiles + deltaLine + throttleLine\n", "    + GLOSSARY + tiles + deltaLine + throttleLine\n"],
+  'section-source-repeated': ['analytics.js',
+    "  function hybridSourceNote(anyCoarse) {\n", "  function hybridSourceNote(anyCoarse) { return '<p class=\"muted\">Source: <b>first-party exact</b>.</p>' + hsn0(anyCoarse); }\n  function hsn0(anyCoarse) {\n"],
   'breakdown-span-drift': ['analytics.js',
     "+ esc(from) + ' to ' + esc(closedTo) + ')'", "+ esc(from) + ' to ' + esc(nextDay(closedTo)) + ')'"],
   'referrer-kind-recomputed': ['analytics.js',
@@ -794,6 +798,13 @@ async function threwAsync(fn) {
        (p1.match(/<div class="v">(\d+)<\/div><div class="k">(Pageloads|Landing visits)/g) || []).join(' | '));
     ck('the by-day source note claims first-party, not Cloudflare, for this window',
        /first-party exact/.test(p1));
+    /* review 2026-12-15: ONE visible source line; the glossary and the long first-party note
+     * fold into a <details> under it, and no other visible "Source:" line repeats it. */
+    var p1Open = p1.replace(/<details[^>]*><summary>([\s\S]*?)<\/summary>[\s\S]*?<\/details>/g, '$1');
+    ck('one visible "Source:" line; the glossary and first-party detail sit inside a closed <details>',
+       (p1Open.match(/Source: /g) || []).length === 1 && !/Landing visit<\/b> —/.test(p1Open)
+       && /<details class="caveats"><summary>Source: <b>first-party exact<\/b>[\s\S]*?<b>Landing visit<\/b> —[\s\S]*?<\/details>/.test(p1),
+       (p1Open.match(/Source: /g) || []).length + ' visible Source line(s)');
 
     /* =================================================================== 2. today, live */
     head('2. TODAY comes from Cloudflare, live, and is marked partial — never blended in solid');
@@ -1027,10 +1038,13 @@ async function threwAsync(fn) {
      + 'States" only — no "France", which only appears the prior week)',
        /<h2>Countries<\/h2>[\s\S]*?<td>United States<\/td><td class="num">56<\/td><td class="num">28<\/td>/.test(p10)
        && !/<h2>Countries<\/h2>[\s\S]*?France/.test(p10));
-    ck('that section’s OWN source note says first-party, names this exact span, and never '
-     + 'says Cloudflare',
-       /<h2>Countries<\/h2><p class="muted">Source: <b>first-party exact<\/b> \(2026-09-01 to 2026-09-07\)/.test(p10)
-       && !/<h2>Countries<\/h2>[\s\S]{0,300}Cloudflare/.test(p10));
+    /* RE-POINTED (review 2026-12-15): the span is printed ONCE, in the Traffic breakdown heading,
+     * from the same from/closedTo every section reads; sections no longer repeat it. */
+    ck('the breakdown heading names this exact span as first-party, never Cloudflare, and the '
+     + 'Countries section does not repeat a source line',
+       /<h2>Traffic breakdown <span class="muted">— first-party exact \(2026-09-01 to 2026-09-07\)<\/span><\/h2>/.test(p10)
+       && /<h2>Countries<\/h2>(<p class="muted">A row marked[\s\S]{0,120}?<\/p>)?<table>/.test(p10)
+       && !/Source: <b>first-party exact<\/b> \(/.test(p10));
 
     head('11. today folds INTO the migrated breakdown totals too, not just the by-day chart');
     var p11 = await renderPage('');   // default window, ends today — same fixture as check 2
@@ -1040,7 +1054,7 @@ async function threwAsync(fn) {
      + '3 visits (48 / 24), not the D1 total alone',
        /<h2>Countries<\/h2>[\s\S]*?<td>United States<\/td><td class="num">48<\/td><td class="num">24<\/td>/.test(p11));
     ck('...and its source note says so — "plus today (...) live from Cloudflare"',
-       /<h2>Countries<\/h2>[\s\S]{0,300}plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(p11));
+       /<h2>Traffic breakdown <span class="muted">— first-party exact \([^)]*\), plus today \(2026-09-18\) live from Cloudflare<\/span>/.test(p11));
     /* THE SAME live batch also carries a COARSE Germany row (GENERIC_BREAKDOWN's second
      * row, sampleInterval 10) beside the EXACT United States one. A per-key merge must mark
      * coarseness off each row's OWN sample interval — the defect was `if (g.coarse > 1)`,
@@ -1064,9 +1078,11 @@ async function threwAsync(fn) {
     var spanRe = /\((\d{4}-\d{2}-\d{2}) to (\d{4}-\d{2}-\d{2})\)/g;
     var sm;
     while ((sm = spanRe.exec(breakdownHtml))) spans.push(sm[1] + '..' + sm[2]);
-    ck('at least one span was found per breakdown section (6 migrated, incl. Deep-link '
-     + 'landings, + 2 referrer + 3 Cloudflare-only = 11)',
-       spans.length === 11, spans.length + ' span(s) found: ' + spans.join(', '));
+    /* RE-POINTED (review 2026-12-15): the span is printed ONCE, in the heading, from the same
+     * from/closedTo the sections read — no longer once per section (was 11). */
+    ck('the span is printed once, in the Traffic breakdown heading, not repeated per section',
+       spans.length === 1 && /<h2>Traffic breakdown <span class="muted">— first-party exact \(/.test(breakdownHtml),
+       spans.length + ' span(s) found: ' + spans.join(', '));
     ck('...and EVERY one of them is exactly the picked range, 2026-09-01..2026-09-07 — no '
      + 'section quietly used a different window',
        spans.length > 0 && spans.every(function (s) { return s === '2026-09-01..2026-09-07'; }),
@@ -1237,7 +1253,7 @@ async function threwAsync(fn) {
        p18 ? 'checked' : '(no page — see previous check)');
     ck('...and the rest of the page rendered normally — By day and Countries are unaffected',
        !!p18 && /<h2>By day<\/h2>/.test(p18)
-       && /<h2>Countries<\/h2><p class="muted">Source: <b>first-party exact<\/b>/.test(p18),
+       && /<h2>Countries<\/h2>(<p class="muted">A row marked[\s\S]{0,120}?<\/p>)?<table>/.test(p18),
        p18 ? 'checked' : '(no page — see previous check)');
 
     /* ========================= 19. the "All" range preset (feature) ===================== */
@@ -1278,8 +1294,8 @@ async function threwAsync(fn) {
        !/preview\.example\.net[\s\S]{0,80}<td class="num">2<\/td>/.test(cday20a));
     ck('the section’s own source note says first-party exact for this exact span, and never '
      + 'mentions today — the window does not reach it',
-       /Source: <b>first-party exact<\/b> \(2026-09-01 to 2026-09-07\)/.test(cday20a)
-       && !/plus <b>today<\/b>/.test(cday20a));
+       /— first-party exact \(2026-09-01 to 2026-09-07\)<\/span><\/h2>/.test(p20a)
+       && !/plus today/.test(p20a));
 
     /* =========== 21. today folds in live, per-row coarse never taints the batch ========== */
     head('21. today folds INTO "Country × referrer × day" live, and per-row coarse never '
@@ -1298,7 +1314,7 @@ async function threwAsync(fn) {
     ck('...and the exact United States row on the SAME day is not tainted by Germany’s coarseness',
        !/United States[\s\S]{0,10}coarse/.test(cday20b));
     ck('the source note says "plus today (...) live from Cloudflare"',
-       /plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(cday20b));
+       /, plus today \(2026-09-18\) live from Cloudflare<\/span><\/h2>/.test(p20b));
 
     /* ====== 22. an uncaptured day never renders as a zero row, and the note says so ====== */
     head('22. an uncaptured day never renders as a zero row in "Country × referrer × day" — '
@@ -1343,8 +1359,8 @@ async function threwAsync(fn) {
        /<td>\/ui\/shell<\/td><td class="num">6<\/td><td class="num">5<\/td>/.test(dl23a)
        && !/\/about/.test(dl23a), 'checked');
     ck('its own source note names this exact span and never mentions today',
-       /<h2>Deep-link landings<\/h2><p class="muted">Source: <b>first-party exact<\/b> \(2026-09-09 to 2026-09-09\)/.test(p23a)
-       && !/<h2>Deep-link landings<\/h2>[\s\S]{0,400}plus <b>today<\/b>/.test(p23a));
+       /— first-party exact \(2026-09-09 to 2026-09-09\)<\/span><\/h2>/.test(p23a)
+       && !/plus today/.test(p23a));
 
     /* A window that DOES reach today, so the SAME direct-vs-external exclusion is proven on
      * the LIVE half of the merge too: `DEEPLINK_LIVE` carries a direct home row, a direct
@@ -1362,7 +1378,7 @@ async function threwAsync(fn) {
        && !/\/about/.test(dl23b) && !/<td>\/<\/td>/.test(dl23b), 'checked');
     ck('its source note says "plus today (...) live from Cloudflare", same as every other '
      + 'migrated section on a window that reaches it',
-       /plus <b>today<\/b> \(2026-09-18\) live from Cloudflare/.test(dl23b));
+       /, plus today \(2026-09-18\) live from Cloudflare<\/span><\/h2>/.test(p23b));
 
     // A window with NO non-home landings of any kind (the SHARED store, day 2026-09-01,
     // read-only — no rows added, safe alongside every other check on that store) — the
