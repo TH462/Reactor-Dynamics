@@ -309,6 +309,26 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   ck('every command the board sends has a mark', Object.keys(sent).length > 30 && unnamed.length === 0,
     Object.keys(sent).length + ' commands' + (unnamed.length ? ', unnamed: ' + unnamed.join(',') : ''));
 
+  /* #919: the attribution tables must be keyed on commands something actually sends (board
+   * wiring or app.js), else the entry is dead; and the operator actions the audit found
+   * unattributed must be in them. */
+  var appSrc = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'), sentAny = Object.assign({}, sent);
+  appSrc.replace(/action: *'([a-z_]+)'/g, function (m, a) { sentAny[a] = true; return m; });
+  var deadT = Object.keys(RD.Events.CMD_TIER).concat(Object.keys(RD.Events.CMD_REF)).filter(function (a) { return !sentAny[a]; });
+  ck('every CMD_TIER / CMD_REF key is a command the board or app sends', deadT.length === 0, deadT.join(','));
+  /* THE PARTITION (#919, the ACTS / NOT_A_MARK idiom): every command the board sends is a tiered
+   * event or named tier 3 by design with a reason; a new board command in neither reddens. */
+  var undecided = Object.keys(sent).filter(function (a) { return !RD.Events.CMD_TIER[a] && !RD.Events.MINOR_BY_DESIGN[a]; });
+  ck('every board command is in CMD_TIER or MINOR_BY_DESIGN', undecided.length === 0, undecided.join(','));
+  var both = Object.keys(RD.Events.MINOR_BY_DESIGN).filter(function (a) { return RD.Events.CMD_TIER[a] || !sent[a] || !RD.Events.MINOR_BY_DESIGN[a]; });
+  ck('MINOR_BY_DESIGN names only board commands not tiered, each with a reason', both.length === 0, both.join(','));
+  var noRef = Object.keys(RD.Events.CMD_TIER).filter(function (a) { return RD.Events.CMD_TIER[a] <= 2 && sent[a] && !RD.Events.CMD_REF[a] && a !== 'rod_stop'; });
+  ck('every tier 1-2 board command names its component in CMD_REF', noRef.length === 0, noRef.join(','));
+  /* EFFECT: the full-height pass (app.js, ev.tier === 1) draws a manual turbine trip and an RPS reset as operator lines. */
+  var e0 = stream(); e0.command(1, { action: 'trip_turbine' }, false, {}); e0.command(2, { action: 'reset_rps' }, false, {});
+  ck('a manual turbine trip and an RPS reset are operator tier-1 events (the full-height line)',
+    e0.events.length === 2 && e0.events.every(function (x) { return x.tier === 1 && x.actor === 'operator'; }), JSON.stringify(e0.events.map(function (x) { return x.tier; })));
+
   var e = stream(), i;
   for (i = 0; i < 10; i++) e.command(20 + i * 0.5, { action: 'rod_nudge', group_id: 'control_rods', steps: -1 }, false, { wall: 1000 + i * 500 });
   ck('ten rod taps are one mark, with the steps', e.actions().length === 1 && texts(e) === 'CONTROL RODS INSERT, 10 steps', texts(e));

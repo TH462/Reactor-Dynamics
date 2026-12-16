@@ -39,6 +39,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc1] — 2026-12-15
 
+### Fixed — chart ribbon attributes the operator's actions; the CSV exports the linear nuclear channels (2026-12-16)
+
+- **Operator actions are classed by the commands the board really sends** (#919): the event tables named nine commands this plant never receives (`trip_reactor`, `set_porv`, `set_msiv`...). They are re-keyed, so a manual turbine trip and an RPS reset now draw the full-height operator line (tier 1) and the event-log CSV carries the right tier; the board's own controls already get their "(you)" marks from the chart control marks. run_events checks that every board command is tiered or tier 3 by design.
+- **CSV: Source Range and Intermediate Range export the real value** (#921): `sr_cps` wrote 2.690 for 490 cps and `ir_amps` -10.790 for 1.62e-11 A (the plotted exponent). They now export 4.900e+2 and 1.620e-11, and the header carries the unit (`sr_cps (cps)`, `ir_amps (A)`).
+
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 
 - **The heater/letdown row grades what it prints**: it ticked on HEATER MANUAL at 1,103 psi on the tile, where it says OFF. Now the heaters must be OFF above 1,050 psi and on below 950, on the tile's whole-psi band (a new `any` condition in the list grammar). On the list's route LETDOWN already reads OPEN at the ECCS STOP (3:39, tile 1,101 psi, seeds 42 and 7); on the late branch it is isolated with the pressurizer empty, so the row says *LETDOWN OPEN if unlit*.
