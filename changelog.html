@@ -174,7 +174,7 @@
     <ul>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: the ECCS STOP step says the RCS Inventory graph is a teaching aid, because TMI-2 had no such gauge. The heater and letdown step now gives letdown its own reason.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island ending</strong>: pressing RCP ON shows the result, whether the fuel was damaged. The heater step ticks only with the heaters as it says (OFF above 1,050 psi, on below 950), and asks for LETDOWN only if it is not lit. The ECCS START and RCP steps explain the overpower alarm at 0 % power and the pump cavitating at saturation.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only once the margin is back above +5 °F. With the coolant boiling it no longer comes back every few seconds after ACK ALL.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only once the margin is back above +5 °F. With the coolant boiling it no longer comes back every few seconds after ACK ALL. <strong>COOLDOWN RATE HI</strong> waits 40 seconds under the limit before it clears, and the OTΔT and OPΔT rod-stop alarms clear above 6 %, so none of them flashes on and off near its line.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The actual-speed readout</strong> under TIME WARP no longer flickers between red and amber on slow computers.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>SCRAMMED</strong> fits inside the SCRAM button on every font.</li>
     </ul>

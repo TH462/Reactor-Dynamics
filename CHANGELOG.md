@@ -39,6 +39,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc1] — 2026-12-15
 
+### Fixed — turn-off margins on COOLDOWN RATE HI and the ΔT rod stops (2026-12-16, owner ruling)
+
+- **COOLDOWN RATE HI clears only after the meter has read under the limit for 40 s** (a new per-alarm `clear_hold_s`, control_kernel.js): in a cooldown held near 100 °F/hr the meter swings −100 to −30 °F/hr (−55.6 to −16.7 °C/hr) in a ~30 s cycle, and a value margin cannot bridge it (a clear at −54 °F/hr still left 151 of 186 arrivals). Small-break LOCA start, all routes: 186 arrivals, 135 within 30 s of a clear → 24, 3. Arrival is untouched. Bracket: 35 s left 36; 45 s holds the lower-power walkthrough's rewind route lit at its last card.
+- **OTΔT ROD STOP and OPΔT ROD STOP clear only above 6 % margin**, the rod-stop interlocks' own reset: small-break LOCA 17 / 15 arrivals (8 / 9 within 10 s of a clear) → 9 / 5 (0 / 0); on the Three Mile Island list OTΔT re-lit 0.1 s after a clear.
+- Both are declared simulator margins (no source in the corpus gives an annunciator reset delay or deadband). Manual 06 §PWR-A34 and 09 §2.0 say so.
+
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 
 - **The heater/letdown row grades what it prints**: it ticked on HEATER MANUAL at 1,103 psi on the tile, where it says OFF. Now the heaters must be OFF above 1,050 psi and on below 950, on the tile's whole-psi band (a new `any` condition in the list grammar). On the list's route LETDOWN already reads OPEN at the ECCS STOP (3:39, tile 1,101 psi, seeds 42 and 7); on the late branch it is isolated with the pressurizer empty, so the row says *LETDOWN OPEN if unlit*.

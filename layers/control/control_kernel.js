@@ -1180,7 +1180,12 @@
       // of the documented degradation, and it would have silently latched every alarm in the
       // 40-odd harnesses that call `evaluate` with one argument. Caught by an existing #306
       // check that drives the margin outside the band and expects LO to clear.
-      } else if (st !== 'clear' && dt > 0 && (this.alarmClearFor[alarm.id] || 0) + dt < minOn) {
+      // PER-ALARM DROPOUT (owner 2026-12-16, "Yes, add a turn off margin"): an alarm may carry its
+      // own `clear_hold_s`, a longer quiet it must show before it drops out, where its channel
+      // swings faster than any value margin can bridge without lying about the reading. Same timer,
+      // same rules: it only ever extends a lit alarm, never delays or suppresses an arrival.
+      } else if (st !== 'clear' && dt > 0 && (this.alarmClearFor[alarm.id] || 0) + dt <
+                 (alarm.clear_hold_s != null ? alarm.clear_hold_s : minOn)) {
         // HELD. The condition has gone, but not for long enough to believe it. Keep the state
         // EXACTLY as it is — including its acknowledged/unacknowledged half, so a hold neither
         // demands a fresh ACK nor swallows one the operator gave.
