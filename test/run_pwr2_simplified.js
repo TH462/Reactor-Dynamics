@@ -101,7 +101,7 @@ var MUTATIONS = [
   ['the accumulator speed hold still fires on the simplified plant',
    'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) eng._accHold = false;\n', ''],
   ['the service forgets the profile on a rebuild',
-   'layers/simulation_service.js', ": this._simplified === true;", ": false;"],
+   'layers/simulation_service.js', ": (this._simplified === true && plantId === this.activePlantId);", ": false;"],
   ['a service load does not take the profile from the plant it installed',
    'layers/simulation_service.js', "    this._simplified = !!(eng.eng && eng.eng.simplified === true);\n", ''],
   ['the old-save migration of the profile is dropped',

@@ -366,7 +366,10 @@
     // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario, start_opener,
     // start_follow) keeps the current profile unless the caller sets `simplified` explicitly
     // (coordinator decision, 2026-12-16: scenarios, openers and follows keep it).
-    var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified : this._simplified === true;
+    // ...but only for the SAME plant: a switch to another plant_id never carries the profile over
+    // (critic L5, #950 Phase 1b) — the profile is a PWR2 option and means nothing to another engine.
+    var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified
+             : (this._simplified === true && plantId === this.activePlantId);
     if (simp) ctorOpts.simplified = true;
     this.engine = new Ctor(ctorOpts);
     this._simplified = simp;
@@ -389,6 +392,7 @@
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
+    this._prevWouldTrip = false;
     this._prevSpeedHold = null;
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
@@ -1045,7 +1049,8 @@
     // Any attention-stop event also starts WARP's quiet timer (#625), whether or not the
     // clock was accelerated at the time.
     var stopDetail = stop === 'scram' ? 'reactor trip' : stop === 'failure' ? 'equipment failure'
-                   : stop === 'alarm' ? 'new alarm: ' + (this._attnAlarmLabel || '') : null;
+                   : stop === 'alarm' ? 'new alarm: ' + (this._attnAlarmLabel || '')
+                   : stop === 'trip_limit' ? 'trip limit crossed' : null;
     if (stop) this._lockWarp(stopDetail || stop);
     if (stop && this.timeAcceleration > 1) {
       this.timeAcceleration = 1.0;
@@ -1327,6 +1332,15 @@
     var holdNow = (snap && snap.true_state && snap.true_state.speed_hold) || null;
     var holdRose = !!holdNow && !this._prevSpeedHold;
     this._prevSpeedHold = holdNow;
+    /* THE WOULD-TRIP EDGE (#950 Phase 1b). On the Simplified PWR nothing trips automatically; the
+     * Reactor Trip button flashes instead (OWNER 2026-12-16: "when we would be hitting an automatic
+     * trip it should start flashing the scram button"). The clock comes back to real time the
+     * moment the list first fills, as a trip would have — so the flash is not missed at 600x.
+     * Edge state advances above every early return (same rule as the hold). On the shipped plant
+     * the list fills on the step the trip latches, and the 'scram' stop below reports it first. */
+    var wt = (snap && snap.rps_state && snap.rps_state.would_trip) || [];
+    var wtRose = wt.length > 0 && !this._prevWouldTrip;
+    this._prevWouldTrip = wt.length > 0;
 
     /* THE PLANT-DECLARED HOLD IGNORES THE DROPOUT TOGGLE, and this is above that return on
      * purpose (#619 item 13). It is not an attention stop — those are the plant INTERRUPTING
@@ -1343,6 +1357,7 @@
     if (!this._prevTrueState) return null;
     if (!this.attentionStops) return null;          // operator turned dropouts off (Settings)
     if (this._snapScrammed(snap) && !this._prevScrammed) return 'scram';
+    if (wtRose && this._simplified === true) return 'trip_limit';
     if (this._anyNewFailure(snap.active_failures)) return 'failure';
     // …and the arrival has to be one that ASKS for something. A status-class tile
     // arrives already acknowledged (#240 follow-up ruling) because it reports a
@@ -1869,6 +1884,7 @@
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
+    this._prevWouldTrip = false;
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
     this._resetPacing();   // the tier follows the restored speed; the quiet timer restarts (#625)

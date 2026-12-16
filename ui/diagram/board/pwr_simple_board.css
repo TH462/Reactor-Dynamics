@@ -1,0 +1,97 @@
+/* pwr_simple_board.css — the Simplified PWR board (#950 Phase 1b, layout A). From the approved
+   mockup's mock.css (inbox/mockup), every rule scoped under #simpleBoard. */
+#simpleBoard { position: absolute; inset: 0; overflow: hidden; color: var(--text); font-family: ui-sans-serif, "Segoe UI", system-ui, sans-serif; }
+#simpleBoard .mono { font-family: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; }
+#simpleBoard .sbd-world { position: absolute; top: 0; transform-origin: 0 0; }
+#simpleBoard .sbd-tile { position: absolute; transform-origin: 0 0; }
+#simpleBoard .sbd-frame { position: absolute; overflow: hidden; background: #0a0e13; border: 1px solid var(--border); border-radius: var(--radius, 6px); box-sizing: border-box; }
+#simpleBoard .sbd-stage { position: absolute; top: 0; transform-origin: 0 0; }
+#simpleBoard .sbd-t { position: absolute; overflow: visible; }
+#simpleBoard .sbd-ti { transform-origin: 0 0; }
+
+/* panels (stage units: 1660 x 560 drawn at ~0.68) */
+#simpleBoard .sbd-bx { position: absolute; background: #0e1620; border: 1px solid #25333e; border-radius: 8px; z-index: 1; }
+#simpleBoard .sbd-bx .ttl { position: absolute; left: 12px; top: 8px; font-size: 15px; color: #6b8598; letter-spacing: .16em; white-space: nowrap; }
+#simpleBoard .sbd-row { position: absolute; left: 10px; right: 10px; display: flex; align-items: center; gap: 8px; }
+#simpleBoard .sbd-row .sp { flex: 1; }
+#simpleBoard .lbl { font-size: 16px; font-weight: 600; color: #9fb3c4; letter-spacing: .06em; white-space: nowrap; }
+#simpleBoard .val { font-size: 21px; font-weight: 600; color: #4fe3ff; white-space: nowrap; }
+#simpleBoard .val b { font-weight: 600; }
+#simpleBoard .val .u { font-size: 14px; color: #7f96a8; margin-left: 2px; }
+#simpleBoard .val.dim { color: #9fb3c4; }
+#simpleBoard .val.word { font-size: 15px; letter-spacing: .08em; color: #7f96a8; }
+#simpleBoard .val.warn { color: #ffd166; }
+#simpleBoard .sbd-btn { flex: 1; height: 36px; font-size: 16px; --bd-color: #4fe3ff; touch-action: none; }
+#simpleBoard .sbd-rod { height: 44px; font-size: 18px; color: #4fe3ff; border-color: rgba(79,227,255,.6); }
+#simpleBoard .lbl.word { font-size: 14px; color: #7f96a8; letter-spacing: .1em; }
+#simpleBoard .sbd-sep { position: absolute; left: 10px; right: 10px; border-top: 1px solid #1c2832; }
+#simpleBoard .sbd-tag { position: absolute; font-size: 15px; color: #9fb3c4; font-weight: 600; letter-spacing: .06em; white-space: nowrap; z-index: 1; }
+#simpleBoard .sbd-tag b { color: #4fe3ff; font-size: 20px; margin-left: 6px; }
+#simpleBoard .sbd-tag b .u { color: #7f96a8; font-size: 11px; margin-left: 2px; }
+
+/* slider */
+#simpleBoard .sbd-sl { position: absolute; left: 12px; right: 12px; }
+#simpleBoard .sbd-sl .hdr { display: flex; align-items: baseline; gap: 6px; }
+#simpleBoard .sbd-sl .hdr .lbl { flex: 1; }
+#simpleBoard .sbd-sl .trk { position: relative; height: 14px; margin: 12px 12px 4px; background: #13202b; border: 1px solid #2a3a46; border-radius: 3px; cursor: pointer; touch-action: none; outline: none; }
+#simpleBoard .sbd-sl .trk::before { content: ""; position: absolute; left: -12px; right: -12px; top: -12px; bottom: -14px; }   /* a fat hit zone */
+#simpleBoard .sbd-sl .trk:focus-visible { box-shadow: 0 0 0 2px #4fe3ff66; }
+#simpleBoard .sbd-sl .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #1f5361; border-radius: 2px 0 0 2px; pointer-events: none; }
+#simpleBoard .sbd-sl .mid { position: absolute; left: 50%; top: -4px; bottom: -4px; border-left: 1px solid #6b8598; pointer-events: none; }
+#simpleBoard .sbd-sl .thumb { position: absolute; top: -8px; width: 14px; height: 28px; margin-left: -7px; background: #4fe3ff; border: 1px solid #c9f6ff; border-radius: 2px; box-shadow: 0 0 0 1px #0a0e13; pointer-events: none; }
+#simpleBoard .sbd-sl .act { position: absolute; top: 20px; width: 0; height: 0; margin-left: -8px; border: 8px solid transparent; border-bottom: 11px solid #ffffff; border-top: 0; pointer-events: none; }
+#simpleBoard .sbd-sl .scale { display: flex; justify-content: space-between; font-size: 15px; color: #8a96a3; margin-top: 20px; }
+#simpleBoard .sbd-sl.off .trk { cursor: default; }
+#simpleBoard .sbd-sl.off .thumb { background: #55636e; border-color: #7c93a4; }
+#simpleBoard .sbd-sl.off .fill { background: #1a2a33; }
+#simpleBoard .sbd-sl.off .val { color: #9fb3c4; }
+
+/* rod position bar (read-only) */
+#simpleBoard .sbd-rodbar { position: absolute; left: 12px; right: 12px; }
+#simpleBoard .sbd-rodbar .hdr { display: flex; align-items: baseline; }
+#simpleBoard .sbd-rodbar .hdr .lbl { flex: 1; }
+#simpleBoard .sbd-rodbar .bar { position: relative; height: 14px; margin: 12px 0 4px; background: #13202b; border: 1px solid #2a3a46; border-radius: 3px; }
+#simpleBoard .sbd-rodbar .fill { position: absolute; left: 0; top: 0; bottom: 0; background: #2f7f8f; }
+#simpleBoard .sbd-rodbar .scale { display: flex; justify-content: space-between; font-size: 15px; color: #8a96a3; margin-top: 6px; }
+
+/* trip button */
+#simpleBoard .sbd-trip { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; cursor: pointer;
+  border-radius: 10px; font-family: "IBM Plex Mono", ui-monospace, monospace; box-shadow: inset 0 0 18px rgba(0,0,0,.55); border-bottom-width: 5px; padding: 0 8px; }
+#simpleBoard .sbd-trip .big { font-size: 24px; font-weight: 700; letter-spacing: .14em; }
+#simpleBoard .sbd-trip .sub { font-size: 11px; letter-spacing: .05em; line-height: 1.3; text-align: center; max-width: 100%; }
+#simpleBoard .sbd-trip.idle { background: #2a1010; border: 2px solid #5a2222; border-bottom-width: 5px; color: #c0453f; }
+#simpleBoard .sbd-trip.idle:hover { border-color: #8a3030; }
+#simpleBoard .sbd-trip.lit { background: #3a0e0e; border: 2px solid #ff5a5a; border-bottom-width: 5px; color: #ff7a7a; animation: sbdTripFlash 0.9s steps(1, end) infinite; }
+#simpleBoard .sbd-trip.lit .sub { color: #ffd166; }
+#simpleBoard .sbd-trip.tripped { background: #1a1414; border: 2px solid #4a3434; border-bottom-width: 5px; color: #c9a27a; }
+#simpleBoard .sbd-trip.tripped .big { font-size: 20px; }
+@keyframes sbdTripFlash {
+  0%   { box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 18px 4px rgba(255,70,70,.55); background: #4a1010; }
+  50%  { box-shadow: inset 0 0 18px rgba(0,0,0,.55); background: #2a0c0c; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #simpleBoard .sbd-trip.lit { animation: none; box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 16px 3px rgba(255,70,70,.45); }
+}
+
+/* reactivity strip */
+#simpleBoard .sbd-rx { position: absolute; box-sizing: border-box; padding: 8px 14px 6px; background: var(--bg-plant, #0b1016); border: 1px solid var(--border); border-radius: var(--radius, 6px); }
+#simpleBoard .sbd-rx .hd { display: flex; align-items: center; gap: 12px; }
+#simpleBoard .sbd-rx .hd .ttl { font-size: 11px; color: #6b8598; letter-spacing: .16em; }
+#simpleBoard .sbd-rx .hd .note { font-size: 11px; color: var(--muted, #6f7b86); font-style: italic; }
+#simpleBoard .sbd-rx .hd .since { margin-left: auto; white-space: nowrap; font-size: 12px; color: var(--text-2, #98a3af); }
+#simpleBoard .sbd-rx .hd .zero { flex: none; width: auto; height: 22px; font-size: 11px; padding: 0 12px; }
+#simpleBoard .sbd-rx .grid { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, 24px) 28px; grid-auto-flow: column; column-gap: 34px; row-gap: 0; margin-top: 4px; }
+#simpleBoard .sbd-rx .cell { display: grid; grid-template-columns: 250px 1fr 52px; align-items: center; column-gap: 10px; }
+#simpleBoard .sbd-rx .cell.net { grid-column: 2; grid-row: 4; border-top: 1px solid var(--border); }   /* under the right column: the same zero rule and scale as the terms it sums */
+#simpleBoard .sbd-rx .nm { font-size: 13px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#simpleBoard .sbd-rx .nm .s { display: inline; font-size: 11px; color: var(--muted, #6f7b86); margin-left: 8px; }
+#simpleBoard .sbd-rx .net .nm { font-weight: 700; font-size: 14px; }
+#simpleBoard .sbd-rx .bar { position: relative; height: 24px; }
+#simpleBoard .sbd-rx .axis { position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid #3a4856; }   /* rows abut: one continuous zero rule per column */
+#simpleBoard .sbd-rx .b { position: absolute; top: 6px; height: 12px; border-radius: 1px; }
+#simpleBoard .sbd-rx .net .bar { height: 28px; } #simpleBoard .sbd-rx .net .b { top: 6px; height: 16px; }
+#simpleBoard .sbd-rx .v { text-align: right; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+#simpleBoard .sbd-rx .net .v { font-size: 17px; color: #d08fc0; }
+#simpleBoard .sbd-rx .pos { color: #7fd1a0; } #simpleBoard .sbd-rx .neg { color: #e7a35a; } #simpleBoard .sbd-rx .zer { color: var(--muted, #6f7b86); }
+#simpleBoard .sbd-rx .bpos { background: #3f8f62; } #simpleBoard .sbd-rx .bneg { background: #b9772f; } #simpleBoard .sbd-rx .bnet { background: #d08fc0; }
+#simpleBoard .sbd-rx .foot { font-size: 10px; color: var(--muted, #6f7b86); margin-top: 4px; display: flex; justify-content: space-between; }
