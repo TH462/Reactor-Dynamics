@@ -12,6 +12,10 @@
  *   2. THE THUMBS at a walkthrough's finished card: 👍 files ONE rating{id, kind:'walkthrough', v:'up'};
  *      the thanks replaces the thumbs, so a second tap files nothing; "Tell us more" opens the form
  *      from:'rating' with the one ticked context line.
+ *   4. PER STEP (owner, 2026-12-16): every step card ends with the row (the card body's last child, under the Continue
+ *      row); 👎 files ONE rating{id:'<leg>.<n>', kind:'step', v:'down'} and becomes "What was unclear? Leave
+ *      feedback" on the same line (Continue unmoved); the link opens the form from:'step_rating' with the step's context;
+ *      👍 is "Thanks." alone; a repaint keeps the thanks; a new run asks again; the finished card asks once.
  * The completion is forced (the started leg's index set past its last step, the instructor's own way into
  * `complete`): the finished card, not the walkthrough's route to it, is what is under test. The guided list's thumbs are driven
  * on a real ride in verify_telemetry_ui.js.
@@ -20,6 +24,8 @@
  * RD.Telemetry.event is wrapped and every call recorded as _clean() would send it.
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
+ * step_row_missing, step_row_above (drawn over the Continue row), step_no_memory (a repaint draws fresh thumbs), step_down_no_prompt,
+ * step_up_prompt, step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
  * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
@@ -40,18 +46,32 @@ var PATCH = {
     '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
   no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
   lesson_as_walkthrough: ["(RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';", "'walkthrough';"],
+  /* per step (owner, 2026-12-16) */
+  step_row_missing: ["        h += rateHtml(pr.id + '.' + (i + 1), 'step',", "        if (0) h += rateHtml(pr.id + '.' + (i + 1), 'step',"],
+  step_row_above: [["      h += ackRow;\n      /* \"WAS THIS CLEAR?\" PER STEP", "      /* \"WAS THIS CLEAR?\" PER STEP"],
+    ["          stepFirstWords(st.text), stRateKey);\n      }\n", "          stepFirstWords(st.text), stRateKey);\n      }\n      h += ackRow;\n"]],
+  step_no_memory: ["      var stRateKey = 'step|' + pr.id + '|' + i;", "      var stRateKey = 'step|' + pr.id + '|' + i + '|' + Math.random();"],
+  step_down_no_prompt: ["(v === 'down' ? RATE_STEP_DOWN :", "(false ? RATE_STEP_DOWN :"],
+  step_up_prompt: ["(v === 'down' ? RATE_STEP_DOWN :", "(v ? RATE_STEP_DOWN :"],
+  step_from_rating: ["      if (kind === 'step') openFeedback('step_rating', title);", "      if (kind === 'step') openFeedback('rating', title);"],
+  step_no_new_run: ["    cklRateRun = null;   // the next walkthrough shown is a new run", "    // the next walkthrough shown is a new run"],
+  step_on_kept: ["      if (!lastShown || rateDone[stRateKey]) {", "      if (true) {"],
   no_timeout: ["    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);", ''],
 };
 function shadowRoot() {
   if (!INJ) return ROOT;
   var pt = PATCH[INJ]; if (!pt) throw new Error('unknown INJECT ' + INJ);
   var src = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8');
-  if (src.indexOf(pt[0]) < 0) throw new Error('INJECT ' + INJ + ' did not match its anchor: the source moved');
+  var pairs = Array.isArray(pt[0]) ? pt : [pt];   // a patch may be several [anchor, replacement] pairs
+  pairs.forEach(function (q) {
+    if (src.indexOf(q[0]) < 0) throw new Error('INJECT ' + INJ + ' did not match its anchor: the source moved');
+    src = src.split(q[0]).join(q[1]);
+  });
   var dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_fb_'));
   fs.readdirSync(ROOT).forEach(function (n) { if (n !== 'ui') fs.symlinkSync(path.join(ROOT, n), path.join(dir, n)); });
   fs.mkdirSync(path.join(dir, 'ui'));
   fs.readdirSync(path.join(ROOT, 'ui')).forEach(function (n) { if (n !== 'app.js') fs.symlinkSync(path.join(ROOT, 'ui', n), path.join(dir, 'ui', n)); });
-  fs.writeFileSync(path.join(dir, 'ui', 'app.js'), src.split(pt[0]).join(pt[1]));
+  fs.writeFileSync(path.join(dir, 'ui', 'app.js'), src);
   return dir;
 }
 var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
@@ -279,6 +299,88 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     JSON.stringify(fo5) + ' ' + about);
   if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'form_rating_1440.png') });
   await c5.close();
+
+  /* ---- 4. per walkthrough step (owner, 2026-12-16: "We should add the "what this clear" thumbs up/down to each
+   *         walkthrough step discreetly below everything"; "If they click things down, below it, it should ask them if
+   *         they want to leave feedback and provide a link to the form.") ---- */
+  var c6 = await ctxFor(1440, 900);
+  await c6.addInitScript(function () { try { localStorage.setItem('rd_seen_fbnudge', '1'); } catch (e) {} });
+  var p6 = await open(c6);
+  async function startLeg(pg, id) {
+    if (!(await pg.isVisible('#missionOverlay'))) await pg.click('#mainMenuBtn');
+    await pg.click('[data-mmode="walkthroughs"]');
+    await pg.click('[data-wtstart="' + id + '"]');
+    await pg.waitForTimeout(800);
+    if (await pg.isVisible('#missionOverlay')) { var g2 = await pg.$('#missionOverlay [data-wtstart="' + id + '"]'); if (g2) await g2.click(); await pg.waitForTimeout(800); }
+    await pg.waitForSelector('#cklRun .ckl-active .fb-step', { timeout: 6000 }).catch(function () {});
+  }
+  var stepGeo = function (pg) { return pg.evaluate(function () {
+    var card = document.querySelector('#cklRun .ckl-step.ckl-active'), body = card && card.querySelector('.ckl-body');
+    var row = body && body.querySelector('.fb-step'), ack = body && body.querySelector('.ckl-ack-row'), cont = body && body.querySelector('.wt-continue');
+    var r = cont && cont.getBoundingClientRect();
+    return { step: card && card.getAttribute('data-ckl-step'), has: !!row, last: !!row && body.lastElementChild === row,
+      afterAck: !!(row && ack && (ack.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING)),
+      lastDesc: !!row && (function () { var all = card.querySelectorAll('*'); return row.contains(all[all.length - 1]); })(),
+      text: row ? row.textContent.replace(/\s+/g, ' ').trim() : null, thumbs: row ? row.querySelectorAll('[data-rate]').length : 0,
+      ask: !!(row && row.querySelector('.fb-step-ask')), more: !!(row && row.querySelector('[data-rate-more]')),
+      cont: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)].join(',') : null,
+      focus: document.activeElement ? (document.activeElement.className || document.activeElement.tagName) : '',
+      fs: row ? getComputedStyle(row).fontSize : '', h: row ? Math.round(row.getBoundingClientRect().height) : 0 };
+  }); };
+  await startLeg(p6, 'pwr_heatup');
+  var g1 = await stepGeo(p6);
+  ck('a walkthrough step card ends with "Was this clear? 👍👎": the card body\'s last child, under the Continue row, nothing after it',
+     g1.has && g1.last && g1.afterAck && g1.lastDesc && g1.text === 'Was this clear? 👍👎' && g1.thumbs === 2, JSON.stringify(g1));
+  ck('...small (11 px) and it does not take focus when the step is drawn', g1.fs === '11px' && !/fb-step/.test(g1.focus), g1.fs + ' focus=' + g1.focus);
+  if (SHOTS) { var cardEl = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl) await cardEl.screenshot({ path: path.join(SHOTS, 'step_rating_card.png') }); await p6.screenshot({ path: path.join(SHOTS, 'step_rating_1440.png') }); }
+  await p6.evaluate(function () { window.__ev = []; });
+  /* scrolled to where a player would be to see the row (on a long step it sits under the fold of #cklLog, below the
+   * pinned Continue), then tapped IN PAGE: a Playwright click would scroll the log itself and move the button */
+  await p6.evaluate(function () { var s = RD.__dev.service(); if (s.running) s.stop(); document.querySelector('#cklLog').scrollTop = 1e6; });   // held: a live row ticking would move the card
+  await p6.waitForTimeout(300);   // the scroll cue settles on the scroll event (it is a line of the Continue row)
+  g1 = await stepGeo(p6);
+  await p6.evaluate(function () { document.querySelector('#cklRun .ckl-active .fb-step [data-rate="down"]').click(); }); await p6.waitForTimeout(200);
+  var r6 = await evs(p6, 'rating'), g2 = await stepGeo(p6);
+  ck('👎 files ONE rating {id: pwr_heatup.1, kind step, v down}', r6.length === 1 && r6[0].id === 'pwr_heatup.1' && r6[0].kind === 'step' && r6[0].v === 'down', JSON.stringify(r6));
+  ck('...turns into "What was unclear? Leave feedback" in the thumbs\' place, the row still the card\'s last child and no taller',
+     g2.text === 'What was unclear? Leave feedback' && g2.ask && g2.more && g2.thumbs === 0 && g2.last && g2.h === g1.h, JSON.stringify(g2));
+  ck('...and the Continue button did not move (before ' + g1.cont + ', after ' + g2.cont + ')', !!g1.cont && g1.cont === g2.cont);
+  if (SHOTS) { var cardEl2 = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl2) await cardEl2.screenshot({ path: path.join(SHOTS, 'step_rating_down.png') }); }
+  await p6.evaluate(function () { var box = document.querySelector('#cklRun .ckl-active .fb-step'); var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); box.appendChild(x); x.click(); });
+  ck('a second tap on the same step files nothing', (await evs(p6, 'rating')).length === 1, JSON.stringify(await evs(p6, 'rating')));
+  /* the next step: fresh thumbs; 👍 there is the thanks alone */
+  await p6.evaluate(function () { var s = RD.__dev.service(); s.instructor.checklist.idx = 1; if (!s.running) s.start(); });
+  await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '1'; }, null, { timeout: 6000 }).catch(function () {});
+  var g3 = await stepGeo(p6);
+  ck('the next step gets its own fresh thumbs', g3.step === '1' && g3.thumbs === 2 && g3.last, JSON.stringify(g3));
+  await p6.click('#cklRun .ckl-active .fb-step [data-rate="up"]'); await p6.waitForTimeout(200);
+  var g4 = await stepGeo(p6), r6b = await evs(p6, 'rating');
+  ck('👍 files {pwr_heatup.2, step, up} and shows "Thanks." alone — no prompt, no link', r6b.length === 2 && r6b[1].id === 'pwr_heatup.2' && r6b[1].v === 'up'
+     && g4.text === 'Thanks.' && !g4.ask && !g4.more, JSON.stringify(g4) + ' ' + JSON.stringify(r6b));
+  /* back to step 1: a rebuilt card keeps that step's thanks and its prompt, never fresh thumbs */
+  await p6.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 0; });
+  await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '0'; }, null, { timeout: 6000 }).catch(function () {});
+  var g5 = await stepGeo(p6);
+  ck('a repaint of a rated step keeps its thanks (and the 👎 prompt), never fresh thumbs', g5.step === '0' && g5.thumbs === 0 && g5.ask && g5.text === 'What was unclear? Leave feedback', JSON.stringify(g5));
+  await p6.click('#cklRun .ckl-active .fb-step [data-rate-more]'); await p6.waitForTimeout(300);
+  var fo6 = await evs(p6, 'feedback_open'), about6 = await p6.textContent('#fbAboutTxt').catch(function () { return ''; });
+  ck('"Leave feedback" opens the form from:step_rating with the step as the ticked context line',
+     await p6.isVisible('#feedbackOverlay') && fo6.length === 1 && fo6[0].from === 'step_rating' && /^About: \S.* — step 1: Start the reactor coolant pumps\.$/.test(about6)
+     && await p6.isChecked('#fbAboutOn'), JSON.stringify(fo6) + ' ' + about6);
+  await p6.keyboard.press('Escape'); await p6.waitForTimeout(200);
+  if (await p6.isVisible('#feedbackOverlay')) await p6.click('#fbCancel').catch(function () {});
+  /* a new run of the leg rates afresh: End walkthrough, start it again */
+  await p6.click('[data-ckl-stop]').catch(function () {}); await p6.waitForTimeout(600);
+  await startLeg(p6, 'pwr_heatup');
+  var g6 = await stepGeo(p6);
+  ck('a new run of the leg asks again (End walkthrough, start it over: step 1 has fresh thumbs)', g6.step === '0' && g6.thumbs === 2, JSON.stringify(g6));
+  /* the finished leg's kept last step draws no step thumbs: the leg-end rating is the one asked there */
+  await p6.evaluate(function () { var s = RD.__dev.service(), c = s.instructor.checklist; c.idx = c.proc.steps.length; if (!s.running) s.start(); });
+  await p6.waitForSelector('#cklRun .fb-rate', { timeout: 6000 }).catch(function () {});
+  var kept = await p6.evaluate(function () { return { leg: document.querySelectorAll('#cklRun .fb-rate [data-rate]').length, step: document.querySelectorAll('#cklRun .fb-step [data-rate]').length,
+    asks: (document.getElementById('cklRun').textContent.match(/Was this clear\?/g) || []).length }; });
+  ck('the finished card asks once: the leg-end 👍👎 only, no step thumbs on the kept last step', kept.leg === 2 && kept.step === 0 && kept.asks === 1, JSON.stringify(kept));
+  await c6.close();
 
   ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await b.close();

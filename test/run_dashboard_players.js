@@ -61,6 +61,11 @@ var INJECTIONS = {
   'fb-rating-kinds-merged': ['feedback.js', "const id = m[1] + ':' + m[2];", 'const id = m[1];'],
   'fb-rating-lesson-dropped': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided):(up|down)'],
   'fb-rating-pct-of-down': ['feedback.js', 'Math.round((100 * o.up) / (o.up + o.down))', 'Math.round((100 * o.down) / (o.up + o.down))'],
+  'fb-step-sorted-by-total': ['feedback.js', 'sort((a, b) => b.down - a.down || (b.up + b.down)', 'sort((a, b) => (b.up + b.down)'],
+  'fb-step-kind-dropped': ['feedback.js', "/^(.+)\\.(\\d+):step:(up|down)$/", "/^(.+)\\.(\\d+):stp:(up|down)$/"],
+  'fb-step-in-leg-table': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided|lesson|mission|step):(up|down)'],
+  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough step',", ''],
+  'fb-step-empty-silent': ['feedback.js', "No step ratings in this window", "No ratings for steps"],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -219,7 +224,12 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       { ev: 'feedback_nudge', k: 'timeout', n: 5 }, { ev: 'feedback_nudge', k: 'x', n: 1 }, { ev: 'feedback_nudge', k: 'outside', n: 2 },
       { ev: 'rating', k: 'pwr_startup_1:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup_1:walkthrough:down', n: 1 },
       { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 },
-      { ev: 'rating', k: 'opener_pwr2_hfp:lesson:up', n: 1 }, { ev: 'rating', k: 'opener_pwr2_hfp:lesson:down', n: 1 }],
+      { ev: 'rating', k: 'opener_pwr2_hfp:lesson:up', n: 1 }, { ev: 'rating', k: 'opener_pwr2_hfp:lesson:down', n: 1 },
+      // Per step (2026-12-16): heatup 3 1/4, heatup 12 3/2, startup 10 0/2, startup 2 5/0; 2 opened the form from a step's 👎.
+      { ev: 'rating', k: 'pwr_startup.2:step:up', n: 5 }, { ev: 'rating', k: 'pwr_startup.10:step:down', n: 2 },
+      { ev: 'rating', k: 'pwr_heatup.12:step:up', n: 3 }, { ev: 'rating', k: 'pwr_heatup.12:step:down', n: 2 },
+      { ev: 'rating', k: 'pwr_heatup.3:step:up', n: 1 }, { ev: 'rating', k: 'pwr_heatup.3:step:down', n: 4 },
+      { ev: 'feedback_open', k: 'step_rating', n: 2 }],
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   /* An R2-shaped fake: ASCENDING keys, prefix, limit, cursor. bundles/<utc day>/<base36 ms>-<n>. 1500 old
@@ -267,6 +277,16 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      [rateRow(f1, 'pwr_startup_1', 'walkthrough'), rateRow(f1, 'steam_break_inside', 'scenario'), rateRow(f1, 'pwr_startup_1', 'scenario')].join(' | '));
   ck('bug reports received in the window: 1203 (one filed 22:00 EST on the last day, UTC 12-08) — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
      /Bug reports received in this window: <b>1203<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
+  /* the per-step table (2026-12-16): most 👎 first, ties by total; never folded into the leg table */
+  var stepTbl = (/<h3>Was this step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
+  var stepOrder = []; stepTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+    function (_, leg, st, up, dn, pc) { stepOrder.push(leg + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
+  ck('"Was this step clear?": one row per step, most 👎 first, ties by total (heatup 3 1/4, heatup 12 3/2, startup 10 0/2, startup 2 5/0)',
+     stepOrder.join(' | ') === 'pwr_heatup.3 1/4 20% | pwr_heatup.12 3/2 60% | pwr_startup.10 0/2 0% | pwr_startup.2 5/0 100%'
+     && /<th>Walkthrough<\/th><th class="num">Step<\/th>/.test(stepTbl), stepOrder.join(' | ') || '(no step table)');
+  ck('step ratings stay out of the per-walkthrough table', !/<span class="mono">pwr_(heatup|startup)\.\d+<\/span> <span class="muted">/.test(f1));
+  ck('opened from a step\'s 👎: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough step') === '2',
+     rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough step'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
@@ -279,8 +299,9 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('an "All" window lists at most the last 92 UTC days (reports expire at 90), and still counts every stored report in them (2704: the window now holds the November 1500 and the 12-01 04:59Z one)',
      Object.keys(dset).length <= 92 && /Bug reports received in this window: <b>2704<\/b>/.test(fAll), Object.keys(dset).length + ' days listed');
   var f2 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.resolve({ objects: [], truncated: false }); } } }, '2026-11-10', '2026-11-12');
-  ck('an empty window says no one opened it OR it predates the tracking — never a table of zeros',
+  ck('an empty window says no one opened it OR it predates the tracking — never a table of zeros (the step table too)',
      /No one opened the feedback form in this window — or the window is from before/.test(f2) && !/<table>/.test(f2)
+     && /No step ratings in this window, or the window is from before the per-step/.test(f2)
      && /Bug reports received in this window: <b>0<\/b>/.test(f2));
   var f3 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.reject(new Error('r2 down')); } } }, '2026-12-01', '2026-12-07');
   ck('a bucket failure is said, not printed as 0', /<p class="err">Bug reports received could not be counted: <span class="mono">r2 down/.test(f3)

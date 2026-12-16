@@ -259,11 +259,13 @@ var INJECTIONS = {
   'wk-guided-key-no-row': ['worker/src/index.js', "  guided_row: ['id', 'step'],", "  guided_row: 'id',"],
   // A hand-copied closed list in the schema: a failure missing from it is dropped silently.
   'wk-feedback-close-no-key': ['worker/src/index.js', "  feedback_close: 'sent',", ''],
-  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating'] } },", "feedback_open:   { props: { from: 'enum' } },"],
+  'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating', 'step_rating'] } },", "feedback_open:   { props: { from: 'enum' } },"],
   // The nudge and the rating (2026-12-15): the rating's kind dropped from the key folds the
   // walkthrough and guided tables together; a nudge caller that stops naming its button.
   'wk-rating-key-no-kind': ['worker/src/index.js', "  rating: ['id', 'kind', 'v'],", "  rating: ['id', 'v'],"],
   'tel-nudge-caller-unnamed': ['ui/app.js', "function nudgeOpen() { nudgeHide('clicked'); openFeedback('nudge'); }", "function nudgeOpen() { nudgeHide('clicked'); openFeedback('header'); }"],
+  // The per-step rating (2026-12-16): an id guard shorter than `pwr_tmi2_meltdown.12` drops that leg's step ratings unseen.
+  'tel-step-id-cut': ['site/telemetry.js', "  var MAX_STR = 48;                           // an enum that long is a mistake, not a value", "  var MAX_STR = 16;"],
   'tel-rating-v-free': ['site/telemetry.js', "v: ['up', 'down'] } },", "v: 'enum' } },"],
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
@@ -1373,9 +1375,9 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var appSrc = readSrc('ui/app.js');
     var calls = [], cm, cre = /openFeedback\(([^)]*)\)/g;
     while ((cm = cre.exec(appSrc))) if (!/function openFeedback/.test(appSrc.slice(Math.max(0, cm.index - 9), cm.index + 12))) calls.push(cm[1].split(',')[0].trim());
-    var FROMS = ['header', 'settings', 'level_complete', 'nudge', 'rating'];
+    var FROMS = ['header', 'settings', 'level_complete', 'nudge', 'rating', 'step_rating'];
     ck('every openFeedback() caller names its button from the closed list (' + FROMS.join(', ') + '), and each is called',
-      calls.length >= 5 && calls.every(function (x) { return /^'(header|settings|level_complete|nudge|rating)'$/.test(x); })
+      calls.length >= 6 && calls.every(function (x) { return /^'(header|settings|level_complete|nudge|rating|step_rating)'$/.test(x); })
       && FROMS.every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
     /* The nudge and the rating (owner, 2026-12-15): the real TEL helpers file closed enums, and the
      * client's schema refuses anything else (a rating's free text, a nudge act off the list). */
@@ -1413,8 +1415,17 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
   var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
   var nd = T._clean('feedback_nudge', { act: 'hovered' });
-  var kinds = ['walkthrough', 'guided', 'lesson', 'mission'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
-  ck('rating.kind takes walkthrough, guided, lesson and mission (the four places the thumbs are drawn)', kinds.length === 4, kinds.join());
+  var kinds = ['walkthrough', 'guided', 'lesson', 'mission', 'step'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
+  ck('rating.kind takes walkthrough, guided, lesson, mission and step (the five places the thumbs are drawn)', kinds.length === 5, kinds.join());
+  /* the per-step id (2026-12-16) is `<leg>.<step number>`: the longest leg id plus a two-digit step must pass the open-enum
+   * guard (<= 48 chars, [A-Za-z0-9_.:-]) or every step rating of that leg is silently dropped */
+  var stIds = (function () {   // every pwr2 leg's LAST step id, off the real pool
+    var sv = global.RD, out = [];
+    try { global.RD = {}; require('vm').runInThisContext(readSrc('ui/manual_procedures.js'));
+      out = (global.RD.MANUAL_PROCEDURES.pwr2 || []).map(function (pr) { return pr.id + '.' + pr.steps.length; }); } catch (e) { out = []; } finally { global.RD = sv; }
+    return out;
+  })(), stOk = stIds.filter(function (id) { var o = T._clean('rating', { id: id, kind: 'step', v: 'down' }); return o && o.id === id; });
+  ck('a step rating id <leg>.<n> survives the client schema (' + stIds.join(', ') + ')', stIds.length >= 8 && stOk.length === stIds.length, stOk.join());
   ck('rating refuses a v off up/down and any note; feedback_nudge refuses an act off its list',
     rt && rt.id === 'pwr_startup_1' && rt.kind === 'walkthrough' && !('v' in rt) && !('note' in rt) && nd && !('act' in nd),
     JSON.stringify(rt) + ' ' + JSON.stringify(nd));
