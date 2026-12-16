@@ -27,7 +27,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
-    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
+    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 4 && !/Three Mile/.test(await p.textContent('#mpContent')));
     await p.click('[data-mmode="accidents"]');
     // Two starts since Davis-Besse (2026-12-13), three since the small-break LOCA, five since the two steam breaks (2026-12-14): Three Mile Island first.
     ck(T + 'Scenarios offers Three Mile Island first, then Davis-Besse, the small-break LOCA and the two steam breaks', (await p.$$('#mpContent .btn')).length === 5 && /Three Mile Island[\s\S]*Davis-Besse[\s\S]*Small-break LOCA[\s\S]*Steam break outside containment[\s\S]*Steam break inside containment/.test(await p.textContent('#mpContent')));

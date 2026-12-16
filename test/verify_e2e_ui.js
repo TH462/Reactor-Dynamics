@@ -2189,6 +2189,16 @@ async function testMissionCloseResumes(page) {
   await page.click('#mainMenuBtn');
   await page.waitForTimeout(400);
   if (!(await page.isVisible('#missionOverlay'))) throw new Error('could not reopen Plant & Mission');
+  /* #812 (OWNER, 2026-12-16: "get rid of the 50% starting condition and replace it with where you start the
+   * mode 1 power ascension walkthrough"): the Free Play list offers the raise-power start and not 50_percent. */
+  if (!(await page.isVisible('[data-mfree]'))) await page.click('[data-mmode="free"]', { timeout: 4000 });
+  var icRows = await page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('#missionOverlay [data-minit]'),
+      function (r) { return r.getAttribute('data-minit'); });
+  });
+  if (icRows.indexOf('50_percent') >= 0 || icRows.indexOf('low_power') < 0 || icRows.length < 4)
+    throw new Error('#812: Free Play start list is [' + icRows.join(', ') + '] - expected low_power and no 50_percent');
+  log.push('#812 Free Play starts: ' + icRows.join(', '));
   await startFreePlay(page);
   /* was waitForTimeout(1200): wait on the two states the assertions read — closed AND
    * running (#513). On the defect it waits the ceiling and reds as before. NOTE the

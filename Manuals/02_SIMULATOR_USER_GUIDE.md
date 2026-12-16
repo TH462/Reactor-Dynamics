@@ -32,7 +32,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 | 1 | Press **Main Menu** in the tools row (it also opens on every load) |
 | 2 | Click **Free Play** |
 | 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session, or **Scenarios** for an accident) |
-| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
+| 4 | Starting conditions: **Hot Full Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
 | 5 | Press **Play** if paused; set speed **1×** until familiar |
 
 ---
@@ -253,12 +253,11 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 | State ID | Label | Plant MODE | Board meaning |
 |----------|-------|------------|---------------|
 | `hot_full_power` | Hot Full Power | **Mode 1, At Power** | Critical ~100 %, ~100 MWe |
-| `50_percent` | 50 % Power | **Mode 1, At Power** | Critical, 50 % power, 50 MWe |
 | `low_power` | At Power — power ascension | **Mode 1, At Power** | Critical, about **10 %** power and **10 MWe** — the hand-off point between the startup and the power ascension |
 | `hot_zero_power` | Hot Standby | **Mode 3, Hot Standby** | Subcritical, hot T/P, control bank in, SR on |
 | `cold_shutdown` | Cold Shutdown | **Mode 5, Cold Shutdown** | Subcritical, RCS **122 °F (50 °C) / 363 psi (2.50 MPa)**, **RCPs secured**, **RHR in service**, both banks in, the P-11 blocks taken, SR on, boron 938 ppm — the SG secondary rides at its own saturation, **1.8 psi (0.0127 MPa)** |
 
-The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states are the whole Free Play list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
+The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These four states are the whole Free Play list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
 
 ### 5.4 The Three Mile Island scenario
 

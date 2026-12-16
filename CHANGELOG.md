@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc3] — 2026-12-16
 
+### Changed — the 50 % Power start is off the Free Play menu (2026-12-16, #812)
+
+- **Free Play no longer lists 50 % Power**; the owner asked for it to be replaced by where the Mode 1 power ascension walkthrough starts. That start, `At Power — power ascension` (`low_power`: 9.6 % power, Tavg 550.3 °F (287.9 °C), 2235 psi (15.41 MPa), boron 917 ppm, rod bank at step 507), was already on the menu and is what `pwr_raise_power` loads. The `50_percent` preset stays in the engine for gates, scenarios and old saves. Manual 02 §5.3 updated (Rev 34 item g).
+
 ### Fixed — Three Mile Island heater row stays checked through an ECCS restart; HEATUP RATE HI turn-off margin (2026-12-16)
 
 - **The heater/letdown row no longer un-checks a correct action**: it graded "pressure under 1,100 psig" as its stand-in for "heaters not in AUTO". On the list's route (heaters OFF above 1,050 psi, ECCS restarted below 60 %) the second restart pushed pressure to 1,110 / 1,105 psig (seeds 42 / 7) with the heaters OFF, and the row went white for 2 min. It now grades the AUTO selector itself (a new `ch: 'ctl'` condition channel in the list grammar, reading the engine's control state); AUTO still un-checks it at once.
