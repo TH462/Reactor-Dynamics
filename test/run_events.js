@@ -309,6 +309,20 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   ck('every command the board sends has a mark', Object.keys(sent).length > 30 && unnamed.length === 0,
     Object.keys(sent).length + ' commands' + (unnamed.length ? ', unnamed: ' + unnamed.join(',') : ''));
 
+  /* #919: the attribution tables must be keyed on commands something actually sends (board
+   * wiring or app.js), else the entry is dead; and the operator actions the audit found
+   * unattributed must be in them. */
+  var appSrc = fs.readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'), sentAny = Object.assign({}, sent);
+  appSrc.replace(/action: *'([a-z_]+)'/g, function (m, a) { sentAny[a] = true; return m; });
+  var deadT = Object.keys(RD.Events.CMD_TIER).concat(Object.keys(RD.Events.CMD_REF)).filter(function (a) { return !sentAny[a]; });
+  ck('every CMD_TIER / CMD_REF key is a command the board or app sends', deadT.length === 0, deadT.join(','));
+  var MUST = ['scram', 'reset_rps', 'trip_turbine', 'latch_turbine', 'open_msiv', 'close_msiv', 'open_porv_manual', 'close_porv',
+    'open_block_valve', 'close_block_valve', 'set_rcp', 'set_hpi', 'set_rhr'];
+  var miss = MUST.filter(function (a) { return !RD.Events.CMD_TIER[a]; });
+  ck('the operator actions the board sends are all attributed in CMD_TIER', miss.length === 0, miss.join(','));
+  var e0 = stream(); e0.command(1, { action: 'close_msiv' }, false, {});
+  ck('an MSIV close lands at tier 2 against the MSIV', e0.events[0].tier === 2 && e0.events[0].ref === 'MSIV', JSON.stringify(e0.events[0]));
+
   var e = stream(), i;
   for (i = 0; i < 10; i++) e.command(20 + i * 0.5, { action: 'rod_nudge', group_id: 'control_rods', steps: -1 }, false, { wall: 1000 + i * 500 });
   ck('ten rod taps are one mark, with the steps', e.actions().length === 1 && texts(e) === 'CONTROL RODS INSERT, 10 steps', texts(e));
