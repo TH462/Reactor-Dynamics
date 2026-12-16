@@ -39,6 +39,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc2] — 2026-12-16
 
+### Fixed — Three Mile Island heater row stays checked through an ECCS restart; HEATUP RATE HI turn-off margin (2026-12-16)
+
+- **The heater/letdown row no longer un-checks a correct action**: it graded "pressure under 1,100 psig" as its stand-in for "heaters not in AUTO". On the list's route (heaters OFF above 1,050 psi, ECCS restarted below 60 %) the second restart pushed pressure to 1,110 / 1,105 psig (seeds 42 / 7) with the heaters OFF, and the row went white for 2 min. It now grades the AUTO selector itself (a new `ch: 'ctl'` condition channel in the list grammar, reading the engine's control state); AUTO still un-checks it at once.
+- **HEATUP RATE HI clears only after the meter has read under 100 °F/hr (55.6 °C/hr) for 25 s**, the same hold as COOLDOWN RATE HI (owner ruling 2026-12-16, "2. Yes, add a turn off margin"). MEASURED six seeds: re-lights within 30 s of a clear 2 → 0 (Three Mile Island list route), 2 → 0 (its late branch), 1 → 0 (steam break outside, MSIV at 3 min, seeds 42 / 7); arrivals 20 → 18, 46 → 44, 3 → 2. Declared simulator margin; Manual 06 §PWR-A35 gains a Clears row.
+
 ### Fixed — chart ribbon attributes the operator's actions; the CSV exports the linear nuclear channels (2026-12-16)
 
 - **Operator actions are classed by the commands the board really sends** (#919): the event tables named nine commands this plant never receives (`trip_reactor`, `set_porv`, `set_msiv`...). They are re-keyed, so a manual turbine trip and an RPS reset now draw the full-height operator line (tier 1) and the event-log CSV carries the right tier; the board's own controls already get their "(you)" marks from the chart control marks. run_events checks that every board command is tiered or tier 3 by design.

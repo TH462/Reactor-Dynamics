@@ -270,5 +270,23 @@ ck('inside, AFW blocked at 10 min (the end line\'s Before): by 2 h the generator
   });
 });
 
+/* HEATUP RATE HI'S TURN-OFF MARGIN (owner 2026-12-16, "2. Yes, add a turn off margin"). Outside, MSIV shut at 3 min: the bottled
+ * generator reheats the primary past 100 degF/hr at about 16½ min. MEASURED seed 7 (2026-12-16): no hold, 2 arrivals, re-lit 2 s after
+ * it cleared (993 s, 1,002 s); with the 25 s clear hold, 1. Seeds 42 / 7 both light at 993 s; seed 42 never re-lit, so this rides seed 7.
+ * INJECTION: INJECT=heat_nohold (the hold dropped) -> red, 2 arrivals, 1 re-lit. */
+(function () {
+  var A = RD.PWR_PROTECTION.alarms.filter(function (a) { return a.id === 'heatup_rate_high'; })[0], h0 = A.clear_hold_s;
+  if (INJ === 'heat_nohold') delete A.clear_hold_s;
+  var q = boot(7, OUT); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, T = 0, was = false, clr = null, arr = 0, relit = 0, L = q.layer, E = L._evalAlarms;
+  L._evalAlarms = function (ins, dt) { E.call(this, ins, dt); T += dt || 0; var on = (this.alarmStates.heatup_rate_high || 'clear') !== 'clear';
+    if (on && !was) { arr++; if (clr != null && T - clr < 30) relit++; } if (!on && was) clr = T; was = on; };
+  q.timeAcceleration = 10;
+  for (var t = 1; t <= 1400; t += (t < 900 ? 1 : 10)) { if (t >= 900) q.timeAcceleration = 60; if (t === 180) { to(q, t0 + 180); q.handleCommand({ action: 'close_msiv' }); } to(q, t0 + t); }
+  if (h0 != null) A.clear_hold_s = h0;
+  ck('outside, MSIV shut at 3 min, seed 7: HEATUP RATE HI lights for the reheat and never re-lights within 30 s of clearing', arr >= 1 && relit === 0,
+     arr + ' arrivals, ' + relit + ' re-lit', 'heat_nohold');
+})();
+
 console.log('\nSTEAM LINE BREAK STARTS: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

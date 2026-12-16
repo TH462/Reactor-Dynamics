@@ -164,8 +164,9 @@ var recov = (function () {
            note: 'stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %, peak ' + coldP.toFixed(0) + ' psig with Tcold under 322 degF (min ' + minTc.toFixed(0) + ' degF)' };
 })();
 ck('the late recovery done as the list says: no safety lift after ECCS STOP, the pressurizer never fills, and under 1,100 psig once Tcold is below 322 degF, to 10 h', recov.ok, recov.note);
-/* critic round 2: AUTO unsheds the heaters too, so the row also needs pressure under 1,100 psig and follows it live.
- * INJECTION: heater AUTO instead of the band -> 2,234 psig and this goes red (it ticked before the pressure term). */
+/* critic round 2: AUTO unsheds the heaters too, so the row also needs the heaters out of AUTO (graded on the selector since
+ * 2026-12-16; a pressure-under-1,100-psig proxy before) and follows it live.
+ * INJECTION: heater AUTO instead of the band -> 2,234 psig and this goes red (it ticked before the AUTO term). */
 ck('and the heaters-and-letdown row is checked at the end of that ride', recov.row);
 /* layman pass 2026-12-15: "LETDOWN OPEN if unlit" -- on this branch it is not. MEASURED seed 42: STOP 3:24:50 with the
  * pressurizer at 0 % and letdown ISOLATED on the 17 % cut; the press at 4:10:53 (level 27 %) re-lines it. */
@@ -218,6 +219,26 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
      stop !== null && !d() && ts.letdown_flow_actual > 0 && psig < 1100 && ts.pzr_heaters_shed === true, psig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); to(q, q.simTime + 120);
   ck('and heater MANUAL checks it', d());
+  /* THE HEATERS OFF WHILE ECCS PUSHES PRESSURE UP (2026-12-16, HR9). The row graded "pressure under 1,100 psig" as its proxy for
+   * not-AUTO, and on this list's route (heaters OFF above 1,050 psi, ECCS restarted below 60 %) un-checked for 2 min at the second
+   * restart, heaters OFF at 1,110 / 1,105 psig true (seeds 42 / 7, 13:59:30 / 14:05:00): a correct action read as wrong. Here, from
+   * a save at 5 h: heaters OFF, ECCS START, ride until the pressure is past 1,100 psig; the row must stay checked. Then, from the
+   * same save, heater AUTO un-checks it (the selector, not the pressure).
+   * INJECTION: put `{ p: 'pressure_mpa', max: 7.69 }` back in the row's `and` -> the first red. */
+  var sv5 = JSON.parse(JSON.stringify(q.saveState())), off = { pk: 0, lost: 0, hi: 0, kw: 0 };
+  q.handleCommand({ action: 'set_heater', power_pct: 0 }); q.handleCommand({ action: 'set_hpi', active: true });
+  for (var te = q.simTime + 10, tEnd = q.simTime + 1800; te <= tEnd && off.hi < 6; te += 10) {
+    var ze = to(q, te).true_state, pe = ze.pressure_mpa * 145.038 - 14.7;
+    off.pk = Math.max(off.pk, pe); off.kw = Math.max(off.kw, ze.pzr_heater_kw);
+    if (pe > 1100) { off.hi++; if (!d()) off.lost++; }
+  }
+  ck('heaters OFF, ECCS restarted: the row stays checked while the injected water carries pressure past 1,100 psig',
+     off.hi >= 6 && off.lost === 0 && off.kw === 0, 'peak ' + off.pk.toFixed(0) + ' psig, ' + off.hi + ' samples over 1,100, ' + off.lost + ' unchecked, ' + off.kw + ' kW');
+  q.loadState(JSON.parse(JSON.stringify(sv5))); q.timeAcceleration = 60; q.attentionStops = false; to(q, q.simTime + 10);
+  /* INJECTION: drop the row's `heater_auto` term -> red (AUTO at ~1,010 psig passes the band and the old pressure term). */
+  var wasOn = d(); q.handleCommand({ action: 'set_heater', auto: true }); var za = to(q, q.simTime + 10);
+  ck('...and heater AUTO un-checks it at once, whatever the pressure', wasOn && !d() && za.control_state.heater_auto === true,
+     'before ' + wasOn + ', after ' + d() + ', ' + (za.true_state.pressure_mpa * 145.038 - 14.7).toFixed(0) + ' psig');
   /* OVERDUE (owner 2026-12-15: "when the time is up for a step, turn that step yellow"): on these, the list's own times,
    * the steps the player takes check off before their due time (RD.startRowDue: `act` rows only, printed + 1 min or 10 %; the STOP at 75 % and the hold carry `due: false`). Row 13
    * waits on the heater press this ride delays to 5 h; row 14 (15 h 50 min) is not ridden: both check on the press.
@@ -275,9 +296,10 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
    * INJECTION, by hand 2026-12-15: `reversed` returning false -> 0-8,10,12,14 and red. */
   ck('stopping the restarted ECCS checks the stop row and leaves the start row checked; letdown flowing alone does not check the heater row', done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done());
   q.handleCommand({ action: 'set_heater', power_pct: 50 }); var hz = to(q, q.simTime + 2).true_state, hpsig = hz.pressure_mpa * 145.038 - 14.7;
-  /* MEASURED here: 2,019 psig, hot plant, letdown flowing, heaters unshed. The row also needs pressure under 1,100 psig
-   * (critic round 2), so it stays unchecked; the band ride above proves it checks. */
-  ck('heater MANUAL with letdown flowing but pressure above 1,100 psig leaves the heaters-and-letdown row unchecked',
+  /* MEASURED here: 2,019 psig, hot plant, letdown flowing, heaters unshed. MANUAL above 1,050 psi on the tile fails the band
+   * (graded on the heaters since 2026-12-16; a pressure-under-1,100-psig term did it before, critic round 2), so it stays
+   * unchecked; the band ride above proves it checks. */
+  ck('heater MANUAL with letdown flowing, the tile far above 1,050 psi, leaves the heaters-and-letdown row unchecked',
      hpsig > 1100 && !hz.pzr_heaters_shed && hz.letdown_flow_actual > 0 && done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done() + ', ' + hpsig.toFixed(0) + ' psig');
   q.handleCommand({ action: 'set_hpi', active: true }); to(q, q.simTime + 5);
   ck('a second START leaves the start and stop rows checked', done() === '0,1,2,3,4,5,6,7,8,9,11,12,14', done());

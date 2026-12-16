@@ -585,7 +585,16 @@
     // untouched: a real cooldown past the limit lights it on the evaluation it happens. DECLARED
     // SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus.
     { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
-    { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
+    // HEATUP RATE HI TURN-OFF MARGIN (owner 2026-12-16, "2. Yes, add a turn off margin"): the same 25 s clear hold as
+    // COOLDOWN RATE HI above, on the same meter. MEASURED arrivals, six seeds (42, 7, 99, 123, 1, 2024), re-lights within
+    // 30 s of a clear in brackets, before -> after: Three Mile Island list route to 16 h 40 min 20 (2: 0 s and 0 s) -> 18 (0);
+    // its late branch to 10 h 46 (2: 2 s and 4 s) -> 44 (0); steam break outside, MSIV shut at 3 min (seeds 42, 7) 3 (1: 2 s)
+    // -> 2 (0). The TMI list route's other close pair (95-111 s apart with the hold, at the ECCS STOP) is two
+    // reheat surges, left as two. A value margin (clear under 97 degF/hr, 53.9 degC/hr) on top moved nothing (the same counts),
+    // so none is set. The lower-power walkthrough forbids this tile's arrival and the "stays put" end check does not read it.
+    // DECLARED SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus (2026-12-16,
+    // 0 hits in this lane's 43 documents; the workbench and backshop corpora were not on the machine to scan).
+    { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
     { id: 'pzr_pressure_high', instrument: 'primary_pressure', direction: 'high',    setpoint: 15.86, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure High',       label_industry: 'PZR PRESS HI' },
     { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },

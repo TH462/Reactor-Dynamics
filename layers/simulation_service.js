@@ -459,10 +459,15 @@
   /* ONE CONDITION OF A ROW'S `done` (or of the verdict below): equal to `v`, or at or past `min` / `max`, on the true state or,
    * with `ch: 'instr'`, on the instrument channel the tile draws. `any: [...]` (layman pass 2026-12-15, Three Mile Island's heater
    * band): met when one of them is. "OFF above 1,050 psi" is (heaters off) OR (the tile at or under 1,050); the row ticked on
-   * MANUAL at 1,103 psi before. */
-  function startCondMet(c, ts, ins) {
-    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins); });
-    var x = (c.ch === 'instr' ? (ins || {}) : (ts || {}))[c.p];
+   * MANUAL at 1,103 psi before. `ch: 'ctl'` reads the engine's control state (getControlState), the selector the player
+   * set rather than what the plant did with it: Three Mile Island's heater row grades `heater_auto` there (2026-12-16), where a
+   * pressure proxy for "not AUTO" un-checked the row with the heaters correctly OFF while the restarted ECCS pushed pressure past
+   * it. `ctl` is an object or a function returning one (read only when a condition asks for it). RD.startVerdict passes no `ctl`, so a
+   * verdict case cannot use `ch: 'ctl'` (it would never be met). */
+  function startCondMet(c, ts, ins, ctl) {
+    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl); });
+    var src = c.ch === 'instr' ? ins : c.ch === 'ctl' ? (typeof ctl === 'function' ? ctl() : ctl) : ts;
+    var x = (src || {})[c.p];
     return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
   }
   /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
@@ -490,6 +495,7 @@
     var share = this._startShare || (this._startShare = {});
     if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
+    var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
      * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
      * plant value, checked after this one, is the list itself asking for the opposite (START, then STOP), so this
@@ -508,7 +514,7 @@
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
       /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
-      var met = function (c) { return startCondMet(c, ts, ins); };
+      var met = function (c) { return startCondMet(c, ts, ins, ctl); };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
