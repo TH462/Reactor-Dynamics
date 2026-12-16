@@ -199,7 +199,9 @@ and a quote.
 - **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
 - **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
 - **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
-- **No change to the git tags v1.10.0 / v1.11.0 and no new release tags for now.** *(OWNER RULING, 2026-12-16: "4. Leave as is for now.")*
+- **Git tags: the July pre-launch tags are renamed prelaunch-v1.10.0 / prelaunch-v1.11.0, and v1.10.0 / v1.11.0 now mark the December releases (c98e8d03, 8b1e4d41).** *(OWNER RULING, 2026-12-16: "4. Yes change them", reversing the same day's "4. Leave as is for now.")*
+- **Cooldown Rate High and the overtemperature-approach alarm get a turn-off margin (deadband), a declared simulator margin, as SUBCOOL LOST has.** *(OWNER RULING, 2026-12-16: "2. Yes, add a turn off margin")*
+- **#927 and #924 closed.** *(OWNER RULING, 2026-12-16: "5, 6 close these.")* #924: SG FEED OFF and TURBINE TRIP stay one-press.
 
 ## What binds, and document hygiene
 
