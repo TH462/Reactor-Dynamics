@@ -395,6 +395,47 @@ if (N >= 2) {
   check('SHARDS', 'injection', 'the predicted-wall check reddens when ' + fat + ' is set to ' + ((budgetS || 0) + 600) +
     ' s in the table (worst pred ' + Math.max.apply(null, injPreds) + ' s)',
     injPreds.length === N && !predOk(injPreds) ? 'the check can fail, and pred reads the table' : null);
+
+  // FORK CAP + LANE-HOLDING PREDICTION (2026-12-16, lane/civar; CI runs 49688/49788/49801). A walkthrough-routes
+  // part forked 8 children beside two other pool slots on CI's 4 vCPU: 10 processes, and every runner overlapping
+  // one ran at a median 3.0x (1.3-5.3x, 11 overlaps; 53 samples with no routes part beside them: 1.01x) --
+  // run_warp_tier 509 -> 1540 s, run_checklist_pwr2_b 829 -> 2022 s. (1) On CI's core count every multi-process
+  // runner must fork exactly its `lanes`, so it uses the lanes the planner charges it.
+  var forksOf = function (out) {
+    var m = /^forks \(pool (\d+), (\d+) cores\): (.*)$/m.exec(out), o = {};
+    if (m) m[3].split(' ').forEach(function (kv) { var p = kv.split('='); o[p[0]] = +p[1]; });
+    return o;
+  };
+  var capOk = function (outs) {
+    var bad = [], seenF = 0;
+    outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });
+    return { ok: seenF === parallelRunners.length && !bad.length, seen: seenF, bad: bad };
+  };
+  var ciOuts = [], wideOuts = [];
+  for (var fi = 1; fi <= N; fi++) {
+    ciOuts.push(runAll(['--shard=' + fi + '/' + N, '--list'], { RD_CORES: '4' }).out);
+    wideOuts.push(runAll(['--shard=' + fi + '/' + N, '--list', '--jobs=1'], { RD_CORES: '4' }).out);
+  }
+  var cc = capOk(ciOuts), cw = capOk(wideOuts);
+  check('SHARDS', 'fork cap', 'at RD_CORES=4 (CI) every multi-process runner forks 2 children (' + cc.seen + ' of ' +
+    parallelRunners.length + ' seen' + (cc.bad.length ? '; wrong: ' + cc.bad.join(', ') : '') + ')',
+    cc.ok ? 'lanes x cores / pool = 2 x 4 / 3 -> 2: four processes on four vCPU' : null);
+  check('SHARDS', 'injection', 'the fork-cap check reddens at --jobs=1 on 4 cores (' + (cw.bad.join(', ') || 'none flagged') + ')',
+    !cw.ok && cw.bad.length ? 'a pool of 1 gives each part 8 children, and the check sees it' : null);
+  // (2) predictWall holds ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
+  // 2000 s on 3 lanes (the part holds two, the singles queue on the third); the SAME times with a single runner in
+  // the part's place is 1000 s -- the difference is the lanes, not the table.
+  var lt = path.join(os.tmpdir(), 'rd_ci_shards_lanes_' + process.pid + '.json'), pL = null, pS = null;
+  var multiF = parallelRunners[0], singles = ['run_warp_tier.js', 'run_checklist_pwr2_b.js', 'run_pwr2_cold_water.js'];
+  try {
+    var t2 = {}; t2[multiF] = 1000; singles.forEach(function (f) { t2[f] = 1000; });
+    fs.writeFileSync(lt, JSON.stringify({ secs: t2 }));
+    pL = predOf(runAll(['--only', [multiF].concat(singles.slice(0, 2)).join(','), '--list'], { RD_CI_TIMES: lt }).out);
+    pS = predOf(runAll(['--only', singles.join(','), '--list'], { RD_CI_TIMES: lt }).out);
+  } finally { try { fs.unlinkSync(lt); } catch (e) { /* best effort */ } }
+  check('SHARDS', 'lanes', 'pred holds a multi-process runner\'s 2 lanes: ' + multiF + ' + 2 singles at 1000 s = ' + pL +
+    ' s (want 2000); three singles = ' + pS + ' s (want 1000)',
+    pL === 2000 && pS === 1000 ? 'the part blocks two lanes for its whole run, as its capped children do' : null);
 }
 
 // A malformed --shard must be exit 2 (bad invocation), never exit 0 with the WHOLE suite:
