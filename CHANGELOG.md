@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.1-rc3] — 2026-12-16
+## [Alpha 1.11.1-rc4] — 2026-12-16
 
 ### Changed — the 50 % Power start is off the Free Play menu (2026-12-16, #812)
 
