@@ -1415,17 +1415,22 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
   var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
   var nd = T._clean('feedback_nudge', { act: 'hovered' });
-  var kinds = ['walkthrough', 'guided', 'lesson', 'mission', 'step'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
-  ck('rating.kind takes walkthrough, guided, lesson, mission and step (the five places the thumbs are drawn)', kinds.length === 5, kinds.join());
+  var kinds = ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
+  ck('rating.kind takes walkthrough, guided, lesson, mission, step and scenario_step (the six places the thumbs are drawn)', kinds.length === 6, kinds.join());
   /* the per-step id (2026-12-16) is `<leg>.<step number>`: the longest leg id plus a two-digit step must pass the open-enum
    * guard (<= 48 chars, [A-Za-z0-9_.:-]) or every step rating of that leg is silently dropped */
   var stIds = (function () {   // every pwr2 leg's LAST step id, off the real pool
     var sv = global.RD, out = [];
     try { global.RD = {}; require('vm').runInThisContext(readSrc('ui/manual_procedures.js'));
-      out = (global.RD.MANUAL_PROCEDURES.pwr2 || []).map(function (pr) { return pr.id + '.' + pr.steps.length; }); } catch (e) { out = []; } finally { global.RD = sv; }
+      out = (global.RD.MANUAL_PROCEDURES.pwr2 || []).map(function (pr) { return pr.id + '.' + pr.steps.length; });
+      /* and every guided scenario's last row (kind scenario_step, 2026-12-16) */
+      require('fs').readdirSync(path.join(ROOT, 'scenarios')).filter(function (f) { return /^start_.*\.js$/.test(f); }).forEach(function (f) { require('vm').runInThisContext(readSrc('scenarios/' + f)); });
+      Object.keys(global.RD.FREE_PLAY_STARTS || {}).forEach(function (k) { var l = global.RD.FREE_PLAY_STARTS[k].list; if (!l) return;
+        var n = 0; l.parts.forEach(function (p) { n += p.rows.length; }); out.push(k + '.' + n); });
+    } catch (e) { out = []; } finally { global.RD = sv; }
     return out;
   })(), stOk = stIds.filter(function (id) { var o = T._clean('rating', { id: id, kind: 'step', v: 'down' }); return o && o.id === id; });
-  ck('a step rating id <leg>.<n> survives the client schema (' + stIds.join(', ') + ')', stIds.length >= 8 && stOk.length === stIds.length, stOk.join());
+  ck('a step rating id <leg>.<n> survives the client schema (' + stIds.join(', ') + ')', stIds.length >= 13 && stOk.length === stIds.length, stOk.join());
   ck('rating refuses a v off up/down and any note; feedback_nudge refuses an act off its list',
     rt && rt.id === 'pwr_startup_1' && rt.kind === 'walkthrough' && !('v' in rt) && !('note' in rt) && nd && !('act' in nd),
     JSON.stringify(rt) + ' ' + JSON.stringify(nd));

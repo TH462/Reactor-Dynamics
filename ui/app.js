@@ -4029,6 +4029,32 @@
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
     }
+    /* "WAS THE CURRENT STEP CLEAR?" *(OWNER, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we
+     * never added them to the scenarios. We should add that to the")*. The list is a whole checklist that is fitted to
+     * the tab, not one card per step, so a line per row would not fit: ONE line at the foot of the list rates the
+     * CURRENT row (the cyan one, `curN`), the same 11 px `.fb-step` line a walkthrough step ends with, led by the
+     * current row's cyan gutter bar, which is what says "this step" (Fable taste pass, 2026-12-16). It is drawn
+     * from the start press until the last row checks, when the list's own rating takes the same place. One rating
+     * per row per run (key run + row); the line follows the current row, but not while the pointer is on it or focus
+     * is in it, so a row checking itself cannot move the target from under a tap, nor the thanks from under focus. */
+    var srEl = cur.querySelector('.start-list > .sl-rate');
+    /* never with the list's own rating drawn: a `live` row un-checking after the end would bring the step line back above it (critic L2) */
+    var srKey = curN >= 0 && ss.armed_at != null && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]') ? 'sstep|' + runK + '|' + curN : '';
+    /* held while the pointer is on it or focus is anywhere in it: after a tap focus sits on "Leave feedback" or the thanks, and
+     * a row checking then moved the line and dropped focus to <body> (critic M1, measured on 3 scenarios). It follows once focus leaves. */
+    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));   // nothing to hold once the list is over
+    if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
+      if (srEl) srEl.remove();
+      if (srKey) {
+        var srRow = flat[curN] || [], srTxt = String((srRow[1] || '') + ' ' + (srRow[2] || '')).replace(/\s+/g, ' ').trim().split(' ');
+        var srWords = srTxt.slice(0, 8).join(' ') + (srTxt.length > 8 ? '…' : '');
+        var endP = cur.querySelector('.start-list > .sl-end');
+        var srHtml = '<div class="sl-rate" data-sl-key="' + mesc(srKey) + '">' +
+          rateHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords, srKey, 'Was this step clear?') + '</div>';
+        if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
+      }
+      if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
+    }
     /* THE VERDICT replaces the end line once the list's last step is done (RD.startVerdict; layman pass 2026-12-15) */
     var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
     if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); fitStartList(cur.querySelector('.start-list'), true); }
@@ -11224,13 +11250,15 @@
    * about to press. */
   var RATE_STEP_DOWN = '<span class="fb-step-ask">What was unclear? ' +
     '<button type="button" class="fb-step-link" data-rate-more="1">Leave feedback</button></span>';
-  function rateThanks(kind, v) { return kind === 'step' ? (v === 'down' ? RATE_STEP_DOWN : '<span>Thanks.</span>') : RATE_THANKS; }
-  function rateHtml(id, kind, title, key) {
+  /* a scenario's guided-list step (kind 'scenario_step', owner 2026-12-16) rates exactly as a walkthrough step does */
+  function rateIsStep(kind) { return kind === 'step' || kind === 'scenario_step'; }
+  function rateThanks(kind, v) { return rateIsStep(kind) ? (v === 'down' ? RATE_STEP_DOWN : '<span>Thanks.</span>') : RATE_THANKS; }
+  function rateHtml(id, kind, title, key, ask) {
     key = key || (kind + '|' + id);
-    var step = kind === 'step';
+    var step = rateIsStep(kind);
     return '<div class="' + (step ? 'fb-step' : 'fb-rate') + '" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
       '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + rateThanks(kind, rateDone[key]) :
-      '><span>Was this clear?</span> <button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="up" aria-label="Yes, ' + (step ? 'this step' : 'it') + ' was clear">👍</button>' +
+      '><span>' + mesc(ask || 'Was this clear?') + '</span> <button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="up" aria-label="Yes, ' + (step ? 'this step' : 'it') + ' was clear">👍</button>' +
       '<button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="down" aria-label="No, ' + (step ? 'this step' : 'it') + ' was not clear">👎</button>') + '</div>';
   }
   function rateClick(e) {
@@ -11239,7 +11267,7 @@
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
     if (t.hasAttribute('data-rate-more')) {
-      if (kind === 'step') openFeedback('step_rating', title);
+      if (rateIsStep(kind)) openFeedback('step_rating', title);
       else openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
       return;
     }

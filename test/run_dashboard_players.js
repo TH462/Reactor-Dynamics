@@ -64,8 +64,11 @@ var INJECTIONS = {
   'fb-step-sorted-by-total': ['feedback.js', 'sort((a, b) => b.down - a.down || (b.up + b.down)', 'sort((a, b) => (b.up + b.down)'],
   'fb-step-kind-dropped': ['feedback.js', "/^(.+)\\.(\\d+):step:(up|down)$/", "/^(.+)\\.(\\d+):stp:(up|down)$/"],
   'fb-step-in-leg-table': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided|lesson|mission|step):(up|down)'],
-  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough step',", ''],
+  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough or scenario step',", ''],
   'fb-step-empty-silent': ['feedback.js', "No step ratings in this window", "No ratings for steps"],
+  'fb-scen-step-dropped': ['feedback.js', ":scenario_step:(up|down)$/ :", ":scen_step:(up|down)$/ :"],
+  'fb-scen-step-as-walkthrough': ['feedback.js', "const re = kind === 'scenario_step' ?", "const re = false ?"],
+  'fb-scen-step-empty-silent': ['feedback.js', 'No scenario step ratings in this window', 'No ratings for scenario steps'],
   'fb-cap-silent': ['feedback.js', 'byKey.length >= 2000 ?', 'byKey.length > 2000 ?'],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
@@ -230,7 +233,10 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       { ev: 'rating', k: 'pwr_startup.2:step:up', n: 5 }, { ev: 'rating', k: 'pwr_startup.10:step:down', n: 2 },
       { ev: 'rating', k: 'pwr_heatup.12:step:up', n: 3 }, { ev: 'rating', k: 'pwr_heatup.12:step:down', n: 2 },
       { ev: 'rating', k: 'pwr_heatup.3:step:up', n: 1 }, { ev: 'rating', k: 'pwr_heatup.3:step:down', n: 4 },
-      { ev: 'feedback_open', k: 'step_rating', n: 2 }],
+      { ev: 'feedback_open', k: 'step_rating', n: 2 },
+      // Scenario rows (2026-12-16): TMI row 4 0/3, outside break row 2 2/1 -- and the SAME id as a walkthrough step kept apart.
+      { ev: 'rating', k: 'three_mile_island.4:scenario_step:down', n: 3 }, { ev: 'rating', k: 'steam_break_outside.2:scenario_step:up', n: 2 },
+      { ev: 'rating', k: 'steam_break_outside.2:scenario_step:down', n: 1 }, { ev: 'rating', k: 'steam_break_outside.2:step:up', n: 7 }],
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   /* An R2-shaped fake: ASCENDING keys, prefix, limit, cursor. bundles/<utc day>/<base36 ms>-<n>. 1500 old
@@ -282,12 +288,18 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var stepTbl = (/<h3>Was this step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
   var stepOrder = []; stepTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
     function (_, leg, st, up, dn, pc) { stepOrder.push(leg + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
-  ck('"Was this step clear?": one row per step, most 👎 first, ties by total (heatup 3 1/4, heatup 12 3/2, startup 10 0/2, startup 2 5/0)',
-     stepOrder.join(' | ') === 'pwr_heatup.3 1/4 20% | pwr_heatup.12 3/2 60% | pwr_startup.10 0/2 0% | pwr_startup.2 5/0 100%'
+  ck('"Was this step clear?": one row per step, most 👎 first, ties by total (heatup 3 1/4, heatup 12 3/2, startup 10 0/2, a step-kind steam_break_outside.2 7/0, startup 2 5/0)',
+     stepOrder.join(' | ') === 'pwr_heatup.3 1/4 20% | pwr_heatup.12 3/2 60% | pwr_startup.10 0/2 0% | steam_break_outside.2 7/0 100% | pwr_startup.2 5/0 100%'
      && /<th>Walkthrough<\/th><th class="num">Step<\/th>/.test(stepTbl), stepOrder.join(' | ') || '(no step table)');
+  var scenTbl = (/<h3>Was this scenario step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
+  var scenOrder = []; scenTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+    function (_, id, st, up, dn, pc) { scenOrder.push(id + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
+  ck('"Was this scenario step clear?": its own table, most 👎 first (TMI row 4 0/3, outside break row 2 2/1), the walkthrough-kind row not folded in',
+     scenOrder.join(' | ') === 'three_mile_island.4 0/3 0% | steam_break_outside.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
+     && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/three_mile_island/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
   ck('step ratings stay out of the per-walkthrough table', !/<span class="mono">pwr_(heatup|startup)\.\d+<\/span> <span class="muted">/.test(f1));
-  ck('opened from a step\'s 👎: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough step') === '2',
-     rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough step'));
+  ck('opened from a step\'s 👎: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step') === '2',
+     rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1
@@ -302,7 +314,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var f2 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.resolve({ objects: [], truncated: false }); } } }, '2026-11-10', '2026-11-12');
   ck('an empty window says no one opened it OR it predates the tracking — never a table of zeros (the step table too)',
      /No one opened the feedback form in this window — or the window is from before/.test(f2) && !/<table>/.test(f2)
-     && /No step ratings in this window, or the window is from before the per-step/.test(f2)
+     && /No step ratings in this window, or the window is from before the per-step/.test(f2) && /No scenario step ratings in this window/.test(f2)
      && /Bug reports received in this window: <b>0<\/b>/.test(f2));
   /* the read is capped at 2000 rows (critic L3, 2026-12-16): at the cap the page says so, below it nothing */
   var full = []; for (var ti = 0; ti < 2000; ti++) full.push({ ev: 'rating', k: 'pwr_heatup.' + (ti + 1) + ':step:' + (ti % 2 ? 'up' : 'down'), n: 1 });
