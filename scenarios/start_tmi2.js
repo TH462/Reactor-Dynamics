@@ -51,7 +51,7 @@
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
           ['2½ min', 'ECCS (emergency cooling) starts by itself.', '',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
-          ['8 min', 'Click the yellow TAGGED label above AFW FLOW, then the valve under it.', 'In 1979 a tag hid its lamp.',
+          ['8 min', 'Click the TAGGED label above AFW FLOW, then the valve.', 'In 1979 a tag hid its lamp.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
           // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced
@@ -64,7 +64,7 @@
           // MOVED below the two 8 min steps (text review 2026-12-15: it ticked after them). MEASURED seeds 42 / 7, AFW and STOP at
           // 8:00: SUBCOOLING MARGIN reads 6.4 / 6.0 degF at 8:00 and 0 at 8:35 (the row ticks 8:35). Off the route: ECCS never
           // stopped, 9:40; STOP at 4½ min, 7:25.
-          ['8½ min', 'The water boils; steam shakes the pumps (cavitation).', 'SUBCOOLING MARGIN reads 0.',
+          ['8½ min', 'Water boils; pumps shake (cavitation).', 'SUBCOOLING MARGIN: 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'Shaking would wreck the pumps.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
@@ -96,7 +96,7 @@
           // ΔT alone, and the function "uses the ΔT of each loop as a measure of reactor power" (Ginna TS Bases B 3.3.1 item 6,
           // ML20339A221), true only with the pumps moving the water. In 1979 "the narrow range hot-leg temperatures went offscale
           // high, and cold-leg temperatures went offscale low" shortly after 2 h (NUREG/CR-1250 Vol. II Pt 2, p. 324).
-          ['3 h 20 min', 'Press START on the ECCS card.', 'Cold water, not power, lights Overpower.',
+          ['3 h 20 min', 'Press START on the ECCS card.', 'Cold water, not power, lights the Overpower alarm.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
           // 8 min, BEFORE PRIMARY HYDROGEN: STOP at 100 % came at 4 h 36 min; with START below 80 % it held to 16 h with no solid pressurizer,
@@ -126,7 +126,7 @@
           // least 50 degrees below the saturation temperature"; on this list's branch SUBCOOLING MARGIN peaks at 34 degF
           // (3 h 35 min) and the pressurizer is full at 3 h 45 min before it reaches 50, so that cue never fires in time;
           // on the late branch it would (23 degF at 3 h 30 min, 101 degF at 3 h 35 min). PRESSURIZER LEVEL is the 1979 trap (below).
-          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. Graph only; TMI-2 had none.',
+          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60\u00a0%. Simulator-only graph; TMI-2 had none.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -163,7 +163,7 @@
           // START 3 h) the pressurizer is empty at the STOP (3:24:50, 0 %) and letdown ISOLATED until pressed (4:10:53, level 27 %).
           // So letdown is "if not lit", and the heater state must match the tile: OFF (0 kW energized) or the tile at or under 1,050,
           // and ON or the tile at or over 950, on the tile's whole-psi render band (#749: 1,050.5 draws 1,051).
-          ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; pressure can crack cold steel.',
+          ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; too much pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 },
               { any: [{ p: 'pzr_heater_kw', max: 0 }, { p: 'primary_pressure', ch: 'instr', max: 1050.5 / 145.038 }] },
               { any: [{ p: 'pzr_heater_kw', min: 1e-3 }, { p: 'primary_pressure', ch: 'instr', min: 949.5 / 145.038 }] }] },
@@ -187,7 +187,7 @@
        * or 1 h 40 min do not save it (uncovered 1:19:30, damaged 1:34:00, seeds 42 and 7); with the AFW at 8 min, 1 h 40 min
        * does. run_start_tmi2 rides both. The `end` line says the same. */
       verdict: { after: 'rcp_on', cases: [
-        { if: { p: 'fuel_damaged', v: true }, text: 'Result: fuel damaged, as in 1979. AFW at 8 min, block valve and ECCS START by 1 h 40 min save it.' },
+        { if: { p: 'fuel_damaged', v: true }, text: 'Result: fuel damaged, as in 1979. AFW at 8 min, block valve and ECCS START by 1 h 40 min save the core.' },
         { text: 'Result: the fuel was never damaged. In 1979 it was damaged by about 2½ h.' }] },
       /* Text review 2026-12-15. MEASURED seed 42: on this list's route (AFW at 8 min) the block valve shut and ECCS START at
        * 1 h 40 min keep the core covered (at 2 h 20 min it uncovers 1:42:10 but the fuel is never damaged); with the AFW never
