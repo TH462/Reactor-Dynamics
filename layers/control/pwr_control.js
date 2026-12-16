@@ -585,7 +585,7 @@
     // untouched: a real cooldown past the limit lights it on the evaluation it happens. DECLARED
     // SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus.
     { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
-    // HEATUP RATE HI TURN-OFF MARGIN (owner 2026-12-16, "2. Yes, add a turn off margin"): the same 25 s clear hold as
+    // HEATUP RATE HI TURN-OFF MARGIN (an agent call, applied by extension from the owner's 2026-12-16 Cooldown Rate High ruling, "2. Yes, add a turn off margin"): the same 25 s clear hold as
     // COOLDOWN RATE HI above, on the same meter. MEASURED arrivals, six seeds (42, 7, 99, 123, 1, 2024), re-lights within
     // 30 s of a clear in brackets, before -> after: Three Mile Island list route to 16 h 40 min 20 (2: 0 s and 0 s) -> 18 (0);
     // its late branch to 10 h 46 (2: 2 s and 4 s) -> 44 (0); steam break outside, MSIV shut at 3 min (seeds 42, 7) 3 (1: 2 s)
