@@ -456,8 +456,9 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
     got === c[1] ? 'string, template, regex and division text survives; comments go' : null);
 });
 // G2 (perf plan section 7): bytes are deterministic, so this does not flake. The caps sit about 10 % above
-// the measured values.
-var G2_BYTES = 3500 * 1024, G2_REQUESTS = 85;
+// the measured values. Requests re-measured 2026-12-16 at 86 (the Simplified PWR board added 3 files,
+// #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes unchanged.
+var G2_BYTES = 3500 * 1024, G2_REQUESTS = 95;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
 while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
 var shipped = Buffer.byteLength(pubHtml);
