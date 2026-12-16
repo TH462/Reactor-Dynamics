@@ -2618,6 +2618,11 @@
       afw_flow_gpm_full: RD.afw.ratedGpm(),
       sr_energized: ts.sr_energized === true,
       msiv_open: ts.msiv_open === true,
+      /* WHY THE MSIV IS SHUT (MSLI board cause): 'msli_steam_flow' (high-high steam flow with SI,
+       * Ginna B 3.3.2 Fn 4e) | 'msli_ctmt' (high-high containment pressure) | 'operator' | null
+       * (open, or shut with no record — an old save or a starting lineup). Protection state, the
+       * si_actuated class: what the logic did, not a plant reading. */
+      msiv_close_cause: e.msiv && e.msiv.open === false && e.msiv.cause ? e.msiv.cause : null,
       /* flow_pct is what the board's pump animation SPINS on (pumpProps speed) — without it
        * the driver computed NaN and the RCP impeller froze with its pipe ports dark
        * (#506.5, measured). pump_flow_pct is the true-state's own loop-flow fraction. */

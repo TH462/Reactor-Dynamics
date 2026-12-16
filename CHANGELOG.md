@@ -39,6 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc1] — 2026-12-15
 
+### Fixed — the board says why the MSIV shut (2026-12-16)
+
+- **The MSIV SHUT alarm names its cause**, as the Reactor Trip tile names its first-out: *Automatic: Steam Flow Very High + SI*, *Automatic: Containment Pressure Hi-Hi* (Industry: *MSLI: Hi-Hi Stm Flow + SI*, *MSLI: CTMT Press Hi-Hi*) or *Manual*; hovering the valve says *SHUT BY PROTECTION — steam line isolation on …* or *SHUT BY OPERATOR*. Before, a 100 % steam break at hot zero power shut the valve in 3.3 s and the board showed the same tile an operator's close draws. The cause stays on the valve after the live signal drops (seconds after the valve shuts).
+
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 
 - **The heater/letdown row grades what it prints**: it ticked on HEATER MANUAL at 1,103 psi on the tile, where it says OFF. Now the heaters must be OFF above 1,050 psi and on below 950, on the tile's whole-psi band (a new `any` condition in the list grammar). On the list's route LETDOWN already reads OPEN at the ECCS STOP (3:39, tile 1,101 psi, seeds 42 and 7); on the late branch it is isolated with the pressurizer empty, so the row says *LETDOWN OPEN if unlit*.

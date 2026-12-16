@@ -35,6 +35,8 @@ var MUTATIONS = [
   ['steam-flow isolation never reaches the MSIV (coincidence removed)', 'engines/pwr2/pwr2_engine.js',
    'if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;',
    'if (ptr.msli_ctmt) eng.msiv.open = false;'],
+  ['the MSIV records no close cause (2026-12-16)', 'engines/pwr2/pwr2_engine.js',
+   "      eng.msiv.cause = ptr.msli_steam_flow ? 'msli_steam_flow' : 'msli_ctmt';", '      ;'],
   ['the venturi does not see the break', 'engines/pwr2/pwr2_true_state.js',
    '(tb.steam_kgs + rl.total_kgs + (ctx.steam_break_kgs || 0))', '(tb.steam_kgs + rl.total_kgs)'],
   ['high-high row reads the turbine channel again', 'engines/pwr2/pwr2_engine.js',
@@ -199,6 +201,20 @@ wrapErr(function () {
      'no operator; no break flow 30 s in',
      shutAt10 && cause === 'si_lo_steam_press' && e.eng._slbKgs === 0,
      'MSIV shut by 10 s ' + shutAt10 + ', SI cause ' + cause + ', break ' + e.eng._slbKgs.toFixed(2) + ' kg/s');
+  /* WHO SHUT IT (2026-12-16, the MSLI board cause): the cause rides on the valve after the live coincidence has gone,
+   * a close pressed on the shut valve does not rename it, and an operator's own close reads 'operator', an open none. */
+  var cs1 = e.getControlState().msiv_close_cause, live = !!(e.eng.rpsReport && e.eng.rpsReport.msli_steam_flow);
+  e.applyCommand({ action: 'close_msiv' });
+  var cs2 = e.getControlState().msiv_close_cause;
+  var o = mk('hot_full_power'); run(o, 1);
+  o.applyCommand({ action: 'close_msiv' }); run(o, 1);
+  var cs3 = o.getControlState().msiv_close_cause;
+  o.applyCommand({ action: 'open_msiv' });
+  var cs4 = o.getControlState().msiv_close_cause;
+  ck('...and the board is told why: control_state.msiv_close_cause reads msli_steam_flow 30 s in with the coincidence gone, ' +
+     'still after a close pressed on the shut valve; an operator close reads operator, an open none',
+     cs1 === 'msli_steam_flow' && !live && cs2 === 'msli_steam_flow' && cs3 === 'operator' && cs4 === null,
+     [cs1, 'coincidence ' + live, cs2, cs3, cs4].join(', '));
   var m = mk('hot_zero_power');
   run(m, 2);
   inj(m, 'steam_line_break', 0.3);

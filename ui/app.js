@@ -3270,6 +3270,10 @@
     // Anything rendered but not keyed would freeze on screen — which is the failure mode
     // a dirty-check trades for the flicker, so it is the thing to get right.
     var tripCause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason) || '';
+    /* WHY THE MSIV SHUT (2026-12-16): the board's word list (pwr_board_wiring msivCause) — keyed
+     * too, it is a second label that changes without its id changing */
+    var msivC = (RD.PwrBoardDriver && RD.PwrBoardDriver.msivCause) ? RD.PwrBoardDriver.msivCause(s, ui.register) : null;
+    tripCause += msivC ? '\u0003' + msivC.tile : '';
     var predA = cklPredictedAlarms(s);   /* #818: "predicted by step N" tags, keyed so they come and go */
     var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
@@ -3291,6 +3295,7 @@
         var cause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason);
         if (cause) label += ' — ' + cause;
       }
+      if (a.id === 'msiv_closed' && msivC) label += ' — ' + msivC.tile;
       // Time and name only (#939); everything else the tile used to print is in the Scanner hint.
       var stamp = alarmSeen[a.id] != null ? alarmClock(alarmSeen[a.id]) : '';
       // Mode/lineup-reclassified tile (#240): the control layer dropped this

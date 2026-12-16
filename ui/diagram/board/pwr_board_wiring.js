@@ -583,7 +583,31 @@
   // condition, which is the #294/#303 defect shape.
   // Module scope so selfTest can reach it — the driver object literal cannot call its
   // own methods from inside selfTest.
+  /* WHY THE MSIV IS SHUT (2026-12-16). Main steam line isolation closed the valve with nothing on
+   * the board saying so: MEASURED before this, hot zero power with a 100 % downstream break, the
+   * protection shut the MSIV at 3.3 s and the board showed "Main Steam Isolated (MSIV Shut)" — the
+   * same tile an operator's own close draws — no lamp, no hover line. The engine records the cause
+   * on the valve (`control_state.msiv_close_cause`, pwr2_engine: the live coincidence drops as soon
+   * as the shut valve stops the flow, so the signal itself cannot be read after the fact). Two
+   * surfaces, both existing idioms: the alarm tile appends it as the REACTOR TRIP tile appends its
+   * first-out (ui/app.js), and the MSIV's hover line says it (liveNoteFor below). The words are
+   * the engine's own row names (pwr2_protection `hi_hi_steam_flow`, `ctmt_hihi_press`). */
+  var MSIV_CAUSE = {
+    msli_steam_flow: { learning: 'Automatic: Steam Flow Very High + SI', industry: 'MSLI: Hi-Hi Stm Flow + SI',
+      note: 'SHUT BY PROTECTION — steam line isolation on high-high steam flow with safety injection' },
+    msli_ctmt: { learning: 'Automatic: Containment Pressure Hi-Hi', industry: 'MSLI: CTMT Press Hi-Hi',
+      note: 'SHUT BY PROTECTION — steam line isolation on high-high containment pressure' },
+    operator: { learning: 'Manual', industry: 'Manual', note: 'SHUT BY OPERATOR' }
+  };
+  function msivCause(s, reg) {
+    var c = s && CS(s).msiv_close_cause, m = c && MSIV_CAUSE[c];
+    return m ? { id: c, tile: m[reg === 'industry' ? 'industry' : 'learning'], note: m.note } : null;
+  }
   function liveNoteFor(id, s) {
+    if (id === 'imrpp99kx2y') {
+      var mc = msivCause(s, REG());
+      return mc ? { channel: null, engaged: false, note: mc.note, text: mc.note } : null;
+    }
     var cid = ITEM_CHANNEL[id];
     if (!cid || !s) return null;
     var c = chan(s, cid);
@@ -5586,6 +5610,8 @@
 
   // ================================================================ driver API
   RD.PwrBoardDriver = {
+    /* the MSIV's close cause for the alarm tile (ui/app.js) — one word list, here */
+    msivCause: function (s, reg) { return msivCause(s, reg); },
     onMount: function (doc, ctx, r) {
       ctxRef = ctx; refs = r; closePop();
       tbReset();      // a new world — see tbReset (#738 quality pass: 2 false messages on a plant switch)
