@@ -2494,7 +2494,7 @@ function groupOf(j) {
 }
 var PART = globalThis.__WR_PART || 0;
 var ALL = ARGV.indexOf('--all') >= 0;
-var JOBS = Math.max(1, +(flag('jobs') || 8));   // 4 -> 8 (2026-09-27): measured at the new default, see THE PARTITION above
+var JOBS = Math.max(1, +(flag('jobs') || process.env.RD_FORK_JOBS || 8));   // 4 -> 8 (2026-09-27): measured at the new default, see THE PARTITION above. RD_FORK_JOBS (2026-12-16, lane/civar): run_all's cap, this part's lane share of the machine -- 2 on CI's 4 cores, where 8 children beside two other runners slowed them 2-5x
 var B = '\x1b[1m', G = '\x1b[32m', R = '\x1b[31m', Y = '\x1b[33m', D = '\x1b[2m', X = '\x1b[0m';
 var jobs = [];
 Object.keys(ROUTES).forEach(function (leg) {
