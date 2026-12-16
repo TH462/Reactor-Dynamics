@@ -341,3 +341,10 @@ and a quote.
   should model the hot well for the old plant as well")* Built mass-only: condensed steam fills it,
   feed draws from it, low level costs the feed pumps their suction; no makeup or reject; sized from
   a cited source.
+- **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
+  itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
+  a level indication on the left side, similar to the pressurizer and steam generator. This
+  indication could show the normal operating range on it as well.")* Read as: shorten the condenser
+  drawing's tube bundle so the hotwell water shows at its bottom, with a level scale on the left like
+  the pressurizer and steam generator, marked with the normal operating band. ("YouTube" is taken as
+  a dictation slip for the tubes; stated to him.)
