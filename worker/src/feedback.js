@@ -24,7 +24,7 @@ export const FROM_LABELS = {
   level_complete: 'the "Send feedback" button on a finished level',
   nudge: 'the one-time note pointing at the Feedback button',
   rating: '"Tell us more" after a 👍/👎',
-  step_rating: '"Leave feedback" after a 👎 on a walkthrough step',
+  step_rating: '"Leave feedback" after a 👎 on a walkthrough or scenario step',
 };
 /* The nudge and the rating (owner, 2026-12-15: "Implement your three suggestions") ride the same two
  * reads: feedback_nudge keys its act, rating keys id:kind:v (worker/src/index.js KEY_OF). */
@@ -54,11 +54,14 @@ export function ratingRows(byKey) {
  * number is 1-based, as the card prints it). Sorted by 👎, most first, so the steps that confuse people lead;
  * ties by total, then leg and step in order. The step's words are not on the wire (an open enum carries no
  * spaces), so the row names the leg id and the number: the card itself is the lookup. */
-export function stepRatingRows(byKey) {
+/* `kind` 'scenario_step' (owner, 2026-12-16: "...we never added them to the scenarios"): a guided scenario's list
+ * row, `<start id>.<row number>` (1-based down the whole list), rated from the line at the foot of the list. */
+export function stepRatingRows(byKey, kind = 'step') {
   const by = new Map();
+  const re = kind === 'scenario_step' ? /^(.+)\.(\d+):scenario_step:(up|down)$/ : /^(.+)\.(\d+):step:(up|down)$/;
   for (const r of byKey) {
     if (r.ev !== 'rating') continue;
-    const m = /^(.+)\.(\d+):step:(up|down)$/.exec(String(r.k || ''));
+    const m = re.exec(String(r.k || ''));
     if (!m) continue;
     const id = m[1] + '.' + Number(m[2]);
     const o = by.get(id) || { leg: m[1], step: Number(m[2]), up: 0, down: 0 };
@@ -127,6 +130,7 @@ export async function feedbackSection(apiToken, env, from, to) {
   const clicked = keyN('feedback_nudge', (k) => k === 'clicked');
   const rates = ratingRows(byKey);
   const stepRates = stepRatingRows(byKey);
+  const scenStepRates = stepRatingRows(byKey, 'scenario_step');
 
   const pc = (n) => (opened ? pctBar((100 * n) / opened, Math.round((100 * n) / opened) + '%') : '');
   const rows = [{ step: '<b>Opened the feedback form</b>', n: opened, bar: pc(opened) }];
@@ -168,6 +172,12 @@ export async function feedbackSection(apiToken, env, from, to) {
         { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
         + '<p class="muted">Most 👎 first. Step numbers are as the card printed them in that release: a step added or removed renumbers the ones after it.</p>'
       : '<p class="muted">No step ratings in this window, or the window is from before the per-step 👍/👎 shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
+    + '<h3>Was this scenario step clear?</h3>'
+    + (scenStepRates.length
+      ? table(scenStepRates, [{ key: 'leg', label: 'Scenario', raw: true }, { key: 'step', label: 'Row', num: true },
+        { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
+        + '<p class="muted">Most 👎 first. Row numbers count down the scenario\'s whole list, as it stood in that release.</p>'
+      : '<p class="muted">No scenario step ratings in this window, or the window is from before they shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
     + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
     + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';

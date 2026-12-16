@@ -348,3 +348,9 @@ and a quote.
   drawing's tube bundle so the hotwell water shows at its bottom, with a level scale on the left like
   the pressurizer and steam generator, marked with the normal operating band. ("YouTube" is taken as
   a dictation slip for the tubes; stated to him.)
+- **"Was this clear?" for guided scenarios too.** *(OWNER, 2026-12-16, cut off mid-sentence: "So we
+  added the thumbs up/down to the walk-throughs, but we never added them to the scenarios. We should
+  add that to the")* Coordinator's reading, same day: give each guided scenario the per-step rating
+  walkthrough steps have, keeping the list's end-of-list rating. Built as ONE line at the foot of the
+  guided list rating the current (cyan) row (`rating{kind:'scenario_step'}`, id `<start id>.<row>`),
+  because the list is one fitted checklist with no room for a line per row.

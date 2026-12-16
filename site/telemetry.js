@@ -221,9 +221,11 @@
      * 2026-12-16) is the same thumbs under each walkthrough step: `id` is `<leg id>.<step number>`
      * (1-based, as the card prints it; steps author no id, so an inserted or removed step renumbers
      * the rest from the release that ships it), one per step per run of the leg; its 👎 offers the
-     * form, which then opens from:'step_rating'. */
+     * form, which then opens from:'step_rating'. Kind 'scenario_step' (owner, 2026-12-16) is the same for a
+     * guided scenario's list: `id` `<start id>.<row number>` (1-based down the whole list), the row being the
+     * current one when the line at the list's foot was tapped; its 👎 also opens from:'step_rating'. */
     feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
-    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission', 'step'], v: ['up', 'down'] } },
+    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a

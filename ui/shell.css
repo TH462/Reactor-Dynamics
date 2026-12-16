@@ -1821,6 +1821,9 @@ select.num-input { width: auto; }
    text, the bar stays (the late rule follows this one in the cascade only for colour, so it is written to win here). */
 .sl-t tr.sl-cur td, .sl-t tr.sl-cur .sl-time { color: #7cf1ff; }
 .sl-t tr.sl-cur.sl-late td, .sl-t tr.sl-cur.sl-late .sl-time { color: var(--caution); }
+/* the guided list's "Was this step clear?" line wears the current row's bar: the bar is what names the step it rates */
+.sl-rate .fb-step { position: relative; padding-left: 9px; }
+.sl-rate .fb-step::before { content: ""; position: absolute; left: 0; top: 8px; height: 14px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .sl-t tr.sl-cur .sl-time::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
