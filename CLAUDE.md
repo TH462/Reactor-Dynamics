@@ -354,8 +354,9 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   the pending version wears `-rc<N>`, digits required (never relax `run_release` to quiet a red,
   #611), N bumped on every push to `develop` that changes the sim, later pushes extend the one
   entry, and a website-only change gets no bump (owner, 2026-09-03; 2026-08-06); the
-  `changelog.html` entry is facts only, at most 8 bullets,
-  simulator changes only, no flag-gated features (owner, 2026-08-04; 2026-08-06; 2026-09-03).
+  `changelog.html` entry is facts only, one short clear bullet per change, biggest features first
+  and small fixes last, no bullet cap, simulator changes only, no flag-gated features (owner,
+  2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
   `run_release.js` gates the agreement, not the digit. Procedure: skill `version-changelog`.
 
 ## Code conventions

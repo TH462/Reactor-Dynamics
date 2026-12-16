@@ -172,13 +172,17 @@
       <time class="log-date mono" datetime="2026-12-16">16 December 2026</time>
     </summary>
     <ul>
-      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: the ECCS STOP step says the RCS Inventory graph is a teaching aid, because TMI-2 had no such gauge. The heater and letdown step now gives letdown its own reason.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island ending</strong>: pressing RCP ON shows the result, whether the fuel was damaged. The heater step ticks only with the heaters as it says (OFF above 1,050 psi, on below 950), and asks for LETDOWN only if it is not lit. The ECCS START and RCP steps explain the overpower alarm at 0 % power and the pump cavitating at saturation.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only once the margin is back above +5 °F. With the coolant boiling it no longer comes back every few seconds after ACK ALL. <strong>COOLDOWN RATE HI</strong> waits 25 seconds under the limit before it clears, and the OTΔT and OPΔT rod-stop alarms clear above 6 %, so none of them flashes on and off near its line.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>MSIV SHUT</strong> says why the valve shut: the protection signal (high steam flow with safety injection, or containment pressure), Automatic, or Manual. The valve's hover says the same.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Steam dump</strong> card reads RAMPING only while the dump valve is open; with the valve shut it reads STM PRESS.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>CSV export</strong>: Source Range and Intermediate Range are written as counts per second and amps, not as their logarithm. A manual turbine trip and a protection reset now draw their line on the chart.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>The actual-speed readout</strong> under TIME WARP no longer flickers between red and amber on slow computers.</li>
+      <li><span class="log-tag added">Added</span><strong>MSIV SHUT says why</strong> the valve shut: which protection signal, Automatic, or Manual. The valve&rsquo;s hover says the same.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island ending</strong>: pressing RCP ON shows whether the fuel was damaged.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: ECCS STOP says the RCS Inventory graph is a teaching aid, since TMI-2 had none. The heater step ticks only as written (OFF above 1,050 psi, on below 950), and LETDOWN has its own reason.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island alarms explained</strong>: the ECCS START step says why the overpower alarm lights at 0 % power, and the RCP step why the pump cavitates at saturation.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only above +5 °F of margin, so it no longer comes back every few seconds while the coolant boils.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>COOLDOWN RATE HI</strong> waits 25 seconds under the limit before it clears, so it stops flashing on and off.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>OTΔT and OPΔT rod-stop alarms</strong> clear only above 6 % margin, so they stop flashing on and off.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Steam dump card</strong> reads RAMPING only while the dump valve is open.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>CSV export</strong> writes Source Range in counts per second and Intermediate Range in amps, not their logarithms.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Chart</strong>: a manual turbine trip and a protection reset now draw their line.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Actual-speed readout</strong> under TIME WARP no longer flickers between red and amber on slow computers.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>SCRAMMED</strong> fits inside the SCRAM button on every font.</li>
     </ul>
   </details>

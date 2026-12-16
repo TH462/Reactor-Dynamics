@@ -1,6 +1,6 @@
 ---
 name: version-changelog
-description: Version numbers and the two changelogs — when the Alpha X.Y.Z bump happens (first push to develop after a release, wearing -rc<N>, N bumped on every sim-changing push), which digit (Platform.Feature.Refinement; Y only for Roadmap-worthy new things), the player-facing changelog.html entry rules (facts only, max 8 bullets, simulator changes only, no flag-gated features) and the developer CHANGELOG.md, gated by run_release.js. Use when preparing a push to develop, when asked to "bump the version", "update the changelog", "write the release notes", or when run_release goes red. Cutting the release itself is the release-to-main skill.
+description: Version numbers and the two changelogs — when the Alpha X.Y.Z bump happens (first push to develop after a release, wearing -rc<N>, N bumped on every sim-changing push), which digit (Platform.Feature.Refinement; Y only for Roadmap-worthy new things), the player-facing changelog.html entry rules (facts only, one concise bullet per change, biggest first, simulator changes only, no flag-gated features) and the developer CHANGELOG.md, gated by run_release.js. Use when preparing a push to develop, when asked to "bump the version", "update the changelog", "write the release notes", or when run_release goes red. Cutting the release itself is the release-to-main skill.
 ---
 
 # Versions and changelogs
@@ -65,9 +65,13 @@ A new `<details class="log-entry" open>` at the TOP (newest first): version, dat
   physics, board, controls, procedures, scenarios, in-app manuals. Site pages, styling,
   navigation and download plumbing get no entry however visible (they still go in
   `CHANGELOG.md`).
-- **Concise is a cap: at most 8 bullets per entry, one line each.** Aggregate, do not enumerate:
-  one line per system's worth of work, not one per commit. The site entry is not derived
-  one-to-one from `CHANGELOG.md`, which is dense on purpose. Over 8: group and summarise.
+- **One clear, concise bullet per change; biggest first; no cap** (owner, 2026-12-16: "You can
+  have more than 8 bullets in the changelog but keep each bullet clear and concise." / "order
+  them so that the larger new features are first and small bugfixes last."). Supersedes the
+  8-bullet cap of 2026-08-06. Do not pack several changes into one bullet to save a line; do
+  not split one change across bullets either. Order: new features (Added), then changed
+  behaviour (Changed), then fixes (Fixed), each group largest first. The site entry is still
+  not derived one-to-one from `CHANGELOG.md`, which is dense on purpose.
 
 ## The developer changelog — `CHANGELOG.md`
 
