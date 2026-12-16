@@ -522,7 +522,15 @@
     /* THE #511 VALVES — real machinery behind the two diagram symbols #509 item 11 had to
      * disable. The MSIV strokes ~5 s and closing it at load trips the turbine (engine). */
     open_msiv:        function (e, c) { EN.command(e, 'msiv', true); },
-    close_msiv:       function (e, c) { EN.command(e, 'msiv', false); },
+    /* `cause: 'auto'` — a SCRIPTED close standing in for the plant's own isolation (start_davis_besse: "the full trip
+     * at 0:58 shut the MSIVs"). Without it the engine stamps a close of an open valve 'operator', and the player who
+     * pressed nothing read "MSIV SHUT — Manual" beside the list's "The MSIV shuts by itself" (critic round 1,
+     * 2026-12-16). Only this value is taken; the board never sends a cause. */
+    close_msiv:       function (e, c) {
+      var was = e.msiv && e.msiv.open;
+      EN.command(e, 'msiv', false);
+      if (c.cause === 'auto' && was && e.msiv) e.msiv.cause = 'auto';
+    },
     open_accumulator_valve:  function (e, c) { accValve(e, true); },
     /* `lineup: true` — A STANDING LINEUP, NOT AN OPERATOR STROKE (2026-12-11). The lock above refuses
      * the player's press at power; a start's `setup` (scenarios/start_tmi2.js) describes valves found
@@ -2618,6 +2626,12 @@
       afw_flow_gpm_full: RD.afw.ratedGpm(),
       sr_energized: ts.sr_energized === true,
       msiv_open: ts.msiv_open === true,
+      /* WHY THE MSIV IS SHUT (MSLI board cause): 'msli_steam_flow' (high-high steam flow with SI,
+       * Ginna B 3.3.2 Fn 4e) | 'msli_ctmt' (high-high containment pressure) | 'auto' (a scripted
+       * automatic close, close_msiv {cause:'auto'}) | 'operator' | null
+       * (open, or shut with no record — an old save or a starting lineup). Protection state, the
+       * si_actuated class: what the logic did, not a plant reading. */
+      msiv_close_cause: e.msiv && e.msiv.open === false && e.msiv.cause ? e.msiv.cause : null,
       /* flow_pct is what the board's pump animation SPINS on (pumpProps speed) — without it
        * the driver computed NaN and the RCP impeller froze with its pipe ports dark
        * (#506.5, measured). pump_flow_pct is the true-state's own loop-flow fraction. */

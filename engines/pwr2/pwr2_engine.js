@@ -1272,6 +1272,10 @@
       case 'msiv':
         /* #511 — demanded position; the step strokes eng.msiv.pos toward it (~5 s class).
          * WHO may close it and when is the caller's law (HR5) — this is the valve. */
+        /* WHO SHUT IT (MSLI board cause): an open clears the record; a close of an OPEN valve is the
+         * operator's own, and a close pressed on a valve already shut keeps the cause it has. The
+         * automatic close writes its signal below, beside the demand it overrides. */
+        if (value) eng.msiv.cause = null; else if (eng.msiv.open) eng.msiv.cause = 'operator';
         eng.msiv.open = !!value; break;
       case 'accumulator_valve':
         /* #511 — the motor-operated isolation valve. The sourced >1600 psig administrative
@@ -2318,6 +2322,17 @@
      * split, which is this house's idiom for exactly this. */
     /* steam-line isolation, sealed in — a valve that shut on the containment signal stays shut */
     /* ...and on high-high steam flow coincident with SI (Ginna B 3.3.2 Fn 4e, 2026-12-14) */
+    /* THE CAUSE IS RECORDED ON THE VALVE, not read off the signal: `msli_steam_flow` is LIVE and
+     * drops the moment the shut valve stops the flow (MEASURED 2026-12-16: hot zero power, 100 %
+     * downstream break, MSIV shut at 3.3 s), so a board that read the signal would name the cause
+     * for a breath and then show a valve shut for no reason. FIRST OUT, as the reactor trip's
+     * cause is (critic round 1, 2026-12-16): written on the CLOSING edge, or on a shut valve with no
+     * cause, and never over one already standing — a valve the operator shut stays the operator's
+     * when an isolation signal arrives later, until it is reopened. Steam flow wins a same-step tie
+     * (the line break is the event, Ginna B 3.3.2 Fn 4e). Saved with eng.msiv; an old save has
+     * none and the board shows no cause rather than a wrong one. */
+    if ((ptr.msli_ctmt || ptr.msli_steam_flow) && (eng.msiv.open || !eng.msiv.cause))
+      eng.msiv.cause = ptr.msli_steam_flow ? 'msli_steam_flow' : 'msli_ctmt';
     if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;
     /* the CRFC safety realign is ON ANY SAFETY INJECTION, not on containment pressure
      * [sourced — Ginna TS Bases B 3.6.6 (ML20339A221): "In post accident operation following a
