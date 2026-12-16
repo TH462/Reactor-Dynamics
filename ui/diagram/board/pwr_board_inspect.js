@@ -171,8 +171,8 @@
       'SCRAM did not put the rods in: in a failure to scram the breakers stayed shut. With the MG ' +
       'sets off the rods cannot be driven either way. RESTORE once both banks are on the bottom. ' +
       'It does not trip the reactor protection system: pressed at power, the reactor trip comes ' +
-      'about 25 s later on low pressurizer pressure, because this plant has no negative flux-rate ' +
-      'trip (#948).', CI, '3.5'),
+      'about 25 s later on low pressurizer pressure, because this plant, like Ginna, has no ' +
+      'negative flux-rate trip.', CI, '3.5'),
     imrsk4xz2dm: e('TRIP BLOCKS',
       'Opens the startup trip-block panel — deliberately blocking a protection trip during startup.',
       'On the way up three trips stand in the way of a normal ascent and are blocked on purpose: the ' +

@@ -201,6 +201,7 @@ and a quote.
 - **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
 - **Git tags: the July pre-launch tags are renamed prelaunch-v1.10.0 / prelaunch-v1.11.0, and v1.10.0 / v1.11.0 now mark the December releases (c98e8d03, 8b1e4d41).** *(OWNER RULING, 2026-12-16: "4. Yes change them", reversing the same day's "4. Leave as is for now.")*
 - **Cooldown Rate High and the overtemperature-approach alarm get a turn-off margin (deadband), a declared simulator margin, as SUBCOOL LOST has.** *(OWNER RULING, 2026-12-16: "2. Yes, add a turn off margin")*
+- **No power-range negative flux-rate trip (#948): the plant follows Ginna, whose rod drop protection does not trip the reactor (UFSAR §15.4.6.3.1); ROD MG at power trips the reactor about 25 s later on low pressurizer pressure, and a turbine trip still ends on high pressurizer pressure (#933).** *(OWNER RULING, 2026-12-16: "B. Don't add the trip.")*
 - **#927 and #924 closed.** *(OWNER RULING, 2026-12-16: "5, 6 close these.")* #924: SG FEED OFF and TURBINE TRIP stay one-press.
 
 ## What binds, and document hygiene
