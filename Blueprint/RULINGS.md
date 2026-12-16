@@ -197,6 +197,9 @@ and a quote.
 - **Add a steam line break failure to the PWR.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.", on the develop-n finding that PWR2 has no steam line break model, so the corrected high-high steam flow isolation could not be measured on a real break.)*
 - **Build a guided scenario for each steam line break location (inside containment, outside containment), after the break itself is done.** *(OWNER RULING, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations")*
 - **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
+- **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
+- **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
+- **No change to the git tags v1.10.0 / v1.11.0 and no new release tags for now.** *(OWNER RULING, 2026-12-16: "4. Leave as is for now.")*
 
 ## What binds, and document hygiene
 
