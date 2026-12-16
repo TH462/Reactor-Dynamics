@@ -486,8 +486,8 @@
                  series: { mwe: true, tavg: true, rho: true, power: true },
                  freePlayOnly: true,
                  label: 'Simplified PWR', sub: 'All-manual PWR for plant dynamics',
-                 desc: 'The same physics with no automatic trip, no safety injection and manual feed: ' +
-                       'move rods, boron, load and feed and watch the plant answer.' },
+                 desc: 'The same physics with no automatic trip and no safety injection. ' +
+                       'Feed and pressurizer start in manual.' },
     rbmk_pre:  { plant: 'rbmk', dv: 'pre_chernobyl',   init: 'full_power', soon: true,
                  label: 'RBMK pre-1986', sub: 'Chernobyl-type · original design',
                  desc: 'Graphite-moderated, positive void coefficient, graphite-tipped rods — the design that failed at Chernobyl.' },
@@ -3874,7 +3874,7 @@
    * the lines that point at them go. */
   var IDLE_INSTR_SIMPLE_HTML =
     '<div class="instr-idle">' +
-    '<p class="instr-idle-lead">Free play on the Simplified PWR — nothing here acts on its own: no automatic trip, manual feed and pressurizer. Move a control and watch the plant answer.</p>' +
+    '<p class="instr-idle-lead">Free play on the Simplified PWR: no automatic trip; feed and pressurizer start in manual.</p>' +
     '<ol class="instr-idle-list">' +
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
