@@ -40,8 +40,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Added — a hotwell closes the secondary loop (2026-12-16, #950)
 
 - **The condenser hotwell is a mass inventory** (owner ruling 2026-12-16, both PWR plants). Turbine and steam-dump condensate fill it, main feed draws from it, and steam from the generator safeties, the relief valve or a steam line break leaves the plant. Aux feed keeps its own supply. Measured: generator plus hotwell mass stays constant to 1e-9 kg with nothing vented. With feed held through 100 → 80 MWe the generator gains 3,127 kg (6,895 lbm) and the hotwell loses the same.
-- **Sized from Ginna UFSAR ch10 Table 10.1-1** (2 × 28,000 gal, power-scaled: 35,541 kg (78,354 lbm) at normal, 50 % of span). The normal band 43.75–58.3 % is a ratio taken from WTSM 7.2. Below 5 % the feed pumps lose suction; there is no trip. Reject and makeup are not modelled, by ruling.
-- **`true_state.hotwell_mass_kg` / `hotwell_level_pct` and an instrument `hotwell_level`** (% of span), not yet on the board. Old saves migrate to normal. Gate: `run_pwr2_hotwell` (28 checks, 14/14 mutations).
+- **Sized from Ginna UFSAR ch10 Table 10.1-1** (2 × 28,000 gal, power-scaled: 35,541 kg (78,354 lbm) at normal, 50 % of span). The normal band 43.75–58.3 % is a ratio taken from WTSM 7.2. Below 5 % the feed pumps lose suction; there is no trip. Reject and makeup are not modelled (coordinator design choice; makeup put to the owner 2026-12-16).
+- **`true_state.hotwell_mass_kg` / `hotwell_level_pct` and an instrument `hotwell_level`** (% of span). Old saves migrate to normal. Gate: `run_pwr2_hotwell` (44 checks, 20/20 mutations).
+- **The board's condenser water now follows the hotwell level instrument** (it was a fixed 55 %), and **HOTWELL LVL LO / HI** annunciate at 43.75 % and 58.33 % (06 PWR-A47, PWR-A48). On a player stuck venting through the safeties during the raise-power walkthrough, LO comes in 17.8 min before the low-low SG level trip.
 
 ### Added — the Simplified PWR engine profile, would-trip list and reactivity breakdown (2026-12-16, #950 Phase 1a; flag-gated, nothing on the website)
 

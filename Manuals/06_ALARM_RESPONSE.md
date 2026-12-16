@@ -665,6 +665,27 @@ equivalent annunciator.
 
 ---
 
+## PWR-A47 — Condenser Hotwell Level Low (HOTWELL LVL LO)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` below **43.75 %** of span. Normal is **50 %**. The real plant has the alarm (Ginna UFSAR ch10 §10.4.3: *"High and low hotwell levels produce alarms in the main control room"*) but gives no number; this one is the Westinghouse reference plant's makeup point taken as a ratio (WTSM §7.2: makeup opens at 21 in. against a 24 in. normal). |
+| **Means** | Main feed is drawing water out of the hotwell faster than condensed steam is coming back. That means steam is leaving the plant: the generator code safeties, the atmospheric relief valve or a steam line break, while main feed keeps the generator level up. This plant has **no makeup** to the hotwell (a design choice; makeup has been put to the owner), so nothing refills it. Below **5 %** the feed pumps start losing suction, and their flow reaches zero at empty. There is no feed pump trip, but the generator level then falls to the low-low reactor trip. |
+| **Actions** | 1) Find the vent: the SG safeties, the relief valve, a break. 2) Stop it: bring steam back to the condenser (turbine load or the steam dumps) or bring reactor power down to what the turbine is taking. 3) Watch hotwell level and SG level together; if the hotwell keeps falling, start aux feed before the feed pumps starve. |
+| **How long you have** | Measured on the raise-power walkthrough with a player stuck at 15 MWe while the reactor ran near 31 %: the relief valve and the code safeties vented up to about 47 kg/s (104 lbm/s). This alarm came in at **12.6 min**, the feed pumps began to starve at **27.6 min** and the reactor tripped on SG low-low level at **30.4 min**. On decay heat alone, with the turbine tripped, the dumps off and main feed matching what the safeties vent, the pumps start starving after about **2½ hours**. |
+
+---
+
+## PWR-A48 — Condenser Hotwell Level High (HOTWELL LVL HI)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` above **58.33 %** of span (the reference plant's reject point, 28 in. against 24 in., taken as a ratio; Ginna gives no number). |
+| **Means** | Condensed steam is coming back faster than main feed takes it. The usual case is a long run on aux feed with the steam dumps carrying the heat: aux feed comes from the condensate storage tanks, and its steam ends up in the hotwell. At hot zero power that fills the hotwell at about 1,700 kg (3,700 lbm) an hour, so this alarm comes in about 3½ hours after a start at normal. This plant has **no reject** to the storage tanks, so the level keeps rising; above 100 % the gauge pegs. A full hotwell has no effect in this plant (tube flooding and lost vacuum are not modelled). |
+| **Actions** | 1) Shift the generator feed from aux feed to main feed when the plant allows; main feed draws from the hotwell. 2) Otherwise note it and carry on; there is no reject valve to open. |
+
+---
+
 ## 4.0 Multi-alarm patterns (quick diagnosis)
 
 | Pattern | Suspect |

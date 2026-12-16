@@ -1,5 +1,6 @@
 /* run_pwr2_hotwell.js — THE HOTWELL: the secondary closed at last (2026-12-16, owner ruling #950,
- * Blueprint/RULINGS.md "A hotwell on the secondary, both PWR plants").
+ * Blueprint/RULINGS.md "A hotwell on the secondary, both PWR plants"; no reject/makeup is a
+ * coordinator design choice, makeup put to the owner 2026-12-16).
  *
  * Mass-only, one state (`eng.cd.hotwell_kg`, pwr2_condenser.js header). What this gate pins:
  *   1. SIZING against the source, RETYPED here: Ginna UFSAR ch10 (ML20339A040) Table 10.1-1,
@@ -13,6 +14,11 @@
  *   5. Steam to atmosphere LEAVES the loop (dumps off, turbine trip, code safeties lift).
  *   6. LOW LEVEL costs the feed pumps their suction — delivery falls, no trip, never negative.
  *   7. The instrument and the true_state fields; 8. old-save migration; 9. the gauge pegs at 100.
+ *   10. HOTWELL LVL LO / HI annunciate through the full stack (shell -> board instruments -> M4),
+ *       at the band hotwellBand() owns.
+ * THE CLOSURE IS NOT THE ENGINE'S OWN LEDGER (critic M1, 2026-12-16): the vented flow is rebuilt
+ * here from the relief layer's result, the governor's demand and the SG's delivery (wrapped
+ * calls), so an engine that books a vent path as condensate fails it.
  * Each mutation below must redden at least one check (the house injection self-test).
  */
 'use strict';
@@ -24,8 +30,10 @@ var ORDER = ['pwr2_water', 'pwr2_vtable', 'pwr2_geometry', 'pwr2_core', 'pwr2_lo
   'pwr2_cvcs', 'pwr2_eccs', 'pwr2_afw', 'pwr2_damage', 'pwr2_protection', 'pwr2_pressurizer',
   'pwr2_dumpctl', 'pwr2_break', 'pwr2_containment', 'pwr2_rhr', 'pwr2_true_state', 'pwr2_instruments',
   'pwr2_feedwater', 'pwr2_engine'];
-['engines/load_mode.js', 'engines/pwr/pwr_config.js', 'layers/control/pwr_control.js',
- 'engines/pwr/pwr_instruments.js'].forEach(function (f) { require(path.join(__dirname, '..', f)); });
+var ROOT = path.join(__dirname, '..');
+var PRE = ['engines/load_mode', 'engines/pwr/pwr_config', 'layers/control/pwr_control', 'engines/pwr/pwr_instruments'];
+var POST = ['layers/control/control_kernel', 'engines/pwr2/pwr2_shell'];
+var CTRL = fs.readFileSync(path.join(ROOT, 'layers/control/pwr_control.js'), 'utf8').replace(/\r\n/g, '\n');
 
 var TEXT = {};
 ORDER.forEach(function (f) { TEXT[f] = fs.readFileSync(path.join(SRC, f + '.js'), 'utf8').replace(/\r\n/g, '\n'); });
@@ -33,6 +41,12 @@ ORDER.forEach(function (f) { TEXT[f] = fs.readFileSync(path.join(SRC, f + '.js')
 /* loadAll(over) — everything fresh except water + vtable (cached tables); `over` replaces one
  * module's source text (the mutation-replay idiom of run_pwr2_lossofload). */
 function loadAll(over) {
+  PRE.forEach(function (f) {
+    var p = path.join(ROOT, f + '.js');
+    delete require.cache[require.resolve(p)];
+    if (over && over.file === 'pwr_control' && f === 'layers/control/pwr_control') { (0, eval)(over.text); return; }
+    require(p);
+  });
   ORDER.forEach(function (f) {
     var p = path.join(SRC, f + '.js');
     if (f === 'pwr2_water' || f === 'pwr2_vtable') { require(p); return; }
@@ -40,6 +54,7 @@ function loadAll(over) {
     if (over && over.file === f) { (0, eval)(over.text); return; }
     require(p);
   });
+  POST.forEach(function (f) { var p = path.join(ROOT, f + '.js'); delete require.cache[require.resolve(p)]; require(p); });
   return globalThis.RD.pwr2;
 }
 
@@ -61,15 +76,32 @@ function runSuite(RD, rec, quiet) {
     if (!quiet) console.log((cond ? '  PASS  ' : '  FAIL  ') + name + (note ? '  -- ' + note : ''));
   }
   function head(s) { if (!quiet) console.log('\n' + s); }
-  /* ride: steps the engine, integrating the secondary's EXTERNAL terms off the engine's ledger */
+  /* THE INDEPENDENT LEDGER (critic M1). Wrap the four calls the engine makes and rebuild, per step:
+   *   vented = delivered x (safety + ADV + break) / demand,  break = demand - turbine - relief total
+   * from the relief layer's own result, the governor's admission x MSIV, and stepSG's drivers and
+   * result — never the engine's `_lastHw`. */
+  var cap = {};
+  var RLm = RD.relief, SGm = RD.sg, TBm = RD.turbine, AWm = RD.afw;
+  var oRel = RLm.stepRelief, oSG = SGm.stepSG, oGov = TBm.governorAdmission, oAfw = AWm.stepAFW;
+  RLm.stepRelief = function () { return (cap.rr = oRel.apply(this, arguments)); };
+  TBm.governorAdmission = function () { return (cap.gov = oGov.apply(this, arguments)); };
+  AWm.stepAFW = function () { return (cap.aw = oAfw.apply(this, arguments)); };
+  SGm.stepSG = function (sg, T, dt, drv) { cap.drv = drv; return (cap.sr = oSG.apply(this, arguments)); };
   function ride(e, secs, each) {
-    var x = { M0sg: e.sg.mass, M0hw: e.cd.hotwell_kg, ext: 0, vent: 0, minHw: Infinity, ts: null };
+    var x = { M0sg: e.sg.mass, M0hw: e.cd.hotwell_kg, ext: 0, vent: 0, adv: 0, cond: 0, feed: 0, starved: 0,
+              minHw: Infinity, ts: null };
     for (var i = 0; i < Math.round(secs / DT); i++) {
       if (each) each(e, i * DT);
       x.ts = EN.step(e, DT);
-      var L = e._lastHw;
-      x.ext += DT * (L.afw_kgs + L.tube_leak_kgs - L.vented_kgs);
-      x.vent += DT * L.vented_kgs;
+      var out = cap.drv.steam, turb = cap.gov.steam_kgs * e.msiv.pos, rr = cap.rr;
+      var brk = Math.max(0, out - turb - rr.total_kgs), del = cap.sr.steam_delivered_kgs;
+      var vent = out > 0 ? del * (rr.safety_kgs + rr.adv_kgs + brk) / out : del;
+      x.ext += DT * ((cap.drv.afw_kgs || 0) + (cap.drv.tube_leak_kgs || 0) - vent);
+      x.vent += DT * vent;
+      x.adv += DT * rr.adv_kgs;
+      x.feed += DT * (cap.drv.feed || 0);
+      x.cond += DT * (out > 0 ? del * (turb + rr.dump_kgs) / out : 0);
+      if (cap.sr.steam_starved) x.starved++;
       x.minHw = Math.min(x.minHw, e.cd.hotwell_kg);
     }
     x.dSG = e.sg.mass - x.M0sg; x.dHW = e.cd.hotwell_kg - x.M0hw;
@@ -116,6 +148,35 @@ function runSuite(RD, rec, quiet) {
   ck('d(M_sg + M_hw) - integral(AFW + leak - vented)', x5.dSG + x5.dHW - x5.ext, 0, 1e-6, 'kg');
   ckT('the hotwell fell (feed drew with no condensate returning)', x5.dHW < -500, x5.dHW.toFixed(0) + ' kg');
 
+  head('5b. TURBINE ON LINE, ADV OPENED BY HAND — vented is the ADV\'s flow, the rest returns');
+  var e5b = EN.createEngine({});
+  EN.command(e5b, 'adv_demand', 1);
+  var x5b = ride(e5b, 60);
+  ckT('the turbine stays on line', !e5b.tb.tripped);
+  ck('vented / ADV flow (both integrated, independent of the engine ledger)', x5b.vent / x5b.adv, 1, 0.02);
+  ckT('the ADV passed real steam (> 200 kg)', x5b.adv > 200, x5b.adv.toFixed(0) + ' kg');
+  ck('closure with the ADV open', x5b.dSG + x5b.dHW - x5b.ext, 0, 1e-6, 'kg');
+
+  head('5c. A STEAM LINE BREAK LEAVES THE LOOP');
+  var e5c = EN.createEngine({});
+  EN.command(e5c, 'steam_break', { area_m2: 0.005, inside: false });
+  var x5c = ride(e5c, 30);
+  ckT('break steam vented (> 300 kg)', x5c.vent > 300, x5c.vent.toFixed(0) + ' kg');
+  ck('closure through the break', x5c.dSG + x5c.dHW - x5c.ext, 0, 1e-6, 'kg');
+
+  head('5d. A STARVING GENERATOR — condensate is what was DELIVERED, not what was asked for');
+  /* a generator handed 3 kg at full load: the first step cannot export the turbine's 164 kg/s.
+   * MEASURED while building this: from any larger stub the steam pressure collapses with the
+   * inventory and the DEMAND falls to what the shell can make, so starvation is a one-to-few-step
+   * event in this plant — enough, because the mutation it exists for (condensate booked at demand)
+   * overstates by (demand - delivered) x dt on exactly those steps. */
+  var e5d = EN.createEngine({});
+  e5d.sg.mass = 3;
+  var x5d = ride(e5d, 5);
+  ckT('the generator starved (delivery < demand on at least one step)', x5d.starved >= 1, x5d.starved + ' step(s)');
+  ck('closure while starving', x5d.dSG + x5d.dHW - x5d.ext, 0, 1e-6, 'kg');
+  ck('hotwell gain = delivered condensate - feed (both rebuilt here)', x5d.dHW, x5d.cond - x5d.feed, 1e-6, 'kg');
+
   head('6. LOW LEVEL — the feed pumps lose suction; no trip; never negative');
   /* nothing returning (turbine tripped, dumps off), so the draw cannot refill itself — with the
    * turbine on line the condensate re-fills a low hotwell past the knee within seconds */
@@ -148,12 +209,33 @@ function runSuite(RD, rec, quiet) {
   var ts8 = EN.step(e8, DT);
   ck('migrated level', ts8.hotwell_level_pct, 50, 1e-6, '%');
 
-  head('9. ABOVE SPAN — the gauge pegs, the mass is kept (no reject, by ruling)');
+  head('9. ABOVE SPAN — the gauge pegs, the mass is kept (no reject: coordinator design choice; makeup put to the owner 2026-12-16)');
   var e9 = EN.createEngine({ initial_state: 'hot_shutdown' });
   e9.cd.hotwell_kg = 1.2 * CD.hotwellSpanKg();
   var ts9 = EN.step(e9, DT);
   ck('level pegged at 100 %', ts9.hotwell_level_pct, 100, 1e-9, '%');
   ck('mass kept above span', ts9.hotwell_mass_kg, 1.2 * CD.hotwellSpanKg(), 1e-6, 'kg');
+
+  head('10. HOTWELL LVL LO / HI — full stack: shell, board instruments, the M4 alarm table');
+  var AL = globalThis.RD.PWR_CONFIG.protection.alarms;
+  var lo = AL.filter(function (a) { return a.id === 'hotwell_lvl_lo'; })[0] || {};
+  var hi = AL.filter(function (a) { return a.id === 'hotwell_lvl_hi'; })[0] || {};
+  ck('HOTWELL LVL LO setpoint = hotwellBand().low_pct', lo.setpoint, band.low_pct, 0.005, '%');
+  ck('HOTWELL LVL HI setpoint = hotwellBand().high_pct', hi.setpoint, band.high_pct, 0.005, '%');
+  ckT('both rows read the hotwell_level instrument, low and high', lo.instrument === 'hotwell_level' &&
+      lo.direction === 'low' && hi.instrument === 'hotwell_level' && hi.direction === 'high');
+  function annunciate(frac) {
+    var sh = new RD.shell.PWR2Engine({ initial_state: 'hot_shutdown' });
+    var L = new globalThis.RD.ControlLayer(sh, sh.getProtectionConfig());
+    sh.eng.cd.hotwell_kg = frac * CD.hotwellSpanKg();
+    for (var k = 0; k < 250; k++) { sh.step(DT); if (k % 5 === 4) L.evaluate(sh.getInstruments(), 5 * DT); }
+    return { lo: L.alarmStates.hotwell_lvl_lo, hi: L.alarmStates.hotwell_lvl_hi, ins: sh.getInstruments().hotwell_level };
+  }
+  var aN = annunciate(0.50), aL = annunciate(0.40), aH = annunciate(0.62);
+  ckT('normal (50 %): both clear', aN.lo === 'clear' && aN.hi === 'clear', JSON.stringify(aN));
+  ckT('40 %: HOTWELL LVL LO in, HI clear', aL.lo !== 'clear' && aL.hi === 'clear', JSON.stringify(aL));
+  ckT('62 %: HOTWELL LVL HI in, LO clear', aH.hi !== 'clear' && aH.lo === 'clear', JSON.stringify(aH));
+  ck('the board instrument reads the level (40 % case)', aL.ins, 40, 0.5, '%');
 }
 
 var MUTATIONS = [
@@ -173,8 +255,17 @@ var MUTATIONS = [
   ['suction cuts the demand too', 'pwr2_feedwater', "if (dt > 0) fw.feed_frac += (deliverable - fw.feed_frac) * (dt / FW.pump_tau_s);",
    "demand = deliverable; if (dt > 0) fw.feed_frac += (deliverable - fw.feed_frac) * (dt / FW.pump_tau_s);"],
   ['true_state drops the inventory', 'pwr2_true_state', "put('hotwell_mass_kg',             cd.hotwell_kg);", ''],
-  ['the instrument reads the wrong source', 'pwr2_instruments', "src: 'hotwell_level_pct',", "src: 'sg_level_pct',"]
+  ['the instrument reads the wrong source', 'pwr2_instruments', "src: 'hotwell_level_pct',", "src: 'sg_level_pct',"],
+  /* the critic's four (M1, 2026-12-16) — blind to the engine-ledger closure, each must redden now */
+  ['ADV counted as condensate', 'pwr2_engine', '((steam + rr.dump_kgs) / out)', '((steam + rr.dump_kgs + rr.adv_kgs) / out)'],
+  ['safeties counted as condensate', 'pwr2_engine', '((steam + rr.dump_kgs) / out)', '((steam + rr.dump_kgs + rr.safety_kgs) / out)'],
+  ['SLB counted as condensate', 'pwr2_engine', '((steam + rr.dump_kgs) / out)', '((steam + rr.dump_kgs + slbDemand) / out)'],
+  ['condensate at demand, not delivered', 'pwr2_engine', 'var condKgs = out > 0 ? sr.steam_delivered_kgs * ((steam + rr.dump_kgs) / out) : 0;', 'var condKgs = steam + rr.dump_kgs;'],
+  /* H2 — the annunciators */
+  ['HOTWELL LVL LO setpoint drifts off the band', 'pwr_control', "instrument: 'hotwell_level',    direction: 'low',      setpoint: 43.75,", "instrument: 'hotwell_level',    direction: 'low',      setpoint: 30.0,"],
+  ['HOTWELL LVL HI reads the wrong channel', 'pwr_control', "{ id: 'hotwell_lvl_hi', instrument: 'hotwell_level',", "{ id: 'hotwell_lvl_hi', instrument: 'sg_level',"]
 ];
+TEXT.pwr_control = CTRL;
 
 var rec = [];
 runSuite(loadAll(null), rec, false);

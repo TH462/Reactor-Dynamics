@@ -84,15 +84,19 @@
  *     §10.4.3: *"Hotwell water level is controlled by either rejecting water when the level is
  *     high or making up water when the level is low ... High and low hotwell levels produce
  *     alarms in the main control room. Hotwell level is displayed in the main control room and
- *     locally."* — the reject/makeup is NOT modelled (owner ruling: "no makeup or reject").
+ *     locally."* — the reject/makeup is NOT modelled (coordinator design choice; makeup put to the owner
+ *     2026-12-16).
  *     §10.1 principal alarms: *"Low pressure at feedwater pump suction"*, *"Low water level in
  *     condenser hotwell"* — ALARMS, not trips. Ginna names no main feed pump trip on suction;
  *     WTSM 7.2 (ML11223A246) does for its four-loop reference plant (*"Low suction pressure
  *     (195 psig)"* trips both MFPs). The anchor plant governs: NO TRIP is added here.
- *   CROSS-CHECK, logged not reconciled: 2.5 min at this plant's rated steam (~164 kg/s) is
- *   ~24,600 kg, 0.69 of the Table 10.1-1 inventory (Ginna's own 7.7e6 lbm/hr gives the same
- *   ratio). The table's figure is the one that is a VOLUME; the 2.5 min is a design statement
- *   about the storage band, which a real hotwell holds above an unusable heel.
+ *   READING (2026-12-16 critic M2): Table 10.1-1 lists the 28,000 gal per hotwell as an
+ *   AUXILIARY FEEDWATER SOURCE — water that can be drawn — so the whole normal inventory is
+ *   taken as USABLE: the suction knee sits at 10 % of it and delivery reaches zero at empty.
+ *   ⚠ UNVERIFIED, the two sourced figures disagree and are not reconciled: Table 10.1-1 gives
+ *   35,541 kg (2 x 28,000 gal, power-scaled); §10.4.3's 2.5 min at this plant's rated steam
+ *   (164.25 kg/s) gives 24,640 kg — 0.69 of it (Ginna's own 7.7e6 lbm/hr at 1775 MWt gives the
+ *   same ratio). The table's volume is the one carried.
  *
  *   [UNVERIFIED, design basis] THE SUCTION LAW: full delivery while the hotwell holds more
  *   than 10 % of its normal inventory (5 % of span); below that the feed pumps' deliverable
@@ -101,7 +105,7 @@
  *   quotes above and nothing on a level-to-NPSH relation.
  *   ⚠ DECLARED: no high-level consequence. Above span the gauge pegs at 100 % and the TRUE mass
  *   keeps rising — a real hotwell rejects to the CSTs long before it floods the tubes; this one
- *   (by ruling) does not, and tube flooding / lost vacuum is not modelled.
+ *   (coordinator design choice; makeup put to the owner 2026-12-16) does not, and tube flooding / lost vacuum is not modelled.
  *   ⚠ DECLARED: one constant density (liquid at ~40 C); the level is mass over span.
  */
 (function (root) {
@@ -216,7 +220,8 @@
      *   the level reaches 28 in., the condensate reject valve ... begins to open ... The makeup
      *   valve begins to open when the hotwell level falls to 21 in." Carried as ratios to normal
      *   (28/24, 21/24) on a level proportional to inventory: 58.3 % and 43.75 %. Here they bound
-     *   the band only — no reject or makeup acts at them (ruling: none modelled).
+     *   the band only — no reject or makeup acts at them (none modelled: coordinator design choice; makeup put to
+     *   the owner 2026-12-16).
      *   SUCTION KNEE 5 % (= hotwell_suction_frac x normal): the one setpoint that ACTS on the feed
      *   pumps — deliverable flow falls linearly from here to zero at 0 %. No trip. */
     hotwell_normal_pct:   50.0,

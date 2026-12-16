@@ -1356,6 +1356,13 @@ function runSuite(quietRec) {
   var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
   q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
     prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
+  /* THE HOTWELL LEVEL (#950, 2026-12-16): the condenser drawing's water reads the INSTRUMENT, % of span — it was a
+   * hard-coded 55. Fixture where instrument and truth differ: instrument 30 %, truth 80 %; the live plant opens at the
+   * 50 % normal. INJECTION: the constant restored -> red. */
+  prtIns.hotwell_level = 30; prtTs.hotwell_level_pct = 80;
+  var hwV = (D.compProps({ id: 'condenser' }, prtSn) || {}).hotwellLevel, hwLive = (D.compProps({ id: 'condenser' }, sfOff) || {}).hotwellLevel;
+  q('the condenser hotwell level reads the INSTRUMENT (instrument 30 %, truth 80 %); the live plant reads about its 50 % normal',
+    hwV === 30 && Math.abs(hwLive - 50) < 2, hwV + ' | live ' + hwLive);
   /* CONTAINMENT PRESSURE (#100, 2026-12-14): one number beside the relief tank, the INSTRUMENT as gauge. Fixture where
    * instrument and truth differ: instrument 0.2 MPa abs (14.3 psig), truth 0.5 MPa. INJECTION: read true_state -> red. */
   prtIns.containment_pressure = 0.2; prtTs.containment_pressure_mpa = 0.5;
@@ -2495,6 +2502,8 @@ var MUTS = [
    "      var p = IN(s).containment_pressure; if (p == null", "      var p = s.true_state.containment_pressure_mpa; if (p == null"],
   ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
    "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
+  ['the hotwell level is a constant again (#950: the gauge that could not move)', WIRING_PATH, WSRC,
+   "hotwellLevel: IN(s).hotwell_level,", "hotwellLevel: 55,"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,

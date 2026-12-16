@@ -620,6 +620,23 @@
           "alarms": []
         },
         {
+          "id": "hotwell_level",
+          "name": "Hotwell Level",
+          "measures": "Water in the condenser hotwell, as a percent of the gauge span. Condensed turbine and dump steam fill it and main feed draws from it; steam the safeties, the relief valve or a break vent leaves the plant. Normal is 50 %, the band 43.75-58.3 %. Below 5 % the feed pumps lose suction.",
+          "unit": "%",
+          "range": [
+            0,
+            100
+          ],
+          "lag_s": 1,
+          "derived": false,
+          "boolean": false,
+          "alarms": [
+            "hotwell_lvl_lo",
+            "hotwell_lvl_hi"
+          ]
+        },
+        {
           "id": "subcooling_margin",
           "name": "Subcooling Margin",
           "measures": "How far the coolant is from boiling (from indicated pressure & temperature). The truth-teller at TMI.",
