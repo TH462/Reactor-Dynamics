@@ -4035,11 +4035,14 @@
      * CURRENT row (the cyan one, `curN`), the same 11 px `.fb-step` line a walkthrough step ends with, led by the
      * current row's cyan gutter bar, which is what says "this step" (Fable taste pass, 2026-12-16). It is drawn
      * from the start press until the last row checks, when the list's own rating takes the same place. One rating
-     * per row per run (key run + row); the line follows the current row, but not while the pointer is on it or a
-     * thumb has focus, so a row checking itself cannot move the target from under a tap. */
+     * per row per run (key run + row); the line follows the current row, but not while the pointer is on it or focus
+     * is in it, so a row checking itself cannot move the target from under a tap, nor the thanks from under focus. */
     var srEl = cur.querySelector('.start-list > .sl-rate');
-    var srKey = curN >= 0 && ss.armed_at != null ? 'sstep|' + runK + '|' + curN : '';
-    var srHeld = srEl && (srEl.matches(':hover') || (document.activeElement && document.activeElement.matches && document.activeElement.matches('.sl-rate .fb-step-thumb')));
+    /* never with the list's own rating drawn: a `live` row un-checking after the end would bring the step line back above it (critic L2) */
+    var srKey = curN >= 0 && ss.armed_at != null && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]') ? 'sstep|' + runK + '|' + curN : '';
+    /* held while the pointer is on it or focus is anywhere in it: after a tap focus sits on "Leave feedback" or the thanks, and
+     * a row checking then moved the line and dropped focus to <body> (critic M1, measured on 3 scenarios). It follows once focus leaves. */
+    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));   // nothing to hold once the list is over
     if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
       if (srEl) srEl.remove();
       if (srKey) {

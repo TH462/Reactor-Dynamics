@@ -25,7 +25,7 @@
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
  * step_row_missing, step_row_above (drawn over the Continue row), step_no_memory (a repaint draws fresh thumbs), step_down_no_prompt,
- * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_no_memory, scen_stale_row (the line never follows), step_up_prompt, step_no_focus (focus left on <body> after a tap), step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
+ * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_no_memory, scen_stale_row (the line never follows), scen_focus_drop (focus in the thanks lost to a row check), scen_back_after_end, step_up_prompt, step_no_focus (focus left on <body> after a tap), step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
  * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
@@ -59,6 +59,8 @@ var PATCH = {
   scen_line_missing: ["    var srKey = curN >= 0 && ss.armed_at != null ?", "    var srKey = false ?"],
   scen_no_hold: ["    var srHeld = srEl && (", "    var srHeld = false && ("],
   scen_no_memory: ["'sstep|' + runK + '|' + curN : '';", "'sstep|' + runK + '|' + curN + '|' + Math.random() : '';"],
+  scen_focus_drop: ["    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));", "    var srHeld = srEl && srKey && (srEl.matches(':hover') || (document.activeElement && document.activeElement.matches && document.activeElement.matches('.sl-rate .fb-step-thumb')));"],
+  scen_back_after_end: ["!cur.querySelector('.fb-rate[data-rate-key=\"guided|' + mesc(runK) + '\"]') ? 'sstep|'", "true ? 'sstep|'"],
   scen_stale_row: ["    if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {", "    if (!srEl && !!srKey && !srHeld) {"],
   step_no_focus: ["    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }", ''],
   step_on_kept: ["      if (!lastShown || rateDone[stRateKey]) {", "      if (true) {"],
@@ -434,6 +436,12 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await p7.evaluate(function () { document.querySelector('.sl-rate').remove(); RD.__dev.service().start(); }); await p7.waitForTimeout(400); await hold(p7);
   var s3 = await scGeo(p7);
   ck('a repaint of a rated row keeps its thanks, never fresh thumbs', s3.cur === s1.cur && s3.has && s3.thumbs === 0 && s3.text === 'What was unclear? Leave feedback', JSON.stringify(s3));
+  /* focus on "Leave feedback" and a row checks: the line keeps its row, the link and the focus (critic M1) */
+  await p7.evaluate(function () { document.querySelector('.sl-rate [data-rate-more]').focus(); });
+  await ride(p7, 45); await p7.waitForTimeout(800); await hold(p7); await p7.waitForTimeout(200);
+  var s3b = await scGeo(p7);
+  ck('with focus on "Leave feedback", a row checking keeps the line on its row (' + s1.cur + ', the cyan row now ' + s3b.cur + '), the link and the focus',
+     s3b.cur !== s1.cur && s3b.id === s1.id && s3b.focus === 'fb-step-link' && s3b.text === 'What was unclear? Leave feedback', JSON.stringify(s3b));
   await p7.click('.sl-rate [data-rate-more]'); await p7.waitForTimeout(300);
   var fo7 = await evs(p7, 'feedback_open'), about7 = await p7.textContent('#fbAboutTxt').catch(function () { return ''; });
   ck('"Leave feedback" opens the form from:step_rating with "<scenario> — step N: <the row\'s words>"', await p7.isVisible('#feedbackOverlay') && fo7.length === 1
@@ -445,7 +453,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var s4 = await scGeo(p7);
   ck('while the pointer is on the line, a row checking itself does not move its target (row ' + s1.cur + ' held, the cyan row is now ' + s4.cur + ')',
      s4.cur !== s1.cur && s4.id === s1.id, JSON.stringify(s4));
-  await p7.mouse.move(5, 5); await p7.evaluate(function () { RD.__dev.service().start(); }); await p7.waitForTimeout(500); await hold(p7);
+  await p7.mouse.move(5, 5); await p7.evaluate(function () { if (document.activeElement) document.activeElement.blur(); RD.__dev.service().start(); }); await p7.waitForTimeout(500); await hold(p7);
   var s5 = await scGeo(p7);
   ck('off it, the line follows the cyan row with fresh thumbs', s5.id === 'steam_break_outside.' + s5.cur && s5.cur !== s1.cur && s5.thumbs === 2, JSON.stringify(s5));
   await p7.evaluate(function () { window.__ev = []; document.querySelector('.sl-rate [data-rate="up"]').click(); }); await p7.waitForTimeout(200);
@@ -461,6 +469,13 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var s7 = await p7.evaluate(function () { return { line: !!document.querySelector('.start-list .sl-rate'), guided: !!document.querySelector('.start-list .fb-rate[data-rate-kind="guided"]'),
     done: RD.__dev.service().assembleSnapshot().metadata.start_script.done.length }; });
   ck('every row checked (' + s7.done + '/9): the step line goes and the list\'s own "Was this clear?" stands', s7.done === 9 && !s7.line && s7.guided, JSON.stringify(s7));
+  /* a `live` row un-checking after the end (the snapshot's last done row dropped): the step line stays away (critic L2) */
+  await p7.evaluate(function () { var s = RD.__dev.service(), o = s.assembleSnapshot;
+    s.assembleSnapshot = function () { var x = o.apply(this, arguments); x.metadata.start_script.done = x.metadata.start_script.done.slice(0, -1); return x; }; });
+  await p7.waitForTimeout(1200);
+  var s8 = await p7.evaluate(function () { var l = document.querySelector('.start-list'); return { line: !!l.querySelector('.sl-rate'), guided: !!l.querySelector('.fb-rate[data-rate-kind="guided"]'),
+    cur: !!l.querySelector('.sl-cur') }; });
+  ck('a row un-checking after the end does not bring the step line back above the list\'s rating', s8.cur && !s8.line && s8.guided, JSON.stringify(s8));
   await c7.close();
 
   ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
