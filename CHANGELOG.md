@@ -41,7 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — the 50 % Power start is off the Free Play menu (2026-12-16, #812)
 
-- **Free Play no longer lists 50 % Power**; the owner asked for it to be replaced by where the Mode 1 power ascension walkthrough starts. That start, `At Power — power ascension` (`low_power`: 9.6 % power, Tavg 550.3 °F (287.9 °C), 2235 psi (15.41 MPa), boron 917 ppm, rod bank at step 507), was already on the menu and is what `pwr_raise_power` loads. The `50_percent` preset stays in the engine for gates, scenarios and old saves. Manual 02 §5.3 updated (Rev 34 item g).
+- **Free Play start list: 50 % Power is replaced by At Power — power ascension (about 10 %), where the power ascension walkthrough begins** (the owner's #812 ask). That start, `At Power — power ascension` (`low_power`: 9.6 % power, Tavg 550.3 °F (287.9 °C), 2235 psi (15.41 MPa), boron 917 ppm, rod bank at step 507), was already on the menu and is what `pwr_raise_power` loads. The `50_percent` preset stays in the engine for gates, scenarios and old saves. Manual 02 §5.3 updated (Rev 34 item g).
 
 ### Fixed — Three Mile Island heater row stays checked through an ECCS restart; HEATUP RATE HI turn-off margin (2026-12-16)
 

@@ -34,7 +34,8 @@ These MODES follow the commercial PWR (Westinghouse-style Tech Spec) structure, 
 | Free Play / engine state | Plant MODE |
 |--------------------------|------------|
 | `hot_full_power` | **Mode 1, At Power** (≈ 100 % — full-power Mode 1) |
-| `50_percent` | **Mode 1, At Power** (partial-power Mode 1) |
+| `low_power` (At Power — power ascension) | **Mode 1, At Power** (about 10 %, the start of the power ascension) |
+| `50_percent` (engine only; not on the Free Play menu) | **Mode 1, At Power** (partial-power Mode 1) |
 | Critical, power ≤ 5 % | **Mode 2, Startup** |
 | `hot_zero_power` (Hot Standby) | **Mode 3, Hot Standby** |
 | `5_percent` | **Mode 1, At Power** (low-power ~6 %, just above the 5 % boundary) |
@@ -241,7 +242,7 @@ This is the deepest **fully simulated** shutdown state.
 | Step | Action |
 |------|--------|
 | 1 | Main Menu → **Free Play** |
-| 2 | **Hot Full Power** or **50 % Power** |
+| 2 | **Hot Full Power** or **At Power — power ascension** |
 | 3 | Confirm **Mode 1, At Power**: critical, power > 5 %, MWe as expected |
 | 4 | Note turbine load mode (default Follow) |
 
