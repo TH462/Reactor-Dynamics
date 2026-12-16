@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.1-rc2] — 2026-12-16
+## [Alpha 1.11.1-rc3] — 2026-12-16
 
 ### Fixed — Three Mile Island heater row stays checked through an ECCS restart; HEATUP RATE HI turn-off margin (2026-12-16)
 
