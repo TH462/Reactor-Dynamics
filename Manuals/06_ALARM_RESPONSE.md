@@ -540,6 +540,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Indicated Tavg rising faster than **100 °F/hr** (55.6 °C/hr) — the same technical-specification-class limit, in the other direction |
+| **Clears** | Only once the meter has read slower than **100 °F/hr** (55.6 °C/hr) for **25 seconds** straight — the same hold as Cooldown Rate High (PWR-A34), on the same meter. When a reheat hovers at the limit the meter crosses it back and forth seconds apart, and a prompt clear re-lit the tile within 4 seconds of going dark (on the Three Mile Island and steam-break scenarios). It still lights the moment the rate passes 100 °F/hr; only the clear waits. The 25 seconds is a simulator margin; no source gives a plant reset delay. |
 | **Means** | The primary is gaining heat faster than the vessel stress limit allows. Causes run from an overdriven heatup (rods, pumps against a bottled secondary) to a lost heat sink with the core still making power. |
 | **Immediate operator actions** | 1) Check the heat sink first: steam path open, feed available, condenser alive. 2) If this is a planned heatup, slow it to the limit. 3) Cross-check pressurizer pressure and level — an expanding primary swells into the pressurizer. |
 

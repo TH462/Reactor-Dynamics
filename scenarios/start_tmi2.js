@@ -155,8 +155,16 @@
           // LETDOWN'S REASON (critic round 1, 2026-12-15), MEASURED seed 42 to 10 h with the heater band as printed: late branch
           // without letdown solid at 7.33 h, with it peak level 29.2 %, never solid; this list's branch peaks at 87.7 % either
           // way (letdown changes nothing there to 10 h). Seed 7 not ridden.
-          // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND
-          // pressure under 1,100 psig (7.69 MPa absolute); AUTO unsheds the heaters too, and its 2,235 psig ride un-checks it.
+          // `and` + `live` (critic round 2): the row checks only with the heaters touched (unshed), letdown flowing AND the
+          // heaters out of AUTO; AUTO unsheds the heaters too, and rides to 2,235 psig.
+          // NOT AUTO, GRADED ON THE SELECTOR (2026-12-16): this was "pressure under 1,100 psig (7.69 MPa absolute)", a proxy
+          // for not-AUTO. MEASURED seeds 42 / 7 on this list's route (heaters OFF above 1,050 psi, ECCS restarted below 60 %
+          // and stopped at 75 %): at the second restart the row un-checked for 2 min (13:59:30-14:01:30 / 14:05:00-14:07:00),
+          // heaters OFF (0 kW), letdown flowing, tile 1,125 / 1,120 psi, 1,110 / 1,105 psig true, failing only that term: the
+          // injected water, not the heaters, pushed pressure up, and the row told a player doing what it says that it was
+          // wrong (HR9). Now `heater_auto` (control state, `ch: 'ctl'`): the row says nothing about 1,100 psig. The cold-vessel
+          // limit is still the late ride's gate in run_start_tmi2 (peak 1,052 psig with the band as printed): the row grades the heater
+          // and letdown action only; no measured route restarts ECCS on a cold vessel (the late branch never does).
           // THE BAND IS GRADED AS PRINTED (layman pass 2026-12-15): the row ticked on HEATER MANUAL at 1,103 psi on the tile, where
           // it says OFF, and asked for a LETDOWN press that was already lit. MEASURED seeds 42 / 7 at the STOP (3:39:11 / 3:39:14):
           // the tile reads 1,101 psi and LETDOWN is OPEN, not isolated, on this list's route; on the late branch (AFW 2 h 50 min,
@@ -164,7 +172,7 @@
           // So letdown is "if not lit", and the heater state must match the tile: OFF (0 kW energized) or the tile at or under 1,050,
           // and ON or the tile at or over 950, on the tile's whole-psi render band (#749: 1,050.5 draws 1,051).
           ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; too much pressure can crack cold steel.',
-            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 },
+            { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'heater_auto', ch: 'ctl', v: false },
               { any: [{ p: 'pzr_heater_kw', max: 0 }, { p: 'primary_pressure', ch: 'instr', max: 1050.5 / 145.038 }] },
               { any: [{ p: 'pzr_heater_kw', min: 1e-3 }, { p: 'primary_pressure', ch: 'instr', min: 949.5 / 145.038 }] }] },
               hl: ['Pressurizer Heater — Manual', 'Pressurizer Heater — Off', 'Letdown Orifices (CVCS)'], due: false }],

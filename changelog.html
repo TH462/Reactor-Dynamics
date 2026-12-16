@@ -176,8 +176,10 @@
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island ending</strong>: pressing RCP ON shows whether the fuel was damaged.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: ECCS STOP says the RCS Inventory graph is a teaching aid, since TMI-2 had none. The heater step ticks only as written (OFF above 1,050 psi, on below 950), and LETDOWN has its own reason.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island alarms explained</strong>: the ECCS START step says why the overpower alarm lights at 0 % power, and the RCP step why the pump cavitates at saturation.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Three Mile Island heater step</strong> stays ticked with the heaters OFF while a restarted ECCS raises pressure; only AUTO un-ticks it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only above +5 °F of margin, so it no longer comes back every few seconds while the coolant boils.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>COOLDOWN RATE HI</strong> waits 25 seconds under the limit before it clears, so it stops flashing on and off.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>HEATUP RATE HI</strong> waits 25 seconds under the limit before it clears, the same as COOLDOWN RATE HI.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>OTΔT and OPΔT rod-stop alarms</strong> clear only above 6 % margin, so they stop flashing on and off.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Steam dump card</strong> reads RAMPING only while the dump valve is open.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>CSV export</strong> writes Source Range in counts per second and Intermediate Range in amps, not their logarithms.</li>
