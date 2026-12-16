@@ -332,3 +332,7 @@ and a quote.
   much of what they're doing is at the higher or lower middle point")* Feed AUTO matches feed to
   steam flow; MANUAL is the feed slider. AUTO may be removed after he tries both. Every setpoint
   control is a slider showing its position in range.
+- **Simplified PWR board: layout A; control rods stay buttons (#950).** *(OWNER, 2026-12-16: "Layout
+  A. I'm thinking we should keep the control rods as a button. What are your thoughts on that?")*
+  Agreed in reply: hold-to-move IN/OUT buttons at the fixed bank speed, plus a read-only position
+  bar (fully in to fully out, with steps) beside them; the other setpoints stay sliders.
