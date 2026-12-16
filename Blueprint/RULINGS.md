@@ -342,6 +342,16 @@ and a quote.
   modelled on both plants. Building it mass-only (condensed steam fills it, feed draws from it, low
   level costs the feed pumps their suction), first without makeup or reject, was the
   COORDINATOR'S design choice, not his words; makeup is put to him separately (2026-12-16).
+- **Simplified PWR: a closed secondary — the code safeties and the ADV discharge to the condenser,
+  and there is no hotwell makeup or reject (#950). Coordinator proposal 2026-12-16 on the owner's
+  "simpler is better"; NOT an owner ruling.** *(OWNER, 2026-12-16: "Not venting would remove two
+  parts, the vent and the makeup water. I think simpler is better. Thoughts?")* The question is his;
+  the build is the coordinator's proposal, the default while he gives no other answer: (1) safety
+  and ADV steam on the simplified plant goes to the condenser (pressure still relieved, the mass
+  returns to the hotwell, the heat loads the condenser like dump steam); (2) `cd.makeup_enabled` is
+  forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
+  bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
+  and the simplified plant has none.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

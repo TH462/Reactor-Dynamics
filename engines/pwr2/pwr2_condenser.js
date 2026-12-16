@@ -72,6 +72,11 @@
  *         CSTs, pwr2_afw — unchanged) and the SGTR stream comes from the primary, so those three
  *         are the secondary's only external terms. The engine does the bookkeeping (it is the
  *         layer that knows where each kilogram went); this module owns the inventory.
+ *   ⚠ THE SIMPLIFIED PWR IS A CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the
+ *         owner's "simpler is better", not an owner ruling: there the safeties and the ADV
+ *         discharge to THIS shell (mass to the hotwell, heat with the dump steam) and makeup is
+ *         forced off, so only the break leaves (pwr2_engine, the hotwell ledger). The full PWR
+ *         is as written above.
  *
  *   SOURCED, Ginna UFSAR ch10 (ML20339A040):
  *     Table 10.1-1, auxiliary feedwater sources: *"28,000 gal in each of two condenser

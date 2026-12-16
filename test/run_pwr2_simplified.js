@@ -106,6 +106,21 @@ var MUTATIONS = [
    'layers/simulation_service.js', ": (this._simplified === true && plantId === this.activePlantId);", ": false;"],
   ['a service load does not take the profile from the plant it installed',
    'layers/simulation_service.js', "    this._simplified = !!(eng.eng && eng.eng.simplified === true);\n", ''],
+  /* #950 CLOSED SECONDARY — coordinator proposal 2026-12-16 on the owner's "simpler is better" */
+  ['the simplified safeties/ADV still leave the loop (routing to the condenser dropped)',
+   'engines/pwr2/pwr2_engine.js', "var toCond = steam + rr.dump_kgs + (eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0);", "var toCond = steam + rr.dump_kgs;"],
+  ['the condenser routing leaks onto the shipped plant (its safeties stop venting)',
+   'engines/pwr2/pwr2_engine.js', "var toCond = steam + rr.dump_kgs + (eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0);", "var toCond = steam + rr.dump_kgs + rr.safety_kgs + rr.adv_kgs;"],
+  ['the relief steam returned to the condenser carries no heat',
+   'engines/pwr2/pwr2_engine.js', "(eng.simplified === true ? (eng.cd.last_relief_cond_kgs || 0) : 0),", "0,"],
+  ['the simplified plant boots with makeup on',
+   'engines/pwr2/pwr2_engine.js', "    if (eng.simplified) eng.cd.makeup_enabled = false;\n", ""],
+  ['makeup is turned off on the shipped plant too',
+   'engines/pwr2/pwr2_engine.js', "    if (eng.simplified) eng.cd.makeup_enabled = false;\n", "    eng.cd.makeup_enabled = false;\n"],
+  ['the makeup switch reaches the simplified plant',
+   'engines/pwr2/pwr2_engine.js', "eng.cd.makeup_enabled = eng.simplified === true ? false : !!value;", "eng.cd.makeup_enabled = !!value;"],
+  ['a simplified save carrying makeup on keeps it on',
+   'engines/pwr2/pwr2_engine.js', "    if (eng.simplified === true) eng.cd.makeup_enabled = false;\n    if (CD.makeupOn", "    if (CD.makeupOn"],
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
@@ -398,6 +413,61 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
    * flow factor carries the shipped dumps to ~37 % (MEASURED 37.4 %), the simplified to ~130 % */
   ck('shipped: the dumps stay near the sourced 28 % (pressure-scaled), well under the simplified plant',
      F.pk > 0.2 && F.pk < 0.5 && S.pk > 2.5 * F.pk, 'peak dump ' + (F.pk * 100).toFixed(1) + ' % of rated vs ' + (S.pk * 100).toFixed(1) + ' %');
+})();
+
+/* 11. THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
+ * better" (RULINGS.md; NOT an owner ruling). Simplified: the code safeties and the ADV discharge
+ * to the condenser and makeup/reject is off, so SG + hotwell inventory is conserved through a full
+ * load rejection that LIFTS the safeties (the check is hollow without the lift), and steam
+ * pressure stays bounded. Shipped: the same rejection vents to atmosphere and makeup is on.
+ * MEASURED 2026-12-16, 300 s from hot full power to 0 MWe: simplified peak 1091.1 psig, safeties
+ * open 44 s from 73.5 s, 0.000 kg leaves; shipped 1088.3 psig, 89.7 kg vented (trips at 13.5 s). */
+(function () {
+  function inv(e) { return e.sg.mass + e.cd.hotwell_kg; }
+  function rej(simp) {
+    var svc = boot(simp), e = svc.engine.eng, t0 = svc.simTime;
+    /* at construction, before any step (the service steps once on install) */
+    var r = { mkBoot: RD.pwr2.engine.createEngine(simp ? { simplified: true } : {}).cd.makeup_enabled, pk: 0, liftS: 0, reliefMax: 0, last: 0 };
+    while (svc.simTime - t0 < 20) svc.tick();
+    svc.handleCommand({ action: 'set_load_target', mwe: 0, immediate: true });
+    t0 = svc.simTime; r.last = t0; var m0 = inv(e);
+    while (svc.simTime - t0 < 200) {
+      svc.tick(); var dt = svc.simTime - r.last; r.last = svc.simTime;
+      r.pk = Math.max(r.pk, e.sg.P * 145.038 - 14.696);
+      if (e.rl.safety_open) r.liftS += dt;
+      r.reliefMax = Math.max(r.reliefMax, e.cd.last_relief_cond_kgs || 0);
+    }
+    r.dInv = inv(e) - m0; r.mk = e.cd.makeup_enabled; r.svc = svc;
+    return r;
+  }
+  var S = rej(true), F = rej(false);
+  ck('closed secondary, simplified: a full rejection lifts the safeties and NO mass leaves SG + hotwell',
+     S.liftS > 5 && Math.abs(S.dInv) < 1, 'safeties open ' + S.liftS.toFixed(1) + ' s, inventory change ' + S.dInv.toFixed(3) + ' kg');
+  ck('closed secondary, simplified: steam pressure stays bounded at or below 1,100 psig (7.69 MPa) on a full rejection',
+     S.pk <= 1100, 'peak ' + S.pk.toFixed(1) + ' psig');
+  /* the effect, not the write: plant 10 kg/s of relief steam with the dumps shut and step once —
+   * the shell's dump duty must carry its heat (~2,600 kJ/kg to condensate). The rejection's own
+   * relief flow is a few percent of the dumps' (MEASURED peak ~8 vs ~212 kg/s), too small to
+   * grade inside the dump duty's one-step lag. */
+  var eP = S.svc.engine.eng;
+  eP.cd.last_dump_kgs = 0; eP.cd.last_relief_cond_kgs = 10;
+  RD.pwr2.engine.step(eP, 0.02);
+  ck('closed secondary, simplified: relief steam returned to the condenser loads it like dump steam',
+     S.reliefMax > 1 && eP._lastCr.dump_duty_kW > 10 * 2000,
+     'ride peak relief-to-condenser ' + S.reliefMax.toFixed(1) + ' kg/s; planted 10 kg/s -> ' + (eP._lastCr.dump_duty_kW / 1000).toFixed(1) + ' MW');
+  ck('closed secondary, simplified: makeup is off at boot and after the ride; the CST is inert',
+     S.mkBoot === false && S.mk === false, 'boot ' + S.mkBoot + ', end ' + S.mk);
+  ck('closed secondary, shipped: the same rejection vents to atmosphere (inventory falls)',
+     F.liftS > 0 && F.dInv < -10, 'safeties open ' + F.liftS.toFixed(1) + ' s, inventory change ' + F.dInv.toFixed(1) + ' kg');
+  ck('closed secondary, shipped: makeup stays on', F.mkBoot === true && F.mk === true, 'boot ' + F.mkBoot + ', end ' + F.mk);
+  /* the doors: the switch and an earlier simplified save carrying makeup on */
+  var e = S.svc.engine.eng;
+  RD.pwr2.engine.command(e, 'hotwell_makeup', true);
+  var cmdOff = e.cd.makeup_enabled === false;
+  var sv = S.svc.engine.saveState(); sv.state.cd.makeup_enabled = true;
+  S.svc.engine.loadState(sv); S.svc.tick();
+  ck('closed secondary, simplified: the makeup switch is refused, and a save carrying makeup on loads with it off',
+     cmdOff && S.svc.engine.eng.cd.makeup_enabled === false, 'switch ' + cmdOff + ', after load ' + S.svc.engine.eng.cd.makeup_enabled);
 })();
 
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */

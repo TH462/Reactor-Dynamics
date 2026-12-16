@@ -941,6 +941,13 @@
      * owner's "no safety injections or anything" (RULINGS, 2026-12-16). */
     eng.simplified = opts.simplified === true;
     if (eng.simplified && eng.ec.acc) eng.ec.acc.valve_open = false;
+    /* THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
+     * better" (RULINGS.md, 2026-12-16: "Not venting would remove two parts, the vent and the
+     * makeup water. I think simpler is better. Thoughts?"). NOT an owner ruling. On the
+     * simplified plant the code safeties and the ADV discharge to the condenser (stepInner,
+     * the hotwell ledger) and there is no hotwell makeup or reject: the CST stays inert. The
+     * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
+    if (eng.simplified) eng.cd.makeup_enabled = false;
     return eng;
   }
 
@@ -1191,7 +1198,8 @@
         eng.fw.isolated = !!value;
         break;
       /* hotwell makeup/reject against the CST — coordinator recommendation pending owner ruling 2026-12-16 */
-      case 'hotwell_makeup': eng.cd.makeup_enabled = !!value; break;
+      /* #950 closed secondary (coordinator proposal 2026-12-16): the simplified plant has no makeup */
+      case 'hotwell_makeup': eng.cd.makeup_enabled = eng.simplified === true ? false : !!value; break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
       /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
        * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
@@ -1792,7 +1800,13 @@
        * after this, on this step's P_cond — one step old, the house convention), at the
        * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
        * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
-      dump_kgs: eng.cd.last_dump_kgs || 0,
+      dump_kgs: (eng.cd.last_dump_kgs || 0) +
+                /* #950 CLOSED SECONDARY (coordinator proposal 2026-12-16 on the owner's "simpler is
+                 * better"): on the simplified plant the safeties' and the ADV's steam goes to the
+                 * condenser too, so it loads the condenser exactly as dump steam does — the mass
+                 * comes back to the hotwell, the latent heat has to go somewhere, and that is the
+                 * circulating water. Last step's flow, the same one-step convention. */
+                (eng.simplified === true ? (eng.cd.last_relief_cond_kgs || 0) : 0),
       dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
@@ -1848,6 +1862,9 @@
       dump_capacity_frac: eng.simplified === true ? 1.0 : undefined
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
+    /* #950 closed secondary: written on the simplified plant ONLY, so the shipped plant's cd (and
+     * its save) is unchanged; an old save carries no field and reads 0 for one step */
+    if (eng.simplified === true) eng.cd.last_relief_cond_kgs = rr.safety_kgs + rr.adv_kgs;
     /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
      * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
      * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
@@ -1952,6 +1969,9 @@
      * run_start_tmi2's 10-hour late recovery the CST empties at 346 min, and an AFW that lost
      * suction there stalled the cooldown at 376 degF Tcold). Off, AFW keeps its unlimited source. */
     var afwCst = 0;
+    /* #950 closed secondary (coordinator proposal 2026-12-16): no makeup on the simplified plant;
+     * an earlier simplified save may carry it on */
+    if (eng.simplified === true) eng.cd.makeup_enabled = false;
     if (CD.makeupOn(eng.cd) && awr.total_kgs > 0 && dt > 0) afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);
     /* ---- WHAT THE PRIMARY SIDE OF THE BUNDLE IS DOING (#588) --------------------------------
      * The steam generator's tube-side film scales with flow AND phase, exactly as
@@ -1995,8 +2015,14 @@
     /* THE HOTWELL'S LEDGER (#950). What the generator delivered splits by demand share: the
      * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
      * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
-     * named path and is counted vented — the same mass the steam ledger already loses.) */
-    var condKgs = out > 0 ? sr.steam_delivered_kgs * ((steam + rr.dump_kgs) / out) : 0;
+     * named path and is counted vented — the same mass the steam ledger already loses.)
+     * THE CLOSED SECONDARY (#950, coordinator proposal 2026-12-16 on the owner's "simpler is
+     * better" — not an owner ruling): on the SIMPLIFIED plant the safeties and the ADV discharge
+     * to the condenser, so their share ends in the hotwell as well, and makeup/reject is off —
+     * nothing leaves the loop and nothing enters it. The steam line break still leaves: it is a
+     * failure, and the simplified plant has none. */
+    var toCond = steam + rr.dump_kgs + (eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0);
+    var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;
     var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs,
                                            rated_kgs: eng.rated_steam, afw_kgs: afwCst });
     cr.hotwell_kg = hwr.hotwell_kg;

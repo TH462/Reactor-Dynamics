@@ -65,6 +65,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc7] — 2026-12-16
 
+### Changed — Simplified PWR: a closed secondary, nothing vents and nothing is made up (#950, 2026-12-16)
+
+- **On the simplified profile the SG code safeties and the ADV discharge to the condenser, and hotwell makeup/reject is off** — coordinator proposal 2026-12-16 on the owner's "simpler is better" ("Not venting would remove two parts, the vent and the makeup water. I think simpler is better. Thoughts?"); not an owner ruling (`Blueprint/RULINGS.md`). The valves still lift and relieve pressure; their mass returns to the hotwell and their heat loads the condenser exactly as dump steam does (`eng.cd.last_relief_cond_kgs`, written on the simplified plant only). `cd.makeup_enabled` is forced off at construction, on every step (an earlier simplified save) and at the `hotwell_makeup` switch, so the CST is inert. The steam line break still leaves the loop: it is a failure, and the simplified plant has none. The full PWR is unchanged: a `true_state` SHA-256 over a 320 s full-rejection ride is identical before and after (`8da2ac99…`).
+- MEASURED, simplified, hot full power, rods held, load cut over 300 s (before → after): to 0 MWe peak 1088.3 → 1091.1 psig (7.604 → 7.623 MPa), safeties first lift 73.5 s both, open 39 → 44 s, **99.9 → 0.000 kg** leaves the loop, hotwell 49.01–50.75 → 49.01–50.89 %; to 50 and 80 MWe nothing lifts either way (peak 826.9 / 824.4 psig), 0 kg. A 1 h ride with a load cycle (50, 0, 100, 30, 100 MWe): SG + hotwell inventory change −244.9 kg → 0.000 kg, peak 1094.5 psig (7.647 MPa).
+- Gate: `run_pwr2_simplified` +7 checks and +7 mutations, each mutation red.
+
 ### Changed — Simplified PWR steam dump passes 100 % of rated steam flow (#950, 2026-12-16)
 
 - **The simplified profile's condenser dumps take 100 % of rated steam flow** (owner, 2026-12-16: "Make the dump go to 100%"); the full PWR keeps Ginna's sourced 28 %. A per-driver `dump_capacity_frac` in `pwr2_relief.stepRelief`, passed only by the simplified engine. MEASURED on a full load rejection from 100 %: peak dump 130.0 % of rated (the 28 % is quoted at 825 psia; the rejection's higher steam pressure carries it past nominal) against 37.4 % on the full PWR. The trade, measured before the change: the safeties stay shut on cuts to 80 and 50 MWe, but a half-load cut with rods held over-cools to 109.3 % power. `run_pwr2_simplified` 51 → 54.
