@@ -2420,8 +2420,17 @@ function runSuite(quietRec) {
   return rec;
 }
 
+/* THE SPLIT (2026-12-16, CI run 49688200078: this runner 1914.7 s on a 3-way pool, over the 1890 s shard bound
+ * alone). The cost is (1 + one replay per mutation) x the suite, so the cut is in the mutation table: PART A
+ * (the bare file) runs the counted clean pass -- every check this file asserts -- and mutations [0, MUT_SPLIT);
+ * PART B (run_pwr2_board_b.js) re-rides the clean pass QUIET (nothing counted, it only feeds the #644 clean-run
+ * guard) and replays mutations [MUT_SPLIT, end). `--all` is the unsplit whole. Every mutation row is replayed by
+ * exactly one part: the two printed tallies sum to the table length. */
+var BPART = globalThis.__PWR2_BOARD_PART || 0;         // 0 = A (default), 1 = B
+var BALL = process.argv.indexOf('--all') >= 0;
 console.log('\nPWR2 x THE BOARD DRIVER — the #506 seams, pinned headless');
-runSuite(null);
+if (BPART === 1 && !BALL) { var cleanRec = []; runSuite(cleanRec); nFail = cleanRec.filter(function (r) { return !r.ok; }).length; }
+else runSuite(null);
 
 /* ---- injection self-test ------------------------------------------------------------------ */
 var WSRC = fs.readFileSync(WIRING_PATH, 'utf8').replace(/\r\n/g, '\n');
@@ -2963,8 +2972,13 @@ var MUTS = [
  * COUNTERS rather than a record for its clean pass, so the guard gets the count and the banner
  * names no checks; the FAIL lines are already on screen above it. Rationale, the measured case
  * and the refuse-vs-subtract ruling: mut_flags.requireCleanRun's header. */
-MUT.requireCleanRun(nFail, '  run_pwr2_board: ' + nPass + ' passed, ' + nFail +
+MUT.requireCleanRun(nFail, '  run_pwr2_board' + (BPART === 1 && !BALL ? '_b' : '') + ': ' + nPass + ' passed, ' + nFail +
   ' failed  (' + (nPass + nFail) + ' checks)');
+var MUT_SPLIT = 70;                              // part A replays [0, 70), part B [70, end)
+var MUTS_ALL = MUTS.length;
+var MUT_LO = BALL ? 0 : (BPART === 1 ? MUT_SPLIT : 0), MUT_HI = BALL ? MUTS_ALL : (BPART === 1 ? MUTS_ALL : MUT_SPLIT);
+MUTS = MUTS.slice(MUT_LO, MUT_HI);
+if (MUT_SPLIT <= 0 || MUT_SPLIT >= MUTS_ALL || MUTS.length === 0) throw new Error('run_pwr2_board: the mutation split leaves a part empty');
 
 /* Counted, not written down: the number went stale the first time a mutation was added. */
 console.log('\ninjection self-test (' + MUTS.length + ' mutations):');
@@ -2986,6 +3000,8 @@ MUTS.forEach(function (m) {
 console.log('\n' + '='.repeat(70));
 console.log('  injection self-test: ' + (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught' +
   (blind ? '  ** ' + blind + ' BLIND SPOTS -- GATE FAILS **' : ', no blind spots'));
-console.log('  run_pwr2_board: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+console.log(BPART === 1 && !BALL
+  ? '  run_pwr2_board_b: ' + (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught, rows ' + MUT_LO + ' to ' + (MUT_HI - 1) + ' of ' + MUTS_ALL + ' (the counted clean pass is part A)'
+  : '  run_pwr2_board: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
 console.log('='.repeat(70) + '\n');
 process.exit(nFail > 0 || blind > 0 ? 1 : 0);

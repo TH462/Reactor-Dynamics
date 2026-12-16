@@ -75,12 +75,13 @@ var only = process.argv[2] || null;
  * boundary would make part B repay the whole replay just to rebuild it; 2ai.1 moved to sit next
  * to REPLAY_TRIP instead (immediately after section 1, still gated on `!only`) rather than the
  * boundary moving. Nothing else depends across the boundary — grepped before the split. */
-var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C
+var PART = globalThis.__PWR2_CHECKLIST_PART || 0;      // 0 = A (default), 1 = B, 2 = C, 3 = D
 var ALL = process.argv.indexOf('--all') >= 0;
 var RUN_A = ALL || PART === 0;
 var RUN_B = ALL || PART === 1;          // part B also owns the small trailing sections (2mn, 2mo, 12, 2ai.2-7, 2aq: ~16 s)
-var RUN_LIVE = ALL || PART >= 1;        // the section-2 shell, entered by B and C alike
-var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c'][PART]);
+var RUN_D = ALL || PART === 3;          // part D: the #882 cooldown injection, moved out of A (2026-12-16)
+var RUN_LIVE = ALL || PART === 1 || PART === 2;        // the section-2 shell, entered by B and C alike
+var RUNNER_NAME = 'run_checklist_pwr2' + (ALL ? '' : ['', '_b', '_c', '_d'][PART]);
 
 /* THE THREE-WAY SPLIT (2026-10-14, CI run 38670341210): part B alone took 1789 s on CI (30-min shard
  * step budget, 3 lanes) after section 2aq landed. MEASURED solo (one process, nothing else heavy):
@@ -212,22 +213,6 @@ if (!only) (function () {
      bad.length >= 1 && bad.every(function (b) { return /tavg_c (>=|~) |tavg_rate_ind_c_per_hr ~ |steam_dump_c7 < /.test(b.d) || resetOnly(b); }) && bad.some(function (b) { return /tavg_c (>=|~) /.test(b.d); }), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
 })();
 
-/* #882 RED BY INJECTION: the cooldown's rolling-hour guard (`fall_in_s`, procedures_harness) must fail the replay with the
- * steam dump's ramp doubled to 120 degF/hr (MEASURED worst hour 66.7 degC = 120.1 degF; the retired `tavg_rate_c_per_hr < -600`
- * stayed green on it). Its own self-test: the same drive with the windowed branch's `g.hit` never set (`mut_window_no_hit`)
- * must pass that guard, so this check cannot go hollow if the branch stops grading. */
-if (!only) (function () {
-  var cd = POOL.filter(function (p) { return p.id === 'pwr_cooldown'; })[0], RAMP = RD.pwr2.dumpctl.RAMP, was = RAMP.cooldown_f_per_hr;
-  function guard(opts) {
-    RAMP.cooldown_f_per_hr = 2 * was;
-    try { return RD.ProceduresHarness.runProcedure('pwr2', cd, opts).checks.filter(function (c) { return /falls in any 3600 s/.test(c.d); })[0]; }
-    finally { RAMP.cooldown_f_per_hr = was; }
-  }
-  var g1 = guard({ seed: 42 }), g2 = guard({ seed: 42, mut_window_no_hit: true });
-  ck('RED BY INJECTION: pwr_cooldown with the dump ramp doubled fails its rolling-hour guard (#882)', !!g1 && !g1.pass, g1 && g1.obs);
-  ck('#882 self-test: with the windowed branch mutated (hit never set) the same drive passes the guard', !!g2 && g2.pass, g2 && g2.obs);
-})();
-
 /* 2ai.1 — THE EXEMPT SET IS RE-DISCOVERED BY DRIVING, NOT READ OFF THE SCANNER (#709). MOVED
  * HERE FROM SECTION 2 (2026-09-22, the split above) — it reads REPLAY_TRIP, produced by the
  * loop just above, and RD.InstructorLayer's own scan, no new physics, so it costs nothing to
@@ -257,6 +242,28 @@ if (!only) {
   })();
 }
 }   // end if (RUN_A)
+
+/* PART D (2026-12-16, CI run 49688200078: part A alone 1957.5 s on a 3-way pool, over the 1890 s shard bound).
+ * The #882 injection (two cooldown replays, ~41 % of part A's solo wall: 234 of 568 s MEASURED) reads nothing
+ * from section 1 -- POOL and the dump ramp only -- so it moved out whole, order and assertions unchanged, to
+ * run_checklist_pwr2_d.js. Part A keeps every other section-1 check and 2ai.1 beside REPLAY_TRIP. */
+if (RUN_D) {
+/* #882 RED BY INJECTION: the cooldown's rolling-hour guard (`fall_in_s`, procedures_harness) must fail the replay with the
+ * steam dump's ramp doubled to 120 degF/hr (MEASURED worst hour 66.7 degC = 120.1 degF; the retired `tavg_rate_c_per_hr < -600`
+ * stayed green on it). Its own self-test: the same drive with the windowed branch's `g.hit` never set (`mut_window_no_hit`)
+ * must pass that guard, so this check cannot go hollow if the branch stops grading. */
+if (!only) (function () {
+  var cd = POOL.filter(function (p) { return p.id === 'pwr_cooldown'; })[0], RAMP = RD.pwr2.dumpctl.RAMP, was = RAMP.cooldown_f_per_hr;
+  function guard(opts) {
+    RAMP.cooldown_f_per_hr = 2 * was;
+    try { return RD.ProceduresHarness.runProcedure('pwr2', cd, opts).checks.filter(function (c) { return /falls in any 3600 s/.test(c.d); })[0]; }
+    finally { RAMP.cooldown_f_per_hr = was; }
+  }
+  var g1 = guard({ seed: 42 }), g2 = guard({ seed: 42, mut_window_no_hit: true });
+  ck('RED BY INJECTION: pwr_cooldown with the dump ramp doubled fails its rolling-hour guard (#882)', !!g1 && !g1.pass, g1 && g1.obs);
+  ck('#882 self-test: with the windowed branch mutated (hit never set) the same drive passes the guard', !!g2 && g2.pass, g2 && g2.obs);
+})();
+}   // end if (RUN_D)
 
 /* ============================ 2. THE LIVE RUNTIME ====================================== */
 if (!only && RUN_LIVE) {
