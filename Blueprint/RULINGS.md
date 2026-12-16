@@ -304,4 +304,6 @@ and a quote.
   discreetly below everything")* *(OWNER, 2026-12-16: "If they click things down, below it, it
   should ask them if they want to leave feedback and provide a link to the form.")* Built as the
   step card's last line, under Continue (`rating{kind:'step'}`, id `<leg>.<step number>`); the 👎
-  prompt opens the form from `step_rating` with the step as its context line.
+  prompt opens the form from `step_rating` with the step as its context line. Departure, reported to
+  him: the prompt takes the thumbs' place on the same line, not a line "below it", because a second
+  line lifted the pinned Continue or landed half under the fold (MEASURED 1440x900, 2026-12-16).

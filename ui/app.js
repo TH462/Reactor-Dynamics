@@ -11248,12 +11248,14 @@
     rateDone[key] = v;
     box.setAttribute('data-rated', v);
     TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    /* the 👎 prompt makes the step row a line taller; with #cklLog scrolled to its foot, Chrome's scroll
-     * anchoring answered that by scrolling the log 13 px, which lifted the pinned Continue (MEASURED,
-     * 1440x900, pwr_heatup step 1). The log keeps the scroll it had: the new line is added below. */
-    var log = kind === 'step' && box.closest('.ckl-log'), top = log ? log.scrollTop : 0;
     box.innerHTML = rateThanks(kind, v);
-    if (log) log.scrollTop = top;
+    /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
+     * keyboard player to <body>. It goes to the form link when the thanks carries one (a step's 👎, the leg-end
+     * "Tell us more"), else to the thanks itself, announced as a status. preventScroll: moving focus must not
+     * scroll #cklLog under the pinned Continue. */
+    var nextF = box.querySelector('[data-rate-more]');
+    if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
+    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }
   }
   document.addEventListener('click', rateClick);
 

@@ -25,7 +25,7 @@
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
  * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
  * step_row_missing, step_row_above (drawn over the Continue row), step_no_memory (a repaint draws fresh thumbs), step_down_no_prompt,
- * step_up_prompt, step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
+ * step_up_prompt, step_no_focus (focus left on <body> after a tap), step_from_rating (the step's link counted as the leg-end button), step_no_new_run, step_on_kept (two asks on the finished card).
  * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
  * SHOTS=<dir> saves 1440 and 390 screenshots. Run: node test/verify_feedback_ui.js
  */
@@ -55,6 +55,7 @@ var PATCH = {
   step_up_prompt: ["(v === 'down' ? RATE_STEP_DOWN :", "(v ? RATE_STEP_DOWN :"],
   step_from_rating: ["      if (kind === 'step') openFeedback('step_rating', title);", "      if (kind === 'step') openFeedback('rating', title);"],
   step_no_new_run: ["    cklRateRun = null;   // the next walkthrough shown is a new run", "    // the next walkthrough shown is a new run"],
+  step_no_focus: ["    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }", ''],
   step_on_kept: ["      if (!lastShown || rateDone[stRateKey]) {", "      if (true) {"],
   no_timeout: ["    nudge.timer = setTimeout(function () { nudgeHide('timeout'); }, NUDGE_MS);", ''],
 };
@@ -286,6 +287,8 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'rating_1440.png') });
   await p5.click('#cklRun [data-rate="up"]'); await p5.waitForTimeout(200);
   var rt = await evs(p5, 'rating');
+  ck('...and keyboard focus moved to "Tell us more", not dropped to the page', await p5.evaluate(function () { var a = document.activeElement; return !!(a && a.matches('#cklRun .fb-rate [data-rate-more]')); }),
+     await p5.evaluate(function () { var a = document.activeElement; return a ? a.tagName + '.' + a.className : ''; }));
   ck('👍 files ONE rating {id: the walkthrough, kind walkthrough, v up}', rt.length === 1 && rt[0].id === pid && rt[0].kind === 'walkthrough' && rt[0].v === 'up', JSON.stringify(rt));
   await p5.evaluate(function () { var box = document.querySelector('#cklRun .fb-rate'); var x = document.createElement('button'); x.setAttribute('data-rate', 'down'); box.appendChild(x); x.click(); });
   await p5.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 60; });
@@ -345,6 +348,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   ck('...turns into "What was unclear? Leave feedback" in the thumbs\' place, the row still the card\'s last child and no taller',
      g2.text === 'What was unclear? Leave feedback' && g2.ask && g2.more && g2.thumbs === 0 && g2.last && g2.h === g1.h, JSON.stringify(g2));
   ck('...and the Continue button did not move (before ' + g1.cont + ', after ' + g2.cont + ')', !!g1.cont && g1.cont === g2.cont);
+  ck('...and keyboard focus moved to the "Leave feedback" link, not dropped to the page', g2.focus === 'fb-step-link', g2.focus);
   if (SHOTS) { var cardEl2 = await p6.$('#cklRun .ckl-step.ckl-active'); if (cardEl2) await cardEl2.screenshot({ path: path.join(SHOTS, 'step_rating_down.png') }); }
   await p6.evaluate(function () { var box = document.querySelector('#cklRun .ckl-active .fb-step'); var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); box.appendChild(x); x.click(); });
   ck('a second tap on the same step files nothing', (await evs(p6, 'rating')).length === 1, JSON.stringify(await evs(p6, 'rating')));
@@ -357,6 +361,8 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var g4 = await stepGeo(p6), r6b = await evs(p6, 'rating');
   ck('👍 files {pwr_heatup.2, step, up} and shows "Thanks." alone — no prompt, no link', r6b.length === 2 && r6b[1].id === 'pwr_heatup.2' && r6b[1].v === 'up'
      && g4.text === 'Thanks.' && !g4.ask && !g4.more, JSON.stringify(g4) + ' ' + JSON.stringify(r6b));
+  var f4 = await p6.evaluate(function () { var a = document.activeElement; return { cls: a && a.className, role: a && a.getAttribute('role') }; });
+  ck('...and focus moved to the thanks, announced as a status', f4.cls === 'fb-step' && f4.role === 'status', JSON.stringify(f4));
   /* back to step 1: a rebuilt card keeps that step's thanks and its prompt, never fresh thumbs */
   await p6.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 0; });
   await p6.waitForFunction(function () { var c = document.querySelector('#cklRun .ckl-step.ckl-active'); return c && c.getAttribute('data-ckl-step') === '0'; }, null, { timeout: 6000 }).catch(function () {});

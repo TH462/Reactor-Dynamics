@@ -66,6 +66,7 @@ var INJECTIONS = {
   'fb-step-in-leg-table': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided|lesson|mission|step):(up|down)'],
   'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough step',", ''],
   'fb-step-empty-silent': ['feedback.js', "No step ratings in this window", "No ratings for steps"],
+  'fb-cap-silent': ['feedback.js', 'byKey.length >= 2000 ?', 'byKey.length > 2000 ?'],
   'prior-not-same-length': ['returning.js', 'const prior = priorRange(from, to);', 'const prior = priorRange(to, to);'],
 };
 if (/--list-injections/.test(ARG)) { Object.keys(INJECTIONS).forEach(function (k) { console.log(k); }); process.exit(0); }
@@ -303,6 +304,11 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      /No one opened the feedback form in this window — or the window is from before/.test(f2) && !/<table>/.test(f2)
      && /No step ratings in this window, or the window is from before the per-step/.test(f2)
      && /Bug reports received in this window: <b>0<\/b>/.test(f2));
+  /* the read is capped at 2000 rows (critic L3, 2026-12-16): at the cap the page says so, below it nothing */
+  var full = []; for (var ti = 0; ti < 2000; ti++) full.push({ ev: 'rating', k: 'pwr_heatup.' + (ti + 1) + ':step:' + (ti % 2 ? 'up' : 'down'), n: 1 });
+  FB['2026-11-20 05:00:00'] = { byKey: full, byEv: [] };
+  var fT = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.resolve({ objects: [], truncated: false }); } } }, '2026-11-20', '2026-11-20');
+  ck('a read that hits the 2000-row cap says it was truncated; a smaller one does not', /Truncated at 2000 rows/.test(fT) && !/Truncated at/.test(f1));
   var f3 = await FBM.feedbackSection('tok', { BUNDLES: { list: function () { return Promise.reject(new Error('r2 down')); } } }, '2026-12-01', '2026-12-07');
   ck('a bucket failure is said, not printed as 0', /<p class="err">Bug reports received could not be counted: <span class="mono">r2 down/.test(f3)
      && !/received in this window: <b>/.test(f3));
