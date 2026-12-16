@@ -668,13 +668,15 @@ async function testBlockedRodRefusalWording(page) {
   var lg = await page.evaluate(function () {
     RD.__dev.setSeries('sr_cps', true); RD.__dev.setSeries('ir_amps', true);
     var L = RD.__dev.buildCsv().split(String.fromCharCode(10)), h = L[0].split(','), r = L[L.length - 1].split(',');
-    var out = { hdr: h.join('|') };
+    var ins = RD.__dev.service().assembleSnapshot().instruments, out = { hdr: h.join('|'), snap: { sr_cps: ins.source_range, ir_amps: ins.intermediate_range } };
     ['sr_cps', 'ir_amps'].forEach(function (id) { var i = h.findIndex(function (x) { return x.indexOf(id) === 0; }); out[id] = i < 0 ? null : { h: h[i], v: parseFloat(r[i]), raw: r[i] }; });
     RD.__dev.setSeries('sr_cps', false); RD.__dev.setSeries('ir_amps', false);
     return out;
   });
-  var lgOk = lg.sr_cps && lg.ir_amps && /\(cps\)/.test(lg.sr_cps.h) && /\(A\)/.test(lg.ir_amps.h) &&
-    lg.sr_cps.v >= 0.9 && lg.ir_amps.v > 0 && lg.ir_amps.v < 1;
+  // Compared with the instrument snapshot taken at the same instant (within a factor of 2 for the sample lag),
+  // so a reverted exponent fails whatever state the channel is in.
+  function near(id) { var r = lg[id] && lg.snap[id] > 0 ? lg[id].v / lg.snap[id] : NaN; return r > 0.5 && r < 2; }
+  var lgOk = lg.sr_cps && lg.ir_amps && /\(cps\)/.test(lg.sr_cps.h) && /\(A\)/.test(lg.ir_amps.h) && near('sr_cps') && near('ir_amps');
   if (!lgOk) {
     console.error('FAIL: log-scale CSV channels must export the linear value under a header naming the unit (#921): ' + JSON.stringify(lg));
     process.exitCode = 1;
