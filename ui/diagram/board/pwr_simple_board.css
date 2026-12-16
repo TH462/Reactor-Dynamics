@@ -95,3 +95,7 @@
 #simpleBoard .sbd-rx .pos { color: #7fd1a0; } #simpleBoard .sbd-rx .neg { color: #e7a35a; } #simpleBoard .sbd-rx .zer { color: var(--muted, #6f7b86); }
 #simpleBoard .sbd-rx .bpos { background: #3f8f62; } #simpleBoard .sbd-rx .bneg { background: #b9772f; } #simpleBoard .sbd-rx .bnet { background: #d08fc0; }
 #simpleBoard .sbd-rx .foot { font-size: 10px; color: var(--muted, #6f7b86); margin-top: 4px; display: flex; justify-content: space-between; }
+/* explicit cells: three terms per column, Net under the right column (auto-flow put a term under the left one) */
+#simpleBoard .sbd-rx .cell:nth-child(1) { grid-area: 1 / 1; } #simpleBoard .sbd-rx .cell:nth-child(2) { grid-area: 2 / 1; } #simpleBoard .sbd-rx .cell:nth-child(3) { grid-area: 3 / 1; }
+#simpleBoard .sbd-rx .cell:nth-child(4) { grid-area: 1 / 2; } #simpleBoard .sbd-rx .cell:nth-child(5) { grid-area: 2 / 2; } #simpleBoard .sbd-rx .cell:nth-child(6) { grid-area: 3 / 2; }
+#simpleBoard .sbd-rx .cell.net { grid-area: 4 / 2; }
