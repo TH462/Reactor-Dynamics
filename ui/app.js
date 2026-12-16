@@ -4019,6 +4019,9 @@
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
     }
+    /* THE VERDICT replaces the end line once the list's last step is done (RD.startVerdict; layman pass 2026-12-15) */
+    var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
+    if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); fitStartList(cur.querySelector('.start-list'), true); }
     fitStartList(cur.querySelector('.start-list'));
     if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
   }

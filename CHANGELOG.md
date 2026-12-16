@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc1] — 2026-12-15
 
+### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
+
+- **The heater/letdown row grades what it prints**: it ticked on HEATER MANUAL at 1,103 psi on the tile, where it says OFF. Now the heaters must be OFF above 1,050 psi and on below 950, on the tile's whole-psi band (a new `any` condition in the list grammar). On the list's route LETDOWN already reads OPEN at the ECCS STOP (3:39, tile 1,101 psi, seeds 42 and 7); on the late branch it is isolated with the pressurizer empty, so the row says *LETDOWN OPEN if unlit*.
+- **The list ends with a result**: pressing RCP ON turns the line under the list into *Result: the fuel was damaged, as in 1979…* or *…never damaged…* (`list.verdict`, `RD.startVerdict`). The RCP row says the pump cavitates if SUBCOOLING MARGIN reads 0: on the list's route the coolant sits at saturation (548 °F, 1,024 psi) when it restarts. In 1979 pressure was raised to 2,275 psig first and the pump ran "with normal amperage and flow" (NUREG/CR-1250 Vol. II Pt 2, p. 331).
+- **Overpower Limit Approaching at 0 % power is a true alarm, now explained**: after ECCS START the cold water drops Tcold to 401–457 °F (227–236 °C) with 1.6 % loop flow, and the loop ΔT channel reads 117–202 % of rated (lit 3:26 to 3:40). The rod stop reads loop ΔT alone (WTSM 8.1), which stands in for power only with the pumps running (Ginna TS Bases B 3.3.1). The START row now says so.
+- **The Three Mile Island list fits under Verdana with 30 px to spare** (41 / 38 px at 1440x900 / 1366x768; was −9 / 13): rows reworded shorter, the teaching-aid label and the letdown reason kept.
+
 ### Fixed — Three Mile Island playtest: the inventory step, two explanations, the scram caption, board flicker (2026-12-15)
 
 - **The ECCS STOP step says RCS Inventory is a teaching aid**: TMI-2 had no instrument for the water in the system (NUREG/CR-1250, Rogovin); vessel level came after the accident (NUREG-0737 II.F.2). The heater/letdown row's reason now reads *Letdown keeps the pressurizer from filling; high pressure can crack cold steel.* (without letdown a late recovery's pressurizer goes solid at 7.3 h).

@@ -146,11 +146,11 @@ var recov = (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime;
   var ev = [[480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }], [8280, { action: 'close_block_valve' }],
             [10200, { action: 'set_afw_block', open: true }], [10800, { action: 'set_hpi', active: true }]];
-  var stop = null, hOn = null, ld = false, lifts0 = 0, maxL = 0, coldP = 0, minTc = 999, z;
+  var stop = null, hOn = null, ld = false, lifts0 = 0, maxL = 0, coldP = 0, minTc = 999, z, isoAtStop = null;
   for (var t = 60; t <= 36000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     z = to(q, t0 + t); var ts = z.true_state, psig = ts.pressure_mpa * 145.038 - 14.7, tile = z.instruments.primary_pressure * 145.038, tc = ts.tcold_c * 1.8 + 32;
-    if (stop === null && t > 10860 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; }
+    if (stop === null && t > 10860 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); lifts0 = z.instruments.safety_lift_count; isoAtStop = z.control_state.letdown_isolated === true; }
     if (stop === null) continue;
     /* the band as printed, on the tile (psia; text review round 3, 2026-12-15) */
     if (hOn !== true && tile < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
@@ -160,13 +160,16 @@ var recov = (function () {
     if (tc < 322) coldP = Math.max(coldP, psig);
   }
   var n = z.instruments.safety_lift_count - lifts0, row = ss(q).done.indexOf(13) >= 0;
-  return { row: row, ok: stop !== null && ld && n === 0 && maxL < 95 && minTc < 322 && coldP < 1100,
+  return { row: row, iso: isoAtStop, ok: stop !== null && ld && n === 0 && maxL < 95 && minTc < 322 && coldP < 1100,
            note: 'stop ' + (stop / 60).toFixed(0) + ' min, lifts after ' + n + ', peak level ' + maxL.toFixed(1) + ' %, peak ' + coldP.toFixed(0) + ' psig with Tcold under 322 degF (min ' + minTc.toFixed(0) + ' degF)' };
 })();
 ck('the late recovery done as the list says: no safety lift after ECCS STOP, the pressurizer never fills, and under 1,100 psig once Tcold is below 322 degF, to 10 h', recov.ok, recov.note);
 /* critic round 2: AUTO unsheds the heaters too, so the row also needs pressure under 1,100 psig and follows it live.
  * INJECTION: heater AUTO instead of the band -> 2,234 psig and this goes red (it ticked before the pressure term). */
 ck('and the heaters-and-letdown row is checked at the end of that ride', recov.row);
+/* layman pass 2026-12-15: "LETDOWN OPEN if unlit" -- on this branch it is not. MEASURED seed 42: STOP 3:24:50 with the
+ * pressurizer at 0 % and letdown ISOLATED on the 17 % cut; the press at 4:10:53 (level 27 %) re-lines it. */
+ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LETDOWN press is needed there', recov.iso === true);
 
 /* THE ROW NEEDS THE HEATER PRESS (critic rounds 1 and 2). On the list's own times letdown never isolates and pressure sits near
  * 1,010 psig after the STOP (one pump, STOP 11 min; the check below re-measures it), so letdown flowing under 1,100 psig would tick the row with the heaters still shed from safety
@@ -175,13 +178,30 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, stop = null;
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
-            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {};
+            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {}, band = {};
   for (var t = 60; t <= 18000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     var zz = to(q, t0 + t), ts = zz.true_state;
     (zz.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
-    if (stop === null && t > 12060 && ts.core_inventory_pct >= 75) { stop = t; q.handleCommand({ action: 'set_hpi', active: false }); }
+    if (stop === null && t > 12060 && ts.core_inventory_pct >= 75) {
+      stop = t; q.handleCommand({ action: 'set_hpi', active: false });
+      /* THE BAND AS PRINTED, AT THE STOP (layman pass 2026-12-15): the row ticked on HEATER MANUAL at 1,103 psi on the tile,
+       * where it says OFF. Probed from a save, then put back, so the ride below goes on with the heaters untouched.
+       * MEASURED seed 42: STOP 3:39:11, tile 1,101 psi, LETDOWN lit OPEN and not isolated.
+       * INJECTION: drop the row's first `any` term -> 'MANUAL leaves it unchecked' red. */
+      var sv0 = JSON.parse(JSON.stringify(q.saveState())), cs0 = zz.control_state;
+      band.ld = cs0.letdown_open === true && cs0.letdown_isolated === false && ts.letdown_flow_actual > 0;
+      q.handleCommand({ action: 'set_heater', power_pct: 50 }); var zm = to(q, q.simTime + 20);
+      band.tileM = zm.instruments.primary_pressure * 145.038; band.man = ss(q).done.indexOf(13) >= 0; band.kwM = zm.true_state.pzr_heater_kw;
+      q.handleCommand({ action: 'set_heater', power_pct: 0 }); var zo = to(q, q.simTime + 20);
+      band.tileO = zo.instruments.primary_pressure * 145.038; band.off = ss(q).done.indexOf(13) >= 0;
+      q.loadState(sv0); q.timeAcceleration = 60; q.attentionStops = false;
+    }
   }
+  ck('the list\'s own times, at the ECCS STOP: LETDOWN already reads OPEN and flows (the row says press it only if not lit)', band.ld === true);
+  ck('...HEATER MANUAL above 1,050 psi on the tile leaves the heaters-and-letdown row unchecked; OFF checks it',
+     band.tileM > 1050.5 && band.kwM > 0 && band.man === false && band.tileO > 1050.5 && band.off === true,
+     'tile ' + (band.tileM || 0).toFixed(0) + ' psi MANUAL ' + band.man + ', tile ' + (band.tileO || 0).toFixed(0) + ' psi OFF ' + band.off);
   var d = function () { return ss(q).done.indexOf(13) >= 0; }, psig = ts.pressure_mpa * 145.038 - 14.7;
   ck('the list\'s own times, 5 h: letdown flowing under 1,100 psig with the heaters untouched leaves the row unchecked',
      stop !== null && !d() && ts.letdown_flow_actual > 0 && psig < 1100 && ts.pzr_heaters_shed === true, psig.toFixed(0) + ' psig');
@@ -222,6 +242,11 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   to(q, 5000); ck('the AFW row and the two recovery rows check off as they are done; the fuel, ECCS-stop and pump-restart rows do not', done() === '0,1,2,3,4,5,6,7,8,9,11', done());
   q.handleCommand({ action: 'set_rcp', running: true }); to(q, 5040);
   ck('restarting the pump checks the last row', done() === '0,1,2,3,4,5,6,7,8,9,11,14', done());
+  /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"). Here the block valve, AFW and ECCS START came at 1 h 22 min,
+   * before any damage, so the saved case. INJECTION: `verdict` deleted from start_tmi2.js -> red. */
+  var LT = RD.FREE_PLAY_STARTS.three_mile_island.list, vz = q.assembleSnapshot();
+  ck('with the pump restarted and the fuel never damaged, the end line gives the saved verdict', vz.true_state.fuel_damaged === false &&
+     /never damaged/.test(RD.startVerdict(LT, vz.true_state, vz.instruments, ss(q).done) || ''), RD.startVerdict(LT, vz.true_state, vz.instruments, ss(q).done));
   q.handleCommand({ action: 'set_hpi', active: false }); to(q, 5050);
   /* letdown is still flowing here (the 17 % cut never isolated it), but the heaters are still shed from safety injection, so the
    * heaters-and-letdown row waits for the heater press (critic round 1). INJECTION: drop the row's `and` -> red here. */
@@ -245,6 +270,16 @@ ck('and the heaters-and-letdown row is checked at the end of that ride', recov.r
   q.loadState(old); ck('a save from before the 2026-12-15 reorder loads its checked rows renumbered (boil 4 -> 6, STOP 6 -> 5)', done() === '0,1,2,3,5,6' && sv.metadata.start_script.list_rev === 2, done() + ' rev ' + sv.metadata.start_script.list_rev);
   delete sv.metadata.start_script.done; q.loadState(JSON.parse(JSON.stringify(sv))); to(q, q.simTime + 60);
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,6', done());
+})();
+
+/* THE VERDICT'S PICKER (RD.startVerdict, simulation_service.js): none until the RCP ON row is checked; then by fuel_damaged.
+ * INJECTION: the picker's `done` test dropped -> the first goes red. */
+(function () {
+  var LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
+  ck('no verdict before the last step; after it, damaged fuel gets the damaged verdict and intact fuel the saved one',
+     RD.startVerdict(LT, { fuel_damaged: true }, {}, [0, 1, 13]) === null &&
+     /damaged, as in 1979/.test(RD.startVerdict(LT, { fuel_damaged: true }, {}, [14]) || '') &&
+     /never damaged/.test(RD.startVerdict(LT, { fuel_damaged: false }, {}, [14]) || ''));
 })();
 
 /* 3. REWIND */

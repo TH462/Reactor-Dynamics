@@ -456,6 +456,30 @@
     }
     return fired;
   };
+  /* ONE CONDITION OF A ROW'S `done` (or of the verdict below): equal to `v`, or at or past `min` / `max`, on the true state or,
+   * with `ch: 'instr'`, on the instrument channel the tile draws. `any: [...]` (layman pass 2026-12-15, Three Mile Island's heater
+   * band): met when one of them is. "OFF above 1,050 psi" is (heaters off) OR (the tile at or under 1,050); the row ticked on
+   * MANUAL at 1,103 psi before. */
+  function startCondMet(c, ts, ins) {
+    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins); });
+    var x = (c.ch === 'instr' ? (ins || {}) : (ts || {}))[c.p];
+    return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
+  }
+  /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
+   * `{ after: <row id>, cases: [{ if: <condition>, text }, ..., { text }] }`. Once the row with that `done.id` is checked, the
+   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before. Read by ui/app.js. */
+  RD.startVerdict = function (list, ts, ins, done) {
+    var v = list && list.verdict, rows = [], at = -1;
+    if (!v || !v.cases) return null;
+    list.parts.forEach(function (p) { rows = rows.concat(p.rows); });
+    rows.forEach(function (r, i) { if (r[3] && r[3].done && r[3].done.id === v.after) at = i; });
+    if (at < 0 || (done || []).indexOf(at) < 0) return null;
+    for (var i = 0; i < v.cases.length; i++) {
+      var c = v.cases[i];
+      if (!c.if || [].concat(c.if).every(function (k) { return startCondMet(k, ts, ins); })) return c.text;
+    }
+    return null;
+  };
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */
@@ -484,7 +508,7 @@
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
       /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
-      var met = function (c) { var x = (c.ch === 'instr' ? (ins || {}) : ts)[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+      var met = function (c) { return startCondMet(c, ts, ins); };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
