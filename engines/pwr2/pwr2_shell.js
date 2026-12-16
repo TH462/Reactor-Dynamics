@@ -2110,13 +2110,27 @@
     (rp.functions || []).forEach(function (f) {
       var d = DRAWN_TRIPS[f.id];
       if (d) tripSetpoints.push({ id: f.id, instrument: d[0], direction: f.dir > 0 ? 'high' : 'low',
-                                  setpoint: f.setpoint * d[1], armed: f.armed === true });
+                                  setpoint: f.setpoint * d[1], armed: f.armed === true,
+                                  /* asserted PAST its delay — protection's own flag, not re-derived */
+                                  tripping: f.tripping === true });
+    });
+    /* THE WOULD-TRIP LIST (#950, OWNER 2026-12-16: "when we would be hitting an automatic trip it
+     * should start flashing the scram button"). Every function standing past its delay whose
+     * latch trips the reactor: kind 'rps' directly, kind 'esfas' through the SI latch (the SI
+     * signal trips the reactor, pwr2_protection). A LIST, not only the row flag above, because
+     * `trip_setpoints` carries just the rows a tile draws (DRAWN_TRIPS): OTΔT/OPΔT, the first
+     * functions to stand on a small LOCA, are not drawn and would be missed. Truthful on the
+     * shipped plant too: there it is non-empty on the step the reactor trip latches. */
+    var wouldTrip = [];
+    (rp.functions || []).forEach(function (f) {
+      if (f.tripping === true && (f.kind === 'rps' || f.kind === 'esfas')) wouldTrip.push(f.id);
     });
 
     return {
       trip_blocks: { sr_high: srB, pr_low_setpoint: blocked, ir_high: irB, lo_press: loB,
                      si_trip: siB },
       trip_setpoints: tripSetpoints,
+      would_trip: wouldTrip,
       /* `permissive` IS PUBLISHED SEPARATELY FROM `can_block`, AND THE REASON IS THAT
        * `can_block` CANNOT ANSWER IT (#716/#738, 2026-09-13).
        *
@@ -2820,6 +2834,9 @@
         scramBlocked: e.scramBlocked, runaway: e.runaway,
         /* #903: the rod drive MG set trip. An old save has none: MG sets running (migrated below). */
         rodMgTripped: e.rodMgTripped === true,
+        /* THE SIMPLIFIED PWR PROFILE (#950): the plant's identity, not a lineup — a save made on the
+         * Simplified PWR must load as one. An old save has none: the shipped plant (migrated below). */
+        simplified: e.simplified === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2932,6 +2949,11 @@
     /* #903 MIGRATION: a save from before the MG set trip has the MG sets running. Explicit,
      * because a missing scalar would otherwise keep whatever the live session held. */
     if (st.scalars.rodMgTripped === undefined) e.rodMgTripped = false;
+    /* #950 MIGRATION: a save from before the Simplified PWR profile is the shipped plant. Explicit,
+     * like the MG set above. The profile also rides `_opts`, so a reset() after the load rebuilds
+     * the SAME plant rather than the constructor's. */
+    if (st.scalars.simplified === undefined) e.simplified = false;
+    this._opts = Object.assign({}, this._opts, { simplified: e.simplified === true });
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */
     if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }

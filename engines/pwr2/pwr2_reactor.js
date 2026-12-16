@@ -228,6 +228,7 @@
       core_heat_pct:  kr.Q_total_frac * 100,
       decay_pct:      kr.decay_frac * 100,
       rho_pcm:        kr.rho_pcm,
+      rho_terms_pcm:  kr.rho_terms_pcm,   /* #950 — the breakdown that sums to rho_pcm */
       xenon_pct_eq:   kr.xenon_pct_eq,
       T_fuel_c:       fr.T_fuel_peak_c,      /* the peak: the uncovered region's while any fuel is uncovered */
       core_uncovered: fr.uncovered,
