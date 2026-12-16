@@ -502,6 +502,13 @@ var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null;
  * files are CRLF — a multi-line `\n` anchor matches nothing and the injection never fires,
  * which is worse than no injection). */
 var INJECTIONS = {
+  /* THE WINDOW KEEPS UP WITH THE DATE (owner, 2026-12-16). */
+  'all-pins-to': ['analytics.js', "        : null, allOn: !!sr && fromV === allFrom && toV === today })",
+    "        + '&amp;to=' + today : null, allOn: !!sr && fromV === allFrom && toV === today })"],
+  'from-only-errors': ['analytics.js', "    to = (qTo == null || qTo === '') ? today : parseDay(qTo);", '    to = parseDay(qTo);'],
+  'picker-keeps-to': ['analytics.js', "    + ' onsubmit=\"var t=this.elements.to;if(t&amp;&amp;t.value===t.max)t.disabled=true\">'", "    + '>'"],
+  'reload-on-every-load': ['analytics.js', "    + 'var n=e();if(n&&n>n0)location.reload();}document.addEventListener(\"visibilitychange\",c);window.addEventListener(\"pageshow\",c);})();</script>'",
+    "    + 'location.reload();}document.addEventListener(\"visibilitychange\",c);window.addEventListener(\"pageshow\",c);})();</script>'"],
   'closed-days-blind': ['analytics.js',
     "const closedRows = from <= closedTo ? await safeStore('daily totals', () => dailyTotals(db, from, closedTo), []) : [];",
     'const closedRows = [];'],
@@ -1292,11 +1299,45 @@ async function threwAsync(fn) {
     ck('the From/To picker drops `to` from its submission when it is today, so a pick ending today keeps rolling',
        /<form method="get" style="margin:0 0 8px" onsubmit="var t=this\.elements\.to;if\(t&amp;&amp;t\.value===t\.max\)t\.disabled=true">/.test(p19)
        && /name="to" value="2026-09-18"[^>]*max="2026-09-18"/.test(p19));
-    var sc19 = (p19.match(/<script>[\s\S]*?<\/script>/) || [''])[0];
-    ck('a tab shown again on a later Eastern day reloads, unless the address pins an end date',
-       sc19.indexOf('var d="2026-09-18"') >= 0 && sc19.indexOf('location.reload()') >= 0
-       && sc19.indexOf('timeZone:"America/New_York"') >= 0 && /\[\?&\]to=\\d/.test(sc19),
-       sc19 ? sc19.slice(0, 120) : '(no script on the page)');
+    /* THE RELOAD SCRIPT IS RUN, NOT GREPPED (critic, 2026-12-16): a substring check passed a
+     * script that compared the browser clock with the SERVER's day and so reloaded on every
+     * load whenever the browser ran a minute fast. Here the page's own script runs in a vm with
+     * a fake clock, document, location and listeners. */
+    var sc19 = ((p19.match(/<script>([\s\S]*?)<\/script>/) || [])[1]) || '';
+    function runReloadScript(src, opts) {
+      var vm = require('vm');
+      var clock = { iso: opts.startEt };           // the browser's Eastern date, YYYY-MM-DD
+      function FakeDate() {}
+      FakeDate.prototype.toLocaleDateString = function () { return clock.iso; };
+      var L = {}, reloads = 0, toInput = { disabled: !!opts.toDisabled };
+      var ctx = {
+        Date: FakeDate,
+        location: { search: opts.search || '?view=analytics', reload: function () { reloads++; } },
+        document: { visibilityState: 'visible', addEventListener: function (k, f) { L[k] = f; },
+                    querySelector: function () { return toInput; } },
+        window: { addEventListener: function (k, f) { L[k] = f; } },
+      };
+      vm.runInNewContext(src, ctx);
+      if (L.pageshow) L.pageshow();               // fires on every first load, by the standard
+      var afterLoad = reloads;
+      if (opts.advanceTo) { clock.iso = opts.advanceTo; if (L.visibilitychange) L.visibilitychange(); }
+      return { afterLoad: afterLoad, total: reloads, toDisabled: toInput.disabled };
+    }
+    var rsSkew = sc19 ? runReloadScript(sc19, { startEt: '2026-09-19' }) : null;   // browser a day ahead of the render day 2026-09-18
+    var rsNext = sc19 ? runReloadScript(sc19, { startEt: '2026-09-18', advanceTo: '2026-09-19' }) : null;
+    var rsSame = sc19 ? runReloadScript(sc19, { startEt: '2026-09-18', advanceTo: '2026-09-18' }) : null;
+    var rsPin  = sc19 ? runReloadScript(sc19, { startEt: '2026-09-18', advanceTo: '2026-09-19',
+                                                search: '?view=analytics&from=2026-09-01&to=2026-09-10' }) : null;
+    var rsBack = sc19 ? runReloadScript(sc19, { startEt: '2026-09-18', toDisabled: true }) : null;
+    ck('a fresh load never reloads, even with the browser clock ahead of the server (no loop)',
+       !!rsSkew && rsSkew.total === 0, rsSkew ? 'reloads ' + rsSkew.total : '(no script on the page)');
+    ck('a tab shown again on a later Eastern day reloads once; the same day, never',
+       !!rsNext && rsNext.afterLoad === 0 && rsNext.total === 1 && !!rsSame && rsSame.total === 0,
+       rsNext ? 'later day ' + rsNext.total + ', same day ' + rsSame.total : '(no script on the page)');
+    ck('...unless the address pins an end date',
+       !!rsPin && rsPin.total === 0, rsPin ? 'reloads ' + rsPin.total : '(no script on the page)');
+    ck('a page restored after a submit gets its To field back (enabled)',
+       !!rsBack && rsBack.toDisabled === false, rsBack ? 'disabled ' + rsBack.toDisabled : '(no script on the page)');
     var emptyDb = makeDb();
     var emptyUrl = new URL('https://example.invalid/dashboard?view=analytics');
     var emptyRes = await A.analyticsPage({ STATS: emptyDb, CF_ANALYTICS_TOKEN: 'tok' }, emptyUrl);

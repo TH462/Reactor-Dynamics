@@ -424,10 +424,15 @@ export async function analyticsPage(env, url) {
     /* A TAB LEFT OPEN OR RESTORED ON A LATER DAY REDRAWS (owner, 2026-12-16): a phone or browser
      * can show this page as it was last drawn, days later, without asking the server. When it
      * comes back into view on a later Eastern day than it was drawn on, and the address does
-     * not pin an end date, it reloads. */
-    + '<script>(function(){var d=' + JSON.stringify(today) + ';function c(){if(document.visibilityState!=="visible")return;'
-    + 'if(/[?&]to=\\d/.test(location.search))return;var n;try{n=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});}catch(e){return;}'
-    + 'if(n>d)location.reload();}document.addEventListener("visibilitychange",c);window.addEventListener("pageshow",c);})();</script>'
+     * not pin an end date, it reloads. The browser compares its clock ONLY WITH ITSELF (`n0`,
+     * the Eastern date when the script first ran): against the server's render day, a clock a
+     * minute fast reloaded on every load around midnight, forever on a wrongly-set device
+     * (critic, 2026-12-16). `pageshow` also re-enables To, which a submit disabled, in case
+     * the page comes back from the back/forward cache. */
+    + '<script>(function(){function e(){try{return new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});}catch(x){return null;}}'
+    + 'var n0=e();function c(){var t=document.querySelector(\'input[name="to"]\');if(t)t.disabled=false;'
+    + 'if(document.visibilityState!=="visible"||!n0)return;if(/[?&]to=\\d/.test(location.search))return;'
+    + 'var n=e();if(n&&n>n0)location.reload();}document.addEventListener("visibilitychange",c);window.addEventListener("pageshow",c);})();</script>'
     // the window the nav carries to Usage/Sessions: the days asked for, or the 7-day default
     + nav('analytics', url.searchParams.get('from') || url.searchParams.get('to') ? null
       : (Number(url.searchParams.get('days')) || 7));
