@@ -104,7 +104,7 @@ This trainer uses **commercial PWR MODE numbers**. In prose, say **Mode 1, At Po
 
 | MODE | Spoken name | Name | Definition (trainer) | Free Play / notes |
 |------|-------------|------|----------------------|-------------------|
-| **1** | **Mode 1, At Power** | Power Operation | Critical, thermal power **> 5 %**, RCS hot | `hot_full_power`, `50_percent`, `5_percent` **[sim]** |
+| **1** | **Mode 1, At Power** | Power Operation | Critical, thermal power **> 5 %**, RCS hot | `hot_full_power`, `low_power` **[sim]**; `50_percent` (engine only, not on the Free Play menu) |
 | **2** | **Mode 2, Startup** | Startup | Critical, power **≤ 5 %**, RCS hot | After approach to criticality **[sim]** |
 | **3** | **Mode 3, Hot Standby** | Hot Standby | Subcritical, RCS **hot** (Tavg ≥ 350.6 °F (177 °C)) | `hot_zero_power` **[sim]** |
 | **4** | **Mode 4, Hot Shutdown** | Hot Shutdown | Subcritical, Tavg **between** 199.4 °F (93 °C) and 350.6 °F (177 °C) | Heatup / cooldown transit **[sim]** |
@@ -136,7 +136,7 @@ Independent of plant MODE, the generator has three **load modes**:
 | Load mode | Behavior |
 |-----------|----------|
 | **Follow** | Turbine load tracks reactor power (lag ~45 s) |
-| **Manual** | Operator sets the MWe target. **This is the lineup Free Play hands you** at `hot_full_power` and `50_percent`, and what the rest of these manuals assume |
+| **Manual** | Operator sets the MWe target. **This is the lineup Free Play hands you** at `hot_full_power` and `low_power`, and what the rest of these manuals assume |
 | **Disconnected** | 0 MWe, generator off line. Reached by a **planned offline** (breaker opens, no trip latches) *or* by a **turbine trip** — two different events that share one lamp; read **TURB TRIP** to tell them apart (**03** §12.1). A SCRAM forces this |
 
 **Manual is the default you actually get, not Follow.** Follow is the engine's own fallback and is

@@ -448,7 +448,9 @@
     // player against the wrong plant. Lifts when the scenario-compat pass runs.
     pwr2:      { plant: 'pwr', engine: 'pwr2', dv: null, init: 'hot_full_power',
                  initStates: [['hot_full_power', 'Hot Full Power (Mode 1)'],
-                              ['50_percent', '50 % Power (Mode 1)'],
+                              /* OWNER, 2026-12-16 (#812): "We should get rid of the 50% starting condition and replace
+                               * it with where you start the mode 1 power ascension walkthrough." `50_percent` is OFF
+                               * this menu only; the preset stays in the engine (gates, scenarios, old saves). */
                               /* OWNER, 2026-09-28: "Add the power ascensions starting point to the list of
                                * starting points." — the startup's hand-off state the power-ascension
                                * walkthrough starts from; same label as the retired plant's entry. */
