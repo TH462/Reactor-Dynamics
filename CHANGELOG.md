@@ -37,6 +37,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — the Simplified PWR board, layout A (2026-12-16, #950 Phase 1b; home-page card is preview-flagged, nothing on the website)
+
+- **`ui/shell.html?engine=pwr_simple`** (`ENGINES.pwr_simple`): PWR2 with `simplified: true`, starts At Power (`hot_full_power`) and Low Power (`low_power`), its own board `RD.PwrSimpleBoard` (`ui/diagram/board/pwr_simple_board{,_data}.js`, `.css`) built from the real board components and `RD.PwrBoardDriver.compProps`. Start lineup: feed MANUAL at today's flow, pressurizer heaters/spray MANUAL (`pressurizerAuto: false` in the data file flips it).
+- **Controls**: rods hold-to-move IN/OUT (`rod_start`/`rod_stop`, normal speed) with a read-only position bar; a new **slider** (thumb = setting, white triangle = the plant, mid tick) for boron target, turbine load, feed demand, heaters, spray; feed AUTO (`set_feed_coupled`) / MAN (`set_feedwater_flow`) as one removable row.
+- **Reactor Trip button** flashes while `rps_state.would_trip` is non-empty, names the function, trips on a press; tripped it sends `reset_rps` and says what blocks the reset. The service drops the clock to 1x on the would-trip edge (`speed_snap.reason` `trip_limit`, simplified plant only).
+- **Reactivity strip**: `true_state.reactivity_terms_pcm` as change since a ZERO mark, `excess` folded out, net on the same scale.
+- **Service**: `selectPlant` no longer carries the profile to a different `plant_id` (critic L5); the UI passes `simplified` explicitly on every build. Trend preset for this plant: load, Tavg, reactivity, power.
+- **Home page**: a "Simplified PWR" card behind the new `simple_pwr` flag (stage `preview`).
+- **Critic round 1 (2026-12-16):** a saved simplified game continues on the simplified board and autosaves as `pwr_simple`; no full-PWR opener, walkthroughs bar or walkthrough help on this plant; new `control_state.heater_demand_pct` (manual heater demand, null in auto) is the heater thumb, delivery is the triangle, SHED shows on a shed; arrow keys drive the rods; a COMPUTED tag on the reactivity panel; the trip lamp reads `instruments.rps_scrammed`; no `trip_limit` drop once tripped; load slider 0–120 MWe.
+- Migration: none (no save-format change; `heater_demand_pct` is a new published field only).
+
 ### Added — the Simplified PWR engine profile, would-trip list and reactivity breakdown (2026-12-16, #950 Phase 1a; flag-gated, nothing on the website)
 
 - **`simplified: true`** — an engine create option (`selectPlant(..., { simplified: true })`, the PWR2 shell's constructor opts). Protection still computes every function, timer and `tripping` flag; the engine takes away the automatic actuation: no automatic reactor trip, no SI effects, no AFW auto-start, no feedwater isolation (hi-hi or post-trip low Tavg), no MSIV auto-close, no containment spray or fan realign, no turbine runback. The manual trip still trips the reactor and the turbine. Accumulators isolated at boot (and no "arm the accumulators" speed hold). The service keeps the profile through reset, scenarios, openers, follows and a load; `reset` takes an explicit `simplified`. Absent flag: the shipped plant, bit-identical (8 cases hashed every 10 s against develop).

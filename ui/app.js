@@ -393,6 +393,7 @@
   function ctorPresent(key) {
     switch (key) {
       case 'pwr2':      return !!(RD.pwr2 && RD.pwr2.shell);
+      case 'pwr_simple': return !!(RD.pwr2 && RD.pwr2.shell && RD.PwrSimpleBoard);
       case 'rbmk_pre':
       case 'rbmk_post': return !!RD.RBMKEngine;
       case 'bwr':       return !!RD.BWREngine;
@@ -475,6 +476,18 @@
                        'TMI level deception as physics rather than script. Cold Shutdown ' +
                        '(Mode 5) to full power on integrated physics. Free Play — the guided ' +
                        'content is being re-validated on this engine.' },
+    /* THE SIMPLIFIED PWR (#950; OWNER 2026-12-16, RULINGS.md: "a simplified version of the current
+     * PWR. It will use the same physics engine ... entirely manual"). Same engine and same service
+     * plant_id as `pwr2`; `simplified` is the engine profile, passed EXPLICITLY on every build
+     * (engSimp below), so it never rides over from one plant to the other. Its own board
+     * (RD.PwrSimpleBoard, layout A) and its own trend preset: load -> Tavg -> reactivity -> power. */
+    pwr_simple: { plant: 'pwr', engine: 'pwr2', simplified: true, dv: null, init: 'hot_full_power',
+                 initStates: [['hot_full_power', 'At Power (Mode 1)'], ['low_power', 'Low Power (Mode 1)']],
+                 series: { mwe: true, tavg: true, rho: true, power: true },
+                 freePlayOnly: true,
+                 label: 'Simplified PWR', sub: 'All-manual PWR for plant dynamics',
+                 desc: 'The same physics with no automatic trip and no safety injection. ' +
+                       'Feed and pressurizer start in manual.' },
     rbmk_pre:  { plant: 'rbmk', dv: 'pre_chernobyl',   init: 'full_power', soon: true,
                  label: 'RBMK pre-1986', sub: 'Chernobyl-type · original design',
                  desc: 'Graphite-moderated, positive void coefficient, graphite-tipped rods — the design that failed at Chernobyl.' },
@@ -3330,6 +3343,7 @@
   // drop out at a set point); keep the speed seg + FF badge honest.
   var SPEED_SNAP_MSG = {
     scram: 'Dropped to real time — reactor trip',
+    trip_limit: 'Dropped to real time — trip limit crossed',   // the Simplified PWR's would-trip (#950)
     failure: 'Dropped to real time — equipment failure',
     // #655: the service names the alarm ("new alarm: Heatup Rate High"); a bare 'new alarm'
     // is the fallback for a snap without a detail.
@@ -3856,6 +3870,20 @@
     '<button type="button" class="btn linkish" data-open-tour="1">Quick tour</button> · ' +
     'advanced failures under <b>Inject Failure</b>.</p>' +
     '</div>';
+  /* The Simplified PWR's idle panel (#950 critic H2): no walkthroughs or courses exist for it, so
+   * the lines that point at them go. */
+  var IDLE_INSTR_SIMPLE_HTML =
+    '<div class="instr-idle">' +
+    '<p class="instr-idle-lead">Free play on the Simplified PWR: no automatic trip; feed and pressurizer start in manual.</p>' +
+    '<ol class="instr-idle-list">' +
+    '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
+    '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
+    '<li><b>Reactor Trip</b> flashes when a real plant would trip itself. Here, tripping is your call.</li>' +
+    '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again.</li>' +
+    '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition and reset.</li>' +
+    '</ol>' +
+    '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +
+    '</div>';
   /* IN FREE PLAY THE INSTRUCTOR POINTS AT THE CHECKLISTS TAB (#443 -> #598 item 16).
    *
    * It is the default open panel and it had nothing to say when no module is running, so it
@@ -3876,7 +3904,7 @@
    * updates lastToolsTab and fires the panel telemetry. Calling selectTab() directly would
    * switch the tab and silently drop both. */
   function idleLauncherHtml() {
-    if (!flagOn('checklists')) return '';
+    if (!flagOn('checklists') || engSimp()) return '';   // the Simplified PWR has no walkthroughs (#950)
     return '<div class="instr-launch"><button type="button" class="btn instr-launch-bar" ' +
       'data-open-ckl="1" data-scanner-hint="Open Main Menu → Walkthroughs — guided procedures ' +
       'that check themselves off the instruments as you operate.">' +
@@ -3900,7 +3928,10 @@
    * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
   var openerConfirm = null;
   function openerFor() {
-    if (!flagOn('openers') || !service) return null;
+    /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
+     * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
+     * wears freePlayOnly too and keeps its opener. */
+    if (!flagOn('openers') || !service || engSimp()) return null;
     var all = RD.OPENERS || {};
     for (var k in all) {
       var o = all[k];
@@ -3935,7 +3966,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + IDLE_INSTR_HTML);
+    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML));
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -7885,6 +7916,16 @@
   // a plant that isn't the active one; default is the running engine.
   // the ENGINE id for the service (PWR2 parallel phase: board 'pwr', engine 'pwr2')
   function engId(key) { var e = ENGINES[key || ui.engineKey]; return (e && e.engine) || (e && e.plant); }
+  /* The Simplified PWR profile (#950), ALWAYS explicit — true or false — so a switch between the two
+   * PWRs (one plant_id) never inherits the other's profile (critic L5). */
+  function engSimp(key) { var e = ENGINES[key || ui.engineKey]; return !!(e && e.simplified); }
+  function defaultSeriesNow() { var e = ENGINES[ui.engineKey]; return Object.assign({}, (e && e.series) || prof().defaultSeries); }
+  function activePwrBoard() { return engSimp() && RD.PwrSimpleBoard ? RD.PwrSimpleBoard : RD.PwrBoard; }
+  /* The simplified board's start lineup (feed MANUAL, pressurizer MANUAL) after every build of it. */
+  function simpleLineup() {
+    if (!engSimp() || !RD.PwrSimpleBoard || !service.assembleSnapshot) return;
+    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());
+  }
   // ...and the inverse seam: snapshots from the service carry plant_id 'pwr2' while the
   // parallel phase wears the pwr BOARD — normalize wherever a snapshot id meets ui.plant,
   // or the foreign-snapshot guards refuse to render and the catch-up path installs a plant
@@ -8284,7 +8325,7 @@
     } catch (e) { /* never break the menu */ }
   }
   function openerForEngine(key) {
-    if (!flagOn('openers')) return null;
+    if (!flagOn('openers') || engSimp(key)) return null;   // none on the Simplified PWR (#950 critic H2)
     var pid = engId(key), all = RD.OPENERS || {};
     for (var k in all) if (all[k].plant_id === pid) return all[k];
     return null;
@@ -12565,6 +12606,9 @@
       // drive continuously (at the S/M/F speed); a quick tap moves one step — the board's
       // rod machine owns the tap-vs-hold decision, so we just relay down/up here.
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (ui.plant === 'pwr' && RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) {   // the Simplified PWR's rods (#950 critic L1)
+          e.preventDefault(); if (!e.repeat) RD.PwrSimpleBoard.rodStart(e.key === 'ArrowUp' ? 1 : -1); return;
+        }
         if (ui.plant !== 'pwr' || !RD.PwrBoard || !RD.PwrBoard.isMounted()) return;
         e.preventDefault();
         if (e.repeat) return;   // key auto-repeat: the hold is already running
@@ -12575,6 +12619,7 @@
     // Release the rod drive when the arrow key comes up (parity with button release).
     document.addEventListener('keyup', function (e) {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) RD.PwrSimpleBoard.rodStop();
       if (RD.PwrBoard && RD.PwrBoard.driveRod) RD.PwrBoard.driveRod('control_rods', 0, false);
     });
     // Safety net: if the window loses focus mid-hold (alt-tab, etc.) the keyup can be
@@ -13610,11 +13655,12 @@
     var e = ENGINES[key]; if (!e) return;
     ui.engineKey = key; ui.plant = e.plant; ui.initState = init || e.init;
     ui.scenario = null; ui.follow = null;   // a manual plant switch ends instructed content
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     startChart = { id: null, saved: null, key: null };   // picking the start again seeds its chart again
     pauseSim('plant_change');
-    service.handleCommand({ action: 'reset', plant_id: (e.engine || e.plant), initial_state: ui.initState, design_version: e.dv });
+    service.handleCommand({ action: 'reset', plant_id: (e.engine || e.plant), initial_state: ui.initState, design_version: e.dv, simplified: engSimp(key) });
+    simpleLineup();
     rebuildPlantUI();
     diagReset('plant_change', { engine_key: key, initial_state: ui.initState });
     // The hold covered the swap; the swap is done. It does NOT resume a plant the player
@@ -13661,8 +13707,10 @@
      * save — and on a published build that engine is not in the page at all, so the next
      * Reset would ask engineCtor() for a constructor that does not exist. Latent while both
      * engines loaded everywhere and the two keys differed only in the menu highlight. */
-    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre') : pid;
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre')
+                 /* the Simplified PWR shares plant_id 'pwr2'; the restored engine carries the profile (#950 critic H1) */
+                 : (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     /* The defaults above just replaced any trend a beat put on the chart; forget which one was
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the
@@ -13679,7 +13727,8 @@
     if (!armed && !confirm('Reset to ' + ui.initState + '? Current run is lost.')) return;
     ui.scenario = null; ui.follow = null;   // a plant reset ends instructed content
     pauseSim('reset');
-    service.handleCommand({ action: 'reset', plant_id: engId(), initial_state: ui.initState, design_version: ENGINES[ui.engineKey].dv });
+    service.handleCommand({ action: 'reset', plant_id: engId(), initial_state: ui.initState, design_version: ENGINES[ui.engineKey].dv, simplified: engSimp() });
+    simpleLineup();
     rebuildPlantUI();
     if (RD.Events) RD.Events.reset(0, ui.plant);   // a run still at T+0 has no step back in time to drop its marks on
     // Same transient hold, same release *(OWNER SELECTION, 2026-08-11, from the options
@@ -14217,7 +14266,7 @@
     // ui.plant catches up — never feed a foreign snapshot to a display.
     var snapPlant = uiPlantOf(s && s.metadata && s.metadata.plant_id);
     if (snapPlant && snapPlant !== ui.plant) return;
-    if (ui.plant === 'pwr') { RD.PwrBoard.render(s); return; }   // one learning-board stage — no views
+    if (ui.plant === 'pwr') { activePwrBoard().render(s); return; }   // one learning-board stage — no views (the Simplified PWR mounts its own)
     renderStatusBar(s);
     if (ui.view === 'primary' || ui.view === 'secondary') renderPdRows(ui.view, s);
     if (ui.view === 'all') renderPdAll(s);
@@ -14260,10 +14309,14 @@
     positionBottomRow(syn);
     if (!syn) {
       if (RD.PwrBoard && RD.PwrBoard.isMounted()) RD.PwrBoard.unmount();
+      if (RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) RD.PwrSimpleBoard.unmount();
     }
     if (syn) {
       $('statusBar').innerHTML = ''; $('viewTabs').innerHTML = ''; $('pdCtlRow').innerHTML = '';
-      RD.PwrBoard.mount($('viewArea'), {
+      var otherBoard = activePwrBoard() === RD.PwrBoard ? RD.PwrSimpleBoard : RD.PwrBoard;   // one board at a time (#950)
+      if (otherBoard && otherBoard.isMounted()) otherBoard.unmount();
+      activePwrBoard().mount($('viewArea'), {
+        tripLabel: tripCauseLabel,   // the Simplified PWR's trip button names the would-trip functions
         cmd: cmd, conv: conv, unit: unit,
         dispP: dispP, dispT: dispT, dispTd: dispTd, dispV: dispV,
         // The board's display-unit layer reads this and nothing else (#238). It is an
@@ -14322,6 +14375,7 @@
         holds: function () { return Object.keys(pauseWhy); },
         nudge: function () { return nudge; },   // verify_feedback_ui: the feedback nudge's clock (runS) without a 120 s wait   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,
+        switchEngine: function (k, init) { switchEngine(k, init); },   // verify_simple_board_ui: the two PWRs, one plant_id
         tripCauses: function () { return TRIP_CAUSE; },
         /* The finished card's chain handoff, as the renderer calls it — see nextLegFor.
          * `verify_flags_ui` drives it on both channels; exposing the real function rather
@@ -14379,7 +14433,7 @@
     if (RD.OneOverM) { RD.OneOverM.init({ getSnap: autoSnap, cmd: cmd }); service.subscribe(RD.OneOverM.tick); }
     bindUI(); bindCommands(); bindAutomate();
     // optional ?engine= override (dev convenience / sharing)
-    var em = /[?&]engine=(pwr2|pwr|rbmk_pre|rbmk_post|bwr)/.exec(location.search || '');   /* pwr2 BEFORE pwr — alternation takes the first match */
+    var em = /[?&]engine=(pwr_simple|pwr2|pwr|rbmk_pre|rbmk_post|bwr)/.exec(location.search || '');   /* pwr2 BEFORE pwr — alternation takes the first match */
     /* PWR2 IS THE DEFAULT since 2026-08-26. Every site link still carries ?engine=pwr2
        explicitly — a bare shell.html is a path no visitor takes, which is the trap
        test/verify_e2e_ui.js:26 records — so this default is what a hand-typed url and the
@@ -14399,13 +14453,14 @@
     var initm = /[?&]init=([a-z0-9_]+)/.exec(location.search || '');
     var initList = allStarts(startEng);
     if (initm && initList.some(function (s) { return s[0] === initm[1]; })) ui.initState = initm[1];
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     buildSeriesIndex();   // must precede the first chartSample — see rebuildPlantUI
     syncUnitsScope();
     buildGauges(); buildIndications(); buildPhysics();
     buildPlantDisplay();
-    service.selectPlant(engId(startKey), ui.initState, startEng.dv);   // initial snapshot → render (defaults engaged in-stack)
+    service.selectPlant(engId(startKey), ui.initState, startEng.dv, { simplified: engSimp(startKey) });   // initial snapshot → render (defaults engaged in-stack)
+    simpleLineup();
     rebaseAutosave();   // #816 review: boot skips rebuildPlantUI, so without this the boot plant never autosaved
     bootUntouched = true; bootWrote = false;
     diagReset('init', { engine_key: startKey, initial_state: ui.initState });

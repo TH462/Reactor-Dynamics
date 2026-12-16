@@ -788,6 +788,7 @@ physical-quantity vocabulary.
                                       //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
                                       //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
+    "heater_demand_pct": float|null,   // the operator's manual heater demand, % of the bank; null in auto (#950)
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 
     "charging_flow_normalized": float,   // CVCS charging SETPOINT (command) — under AUTO the true flow (instruments.charging_flow) modulates away from this

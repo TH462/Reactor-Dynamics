@@ -112,6 +112,14 @@
       desc: 'The home-page link (index.html) to the experimental neutron lab at /lab/.',
       soon: 'The Atomic Sandbox, an experimental neutron lab, is in review and is not yet linked from the home page.',
     },
+    /* The HOME-PAGE card for the Simplified PWR (#950 Phase 1b, 2026-12-16): PREVIEW until the owner has
+     * played it (coordinator's pick). Only the card is gated; ?engine=pwr_simple boots on every channel. */
+    simple_pwr: {
+      label: 'Simplified PWR',
+      stage: 'preview',
+      desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
+      soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
+    },
   };
 
   // ITEMS — one entry per piece of playable content, `kind:id`. `kind` matters:

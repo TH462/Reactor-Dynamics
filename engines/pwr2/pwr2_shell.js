@@ -2386,6 +2386,9 @@
       nis_sr_inuse_cps: ts.nis_sr_inuse_cps,
       nis_ir_inuse_a:   ts.nis_ir_inuse_a,
       heater_auto: e.pzDrivers.heaters_manual === undefined,
+      /* THE OPERATOR'S MANUAL HEATER DEMAND, % of the full bank (#950 Phase 1b, critic M1); null in AUTO.
+       * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
+      heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
       /* THE DIAL'S OWN SPAN (#598 item 3), 1700-2500 psig. The board's setpoint box declared
