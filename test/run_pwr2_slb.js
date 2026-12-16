@@ -37,6 +37,9 @@ var MUTATIONS = [
    'if (ptr.msli_ctmt) eng.msiv.open = false;'],
   ['the MSIV records no close cause (2026-12-16)', 'engines/pwr2/pwr2_engine.js',
    "      eng.msiv.cause = ptr.msli_steam_flow ? 'msli_steam_flow' : 'msli_ctmt';", '      ;'],
+  ['an isolation signal renames a valve the operator shut (not first out)', 'engines/pwr2/pwr2_engine.js',
+   '(ptr.msli_ctmt || ptr.msli_steam_flow) && (eng.msiv.open || !eng.msiv.cause))',
+   "(ptr.msli_ctmt || ptr.msli_steam_flow) && (eng.msiv.open || !eng.msiv.cause || eng.msiv.cause === 'operator'))"],
   ['the venturi does not see the break', 'engines/pwr2/pwr2_true_state.js',
    '(tb.steam_kgs + rl.total_kgs + (ctx.steam_break_kgs || 0))', '(tb.steam_kgs + rl.total_kgs)'],
   ['high-high row reads the turbine channel again', 'engines/pwr2/pwr2_engine.js',
@@ -215,6 +218,16 @@ wrapErr(function () {
      'still after a close pressed on the shut valve; an operator close reads operator, an open none',
      cs1 === 'msli_steam_flow' && !live && cs2 === 'msli_steam_flow' && cs3 === 'operator' && cs4 === null,
      [cs1, 'coincidence ' + live, cs2, cs3, cs4].join(', '));
+  /* FIRST OUT (critic round 1, 2026-12-16): the operator shuts the MSIV, then an inside break brings the isolation
+   * signals; the cause stays the operator's, as a reactor trip keeps its first-out. */
+  var f = mk('hot_full_power'); run(f, 1);
+  f.applyCommand({ action: 'close_msiv' }); run(f, 2);
+  inj(f, 'steam_line_break_upstream', 1.0);
+  var sawIso = false;
+  for (var k = 0; k < 150; k++) { run(f, 1); var rr = f.eng.rpsReport || {}; if (rr.msli_steam_flow || rr.msli_ctmt) sawIso = true; }
+  var cs5 = f.getControlState().msiv_close_cause;
+  ck('...first out: a valve the operator shut stays the operator\'s when an isolation signal arrives later',
+     sawIso && cs5 === 'operator', 'isolation signal seen ' + sawIso + ', cause ' + cs5);
   var m = mk('hot_zero_power');
   run(m, 2);
   inj(m, 'steam_line_break', 0.3);

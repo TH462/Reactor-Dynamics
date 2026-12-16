@@ -2325,13 +2325,13 @@
     /* THE CAUSE IS RECORDED ON THE VALVE, not read off the signal: `msli_steam_flow` is LIVE and
      * drops the moment the shut valve stops the flow (MEASURED 2026-12-16: hot zero power, 100 %
      * downstream break, MSIV shut at 3.3 s), so a board that read the signal would name the cause
-     * for a breath and then show a valve shut for no reason. Written on the CLOSING edge, or over
-     * no cause or the operator's (an isolation signal arriving on a hand-shut valve is the
-     * protection's now); a later signal does not rename an isolation already made. Steam flow wins
-     * a same-step tie (the line break is the event, Ginna B 3.3.2 Fn 4e). Saved with eng.msiv; an
-     * old save has none and the board shows no cause rather than a wrong one. */
-    if ((ptr.msli_ctmt || ptr.msli_steam_flow) &&
-        (eng.msiv.open || !eng.msiv.cause || eng.msiv.cause === 'operator'))
+     * for a breath and then show a valve shut for no reason. FIRST OUT, as the reactor trip's
+     * cause is (critic round 1, 2026-12-16): written on the CLOSING edge, or on a shut valve with no
+     * cause, and never over one already standing — a valve the operator shut stays the operator's
+     * when an isolation signal arrives later, until it is reopened. Steam flow wins a same-step tie
+     * (the line break is the event, Ginna B 3.3.2 Fn 4e). Saved with eng.msiv; an old save has
+     * none and the board shows no cause rather than a wrong one. */
+    if ((ptr.msli_ctmt || ptr.msli_steam_flow) && (eng.msiv.open || !eng.msiv.cause))
       eng.msiv.cause = ptr.msli_steam_flow ? 'msli_steam_flow' : 'msli_ctmt';
     if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;
     /* the CRFC safety realign is ON ANY SAFETY INJECTION, not on containment pressure

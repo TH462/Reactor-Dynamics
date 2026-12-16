@@ -25,6 +25,18 @@ require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
 require(path.join(ROOT, 'layers', 'simulation_service.js'));
 require(path.join(ROOT, 'layers', 'instructor_layer.js'));
 require(path.join(ROOT, 'scenarios', 'start_sbloca.js'));
+/* THE CARD'S OWN WORD (critic round 1, 2026-12-16): the dump status is graded through the board driver, as run_pwr2_board
+ * does, not off control_state.steam_dump_ramping, which is only the setpoint walk. A DOM stub just enough for load. */
+global.window = global;
+(function () { function el() { return { style: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+  setAttribute: function () {}, removeAttribute: function () {}, appendChild: function () {}, removeChild: function () {},
+  addEventListener: function () {}, remove: function () {} }; }
+  if (!global.document) global.document = { createElement: el, createElementNS: el, getElementById: function () { return null; },
+    querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+    addEventListener: function () {}, removeEventListener: function () {}, body: el(), head: el() }; })();
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_data.js'));
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_wiring.js'));
+function dumpWord(z) { var r = globalThis.RD.PwrBoardDriver.valueFor({ id: 'imrppq5r7kw' }, z); return r && r.text !== undefined ? String(r.text) : String(r); }
 var RD = globalThis.RD, INJ = process.env.INJECT || '';
 var IC = 'small_break_loca', DEF = RD.FREE_PLAY_STARTS[IC], pass = 0, fail = 0;
 var ROWS = []; DEF.list.parts.forEach(function (p) { p.rows.forEach(function (r) { ROWS.push(r); }); });
@@ -100,7 +112,7 @@ function ride(seed, o) {
       } }
     if (o.typeLag && t === cdAt + o.typeLag) q.handleCommand({ action: 'set_steam_dump_setpoint', mpa: 135 / 145.038 });
     if (o.cdAt && t >= cdAt && t <= cdAt + 900) { r.lateDump = Math.max(r.lateDump || 0, ts.steam_dump_valve_pct || 0);
-      if (t === cdAt + 60) r.lateRamp = z.control_state.steam_dump_ramping === true; }
+      if (t === cdAt + 60) { r.lateRamp = z.control_state.steam_dump_ramping === true; r.lateWord = dumpWord(z); } }
     if (r.eccs === null && ts.eccs_pumps_running) { r.eccs = t; r.siCause = siCause(q.engine, 0); }
     if (r.trip == null && ts.scrammed) { r.trip = t; r.tripP = P; var pto = find(q.engine, 'trip_cause', 0); r.tripCause = pto ? pto.trip_cause : undefined; }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
@@ -117,7 +129,7 @@ function ride(seed, o) {
     /* the cut-back cue (subcooling above 18 degF and pressurizer level above 10 %, after the accumulators) and its loss */
     if (r.cue === null && chk[R_ACC] != null && sub > 18 && ts.pzr_level_pct > 10) r.cue = t;
     if (r.cue !== null && r.cueLost === null && sub < 18) r.cueLost = t;
-    if (t === 900) r.ramping = z.control_state.steam_dump_ramping === true;
+    if (t === 900) { r.ramping = z.control_state.steam_dump_ramping === true; r.word900 = dumpWord(z); r.dump900 = z.instruments.steam_dump_valve; }
     if (t === 7200) r.inv7200 = ts.core_inventory_pct;
     if (t === 1800) r.sub30 = sub;
     if (t % 1800 === 0) r.inv.push(ts.core_inventory_pct);
@@ -186,7 +198,11 @@ var typ = {};
   ck('seed ' + seed + ': the cut-back cue (subcooling > 18 degF, level > 10 %) first comes at 2 h 28-31 min and is lost inside 20 min',
      r.cue !== null && r.cue >= 8880 && r.cue <= 9060 && r.cueLost !== null && r.cueLost - r.cue < 1200, 'cue ' + mmss(r.cue) + ', lost ' + mmss(r.cueLost), 'man100');
   if (seed === 42) {
-    ck('15 min: the dump card reads RAMPING (pressure mode walking down to the typed 135)', r.ramping === true, String(r.ramping), 'auto_only');
+    /* critic round 1 (2026-12-16): this check read the walk flag and called it the card. MEASURED on the card's own word at
+     * 15 min (seed 42): the walk is under way but the dumps stand at 0.06 % open — the break is already cooling the plant
+     * about as fast — so the card truthfully reads STM PRESS, not RAMPING (RAMPING needs the opening tag above 0). */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 0.5 % open, and the card reads STM PRESS',
+       r.ramping === true && r.dump900 < 0.5 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump ' + (r.dump900 || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
     /* THE END LINE: at 3 h primary pressure 560-640 psig, above RHR's 440 psi permissive; subcooling gone again. */
     ck('the end line: at 3 h primary pressure reads 560-640 psig (about 600) and subcooling is under 18 degF',
        r.end.P > 560 && r.end.P < 640 && r.end.sub < 18,
@@ -231,10 +247,11 @@ ck('135 typed without pressing AUTO: the steam-dump row stays unchecked at 26 mi
 /* 6b. LATE TO THE DUMPS (the owner's route, 2026-12-15, note 4): AUTO at 24 min, 135 typed 5 s later, the order he used.
  * The 10 min row says from about 25 min the break cools faster than the dumps' 60 degF an hour, so they stay shut. MEASURED on
  * his route (seed 4660): the dumps never opened in 7 min of AUTO, steam saturation falling about 130 degF an hour. The card
- * still reads RAMPING. INJECT=late_early presses at 10 min instead (the dumps open: red). */
+ * reads STM PRESS since 2026-12-16 (it read RAMPING over the shut dumps; the walk flag is still up). INJECT=late_early presses at 10 min instead (the dumps open: red). */
 var la = ride(42, { end: INJ === 'late_early' ? 1500 : 2340, rcp: true, cd: 'ramp', cdAt: INJ === 'late_early' ? 600 : 1440, typeLag: 5 });
-ck('AUTO pressed late (24 min), 135 typed 5 s after: the dumps stay under 2 % for 15 min and the card reads RAMPING', la.lateDump < 2 && la.lateRamp === true,
-   'max ' + (la.lateDump || 0).toFixed(1) + ' %, RAMPING ' + la.lateRamp, 'late_early');
+ck('AUTO pressed late (24 min), 135 typed 5 s after: the walk runs, the dumps stay under 2 % for 15 min and the card reads STM PRESS (nothing to vent)',
+   la.lateDump < 2 && la.lateRamp === true && la.lateWord === 'STM PRESS',
+   'max ' + (la.lateDump || 0).toFixed(1) + ' %, walk ' + la.lateRamp + ', card ' + la.lateWord, 'late_early');
 ck('late to the dumps: the follows row still ticks on the plant before 30 min (an event, not gated on the dumps)', la.chk[R_FOLLOW] != null && la.chk[R_FOLLOW] <= 1800,
    mmss(la.chk[R_FOLLOW]), 'follow_cd');
 

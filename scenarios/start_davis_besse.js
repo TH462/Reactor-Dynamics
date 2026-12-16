@@ -47,7 +47,7 @@
      * 0:00 shut the feed valve, the full trip at 0:58 shut the MSIVs and started both AFW pumps (BWT-1589 p. 3),
      * the valve first opened at 1:06 (IR p. 20). AFW is left to start on its own. */
     events: [{ at: 5, commands: [fail('loss_of_feedwater')] },
-             { at: 63, commands: [{ action: 'close_msiv' }] },
+             { at: 63, commands: [{ action: 'close_msiv', cause: 'auto' }] },   // automatic, as in 1977: the board says so
              { at: 71, commands: [{ action: 'open_porv_manual' }] },
              { at: 72, commands: [{ action: 'close_porv' }] }],
     /* Plant times MEASURED full stack from the press, seeds 42 and 7 (identical to the second), on the route the rows

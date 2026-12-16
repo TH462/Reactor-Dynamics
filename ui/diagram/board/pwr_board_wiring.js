@@ -597,6 +597,8 @@
       note: 'SHUT BY PROTECTION — steam line isolation on high-high steam flow with safety injection' },
     msli_ctmt: { learning: 'Automatic: Containment Pressure Hi-Hi', industry: 'MSLI: CTMT Press Hi-Hi',
       note: 'SHUT BY PROTECTION — steam line isolation on high-high containment pressure' },
+    /* a scripted close that stands in for an automatic isolation the plant does not model (Davis-Besse 1977) */
+    auto: { learning: 'Automatic', industry: 'Auto', note: 'SHUT AUTOMATICALLY' },
     operator: { learning: 'Manual', industry: 'Manual', note: 'SHUT BY OPERATOR' }
   };
   function msivCause(s, reg) {
@@ -1762,8 +1764,14 @@
        * under that setpoint, the valve stays shut, and the card read RAMPING over a 0 % opening for the whole 1103 s
        * walk (11,033 of 11,033 cycles). Graded on the number the opening tag beside the valve draws (imsgunuyvon,
        * r0 of the INDICATED position, Hard Rule 1), so the word and the tag can never disagree; shut, the controller is
-       * in steam-pressure mode with nothing to vent, which is what STM PRESS already says at hot standby. */
-      if (m === 'pressure') return CS(s).steam_dump_ramping && r0(IN(s).steam_dump_valve || 0) > 0 ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
+       * in steam-pressure mode with nothing to vent, which is what STM PRESS already says at hot standby.
+       * LATCHED, NOT A BARE ROUNDING (critic round 1): with one aux feed pump throttled to 30 % the valve hovered at the tag's
+       * 0/1 boundary and the word flipped 187 times in the 1103 s walk (about every 6 s). It lights at 1 % open and drops when
+       * the valve is back at or under 0.5 % (the tag drawing 0), so it never reads RAMPING over a 0: 46 flips there now, the
+       * valve genuinely cycling (a 2 % threshold gave 32 but missed a normal hot-zero-power walk 30 s in, which sits near 2 %);
+       * evaluated every call so a stale latch cannot carry into the next walk. */
+      var dumpOpen = hyst('dumpword', IN(s).steam_dump_valve || 0, 1, 0.5);
+      if (m === 'pressure') return CS(s).steam_dump_ramping && dumpOpen ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';   // #881: armed until AUTO resets it
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
        * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the

@@ -7,7 +7,7 @@
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
-var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
+var SHOT = process.env.SHOTDIR, INJ = process.env.INJECT || '', pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 
 (async function () {
@@ -57,12 +57,22 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var cs = await text('#clock');
     ck(T + 'the clock counts T+ from the start of the incident, and the button goes', /^T\+00:00:0\d$/.test(cs || '') && !(await text('.sl-start')), cs);
     // ride on to 2 minutes: the MSIV and the relief valve have gone
-    await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
-      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+    await p.evaluate(function (inj) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      if (inj === 'no_auto') RD.FREE_PLAY_STARTS.davis_besse.events.forEach(function (e) { e.commands.forEach(function (c) { delete c.cause; }); });
+      var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, INJ);
     await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the incident running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 2 minutes the feed, MSIV and relief valve rows are checked, and no other', on === '0,1,2', on);
+    /* THE SCRIPTED MSIV CLOSE READS AUTOMATIC (critic round 1, 2026-12-16): row 1 says "The MSIV shuts by itself", and the
+     * close at 63 s is the start's, not the player's. Before: "MSIV SHUT — Manual" and SHUT BY OPERATOR beside it.
+     * INJECTION: INJECT=no_auto strips the event's cause:'auto' -> both red ("— Manual", SHUT BY OPERATOR). */
+    var mt = await p.evaluate(function () { var t = document.querySelector('.alarm-tile[data-ack="msiv_closed"]'); return t ? t.textContent.trim() : ''; });
+    ck(T + 'the MSIV SHUT tile reads Automatic, not Manual, for the start\'s own close', / — Automatic$/.test(mt), mt);
+    await p.hover('[data-item="imrpp99kx2y"]'); await p.waitForTimeout(400);
+    var mh = await p.evaluate(function () { var e = document.querySelector('#scanner .scan-live'); return e ? e.textContent : ''; });
+    ck(T + 'hovering the MSIV says SHUT AUTOMATICALLY, not by the operator', mh === 'SHUT AUTOMATICALLY', mh);
+    await p.hover('#mainMenuBtn');
     ck(T + 'the relief valve lamp still reads CLOSED with the valve open', await p.evaluate(function () { var q = RD.__dev.service().assembleSnapshot(); return q.true_state.porv_open === true && q.instruments.porv_indicator === 'closed'; }));
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
