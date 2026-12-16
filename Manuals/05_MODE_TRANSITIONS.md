@@ -38,7 +38,6 @@ These MODES follow the commercial PWR (Westinghouse-style Tech Spec) structure, 
 | `50_percent` (engine only; not on the Free Play menu) | **Mode 1, At Power** (partial-power Mode 1) |
 | Critical, power ≤ 5 % | **Mode 2, Startup** |
 | `hot_zero_power` (Hot Standby) | **Mode 3, Hot Standby** |
-| `5_percent` | **Mode 1, At Power** (low-power ~6 %, just above the 5 % boundary) |
 | `hot_shutdown` | **Mode 4, Hot Shutdown** (250 °F (121.1 °C), 369 psi (2.545 MPa), RHR in service, RCPs secured, both banks in, subcritical) |
 | Post-SCRAM, still hot | **Mode 3, Hot Standby** (hot shutdown board; still Mode 3 by temperature class) |
 | Cool / depressurized on RHR | **Mode 4, Hot Shutdown** → **Mode 5, Cold Shutdown** **[sim]** |
@@ -244,7 +243,7 @@ This is the deepest **fully simulated** shutdown state.
 | 1 | Main Menu → **Free Play** |
 | 2 | **Hot Full Power** or **At Power — power ascension** |
 | 3 | Confirm **Mode 1, At Power**: critical, power > 5 %, MWe as expected |
-| 4 | Note turbine load mode (default Follow) |
+| 4 | Note turbine load mode (default Manual) |
 
 ### PWR-T03 — Mode 3, Hot Standby → Mode 1, At Power (sim path)
 
