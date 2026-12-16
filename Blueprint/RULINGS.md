@@ -314,3 +314,14 @@ and a quote.
   won't have any failures. This plant will be used to more easily show the reactor dynamics in the
   different plant dynamics. The current plant would be more used for procedures and accidents and
   things like that.")* Plan and the owner's open decisions live on #950.
+- **Simplified PWR decisions (#950).** *(OWNER, 2026-12-16: "1. No automatic trip, but it should
+  still have alarms. Maybe when we would be hitting an automatic trip it should start flashing the
+  scram button. Then at least the player would know that they've hit a limit and should be ramming
+  it at this point or the plant would be automatically ramming, but it wouldn't take away their
+  manual control. 2. We should include meltdown. 3. Yes include manual feed water. 4. A new simpler
+  board based off of today's board at least we could reuse some of the components. Unless you have
+  a better idea for how this board should be laid out or designed. We could reuse the major
+  components and just re-organize them. 5. We can call it the simplified PWR. Until we find a better
+  name.")* So: no automatic trip; alarms stay; the Reactor Trip button flashes where the full plant
+  would have tripped; the damage/meltdown model stays; feedwater is manual; a new board reusing
+  today's components; working name "Simplified PWR".
