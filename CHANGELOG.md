@@ -54,7 +54,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
 
-## [Alpha 1.11.1-rc5] — 2026-12-16
+## [Alpha 1.11.1-rc6] — 2026-12-16
+
+### Added — "Was this clear?" for the current step of a guided scenario (2026-12-16)
+
+- **A guided scenario's list ends with one line, "Was this step clear? 👍 👎"**, the walkthrough step's style, led by the current row's cyan gutter bar (owner, 2026-12-16). It rates the cyan current row. The list is one fitted checklist, so it gets one line, not one per row. The line appears at the start press, follows the current row as the plant checks rows off (it holds its row while the pointer is on it or focus is in it, so a tap's thanks and its focus stay put), and gives way to the list's own "Was this clear?" when the last row checks, and stays away if a row un-checks after that. One rating per row per run; a repaint keeps the thanks. A 👎 shows "What was unclear? Leave feedback", which opens the form with *<scenario> — step N: <the row's words>*. Focus follows the tap, as on a walkthrough step. The list's height does not change on a tap (MEASURED, `verify_feedback_ui.js`, 1440x900).
+- **Telemetry: `rating{kind:'scenario_step'}`, id `<start id>.<row number>`** (1-based down the whole list), e.g. `three_mile_island.4:scenario_step:down`. The longest id is `steam_break_outside.9` (21 of 48 characters); the 5 lists have 57 rows. A 👎's form opens `from:'step_rating'`, as a walkthrough step's does.
+- **Dashboard, Feedback: a sibling "Was this scenario step clear?" table** (scenario id, row, 👍, 👎, % 👍), most 👎 first. A walkthrough-step key with the same id stays in the walkthrough table.
 
 ### Added — "Was this clear?" under every walkthrough step (2026-12-16)
 
