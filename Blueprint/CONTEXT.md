@@ -433,6 +433,7 @@ snapshot = {
         "scrammed":          bool,
         "last_trip_reason":  string | null,
         "trip_blocks":       { "<trip_id>": true },   // manually blocked startup trips (PWR: ir_high, pr_low_setpoint; P-10 gated, auto-reinstated below it)
+        "would_trip":        [ string ] | absent,     // PWR2: ids of RPS/ESFAS functions asserted past their delay — what would trip the reactor (#950; the Simplified PWR flashes its trip button on it). Rows of `trip_setpoints` carry the same `tripping` flag.
     },
     "automation": {                        // the Control Layer's channel runtime (per-plant channels as data)
         "channels": [ {
@@ -634,6 +635,7 @@ physical-quantity vocabulary.
     "steam_pressure_mpa": number,     // secondary/SG pressure (surfaced for the UI loop diagram)
     "condenser_cooling_available": bool,   // condenser heat-sink availability (also §8.8 status)
     "reactivity_pcm": float, "startup_rate_dpm": float, "reactor_period_s": float,  // reactivity proxies — reactivity computer / SUR / period; display/derived only, NEVER fed to trips (HR1). The PWR carries a startup_rate INSTRUMENT (lagged/noisy twin of the SUR proxy) that feeds the rod-withdrawal interlock — an M4 command block with its own annunciator, not a protection trip.
+    "reactivity_terms_pcm": object,   // PWR2 (#950): the terms of reactivity_pcm in pcm — { excess, rods, doppler, moderator, void, boron, xenon, total }; total === reactivity_pcm, the seven terms sum to it (roundoff). Display/derived only (HR1). An old save carries no prior-step terms: for its first step the terms are raw and miss total by the one-step ramp correction.
     "plant_mode": number,             // DERIVED commercial plant MODE 1–6, from power, reactivity and Tavg
     "plant_mode_name": string,        // its name ("At Power", "Hot Shutdown", "Cold Shutdown", …) — write as *Mode N, Name*
     "tavg_rate_c_per_hr": float,      // RCS heatup/cooldown rate (°C/hr), signed — the Mode 5↔1 transition

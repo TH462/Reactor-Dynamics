@@ -934,6 +934,13 @@
       eng.fw.feed_frac = ic.pf;
       eng.fw.valve = ic.pf / (2 * FWM.FW.pump_frac_each);
     }
+    /* THE SIMPLIFIED PWR PROFILE (#950) — `opts.simplified === true`. Saved with the engine
+     * (pwr2_shell scalars); an old save has none and loads as the shipped plant. The automatic
+     * actuation is cut in stepInner (suppressAutoActuation); the accumulators, a passive ESF
+     * that no switch reaches at power (the 1600 psig lock), are isolated here at boot — the
+     * owner's "no safety injections or anything" (RULINGS, 2026-12-16). */
+    eng.simplified = opts.simplified === true;
+    if (eng.simplified && eng.ec.acc) eng.ec.acc.valve_open = false;
     return eng;
   }
 
@@ -2281,6 +2288,14 @@
       tavg_c: rd.tavg !== undefined ? rd.tavg : tavg   /* stepInner's own — #514, was a
                                                         * third primaryTavg leg-inverse pair */
     });
+    /* THE SIMPLIFIED PWR PROFILE (#950, OWNER 2026-12-16: "No automatic trip, but it should still
+     * have alarms"; "entirely manual no safety injections"). Protection above has COMPUTED every
+     * function, timer and `tripping` flag — the report's `functions` are left untouched, which is
+     * what the board's would-trip signal reads — and this line takes away only the AUTOMATIC
+     * actuation, here at the caller's half where every latch is consumed. The manual pushbutton
+     * trip survives (and still trips the turbine below). Absent flag: this line is a no-op and the
+     * shipped plant is bit-identical. */
+    if (eng.simplified === true) suppressAutoActuation(eng.pt, ptr);
     eng.rpsReport = ptr;      /* the full function report, for consumers (the page, the gate) */
     eng._rodStopSig = ptr.rod_stop; eng._runbackSig = ptr.runback;
     /* THE CALLER'S HALF of HR5: the RPS reports, the plant acts. scramBlocked (#507 wave 6)
@@ -2556,6 +2571,9 @@
     eng._prevAccP = accP;
     if (!accShut || !accInWin || eng._accEverOpened === true) eng._accHold = false;
     else if (accRising) eng._accHold = true;
+    /* THE SIMPLIFIED PWR (#950) ISOLATES THE ACCUMULATORS BY DESIGN — there is nothing to arm, so a
+     * hold telling the player to arm them would be an instruction the board cannot carry out. */
+    if (eng.simplified === true) eng._accHold = false;
     ts.speed_hold = eng._accHold
       ? 'accumulator window open — arm the accumulators before accelerating again'
       : null;
@@ -2657,6 +2675,29 @@
    * KEEP THIS IN STEP WITH THE SITES. Each entry names the line that holds it; adding a
    * seventh level-hold without an entry here re-creates the silent-overwrite defect, and
    * `run_pwr2_engine` counts the sites against this list so that cannot happen quietly. */
+  /* suppressAutoActuation(pr, ptr) — the Simplified PWR's one cut (#950). Clears every
+   * AUTOMATIC latch in the protection state AND in this step's report, so nothing downstream —
+   * the actuation lines in stepInner, the reset timers the shell reads, the board's latched
+   * annunciators — sees an actuation that did not happen. Each latch re-forms next step if its
+   * function is still tripping and is cleared again: the latch never stands, the computation
+   * never stops. A MANUAL trip (`trip_cause === 'manual'`) is kept: the operator's pushbutton. */
+  function suppressAutoActuation(pr, ptr) {
+    if (pr.reactor_trip && pr.trip_cause !== 'manual') { pr.reactor_trip = false; pr.trip_cause = null; }
+    ptr.reactor_trip = pr.reactor_trip; ptr.trip_cause = pr.trip_cause;
+    pr.si = false; pr.si_cause = null; pr.si_t = 0;
+    pr.afas_mdafw = false; pr.afas_mdafw_cause = null;
+    pr.afas_tdafw = false; pr.afas_tdafw_cause = null; pr.afas_t = 0;
+    pr.fwi = false; pr.fwi_cause = null; pr.fwi_t = 0;
+    pr.fwi_lo_tavg = false;
+    pr.cse = false; pr.cse_cause = null; pr.cse_t = 0;
+    ptr.si = false; ptr.si_cause = null;
+    ptr.afas_mdafw = false; ptr.afas_tdafw = false; ptr.afas_mdafw_cause = null; ptr.afas_tdafw_cause = null;
+    ptr.fwi = false; ptr.fwi_cause = null; ptr.fwi_lo_tavg = false; ptr.turbine_trip_hi_level = false;
+    ptr.cse = false; ptr.cse_cause = null; ptr.msli_ctmt = false; ptr.msli_steam_flow = false;
+    ptr.ctmt_spray_demand = false;
+    ptr.runback = false;      /* the automatic turbine runback (OTΔT/OPΔT approach) */
+  }
+
   function turbineTripCauses(eng) {
     var out = [];
     var ptr = eng.rpsReport || {};

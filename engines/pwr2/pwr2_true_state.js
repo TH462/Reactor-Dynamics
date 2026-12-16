@@ -279,6 +279,8 @@
     put('decay_heat_pct', rx.decay_pct);
     put('fuel_temp_c',    rx.T_fuel_c);
     put('reactivity_pcm', rx.rho_pcm);
+    /* THE BREAKDOWN (#950), a fresh copy so a consumer cannot write back into the step's report */
+    if (rx.rho_terms_pcm) put('reactivity_terms_pcm', Object.assign({}, rx.rho_terms_pcm));
     put('xenon_pct_eq',   rx.xenon_pct_eq);
     put('boron_ppm',      ctx.boron_ppm);
     /* period_s is genuinely Infinity at true steady state -- reported as such (a perfectly

@@ -1366,6 +1366,9 @@
              trip_block_status: status,
              /* the trip lines a board tile draws, from an engine-owned RPS (#556, #916) */
              trip_setpoints: engTB ? engTB.trip_setpoints : undefined,
+             /* the functions standing past their delay that trip the reactor (#950) — the
+              * Simplified PWR's flashing Reactor Trip button reads this */
+             would_trip: engTB ? engTB.would_trip : undefined,
              reset_permitted: !!this.rps.scrammed && !resetBlock,
              reset_block: resetBlock };
   };

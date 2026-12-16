@@ -43,6 +43,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Sized from Ginna UFSAR ch10 Table 10.1-1** (2 × 28,000 gal, power-scaled: 35,541 kg (78,354 lbm) at normal, 50 % of span). The normal band 43.75–58.3 % is a ratio taken from WTSM 7.2. Below 5 % the feed pumps lose suction; there is no trip. Reject and makeup are not modelled, by ruling.
 - **`true_state.hotwell_mass_kg` / `hotwell_level_pct` and an instrument `hotwell_level`** (% of span), not yet on the board. Old saves migrate to normal. Gate: `run_pwr2_hotwell` (28 checks, 14/14 mutations).
 
+### Added — the Simplified PWR engine profile, would-trip list and reactivity breakdown (2026-12-16, #950 Phase 1a; flag-gated, nothing on the website)
+
+- **`simplified: true`** — an engine create option (`selectPlant(..., { simplified: true })`, the PWR2 shell's constructor opts). Protection still computes every function, timer and `tripping` flag; the engine takes away the automatic actuation: no automatic reactor trip, no SI effects, no AFW auto-start, no feedwater isolation (hi-hi or post-trip low Tavg), no MSIV auto-close, no containment spray or fan realign, no turbine runback. The manual trip still trips the reactor and the turbine. Accumulators isolated at boot (and no "arm the accumulators" speed hold). The service keeps the profile through reset, scenarios, openers, follows and a load; `reset` takes an explicit `simplified`. Absent flag: the shipped plant, bit-identical (8 cases hashed every 10 s against develop).
+- **`rps_state.would_trip`** — ids of the RPS/ESFAS functions standing past their delay; rows of `rps_state.trip_setpoints` gain `tripping`. On the shipped plant the list first fills on the step the reactor trip latches (MEASURED: leak 8 s, loss of feed 46.5 s).
+- **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
+- **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
+
 ## [Alpha 1.11.1-rc5] — 2026-12-16
 
 ### Added — "Was this clear?" under every walkthrough step (2026-12-16)
