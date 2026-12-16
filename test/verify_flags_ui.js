@@ -792,6 +792,14 @@ function pinChannel(ch) {
       return { accel: globalThis.RD.__dev.service().timeAcceleration, info: el && !el.hidden ? el.textContent : '' };
     });
   }
+  /* Wait for the pace line to show what an injected snap writes, up to `ms` (CI 49862589671: a fixed
+   * 1.2 s missed it on a loaded runner and read the pre-snap line). Returns the last read either way,
+   * so the check still fails on its own message when the line never comes. */
+  async function paceUntil(re, ms) {
+    var t0 = Date.now(), r = await paceRead();
+    while (!re.test(r.info) && Date.now() - t0 < ms) { await b.page.waitForTimeout(200); r = await paceRead(); }
+    return r;
+  }
   function injectSnap(snap) {
     return b.page.evaluate(function (snap) {
       var svc = globalThis.RD.__dev.service(), orig = svc.assembleSnapshot, left = 1;
@@ -809,8 +817,7 @@ function pinChannel(ch) {
     pa1.accel === 1 && /real time until you make this change, then 60×/.test(pa1.info) && !/fast-forwarding at 1×/.test(pa1.info),
     'clock ' + pa1.accel + '× · line: "' + pa1.info + '"');
   await injectSnap({ reason: 'alarm', detail: 'new alarm: Probe Note' });
-  await b.page.waitForTimeout(1200);
-  var pa2a = await paceRead();
+  var pa2a = await paceUntil(/Probe Note/, 8000);
   await b.page.evaluate(function () {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     c.idx = 1; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = false;
@@ -821,8 +828,7 @@ function pinChannel(ch) {
     /Probe Note/.test(pa2a.info) && !/Probe Note/.test(pa2b.info) && pa2b.accel === 1,
     'on step 1: "' + pa2a.info + '" · on step 2: "' + pa2b.info + '" at ' + pa2b.accel + '×');
   await injectSnap({ reason: 'hold' });
-  await b.page.waitForTimeout(1200);
-  var pa3a = await paceRead();
+  var pa3a = await paceUntil(/Held at real time/, 8000);
   await b.page.evaluate(function () {
     globalThis.RD.__dev.service().handleCommand({ action: 'set_pressure_setpoint', mpa: 15.41 });
   });
