@@ -44,7 +44,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
 
-## [Alpha 1.11.1-rc5] — 2026-12-16
+## [Alpha 1.11.1-rc6] — 2026-12-16
 
 ### Added — "Was this clear?" for the current step of a guided scenario (2026-12-16)
 
