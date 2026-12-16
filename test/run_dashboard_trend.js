@@ -1278,9 +1278,25 @@ async function threwAsync(fn) {
     head('19. an "All" preset opens on the first recorded day through today, and is absent '
        + 'when the store is empty');
     var p19 = await renderPage('');
-    ck('an <a class="pbtn"> "All" link opens on the store’s first day (2026-08-25) through today',
-       p19.indexOf('<a class="pbtn" href="?view=analytics&amp;from=2026-08-25'
-                   + '&amp;to=2026-09-18">All</a>') >= 0);
+    /* RE-POINTED 2026-12-16 (owner: "the date range it shows is fixed and doesn't shift with
+     * time"): the All link used to carry `&to=<today>`, which froze the window on the day it was
+     * clicked. It now carries no `to`, and a missing `to` resolves through today. The old form
+     * asserted the same window on the day of rendering; this asserts it on every later day too. */
+    ck('an <a class="pbtn"> "All" link opens on the store’s first day (2026-08-25) and pins no end date',
+       p19.indexOf('<a class="pbtn" href="?view=analytics&amp;from=2026-08-25">All</a>') >= 0
+       && !/<a class="pbtn" href="[^"]*to=[^"]*">All<\/a>/.test(p19));
+    var p19b = await renderPage('&from=2026-08-25');
+    ck('...and that link (from, no to) draws the window through today, with All lit',
+       /<h1>Analytics <span class="muted">— 2026-08-25 to 2026-09-18 ET,/.test(p19b)
+       && p19b.indexOf('<a class="pbtn on" href="?view=analytics&amp;from=2026-08-25">All</a>') >= 0);
+    ck('the From/To picker drops `to` from its submission when it is today, so a pick ending today keeps rolling',
+       /<form method="get" style="margin:0 0 8px" onsubmit="var t=this\.elements\.to;if\(t&amp;&amp;t\.value===t\.max\)t\.disabled=true">/.test(p19)
+       && /name="to" value="2026-09-18"[^>]*max="2026-09-18"/.test(p19));
+    var sc19 = (p19.match(/<script>[\s\S]*?<\/script>/) || [''])[0];
+    ck('a tab shown again on a later Eastern day reloads, unless the address pins an end date',
+       sc19.indexOf('var d="2026-09-18"') >= 0 && sc19.indexOf('location.reload()') >= 0
+       && sc19.indexOf('timeZone:"America/New_York"') >= 0 && /\[\?&\]to=\\d/.test(sc19),
+       sc19 ? sc19.slice(0, 120) : '(no script on the page)');
     var emptyDb = makeDb();
     var emptyUrl = new URL('https://example.invalid/dashboard?view=analytics');
     var emptyRes = await A.analyticsPage({ STATS: emptyDb, CF_ANALYTICS_TOKEN: 'tok' }, emptyUrl);

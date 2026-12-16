@@ -249,7 +249,11 @@ function resolveWindow(url, today) {
   let from, to;
   if (qFrom != null || qTo != null) {
     from = parseDay(qFrom);
-    to = parseDay(qTo);
+    /* NO `to` MEANS "THROUGH TODAY" (owner, 2026-12-16: "the date range it shows is fixed and
+     * doesn't shift with time"). A From/To pick ending today, and the All preset, used to write
+     * `to=<that day>` into the address, so the window froze there and every later day was
+     * missing from a reload or a restored tab. The picker now drops `to` when it is today. */
+    to = (qTo == null || qTo === '') ? today : parseDay(qTo);
     if (!from || !to) return { error: 'from/to must both be dates in the form YYYY-MM-DD.' };
     if (from > to) return { error: 'the range ends (' + to + ') before it begins (' + from + ').' };
   } else if (qDays != null) {
@@ -417,6 +421,13 @@ export async function analyticsPage(env, url) {
 
   const head = '<!doctype html><html><head>' + PAGE_HEAD
     + '<title>Analytics — Reactor Dynamics</title></head><body>'
+    /* A TAB LEFT OPEN OR RESTORED ON A LATER DAY REDRAWS (owner, 2026-12-16): a phone or browser
+     * can show this page as it was last drawn, days later, without asking the server. When it
+     * comes back into view on a later Eastern day than it was drawn on, and the address does
+     * not pin an end date, it reloads. */
+    + '<script>(function(){var d=' + JSON.stringify(today) + ';function c(){if(document.visibilityState!=="visible")return;'
+    + 'if(/[?&]to=\\d/.test(location.search))return;var n;try{n=new Date().toLocaleDateString("en-CA",{timeZone:"America/New_York"});}catch(e){return;}'
+    + 'if(n>d)location.reload();}document.addEventListener("visibilitychange",c);window.addEventListener("pageshow",c);})();</script>'
     // the window the nav carries to Usage/Sessions: the days asked for, or the 7-day default
     + nav('analytics', url.searchParams.get('from') || url.searchParams.get('to') ? null
       : (Number(url.searchParams.get('days')) || 7));
@@ -464,7 +475,8 @@ export async function analyticsPage(env, url) {
    * it forever. */
   const allFloor = sr ? stepBack(today, RETAIN_DAYS - 1) : null;
   const allFrom = sr ? (sr.first < allFloor ? allFloor : sr.first) : null;
-  const picker = (fromV, toV) => '<form method="get" style="margin:0 0 8px">'
+  const picker = (fromV, toV) => '<form method="get" style="margin:0 0 8px"'
+    + ' onsubmit="var t=this.elements.to;if(t&amp;&amp;t.value===t.max)t.disabled=true">'
     + '<input type="hidden" name="view" value="analytics">'
     + '<label>From <input type="date" name="from" value="' + esc(fromV) + '"'
       + (pickerMin ? ' min="' + esc(pickerMin) + '"' : '') + ' max="' + esc(today) + '"></label> '
@@ -476,7 +488,7 @@ export async function analyticsPage(env, url) {
      * anchors Usage and Sessions draw (anchors for the `a.pbtn` reason), plus this page's All,
      * which reaches back through the first-party store. */
     + windowBar('analytics', presetDays(fromV, toV), { allHref: sr ? '?view=analytics&amp;from=' + allFrom
-        + '&amp;to=' + today : null, allOn: !!sr && fromV === allFrom && toV === today })
+        : null, allOn: !!sr && fromV === allFrom && toV === today })
     + '<p class="muted">' + (sr
       ? 'Recorded history begins <b>' + esc(sr.first) + '</b>.'
       : 'No first-party history recorded yet — every figure below is Cloudflare-only.') + '</p>';
