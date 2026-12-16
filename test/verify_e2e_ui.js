@@ -663,6 +663,22 @@ async function testBlockedRodRefusalWording(page) {
     console.error('FAIL: CSV export must carry the unit in the header and convert the value (US board): headers ' + hdr.join('|') + ' value ' + tv + ' (#818)');
     process.exitCode = 1;
   } else console.log('  CSV header ' + hdr[ti] + ' = ' + tv.toFixed(1));
+  /* #921 CSV LOG CHANNELS: sr_cps / ir_amps are plotted as log10 but the header names the linear
+   * unit, so the exported value must be the linear one (10^exponent), not the exponent. */
+  var lg = await page.evaluate(function () {
+    RD.__dev.setSeries('sr_cps', true); RD.__dev.setSeries('ir_amps', true);
+    var L = RD.__dev.buildCsv().split(String.fromCharCode(10)), h = L[0].split(','), r = L[L.length - 1].split(',');
+    var out = { hdr: h.join('|') };
+    ['sr_cps', 'ir_amps'].forEach(function (id) { var i = h.findIndex(function (x) { return x.indexOf(id) === 0; }); out[id] = i < 0 ? null : { h: h[i], v: parseFloat(r[i]), raw: r[i] }; });
+    RD.__dev.setSeries('sr_cps', false); RD.__dev.setSeries('ir_amps', false);
+    return out;
+  });
+  var lgOk = lg.sr_cps && lg.ir_amps && /\(cps\)/.test(lg.sr_cps.h) && /\(A\)/.test(lg.ir_amps.h) &&
+    lg.sr_cps.v >= 0.9 && lg.ir_amps.v > 0 && lg.ir_amps.v < 1;
+  if (!lgOk) {
+    console.error('FAIL: log-scale CSV channels must export the linear value under a header naming the unit (#921): ' + JSON.stringify(lg));
+    process.exitCode = 1;
+  } else console.log('  CSV log channels linear: ' + lg.sr_cps.h + ' = ' + lg.sr_cps.raw + ', ' + lg.ir_amps.h + ' = ' + lg.ir_amps.raw);
   /* #818 7b: the Inject Failure tab is free play only; open on it, start a walkthrough -> hidden and
    * the Instructor is shown; end it -> back. */
   var ft = await page.evaluate(async function () {

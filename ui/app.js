@@ -530,7 +530,10 @@
              instr: o.ins, hint: o.hint, detail: o.detail,
              get: function (i) { var x = i[o.ins]; return (x > 0) ? Math.log10(x) : o.range[0]; },
              tru: o.tru ? function (t) { var x = t[o.tru]; return (x > 0) ? Math.log10(x) : o.range[0]; } : undefined,
-             fmt: function (v) { return Math.pow(10, v).toExponential(1) + ' ' + o.u; } };
+             fmt: function (v) { return Math.pow(10, v).toExponential(1) + ' ' + o.u; },
+             // The CSV export's way back to the linear value (#921): the header names `u`, so
+             // the value must be in it, not the plotted exponent.
+             lin: function (v) { return Math.pow(10, v); }, linUnit: o.u };
   }
 
   // ====================================================================== profiles
@@ -13771,7 +13774,7 @@
     var cols = [];
     prof().series.forEach(function (s) {
       var side = sideOf(s); if (!side) return;
-      var dim = csvDim(s), u = dim ? unit(dim) : '', sfx = u ? ' (' + u + ')' : '';
+      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || ''), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
         cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
         cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
@@ -13779,7 +13782,7 @@
     });
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); return (v == null || !isFinite(v)) ? '' : v.toFixed(3); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : v.toFixed(3)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -14252,6 +14255,7 @@
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
         buildCsv: buildCsv,
+        setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the

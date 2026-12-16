@@ -42,6 +42,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — chart ribbon attributes the operator's actions; the CSV exports the linear nuclear channels (2026-12-16)
 
 - **The event ribbon says "(you)" for MSIV, PORV, PORV block valve, turbine trip/latch and RHR actions** (#919): the attribution tables named nine commands this plant never receives (`trip_reactor`, `set_porv`, `set_msiv`...), so the real ones (`close_msiv`, `open_porv_manual`, `close_block_valve`, `trip_turbine`, `reset_rps`...) logged as tier 3 with no component. A turbine trip is now tier 1; run_events checks every table key is a command something sends.
+- **CSV: Source Range and Intermediate Range export the real value** (#921): `sr_cps` wrote 2.690 for 490 cps and `ir_amps` -10.790 for 1.62e-11 A (the plotted exponent). They now export 4.900e+2 and 1.620e-11, and the header carries the unit (`sr_cps (cps)`, `ir_amps (A)`).
 
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 
