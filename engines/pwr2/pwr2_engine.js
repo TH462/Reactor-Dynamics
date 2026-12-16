@@ -1870,8 +1870,17 @@
       si_active: eng.pt.si,
       /* main feed pumps are NONVITAL loads (#507 wave 4) — capacity dies with the grid,
        * the pump selectors stay where the operator left them */
-      power_ok: offsiteOk
+      power_ok: offsiteOk,
+      /* THE HOTWELL (#950): the feed pumps' suction, off the inventory one step old */
+      suction_frac: CD.hotwellSuctionFrac(CD.hotwellKg(eng.cd))
     });
+    /* ... and never more than is there: delivery capped at the inventory this step (binds only
+     * at an empty hotwell, where the pump lag would otherwise overdraw the last kilograms). */
+    var feedKgs = fwr.feed_frac * eng.rated_steam;
+    if (dt > 0 && feedKgs * dt > eng.cd.hotwell_kg) {
+      feedKgs = eng.cd.hotwell_kg / dt;
+      eng.fw.feed_frac = fwr.feed_frac = feedKgs / eng.rated_steam;
+    }
     /* [sourced ch10]: "If both main feedwater pumps fail, the turbine will be tripped" —
      * level, not edge, same as the reactor-trip→turbine wiring. The source's own ">50% of full
      * power" reactor trip is removed (owner, #933): the reactor runs on to a limit of its own.
@@ -1938,7 +1947,7 @@
     for (var iSG = 0; iSG < sys.nodes.length; iSG++) {
       if (sys.nodes[iSG].id === 'sg_primary') { sgpN = sys.nodes[iSG]; break; }
     }
-    var sr = G.stepSG(eng.sg, tavg, dt, { feed: fwr.feed_frac * eng.rated_steam, steam: out,
+    var sr = G.stepSG(eng.sg, tavg, dt, { feed: feedKgs, steam: out,
                                           flowFrac: LP.flowFrac(sys),
                                           voidFrac: sgpN ? W.voidFraction(sgpN.h, sys.P) : 0,
                                           afw_kgs: awr.total_kgs, afw_h: awr.h_kJkg,
@@ -1959,6 +1968,18 @@
      * reason. */
     eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
+    /* THE HOTWELL'S LEDGER (#950). What the generator delivered splits by demand share: the
+     * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
+     * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
+     * named path and is counted vented — the same mass the steam ledger already loses.) */
+    var condKgs = out > 0 ? sr.steam_delivered_kgs * ((steam + rr.dump_kgs) / out) : 0;
+    var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs });
+    cr.hotwell_kg = hwr.hotwell_kg;
+    cr.hotwell_level_pct = hwr.level_pct;
+    cr.hotwell_suction_frac = hwr.suction_frac;
+    eng._lastHw = { condensate_kgs: condKgs, feed_kgs: feedKgs,
+                    vented_kgs: sr.steam_delivered_kgs - condKgs,
+                    afw_kgs: awr.total_kgs || 0, tube_leak_kgs: eng._sgtrKgs || 0 };
     /* the break's share of what the generator actually exported — what reaches containment
      * (location i) and what the steam-flow venturi sees */
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;

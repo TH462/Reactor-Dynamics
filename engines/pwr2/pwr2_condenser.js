@@ -59,8 +59,50 @@
  *   it is what still takes the vacuum at hot zero power). The ejectors are always available
  *   (no steam-supply or power dependency) and have no capacity limit — their removal is
  *   proportional to the air present. `air_binding_frac` remains a bare DRIVER for harnesses.
- *   NO HOTWELL LEVEL. The source describes 2.5 minutes of storage and a level control loop;
- *   condensate inventory is not tracked here.
+ *
+ * ---------------------------------------------------------------------------------------
+ * THE HOTWELL (2026-12-16, owner ruling #950 — RULINGS.md "A hotwell on the secondary"):
+ * MASS-ONLY, one state (`cd.hotwell_kg`). Until this the secondary was open at both ends —
+ * condensed steam vanished and main feed came from an unlimited source, so a feed/steam
+ * mismatch piled up in the steam generator with nothing anywhere showing where it came from.
+ *
+ *   IN:   the steam the generator actually delivered to the TURBINE and the DUMPS (both end in
+ *         this shell). OUT: delivered main feed. The SG code safeties, the ADV and a steam line
+ *         break discharge to atmosphere and LEAVE the loop; AFW draws on its own source (the
+ *         CSTs, pwr2_afw — unchanged) and the SGTR stream comes from the primary, so those three
+ *         are the secondary's only external terms. The engine does the bookkeeping (it is the
+ *         layer that knows where each kilogram went); this module owns the inventory.
+ *
+ *   SOURCED, Ginna UFSAR ch10 (ML20339A040):
+ *     Table 10.1-1, auxiliary feedwater sources: *"28,000 gal in each of two condenser
+ *     hotwells"* — the NORMAL INVENTORY, 56,000 gal at 1775 MWt, power-scaled on the same
+ *     300/1775 basis as the steam generator's mass (pwr2_sg SG.mass_nominal) and this shell's
+ *     area: 9,465 gal (35.8 m3), 35,540 kg at the shell's ~40 C condensate density.
+ *     §10.4.3: *"The hotwell is the deaerating type with storage sufficient for 2 1/2 minutes
+ *     of operation at maximum throttle flow with an equal free volume for surge protection."*
+ *     — so the gauge span is TWICE the normal inventory and normal sits at 50 %.
+ *     §10.4.3: *"Hotwell water level is controlled by either rejecting water when the level is
+ *     high or making up water when the level is low ... High and low hotwell levels produce
+ *     alarms in the main control room. Hotwell level is displayed in the main control room and
+ *     locally."* — the reject/makeup is NOT modelled (owner ruling: "no makeup or reject").
+ *     §10.1 principal alarms: *"Low pressure at feedwater pump suction"*, *"Low water level in
+ *     condenser hotwell"* — ALARMS, not trips. Ginna names no main feed pump trip on suction;
+ *     WTSM 7.2 (ML11223A246) does for its four-loop reference plant (*"Low suction pressure
+ *     (195 psig)"* trips both MFPs). The anchor plant governs: NO TRIP is added here.
+ *   CROSS-CHECK, logged not reconciled: 2.5 min at this plant's rated steam (~164 kg/s) is
+ *   ~24,600 kg, 0.69 of the Table 10.1-1 inventory (Ginna's own 7.7e6 lbm/hr gives the same
+ *   ratio). The table's figure is the one that is a VOLUME; the 2.5 min is a design statement
+ *   about the storage band, which a real hotwell holds above an unusable heel.
+ *
+ *   [UNVERIFIED, design basis] THE SUCTION LAW: full delivery while the hotwell holds more
+ *   than 10 % of its normal inventory (5 % of span); below that the feed pumps' deliverable
+ *   flow falls linearly with the inventory to zero at empty — loss of NPSH, then of suction.
+ *   No document in the corpus gives the shape; `find_source "hotwell"` (2026-12-16) returns the
+ *   quotes above and nothing on a level-to-NPSH relation.
+ *   ⚠ DECLARED: no high-level consequence. Above span the gauge pegs at 100 % and the TRUE mass
+ *   keeps rising — a real hotwell rejects to the CSTs long before it floods the tubes; this one
+ *   (by ruling) does not, and tube flooding / lost vacuum is not modelled.
+ *   ⚠ DECLARED: one constant density (liquid at ~40 C); the level is mass over span.
  */
 (function (root) {
   'use strict';
@@ -154,6 +196,32 @@
      * drain when vacuum decreases to 20 in. of mercury." A diaphragm on the shell reads TRUE
      * vacuum, the same law as the code safeties' springs. REPORTED here; the engine trips. */
     low_vac_trip_in_hg: 20.0,
+    /* THE HOTWELL (2026-12-16, #950) — see the header.
+     * [sourced] Ginna UFSAR ch10 Table 10.1-1: "28,000 gal in each of two condenser hotwells" */
+    ginna_hotwell_gal: 28000,
+    ginna_hotwells:    2,
+    /* [derived] liquid water at ~40 C (104 F), the shell's condensing temperature near design */
+    hotwell_rho_kgm3:  992.0,
+    /* [sourced, §10.4.3] "an equal free volume for surge protection": span = 2 x normal */
+    hotwell_span_per_normal: 2.0,
+    /* [UNVERIFIED, design basis] feed pump suction degrades below this share of normal inventory */
+    hotwell_suction_frac: 0.10,
+    /* THE NORMAL OPERATING BAND, % OF SPAN, for the board's level gauge (owner, 2026-12-16: "This
+     * indication could show the normal operating range on it as well"). Level is mass over span,
+     * 0-100 %, the pressurizer/SG convention.
+     *   NORMAL 50 % [sourced, §10.4.3]: normal inventory with "an equal free volume for surge".
+     *   LOW / HIGH [ADOPTED, ratio — UNVERIFIED for Ginna]: Ginna names the reject/makeup control
+     *   and its alarms but gives no numbers. WTSM 7.2 §7.2.3.5 (ML11223A246) does, for its
+     *   reference plant: "The normal setpoint for the hotwell level of condenser B is 24 in. When
+     *   the level reaches 28 in., the condensate reject valve ... begins to open ... The makeup
+     *   valve begins to open when the hotwell level falls to 21 in." Carried as ratios to normal
+     *   (28/24, 21/24) on a level proportional to inventory: 58.3 % and 43.75 %. Here they bound
+     *   the band only — no reject or makeup acts at them (ruling: none modelled).
+     *   SUCTION KNEE 5 % (= hotwell_suction_frac x normal): the one setpoint that ACTS on the feed
+     *   pumps — deliverable flow falls linearly from here to zero at 0 %. No trip. */
+    hotwell_normal_pct:   50.0,
+    hotwell_band_low_pct:  50.0 * 21 / 24,
+    hotwell_band_high_pct: 50.0 * 28 / 24,
     /* THE AIR LEAK (#530) — an air inventory the ejectors fight, carried as the fraction of
      * tube area it blankets (`cd.air_frac`). FITTED, NOT SOURCED: the corpus names the cause
      * (Ginna UFSAR ch15 §15.2.4: "excessive air leakage through turbine gland packing") and the
@@ -187,6 +255,44 @@
                    (COND.tube_od_in * COND.tube_od_in - id_in * id_in) / IN3_PER_M3;
     var ginna = water_m3 * 1000 * 4.18 + metal_m3 * COND.rho_ss * COND.cp_ss;
     return ginna * COND.POWER_SCALE;
+  }
+  /* THE HOTWELL's inventory figures (#950). Normal = the sourced 2 x 28,000 gal, power-scaled. */
+  var M3_PER_GAL = 3.785411784e-3;
+  function hotwellNormalKg() {
+    return COND.ginna_hotwell_gal * COND.ginna_hotwells * M3_PER_GAL * COND.hotwell_rho_kgm3 *
+           COND.POWER_SCALE;
+  }
+  function hotwellSpanKg() { return COND.hotwell_span_per_normal * hotwellNormalKg(); }
+  /* a save from before the hotwell carries no field: it lands at normal, which is what every
+   * IC builds — the migration (#950) */
+  function hotwellKg(cd) {
+    if (!(typeof cd.hotwell_kg === 'number' && isFinite(cd.hotwell_kg))) cd.hotwell_kg = hotwellNormalKg();
+    return cd.hotwell_kg;
+  }
+  /* the band, ONE place, for the board (#950): % of span */
+  function hotwellBand() {
+    return { normal_pct: COND.hotwell_normal_pct, low_pct: COND.hotwell_band_low_pct,
+             high_pct: COND.hotwell_band_high_pct,
+             suction_knee_pct: 100 * COND.hotwell_suction_frac / COND.hotwell_span_per_normal,
+             suction_zero_pct: 0 };
+  }
+  function hotwellLevelPct(kg) { return Math.max(0, Math.min(100, 100 * kg / hotwellSpanKg())); }
+  /* the deliverable share of the feed pumps' flow the suction allows — see the header's law */
+  function hotwellSuctionFrac(kg) {
+    var knee = COND.hotwell_suction_frac * hotwellNormalKg();
+    return kg >= knee ? 1 : Math.max(0, kg / knee);
+  }
+  /* stepHotwell(cd, dt, {condensate_kgs, feed_kgs}) — integrates the inventory. The CALLER
+   * guarantees feed_kgs * dt <= hotwell_kg (it caps delivery at what is there); the floor at 0
+   * is roundoff only. */
+  function stepHotwell(cd, dt, flows) {
+    var m = hotwellKg(cd);
+    var inK = Math.max(0, flows.condensate_kgs || 0), outK = Math.max(0, flows.feed_kgs || 0);
+    m += dt * (inK - outK);
+    if (m < 0) m = 0;
+    cd.hotwell_kg = m;
+    return { hotwell_kg: m, level_pct: hotwellLevelPct(m), suction_frac: hotwellSuctionFrac(m),
+             condensate_kgs: inK, feed_kgs: outK };
   }
   function f2c(f) { return (f - 32) * 5 / 9; }
   function dF2dC(d) { return d * 5 / 9; }
@@ -226,7 +332,9 @@
        * before #530 carries no field and reads as none. */
       air_frac: 0,
       /* C-9 latched out on backpressure (#530 critic H2); a pre-#530 save reads false */
-      c9_out: false
+      c9_out: false,
+      /* THE HOTWELL (#950): every IC opens at the sourced normal inventory (50 % of span) */
+      hotwell_kg: opts.hotwell_kg === undefined ? hotwellNormalKg() : opts.hotwell_kg
     };
   }
 
@@ -372,7 +480,11 @@
        * act on: Ginna ch10 §10.2's solenoid trip on "Trip of all circulating water pumps" and
        * the mechanical diaphragm at "20 in. of mercury" (COND.low_vac_trip_in_hg). */
       cw_lost:           !(cw > 0),
-      low_vacuum_trip:   vacuum_kPa * IN_HG_PER_KPA <= COND.low_vac_trip_in_hg
+      low_vacuum_trip:   vacuum_kPa * IN_HG_PER_KPA <= COND.low_vac_trip_in_hg,
+      /* THE HOTWELL (#950), as it stands entering the step; the engine re-reports it after
+       * stepHotwell has integrated this step's condensate and feed */
+      hotwell_kg:        hotwellKg(cd),
+      hotwell_level_pct: hotwellLevelPct(hotwellKg(cd))
     };
   }
 
@@ -381,6 +493,8 @@
   root.RD.pwr2.condenser = {
     COND: COND, areaM2: areaM2, shellCapacity_kJK: shellCapacity_kJK, cwFlowKgs: cwFlowKgs, clampCwInlet: clampCwInlet,
     createCondenser: createCondenser, stepCondenser: stepCondenser,
+    hotwellNormalKg: hotwellNormalKg, hotwellSpanKg: hotwellSpanKg, hotwellKg: hotwellKg,
+    hotwellLevelPct: hotwellLevelPct, hotwellBand: hotwellBand, hotwellSuctionFrac: hotwellSuctionFrac, stepHotwell: stepHotwell,
     P_ATM_KPA: P_ATM_KPA, IN_HG_PER_KPA: IN_HG_PER_KPA
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

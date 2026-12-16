@@ -3919,7 +3919,8 @@ var MUTATIONS = [
    '', { grp: 'E' }],
   /* THE FEED TRAIN (2026-08-21) */
   ['feed ≡ steam quietly restored (the module computed, the SG fed what leaves it)',
-   'var sr = G.stepSG(eng.sg, tavg, dt, { feed: fwr.feed_frac * eng.rated_steam, steam: out,',
+   /* anchor re-pointed 2026-12-16 (#950): the SG is fed `feedKgs`, the delivered feed capped at the hotwell */
+   'var sr = G.stepSG(eng.sg, tavg, dt, { feed: feedKgs, steam: out,',
    'var sr = G.stepSG(eng.sg, tavg, dt, { feed: out, steam: out,', { grp: 'F' }],
   ['loss of both pumps no longer trips the turbine (half the ch10 sentence)',
    '    if (mfLost) eng.tb.tripped = true;',
@@ -3958,8 +3959,9 @@ var MUTATIONS = [
    '      loss_of_offsite: !offsiteOk,',
    '      loss_of_offsite: false,', { grp: 'G' }],
   ['the feed train\'s grid wire is cut (blacked-out feed pumps keep feeding)',
-   '      power_ok: offsiteOk\n    });',
-   '      power_ok: true\n    });', { grp: 'G' }],
+   /* anchor re-pointed 2026-12-16 (#950): the hotwell's suction_frac now follows power_ok */
+   '      power_ok: offsiteOk,\n      /* THE HOTWELL',
+   '      power_ok: true,\n      /* THE HOTWELL', { grp: 'G' }],
   /* #874 — each half of the condenser fix reverted on its own */
   ['the dump flow never reaches the condenser call (dumps heat-free again, #874 b)',
    '      dump_kgs: eng.cd.last_dump_kgs || 0,', '      dump_kgs: 0,', { grp: 'G' }],

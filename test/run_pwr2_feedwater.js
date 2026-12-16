@@ -259,8 +259,10 @@ var MUTATIONS = [
   ['main_feed_lost never reports (the AFW start and the turbine trip lose their input)',
    '      main_feed_lost: lost', '      main_feed_lost: false'],
   ['the pump lag is deleted (demand teleports)',
-   '    if (dt > 0) fw.feed_frac += (demand - fw.feed_frac) * (dt / FW.pump_tau_s);',
-   '    fw.feed_frac = demand;'],
+   /* anchor re-pointed 2026-12-16 (#950): the lag now tracks `deliverable` (demand capped by the
+    * hotwell's suction; identical to demand at full suction) — same mutation, new spelling */
+   '    if (dt > 0) fw.feed_frac += (deliverable - fw.feed_frac) * (dt / FW.pump_tau_s);',
+   '    fw.feed_frac = deliverable;'],
   ['manual demand ignores capacity',
    '                      * 2 * FW.pump_frac_each, 0, capacity);',
    '                      * 2 * FW.pump_frac_each, 0, 1.2);'],

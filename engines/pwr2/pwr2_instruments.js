@@ -165,6 +165,9 @@
                                                                   header), which is the whole reason this module departed from pwr_instruments. */
     { id: 'fw_flow',          src: 'fw_flow_normalized',       tau_s: 1.0,  sigma: 0.01, range: [0, 2.5] },      /* [open] venturi dP, steam_flow's class —
                                                                   the three-element controller's element 3 (WTSM 11.1: flow error = steam − feed) */
+    { id: 'hotwell_level',    src: 'hotwell_level_pct',        tau_s: 1.0,  sigma: 0.3,  range: [0, 100] },      /* [open] dP cell, sg_level's class (#950).
+                                                                  Ginna ch10 §10.4.3: "Hotwell level is displayed in the main control room". Wired
+                                                                  to no board tile yet. Inserted mid-table safely — each channel seeds its own PRNG. */
     { id: 'mwe_output',       src: 'mwe_output',               tau_s: 0.5,  sigma: 0.2,  range: [0, 120] },      /* [open] wattmeter */
     /* containment */
     { id: 'containment_pressure', src: 'containment_pressure_mpa', tau_s: 1.0, sigma: 0.001, range: [0, 2] },    /* [open] */

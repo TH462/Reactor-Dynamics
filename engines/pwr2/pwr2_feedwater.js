@@ -143,6 +143,7 @@
    *                      loads (they die with the grid, diesels or not); absent means
    *                      powered, the acAvailable(s) convention. The selectors stay where
    *                      the operator put them (#200) — and see the LOST-vs-SECURED split below.
+   *   suction_frac       0..1, the hotwell's allowance (#950); absent = full suction
    */
   function stepFeedwater(fw, dt, drivers) {
     drivers = drivers || {};
@@ -222,7 +223,14 @@
                        : fw.auto ? fw.valve
                        : clip(fw.manual_frac / (2 * FW.pump_frac_each), 0, 1))
                       * 2 * FW.pump_frac_each, 0, capacity);
-    if (dt > 0) fw.feed_frac += (demand - fw.feed_frac) * (dt / FW.pump_tau_s);
+    /* THE HOTWELL'S SUCTION (2026-12-16, #950): the pumps deliver at most `suction_frac` of
+     * their capacity — the caller reads it off the hotwell inventory (pwr2_condenser's law).
+     * It cuts DELIVERY, not demand and not `main_feed_lost`: the pumps are running and the
+     * selector stands, they are short of water (Ginna ch10 lists low suction as an ALARM). */
+    var sf = drivers.suction_frac;
+    var deliverable = (typeof sf === 'number' && sf < 1) ? Math.min(demand, capacity * Math.max(0, sf))
+                                                           : demand;
+    if (dt > 0) fw.feed_frac += (deliverable - fw.feed_frac) * (dt / FW.pump_tau_s);
     if (fw.feed_frac < 0) fw.feed_frac = 0;
 
     return {
@@ -230,6 +238,7 @@
       demand_frac: demand,
       valve: fw.valve,
       capacity_frac: capacity,
+      suction_frac: (typeof sf === 'number' && sf < 1) ? Math.max(0, sf) : 1,
       isolated: fw.isolated,
       /* [sourced ch10] the loss-of-both-pumps fact the caller's turbine trip and the
        * protection layer's MDAFW start both consume — a STATE signal (breaker positions),
