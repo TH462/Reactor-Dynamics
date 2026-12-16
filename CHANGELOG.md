@@ -39,9 +39,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc1] — 2026-12-15
 
-### Fixed — the board says why the MSIV shut (2026-12-16)
+### Fixed — the board says why the MSIV shut, and the dump stops saying RAMPING over a shut valve (2026-12-16)
 
 - **The MSIV SHUT alarm names its cause**, as the Reactor Trip tile names its first-out: *Automatic: Steam Flow Very High + SI*, *Automatic: Containment Pressure Hi-Hi* (Industry: *MSLI: Hi-Hi Stm Flow + SI*, *MSLI: CTMT Press Hi-Hi*) or *Manual*; hovering the valve says *SHUT BY PROTECTION — steam line isolation on …* or *SHUT BY OPERATOR*. Before, a 100 % steam break at hot zero power shut the valve in 3.3 s and the board showed the same tile an operator's close draws. The cause stays on the valve after the live signal drops (seconds after the valve shuts).
+- **The steam dump status reads RAMPING only with the dump open**: with full aux feed at hot zero power the plant cooled faster than the walk and the card read RAMPING over a 0 % opening for the whole 18 min walk (11,033 of 11,033 cycles); it now reads STM PRESS (0 of 12,003). A normal walk still reads RAMPING (11,028 cycles, none at 0 %).
 
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 

@@ -1059,8 +1059,9 @@
     imrppq5r7kw: e('Dump Status',
       'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
-      'AUTO is still walking steam pressure down to a lowered setpoint, about 60 °F/hr (33.3 °C/hr) ' +
-      'of cooling, and reads STM PRESS once it arrives. TAVG means the ' +
+      'AUTO is still walking steam pressure down to a lowered setpoint with the dump open, about 60 °F/hr (33.3 °C/hr) ' +
+      'of cooling, and reads STM PRESS once it arrives, or while something else is cooling the plant faster and ' +
+      'the dump has nothing to vent. TAVG means the ' +
       'turbine is on line and the dump stays shut unless a load cut of more than 10 % arms it, or the turbine ' +
       'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
       'coolant runs hot, until AUTO resets it. MAN n% is ' +

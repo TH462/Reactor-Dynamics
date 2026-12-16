@@ -1756,7 +1756,14 @@
       }
       if (m === 'manual') return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
-      if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
+      /* RAMPING IS THE DUMP DOING THE WALK, so it needs the dump OPEN (2026-12-16). `steam_dump_ramping` is only the
+       * WORKING setpoint still stepping down to the target; when something else cools the plant faster than the walk
+       * (MEASURED: hot zero power, both aux feed pumps at full manual flow, 145 psi lower target) steam pressure runs
+       * under that setpoint, the valve stays shut, and the card read RAMPING over a 0 % opening for the whole 1103 s
+       * walk (11,033 of 11,033 cycles). Graded on the number the opening tag beside the valve draws (imsgunuyvon,
+       * r0 of the INDICATED position, Hard Rule 1), so the word and the tag can never disagree; shut, the controller is
+       * in steam-pressure mode with nothing to vent, which is what STM PRESS already says at hot standby. */
+      if (m === 'pressure') return CS(s).steam_dump_ramping && r0(IN(s).steam_dump_valve || 0) > 0 ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';   // #881: armed until AUTO resets it
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
        * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the

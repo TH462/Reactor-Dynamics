@@ -1488,6 +1488,17 @@ function runSuite(quietRec) {
       w0 === 'STM PRESS' && wMid === 'RAMPING' && flagMid === true && wEnd === 'STM PRESS' && flagEnd === false,
       'hold "' + w0 + '" -> 120 psi typed, +30 s "' + wMid + '" (working ' +
       (work * 145.038).toFixed(0) + ' psia) -> arrived "' + wEnd + '"');
+    /* ...BUT ONLY WITH THE DUMP OPEN (2026-12-16). MEASURED full stack before the fix: hot zero power, both aux feed
+     * pumps at full manual flow, 145 psi lower target, and the card read RAMPING over a 0 % opening for the whole
+     * 1103 s walk — the plant outran the walk and the valve stayed shut. Graded on the opening tag's own rounding
+     * (r0 of the indicated position): 0 and 0.4 % draw "0" and read STM PRESS, 3 % reads RAMPING, mid-walk. */
+    var mid = JSON.parse(JSON.stringify(wR.snap())), at = function (v) {
+      var sn = JSON.parse(JSON.stringify(mid)); sn.metadata.sim_time += 1e6;
+      sn.control_state.steam_dump_mode = 'pressure'; sn.control_state.steam_dump_ramping = true; sn.instruments.steam_dump_valve = v;
+      return word(sn) + '/' + String((D.valueFor({ id: 'imsgunuyvon' }, sn) || {}).text !== undefined ? D.valueFor({ id: 'imsgunuyvon' }, sn).text : D.valueFor({ id: 'imsgunuyvon' }, sn)); };
+    var a0 = at(0), a04 = at(0.4), a3 = at(3);
+    q('...and only while the dump is open: mid-walk with the valve shut (the opening tag drawing 0) it reads STM PRESS, open 3 % RAMPING',
+      a0 === 'STM PRESS/0' && a04 === 'STM PRESS/0' && a3 === 'RAMPING/3', [a0, a04, a3].join(', '));
   })();
   /* ---- STEAM DUMP + ADV MANUAL, AND THE DARK DUMP SETPOINT IN TAVG (OWNER RULINGS 2026-12-09:
    * "Grey the box in Tavg (Recommended)"; "Add manual % control (Recommended)"; "When selecting
@@ -2878,8 +2889,11 @@ var MUTS = [
    "      steam_dump_ramping: dumpMode(e) === 'pressure' && !!e.dc &&",
    "      steam_dump_ramping: false && !!e.dc &&"],
   ['the dump status word ignores the walk (RAMPING never drawn)', WIRING_PATH, WSRC,
-   "return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';",
+   "return CS(s).steam_dump_ramping && r0(IN(s).steam_dump_valve || 0) > 0 ? 'RAMPING' : 'STM PRESS';",
    "return 'STM PRESS';"],
+  ['the dump status word says RAMPING over a shut dump again (2026-12-16)', WIRING_PATH, WSRC,
+   "return CS(s).steam_dump_ramping && r0(IN(s).steam_dump_valve || 0) > 0 ? 'RAMPING' : 'STM PRESS';",
+   "return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';"],
   ['the ramping flag never clears (RAMPING stays up after the walk arrives)', SHPATH, SHSRC,
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > 1e-6,",
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > -1,"],
