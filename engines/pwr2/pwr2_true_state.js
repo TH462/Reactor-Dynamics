@@ -402,6 +402,12 @@
     put('condenser_vacuum_kpa',        cd.condenser_vacuum_kpa);
     put('cw_inlet_temp_c',             cd.cw_inlet_temp_c);
     put('condenser_cooling_available', cd.available);
+    /* THE HOTWELL (#950) — the inventory, and its level on the gauge span (0-100 %, pegged) */
+    put('hotwell_mass_kg',             cd.hotwell_kg);
+    put('hotwell_level_pct',           cd.hotwell_level_pct);
+    /* THE CST (makeup/reject source and AFW suction; coordinator recommendation pending owner ruling 2026-12-16) */
+    put('cst_mass_kg',                 cd.cst_kg);
+    put('cst_level_pct',               cd.cst_level_pct);
 
     /* --- ECCS ---
      * [derived] naming state pwr2_eccs.js already carries, not new physics: `mode` and the two

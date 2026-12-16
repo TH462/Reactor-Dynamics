@@ -2138,7 +2138,9 @@
       // is authored `showControls: false`. Renaming a component prop to fix a readout nobody
       // can see would be the wrong trade. If that panel is ever turned on, it needs the
       // family treatment and a prop name that does not claim a unit.
-      return { steamLoad: IN(s).power_range, hotwellLevel: 55,
+      // hotwellLevel (#950): the hotwell INSTRUMENT, % of span (HR1) — it was a hard-coded 55, a
+      // gauge that could not move while the inventory it drew emptied.
+      return { steamLoad: IN(s).power_range, hotwellLevel: IN(s).hotwell_level,
         coolingFlow: IN(s).condenser_cooling_available ? 80 : 0,
         temp: condTemp(s),
         vacuumInHg: kPa2inHg(IN(s).condenser_vacuum) };

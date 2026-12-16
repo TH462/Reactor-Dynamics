@@ -1026,6 +1026,16 @@
     { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
     { id: 'cond_vac_low',   instrument: 'condenser_vacuum', direction: 'low',      setpoint: 84.7, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Low',           label_industry: 'COND VAC LO' },
     { id: 'cond_vac_trip',  instrument: 'condenser_vacuum', direction: 'low',      setpoint: 74.5, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Trip Level',    label_industry: 'COND VAC TRIP' },
+    /* THE HOTWELL (#950) — Ginna UFSAR ch10 §10.4.3: "High and low hotwell levels produce alarms in the main
+     * control room." Setpoints are the band edges in % of span, ONE authority: pwr2_condenser hotwellBand()
+     * (low 50 x 21/24, high 50 x 28/24, WTSM 7.2's makeup/reject points as ratios — UNVERIFIED for Ginna);
+     * run_pwr2_hotwell asserts these equal it. This file loads before the engines, so it cannot read them. */
+    { id: 'hotwell_lvl_lo', instrument: 'hotwell_level',    direction: 'low',      setpoint: 43.75, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level Low',   label_industry: 'HOTWELL LVL LO' },
+    /* THE CST (coordinator recommendation pending owner ruling 2026-12-16) — Ginna ch10 §10.5: "Redundant level
+     * indications and low level alarms in the control room are provided for the condensate storage tanks". The line is
+     * the TS minimum, 24,350 of 60,000 gal = 40.58 % (pwr2_condenser cstLowPct(); run_pwr2_hotwell asserts it). */
+    { id: 'cst_lvl_lo',     instrument: 'cst_level',        direction: 'low',      setpoint: 40.58, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condensate Storage Tank Level Low', label_industry: 'CST LVL LO' },
+    { id: 'hotwell_lvl_hi', instrument: 'hotwell_level',    direction: 'high',     setpoint: 58.33, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level High',  label_industry: 'HOTWELL LVL HI' },
   ];
 
   // Failures (kind per HR7). physics_parameter → implemented in the engine;

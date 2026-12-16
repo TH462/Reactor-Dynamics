@@ -620,6 +620,15 @@ physical-quantity vocabulary.
                                       //   board's lit states key on. A planned `disconnect_grid` is NOT a trip (#230).
     "cw_inlet_temp_c": number,        // circulating-water inlet temperature (set_condenser_cw_temp) — the
                                       //   condenser's heat-sink boundary condition, hence backpressure and MWe
+    "hotwell_mass_kg": number,        // PWR2: condenser hotwell inventory (#950, mass-only). Condensed turbine/dump steam in,
+                                      //   main feed out; safeties/ADV/break steam leaves the loop. Opens at normal (35,541 kg)
+    "hotwell_level_pct": number,      // PWR2: that inventory as % of gauge span (0-100, pegged; normal 50, band 43.75-58.33 —
+                                      //   pwr2_condenser hotwellBand()); feeds instruments.hotwell_level. Old saves migrate to normal
+    "cst_mass_kg": number,            // PWR2: condensate storage tank inventory (2 x 30,000 gal Ginna, power-scaled: 38,311 kg full).
+                                      //   Hotwell makeup/reject and AFW suction draw on it while cd.makeup_enabled (default true —
+                                      //   coordinator recommendation pending owner ruling 2026-12-16); constant when off. Opens at 80 %
+    "cst_level_pct": number,          // PWR2: that inventory as % of nominal capacity (0-100); CST LO at the TS minimum 40.6 %;
+                                      //   feeds instruments.cst_level. Old saves migrate to 80 %
     "scrammed": bool, "melted": bool, "steam_demand_mwe": float,
     "destruction_cause": string,      // "none" | "thermal_melt" — outcome-grading hook, sibling of fuel_damaged/melted
                                       //   (same field as the RBMK/BWR blocks below, minus the steam-explosion case)

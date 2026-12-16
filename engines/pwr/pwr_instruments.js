@@ -105,6 +105,13 @@
     // Pressurizer relief tank pressure, GAUGE on containment (owner request 2026-12-12) — the
     // in-tank readout on the schematic. Appended LAST, noise 0 + noise_failure: no PRNG draw.
     prt_pressure: 'prt_pressure_mpa',
+    // The condenser HOTWELL level, % of span (PWR2 true_state field, #950; absent on the retired
+    // engine). Appended LAST, noise 0 + noise_failure: no PRNG draw, stream byte-identical. The
+    // transmitter's own noise lives in pwr2_instruments' `hotwell_level` channel.
+    hotwell_level: 'hotwell_level_pct',
+    // The condensate storage tank level, % of capacity (PWR2, coordinator recommendation pending owner
+    // ruling 2026-12-16). Appended LAST, noise 0 + noise_failure: no PRNG draw.
+    cst_level: 'cst_level_pct',
   };
 
   function PWRInstruments(config, seed) {

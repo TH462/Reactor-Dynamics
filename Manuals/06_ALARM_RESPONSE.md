@@ -665,6 +665,38 @@ equivalent annunciator.
 
 ---
 
+## PWR-A47 — Condenser Hotwell Level Low (HOTWELL LVL LO)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` below **43.75 %** of span. Normal is **50 %**. The real plant has the alarm (Ginna UFSAR ch10 §10.4.3: *"High and low hotwell levels produce alarms in the main control room"*) but gives no number; this one is the Westinghouse reference plant's makeup point taken as a ratio (WTSM §7.2: makeup opens at 21 in. against a 24 in. normal). |
+| **Means** | Main feed is drawing water out of the hotwell faster than condensed steam comes back. That means steam is leaving the plant: the generator code safeties, the atmospheric relief valve or a steam line break, while main feed keeps the generator level up. At this level the **makeup valve** starts to open from the condensate storage tanks (CST), fully open by 16.7 %. It passes at most about **36 lbm/s (16.4 kg/s)**, so a bigger vent still drains the hotwell, and the CST behind it. Makeup is on by default; it is a coordinator recommendation pending the owner's ruling. With makeup switched off nothing refills the hotwell. Below **5 %** the feed pumps start losing suction, and their flow reaches zero at empty. There is no feed pump trip, but the generator level then falls to the low-low reactor trip. |
+| **Actions** | 1) Find the vent: the SG safeties, the relief valve, a break. 2) Stop it: bring steam back to the condenser (turbine load or the steam dumps), or bring reactor power down to what the turbine is taking. 3) Watch hotwell, CST and SG levels together. |
+| **How long you have** | Measured on the raise-power walkthrough with a player stuck at 15 MWe while the reactor ran near 31 %. The relief valve and the code safeties vented up to about 108 lbm/s (49 kg/s). This alarm came in at **12.6 min** and makeup opened with it. The feed pumps began to starve at **31.2 min** and the reactor tripped on SG low-low level at **34.9 min**, with the CST still at 56 %. Without makeup the same ride starves at 27.6 min and trips at 30.4 min. On decay heat alone (turbine tripped, dumps off, main feed matching what the safeties vent, aux feed off), the feed pumps had not starved after 4 hours with makeup on. Without makeup they start starving at about 2½ hours. |
+
+---
+
+## PWR-A48 — Condenser Hotwell Level High (HOTWELL LVL HI)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` above **58.33 %** of span (the reference plant's reject point, 28 in. against 24 in., taken as a ratio; Ginna gives no number). |
+| **Means** | Condensed steam is coming back faster than main feed takes it. The usual case is a long run on aux feed with the steam dumps carrying the heat: aux feed comes from the CST, and its steam ends up in the hotwell. At this level the **reject valve** opens and returns water to the CST (fully open at 83.3 %, at most about 36 lbm/s (16.4 kg/s)). Measured at hot zero power: the hotwell reaches the alarm about 3½ hours after a start at normal and is then held near 59 %, with the CST settling near 64 %. With makeup switched off there is no reject, so the level keeps rising and the gauge pegs above 100 %. A full hotwell has no effect in this plant (tube flooding and lost vacuum are not modelled). |
+| **Actions** | 1) Confirm the reject valve is holding the level (the CST level rises). 2) Shift the generator feed from aux feed to main feed when the plant allows. |
+
+---
+
+## PWR-A49 — Condensate Storage Tank Level Low (CST LVL LO)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `cst_level` below **40.6 %** of capacity. That is the technical-specification minimum, 24,350 of 60,000 gal (Ginna UFSAR ch10: *"the minimum amount of water needed to remove decay heat for 2 hours after a reactor trip from full power"*). |
+| **Means** | The tanks that feed aux feed are below the water reserved for it. They feed aux feed, hotwell makeup and take hotwell reject. Every start opens at 80 %. The tanks drain when aux feed or makeup draws more than reject returns. Empty, aux feed carries on from service water, which Ginna lists among its sources (*"Unlimited service water"*, UFSAR ch10 Table 10.1-1). The simulator makes that switch instantly and by itself, as the standard technical specifications describe (NUREG-1431 B 3.7.5: *"A low level in the CST will automatically realign the pump suctions"*); at Ginna the crew lines it up by hand (Technical Specification Bases: *"when to manually replenish the CST or align the safety related source of water (service water)"*). Only active while makeup is on (the default; a coordinator recommendation pending the owner's ruling). |
+| **Actions** | 1) Find the draw: aux feed running unthrottled, or makeup chasing a vent. 2) Throttle aux feed to what holds generator level. 3) Stop the vent that is costing the hotwell water. 4) The simulator shifts auxiliary feed to service water when the tanks are empty; watch auxiliary feed flow. |
+| **How long you have** | Measured from full power with the turbine tripped and the dumps off, aux feed running (the shipped lineup with feed isolation held off): CST LVL LO at **53.5 min**, the tanks empty at **137.5 min**. |
+
+---
+
 ## 4.0 Multi-alarm patterns (quick diagnosis)
 
 | Pattern | Suspect |

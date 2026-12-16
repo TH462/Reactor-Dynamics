@@ -636,7 +636,7 @@
       rl: RL.createRelief({}),
       /* the SG shrink/swell filter (#872, pwr2_instruments stepSwell) — primed on the first step */
       swell: {},
-      cd: CD.createCondenser({}),
+      cd: CD.createCondenser({ makeup_enabled: opts.hotwell_makeup }),   /* makeup/reject: coordinator recommendation pending owner ruling 2026-12-16 */
       /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
        * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
       dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),
@@ -1190,6 +1190,8 @@
          * the next step if the sourced 32 s condition still stands */
         eng.fw.isolated = !!value;
         break;
+      /* hotwell makeup/reject against the CST — coordinator recommendation pending owner ruling 2026-12-16 */
+      case 'hotwell_makeup': eng.cd.makeup_enabled = !!value; break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
       /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
        * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
@@ -1879,8 +1881,17 @@
       si_active: eng.pt.si,
       /* main feed pumps are NONVITAL loads (#507 wave 4) — capacity dies with the grid,
        * the pump selectors stay where the operator left them */
-      power_ok: offsiteOk
+      power_ok: offsiteOk,
+      /* THE HOTWELL (#950): the feed pumps' suction, off the inventory one step old */
+      suction_frac: CD.hotwellSuctionFrac(CD.hotwellKg(eng.cd))
     });
+    /* ... and never more than is there: delivery capped at the inventory this step (binds only
+     * at an empty hotwell, where the pump lag would otherwise overdraw the last kilograms). */
+    var feedKgs = fwr.feed_frac * eng.rated_steam;
+    if (dt > 0 && feedKgs * dt > eng.cd.hotwell_kg) {
+      feedKgs = eng.cd.hotwell_kg / dt;
+      eng.fw.feed_frac = fwr.feed_frac = feedKgs / eng.rated_steam;
+    }
     /* [sourced ch10]: "If both main feedwater pumps fail, the turbine will be tripped" —
      * level, not edge, same as the reactor-trip→turbine wiring. The source's own ">50% of full
      * power" reactor trip is removed (owner, #933): the reactor runs on to a limit of its own.
@@ -1929,6 +1940,19 @@
     /* the MDAFW pump is a VITAL load — it lives through a plain LOOP (diesels) and dies in
      * a blackout; the TDAFW pump is steam-driven and NEVER gated (WTSM 5.7.5) */
     var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });
+    /* AFW DRAWS ON THE CST FIRST when makeup is on (Ginna ch10 §10.4.10: the CSTs "provide water to
+     * the suction of the preferred auxiliary feedwater pumps") — coordinator recommendation pending
+     * owner ruling 2026-12-16. What the CST cannot supply comes from service water, which Ginna
+     * lists as "Unlimited service water" among the AFW sources (Table 10.1-1). ⚠ DECLARED: the
+     * switchover is instant and automatic. The sources split: NUREG-1431 B 3.7.5 (ML12100A228,
+     * line 15042) — "A low level in the CST will automatically realign the pump suctions to the
+     * Essential Service Water (ESW) System"; Ginna's TS Bases (ML20339A221, Rev 101 line 10912) —
+     * operators decide "when to manually replenish the CST or align the safety related source of
+     * water (service water)". This plant takes the automatic form (MEASURED why it matters: on
+     * run_start_tmi2's 10-hour late recovery the CST empties at 346 min, and an AFW that lost
+     * suction there stalled the cooldown at 376 degF Tcold). Off, AFW keeps its unlimited source. */
+    var afwCst = 0;
+    if (CD.makeupOn(eng.cd) && awr.total_kgs > 0 && dt > 0) afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);
     /* ---- WHAT THE PRIMARY SIDE OF THE BUNDLE IS DOING (#588) --------------------------------
      * The steam generator's tube-side film scales with flow AND phase, exactly as
      * `pwr2_fuel.filmCoefficient` and `pwr2_core`'s `WALL_FILM` do — Ginna UFSAR ch15
@@ -1947,7 +1971,7 @@
     for (var iSG = 0; iSG < sys.nodes.length; iSG++) {
       if (sys.nodes[iSG].id === 'sg_primary') { sgpN = sys.nodes[iSG]; break; }
     }
-    var sr = G.stepSG(eng.sg, tavg, dt, { feed: fwr.feed_frac * eng.rated_steam, steam: out,
+    var sr = G.stepSG(eng.sg, tavg, dt, { feed: feedKgs, steam: out,
                                           flowFrac: LP.flowFrac(sys),
                                           voidFrac: sgpN ? W.voidFraction(sgpN.h, sys.P) : 0,
                                           afw_kgs: awr.total_kgs, afw_h: awr.h_kJkg,
@@ -1968,6 +1992,22 @@
      * reason. */
     eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
+    /* THE HOTWELL'S LEDGER (#950). What the generator delivered splits by demand share: the
+     * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
+     * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
+     * named path and is counted vented — the same mass the steam ledger already loses.) */
+    var condKgs = out > 0 ? sr.steam_delivered_kgs * ((steam + rr.dump_kgs) / out) : 0;
+    var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs,
+                                           rated_kgs: eng.rated_steam, afw_kgs: afwCst });
+    cr.hotwell_kg = hwr.hotwell_kg;
+    cr.hotwell_level_pct = hwr.level_pct;
+    cr.hotwell_suction_frac = hwr.suction_frac;
+    cr.cst_kg = hwr.cst_kg;
+    cr.cst_level_pct = hwr.cst_level_pct;
+    eng._lastHw = { condensate_kgs: condKgs, feed_kgs: feedKgs,
+                    vented_kgs: sr.steam_delivered_kgs - condKgs,
+                    afw_kgs: awr.total_kgs || 0, tube_leak_kgs: eng._sgtrKgs || 0,
+                    makeup_kgs: hwr.makeup_kgs, reject_kgs: hwr.reject_kgs, afw_cst_kgs: hwr.afw_cst_kgs };
     /* the break's share of what the generator actually exported — what reaches containment
      * (location i) and what the steam-flow venturi sees */
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;

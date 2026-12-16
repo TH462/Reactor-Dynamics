@@ -2730,6 +2730,8 @@
       // UNVERIFIED: -15 to 150 psig — the tank is designed for vacuum (WTSM §3.2) and 150 is 1.5x
       // its 100 psig rupture disc. noise_failure 0.007 is containment_pressure's (1 psi).
       prt_pressure:            { lag: 1.0, noise: 0, noise_failure: 0.007,   range: [-0.1034, 1.0342] },
+      hotwell_level:           { lag: 1.0, noise: 0, noise_failure: 0.3,     range: [0, 100] },   // condenser hotwell, % of span (#950; pwr2_condenser hotwellBand)
+      cst_level:               { lag: 1.0, noise: 0, noise_failure: 0.3,     range: [0, 100] },   // condensate storage tank, % of capacity (pwr2_condenser cstLowPct)
       // porv_indicator (boolean) and subcooling_margin (derived) handled specially.
       subcooling_margin: { lag: 0,   noise: 0,     noise_failure: 0.17, range: [-28, 83], derived: true },   // tavg's sigma (#900)
       // Pressurizer level DEVIATION from its program, % (#262). Derived from the INDICATED
