@@ -42,7 +42,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **MEASURED, makeup on:** closure SG+hotwell+CST 6e-8 kg over 4–8 h; HZP reject opens at 205 min, then hotwell held 59.1 %, CST 63.8 %; A9 with AFW running: CST LO 53.5 min, empty 137.5 min. Makeup off: fingerprint 572278925, identical to 2b35de0b.
 - **Reds re-adjudicated with makeup on, one at a time.** routes_b `raise_no_row_overtaken_4`: still red. Stranded player: HOTWELL LVL LO and makeup open 12.6 min, vent to 49 kg/s against makeup capped at 16.4 kg/s, suction knee 31.2 min, SG lo-lo trip 35.0 min (30.4 off); CST 56 % at the trip — the stranded player does NOT drain the CST. checklist_b 2ar.7: still red, same mechanism, same score (208/209).
 - **Critic observation, met-after-trip:** a tripped plant passes the raise-power relation row (Tavg − Tref) — after the trip the row latches met, which is why 2ar.7's control leg (no overtaken) no longer fails. MEASURED (makeup on): the control leg reads `without: true (window not covered @ 0, latched)` inside 2900 s, the with-leg `latched (overtaken ...)`; the latch time is not printed and was not measured further. The row grades a relation that a tripped plant satisfies trivially; whether it should require the reactor on line is the checklist lane's call.
-- **Gate:** `run_pwr2_hotwell` 65 checks, 28/28 mutations (was 44, 20/20). --only set of 21 runners at baseline incl. start_tmi2 79/79; contract 224, reachability 41, verify_manual_data 169 re-baselined (new fields/channels/alarm).
+- **Critic round 3 (2026-12-16).** M1: the two CST caps in `stepHotwell` had no check that failed when either was removed. Added unit cases A (near-empty tank, hotwell 10 %: closure 1e-6 kg, tank ≥ 0, makeup = the 10 kg held) and B (tank 10 kg short of full, hotwell 75 %: tank ≤ capacity, closure), plus both caps as mutations — caught, 2 red and 1 red. M2, makeup-rate sensitivity — the 16.4 kg/s full-open rate is UNVERIFIED; MEASURED one ride each with `hw_valve_full_frac` overridden:
+
+  | Makeup full-open (× rated steam) | lbm/s (kg/s) | routes_b stranded trip, plant-min | routes_b red? | checklist_b 2ar.7 |
+  |---|---|---|---|---|
+  | 0.05 | 18.1 (8.2) | 32.4 | red | red (208/209) |
+  | 0.10 (shipped) | 36.2 (16.4) | 34.9 | red | red (208/209) |
+  | 0.30 | 108.6 (49.3) | 40.0 | red | red (208/209) |
+
+  Neither red flips anywhere in 0.05–0.30; even a rate equal to the 49 kg/s vent peak only delays the trip 5 min. So the unsourced rate moves the trip time, not the verdict; the critic's premise ("that rate alone keeps both reds red") does not hold in that range. A flip, if any, lies above 0.30, which no source supports either.
+- **Gate:** `run_pwr2_hotwell` 69 checks, 30/30 mutations after round 3 (65, 28/28 before; 44, 20/20 at round 0). --only set of 21 runners at baseline incl. start_tmi2 79/79; contract 224, reachability 41, verify_manual_data 169 re-baselined (new fields/channels/alarm).
 - **Gate (round 0):** `run_pwr2_hotwell` 44 checks, 20/20 mutations. **Not verified:** the Simplified PWR (#950) build (it inherits this only if it runs the pwr2 engine), the board, and run_all.
 ## Session log — 2026-12-16-develop-d (lane/simple1: #950 Phase 1a, the Simplified PWR engine profile, would-trip list and reactivity breakdown)
 

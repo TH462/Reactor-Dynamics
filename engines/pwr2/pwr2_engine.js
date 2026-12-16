@@ -1942,7 +1942,11 @@
      * the suction of the preferred auxiliary feedwater pumps") — coordinator recommendation pending
      * owner ruling 2026-12-16. What the CST cannot supply comes from service water, which Ginna
      * lists as "Unlimited service water" among the AFW sources (Table 10.1-1). ⚠ DECLARED: the
-     * switchover is instant and automatic; a real crew aligns it (MEASURED why it matters: on
+     * switchover is instant and automatic. The sources split: NUREG-1431 B 3.7.5 (ML12100A228,
+     * line 15042) — "A low level in the CST will automatically realign the pump suctions to the
+     * Essential Service Water (ESW) System"; Ginna's TS Bases (ML20339A221, Rev 101 line 10912) —
+     * operators decide "when to manually replenish the CST or align the safety related source of
+     * water (service water)". This plant takes the automatic form (MEASURED why it matters: on
      * run_start_tmi2's 10-hour late recovery the CST empties at 346 min, and an AFW that lost
      * suction there stalled the cooldown at 376 degF Tcold). Off, AFW keeps its unlimited source. */
     var afwCst = 0;

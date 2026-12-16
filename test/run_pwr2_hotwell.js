@@ -256,6 +256,18 @@ function runSuite(RD, rec, quiet) {
   ck('makeup leaves the CST, reject enters it (one second each)', (c1.cst_kg - 0.8 * wantCst) + (0.8 * wantCst - c2.cst_kg), -h1.makeup_kgs - h2.reject_kgs, 1e-6, 'kg');
   var c3 = CD.createCondenser({ hotwell_kg: 0.50 * CD.hotwellSpanKg() }), h3 = CD.stepHotwell(c3, 1, { rated_kgs: R });
   ckT('inside the band both valves are shut', h3.makeup_kgs === 0 && h3.reject_kgs === 0);
+  /* the CST CAPS (critic round 3, M1): makeup cannot take water the tank has not got, reject cannot
+   * put water where the tank has no room — both conserve mass, neither pins a clamp */
+  var cA = CD.createCondenser({ hotwell_kg: 0.10 * CD.hotwellSpanKg() }); cA.cst_kg = 10;
+  var mA0 = cA.hotwell_kg + cA.cst_kg, hA = CD.stepHotwell(cA, 1, { rated_kgs: R });
+  ck('A: near-empty tank, low hotwell — closure hotwell + CST', cA.hotwell_kg + cA.cst_kg - mA0, 0, 1e-6, 'kg');
+  ckT('A: the tank never goes below empty, makeup = what it held', cA.cst_kg >= 0 && Math.abs(hA.makeup_kgs - 10) < 1e-9,
+      'cst ' + cA.cst_kg + ' kg, makeup ' + hA.makeup_kgs + ' kg/s');
+  var cB = CD.createCondenser({ hotwell_kg: 0.75 * CD.hotwellSpanKg() }); cB.cst_kg = CD.cstCapacityKg() - 10;
+  var mB0 = cB.hotwell_kg + cB.cst_kg; CD.stepHotwell(cB, 1, { rated_kgs: R });
+  ckT('B: near-full tank, high hotwell — the tank never passes capacity', cB.cst_kg <= CD.cstCapacityKg() + 1e-9,
+      (cB.cst_kg - CD.cstCapacityKg()).toFixed(3) + ' kg over');
+  ck('B: closure hotwell + CST', cB.hotwell_kg + cB.cst_kg - mB0, 0, 1e-6, 'kg');
 
   /* closure, hotwell + CST + SG, at hot zero power: AFW now comes OUT OF THE CST */
   var e11 = EN.createEngine({ initial_state: 'hot_zero_power' }), x11 = ride(e11, 120);
@@ -336,6 +348,8 @@ MUTATIONS.push(
   ['reject never opens', 'pwr2_condenser', 'rj = Math.min(cap * valveFrac(lvl0, COND.reject_start_pct, COND.reject_full_pct),', 'rj = 0 * Math.min(cap,'],
   ['makeup is free (not taken out of the CST)', 'pwr2_condenser', 'cst = cst + dt * (rj - mk - afw);', 'cst = cst + dt * (rj - afw);'],
   ['AFW is free again (not taken out of the CST)', 'pwr2_condenser', 'cst = cst + dt * (rj - mk - afw);', 'cst = cst + dt * (rj - mk);'],
+  ['makeup ignores the CST left (cap removed)', 'pwr2_condenser', 'COND.makeup_full_pct), cstAfter / dt);', 'COND.makeup_full_pct), Infinity);'],
+  ['reject ignores the CST room (cap removed)', 'pwr2_condenser', '(cstCapacityKg() - (cstAfter - mk * dt)) / dt, m / dt);', 'Infinity, m / dt);'],
   ['AFW keeps drawing the CST past empty', 'pwr2_engine', 'afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);', 'afwCst = awr.total_kgs;'],
   ['the switch is ignored (makeup always on)', 'pwr2_condenser', 'function makeupOn(cd) { return cd.makeup_enabled !== false; }', 'function makeupOn(cd) { return true; }'],
   ['the CST is sized off one tank', 'pwr2_condenser', '    csts:          2,', '    csts:          1,'],
