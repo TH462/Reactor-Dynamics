@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-16-develop-a (rc2: alarm turn-off margins, MSIV cause, dump card, #919/#921, #948 ruled out, CI runner split)
+
+- **The trap: a hold length tuned on one seed is a bifurcation.** COOLDOWN RATE HI's clear hold at 40 s was green on gate seed 42 and red on 5 of 6 seeds (lower-power walkthrough, "the plant stays put after the last tick"). The meter really passes −100 °F/hr (−55.6 °C/hr) in that card's last load stair: −108 to −110 °F/hr, 42–63 s under the line, the last reading under it 33–39 s before the last tick (MEASURED, seeds 42/7/99/123). So any hold ≥ 30 s holds the tile lit at the end; 25 s is green on six seeds. Cost: small-break LOCA start 186 → 66 arrivals, 45 re-lights within 30 s (40 s would give 24 / 3 if that stair were re-paced).
+- **The same card genuinely raises COOLDOWN RATE HI on its typical route** and passes the "no step raises an alarm its card is written to prevent" check; predates rc2, not adjudicated.
+- **Pre-existing seed reds, identical on f75bf427** (part E): seed 99 `pwr_lower_power:rods_lead_2` (Continue flashes 3.0 s at 29.6 min, step 5); seed 1 `pwr_cooldown:typical` (rate tile peaks −95.2 °F/hr (−52.9 °C/hr) at step 11, against the 95 °F/hr pacing bar). Gate seed 42 passes both.
+- **#948 (negative flux-rate trip) built on a lane and dropped on the owner's ruling "B."**: with it a turbine trip from full power ended on the rate trip in about half of 21 seeds (longest pre-trip hold 0.48 s against a 0.5 s delay), against #933. Ginna has no such trip (UFSAR §15.4.6.3.1).
+- **#946 diagnosed (lane/sbloca 74427f2a, unmerged, waiting on the owner):** the fuel's coverage rule (`uncoveredFrac`, OPEN.froth_flow) reads covered above 3 % loop flow whatever the void, so the pumps-running arm is covered by construction (also #947); the tripped arm's break vents liquid-rich mixture (quality 0.01–0.10) at 26–31 kg/s after the loop seal should have cleared.
+- **`gh run view --log` now prints every step as "UNKNOWN STEP"**; refresh_ci_times.js falls back to the job name. On run 49688200078 run_checklist_pwr2 (1958 s) and run_pwr2_board (1915 s) each exceeded the 1890 s shard bound alone; both split (worst predicted shard 1553 s, estimates until the next refresh).
+
 ## Session log — 2026-12-15-develop-g (lane/tmi3: three findings from a layman pass on the Three Mile Island guided start)
 
 - **The trap: a row graded on "touched" ticks on the wrong touch.** The heater/letdown row graded `pzr_heaters_shed === false`, which any heater command satisfies, so HEATER MANUAL at 1,101-1,104 psi on the tile ticked a row that says OFF above 1,050. Now graded on the band itself (`any`: 0 kW energized or tile at or under 1,050.5; heaters on or tile at or over 949.5). Injection (first `any` dropped): MANUAL at 1,104 psi ticks again, red.

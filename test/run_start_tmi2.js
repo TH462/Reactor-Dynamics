@@ -177,6 +177,17 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
  * INJECTION: drop the row's `pzr_heaters_shed` term -> the first check goes red. */
 (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, stop = null;
+  /* TURN-OFF MARGINS (owner 2026-12-16): every evaluation of the two tiles counted from ECCS START (3 h 20 min) to the STOP.
+   * Plant seconds kept from the evaluator's own dt; the save/load probe at the STOP is outside the count. */
+  var AL = { cooldown_rate_high: { arr: 0, relit: 0, gaps: [] }, otdt_approach: { arr: 0, relit: 0, gaps: [] } }, alT = 0, alPrev = {}, alClr = {};
+  var alL = q.layer, alE = alL._evalAlarms;
+  alL._evalAlarms = function (ins, dt) {
+    alE.call(this, ins, dt); alT += dt || 0;
+    if (stop !== null || q.simTime - t0 < 12000) return;
+    Object.keys(AL).forEach(function (id) { var on = (this.alarmStates[id] || 'clear') !== 'clear';
+      if (on && !alPrev[id]) { AL[id].arr++; if (alClr[id] != null) { var g = alT - alClr[id]; AL[id].gaps.push(g.toFixed(0)); if (g < 30) AL[id].relit++; } }
+      if (!on && alPrev[id]) alClr[id] = alT; alPrev[id] = on; }, this);
+  };
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
             [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {}, band = {};
   for (var t = 60; t <= 18000; t += 60) {
@@ -213,6 +224,15 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
    * INJECTION, by hand: the STOP at 8 min moved to 10 min -> row 5 late, red. */
   var rowsT = []; RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { rowsT = rowsT.concat(x.rows); });
   var lateT = rowsT.slice(0, 13).map(function (row, i) { var due = RD.startRowDue(row); return due != null && !(chk[i] <= due) ? 'row ' + i + ' at ' + chk[i] + ' s, due ' + due + ' s' : null; }).filter(Boolean);
+  /* MEASURED seed 42 (2026-12-16), ECCS START to STOP: the cold water cools Tavg at up to 407 degF/hr (226 degC/hr) and the
+   * loop dT channel crosses the OTdT rod stop. Before the margins: COOLDOWN RATE HI 6 arrivals, 3 of them 4-8 s after a clear
+   * (the meter swinging -101 to -84 degF/hr around the limit); OTdT ROD STOP 3, one 0.1 s after a clear. With them: 3 and 2,
+   * the closest 111 s and 51 s apart. INJECTIONS (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the first red
+   * (6 arrivals, 3 re-lit); drop `clears_above` from otdt_approach -> the second red (3, 1 re-lit). */
+  var cr = AL.cooldown_rate_high, ot = AL.otdt_approach;
+  ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
+     cr.arr >= 1 && cr.arr <= 4 && cr.relit === 0, cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s');
+  ck('...and OTdT ROD STOP lights and never re-lights within 30 s of clearing', ot.arr >= 1 && ot.relit === 0, ot.arr + ' arrivals, gaps ' + (ot.gaps.join('/') || '-') + ' s');
   ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
 
@@ -371,6 +391,52 @@ ck('so does the guided opener', ss(l) === null && !ids(l).length);
   ck('subcooling lost, metered -0.85 to +2.85 degF around saturation for 141 s: arrives once and stays lit', arr === 1 && st !== 'clear', arr + ' arrivals');
   for (t = 0; t < 5; t += 0.1) step(6 / 1.8);
   ck('and clears once the margin is really back (+6 degF)', st === 'clear', st);
+})();
+
+/* COOLDOWN RATE HI'S TURN-OFF MARGIN IS TIME, AND IT NEVER BLINDS THE TILE (owner 2026-12-16, "2. Yes, add a turn off margin").
+ * The meter is the smaller of a 600 s and a 30 s filter, so in a cooldown hovering at the limit it follows the fast one: MEASURED
+ * on the small-break LOCA (run_start_sbloca), -100 to -30 degF/hr in a ~30 s cycle, lit ~17 s, quiet 6-15 s; 186 arrivals over the
+ * runner, 135 within 30 s of a clear. Fed here at that shape: lit once, it stays lit; a real arrival is never delayed; a real
+ * recovery clears it 25 s later; a save taken mid-hold and restored clears at the same moment (critic H2, #151). INJECTION (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the second and third go red. */
+(function () {
+  var q = boot(), L = q.layer, ins = JSON.parse(JSON.stringify(to(q, 1).instruments)), arr = 0, prev = 'clear', st, clearedAt = null, T = 0;
+  function step(fph) { ins.tavg_rate = fph / 1.8; L._evalAlarms(ins, 0.1); T += 0.1; st = L.alarmStates.cooldown_rate_high || 'clear';
+    if (prev === 'clear' && st !== 'clear') arr++; if (prev !== 'clear' && st === 'clear' && clearedAt == null) clearedAt = T; prev = st; }
+  for (var t = 0; t < 5; t += 0.1) step(-20);
+  var lit0 = st;
+  step(-101);
+  ck('Cooldown Rate High: a cooldown past 100 degF/hr lights it on the first evaluation', lit0 === 'clear' && st !== 'clear', lit0 + ' -> ' + st);
+  for (t = 0; t < 317; t += 0.1) step((t % 30) < 17 ? -101 : -30 - 20 * Math.sin(Math.PI * ((t % 30) - 17) / 13));
+  ck('...metered -101 to -30 degF/hr in a 30 s cycle for 5 min, lit 17 s of each: arrives once and stays lit', arr === 1 && st !== 'clear', arr + ' arrivals');
+  var t1 = T; clearedAt = null;
+  for (t = 0; t < 60; t += 0.1) step(-20);
+  var dly = clearedAt == null ? null : clearedAt - t1;
+  ck('...and clears 25 s after the rate is really back under the limit (-20 degF/hr)', dly != null && dly > 24 && dly < 26.5, dly == null ? 'never' : dly.toFixed(1) + ' s');
+  /* SAVE MID-HOLD (critic H2, 2026-12-16): the dropout timer rides in the layer's save. INJECTION (2026-12-16): drop
+   * `alarmClearFor` from ControlLayer.saveState -> red (the restored copy clears 25 s after the restore). */
+  for (t = 0; t < 5; t += 0.1) step(-101);
+  for (t = 0; t < 10; t += 0.1) step(-20);
+  var sv = JSON.parse(JSON.stringify(L.saveState())), tS = T, a1 = null, a2 = null;
+  while (a1 == null && T - tS < 60) { step(-20); if (st === 'clear') a1 = T - tS; }
+  L.loadState(sv); prev = L.alarmStates.cooldown_rate_high || 'clear'; T = tS;
+  while (a2 == null && T - tS < 60) { step(-20); if (st === 'clear') a2 = T - tS; }
+  ck('...and a save taken 10 s into the hold, restored, clears when the original did', a1 != null && a2 != null && Math.abs(a1 - a2) < 0.15,
+     'original ' + (a1 == null ? 'never' : a1.toFixed(1)) + ' s, restored ' + (a2 == null ? 'never' : a2.toFixed(1)) + ' s after the save');
+})();
+
+/* THE OTdT / OPdT ROD STOP TILES CLEAR AT TWICE THE STOP LINE (owner 2026-12-16), as their interlocks do. A margin that dips under
+ * 3 %, climbs to 4 % and dips again is one approach, not two. INJECTIONS (2026-12-16): drop `clears_above` from otdt_approach -> its check red (2 arrivals); from opdt_approach -> its check red. */
+(function () {
+  var q = boot(), L = q.layer, ins = JSON.parse(JSON.stringify(to(q, 1).instruments)), seq = [];
+  ['otdt', 'opdt'].forEach(function (k) {
+    var id = k + '_approach', arr = 0, prev = 'clear', st;
+    function step(m, s) { for (var t = 0; t < s; t += 0.1) { ins[k + '_margin'] = m; L._evalAlarms(ins, 0.1); st = L.alarmStates[id] || 'clear';
+      if (prev === 'clear' && st !== 'clear') arr++; prev = st; } }
+    step(50, 3); step(2.9, 1); step(4.1, 5); step(2.9, 1); step(4.1, 5);
+    var held = st; step(7, 3);
+    seq.push(k + ' ' + arr + ' arrivals, ' + held + ' at 4.1 %, ' + st + ' at 7 %');
+    ck((k === 'otdt' ? 'OTdT' : 'OPdT') + ' ROD STOP: in and out between 2.9 and 4.1 % margin it arrives once; above 6 % it clears', arr === 1 && held !== 'clear' && st === 'clear', seq[seq.length - 1]);
+  });
 })();
 
 console.log('\nSTART: ' + (pass + fail) + ' checks, ' + fail + ' failed');

@@ -37,7 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.1-rc1] — 2026-12-15
+## [Alpha 1.11.1-rc2] — 2026-12-16
 
 ### Fixed — chart ribbon attributes the operator's actions; the CSV exports the linear nuclear channels (2026-12-16)
 
@@ -48,6 +48,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The MSIV SHUT alarm names its cause**, as the Reactor Trip tile names its first-out: *Automatic: Steam Flow Very High + SI*, *Automatic: Containment Pressure Hi-Hi* (Industry: *MSLI: Hi-Hi Stm Flow + SI*, *MSLI: CTMT Press Hi-Hi*) *Automatic* (the Davis-Besse start's own close at 1 min) or *Manual*, and the first cause stands until the valve reopens; hovering the valve says *SHUT BY PROTECTION — steam line isolation on …* or *SHUT BY OPERATOR*. Before, a 100 % steam break at hot zero power shut the valve in 3.3 s and the board showed the same tile an operator's close draws. The cause stays on the valve after the live signal drops (seconds after the valve shuts).
 - **The steam dump status reads RAMPING only with the dump open**: with full aux feed at hot zero power the plant cooled faster than the walk and the card read RAMPING over a 0 % opening for the whole 18 min walk (11,033 of 11,033 cycles); it now reads STM PRESS (0 of 12,003). The word lights at 1 % open and drops at 0.5 %, so a valve hovering near shut no longer flips it every few seconds (187 flips in a walk with one aux feed pump at 30 %, now 46). A normal walk still reads RAMPING (11,028 cycles, none at 0 %).
+
+### Fixed — turn-off margins on COOLDOWN RATE HI and the ΔT rod stops (2026-12-16, owner ruling)
+
+- **COOLDOWN RATE HI clears only after the meter has read under the limit for 25 s** (a new per-alarm `clear_hold_s`, control_kernel.js; it can only lengthen the global 2 s hold): in a cooldown held near 100 °F/hr the meter swings −100 to −30 °F/hr (−55.6 to −16.7 °C/hr) in a ~30 s cycle, and a value margin cannot bridge it (a clear at −54 °F/hr still left 151 of 186 arrivals). Small-break LOCA start, all routes: 186 arrivals, 135 within 30 s of a clear → 66, 45. Arrival is untouched. The ceiling, swept on six seeds: the lower-power walkthrough's last load stair really cools past 100 °F/hr (−108 to −110 °F/hr) and ends 33–39 s before the card's last tick, so 30 s and longer leave the tile lit on its end card (40 s: five seeds red).
+- **OTΔT ROD STOP and OPΔT ROD STOP clear only above 6 % margin**, the rod-stop interlocks' own reset: small-break LOCA 17 / 15 arrivals (8 / 9 within 10 s of a clear) → 9 / 5 (0 / 0); on the Three Mile Island list OTΔT re-lit 0.1 s after a clear.
+- Saves carry the alarm dropout timers (`alarmClearFor`): a Rewind or load mid-hold clears when the original would have (it restarted the hold). **Migration:** saves from before load with no timers, so a lit alarm restarts its hold, as before.
+- Both are declared simulator margins (no source in the corpus gives an annunciator reset delay or deadband). Manual 06 §PWR-A34 and 09 §2.0 say so; §PWR-A34's trip figures re-measured (meter peak −177 to −180 °F/hr, was written −154; clear about 3¼ min).
 
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 

@@ -569,7 +569,22 @@
     // routes (typical / hands-off / mistake / early SCRAM), re-lights after the first clear:
     // 1 / 3-4 / 3 / 3 with no margin (hands-off varies with where the count starts); typical 0, hands-off 1 at 1-2 °F/hr; 0 / 0 / 0 / 0 at 3 °F/hr (chosen,
     // the smallest that clears all four once). Cost: the clear lands 6-13 s later.
-    { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
+    // TURN-OFF MARGIN IN TIME (owner 2026-12-16, "2. Yes, add a turn off margin"): lit, the tile drops
+    // out only after the meter has read under the limit for 25 s straight (`clear_hold_s`, kernel
+    // _evalAlarms). A VALUE margin cannot do it: the meter is the smaller of a 600 s and a 30 s filter,
+    // so in a cooldown hovering at the limit it follows the fast one, swinging -100 to -30 degF/hr in a
+    // ~30 s cycle. MEASURED (run_start_sbloca, all routes): 186 arrivals, 135 within 30 s of the last
+    // clear, with the 3 degF/hr margin alone; a clear at -54 degF/hr (-30 degC/hr) still 151. With the
+    // hold: 15 s 104, 20 s 75, 25 s 66 (45 within 30 s), 30 s 56, 40 s 24, 45 s 21.
+    // THE CEILING IS THE LOWER-POWER WALKTHROUGH, SWEPT ON SIX SEEDS (42, 7, 99, 123, 1, 2024): its last
+    // load stair really cools past 100 degF/hr (meter -108 to -110 degF/hr, 42-63 s under the line) and
+    // ends 33-39 s before the card's last tick, so a hold of 30 s or more leaves the tile lit on the end
+    // card ("stays put" check, seed 7 red at 30 s, five seeds red at 35-40 s). 25 s is green on all six,
+    // on the leg and on part E. A longer hold needs that card's pacing changed first. TMI-2 list route
+    // (ECCS START to STOP), seed 42: 6 arrivals, 3 re-lit 4-8 s after a clear, before. Arrival is
+    // untouched: a real cooldown past the limit lights it on the evaluation it happens. DECLARED
+    // SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus.
+    { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
     { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
     { id: 'pzr_pressure_high', instrument: 'primary_pressure', direction: 'high',    setpoint: 15.86, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure High',       label_industry: 'PZR PRESS HI' },
     { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
@@ -2117,10 +2132,16 @@
     // lights as the breakers open teaches nothing. Panel A (reactor), category `reactivity` —
     // both are power-distribution protection, not a coolant fault.
     PWR_ALARMS_A.push(
-      { id: 'otdt_approach', instrument: 'otdt_margin', direction: 'low', setpoint: _stop,
+      // TURN-OFF MARGIN (owner 2026-12-16, "2. Yes, add a turn off margin"): both tiles clear only once
+      // the margin is back past twice the rod-stop line (6 %), the same reset the rod-stop interlocks
+      // above carry. MEASURED with a bare-setpoint clear: OTΔT re-lit 0.1 s after a clear at ECCS START
+      // on the TMI-2 list route; run_start_sbloca 17 OTΔT arrivals (8 within 10 s of a clear) and 15
+      // OPΔT (9); run_start_tmi2 51 / 17 (23 / 2). With 6 %: run_start_sbloca 9 / 5 (0 / 0). DECLARED
+      // SIMULATOR MARGIN for the annunciator, unsourced (WTSM 12.2 gives the 3 % rod stop, no reset).
+      { id: 'otdt_approach', instrument: 'otdt_margin', direction: 'low', setpoint: _stop, clears_above: _stop * 2,
         priority: 'warning', panel: 'A', category: 'reactivity',
         label_learning: 'Overtemperature Limit Approaching', label_industry: 'OTΔT ROD STOP' },
-      { id: 'opdt_approach', instrument: 'opdt_margin', direction: 'low', setpoint: _stop,
+      { id: 'opdt_approach', instrument: 'opdt_margin', direction: 'low', setpoint: _stop, clears_above: _stop * 2,
         priority: 'warning', panel: 'A', category: 'reactivity',
         label_learning: 'Overpower Limit Approaching', label_industry: 'OPΔT ROD STOP' }
     );
