@@ -336,3 +336,8 @@ and a quote.
   A. I'm thinking we should keep the control rods as a button. What are your thoughts on that?")*
   Agreed in reply: hold-to-move IN/OUT buttons at the fixed bank speed, plus a read-only position
   bar (fully in to fully out, with steps) beside them; the other setpoints stay sliders.
+- **A hotwell on the secondary, both PWR plants (#950).** *(OWNER, 2026-12-16: "Should we model a
+  hot well? That would give us a nice closed loop on the secondary side." / "I'm also thinking we
+  should model the hot well for the old plant as well")* Built mass-only: condensed steam fills it,
+  feed draws from it, low level costs the feed pumps their suction; no makeup or reject; sized from
+  a cited source.
