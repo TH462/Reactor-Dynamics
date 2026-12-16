@@ -307,3 +307,10 @@ and a quote.
   prompt opens the form from `step_rating` with the step as its context line. Departure, reported to
   him: the prompt takes the thumbs' place on the same line, not a line "below it", because a second
   line lifted the pinned Continue or landed half under the fold (MEASURED 1440x900, 2026-12-16).
+- **A second PWR: a simple, all-manual plant on the PWR2 engine for showing dynamics; the full PWR
+  keeps procedures and accidents (#950).** *(OWNER, 2026-12-16: "I would like to start a new plant.
+  This will be a simplified version of the current PWR. It will use the same physics engine. This
+  will be a stripped down version of it entirely manual no safety injections or anything because we
+  won't have any failures. This plant will be used to more easily show the reactor dynamics in the
+  different plant dynamics. The current plant would be more used for procedures and accidents and
+  things like that.")* Plan and the owner's open decisions live on #950.
