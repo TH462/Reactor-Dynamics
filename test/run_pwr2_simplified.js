@@ -61,6 +61,8 @@ var FILES = ['engines/load_mode.js', 'engines/pwr/pwr_config.js',
   'layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js'];
 
 var MUTATIONS = [
+  ['the simplified profile does not pass its 100 % dump',
+   'engines/pwr2/pwr2_engine.js', "dump_capacity_frac: eng.simplified === true ? 1.0 : undefined", "dump_capacity_frac: undefined"],
   ['the profile line is dropped (the simplified plant trips like the shipped one)',
    'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) suppressAutoActuation(eng.pt, ptr);', ''],
   ['the suppression also wipes the manual trip',
@@ -371,6 +373,31 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   B.engine.loadState(old);
   ck('engine loadState: an old save onto a live simplified engine loads as the shipped plant', B.engine.eng.simplified === false,
      'simplified ' + B.engine.eng.simplified);
+})();
+
+/* 10. THE 100 % DUMP (owner 2026-12-16, "Make the dump go to 100%"). A full load rejection from
+ * hot full power: the simplified plant's dumps take more than the sourced 28 % of rated steam
+ * flow and the shipped plant's dumps stay at the sourced 28 %. */
+(function () {
+  function rej(simp) {
+    var svc = boot(simp), e = svc.engine.eng, t0 = svc.simTime, pk = 0, vent = 0, last = svc.simTime;
+    while (svc.simTime - t0 < 20) svc.tick();
+    svc.handleCommand({ action: 'set_load_target', mwe: 0, immediate: true });
+    t0 = svc.simTime;
+    while (svc.simTime - t0 < 120) {
+      svc.tick(); var dt = svc.simTime - last; last = svc.simTime;
+      pk = Math.max(pk, (e.cd.last_dump_kgs || 0) / e.rated_steam);
+      vent += (e.rl && e.rl.safety_open ? 1 : 0) * dt;
+    }
+    return { pk: pk, safetyOpenS: vent };
+  }
+  var S = rej(true), F = rej(false);
+  ck('simplified: a full load rejection drives the dumps past the shipped 28 % of rated steam flow',
+     S.pk > 0.40, 'peak dump ' + (S.pk * 100).toFixed(1) + ' % of rated');
+  /* the 28 % is quoted at rated steam pressure (825 psia); at the rejection's higher pressure the
+   * flow factor carries the shipped dumps to ~37 % (MEASURED 37.4 %), the simplified to ~130 % */
+  ck('shipped: the dumps stay near the sourced 28 % (pressure-scaled), well under the simplified plant',
+     F.pk > 0.2 && F.pk < 0.5 && S.pk > 2.5 * F.pk, 'peak dump ' + (F.pk * 100).toFixed(1) + ' % of rated vs ' + (S.pk * 100).toFixed(1) + ' %');
 })();
 
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */

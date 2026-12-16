@@ -355,3 +355,13 @@ and a quote.
   walkthrough steps have, keeping the list's end-of-list rating. Built as ONE line at the foot of the
   guided list rating the current (cyan) row (`rating{kind:'scenario_step'}`, id `<start id>.<row>`),
   because the list is one fitted checklist with no room for a line per row.
+- **Simplified PWR: steam dump to 100 % of rated steam flow; no plant manual (#950).** *(OWNER,
+  2026-12-16: "Make the dump go to 100%. The simplified it meant to be prototypical. It doesn't
+  need a plant manual.")* Coordinator's reading, same day: "it meant to be prototypical" is a
+  dictation slip for "isn't meant to be prototypical", since it is given as the reason for a
+  non-prototypical dump. Built as a per-profile override: the simplified profile passes
+  `dump_capacity_frac: 1.0` to `stepRelief`; the full PWR keeps the sourced 28 % (Ginna §10.4).
+  MEASURED before the change, rods held, from 100 %: a 100 % dump keeps the safeties shut on cuts
+  to 80 and 50 MWe and nearly shut on a full rejection (97 kg vented in 5 min against 13,543 kg at
+  28 %), but over-cools on a half-load cut (power 109.3 % after 5 min). No Manuals/ chapter is
+  written for the Simplified PWR.

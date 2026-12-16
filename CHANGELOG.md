@@ -57,6 +57,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc7] — 2026-12-16
 
+### Changed — Simplified PWR steam dump passes 100 % of rated steam flow (#950, 2026-12-16)
+
+- **The simplified profile's condenser dumps take 100 % of rated steam flow** (owner, 2026-12-16: "Make the dump go to 100%"); the full PWR keeps Ginna's sourced 28 %. A per-driver `dump_capacity_frac` in `pwr2_relief.stepRelief`, passed only by the simplified engine. MEASURED on a full load rejection from 100 %: peak dump 130.0 % of rated (the 28 % is quoted at 825 psia; the rejection's higher steam pressure carries it past nominal) against 37.4 % on the full PWR. The trade, measured before the change: the safeties stay shut on cuts to 80 and 50 MWe, but a half-load cut with rods held over-cools to 109.3 % power. `run_pwr2_simplified` 51 → 54.
+
 ### Added — "Was this clear?" for the current step of a guided scenario (2026-12-16)
 
 - **A guided scenario's list ends with one line, "Was this step clear? 👍 👎"**, the walkthrough step's style, led by the current row's cyan gutter bar (owner, 2026-12-16). It rates the cyan current row. The list is one fitted checklist, so it gets one line, not one per row. The line appears at the start press, follows the current row as the plant checks rows off (it holds its row while the pointer is on it or focus is in it, so a tap's thanks and its focus stay put), and gives way to the list's own "Was this clear?" when the last row checks, and stays away if a row un-checks after that. One rating per row per run; a repaint keeps the thanks. A 👎 shows "What was unclear? Leave feedback", which opens the form with *<scenario> — step N: <the row's words>*. Focus follows the tap, as on a walkthrough step. The list's height does not change on a tap (MEASURED, `verify_feedback_ui.js`, 1440x900).

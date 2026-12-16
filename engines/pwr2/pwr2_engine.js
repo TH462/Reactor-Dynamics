@@ -1841,7 +1841,9 @@
        * at low steam pressure and can never overstate them. */
       P_cond_mpa: cr.P_cond_mpa,
       /* the dumps are DOWNSTREAM of the MSIV (#511 — B 3.7.2); safeties/ADV are upstream */
-      msiv_frac: eng.msiv.pos
+      msiv_frac: eng.msiv.pos,
+      /* #950: the simplified profile's dumps pass 100 % of rated steam flow (owner 2026-12-16) */
+      dump_capacity_frac: eng.simplified === true ? 1.0 : undefined
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
     /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
