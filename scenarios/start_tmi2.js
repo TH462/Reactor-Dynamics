@@ -45,7 +45,7 @@
           // reaches the valve but never the trip. So the turbine is the cause the line names.
           ['0 s', 'The CONDENSATE POLISHER trips.', 'Feed pumps and turbine trip.',
             { done: { p: 'turbine_tripped', v: true }, hl: ['Polisher Status', 'Feed Pump', 'Turbine Load'] }],
-          ['5 s', 'PRIMARY PRESSURE spikes; the relief valve (PORV) opens by itself.', 'It sticks; its lamp reads CLOSED.',
+          ['5 s', 'PRIMARY PRESSURE spikes; the relief valve (PORV) opens by itself.', 'It sticks open; lamp reads CLOSED.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status', 'Plant Pressure'] }],
           ['9 s', 'The reactor trips by itself.', '',
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
@@ -126,7 +126,7 @@
           // least 50 degrees below the saturation temperature"; on this list's branch SUBCOOLING MARGIN peaks at 34 degF
           // (3 h 35 min) and the pressurizer is full at 3 h 45 min before it reaches 50, so that cue never fires in time;
           // on the late branch it would (23 degF at 3 h 30 min, 101 degF at 3 h 35 min). PRESSURIZER LEVEL is the 1979 trap (below).
-          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. A teaching aid: TMI-2 had none.',
+          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60 %. Graph only; TMI-2 had none.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -163,7 +163,7 @@
           // START 3 h) the pressurizer is empty at the STOP (3:24:50, 0 %) and letdown ISOLATED until pressed (4:10:53, level 27 %).
           // So letdown is "if not lit", and the heater state must match the tile: OFF (0 kW energized) or the tile at or under 1,050,
           // and ON or the tile at or over 950, on the tile's whole-psi render band (#749: 1,050.5 draws 1,051).
-          ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; high pressure cracks cold steel.',
+          ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'pressure_mpa', max: 7.69 },
               { any: [{ p: 'pzr_heater_kw', max: 0 }, { p: 'primary_pressure', ch: 'instr', max: 1050.5 / 145.038 }] },
               { any: [{ p: 'pzr_heater_kw', min: 1e-3 }, { p: 'primary_pressure', ch: 'instr', min: 949.5 / 145.038 }] }] },
@@ -182,9 +182,12 @@
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'At 0 SUBCOOLING MARGIN it cavitates.',
             { act: true, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
       /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): once RCP ON is checked it replaces `end` (RD.startVerdict).
-       * 1979's damage at 140-150 min: NUREG/CR-1250 (the window run_start_tmi2 gates the list's route against). */
+       * 1979's damage at 140-150 min: NUREG/CR-1250 (the window run_start_tmi2 gates the list's route against).
+       * AFW IS IN THE LINE (critic round 1, 2026-12-15): with the AFW never opened the block valve and ECCS START at 1 h 25 min
+       * or 1 h 40 min do not save it (uncovered 1:19:30, damaged 1:34:00, seeds 42 and 7); with the AFW at 8 min, 1 h 40 min
+       * does. run_start_tmi2 rides both. The `end` line says the same. */
       verdict: { after: 'rcp_on', cases: [
-        { if: { p: 'fuel_damaged', v: true }, text: 'Result: the fuel was damaged, as in 1979. Block valve and ECCS START by 1 h 40 min save it.' },
+        { if: { p: 'fuel_damaged', v: true }, text: 'Result: fuel damaged, as in 1979. AFW at 8 min, block valve and ECCS START by 1 h 40 min save it.' },
         { text: 'Result: the fuel was never damaged. In 1979 it was damaged by about 2½ h.' }] },
       /* Text review 2026-12-15. MEASURED seed 42: on this list's route (AFW at 8 min) the block valve shut and ECCS START at
        * 1 h 40 min keep the core covered (at 2 h 20 min it uncovers 1:42:10 but the fuel is never damaged); with the AFW never
@@ -194,7 +197,7 @@
        * block valve shut and ECCS START at 1 h 40 min: never uncovers either seed (at 1 h 45 min: uncovers 1:41:40, never damaged).
        * At the end (16 h 40 min, MANUAL pressed at the STOP, band 950-1,050 psi on the tile): 984-1,027 psi after 4 h, no safety lift,
        * true subcooling 0.0 degF from 8 min 31 s to the end (Thot 547-548 degF, saturated); MANUAL alone does not move it on this route. */
-      end: 'With ECCS off the fuel was damaged. Block valve shut and ECCS START by 1 h 40 min save the core.'
+      end: 'ECCS off damaged the fuel. AFW at 8 min, block valve and ECCS START by 1 h 40 min save the core.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

@@ -282,6 +282,28 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
      /never damaged/.test(RD.startVerdict(LT, { fuel_damaged: false }, {}, [14]) || ''));
 })();
 
+/* THE VERDICT'S AND THE END LINE'S CLAIM, ON BOTH ROUTES (critic round 1, 2026-12-15): "AFW at 8 min, block valve and ECCS START by
+ * 1 h 40 min save it". With the AFW at 8 min those two at 1 h 40 min keep the fuel intact; with the AFW never opened they do not
+ * (critic MEASURED seeds 42 and 7: uncovered 1:19:30, damaged 1:34:00), so the AFW must be in the line.
+ * INJECTION: "AFW at 8 min, " dropped from the damaged verdict -> red. */
+(function () {
+  function ride(afw) {
+    var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, dmg = null;
+    var ev = [[480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }], [6000, { action: 'close_block_valve' }], [6000, { action: 'set_hpi', active: true }]];
+    if (afw) ev.unshift([480, { action: 'set_afw_block', open: true }]);
+    for (var t = 60; t <= 10800 && dmg === null; t += 60) {
+      while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
+      if (to(q, t0 + t).true_state.fuel_damaged) dmg = t;
+    }
+    return dmg;
+  }
+  var withA = ride(true), noA = ride(false), LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
+  var vD = RD.startVerdict(LT, { fuel_damaged: true }, {}, [14]) || '';
+  ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the AFW',
+     withA === null && noA !== null && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(vD) && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(LT.end),
+     'AFW 8 min: ' + (withA === null ? 'never damaged' : 'damaged ' + withA / 60 + ' min') + '; no AFW: ' + (noA === null ? 'never damaged' : 'damaged ' + noA / 60 + ' min'));
+})();
+
 /* 3. REWIND */
 var r = boot(); to(r, 30); r.checkpoints = []; press(r);
 ck('the press lays a Rewind point', r.checkpoints.length === 1);
