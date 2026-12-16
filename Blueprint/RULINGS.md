@@ -325,3 +325,10 @@ and a quote.
   name.")* So: no automatic trip; alarms stay; the Reactor Trip button flashes where the full plant
   would have tripped; the damage/meltdown model stays; feedwater is manual; a new board reusing
   today's components; working name "Simplified PWR".
+- **Simplified PWR: feedwater MANUAL and AUTO; setpoints are sliders (#950).** *(OWNER, 2026-12-16:
+  "What if we have a manual and automatic modes? And then this way, I can try out both modes and if
+  it's not too much of a pain leave out the automatic mode. I'm also thinking that instead of
+  filling out a field with a number, those will get sliders so the player can intuitively see how
+  much of what they're doing is at the higher or lower middle point")* Feed AUTO matches feed to
+  steam flow; MANUAL is the feed slider. AUTO may be removed after he tries both. Every setpoint
+  control is a slider showing its position in range.
