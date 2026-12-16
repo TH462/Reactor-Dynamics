@@ -343,7 +343,8 @@
     this._lastTickWallMs = null;
 
     if (opts.plant_id) {
-      this.selectPlant(opts.plant_id, opts.initial_state || 'hot_full_power', opts.design_version || null);
+      this.selectPlant(opts.plant_id, opts.initial_state || 'hot_full_power', opts.design_version || null,
+                       opts.simplified === true ? { simplified: true } : undefined);
     }
   }
 
@@ -360,10 +361,15 @@
     if (this.instructor.unload) this.instructor.unload();
     // 1. Construct the engine and extract its protection config.
     var ctorOpts = { initial_state: initialState, design_version: designVersion || null, seed: this.seed };
-    // The Simplified PWR profile (#950): an engine create option, passed through only when asked
-    // for, so every other plant's constructor sees exactly the options it always did.
-    if (opts && opts.simplified === true) ctorOpts.simplified = true;
+    // The Simplified PWR profile (#950): an engine create option, passed through only when true,
+    // so every other plant's constructor sees exactly the options it always did. THE PROFILE IS
+    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario, start_opener,
+    // start_follow) keeps the current profile unless the caller sets `simplified` explicitly
+    // (coordinator decision, 2026-12-16: scenarios, openers and follows keep it).
+    var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified : this._simplified === true;
+    if (simp) ctorOpts.simplified = true;
     this.engine = new Ctor(ctorOpts);
+    this._simplified = simp;
     var config = this.engine.getProtectionConfig();
     // 2. (Re)build the Control Layer for this plant (the kernel holds no plant state).
     this.layer = new RD.ControlLayer(this.engine, config);
@@ -1508,7 +1514,8 @@
     switch (command.action) {
       case 'play':  this.start(); return null;
       case 'pause': this.stop(); return null;
-      case 'reset': return this.selectPlant(command.plant_id, command.initial_state, command.design_version || null);
+      case 'reset': return this.selectPlant(command.plant_id, command.initial_state, command.design_version || null,
+                                            typeof command.simplified === 'boolean' ? { simplified: command.simplified } : undefined);
       /* REFUSED WHILE THE PLANT HOLDS THE CLOCK (#619 item 13). Dropping out of warp is not
        * enough on its own — the player's next act is to press the speed button again, and at
        * 600x the accumulator window shuts in a few seconds of wall clock. So the hold also
@@ -1813,6 +1820,9 @@
 
     this.engine = eng;
     this.layer = lay;
+    // the profile rides the ENGINE save (scalars.simplified, #950), so a load or a rewind takes the
+    // service's profile from the plant it installed — a page reload keeps it, an old save clears it
+    this._simplified = !!(eng.eng && eng.eng.simplified === true);
     if (this.instructor.connect) this.instructor.connect(this.layer);
 
     if (!skipInstructor) {

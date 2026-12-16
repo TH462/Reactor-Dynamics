@@ -26,7 +26,13 @@
  *      law at a settled plant, and the rods term carries the trip;
  *   7. save/load: the profile survives a save, a load into a default service, and a reset after
  *      it; a save without the flag (old save) loads as the shipped plant; a save without the
- *      prior-step terms loads and publishes terms.
+ *      prior-step terms loads and publishes terms;
+ *   8. the service keeps the profile through reset and start_scenario, and through a load; an
+ *      explicit `simplified: false` reset returns the shipped plant;
+ *   9. an old save onto a LIVE simplified engine migrates to the shipped plant;
+ *   5b/5c. a steam break upstream: shipped shuts the MSIV (msli_steam_flow) and demands spray,
+ *      simplified does neither; the accumulator speed hold never fires on the simplified plant.
+ * MUTATIONS: a child that fails a check exits 2; a crash (exit 1) is not counted as a catch.
  *
  * MEASURED 2026-12-16 (hot full power, 10x, inbox probes with the same lineup-free boot used
  * here): leak — ot_delta_t tripping at 8 s on both arms, lo_pzr_press 11 s, SI rows 11.5/12 s;
@@ -85,6 +91,21 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_kinetics.js', "termsPcm[k] = (tl && typeof tl[k] === 'number' ? v + 0.5 * (v - tl[k]) : v) * 1e5;", 'termsPcm[k] = v * 1e5;'],
   ['the doppler term is left out of the breakdown',
    'engines/pwr2/pwr2_kinetics.js', 'doppler: rho_dop, moderator', 'doppler: 0, moderator'],
+  ['the trip cause is left standing after the automatic trip is cleared',
+   'engines/pwr2/pwr2_engine.js', "{ pr.reactor_trip = false; pr.trip_cause = null; }\n    ptr.reactor_trip = pr.reactor_trip; ptr.trip_cause = pr.trip_cause;",
+   "{ pr.reactor_trip = false; }\n    ptr.reactor_trip = pr.reactor_trip; ptr.trip_cause = pr.trip_cause;"],
+  ['the high-steam-flow MSIV isolation is left standing',
+   'engines/pwr2/pwr2_engine.js', 'ptr.msli_ctmt = false; ptr.msli_steam_flow = false;', 'ptr.msli_ctmt = false;'],
+  ['the containment spray demand is left standing',
+   'engines/pwr2/pwr2_engine.js', '    ptr.ctmt_spray_demand = false;\n', '\n'],
+  ['the accumulator speed hold still fires on the simplified plant',
+   'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) eng._accHold = false;\n', ''],
+  ['the service forgets the profile on a rebuild',
+   'layers/simulation_service.js', ": this._simplified === true;", ": false;"],
+  ['a service load does not take the profile from the plant it installed',
+   'layers/simulation_service.js', "    this._simplified = !!(eng.eng && eng.eng.simplified === true);\n", ''],
+  ['the old-save migration of the profile is dropped',
+   'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
 
 var MUT_IX = process.env.RD_SIMP_MUT != null ? +process.env.RD_SIMP_MUT : -1;
@@ -157,6 +178,9 @@ function ride(svc, T, every) {
   var A = boot(false), B = boot(true);
   A.handleCommand({ action: 'primary_leak', gpm: 2000 }); B.handleCommand({ action: 'primary_leak', gpm: 2000 });
   var ra = ride(A, 20), rb = ride(B, 20), ea = A.engine.eng, eb = B.engine.eng;
+  ck('leak, simplified: no trip cause stands in the protection state or the report after suppression',
+     eb.pt.trip_cause === null && eb.rpsReport.trip_cause === null && ea.pt.trip_cause !== null,
+     'pt ' + eb.pt.trip_cause + ', report ' + eb.rpsReport.trip_cause + ' (shipped ' + ea.pt.trip_cause + ')');
   ck('leak, shipped: the reactor trips on the step would_trip first lists a function, its cause in the list',
      ra.trip !== null && ra.would !== null && ra.trip === ra.would.t && ra.wouldAtTrip.indexOf(ra.cause) >= 0,
      'trip ' + ra.trip + ' s ' + ra.cause + ', would_trip first ' + JSON.stringify(ra.would));
@@ -187,7 +211,7 @@ function ride(svc, T, every) {
   A.handleCommand({ action: 'set_feedwater_flow', pct: 0 }); B.handleCommand({ action: 'set_feedwater_flow', pct: 0 });
   var ra = ride(A, 60), rb = ride(B, 60), ea = A.engine.eng, eb = B.engine.eng;
   ck('loss of feed, shipped: trips on sg_lolo_level and starts AFW',
-     ra.cause === 'sg_lolo_level' && ea.aw.mdafwRunning === true && ra.trip === ra.would.t,
+     ra.cause === 'sg_lolo_level' && ea.aw.mdafwRunning === true && ra.would !== null && ra.trip === ra.would.t,
      'trip ' + ra.trip + ' s ' + ra.cause + ', mdafw ' + ea.aw.mdafwRunning);
   ck('loss of feed, simplified: sg_lolo_level listed at the shipped trip time (±0.5 s), no trip, no AFW',
      rb.would && rb.would.ids.indexOf('sg_lolo_level') >= 0 && Math.abs(rb.would.t - ra.trip) <= 0.5 &&
@@ -228,6 +252,41 @@ function ride(svc, T, every) {
      a.si && a.mdafw && a.tdafw && a.fwi && a.tb && a.msiv === false && a.fans && a.trip, JSON.stringify(a));
   ck('planted latches, simplified: none of them acts',
      !b.si && !b.mdafw && !b.tdafw && !b.fwi && !b.tb && b.msiv === true && !b.fans && !b.spray && !b.trip, JSON.stringify(b));
+})();
+
+// ---------------------------------------------------------------- 5b. steam line break inside containment
+(function () {
+  /* MEASURED 2026-12-16: shipped, MSIV shut at 4 s on msli_steam_flow, spray demanded at 15.5 s */
+  function slb(simp) {
+    var svc = boot(simp), e = svc.engine.eng, sprayEver = false;
+    svc.handleCommand({ action: 'inject_failure', failure_id: 'steam_line_break_upstream', severity: 1 });
+    while (svc.simTime < 30) { svc.tick(); if (e.ctmtSprayDemand) sprayEver = true; }
+    return { msiv: e.msiv.open, cause: e.msiv.cause || null, spray: sprayEver };
+  }
+  var a = slb(false), b = slb(true);
+  ck('steam break upstream, shipped: MSIV shuts on high steam flow and containment spray is demanded (30 s)',
+     a.msiv === false && a.cause === 'msli_steam_flow' && a.spray === true, JSON.stringify(a));
+  ck('steam break upstream, simplified: MSIV stays open, no spray demand', b.msiv === true && b.cause === null && b.spray === false,
+     JSON.stringify(b));
+})();
+
+// ---------------------------------------------------------------- 5c. the accumulator speed hold
+(function () {
+  /* planted precondition: pressure inside the accumulator window, rising, tanks shut and not armed
+   * this ascent — the hold's own trigger. The shipped plant holds; the simplified one has no tanks
+   * to arm (isolated by design) and must not tell the player to arm them. */
+  function hold(simp) {
+    var svc = boot(simp), e = svc.engine.eng, s;
+    svc.handleCommand({ action: 'primary_leak', gpm: 2000 });
+    while (svc.simTime < 600 && svc.engine.eng.sys.P > 10.5) svc.tick();
+    RD.pwr2.engine.command(e, 'accumulator_valve', false);
+    e._accEverOpened = false; e._prevAccP = 0;
+    s = svc.tick();
+    return { P_psia: +(e.sys.P * 145.038).toFixed(0), hold: s.true_state.speed_hold || null };
+  }
+  var a = hold(false), b = hold(true);
+  ck('accumulator speed hold: shipped plant holds in the window; simplified plant does not',
+     typeof a.hold === 'string' && b.hold === null, 'shipped ' + JSON.stringify(a) + ', simplified ' + JSON.stringify(b));
 })();
 
 // ---------------------------------------------------------------- 6. the reactivity breakdown
@@ -273,7 +332,48 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      'simplified ' + D.engine.eng.simplified + ', terms ' + !!sd.true_state.reactivity_terms_pcm);
 })();
 
-if (quiet) process.exit(nFail > 0 ? 1 : 0);
+// ---------------------------------------------------------------- 8. the service keeps the profile
+(function () {
+  function leakTrips(svc) {
+    svc.running = true; svc.timeAcceleration = 10; svc.attentionStops = false;
+    svc.handleCommand({ action: 'primary_leak', gpm: 2000 });
+    var e = svc.engine.eng, t0 = svc.simTime;
+    while (svc.simTime - t0 < 20) svc.tick();
+    return e.pt.reactor_trip === true;
+  }
+  var S = boot(true);
+  S.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' });
+  ck('service: a reset keeps the simplified profile (leak, no trip)', S.engine.eng.simplified === true && !leakTrips(S),
+     'simplified ' + S.engine.eng.simplified);
+  RD.SCENARIOS = RD.SCENARIOS || {};
+  RD.SCENARIOS.__simp = { id: '__simp', title: 'simp', plant_id: 'pwr2', design_version: null,
+    initial_state: 'hot_full_power', mode: 'demonstration', beats: [] };
+  S.handleCommand({ action: 'start_scenario', scenario_id: '__simp' });
+  ck('service: start_scenario keeps the simplified profile (leak, no trip)', S.engine.eng.simplified === true && !leakTrips(S),
+     'simplified ' + S.engine.eng.simplified);
+  var save = S.saveState(), R = new RD.SimulationService({ seed: 4242 });
+  R.selectPlant('pwr2', 'hot_full_power'); R.loadState(save);
+  R.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' });
+  ck('service: a load (page reload) then a reset keeps the profile', R.engine.eng.simplified === true && R._simplified === true,
+     'simplified ' + R.engine.eng.simplified);
+  R.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power', simplified: false });
+  ck('service: a reset with simplified:false returns the shipped plant (leak trips)', R.engine.eng.simplified === false && leakTrips(R),
+     'simplified ' + R.engine.eng.simplified);
+})();
+
+// ---------------------------------------------------------------- 9. old save on a LIVE simplified engine
+(function () {
+  /* through the migration line, not a fresh engine: a live simplified instance must come back
+   * as the shipped plant from a save that carries no profile */
+  var A = boot(false), old = A.saveState().engine;
+  delete old.state.scalars.simplified;
+  var B = boot(true);
+  B.engine.loadState(old);
+  ck('engine loadState: an old save onto a live simplified engine loads as the shipped plant', B.engine.eng.simplified === false,
+     'simplified ' + B.engine.eng.simplified);
+})();
+
+if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */
 
 // ---------------------------------------------------------------- mutations
 var NO_MUT = process.argv.indexOf('--no-mutations') >= 0;
@@ -288,7 +388,7 @@ if (!NO_MUT) {
   });
   Promise.all(kids).then(function (codes) {
     codes.forEach(function (code, i) {
-      ck('mutation caught: ' + MUTATIONS[i][0], code === 1, 'child exit ' + code + (code === 3 ? ' (anchor missing)' : ''));
+      ck('mutation caught: ' + MUTATIONS[i][0], code === 2, 'child exit ' + code + (code === 3 ? ' (anchor missing)' : ''));
     });
     finish();
   });

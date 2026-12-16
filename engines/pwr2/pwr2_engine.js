@@ -2550,6 +2550,9 @@
     eng._prevAccP = accP;
     if (!accShut || !accInWin || eng._accEverOpened === true) eng._accHold = false;
     else if (accRising) eng._accHold = true;
+    /* THE SIMPLIFIED PWR (#950) ISOLATES THE ACCUMULATORS BY DESIGN — there is nothing to arm, so a
+     * hold telling the player to arm them would be an instruction the board cannot carry out. */
+    if (eng.simplified === true) eng._accHold = false;
     ts.speed_hold = eng._accHold
       ? 'accumulator window open — arm the accumulators before accelerating again'
       : null;
