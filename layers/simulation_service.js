@@ -359,7 +359,11 @@
     //    progress must not outlive its plant. (start_scenario loads AFTER this.)
     if (this.instructor.unload) this.instructor.unload();
     // 1. Construct the engine and extract its protection config.
-    this.engine = new Ctor({ initial_state: initialState, design_version: designVersion || null, seed: this.seed });
+    var ctorOpts = { initial_state: initialState, design_version: designVersion || null, seed: this.seed };
+    // The Simplified PWR profile (#950): an engine create option, passed through only when asked
+    // for, so every other plant's constructor sees exactly the options it always did.
+    if (opts && opts.simplified === true) ctorOpts.simplified = true;
+    this.engine = new Ctor(ctorOpts);
     var config = this.engine.getProtectionConfig();
     // 2. (Re)build the Control Layer for this plant (the kernel holds no plant state).
     this.layer = new RD.ControlLayer(this.engine, config);

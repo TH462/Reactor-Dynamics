@@ -815,6 +815,16 @@
    * rho is evaluated at the step MIDPOINT per §15's error analysis, which measured frozen-start-of-
    * step rho at 2.2e-1 relative error for a 0.1 dk/s ramp; a real scram is 0.016-0.024 dk/s. */
   function reactivity(kin, T_mod_c, T_fuel_c, B_ppm, rodGroups, P_mpa, h_core) {
+    return sumTerms(reactivityTerms(kin, T_mod_c, T_fuel_c, B_ppm, rodGroups, P_mpa, h_core));
+  }
+  /* THE SUM, IN THE ORIGINAL ORDER OF ADDITION — floating-point addition is not associative, and
+   * this order is the one every calibration and fixture was measured on (bit-identity, #950). */
+  function sumTerms(t) {
+    return t.excess + t.rods + t.doppler + t.moderator + t.void + t.boron + t.xenon;
+  }
+  /* reactivityTerms — the same terms `reactivity()` sums, each in dk/k, published so the board can
+   * show the breakdown (#950). Pure: reads kin, writes nothing. */
+  function reactivityTerms(kin, T_mod_c, T_fuel_c, B_ppm, rodGroups, P_mpa, h_core) {
     var rho_rods = rodGroups ? rodReactivity(rodGroups) : 0;
     var rho_dop  = dopplerReactivity(T_fuel_c, kin.T_fuel_ref_c);
     var rho_mod  = moderatorReactivity(T_mod_c, kin.T_mod_ref_c, B_ppm, P_mpa);
@@ -827,7 +837,8 @@
      * above contributes exactly nothing. */
     var rho_bor  = -BORON.worth_per_ppm * B_ppm;
     var rho_xe   = -OPEN.xenon_worth.value * (kin.X / kin.X_eq_full);
-    return kin.rho_excess + rho_rods + rho_dop + rho_mod + rho_void + rho_bor + rho_xe;
+    return { excess: kin.rho_excess, rods: rho_rods, doppler: rho_dop, moderator: rho_mod,
+             void: rho_void, boron: rho_bor, xenon: rho_xe };
   }
 
   /* solveRhoExcess(opts) — rho_excess is a SOLVE, not a number, and this is the algebra.
@@ -960,8 +971,20 @@
      * That costs nothing, captures the ramp §15 was worried about, and degrades to rho_now on the
      * first step and whenever rho is steady — which is exactly right, because then there is no ramp
      * to correct for. */
-    var rhoNow = reactivity(kin, T_mod, drivers.fuelTemp_c, B, drivers.rodGroups, P_mpa, h_core);
+    var terms = reactivityTerms(kin, T_mod, drivers.fuelTemp_c, B, drivers.rodGroups, P_mpa, h_core);
+    var rhoNow = sumTerms(terms);
     var rhoMid = kin.rho_valid ? rhoNow + 0.5 * (rhoNow - kin.rho_last) : rhoNow;
+    /* THE BREAKDOWN AT THE SAME MIDPOINT (#950): each term extrapolated exactly as the total is, so
+     * the terms sum to `rho_pcm` (linear, to roundoff). `rho_terms_last` rides the kinetics state,
+     * so a save carries it; a save from before it has none, and for that ONE step the terms are
+     * the raw values (their sum then misses `rho_pcm` by the one-step ramp correction). */
+    var tl = kin.rho_valid ? kin.rho_terms_last : null, termsPcm = {};
+    Object.keys(terms).forEach(function (k) {
+      var v = terms[k];
+      termsPcm[k] = (tl && typeof tl[k] === 'number' ? v + 0.5 * (v - tl[k]) : v) * 1e5;
+    });
+    termsPcm.total = rhoMid * 1e5;
+    kin.rho_terms_last = terms;
     kin.rho_valid = true;
 
     var adv = advance(kin.P, kin.C, rhoMid, dt);
@@ -997,6 +1020,7 @@
       decay_frac: Hsum,
       rho: rhoMid,
       rho_pcm: rhoMid * 1e5,
+      rho_terms_pcm: termsPcm,    /* #950 — { excess, rods, doppler, moderator, void, boron, xenon, total } */
       xenon_pct_eq: (kin.X / kin.X_eq_full) * 100,
       T_mod_c: T_mod,
       /* REPORTED so a caller can see the split without recomputing it. */
@@ -1012,7 +1036,8 @@
     BORON: BORON, HZP: HZP,
     solveRhoExcess: solveRhoExcess, criticalBoron: criticalBoron,
     createKinetics: createKinetics, stepKinetics: stepKinetics,
-    advance: advance, expm: expm, reactivity: reactivity, sourceLevel: sourceLevel,
+    advance: advance, expm: expm, reactivity: reactivity, reactivityTerms: reactivityTerms,
+    sourceLevel: sourceLevel,
     modCoeff: modCoeff, moderatorReactivity: moderatorReactivity,
     voidReactivity: voidReactivity, boronFactor: boronFactor, liqRho: liqRho,
     calibration: calibration,
