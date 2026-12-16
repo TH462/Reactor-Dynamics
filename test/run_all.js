@@ -1352,7 +1352,7 @@ var BASELINES = {
   // And against run_all itself: the unknown-baseline guard neutered 1, a runner dropped from
   // discovery 5, a runner placed in two shards 2, the whole suite forced into shard 1 2, and a
   // malformed --shard exiting 0 rather than 2, 4.
-  'run_ci_shards.js':      { code: 0, score: '44checks 0failed', secs: 1 },   // 41 -> 44 MEASURED 2026-12-16 (lane/civar): the fork cap (routes parts fork 2 at 4 cores; --jobs=1 injection gives 8) and pred holding a multi-process runner's 2 lanes. // 39 -> 41 MEASURED 2026-12-15 (CI run 49644829686, shard 4 timeout): the worst shard's predicted CI wall (pred, from test/ci_times.json) <= 0.7 of the step budget + its injection (one runner set past the budget in an RD_CI_TIMES table -> red). 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
+  'run_ci_shards.js':      { code: 0, score: '45checks 0failed', secs: 1 },   // 44 -> 45 MEASURED 2026-12-16 (lane/civar, critic round 1): the reader check -- each routes part, given its shard's RD_FORK_JOBS from childEnv(), prints '2 at a time' on a no-match route; dropping the env (3 red) or the reader (1 red) both proved. // 41 -> 44 MEASURED 2026-12-16 (lane/civar): the fork cap (routes parts fork 2 at 4 cores; --jobs=1 injection gives 8) and pred holding a multi-process runner's 2 lanes. // 39 -> 41 MEASURED 2026-12-15 (CI run 49644829686, shard 4 timeout): the worst shard's predicted CI wall (pred, from test/ci_times.json) <= 0.7 of the step budget + its injection (one runner set past the budget in an RD_CI_TIMES table -> red). 35 -> 37 (2026-10-15): no two walkthrough-routes forkers share a shard + its injection proof (lanes weight; CI run 38685630351). 34 -> 35 (2026-09-29): the CI matrix went 3 -> 4 shards (30-min step budget exceeded); SHARDS asserts one row per shard.   // 37 -> 38 (2026-10-15): 4 -> 5 shards, one more per-shard check; planner never co-locates two lanes>1 runners (was red before the fix: routes_b+c)
   /* #639 (2026-09-05). NEW: a shipped release is history, not a draft. Alpha 1.7.2 merged to main at 08:50 and a change hours later rewrote its CHANGELOG.md section and its manual Rev 17 row IN PLACE -- with run_release and run_manual_rev both green, because a consistency check is satisfied by a coherent rewrite and neither holds any record of what shipped. test/released_seals.json is that record. NOT GIT-BASED, deliberately: gates.yml checks out with actions/checkout@v7 and no fetch-depth/fetch-tags, so CI has ONE COMMIT AND NO TAGS and `git show v1.7.2:...` would find nothing to compare and report green on every CI run. Six injections: rewriting the released 1.7.2 CHANGELOG section, its changelog.html entry, or the released Rev 17 row each redden; extending the PENDING -rc entry or the pending Rev 18 row does not; and cutting a release without sealing reddens with "PUBLISHED but never sealed", which is what makes the procedure self-enforcing rather than remembered. */
   'run_released_frozen.js': { code: 0, score: '5checks 0failed' },
   // NEW 2026-08-06 — the public site's SOCIAL CARDS. Every page carried a RELATIVE
@@ -2110,12 +2110,13 @@ function hintSecs(f) {
  * each runner taking its CI time. Checked against run 49644829686's own gate steps, predicted vs measured:
  * 1456/1456, 1172/1172, 1842/1776, >=2713/timeout, 1340/1354, 1138/1154 s. Unlike `est` it sees the floor a
  * long runner sets, which a sum cannot. */
-/* A MULTI-PROCESS RUNNER HOLDS ITS `lanes` LANES AT ONCE (2026-12-16, lane/civar). Before, predictWall put a
- * walkthrough-routes part on ONE lane while it forked 8 children, so its shard's other two lanes were modelled at
- * full speed; on CI they ran at ~1/3 speed for the whole overlap (median 3.0x over 11 overlaps in CI runs
- * 49688/49788/49801, against 1.01x median for the 53 samples with no routes part beside them). Now a lanes:L
- * runner starts when L lanes are free and holds all L — true once run_all caps its children at L on CI
- * (forkJobs below). */
+/* A MULTI-PROCESS RUNNER COUNTS AS `lanes` LANES OF CPU (2026-12-16, lane/civar) -- a CPU-equivalence model, not
+ * what runPool does: the pool still runs it in ONE slot and fills the other slots beside it. Its capped children
+ * (forkJobs, 2 on CI) take that much CPU, so the model blocks L lanes for its run. Pessimistic on purpose: the
+ * pool may start a short runner beside it sooner than modelled, never later. Before, a part sat on ONE lane while
+ * it forked 8 children and the other two lanes were modelled at full speed; on CI they ran at ~1/3 speed for the
+ * whole overlap (median 3.0x over 11 overlaps in CI runs 49688/49788/49801, against 1.01x median for the 53
+ * samples with no routes part beside them). */
 function laneCount(f) { return Math.min(CI_LANES, Math.max(1, (BASELINES[f] && BASELINES[f].lanes) || 1)); }
 function predictWall(files) {
   var lanes = [];
@@ -2132,6 +2133,15 @@ function predictWall(files) {
  * machine: lanes x cores / pool width, never below its lanes, never above the runner's own default (8). On CI
  * (4 cores, pool 3) a lanes:2 part gets 2 — two children plus the two other pool slots = 4 processes on 4 vCPU,
  * where it used to be 8 + 2 = 10, and its neighbours ran 2-5x slow. Locally (36 cores, pool 10) it is 7. */
+/* THE ONE PLACE a runner's environment is built: runOne's spawn uses it and so does --list's forks line, so the
+ * line run_ci_shards reads is the env a child actually gets. */
+function childEnv(f) {
+  var e = Object.assign({}, process.env, {
+    NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE || path.join(os.tmpdir(), 'rd_compile_cache') });
+  var k = FORK_CTX ? forkJobs(f, FORK_CTX.cores, FORK_CTX.pool) : null;
+  if (k) e.RD_FORK_JOBS = String(k);
+  return e;
+}
 function forkJobs(f, cores, poolWidth) {
   var L = (BASELINES[f] && BASELINES[f].lanes) || 1;
   if (L <= 1) return null;
@@ -2269,10 +2279,7 @@ function runOne(f) {
     // to a workflow that has been burned twice (see .github/workflows/gates.yml header).
     var child = cp.spawn(process.execPath, [path.join(TEST_DIR, f)],
       { cwd: path.join(TEST_DIR, '..'), stdio: ['ignore', fd, fd],
-        env: Object.assign({}, process.env, {
-          NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE ||
-            path.join(os.tmpdir(), 'rd_compile_cache') },
-          FORK_CTX && forkJobs(f, FORK_CTX.cores, FORK_CTX.pool) ? { RD_FORK_JOBS: String(forkJobs(f, FORK_CTX.cores, FORK_CTX.pool)) } : {}) });
+        env: childEnv(f) });
     var spawnErr = '';
     child.on('error', function (e) { spawnErr = '\nspawn error: ' + (e && e.message) + '\n'; });
     child.on('close', function (code) {
@@ -2355,7 +2362,6 @@ async function main() {
   var CORES = +process.env.RD_CORES > 0 ? +process.env.RD_CORES : require('os').cpus().length;
   var JOBS = jobsArg2 ? Math.max(1, jobsArg2)
                       : Math.max(2, Math.min(10, CORES - 1));
-  FORK_CTX = { cores: CORES, pool: JOBS };
 
   var found = discover();
 
@@ -2405,6 +2411,8 @@ async function main() {
         ' is EMPTY — N exceeds the ' + filtered.length + ' runners in scope' + C.off);
     }
   }
+  // The pool actually runs min(JOBS, runners) wide: a lone `--only run_walkthrough_routes_b` is not sharing.
+  FORK_CTX = { cores: CORES, pool: Math.max(1, Math.min(JOBS, scripts.length)) };
 
   // --list is the dry form: it prints membership and stops. run_ci_shards.js drives it
   // for i in 1..N and asserts the union is discovery, which is how the workflow's numbers
@@ -2421,9 +2429,9 @@ async function main() {
       '  pred ' + predictWall(scripts) + 's');   // pred: CI wall on CI_LANES lanes (predictWall); run_ci_shards gates it
     scripts.forEach(function (f) { console.log('  ' + f); });
     // forks: what each multi-process runner would get as RD_FORK_JOBS here (run_ci_shards checks it at RD_CORES=4).
-    var fk = scripts.filter(function (f) { return forkJobs(f, CORES, JOBS); })
-                    .map(function (f) { return f + '=' + forkJobs(f, CORES, JOBS); });
-    if (fk.length) console.log('forks (pool ' + JOBS + ', ' + CORES + ' cores): ' + fk.join(' '));
+    var fk = scripts.filter(function (f) { return childEnv(f).RD_FORK_JOBS; })
+                    .map(function (f) { return f + '=' + childEnv(f).RD_FORK_JOBS; });
+    if (fk.length) console.log('forks (pool ' + FORK_CTX.pool + ', ' + CORES + ' cores): ' + fk.join(' '));
     if (unknown.length) console.log(C.red + 'Runners with no baseline: ' + unknown.join(', ') + C.off);
     if (missing.length) console.log(C.red + 'Baselines with no runner: ' + missing.join(', ') + C.off);
     process.exit(unknown.length || missing.length ? 1 : 0);

@@ -422,7 +422,24 @@ if (N >= 2) {
     cc.ok ? 'lanes x cores / pool = 2 x 4 / 3 -> 2: four processes on four vCPU' : null);
   check('SHARDS', 'injection', 'the fork-cap check reddens at --jobs=1 on 4 cores (' + (cw.bad.join(', ') || 'none flagged') + ')',
     !cw.ok && cw.bad.length ? 'a pool of 1 gives each part 8 children, and the check sees it' : null);
-  // (2) predictWall holds ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
+  // (1b) THE READER. The forks line comes from run_all's childEnv(), the same object runOne spawns with; this proves
+  // the routes runner honours it. A route that matches nothing prints the "N runs, K at a time" header and exits 1
+  // before it launches a child (0.03 s). Each part is started with the RD_FORK_JOBS its shard's forks line names.
+  var readerRes = [], readerBad = [];
+  ciOuts.forEach(function (o) {
+    var fk = forksOf(o);
+    Object.keys(fk).forEach(function (f) {
+      var r = cp.spawnSync(process.execPath, [path.join(__dirname, f), '--route=__ci_shards_none__'],
+        { cwd: ROOT, encoding: 'utf8', env: Object.assign({}, process.env, { RD_FORK_JOBS: String(fk[f]) }) });
+      var m = /(\d+) at a time/.exec(String(r.stdout || '').replace(/\x1b\[[0-9;]*m/g, ''));
+      var k = m ? +m[1] : null;
+      readerRes.push(f + '=' + k);
+      if (k !== fk[f]) readerBad.push(f + ' ran ' + k + ', env said ' + fk[f]);
+    });
+  });
+  check('SHARDS', 'fork cap', 'each routes part runs the RD_FORK_JOBS it is given (' + readerRes.join(' ') + ')',
+    readerRes.length === parallelRunners.length && !readerBad.length ? 'the reader honours the env run_all builds' : null);
+  // (2) the prediction counts ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
   // 2000 s on 3 lanes (the part holds two, the singles queue on the third); the SAME times with a single runner in
   // the part's place is 1000 s -- the difference is the lanes, not the table.
   var lt = path.join(os.tmpdir(), 'rd_ci_shards_lanes_' + process.pid + '.json'), pL = null, pS = null;
