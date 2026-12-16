@@ -227,7 +227,7 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
   /* MEASURED seed 42 (2026-12-16), ECCS START to STOP: the cold water cools Tavg at up to 407 degF/hr (226 degC/hr) and the
    * loop dT channel crosses the OTdT rod stop. Before the margins: COOLDOWN RATE HI 6 arrivals, 3 of them 4-8 s after a clear
    * (the meter swinging -101 to -84 degF/hr around the limit); OTdT ROD STOP 3, one 0.1 s after a clear. With them: 3 and 2,
-   * the closest 96 s and 51 s apart. INJECTIONS (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the first red
+   * the closest 111 s and 51 s apart. INJECTIONS (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the first red
    * (6 arrivals, 3 re-lit); drop `clears_above` from otdt_approach -> the second red (3, 1 re-lit). */
   var cr = AL.cooldown_rate_high, ot = AL.otdt_approach;
   ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
@@ -397,7 +397,7 @@ ck('so does the guided opener', ss(l) === null && !ids(l).length);
  * The meter is the smaller of a 600 s and a 30 s filter, so in a cooldown hovering at the limit it follows the fast one: MEASURED
  * on the small-break LOCA (run_start_sbloca), -100 to -30 degF/hr in a ~30 s cycle, lit ~17 s, quiet 6-15 s; 186 arrivals over the
  * runner, 135 within 30 s of a clear. Fed here at that shape: lit once, it stays lit; a real arrival is never delayed; a real
- * recovery clears it 40 s later. INJECTION (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the second and third go red (11 arrivals; clears in 2.0 s). */
+ * recovery clears it 25 s later; a save taken mid-hold and restored clears at the same moment (critic H2, #151). INJECTION (2026-12-16): drop `clear_hold_s` from cooldown_rate_high -> the second and third go red. */
 (function () {
   var q = boot(), L = q.layer, ins = JSON.parse(JSON.stringify(to(q, 1).instruments)), arr = 0, prev = 'clear', st, clearedAt = null, T = 0;
   function step(fph) { ins.tavg_rate = fph / 1.8; L._evalAlarms(ins, 0.1); T += 0.1; st = L.alarmStates.cooldown_rate_high || 'clear';
@@ -411,7 +411,17 @@ ck('so does the guided opener', ss(l) === null && !ids(l).length);
   var t1 = T; clearedAt = null;
   for (t = 0; t < 60; t += 0.1) step(-20);
   var dly = clearedAt == null ? null : clearedAt - t1;
-  ck('...and clears 40 s after the rate is really back under the limit (-20 degF/hr)', dly != null && dly > 39 && dly < 41.5, dly == null ? 'never' : dly.toFixed(1) + ' s');
+  ck('...and clears 25 s after the rate is really back under the limit (-20 degF/hr)', dly != null && dly > 24 && dly < 26.5, dly == null ? 'never' : dly.toFixed(1) + ' s');
+  /* SAVE MID-HOLD (critic H2, 2026-12-16): the dropout timer rides in the layer's save. INJECTION (2026-12-16): drop
+   * `alarmClearFor` from ControlLayer.saveState -> red (the restored copy clears 25 s after the restore). */
+  for (t = 0; t < 5; t += 0.1) step(-101);
+  for (t = 0; t < 10; t += 0.1) step(-20);
+  var sv = JSON.parse(JSON.stringify(L.saveState())), tS = T, a1 = null, a2 = null;
+  while (a1 == null && T - tS < 60) { step(-20); if (st === 'clear') a1 = T - tS; }
+  L.loadState(sv); prev = L.alarmStates.cooldown_rate_high || 'clear'; T = tS;
+  while (a2 == null && T - tS < 60) { step(-20); if (st === 'clear') a2 = T - tS; }
+  ck('...and a save taken 10 s into the hold, restored, clears when the original did', a1 != null && a2 != null && Math.abs(a1 - a2) < 0.15,
+     'original ' + (a1 == null ? 'never' : a1.toFixed(1)) + ' s, restored ' + (a2 == null ? 'never' : a2.toFixed(1)) + ' s after the save');
 })();
 
 /* THE OTdT / OPdT ROD STOP TILES CLEAR AT TWICE THE STOP LINE (owner 2026-12-16), as their interlocks do. A margin that dips under

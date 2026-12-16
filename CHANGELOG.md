@@ -41,9 +41,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — turn-off margins on COOLDOWN RATE HI and the ΔT rod stops (2026-12-16, owner ruling)
 
-- **COOLDOWN RATE HI clears only after the meter has read under the limit for 40 s** (a new per-alarm `clear_hold_s`, control_kernel.js): in a cooldown held near 100 °F/hr the meter swings −100 to −30 °F/hr (−55.6 to −16.7 °C/hr) in a ~30 s cycle, and a value margin cannot bridge it (a clear at −54 °F/hr still left 151 of 186 arrivals). Small-break LOCA start, all routes: 186 arrivals, 135 within 30 s of a clear → 24, 3. Arrival is untouched. Bracket: 35 s left 36; 45 s holds the lower-power walkthrough's rewind route lit at its last card.
+- **COOLDOWN RATE HI clears only after the meter has read under the limit for 25 s** (a new per-alarm `clear_hold_s`, control_kernel.js; it can only lengthen the global 2 s hold): in a cooldown held near 100 °F/hr the meter swings −100 to −30 °F/hr (−55.6 to −16.7 °C/hr) in a ~30 s cycle, and a value margin cannot bridge it (a clear at −54 °F/hr still left 151 of 186 arrivals). Small-break LOCA start, all routes: 186 arrivals, 135 within 30 s of a clear → 66, 45. Arrival is untouched. The ceiling, swept on six seeds: the lower-power walkthrough's last load stair really cools past 100 °F/hr (−108 to −110 °F/hr) and ends 33–39 s before the card's last tick, so 30 s and longer leave the tile lit on its end card (40 s: five seeds red).
 - **OTΔT ROD STOP and OPΔT ROD STOP clear only above 6 % margin**, the rod-stop interlocks' own reset: small-break LOCA 17 / 15 arrivals (8 / 9 within 10 s of a clear) → 9 / 5 (0 / 0); on the Three Mile Island list OTΔT re-lit 0.1 s after a clear.
-- Both are declared simulator margins (no source in the corpus gives an annunciator reset delay or deadband). Manual 06 §PWR-A34 and 09 §2.0 say so.
+- Saves carry the alarm dropout timers (`alarmClearFor`): a Rewind or load mid-hold clears when the original would have (it restarted the hold). **Migration:** saves from before load with no timers, so a lit alarm restarts its hold, as before.
+- Both are declared simulator margins (no source in the corpus gives an annunciator reset delay or deadband). Manual 06 §PWR-A34 and 09 §2.0 say so; §PWR-A34's trip figures re-measured (meter peak −177 to −180 °F/hr, was written −154; clear about 3¼ min).
 
 ### Fixed — Three Mile Island layman pass: the heater band, the ending, the overpower alarm (2026-12-15)
 

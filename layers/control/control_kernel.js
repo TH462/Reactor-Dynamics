@@ -1183,9 +1183,10 @@
       // PER-ALARM DROPOUT (owner 2026-12-16, "Yes, add a turn off margin"): an alarm may carry its
       // own `clear_hold_s`, a longer quiet it must show before it drops out, where its channel
       // swings faster than any value margin can bridge without lying about the reading. Same timer,
-      // same rules: it only ever extends a lit alarm, never delays or suppresses an arrival.
+      // same rules: it only ever extends a lit alarm, never delays or suppresses an arrival, and it
+      // can only lengthen the global hold (Math.max), never shorten it.
       } else if (st !== 'clear' && dt > 0 && (this.alarmClearFor[alarm.id] || 0) + dt <
-                 (alarm.clear_hold_s != null ? alarm.clear_hold_s : minOn)) {
+                 (alarm.clear_hold_s != null ? Math.max(alarm.clear_hold_s, minOn) : minOn)) {
         // HELD. The condition has gone, but not for long enough to believe it. Keep the state
         // EXACTLY as it is — including its acknowledged/unacknowledged half, so a hold neither
         // demands a fresh ACK nor swallows one the operator gave.
@@ -2238,6 +2239,10 @@
       // raised — the setpoint would move up and the alarm arrive late.
       alarmBaseline: Object.assign({}, this.alarmBaseline || {}),
       alarmArmFor: Object.assign({}, this.alarmArmFor || {}),
+      // The dropout timers (seconds each lit alarm has read clear). Without them a restore mid-hold
+      // restarted the whole hold (MEASURED, critic 2026-12-16: clear 10.0 s after the save on the
+      // original, 40.0 s after the restore) and Rewind stopped being bit-exact (#151).
+      alarmClearFor: Object.assign({}, this.alarmClearFor || {}),
       actuationFired: this.actuationFired.slice(),
       interlockActive: this.interlockActive.slice(),
       // Protection-timing state (#408, #433): the `held_within_s` latch stamps and
@@ -2285,6 +2290,8 @@
     // the next evaluation. Late rather than false — a re-capture can only raise the setpoint.
     this.alarmBaseline = Object.assign({}, st.alarmBaseline || {});
     this.alarmArmFor = Object.assign({}, st.alarmArmFor || {});
+    // Absent in saves made before 2026-12-16: {} -- a lit alarm restarts its dropout hold, as it always did.
+    this.alarmClearFor = Object.assign({}, st.alarmClearFor || {});
     // Latches are POSITIONAL (no ids), so a length mismatch resets them all to
     // false rather than misaligning them. #369 shortened the PWR actuation
     // table (SG safety pop moved engine-side), so every pre-#369 save takes
