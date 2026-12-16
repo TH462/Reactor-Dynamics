@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc4] — 2026-12-16
 
+### Added — "Was this clear?" under every walkthrough step (2026-12-16)
+
+- **Every walkthrough step card ends with a small "Was this clear? 👍 👎"**, under the Continue row (owner, 2026-12-16). One tap per step per run of the leg: it turns into "Thanks.", and a rebuilt card or a rewind back to the step keeps the thanks. A new run of the leg asks again. The finished leg's kept last step draws none, so that card asks once (the existing leg-end rating).
+- **A 👎 offers the form in the thumbs' place: "What was unclear? Leave feedback"** (owner, 2026-12-16). The link opens the feedback form with the step as its context line (*Startup Part 1 — step 1: Start the reactor coolant pumps.*), counted as `feedback_open{from:'step_rating'}`. It stays on the thumbs' one line on purpose: a second line either lifted the pinned Continue (the log, scrolled to its foot, scrolled with it) or landed half under the fold (MEASURED, 1440x900). At 1440x900 (gated in `verify_feedback_ui.js`) the row is 26 px (0.27 in at 96 dpi) before and after the tap, and Continue does not move. Focus follows the tap: to the form link, else to the thanks (a status). At rest the thumbs are grey (colour on hover or focus), after a Fable taste pass: in colour they out-shone Continue.
+- **Telemetry: `rating{kind:'step'}`, id `<leg id>.<step number>`** (1-based, as the card prints it), e.g. `pwr_heatup.1:step:down`. Steps author no id, so a step added or removed renumbers the ones after it from that release on. The longest id is `pwr_tmi2_meltdown.12` (20 of the client's 48 characters). There are 79 pwr2 steps, so at most 158 keys. The dashboard's feedback read goes from 500 to 2000 rows, and says so when a read hits the cap.
+- **Dashboard, Feedback: a "Was this step clear?" table**, one row per step (walkthrough id, step number, 👍, 👎, % 👍), most 👎 first, so the confusing steps lead. Step ratings stay out of the per-walkthrough table, and "from a step's 👎" is its own row in the opened-from list.
+
 ### Changed — the 50 % Power start is off the Free Play menu (2026-12-16, #812)
 
 - **Free Play start list: 50 % Power is replaced by At Power — power ascension (about 10 %), where the power ascension walkthrough begins** (the owner's #812 ask). That start, `At Power — power ascension` (`low_power`: 9.6 % power, Tavg 550.3 °F (287.9 °C), 2235 psi (15.41 MPa), boron 917 ppm, rod bank at step 507), was already on the menu and is what `pwr_raise_power` loads. The `50_percent` preset stays in the engine for gates, scenarios and old saves. Manual 02 §5.3 updated (Rev 34 item g).

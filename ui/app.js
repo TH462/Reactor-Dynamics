@@ -5514,6 +5514,7 @@
    * develop was deleting the handler. Neither diff is wrong and the conflict named only the
    * handler, so the orphan would have merged in silently and read as live code. */
   function resetCkl() {
+    cklRateRun = null;   // the next walkthrough shown is a new run: its steps rate afresh
     if (!cklState.key) return;
     cklState = { key: null, step: null, view: 'list', userScrolled: false, preconHtml: null, cautionsOpen: null };
     var run = $('cklRun'); if (run) { run.hidden = true; run.innerHTML = ''; }
@@ -5900,7 +5901,10 @@
 
   function cklMoreCue(log) {
     if (!log || !log.classList) return;
-    var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4;
+    /* the per-step "Was this clear?" row under Continue is not "more" to scroll for: an active step's
+     * row (the last thing in the log while the leg runs) is left out of the measure */
+    var rr = log.querySelector('.ckl-active:not(.ckl-last-kept) .fb-step');
+    var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4 + (rr ? rr.offsetHeight + 6 : 0);
     if (log.classList.contains('ckl-more') !== more) log.classList.toggle('ckl-more', more);
   }
 
@@ -5957,9 +5961,21 @@
       (p.mean != null ? 'm' + Number(p.mean).toPrecision(3) : '');
   }
 
+  /* A NEW RUN OF A LEG RATES ITS STEPS AFRESH (2026-12-16): a different leg, the same leg again after it
+   * finished, or any leg after the card was torn down (resetCkl clears `cklRateRun`). Within a run a
+   * rewind or a rebuilt paint keeps each step's thanks. */
+  var cklRateRun = null;
+  function stepFirstWords(t) {
+    var w = String(t || '').replace(/\s+/g, ' ').trim().split(' ');
+    return w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '');
+  }
   function renderChecklist(s, ck) {
     cklSnap = s;
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
+    if (!cklRateRun || cklRateRun.id !== ck.procedure_id || (cklRateRun.complete && !ck.complete)) {
+      Object.keys(rateDone).forEach(function (k) { if (k.indexOf('step|') === 0) delete rateDone[k]; });
+    }
+    cklRateRun = { id: ck.procedure_id, complete: !!ck.complete };
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6744,6 +6760,14 @@
           (ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
       }
       h += ackRow;
+      /* "WAS THIS CLEAR?" PER STEP (owner, 2026-12-16) -- the card's last element, under Continue. The
+       * finished leg's kept step draws no fresh thumbs (the leg-end rating below is the one asked there);
+       * a step already rated keeps its thanks. Id `<leg>.<step number>`: steps author no id. */
+      var stRateKey = 'step|' + pr.id + '|' + i;
+      if (!lastShown || rateDone[stRateKey]) {
+        h += rateHtml(pr.id + '.' + (i + 1), 'step', (legName(ui.engineKey, pr) || pr.title || pr.id) + ' — step ' + (i + 1) + ': ' +
+          stepFirstWords(st.text), stRateKey);
+      }
       h += '</div></div>';
     }
     if (ck.complete) {
@@ -11190,20 +11214,33 @@
    * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
   var rateDone = {};
   var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
+  /* PER STEP *(OWNER, 2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough
+   * step discreetly below everything"; and the same day: "If they click things down, below it, it should
+   * ask them if they want to leave feedback and provide a link to the form.")*. Kind 'step', class
+   * `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): 👍 is "Thanks." alone; 👎 is
+   * "What was unclear? Leave feedback" in the thumbs' place, the link opening the form (from:'step_rating'). No
+   * "Thanks." there: the thumbs going away already says the tap landed (Fable taste pass, 2026-12-16). Everything
+   * it adds is BELOW the Continue row, on the thumbs' one line, so the tap never moves the button the player is
+   * about to press. */
+  var RATE_STEP_DOWN = '<span class="fb-step-ask">What was unclear? ' +
+    '<button type="button" class="fb-step-link" data-rate-more="1">Leave feedback</button></span>';
+  function rateThanks(kind, v) { return kind === 'step' ? (v === 'down' ? RATE_STEP_DOWN : '<span>Thanks.</span>') : RATE_THANKS; }
   function rateHtml(id, kind, title, key) {
     key = key || (kind + '|' + id);
-    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
-      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
-      '><span>Was this clear?</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
-      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
+    var step = kind === 'step';
+    return '<div class="' + (step ? 'fb-step' : 'fb-rate') + '" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
+      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + rateThanks(kind, rateDone[key]) :
+      '><span>Was this clear?</span> <button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="up" aria-label="Yes, ' + (step ? 'this step' : 'it') + ' was clear">👍</button>' +
+      '<button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="down" aria-label="No, ' + (step ? 'this step' : 'it') + ' was not clear">👎</button>') + '</div>';
   }
   function rateClick(e) {
     var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
-    var box = t && t.closest('.fb-rate');
+    var box = t && t.closest('.fb-rate, .fb-step');
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
     if (t.hasAttribute('data-rate-more')) {
-      openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
+      if (kind === 'step') openFeedback('step_rating', title);
+      else openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
       return;
     }
     var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
@@ -11211,7 +11248,14 @@
     rateDone[key] = v;
     box.setAttribute('data-rated', v);
     TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    box.innerHTML = RATE_THANKS;
+    box.innerHTML = rateThanks(kind, v);
+    /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
+     * keyboard player to <body>. It goes to the form link when the thanks carries one (a step's 👎, the leg-end
+     * "Tell us more"), else to the thanks itself, announced as a status. preventScroll: moving focus must not
+     * scroll #cklLog under the pinned Continue. */
+    var nextF = box.querySelector('[data-rate-more]');
+    if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
+    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }
   }
   document.addEventListener('click', rateClick);
 
