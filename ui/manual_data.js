@@ -637,6 +637,22 @@
           ]
         },
         {
+          "id": "cst_level",
+          "name": "CST Level",
+          "measures": "Water in the condensate storage tanks, as a percent of their capacity. Aux feed draws from them, hotwell makeup comes from them and hotwell reject goes back to them. CST LVL LO comes in at 40.6 %, the technical-specification minimum kept for aux feed.",
+          "unit": "%",
+          "range": [
+            0,
+            100
+          ],
+          "lag_s": 1,
+          "derived": false,
+          "boolean": false,
+          "alarms": [
+            "cst_lvl_lo"
+          ]
+        },
+        {
           "id": "subcooling_margin",
           "name": "Subcooling Margin",
           "measures": "How far the coolant is from boiling (from indicated pressure & temperature). The truth-teller at TMI.",

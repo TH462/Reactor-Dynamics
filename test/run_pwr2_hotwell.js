@@ -85,10 +85,10 @@ function runSuite(RD, rec, quiet) {
   var oRel = RLm.stepRelief, oSG = SGm.stepSG, oGov = TBm.governorAdmission, oAfw = AWm.stepAFW;
   RLm.stepRelief = function () { return (cap.rr = oRel.apply(this, arguments)); };
   TBm.governorAdmission = function () { return (cap.gov = oGov.apply(this, arguments)); };
-  AWm.stepAFW = function () { return (cap.aw = oAfw.apply(this, arguments)); };
+  AWm.stepAFW = function () { cap.aw = oAfw.apply(this, arguments); cap.awRaw = cap.aw.total_kgs; return cap.aw; };
   SGm.stepSG = function (sg, T, dt, drv) { cap.drv = drv; return (cap.sr = oSG.apply(this, arguments)); };
   function ride(e, secs, each) {
-    var x = { M0sg: e.sg.mass, M0hw: e.cd.hotwell_kg, ext: 0, vent: 0, adv: 0, cond: 0, feed: 0, starved: 0,
+    var x = { M0sg: e.sg.mass, M0hw: e.cd.hotwell_kg, M0cst: CD.cstKg(e.cd), ext: 0, mk: 0, rj: 0, vent: 0, adv: 0, cond: 0, feed: 0, starved: 0,
               minHw: Infinity, ts: null };
     for (var i = 0; i < Math.round(secs / DT); i++) {
       if (each) each(e, i * DT);
@@ -96,7 +96,10 @@ function runSuite(RD, rec, quiet) {
       var out = cap.drv.steam, turb = cap.gov.steam_kgs * e.msiv.pos, rr = cap.rr;
       var brk = Math.max(0, out - turb - rr.total_kgs), del = cap.sr.steam_delivered_kgs;
       var vent = out > 0 ? del * (rr.safety_kgs + rr.adv_kgs + brk) / out : del;
-      x.ext += DT * ((cap.drv.afw_kgs || 0) + (cap.drv.tube_leak_kgs || 0) - vent);
+      /* AFW is EXTERNAL while makeup is off; on, only what the CST could not supply (service water) is */
+      var afwExt = (cap.drv.afw_kgs || 0) - (CD.makeupOn(e.cd) ? (e._lastHw.afw_cst_kgs || 0) : 0);
+      x.ext += DT * (afwExt + (cap.drv.tube_leak_kgs || 0) - vent);
+      x.mk += DT * (e._lastHw.makeup_kgs || 0); x.rj += DT * (e._lastHw.reject_kgs || 0);
       x.vent += DT * vent;
       x.adv += DT * rr.adv_kgs;
       x.feed += DT * (cap.drv.feed || 0);
@@ -104,7 +107,7 @@ function runSuite(RD, rec, quiet) {
       if (cap.sr.steam_starved) x.starved++;
       x.minHw = Math.min(x.minHw, e.cd.hotwell_kg);
     }
-    x.dSG = e.sg.mass - x.M0sg; x.dHW = e.cd.hotwell_kg - x.M0hw;
+    x.dSG = e.sg.mass - x.M0sg; x.dHW = e.cd.hotwell_kg - x.M0hw; x.dCST = CD.cstKg(e.cd) - x.M0cst;
     return x;
   }
 
@@ -128,12 +131,12 @@ function runSuite(RD, rec, quiet) {
   ckT('all ' + Object.keys(EN.ICS).length + ' ICs at 50.00 % after one step', bad.length === 0, bad.join(' '));
 
   head('3. CLOSURE — hot zero power: AFW in (external), dumps carry decay heat to the hotwell');
-  var e3 = EN.createEngine({ initial_state: 'hot_zero_power' }), x3 = ride(e3, 120);
-  ck('d(M_sg + M_hw) - integral(AFW + leak - vented)', x3.dSG + x3.dHW - x3.ext, 0, 1e-6, 'kg');
+  var e3 = EN.createEngine({ initial_state: 'hot_zero_power', hotwell_makeup: false }), x3 = ride(e3, 120);
+  ck('d(M_sg + M_hw) - integral(AFW + leak - vented)', x3.dSG + x3.dHW + x3.dCST - x3.ext, 0, 1e-6, 'kg');
   ckT('the dump condensate fills the hotwell (> 30 kg in 120 s)', x3.dHW > 30, x3.dHW.toFixed(2) + ' kg');
 
   head('4. A1 — main feed HELD through 100 -> 80 MWe: the hotwell pays what the SG gains');
-  var e4 = EN.createEngine({});
+  var e4 = EN.createEngine({ hotwell_makeup: false });
   EN.command(e4, 'feed_manual_frac', e4.fw.feed_frac); EN.command(e4, 'load_mwe', 80);
   var x4 = ride(e4, 150);
   ckT('no external term in the window (no AFW, nothing vented)', Math.abs(x4.ext) < 1e-9, 'ext ' + x4.ext);
@@ -141,28 +144,28 @@ function runSuite(RD, rec, quiet) {
   ckT('the SG gained > 1000 kg (the mismatch is real)', x4.dSG > 1000, x4.dSG.toFixed(1) + ' kg');
 
   head('5. STEAM TO ATMOSPHERE LEAVES — dumps off, turbine trip, code safeties lift');
-  var e5 = EN.createEngine({});
+  var e5 = EN.createEngine({ hotwell_makeup: false });
   EN.command(e5, 'dump_mode', 'off'); EN.command(e5, 'turbine_trip', true);
   var x5 = ride(e5, 90);
   ckT('steam vented (> 500 kg)', x5.vent > 500, x5.vent.toFixed(0) + ' kg');
-  ck('d(M_sg + M_hw) - integral(AFW + leak - vented)', x5.dSG + x5.dHW - x5.ext, 0, 1e-6, 'kg');
+  ck('d(M_sg + M_hw) - integral(AFW + leak - vented)', x5.dSG + x5.dHW + x5.dCST - x5.ext, 0, 1e-6, 'kg');
   ckT('the hotwell fell (feed drew with no condensate returning)', x5.dHW < -500, x5.dHW.toFixed(0) + ' kg');
 
   head('5b. TURBINE ON LINE, ADV OPENED BY HAND — vented is the ADV\'s flow, the rest returns');
-  var e5b = EN.createEngine({});
+  var e5b = EN.createEngine({ hotwell_makeup: false });
   EN.command(e5b, 'adv_demand', 1);
   var x5b = ride(e5b, 60);
   ckT('the turbine stays on line', !e5b.tb.tripped);
   ck('vented / ADV flow (both integrated, independent of the engine ledger)', x5b.vent / x5b.adv, 1, 0.02);
   ckT('the ADV passed real steam (> 200 kg)', x5b.adv > 200, x5b.adv.toFixed(0) + ' kg');
-  ck('closure with the ADV open', x5b.dSG + x5b.dHW - x5b.ext, 0, 1e-6, 'kg');
+  ck('closure with the ADV open', x5b.dSG + x5b.dHW + x5b.dCST - x5b.ext, 0, 1e-6, 'kg');
 
   head('5c. A STEAM LINE BREAK LEAVES THE LOOP');
-  var e5c = EN.createEngine({});
+  var e5c = EN.createEngine({ hotwell_makeup: false });
   EN.command(e5c, 'steam_break', { area_m2: 0.005, inside: false });
   var x5c = ride(e5c, 30);
   ckT('break steam vented (> 300 kg)', x5c.vent > 300, x5c.vent.toFixed(0) + ' kg');
-  ck('closure through the break', x5c.dSG + x5c.dHW - x5c.ext, 0, 1e-6, 'kg');
+  ck('closure through the break', x5c.dSG + x5c.dHW + x5c.dCST - x5c.ext, 0, 1e-6, 'kg');
 
   head('5d. A STARVING GENERATOR — condensate is what was DELIVERED, not what was asked for');
   /* a generator handed 3 kg at full load: the first step cannot export the turbine's 164 kg/s.
@@ -170,24 +173,24 @@ function runSuite(RD, rec, quiet) {
    * inventory and the DEMAND falls to what the shell can make, so starvation is a one-to-few-step
    * event in this plant — enough, because the mutation it exists for (condensate booked at demand)
    * overstates by (demand - delivered) x dt on exactly those steps. */
-  var e5d = EN.createEngine({});
+  var e5d = EN.createEngine({ hotwell_makeup: false });
   e5d.sg.mass = 3;
   var x5d = ride(e5d, 5);
   ckT('the generator starved (delivery < demand on at least one step)', x5d.starved >= 1, x5d.starved + ' step(s)');
-  ck('closure while starving', x5d.dSG + x5d.dHW - x5d.ext, 0, 1e-6, 'kg');
+  ck('closure while starving', x5d.dSG + x5d.dHW + x5d.dCST - x5d.ext, 0, 1e-6, 'kg');
   ck('hotwell gain = delivered condensate - feed (both rebuilt here)', x5d.dHW, x5d.cond - x5d.feed, 1e-6, 'kg');
 
   head('6. LOW LEVEL — the feed pumps lose suction; no trip; never negative');
   /* nothing returning (turbine tripped, dumps off), so the draw cannot refill itself — with the
    * turbine on line the condensate re-fills a low hotwell past the knee within seconds */
-  var e6 = EN.createEngine({});
+  var e6 = EN.createEngine({ hotwell_makeup: false });
   EN.command(e6, 'dump_mode', 'off'); EN.command(e6, 'turbine_trip', true);
   e6.cd.hotwell_kg = 0.02 * CD.hotwellNormalKg();
   var x6 = ride(e6, 40);
   ckT('delivered main feed collapsed (< 10 % of rated)', e6._lastHw.feed_kgs < 0.10 * e6.rated_steam,
       (e6._lastHw.feed_kgs / e6.rated_steam * 100).toFixed(2) + ' % of rated');
   ckT('the hotwell never went negative', x6.minHw >= 0, x6.minHw.toFixed(3) + ' kg');
-  ck('closure holds through the starvation', x6.dSG + x6.dHW - x6.ext, 0, 1e-6, 'kg');
+  ck('closure holds through the starvation', x6.dSG + x6.dHW + x6.dCST - x6.ext, 0, 1e-6, 'kg');
   ckT('suction loss is NOT a lost train (main_feed_lost false, pumps selected)',
       e6._mainFeedLost === false && e6.fw.pumpA && e6.fw.pumpB);
   var fwT = RD.feedwater, fw = fwT.createFeedwater({});
@@ -210,7 +213,7 @@ function runSuite(RD, rec, quiet) {
   ck('migrated level', ts8.hotwell_level_pct, 50, 1e-6, '%');
 
   head('9. ABOVE SPAN — the gauge pegs, the mass is kept (no reject: coordinator design choice; makeup put to the owner 2026-12-16)');
-  var e9 = EN.createEngine({ initial_state: 'hot_shutdown' });
+  var e9 = EN.createEngine({ initial_state: 'hot_shutdown', hotwell_makeup: false });
   e9.cd.hotwell_kg = 1.2 * CD.hotwellSpanKg();
   var ts9 = EN.step(e9, DT);
   ck('level pegged at 100 %', ts9.hotwell_level_pct, 100, 1e-9, '%');
@@ -236,6 +239,68 @@ function runSuite(RD, rec, quiet) {
   ckT('40 %: HOTWELL LVL LO in, HI clear', aL.lo !== 'clear' && aL.hi === 'clear', JSON.stringify(aL));
   ckT('62 %: HOTWELL LVL HI in, LO clear', aH.hi !== 'clear' && aH.lo === 'clear', JSON.stringify(aH));
   ck('the board instrument reads the level (40 % case)', aL.ins, 40, 0.5, '%');
+
+  head('11. MAKEUP AND REJECT AGAINST A FINITE CST — coordinator recommendation pending owner ruling 2026-12-16');
+  var wantCst = 30000 * 2 * DOC.m3_per_gal * 998.0 * 300 / DOC.ginna_mwt;
+  ck('CST capacity = 2 x 30,000 gal (Ginna ch10 §10.4.10) x 300/1775', CD.cstCapacityKg(), wantCst, 1, 'kg');
+  ck('CST LO = the TS minimum, 24,350 of 60,000 gal', CD.cstLowPct(), 100 * 24350 / 60000, 1e-9, '%');
+  var cdx = CD.createCondenser({});
+  ckT('makeup is ON by default; every IC opens with the CST at 80 %', CD.makeupOn(cdx) && Math.abs(CD.cstLevelPct(cdx.cst_kg) - 80) < 1e-9);
+  /* the valve law, unit: WTSM 7.2 travel as ratios; full-open 10 % of rated */
+  var R = 164.25, c1 = CD.createCondenser({ hotwell_kg: 0.30 * CD.hotwellSpanKg() });
+  var h1 = CD.stepHotwell(c1, 1, { rated_kgs: R });
+  ck('makeup at 30 % = 0.10 x rated x (43.75-30)/(43.75-16.67)', h1.makeup_kgs, 0.10 * R * (50 * 21 / 24 - 30) / (50 * 21 / 24 - 50 * 8 / 24), 1e-9, 'kg/s');
+  var c2 = CD.createCondenser({ hotwell_kg: 0.70 * CD.hotwellSpanKg() });
+  var h2 = CD.stepHotwell(c2, 1, { rated_kgs: R });
+  ck('reject at 70 % = 0.10 x rated x (70-58.33)/(83.33-58.33)', h2.reject_kgs, 0.10 * R * (70 - 50 * 28 / 24) / (50 * 40 / 24 - 50 * 28 / 24), 1e-9, 'kg/s');
+  ck('makeup leaves the CST, reject enters it (one second each)', (c1.cst_kg - 0.8 * wantCst) + (0.8 * wantCst - c2.cst_kg), -h1.makeup_kgs - h2.reject_kgs, 1e-6, 'kg');
+  var c3 = CD.createCondenser({ hotwell_kg: 0.50 * CD.hotwellSpanKg() }), h3 = CD.stepHotwell(c3, 1, { rated_kgs: R });
+  ckT('inside the band both valves are shut', h3.makeup_kgs === 0 && h3.reject_kgs === 0);
+
+  /* closure, hotwell + CST + SG, at hot zero power: AFW now comes OUT OF THE CST */
+  var e11 = EN.createEngine({ initial_state: 'hot_zero_power' }), x11 = ride(e11, 120);
+  ck('d(M_sg + M_hw + M_cst) - integral(leak - vented)  (AFW internal)', x11.dSG + x11.dHW + x11.dCST - x11.ext, 0, 1e-6, 'kg');
+  ckT('the CST paid for the aux feed (fell > 30 kg in 120 s)', x11.dCST < -30, x11.dCST.toFixed(2) + ' kg');
+  /* a low hotwell is made up from the CST — the starvation case of section 6, makeup ON */
+  var e12 = EN.createEngine({});
+  EN.command(e12, 'dump_mode', 'off'); EN.command(e12, 'turbine_trip', true);
+  e12.cd.hotwell_kg = 0.02 * CD.hotwellNormalKg();
+  var x12 = ride(e12, 40);
+  ckT('makeup flowed into a low hotwell (> 300 kg in 40 s)', x12.mk > 300, x12.mk.toFixed(0) + ' kg');
+  ck('closure with makeup flowing', x12.dSG + x12.dHW + x12.dCST - x12.ext, 0, 1e-6, 'kg');
+  /* a full hotwell rejects to the CST */
+  var e13 = EN.createEngine({ initial_state: 'hot_shutdown' });
+  e13.cd.hotwell_kg = 0.75 * CD.hotwellSpanKg();
+  var x13 = ride(e13, 20);
+  ckT('reject flowed out of a high hotwell (> 100 kg in 20 s)', x13.rj > 100 && x13.dCST > 100, x13.rj.toFixed(0) + ' kg');
+  ck('closure with reject flowing', x13.dSG + x13.dHW + x13.dCST - x13.ext, 0, 1e-6, 'kg');
+  /* an EMPTY CST: aux feed carries on from service water ("Unlimited service water", Ginna ch10
+   * Table 10.1-1) and the CST stays at zero — never negative, never pretending to supply */
+  var e14 = EN.createEngine({ initial_state: 'hot_zero_power' });
+  e14.cd.cst_kg = 5;
+  var x14 = ride(e14, 60);
+  ckT('the CST ran dry and stays at zero', CD.cstKg(e14.cd) === 0, CD.cstKg(e14.cd) + ' kg');
+  ckT('aux feed still reaches the generator (service water)', cap.drv.afw_kgs > 0, 'afw ' + cap.drv.afw_kgs + ' kg/s');
+  ck('closure across the switchover to service water', x14.dSG + x14.dHW + x14.dCST - x14.ext, 0, 1e-6, 'kg');
+  /* the switch: off holds the CST and gives AFW its unlimited source back */
+  var e15 = EN.createEngine({ initial_state: 'hot_zero_power' });
+  EN.command(e15, 'hotwell_makeup', false);
+  var x15 = ride(e15, 60);
+  ckT('makeup OFF: the CST does not move and AFW still feeds', x15.dCST === 0 && cap.drv.afw_kgs > 0,
+      'dCST ' + x15.dCST + ', afw ' + cap.drv.afw_kgs);
+  ck('true_state.cst_mass_kg = the inventory', x11.ts.cst_mass_kg, e11.cd.cst_kg, 1e-9, 'kg');
+  ck('instruments.cst_level tracks it', e11.ins.reading.cst_level, x11.ts.cst_level_pct, 1.5, '%');
+  var cl = AL.filter(function (a) { return a.id === 'cst_lvl_lo'; })[0] || {};
+  ck('CST LVL LO setpoint = cstLowPct()', cl.setpoint, CD.cstLowPct(), 0.005, '%');
+  function annCst(frac) {
+    var sh = new RD.shell.PWR2Engine({ initial_state: 'hot_shutdown' });
+    var L = new globalThis.RD.ControlLayer(sh, sh.getProtectionConfig());
+    sh.eng.cd.cst_kg = frac * CD.cstCapacityKg();
+    for (var k = 0; k < 250; k++) { sh.step(DT); if (k % 5 === 4) L.evaluate(sh.getInstruments(), 5 * DT); }
+    return L.alarmStates.cst_lvl_lo;
+  }
+  var cN = annCst(0.80), cL = annCst(0.30);
+  ckT('CST LVL LO: clear at 80 %, in at 30 % (full stack)', cN === 'clear' && cL !== 'clear', cN + ' / ' + cL);
 }
 
 var MUTATIONS = [
@@ -266,6 +331,16 @@ var MUTATIONS = [
   ['HOTWELL LVL HI reads the wrong channel', 'pwr_control', "{ id: 'hotwell_lvl_hi', instrument: 'hotwell_level',", "{ id: 'hotwell_lvl_hi', instrument: 'sg_level',"]
 ];
 TEXT.pwr_control = CTRL;
+MUTATIONS.push(
+  ['makeup never opens (the switch reads on, nothing flows)', 'pwr2_condenser', 'mk = Math.min(cap * valveFrac(lvl0, COND.makeup_start_pct, COND.makeup_full_pct), cstAfter / dt);', 'mk = 0;'],
+  ['reject never opens', 'pwr2_condenser', 'rj = Math.min(cap * valveFrac(lvl0, COND.reject_start_pct, COND.reject_full_pct),', 'rj = 0 * Math.min(cap,'],
+  ['makeup is free (not taken out of the CST)', 'pwr2_condenser', 'cst = cst + dt * (rj - mk - afw);', 'cst = cst + dt * (rj - afw);'],
+  ['AFW is free again (not taken out of the CST)', 'pwr2_condenser', 'cst = cst + dt * (rj - mk - afw);', 'cst = cst + dt * (rj - mk);'],
+  ['AFW keeps drawing the CST past empty', 'pwr2_engine', 'afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);', 'afwCst = awr.total_kgs;'],
+  ['the switch is ignored (makeup always on)', 'pwr2_condenser', 'function makeupOn(cd) { return cd.makeup_enabled !== false; }', 'function makeupOn(cd) { return true; }'],
+  ['the CST is sized off one tank', 'pwr2_condenser', '    csts:          2,', '    csts:          1,'],
+  ['CST LVL LO setpoint drifts off the TS minimum', 'pwr_control', "instrument: 'cst_level',        direction: 'low',      setpoint: 40.58,", "instrument: 'cst_level',        direction: 'low',      setpoint: 20.0,"]
+);
 
 var rec = [];
 runSuite(loadAll(null), rec, false);

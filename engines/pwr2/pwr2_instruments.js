@@ -168,6 +168,8 @@
     { id: 'hotwell_level',    src: 'hotwell_level_pct',        tau_s: 1.0,  sigma: 0.3,  range: [0, 100] },      /* [open] dP cell, sg_level's class (#950).
                                                                   Ginna ch10 §10.4.3: "Hotwell level is displayed in the main control room". Wired
                                                                   to no board tile yet. Inserted mid-table safely — each channel seeds its own PRNG. */
+    { id: 'cst_level',        src: 'cst_level_pct',            tau_s: 1.0,  sigma: 0.3,  range: [0, 100] },      /* [open] tank level transmitter (coordinator recommendation
+                                                                  pending owner ruling 2026-12-16). Ginna ch10: "Redundant level indications and low level alarms in the control room". */
     { id: 'mwe_output',       src: 'mwe_output',               tau_s: 0.5,  sigma: 0.2,  range: [0, 120] },      /* [open] wattmeter */
     /* containment */
     { id: 'containment_pressure', src: 'containment_pressure_mpa', tau_s: 1.0, sigma: 0.001, range: [0, 2] },    /* [open] */

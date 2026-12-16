@@ -109,6 +109,9 @@
     // engine). Appended LAST, noise 0 + noise_failure: no PRNG draw, stream byte-identical. The
     // transmitter's own noise lives in pwr2_instruments' `hotwell_level` channel.
     hotwell_level: 'hotwell_level_pct',
+    // The condensate storage tank level, % of capacity (PWR2, coordinator recommendation pending owner
+    // ruling 2026-12-16). Appended LAST, noise 0 + noise_failure: no PRNG draw.
+    cst_level: 'cst_level_pct',
   };
 
   function PWRInstruments(config, seed) {
