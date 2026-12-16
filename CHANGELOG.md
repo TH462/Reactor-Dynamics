@@ -45,7 +45,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Reactivity strip**: `true_state.reactivity_terms_pcm` as change since a ZERO mark, `excess` folded out, net on the same scale.
 - **Service**: `selectPlant` no longer carries the profile to a different `plant_id` (critic L5); the UI passes `simplified` explicitly on every build. Trend preset for this plant: load, Tavg, reactivity, power.
 - **Home page**: a "Simplified PWR" card behind the new `simple_pwr` flag (stage `preview`).
-- Migration: none (no save-format change). Not verified: which board a saved simplified game reloads onto.
+- **Critic round 1 (2026-12-16):** a saved simplified game continues on the simplified board and autosaves as `pwr_simple`; no full-PWR opener, walkthroughs bar or walkthrough help on this plant; new `control_state.heater_demand_pct` (manual heater demand, null in auto) is the heater thumb, delivery is the triangle, SHED shows on a shed; arrow keys drive the rods; a COMPUTED tag on the reactivity panel; the trip lamp reads `instruments.rps_scrammed`; no `trip_limit` drop once tripped; load slider 0–120 MWe.
+- Migration: none (no save-format change; `heater_demand_pct` is a new published field only).
 
 ### Added — the Simplified PWR engine profile, would-trip list and reactivity breakdown (2026-12-16, #950 Phase 1a; flag-gated, nothing on the website)
 

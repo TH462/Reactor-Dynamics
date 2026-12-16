@@ -99,3 +99,5 @@
 #simpleBoard .sbd-rx .cell:nth-child(1) { grid-area: 1 / 1; } #simpleBoard .sbd-rx .cell:nth-child(2) { grid-area: 2 / 1; } #simpleBoard .sbd-rx .cell:nth-child(3) { grid-area: 3 / 1; }
 #simpleBoard .sbd-rx .cell:nth-child(4) { grid-area: 1 / 2; } #simpleBoard .sbd-rx .cell:nth-child(5) { grid-area: 2 / 2; } #simpleBoard .sbd-rx .cell:nth-child(6) { grid-area: 3 / 2; }
 #simpleBoard .sbd-rx .cell.net { grid-area: 4 / 2; }
+#simpleBoard .sbd-sl.warn .lbl { color: #ffd166; }
+#simpleBoard .sbd-rx .hd .calc { font-size: 9px; letter-spacing: .12em; color: #7f96a8; border: 1px solid #2f3f4b; border-radius: 3px; padding: 0 5px; }

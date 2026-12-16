@@ -33,7 +33,15 @@ var B = 'ui/diagram/board/pwr_simple_board.js', A = 'ui/app.js', S = 'layers/sim
 var PATCH = {
   card_not_simplified: [A, "function engSimp(key) { var e = ENGINES[key || ui.engineKey]; return !!(e && e.simplified); }", "function engSimp(key) { return false; }"],
   no_flash:            [B, 'var lit = wt.length > 0 && !tripped;', 'var lit = false;'],
-  no_speed_drop:       [S, "    if (wtRose && this._simplified === true) return 'trip_limit';\n", ''],
+  no_speed_drop:       [S, "    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';", "    if (false) return 'trip_limit';"],
+  drop_after_trip:     [S, "if (wtRose && this._simplified === true && !this._snapScrammed(snap))", "if (wtRose && this._simplified === true)"],
+  load_full_board:     [A, ": (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;", ": pid;"],
+  opener_offered:      [A, "if (!flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
+  walkthroughs_bar:    [A, "if (!flagOn('checklists') || engSimp()) return '';", "if (!flagOn('checklists')) return '';"],
+  idle_full_text:      [A, "(engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML)", "IDLE_INSTR_HTML"],
+  no_shed_word:        [B, "warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },", ""],
+  thumb_is_delivery:   [B, "return fin(c.heater_demand_pct) ? c.heater_demand_pct : c.heater_power_pct;", "return c.heater_power_pct;"],
+  arrows_ignored:      [A, "e.preventDefault(); if (!e.repeat) RD.PwrSimpleBoard.rodStart(e.key === 'ArrowUp' ? 1 : -1); return;", "return;"],
   profile_carries:     [S, ": (this._simplified === true && plantId === this.activePlantId);", ": this._simplified === true;"],
   zero_ignored:        [B, "addEventListener('click', function () { if (last) setMark(last);", "addEventListener('click', function () { if (0) setMark(last);"],
   rx_sign_flipped:     [B, "d[x.key] = (t[x.key] || 0) - (mark[x.key] || 0);", "d[x.key] = (mark[x.key] || 0) - (t[x.key] || 0);"],
@@ -99,6 +107,10 @@ function shadowRoot() {
              fc: s.control_state.feed_coupled, ha: s.control_state.heater_auto, sa: s.control_state.spray_auto }; });
   ck('1c. the card boots a SIMPLIFIED plant (eng.simplified) on the simplified board, the full board unmounted', st.simp === true && st.sb && !st.fb, JSON.stringify(st));
   ck('1d. ...with feedwater and the pressurizer in MANUAL at the start', st.fc === false && st.ha === false && st.sa === false, JSON.stringify(st));
+  var ins = await p.evaluate(function () { var t = (document.getElementById('instrCurrent') || document.body).innerText;
+    return { opener: !!document.querySelector('[data-opener-start]'), bar: !!document.querySelector('[data-open-ckl]'), walk: /Walkthroughs/.test(t), simpleText: /Simplified PWR/.test(t) }; });
+  ck('1e. no full-PWR opener is offered on this plant (critic H2)', ins.opener === false, JSON.stringify(ins));
+  ck('1f. ...nor the walkthroughs bar, and the idle help is the Simplified PWR\'s own', ins.bar === false && ins.walk === false && ins.simpleText === true, JSON.stringify(ins));
 
   // helpers --------------------------------------------------------------
   /* rearm: a player who presses the speed back up after every other drop (an alarm drops it too) —
@@ -160,6 +172,10 @@ function shadowRoot() {
   var bar = await p.evaluate(function () { return document.querySelector('.sbd-rodbar .val b').textContent; });
   ck('3b. holding IN drives them in, and the position bar reads the plant', g2 < g1 && bar === String(g2), g1 + ' -> ' + g2 + ', bar ' + bar);
 
+  await p.evaluate(function () { document.activeElement && document.activeElement.blur(); });
+  await p.keyboard.down('ArrowUp'); await ride(6, 1); await p.keyboard.up('ArrowUp'); await p.waitForTimeout(80);
+  var g3 = (await snap()).c.rod_groups[0].steps; await ride(2, 1); var g3b = (await snap()).c.rod_groups[0].steps;
+  ck('3b2. the Up arrow drives the rods out, release stops them (critic L1)', g3 > g2 && g3b === g3, g2 + ' -> ' + g3 + ' -> ' + g3b);
   await p.evaluate(function () { window.__cmds = []; });
   await sliderTo('boron', 0.8);
   var sb = await snap(), ch = (sb.a.channels || []).filter(function (c) { return c.id === 'boron_conc'; })[0];
@@ -172,6 +188,13 @@ function shadowRoot() {
   var h0 = await snap(); await ride(60, 10); var h1 = await snap();
   ck('3e. the heater slider sets 100 % and pressure rises (1 min)', Math.abs(h1.c.heater_power_pct - 100) < 0.5 && h1.i.primary_pressure > h0.i.primary_pressure + 0.03,
      h0.c.heater_power_pct.toFixed(0) + ' -> ' + h1.c.heater_power_pct.toFixed(0) + ' %, ' + (h0.i.primary_pressure * 145.038).toFixed(0) + ' -> ' + (h1.i.primary_pressure * 145.038).toFixed(0) + ' psi');
+  var hv = await p.evaluate(function () { return document.querySelector('[data-sb-slider="heaters"] .val b').textContent; });
+  await p.evaluate(function () { RD.__dev.service().engine.eng.pz.shedLatch = true; });   // PLANTED: the heater shed latch
+  await ride(2, 1);
+  var sh = await snap(), shw = await p.evaluate(function () { var e = document.querySelector('[data-sb-slider="heaters"]'); return { warn: e.getAttribute('data-warn'), thumb: e.querySelector('.val b').textContent, lbl: e.querySelector('.lbl').textContent }; });
+  ck('3e2. a planted heater shed: delivery 0, the thumb keeps the 100 % demand, the label says SHED (critic M1)',
+     sh.c.heaters_shed === true && sh.c.heater_power_pct < 1 && sh.c.heater_demand_pct === 100 && shw.thumb === '100' && shw.warn === 'SHED' && hv === '100',
+     'delivered ' + sh.c.heater_power_pct.toFixed(1) + ', demand ' + sh.c.heater_demand_pct + ', ' + JSON.stringify(shw));
   await sliderTo('heaters', 0); await sliderTo('spray', 1.0);
   var p0 = await snap(); await ride(30, 10); var p1 = await snap();
   ck('3f. the spray slider opens spray and pressure falls (30 s)', p1.c.spray_demand_pct > 95 && p1.c.spray_valve_pct > 50 && p1.i.primary_pressure < p0.i.primary_pressure - 0.03,
@@ -191,7 +214,7 @@ function shadowRoot() {
   var zs = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { return Math.abs(+c.getAttribute('data-v')); }); });
   ck('5a. ZERO sets every reactivity bar to 0', zs.length === 7 && Math.max.apply(null, zs) < 1e-9, zs.map(function (v) { return v.toFixed(3); }).join(' '));
   await p.click('[data-sb-feed="auto"]');   // keep the SG in hand through the cut; the strip is the subject
-  await sliderTo('load', 80 / 110);
+  await sliderTo('load', 80 / 120);
   var lc = await snap();
   await ride(120, 10);
   var rv = await p.evaluate(function () { var o = {}; [].forEach.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { o[c.getAttribute('data-rx')] = +c.getAttribute('data-v'); }); return o; });
@@ -223,11 +246,21 @@ function shadowRoot() {
   ck('4f. tripped, the button reads RESET TRIP and sends reset_rps; with low-low SG level standing the reset is held and the caption says why', rs.big === 'RESET TRIP' && rs.cmds.indexOf('reset_rps') >= 0 && rs.scr === true && /RESET BLOCKED/.test(rs.sub) && /STEAM GENERATOR/.test(rs.sub),
      JSON.stringify(rs));
 
+  /* L4: once tripped, a new would-trip edge does not drop the clock */
+  await fresh();
+  await p.click('#sbTrip'); await ride(3, 1);
+  await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'primary_leak', gpm: 2000 }); });
+  var r4 = await ride(60, 60, true);
+  ck('4g. tripped first, a later would-trip edge does not drop the clock (critic L4)', r4.firstWt && r4.dropWhy !== 'trip_limit',
+     (r4.firstWt ? 'first would-trip ' + r4.firstWt.t.toFixed(1) + ' s ' + r4.firstWt.ids.join(',') : 'no would-trip edge') + ', drop ' + r4.dropWhy);
+
   /* ---- 6. the full PWR, and the profile across a plant switch ---- */
   await p.evaluate(function () { RD.__dev.switchEngine('pwr2'); RD.__dev.service().stop(); });
   await p.waitForTimeout(250);
   var fu = await p.evaluate(function () { var svc = RD.__dev.service(); return { simp: !!(svc.engine.eng && svc.engine.eng.simplified), sb: RD.PwrSimpleBoard.isMounted(), fb: RD.PwrBoard.isMounted(), dom: !!document.getElementById('simpleBoard') }; });
   ck('6a. switching to the full PWR gives a non-simplified plant on the full board', fu.simp === false && !fu.sb && fu.fb && !fu.dom, JSON.stringify(fu));
+  var fo = await p.evaluate(function () { return !!document.querySelector('[data-opener-start]') && !!document.querySelector('[data-open-ckl]'); });
+  ck('6a2. ...where the opener and the walkthroughs bar are offered again', fo === true, String(fo));
   var l5 = await p.evaluate(function () {
     var svc = RD.__dev.service(), Real = RD.pwr2.shell.PWR2Engine, seen = [];
     RD.BWREngine = function (o) { seen.push(o.simplified === true); return new Real(o); };
@@ -242,8 +275,30 @@ function shadowRoot() {
   });
   ck('6b. a switch to another plant_id never carries the profile (critic L5)', l5.a === true && l5.bwrGotSimp === false && l5.svcSimp === false && l5.back === false, JSON.stringify(l5));
 
+  /* ---- 7. save, reload, Continue (critic H1) ---- */
+  var q = await ctx.newPage();
+  q.on('pageerror', function (e) { errs.push(e.message); });
+  var SURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple&dev=1';
+  await q.goto(SURL); await q.waitForSelector('#mainMenuBtn'); await q.waitForTimeout(600);
+  if (await q.isVisible('#missionOverlay')) { await q.keyboard.press('Escape'); await q.waitForTimeout(200); }
+  await q.evaluate(function () { var svc = RD.__dev.service(); svc.stop(); svc.running = true; svc.timeAcceleration = 10; while (svc.simTime < 30) svc.tick(); svc.running = false; });
+  await q.reload(); await q.waitForSelector('#mainMenuBtn'); await q.waitForTimeout(600);   // pagehide -> autosave
+  var a1 = await q.evaluate(function () { try { return JSON.parse(localStorage.getItem('rd_autosave')).engine; } catch (e) { return null; } });
+  await q.waitForSelector('[data-mcontinue]', { timeout: 5000 }).catch(function () {});
+  var hasCont = await q.isVisible('[data-mcontinue]');
+  if (hasCont) { await q.click('[data-mcontinue]'); await q.waitForTimeout(500); }
+  var c1 = await q.evaluate(function () { var svc = RD.__dev.service(); return { simp: !!(svc.engine.eng && svc.engine.eng.simplified), sb: RD.PwrSimpleBoard.isMounted(), fb: RD.PwrBoard.isMounted(), t: svc.simTime }; });
+  ck('7a. Continue on a saved simplified game mounts the simplified board on a simplified plant', a1 === 'pwr_simple' && hasCont && c1.simp && c1.sb && !c1.fb && c1.t >= 29, 'saved as ' + a1 + ', continue ' + hasCont + ', ' + JSON.stringify(c1));
+  await q.evaluate(function () { var svc = RD.__dev.service(); svc.stop(); svc.running = true; svc.timeAcceleration = 10; var t0 = svc.simTime; while (svc.simTime < t0 + 20) svc.tick(); svc.running = false; });
+  await q.reload(); await q.waitForSelector('#mainMenuBtn');
+  var a2 = await q.evaluate(function () { try { return JSON.parse(localStorage.getItem('rd_autosave')).engine; } catch (e) { return null; } });
+  ck('7b. ...and the next autosave still stores engine pwr_simple', a2 === 'pwr_simple', String(a2));
+  await q.close();
+
   ck('page errors: none', errs.length === 0, errs.slice(0, 3).join(' | '));
   await br.close();
   console.log('\n' + pass + '/' + (pass + fail) + (INJ ? '  [INJECT=' + INJ + ']' : ''));
   process.exit(fail ? 1 : 0);
-})().catch(function (e) { console.error(e); process.exit(2); });
+})().catch(function (e) {   // a throw still reports a tally: the crash counts as one failed check (critic L5)
+  console.error(e); fail++; console.log('\n' + pass + '/' + (pass + fail) + (INJ ? '  [INJECT=' + INJ + ']' : '') + '  (aborted)'); process.exit(1);
+});

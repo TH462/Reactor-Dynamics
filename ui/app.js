@@ -3870,6 +3870,20 @@
     '<button type="button" class="btn linkish" data-open-tour="1">Quick tour</button> · ' +
     'advanced failures under <b>Inject Failure</b>.</p>' +
     '</div>';
+  /* The Simplified PWR's idle panel (#950 critic H2): no walkthroughs or courses exist for it, so
+   * the lines that point at them go. */
+  var IDLE_INSTR_SIMPLE_HTML =
+    '<div class="instr-idle">' +
+    '<p class="instr-idle-lead">Free play on the Simplified PWR — nothing here acts on its own: no automatic trip, manual feed and pressurizer. Move a control and watch the plant answer.</p>' +
+    '<ol class="instr-idle-list">' +
+    '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
+    '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
+    '<li><b>Reactor Trip</b> flashes when a real plant would trip itself. Here, tripping is your call.</li>' +
+    '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again.</li>' +
+    '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition and reset.</li>' +
+    '</ol>' +
+    '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +
+    '</div>';
   /* IN FREE PLAY THE INSTRUCTOR POINTS AT THE CHECKLISTS TAB (#443 -> #598 item 16).
    *
    * It is the default open panel and it had nothing to say when no module is running, so it
@@ -3890,7 +3904,7 @@
    * updates lastToolsTab and fires the panel telemetry. Calling selectTab() directly would
    * switch the tab and silently drop both. */
   function idleLauncherHtml() {
-    if (!flagOn('checklists')) return '';
+    if (!flagOn('checklists') || engSimp()) return '';   // the Simplified PWR has no walkthroughs (#950)
     return '<div class="instr-launch"><button type="button" class="btn instr-launch-bar" ' +
       'data-open-ckl="1" data-scanner-hint="Open Main Menu → Walkthroughs — guided procedures ' +
       'that check themselves off the instruments as you operate.">' +
@@ -3914,7 +3928,10 @@
    * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
   var openerConfirm = null;
   function openerFor() {
-    if (!flagOn('openers') || !service) return null;
+    /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
+     * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
+     * wears freePlayOnly too and keeps its opener. */
+    if (!flagOn('openers') || !service || engSimp()) return null;
     var all = RD.OPENERS || {};
     for (var k in all) {
       var o = all[k];
@@ -3949,7 +3966,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + IDLE_INSTR_HTML);
+    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML));
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -8308,7 +8325,7 @@
     } catch (e) { /* never break the menu */ }
   }
   function openerForEngine(key) {
-    if (!flagOn('openers')) return null;
+    if (!flagOn('openers') || engSimp(key)) return null;   // none on the Simplified PWR (#950 critic H2)
     var pid = engId(key), all = RD.OPENERS || {};
     for (var k in all) if (all[k].plant_id === pid) return all[k];
     return null;
@@ -12589,6 +12606,9 @@
       // drive continuously (at the S/M/F speed); a quick tap moves one step — the board's
       // rod machine owns the tap-vs-hold decision, so we just relay down/up here.
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (ui.plant === 'pwr' && RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) {   // the Simplified PWR's rods (#950 critic L1)
+          e.preventDefault(); if (!e.repeat) RD.PwrSimpleBoard.rodStart(e.key === 'ArrowUp' ? 1 : -1); return;
+        }
         if (ui.plant !== 'pwr' || !RD.PwrBoard || !RD.PwrBoard.isMounted()) return;
         e.preventDefault();
         if (e.repeat) return;   // key auto-repeat: the hold is already running
@@ -12599,6 +12619,7 @@
     // Release the rod drive when the arrow key comes up (parity with button release).
     document.addEventListener('keyup', function (e) {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) RD.PwrSimpleBoard.rodStop();
       if (RD.PwrBoard && RD.PwrBoard.driveRod) RD.PwrBoard.driveRod('control_rods', 0, false);
     });
     // Safety net: if the window loses focus mid-hold (alt-tab, etc.) the keyup can be
@@ -13686,8 +13707,10 @@
      * save — and on a published build that engine is not in the page at all, so the next
      * Reset would ask engineCtor() for a constructor that does not exist. Latent while both
      * engines loaded everywhere and the two keys differed only in the menu highlight. */
-    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre') : pid;
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre')
+                 /* the Simplified PWR shares plant_id 'pwr2'; the restored engine carries the profile (#950 critic H1) */
+                 : (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     /* The defaults above just replaced any trend a beat put on the chart; forget which one was
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the

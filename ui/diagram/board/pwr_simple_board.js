@@ -49,7 +49,7 @@
                get: function (s) { var c = chan(s, 'boron_conc'); return c && fin(c.setpoint) ? c.setpoint : IN(s).boron_analyzer; },
                act: function (s) { return IN(s).boron_analyzer; },
                send: function (v) { cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: v, engage: true }); } },
-    load:    { label: 'LOAD', unit: 'MWe', lo: 0, hi: 110, step: 1,
+    load:    { label: 'LOAD', unit: 'MWe', lo: 0, hi: 120, step: 1,
                get: function (s) { var c = CS(s); return fin(c.load_cmd_mwe) ? c.load_cmd_mwe : c.load_target_mwe; },
                act: function (s) { return IN(s).mwe_output; },
                send: function (v) { cmd({ action: 'set_load_target', mwe: v }); } },
@@ -58,12 +58,13 @@
                act: function (s) { return (IN(s).fw_flow || 0) * GPM_FEED; },
                off: feedAuto,
                send: function (v) { cmd({ action: 'set_feedwater_flow', pct: v / GPM_FEED_PER_PCT }); } },
-    /* `heater_power_pct` is DELIVERED heater power (it lags the demand by tens of seconds) and the
-     * plant publishes no heater demand, so the thumb holds what was sent until delivery catches up. */
-    heaters: { label: 'HEATERS', unit: '%', lo: 0, hi: 100, step: 1, lagged: true,
-               get: function (s) { return CS(s).heater_power_pct; },
-               act: function () { return null; },
+    /* Thumb = the operator's manual demand (`heater_demand_pct`); triangle = DELIVERED power
+     * (`heater_power_pct`), which a shed takes to zero while the demand stands (critic M1). */
+    heaters: { label: 'HEATERS', unit: '%', lo: 0, hi: 100, step: 1,
+               get: function (s) { var c = CS(s); return fin(c.heater_demand_pct) ? c.heater_demand_pct : c.heater_power_pct; },
+               act: function (s) { return CS(s).heater_power_pct; },
                off: function (s) { return CS(s).heater_auto === true; },
+               warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },
                send: function (v) { cmd({ action: 'set_heater', power_pct: v }); } },
     spray:   { label: 'SPRAY', unit: '%', lo: 0, hi: 100, step: 1,
                get: function (s) { var c = CS(s); return fin(c.spray_demand_pct) ? c.spray_demand_pct : c.spray_valve_pct; },
@@ -115,9 +116,11 @@
       update: function (s) {
         isOff = !!(sp.off && sp.off(s));
         w.classList.toggle('off', isOff);
-        lbl.textContent = isOff && sp.autoLabel ? sp.autoLabel : sp.label + (isOff ? ' (AUTO)' : '');
+        var wn = sp.warn ? sp.warn(s) : null;
+        lbl.textContent = (isOff && sp.autoLabel ? sp.autoLabel : sp.label + (isOff ? ' (AUTO)' : '')) + (wn ? ' · ' + wn : '');
+        w.classList.toggle('warn', !!wn); w.setAttribute('data-warn', wn || '');
         var v = sp.get(s); cur = fin(v) ? v : null;
-        if (held && (isOff || (cur != null && Math.abs(cur - held.v) <= sp.step / 2) || Date.now() - held.t > (sp.lagged ? 90000 : 2500))) held = null;
+        if (held && (isOff || (cur != null && Math.abs(cur - held.v) <= sp.step / 2) || Date.now() - held.t > 2500)) held = null;
         if (drag == null) draw(held ? held.v : (cur != null ? cur : sp.lo));
         var a = sp.act(s);
         act.style.display = fin(a) ? '' : 'none';
@@ -219,7 +222,7 @@
     t.addEventListener('click', function () { cmd({ action: isTripped ? 'reset_rps' : 'scram' }); });
     return { el: t, update: function (s) {
       var wt = ((s.rps_state || {}).would_trip) || [];
-      var tripped = TS(s).scrammed === true || IN(s).rps_scrammed === true;
+      var tripped = IN(s).rps_scrammed === true;   // the lamp reads the instrument (HR1, critic L3)
       var lit = wt.length > 0 && !tripped;
       t.className = 'sbd-trip ' + (tripped ? 'tripped' : lit ? 'lit' : 'idle');
       t.setAttribute('data-would-trip', wt.join(','));
@@ -246,7 +249,7 @@
       return '<div class="cell" data-rx="' + t.key + '"><div class="nm">' + t.label + '<span class="s"></span></div><div class="bar"><div class="axis"></div><div class="b"></div></div><div class="v">0</div></div>';
     }).join('');
     w.innerHTML = '<div class="hd" title="Computed from the physics. No real plant has a meter for reactivity."><span class="ttl mono">REACTIVITY</span>' +
-      '<span class="since"></span><button class="bd-btn zero" id="sbRxZero" title="Start counting from now">ZERO</button></div>' +
+      '<span class="calc mono">COMPUTED</span><span class="since"></span><button class="bd-btn zero" id="sbRxZero" title="Start counting from now">ZERO</button></div>' +
       '<div class="grid">' + cells + '<div class="cell net" data-rx="net"><div class="nm">Net<span class="s"></span></div><div class="bar"><div class="axis"></div><div class="b"></div></div><div class="v">0</div></div></div>' +
       '<div class="foot mono"><span class="lo"></span><span>pcm · + adds power</span><span class="hi"></span></div>';
     parent.appendChild(w);
@@ -480,6 +483,7 @@
     lastSnapshot: function () { return last; },
     // test seams (verify_simple_board_ui): the same paths a player's hands take
     slider: function (k) { return sliders[k] || null; },
+    rodStart: rodStart, rodStop: rodStop,   // ui/app.js arrow keys (critic L1)
     rx: function () { return rx; }
   };
 })();

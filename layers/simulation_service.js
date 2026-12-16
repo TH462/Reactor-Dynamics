@@ -1357,7 +1357,7 @@
     if (!this._prevTrueState) return null;
     if (!this.attentionStops) return null;          // operator turned dropouts off (Settings)
     if (this._snapScrammed(snap) && !this._prevScrammed) return 'scram';
-    if (wtRose && this._simplified === true) return 'trip_limit';
+    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';   // not once tripped (critic L4)
     if (this._anyNewFailure(snap.active_failures)) return 'failure';
     // …and the arrival has to be one that ASKS for something. A status-class tile
     // arrives already acknowledged (#240 follow-up ruling) because it reports a
