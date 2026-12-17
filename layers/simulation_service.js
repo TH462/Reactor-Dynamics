@@ -1197,7 +1197,14 @@
     // here, so the next sandbox checkpoint lands a full interval later instead of
     // immediately on top of the target.
     this._lastSandboxCpMs = this._now();
-    return this._restore(target, scope === 'world', silent);
+    var rr = this._restore(target, scope === 'world', silent);
+    /* A REWIND ABANDONS THE FUTURE, TRY AGAIN'S MARK WITH IT (arcade critic round 2, 2026-12-17). A mark laid after the
+     * restored moment belongs to a timeline that no longer happened: TRY AGAIN jumped FORWARD into it (MEASURED: mark at
+     * 120 s, rewind to 30 s, feed cut, TRY AGAIN -> 120 s and 80 MWe, with the feed-loss branch's 90 s checkpoint left
+     * in the ring under it). Drop it; TRY AGAIN falls back to the boot point until a new mark is laid. The ring is
+     * already cut at the target above. */
+    if (rr && this._retryMark && this._retryMark.metadata && this._retryMark.metadata.sim_time > target.metadata.sim_time + 1e-9) this._retryMark = null;
+    return rr;
   };
 
   // The snapshot's instructor block: the extended shape (M6 getSnapshotBlock —

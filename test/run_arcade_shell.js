@@ -47,7 +47,7 @@ function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log(' 
 /* run `fn` with an injection in force; every injection is undone afterwards */
 function withInject(inj, fn) {
   var Ctor = NS.ArcadeEngine, kern = RD.ControlLayer.prototype.handleCommand, reg = RD.FLAG_REGISTRY.pwr_arcade.stage;
-  var lsv = NS.ArcadeEngine.prototype.loadState, avail = NS.available, sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
+  var rwd = RD.SimulationService.prototype._rewind, lsv = NS.ArcadeEngine.prototype.loadState, avail = NS.available, sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
   try {
     if (inj === 'unregistered') NS.ArcadeEngine = undefined;
     else if (inj === 'kernel_swallow') RD.ControlLayer.prototype.handleCommand = function (c) {
@@ -64,11 +64,12 @@ function withInject(inj, fn) {
     else if (inj === 'old_selector') NS.SHELL_INJECT = 'old_selector';
     else if (inj === 'flag_ignored') NS.available = function () { return true; };
     else if (inj === 'retry_unarmed') RD.SimulationService.prototype.selectPlant = function () { var r = sel.apply(this, arguments); this._retryBootPending = false; return r; };
+    else if (inj === 'stale_mark') RD.SimulationService.prototype._rewind = function () { var m = this._retryMark, r = rwd.apply(this, arguments); this._retryMark = m; return r; };
     else if (inj) NS.SHELL_INJECT = inj;
     return fn();
   } finally {
     NS.ArcadeEngine = Ctor; RD.ControlLayer.prototype.handleCommand = kern; RD.FLAG_REGISTRY.pwr_arcade.stage = reg;
-    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel; NS.available = avail; NS.ArcadeEngine.prototype.loadState = lsv;
+    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel; RD.SimulationService.prototype._rewind = rwd; NS.available = avail; NS.ArcadeEngine.prototype.loadState = lsv;
   }
 }
 function svc(seed) { var s = new RD.SimulationService({ seed: seed || 42 }); var r = s.selectPlant('pwr_arcade', 'hot_full_power', null); return { s: s, r: r }; }
@@ -174,6 +175,19 @@ var PROBES = [
     var r = v.s.handleCommand({ action: 'try_again' }), ts = v.s.engine.getTrueState();
     return [['feed to 0 through the service melts the core (no trip) — the end state the board shows', melted, melted ? 'melted at ' + at.toFixed(0) + ' s' : 'no melt in 7200 s'],
             ['TRY AGAIN restores the plant before it: covered, no damage, no melt', !!r && r.type === 'state' && ts.core_state === 'covered' && !ts.core_damage && !ts.core_melt, ts.core_state + ', damage ' + ts.core_damage + ', melt ' + ts.core_melt]];
+  } },
+  /* arcade critic round 2 (2026-12-17): a REWIND abandons TRY AGAIN's later mark. MEASURED before the fix on all three
+   * service plants: mark at 120 s, rewind to 30 s, feed cut, TRY AGAIN jumped FORWARD to 120 s and 80 MWe. */
+  { name: 'a rewind drops a later TRY AGAIN mark', inj: 'stale_mark', run: function () {
+    var v = svc(), s = v.s; function adv(sec) { var t1 = s.simTime + sec; while (s.simTime < t1 - 1e-9) s.advanceCycles(1); }
+    adv(30); s._pushCheckpoint(); adv(30); s.handleCommand({ action: 'set_load_target', mwe: 80 }); adv(60); s.handleCommand({ action: 'set_retry_mark' });
+    adv(20); s.handleCommand({ action: 'rewind', steps: 1 }); var tr = s.simTime;
+    s.handleCommand({ action: 'set_feedwater_flow', pct: 0 }); adv(60); s._pushCheckpoint(); adv(30);
+    var r = s.handleCommand({ action: 'try_again' }), t = s.simTime, load = s.engine.getControlState().load_target_mwe;
+    var ring = s.checkpoints.map(function (c) { return c.metadata.sim_time; });
+    return [['TRY AGAIN after a rewind past the mark never jumps forward into the abandoned timeline (falls back to the boot point)', !!r && r.type === 'state' && t <= tr + 1e-6 && load === 100,
+              'rewound to ' + tr.toFixed(0) + ' s; TRY AGAIN -> ' + t.toFixed(0) + ' s, load ' + load + ' MWe'],
+            ['…and the rewind ring holds nothing later than the restored moment', ring.every(function (x) { return x <= t + 1e-6; }), 'ring [' + ring.map(function (x) { return x.toFixed(0); }).join(',') + ']']];
   } },
   { name: 'a P4 save migrates', inj: 'no_migration', run: function () {
     var v = svc(); v.s.advanceCycles(50);

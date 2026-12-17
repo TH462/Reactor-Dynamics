@@ -470,8 +470,8 @@
     if (!end) return;
     setText($('endbanHead'), cs === 'melted' ? 'CORE MELTED' : 'CORE DAMAGED');
     setText($('endbanBody'), cs === 'melted'
-      ? 'The fuel got hot enough to melt. On a real plant this is the accident everything else is there to prevent. TRY AGAIN puts the plant back where it was last steady.'
-      : 'The fuel cladding got hotter than 2,200 °F (1,204 °C) and has started to fail. TRY AGAIN puts the plant back where it was last steady.');
+      ? 'The fuel got hot enough to melt. On a real plant this is the accident everything else is there to prevent. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.'
+      : 'The fuel cladding got hotter than 2,200 °F (1,204 °C) and has started to fail. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.');
   }
 
   // ---- header
@@ -571,7 +571,7 @@
     var T = RD.Telemetry; $('fbSend').disabled = !(T && T.enabled && T.enabled());
     if ($('fbSend').disabled) setText($('fbStatus'), 'Sending is not set up on this copy. Please email instead.');
   }
-  function tryAgain() { var r = cmd({ action: 'try_again' }); if (r && r.type === 'state') scan('Back to where the plant was last steady.'); }
+  function tryAgain() { var r = cmd({ action: 'try_again' }); if (r && r.type === 'state') scan('Back to the last moment the plant was steady and inside every limit.'); }
 
   function wire() {
     Object.keys(SL).forEach(function (k) { sliders[k] = buildSlider(k); });

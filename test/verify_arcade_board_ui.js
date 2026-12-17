@@ -47,6 +47,9 @@ var PATCH = {
   banner_never:     [B, "var cs = IN(s).core_state, end = cs === 'damaged' || cs === 'melted', ban = $('endban');", "var cs = IN(s).core_state, end = false, ban = $('endban');", ['5a']],
   banner_try_dead:  [B, "$('endbanTry').addEventListener('click', tryAgain);", '', ['5b', '5c']],
   no_marks:         [B, "if (isSteady(s) && t - markT >= MARK_EVERY_S) {", "if (false) {", ['5c', '5d']],
+  steady_no_band:   [B, "if (!(v >= d.normLo && v <= d.normHi)) ok = false;", '', ['5e']],
+  steady_no_rate:   [B, "    return ph - pl < STEADY_DP_PSI && th - tl < STEADY_DT_F;", '    return true;', ['5f']],
+  pzr_chip_small:   [C, '@media (max-width: 700px) { .card .bd-btn.pzr-auto { height: 40px; min-width: 60px; } }', '', ['6c']],
   steady_ignores_trip: [B, "    if ((i.would_trip || []).length) return false;\n", '', ['5d']],
   pzr_auto_dead:    [B, "$('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });", '', ['2h']],
   pzr_starts_manual:[B, "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null);", "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null); svc.handleCommand({ action: 'set_heater', power_pct: 10.4 }); svc.handleCommand({ action: 'set_spray', pct: 0 });", ['2i']],
@@ -252,9 +255,18 @@ function helpers() {
     s.handleCommand = function (c) { if (c && c.action === 'set_retry_mark') n++; return h.apply(this, arguments); };
     __T.adv(60); var clean = n; n = 0;
     E._sync = function () { Object.getPrototypeOf(this)._sync.call(this); this.instruments.reading.would_trip = ['hi_flux_hi']; };
-    __T.adv(60); var withTrip = n; delete E._sync; E._sync(); s.handleCommand = h; return { clean: clean, withTrip: withTrip }; });
+    __T.adv(60); var withTrip = n; n = 0;
+    /* out of band: the Tavg INSTRUMENT read 10 °F high (green band Tavg0 ± 5 °F), still and steady */
+    E._sync = function () { Object.getPrototypeOf(this)._sync.call(this); this.instruments.reading.tavg_c += 10 / 1.8; };
+    __T.adv(60); var outBand = n; n = 0;
+    /* in band but moving: the pressure instrument swinging ± 8 psi over 20 plant-s (a 16 psi range against the 10 psi rule) */
+    E._sync = function () { Object.getPrototypeOf(this)._sync.call(this); this.instruments.reading.pressure_mpa += 8 / 145.04 * Math.sin(2 * Math.PI * s.simTime / 20); };
+    __T.adv(90); var moving = n;
+    delete E._sync; E._sync(); s.handleCommand = h; return { clean: clean, withTrip: withTrip, outBand: outBand, moving: moving }; });
   ck('5d', 'marks: steady full power lays them every 5 plant-s; with a trip demand standing, none', d5d.clean >= 5 && d5d.withTrip === 0,
      d5d.clean + ' marks in 60 s steady, ' + d5d.withTrip + ' with hi_flux_hi standing');
+  ck('5e', 'marks: none while a gauge sits outside its green band (Tavg instrument +10 °F, still)', d5d.outBand === 0, d5d.outBand + ' marks in 60 s');
+  ck('5f', 'marks: none while pressure is still moving (± 8 psi swing over 20 s, inside the band)', d5d.moving === 0, d5d.moving + ' marks in 90 s');
   if (SHOTS) { await p.evaluate(function () { __T.fresh(); var s = __T.svc(); s.timeAcceleration = 10; s.start(); }); await p.waitForTimeout(3000);
     await slide('slLoad', 0.8); await p.waitForTimeout(6000); await p.evaluate(function () { __T.svc().stop(); });
     fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, 'desktop.png') }); }
@@ -263,6 +275,11 @@ function helpers() {
   var ph = await br.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   var q = await ph.newPage(); watch(q);
   await q.goto(url('?channel=preview&dev=1&nohowto=1')); await q.waitForSelector('.pwr-board-stage'); await q.waitForTimeout(1200);
+  /* a pressurizer slider in manual, so the AUTO chip is on screen on the COOLANT tab and measured with the rest */
+  await q.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_heater', power_pct: 20 }); RD.PwrArcadeBoard.paintNow(); });
+  await q.click('#tabs [data-tab="coolant"]'); await q.waitForTimeout(200);
+  var chip = await q.evaluate(function () { var e = document.getElementById('pzrAuto'), r = e.getBoundingClientRect(); return e.hidden ? null : [Math.round(r.width), Math.round(r.height)]; });
+  ck('6c', 'phone: the pressurizer AUTO chip, shown while a slider is manual, is at least 40 px each way', !!chip && chip[0] >= 40 && chip[1] >= 40, chip ? chip.join('x') : 'not shown');
   var tabs = ['reactor', 'coolant', 'steam', 'trend'], small = [], over = [];
   for (var ti = 0; ti < tabs.length; ti++) {
     await q.click('#tabs [data-tab="' + tabs[ti] + '"]'); await q.waitForTimeout(200);

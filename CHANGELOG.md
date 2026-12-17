@@ -43,6 +43,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Behind flag `pwr_arcade` (preview):** on the public channel the page builds nothing; the home page's Works in Progress section gets an "Arcade PWR" row beside the Simplified PWR row, which stays until the owner retires that profile (spec §9 item 6).
 - Every reading is an instrument: `pwr_arcade_shell.js` publishes the board's other indications (generator output, flows, dump and valve positions, trip demands, subcooling margin from the pressure and hot-leg gauges, and the computed xenon and reactivity displays). Gate: `test/verify_arcade_board_ui.js`, 26 checks, 25 injections.
 
+### Fixed — TRY AGAIN after a rewind no longer jumps forward (2026-12-17)
+
+- In the shared simulation service, a rewind now drops a TRY AGAIN mark laid later than the moment it restores; TRY AGAIN falls back to the boot point until a new mark is laid. Measured before the fix on the arcade plant, the Simplified PWR and the full PWR service path: mark at 120 s after a cut to 80 MWe, rewind to 30 s, feed cut, TRY AGAIN landed at 120 s and 80 MWe in the abandoned timeline. After the fix it lands at 0 s and 100 MWe. The public full PWR never lays a mark (only the Simplified and arcade boards send `set_retry_mark`), so no shipped player route reached it.
+
 ## [Alpha 1.11.1] — 2026-12-17
 
 ### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)
