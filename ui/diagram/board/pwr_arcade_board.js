@@ -43,7 +43,7 @@
 
   function cmd(c) {
     var r = svc ? svc.handleCommand(c) : null;
-    if (r && (r.type === 'error' || r.type === 'blocked')) scan(r.message || 'refused');
+    if (r && (r.type === 'error' || r.type === 'blocked')) scan(r.message || 'The plant did not take that command.');
     return r;
   }
   function scan(t) { setText($('scanText'), t); }
@@ -52,6 +52,13 @@
   /* Bands: trip limits are the engine's own would_trip setpoints (CFG.trip, spec §4); normal and alarm bands are
    * board display bands (this plant has no alarm table): the prototype's, centred on the engine's anchors. */
   var TILES = null;
+  /* one line per gauge: what it measures (Fable taste pass 2026-12-17) */
+  var HELP = { power: 'REACTOR POWER is the heat the core is making, as a percent of full.',
+    tavg: 'COOLANT TEMPERATURE is the average temperature of the water going through the core.',
+    press: 'COOLANT PRESSURE is the pressure of the whole coolant loop, held high so the water cannot boil.',
+    pzr: 'PRESSURIZER LEVEL is how full of water the pressurizer is; the rest is steam.',
+    sg: 'STEAM GENERATOR LEVEL is how much water is left in the steam generator to boil.',
+    out: 'ELECTRIC OUTPUT is the electricity the generator is sending out.' };
   function tiles() {
     var T = CFG.trip, P0 = CFG.p_setpoint_mpa * PSI, Ta = F(CFG.Tavg0_c);
     return [
@@ -61,9 +68,9 @@
         read: function (i) { return fin(i.tavg_c) ? F(i.tavg_c) : null; } },
       { k: 'press', learn: 'COOLANT PRESSURE', ind: 'PRIMARY PRESSURE', short: 'PRESSURE', unit: 'psia', dec: 0, min: 1700, max: 2420, normLo: Math.round(P0 - 25), normHi: Math.round(P0 + 25), alarmLo: Math.round(P0 - 85), alarmHi: Math.round(P0 + 65), tripLo: Math.round(T.lo_pzr_press_mpa * PSI), tripHi: Math.round(T.hi_pzr_press_mpa * PSI),
         read: function (i) { return fin(i.pressure_mpa) ? i.pressure_mpa * PSI : null; } },
-      { k: 'pzr', learn: 'PRESSURIZER LEVEL', ind: 'PRESSURIZER LEVEL', short: 'PZR LEVEL', unit: '%', dec: 0, min: 0, max: 100, normLo: 57, normHi: 67, alarmLo: 42, alarmHi: 72, tripLo: -1, tripHi: 100 * T.hi_pzr_level_frac,
+      { k: 'pzr', learn: 'PRESSURIZER LEVEL', ind: 'PRESSURIZER LEVEL', short: 'PRESSURIZER', unit: '%', dec: 0, min: 0, max: 100, normLo: 57, normHi: 67, alarmLo: 42, alarmHi: 72, tripLo: -1, tripHi: 100 * T.hi_pzr_level_frac,
         read: function (i) { return i.pzr_level_pct; } },
-      { k: 'sg', learn: 'STEAM GENERATOR LEVEL', ind: 'SG LEVEL (NARROW RANGE)', short: 'SG LEVEL', unit: '%', dec: 0, min: 0, max: 100, normLo: 55, normHi: 75, alarmLo: 30, alarmHi: 85, tripLo: 100 * T.sg_lolo_frac, tripHi: 101,
+      { k: 'sg', learn: 'STEAM GENERATOR LEVEL', ind: 'SG LEVEL (NARROW RANGE)', short: 'STEAM GEN', unit: '%', dec: 0, min: 0, max: 100, normLo: 55, normHi: 75, alarmLo: 30, alarmHi: 85, tripLo: 100 * T.sg_lolo_frac, tripHi: 101,
         read: function (i) { return i.sg_level_pct; } },
       { k: 'out', learn: 'ELECTRIC OUTPUT', ind: 'GENERATOR OUTPUT', short: 'OUTPUT', unit: 'MWe', dec: 0, min: 0, max: 110, normLo: 0, normHi: 100, alarmLo: -1, alarmHi: 104, tripLo: -1, tripHi: 1e9,
         read: function (i) { return i.mwe_output; } }
@@ -74,13 +81,13 @@
     hi_pzr_press: { tile: 'press', learn: 'Coolant pressure is above 2,350 psi.', ind: 'PZR pressure high, 2,350 psia' },
     lo_pzr_press: { tile: 'press', learn: 'Coolant pressure is below 1,775 psi.', ind: 'PZR pressure low, 1,775 psia' },
     hi_flux_hi: { tile: 'power', learn: 'Reactor power is above 115 %.', ind: 'Power range high flux, 115 %' },
-    lo_flow: { tile: null, learn: 'Coolant flow is below 87 %.', ind: 'RCS low flow, 87 %' },
-    hi_pzr_level: { tile: 'pzr', learn: 'The pressurizer is above 87 % full.', ind: 'PZR level high, 87 %' },
+    lo_flow: { tile: null, learn: 'Coolant flow is below 87 %. The coolant pump is off.', ind: 'RCS low flow, 87 %' },
+    hi_pzr_level: { tile: 'pzr', learn: 'Pressurizer level is above 87 %.', ind: 'PZR level high, 87 %' },
     sg_lolo_level: { tile: 'sg', learn: 'Steam generator level is below 17 %.', ind: 'SG level low-low, 17 %' },
-    ot_delta_t: { tile: 'tavg', learn: 'The core is too hot for this pressure.', ind: 'Overtemperature ΔT' },
-    op_delta_t: { tile: 'power', learn: 'The core is making too much heat.', ind: 'Overpower ΔT' },
-    si_lo_pzr_press: { tile: 'press', learn: 'Pressure is low enough to start emergency cooling.', ind: 'SI demand: PZR pressure low, 1,715 psia' },
-    si_lo_steam_press: { tile: null, learn: 'Steam pressure is low enough to start emergency cooling.', ind: 'SI demand: steam line pressure low' }
+    ot_delta_t: { tile: 'tavg', learn: 'The coolant is heating up too much across the core for this pressure and temperature.', ind: 'Overtemperature ΔT' },
+    op_delta_t: { tile: 'power', learn: 'The coolant is heating up across the core by more than 115 % of normal.', ind: 'Overpower ΔT' },
+    si_lo_pzr_press: { tile: 'press', learn: 'Coolant pressure is below 1,715 psi, where a real plant starts emergency cooling.', ind: 'SI demand: PZR pressure low, 1,715 psia' },
+    si_lo_steam_press: { tile: null, learn: 'Steam pressure is low enough that a real plant starts emergency cooling.', ind: 'SI demand: steam line pressure low' }
   };
   function tripWords(id) { var t = TRIPS[id]; return t ? t[reg === 'ind' ? 'ind' : 'learn'] : id; }
 
@@ -97,7 +104,7 @@
       else { cfg.valueSize = 26; cfg.labelSize = 11.5; }
       var inst = RD.BoardComps['Indicator Panel'].build(cfg, env());
       box.appendChild(inst.el); tileInst[t.k] = inst;
-      box.addEventListener('click', function () { scan(t[reg] + ': the coloured band under the number is the whole range. Green is normal, yellow is an alarm, red is where a real plant would trip.'); });
+      box.addEventListener('click', function () { var trips = t.tripHi < 1e8 || t.tripLo > -1e8 && t.tripLo > t.min; scan((reg === 'ind' ? t.ind + '.' : HELP[t.k]) + ' On the band, green is normal, gray is off normal but fine, yellow is an alarm' + (trips ? ', red is where a real plant would trip.' : '.')); });
     });
   }
   function paintGauges(s, marks) {
@@ -348,12 +355,12 @@
     var span = (x.forecast_dt_s || 0) * N, pk = x.forecast_peak_s, ahead = pk > 0 && pk < span * 0.98 && fc.length > 0 && Math.abs(x.forecast_peak_pcm - fc[0]) > 2;   // a real peak, not rounding on a flat line
     setAttr($('xePeak'), 'cx', ahead ? (pk / span * W).toFixed(1) : '-10');
     setAttr($('xePeak'), 'cy', ahead ? (H / 2 + (x.forecast_peak_pcm - ref) / mx * (H / 2 - 2)).toFixed(1) : '-10');
-    /* plant time / 60: slow processes run 60x (spec §3), so a plant-minute of xenon is a wall-second */
+    /* PLANT minutes (sim_time): equal to wall minutes at 1x, a tenth of them at 10x. Xenon runs 60x, so a plant minute is a real-plant hour */
     setText($('xePeakTxt'), ahead ? 'peak in about ' + Math.max(1, Math.round(pk / 60)) + ' min' : '');
     setText($('xeEnd'), '+' + Math.round(span / 60) + ' min');
   }
 
-  var RX = [['rods', 'Rods', 'Rods'], ['xenon', 'Xenon', 'Xenon'], ['moderator', 'Water temp', 'Moderator'], ['doppler', 'Fuel temp', 'Doppler'], ['net', 'All together', 'Net']];
+  var RX = [['rods', 'Rods', 'Rods'], ['xenon', 'Xenon', 'Xenon'], ['moderator', 'Coolant temp', 'Moderator'], ['doppler', 'Fuel temp', 'Doppler'], ['net', 'All together', 'Net']];
   var rxRows = null, rxMark = null, rxMarkT = null;
   function buildRx() {
     var host = $('rx'); host.innerHTML = ''; rxRows = {};
@@ -402,6 +409,7 @@
 
   // ---- alarms: gauge alarm bands (yellow) and standing trip demands (red); rows built once, then shown/hidden
   var alarmEls = {};
+  function sentence(u) { u = u.toLowerCase(); return u.charAt(0).toUpperCase() + u.slice(1); }
   function alarmRow(key, cls, text) {
     var a = alarmEls[key];
     if (!a) { a = document.createElement('div'); a.className = 'alarm ' + cls; a.setAttribute('data-alarm', key); $('alarms').appendChild(a); alarmEls[key] = a; }
@@ -412,8 +420,8 @@
     wt.forEach(function (id) { on['t_' + id] = 1; alarmRow('t_' + id, 'crit', (ind ? 'TRIP DEMAND: ' : 'TRIP LIMIT: ') + tripWords(id)); });
     TILES.forEach(function (d) {
       var v = d.read(i); if (!fin(v)) return;
-      if (v > d.alarmHi) { on['h_' + d.k] = 1; alarmRow('h_' + d.k, 'warn', d.short + (ind ? ' HIGH' : ' high')); }
-      else if (v < d.alarmLo) { on['l_' + d.k] = 1; alarmRow('l_' + d.k, 'warn', d.short + (ind ? ' LOW' : ' low')); }
+      if (v > d.alarmHi) { on['h_' + d.k] = 1; alarmRow('h_' + d.k, 'warn', ind ? d.ind + ' HIGH' : sentence(d.learn) + ' is high'); }
+      else if (v < d.alarmLo) { on['l_' + d.k] = 1; alarmRow('l_' + d.k, 'warn', ind ? d.ind + ' LOW' : sentence(d.learn) + ' is low'); }
     });
     if (fin(i.core_level_pct) && i.core_level_pct < 99.5) { on.core = 1; alarmRow('core', 'crit', ind ? 'VESSEL LEVEL: CORE UNCOVERED' : 'The top of the core is out of the water'); }   // the core_level_pct instrument
     if (i.pzr_solid) { on.solid = 1; alarmRow('solid', 'warn', ind ? 'PZR SOLID' : 'The pressurizer is completely full of water'); }
@@ -470,8 +478,8 @@
     if (!end) return;
     setText($('endbanHead'), cs === 'melted' ? 'CORE MELTED' : 'CORE DAMAGED');
     setText($('endbanBody'), cs === 'melted'
-      ? 'The fuel got hot enough to melt. On a real plant this is the accident everything else is there to prevent. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.'
-      : 'The fuel cladding got hotter than 2,200 °F (1,204 °C) and has started to fail. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.');
+      ? 'The fuel got hot enough to melt. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.'
+      : (reg === 'ind' ? 'The fuel cladding got hotter than 2,200 °F (1,204 °C) and has started to fail.' : 'The metal tubes that hold the fuel got hotter than 2,200 °F and have started to fail.') + ' TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.');
   }
 
   // ---- header
@@ -608,7 +616,8 @@
         drawChart(true);
       });
     });
-    $('rewindBtn').addEventListener('click', function () { var r = cmd({ action: 'rewind', steps: 1 }); if (r && r.type === 'state') scan('Stepped back along the chart.'); });
+    $('reliefLamp').addEventListener('click', function () { scan($('reliefLamp').getAttribute('title')); });   /* the title is hover-only: a tap says it on a phone */
+    $('rewindBtn').addEventListener('click', function () { var t0 = svc.simTime, r = cmd({ action: 'rewind', steps: 1 }); if (r && r.type === 'state') scan('Rewound ' + Math.max(1, Math.round(t0 - svc.simTime)) + ' seconds along the chart.'); });
     $('tryAgain').addEventListener('click', tryAgain); $('menuTry').addEventListener('click', function () { menu(false); tryAgain(); });
     $('endbanTry').addEventListener('click', tryAgain);
     Array.prototype.forEach.call(document.querySelectorAll('[data-reg]'), function (b) { b.addEventListener('click', function () { setReg(b.getAttribute('data-reg')); }); });

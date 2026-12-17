@@ -50,6 +50,8 @@ var PATCH = {
   steady_no_band:   [B, "if (!(v >= d.normLo && v <= d.normHi)) ok = false;", '', ['5e']],
   steady_no_rate:   [B, "    return ph - pl < STEADY_DP_PSI && th - tl < STEADY_DT_F;", '    return true;', ['5f']],
   pzr_chip_small:   [C, '@media (max-width: 700px) { .card .bd-btn.pzr-auto { height: 40px; min-width: 60px; } }', '', ['6c']],
+  rewind_toast_fixed: [B, "scan('Rewound ' + Math.max(1, Math.round(t0 - svc.simTime)) + ' seconds along the chart.');", "scan('Rewound 20 seconds along the chart.');", ['7b']],
+  relief_tap_dead:  [B, "scan($('reliefLamp').getAttribute('title'));", '', ['7b']],
   steady_ignores_trip: [B, "    if ((i.would_trip || []).length) return false;\n", '', ['5d']],
   pzr_auto_dead:    [B, "$('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });", '', ['2h']],
   pzr_starts_manual:[B, "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null);", "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null); svc.handleCommand({ action: 'set_heater', power_pct: 10.4 }); svc.handleCommand({ action: 'set_spray', pct: 0 });", ['2i']],
@@ -331,6 +333,18 @@ function helpers() {
   ck('8b', 'paint lock + CPU x8: the trip flash (arcTripFlash) is running, never stepped, on the one flasher (startTime 0)', m8.samples > 10 && m8.notRunning === 0 && m8.offOrigin === 0,
      m8.samples + ' samples, ' + m8.notRunning + ' paused, ' + m8.offOrigin + ' off origin; ' + m8.cls);
   ck('8c', 'paint lock: the button is lit (the flash being sampled exists)', /\blimit\b/.test(m8.cls), m8.cls);
+
+  /* ---- 7b. taste pass copy that states a number or a route (Fable 2026-12-17): the REWIND toast names the real
+   * distance, and the RELIEF OPEN lamp's text reaches a tap (its title is hover-only) ---- */
+  await fresh();
+  var r7 = await p.evaluate(function () { var sv = RD.__dev.service(); __T.adv(30); sv._pushCheckpoint(); __T.adv(45); return sv.simTime; });
+  await p.click('#rewindBtn');
+  var r7b = await p.evaluate(function () { return { t: RD.__dev.service().simTime, txt: document.getElementById('scanText').textContent }; });
+  await p.click('#reliefLamp', { force: true });
+  var r7c = await p.evaluate(function () { return document.getElementById('scanText').textContent; });
+  var drop = Math.round(r7 - r7b.t), said = +((/Rewound (\d+) seconds/.exec(r7b.txt) || [])[1]);
+  ck('7b', 'REWIND says how far it went (the plant-time drop), and a tap on RELIEF OPEN says that REWIND or TRY AGAIN restores the coolant',
+     drop > 0 && said === drop && /REWIND or TRY AGAIN/.test(r7c), 'dropped ' + drop + ' s, toast "' + r7b.txt + '"; tap "' + r7c.slice(0, 60) + '"');
 
   /* ---- 7. no console errors anywhere above ---- */
   ck('7a', 'no console errors and no page errors on any page above', errs.length === 0, errs.slice(0, 3).join(' | ') || 'none');
