@@ -92,7 +92,7 @@
       no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), no_cmd_validation: has(INJ, 'no_cmd_validation'),
       no_loop_voiding: has(INJ, 'no_loop_voiding'), no_uncovered_heatup: has(INJ, 'no_uncovered_heatup'),
       no_void_reactivity: has(INJ, 'no_void_reactivity'), no_vent_energy: has(INJ, 'no_vent_energy'),
-      damage_unlatched: has(INJ, 'damage_unlatched'), no_oxidation: has(INJ, 'no_oxidation'), sat_one_sided: has(INJ, 'sat_one_sided'), old_selector: has(INJ, 'old_selector'), no_migration: has(INJ, 'no_migration'), qvent_pzr_water: has(INJ, 'qvent_pzr_water'), floor_unbounded: has(INJ, 'floor_unbounded'), no_core_boiling: has(INJ, 'no_core_boiling'), no_pzr_flash: has(INJ, 'no_pzr_flash'), relief_taper: has(INJ, 'relief_taper'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      damage_unlatched: has(INJ, 'damage_unlatched'), no_oxidation: has(INJ, 'no_oxidation'), sat_one_sided: has(INJ, 'sat_one_sided'), old_selector: has(INJ, 'old_selector'), no_migration: has(INJ, 'no_migration'), qvent_pzr_water: has(INJ, 'qvent_pzr_water'), floor_unbounded: has(INJ, 'floor_unbounded'), no_core_boiling: has(INJ, 'no_core_boiling'), no_pzr_flash: has(INJ, 'no_pzr_flash'), boil_pzr_empty_only: has(INJ, 'boil_pzr_empty_only'), tcold_unbounded: has(INJ, 'tcold_unbounded'), relief_taper: has(INJ, 'relief_taper'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -121,7 +121,7 @@
       D: C.decay_H0.slice(), i: 1, held: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       listed: [false, false, false, false, false, false, false, false, false, false], wt: [],
       dTl: C.dT_full_c, dTq: C.dT_full_c, in_steady: true, steady_s: C.steady_hold_s, xe_ref_t: 0, xe_ref_power: 100, xe_ref: -C.xenon_worth * 1e5, n_prev: 1, Ta_prev: C.Tavg0_c, gauge: null, llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
-      uc: 0, Tunc: C.Tavg0_c, damage: false, melt: false, wox: 0, ab: 0, Tpz: 0,   /* P5: uncovered fraction, hot spot, latches */
+      uc: 0, Tunc: C.Tavg0_c, damage: false, melt: false, wox: 0, ab: 0, Tpz: 0, Mst: 0,   /* P5: uncovered fraction, hot spot, latches */
       B: C.boron0_ppm, x: 1, q: 1,      /* B is a CONSTANT: no boron control (ruled 2026-12-17) */
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
@@ -148,7 +148,7 @@
       fcache = { h: h, fuel: Math.exp(-h / C.tau_fuel_s), gov: Math.exp(-h / C.tau_governor_s),
         trip: Math.exp(-h / C.tau_turbine_trip_s), dump: Math.exp(-h / C.tau_dump_s), feed: Math.exp(-h / C.tau_feed_s),
         void: Math.exp(-h / C.tau_void_s), pump: Math.exp(-h / C.pump_start_tau_s),
-        iod: Math.exp(-C.lambda_I * SF * h), dec: C.decay_lambda.map(function (l) { return Math.exp(-l * (1 / l > C.slow_tau_s ? C.slow_factor : 1) * h); }),
+        iod: Math.exp(-C.lambda_I * SF * h), dec: C.decay_lambda.map(function (l) { return Math.exp(-l * (1 / l > C.slow_tau_s ? C.decay_slow_factor : 1) * h); }),
         inst: {} };
       for (var key in C.inst_tau_s) fcache.inst[key] = Math.exp(-h / C.inst_tau_s[key]);
       return fcache;
@@ -269,15 +269,31 @@
       /* only once the pressurizer is EMPTY (critic H1): before that the relief draws on the pressurizer's own steam and
        * water, not the loop's; charging it to the lumped loop cooled Ta by 4.9 degC on a pump trip and the MTC drove
        * power UP. The injection restores the old gate. */
-      var Qvent = (!I.no_vent_energy && !I.relief_taper && s._satFloor && s._mRel > 0 && (I.qvent_pzr_water || s.Vl < VLOOP)) ? s._mRel * Math.max(0, hfg(Math.min(s.Ta, 365))) : 0;
+      var Qvent = (!I.no_vent_energy && !I.relief_taper && s._satFloor && (s._mRelLiq || 0) > 0 && (I.qvent_pzr_water || s.Vl < VLOOP)) ? s._mRelLiq * Math.max(0, hfg(Math.min(s.Ta, 365))) : 0;
       s.Ta += h * (QcoreW - Qsg - Qvent) / cpM;
       /* BOIL-OFF (P5): a two-phase loop (pressurizer empty) cannot heat its water past saturation at the safety
        * lift — the surplus boils water off through the safeties. Below 2 % of the starting inventory the surplus is
        * dropped (DECLARED: the last water is not tracked; the bare core's own heat-up carries the story). */
-      if (!I.no_loop_voiding && !I.relief_taper && s.Vl < VLOOP && s.Ta > TCAP) {
-        var dmb = (s.Ta - TCAP) * cpM / Math.max(1, hfg(TCAP));
-        s.M = Math.max(0.02 * M0, s.M - dmb); s._boil = dmb / h; s.Ta = TCAP;
-      } else s._boil = 0;
+      /* EXTENDED (P5 critic round 2, R1): liquid cannot be hotter than saturation at its own pressure, whatever the
+       * pressurizer level. Until 154e5d98 this ran only with the pressurizer EMPTY and at Tsat of the safety lift;
+       * with core boiling holding the pressurizer full, decay heat heated the lumped liquid to 1,134 degF (612 degC)
+       * at 2,300 psia, nothing boiled off (MEASURED, feed 0, decay 1x). Now the surplus boils at Tsat(P) into a steam
+       * inventory Mst that sits in the pressurizer's steam space: it raises pressure (compression law) until the PORV
+       * or safeties vent it — steam first, carrying the latent heat it already took — so inventory falls and the
+       * pressurizer empties. Subcooled water condenses it back. The injection restores the 154e5d98 condition. */
+      var TB = I.boil_pzr_empty_only ? TCAP : tsatPri(s.P, s._tsat), dst = 0;
+      if (!I.no_loop_voiding && !I.relief_taper && (I.boil_pzr_empty_only ? s.Vl < VLOOP : true) && s.Ta > TB) {
+        var dmb = (s.Ta - TB) * cpM / Math.max(1, hfg(Math.min(TB, 365)));
+        var Mb = s.M; s.M = Math.max(0.02 * M0, s.M - dmb); s._boil = dmb / h; s.Ta = TB;
+        if (!I.boil_pzr_empty_only) { dst = Mb - s.M; s.Mst = (s.Mst || 0) + dst; }
+      } else {
+        s._boil = 0;
+        if (!I.boil_pzr_empty_only && (s.Mst || 0) > 0 && s.Ta < TB) {
+          var hB = hfg(Math.min(TB, 365)), dmc = Math.min(s.Mst, (TB - s.Ta) * cpM / Math.max(1, hB));
+          s.Mst -= dmc; s.Ta += dmc * (hB + C.cp_primary * (TB - s.Ta)) / ((s.M + dmc) * C.cp_primary); s.M += dmc; dst = -dmc;
+        }
+      }
+      s._dst = dst; s._TB = TB; s._QcoreW = QcoreW; s._Qvent = Qvent;   /* for the energy-closure gate */
       var hfT = hf(s.Ts), hfgT = hfg(s.Ts);
       var Qfeed = I.feed_no_subcool ? m_rated * (hf(Ts0) - C.h_feed) : s.fw * (hfT - C.h_feed);   /* injection: the sink frozen at its IC value */
       s.Ts += h * (Qsg - mst * hfgT - Qfeed) / ((I.no_sg_floor ? s.Msg : Math.max(s.Msg, C.sg_cap_floor_frac * C.M_sg0_kg)) * C.c_sg);
@@ -320,14 +336,16 @@
       /* P5: relief keeps venting once the pressurizer is empty — the loop voids (the S1 relief taper is gone; the
        * injection restores it). Only a nearly empty loop stops it, to keep the arithmetic finite. */
       if (I.relief_taper) mRel *= Math.max(0, Math.min(1, pzrLevelRaw(s) / C.relief_taper_pct));
-      mRel *= Math.max(0, Math.min(1, (s.M - 0.02 * M0) / (0.03 * M0)));
-      s.M -= h * mRel;                                  /* primary relief: the ONE way the mass changes (ruled 2026-12-16) */
+      var mStOut = Math.min(h * mRel, s.Mst || 0); s.Mst = (s.Mst || 0) - mStOut;   /* boiled steam vents first (R1) */
+      var mLiq = (mRel - mStOut / h) * Math.max(0, Math.min(1, (s.M - 0.02 * M0) / (0.03 * M0)));
+      mRel = mLiq + mStOut / h;
+      s.M -= h * mLiq;                                  /* primary relief: the ONE way the mass changes (ruled 2026-12-16) */
       var VlN = s.M / rhoW(I.no_expansion ? C.Tavg0_c : s.Ta) + (I.no_core_boiling ? 0 : (s.ab || 0) * C.void_core_frac * VLOOP);   /* core boiling voids push water into the pressurizer (critic H1) */
       var ins = VlN - s.Vl; s.Vl = VlN;
       var Vst = Math.max(0.05 * C.V_pzr_m3, C.V_pzr_m3 - (s.Vl - VLOOP));
       var Tc = s.Ta - s.dTl / 2;
       var sprayDT = Math.max(0, C.tsat_p0_c + C.tsat_slope_c_per_mpa * (s.P - C.p_setpoint_mpa) - Tc) / SPRAY_DT0;
-      var dVol = (I.no_insurge ? 0 : ins) - h * mRel * (1 / C.rho_steam_pzr - 1 / rhoW(s.Ta));
+      var dVol = (I.no_insurge ? 0 : ins) - h * mLiq * (1 / C.rho_steam_pzr - 1 / rhoW(s.Ta)) + (s._dst || 0) / C.rho_steam_pzr - mStOut / C.rho_steam_pzr;
       s.P += C.K_s_mpa * dVol / Vst + h * (C.K_h_mpa_per_kJ * (Qh - C.heater_loss_kW) - C.K_sp_mpa_s * spray * sprayDT);
       if (s.P < 0.1) s.P = 0.1;
       /* A SOLID PRESSURIZER THAT CONTRACTS FLASHES (critic H1 follow-on). The compression law has no flashing: with
@@ -347,7 +365,7 @@
           } else if (s.Vl - VLOOP < C.V_pzr_m3) s.Tpz = 0;
         }
       }
-      s._Qh = Qh; s._spray = spray; s._mRel = mRel;
+      s._Qh = Qh; s._spray = spray; s._mRel = mRel; s._mRelLiq = mLiq; s._mStOut = mStOut / h;
 
       /* ---- loop ΔT: lags by half a loop transit, longer at low flow (critic L2) ---- */
       var dTq = C.dT_full_c * s.q / s.W;
@@ -375,7 +393,10 @@
        * outlet water BOILS and the safeties pass that steam, holding pressure at lift + 3 % accumulation. Chosen over
        * capping Thot at Tsat(P): that would make the floor vacuous and hide the boiling the safeties are relieving.
        * The injection removes the bound. */
-      var Psf = psatPri(s.Vl < VLOOP ? s.Ta + s.dTq / 2 : thotOf(s, s.dTq));   /* water in the pressurizer: the boiling outlet is AT saturation */
+      /* water in the pressurizer: the boiling outlet is AT saturation, so the floor is the BULK water's saturation —
+       * Psat(Tavg) (R1, P5 critic round 2). Reading the capped outlet made the floor follow pressure down: a PORV
+       * venting from a 6 % steam space crashed 15.83 MPa to 8.07 in 0.2 s with Tavg 347 degC (MEASURED, feed 0). */
+      var Psf = psatPri(s.Vl < VLOOP ? s.Ta + s.dTq / 2 : (I.boil_pzr_empty_only ? thotOf(s, s.dTq) : s.Ta));   /* the injection restores ALL of 154e5d98's sink */
       if (!I.floor_unbounded) Psf = Math.min(Psf, C.safety_open_mpa * (1 + C.safety_accum));
       s._satFloor = !I.no_psat_floor && s.P < Psf;
       /* P5: with the pressurizer EMPTY the steam in the loop sits on the hot-side water, so pressure is saturation
@@ -428,13 +449,22 @@
      * — the full solid-plant treatment is P5's. */
     function pzrLevelRaw(s) { return 100 * (s.Vl - VLOOP) / C.V_pzr_m3; }
     function pzrLevel(s) { var L = pzrLevelRaw(s); return I.pzr_level_unclamped ? L : L > 100 ? 100 : L < 0 ? 0 : L; }
-    function thotOf(s, dTh) { var t = s.Ta + dTh / 2; return (!I.no_core_boiling && s._tsat && t > s._tsat) ? s._tsat : t; }   /* a boiling outlet reads saturation */
+    /* R2 (P5 critic round 2): once the outlet boils, the single-phase rise is Tsat − Tcold (Thot sits at Tsat, Tavg is
+     * the mean), so Tcold ≥ 2·Tavg − Tsat; and the cold leg cannot be colder than the SG water it leaves plus an
+     * approach. Before: 32.7·q/W at low flow put Tcold at 444 degF under an SG at 479 degF (MEASURED, pump trip). */
+    function tcoldOf(s, dTl) {
+      var t = s.Ta - dTl / 2;
+      if (I.tcold_unbounded) return t;
+      if (s._tsat && s.Ta + (s.dTq || 0) / 2 > s._tsat) t = Math.max(t, 2 * s.Ta - s._tsat);
+      return Math.max(t, Math.min(s.Ta, s.Ts + C.sg_min_approach_c));
+    }
+    function thotOf(s, dTh) { var t = s.Ta + dTh / 2; return (!I.no_core_boiling && s._tsat && t > s._tsat) ? (I.boil_pzr_empty_only ? s._tsat : Math.max(s.Ta, s._tsat)) : t; }   /* never below Tavg (Tsat lags P by a sub-step) */   /* a boiling outlet reads saturation */
     function truthReadings(s, o) {     /* fills `o` in place: no allocation per sub-step */
       var dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       o = o || {};
       o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = pzrLevel(s); o.sg_level_pct = sgLevel(s);
       o.core_level_pct = 100 * (1 - (s.uc || 0));   /* P5: a reactor-vessel level reading (RVLIS-like), so the board shows uncovery from an instrument */
-      o.flow_pct = 100 * s.W; o.thot_c = thotOf(s, dTh); o.tcold_c = s.Ta - dTl / 2;
+      o.flow_pct = 100 * s.W; o.thot_c = thotOf(s, dTh); o.tcold_c = tcoldOf(s, dTl);
       /* the Tavg INSTRUMENT is the mean of its two leg RTDs (critic round 3 N1); the lumped Ta is physics only */
       o.tavg_c = I.tavg_lumped_gauge ? s.Ta : 0.5 * (o.thot_c + o.tcold_c);
       o.steam_pressure_mpa = s._Ps !== undefined ? s._Ps : C.Ps0_mpa;
@@ -546,8 +576,8 @@
      * the old copy-everything load. */
     var ST_REF = JSON.parse(JSON.stringify(st));
     var ST_EXTRA = { _md: 'number', _mRel: 'number', _msv: 'number', _mt: 'number', _pr: 'number', _Ps: 'number', _Qcore: 'number',
-      _Qh: 'number', _Qsg: 'number', _rho: 'number', _boil: 'number', _Vvoid: 'number', _Qox: 'number', _tsat: 'number', _spray: 'number', _w: 'number', _satFloor: 'boolean' };
-    var P5_DEFAULTS = { uc: 0, Tunc: 0, damage: false, melt: false, wox: 0, ab: 0, Tpz: 0 };
+      _Qh: 'number', _Qsg: 'number', _rho: 'number', _boil: 'number', _Vvoid: 'number', _Qox: 'number', _tsat: 'number', _TB: 'number', _QcoreW: 'number', _Qvent: 'number', _dst: 'number', _mRelLiq: 'number', _mStOut: 'number', _spray: 'number', _w: 'number', _satFloor: 'boolean' };
+    var P5_DEFAULTS = { uc: 0, Tunc: 0, damage: false, melt: false, wox: 0, ab: 0, Tpz: 0, Mst: 0 };
     function scalarOk(v, t) { return t === 'number' ? (typeof v === 'number' && isFinite(v)) : typeof v === t; }
     function loadable(o) {
       var src = o && o.st, out = {}, k, v, r, i;
@@ -592,7 +622,7 @@
       pub.t = s.t;
       pub.power_pct = 100 * s.n;
       pub.core_heat_pct = 100 * s.q;
-      pub.tavg_c = s.Ta; pub.thot_c = thotOf(s, dTh); pub.tcold_c = s.Ta - dTl / 2;
+      pub.tavg_c = s.Ta; pub.thot_c = thotOf(s, dTh); pub.tcold_c = tcoldOf(s, dTl);
       pub.fuel_temp_c = s.Tf;
       pub.pressure_mpa = s.P;
       pub.pzr_level_pct = pzrLevel(s); pub.pzr_solid = pzrLevelRaw(s) >= 100; pub.pzr_sat_floor = !!s._satFloor;
@@ -636,7 +666,7 @@
       pub.rcs_inventory_pct = 100 * s.M / M0;
       pub.loop_void_pct = 100 * (s._Vvoid || 0) / VLOOP;
       pub.core_level_pct = 100 * (1 - (s.uc || 0));      /* collapsed level over the core: 100 covered, 0 bare */
-      pub.core_hotspot_c = (s.uc || 0) > 0 ? s.Tunc : Math.max(s.Tunc, s.Ta + s.dTq / 2);
+      pub.core_hotspot_c = (s.uc || 0) > 0 ? s.Tunc : Math.max(s.Tunc, thotOf(s, s.dTq));   /* covered: the hot leg as the board reads it (a boiling outlet is at Tsat) */
       pub.core_damage = !!s.damage; pub.core_melt = !!s.melt;
       pub.clad_oxidation_frac = s.wox / C.zr_w_max_mg_cm2; pub.oxidation_heat_mw = (s._Qox || 0) / 1000;
       pub.core_state = s.melt ? 'melted' : s.damage ? 'damaged' : (s.uc || 0) > 0 ? 'uncovered' : 'covered';

@@ -168,11 +168,11 @@ var PROBES = [
     return out;
   } },
   { name: 'TRY AGAIN after a melt', inj: 'melt_sticky', run: function () {
-    var v = svc(); v.s.advanceCycles(1); v.s.handleCommand({ action: 'set_rod_target', group_id: 'control', steps: 627 });
-    var t0 = v.s.simTime; while (!v.s.engine.getTrueState().core_melt && v.s.simTime - t0 < 1500) v.s.advanceCycles(100);
+    var v = svc(); v.s.advanceCycles(1); v.s.handleCommand({ action: 'set_feedwater_flow', pct: 0 });   /* (b) no longer melts (P5 critic round 2): feed to 0 */
+    var t0 = v.s.simTime; while (!v.s.engine.getTrueState().core_melt && v.s.simTime - t0 < 7200) v.s.advanceCycles(100);
     var melted = v.s.engine.getTrueState().core_melt === true, at = v.s.simTime - t0;
     var r = v.s.handleCommand({ action: 'try_again' }), ts = v.s.engine.getTrueState();
-    return [['rods to the top through the service melts the core (no trip) — the end state the board shows', melted, melted ? 'melted at ' + at.toFixed(0) + ' s' : 'no melt in 1500 s'],
+    return [['feed to 0 through the service melts the core (no trip) — the end state the board shows', melted, melted ? 'melted at ' + at.toFixed(0) + ' s' : 'no melt in 7200 s'],
             ['TRY AGAIN restores the plant before it: covered, no damage, no melt', !!r && r.type === 'state' && ts.core_state === 'covered' && !ts.core_damage && !ts.core_melt, ts.core_state + ', damage ' + ts.core_damage + ', melt ' + ts.core_melt]];
   } },
   { name: 'a P4 save migrates', inj: 'no_migration', run: function () {
