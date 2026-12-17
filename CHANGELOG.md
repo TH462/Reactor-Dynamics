@@ -46,6 +46,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A full rejection with no trip lifts one SG safety for about 6 s** (peak 1094 psig, 7.54 MPa); cuts to 80 and 50 MWe lift none. Full PWR unchanged.
 - Migration: a Simplified save with no dump selection loads in steam pressure mode.
 
+### Changed — home page: Works in Progress; CI: 8 shards, the Simplified PWR gate in two parts (2026-12-17)
+
+- The home page has a **Works in Progress** section holding the Simplified PWR (being rebuilt as an arcade plant on its own engine) and the Atomic Sandbox (owner). A section whose rows are all hidden now hides itself, so the public channel offline shows no empty heading.
+- CI: `run_pwr2_simplified` took 2,111 s on CI against the 1,890 s shard budget (run 50104653913, shard 6 timed out at 45 min). Its 78 mutations are split across two runners (`run_pwr2_simplified.js` and `_b`, each 89 checks + 39 mutations, 128/128); the matrix goes 7 → 8 shards (CI times refreshed from run 50095384145; every 7-way shard was predicted 1,900–2,000 s). The step label now reads "shard N of 8".
+- Test races fixed: `verify_simple_board_ui` 7a/7b (the first page's 30 s autosave), `verify_quickwins_ui` QW11 (rewind to the checkpoint before the last mark); `run_pwr2_turbine`'s two output-enthalpy mutations retargeted at the wet-steam line.
+
 ### Fixed — spinning pumps and turbine blades no longer flicker on a slow computer (owner report, 2026-12-17)
 
 - In the paint mode a slow or software-rendered computer uses, each paint moved a pump impeller 1.7 vane-spacings and the turbine blade rows 0.67 of their repeat, which reads as random flashing (a wagon wheel), with or without an alarm. Each paint now moves at most 0.4 of the repeat (only the rotors; fades and flashes keep real time): the rotors turn smoothly, slower than plant speed on such a machine. Both boards. (verify_alarm_flash 12 → 13.) Readout last-digit noise is real instrument noise and is left as is.
