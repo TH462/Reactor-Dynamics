@@ -69,7 +69,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   rates = Object.keys(rates).reduce(function (o, k) { o[k] = rates[k].join('/'); return o; }, {});
   var rv = Object.keys(rates).map(function (k) { return rates[k]; });
-  ck('one flasher, one rate: every alarm flash has the same period', Object.keys(rates).length >= 2 && Object.keys(rates).length === 3 && rv.join('/').split('/').every(function (x) { return +x === +rv[0].split('/')[0]; }), JSON.stringify(rates));
+  ck('one flasher, one rate: the tile, gauge and Simplified trip flashes (shell.css, pwr_simple_board.css) share one period; the full board\'s bdActuatedFlash 1.1 s / bdMsgFlash 1.0 s are not covered', Object.keys(rates).length >= 2 && Object.keys(rates).length === 3 && rv.join('/').split('/').every(function (x) { return +x === +rv[0].split('/')[0]; }), JSON.stringify(rates));
   // ---- the Simplified PWR: trip button flash + critical tiles, paint mode forced, CPU x8
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), errs2 = [];
@@ -94,6 +94,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('Simplified: the trip button is lit and flashing (feed cut, a trip limit crossed)', /\blit\b/.test(t.trip || '') && tf.samples > 0, (t.trip || 'no button') + '; ' + JSON.stringify(t.k));
   ck('Simplified: the trip flash is running, never stepped from the paint', tf.samples > 0 && tf.notRunning === 0, tf.notRunning + ' of ' + tf.samples + ' samples paused');
   ck('Simplified: every alarm flash on the page sits on the one flasher (startTime 0)', Object.keys(t.k).every(function (x) { return t.k[x].offOrigin === 0; }) && tf.samples > 0, JSON.stringify(t.k));
+  await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  await q.emulateMedia({ reducedMotion: 'reduce' }); await q.waitForTimeout(300);
+  var rm = await q.evaluate(function () { var e = document.querySelector('#simpleBoard .sbd-trip.lit'); if (!e) return null; var c = getComputedStyle(e, '::after'); return { anim: c.animationName, opacity: c.opacity }; });
+  ck('Simplified, reduced motion: the trip overlay is steady (no animation, fully on)', rm && rm.anim === 'none' && rm.opacity === '1', JSON.stringify(rm));
   ck('Simplified: no page errors', !errs2.length, errs2[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));

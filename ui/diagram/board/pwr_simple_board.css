@@ -68,7 +68,7 @@
  * steady and an overlay's OPACITY flashes (compositor-run, like .alarm-tile.unack.crit::after), on the shared 0.9 s flasher. */
 #simpleBoard .sbd-trip.lit { background: #2a0c0c; border: 2px solid #ff5a5a; border-bottom-width: 5px; color: #ff7a7a; isolation: isolate; box-shadow: inset 0 0 18px rgba(0,0,0,.55); }
 #simpleBoard .sbd-trip.lit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-  background: #4a1010; box-shadow: 0 0 20px 7px rgba(255,70,70,.55); opacity: 0;   /* spread +2 px: the overlay starts inside the 2 px border, the old glow started outside it */ will-change: opacity; animation: sbdTripFlash 0.9s steps(1, end) infinite; }
+  background: #4a1010; box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 20px 7px rgba(255,70,70,.55); opacity: 0;   /* spread +2 px: the overlay starts inside the 2 px border, the old glow started outside it */ will-change: opacity; animation: sbdTripFlash 0.9s steps(1, end) infinite; }
 #simpleBoard .sbd-trip.lit .sub { color: #ffd166; }
 #simpleBoard .sbd-trip.tripped { background: #1a1414; border: 2px solid #4a3434; border-bottom-width: 5px; color: #c9a27a; }
 #simpleBoard .sbd-trip.tripped .big { font-size: 20px; }
@@ -81,7 +81,7 @@
   50%      { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #simpleBoard .sbd-trip.lit::after { animation: none; opacity: 1; box-shadow: 0 0 16px 3px rgba(255,70,70,.45); }
+  #simpleBoard .sbd-trip.lit::after { animation: none; opacity: 1; box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 16px 3px rgba(255,70,70,.45); }
 }
 
 /* reactivity strip */
