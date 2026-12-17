@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1] — 2026-12-17
 
+### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)
+
+- **Owner:** "tavg drops when I lower load. It should rise when load is lowered." The 100 % dumps in Tavg mode steered Tavg onto the falling load program, and with the rods held the colder coolant raised power: 100 → 50 MWe gave 580.3 → 576.1 °F (304.6 → 302.3 °C) at 109.8 % power.
+- **The Simplified plant's dumps now hold steam pressure at 1005 psig (7.03 MPa)**, opening only above it; their controller no longer winds up while shut, so they open at the setpoint. Same cut: 580.3 → 590.4 °F (310.2 °C), power falls to 73.2 % on moderator feedback; 80 MWe +7.8 °F (+4.3 °C); a load raise lowers Tavg.
+- **A full rejection with no trip lifts one SG safety for about 6 s** (peak 1094 psig, 7.54 MPa); cuts to 80 and 50 MWe lift none. Full PWR unchanged.
+- Migration: a Simplified save with no dump selection loads in steam pressure mode.
+
 ### Fixed — strobing on the Simplified PWR: the REACTOR TRIP flash joins the one flasher; every alarm flash at 0.9 s (2026-12-17)
 
 - **Owner:** "There's a lot of strobing of the indications in the simplified plant ... usually it strobes with alarms but sometimes without." On a software-rendered machine (paint mode, ~4.6 paints/s) every CSS animation off std_pipe's `ALARM_FLASH` list is paused and stepped from the paint.
