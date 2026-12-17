@@ -837,7 +837,7 @@
          * alone would pass on a plant whose cross-connect was still carrying everything. */
         { text: 'Open letdown before the pressure climb shuts the residual heat removal (RHR) path.',
         why: 'Charging always pumps water in, so letdown must always let it out. Letdown now goes through RHR, which shuts itself at 600 psi during the climb. With letdown shut, the plant would fill solid: water all the way up the pressurizer, no steam space left.',
-          aim: 'Above 600 psi, the LETDOWN card is the only way water leaves the loop.',   /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
+          aim: 'Above 600 psi, letdown (the LETDOWN card) is the only way water leaves the loop.',   /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
           wait_speed: 1, speed_text: true,
           control: 'Letdown Orifices (CVCS)', target: 'OPEN lit; LETDOWN reads above 0 gpm',
           cmd: { action: 'set_letdown', open: true }, hold: 10,
@@ -1051,7 +1051,7 @@
                * Pressurizer Level Above Program arrives in step 10 (833 psia), not here. They stay lit into
                * steps 10-13 (Low Coolant Temperature clears at 533 °F, Very Low at 1803 psia, Low at 2175).
                * Gated: `named_alarms` in run_walkthrough_routes (injection heatup_8e_stale_alarms). */
-              note: 'Expected alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. At 665 psi the clock drops to 1×.',
+              note: 'Expected alarms when AVG COOLANT TEMPERATURE passes 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. At 665 psi the clock drops to 1×.',
               hl: [], hl_watch: ['Primary Pressure'],
               wait_speed: 600, label: 'PRIMARY PRESSURE at 665 psi, the accumulator window' },
           ],
@@ -1203,7 +1203,7 @@
                     * STALE SINCE #952, RE-MEASURED 2026-12-17 (every pwr_heatup route): Mode 3 now comes in step 8 at
                     * 582 psia, so all three are lit for the whole of this step (Very Low clears at 1803 psia in step 13,
                     * Low at 2175). "near the end" became "since step 8"; `named_alarms` grades the names. */
-                   note: 'Expected, lit since step 8: Pressurizer Pressure Very Low, Pressurizer Pressure Low and Turbine Trip / Low Steam Demand alarms. Very Low stays lit while PRIMARY PRESSURE is under its 1800 psi setpoint, even as pressure rises.',   // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
+                   note: 'Expected, lit since step 8: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low and Turbine Trip / Low Steam Demand alarms. Very Low stays lit while PRIMARY PRESSURE is under its 1800 psi setpoint, even as pressure rises.',   // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
                    label: 'AVG COOLANT TEMPERATURE 542 °F or higher' }],
           /* ⚠ AND THE LONG RIDE DECLARES THE ONE THE RIDE ITSELF CAUSES (same 2026-09-14 ruling).
            * This is the leg's longest hold — 40,000 s — i.e. exactly where the player is at 600x.
@@ -1283,7 +1283,7 @@
          * passes on the wrong plant: flow > 0 is satisfied by a cross-connect still in service,
          * and RHR out is satisfied by a plant with no letdown path at all. */
         { text: 'Confirm letdown still flows now that RHR has shut.',   /* layman #952 S-6 (2026-12-17): was "only through the orifices", a word no board label carries */
-        why: 'The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an interlock. Letdown now leaves only through the LETDOWN card, about 11 gpm here. Zero means water in and nothing out.',
+        why: 'The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an interlock. Letdown (the LETDOWN card) is now the only way out, about 11 gpm here. Zero means water in and nothing out.',
           aim: 'Charging keeps pumping in; with no letdown the pressurizer fills solid.',
           wait_speed: 1, speed_text: true,
           accs: [

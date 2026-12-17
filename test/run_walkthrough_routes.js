@@ -724,6 +724,9 @@ var MUTATIONS = [
   { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
     why: 'layman #952 S-1: 8e\'s note put back to the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
     mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expected alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
+  { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
+    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since step 8/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1421,18 +1424,21 @@ function runJob(legId, routeId, mutId, ctx) {
        * #952 had moved out of the step and missed the four that do come, and no gate read prose. The registry
        * alarms whose board label (before any " — " qualifier) appears in a note that says "expected" are the
        * step's claim; `named_alarms` grades it on the typical route. */
-      var ntA = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; })).join(' ');
-      if (/expected/i.test(ntA)) {
-        var lcA = ntA.toLowerCase();
+      /* Per NOTE (critic round 1, LOW 2): only a note that says "expected" (not "unexpected") names alarms, and the hedge
+       * ("can light", "may come in ... or not at all") is that note's own. */
+      var expN = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
+        .filter(function (n) { return /(^|[^n])expected/i.test(n.replace(/unexpected/gi, '')); });
+      if (expN.length) {
+        var lcA = expN.join(' ').toLowerCase();
         /* the REGISTRY's Learning label, not the live `tile_label`: in Modes 4/5 the cold-plant alarms carry their status
          * reclassification at step entry, and the note is written for the board the player reaches */
         var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].trim().toLowerCase(); return lb.length > 3 && lcA.indexOf(lb) >= 0; })
           .map(function (a) { return a.id; });
         if (nmA.length) { out[k].named = nmA; out[k].standing = Object.keys(S.alarm0);
-          /* a HEDGED note ("can light here: expected", "may come in ... or not at all") claims a possibility, not an arrival:
-           * only the second half (nothing raised goes unnamed) grades it. MEASURED 2026-12-17: raise 4/6 and shutdown 3 */
-          out[k].named_hedged = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
-            .filter(function (n) { return /expected/i.test(n); }).every(function (n) { return /\b(can|may|might)\b|or not at all/i.test(n); }); }
+          /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
+           * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
+          if (expN.some(function (n) { return /lit since|still lit/i.test(n); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; });
+          out[k].named_hedged = expN.every(function (n) { return /\b(can|may|might)\b|or not at all/i.test(n); }); }
       }
     }
     /* the step's pressure / subcooling floor and the alarms it RAISED (layman pass 5, S-4/S-5/S-6:
@@ -2726,9 +2732,10 @@ function verdicts(r) {
       var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
       if (!st.named_hedged) st.named.forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
       rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
+      if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
     });
     if (nmS.length) v.named_alarms = { ok: nmBad.length === 0,
-      name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises no warning or critical it does not name',
+      name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name',
       note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') };
     var h = fl('hollow');
     v.hollow = { ok: h.length === 0, name: 'no step checks off on entry before the player acts (hollow)',
