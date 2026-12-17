@@ -167,32 +167,19 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
-      <h2>Three Mile Island playtest fixes</h2>
-      <span class="log-ver mono">Alpha 1.11.1-rc11</span>
+      <h2>Hotwell, step feedback, steadier alarms</h2>
+      <span class="log-ver mono">Alpha 1.11.1</span>
       <time class="log-date mono" datetime="2026-12-17">17 December 2026</time>
     </summary>
     <ul>
-      <li><span class="log-tag added">Added</span><strong>Condenser hotwell</strong>: the water drawn in the condenser follows the hotwell level, with HOTWELL LVL LO and HI alarms. Steam that vents to the air lowers it.</li>
-      <li><span class="log-tag added">Added</span><strong>Condensate storage tanks</strong> make up and take back hotwell water and supply auxiliary feed, with a CST LVL LO alarm.</li>
-      <li><span class="log-tag added">Added</span><strong>&ldquo;Was this clear?&rdquo; on every walkthrough step</strong>: a small 👍/👎 under Continue. A 👎 offers a link to the feedback form.</li>
-      <li><span class="log-tag added">Added</span><strong>&ldquo;Was this clear?&rdquo; in guided scenarios</strong>: one 👍/👎 line under the list rates the current step.</li>
-      <li><span class="log-tag added">Added</span><strong>MSIV SHUT says why</strong> the valve shut: which protection signal, Automatic, or Manual. The valve&rsquo;s hover says the same.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island ending</strong>: pressing RCP ON shows whether the fuel was damaged.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island start list</strong>: ECCS STOP says the RCS Inventory graph is a teaching aid, since TMI-2 had none. The heater step ticks only as written (OFF above 1,050 psi, on below 950), and LETDOWN has its own reason.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island alarms explained</strong>: the ECCS START step says why the overpower alarm lights at 0 % power, and the RCP step why the pump cavitates at saturation.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Free Play start list</strong>: 50 % Power is replaced by At Power &mdash; power ascension (about 10 %), where the power ascension walkthrough begins.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Low-temperature overpressure protection</strong> is armed whenever the coolant is below 322 °F, including from cold shutdown. Heat-up step 8 now asks you to check the heaters are OFF, so time warp is not held while the plant warms.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up walkthrough text</strong> matches the plant again: the alarms expected at 350 °F (steps 8 and 10), the subcooling margin climbing before it falls (step 10), the ECCS AUTO check and why TRIP BLOCKS flashes near 1985 psi (step 13), and LETDOWN named as on the board.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Three Mile Island heater step</strong> stays ticked with the heaters OFF while a restarted ECCS raises pressure; only AUTO un-ticks it.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only above +5 °F of margin, so it no longer comes back every few seconds while the coolant boils.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>COOLDOWN RATE HI</strong> waits 25 seconds under the limit before it clears, so it stops flashing on and off.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>HEATUP RATE HI</strong> waits 25 seconds under the limit before it clears, the same as COOLDOWN RATE HI.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>OTΔT and OPΔT rod-stop alarms</strong> clear only above 6 % margin, so they stop flashing on and off.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Steam dump card</strong> reads RAMPING only while the dump valve is open.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>CSV export</strong> writes Source Range in counts per second and Intermediate Range in amps, not their logarithms.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Chart</strong>: a manual turbine trip and a protection reset now draw their line.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Actual-speed readout</strong> under TIME WARP no longer flickers between red and amber on slow computers.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>SCRAMMED</strong> fits inside the SCRAM button on every font.</li>
+      <li><span class="log-tag added">Added</span><strong>Condenser hotwell and condensate storage tanks</strong>: the hotwell level follows condensate in and feed out, with HOTWELL LVL LO/HI and CST LVL LO alarms; the tanks supply auxiliary feed.</li>
+      <li><span class="log-tag added">Added</span><strong>&ldquo;Was this clear?&rdquo;</strong> 👍/👎 on every walkthrough step and guided-scenario step.</li>
+      <li><span class="log-tag added">Added</span><strong>MSIV SHUT says why</strong> the valve shut: which protection signal, Automatic, or Manual.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island</strong>: the ending shows whether the fuel was damaged; the start list explains the RCS Inventory graph, the overpower alarm at 0 % power and pump cavitation.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Free Play</strong>: the 50 % Power start is replaced by At Power &mdash; power ascension (about 10 %).</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Alarms that flickered on and off</strong> now hold: SUBCOOL LOST, COOLDOWN and HEATUP RATE HI, the OTΔT and OPΔT rod stops. Every alarm flash blinks together at one rate, so the board no longer strobes on slow computers.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up</strong>: low-temperature overpressure protection is armed below 322 °F from cold shutdown; the walkthrough text matches the plant; the Three Mile Island heater step stays ticked.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Board and chart</strong>: steam dump RAMPING only while open; CSV writes Source Range in counts per second and Intermediate Range in amps; the chart draws a manual turbine trip and a protection reset; the speed readout no longer flickers; SCRAMMED fits its button.</li>
     </ul>
   </details>
 

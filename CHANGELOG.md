@@ -37,6 +37,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.1] — 2026-12-17
+
+### Fixed — strobing on the Simplified PWR: the REACTOR TRIP flash joins the one flasher; every alarm flash at 0.9 s (2026-12-17)
+
+- **Owner:** "There's a lot of strobing of the indications in the simplified plant ... usually it strobes with alarms but sometimes without." On a software-rendered machine (paint mode, ~4.6 paints/s) every CSS animation off std_pipe's `ALARM_FLASH` list is paused and stepped from the paint.
+- **The trip button's flash (`sbdTripFlash`) was off that list** and animated box-shadow and background. Measured, paint lock forced + CPU ×8: paused 120/120 samples, 7 phases in 6 s — a strobe that needs no alarm. Now the button is steady and an overlay's opacity flashes on the list: 0/120 paused.
+- **`gauge-alarm-flash` 0.6 s → 0.9 s** (both rules) to match the critical tile and the trip button; at two rates they were in step only every 1.8 s.
+- `verify_alarm_flash` 6 → 12 checks (one rate for the tile, gauge and trip flashes; five on the Simplified PWR, reduced motion included). No save-format change.
+
 ### Added — Simplified PWR: a PRIMARY AUTO-FILL switch and the reactor coolant pump ON/OFF (2026-12-16, #950; switch: coordinator proposal on the owner's words, pumps: owner)
 
 - **PRIMARY AUTO-FILL** (`set_primary_auto_fill {on}`, `control_state.primary_auto_fill`, default ON, refused by name on the full PWR; an old save loads ON). ON: the AUTOMATIC pressurizer level control runs charging, and PORV/pressurizer-safety discharge is made up at once (PRT bypassed) — the rc9 plant. OFF: level control off, charging held at the flow that balances letdown (seal injection included) at the moment of switching, and the relief goes to the pressurizer relief tank (PRT) and leaves the RCS, as on the full PWR. SG safety and ADV makeup unchanged.
@@ -74,8 +83,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`rps_state.would_trip`** — ids of the RPS/ESFAS functions standing past their delay; rows of `rps_state.trip_setpoints` gain `tripping`. On the shipped plant the list first fills on the step the reactor trip latches (MEASURED: leak 8 s, loss of feed 46.5 s).
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
-
-## [Alpha 1.11.1-rc11] — 2026-12-17
 
 ### Fixed — heat-up walkthrough text since #952; a gate on "expected alarms" notes (#952 layman findings, 2026-12-17)
 
