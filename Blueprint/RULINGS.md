@@ -362,7 +362,13 @@ and a quote.
   could move quickly and go full in or out in a few seconds.")* The coordinator's rule for all of
   it: speed up the OPERATOR, never the PLANT — reactor kinetics, feedback coefficients, heat
   capacities and flows stay as they are. The trip insertion is not slowed; the full PWR is unchanged,
-  bit for bit.
+  bit for bit. The x10 boron leaves the boron balance OPEN (declared): the makeup's effective
+  concentration is above the 2,500 ppm tank on a boration and negative on a dilution. COORDINATOR
+  DEFAULT while the owner decides (critic round 1, 2026-12-16): a SHUTDOWN RODS panel on the simple
+  board (hold IN/OUT, ~3 s either way), and shutdown-rod WITHDRAWAL only with the control rods fully
+  in (the startup order) and only if the core stays at least 500 pcm subcritical with the shutdown
+  rods out (never critical on the shutdown rods); both refused by name. Reason MEASURED: without
+  them a 3 s pull reached 1.03-1.35 beta.
 
 - **Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp; condenser
   scale 1.5 (#950). Coordinator proposal 2026-12-16 on the owner's words; NOT an owner ruling.**

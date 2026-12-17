@@ -26,7 +26,7 @@
   function D() { return window.RD_PWR_SIMPLE_BOARD_DOC; }
   function fullItem(id) { var a = (window.RD_PWR_BOARD_DOC && window.RD_PWR_BOARD_DOC.items) || []; for (var i = 0; i < a.length; i++) if (a[i].id === id) return a[i]; return null; }
   function drv() { return RD.PwrBoardDriver || null; }
-  function cmd(c) { if (ctx && ctx.cmd) ctx.cmd(c); }
+  function cmd(c) { return (ctx && ctx.cmd) ? ctx.cmd(c) : undefined; }
   function el(tag, cls, html, style) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (style) e.style.cssText = style; return e; }
   function env() { return { h: RD.BoardH.h, uid: RD.BoardH.uid, StdPipe: window.StdPipe, onControl: function () {} }; }
   function CS(s) { return (s && s.control_state) || {}; }
@@ -131,39 +131,68 @@
     };
   }
 
-  function buildRodBar(parent, y) {
+  function buildRodBar(parent, y, gid) {
+    gid = gid || 'control_rods';
     var w = el('div', 'sbd-rodbar', '<div class="hdr"><span class="lbl">POSITION</span><span class="val"><b>—</b><span class="u">steps</span></span></div>' +
       '<div class="bar"><div class="fill"></div></div><div class="scale mono"><span>0</span><span class="mx">627</span></div>', 'top:' + y + 'px');
     parent.appendChild(w);
     var fill = w.querySelector('.fill'), val = w.querySelector('.val b'), mx = w.querySelector('.mx');
     return { update: function (s) {
-      var g = rodGroup(s, 'control_rods'); if (!g) return;
+      var g = rodGroup(s, gid); if (!g) return;
       var mxs = g.max_steps || 627;
       fill.style.width = Math.max(0, Math.min(100, g.steps / mxs * 100)) + '%';
       val.textContent = fmt(g.steps, 0); mx.textContent = String(mxs);
     } };
   }
-  function rodStart(dir) { if (heldRod === dir) return; if (heldRod) rodStop(); heldRod = dir; cmd({ action: 'rod_start', group_id: 'control_rods', direction: dir, speed: 'normal' }); }
-  function rodStop() { if (!heldRod) return; heldRod = 0; cmd({ action: 'rod_stop', group_id: 'control_rods' }); }
-  function buildRodButtons(parent, y) {
+  /* hold-to-move, one group at a time: heldRod is the direction, heldGid the group (the arrow keys drive
+   * the control rods; the SHUTDOWN RODS buttons pass 'shutdown_rods', #950 arcade critic H1) */
+  var heldGid = 'control_rods', sdWhy = null;
+  function rodStart(dir, gid) {
+    gid = gid || 'control_rods';
+    if (heldRod === dir && heldGid === gid) return; if (heldRod) rodStop();
+    heldRod = dir; heldGid = gid;
+    var r = cmd(gid === 'shutdown_rods' ? { action: 'rod_start', group_id: gid, direction: dir }
+                                         : { action: 'rod_start', group_id: gid, direction: dir, speed: 'normal' });
+    if (gid === 'shutdown_rods') sdWhy = (r && (r.type === 'blocked' || r.type === 'error')) ? (r.message || 'refused') : null;
+  }
+  function rodStop() { if (!heldRod) return; heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid }); }
+  function buildRodButtons(parent, y, gid) {
+    gid = gid || 'control_rods';
+    var sd = gid === 'shutdown_rods', attr = sd ? 'data-sb-sd' : 'data-sb-rod', nm = sd ? 'shutdown rods' : 'control rods';
     var w = el('div', 'sbd-row', null, 'top:' + y + 'px');
     var bin = el('button', 'bd-btn sbd-btn sbd-rod', '◀ IN'), bout = el('button', 'bd-btn sbd-btn sbd-rod', 'OUT ▶');
-    bin.setAttribute('data-sb-rod', 'in'); bout.setAttribute('data-sb-rod', 'out');
-    bin.title = 'Hold to drive the control rods IN (less power)'; bout.title = 'Hold to drive the control rods OUT (more power)';
+    bin.setAttribute(attr, 'in'); bout.setAttribute(attr, 'out');
+    bin.title = 'Hold to drive the ' + nm + ' IN (less power)' + (sd ? ' — about 3 seconds all the way' : '');
+    bout.title = sd ? 'Hold to pull the shutdown rods OUT — about 3 seconds all the way. Only with the control rods fully IN.'
+                    : 'Hold to drive the control rods OUT (more power)';
     [[bin, -1], [bout, 1]].forEach(function (p) {
       var b = p[0], d = p[1];
-      b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} rodStart(d); });
-      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { if (heldRod === d) rodStop(); }); });
-      b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); rodStart(d); } });
-      b.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (heldRod === d) rodStop(); } });
-      b.addEventListener('blur', function () { if (heldRod === d) rodStop(); });
+      function mine() { return heldRod === d && heldGid === gid; }
+      b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} rodStart(d, gid); });
+      ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (ev) { b.addEventListener(ev, function () { if (mine()) rodStop(); }); });
+      b.addEventListener('keydown', function (e) { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); rodStart(d, gid); } });
+      b.addEventListener('keyup', function (e) { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (mine()) rodStop(); } });
+      b.addEventListener('blur', function () { if (mine()) rodStop(); });
       w.appendChild(b);
     });
     parent.appendChild(w);
     return { update: function (s) {
-      var g = rodGroup(s, 'control_rods') || {};
+      var g = rodGroup(s, gid) || {};
       bin.classList.toggle('bd-active', !!g.moving && g.direction < 0);
       bout.classList.toggle('bd-active', !!g.moving && g.direction > 0);
+    } };
+  }
+  /* WHY THE SHUTDOWN RODS WILL NOT COME OUT (#950 arcade, the startup-order interlock — coordinator default):
+   * read from the plant's own rod positions, or the engine's refusal of the last press */
+  function buildSdWhy(parent, y) {
+    var w = el('div', 'sbd-row', '<span class="lbl word sdwhy"></span>', 'top:' + y + 'px'); parent.appendChild(w);
+    var t = w.firstChild;
+    return { update: function (s) {
+      var c = rodGroup(s, 'control_rods') || {}, g = rodGroup(s, 'shutdown_rods') || {};
+      var mx = g.max_steps || 627, txt = '';
+      if (fin(g.steps) && g.steps < mx && fin(c.steps) && c.steps > 0.5) txt = 'OUT locked: control rods must be fully IN first';
+      else if (sdWhy && fin(g.steps) && g.steps < mx) txt = /critical/.test(sdWhy) ? 'OUT locked: boron too low, it would go critical' : 'OUT locked';
+      t.textContent = txt; w.setAttribute('data-why', txt);
     } };
   }
   function buildFeedMode(parent, y) {
@@ -397,8 +426,9 @@
     stage.appendChild(b);
     p.rows.forEach(function (r) {
       if (r.kind === 'slider') { if (p.id === 'pzr' && D().pressurizerAuto) { /* AUTO/MAN row would go here */ } sliders[r.ctl] = buildSlider(b, r.y, r.ctl); }
-      else if (r.kind === 'rodbar') rodUI = rodUI || {}, rodUI.bar = buildRodBar(b, r.y);
-      else if (r.kind === 'rodbtns') rodUI = rodUI || {}, rodUI.btns = buildRodButtons(b, r.y);
+      else if (r.kind === 'rodbar') { var k1 = r.group === 'shutdown_rods' ? 'sdBar' : 'bar'; rodUI = rodUI || {}; rodUI[k1] = buildRodBar(b, r.y, r.group); }
+      else if (r.kind === 'rodbtns') { var k2 = r.group === 'shutdown_rods' ? 'sdBtns' : 'btns'; rodUI = rodUI || {}; rodUI[k2] = buildRodButtons(b, r.y, r.group); }
+      else if (r.kind === 'sdwhy') { rodUI = rodUI || {}; rodUI.why = buildSdWhy(b, r.y); }
       else if (r.kind === 'feedmode') { if (D().feedAuto) feedUI = buildFeedMode(b, r.y); }
       else if (r.kind === 'readout') readouts.push(buildReadout(b, r.y, r));
       else if (r.kind === 'word') { var we = el('div', 'sbd-row', '<span class="lbl word"></span>', 'top:' + r.y + 'px'); b.appendChild(we);
@@ -474,7 +504,7 @@
     window.removeEventListener('blur', rodStop);
     if (host && root && root.parentNode === host) host.removeChild(root);
     host = null; root = null; world = null; stage = null; under = null; mounted = false; last = null;
-    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null;
+    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null; sdWhy = null;
     wouldTripPrev = false;
   }
   function render(s) {
@@ -488,7 +518,7 @@
       if (p) { if (c.it.showControls === false) p.showControls = false; c.inst.update(p); }
     });
     Object.keys(sliders).forEach(function (k) { sliders[k].update(s); });
-    if (rodUI) { if (rodUI.bar) rodUI.bar.update(s); if (rodUI.btns) rodUI.btns.update(s); }
+    if (rodUI) { ['bar', 'btns', 'sdBar', 'sdBtns', 'why'].forEach(function (k) { if (rodUI[k]) rodUI[k].update(s); }); }
     if (feedUI) feedUI.update(s);
     readouts.forEach(function (r) { r.update(s); });
     if (trip) trip.update(s);

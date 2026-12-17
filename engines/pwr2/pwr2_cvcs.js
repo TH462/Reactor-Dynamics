@@ -429,7 +429,12 @@
      * blender's ceiling and both holdups' drain all scale by kB. Water flows are NOT touched —
      * charging, seal and letdown mass and the RCS inventory are exactly as before; only the boron
      * flux the makeup carries is faster. Speed up the operator, never the plant (coordinator
-     * proposal 2026-12-16, RULINGS.md). Absent or 1, every product below is the sourced path. */
+     * proposal 2026-12-16, RULINGS.md). Absent or 1, every product below is the sourced path.
+     * ⚠ DECLARED: THE BORON BALANCE IS OPEN AT kB > 1. The makeup water still flows at inFlow, so its
+     * effective concentration is C + kB·(C_in − C): above the 2,500 ppm acid tank on a boration and
+     * NEGATIVE on a dilution (e.g. 700 ppm diluting with pure water reads as about −6,300 ppm). No
+     * tank or physical stream carries that; boron is metered in and out outside the water ledger. An
+     * arcade simplification, simplified profile only. */
     var kB = (drivers && drivers.boron_speed > 1) ? drivers.boron_speed : 1;
     var bFlow = inFlow * kB, rateCmd = cv.boron_rate_cmd * kB;
     var C_in;

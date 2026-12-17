@@ -67,6 +67,13 @@
         { kind: 'rodbar', y: 36 },
         { kind: 'rodbtns', y: 112 }
       ] },
+      /* SHUTDOWN RODS (#950 arcade, critic H1 — coordinator default): hold-to-move, ~3 s full travel
+       * either way; OUT only with the control rods fully IN (the startup order), and the reason shown */
+      { id: 'sdrods', title: 'SHUTDOWN RODS', x: 12, y: 400, w: 290, h: 152, rows: [
+        { kind: 'rodbar', y: 30, group: 'shutdown_rods' },
+        { kind: 'rodbtns', y: 92, group: 'shutdown_rods' },
+        { kind: 'sdwhy', y: 134 }
+      ] },
       { id: 'boron', title: 'BORON', x: 12, y: 200, w: 290, h: 190, rows: [
         { kind: 'slider', y: 36, ctl: 'boron' },
         { kind: 'readout', y: 132, label: 'COOLANT', read: 'boron' },
