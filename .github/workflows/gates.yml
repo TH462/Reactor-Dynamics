@@ -128,7 +128,10 @@ jobs:
         # Balance (2026-12-15, run 49644829686): run_all partitions on test/ci_times.json, each
         # runner's CI wall; refresh it with `node tools/refresh_ci_times.js <run-id>` after a run.
         # run_ci_shards reddens when the worst predicted shard exceeds 0.7 of the step budget.
-        shard: [1, 2, 3, 4, 5, 6]
+        # 6 -> 7 (2026-12-17, CI run 49982904617): shard 3 timed out twice at 45 min after rc10 (run_pwr2_simplified
+        # 74 -> 154 checks, 36 -> 112 s locally, still recorded at 594 s CI; walkthrough part E 1186 -> 2167 s, now split
+        # E/F). Every shard was predicted ~1908 s against run_ci_shards' 0.7 x 2700 s line.
+        shard: [1, 2, 3, 4, 5, 6, 7]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
@@ -246,7 +249,7 @@ jobs:
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
         timeout-minutes: 45
-        run: node test/run_all.js --shard=${{ matrix.shard }}/6
+        run: node test/run_all.js --shard=${{ matrix.shard }}/7
 
       - name: Upload diagnostic reports
         if: always()
