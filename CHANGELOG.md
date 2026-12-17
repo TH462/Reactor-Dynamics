@@ -37,6 +37,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — Simplified PWR: TRY AGAIN after a rewind (2026-12-17)
+
+- A REWIND to before the ZERO mark left the mark in place, so TRY AGAIN jumped FORWARD into the timeline the player had rewound away from (MEASURED: mark at 120 s after a cut to 80 MWe, rewind to 30 s, feed cut, TRY AGAIN -> 120 s / 80 MWe). A rewind now drops a mark laid after the restored moment; TRY AGAIN falls back to the boot point. The full PWR never lays a mark (only the Simplified and arcade boards send `set_retry_mark`), so no public route reached it. Found by the arcade board critic; `run_pwr2_simplified` 128 -> 129 per part (red without the fix: 120 s, 80 MWe).
 ### Added — Arcade PWR board, preview only (2026-12-17)
 
 - **`ui/arcade.html`**, the board for the arcade plant (`pwr_arcade`), built to the owner-adopted design (`inbox/arcade_design/design.md` revision 3): six gauges, the full board's diagram cut down to one loop and one feed pump, control cards beside their components on a desktop and in four thumb tabs (REACTOR, COOLANT, STEAM, TREND) on a phone, a XENON card that leads with rod steps, WHAT IS MOVING POWER (boron fixed, read-only), WHERE THE HEAT GOES, a strip chart with REWIND, an end-state banner with TRY AGAIN on core damage or melt, a first-visit "How to play" card, FEEDBACK and MENU. Heaters and spray start in AUTO; a slider takes manual and an AUTO chip on the pressurizer card hands both back. TRY AGAIN returns to the last moment the board judged steady: no trip demand, inside the green bands, flows in balance and pressure and temperature still for 30 plant-seconds.
