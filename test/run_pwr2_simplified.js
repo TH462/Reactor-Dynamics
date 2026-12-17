@@ -995,7 +995,11 @@ if (!NO_MUT) {
   /* --route=<text>: only the mutations whose name contains it (debugging). Prints "N runs, K at a time" first, the line
    * run_ci_shards reads to prove the runner honours the RD_FORK_JOBS run_all gives it; no match exits 1 before a child. */
   routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
-  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return !routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0; });
+  /* TWO PARTS (2026-12-17, CI run 50104653913 shard 6 timed out at 45 min): this runner took 2,111 s on CI against a 1,890 s
+   * shard budget (run_ci_shards), all but ~30 s of it the mutation children. Part A (this file) and part B
+   * (run_pwr2_simplified_b.js) each run every check and every other mutation; --all runs the unsplit whole. */
+  var PART = globalThis.__SIMP_PART === 1 ? 1 : 0, ALL = process.argv.indexOf('--all') >= 0;
+  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return (ALL || routeArg || i % 2 === PART) && (!routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0); });
   console.log('  ' + MSEL.length + ' runs, ' + POOL + ' at a time');
   if (!MSEL.length) { console.log('  no mutation matches --route=' + routeArg); process.exit(1); }
   var codes = {}, next = 0;
@@ -1021,7 +1025,7 @@ if (!NO_MUT) {
 }
 function finish() {
   console.log('\n' + '='.repeat(74));
-  console.log('  run_pwr2_simplified: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+  console.log('  run_pwr2_simplified' + (globalThis.__SIMP_PART === 1 ? '_b' : '') + ': ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
   console.log('='.repeat(74) + '\n');
   if (routeArg) console.log('--route: a filtered run. Forced non-zero; never a baseline.');
   process.exit(nFail > 0 || NO_MUT || routeArg ? 1 : 0);
