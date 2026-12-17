@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-17-develop-a (#952 layman findings S-1 to S-6 re-measured; heatup card text since #952; `named_alarms` gate)
+
+- **Root cause of S-1 and S-2, MEASURED (every pwr_heatup route, seed 42, routes harness):** #952 keeps the heaters off until 8d (330 °F), so Tavg now crosses 350 °F (Mode 3) at 582 psia, BEFORE the RHR autoclosure at 598 psia (`emergency.rhr_autoclose_mpa` 4.14). `rhr_not_aligned` is gated to Modes 4/5, so it never lights on the player's route; it still lights on `heaters_early`/`heaters_on_entry` at 595 psia, 337 °F. Four Mode 3 alarms come in together at 582 psia / 350.4 °F: `low_tavg`, `pzr_pressure_low`, `pzr_pressure_lolo`, `turbine_trip`. `pzr_level_dev_high` arrives in step 10 at 833 psia, not step 8.
+- **Trap: a status tile reclassified to critical at a mode change does not drop the clock.** In Modes 4/5 those four stand as acknowledged `status` tiles; at Mode 3 they become warning/critical, unacknowledged, but `_newAlarmOfPriority` counts only clear → active. MEASURED with attention stops on: r = null at 174.73 plant-min, 600x held, board lit with a critical. Not changed (no ruling covers it); declared in step 8's `expect_alarms` so a change to that rule does not interrupt the step's own Mode 3 entry.
+- **S-1 fix:** 8e note names the four alarms "at 350 °F". **S-2:** the SUBCOOLING MARGIN tile arrives at 137 °F, pegs at 149.4 °F from ~211 to ~283 plant-min, then falls to 71.8 °F at the step's end; 10a now says "rise to its 149 °F top, then start to fall". Step 10's "Expected near the end" note became "lit since step 8" (all three are lit for the whole step; Very Low clears at 1803 psia, Low at 2175, both in step 13).
+- **S-4, MEASURED:** `lo_press` and `si_trip` stay blocked from the Mode 5 boot until P-11 releases both at 1985 psia in step 13. That plant-taken release flashes TRIP BLOCKS amber (`noteTripBlockEvents`). The step 13 wait row now carries a note. **S-5:** the step 13 ECCS AUTO row is met on entry (tick 0.0 min) from a fresh boot, so the ask is now check-then-press. **S-6:** "the orifices" (steps 6 and 11) became "the LETDOWN card", the board's title.
+- **S-3, not changed:** COOLDOWN RATE reads +72 to +77 °F/hr during the heat-up. The meter is signed, the number is right (`heatup_rate_high` is at +100 °F/hr), and the caption is the owner's ruled wording (#700, 2026-09-10).
+- **Gate:** `named_alarms` in `run_walkthrough_routes` (typical route). If a note says "expected" and names registry alarms by their Learning label, each one must be lit in the step (standing or raised), and every warning or critical the step raises must be named. INJECTION `heatup_8e_stale_alarms` (the old 8e note): red, "names pzr_level_dev_high, never lit … rhr_not_aligned, never lit … raises low_tavg, not named".
+- **Not verified:** whether a status-to-critical reclassification should drop fast-forward (a design question, not asked); the cooldown and TMI "expected" notes are graded only where their legs run a typical route.
+
+---
+
 ## Session log — 2026-12-16-develop-k (lane/ltop: #952 LTOP armed on any cold plant; walkthrough Part 1 step 8b keeps its time warp)
 
 - **Defect, MEASURED (cold_shutdown, seed 42, full stack, `svc.tick()`):** `ltopArmState` armed only on a cooldown's 322 °F crossing or a water-solid pressurizer, and disarmed on the bubble draw. The cold IC boots with a bubble at 25 %, so it was never armed (`ltop_armed` false for the whole 8b wait). With heaters on at 8a, pressure reached 666 psia at 207.6 °F and 1,615 psia at 321.5 °F with the PORV shut. The accumulator speed hold then granted 1x for 5,278 plant-s.
