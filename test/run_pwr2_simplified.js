@@ -123,19 +123,23 @@ var MUTATIONS = [
    * rule): a planted 100 kg/s of relief steam in the condenser's duty while the safeties are open */
   ['the relief heat still loads the condenser',
    'engines/pwr2/pwr2_engine.js', "dump_kgs: (eng.cd.last_dump_kgs || 0),", "dump_kgs: (eng.cd.last_dump_kgs || 0) + (eng.simplified === true && eng.rl.safety_open ? 100 : 0),"],
-  /* #950 VENT PLUS INSTANT MAKEUP, PRIMARY + PRT (coordinator proposal 2026-12-16 on the owner's words) */
-  ['the primary makeup is dropped (the relief drains the RCS)',
-   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true) {\n        var chgIn", "      if (false) {\n        var chgIn"],
-  ['the primary makeup leaks onto the shipped plant',
-   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true) {\n        var chgIn", "      if (true) {\n        var chgIn"],
-  ['the primary makeup returns half the relieved mass',
-   'engines/pwr2/pwr2_engine.js', "mdot: eng._pzRelief, h: chgIn", "mdot: 0.5 * eng._pzRelief, h: chgIn"],
-  ['the primary makeup returns saturated steam, not charging water (critic M1)',
-   'engines/pwr2/pwr2_engine.js', "h: chgIn ? chgIn.h : W.h_l(60, sys.P)", "h: W.h_g(sys.P)"],
-  ['the simplified relief still fills the PRT',
-   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;"],
-  ['the PRT bypass leaks onto the shipped plant (its PORV stops filling the tank)',
-   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;", "var mPz = 0;"],
+  /* #950 PRIMARY RELIEF TO THE PRT (OWNER 2026-12-16, "Go with your proposals": instant makeup on the
+   * SECONDARY relief paths only). Adjudicated one at a time against the retired primary makeup:
+   *   'the primary makeup is dropped' -> inverted: the defect is now a makeup that comes back;
+   *   'the primary makeup leaks onto the shipped plant' -> retired, there is no makeup on either plant
+   *     (the shipped PORV-fills-PRT check and the bit-identity hash cover the shipped side);
+   *   'returns half the relieved mass' -> kept as a planted half-makeup (the ledger's tolerance);
+   *   'returns saturated steam (critic M1)' -> retired with the makeup enthalpy check it guarded;
+   *   'the simplified relief still fills the PRT' -> inverted: the bypass coming back is the defect;
+   *   'the PRT bypass leaks onto the shipped plant' -> widened: the PRT sees no relief on either plant. */
+  ['the primary relief makeup comes back on the simplified plant (the relief keeps the RCS full)',
+   'engines/pwr2/pwr2_engine.js', "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });", "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h }); if (eng.simplified === true) srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: W.h_l(260, sys.P) });"],
+  ['half the relieved mass comes back on the simplified plant',
+   'engines/pwr2/pwr2_engine.js', "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });", "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h }); if (eng.simplified === true) srcs.push({ node: 'cold_leg', mdot: 0.5 * eng._pzRelief, h: W.h_l(260, sys.P) });"],
+  ['the simplified relief bypasses the PRT again',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;"],
+  ['the PRT sees no relief on either plant',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;", "var mPz = 0;"],
   ['the simplified plant boots with makeup on',
    'engines/pwr2/pwr2_engine.js', "    if (eng.simplified) eng.cd.makeup_enabled = false;\n", ""],
   ['makeup is turned off on the shipped plant too',
@@ -438,23 +442,20 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      F.pk > 0.2 && F.pk < 0.5 && S.pk > 2.5 * F.pk, 'peak dump ' + (F.pk * 100).toFixed(1) + ' % of rated vs ' + (S.pk * 100).toFixed(1) + ' %');
 })();
 
-/* 11. THE SIMPLIFIED PLANT'S RELIEF: VENT PLUS INSTANT MAKEUP (#950) — coordinator proposal 2026-12-16
+/* 11. THE SIMPLIFIED PLANT'S RELIEF: SECONDARY VENT PLUS INSTANT MAKEUP, PRIMARY TO THE PRT (#950) — coordinator proposal 2026-12-16
  * on the owner's words (RULINGS.md; NOT an owner ruling): "Or we could cap the pressure without losing
  * inventory?  This would be like having a fast makeup source while relieving pressure."; "We could
- * think of the simplified plant as the 'arcade' version." Every relief path of the simplified plant
- * (pressurizer PORV and code safeties, SG code safeties, steam ADV) VENTS — the fluid leaves with its
- * enthalpy, which caps the pressure — and the same mass returns in the same step as cool water: the
- * primary's at the charging connection, the secondary's into the hotwell. The PRT sees no flow and the
- * condenser carries none of the relief heat. Makeup/reject stays off; the condenser is sized 1.5x
- * (UNVERIFIED, pwr2_engine SIMPLE_COND_SCALE). Shipped: the PORV fills the PRT, the safeties vent.
+ * think of the simplified plant as the 'arcade' version." The SECONDARY relief paths (SG code safeties,
+ * steam ADV) VENT — the steam leaves with its enthalpy, which caps the pressure — and the same mass
+ * returns in the same step into the hotwell; the condenser carries none of the relief heat. The PRIMARY
+ * relief (PORV, pressurizer code safeties) discharges to the PRT and leaves the RCS exactly as on the
+ * full PWR (OWNER 2026-12-16, "Go with your proposals": secondary makeup only, so meltdown is reachable).
+ * Makeup/reject stays off; the condenser is sized 1.5x (UNVERIFIED, pwr2_engine SIMPLE_COND_SCALE).
  * MEASURED 2026-12-16 from hot full power, rods held (vent plus makeup, scale 1.5):
  *   full rejection (1200 s): 0 C-9 transitions, 0 safety lifts, peak 871.1 psig, backpressure peak
  *     4.57 inHg abs, inventory change 0 kg;
  *   MSIV shut at power (300 s): SG safeties open 291.5 s, peak 1155.5 psig, inventory change 0 kg;
- *   heaters 100 %, spray 0, PORV block shut (900 s): one code-safety lift, 55.4 kg relieved, peak
- *     2485.6 psig, RCS mass change less net CVCS 0.000 kg (before: -48.7 kg, PRT +49.1 kg); PRT 0 kg;
- *   the same, block open (408 s): PORV open 8.5 s, 20.7 kg relieved, residual 0.000 kg, PRT 0 kg;
- *   shipped, block open: residual -19.0 kg, PRT +19.3 kg. */
+ *   primary figures: see the CHANGELOG / TUNING_LOG 2026-12-16-develop-j entry (the PRT now fills). */
 (function () {
   function inv(e) { return e.sg.mass + e.cd.hotwell_kg; }
   function ride(simp, act, T) {
@@ -523,17 +524,6 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   /* THE PRIMARY. Heaters 100 %, spray 0 until the relief lifts, then 120 s more. The RCS ledger is
    * sys.M_total less every CVCS kilogram (integrated at the module's own dt, so nothing else moves it on
    * the simplified plant: no SI, no breaks). Block shut forces the code safeties; block open, the PORV. */
-  /* critic M1: the makeup's ENTHALPY, read off the plant step's own source list during the lift */
-  var MKH = { n: 0, bad: 0, hMax: 0, hcMin: Infinity }, sp0 = RD.pwr2.sources.stepPlant;
-  RD.pwr2.sources.stepPlant = function (sys, dt, d) {
-    (d && d.sources || []).forEach(function (q) {
-      if (q.tag !== 'relief_makeup' || !(q.mdot > 0)) return;
-      var hc = NaN; sys.nodes.forEach(function (n) { if (n.id === 'cold_leg') hc = n.h; });
-      MKH.n++; MKH.hMax = Math.max(MKH.hMax, q.h); MKH.hcMin = Math.min(MKH.hcMin, hc);
-      if (!(q.h > 0 && q.h <= hc)) MKH.bad++;
-    });
-    return sp0.apply(this, arguments);
-  };
   var CVI = 0, cv0 = RD.pwr2.cvcs.stepCVCS;
   RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVI += (r.net_kgs || 0) * dt; return r; };
   function pzRide(simp, block, cap) {
@@ -556,18 +546,20 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
     return r;
   }
   var PS = pzRide(true, false, 1200), PP = pzRide(true, true, 900), PF = pzRide(false, true, 900);
-  RD.pwr2.cvcs.stepCVCS = cv0; RD.pwr2.sources.stepPlant = sp0;
-  ck('relief, simplified: the primary makeup arrives as charging water, 0 < h <= the cold leg\'s enthalpy, on every lift step',
-     MKH.n > 10 && MKH.bad === 0, MKH.n + ' makeup steps, ' + MKH.bad + ' out of band, h max ' + MKH.hMax.toFixed(1) + ' kJ/kg vs cold leg min ' + MKH.hcMin.toFixed(1) + ' kJ/kg');
-  ck('relief, simplified: the pressurizer code safeties lift and the RCS keeps its mass (residual under 1 kg)',
-     PS.safLifts >= 1 && PS.relief > 30 && Math.abs(PS.resid) < 1,
-     PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PS.resid.toFixed(3) + ' kg');
-  ck('relief, simplified: the PORV lifts and the RCS keeps its mass (residual under 1 kg)',
-     PP.relief > 5 && Math.abs(PP.resid) < 1,
-     PP.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PP.resid.toFixed(3) + ' kg');
-  ck('relief, simplified: the PRT sees nothing (mass and pressure unchanged through both lifts)',
-     PS.relief > 30 && PP.relief > 5 && Math.abs(PS.dPrt) < 1e-6 && Math.abs(PP.dPrt) < 1e-6 && Math.abs(PS.dPrtP) < 1e-6 && Math.abs(PP.dPrtP) < 1e-6,
-     'PRT mass change ' + PS.dPrt.toFixed(6) + ' / ' + PP.dPrt.toFixed(6) + ' kg');
+  RD.pwr2.cvcs.stepCVCS = cv0;
+  /* OWNER 2026-12-16 ("Go with your proposals"): the primary relief leaves the RCS for the PRT on the
+   * simplified plant too. Replaces 'RCS keeps its mass' x2, 'the PRT sees nothing' and the makeup
+   * enthalpy check (retired with the makeup). The ledger is RCS loss against PRT gain: `relief` is
+   * sampled once a service tick and under-counts a code-safety lift (41.7 kg against 49.1 kg). */
+  ck('relief, simplified: the pressurizer code safeties lift and the RCS loses what the PRT gains (within 5 %)',
+     PS.safLifts >= 1 && PS.relief > 30 && PS.dPrt > 30 && Math.abs(PS.resid + PS.dPrt) < 0.05 * PS.dPrt,
+     PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PS.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PS.resid.toFixed(1) + ' kg');
+  ck('relief, simplified: the PORV lifts and the RCS loses what the PRT gains (within 5 %)',
+     PP.relief > 5 && PP.dPrt > 5 && Math.abs(PP.resid + PP.dPrt) < 0.05 * PP.dPrt,
+     PP.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PP.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PP.resid.toFixed(1) + ' kg');
+  ck('relief, simplified: the PRT gains the relieved mass (at least 90 %) and its pressure rises, both lifts',
+     PS.dPrt > 0.9 * PS.relief && PP.dPrt > 0.9 * PP.relief && PS.dPrtP > 0 && PP.dPrtP > 0,
+     'PRT +' + PS.dPrt.toFixed(1) + ' / +' + PP.dPrt.toFixed(1) + ' kg, +' + (PS.dPrtP * 145.038).toFixed(2) + ' / +' + (PP.dPrtP * 145.038).toFixed(2) + ' psi');
   ck('relief, simplified: RCS pressure capped by the code safeties at or below 2,500 psig (17.34 MPa)',
      PS.pk > 2400 && PS.pk <= 2500, 'peak ' + PS.pk.toFixed(1) + ' psig');
   ck('relief, shipped: the PORV still fills the PRT and the RCS loses the same mass',

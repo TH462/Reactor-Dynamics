@@ -37,6 +37,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Simplified PWR: the PORV and pressurizer safeties relieve to the PRT again, so meltdown is reachable (2026-12-16, #950; owner "Go with your proposals")
+
+- **Primary relief leaves the RCS** on the simplified plant, exactly as on the full PWR: the PORV and code-safety discharge goes to the pressurizer relief tank (PRT) and its rupture disc. The primary instant makeup (rc9, a `relief_makeup` source at the cold-leg charging connection) and the PRT bypass are removed. The SG safeties' and ADV's instant makeup to the hotwell, the RELIEF OPEN lamp and the 1.5x condenser are unchanged.
+- **Measured, simplified plant, heaters 100 %, spray 0, PORV block shut:** one code-safety lift, RCS mass less net CVCS −49.1 kg, PRT +49.1 kg (+2.39 psi (16.5 kPa)). Block open: PORV lift, RCS −19.3 kg, PRT +19.3 kg.
+- **Measured, loss of all feed at 100 % with no trip, 6 h:** the PRT disc bursts at 1.9 min, core void passes 0.5 at 6.0 min, the RCS falls from 16,404 to about 2,400 kg and stays there, pressure holds about 2,310 psig (15.93 MPa) on the PORV; cladding peaks at 1,454 °F (790 °C) at 72 min and falls; no fuel damage, no melt. With a manual trip at 60 s: disc 14.4 min, void 23.5 min, clad peak 1,387 °F (753 °C), no damage. Before (rc9, primary makeup): no damage in 4 h 40 min, pressure pinned at 2,596 psig (17.90 MPa).
+- **Why no meltdown with the pumps running:** the reactor coolant pumps keep running on a voided core and the fuel model counts a running pump as covering every rod (#947, open; `core_uncovered_frac` reads 0 throughout). Trip the pumps when the core voids and it melts: no reactor trip — damage 21.1 min, melt 46.0 min; tripped at 60 s — damage 42.8 min, melt 71.3 min.
+- **Full PWR bit-identical** (true_state and save hashes on a full rejection and a heater ride, before and after).
+- Migration: none (no save-format change).
+
 ### Added — the Simplified PWR board, layout A (2026-12-16, #950 Phase 1b; home-page card is preview-flagged, nothing on the website)
 
 - **`ui/shell.html?engine=pwr_simple`** (`ENGINES.pwr_simple`): PWR2 with `simplified: true`, starts At Power (`hot_full_power`) and Low Power (`low_power`), its own board `RD.PwrSimpleBoard` (`ui/diagram/board/pwr_simple_board{,_data}.js`, `.css`) built from the real board components and `RD.PwrBoardDriver.compProps`. Start lineup: feed MANUAL at today's flow, pressurizer heaters/spray MANUAL (`pressurizerAuto: false` in the data file flips it).

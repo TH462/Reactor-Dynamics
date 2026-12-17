@@ -366,6 +366,15 @@ and a quote.
   carries none of the relief heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
   not 2.14 (UNVERIFIED); (3) one RELIEF OPEN lamp on the simplified board, read from instruments;
   (4) the full PWR is unchanged, bit for bit. Items (2)–(3) of the row above stand.
+- **Simplified PWR: meltdown — instant makeup on the SECONDARY relief paths only; the PORV and the
+  pressurizer safeties lose inventory to the PRT again (#950).** *(OWNER, 2026-12-16: "Go with your
+  proposals")*, answering the coordinator's proposal: "Meltdown on the Simplified plant: instant
+  makeup on the SECONDARY relief paths only; primary relief (PORV, pressurizer safeties) loses
+  inventory to the PRT again, as on a real plant." It stands on the earlier ruling *(OWNER,
+  2026-12-16: "2. We should include meltdown.")* (row "Simplified PWR decisions" above). Scope:
+  exactly this item. It SUPERSEDES the primary half of item (1) of the vent-plus-makeup row above
+  (the primary makeup at the charging connection and the PRT bypass are retired); the SG safeties'
+  and ADV's instant makeup, the RELIEF OPEN lamp, the condenser scale and the full PWR stand.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

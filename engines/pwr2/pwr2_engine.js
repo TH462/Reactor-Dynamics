@@ -2203,19 +2203,11 @@
           break;
         }
       }
-      /* #950 VENT PLUS INSTANT MAKEUP, PRIMARY (coordinator proposal 2026-12-16 on the owner's
-       * words, RULINGS.md — NOT an owner ruling: "Or we could cap the pressure without losing
-       * inventory?  This would be like having a fast makeup source while relieving pressure.").
-       * On the simplified plant the PORV and code-safety discharge leaves with its enthalpy (the
-       * pressurizer's own debit, above) and the SAME mass returns in the same step as the loop's
-       * debit, at the existing charging connection (the cold leg) and at the charging stream's own
-       * enthalpy (pwr2_cvcs's h_in, the regen-HX outlet). It does not ride the charging pumps: an
-       * arcade makeup source, DECLARED, no real plant has it. Boron: the stream carries the
-       * loop's own concentration, so the one ledger needs no entry. */
-      if (eng.simplified === true) {
-        var chgIn = (cvr.sources || [])[0];
-        srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: chgIn ? chgIn.h : W.h_l(60, sys.P), tag: 'relief_makeup' });
-      }
+      /* #950 PRIMARY RELIEF (OWNER 2026-12-16, RULINGS.md: "Go with your proposals" — meltdown on
+       * the simplified plant: instant makeup on the SECONDARY relief paths only). The simplified
+       * plant's PORV and code safeties lose their mass to the PRT exactly as on the full PWR: no
+       * makeup source here. The primary relief makeup (2026-12-16, tag 'relief_makeup') is RETIRED —
+       * it pinned a loss of feed at the safeties' 2596 psig with the core covered for 4 h 40 min. */
     }
     var heats = rrx.heats;
     if (rhrR.duty_kW > 0) {
@@ -2502,10 +2494,9 @@
      * `dtAcc`, the plant's own report. Mass the plant did not lose cannot arrive anywhere, so a
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
-    /* #950 vent plus instant makeup (coordinator proposal 2026-12-16): on the simplified plant the
-     * relief does NOT go to the PRT — the tank sees no flow, and the vented steam's mass and energy
-     * leave the model (its mass is returned as makeup, above); containment sees nothing either. */
-    var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;
+    /* #950 (OWNER 2026-12-16, "Go with your proposals"): the relief reaches the PRT on BOTH plants —
+     * the simplified plant's PRT bypass is retired with its primary makeup. */
+    var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
     if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
     /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
      * would have made is never stepped rather than stepped and dropped (critic L1) */
