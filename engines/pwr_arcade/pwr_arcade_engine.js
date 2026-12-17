@@ -36,6 +36,11 @@
     var x = (T - 270) / 50, c = C.lnPsat_fit;
     return Math.exp(c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * c[4]))));
   }
+  function psatPri(T) {            /* primary saturation pressure, MPa, 280–373.9 degC; below 280 the secondary fit */
+    if (T < 280) return psatSec(T); if (T > 373.9) T = 373.9;   /* above: the critical point */
+    var x = (T - 330) / 40, c = C.lnPsat_pri_fit;
+    return Math.exp(c[0] + x * (c[1] + x * (c[2] + x * (c[3] + x * c[4]))));
+  }
   function tsatSec(P) {            /* inverse, by Newton — initialisation only */
     var T = 270;
     for (var i = 0; i < 40; i++) { var f = psatSec(T) - P, dp = (psatSec(T + 0.01) - psatSec(T - 0.01)) / 0.02; T -= f / dp; }
@@ -75,7 +80,7 @@
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
       tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind'),
-      no_sg_floor: has(INJ, 'no_sg_floor'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -216,6 +221,7 @@
       var Qfeed = I.feed_no_subcool ? m_rated * (hf(Ts0) - C.h_feed) : s.fw * (hfT - C.h_feed);   /* injection: the sink frozen at its IC value */
       s.Ts += h * (Qsg - mst * hfgT - Qfeed) / ((I.no_sg_floor ? s.Msg : Math.max(s.Msg, C.sg_cap_floor_frac * C.M_sg0_kg)) * C.c_sg);
       var dM = h * (s.fw - mst);
+      if (!I.no_sg_floor && s.Msg + dM < 0) dM = -s.Msg;   /* rounding past empty: the ledger stays closed */
       s.Msg += dM; if (!I.hotwell_leak) s.Mhw -= dM;
       /* SWELL: void volume ∝ steam generation / vapour density. The GENERATION term lags (tau_void_s);
        * the density term follows pressure at once — a pressure rise collapses voids immediately.
@@ -246,6 +252,11 @@
       if (!s.porv && errPsi >= C.porv_open_psi) s.porv = true; else if (s.porv && errPsi < C.porv_reseat_psi) s.porv = false;
       if (!s.safety && s.P >= C.safety_open_mpa) s.safety = true; else if (s.safety && s.P < C.safety_reseat_mpa) s.safety = false;
       var mRel = (s.porv ? C.porv_kg_s : 0) + (s.safety ? C.safety_kg_s : 0) + (I.relief_leak ? 0.5 : 0);
+      /* relief draws from the pressurizer: it tapers to nothing as the pressurizer empties (critic S1). With the
+       * saturation floor holding the valves open, an untripped core otherwise vents the whole loop (MEASURED:
+       * mass to 0 and NaN by 500 s, rods to the top). DECLARED SIMPLIFICATION — it UNDERSTATES a real boil-off:
+       * loop voiding and core uncovery are P5's (meltdown). */
+      if (!I.no_psat_floor) mRel *= Math.max(0, Math.min(1, pzrLevelRaw(s) / C.relief_taper_pct));
       s.M -= h * mRel;                                  /* primary relief: the ONE way the mass changes (ruled 2026-12-16) */
       var VlN = s.M / rhoW(I.no_expansion ? C.Tavg0_c : s.Ta);
       var ins = VlN - s.Vl; s.Vl = VlN;
@@ -261,6 +272,13 @@
       var dTq = C.dT_full_c * s.q / s.W;
       s.dTl = I.no_loop_lag ? dTq : dTq + (s.dTl - dTq) * Math.exp(-h * Math.max(s.W, 0.2) / C.loop_dt_tau_s);
       s.dTq = dTq;   /* Thot reads the core's ΔT at once; only the cold leg waits for the loop (critic round 2 L-b) */
+      /* SATURATION FLOOR (critic S1): pressure cannot fall below saturation at the hot leg — the hottest water
+       * flashes and its steam holds the pressure there. Binds once the pressurizer is solid and the loop
+       * shrinks, or the hot leg passes the pressurizer's saturation. The flashing volume is not tracked
+       * (P5's solid-plant work); the injection removes the floor. */
+      var Psf = psatPri(s.Ta + s.dTq / 2);
+      s._satFloor = !I.no_psat_floor && s.P < Psf;
+      if (s._satFloor) s.P = Psf;
 
       /* ---- steady-state detector: the xenon reference tracks xenon while the plant is steady ---- */
       var dn = Math.abs(s.n - s.n_prev) / h, dTa = Math.abs(s.Ta - s.Ta_prev) / h; s.n_prev = s.n; s.Ta_prev = s.Ta;
@@ -298,7 +316,7 @@
      * pzr_solid says so. Past it the steam-space floor (Vst ≥ 5 %) still stands in for liquid compression
      * — the full solid-plant treatment is P5's. */
     function pzrLevelRaw(s) { return 100 * (s.Vl - VLOOP) / C.V_pzr_m3; }
-    function pzrLevel(s) { var L = pzrLevelRaw(s); return (!I.pzr_level_unclamped && L > 100) ? 100 : L; }
+    function pzrLevel(s) { var L = pzrLevelRaw(s); return I.pzr_level_unclamped ? L : L > 100 ? 100 : L < 0 ? 0 : L; }
     function truthReadings(s, o) {     /* fills `o` in place: no allocation per sub-step */
       var dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       o = o || {};
@@ -415,7 +433,7 @@
       pub.tavg_c = s.Ta; pub.thot_c = s.Ta + dTh / 2; pub.tcold_c = s.Ta - dTl / 2;
       pub.fuel_temp_c = s.Tf;
       pub.pressure_mpa = s.P;
-      pub.pzr_level_pct = pzrLevel(s); pub.pzr_solid = pzrLevelRaw(s) >= 100;
+      pub.pzr_level_pct = pzrLevel(s); pub.pzr_solid = pzrLevelRaw(s) >= 100; pub.pzr_sat_floor = !!s._satFloor;
       pub.pzr_heater_kw = s._Qh !== undefined ? s._Qh : C.heater_loss_kW; pub.spray_pct = 100 * (s._spray || 0);
       pub.porv_open = s.porv; pub.pzr_safety_open = s.safety; pub.relief_kg_s = s._mRel || 0;
       pub.rcp_running = s.rcp;
@@ -530,5 +548,5 @@
   }
 
   NS.createEngine = createEngine;
-  NS.water = { rhoW: rhoW, psatSec: psatSec, tsatSec: tsatSec, hfg: hfg, hf: hf };
+  NS.water = { rhoW: rhoW, psatSec: psatSec, psatPri: psatPri, tsatSec: tsatSec, hfg: hfg, hf: hf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

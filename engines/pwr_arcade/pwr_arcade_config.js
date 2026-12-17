@@ -73,6 +73,9 @@
     c_sg: 5.0,                     /* kJ/kg-K effective pool heat capacity, PROPOSED (≈ saturated-liquid cp near 272 degC) */
     /* secondary saturation, fitted to pwr2_water over 150–300 degC, x = (T − 270)/50. DERIVED. */
     lnPsat_fit: [1.7055639623087993, 0.782179871545687, -0.07318228989269245, 0.0077379758324463005, -0.001234672761278228],
+    /* primary saturation, ln P(MPa) quartic in x = (T − 330)/40, 280–373.9 degC: DERIVED by least squares on
+     * pwr2_water.P_sat at 0.5 degC steps, max error 1.1e-5 relative, 0.034 psi (critic S1) */
+    lnPsat_pri_fit: [2.553819483905104, 0.5154269550389331, -0.027028257190093708, 0.004226977940580831, -0.000005436185680786015],
     hfg_fit: [1604.5813929798244, -298.59653719049453, -51.189945476867635, -6.323528212718732],
     hf_fit: [1185.4457936705328, 255.32477917969604, 15.481922667575535, 2.1822399460111828],
 
@@ -94,6 +97,7 @@
     feed_trim_tau_s: 120.0,        /* AUTO level trim time constant, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
     sg_level_program_pct: 65.0,    /* INHERITED layers/control/pwr_control.js:2010 (program: 65 % NR; = sg_level_nominal, engines/pwr/pwr_config.js:1636) */
     feed_max: 1.5,                 /* × rated, PROPOSED */
+    relief_taper_pct: 5,           /* pressurizer relief tapers to 0 as raw level falls from 5 % to 0 (pressurizer empty), PROPOSED (critic S1) */
     sg_dry_frac: 0.10,             /* SG duty falls linearly to 0 below this fraction of M_sg0 (tube uncovery), PROPOSED (critic B1) */
     sg_cap_floor_frac: 0.05,       /* SG heat-capacity floor, fraction of M_sg0 — keeps the energy equation finite at dryout, PROPOSED (critic B1) */
 

@@ -31,11 +31,12 @@
  *   withdrawal seen   ← trip_blind           (no protection function ever asserts)
  *   N2 every latch ×3 ← old_steady_detector  (latches mid-transient)
  *   B1 finite, restart ← no_sg_floor         (no SG mass floor, no dryout duty cut: NaN at 503 s on the restart)
- *   B1 SG mass        ← no_sg_floor          (SG mass falls to 27 kg, then NaN)
+ *   B1 SG mass ×2     ← no_sg_floor          (restart: 27 kg, then NaN; feed to 0: −920,362 kg, still finite)
+ *   S1 saturation ×2  ← no_psat_floor        (pressure 1,199 psi below Psat(Thot) on the slider ride, 2,092 on the restart)
  *   B1 finite, bank-out — NO injection reddens it: that ride never empties the SG (min 6,436 kg at
  *                        800 s in c630fedd), so it is a regression guard only, declared here
  *   B2 level span ×2  ← pzr_level_unclamped  (published level 121–155 %; solid flag still raised, so the
- *                                            ×2 counts the span check on each ride)
+ *                                            ×2: the bank-out and feed-to-0 rides; the restart no longer goes solid since S1 — max 42.1 % — so its row is a span guard only)
  *   no boron          ← boron_cmd_accepted   — only the set_auto_setpoint refusal carries the proof;
  *                                            set_boron and dilute are labelled default refusals (no case)
  *
@@ -49,6 +50,9 @@ var path = require('path');
 require(path.join(__dirname, '..', 'engines', 'pwr_arcade', 'pwr_arcade_config.js'));
 require(path.join(__dirname, '..', 'engines', 'pwr_arcade', 'pwr_arcade_engine.js'));
 var NS = globalThis.RD.pwr_arcade;
+/* the INDEPENDENT saturation reference for the S1 check (Hard Rule 10): PWR2's water properties, not the arcade fit */
+require(path.join(__dirname, '..', 'engines', 'pwr2', 'pwr2_water.js'));
+var PSAT_REF = globalThis.RD.pwr2.water.P_sat;
 
 var pass = 0, fail = 0, n = 0;
 function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log('  ' + (ok ? 'PASS' : 'FAIL') + '  ' + name + (got !== undefined ? '  [' + got + ']' : '')); }
@@ -76,21 +80,26 @@ function dryRides(inject, which) {
   [{ name: 'bank to 627 from full power', setup: function (E) { E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); } },
    { name: 'restart into a dry SG', setup: function (E) { E.command({ action: 'scram' }); for (var t = 0; t < 510; t++) E.step(1);
        E.command({ action: 'reset_rps' }); E.command({ action: 'set_rod_target', group_id: 'shutdown', steps: 627 });
-       E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); E.command({ action: 'set_load_target', mwe: 100 }); } }
+       E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); E.command({ action: 'set_load_target', mwe: 100 }); } },
+   { name: 'feed to 0 from full power', setup: function (E) { E.command({ action: 'set_feedwater_flow', pct: 0 }); } }
   ].forEach(function (r) {
     var E = NS.createEngine({ inject: inject }); r.setup(E);
-    var firstBad = null, minM = Infinity, maxL = -Infinity, maxG = -Infinity, solidAt = null, pSolid = [Infinity, -Infinity];
+    var firstBad = null, minM = Infinity, maxL = -Infinity, maxG = -Infinity, solidAt = null, pSolid = [Infinity, -Infinity], satWorst = Infinity, satAt = 0, satN = 0;
     for (var t = 1; t <= 1500; t++) {
       E.step(1); var s = E.state;
       if (!firstBad) { var b = sweepNonFinite(s, '', []); if (b.length) firstBad = t + ' s: ' + b.slice(0, 3).join(',') + (b.length > 3 ? ' +' + (b.length - 3) : ''); }
       minM = Math.min(minM, s.sg_mass_kg); maxL = Math.max(maxL, s.pzr_level_pct); maxG = Math.max(maxG, s.inst.pzr_level_pct);
+      if (s.thot_c < 373.9) { satN++; var mg = (s.pressure_mpa - PSAT_REF(s.thot_c)) * 145.038; if (mg < satWorst) { satWorst = mg; satAt = t; } }   /* below the critical point */
       if (s.pzr_solid) { if (solidAt === null) solidAt = t; pSolid[0] = Math.min(pSolid[0], s.pressure_mpa); pSolid[1] = Math.max(pSolid[1], s.pressure_mpa); }
     }
     if (which === 'B1') {
       out.push(['every published field finite over 1,500 s — ' + r.name, !firstBad, firstBad ? 'first non-finite at ' + firstBad : 'all finite']);
-      if (r.name.indexOf('restart') === 0) out.push(['SG mass stays ≥ 0 and finite — ' + r.name, minM >= 0 && isFinite(E.state.sg_mass_kg), 'min ' + minM.toFixed(0) + ' kg, end ' + E.state.sg_mass_kg.toFixed(0) + ' kg']);
+      if (r.name.indexOf('bank') !== 0) out.push(['SG mass stays ≥ 0 and finite — ' + r.name, minM >= 0 && isFinite(E.state.sg_mass_kg), 'min ' + minM.toFixed(0) + ' kg, end ' + E.state.sg_mass_kg.toFixed(0) + ' kg']);
+    } else if (which === 'S1') {
+      if (r.name.indexOf('feed') !== 0) out.push(['pressure ≥ Psat(Thot) − 1 psi, PWR2 water properties, every second below 705 °F (373.9 °C) — ' + r.name,
+        satWorst >= -1, 'worst margin ' + satWorst.toFixed(2) + ' psi at ' + satAt + ' s (' + satN + ' samples); end ' + (E.state.pressure_mpa * 145.038).toFixed(0) + ' psia, Thot ' + (E.state.thot_c * 1.8 + 32).toFixed(0) + ' °F, mass ' + E.state.rcs_mass_kg.toFixed(0) + ' kg']);
     } else {
-      out.push(['pressurizer level (state and gauge) ≤ 100 % and pzr_solid raised — ' + r.name, maxL <= 100 && maxG <= 100 + 1e-9 && solidAt !== null,
+      out.push(['pressurizer level (state and gauge) ≤ 100 % and pzr_solid raised — ' + r.name, maxL <= 100 && maxG <= 100 + 1e-9 && (solidAt !== null || r.name.indexOf('restart') === 0),   /* the restart no longer goes solid since S1: the floor vents it first */
         'max ' + maxL.toFixed(1) + ' % (gauge ' + maxG.toFixed(1) + ' %); solid from ' + solidAt + ' s, pressure ' + (pSolid[0] * 145.038).toFixed(0) + '–' + (pSolid[1] * 145.038).toFixed(0) + ' psia while solid']);
     }
   });
@@ -246,6 +255,7 @@ var PROBES = [
   /* ---- critic B1/B2 (round on c630fedd): SG dryout stays finite; the pressurizer level ends at the span ---- */
   { name: 'B1 dryout finite', inj: 'no_sg_floor', run: function (inject) { return dryRides(inject, 'B1'); } },
   { name: 'B2 level span', inj: 'pzr_level_unclamped', run: function (inject) { return dryRides(inject, 'B2'); } },
+  { name: 'S1 saturation floor', inj: 'no_psat_floor', run: function (inject) { return dryRides(inject, 'S1'); } },
 
   /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */
   { name: 'N1 Tavg gauge = mean of legs', inj: 'tavg_lumped_gauge', run: function (inject) {
