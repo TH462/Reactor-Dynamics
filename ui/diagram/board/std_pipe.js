@@ -245,7 +245,7 @@
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
     for (var i = 0; i < list.length; i++) if (ALARM_FLASH[list[i].animationName]) syncFlash(list[i], frozen);
   }
-  var animPrevMs = 0;
+  var animPrevMs = 0, STEP_MAX_FRAC = 0.3;
   function tickAnimations(now) {
     if (!document.getAnimations) return;
     var dt = animPrevMs ? now - animPrevMs : 0;
@@ -263,7 +263,8 @@
       if (ALARM_FLASH[a.animationName]) { syncFlash(a, frozen); continue; }
       var st = a.playState;
       if (st === 'finished' || st === 'idle') continue;
-      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0 });
+      var dur = 0; try { dur = +a.effect.getTiming().duration || 0; } catch (e) {}
+      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0, dur: dur });
     }
     todo.forEach(function (r) {
       var a = r.a;
@@ -274,7 +275,15 @@
       /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
        * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
        * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
-      try { a.currentTime = r.t + dt * ((el && el.__animRate) || 1); } catch (e) {}
+      /* NO STEP LONGER THAN A FRACTION OF WHAT THE EYE SEES REPEAT (strobe probe 2026-12-17). A step of a whole visual
+       * period or more is a wagon wheel: a 6-vane impeller at 0.35 s/rev stepped every 217 ms (the owner's paint rate)
+       * turns 223 deg = 43 deg mod 60 per paint, a turbine blade row at 0.2 s/period moves 1.08 periods -- random-looking
+       * on/off, the "flashing". `__animSym` = how many times the art repeats per keyframe cycle (impeller: 6). Capped, a
+       * fast rotor turns slower than its plant speed on a slow machine instead of strobing. */
+      var adv = dt * ((el && el.__animRate) || 1);
+      var per = r.dur / ((el && el.__animSym) || 1);
+      if (per > 0 && adv > STEP_MAX_FRAC * per) adv = STEP_MAX_FRAC * per;
+      try { a.currentTime = r.t + adv; } catch (e) {}
     });
   }
 

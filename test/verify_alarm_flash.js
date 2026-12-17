@@ -94,6 +94,20 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('Simplified: the trip button is lit and flashing (feed cut, a trip limit crossed)', /\blit\b/.test(t.trip || '') && tf.samples > 0, (t.trip || 'no button') + '; ' + JSON.stringify(t.k));
   ck('Simplified: the trip flash is running, never stepped from the paint', tf.samples > 0 && tf.notRunning === 0, tf.notRunning + ' of ' + tf.samples + ' samples paused');
   ck('Simplified: every alarm flash on the page sits on the one flasher (startTime 0)', Object.keys(t.k).every(function (x) { return t.k[x].offOrigin === 0; }) && tf.samples > 0, JSON.stringify(t.k));
+  /* NO WAGON WHEEL (strobe probe 2026-12-17, the owner's "all of the indications ... flash sometimes" with no alarm): a
+   * stepped rotor may advance at most 0.3 of what the eye sees repeat per paint (std_pipe STEP_MAX_FRAC; impeller 6 vanes).
+   * MEASURED before the cap, paint lock + CPU x8: rcpSpin 1.7 visual periods per paint, tgScrollBlade 0.67. */
+  var wh = await q.evaluate(function () { return new Promise(function (res) {
+    var prev = new Map(), mx = { rcpSpin: 0, tgScrollBlade: 0 }, n = { rcpSpin: 0, tgScrollBlade: 0 }, t0 = performance.now();
+    var iv = setInterval(function () {
+      document.getAnimations().forEach(function (a) { var nm = a.animationName; if (!(nm in mx)) return;
+        var sym = nm === 'rcpSpin' ? 6 : 2, per = (+a.effect.getTiming().duration || 0) / sym, ct = +a.currentTime || 0, p0 = prev.get(a);
+        if (p0 !== undefined && ct !== p0 && per > 0) { var d = ((ct - p0) % (per * sym) + per * sym) % (per * sym) / per; mx[nm] = Math.max(mx[nm], d); n[nm]++; }
+        prev.set(a, ct); });
+      if (performance.now() - t0 > 3000) { clearInterval(iv); res({ mx: mx, n: n }); }
+    }, 10); }); });
+  ck('Simplified, paint mode: no rotor steps more than 0.3 of its visual repeat per paint (impeller, turbine blades: no wagon-wheel flicker)',
+     wh.n.rcpSpin > 3 && wh.mx.rcpSpin <= 0.31 && wh.mx.tgScrollBlade <= 0.31, JSON.stringify(wh));
   await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   await q.emulateMedia({ reducedMotion: 'reduce' }); await q.waitForTimeout(300);
   var rm = await q.evaluate(function () { var e = document.querySelector('#simpleBoard .sbd-trip.lit'); if (!e) return null; var c = getComputedStyle(e, '::after'); return { anim: c.animationName, opacity: c.opacity }; });
