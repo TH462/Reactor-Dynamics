@@ -1031,7 +1031,7 @@
               note: 'Heaters on now open the relief valve at 425 psi again and again. Each opening slows the clock, and the relief tank fills until its disc can blow.',
               wait_speed: 1, label: 'OFF lit under HEATER', hl: ['Pressurizer Heater — Off'] },
             { p: 'tavg_c', op: '>', v: 165.56,
-              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. PRIMARY PRESSURE stays under 425 psi.',
+              ask: 'Leave HEATER off. Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. PRIMARY PRESSURE stays under 425 psi.',
               wait_speed: 600, label: 'AVG COOLANT TEMPERATURE at 330 °F',
               hl: [], hl_watch: ['Tavg', 'Primary Pressure'] },
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split

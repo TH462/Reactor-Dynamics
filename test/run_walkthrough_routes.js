@@ -229,14 +229,20 @@ var ROUTES = {
         set: { policy: 'seq', gap_s: 120, cmds: [{ action: 'set_pressure_setpoint', mpa: 15.9 }, { action: 'set_pressure_setpoint', mpa: 15.41 }] } },
       { id: 'rewind_mid_heaters', kind: 'rewind mid-step', at: 'cmd:set_heater', set: { rewind_after: 600 } },
       /* #952 (2026-12-16): the heaters pressed to AUTO 60 s into step 8, after 8b's OFF row has latched (8d's press made
-       * during 8c's heat-up wait), and left on. With SPEED HOLDS ON
-       * (the player's service), 8b's granted clock must never fall under the WARP drop's 60x: LTOP caps pressure under
-       * the 665 psi accumulator window, so the accumulator speed hold (1x) cannot latch. Each LTOP lift is a new warning
-       * on a quiet board and drops WARP to 60x (simulation_service _dropWarp) -- the plant telling the truth, and the
-       * reason 8b's first row now asks for HEATER OFF; the floor is 60, not 600 (MEASURED 2026-12-16: min 60x). Before #952 a cold boot with a bubble was never
-       * LTOP-armed; pressure reached 666 psia at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
+       * during 8c's heat-up wait), and left on. With SPEED HOLDS ON (the player's service), 8c's granted clock must never
+       * fall under the WARP drop's 60x: LTOP caps pressure under the 665 psi accumulator window, so the accumulator speed
+       * hold (1x) cannot latch. Each LTOP lift is a new warning on a quiet board and drops WARP to 60x (simulation_service
+       * _dropWarp) -- the plant telling the truth, and the reason 8b is its own graded HEATER OFF row; the floor is 60,
+       * not 600 (MEASURED: min 60x). The relief tank keeps the heat of every lift and its disc blows: asserted by `prt`
+       * (MEASURED 142.9 plant-min). Before #952 a cold boot with a bubble was never LTOP-armed; pressure reached 666 psia
+       * at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
       { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 3, v: 600, floor: 60 }, prt: { disc: true, from_min: 120, to_min: 165 },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', auto: true } }] } },
+      /* #952 critic round 2 L2: heaters pressed to AUTO during step 7, so step 8 opens with them ON. 8b must HOLD (not
+       * tick on entry) until the player presses OFF, as its ask says; then the leg completes. `row_hold` asserts 8b's tick
+       * came no sooner than `min_s` into the step (ENTRY_S, the player's read) -- the injection removes 8b's grading. */
+      { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 5 },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
        * to AUTO early — step 13's press, made at step 5 — so step 6 opens with 6a unmet, which is
        * also how a plant cooled down by `pwr_cooldown` arrives (dump in AUTO, measured). The
@@ -712,6 +718,9 @@ var MUTATIONS = [
   { id: 'tmi_melt_fed_skips_drain_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
     why: 'the drain step skipped on a fed generator again (#933): the pumps come off at 12 plant-min on a full, fed plant, the heat-up never comes, and the end card is never drawn (MEASURED: a strand)',
     mutate: function (P) { P.steps[7].overtaken.or.push({ p: 'afw_blocked', op: '<', v: 1 }); } },
+  { id: 'heatup_8b_ungraded', leg: 'pwr_heatup', route: 'heaters_on_entry', expect: 'row_hold',
+    why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
+    mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1716,7 +1725,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
-  if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038 - 14.696,
+  if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
@@ -2718,6 +2727,13 @@ function verdicts(r) {
       v.grant = { ok: !!sgx && sgx.grant_n > 0 && sgx.grant_min >= MD.grant.floor,
         name: '[' + r.kind + ']: step ' + MD.grant.step + ' row ' + MD.grant.row + ' asks ' + MD.grant.v + 'x and is never GRANTED under ' + MD.grant.floor + 'x with speed holds on (no speed hold latches)',
         note: sgx && sgx.grant_n ? 'granted min ' + sgx.grant_min + 'x over ' + sgx.grant_n + ' ticks' + (sgx.grant_min < MD.grant.v ? ' (first under ' + MD.grant.v + 'x at +' + f(sgx.grant_min_t / 60) + ' plant-min, ' + f(sgx.grant_min_p * 145.038) + ' psia)' : '') : 'row never waited at the rung' };
+    }
+    /* `row_hold` (#952): the named row did not tick on entry -- it waited for the player's press */
+    if (MD && MD.row_hold) {
+      var sh = (r.steps || []).filter(function (st) { return st.n === MD.row_hold.step; })[0], th = sh && sh.ticks && sh.ticks[MD.row_hold.row - 1];
+      v.row_hold = { ok: !!th && th[0] * 60 >= MD.row_hold.min_s,
+        name: '[' + r.kind + ']: step ' + MD.row_hold.step + ' row ' + MD.row_hold.row + ' holds until the press (ticks no sooner than ' + MD.row_hold.min_s + ' plant-s in)',
+        note: th ? 'ticked at ' + f(th[0] * 60, 1) + ' plant-s, reading ' + th[1] + (sh.fired ? '; fired ' + sh.fired.join(',') : '') : 'row never ticked' };
     }
     /* `prt` (#952 critic round 1 H1): the relief tank's outcome is ASSERTED, not left to luck. Heaters left on through the
      * cold heat-up lift the LTOP PORV over and over into a tank with no cooling (pwr2_containment "THE TANK KEEPS ITS
