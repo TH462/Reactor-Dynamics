@@ -80,7 +80,7 @@
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
       tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind'),
-      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -480,7 +480,10 @@
       publish();
     }
 
-    function command(c) {
+    /* every command republishes (P4): a demand written by a command shows in the state at once, so a
+     * checkpoint taken between a command and the next step equals the same state rebuilt by loadRaw */
+    function command(c) { var r = commandInner(c); if (!I.no_republish) publish(); return r; }
+    function commandInner(c) {
       var s = st;
       if (s.scram && c && (c.action === 'rod_nudge' || c.action === 'set_rod_target' || c.action === 'rod_start'))
         return { ok: false, refused: true, reason: 'reactor tripped: reset before moving rods' };
@@ -539,6 +542,17 @@
       setInstrumentBias: function (k, v) { if (v) instBias[k] = v; else delete instBias[k]; },
       rhoPartsOf: function (o) { var c2 = {}; for (var k in st) c2[k] = st[k]; for (var k2 in o) c2[k2] = o[k2]; return rhoParts(c2); },
       tripSetpoints: function () { return C.trip; },
+      /* P4 save/restore: the WHOLE plant lives in `st` plus the instrument biases (every other closure
+       * variable is a constant or a scratch object rebuilt by publish()). JSON round-trips doubles exactly. */
+      saveRaw: function () { return JSON.parse(JSON.stringify({ st: st, bias: instBias })); },
+      loadRaw: function (o) {
+        var k, src = JSON.parse(JSON.stringify(o.st));
+        for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) delete st[k];
+        for (k in src) st[k] = src[k];
+        for (k in instBias) delete instBias[k];
+        for (k in (o.bias || {})) instBias[k] = o.bias[k];
+        publish();
+      },
       /* REFERENCE ONLY, for gates: boron is a constant (ruled 2026-12-17) and the board offers no boron
        * equivalent, so this is not in the published state (critic B3) */
       boronWorthReference: function () { return boronWorthPcmPerPpm(st); },

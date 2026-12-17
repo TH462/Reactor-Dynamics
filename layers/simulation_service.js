@@ -236,6 +236,8 @@
   function engineCtor(plantId) {
     // No 'pwr': that engine was deleted 2026-12-11, so its old saves get the unknown-plant error.
     if (plantId === 'pwr2') return RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.PWR2Engine;
+    /* the Simplified PWR arcade plant (P4, arcade spec): its own engine, loaded only by pages that carry it */
+    if (plantId === 'pwr_arcade') return RD.pwr_arcade && RD.pwr_arcade.ArcadeEngine;
     if (plantId === 'rbmk') return RD.RBMKEngine;
     if (plantId === 'bwr') return RD.BWREngine;
     return null;
@@ -402,7 +404,7 @@
     /* TRY AGAIN (#950 arcade, simplified profile): a fresh plant has no ZERO mark, and its boot
      * point is taken at the FIRST tick — after the board's own lineup, which runs as commands
      * once this call returns. Only the simplified profile arms it; every other plant never pays. */
-    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true;
+    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true || plantId === 'pwr_arcade';   /* and the arcade plant (P4) */
     this._resetPacing();
     // Restore the selected register into the rebuilt layer/instructor.
     this.layer.handleCommand({ action: 'set_register', value: this.activeRegister });
@@ -1883,7 +1885,7 @@
       this.checkpoints = [];           // a user file-load invalidates the rewind ring
       this._rewindCursor = null;
       /* ...and Try again's points: the loaded plant is the new boot (#950 arcade) */
-      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true;
+      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true || m.plant_id === 'pwr_arcade';
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
     }

@@ -736,6 +736,29 @@ physical-quantity vocabulary.
 }
 ```
 
+**PWR_ARCADE:** (service plant_id `pwr_arcade`, the Simplified PWR arcade engine, P4 2026-12-17 —
+`engines/pwr_arcade/`; SI, lumped. The instrument readings are `instruments`, not listed here.)
+```javascript
+"true_state": {
+    "t": number,                      // engine plant seconds
+    "power_pct": number, "core_heat_pct": number, "decay_heat_pct": number,   // fission power; core heat incl. decay
+    "tavg_c": number, "thot_c": number, "tcold_c": number, "fuel_temp_c": number,
+    "pressure_mpa": number, "pzr_level_pct": number,   // level clamped to the 0–100 % span
+    "pzr_solid": bool, "pzr_sat_floor": bool,          // water-solid; pressure held at hot-leg saturation this step
+    "pzr_heater_kw": number, "spray_pct": number, "porv_open": bool, "pzr_safety_open": bool, "relief_kg_s": number,
+    "rcp_running": bool, "rcs_mass_kg": number, "flow_pct": number,
+    "steam_pressure_mpa": number, "t_sg_c": number, "sg_mass_kg": number, "hotwell_mass_kg": number, "sg_level_pct": number,
+    "steam_flow_pct": number, "feed_flow_pct": number, "dump_pct": number, "governor_pct": number, "mwe": number,
+    "boron_ppm": number,              // a CONSTANT: no boron control (ruled 2026-12-17)
+    "rod_steps": number, "shutdown_rod_steps": number,
+    "xenon_pct_eq": number, "xenon_pcm": number, "iodine_pct_eq": number,
+    "reactivity_terms_pcm": object,   // rods, boron, doppler, moderator, xenon, bias, total
+    "xenon_effect": object,           // xenon shown by effect (ruled 2026-12-17): change since steady, rod-step equivalent, 10-min forecast
+    "scrammed": bool, "feed_auto": bool, "load_target_mwe": number,
+    "would_trip": array,              // protection functions that WOULD trip, read from instruments (Hard Rule 1); the plant never trips itself
+}
+```
+
 **RBMK:**
 ```javascript
 "true_state": {

@@ -48,6 +48,7 @@ function load(p) { require(path.join(__dirname, '..', p)); }
 ].forEach(load);
 
 var RD = globalThis.RD;
+['pwr_arcade_config.js', 'pwr_arcade_engine.js', 'pwr_arcade_shell.js'].forEach(function (f) { load('engines/pwr_arcade/' + f); });
 
 // Per-plant registration. `heading` is the bold label that opens the plant's block
 // inside §6.3; `engine` builds a fresh instance. Set `skip` to a REASON string to
@@ -59,6 +60,11 @@ var PLANTS = [
     id: 'PWR', heading: '**PWR:**',
     engine: function () { return new RD.pwr2.shell.PWR2Engine(); },
     states: function () { return ['hot_full_power', '50_percent', 'three_mile_island', 'davis_besse', 'small_break_loca', 'steam_break_outside', 'steam_break_inside', 'low_power', 'full_power_fresh', 'hot_zero_power', 'hot_shutdown', 'cold_shutdown']; },
+  },
+  {
+    id: 'PWR_ARCADE', heading: '**PWR_ARCADE:**',   /* the arcade plant, P4 2026-12-17: one start */
+    engine: function () { return new RD.pwr_arcade.ArcadeEngine(); },
+    states: function () { return ['hot_full_power']; },
   },
   { id: 'RBMK', heading: '**RBMK:**', skip: 'on hold — block never audited (#225 scope)' },
   { id: 'BWR',  heading: '**BWR:**',  skip: 'on hold — block never audited (#225 scope)' },

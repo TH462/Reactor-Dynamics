@@ -120,6 +120,16 @@
       desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
       soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
     },
+    /* THE ARCADE PLANT (P4 of Blueprint/pwr_arcade_engine_spec.md, 2026-12-17): its own engine, service plant_id
+     * 'pwr_arcade'. A flag of its own, not simple_pwr: that card opens the PWR2 Simplified profile, which the
+     * spec keeps (§9 item 6), so the two ship or stay dark independently. PREVIEW: dark on the public channel;
+     * test_pwr_arcade.html (NOT_PUBLISHED) builds the plant only when this is on. */
+    pwr_arcade: {
+      label: 'Arcade PWR',
+      stage: 'preview',
+      desc: 'The Simplified PWR on its own faster arcade engine (test_pwr_arcade.html; no board yet).',
+      soon: 'The arcade PWR, a faster all-manual plant for watching the dynamics, is being built.',
+    },
   };
 
   // ITEMS — one entry per piece of playable content, `kind:id`. `kind` matters:

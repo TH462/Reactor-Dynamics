@@ -61,7 +61,7 @@ const APP_PAGES = ['lab/index.html'];
  * PAGES + NOT_PUBLISHED must TOTAL the root `*.html` glob: `test/run_site_meta.js` proves
  * the partition, so a new root page cannot exist without some file saying whether it ships.
  * That is the property `.vercelignore` used to provide, kept rather than dropped. */
-const NOT_PUBLISHED = ['test_pwr2.html', 'test_bwr.html', 'test_rbmk.html'];
+const NOT_PUBLISHED = ['test_pwr2.html', 'test_bwr.html', 'test_rbmk.html', 'test_pwr_arcade.html'];   // arcade: P4 smoke page, 2026-12-17
 
 /* THE SAME RULE, ONE DIRECTORY DOWN — and it was missing, which is not hypothetical (#476).
  * NOT_PUBLISHED partitions the root `*.html` glob and nothing else, while the DIRS loop below
