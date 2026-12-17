@@ -3888,7 +3888,8 @@
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
     '<li><b>Reactor Trip</b> flashes when a real plant would trip itself. Here, tripping is your call.</li>' +
-    '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again.</li>' +
+    '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again and remembers that moment; <b>TRY AGAIN</b> takes the plant back to it (or to the start, if you never pressed ZERO).</li>' +
+    '<li><b>Shutdown rods</b> — out at power, they drop on a trip; <b>Reset</b> pulls them back out in about 3 seconds. The Reset button warns you first if that pull could make power jump in a fraction of a second.</li>' +
     '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition and reset.</li>' +
     '</ol>' +
     '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +
@@ -10411,7 +10412,32 @@
     var why = ts.model_held_why && ts.model_held_why !== 'none' ? ts.model_held_why : '';
     var el = $('haltWhy');
     if (el) el.textContent = why ? 'Reported cause — ' + why : '';
+    haltWording(why);
     openModal('haltOverlay');
+  }
+
+  /* THE SIMPLIFIED PWR'S HALT WORDS (#950 arcade, critic round 3). The shipped text blames a deep
+   * loss of coolant and says the run cannot continue; on the simplified plant the reachable halt is
+   * a power excursion (the shutdown bank pulled with the boron too low) and TRY AGAIN recovers it.
+   * Name the real cause in plain words and offer the way back. The full PWR keeps its text. */
+  var HALT_EXPLAIN_FULL = null, HALT_NOTE_FULL = null;
+  function haltWording(why) {
+    var ex = $('haltExplain'), note = $('haltNote'), retry = $('haltRetry');
+    if (!ex || !note) return;
+    if (HALT_EXPLAIN_FULL === null) { HALT_EXPLAIN_FULL = ex.innerHTML; HALT_NOTE_FULL = note.innerHTML; }
+    var simp = service && service._simplified === true;
+    if (retry) retry.hidden = !simp;
+    if (!simp) { ex.innerHTML = HALT_EXPLAIN_FULL; note.innerHTML = HALT_NOTE_FULL; return; }
+    var pm = /^screen: power (\S+?),/.exec(String(why || ''));   /* the engine's screen string */
+    var power = !!pm && !(parseFloat(pm[1]) < 500);                /* NaN or past the screen */
+    ex.innerHTML = power
+      ? 'The reactor power ran away faster than the model can follow. That usually means the ' +
+        'shutdown rods came out while the boron was too low, so the reactor jumped far past full ' +
+        'power in a fraction of a second. Rather than invent numbers, the model stops.'
+      : 'The plant went somewhere the model cannot calculate. Rather than invent numbers, the ' +
+        'model stops.';
+    note.innerHTML = 'Press <strong>Try again</strong> to go back to your last ZERO mark (or the ' +
+      'start of this run) and play on, or <strong>Reset plant</strong> to start over.';
   }
 
   function openModal(id) {
@@ -12206,6 +12232,10 @@
     $('haltReset').addEventListener('click', function () {
       closeModal('haltOverlay');
       doReset(true);
+    });
+    $('haltRetry').addEventListener('click', function () {
+      try { service.handleCommand({ action: 'try_again' }); } catch (e) { /* the button stays */ }
+      closeModal('haltOverlay');
     });
     $('haltDismiss').addEventListener('click', function () { closeModal('haltOverlay'); });
     $('haltInspect').addEventListener('click', function () { closeModal('haltOverlay'); });

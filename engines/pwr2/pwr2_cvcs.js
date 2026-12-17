@@ -424,6 +424,19 @@
      * mass. Measured at hot full power: 17,182 kg node-only before, 16,337 kg M_total after —
      * boron moves ~5 % faster, not the ~17 % that leaving this line alone would have produced. */
     var M = sys.M_total;
+    /* THE ARCADE DRIVE (#950, simplified profile only — pwr2_engine SIMPLE_BORON_SPEED). The makeup
+     * path's BORON transport runs `kB` times the charging-pump throughput: the commanded rate, the
+     * blender's ceiling and both holdups' drain all scale by kB. Water flows are NOT touched —
+     * charging, seal and letdown mass and the RCS inventory are exactly as before; only the boron
+     * flux the makeup carries is faster. Speed up the operator, never the plant (coordinator
+     * proposal 2026-12-16, RULINGS.md). Absent or 1, every product below is the sourced path.
+     * ⚠ DECLARED: THE BORON BALANCE IS OPEN AT kB > 1. The makeup water still flows at inFlow, so its
+     * effective concentration is C + kB·(C_in − C): above the 2,500 ppm acid tank on a boration and
+     * NEGATIVE on a dilution (e.g. 700 ppm diluting with pure water reads as about −6,300 ppm). No
+     * tank or physical stream carries that; boron is metered in and out outside the water ledger. An
+     * arcade simplification, simplified profile only. */
+    var kB = (drivers && drivers.boron_speed > 1) ? drivers.boron_speed : 1;
+    var bFlow = inFlow * kB, rateCmd = cv.boron_rate_cmd * kB;
     var C_in;
     if (cv.boron_rate_cmd !== 0 && inFlow > 0 && M > 0) {
       /* THE BLENDER INVERSION. The balance below reduces to dC/dt = inFlow*(C_in - C)/M
@@ -432,7 +445,7 @@
        * can supply. With zero inflow (isolated lineup) the blender has no stream to blend and
        * the command idles -- physically right, not a special case. */
       C_in = Math.max(0, Math.min(CVCS.boric_acid_ppm,
-        cv.boron_ppm + cv.boron_rate_cmd * M / inFlow));
+        cv.boron_ppm + rateCmd * M / bFlow));
     } else {
       C_in = cv.makeupSource === 'borate' ? CVCS.boric_acid_ppm
            : cv.makeupSource === 'dilute' ? CVCS.primary_water_ppm
@@ -448,18 +461,18 @@
      * counts this number, the makeup path's own contribution — NOT the whole dC/dt, so an
      * ECCS boration during a dose is still not fought (the design's declared side effect).
      * Zero when no rate is commanded: the 'match' lineup shifts nothing by construction. */
-    cv.boron_rate_delivered = (cv.boron_rate_cmd !== 0 && M > 0) ? inFlow * (C_in - cv.boron_ppm) / M : 0;
+    cv.boron_rate_delivered = (cv.boron_rate_cmd !== 0 && M > 0) ? bFlow * (C_in - cv.boron_ppm) / M : 0;
     /* THE MAKEUP PATH (#807, see the constants). The blender's excess boron flux — exactly what
      * this line used to hand the RCS in the same step — enters the VCT (dilution) or the
      * charging line (boration); the VCT drains into the line, the line into the cold leg, both
      * at the charging-pump throughput. Charging then arrives at the RCS concentration PLUS
      * what the line delivers. */
-    var qMakeup = (M > 0 && inFlow > 0) ? inFlow * (C_in - cv.boron_ppm) : 0;
+    var qMakeup = (M > 0 && inFlow > 0) ? bFlow * (C_in - cv.boron_ppm) : 0;
     var Ev = (cv._vctExcess || 0) + (qMakeup < 0 ? qMakeup * dt : 0);
     var El = (cv._lineExcess || 0) + (qMakeup > 0 ? qMakeup * dt : 0);
-    var dv = drain(Ev, inFlow, vctHoldupKg(), dt);
+    var dv = drain(Ev, bFlow, vctHoldupKg(), dt);
     El += dv.out;
-    var dl = drain(El, inFlow, linePathKg(), dt);
+    var dl = drain(El, bFlow, linePathKg(), dt);
     cv._vctExcess = dv.E; cv._lineExcess = dl.E;
     var fluxIn = dt > 0 ? dl.out / dt : 0;           /* ppm·kg/s reaching the cold leg */
     /* published for gates and diagnosis: the ppm still in the pipe, and what reached the RCS */

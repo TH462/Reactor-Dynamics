@@ -399,6 +399,10 @@
     this.checkpoints = [];             // a fresh plant invalidates the rewind ring
     this._rewindCursor = null;
     this._lastSandboxCpMs = null;
+    /* TRY AGAIN (#950 arcade, simplified profile): a fresh plant has no ZERO mark, and its boot
+     * point is taken at the FIRST tick — after the board's own lineup, which runs as commands
+     * once this call returns. Only the simplified profile arms it; every other plant never pays. */
+    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true;
     this._resetPacing();
     // Restore the selected register into the rebuilt layer/instructor.
     this.layer.handleCommand({ action: 'set_register', value: this.activeRegister });
@@ -609,6 +613,7 @@
   // One broadcast cycle: inner physics steps (fixed dt), evaluate, assemble, emit.
   SimulationService.prototype.tick = function () {
     if (!this.running || !this.engine) return null;
+    if (this._retryBootPending) { this._retryBootPending = false; this._retryBoot = this.saveState(); }   // TRY AGAIN's boot point (#950)
     // PHYSICS COST, measured here because only this function knows where the step loop
     // begins and ends. Recorded on the SERVICE INSTANCE, deliberately not on the snapshot:
     // the snapshot is a contract (CONTEXT.md §6.3, gated by run_contract) and a profiling
@@ -1548,6 +1553,25 @@
         return this._setSpeed(command.value, false);   // #625: tiers + refusal
       case 'set_attention_stops': this.attentionStops = !!command.value; return null;
       case 'save_state': return this.saveState();
+      /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
+       * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or
+       * the boot point when there is none. M5's own restore core (_restore, the rewind's), a full
+       * saveState, so the return is bit-exact. The mark survives its own use: press again, go back
+       * again. Not a plant command, so neither clears plantFresh until the restore itself. */
+      case 'set_retry_mark':
+        if (!this.engine) return { type: 'error', code: 'COMMAND_ERROR', message: 'no active plant', received: command };
+        this._retryMark = this.saveState();
+        return { type: 'ok', sim_time: this.simTime };
+      case 'try_again': {
+        var tgt = this._retryMark || this._retryBoot;
+        if (!tgt) return { type: 'error', code: 'COMMAND_ERROR', message: 'nothing to go back to yet', received: command };
+        this.plantFresh = false;
+        var tT = tgt.metadata.sim_time;   // the ring's later points are a future that no longer happened
+        this.checkpoints = this.checkpoints.filter(function (c) { return c.metadata.sim_time <= tT; });
+        this._rewindCursor = null;
+        this._lastSandboxCpMs = this._now();
+        return this._restore(tgt, false, false, false);
+      }
       case 'load_state': return this.loadState(command.state);
       case 'set_register':
         // Dispatched to both consuming layers; also recorded for the UI (§5).
@@ -1858,6 +1882,8 @@
       this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
       this.checkpoints = [];           // a user file-load invalidates the rewind ring
       this._rewindCursor = null;
+      /* ...and Try again's points: the loaded plant is the new boot (#950 arcade) */
+      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true;
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
     }

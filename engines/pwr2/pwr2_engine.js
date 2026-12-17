@@ -163,6 +163,64 @@
    * a captured local: `RODS` is the object a retune edits, and a consumer that snapshotted the
    * value at module load would keep answering with the old scale. */
   function BANK() { return RD.kinetics.RODS.max_steps; }
+  /* THE ARCADE DRIVE (#950, simplified profile ONLY). Speed up the OPERATOR, never the PLANT:
+   * these change how fast the player's hands reach the rods and the boron, and nothing else —
+   * reactor kinetics, feedback coefficients, heat capacities and flows are untouched.
+   *   - SHUTDOWN BANK FULL TRAVEL IN ~3 s: the OWNER'S REQUEST (RULINGS.md, 2026-12-16: "The
+   *     shutdown rods could move quickly and go full in or out in a few seconds"). Still slower
+   *     than the trip's SD_SCRAM_S (2.0 s), which this does not touch.
+   *   - CONTROL BANK x3 THE SELECTED SPEED, and BORON x10 (pwr2_cvcs `boron_speed`): COORDINATOR
+   *     PROPOSALS on those words, not owner rulings. Not prototypical — no real drive runs there
+   *     (WTSM 8.1: 72 steps/min maximum); declared, flag-gated (`eng.simplified`).
+   * The shipped plant reads ROD_SPEEDS exactly as before. */
+  var SIMPLE_SD_TRAVEL_S = 3.0;
+  var SIMPLE_CTRL_ROD_MULT = 3;
+  var SIMPLE_BORON_SPEED = 10;
+  function ctrlRodSpeed(eng) {
+    return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT : ROD_SPEEDS[eng.rodSpeedSel];
+  }
+  function sdRodSpeed(eng) {
+    return eng.simplified === true ? BANK() / SIMPLE_SD_TRAVEL_S : ROD_SPEEDS[eng.rodSpeedSel];
+  }
+  /* THE SHUTDOWN-ROD PULL WARNING (#950 arcade, simplified profile ONLY). History: critic round 1 found a
+   * 3 s pull with the control bank out reaches prompt critical (1.03 / 1.12 beta after 60 / 180 s in,
+   * critic MEASURED), and a 200 ppm dilution with the banks in then a pull reaches 1.35 beta, 406 %
+   * (MEASURED). Two refusing doors were built as a coordinator default; the OWNER RULED 2026-12-16 ("Go
+   * with your proposals", RULINGS.md) that they become WARNINGS: nothing is refused, the board warns.
+   * The prediction below decides when the "boron too low" warning shows: the core is predicted less than
+   * SIMPLE_SD_MARGIN_PCM subcritical with the shutdown bank fully out.
+   * THE PREDICTION IS AT THE NO-LOAD STATE, FROM THE PLANT'S STATE (critic round 2): the kinetics
+   * module's own terms evaluated with the shutdown bank out, the control bank where it is, today's
+   * boron, xenon and pressure, and the moderator AND fuel at the no-load Tavg 547 °F (286.11 °C) or
+   * the current Tavg if colder — the zero-power state a tripped plant cools to. The first build added
+   * the bank's worth to the LAST STEP'S total, which after a trip still carried the hot fuel's Doppler
+   * and the hot moderator: cooling won back ~500 pcm and a 250 ppm dilution went critical on the
+   * shutdown rods (critic MEASURED, −1 pcm, 39 % power). It also read 0 after a load or Try again
+   * (an unsaved field), cancelling a pull in progress. Nothing here is cached: a restore predicts
+   * exactly what the original run predicted. Not covered: xenon decaying AFTER the bank is out.
+   * Simulator-only rule, declared. */
+  var SIMPLE_SD_MARGIN_PCM = 500;
+  var SIMPLE_POWER_SCREEN_PCT = 5000;   /* the model-held power screen on the simplified plant */
+  function sdNoLoadRhoPcm(eng) {
+    var K = RD.kinetics, kin = eng.rx && eng.rx.kin;
+    if (!kin) return -Infinity;
+    var T = Math.min(G.primaryTavg(eng.sys), DC.DUMP.tavg_noload_c);
+    var groups = [{ steps: eng.rodSteps, max_steps: BANK(), worth: eng.rodBank[0].worth },
+                  { steps: BANK(), max_steps: BANK(), worth: eng.rodBank[1].worth }];
+    return K.reactivity(kin, T, T, eng.cv.boron_ppm, groups, eng.sys.P) * 1e5;
+  }
+  function sdPullWouldCrit(eng) {
+    return sdNoLoadRhoPcm(eng) > -SIMPLE_SD_MARGIN_PCM;
+  }
+  /* THE WARNING, NOT A LOCK (OWNER RULING 2026-12-16, "Go with your proposals" — RULINGS.md, items 2
+   * and 3): nothing is refused. The board shows this while the shutdown bank is short of full out and
+   * a pull would be unsafe; Reset withdraws the bank anyway. The prediction above keeps it honest. */
+  function sdPullWarning(eng) {
+    if (eng.simplified !== true || !(eng.sdSteps < BANK())) return null;
+    if (eng.rodSteps > 0) return 'Control rods not fully in: pulling the shutdown rods can make power jump in a fraction of a second';
+    if (sdPullWouldCrit(eng)) return 'Boron too low: pulling the shutdown rods can make power jump in a fraction of a second';
+    return null;
+  }
   /* THE ROD INSERTION LIMIT (#507 §B, wave 8) — [adopted tune] pwr1's power-dependent curve
    * on this bank: NO limit below 5 % power (a startup drives the bank deep; boron and the
    * shutdown bank hold the margin), then the %-withdrawn floor ramps linearly 5 → 70 % at
@@ -1034,6 +1092,9 @@
      * arrives mid-travel, with the demand already standing, is not a command and cannot be
      * refused at a door. */
     if (!(target > steps + 1e-9)) return;
+    /* NO ROD STOP ACTS ON THE SIMPLIFIED PLANT (OWNER RULING 2026-12-16, item 1): the stops still
+     * compute and their alarms still light; the rods keep moving. */
+    if (eng.simplified === true) return;
     var causes = eng.rpsReport && eng.rpsReport.rod_stop_causes;
     if (!causes) return;
     var why = causes.ir_high_flux ? ROD_STOP_WHY.ir_high_flux
@@ -1446,7 +1507,11 @@
        * envelope, so no inner guard fires. This screen is that family's latch, not merely a
        * sanity floor — and it also keeps the held snapshot SANE (a state can be numerically
        * wild while technically finite; measured power 2.6e54 passing isFinite). */
-      if (out.power_pct < 500 && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
+      /* THE SIMPLIFIED PWR'S POWER SCREEN is 10x higher (#950 arcade, critic round 3): a board-only
+       * route (dilute 400-500 ppm, trip, Reset pulls the shutdown bank in 3 s) peaks at 455-484 %
+       * on a sub-second excursion that the kinetics carry cleanly (MEASURED to the end, TUNING_LOG
+       * 2026-12-16-develop-i). Fuel and pressure screens unchanged; full PWR stays at 500. */
+      if (out.power_pct < (eng.simplified === true ? SIMPLE_POWER_SCREEN_PCT : 500) && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
           out.pressure_mpa >= 0) {
         eng._lastTs = out;
       } else {
@@ -1736,7 +1801,7 @@
       eng.rodTarget = eng.rodSteps;   /* the latched demand follows the fault, so clearing
                                        * the failure HOLDS position rather than snapping back */
     } else if (eng.rodSteps !== eng.rodTarget) {
-      var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dS = ctrlRodSpeed(eng) * dt;   /* x3 on the simplified profile only (ARCADE DRIVE) */
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
        * outward motion is refused — inward is always allowed (it HELPS). One step old.
@@ -1745,7 +1810,7 @@
        * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
        * press rode the bank to full out through 67 assertions. More outward motion is a new
        * operator press, which rodDriveDoor refuses while the stop stands. */
-      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }
+      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }   /* none on the simplified plant (owner, 2026-12-16) */
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is
@@ -1753,7 +1818,7 @@
      * CONTROL bank's approach to the delta-T trip; the shutdown bank's outward motion is a
      * deliberate shutdown-margin evolution and is not guarded here. */
     if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {
-      var dSd = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dSd = sdRodSpeed(eng) * dt;    /* ~3 s full travel on the simplified profile only */
       eng.sdSteps += Math.max(-dSd, Math.min(dSd, eng.sdTarget - eng.sdSteps));
     }
     eng.rodBank[0].steps = eng.rodSteps;
@@ -2086,7 +2151,9 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
-    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
+    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm,
+      /* ARCADE DRIVE (#950): the simplified profile's makeup boron moves x10; absent, the sourced path stands */
+      boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
     /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
@@ -2835,6 +2902,8 @@
      * a constant only a gate reads is still worth exporting, because the alternative is a
      * consumer nothing can contradict. */
     ROD_SPEEDS: ROD_SPEEDS, runawayRodSpeed: runawayRodSpeed,
+    ARCADE: { sd_travel_s: SIMPLE_SD_TRAVEL_S, ctrl_rod_mult: SIMPLE_CTRL_ROD_MULT, boron_speed: SIMPLE_BORON_SPEED,
+              sd_margin_pcm: SIMPLE_SD_MARGIN_PCM, sdNoLoadRhoPcm: sdNoLoadRhoPcm, sdPullWarning: sdPullWarning },
     MWE_RATED: MWE_RATED
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

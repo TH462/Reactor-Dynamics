@@ -47,18 +47,27 @@ var PATCH = {
   zero_ignored:        [B, "addEventListener('click', function () { if (last) setMark(last);", "addEventListener('click', function () { if (0) setMark(last);"],
   rx_sign_flipped:     [B, "d[x.key] = (t[x.key] || 0) - (mark[x.key] || 0);", "d[x.key] = (mark[x.key] || 0) - (t[x.key] || 0);"],
   slider_no_send:      [B, 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); sp.send(v); }', 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); }'],
-  rod_no_stop:         [B, "heldRod = 0; cmd({ action: 'rod_stop', group_id: 'control_rods' });", 'heldRod = 0;'],
+  rod_no_stop:         [B, "heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid });", 'heldRod = 0;'],
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
   failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
+  /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
+  retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
+  zero_no_mark:        [B, "if (last) api.update(last); cmd({ action: 'set_retry_mark' }); });", "if (last) api.update(last); });"],
+
   relief_lamp_dark:    [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp';"],
   relief_no_porv:      [B, "if (i.porv_indicator === 'open') on.push('porv');", ''],
   relief_no_pzr_safety:[B, "if (i.safety_relief_active === true) on.push('pzr_safety');", ''],
   relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
   relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
   relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
+  /* #950 arcade, owner ruling 2026-12-16: Reset pulls the shutdown rods; the trip button warns */
+  sd_warn_hidden:      [B, "var warn = CS(s).sd_pull_warning || '';", "var warn = '';"],
+  panel_back:          ['ui/diagram/board/pwr_simple_board_data.js', "      { id: 'boron', title: 'BORON',", "      { id: 'sdrods', title: 'SHUTDOWN RODS', x: 320, y: 400, w: 200, h: 100, rows: [ { kind: 'rodbtns', y: 30, group: 'shutdown_rods' } ] },\n      { id: 'boron', title: 'BORON',"],
+  halt_words_full:     [A, "    haltWording(why);\n", ''],
+  halt_retry_dead:     [A, "      try { service.handleCommand({ action: 'try_again' }); } catch (e) { /* the button stays */ }\n", ''],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -188,6 +197,11 @@ function shadowRoot() {
   await p.keyboard.down('ArrowUp'); await ride(6, 1); await p.keyboard.up('ArrowUp'); await p.waitForTimeout(80);
   var g3 = (await snap()).c.rod_groups[0].steps; await ride(2, 1); var g3b = (await snap()).c.rod_groups[0].steps;
   ck('3b2. the Up arrow drives the rods out, release stops them (critic L1)', g3 > g2 && g3b === g3, g2 + ' -> ' + g3 + ' -> ' + g3b);
+  /* 3h. no shutdown-rod control on the board (owner ruling 2026-12-16, item 3) */
+  function sdNow() { return p.evaluate(function () { var e = RD.__dev.service().engine.eng, b = document.getElementById('sbTrip');
+    return { sd: e.sdSteps, ctrl: e.rodSteps, warn: b.getAttribute('data-sd-warn'), sub: b.querySelector('.sub').textContent }; }); }
+  var nPanel = await p.evaluate(function () { return document.querySelectorAll('[data-sb-panel="sdrods"], [data-sb-sd]').length; });
+  ck('3h. the board has no shutdown-rod panel or buttons (owner, 2026-12-16)', nPanel === 0, String(nPanel));
   await p.evaluate(function () { window.__cmds = []; });
   await sliderTo('boron', 0.8);
   var sb = await snap(), ch = (sb.a.channels || []).filter(function (c) { return c.id === 'boron_conc'; })[0];
@@ -224,6 +238,7 @@ function shadowRoot() {
   await ride(5, 1);
   await p.click('#sbRxZero'); await p.waitForTimeout(80);
   var zs = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { return Math.abs(+c.getAttribute('data-v')); }); });
+  var zMark = await p.evaluate(function () { var svc = RD.__dev.service(); return { h: JSON.stringify(svc.saveState().engine), t: svc.simTime }; });
   ck('5a. ZERO sets every reactivity bar to 0', zs.length === 7 && Math.max.apply(null, zs) < 1e-9, zs.map(function (v) { return v.toFixed(3); }).join(' '));
   await p.click('[data-sb-feed="auto"]');   // keep the SG in hand through the cut; the strip is the subject
   await sliderTo('load', 80 / 120);
@@ -234,6 +249,44 @@ function shadowRoot() {
   ck('5b. a load cut 100 -> 80 MWe: the moderator term goes negative, Doppler positive (2 min)', Math.abs(lc.c.load_cmd_mwe - 80) < 0.6 && rv.moderator < -2 && rv.doppler > 2,
      'load ' + lc.c.load_cmd_mwe + ', MWe ' + lc2.i.mwe_output.toFixed(1) + ', mod ' + rv.moderator.toFixed(1) + ', dop ' + rv.doppler.toFixed(1) + ', net ' + rv.net.toFixed(1) + ' pcm');
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_loadcut.png') });
+  /* 5c. TRY AGAIN (#950 arcade): back to the ZERO mark through the service, and the strip starts over */
+  await p.click('#sbRxRetry'); await p.waitForTimeout(150);
+  var ta = await p.evaluate(function () { var svc = RD.__dev.service(); return { h: JSON.stringify(svc.saveState().engine), t: svc.simTime, cmds: window.__cmds.slice(),
+    v: [].map.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { return Math.abs(+c.getAttribute('data-v')); }) }; });
+  ck('5c. TRY AGAIN returns the plant to the ZERO mark bit for bit (engine save equal), through the service', ta.h === zMark.h && ta.t === zMark.t && ta.cmds.indexOf('try_again') >= 0 && ta.cmds.indexOf('set_retry_mark') >= 0,
+     'equal ' + (ta.h === zMark.h) + ', t ' + ta.t + ' vs ' + zMark.t + ', load cut undone: MWe target ' + (await snap()).c.load_cmd_mwe);
+  ck('5d. ...and the reactivity strip reads 0 again', ta.v.length === 7 && Math.max.apply(null, ta.v) < 1e-6, ta.v.map(function (v) { return v.toFixed(3); }).join(' '));
+
+  /* 3i. the restart path from the board alone, from a menu start (critic round 2 L2): low power, trip, then Reset pulls the shutdown rods */
+  await fresh('low_power');
+  await p.click('#sbTrip'); await ride(3, 1); var r0 = await sdNow(); await p.click('#sbTrip'); await ride(4, 1); var r1 = await sdNow();
+  ck('3i. board-only restart: trip, then the Reset press pulls the shutdown rods fully out in ~3 s (no warning when safe)', r0.sd === 0 && r0.ctrl === 0 && !r0.warn && r1.sd === 627 && r1.ctrl === 0 && !r1.warn, JSON.stringify([r0, r1]));
+  /* 3j. the warning: trip from hot full power, PLANT -250 ppm once the rods are in -> the button warns, Reset still pulls */
+  await fresh();
+  await p.click('#sbTrip'); await ride(3, 1);
+  await p.evaluate(function () { RD.__dev.service().engine.eng.cv.boron_ppm -= 250; });
+  await ride(1, 1); var w0 = await sdNow(); await p.click('#sbTrip'); await ride(1, 1); var w1 = await sdNow(); await ride(3, 1); var w2 = await sdNow();
+  ck('3j. boron too low: the trip button warns before and during the pull, and Reset pulls the shutdown rods anyway',
+     /^Boron too low: pulling the shutdown rods can make power jump in a fraction of a second/.test(w0.warn || '') && /Boron too low/.test(w0.sub) && /Boron too low/.test(w1.sub) && w1.sd > 0 && w2.sd === 627,
+     JSON.stringify([w0, w1.sd, w1.sub, w2.sd]));
+
+  /* 3k. the halt dialog on the simplified plant (critic round 3): names the real cause in plain words and offers TRY AGAIN,
+   * which recovers. The held state is PLANTED (the 5,000 % screen no longer halts the board route, run_pwr2_simplified 11d) —
+   * the dialog is the unit under test. */
+  await fresh();
+  await ride(2, 1);
+  await p.evaluate(function () { var e = RD.__dev.service().engine.eng; e._dead = true; e._deadWhy = 'screen: power 6123.4, fuel 1100, P 15.5'; });
+  await ride(1, 1);
+  var h0 = await p.evaluate(function () { var o = document.getElementById('haltOverlay'), r = document.getElementById('haltRetry');
+    return { open: !o.hidden, txt: o.innerText.replace(/\s+/g, ' '), retry: !!r && !r.hidden }; });
+  if (h0.retry) await p.click('#haltRetry');
+  await ride(2, 1, true);
+  var h1 = await p.evaluate(function () { var s = RD.__dev.service(), o = document.getElementById('haltOverlay');
+    return { open: !o.hidden, dead: !!s.engine.eng._dead, held: s.assembleSnapshot().true_state.model_held === true }; });
+  ck('3k. halt dialog: says power ran away faster than the model can follow (not a loss of coolant), offers Try again, and Try again recovers',
+     h0.open && /power ran away faster than the model can follow/.test(h0.txt) && !/loss of coolant/.test(h0.txt) && !/cannot be continued/.test(h0.txt) &&
+     h0.retry && !h1.open && !h1.dead && !h1.held,
+     JSON.stringify({ open: h0.open, retry: h0.retry, after: h1, txt: h0.txt.slice(0, 160) }));
 
   /* ---- 4. feed to 0: the flash, the clock, the manual trip ---- */
   await fresh();
