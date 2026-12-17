@@ -12,6 +12,14 @@
  *   drift ×2          ← no_bias       (the IC's reactivity balance removed)
  *   sub-steps/s       ← slow_step     (4,000 exp() calls added to every sub-step)
  *   secondary closed  ← hotwell_leak  (the hotwell stops taking back what the SG loses)
+ *   P3 forecast       ← forecast_no_iodine   (the iodine term dropped from the closed form)
+ *   P3 rate           ← xenon_rate_unscaled  (the published rate loses its ×60)
+ *   P3 rod worth ×3   ← rod_worth_k1         (published slope uses K = 1, not the curve's 0.36)
+ *   P3 boron worth    ← boron_worth_no_mod   (the moderator's boron factor dropped)
+ *   P3 HR1            ← would_trip_truth     (would_trip evaluated on true values)
+ *   P3 clears         ← would_trip_latch     (a listed trip stays listed)
+ *   P3 scram          ← scram_no_sd          (the shutdown bank stays out on a trip)
+ *   P3 reset          ← reset_ignored        (RESET leaves the trip latched)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
  * the measured figure is printed. Engine-direct only: the service and board are not timed here.
@@ -50,6 +58,65 @@ var PROBES = [
     E.command({ action: 'set_load_target', mwe: 50 });
     for (var i = 0; i < 3000; i++) { E.step(0.1); dmax = Math.max(dmax, Math.abs(E.state.sg_mass_kg + E.state.hotwell_mass_kg - m0)); }
     return [['secondary closed: SG + hotwell mass constant through a 50 % load cut (≤ 1e-6 kg)', dmax <= 1e-6, dmax.toExponential(2) + ' kg']];
+  } },
+
+  /* ---- P3: the xenon effect signals (ruled 2026-12-17) ---- */
+  { name: 'P3 forecast', inj: 'forecast_no_iodine', run: function (inject) {
+    /* 300 s after a trip fission power is near source level, so "power held" is the true future:
+     * the closed-form forecast must match the plant it forecasts. */
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'scram' });
+    for (var i = 0; i < 3000; i++) E.step(0.1);
+    var fc = E.state.xenon_effect.forecast_pcm.slice(), dtp = E.state.xenon_effect.forecast_dt_s, err = 0;
+    for (var j = 1; j < fc.length; j++) { for (var k = 0; k < dtp * 10; k++) E.step(0.1); err = Math.max(err, Math.abs(E.state.xenon_pcm - fc[j])); }
+    return [['10-minute xenon forecast matches the plant within 10 pcm (300 s after a trip)', err <= 10, err.toFixed(2) + ' pcm; peak forecast ' + Math.min.apply(null, fc).toFixed(0) + ' pcm']];
+  } },
+  { name: 'P3 rate', inj: 'xenon_rate_unscaled', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'scram' });
+    for (var i = 0; i < 1200; i++) E.step(0.1);
+    var r = E.state.xenon_effect.rate_pcm_s, a = E.state.xenon_pcm; E.step(0.5); E.step(0.5); var num = (E.state.xenon_pcm - a) / 1.0;
+    return [['published d(pcm)/dt matches the plant\'s own slope within 2 %', Math.abs(r - num) <= 0.02 * Math.abs(num), r.toFixed(3) + ' vs ' + num.toFixed(3) + ' pcm/s']];
+  } },
+  { name: 'P3 rod worth', inj: 'rod_worth_k1', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }), z = E._st.zc, out = [];
+    [z, 400, 200].forEach(function (zz) {
+      var d = (E.rhoPartsOf({ zc: zz + 0.5 }).rods - E.rhoPartsOf({ zc: zz - 0.5 }).rods) * 1e5;
+      E._st.zc = zz; E.step(0.05); var w = E.state.xenon_effect.rod_worth_pcm_per_step;
+      out.push(['differential rod worth at ' + zz + ' steps matches the rod curve within 1 %', Math.abs(w - d) <= 0.01 * d, w.toFixed(3) + ' vs ' + d.toFixed(3) + ' pcm/step']);
+    });
+    return out;
+  } },
+  { name: 'P3 boron worth', inj: 'boron_worth_no_mod', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E._st.Ta += 20; E.step(0.05);
+    var B = E._st.B, Ta = E._st.Ta, p = function (b) { var r = E.rhoPartsOf({ B: b, Ta: Ta }); return r.boron + r.moderator; };
+    var d = -(p(B + 0.5) - p(B - 0.5)) * 1e5, w = E.state.xenon_effect.boron_worth_pcm_per_ppm;
+    return [['boron worth (Tavg 20 K off reference) matches −∂rho/∂B within 0.5 %', Math.abs(w - d) <= 0.005 * Math.abs(d), w.toFixed(3) + ' vs ' + d.toFixed(3) + ' pcm/ppm']];
+  } },
+
+  /* ---- P3: would_trip reads instruments (Hard Rule 1) and clears at once (ruled 2026-12-17) ---- */
+  { name: 'P3 HR1', inj: 'would_trip_truth', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.setInstrumentBias('pressure_mpa', 1.0);
+    for (var i = 0; i < 30; i++) E.step(0.1);
+    return [['a +1 MPa pressure-instrument error lists high pressure with the true plant at ' + (E.state.pressure_mpa * 145.0377).toFixed(0) + ' psia',
+      E.wouldTrip().indexOf('hi_pzr_press') >= 0 && E.state.pressure_mpa < 2350 / 145.0377, '[' + E.wouldTrip().join(',') + ']']];
+  } },
+  { name: 'P3 clears', inj: 'would_trip_latch', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.setInstrumentBias('pressure_mpa', 1.0);
+    for (var i = 0; i < 30; i++) E.step(0.1);
+    var was = E.wouldTrip().length; E.setInstrumentBias('pressure_mpa', 0); E.step(0.1);
+    return [['the list empties on the first step after the condition goes', was > 0 && E.wouldTrip().length === 0, was + ' → ' + E.wouldTrip().length]];
+  } },
+
+  /* ---- P3: trip and reset ---- */
+  { name: 'P3 scram', inj: 'scram_no_sd', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'scram' });
+    for (var i = 0; i < 25; i++) E.step(0.1);
+    return [['a trip inserts both banks fully within 2.5 s', E.state.rod_steps === 0 && E.state.shutdown_rod_steps === 0, E.state.rod_steps + ' / ' + E.state.shutdown_rod_steps + ' steps']];
+  } },
+  { name: 'P3 reset', inj: 'reset_ignored', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'scram' }); E.step(5);
+    var before = E.command({ action: 'rod_nudge', group_id: 'control', steps: 10 }).ok;
+    E.command({ action: 'reset_rps' }); var after = E.command({ action: 'rod_nudge', group_id: 'control', steps: 10 }).ok; E.step(0.1);
+    return [['rods refuse to move while tripped and move after RESET', before === false && after === true && E.state.scrammed === false, 'before ' + before + ', after ' + after]];
   } }
 ];
 

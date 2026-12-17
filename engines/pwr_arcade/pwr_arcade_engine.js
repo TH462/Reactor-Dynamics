@@ -65,8 +65,16 @@
       no_bias: has(INJ, 'no_bias'), slow_step: has(INJ, 'slow_step'), hotwell_leak: has(INJ, 'hotwell_leak'),
       no_insurge: has(INJ, 'no_insurge'), no_expansion: has(INJ, 'no_expansion'), relief_leak: has(INJ, 'relief_leak'),
       no_heaters: has(INJ, 'no_heaters'), no_spray: has(INJ, 'no_spray'), no_natcirc: has(INJ, 'no_natcirc'),
-      no_coastdown: has(INJ, 'no_coastdown')
+      no_coastdown: has(INJ, 'no_coastdown'),
+      no_decay_heat: has(INJ, 'no_decay_heat'), xenon_uncompressed: has(INJ, 'xenon_uncompressed'),
+      would_trip_latch: has(INJ, 'would_trip_latch'), would_trip_truth: has(INJ, 'would_trip_truth'),
+      forecast_no_iodine: has(INJ, 'forecast_no_iodine'), rod_worth_k1: has(INJ, 'rod_worth_k1'),
+      boron_worth_no_mod: has(INJ, 'boron_worth_no_mod'), xenon_rate_unscaled: has(INJ, 'xenon_rate_unscaled'),
+      scram_no_sd: has(INJ, 'scram_no_sd'), reset_ignored: has(INJ, 'reset_ignored')
     };
+    var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
+    var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
+    var YI = C.gamma_I / (C.gamma_I + C.gamma_X), YX = 1 - YI;
 
     /* ---------------------------------------------------------- derived steady anchors */
     var Ts0 = tsatSec(C.Ps0_mpa);
@@ -85,7 +93,9 @@
       n: 1, c: 1, Tf: C.Tavg0_c + C.fuel_rise_c, Ta: C.Tavg0_c, Ts: Ts0,
       Msg: C.M_sg0_kg, Mhw: C.M_hw0_kg, g: 1, dump: 0, fw: m_rated, void: 1,
       M: M0, W: 1, Wp: 1, Wp_off: 1, t_off: 0, P: P0, Vl: VL0, porv: false, safety: false, backup: false,
-      heater_auto: true, heater_pct: 0, spray_auto: true, spray_pct: 0, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
+      heater_auto: true, heater_pct: 0, spray_auto: true, spray_pct: 0,
+      D: C.decay_H0.slice(), i: 1, held: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      listed: [false, false, false, false, false, false, false, false, false, false], wt: [], llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
       B: C.boron0_ppm, B_tgt: C.boron0_ppm, x: 1, q: 1,
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
@@ -111,7 +121,10 @@
       if (fcache.h === h) return fcache;
       fcache = { h: h, fuel: Math.exp(-h / C.tau_fuel_s), gov: Math.exp(-h / C.tau_governor_s),
         trip: Math.exp(-h / C.tau_turbine_trip_s), dump: Math.exp(-h / C.tau_dump_s), feed: Math.exp(-h / C.tau_feed_s),
-        void: Math.exp(-h / C.tau_void_s), pump: Math.exp(-h / C.pump_start_tau_s) };
+        void: Math.exp(-h / C.tau_void_s), pump: Math.exp(-h / C.pump_start_tau_s),
+        iod: Math.exp(-C.lambda_I * SF * h), dec: C.decay_lambda.map(function (l) { return Math.exp(-l * (1 / l > C.slow_tau_s ? C.slow_factor : 1) * h); }),
+        inst: {} };
+      for (var key in C.inst_tau_s) fcache.inst[key] = Math.exp(-h / C.inst_tau_s[key]);
       return fcache;
     }
 
@@ -134,6 +147,10 @@
     function sub(h) {
       var s = st, f = factors(h);
       /* ---- operator drives ---- */
+      if (s.scram) {                                   /* the trip: both banks in on their scram times */
+        s.zc_tgt = 0; s.zc = Math.max(0, s.zc - C.rod_max_steps / C.scram_ctrl_s * h);
+        if (!I.scram_no_sd) { s.zs_tgt = 0; s.zs = Math.max(0, s.zs - C.rod_max_steps / C.scram_sd_s * h); }
+      }
       var dz = C.rod_speed_ctrl * h;
       if (s.zc < s.zc_tgt) s.zc = Math.min(s.zc_tgt, s.zc + dz); else if (s.zc > s.zc_tgt) s.zc = Math.max(s.zc_tgt, s.zc - dz);
       var dzs = C.rod_max_steps / C.rod_sd_travel_s * h;
@@ -144,7 +161,12 @@
       /* ---- reactivity and kinetics ---- */
       var rho = rhoSum(rhoParts(s)) + RHO_BIAS;
       kinetics(s, rho, h);
-      s.q = s.n;                                       /* P3 adds decay heat */
+      if (I.no_decay_heat) s.q = s.n;
+      else {                                           /* four decay-heat groups; the slow ones × 60 */
+        var sumD = 0;
+        for (var k = 0; k < 4; k++) { var Dk = C.decay_H0[k] * s.n; s.D[k] = Dk + (s.D[k] - Dk) * f.dec[k]; sumD += s.D[k]; }
+        s.q = (1 - F0) * s.n + sumD;
+      }
       var Qcore = C.Q_rated_MW * 1000 * s.q;           /* kW */
 
       /* ---- fuel ---- */
@@ -215,10 +237,101 @@
       if (s.P < 0.1) s.P = 0.1;
       s._Qh = Qh; s._spray = spray; s._mRel = mRel;
 
+      /* ---- iodine and xenon, normalised to full-power equilibrium, rates × 60 ---- */
+      s.i = s.n + (s.i - s.n) * f.iod;
+      var xA = (C.lambda_X + C.sigma_phi) * SF, xB = (C.lambda_X + C.sigma_phi * s.n) * SF;
+      s.x = (s.x + h * xA * (YI * s.i + YX * s.n)) / (1 + h * xB);
+
+      /* ---- instruments (lag only; P4 adds noise) and would_trip on them (Hard Rule 1) ---- */
+      instruments(s, f, h);
+      evalTrips(s, h);
+
       /* bookkeeping for publish */
       s._Qcore = Qcore; s._Qsg = Qsg; s._mt = mt; s._md = md; s._msv = msv; s._Ps = Ps; s._rho = rho;
       if (I.slow_step) { var w = 0; for (var k = 0; k < 4000; k++) w += Math.exp(-k * 1e-3 * s.n); s._w = w; }
       s.t += h;
+    }
+
+    function sgLevel(s) { return sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1); }
+    function truthReadings(s, o) {     /* fills `o` in place: no allocation per sub-step */
+      var dTl = C.dT_full_c * s.q / Math.max(0.01, s.W);
+      o = o || {};
+      o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3; o.sg_level_pct = sgLevel(s);
+      o.flow_pct = 100 * s.W; o.thot_c = s.Ta + dTl / 2; o.tcold_c = s.Ta - dTl / 2; o.tavg_c = s.Ta;
+      o.steam_pressure_mpa = s._Ps !== undefined ? s._Ps : C.Ps0_mpa;
+      return o;
+    }
+    var INST_TAU = { power_pct: 'power', pressure_mpa: 'pressure', pzr_level_pct: 'pzr_level', sg_level_pct: 'sg_level',
+      flow_pct: 'flow', thot_c: 'temp', tcold_c: 'temp', tavg_c: 'temp', steam_pressure_mpa: 'steam_pressure' };
+    var instBias = {}, NO_BIAS = {}, TRUTH = truthReadings(st, {}), RD_ = truthReadings(st, {});
+    function lag(x, y, a) { return y + (x - y) * a; }
+    function instruments(s, f) {               /* explicit fields: this runs every sub-step */
+      var tr = truthReadings(s, TRUTH), a = f.inst;
+      if (!s.inst) s.inst = truthReadings(s, {});
+      var si = s.inst;
+      si.power_pct = lag(si.power_pct, tr.power_pct, a.power); si.pressure_mpa = lag(si.pressure_mpa, tr.pressure_mpa, a.pressure);
+      si.pzr_level_pct = lag(si.pzr_level_pct, tr.pzr_level_pct, a.pzr_level); si.sg_level_pct = lag(si.sg_level_pct, tr.sg_level_pct, a.sg_level);
+      si.flow_pct = lag(si.flow_pct, tr.flow_pct, a.flow); si.thot_c = lag(si.thot_c, tr.thot_c, a.temp);
+      si.tcold_c = lag(si.tcold_c, tr.tcold_c, a.temp); si.tavg_c = lag(si.tavg_c, tr.tavg_c, a.temp);
+      si.steam_pressure_mpa = lag(si.steam_pressure_mpa, tr.steam_pressure_mpa, a.steam_pressure);
+      /* what protection reads: the instrument (Hard Rule 1) plus any injected instrument error */
+      var src = I.would_trip_truth ? tr : si, b = I.would_trip_truth ? NO_BIAS : instBias;
+      RD_.power_pct = src.power_pct + (b.power_pct || 0); RD_.pressure_mpa = src.pressure_mpa + (b.pressure_mpa || 0);
+      RD_.pzr_level_pct = src.pzr_level_pct + (b.pzr_level_pct || 0); RD_.sg_level_pct = src.sg_level_pct + (b.sg_level_pct || 0);
+      RD_.flow_pct = src.flow_pct + (b.flow_pct || 0); RD_.thot_c = src.thot_c + (b.thot_c || 0); RD_.tcold_c = src.tcold_c + (b.tcold_c || 0);
+      RD_.tavg_c = src.tavg_c + (b.tavg_c || 0); RD_.steam_pressure_mpa = src.steam_pressure_mpa + (b.steam_pressure_mpa || 0);
+    }
+    var T = C.trip, TRIP_ORDER = ['hi_pzr_press', 'lo_pzr_press', 'hi_flux_hi', 'lo_flow', 'hi_pzr_level', 'sg_lolo_level',
+      'ot_delta_t', 'op_delta_t', 'si_lo_pzr_press', 'si_lo_steam_press'];
+    var ON = TRIP_ORDER.map(function () { return false; }), LISTED = st.listed, HELD = st.held,   /* in st: P4's save carries the timers */ DELAYS = TRIP_ORDER.map(function (id) { return T.delay[id]; });
+    function evalTrips(s, h) {
+      var r = RD_, P = r.pressure_mpa, pw = r.power_pct / 100, atPower = pw >= T.p7_frac;
+      var Ta = r.tavg_c, dTf = (r.thot_c - r.tcold_c) / C.dT_full_c, u = r.steam_pressure_mpa;
+      s.llY += (h / T.lag_s) * (u - s.llY) + (T.lead_s / T.lag_s) * (u - s.llU); s.llU = u;   /* lead/lag, pwr2_protection.js:636-644 */
+      ON[0] = P >= T.hi_pzr_press_mpa;
+      ON[1] = atPower && P <= T.lo_pzr_press_mpa;
+      ON[2] = pw >= T.hi_flux_frac;
+      ON[3] = atPower && r.flow_pct / 100 <= T.lo_flow_frac;
+      ON[4] = atPower && r.pzr_level_pct / 100 >= T.hi_pzr_level_frac;
+      ON[5] = r.sg_level_pct / 100 <= T.sg_lolo_frac;
+      ON[6] = dTf >= T.ot_k1 + T.ot_k2_per_psi * (P * C.PSI - T.ot_p_ref_psia) - T.ot_k3_per_f * ((Ta * 9 / 5 + 32) - T.ot_t_ref_f);
+      ON[7] = dTf >= T.op_k4;
+      ON[8] = P <= T.si_lo_pzr_press_mpa;
+      ON[9] = s.llY <= T.si_lo_steam_press_mpa;
+      var changed = false;
+      for (var j = 0; j < TRIP_ORDER.length; j++) {
+        var id = TRIP_ORDER[j];
+        HELD[j] = ON[j] ? HELD[j] + h : 0;
+        var listed = HELD[j] >= DELAYS[j] - 1e-9 || (I.would_trip_latch && LISTED[j]);
+        if (listed !== LISTED[j]) { LISTED[j] = listed; changed = true; }
+      }
+      if (changed) {                                 /* clears the moment none stands (ruled 2026-12-17) */
+        var list = []; for (var m = 0; m < TRIP_ORDER.length; m++) if (LISTED[m]) list.push(TRIP_ORDER[m]);
+        s.wt = list;
+      }
+    }
+
+    /* ---- the xenon effect signals (ruled 2026-12-17: show xenon by its effect) ---- */
+    function rodWorthPcmPerStep(s) {
+      var u = 1 - s.zc / C.rod_max_steps, K = I.rod_worth_k1 ? 1 : C.rod_curve_K;
+      return 1e5 * C.rod_worth_control / C.rod_max_steps * scruveSlope(u, K);
+    }
+    function boronWorthPcmPerPpm(s) {        /* −∂rho/∂B: the direct term plus the moderator's boron factor */
+      var g = 1 - s.B / C.mod_boron_zero_ppm, modPart = (g > C.mod_g_min && !I.boron_worth_no_mod && !I.no_feedback && !I.no_moderator)
+        ? MOD_K * (rhoW(s.Ta) - RHO_REF) / C.mod_boron_zero_ppm : 0;
+      return 1e5 * (C.boron_worth_per_ppm + modPart);
+    }
+    function xenonForecast(s) {               /* closed form at the current power, held */
+      var a = C.lambda_I * SF, A = (C.lambda_X + C.sigma_phi) * SF, b = (C.lambda_X + C.sigma_phi * s.n) * SF;
+      var xc = A * s.n / b, KI = I.forecast_no_iodine ? 0 : A * YI * (s.i - s.n), near = Math.abs(b - a) < 1e-9 * a;
+      var Kc = near ? 0 : KI / (b - a), out = [], dtp = C.xenon_forecast_s / (C.xenon_forecast_pts - 1), pk = 0, pkt = 0;
+      for (var j = 0; j < C.xenon_forecast_pts; j++) {
+        var t = j * dtp, x = near ? xc + (s.x - xc) * Math.exp(-b * t) + KI * t * Math.exp(-a * t)
+                                  : xc + Kc * Math.exp(-a * t) + (s.x - xc - Kc) * Math.exp(-b * t);
+        var pcm = -C.xenon_worth * 1e5 * x; out.push(pcm);
+        if (pcm < pk) { pk = pcm; pkt = t; }
+      }
+      return { pcm: out, dt_s: dtp, peak_pcm: pk, peak_s: pkt };
     }
 
     var pub = {};
@@ -252,7 +365,17 @@
         xenon: p.xenon * 1e5, bias: RHO_BIAS * 1e5, total: (rhoSum(p) + RHO_BIAS) * 1e5 };
       pub.scrammed = s.scram;
       pub.feed_auto = s.feed_auto; pub.load_target_mwe = s.load;
-      pub.inst = { sg_level_pct: pub.sg_level_pct };  /* P3 adds the lagged instrument layer */
+      pub.inst = s.inst || truthReadings(s);
+      pub.would_trip = s.wt.slice();
+      var xr = (C.lambda_X + C.sigma_phi) * SF * (YI * s.i + YX * s.n) - (C.lambda_X + C.sigma_phi * s.n) * SF * s.x;
+      if (I.xenon_rate_unscaled) xr /= SF;
+      var rw = rodWorthPcmPerStep(s), bw = boronWorthPcmPerPpm(s), fc = xenonForecast(s);
+      pub.xenon_effect = { pcm: pub.xenon_pcm, rate_pcm_s: -C.xenon_worth * 1e5 * xr,
+        rod_worth_pcm_per_step: rw, boron_worth_pcm_per_ppm: bw,
+        rod_steps_equiv: rw > 0 ? -pub.xenon_pcm / rw : null, boron_ppm_equiv: bw > 0 ? -pub.xenon_pcm / bw : null,
+        forecast_pcm: fc.pcm, forecast_dt_s: fc.dt_s, forecast_peak_pcm: fc.peak_pcm, forecast_peak_s: fc.peak_s };
+      pub.iodine_pct_eq = 100 * s.i;
+      pub.decay_heat_pct = 100 * (s.q - (1 - F0) * s.n);
     }
 
     function step(dt) {
@@ -264,6 +387,8 @@
 
     function command(c) {
       var s = st;
+      if (s.scram && c && (c.action === 'rod_nudge' || c.action === 'set_rod_target' || c.action === 'rod_start'))
+        return { ok: false, refused: true, reason: 'reactor tripped: reset before moving rods' };
       switch (c && c.action) {
         case 'set_load_target': s.load = Math.max(0, Math.min(C.MWe_rated, +c.mwe)); return { ok: true };
         case 'set_feed_coupled': s.feed_auto = !!(c.coupled !== undefined ? c.coupled : c.value); if (!s.feed_auto) s.feed_pct = 100 * s.fw / m_rated; return { ok: true };
@@ -293,6 +418,12 @@
           if (!c.running && s.rcp) { s.rcp = false; s.Wp_off = s.Wp; s.t_off = s.t; }
           else if (c.running) s.rcp = true;
           return { ok: true };
+        case 'scram':
+          if (!s.scram) { s.scram = true; s.load = 0; }    /* reactor trip trips the turbine; the load demand drops with it */
+          return { ok: true };
+        case 'reset_rps':
+          if (!I.reset_ignored) { s.scram = false; s.zc_tgt = s.zc; s.zs_tgt = s.zs; }
+          return { ok: true };
         case 'set_auto_setpoint':
           if (c.channel_id !== 'boron_conc') return refuse(c);
           s.B_tgt = Math.max(0, +c.value); return { ok: true };
@@ -307,7 +438,10 @@
       step: step, command: command, state: pub,
       _st: st,                                 /* raw state, for gates and the P4 shell */
       rhoParts: function () { return rhoParts(st); },
-      wouldTrip: function () { return []; },    /* P3 */
+      wouldTrip: function () { return st.wt; },
+      setInstrumentBias: function (k, v) { if (v) instBias[k] = v; else delete instBias[k]; },
+      rhoPartsOf: function (o) { var c2 = {}; for (var k in st) c2[k] = st[k]; for (var k2 in o) c2[k2] = o[k2]; return rhoParts(c2); },
+      tripSetpoints: function () { return C.trip; },
       derived: { P0_mpa: P0, V_loop_eff_m3: VLOOP, UA_kW_per_K: UA, m_rated_kg_s: m_rated, M0_kg: M0, Ts0_c: Ts0, rho_bias: RHO_BIAS },
       DT_INTERNAL: DT_INTERNAL
     };

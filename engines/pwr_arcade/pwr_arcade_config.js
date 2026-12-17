@@ -135,6 +135,43 @@
     natcirc_scale: 0.233,          /* PROPOSED: W_nc = 0.233 (Q/Q_rated)^(1/3); shape sourced (CLAUDE.md), scale fitted to PWR2's 20.7 %, not a real-plant figure */
     pump_start_tau_s: 5.0,         /* PROPOSED */
 
+    /* ---- decay heat (P3) ---- */
+    decay_H0: [0.0268319, 0.0193747, 0.00772324, 0.00855037],              /* INHERITED pwr2_kinetics.js:165 (sum 0.06248) */
+    decay_lambda: [0.0303948, 0.00130630, 0.0000794659, 0.00000287062],    /* s^-1, INHERITED pwr2_kinetics.js:166 */
+    slow_tau_s: 300,               /* groups with tau over 5 min run × slow_factor (spec §2 item 13) */
+
+    /* ---- iodine / xenon (P3) ---- */
+    gamma_I: 0.061, gamma_X: 0.003,            /* INHERITED pwr2_kinetics.js:173-174 */
+    lambda_I: 2.87e-5, lambda_X: 2.09e-5,      /* s^-1, INHERITED pwr2_kinetics.js:175-176 */
+    sigma_phi: 7.9e-5,                         /* s^-1 at rated flux, INHERITED pwr2_kinetics.js:185 */
+    xenon_forecast_s: 600,                     /* the forecast horizon: 10 plant-minutes (ruled 2026-12-17) */
+    xenon_forecast_pts: 11,                    /* PROPOSED: one point a minute, 0..10 */
+
+    /* ---- trip (P3) ---- */
+    scram_ctrl_s: 2.5,             /* control bank insertion, INHERITED pwr2_engine.js:239 */
+    scram_sd_s: 2.0,               /* shutdown bank insertion, INHERITED pwr2_engine.js:242 */
+
+    /* ---- would_trip (spec §4): INHERITED pwr2_protection.js, line per entry ---- */
+    trip: {
+      hi_pzr_press_mpa: 2350 / PSI,        /* :130 */
+      lo_pzr_press_mpa: 1775 / PSI,        /* :131 */
+      hi_flux_frac: 1.15,                  /* :133 */
+      lo_flow_frac: 0.87,                  /* :134 */
+      hi_pzr_level_frac: 0.87,             /* :144 */
+      p7_frac: 0.08,                       /* :180 */
+      si_lo_pzr_press_mpa: 1715 / PSI,     /* :185 */
+      si_lo_steam_press_mpa: 327.7 / PSI,  /* :186 */
+      sg_lolo_frac: 0.17,                  /* :268 */
+      ot_k1: 1.30, ot_k2_per_psi: 0.00093, ot_k3_per_f: 0.0185, op_k4: 1.15,   /* :311-314 */
+      ot_t_ref_f: 304.5 * 9 / 5 + 32, ot_p_ref_psia: 2250.0,                   /* :316-317 */
+      lead_s: 12.0, lag_s: 2.0,            /* :644 */
+      delay: { hi_pzr_press: 2.0, lo_pzr_press: 2.0, hi_flux_hi: 0.5, lo_flow: 1.0, hi_pzr_level: 2.0,
+               sg_lolo_level: 2.0, ot_delta_t: 2.0, op_delta_t: 2.0, si_lo_pzr_press: 2.0, si_lo_steam_press: 2.0 }  /* :577-611 */
+    },
+
+    /* ---- instruments (P3): first-order lags, PROPOSED; P4 adds seeded noise ---- */
+    inst_tau_s: { power: 0.1, pressure: 0.2, pzr_level: 0.5, sg_level: 0.5, flow: 0.2, temp: 1.0, steam_pressure: 0.2 },
+
     /* ---- time compression (ruled 2026-12-17: 60×, slow processes only) ---- */
     slow_factor: 60
   };

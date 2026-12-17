@@ -39,6 +39,10 @@
  *       row 13 ← no_natcirc          red: flow floor (+ the P3 listing order)
  *       row 14 ← no_heaters          red: pressure first move, pressure at 300 s
  *       row 15 ← no_spray            red: pressure first move (+ the P3 listing)
+ *   P3  row 11 ← xenon_uncompressed  red: rise/peak/fall inside the window, peak time
+ *       row 12 ← no_decay_heat       red: core heat at 300 s is decay heat
+ *       row 12.5 ← xenon_uncompressed red: peak time, 8.5 min
+ *       row 16 ← would_trip_latch    red: the list empties
  */
 'use strict';
 var path = require('path');
@@ -407,11 +411,15 @@ var INJECTIONS = [
   { row: 4, inj: 'no_swell' },             /* the SG level reads collapsed mass only */
   { row: 13, inj: 'no_natcirc' },          /* no natural-circulation floor */
   { row: 14, inj: 'no_heaters' },          /* heater demand no longer reaches the pressure */
-  { row: 15, inj: 'no_spray' }             /* spray demand no longer reaches the pressure */
+  { row: 15, inj: 'no_spray' },            /* spray demand no longer reaches the pressure */
+  { row: 11, inj: 'xenon_uncompressed' },  /* xenon at 1×: no peak inside the 10-minute window */
+  { row: 12, inj: 'no_decay_heat' },       /* core heat = fission power: falls to ~0 */
+  { row: 12.5, inj: 'xenon_uncompressed' },
+  { row: 16, inj: 'would_trip_latch' }     /* a listed trip never clears */
 ];
 function runInjections(ctx) {
   INJECTIONS.forEach(function (j) {
-    if (ROWS_ONLY && ROWS_ONLY.indexOf(j.row) < 0) return;
+    if (ROWS_ONLY && ROWS_ONLY.indexOf(Math.floor(j.row)) < 0) return;
     var row = ROWS.filter(function (x) { return x.n === j.row; })[0];
     var src = row.ride ? row : ROWS.filter(function (x) { return x.shared === row.shared && x.ride; })[0];
     var c2 = Object.assign({}, ctx);
