@@ -50,6 +50,20 @@
    * pump's rated-density reference and these normalizations must be the same numbers, and
    * a second typed copy is the PROTECTION_DT trap class */
   var TREF = S.DESIGN.tavg_c, P0 = S.DESIGN.P_mpa, RATED_KW = 300000, MWE_RATED = 100;
+  /* THE SIMPLIFIED PWR'S CONDENSER (#950, critic M2 2026-12-16) — UNVERIFIED, it follows from the
+   * owner's 100 % dump ruling ("Make the dump go to 100%"), not from a source. Sized by the
+   * condenser's design duty (the cycle's rejection, RATED_KW x (1 - eta) = 200 MW) against what
+   * a 100 % dump brings: rated steam's whole enthalpy above shell condensate, ~428 MW — a ratio of
+   * ~2.1, multiplying both the circulating water flow and the conductance (pwr2_condenser
+   * drivers.capacity_scale). The sourced condenser could not take its own dumps: a full rejection
+   * drove backpressure to C-9 removal (7.6 inHg abs) and the dumps limit-cycled 0 <-> 213 kg/s.
+   * MEASURED 2026-12-16, 1200 s full rejection from hot full power, rods held: scale 1 -> 205 C-9
+   * transitions, 18 safety lifts, backpressure 7.61 inHg abs; 1.5 -> 0, 0, 4.57; 2.14 -> 0, 0,
+   * 2.42 (the design point); 3 -> 0, 0, 1.50. At normal power the simplified condenser reads 0.93 vs
+   * 2.40 inHg abs backpressure, 11.4 vs 24.5 degF CW rise and 76.8 vs 107.2 degF shell temperature
+   * against the full PWR's (MEASURED by the critic, 2026-12-16) — UNVERIFIED, a consequence of the
+   * sizing, not a sourced condenser. */
+  var SIMPLE_COND_SCALE = 2.14;
   /* #514: per-step temperature through the table (pwr2_core's idiom) */
   var VT = RD.vtable;
   var TFH = VT ? VT.T_from_h : W.T_from_h;
@@ -941,6 +955,13 @@
      * owner's "no safety injections or anything" (RULINGS, 2026-12-16). */
     eng.simplified = opts.simplified === true;
     if (eng.simplified && eng.ec.acc) eng.ec.acc.valve_open = false;
+    /* THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
+     * better" (RULINGS.md, 2026-12-16: "Not venting would remove two parts, the vent and the
+     * makeup water. I think simpler is better. Thoughts?"). NOT an owner ruling. On the
+     * simplified plant the code safeties and the ADV discharge to the condenser (stepInner,
+     * the hotwell ledger) and there is no hotwell makeup or reject: the CST stays inert. The
+     * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
+    if (eng.simplified) eng.cd.makeup_enabled = false;
     return eng;
   }
 
@@ -1191,7 +1212,14 @@
         eng.fw.isolated = !!value;
         break;
       /* hotwell makeup/reject against the CST — coordinator recommendation pending owner ruling 2026-12-16 */
-      case 'hotwell_makeup': eng.cd.makeup_enabled = !!value; break;
+      case 'hotwell_makeup':
+        /* #950 closed secondary (coordinator proposal 2026-12-16): the simplified plant has no
+         * makeup, and says so by name rather than ignoring the press (#505/#545 surfaced refusal) */
+        if (eng.simplified === true) {
+          throw new Error('pwr2_engine: hotwell makeup REFUSED — the Simplified PWR has a closed ' +
+            'secondary with no makeup or reject (coordinator proposal 2026-12-16)');
+        }
+        eng.cd.makeup_enabled = !!value; break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
       /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
        * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
@@ -1792,11 +1820,20 @@
        * after this, on this step's P_cond — one step old, the house convention), at the
        * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
        * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
-      dump_kgs: eng.cd.last_dump_kgs || 0,
+      dump_kgs: (eng.cd.last_dump_kgs || 0) +
+                /* #950 CLOSED SECONDARY (coordinator proposal 2026-12-16 on the owner's "simpler is
+                 * better"): on the simplified plant the safeties' and the ADV's steam goes to the
+                 * condenser too, so it loads the condenser exactly as dump steam does — the mass
+                 * comes back to the hotwell, the latent heat has to go somewhere, and that is the
+                 * circulating water. Last step's flow, the same one-step convention. */
+                (eng.simplified === true ? (eng.cd.last_relief_cond_kgs || 0) : 0),
       dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
       cw_pumps_running: eng.cwPumps && offsiteOk,
+      /* #950: the simplified plant's condenser is sized for its 100 % dump — UNVERIFIED, it follows
+       * from the owner's 100 % dump ruling (see SIMPLE_COND_SCALE). Absent, the sourced condenser. */
+      capacity_scale: eng.simplified === true ? SIMPLE_COND_SCALE : undefined,
       air_leak: eng.airLeak || 0   /* #530; a pre-#530 save carries no field */
     });
     eng._cdAvail = cr.available;
@@ -1848,6 +1885,13 @@
       dump_capacity_frac: eng.simplified === true ? 1.0 : undefined
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
+    /* #950 closed secondary: written on the simplified plant ONLY, so the shipped plant's cd (and
+     * its save) is unchanged; an old save carries no field and reads 0 for one step */
+    /* ... and ONLY while the condenser can take it (C-9 available: vacuum and circulating water).
+     * With the condenser lost the relief steam vents and leaves the loop (critic M1, 2026-12-16:
+     * without this gate a CW-pump trip "condensed" 61.2 t into the hotwell in 300 s). */
+    var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : 0;
+    if (eng.simplified === true) eng.cd.last_relief_cond_kgs = reliefCond;
     /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
      * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
      * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
@@ -1952,6 +1996,9 @@
      * run_start_tmi2's 10-hour late recovery the CST empties at 346 min, and an AFW that lost
      * suction there stalled the cooldown at 376 degF Tcold). Off, AFW keeps its unlimited source. */
     var afwCst = 0;
+    /* #950 closed secondary (coordinator proposal 2026-12-16): no makeup on the simplified plant;
+     * an earlier simplified save may carry it on */
+    if (eng.simplified === true) eng.cd.makeup_enabled = false;
     if (CD.makeupOn(eng.cd) && awr.total_kgs > 0 && dt > 0) afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);
     /* ---- WHAT THE PRIMARY SIDE OF THE BUNDLE IS DOING (#588) --------------------------------
      * The steam generator's tube-side film scales with flow AND phase, exactly as
@@ -1995,8 +2042,14 @@
     /* THE HOTWELL'S LEDGER (#950). What the generator delivered splits by demand share: the
      * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
      * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
-     * named path and is counted vented — the same mass the steam ledger already loses.) */
-    var condKgs = out > 0 ? sr.steam_delivered_kgs * ((steam + rr.dump_kgs) / out) : 0;
+     * named path and is counted vented — the same mass the steam ledger already loses.)
+     * THE CLOSED SECONDARY (#950, coordinator proposal 2026-12-16 on the owner's "simpler is
+     * better" — not an owner ruling): on the SIMPLIFIED plant the safeties and the ADV discharge
+     * to the condenser while it is available, so their share ends in the hotwell as well, and
+     * makeup/reject is off — nothing leaves the loop and nothing enters it. The steam line break still leaves: it is a
+     * failure, and the simplified plant has none. */
+    var toCond = steam + rr.dump_kgs + reliefCond;
+    var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;
     var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs,
                                            rated_kgs: eng.rated_steam, afw_kgs: afwCst });
     cr.hotwell_kg = hwr.hotwell_kg;

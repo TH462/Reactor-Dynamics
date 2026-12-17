@@ -3964,7 +3964,8 @@ var MUTATIONS = [
    '      power_ok: true,\n      /* THE HOTWELL', { grp: 'G' }],
   /* #874 — each half of the condenser fix reverted on its own */
   ['the dump flow never reaches the condenser call (dumps heat-free again, #874 b)',
-   '      dump_kgs: eng.cd.last_dump_kgs || 0,', '      dump_kgs: 0,', { grp: 'G' }],
+   /* anchor re-pointed 2026-12-16 (#950 closed secondary: the simplified relief term follows) */
+   '      dump_kgs: (eng.cd.last_dump_kgs || 0) +', '      dump_kgs: 0 +', { grp: 'G' }],
   ['the relief layer\'s dump flow is never stored for the next condenser step (#874 b)',
    '    eng.cd.last_dump_kgs = rr.dump_kgs;', '    eng.cd.last_dump_kgs = 0;', { grp: 'G' }],
   ['the turbine trips on the C-9 state again, not the sourced trips (#874 a)',
