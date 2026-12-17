@@ -406,10 +406,14 @@ if (N >= 2) {
     if (m) m[3].split(' ').forEach(function (kv) { var p = kv.split('='); o[p[0]] = +p[1]; });
     return o;
   };
+  /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
+   * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
+   * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
+  var forkRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f) || f === 'run_pwr2_simplified.js'; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;
     outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });
-    return { ok: seenF === parallelRunners.length && !bad.length, seen: seenF, bad: bad };
+    return { ok: seenF === forkRunners.length && !bad.length, seen: seenF, bad: bad };
   };
   var ciOuts = [], wideOuts = [];
   for (var fi = 1; fi <= N; fi++) {
@@ -418,7 +422,7 @@ if (N >= 2) {
   }
   var cc = capOk(ciOuts), cw = capOk(wideOuts);
   check('SHARDS', 'fork cap', 'at RD_CORES=4 (CI) every multi-process runner forks 2 children (' + cc.seen + ' of ' +
-    parallelRunners.length + ' seen' + (cc.bad.length ? '; wrong: ' + cc.bad.join(', ') : '') + ')',
+    forkRunners.length + ' seen' + (cc.bad.length ? '; wrong: ' + cc.bad.join(', ') : '') + ')',
     cc.ok ? 'lanes x cores / pool = 2 x 4 / 3 -> 2: four processes on four vCPU' : null);
   check('SHARDS', 'injection', 'the fork-cap check reddens at --jobs=1 on 4 cores (' + (cw.bad.join(', ') || 'none flagged') + ')',
     !cw.ok && cw.bad.length ? 'a pool of 1 gives each part 8 children, and the check sees it' : null);
@@ -438,7 +442,7 @@ if (N >= 2) {
     });
   });
   check('SHARDS', 'fork cap', 'each routes part runs the RD_FORK_JOBS it is given (' + readerRes.join(' ') + ')',
-    readerRes.length === parallelRunners.length && !readerBad.length ? 'the reader honours the env run_all builds' : null);
+    readerRes.length === forkRunners.length && !readerBad.length ? 'the reader honours the env run_all builds' : null);
   // (2) the prediction counts ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
   // 2000 s on 3 lanes (the part holds two, the singles queue on the third); the SAME times with a single runner in
   // the part's place is 1000 s -- the difference is the lanes, not the table.

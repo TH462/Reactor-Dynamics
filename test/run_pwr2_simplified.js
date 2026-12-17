@@ -240,6 +240,10 @@ var RD = globalThis.RD;
 var nPass = 0, nFail = 0, quiet = MUT_IX >= 0;
 function ck(name, ok, detail) {
   ok ? nPass++ : nFail++;
+  /* A MUTATION CHILD STOPS AT ITS FIRST RED (2026-12-17): the parent asks only "did a check go red" (exit 2), so the rest
+   * of the replay was wasted CPU. Same verdict, except a child that went red and THEN crashed now reads caught (it did
+   * turn a check red), where it used to read exit 1. */
+  if (!ok && quiet) process.exit(2);
   if (!quiet) console.log((ok ? '\x1b[32mPASS' : '\x1b[31mFAIL') + '\x1b[0m  ' + name + (detail != null ? '\x1b[2m   (' + detail + ')\x1b[0m' : ''));
 }
 function boot(simp, ic) {
@@ -909,15 +913,30 @@ if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exi
 var NO_MUT = process.argv.indexOf('--no-mutations') >= 0;
 if (!NO_MUT) {
   console.log('\nMUTATIONS (each replayed in a child process; each must turn a check red)');
-  var kids = MUTATIONS.map(function (m, i) {
+  /* A BOUNDED POOL (2026-12-17, CI shard 2 killed three times, exit 143, no runner finished in 32 min). All 73 mutation
+   * children used to start at once: MEASURED shard 2 at RD_CORES=4, process tree 78 processes / 21.4 GB peak, almost
+   * all of it these children at ~0.22 GB each, on a 16 GB hosted runner. RD_FORK_JOBS is run_all's share for this
+   * runner (`lanes: 4` in BASELINES: 5 on CI, 8 locally); alone, cores - 1, at most 16 (~0.22 GB each). */
+  var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));
+  /* --route=<text>: only the mutations whose name contains it (debugging). Prints "N runs, K at a time" first, the line
+   * run_ci_shards reads to prove the runner honours the RD_FORK_JOBS run_all gives it; no match exits 1 before a child. */
+  var routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
+  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return !routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0; });
+  console.log('  ' + MSEL.length + ' runs, ' + POOL + ' at a time');
+  if (!MSEL.length) { console.log('  no mutation matches --route=' + routeArg); process.exit(1); }
+  var codes = {}, next = 0;
+  function runOneMut() {
+    if (next >= MSEL.length) return Promise.resolve();
+    var i = MSEL[next++];
     return new Promise(function (res) {
       var ch = cp.spawn(process.execPath, [__filename], { env: Object.assign({}, process.env, { RD_SIMP_MUT: String(i) }) });
       ch.stdout.on('data', function () {}); ch.stderr.on('data', function () {});
-      ch.on('close', function (code) { res(code); });
-    });
-  });
-  Promise.all(kids).then(function (codes) {
-    codes.forEach(function (code, i) {
+      ch.on('close', function (code) { codes[i] = code; res(); });
+    }).then(runOneMut);
+  }
+  var lanes = []; for (var w = 0; w < Math.min(POOL, MSEL.length); w++) lanes.push(runOneMut());
+  Promise.all(lanes).then(function () {
+    MSEL.forEach(function (i) { var code = codes[i];
       ck('mutation caught: ' + MUTATIONS[i][0], code === 2, 'child exit ' + code + (code === 3 ? ' (anchor missing)' : ''));
     });
     finish();
