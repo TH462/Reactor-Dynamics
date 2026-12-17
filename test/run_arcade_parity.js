@@ -32,6 +32,13 @@
  *       row 8  ← no_feedback         red: Tavg first move, power peaks first, power returns
  *       row 9  ← no_feedback         red: trough order, power returns
  *       row 10 ← boron_instant       red: slower than rods
+ *   P2  row 2  ← no_insurge          red: pressure first move
+ *       row 3  ← no_expansion        red: level first move, level extreme
+ *       row 3  ← relief_leak         red: primary mass unchanged
+ *       row 4  ← no_swell            red: SG level first move
+ *       row 13 ← no_natcirc          red: flow floor (+ the P3 listing order)
+ *       row 14 ← no_heaters          red: pressure first move, pressure at 300 s
+ *       row 15 ← no_spray            red: pressure first move (+ the P3 listing)
  */
 'use strict';
 var path = require('path');
@@ -393,7 +400,14 @@ var INJECTIONS = [
   { row: 7, inj: 'feed_no_subcool' },
   { row: 8, inj: 'no_feedback' },          /* Doppler and moderator off: power never returns */
   { row: 9, inj: 'no_feedback' },
-  { row: 10, inj: 'boron_instant' }        /* boron reaches its target at once: faster than the rods */
+  { row: 10, inj: 'boron_instant' },       /* boron reaches its target at once: faster than the rods */
+  { row: 2, inj: 'no_insurge' },           /* the insurge no longer compresses the steam space */
+  { row: 3, inj: 'no_expansion' },         /* the level no longer follows Tavg */
+  { row: 3, inj: 'relief_leak' },          /* 0.5 kg/s leaves the primary: the mass check must see it */
+  { row: 4, inj: 'no_swell' },             /* the SG level reads collapsed mass only */
+  { row: 13, inj: 'no_natcirc' },          /* no natural-circulation floor */
+  { row: 14, inj: 'no_heaters' },          /* heater demand no longer reaches the pressure */
+  { row: 15, inj: 'no_spray' }             /* spray demand no longer reaches the pressure */
 ];
 function runInjections(ctx) {
   INJECTIONS.forEach(function (j) {

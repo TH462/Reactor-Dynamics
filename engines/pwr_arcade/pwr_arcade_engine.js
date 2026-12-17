@@ -62,7 +62,10 @@
       sg_pressure_frozen: has(INJ, 'sg_pressure_frozen'), no_dump: has(INJ, 'no_dump'),
       feed_no_subcool: has(INJ, 'feed_no_subcool'), boron_instant: has(INJ, 'boron_instant'),
       no_swell: has(INJ, 'no_swell'),
-      no_bias: has(INJ, 'no_bias'), slow_step: has(INJ, 'slow_step'), hotwell_leak: has(INJ, 'hotwell_leak')
+      no_bias: has(INJ, 'no_bias'), slow_step: has(INJ, 'slow_step'), hotwell_leak: has(INJ, 'hotwell_leak'),
+      no_insurge: has(INJ, 'no_insurge'), no_expansion: has(INJ, 'no_expansion'), relief_leak: has(INJ, 'relief_leak'),
+      no_heaters: has(INJ, 'no_heaters'), no_spray: has(INJ, 'no_spray'), no_natcirc: has(INJ, 'no_natcirc'),
+      no_coastdown: has(INJ, 'no_coastdown')
     };
 
     /* ---------------------------------------------------------- derived steady anchors */
@@ -71,12 +74,18 @@
     var m_rated = C.Q_rated_MW * 1000 / (hf(Ts0) + hfg(Ts0) - C.h_feed);   /* kg/s, DERIVED: rated duty / (h_g − h_feed) */
     var M0 = C.V_loop_m3 * rhoW(C.Tavg0_c);                                /* kg primary */
     var sgLc0 = C.sg_level0_pct - C.sg_void_worth_pct;                      /* collapsed level at full power */
+    var VL0 = M0 / rhoW(C.Tavg0_c);
+    var VLOOP = VL0 - C.pzr_level0_pct / 100 * C.V_pzr_m3;                  /* DERIVED: puts the IC level at 61.63 % */
+    var heatFrac0 = C.heater_loss_kW / C.heater_prop_kW;
+    var P0 = C.p_setpoint_mpa + (C.prop_off_psi - heatFrac0 * (C.prop_off_psi - C.prop_full_on_psi)) / C.PSI;  /* DERIVED: AUTO heaters = losses */
+    var SPRAY_DT0 = C.tsat_p0_c - (C.Tavg0_c - C.dT_full_c / 2);
 
     var st = {
       t: 0,
       n: 1, c: 1, Tf: C.Tavg0_c + C.fuel_rise_c, Ta: C.Tavg0_c, Ts: Ts0,
       Msg: C.M_sg0_kg, Mhw: C.M_hw0_kg, g: 1, dump: 0, fw: m_rated, void: 1,
-      M: M0, W: 1, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
+      M: M0, W: 1, Wp: 1, Wp_off: 1, t_off: 0, P: P0, Vl: VL0, porv: false, safety: false, backup: false,
+      heater_auto: true, heater_pct: 0, spray_auto: true, spray_pct: 0, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
       B: C.boron0_ppm, B_tgt: C.boron0_ppm, x: 1, q: 1,
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
@@ -102,7 +111,7 @@
       if (fcache.h === h) return fcache;
       fcache = { h: h, fuel: Math.exp(-h / C.tau_fuel_s), gov: Math.exp(-h / C.tau_governor_s),
         trip: Math.exp(-h / C.tau_turbine_trip_s), dump: Math.exp(-h / C.tau_dump_s), feed: Math.exp(-h / C.tau_feed_s),
-        void: Math.exp(-h / C.tau_void_s) };
+        void: Math.exp(-h / C.tau_void_s), pump: Math.exp(-h / C.pump_start_tau_s) };
       return fcache;
     }
 
@@ -166,8 +175,45 @@
       s.Ts += h * (Qsg - mst * hfgT - Qfeed) / (s.Msg * C.c_sg);
       var dM = h * (s.fw - mst);
       s.Msg += dM; if (!I.hotwell_leak) s.Mhw -= dM;
-      var vT = I.no_swell ? 1 : (Qsg / (C.Q_rated_MW * 1000)) / pr;
+      /* SWELL: void volume ∝ steam generation / vapour density. The GENERATION term lags (tau_void_s);
+       * the density term follows pressure at once — a pressure rise collapses voids immediately.
+       * DEPARTURE from spec §2 item 11 ("V_void lags Q_SG/P_s"): with the whole ratio lagged, AUTO feed's
+       * own 2 s lag put +120 kg into the SG in 6 s and the level rose first on a load cut (MEASURED +0.12
+       * points at 1.5 s), against PWR2's measured shrink. s.void holds the lagged generation term. */
+      var vT = I.no_swell ? 1 : Qsg / (C.Q_rated_MW * 1000);
       s.void = vT + (s.void - vT) * f.void;
+      s._pr = I.no_swell ? 1 : pr;
+
+      /* ---- loop flow: pump coastdown and the natural-circulation floor ---- */
+      if (s.rcp) s.Wp = 1 + (s.Wp - 1) * f.pump;
+      else s.Wp = I.no_coastdown ? 0 : s.Wp_off / (1 + (s.t - s.t_off) / C.coast_tau_s);
+      var Wnc = I.no_natcirc ? 0 : C.natcirc_scale * Math.cbrt(s.q > 0 ? s.q : 0);
+      s.W = Math.max(s.Wp, Wnc, 1e-3);
+
+      /* ---- pressurizer: expansion level, insurge compression, heaters, spray, relief ---- */
+      var errPsi = (s.P - C.p_setpoint_mpa) * C.PSI;
+      var Qh;
+      if (s.heater_auto) {
+        var pf = Math.max(0, Math.min(1, (C.prop_off_psi - errPsi) / (C.prop_off_psi - C.prop_full_on_psi)));
+        if (errPsi <= C.backup_on_psi) s.backup = true; else if (errPsi >= C.backup_off_psi) s.backup = false;
+        Qh = pf * C.heater_prop_kW + (s.backup ? C.heater_backup_kW : 0);
+      } else Qh = s.heater_pct / 100 * (C.heater_prop_kW + C.heater_backup_kW);
+      if (I.no_heaters) Qh = C.heater_loss_kW;
+      var spray = s.spray_auto ? Math.max(0, Math.min(1, (errPsi - C.spray_start_psi) / (C.spray_full_psi - C.spray_start_psi))) : s.spray_pct / 100;
+      if (I.no_spray) spray = 0;
+      if (!s.porv && errPsi >= C.porv_open_psi) s.porv = true; else if (s.porv && errPsi < C.porv_reseat_psi) s.porv = false;
+      if (!s.safety && s.P >= C.safety_open_mpa) s.safety = true; else if (s.safety && s.P < C.safety_reseat_mpa) s.safety = false;
+      var mRel = (s.porv ? C.porv_kg_s : 0) + (s.safety ? C.safety_kg_s : 0) + (I.relief_leak ? 0.5 : 0);
+      s.M -= h * mRel;                                  /* primary relief: the ONE way the mass changes (ruled 2026-12-16) */
+      var VlN = s.M / rhoW(I.no_expansion ? C.Tavg0_c : s.Ta);
+      var ins = VlN - s.Vl; s.Vl = VlN;
+      var Vst = Math.max(0.05 * C.V_pzr_m3, C.V_pzr_m3 - (s.Vl - VLOOP));
+      var Tc = s.Ta - C.dT_full_c * s.q / s.W / 2;
+      var sprayDT = Math.max(0, C.tsat_p0_c + C.tsat_slope_c_per_mpa * (s.P - C.p_setpoint_mpa) - Tc) / SPRAY_DT0;
+      var dVol = (I.no_insurge ? 0 : ins) - h * mRel * (1 / C.rho_steam_pzr - 1 / rhoW(s.Ta));
+      s.P += C.K_s_mpa * dVol / Vst + h * (C.K_h_mpa_per_kJ * (Qh - C.heater_loss_kW) - C.K_sp_mpa_s * spray * sprayDT);
+      if (s.P < 0.1) s.P = 0.1;
+      s._Qh = Qh; s._spray = spray; s._mRel = mRel;
 
       /* bookkeeping for publish */
       s._Qcore = Qcore; s._Qsg = Qsg; s._mt = mt; s._md = md; s._msv = msv; s._Ps = Ps; s._rho = rho;
@@ -183,14 +229,17 @@
       pub.core_heat_pct = 100 * s.q;
       pub.tavg_c = s.Ta; pub.thot_c = s.Ta + dTl / 2; pub.tcold_c = s.Ta - dTl / 2;
       pub.fuel_temp_c = s.Tf;
-      pub.pressure_mpa = C_PZR_P0;                    /* P2 adds the pressurizer */
-      pub.pzr_level_pct = null;
+      pub.pressure_mpa = s.P;
+      pub.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3;
+      pub.pzr_heater_kw = s._Qh !== undefined ? s._Qh : C.heater_loss_kW; pub.spray_pct = 100 * (s._spray || 0);
+      pub.porv_open = s.porv; pub.pzr_safety_open = s.safety; pub.relief_kg_s = s._mRel || 0;
+      pub.rcp_running = s.rcp;
       pub.rcs_mass_kg = s.M;
       pub.flow_pct = 100 * s.W;
       pub.steam_pressure_mpa = s._Ps !== undefined ? s._Ps : C.Ps0_mpa;
       pub.t_sg_c = s.Ts;
       pub.sg_mass_kg = s.Msg; pub.hotwell_mass_kg = s.Mhw;
-      pub.sg_level_pct = sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void;
+      pub.sg_level_pct = sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1);
       pub.steam_flow_pct = 100 * ((s._mt || m_rated) + (s._md || 0) + (s._msv || 0)) / m_rated;
       pub.feed_flow_pct = 100 * s.fw / m_rated;
       pub.dump_pct = 100 * s.dump;
@@ -205,7 +254,6 @@
       pub.feed_auto = s.feed_auto; pub.load_target_mwe = s.load;
       pub.inst = { sg_level_pct: pub.sg_level_pct };  /* P3 adds the lagged instrument layer */
     }
-    var C_PZR_P0 = 15.4214;          /* MEASURED; held constant until P2 */
 
     function step(dt) {
       if (!(dt > 0)) return;
@@ -235,6 +283,16 @@
           return { ok: true };
         }
         case 'rod_stop': s.zc_tgt = s.zc; s.zs_tgt = s.zs; return { ok: true };
+        case 'set_heater':
+          if (c.auto) { s.heater_auto = true; return { ok: true }; }
+          s.heater_auto = false; s.heater_pct = Math.max(0, Math.min(100, +c.power_pct)); return { ok: true };
+        case 'set_spray':
+          if (c.auto) { s.spray_auto = true; return { ok: true }; }
+          s.spray_auto = false; s.spray_pct = Math.max(0, Math.min(100, +c.pct)); return { ok: true };
+        case 'set_rcp':
+          if (!c.running && s.rcp) { s.rcp = false; s.Wp_off = s.Wp; s.t_off = s.t; }
+          else if (c.running) s.rcp = true;
+          return { ok: true };
         case 'set_auto_setpoint':
           if (c.channel_id !== 'boron_conc') return refuse(c);
           s.B_tgt = Math.max(0, +c.value); return { ok: true };
@@ -250,7 +308,7 @@
       _st: st,                                 /* raw state, for gates and the P4 shell */
       rhoParts: function () { return rhoParts(st); },
       wouldTrip: function () { return []; },    /* P3 */
-      derived: { UA_kW_per_K: UA, m_rated_kg_s: m_rated, M0_kg: M0, Ts0_c: Ts0, rho_bias: RHO_BIAS },
+      derived: { P0_mpa: P0, V_loop_eff_m3: VLOOP, UA_kW_per_K: UA, m_rated_kg_s: m_rated, M0_kg: M0, Ts0_c: Ts0, rho_bias: RHO_BIAS },
       DT_INTERNAL: DT_INTERNAL
     };
   }

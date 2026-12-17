@@ -108,6 +108,33 @@
     rod_ctrl0: 606,                /* MEASURED control-bank position at full power */
     boron0_ppm: 613.367,           /* MEASURED */
 
+    /* ---- pressurizer (P2) ---- */
+    V_pzr_m3: 4.176,               /* INHERITED pwr2_pressurizer.js:126 */
+    pzr_level0_pct: 61.63,         /* MEASURED */
+    p_setpoint_mpa: 15.41,         /* INHERITED pwr2_sources.js:230 (DESIGN.P_mpa); MEASURED control_state.pressure_setpoint 15.41 */
+    heater_prop_kW: 36.4,          /* INHERITED pwr2_pressurizer.js:185 */
+    heater_backup_kW: 121.4,       /* INHERITED pwr2_pressurizer.js:186 */
+    prop_full_on_psi: -15, prop_off_psi: +15, backup_on_psi: -25, backup_off_psi: -17,   /* INHERITED pwr2_pressurizer.js:307-310 */
+    spray_start_psi: +25, spray_full_psi: +75,    /* INHERITED pwr2_pressurizer.js:311-312 */
+    porv_open_psi: +100,           /* INHERITED pwr2_pressurizer.js:313 */
+    porv_reseat_psi: +85,          /* INHERITED pwr2_pressurizer.js:523 */
+    porv_kg_s: 179000 / 7936.64,   /* 22.55 kg/s, one PORV, INHERITED pwr2_pressurizer.js:495 ("179,000 lb/hr") */
+    safety_open_mpa: 17.24,        /* INHERITED pwr2_pressurizer.js:521 */
+    safety_reseat_mpa: 17.24 * 0.97, /* PROPOSED 3 % blowdown */
+    safety_kg_s: 2 * 179000 / 7936.64, /* PROPOSED: two PORVs' worth */
+    heater_loss_kW: 16.41,         /* MEASURED: the heater power that holds full power steady */
+    rho_steam_pzr: 132.3,          /* kg/m3, DERIVED pwr2_water.rho_v_sat(344.3 degC) */
+    tsat_p0_c: 344.315,            /* DERIVED pwr2_water.T_sat(15.41) */
+    tsat_slope_c_per_mpa: 5.215,   /* DERIVED pwr2_water, dT_sat/dP at 15.41 MPa */
+    K_s_mpa: 1.5,             /* PROPOSED: dP = K_s · (insurge volume / steam volume). Swept 1.0/1.5/2.0/2.5 on a 100→50 MWe cut: peak +49/+69/+92/+99 psi, the last held by the PORV (+100 psi) and venting 14.7 kg. 1.5 keeps 31 psi of margin so the commonest transient costs no inventory; PWR2 MEASURES +108 psi */
+    K_h_mpa_per_kJ: 6.0e-6,      /* PROPOSED, fitted: dP/dt per kW of net heater power */
+    K_sp_mpa_s: 0.0179,         /* PROPOSED, fitted: dP/dt at full spray, nominal spray ΔT */
+
+    /* ---- loop flow (P2) ---- */
+    coast_tau_s: 14.0,             /* PROPOSED: W = 1/(1 + t/14 s), fitted to PWR2 MEASURED 86/58/41 % at 2/10/20 s */
+    natcirc_scale: 0.233,          /* PROPOSED: W_nc = 0.233 (Q/Q_rated)^(1/3); shape sourced (CLAUDE.md), scale fitted to PWR2's 20.7 %, not a real-plant figure */
+    pump_start_tau_s: 5.0,         /* PROPOSED */
+
     /* ---- time compression (ruled 2026-12-17: 60×, slow processes only) ---- */
     slow_factor: 60
   };
