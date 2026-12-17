@@ -180,6 +180,8 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "return K.reactivity(kin, T, T, eng.cv.boron_ppm", "return K.reactivity(kin, G.primaryTavg(eng.sys), eng.rx.fuel.T_fuel_c, eng.cv.boron_ppm"],
   ['the door reads an unsaved cache (reads 0 after Try again or a load)',
    'engines/pwr2/pwr2_engine.js', "    return sdNoLoadRhoPcm(eng) > -SIMPLE_SD_MARGIN_PCM;", "    return (typeof eng._sdCache === 'number' ? eng._sdCache : 0) > -SIMPLE_SD_MARGIN_PCM;"],
+  ['an automatic function overwrites the cause of a standing manual trip (suppression then clears it every step)',
+   'engines/pwr2/pwr2_protection.js', "if (anyRps && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = anyRps; }", "if (anyRps) { pr.reactor_trip = true; pr.trip_cause = anyRps; }"],
   ['try again ignores the ZERO mark (always the boot point)',
    'layers/simulation_service.js', "var tgt = this._retryMark || this._retryBoot;", "var tgt = this._retryBoot || this._retryMark;"],
   ['the boot point is never armed',
@@ -710,6 +712,40 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   Gq.handleCommand({ action: 'try_again' }); var eG2 = Gq.engine.eng, gAt = eG2.sdSteps; ride(Gq, 4);
   ck('Try again to a mark taken mid-pull replays the pull to 627',
      gMark > 100 && gMark < 600 && gRun1 === 627 && gAt === gMark && eG2.sdSteps === 627, 'mark ' + gMark.toFixed(0) + ', first run ' + gRun1 + ', after Try again ' + gAt.toFixed(0) + ' -> ' + eG2.sdSteps.toFixed(0));
+})();
+
+// ---------------------------------------------------------------- 11c. the manual trip while a function is tripping
+/* The simplified plant's key moment: the player presses the flashing Trip button. Coordinator HYPOTHESIS
+ * (2026-12-16): an automatic function overwriting trip_cause could let suppression clear the manual trip
+ * every step and leave the rods hanging. MEASURED: not so — protection only latches a cause while no trip
+ * stands, so the manual trip keeps cause 'manual', one edge, rods 0/0 by +5 s in all four cases, on both
+ * plants. (The hang seen earlier was the model-held screen after a PLANTED instantaneous 2,000 pcm step:
+ * kin.P 2e10 in one 0.02 s step, `_dead` set, every step short-circuited — not the trip path.) */
+(function () {
+  function msg(svc, c) { try { var r = svc.handleCommand(c); return r && r.message ? String(r.message) : 'ok'; } catch (e) { return String(e.message || e); } }
+  function until(svc, T, f) { var t0 = svc.simTime; while (svc.simTime - t0 < T) { var s = svc.tick(); if (f && f(s)) return true; } return false; }
+  function wt(s) { return (s && s.rps_state && s.rps_state.would_trip) || []; }
+  var cases = {
+    'a loss of feed (sg_lolo flashing)': function (svc) { svc.handleCommand({ action: 'set_feedwater_flow', pct: 0 }); return until(svc, 120, function (s) { return wt(s).length > 0; }); },
+    'b dilution overpower (-200 ppm at the board rate)': function (svc) { svc.timeAcceleration = 10;
+      svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.assembleSnapshot().instruments.boron_analyzer) - 200, engage: true });
+      var ok = until(svc, 900, function (s) { return wt(s).length > 0; }); svc.timeAcceleration = 1; return ok; },
+    'c 2000 gpm leak': function (svc) { svc.handleCommand({ action: 'primary_leak', gpm: 2000 }); return until(svc, 60, function (s) { return wt(s).length > 0; }); },
+    'd no would-trip': function (svc) { until(svc, 2); return wt(svc.assembleSnapshot()).length === 0; }
+  };
+  Object.keys(cases).forEach(function (k) {
+    var svc = boot(true), e = svc.engine.eng; svc.timeAcceleration = 1; svc.tick();
+    var flashing = cases[k](svc), w = wt(svc.assembleSnapshot()).join(',');
+    svc.handleCommand({ action: 'scram' });
+    var edges = 0, unl = 0, last = e.pt.reactor_trip, t0 = svc.simTime, at2 = null;
+    until(svc, 5, function () { if (e.pt.reactor_trip && !last) edges++; if (!e.pt.reactor_trip) unl++; last = e.pt.reactor_trip;
+      if (at2 === null && svc.simTime - t0 >= 2) at2 = e.rodSteps + '/' + e.sdSteps.toFixed(0); });
+    var held = e.pt.reactor_trip && e.pt.trip_cause === 'manual';
+    var rs = k[0] === 'd' ? msg(svc, { action: 'reset_rps' }) : null;
+    ck('manual trip, simplified, ' + k + ': latched as manual, one edge, rods 0/0 by +5 s' + (k[0] === 'd' ? ', and Reset works' : ''),
+       flashing && held && edges === 1 && unl === 0 && e.rodSteps === 0 && e.sdSteps === 0 && (rs === null || (rs === 'ok' && !e.pt.reactor_trip)),
+       'would-trip [' + w + '], +2 s ' + at2 + ', +5 s ' + e.rodSteps + '/' + e.sdSteps + ', edges ' + edges + ', unlatched steps ' + unl + (rs ? ', reset ' + rs : ''));
+  });
 })();
 
 // ---------------------------------------------------------------- 12. try again (#950 arcade)
