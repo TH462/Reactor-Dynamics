@@ -353,6 +353,19 @@ and a quote.
   forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
   bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
   and the simplified plant has none.
+- **Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp; condenser
+  scale 1.5 (#950). Coordinator proposal 2026-12-16 on the owner's words; NOT an owner ruling.**
+  *(OWNER, 2026-12-16: "Or we could cap the pressure without losing inventory?  This would be like
+  having a fast makeup source while relieving pressure." / "We could think of the simplified plant
+  as the 'arcade' version.")* The build is the coordinator's proposal, the default while he gives no
+  other answer. It SUPERSEDES item (1) of the closed-secondary row above: (1) the pressurizer PORV
+  and code safeties, the SG code safeties and the steam ADV all vent — the fluid leaves with its
+  enthalpy, which caps the pressure — and the same mass returns in the same step as cool water: the
+  primary's at the charging connection (cold leg) at the charging stream's enthalpy, the
+  secondary's into the hotwell; the PRT sees no flow and the condenser carries none of the relief
+  heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
+  not 2.14 (UNVERIFIED); (3) one RELIEF OPEN lamp on the simplified board, read from instruments;
+  (4) the full PWR is unchanged, bit for bit. Items (2)–(3) of the row above stand.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

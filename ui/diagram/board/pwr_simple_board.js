@@ -20,7 +20,7 @@
   var host = null, ctx = null, root = null, world = null, stage = null, under = null, ro = null;
   var mounted = false, last = null, sc = 1, stageSc = 1;
   var C = {}, tilesI = [], sliders = {}, readouts = [], pipesDrawn = {}, kit = null;
-  var trip = null, rodUI = null, feedUI = null, rx = null;
+  var trip = null, rodUI = null, feedUI = null, rx = null, relief = null;
   var heldRod = 0, wouldTripPrev = false;
 
   function D() { return window.RD_PWR_SIMPLE_BOARD_DOC; }
@@ -240,6 +240,31 @@
     } };
   }
 
+  // ------------------------------------------------------------------ relief lamp
+  /* ONE lamp for the four relief paths (#950 vent plus instant makeup — coordinator proposal
+   * 2026-12-16 on the owner's words: "Or we could cap the pressure without losing inventory?").
+   * HR1: every input is an instrument — the PORV position indicator, the pressurizer safety
+   * monitor, the SG safety indication and the ADV position. */
+  function reliefOpen(s) {
+    var i = IN(s), on = [];
+    if (i.porv_indicator === 'open') on.push('porv');
+    if (i.safety_relief_active === true) on.push('pzr_safety');
+    if (i.sg_safety_open === true) on.push('sg_safety');
+    if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');
+    return on;
+  }
+  function buildRelief(parent, b) {
+    var w = el('div', 'sbd-lamp', 'RELIEF OPEN', 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
+    w.id = 'sbRelief';
+    w.title = 'Lights while a relief valve is open: the pressurizer relief valve or safeties, the steam generator safeties, or the steam dump to atmosphere. On this plant the water they let out is replaced at once.';
+    parent.appendChild(w);
+    return { el: w, update: function (s) {
+      var on = reliefOpen(s);
+      w.className = 'sbd-lamp' + (on.length ? ' lit' : '');
+      w.setAttribute('data-relief', on.join(','));
+    } };
+  }
+
   // ------------------------------------------------------------------ reactivity strip
   function buildRx(parent, b) {
     var w = el('div', 'sbd-rx', null, 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
@@ -423,6 +448,7 @@
     stage.appendChild(under);
     doc.comps.forEach(comp);
     doc.panels.forEach(panel);
+    if (doc.reliefLamp) relief = buildRelief(stage, doc.reliefLamp);
     doc.tags.forEach(function (t) {
       var e = el('div', 'sbd-tag', t.label + '<b></b>', 'left:' + t.x + 'px;top:' + t.y + 'px');
       stage.appendChild(e);
@@ -441,7 +467,7 @@
     window.removeEventListener('blur', rodStop);
     if (host && root && root.parentNode === host) host.removeChild(root);
     host = null; root = null; world = null; stage = null; under = null; mounted = false; last = null;
-    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null;
+    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null;
     wouldTripPrev = false;
   }
   function render(s) {
@@ -459,6 +485,7 @@
     if (feedUI) feedUI.update(s);
     readouts.forEach(function (r) { r.update(s); });
     if (trip) trip.update(s);
+    if (relief) relief.update(s);
     if (rx) rx.update(s);
     drawPipes(s);
   }
