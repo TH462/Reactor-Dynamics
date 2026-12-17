@@ -27,10 +27,17 @@
  *   H1 auto latch     ← xe_ref_never         (the reference never latches)
  *   L-b hot leg       ← hot_leg_lag          (Thot lags with the loop, as round 1 had it)
  *   N1 Tavg gauge ×2  ← tavg_lumped_gauge    (the gauge reads the lumped Ta again)
- *   no boron          ← boron_cmd_accepted   (the retired boron command re-opened)
  *   rods ramp         ← rods_instant         (the bank jumps to its target)
  *   withdrawal seen   ← trip_blind           (no protection function ever asserts)
  *   N2 every latch ×3 ← old_steady_detector  (latches mid-transient)
+ *   B1 finite, restart ← no_sg_floor         (no SG mass floor, no dryout duty cut: NaN at 503 s on the restart)
+ *   B1 SG mass        ← no_sg_floor          (SG mass falls to 27 kg, then NaN)
+ *   B1 finite, bank-out — NO injection reddens it: that ride never empties the SG (min 6,436 kg at
+ *                        800 s in c630fedd), so it is a regression guard only, declared here
+ *   B2 level span ×2  ← pzr_level_unclamped  (published level 121–155 %; solid flag still raised, so the
+ *                                            ×2 counts the span check on each ride)
+ *   no boron          ← boron_cmd_accepted   — only the set_auto_setpoint refusal carries the proof;
+ *                                            set_boron and dilute are labelled default refusals (no case)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
  * the measured figure is printed. Engine-direct only: the service and board are not timed here.
@@ -55,6 +62,40 @@ var RIDES = [
     { t: 61, c: { action: 'set_rod_target', group_id: 'shutdown', steps: 627 } }, { t: 65, c: { action: 'set_rod_target', group_id: 'control', steps: 627 } },
     { t: 65, c: { action: 'set_load_target', mwe: 30 } }] }
 ];
+
+/* critic B1/B2 rides, 1,500 s at 1 s: (a) the control bank to 627 from full power; (b) trip, 510 s, RESET,
+ * both banks to 627, load 100 MWe — steam demand 174–178 % against the 150 % feed cap empties the SG */
+function sweepNonFinite(o, pre, bad) {
+  for (var k in o) { var v = o[k], nm = pre + k;
+    if (typeof v === 'number') { if (!isFinite(v)) bad.push(nm); }
+    else if (v && typeof v === 'object') sweepNonFinite(v, nm + '.', bad); }
+  return bad;
+}
+function dryRides(inject, which) {
+  var out = [];
+  [{ name: 'bank to 627 from full power', setup: function (E) { E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); } },
+   { name: 'restart into a dry SG', setup: function (E) { E.command({ action: 'scram' }); for (var t = 0; t < 510; t++) E.step(1);
+       E.command({ action: 'reset_rps' }); E.command({ action: 'set_rod_target', group_id: 'shutdown', steps: 627 });
+       E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); E.command({ action: 'set_load_target', mwe: 100 }); } }
+  ].forEach(function (r) {
+    var E = NS.createEngine({ inject: inject }); r.setup(E);
+    var firstBad = null, minM = Infinity, maxL = -Infinity, maxG = -Infinity, solidAt = null, pSolid = [Infinity, -Infinity];
+    for (var t = 1; t <= 1500; t++) {
+      E.step(1); var s = E.state;
+      if (!firstBad) { var b = sweepNonFinite(s, '', []); if (b.length) firstBad = t + ' s: ' + b.slice(0, 3).join(',') + (b.length > 3 ? ' +' + (b.length - 3) : ''); }
+      minM = Math.min(minM, s.sg_mass_kg); maxL = Math.max(maxL, s.pzr_level_pct); maxG = Math.max(maxG, s.inst.pzr_level_pct);
+      if (s.pzr_solid) { if (solidAt === null) solidAt = t; pSolid[0] = Math.min(pSolid[0], s.pressure_mpa); pSolid[1] = Math.max(pSolid[1], s.pressure_mpa); }
+    }
+    if (which === 'B1') {
+      out.push(['every published field finite over 1,500 s — ' + r.name, !firstBad, firstBad ? 'first non-finite at ' + firstBad : 'all finite']);
+      if (r.name.indexOf('restart') === 0) out.push(['SG mass stays ≥ 0 and finite — ' + r.name, minM >= 0 && isFinite(E.state.sg_mass_kg), 'min ' + minM.toFixed(0) + ' kg, end ' + E.state.sg_mass_kg.toFixed(0) + ' kg']);
+    } else {
+      out.push(['pressurizer level (state and gauge) ≤ 100 % and pzr_solid raised — ' + r.name, maxL <= 100 && maxG <= 100 + 1e-9 && solidAt !== null,
+        'max ' + maxL.toFixed(1) + ' % (gauge ' + maxG.toFixed(1) + ' %); solid from ' + solidAt + ' s, pressure ' + (pSolid[0] * 145.038).toFixed(0) + '–' + (pSolid[1] * 145.038).toFixed(0) + ' psia while solid']);
+    }
+  });
+  return out;
+}
 
 /* each probe returns [ [name, ok, got], ... ] for an engine built with `inject` */
 var PROBES = [
@@ -109,7 +150,7 @@ var PROBES = [
   { name: 'P3 boron worth', inj: 'boron_worth_no_mod', run: function (inject) {
     var E = NS.createEngine({ inject: inject }); E._st.Ta += 20; E.step(0.05);
     var B = E._st.B, Ta = E._st.Ta, p = function (b) { var r = E.rhoPartsOf({ B: b, Ta: Ta }); return r.boron + r.moderator; };
-    var d = -(p(B + 0.5) - p(B - 0.5)) * 1e5, w = E.state.xenon_effect.boron_worth_pcm_per_ppm;
+    var d = -(p(B + 0.5) - p(B - 0.5)) * 1e5, w = E.boronWorthReference();   /* reference only: not on the board (critic B3) */
     return [['boron worth (Tavg 20 K off reference) matches −∂rho/∂B within 0.5 %', Math.abs(w - d) <= 0.005 * Math.abs(d), w.toFixed(3) + ' vs ' + d.toFixed(3) + ' pcm/ppm']];
   } },
 
@@ -196,10 +237,15 @@ var PROBES = [
     var r1 = E.command({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: B0 + 100 }), r2 = E.command({ action: 'set_boron', ppm: 0 }),
         r3 = E.command({ action: 'dilute', ppm: 50 });
     for (var i = 0; i < 600; i++) E.step(1.0);
-    return [['boron commands are refused out loud and boron stays at its constant through 600 s',
+    /* r1 is the proof (its own no-boron case); r2/r3 reach the DEFAULT refusal — no case exists (critic B4) */
+    return [['set_auto_setpoint(boron) refused out loud, boron constant through 600 s (set_boron/dilute: default refusals, no case)',
       !r1.ok && r1.refused && !r2.ok && r2.refused && !r3.ok && r3.refused && E.state.boron_ppm === B0,
-      'refused ' + [r1.ok, r2.ok, r3.ok].map(function (o) { return !o; }).join('/') + '; boron ' + B0 + ' → ' + E.state.boron_ppm]];
+      'set_auto_setpoint refused ' + !r1.ok + ' (' + (r1.reason || '') + '); default refusals set_boron ' + !r2.ok + ', dilute ' + !r3.ok + '; boron ' + B0 + ' → ' + E.state.boron_ppm]];
   } },
+
+  /* ---- critic B1/B2 (round on c630fedd): SG dryout stays finite; the pressurizer level ends at the span ---- */
+  { name: 'B1 dryout finite', inj: 'no_sg_floor', run: function (inject) { return dryRides(inject, 'B1'); } },
+  { name: 'B2 level span', inj: 'pzr_level_unclamped', run: function (inject) { return dryRides(inject, 'B2'); } },
 
   /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */
   { name: 'N1 Tavg gauge = mean of legs', inj: 'tavg_lumped_gauge', run: function (inject) {

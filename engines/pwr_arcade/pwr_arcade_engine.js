@@ -74,7 +74,8 @@
       feed_mass_trim: has(INJ, 'feed_mass_trim'), no_loop_lag: has(INJ, 'no_loop_lag'), gauge_no_bias: has(INJ, 'gauge_no_bias'),
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
-      tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind')
+      tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind'),
+      no_sg_floor: has(INJ, 'no_sg_floor'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -177,7 +178,11 @@
       s.Tf = Tf_eq + (s.Tf - Tf_eq) * f.fuel;
 
       /* ---- steam generator duty ---- */
-      var Qsg = UA * (s.Ta - s.Ts) * Math.pow(s.W, C.sg_flow_exp);
+      /* DRYOUT (critic B1): the tubes uncover as the inventory nears empty — duty falls linearly to 0 below
+       * sg_dry_frac of the starting mass. Loss of heat sink: the primary heats, pressure rises, protection
+       * lists it. The injection removes this and the mass floor below (the NaN route of c630fedd). */
+      var wet = I.no_sg_floor ? 1 : Math.max(0, Math.min(1, s.Msg / (C.sg_dry_frac * C.M_sg0_kg)));
+      var Qsg = wet * UA * (s.Ta - s.Ts) * Math.pow(s.W, C.sg_flow_exp);
 
       /* ---- secondary flows ---- */
       var Ps = I.sg_pressure_frozen ? C.Ps0_mpa : psatSec(s.Ts), pr = Ps / C.Ps0_mpa;
@@ -188,6 +193,14 @@
       var mt = s.g * m_rated * pr, md = s.dump * C.dump_capacity * m_rated * pr;
       var msv = Math.max(0, Math.min(1, (Ps - C.sgsv_lift_mpa) / (C.sgsv_accum * C.sgsv_lift_mpa))) * C.sgsv_capacity * m_rated;
       var mst = mt + md + msv;
+      /* an empty SG cannot send more steam than its feed and what is left (critic B1): the shortfall comes
+       * off the turbine first, then the dumps, then the safeties */
+      if (!I.no_sg_floor && s.Msg + h * (s.fw - mst) < 0) {
+        var cut = mst - Math.max(0, s.fw + s.Msg / h), take;
+        take = Math.min(mt, cut); mt -= take; cut -= take;
+        take = Math.min(md, cut); md -= take; cut -= take;
+        msv = Math.max(0, msv - cut); mst = mt + md + msv;
+      }
       /* AUTO: steam-flow feedforward plus a slow trim on (level program − indicated level), read from the
        * gauge (Hard Rule 1). The injection restores the old trim to the starting SG mass (critic M1). */
       var lvl = s.gauge ? s.gauge.sg_level_pct : C.sg_level0_pct;
@@ -201,7 +214,7 @@
       s.Ta += h * (Qcore - Qsg) / cpM;
       var hfT = hf(s.Ts), hfgT = hfg(s.Ts);
       var Qfeed = I.feed_no_subcool ? m_rated * (hf(Ts0) - C.h_feed) : s.fw * (hfT - C.h_feed);   /* injection: the sink frozen at its IC value */
-      s.Ts += h * (Qsg - mst * hfgT - Qfeed) / (s.Msg * C.c_sg);
+      s.Ts += h * (Qsg - mst * hfgT - Qfeed) / ((I.no_sg_floor ? s.Msg : Math.max(s.Msg, C.sg_cap_floor_frac * C.M_sg0_kg)) * C.c_sg);
       var dM = h * (s.fw - mst);
       s.Msg += dM; if (!I.hotwell_leak) s.Mhw -= dM;
       /* SWELL: void volume ∝ steam generation / vapour density. The GENERATION term lags (tau_void_s);
@@ -281,10 +294,15 @@
     }
 
     function sgLevel(s) { return sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1); }
+    /* the level span ends at the top of the vessel (critic B2): a water-solid pressurizer reads 100 %, and
+     * pzr_solid says so. Past it the steam-space floor (Vst ≥ 5 %) still stands in for liquid compression
+     * — the full solid-plant treatment is P5's. */
+    function pzrLevelRaw(s) { return 100 * (s.Vl - VLOOP) / C.V_pzr_m3; }
+    function pzrLevel(s) { var L = pzrLevelRaw(s); return (!I.pzr_level_unclamped && L > 100) ? 100 : L; }
     function truthReadings(s, o) {     /* fills `o` in place: no allocation per sub-step */
       var dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       o = o || {};
-      o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3; o.sg_level_pct = sgLevel(s);
+      o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = pzrLevel(s); o.sg_level_pct = sgLevel(s);
       o.flow_pct = 100 * s.W; o.thot_c = s.Ta + dTh / 2; o.tcold_c = s.Ta - dTl / 2;
       /* the Tavg INSTRUMENT is the mean of its two leg RTDs (critic round 3 N1); the lumped Ta is physics only */
       o.tavg_c = I.tavg_lumped_gauge ? s.Ta : 0.5 * (o.thot_c + o.tcold_c);
@@ -397,7 +415,7 @@
       pub.tavg_c = s.Ta; pub.thot_c = s.Ta + dTh / 2; pub.tcold_c = s.Ta - dTl / 2;
       pub.fuel_temp_c = s.Tf;
       pub.pressure_mpa = s.P;
-      pub.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3;
+      pub.pzr_level_pct = pzrLevel(s); pub.pzr_solid = pzrLevelRaw(s) >= 100;
       pub.pzr_heater_kw = s._Qh !== undefined ? s._Qh : C.heater_loss_kW; pub.spray_pct = 100 * (s._spray || 0);
       pub.porv_open = s.porv; pub.pzr_safety_open = s.safety; pub.relief_kg_s = s._mRel || 0;
       pub.rcp_running = s.rcp;
@@ -423,16 +441,15 @@
       pub.would_trip = s.wt.slice();
       var xr = (C.lambda_X + C.sigma_phi) * SF * (YI * s.i + YX * s.n) - (C.lambda_X + C.sigma_phi * s.n) * SF * s.x;
       if (I.xenon_rate_unscaled) xr /= SF;
-      var rw = rodWorthPcmPerStep(s), bw = boronWorthPcmPerPpm(s), fc = xenonForecast(s);
+      var rw = rodWorthPcmPerStep(s), fc = xenonForecast(s);
       var se = xenonSteps(s, pub.xenon_pcm - s.xe_ref, -C.xenon_worth * 1e5 * xr);
       pub.xenon_effect = { pcm: pub.xenon_pcm, rate_pcm_s: -C.xenon_worth * 1e5 * xr,
-        rod_worth_pcm_per_step: rw, boron_worth_pcm_per_ppm: bw,
+        rod_worth_pcm_per_step: rw,
         /* the CHANGE since the last steady state (critic M2), never the total: xenon_change_pcm is signed
          * (negative = more poison); rod_steps_equiv carries the same sign and is the travel, on the INTEGRAL
          * rod curve from the current position, that cancels it — clamped to the steps that exist that way. */
         xenon_ref_pcm: s.xe_ref, xenon_ref_t: s.xe_ref_t, xenon_ref_power_pct: s.xe_ref_power, xenon_change_pcm: pub.xenon_pcm - s.xe_ref,
         rod_steps_equiv: se.steps, rod_steps_clamped: se.clamped, rod_steps_per_min: se.perMin,
-        boron_ppm_change_equiv: bw > 0 ? (pub.xenon_pcm - s.xe_ref) / bw : null,
         forecast_pcm: fc.pcm, forecast_dt_s: fc.dt_s, forecast_peak_pcm: fc.peak_pcm, forecast_peak_s: fc.peak_s };
       pub.iodine_pct_eq = 100 * s.i;
       pub.decay_heat_pct = 100 * (s.q - (1 - F0) * s.n);
@@ -504,6 +521,9 @@
       setInstrumentBias: function (k, v) { if (v) instBias[k] = v; else delete instBias[k]; },
       rhoPartsOf: function (o) { var c2 = {}; for (var k in st) c2[k] = st[k]; for (var k2 in o) c2[k2] = o[k2]; return rhoParts(c2); },
       tripSetpoints: function () { return C.trip; },
+      /* REFERENCE ONLY, for gates: boron is a constant (ruled 2026-12-17) and the board offers no boron
+       * equivalent, so this is not in the published state (critic B3) */
+      boronWorthReference: function () { return boronWorthPcmPerPpm(st); },
       derived: { P0_mpa: P0, V_loop_eff_m3: VLOOP, UA_kW_per_K: UA, m_rated_kg_s: m_rated, M0_kg: M0, Ts0_c: Ts0, rho_bias: RHO_BIAS },
       DT_INTERNAL: DT_INTERNAL
     };

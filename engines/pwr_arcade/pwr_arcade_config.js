@@ -94,6 +94,8 @@
     feed_trim_tau_s: 120.0,        /* AUTO level trim time constant, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
     sg_level_program_pct: 65.0,    /* INHERITED layers/control/pwr_control.js:2010 (program: 65 % NR; = sg_level_nominal, engines/pwr/pwr_config.js:1636) */
     feed_max: 1.5,                 /* × rated, PROPOSED */
+    sg_dry_frac: 0.10,             /* SG duty falls linearly to 0 below this fraction of M_sg0 (tube uncovery), PROPOSED (critic B1) */
+    sg_cap_floor_frac: 0.05,       /* SG heat-capacity floor, fraction of M_sg0 — keeps the energy equation finite at dryout, PROPOSED (critic B1) */
 
     /* ---- SG level: collapsed level from mass, plus the void (shrink and swell) ---- */
     sg_level0_pct: 65.0,           /* = the AUTO level program (INHERITED layers/control/pwr_control.js:2010), so the IC is a fixed point; PWR2 MEASURES 65.26 % at full power */
