@@ -157,8 +157,8 @@
     <div class="rx-boron"><span data-learn="Boron in the water" data-ind="RCS boron">Boron in the water</span><b id="boronVal">—</b><span class="rx-fixed" data-learn="fixed" data-ind="fixed, no control">fixed</span></div>
   </div>
 
-  <div class="card ov" id="card-pzr" data-scan-learn="The PRESSURIZER sets the pressure of the whole coolant loop. HEATERS boil water at the top and raise pressure; SPRAY cools the steam and lowers it." data-scan-ind="Pressurizer heaters and spray, manual demand 0 to 100 %. The heater tick is delivered power.">
-    <div class="bd-box-title c-title"><span data-learn="PRESSURIZER" data-ind="PRESSURIZER (PZR)">PRESSURIZER</span></div>
+  <div class="card ov" id="card-pzr" data-scan-learn="The PRESSURIZER sets the pressure of the whole coolant loop. HEATERS boil water at the top and raise pressure; SPRAY cools the steam and lowers it." data-scan-ind="Pressurizer heaters and spray. They start in AUTO (pressure control); a slider takes MANUAL, the AUTO chip hands both back. The heater tick is delivered power.">
+    <div class="bd-box-title c-title"><span data-learn="PRESSURIZER" data-ind="PRESSURIZER (PZR)">PRESSURIZER</span><button class="bd-btn pzr-auto" id="pzrAuto" hidden style="--bd-color:#5aad7c" title="Hand heaters and spray back to automatic pressure control">AUTO</button></div>
     <div class="mini s"><span class="mini-l" data-learn="HEATERS" data-ind="PZR HEATERS">HEATERS</span><div class="sl" id="slHeat" data-min="0" data-max="100" data-out="heatVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Heaters"><div class="sl-fill"></div><div class="sl-tick" title="heat delivered now"></div><div class="sl-thumb"></div></div></div><span class="mini-v"><b id="heatVal">0</b> %</span></div>
     <div class="mini s"><span class="mini-l" data-learn="SPRAY" data-ind="PZR SPRAY">SPRAY</span><div class="sl" id="slSpray" data-min="0" data-max="100" data-out="sprayVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Spray"><div class="sl-fill"></div><div class="sl-thumb"></div></div></div><span class="mini-v"><b id="sprayVal">0</b> %</span></div>
   </div>

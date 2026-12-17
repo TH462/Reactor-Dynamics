@@ -45,10 +45,15 @@ var PATCH = {
   xenon_pcm_lead:   [B, "var lead = n < 1 ? 'no pull on power right now' : (st < 0 ? 'holding back ' : 'giving back ') + n + ' rod step' + (n === 1 ? '' : 's') + (x.rod_steps_clamped ? ' or more' : '');",
                         "var lead = Math.round(x.xenon_change_pcm) + ' pcm';", ['4a']],
   banner_never:     [B, "var cs = IN(s).core_state, end = cs === 'damaged' || cs === 'melted', ban = $('endban');", "var cs = IN(s).core_state, end = false, ban = $('endban');", ['5a']],
-  banner_try_dead:  [B, "$('endbanTry').addEventListener('click', tryAgain);", '', ['5b']],
+  banner_try_dead:  [B, "$('endbanTry').addEventListener('click', tryAgain);", '', ['5b', '5c']],
+  no_marks:         [B, "if (isSteady(s) && t - markT >= MARK_EVERY_S) {", "if (false) {", ['5c', '5d']],
+  steady_ignores_trip: [B, "    if ((i.would_trip || []).length) return false;\n", '', ['5d']],
+  pzr_auto_dead:    [B, "$('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });", '', ['2h']],
+  pzr_starts_manual:[B, "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null);", "restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null); svc.handleCommand({ action: 'set_heater', power_pct: 10.4 }); svc.handleCommand({ action: 'set_spray', pct: 0 });", ['2i']],
+  no_trip_hold:     [B, "var keep = t - wtSeen[id] < (D[id] || 2);", "var keep = false;", ['3c']],
   phone_overflow:   [C, '.app { height: 100%;', '.app { min-width: 430px; height: 100%;', ['6a']],
   phone_small:      [C, '  .top .bd-btn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 11px; }', '  .top .bd-btn { height: 30px; min-width: 30px; padding: 0 8px; font-size: 11px; }', ['6b']],
-  console_error:    [B, '    layMark(s);\n  }', "    layMark(s);\n    if (!window.__injErr) { window.__injErr = 1; console.error('injected'); }\n  }", ['7a']],
+  console_error:    [B, '    drawChart(false);\n  }', "    drawChart(false);\n    if (!window.__injErr) { window.__injErr = 1; console.error('injected'); }\n  }", ['7a']],
   recreate_text:    [B, '    if (!el) return; var f = el.firstChild;', "    if (el) { el.innerHTML = '<span>' + t + '</span>'; return; } var f = null;", ['8a']],
   flash_stepped:    ['ui/diagram/board/std_pipe.js', ", arcTripFlash: 1 };", ' };', ['8b']]
 };
@@ -143,7 +148,11 @@ function helpers() {
      'target ' + rods.tgt + ', at 3 s ' + rods.steps.toFixed(0) + ' steps, power ' + r0.power_pct.toFixed(1) + ' -> ' + rods.power.toFixed(1) + ' %');
   await fresh();
   await slide('slLoad', 0.5);
-  var ld = await p.evaluate(function () { var a = __T.CS().load_target_mwe, i0 = __T.I(); __T.adv(20); var i = __T.I(); return { tgt: a, mwe: i.mwe_output, ta0: i0.tavg_c, ta: i.tavg_c, p0: i0.pressure_mpa, p: i.pressure_mpa }; });
+  var ld = await p.evaluate(function () { var a = __T.CS().load_target_mwe, i0 = __T.I(), c0 = __T.CS(); __T.adv(20); var i = __T.I(); var pk = 0, rel = false, s = __T.svc(), t1 = s.simTime + 100;
+    s.timeAcceleration = 10; while (s.simTime < t1) { s.advanceCycles(1); var k = s.assembleSnapshot().instruments; pk = Math.max(pk, k.pressure_mpa); rel = rel || k.relief_open; }
+    return { tgt: a, mwe: i.mwe_output, ta0: i0.tavg_c, ta: i.tavg_c, p0: i0.pressure_mpa, p: i.pressure_mpa, auto: c0.heater_auto && c0.spray_auto, pk: pk, rel: rel }; });
+  ck('2i', 'the pressurizer starts in AUTO and a hands-off cut to 50 MWe never lifts a relief valve', ld.auto === true && ld.rel === false,
+     'heaters+spray AUTO ' + ld.auto + ', peak ' + (ld.pk * 145.04).toFixed(0) + ' psia over 120 s, relief ' + ld.rel);
   ck('2b', 'TURBINE LOAD slider to 50 MWe: output falls, coolant temperature and pressure rise', Math.abs(ld.tgt - 50) <= 1 && ld.mwe < 60 && ld.ta > ld.ta0 + 0.3 && ld.p > ld.p0,
      'demand ' + ld.tgt + ', output ' + ld.mwe.toFixed(1) + ' MWe at 20 s, Tavg +' + ((ld.ta - ld.ta0) * 1.8).toFixed(2) + ' °F, pressure +' + ((ld.p - ld.p0) * 145.04).toFixed(1) + ' psi');
   await fresh();
@@ -167,6 +176,12 @@ function helpers() {
   var ht = await p.evaluate(function () { var c = __T.CS(), i0 = __T.I(); __T.adv(60); return { auto: c.heater_auto, pct: c.heater_pct, p0: i0.pressure_mpa, p: __T.I().pressure_mpa }; });
   ck('2e', 'HEATERS slider to 100 %: pressure rises', ht.auto === false && ht.pct > 98 && ht.p > ht.p0 + 0.05 / 145.04,
      'demand ' + ht.pct + ' %, pressure +' + ((ht.p - ht.p0) * 145.04).toFixed(1) + ' psi in 60 s');
+  await p.waitForTimeout(150);
+  var ch = await p.evaluate(function () { RD.PwrArcadeBoard.paintNow(); return !document.getElementById('pzrAuto').hidden; });
+  if (await p.isVisible('#pzrAuto')) await p.click('#pzrAuto');
+  var ch2 = await p.evaluate(function () { __T.adv(1); var c = __T.CS(); return { h: c.heater_auto, s: c.spray_auto, hid: document.getElementById('pzrAuto').hidden }; });
+  ck('2h', 'the AUTO chip shows while a pressurizer slider is manual and hands heaters and spray back to AUTO', ch && ch2.h === true && ch2.s === true && ch2.hid,
+     'shown ' + ch + ', after press ' + JSON.stringify(ch2));
   await fresh();
   await slide('slSpray', 1.0);
   var sp = await p.evaluate(function () { var c = __T.CS(), i0 = __T.I(); __T.adv(10); return { pct: c.spray_pct, p0: i0.pressure_mpa, p: __T.I().pressure_mpa }; });
@@ -189,9 +204,21 @@ function helpers() {
   ck('3a', 'feed cut to 0: REACTOR TRIP turns red (flashing) with the reason in plain words, the SG gauge marked', /\blimit\b/.test(t3.cls) && /steam generator/i.test(t3.why) && /TRIP/.test(t3.note || ''),
      'listed at ' + t3.t.toFixed(1) + ' s: ' + t3.wt + '; "' + t3.why + '"');
   await slide('slFeed', 1.0);
-  var t3b = await p.evaluate(function () { var t = __T.advUntil("(I.would_trip||[]).length === 0", 300); RD.PwrArcadeBoard.paintNow(); return { t: t, cls: document.getElementById('tripBtn').className, scr: __T.I().rps_scrammed, sg: __T.I().sg_level_pct }; });
-  ck('3b', 'feed back to 120 %: the list empties and the button is green again, untripped (the plant never trips itself)', /\bidle\b/.test(t3b.cls) && t3b.scr === false,
+  var t3b = await p.evaluate(function () { var t = __T.advUntil("(I.would_trip||[]).length === 0", 300); __T.adv(2.5);   /* the lamp's hold: the entry's own 2.0 s arm delay (L2) */ return { t: t, cls: document.getElementById('tripBtn').className, scr: __T.I().rps_scrammed, sg: __T.I().sg_level_pct }; });
+  ck('3b', 'feed back to 120 %: the list empties and, after its 2 s hold, the button is green again, untripped (the plant never trips itself)', /\bidle\b/.test(t3b.cls) && t3b.scr === false,
      'cleared ' + t3b.t.toFixed(1) + ' s later at SG level ' + t3b.sg.toFixed(1) + ' %; ' + t3b.cls);
+
+  /* 3c. hysteresis: a trip demand toggling every 1.5 plant-s (a reading hovering on its limit, planted in the
+   * instrument path) must not flicker the lamp: at most one change per 5 plant-s. Run at 10x (1 plant-s per broadcast). */
+  await fresh();
+  var hv = await p.evaluate(function () { var s = __T.svc(), E = s.engine, t0 = s.simTime;
+    E._sync = function () { Object.getPrototypeOf(this)._sync.call(this); var on = Math.floor((s.simTime - t0) / 1.5) % 2 === 0; this.instruments.reading.would_trip = on ? ['hi_pzr_press'] : []; };
+    s.timeAcceleration = 10; var prev = null, n = 0, raw = 0, rprev = null;
+    while (s.simTime - t0 < 30) { s.advanceCycles(1); var lit = RD.PwrArcadeBoard.shownTrips().length > 0, r = s.assembleSnapshot().instruments.would_trip.length > 0;
+      if (prev !== null && lit !== prev) n++; if (rprev !== null && r !== rprev) raw++; prev = lit; rprev = r; }
+    delete E._sync; E._sync(); s.timeAcceleration = 1; return { changes: n, rawChanges: raw }; });
+  ck('3c', 'a trip demand hovering on its limit (toggling every 1.5 plant-s for 30 s) changes the lamp at most once per 5 plant-s', hv.changes <= 6 && hv.rawChanges >= 10,
+     hv.changes + ' lamp changes against ' + hv.rawChanges + ' in the planted list');
 
   /* ---- 4. xenon in rod steps (load cut to 50 MWe; slow processes run 60x) ---- */
   await fresh();
@@ -201,17 +228,33 @@ function helpers() {
   ck('4a', 'XENON card leads with rod steps: 120 s after a cut to 50 MWe it reads "holding back N rod steps" and the rate', !!mN && Math.abs(+mN[1] - Math.abs(Math.round(xe.steps))) <= 1 && /step/.test(xe.cue),
      '"' + xe.lead + '", "' + xe.cue + '"; engine ' + xe.steps.toFixed(1) + ' steps, ' + xe.pcm.toFixed(1) + ' pcm');
 
-  /* ---- 5. core damage: feed cut to 0 and left (nothing trips: the PORV vents, the core uncovers; spec §9 item 12),
-   * the end-state banner, TRY AGAIN ---- */
+  /* ---- 5. TRY AGAIN to the last steady moment (critic round 1 M2): cut to 80 MWe, settle 600 plant-s (the board
+   * lays marks), then feed cut to 0 and left (nothing trips: the PORV vents, the core uncovers; spec §9 item 12) ---- */
   await fresh();
+  await slide('slLoad', 0.8);
+  var cut = await p.evaluate(function () { var t = __T.svc().simTime; __T.adv(600); return t; });
   await p.click('#segFeed [data-feed="man"]'); await slide('slFeed', 0);
   var d5 = await p.evaluate(function () { var t = __T.advUntil("I.core_state === 'damaged' || I.core_state === 'melted'", 7200);
     return { t: t, cs: __T.I().core_state, ban: !document.getElementById('endban').hidden, head: document.getElementById('endbanHead').textContent }; });
   ck('5a', 'feed cut to 0 and left: the core is damaged and the end-state banner says so', d5.ban && /CORE (DAMAGED|MELTED)/.test(d5.head),
-     d5.cs + ' at ' + d5.t.toFixed(0) + ' s; banner ' + d5.ban + ' "' + d5.head + '"');
+     d5.cs + ' ' + d5.t.toFixed(0) + ' s after the feed cut; banner ' + d5.ban + ' "' + d5.head + '"');
   if (await p.isVisible('#endbanTry')) await p.click('#endbanTry');   // absent banner: 5b reds below rather than timing out
-  var d5b = await p.evaluate(function () { __T.adv(1); RD.PwrArcadeBoard.paintNow(); return { cs: __T.I().core_state, ban: !document.getElementById('endban').hidden }; });
-  ck('5b', 'TRY AGAIN on the banner restores a covered core and clears the banner', d5b.cs === 'covered' && !d5b.ban, JSON.stringify(d5b));
+  var d5b = await p.evaluate(function () { var s = __T.svc(), snap = s.assembleSnapshot(), i = snap.instruments, c = snap.control_state;
+    var r = { t: s.simTime, cs: i.core_state, wt: i.would_trip.slice(), load: c.load_target_mwe, feedAuto: c.feed_auto, p: i.pressure_mpa * 145.04, pzr: i.pzr_level_pct, sg: i.sg_level_pct };
+    __T.adv(1); r.ban = !document.getElementById('endban').hidden; return r; });
+  ck('5b', 'TRY AGAIN on the banner restores a covered core and clears the banner', d5b.cs === 'covered' && !d5b.ban, d5b.cs + ', banner ' + d5b.ban);
+  ck('5c', 'TRY AGAIN lands on the last steady moment: after the cut, at 80 MWe with feed in AUTO, inside every limit', d5b.t > cut + 30 && d5b.load === 80 && d5b.feedAuto === true && d5b.wt.length === 0 && d5b.p > 2200 && d5b.p < 2270,
+     'restored to ' + d5b.t.toFixed(0) + ' s (cut at ' + cut.toFixed(0) + ' s), load ' + d5b.load + ' MWe, feed auto ' + d5b.feedAuto + ', ' + d5b.p.toFixed(0) + ' psia, pzr ' + d5b.pzr.toFixed(1) + ' %, SG ' + d5b.sg.toFixed(1) + ' %, would_trip [' + d5b.wt + ']');
+  /* 5d. a standing trip demand is never "steady": steady full power lays marks; the same plant with a planted
+   * hi_flux_hi demand in the instrument path lays none */
+  await fresh();
+  var d5d = await p.evaluate(function () { var s = __T.svc(), E = s.engine, n = 0, h = s.handleCommand;
+    s.handleCommand = function (c) { if (c && c.action === 'set_retry_mark') n++; return h.apply(this, arguments); };
+    __T.adv(60); var clean = n; n = 0;
+    E._sync = function () { Object.getPrototypeOf(this)._sync.call(this); this.instruments.reading.would_trip = ['hi_flux_hi']; };
+    __T.adv(60); var withTrip = n; delete E._sync; E._sync(); s.handleCommand = h; return { clean: clean, withTrip: withTrip }; });
+  ck('5d', 'marks: steady full power lays them every 5 plant-s; with a trip demand standing, none', d5d.clean >= 5 && d5d.withTrip === 0,
+     d5d.clean + ' marks in 60 s steady, ' + d5d.withTrip + ' with hi_flux_hi standing');
   if (SHOTS) { await p.evaluate(function () { __T.fresh(); var s = __T.svc(); s.timeAcceleration = 10; s.start(); }); await p.waitForTimeout(3000);
     await slide('slLoad', 0.8); await p.waitForTimeout(6000); await p.evaluate(function () { __T.svc().stop(); });
     fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: path.join(SHOTS, 'desktop.png') }); }

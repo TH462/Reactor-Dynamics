@@ -92,7 +92,7 @@
     TILES.forEach(function (t) {
       var box = document.createElement('div'); box.className = 'g-tile'; box.setAttribute('data-k', t.k);
       host.appendChild(box);
-      var cfg = { id: 'g_' + t.k, label: phone ? t.short : t[reg], unit: t.unit, digits: t.dec, min: t.min, max: t.max, value: t.min, showControls: true };
+      var cfg = { id: 'g_' + t.k, label: phone ? t.short : t[reg], unit: t.unit === 'psia' && reg !== 'ind' ? 'psi' : t.unit, digits: t.dec, min: t.min, max: t.max, value: t.min, showControls: true };
       if (phone) { cfg.valueSize = 19; cfg.labelSize = 9.5; cfg.padX = 5; cfg.padY = 4; cfg.gap = 2; }
       else { cfg.valueSize = 26; cfg.labelSize = 11.5; }
       var inst = RD.BoardComps['Indicator Panel'].build(cfg, env());
@@ -105,7 +105,7 @@
     TILES.forEach(function (d) {
       var inst = tileInst[d.k]; if (!inst) return;
       var v = d.read(i), lim = marks[d.k];
-      inst.update({ value: fin(v) ? v : d.min, unit: d.unit === '%' ? null : d.unit, decimals: d.dec, t: t, speed: 1, fine: null, unitKey: 'US',
+      inst.update({ value: fin(v) ? v : d.min, unit: d.unit === '%' ? null : (d.unit === 'psia' && reg !== 'ind' ? 'psi' : d.unit), decimals: d.dec, t: t, speed: 1, fine: null, unitKey: 'US',
         min: d.min, max: d.max, normLo: d.normLo, normHi: d.normHi, alarmLo: d.alarmLo, alarmHi: d.alarmHi, tripLo: d.tripLo, tripHi: d.tripHi,
         note: lim ? (phone ? 'TRIP' : 'TRIP LIMIT') : '', noteKind: 'trip' });
     });
@@ -141,7 +141,7 @@
       text('t_du', 1108, 262, 'STEAM\nDUMP', 'STEAM\nDUMP', { fontSize: 11 });
       text('t_stp', 1108, 196, 'steam', 'SG press', { fontSize: 11 });
       value('v_hot', 822, 497, '°F', '#c7d6e0'); value('v_cold', 822, 593, '°F', '#c7d6e0');
-      value('v_dump', 1156, 296, '%'); value('v_stp', 1232, 193, 'psia', '#c7d6e0');
+      value('v_dump', 1156, 296, '%'); value('v_stp', 1232, 193, reg === 'ind' ? 'psia' : 'psi', '#c7d6e0');
       value('v_sub', 716, 733, '°F', '#c7d6e0'); text('t_sub', 716, 733, 'to boiling', 'subcooled', { color: '#55636e' });
     } else {
       text('t_du', 1070, 300, 'DUMP', 'DUMP', { fontSize: 24 }); value('v_dump', 1150, 328, '%');
@@ -415,7 +415,7 @@
       if (v > d.alarmHi) { on['h_' + d.k] = 1; alarmRow('h_' + d.k, 'warn', d.short + (ind ? ' HIGH' : ' high')); }
       else if (v < d.alarmLo) { on['l_' + d.k] = 1; alarmRow('l_' + d.k, 'warn', d.short + (ind ? ' LOW' : ' low')); }
     });
-    if (i.core_state === 'uncovered' || i.core_state === 'damaged' || i.core_state === 'melted') { on.core = 1; alarmRow('core', 'crit', ind ? 'RVLIS: CORE UNCOVERED' : 'The top of the core is out of the water'); }
+    if (fin(i.core_level_pct) && i.core_level_pct < 99.5) { on.core = 1; alarmRow('core', 'crit', ind ? 'VESSEL LEVEL: CORE UNCOVERED' : 'The top of the core is out of the water'); }   // the core_level_pct instrument
     if (i.pzr_solid) { on.solid = 1; alarmRow('solid', 'warn', ind ? 'PZR SOLID' : 'The pressurizer is completely full of water'); }
     var n = 0;
     Object.keys(alarmEls).forEach(function (k) { var vis = !!on[k]; if (alarmEls[k].hidden === vis) alarmEls[k].hidden = !vis; if (vis) n++; });
@@ -483,14 +483,51 @@
     });
   }
 
-  /* TRY AGAIN's mark (design: "back to where it was last steady"): while the engine's steady detector holds (its
-   * xenon reference re-latches), lay the service's retry mark every 5 plant-seconds. Covered core, untripped only. */
-  var markT = -1e9;
+  /* TRY AGAIN's mark (design: "back to where it was last steady"). THE BOARD OWNS "STEADY" (critic round 1 H1): the
+   * engine's xenon steady detector latches once and ignores trip limits (it latched with ot_delta_t and hi_pzr_level
+   * standing, MEASURED by the critic). Evaluated on every BROADCAST, in plant time, never on paints. Steady =
+   * no trip demand from the engine, core covered, not tripped, pressure / pressurizer level / SG level / Tavg inside
+   * their gauges' green bands, feed and core heat within 5 points of steam flow, and over the last 30 plant-s pressure moved < 10 psi and Tavg < 1 °F (a 100 -> 80 MWe
+   * cut settles to 0.4 °F per 30 s of xenon drift, MEASURED 2026-12-17). Then a mark every 5 plant-s. */
+  var markT = -1e9, hist = [], STEADY_S = 30, STEADY_DP_PSI = 10, STEADY_DT_F = 1.0, MARK_EVERY_S = 5;
+  function isSteady(s) {
+    var i = IN(s), t = (s.metadata && s.metadata.sim_time) || 0;
+    while (hist.length && hist[hist.length - 1][0] > t) hist.pop();          // a rewind or TRY AGAIN
+    var P = fin(i.pressure_mpa) ? i.pressure_mpa * PSI : NaN, Ta = fin(i.tavg_c) ? F(i.tavg_c) : NaN;
+    if (!hist.length || t > hist[hist.length - 1][0]) hist.push([t, P, Ta]);
+    while (hist.length > 2 && hist[1][0] <= t - STEADY_S) hist.shift();
+    if ((i.would_trip || []).length) return false;
+    if (i.core_state !== 'covered' || i.rps_scrammed) return false;
+    /* and in balance: feed matches steam and core heat matches steam within 5 points, so a mark is never laid in the
+     * seconds after a feed cut, before the bands have noticed */
+    if (!(Math.abs((i.feed_flow_pct || 0) - (i.steam_flow_pct || 0)) < 5 && Math.abs((i.core_heat_pct || 0) - (i.steam_flow_pct || 0)) < 5)) return false;
+    var band = { press: P, tavg: Ta, pzr: i.pzr_level_pct, sg: i.sg_level_pct }, ok = true;
+    TILES.forEach(function (d) { if (band[d.k] === undefined) return; var v = band[d.k]; if (!(v >= d.normLo && v <= d.normHi)) ok = false; });
+    if (!ok || !hist.length || t - hist[0][0] < STEADY_S - 1e-6) return false;
+    var pl = Infinity, ph = -Infinity, tl = Infinity, th = -Infinity;
+    hist.forEach(function (h) { pl = Math.min(pl, h[1]); ph = Math.max(ph, h[1]); tl = Math.min(tl, h[2]); th = Math.max(th, h[2]); });
+    return ph - pl < STEADY_DP_PSI && th - tl < STEADY_DT_F;
+  }
   function layMark(s) {
-    var i = IN(s), x = i.xenon_effect, t = (s.metadata && s.metadata.sim_time) || 0;
+    var t = (s.metadata && s.metadata.sim_time) || 0;
     if (t < markT) markT = -1e9;
-    if (!x || i.rps_scrammed || i.core_state !== 'covered') return;
-    if (x.xenon_ref_t >= t - 0.5 && t - markT >= 5) { markT = t; svc.handleCommand({ action: 'set_retry_mark' }); }
+    if (isSteady(s) && t - markT >= MARK_EVERY_S) { markT = t; svc.handleCommand({ action: 'set_retry_mark' }); }
+  }
+
+  /* TRIP-LAMP HOLD (critic round 1 L2): an entry the engine drops stays shown until it has been absent for its own arm
+   * delay (CFG.trip.delay, 0.5-2.0 plant-s), so a reading hovering on a limit cannot flicker the lamp. A declared
+   * reading of the 2026-12-17 ruling "clears the moment none stands": the clear is late by at most 2 plant-s. */
+  var wtSeen = {}, wtShown = [], wtT = -1e9;
+  function holdTrips(s) {
+    var t = (s.metadata && s.metadata.sim_time) || 0, now = IN(s).would_trip || [], D = CFG.trip.delay || {};
+    if (t < wtT) wtSeen = {};
+    wtT = t;
+    now.forEach(function (id) { wtSeen[id] = t; });
+    wtShown = Object.keys(wtSeen).filter(function (id) {
+      if (now.indexOf(id) >= 0) return true;
+      if (IN(s).rps_scrammed) { delete wtSeen[id]; return false; }
+      var keep = t - wtSeen[id] < (D[id] || 2); if (!keep) delete wtSeen[id]; return keep;
+    });
   }
 
   // ------------------------------------------------------------------ paint
@@ -500,18 +537,20 @@
     /* a slow machine: std_pipe has latched 'paint' mode and steps its motion from the app's paint (ui/app.js does
      * the same); its tick also holds every ALARM_FLASH animation, the trip flash included, on the one flasher */
     if (window.StdPipe && window.StdPipe.paintTick) { try { window.StdPipe.paintTick(); } catch (e) { /* motion only */ } }
-    var wt = (IN(s).would_trip || []).slice(), marks = {};
+    var wt = wtShown.slice(), marks = {};
     wt.forEach(function (id) { var t = TRIPS[id]; if (t && t.tile) marks[t.tile] = 1; });
     paintTop(s); paintGauges(s, marks);
     RD.PwrBoard.render(s);
     Object.keys(sliders).forEach(function (k) { sliders[k].update(s); });
+    var c = CS(s), man = c.heater_auto === false || c.spray_auto === false;
+    if ($('pzrAuto').hidden === man) $('pzrAuto').hidden = !man;
     paintTrip(s, wt); paintXenon(s); paintRx(s); paintHeat(s); paintSegs(s); paintAlarms(s, wt); paintEnd(s);
     drawChart(false);
-    layMark(s);
   }
   function onSnap(s) {
     if (!s || s.type !== 'state') return;
     last = s;
+    holdTrips(s); layMark(s);   // plant time: every broadcast, never on paints
     sampleChart(s);   // every broadcast, not every paint: a dropped paint must not drop a chart sample
     if (!rafPending) { rafPending = true; (window.requestAnimationFrame || setTimeout)(paint); }
   }
@@ -536,6 +575,9 @@
 
   function wire() {
     Object.keys(SL).forEach(function (k) { sliders[k] = buildSlider(k); });
+    /* back to AUTO (critic round 1 M1, coordinator's call): the plant starts with heaters and spray in AUTO; the first
+     * drag takes manual, and this chip, shown only while either is manual, returns both */
+    $('pzrAuto').addEventListener('click', function () { cmd({ action: 'set_heater', auto: true }); cmd({ action: 'set_spray', auto: true }); });
     $('tripBtn').addEventListener('click', function () {   // one press (owner, 2026-12-17); tripped, the same button resets
       var tripped = last && IN(last).rps_scrammed === true;
       cmd({ action: tripped ? 'reset_rps' : 'scram' });
@@ -594,13 +636,6 @@
     mqPhone.addEventListener('change', function () { fileCards(); buildGauges(); mountBoard(); });
   }
 
-  /* The start lineup (design: heaters and spray are hand-set sliders, no AUTO row): pressurizer MANUAL at the heater
-   * output that holds full power (CFG.heater_loss_kW, MEASURED) and spray shut. Feedwater stays AUTO (design: AUTO lit). */
-  function lineup() {
-    svc.handleCommand({ action: 'set_heater', power_pct: Math.round(1000 * CFG.heater_loss_kW / heaterCap()) / 10 });
-    svc.handleCommand({ action: 'set_spray', pct: 0 });
-  }
-
   function boot(service) {
     if (booted) return; booted = true;
     svc = service; NS = RD.pwr_arcade; CFG = NS.CONFIG; PSI = CFG.PSI || PSI; TILES = tiles();
@@ -609,8 +644,7 @@
     fileCards(); wire(); buildRx(); buildChart(); applyRegister(); buildGauges(); mountBoard();
     svc.subscribe(onSnap);
     svc.selectPlant('pwr_arcade', 'hot_full_power', null);
-    lineup();
-    last = svc.assembleSnapshot(); paint();
+    last = svc.assembleSnapshot(); holdTrips(last); paint();
     var seen = false; try { seen = localStorage.getItem(HOWTO_KEY) === '1'; } catch (e) { /* private mode */ }
     if (!seen && !/[?&]nohowto=1/.test(location.search)) showHowto(true);
     svc.start();
@@ -618,11 +652,12 @@
 
   RD.PwrArcadeBoard = {
     boot: boot,
+    shownTrips: function () { return wtShown.slice(); },   // test seam: the held trip list the lamp draws
     lastSnapshot: function () { return last; },
     slider: function (k) { return sliders[k] || null; },   // test seam (verify_arcade_board_ui)
     paintNow: function () { if (svc) { last = svc.assembleSnapshot(); sampleChart(last); paint(); drawChart(true); } },
     /* a fresh plant exactly as the page boots one (the test's starting point; also Main Menu's reset, later) */
-    restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null); lineup(); chartBuf.length = 0; rxMark = null; markT = -1e9; last = svc.assembleSnapshot(); paint(); },
+    restart: function () { svc.selectPlant('pwr_arcade', 'hot_full_power', null); chartBuf.length = 0; rxMark = null; markT = -1e9; hist = []; wtSeen = {}; wtShown = []; last = svc.assembleSnapshot(); paint(); },
     TRIPS: TRIPS
   };
 })();

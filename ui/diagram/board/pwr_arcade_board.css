@@ -245,3 +245,8 @@ a.menu-row { text-decoration: none; }
 @media (max-width: 700px) {
   .howto { left: 8px; right: 8px; bottom: 70px; width: auto; }
 }
+
+/* the pressurizer card's AUTO chip (critic round 1 M1): shown only while heaters or spray are in manual */
+.card .bd-btn.pzr-auto { height: 22px; padding: 0 8px; font-size: 10px; }
+.card .bd-btn.pzr-auto[hidden] { display: none; }
+@media (max-width: 700px) { .card .bd-btn.pzr-auto { height: 40px; min-width: 60px; } }
