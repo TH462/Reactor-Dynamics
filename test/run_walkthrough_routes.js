@@ -228,14 +228,15 @@ var ROUTES = {
       { id: 'pressure_sp_high', kind: 'overshoot', at: 'cmd:set_pressure_setpoint',
         set: { policy: 'seq', gap_s: 120, cmds: [{ action: 'set_pressure_setpoint', mpa: 15.9 }, { action: 'set_pressure_setpoint', mpa: 15.41 }] } },
       { id: 'rewind_mid_heaters', kind: 'rewind mid-step', at: 'cmd:set_heater', set: { rewind_after: 600 } },
-      /* #952 (2026-12-16): the heaters pressed to AUTO at 8a, before the heat-up wait, and left on. With SPEED HOLDS ON
+      /* #952 (2026-12-16): the heaters pressed to AUTO 60 s into step 8, after 8b's OFF row has latched (8d's press made
+       * during 8c's heat-up wait), and left on. With SPEED HOLDS ON
        * (the player's service), 8b's granted clock must never fall under the WARP drop's 60x: LTOP caps pressure under
        * the 665 psi accumulator window, so the accumulator speed hold (1x) cannot latch. Each LTOP lift is a new warning
        * on a quiet board and drops WARP to 60x (simulation_service _dropWarp) -- the plant telling the truth, and the
        * reason 8b's first row now asks for HEATER OFF; the floor is 60, not 600 (MEASURED 2026-12-16: min 60x). Before #952 a cold boot with a bubble was never
        * LTOP-armed; pressure reached 666 psia at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
-      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 2, v: 600, floor: 60 },
-        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
+      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 3, v: 600, floor: 60 }, prt: { disc: true, from_min: 120, to_min: 165 },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
        * to AUTO early — step 13's press, made at step 5 — so step 6 opens with 6a unmet, which is
        * also how a plant cooled down by `pwr_cooldown` arrives (dump in AUTO, measured). The
@@ -1244,7 +1245,14 @@ function runJob(legId, routeId, mutId, ctx) {
     svc.timeAcceleration = 10;
   }
   var s = (ctx && ctx.s) || null;
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); return s; }
+  /* `prt` (#952 critic round 1 H1): the relief tank and the PORV's lifts, watched every tick on a route that names it */
+  var W952 = { lifts: [], open: false, disc: null, prtMax: 0 };
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull();
+    if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
+      if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
+      if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
+      if (ts9.prt_pressure_mpa > W952.prtMax) W952.prtMax = ts9.prt_pressure_mpa; }
+    return s; }
   function t() { return s.metadata.sim_time; }
   function pv(p) { return IL.paramValue(s, p); }
   function grp() { return (s.control_state.rod_groups || []).filter(function (g) { return g.function === 'control'; })[0]; }
@@ -1708,6 +1716,8 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038 - 14.696,
+    lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
   if (mistake && mistake.recap && result.kind === 'complete') {
@@ -2708,6 +2718,19 @@ function verdicts(r) {
       v.grant = { ok: !!sgx && sgx.grant_n > 0 && sgx.grant_min >= MD.grant.floor,
         name: '[' + r.kind + ']: step ' + MD.grant.step + ' row ' + MD.grant.row + ' asks ' + MD.grant.v + 'x and is never GRANTED under ' + MD.grant.floor + 'x with speed holds on (no speed hold latches)',
         note: sgx && sgx.grant_n ? 'granted min ' + sgx.grant_min + 'x over ' + sgx.grant_n + ' ticks' + (sgx.grant_min < MD.grant.v ? ' (first under ' + MD.grant.v + 'x at +' + f(sgx.grant_min_t / 60) + ' plant-min, ' + f(sgx.grant_min_p * 145.038) + ' psia)' : '') : 'row never waited at the rung' };
+    }
+    /* `prt` (#952 critic round 1 H1): the relief tank's outcome is ASSERTED, not left to luck. Heaters left on through the
+     * cold heat-up lift the LTOP PORV over and over into a tank with no cooling (pwr2_containment "THE TANK KEEPS ITS
+     * HEAT"), and the rupture disc blows. This is the plant's answer, not a pass: the window is the measured one. */
+    if (MD && MD.prt) {
+      var pr = r.prt || {}, lf = pr.lifts || [], gaps = [];
+      for (var li = 1; li < lf.length; li++) gaps.push((lf[li] - lf[li - 1]) * 60);
+      gaps.sort(function (a, b) { return a - b; });
+      var q = function (x) { return gaps.length ? gaps[Math.min(gaps.length - 1, Math.floor(x * gaps.length))] : null; };
+      v.prt = { ok: MD.prt.disc ? (pr.disc_min != null && pr.disc_min >= MD.prt.from_min && pr.disc_min <= MD.prt.to_min) : pr.disc_min == null,
+        name: '[' + r.kind + ']: the relief tank disc ' + (MD.prt.disc ? 'blows between ' + MD.prt.from_min + ' and ' + MD.prt.to_min + ' plant-min (declared, measured)' : 'stays intact'),
+        note: 'disc ' + (pr.disc_min == null ? 'intact' : 'blown at ' + f(pr.disc_min) + ' plant-min') + ', PRT peak ' + f(pr.prt_max_psig) + ' psig, ' + lf.length + ' PORV lifts' + (lf.length ? ' (' + f(lf[0]) + '-' + f(lf[lf.length - 1]) + ' plant-min, ' + f(lf.length / Math.max(1e-9, (lf[lf.length - 1] - lf[0]) / 60), 0) + ' per plant-hour)' : '') +
+          (gaps.length ? ', interval min ' + f(gaps[0], 0) + ' / p10 ' + f(q(0.1), 0) + ' / median ' + f(q(0.5), 0) + ' / p90 ' + f(q(0.9), 0) + ' / max ' + f(gaps[gaps.length - 1], 0) + ' s' : '') };
     }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',

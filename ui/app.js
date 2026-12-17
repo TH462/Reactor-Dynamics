@@ -5725,6 +5725,7 @@
      * selected, which is control_state; the kW and the spray flow in true_state cannot tell an
      * AUTO selection from a manual demand that happens to sit at the same output */
     heater_auto:            { bool: 'AUTO is lit under HEATER' },
+    heater_off_lit:         { bool: 'OFF is lit under HEATER' },   // #952: pwr_heatup 8b, derived by the instructor layer (the board's own OFF lamp test)
     spray_auto:             { bool: 'AUTO is lit under SPRAY' },
     /* …and the DELIVERED flow, which the cooldown grades (#729). The two above read the AUTO
      * lamp; this reads what the valve is actually passing, which is what `pwr_cooldown` needs
