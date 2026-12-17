@@ -63,14 +63,15 @@
     /* INSTRUMENTS (Hard Rule 1): what the board shows is snap.instruments — lagged, biasable readings. The rows
      * below the rule come from snap.true_state and are labelled DIAGNOSTIC: no instrument carries them yet. */
     var ROWS = [['power_pct', 'Power, %', 1], ['tavg_c', 'Tavg, °F', 'F'], ['pressure_mpa', 'Pressure, psia', 'psia'],
-      ['pzr_level_pct', 'Pressurizer level, %', 1], ['sg_level_pct', 'SG level, %', 1], ['steam_pressure_mpa', 'Steam pressure, psia', 'psia']];
-    var DIAG = [['mwe', 'Generator, MWe', 1], ['rod_steps', 'Control bank, steps', 0], ['xenon_pcm', 'Xenon, pcm', 0]];
+      ['pzr_level_pct', 'Pressurizer level, %', 1], ['sg_level_pct', 'SG level, %', 1], ['steam_pressure_mpa', 'Steam pressure, psia', 'psia'], ['core_level_pct', 'Vessel level over the core, %', 0]];
+    var DIAG = [['core_hotspot_c', 'Core hot spot, °F', 'F'], ['mwe', 'Generator, MWe', 1], ['rod_steps', 'Control bank, steps', 0], ['xenon_pcm', 'Xenon, pcm', 0]];
     function fmt(v, u) { return u === 'F' ? (v * 1.8 + 32).toFixed(1) : u === 'psia' ? (v * 145.038).toFixed(0) : v.toFixed(u); }
     function render(snap) {
       var ins = snap.instruments, ts = snap.true_state, h = '<tr><td>sim time, s</td><td class="v">' + snap.metadata.sim_time.toFixed(1) + '</td></tr>';
       ROWS.forEach(function (r) { h += '<tr><td>' + r[1] + '</td><td class="v">' + fmt(ins[r[0]], r[2]) + '</td></tr>'; });
       h += '<tr><td colspan="2"><em>diagnostic — true state, not an instrument</em></td></tr>';
       DIAG.forEach(function (r) { h += '<tr><td>' + r[1] + ' (diagnostic)</td><td class="v">' + fmt(ts[r[0]], r[2]) + '</td></tr>'; });
+      h += '<tr><td>core state (diagnostic)</td><td class="v">' + ts.core_state + '</td></tr>';
       h += '<tr><td>would trip (diagnostic)</td><td class="v">' + (ts.would_trip.join(', ') || '—') + '</td></tr>';
       document.getElementById('tbl').innerHTML = h;
     }

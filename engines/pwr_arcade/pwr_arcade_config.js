@@ -97,7 +97,20 @@
     feed_trim_tau_s: 120.0,        /* AUTO level trim time constant, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
     sg_level_program_pct: 65.0,    /* INHERITED layers/control/pwr_control.js:2010 (program: 65 % NR; = sg_level_nominal, engines/pwr/pwr_config.js:1636) */
     feed_max: 1.5,                 /* × rated, PROPOSED */
-    relief_taper_pct: 5,           /* pressurizer relief tapers to 0 as raw level falls from 5 % to 0 (pressurizer empty), PROPOSED (critic S1) */
+    relief_taper_pct: 5,           /* RETIRED by P5 (kept for the relief_taper injection only): the S1 relief taper */
+    /* ---- P5 meltdown path ---- */
+    void_above_core_frac: 0.5974,  /* loop volume above the core top, fraction: (upper plenum 67.9 + heads 62.9 + hot legs 34.30 + SG tubes 259.3 ft3) / ring 710.47 ft3, DERIVED pwr2_geometry.js:103-122 */
+    void_sg_tubes_frac: 0.3650,    /* SG tube volume, fraction: 259.3 / 710.47 ft3, DERIVED pwr2_geometry.js:115 — drains first */
+    void_core_frac: 0.1025,        /* core coolant volume, fraction: 72.8 / 710.47 ft3, DERIVED pwr2_geometry.js:107 */
+    core_steam_cond_kW_K: 1.0,     /* uncovered fuel → steam conductance, kW/K per whole core, PROPOSED (0.13 % of the rated 755 kW/K); small also because Zr oxidation heat is not modelled */
+    quench_tau_s: 5.0,             /* a re-covered hot spot quenches to the water, PROPOSED */
+    bj_A: 33.3e6,                  /* mg2/cm4/s, Baker-Just pre-exponential, INHERITED pwr2_damage.js:101 (Ginna UFSAR ch15 §15.3.2.4.2) */
+    bj_E_R: 45500 / 1.986,         /* K, INHERITED pwr2_damage.js:102 */
+    bj_heat_J_per_g: 1510 * 4.184, /* 1510 cal/g Zr, INHERITED pwr2_damage.js:105 */
+    clad_area_m2: 606.3,           /* clad outer surface, INHERITED pwr2_damage.js:57 (from pwr2_fuel.js geometry; same 300 MWt core) */
+    zr_w_max_mg_cm2: 2136 / 606.3 * 100,   /* 352.3 mg/cm2 = all the clad's 2,136 kg Zr, INHERITED pwr2_damage.js:57, :160 (mass over surface) */
+    clad_limit_c: (2200 - 32) / 1.8,   /* 1204.4 degC: core DAMAGE latches here — 10 CFR 50.46 peak cladding limit, INHERITED pwr2_damage.js:111 */
+    uo2_melt_c: 3100 - 273.15,     /* 2826.85 degC: core MELT latches here — UO2 melting point (GEND-061), INHERITED pwr2_damage.js:121 */
     sg_dry_frac: 0.10,             /* SG duty falls linearly to 0 below this fraction of M_sg0 (tube uncovery), PROPOSED (critic B1) */
     sg_cap_floor_frac: 0.05,       /* SG heat-capacity floor, fraction of M_sg0 — keeps the energy equation finite at dryout, PROPOSED (critic B1) */
 

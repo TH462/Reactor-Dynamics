@@ -80,7 +80,10 @@
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
       tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind'),
-      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), no_cmd_validation: has(INJ, 'no_cmd_validation'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), no_cmd_validation: has(INJ, 'no_cmd_validation'),
+      no_loop_voiding: has(INJ, 'no_loop_voiding'), no_uncovered_heatup: has(INJ, 'no_uncovered_heatup'),
+      no_void_reactivity: has(INJ, 'no_void_reactivity'), no_vent_energy: has(INJ, 'no_vent_energy'),
+      damage_unlatched: has(INJ, 'damage_unlatched'), no_oxidation: has(INJ, 'no_oxidation'), sat_one_sided: has(INJ, 'sat_one_sided'), old_selector: has(INJ, 'old_selector'), no_migration: has(INJ, 'no_migration'), relief_taper: has(INJ, 'relief_taper'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -96,6 +99,8 @@
     var VLOOP = VL0 - C.pzr_level0_pct / 100 * C.V_pzr_m3;                  /* DERIVED: puts the IC level at 61.63 % */
     var heatFrac0 = C.heater_loss_kW / C.heater_prop_kW;
     var P0 = C.p_setpoint_mpa + (C.prop_off_psi - heatFrac0 * (C.prop_off_psi - C.prop_full_on_psi)) / C.PSI;  /* DERIVED: AUTO heaters = losses */
+    var CCORE = C.tau_fuel_s * C.Q_rated_MW * 1000 / C.fuel_rise_c;          /* kJ/K, DERIVED: tau × rated conductance (2,462) */
+    var TCAP = (function () { var lo = 300, hi = 373.9; for (var i = 0; i < 60; i++) { var m = 0.5 * (lo + hi); if (psatPri(m) < C.safety_open_mpa) lo = m; else hi = m; } return lo; })();   /* DERIVED: Tsat at the safety lift */
     var SPRAY_DT0 = C.tsat_p0_c - (C.Tavg0_c - C.dT_full_c / 2);
 
     var st = {
@@ -107,6 +112,7 @@
       D: C.decay_H0.slice(), i: 1, held: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       listed: [false, false, false, false, false, false, false, false, false, false], wt: [],
       dTl: C.dT_full_c, dTq: C.dT_full_c, in_steady: true, steady_s: C.steady_hold_s, xe_ref_t: 0, xe_ref_power: 100, xe_ref: -C.xenon_worth * 1e5, n_prev: 1, Ta_prev: C.Tavg0_c, gauge: null, llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
+      uc: 0, Tunc: C.Tavg0_c, damage: false, melt: false, wox: 0,   /* P5: uncovered fraction, hot spot, latches */
       B: C.boron0_ppm, x: 1, q: 1,      /* B is a CONSTANT: no boron control (ruled 2026-12-17) */
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
@@ -117,7 +123,7 @@
       var rods = -C.rod_worth_control * scruve(1 - s.zc / u, C.rod_curve_K) - C.rod_worth_shutdown * scruve(1 - s.zs / u, C.rod_curve_K);
       var boron = -C.boron_worth_per_ppm * s.B;
       var dop = (I.no_feedback) ? 0 : DOP_A * Math.log((s.Tf + K0) / (C.T_fuel_ref_c + K0));
-      var mod = (I.no_feedback || I.no_moderator) ? 0 : MOD_K * boronFactor(s.B) * (rhoW(s.Ta) - RHO_REF);
+      var mod = (I.no_feedback || I.no_moderator) ? 0 : MOD_K * boronFactor(s.B) * (rhoW(s.Ta) * (1 - (I.no_void_reactivity ? 0 : (s.uc || 0))) - RHO_REF);   /* P5: an uncovered core has no moderator */
       var xe = -C.xenon_worth * s.x;
       return { rods: rods, boron: boron, doppler: dop, moderator: mod, xenon: xe };
     }
@@ -179,6 +185,33 @@
       var Qcore = C.Q_rated_MW * 1000 * s.q;           /* kW */
 
       /* ---- fuel ---- */
+      /* ---- P5 MELTDOWN PATH: the uncovered fraction uc (last sub-step's) keeps its heat. Covered fuel hands its
+       * heat to the water as before; the uncovered fuel (one lumped hot-spot temperature Tunc) heats with the
+       * core's power density and loses heat to steam through a weak conductance. Heat capacity is the fuel's
+       * own (tau_fuel × rated conductance). SIMPLIFICATIONS, DECLARED: no Zr–steam oxidation heat (understates
+       * the late heat-up), no axial power shape, one hot spot for the whole uncovered length, steam cooling
+       * returns its heat to the water at once. */
+      var uc = s.uc || 0, Qunc = 0;
+      if (uc > 0 && !I.no_uncovered_heatup) {
+        var Gst = C.core_steam_cond_kW_K;
+        Qunc = Gst * (s.Tunc - s.Ta) * uc;                                  /* steam cooling, kW, back to the water */
+        /* Zr–steam oxidation, Baker-Just (INHERITED pwr2_damage.js:100-105, sourced there: Ginna UFSAR ch15,
+         * 10 CFR 50 App. K): d(w²)/dt = A exp(−E/RT), w in mg/cm², 1510 cal/g; the second heat source that makes
+         * an uncovered core run away. Per unit uncovered fraction, over the whole clad surface. */
+        var Qox = 0;
+        if (!I.no_oxidation && !s.melt) {
+          var w0 = s.wox, w1 = Math.min(C.zr_w_max_mg_cm2, Math.sqrt(w0 * w0 + C.bj_A * Math.exp(-C.bj_E_R / (s.Tunc + 273.15)) * h));
+          s.wox = w1; Qox = (w1 - w0) / h * C.clad_area_m2 * 1e4 * 1e-3 * C.bj_heat_J_per_g / 1000;   /* kW */
+        }
+        s._Qox = Qox * uc;
+        s.Tunc += h * (Qcore + Qox - Gst * (s.Tunc - s.Ta)) / CCORE;        /* per unit uncovered fraction: uc cancels */
+      } else {
+        s.Tunc = s.Ta + (s.Tunc - s.Ta) * Math.exp(-h / C.quench_tau_s);   /* covered: quenched to the water */
+      }
+      if (s.Tunc > C.uo2_melt_c) s.Tunc = C.uo2_melt_c;                    /* a melted core is not modelled past the melt */
+      if (!s.melt && s.Tunc >= C.uo2_melt_c - 1e-9) s.melt = true;
+      if (I.damage_unlatched) s.damage = s.Tunc >= C.clad_limit_c; else if (!s.damage && s.Tunc >= C.clad_limit_c) s.damage = true;
+      var QcoreW = (uc > 0 && !I.no_uncovered_heatup) ? Qcore * (1 - uc) + Qunc : Qcore;   /* heat reaching the water */
       var Tf_eq = s.Ta + C.fuel_rise_c * s.q;
       s.Tf = Tf_eq + (s.Tf - Tf_eq) * f.fuel;
 
@@ -187,7 +220,10 @@
        * sg_dry_frac of the starting mass. Loss of heat sink: the primary heats, pressure rises, protection
        * lists it. The injection removes this and the mass floor below (the NaN route of c630fedd). */
       var wet = I.no_sg_floor ? 1 : Math.max(0, Math.min(1, s.Msg / (C.sg_dry_frac * C.M_sg0_kg)));
-      var Qsg = wet * UA * (s.Ta - s.Ts) * Math.pow(s.W, C.sg_flow_exp);
+      /* P5: the SG tubes are the highest water in the loop and drain first; a drained tube moves no heat.
+       * SIMPLIFICATION, DECLARED: no reflux condensation in drained tubes (understates the heat sink late on). */
+      var wetSG = I.no_loop_voiding ? 1 : 1 - Math.max(0, Math.min(1, (s._Vvoid || 0) / (C.void_sg_tubes_frac * VLOOP)));
+      var Qsg = wetSG * wet * UA * (s.Ta - s.Ts) * Math.pow(s.W, C.sg_flow_exp);
 
       /* ---- secondary flows ---- */
       var Ps = I.sg_pressure_frozen ? C.Ps0_mpa : psatSec(s.Ts), pr = Ps / C.Ps0_mpa;
@@ -197,6 +233,10 @@
       s.dump = dT + (s.dump - dT) * f.dump;
       var mt = s.g * m_rated * pr, md = s.dump * C.dump_capacity * m_rated * pr;
       var msv = Math.max(0, Math.min(1, (Ps - C.sgsv_lift_mpa) / (C.sgsv_accum * C.sgsv_lift_mpa))) * C.sgsv_capacity * m_rated;
+      /* a cold SG has no pressure to push steam (P5: the dry-tube SG of a voided loop cooled to 100 degC and the
+       * turbine kept drawing, Ts → −2.7e54 at 7,187 s): steam flow tapers to 0 between 120 and 100 degC, where the
+       * saturation fit's own floor sits */
+      var cold = Math.max(0, Math.min(1, (s.Ts - 100) / 20)); mt *= cold; md *= cold; msv *= cold;
       var mst = mt + md + msv;
       /* an empty SG cannot send more steam than its feed and what is left (critic B1): the shortfall comes
        * off the turbine first, then the dumps, then the safeties */
@@ -216,7 +256,16 @@
 
       /* ---- energy balances ---- */
       var cpM = s.M * C.cp_primary;
-      s.Ta += h * (Qcore - Qsg) / cpM;
+      /* a SATURATED primary venting steam loses the latent heat with the mass (P5; replaces the relief taper) */
+      var Qvent = (!I.no_vent_energy && !I.relief_taper && s._satFloor && s._mRel > 0) ? s._mRel * Math.max(0, hfg(Math.min(s.Ta, 365))) : 0;
+      s.Ta += h * (QcoreW - Qsg - Qvent) / cpM;
+      /* BOIL-OFF (P5): a two-phase loop (pressurizer empty) cannot heat its water past saturation at the safety
+       * lift — the surplus boils water off through the safeties. Below 2 % of the starting inventory the surplus is
+       * dropped (DECLARED: the last water is not tracked; the bare core's own heat-up carries the story). */
+      if (!I.no_loop_voiding && !I.relief_taper && s.Vl < VLOOP && s.Ta > TCAP) {
+        var dmb = (s.Ta - TCAP) * cpM / Math.max(1, hfg(TCAP));
+        s.M = Math.max(0.02 * M0, s.M - dmb); s._boil = dmb / h; s.Ta = TCAP;
+      } else s._boil = 0;
       var hfT = hf(s.Ts), hfgT = hfg(s.Ts);
       var Qfeed = I.feed_no_subcool ? m_rated * (hf(Ts0) - C.h_feed) : s.fw * (hfT - C.h_feed);   /* injection: the sink frozen at its IC value */
       s.Ts += h * (Qsg - mst * hfgT - Qfeed) / ((I.no_sg_floor ? s.Msg : Math.max(s.Msg, C.sg_cap_floor_frac * C.M_sg0_kg)) * C.c_sg);
@@ -256,7 +305,10 @@
        * saturation floor holding the valves open, an untripped core otherwise vents the whole loop (MEASURED:
        * mass to 0 and NaN by 500 s, rods to the top). DECLARED SIMPLIFICATION — it UNDERSTATES a real boil-off:
        * loop voiding and core uncovery are P5's (meltdown). */
-      if (!I.no_psat_floor) mRel *= Math.max(0, Math.min(1, pzrLevelRaw(s) / C.relief_taper_pct));
+      /* P5: relief keeps venting once the pressurizer is empty — the loop voids (the S1 relief taper is gone; the
+       * injection restores it). Only a nearly empty loop stops it, to keep the arithmetic finite. */
+      if (I.relief_taper) mRel *= Math.max(0, Math.min(1, pzrLevelRaw(s) / C.relief_taper_pct));
+      mRel *= Math.max(0, Math.min(1, (s.M - 0.02 * M0) / (0.03 * M0)));
       s.M -= h * mRel;                                  /* primary relief: the ONE way the mass changes (ruled 2026-12-16) */
       var VlN = s.M / rhoW(I.no_expansion ? C.Tavg0_c : s.Ta);
       var ins = VlN - s.Vl; s.Vl = VlN;
@@ -278,6 +330,17 @@
        * (P5's solid-plant work); the injection removes the floor. */
       var Psf = psatPri(s.Ta + s.dTq / 2);
       s._satFloor = !I.no_psat_floor && s.P < Psf;
+      /* P5: with the pressurizer EMPTY the steam in the loop sits on the hot-side water, so pressure is saturation
+       * at Thot both ways — a cooler loop condenses its steam and the pressure falls with it (the S1 plateau held
+       * 2,548 psia over a cooling loop). no_psat_floor / no_loop_voiding / relief_taper keep it one-sided. */
+      if (!I.no_psat_floor && !I.no_loop_voiding && !I.relief_taper && !I.sat_one_sided && s.Vl < VLOOP) s._satFloor = true;
+      /* ---- loop voiding and core uncovery (P5): once the pressurizer is empty the missing volume is steam in the
+       * loop. It collects ABOVE the core first (SG tubes, upper plenum, heads, hot legs), then uncovers the core.
+       * SIMPLIFICATION, DECLARED: phases separate whether the pumps run or not — a real plant with pumps running
+       * carries a two-phase mixture through the core until they trip or cavitate. */
+      var Vvoid = I.no_loop_voiding ? 0 : Math.max(0, VLOOP - s.Vl);
+      s.uc = Math.max(0, Math.min(1, (Vvoid - C.void_above_core_frac * VLOOP) / (C.void_core_frac * VLOOP)));
+      s._Vvoid = Vvoid;
       if (s._satFloor) s.P = Psf;
 
       /* ---- steady-state detector: the xenon reference tracks xenon while the plant is steady ---- */
@@ -321,6 +384,7 @@
       var dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       o = o || {};
       o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = pzrLevel(s); o.sg_level_pct = sgLevel(s);
+      o.core_level_pct = 100 * (1 - (s.uc || 0));   /* P5: a reactor-vessel level reading (RVLIS-like), so the board shows uncovery from an instrument */
       o.flow_pct = 100 * s.W; o.thot_c = s.Ta + dTh / 2; o.tcold_c = s.Ta - dTl / 2;
       /* the Tavg INSTRUMENT is the mean of its two leg RTDs (critic round 3 N1); the lumped Ta is physics only */
       o.tavg_c = I.tavg_lumped_gauge ? s.Ta : 0.5 * (o.thot_c + o.tcold_c);
@@ -337,6 +401,7 @@
       var si = s.inst;
       si.power_pct = lag(si.power_pct, tr.power_pct, a.power); si.pressure_mpa = lag(si.pressure_mpa, tr.pressure_mpa, a.pressure);
       si.pzr_level_pct = lag(si.pzr_level_pct, tr.pzr_level_pct, a.pzr_level); si.sg_level_pct = lag(si.sg_level_pct, tr.sg_level_pct, a.sg_level);
+      si.core_level_pct = lag(si.core_level_pct !== undefined ? si.core_level_pct : tr.core_level_pct, tr.core_level_pct, a.pzr_level);
       si.flow_pct = lag(si.flow_pct, tr.flow_pct, a.flow); si.thot_c = lag(si.thot_c, tr.thot_c, a.temp);
       si.tcold_c = lag(si.tcold_c, tr.tcold_c, a.temp); si.tavg_c = lag(si.tavg_c, tr.tavg_c, a.temp);
       si.steam_pressure_mpa = lag(si.steam_pressure_mpa, tr.steam_pressure_mpa, a.steam_pressure);
@@ -345,6 +410,7 @@
       var g = s.gauge || (s.gauge = {}), b = I.gauge_no_bias ? NO_BIAS : instBias;
       g.power_pct = si.power_pct + (b.power_pct || 0); g.pressure_mpa = si.pressure_mpa + (b.pressure_mpa || 0);
       g.pzr_level_pct = si.pzr_level_pct + (b.pzr_level_pct || 0); g.sg_level_pct = si.sg_level_pct + (b.sg_level_pct || 0);
+      g.core_level_pct = si.core_level_pct + (b.core_level_pct || 0);
       g.flow_pct = si.flow_pct + (b.flow_pct || 0); g.thot_c = si.thot_c + (b.thot_c || 0); g.tcold_c = si.tcold_c + (b.tcold_c || 0);
       g.tavg_c = si.tavg_c + (b.tavg_c || 0); g.steam_pressure_mpa = si.steam_pressure_mpa + (b.steam_pressure_mpa || 0);
       var src = I.would_trip_truth ? tr : g;
@@ -431,7 +497,8 @@
      * the old copy-everything load. */
     var ST_REF = JSON.parse(JSON.stringify(st));
     var ST_EXTRA = { _md: 'number', _mRel: 'number', _msv: 'number', _mt: 'number', _pr: 'number', _Ps: 'number', _Qcore: 'number',
-      _Qh: 'number', _Qsg: 'number', _rho: 'number', _spray: 'number', _w: 'number', _satFloor: 'boolean' };
+      _Qh: 'number', _Qsg: 'number', _rho: 'number', _boil: 'number', _Vvoid: 'number', _Qox: 'number', _spray: 'number', _w: 'number', _satFloor: 'boolean' };
+    var P5_DEFAULTS = { uc: 0, Tunc: 0, damage: false, melt: false, wox: 0 };
     function scalarOk(v, t) { return t === 'number' ? (typeof v === 'number' && isFinite(v)) : typeof v === t; }
     function loadable(o) {
       var src = o && o.st, out = {}, k, v, r, i;
@@ -439,7 +506,12 @@
       if (!src || typeof src !== 'object') throw new Error('pwr_arcade: save has no plant state');
       function no(key, why) { return new Error('pwr_arcade: save field "' + key + '" ' + why + ' — save REFUSED'); }
       for (k in ST_REF) {
-        if (!Object.prototype.hasOwnProperty.call(src, k)) throw no(k, 'is missing');
+        if (!Object.prototype.hasOwnProperty.call(src, k)) {
+          /* MIGRATION: a save from before P5 has no meltdown fields — a covered, undamaged core at the water's
+           * temperature, the state that save's plant was in by construction */
+          if (!I.no_migration && Object.prototype.hasOwnProperty.call(P5_DEFAULTS, k)) { out[k] = k === 'Tunc' ? +src.Ta : P5_DEFAULTS[k]; continue; }
+          throw no(k, 'is missing');
+        }
         v = src[k]; r = ST_REF[k];
         if (Array.isArray(r)) {
           if (!Array.isArray(v) || (r.length && v.length !== r.length)) throw no(k, 'is not a list of ' + r.length);
@@ -512,6 +584,13 @@
         forecast_pcm: fc.pcm, forecast_dt_s: fc.dt_s, forecast_peak_pcm: fc.peak_pcm, forecast_peak_s: fc.peak_s };
       pub.iodine_pct_eq = 100 * s.i;
       pub.decay_heat_pct = 100 * (s.q - (1 - F0) * s.n);
+      pub.rcs_inventory_pct = 100 * s.M / M0;
+      pub.loop_void_pct = 100 * (s._Vvoid || 0) / VLOOP;
+      pub.core_level_pct = 100 * (1 - (s.uc || 0));      /* collapsed level over the core: 100 covered, 0 bare */
+      pub.core_hotspot_c = (s.uc || 0) > 0 ? s.Tunc : Math.max(s.Tunc, s.Ta + s.dTq / 2);
+      pub.core_damage = !!s.damage; pub.core_melt = !!s.melt;
+      pub.clad_oxidation_frac = s.wox / C.zr_w_max_mg_cm2; pub.oxidation_heat_mw = (s._Qox || 0) / 1000;
+      pub.core_state = s.melt ? 'melted' : s.damage ? 'damaged' : (s.uc || 0) > 0 ? 'uncovered' : 'covered';
     }
 
     function step(dt) {
@@ -557,12 +636,12 @@
         }
         case 'rod_stop': s.zc_tgt = s.zc; s.zs_tgt = s.zs; return { ok: true };
         case 'set_heater': {
-          if (c.auto) { s.heater_auto = true; return { ok: true }; }
+          if (selectsAuto(c)) { s.heater_auto = true; return { ok: true }; }
           var v6 = pctArg(c, false); if (v6.bad) return v6.bad;
           s.heater_auto = false; s.heater_pct = Math.max(0, Math.min(100, v6.v)); return { ok: true };
         }
         case 'set_spray': {
-          if (c.auto) { s.spray_auto = true; return { ok: true }; }
+          if (selectsAuto(c, true)) { s.spray_auto = true; return { ok: true }; }
           var v7 = pctArg(c, true); if (v7.bad) return v7.bad;
           s.spray_auto = false; s.spray_pct = Math.max(0, Math.min(100, v7.v)); return { ok: true };
         }
@@ -592,6 +671,13 @@
         return { bad: badArg(c, keys, v) };
       }
       return I.no_cmd_validation ? { v: NaN } : { bad: badArg(c, keys, undefined) };
+    }
+    /* PWR2's selector rule (pwr2_shell.js set_heater/set_spray): a percent always goes MANUAL at that percent, even
+     * with auto:true; with no percent (and no `open` on spray), auto:true, or a missing or null value, selects AUTO */
+    function selectsAuto(c, open) {
+      if (I.old_selector) return !!c.auto;
+      if (c.power_pct !== undefined || c.pct !== undefined || (open && c.open !== undefined)) return false;
+      return !!c.auto || c.value === undefined || c.value === null;
     }
     function pctArg(c, open) {             /* percent from power_pct / pct; `value` is a fraction; spray also takes `open` */
       if (c.power_pct !== undefined || c.pct !== undefined) return arg(c, ['power_pct', 'pct']);

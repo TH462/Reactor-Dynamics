@@ -37,6 +37,16 @@
  *                        800 s in c630fedd), so it is a regression guard only, declared here
  *   B2 level span ×2  ← pzr_level_unclamped  (published level 121–155 %; solid flag still raised, so the
  *                                            ×2: the bank-out and feed-to-0 rides; the restart no longer goes solid since S1 — max 42.1 % — so its row is a span guard only)
+ *   P5 routes ×3      ← no_oxidation         (no Zr–steam heat: a bare core stalls short of melt)
+ *   P5 voiding        ← no_loop_voiding      (the loop never voids; the core never uncovers)
+ *   P5 relief         ← relief_taper         (the S1 taper back: venting stops at an empty pressurizer)
+ *   P5 bare fuel      ← no_uncovered_heatup  (an uncovered hot spot stays at the water's temperature)
+ *   P5 subcritical    ← no_void_reactivity   (an uncovered core keeps its moderator)
+ *   P5 vent energy    ← no_vent_energy       (vented steam carries no latent heat)
+ *   P5 saturation ×2  ← sat_one_sided        (an empty pressurizer's pressure only floored at Psat, not held there)
+ *   P5 oxidation      ← no_oxidation         (reddens the "exceeds decay heat" row)
+ *   P5 latches        ← damage_unlatched     (damage recomputed each step: a quench clears it)
+ *   P5 trip ×3        ← trip_blind           (no protection function asserts, so the player never trips)
  *   no boron          ← boron_cmd_accepted   — only the set_auto_setpoint refusal carries the proof;
  *                                            set_boron and dilute are labelled default refusals (no case)
  *
@@ -105,6 +115,48 @@ function dryRides(inject, which) {
   });
   return out;
 }
+
+/* ---- P5 meltdown path: the routes (owner ruling 2026-12-17, spec §9 item 1) ---- */
+var P5R = {
+  a: { name: 'feed to 0, no trip', T: 7200, setup: function (E) { E.command({ action: 'set_feedwater_flow', pct: 0 }); } },
+  b: { name: 'rods to the top, no trip', T: 1500, setup: function (E) { E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 }); } },
+  c: { name: 'pump trip, no scram', T: 5400, setup: function (E) { E.command({ action: 'set_rcp', running: false }); } }
+};
+var PSAT_P5 = (function () { require(path.join(__dirname, '..', 'engines', 'pwr2', 'pwr2_water.js')); return globalThis.RD.pwr2.water.P_sat; })();
+function p5ride(inject, r, opt) {
+  opt = opt || {};
+  var E = NS.createEngine({ inject: inject }); r.setup(E);
+  var ev = {}, trip = null, badAt = null, satWorst = 0, satN = 0, fisMax = 0, oxLow = 0, oxHigh = null, hotUncov = 0, coveredHot = 0, vent = null;
+  for (var t = 1; t <= (opt.T || r.T); t++) {
+    if (opt.ventProbe && vent === null && E._st._satFloor && E._st._mRel > 0 && (E._st.uc || 0) === 0 && E._st.Vl > 0) {
+      /* energy closure over ONE sub-step of a saturated, venting, covered primary */
+      var st = E._st, Ta0 = st.Ta, m0 = st._mRel, hfg0 = NS.water.hfg(Math.min(Ta0, 365)), cpM = st.M * NS.CONFIG.cp_primary;
+      E.step(E.DT_INTERNAL);
+      if (!st._boil) {
+        var hh = E.DT_INTERNAL, exp = hh * (st._Qcore - st._Qsg - m0 * hfg0) / cpM, ventTerm = hh * m0 * hfg0 / cpM;
+        vent = { resid: Math.abs((st.Ta - Ta0) - exp), term: ventTerm };
+      }
+    }
+    E.step(1); var s = E.state;
+    if (opt.trip && trip === null && s.would_trip.length) { E.command({ action: 'scram' }); trip = t; }
+    if (badAt === null && (!isFinite(s.power_pct) || !isFinite(s.pressure_mpa) || !isFinite(s.core_hotspot_c) || !isFinite(s.tavg_c))) badAt = t;
+    if (s.pzr_level_pct <= 0 && !ev.empty) ev.empty = t;
+    if (s.core_level_pct < 100 && !ev.uncover) ev.uncover = t;
+    if (s.core_damage && !ev.damage) ev.damage = t;
+    if (s.core_melt && !ev.melt) ev.melt = t;
+    /* two-sided saturation while the pressurizer is empty, water remains and Thot is below the critical point */
+    if (s.pzr_level_pct <= 0 && s.rcs_inventory_pct > 2.5 && s.thot_c < 373.9) { satN++; var d = Math.abs(s.pressure_mpa - PSAT_P5(s.thot_c)) * 145.038; if (d > satWorst) satWorst = d; }
+    if (s.core_level_pct < 50) fisMax = Math.max(fisMax, s.power_pct - s.decay_heat_pct);
+    if (s.core_level_pct < 100 && s.core_hotspot_c < 650) oxLow = Math.max(oxLow, s.oxidation_heat_mw / Math.max(1e-9, s.decay_heat_pct * 3));
+    if (s.core_hotspot_c >= 1204.4 && oxHigh === null) oxHigh = s.oxidation_heat_mw / Math.max(1e-9, s.decay_heat_pct * 3);
+    if (s.core_level_pct === 100) coveredHot = Math.max(coveredHot, Math.abs(s.core_hotspot_c - s.thot_c));
+    if (ev.uncover && t <= ev.uncover + 600) hotUncov = Math.max(hotUncov, s.core_hotspot_c - s.thot_c);
+    if (opt.stopAt === 'damage' && ev.damage) break;
+    if (opt.stopAt === 'melt' && ev.melt && t > ev.melt + 30) break;
+  }
+  return { E: E, ev: ev, trip: trip, badAt: badAt, satWorst: satWorst, satN: satN, fisMax: fisMax, oxLow: oxLow, oxHigh: oxHigh, coveredHot: coveredHot, hotUncov: hotUncov, vent: vent };
+}
+function fmtEv(ev) { return ['empty', 'uncover', 'damage', 'melt'].map(function (k) { return k + ' ' + (ev[k] ? ev[k] + ' s' : '—'); }).join(', '); }
 
 /* each probe returns [ [name, ok, got], ... ] for an engine built with `inject` */
 var PROBES = [
@@ -256,6 +308,66 @@ var PROBES = [
   { name: 'B1 dryout finite', inj: 'no_sg_floor', run: function (inject) { return dryRides(inject, 'B1'); } },
   { name: 'B2 level span', inj: 'pzr_level_unclamped', run: function (inject) { return dryRides(inject, 'B2'); } },
   { name: 'S1 saturation floor', inj: 'no_psat_floor', run: function (inject) { return dryRides(inject, 'S1'); } },
+
+  /* ---- P5: each no-trip route runs pressurizer empty → uncovery → damage → melt, finite throughout ---- */
+  { name: 'P5 routes reach melt', inj: 'no_oxidation', run: function (inject) {
+    return ['a', 'b', 'c'].map(function (k) {
+      var r = P5R[k], o = p5ride(inject, r, { stopAt: 'melt' }), ev = o.ev;
+      var ok = o.badAt === null && ev.empty && ev.uncover && ev.damage && ev.melt && ev.empty <= ev.uncover && ev.uncover < ev.damage && ev.damage <= ev.melt;
+      return ['(' + k + ') ' + r.name + ': empty ≤ uncovery < damage ≤ melt inside ' + r.T + ' s, every field finite', !!ok, fmtEv(ev) + (o.badAt ? '; non-finite at ' + o.badAt : '')];
+    });
+  } },
+  { name: 'P5 voiding', inj: 'no_loop_voiding', run: function (inject) {
+    var o = p5ride(inject, P5R.b, { stopAt: 'damage' });
+    return [['(b) the loop voids and the core uncovers once the pressurizer is empty', !!o.ev.uncover, fmtEv(o.ev)]];
+  } },
+  { name: 'P5 relief vents past an empty pressurizer', inj: 'relief_taper', run: function (inject) {
+    var o = p5ride(inject, P5R.b, { stopAt: 'damage' });
+    return [['(b) relief keeps venting once the pressurizer is empty: the core uncovers (the S1 taper stopped it)', !!o.ev.uncover, fmtEv(o.ev)]];
+  } },
+  { name: 'P5 bare fuel heats', inj: 'no_uncovered_heatup', run: function (inject) {
+    var o = p5ride(inject, P5R.b, { stopAt: 'damage' });
+    return [['(b) covered, the hot spot is the hot leg (≤ 0.1 °F); within 10 min of uncovery it is > 500 °F above it',
+      o.coveredHot * 1.8 <= 0.1 && o.hotUncov * 1.8 > 500, 'covered ' + (o.coveredHot * 1.8).toFixed(3) + ' °F; uncovered +' + (o.hotUncov * 1.8).toFixed(0) + ' °F']];
+  } },
+  { name: 'P5 a bare core is subcritical', inj: 'no_void_reactivity', run: function (inject) {
+    var o = p5ride(inject, P5R.a, { stopAt: 'damage' });
+    return [['(a) with the core more than half uncovered, fission power (power − decay heat) stays under 0.1 % of rated', o.fisMax < 0.1, 'max ' + o.fisMax.toExponential(2) + ' %']];
+  } },
+  { name: 'P5 vent energy', inj: 'no_vent_energy', run: function (inject) {
+    var o = p5ride(inject, P5R.a, { ventProbe: true, stopAt: 'damage' }), v = o.vent;
+    return [['(a) a saturated primary venting steam loses mRel·hfg: one sub-step closes to within 10 % of that term',
+      !!v && v.resid < 0.1 * v.term, v ? 'residual ' + v.resid.toExponential(2) + ' K vs vent term ' + v.term.toExponential(2) + ' K' : 'no venting sample']];
+  } },
+  { name: 'P5 two-sided saturation', inj: 'sat_one_sided', run: function (inject) {
+    return ['a', 'b'].map(function (k) {
+      var o = p5ride(inject, P5R[k], { stopAt: 'damage' });
+      return ['(' + k + ') pressurizer empty, water left: pressure = Psat(Thot) within 1 psi both ways (PWR2 water properties)', o.satN > 0 && o.satWorst <= 1, 'worst ' + o.satWorst.toFixed(2) + ' psi over ' + o.satN + ' s'];
+    });
+  } },
+  { name: 'P5 oxidation self-gates', inj: 'no_oxidation', run: function (inject) {
+    var o = p5ride(inject, P5R.b, { stopAt: 'damage' });
+    /* GEND-061 gives the onset in words ("very little hydrogen ... until 1,200 °F"), no number; the check asserts
+     * the Arrhenius self-gating instead: the heat at the damage point is at least 10× its largest value below the
+     * onset (Baker-Just's rate ratio between those temperatures is ~1.1e4) */
+    return [['(b) Zr–steam heat self-gates: at 2,200 °F it is ≥ 10× its largest value below 1,200 °F (GEND-061 onset)', o.oxHigh !== null && o.oxHigh >= 10 * o.oxLow,
+               'below onset ' + (100 * o.oxLow).toFixed(2) + ' % of decay heat; at damage ' + (o.oxHigh === null ? '—' : (100 * o.oxHigh).toFixed(0) + ' %')],
+            ['(b) …and exceeds decay heat by the 2,200 °F damage point', o.oxHigh !== null && o.oxHigh > 1, o.oxHigh === null ? 'no damage' : (o.oxHigh).toFixed(2) + ' × decay heat']];
+  } },
+  { name: 'P5 latches', inj: 'damage_unlatched', run: function (inject) {
+    var o = p5ride(inject, P5R.b, { stopAt: 'damage' }), E = o.E;
+    E._st.Tunc = E._st.Ta; E._st.uc = 0;            /* a forced quench (state written by the gate) */
+    for (var i = 0; i < 10; i++) E.step(1);
+    return [['(b) core damage stays latched after a forced quench (irreversible within the session)', E.state.core_damage === true && E.state.core_state !== 'covered',
+      'damage ' + E.state.core_damage + ', state ' + E.state.core_state]];
+  } },
+  { name: 'P5 a trip saves the core', inj: 'trip_blind', run: function (inject) {
+    return ['a', 'b', 'c'].map(function (k) {
+      var T = k === 'a' ? 7200 : 3600, o = p5ride(inject, P5R[k], { trip: true, T: T });
+      return ['(' + k + ') tripped when would_trip first lists: no uncovery and no damage in ' + T + ' s', o.trip !== null && !o.ev.uncover && !o.ev.damage,
+        'trip at ' + o.trip + ' s; ' + fmtEv(o.ev) + '; end inventory ' + o.E.state.rcs_inventory_pct.toFixed(1) + ' %'];
+    });
+  } },
 
   /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */
   { name: 'N1 Tavg gauge = mean of legs', inj: 'tavg_lumped_gauge', run: function (inject) {

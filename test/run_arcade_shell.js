@@ -17,6 +17,9 @@
  *                                          a PWR2 state too — defence in depth, MEASURED)
  *   malformed 9 of 10 ← no_cmd_validation (the old unary-plus reads: 'abc' accepted, plant NaN; the PWR2-forms
  *                                          row holds under it, as it should)
+ *   selector ×3       ← old_selector      (the pre-P5 rule: only auto:true selects AUTO; a percent with it is ignored)
+ *   TRY AGAIN melt    ← melt_sticky       (the melt latch kept outside the saved state survives TRY AGAIN)
+ *   P4 save migrates  ← no_migration      (a save without the P5 fields is refused as incomplete)
  *   flag gate ×2      ← flag_ignored      (RD.pwr_arcade.available always true)
  *   typed load ×2     ← loadraw_unchecked (the old copy-everything load)
  *   no boron          ← kernel_swallow    (the layer's set_auto_setpoint path answers null for the
@@ -44,7 +47,7 @@ function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log(' 
 /* run `fn` with an injection in force; every injection is undone afterwards */
 function withInject(inj, fn) {
   var Ctor = NS.ArcadeEngine, kern = RD.ControlLayer.prototype.handleCommand, reg = RD.FLAG_REGISTRY.pwr_arcade.stage;
-  var avail = NS.available, sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
+  var lsv = NS.ArcadeEngine.prototype.loadState, avail = NS.available, sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
   try {
     if (inj === 'unregistered') NS.ArcadeEngine = undefined;
     else if (inj === 'kernel_swallow') RD.ControlLayer.prototype.handleCommand = function (c) {
@@ -53,13 +56,19 @@ function withInject(inj, fn) {
     };
     else if (inj === 'no_rps_status') NS.ArcadeEngine.prototype._sync = function () { sync.call(this); delete this.instruments.reading.rps_scrammed; };
     else if (inj === 'flag_public') RD.FLAG_REGISTRY.pwr_arcade.stage = 'public';
+    else if (inj === 'melt_sticky') {   /* a latch kept OUTSIDE the saved state survives the restore */
+      var seen = false;
+      NS.ArcadeEngine.prototype._sync = function () { sync.call(this); if (this.E.state.core_melt) seen = true; };
+      NS.ArcadeEngine.prototype.loadState = function (sv) { lsv.call(this, sv); if (seen) { this.E._st.melt = true; this.E._st.damage = true; this.E.step(1e-9); this._sync(); } };
+    }
+    else if (inj === 'old_selector') NS.SHELL_INJECT = 'old_selector';
     else if (inj === 'flag_ignored') NS.available = function () { return true; };
     else if (inj === 'retry_unarmed') RD.SimulationService.prototype.selectPlant = function () { var r = sel.apply(this, arguments); this._retryBootPending = false; return r; };
     else if (inj) NS.SHELL_INJECT = inj;
     return fn();
   } finally {
     NS.ArcadeEngine = Ctor; RD.ControlLayer.prototype.handleCommand = kern; RD.FLAG_REGISTRY.pwr_arcade.stage = reg;
-    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel; NS.available = avail;
+    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel; NS.available = avail; NS.ArcadeEngine.prototype.loadState = lsv;
   }
 }
 function svc(seed) { var s = new RD.SimulationService({ seed: seed || 42 }); var r = s.selectPlant('pwr_arcade', 'hot_full_power', null); return { s: s, r: r }; }
@@ -147,6 +156,33 @@ var PROBES = [
     out.push(['PWR2 forms accepted: load {value: 70}, heater {value: 0.5}, spray {open: true}', cs.load_target_mwe === 70 && cs.heater_pct === 50 && cs.spray_pct === 100,
       cs.load_target_mwe + ' MWe, heater ' + cs.heater_pct + ' %, spray ' + cs.spray_pct + ' %']);
     return out;
+  } },
+  { name: 'heater/spray selector (PWR2 rule)', inj: 'old_selector', run: function () {
+    var v = svc(), out = [];
+    v.s.handleCommand({ action: 'set_heater', power_pct: 30 }); v.s.handleCommand({ action: 'set_heater' });
+    var cs = v.s.engine.getControlState(); out.push(['a bare set_heater selects AUTO', cs.heater_auto === true, 'auto ' + cs.heater_auto]);
+    v.s.handleCommand({ action: 'set_spray', pct: 30 }); v.s.handleCommand({ action: 'set_spray', value: null });
+    cs = v.s.engine.getControlState(); out.push(['set_spray {value: null} selects AUTO', cs.spray_auto === true, 'auto ' + cs.spray_auto]);
+    v.s.handleCommand({ action: 'set_heater', auto: true, power_pct: 40 });
+    cs = v.s.engine.getControlState(); out.push(['{auto: true, power_pct: 40} goes MANUAL at 40 %', cs.heater_auto === false && cs.heater_pct === 40, 'auto ' + cs.heater_auto + ', ' + cs.heater_pct + ' %']);
+    return out;
+  } },
+  { name: 'TRY AGAIN after a melt', inj: 'melt_sticky', run: function () {
+    var v = svc(); v.s.advanceCycles(1); v.s.handleCommand({ action: 'set_rod_target', group_id: 'control', steps: 627 });
+    var t0 = v.s.simTime; while (!v.s.engine.getTrueState().core_melt && v.s.simTime - t0 < 1500) v.s.advanceCycles(100);
+    var melted = v.s.engine.getTrueState().core_melt === true, at = v.s.simTime - t0;
+    var r = v.s.handleCommand({ action: 'try_again' }), ts = v.s.engine.getTrueState();
+    return [['rods to the top through the service melts the core (no trip) — the end state the board shows', melted, melted ? 'melted at ' + at.toFixed(0) + ' s' : 'no melt in 1500 s'],
+            ['TRY AGAIN restores the plant before it: covered, no damage, no melt', !!r && r.type === 'state' && ts.core_state === 'covered' && !ts.core_damage && !ts.core_melt, ts.core_state + ', damage ' + ts.core_damage + ', melt ' + ts.core_melt]];
+  } },
+  { name: 'a P4 save migrates', inj: 'no_migration', run: function () {
+    var v = svc(); v.s.advanceCycles(50);
+    var old = JSON.parse(JSON.stringify(v.s.saveState()));
+    ['uc', 'Tunc', 'damage', 'melt', 'wox'].forEach(function (k) { delete old.engine.raw.st[k]; });   /* the f6db1429 save shape */
+    var w = svc(7), err = null, r = null; try { r = w.s.loadState(old); } catch (e) { err = e; }
+    var ts = w.s.engine.getTrueState();
+    return [['a save without the P5 fields loads as a covered, undamaged core', !err && r && r.type === 'state' && ts.core_state === 'covered' && ts.core_damage === false && isFinite(ts.core_hotspot_c),
+      err ? err.message.slice(0, 70) : ts.core_state + ', hot spot ' + (ts.core_hotspot_c * 1.8 + 32).toFixed(1) + ' °F']];
   } },
   { name: 'flag gates the service', inj: 'flag_ignored', run: function () {
     var save = svc().s.saveState();

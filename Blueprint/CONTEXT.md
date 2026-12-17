@@ -756,6 +756,13 @@ physical-quantity vocabulary.
     "xenon_effect": object,           // xenon shown by effect (ruled 2026-12-17): change since steady, rod-step equivalent, 10-min forecast
     "scrammed": bool, "feed_auto": bool, "load_target_mwe": number,
     "would_trip": array,              // protection functions that WOULD trip, read from instruments (Hard Rule 1); the plant never trips itself
+    "rcs_inventory_pct": number,      // P5: primary mass, % of the full-power inventory
+    "loop_void_pct": number,          // P5: steam in the loop once the pressurizer is empty, % of the loop volume
+    "core_level_pct": number,         // P5: collapsed level over the core, 100 covered … 0 bare (also an instrument)
+    "core_hotspot_c": number,         // P5: hottest fuel/clad temperature (uncovered hot spot; the hot leg while covered)
+    "clad_oxidation_frac": number, "oxidation_heat_mw": number,   // P5: Zr–steam (Baker-Just) consumed share and heat
+    "core_damage": bool, "core_melt": bool,   // P5: latched at 2,200 °F (1,204 °C) and at UO2 melt, 5,120 °F (2,827 °C)
+    "core_state": string,             // P5: "covered" | "uncovered" | "damaged" | "melted" — the end state the board shows
 }
 ```
 
