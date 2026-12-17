@@ -232,6 +232,11 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';", "if (eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';"],
   ['an old simplified save keeps its Tavg-mode dumps (migration dropped)',
    'engines/pwr2/pwr2_shell.js', "    if (e.simplified === true && e.dcDrivers && e.dcDrivers.mode === undefined) e.dcDrivers.mode = 'pressure';\n", ""],
+  /* independent review 2026-12-17 */
+  ['W1: the turbine ignores the exported enthalpy (wet steam makes full power)',
+   'engines/pwr2/pwr2_engine.js', "h_steam: sr.carryover_frac > 0 ? sr.steam_out_h : undefined,", "h_steam: undefined,"],
+  ['W2: the simplified plant never re-lines letdown (the pressurizer goes solid with no control to stop it)',
+   'engines/pwr2/pwr2_engine.js', "if (eng.simplified === true && eng.cv.letdownIsolated && eng.pz.lowLevelCut !== true) eng.cv.letdownIsolated = false;", ""],
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
@@ -955,6 +960,25 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   var s2 = new RD.SimulationService({ seed: 4242 }); s2.loadState(b); s2.running = true; s2.tick();
   ck('dumps: a simplified save with no dump selection (before 2026-12-17) loads in steam pressure mode, with the anti-windup', s2.assembleSnapshot().control_state.steam_dump_mode === 'pressure' && s2.engine.eng.dcDrivers.pressure_int_floor_zero === true,
      s2.assembleSnapshot().control_state.steam_dump_mode + ', floor ' + s2.engine.eng.dcDrivers.pressure_int_floor_zero);
+})();
+
+// ---------------------------------------------------------------- independent review W1, W2 (2026-12-17)
+(function () {
+  /* W1: wet steam. Overfed at 110 % the SG fills and carries water over; the turbine took h_g and made 100 MWe on
+   * 74.7 % core heat (1.338 MWe per %). With the exported enthalpy: MEASURED 69.0 MWe on 74.8 % at 900 s. */
+  var s = boot(true); s.timeAcceleration = 10;
+  s.handleCommand({ action: 'set_feedwater_flow', pct: 110 });
+  var t0 = s.simTime; while (s.simTime < t0 + 600) s.tick();
+  var ts = s.assembleSnapshot().true_state, r = ts.mwe_output / ts.core_heat_pct;
+  ck('W1: an overfilled SG carrying water over makes less electricity, not 100 MWe from 75 % core heat (MWe per % core heat <= 1.02)',
+     r <= 1.02 && ts.core_heat_pct < 90, (+ts.mwe_output).toFixed(1) + ' MWe on ' + (+ts.core_heat_pct).toFixed(1) + ' % core heat (' + r.toFixed(3) + ')');
+  /* W2: no letdown control on the board, so the simplified plant re-lines letdown itself once the low-level cut clears.
+   * Trip with feed held at 100 % (the board's lineup): isolated at 205 s / 17.2 %; was 100 % level by 1.5 h. */
+  var q = boot(true); q.timeAcceleration = 10; var e = q.engine.eng, iso = null, re = null;
+  q.handleCommand({ action: 'set_feedwater_flow', pct: 100 }); q.handleCommand({ action: 'scram' });
+  t0 = q.simTime; while (q.simTime < t0 + 600) { q.tick(); if (e.cv.letdownIsolated && iso === null) iso = q.simTime - t0; if (iso !== null && re === null && !e.cv.letdownIsolated) re = q.simTime - t0; }
+  ck('W2: after a trip with feed held, letdown isolates on low level and the simplified plant re-lines it once the level recovers',
+     iso !== null && re !== null && re < 600, 'isolated at ' + (iso === null ? '-' : iso.toFixed(0)) + ' s, re-lined at ' + (re === null ? 'never' : re.toFixed(0)) + ' s');
 })();
 
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */

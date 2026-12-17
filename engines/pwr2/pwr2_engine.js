@@ -2188,6 +2188,7 @@
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
                                           h_feed: G.SG.h_feed,
+                                          h_steam: sr.carryover_frac > 0 ? sr.steam_out_h : undefined,   /* wet steam (W1) */
                                           valve_frac: gov.valve_frac, valve_limited: gov.limited });
 
     /* charging and the SI pumps are VITAL loads — diesel-carried through a LOOP, dead in a
@@ -2426,6 +2427,12 @@
      *   automatic restoration — letdown stays shut until you re-open an orifice by hand."
      * The retired kernel's row (layers/control/pwr_control.js) was designed the same way. */
     if (pzr.letdown_isolated) eng.cv.letdownIsolated = true;
+    /* THE SIMPLIFIED PLANT RE-LINES LETDOWN ITSELF (2026-12-17, independent review W2). Its board has no letdown control,
+     * so the operator act above has no button: once isolated, the pressurizer filled solid with no way back (MEASURED,
+     * hot_full_power, scram, feed left at 100 %: isolated at 205 s / 17.2 %, 100 % level by 1.5 h, PORV cycling). Here the
+     * re-line is taken as soon as the low-level cut has cleared (above 20 %), exactly when the `letdown` command would be
+     * accepted. DECLARED DEPARTURE (DESIGN_CRITERIA Q4, orphan state): a real plant waits for the operator. */
+    if (eng.simplified === true && eng.cv.letdownIsolated && eng.pz.lowLevelCut !== true) eng.cv.letdownIsolated = false;
 
     /* HR1: THE RPS READS THE INSTRUMENTS, NOT THE PLANT. Every analog driver below comes
      * from ins.reading — one step old (the instruments step at the END of each step, on that

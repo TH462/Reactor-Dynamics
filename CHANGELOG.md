@@ -46,6 +46,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A full rejection with no trip lifts one SG safety for about 6 s** (peak 1094 psig, 7.54 MPa); cuts to 80 and 50 MWe lift none. Full PWR unchanged.
 - Migration: a Simplified save with no dump selection loads in steam pressure mode.
 
+### Fixed — turbine output from wet steam; Simplified PWR letdown restores itself (independent review, 2026-12-17)
+
+- **The turbine makes work from the steam the generator actually exports.** An overfilled SG carrying water over (37 % liquid, 2212 vs 2788 kJ/kg) still made 100 MWe on 74.7 % core heat; now 69.0 MWe on 74.8 %. Dry steam unchanged. Both PWRs; reachable on the Simplified PWR, which has no high SG level turbine trip.
+- **Simplified PWR: letdown re-opens once the pressurizer level recovers above 20 %.** It closes on low level (17 %) and its board has no letdown control, so after a trip with feed held the pressurizer went solid with no way back. Now: isolated 205 s, re-opened about 265 s, level on program (26.1 %) at 2 h. A real plant waits for the operator.
+
 ### Fixed — strobing on the Simplified PWR: the REACTOR TRIP flash joins the one flasher; every alarm flash at 0.9 s (2026-12-17)
 
 - **Owner:** "There's a lot of strobing of the indications in the simplified plant ... usually it strobes with alarms but sometimes without." On a software-rendered machine (paint mode, ~4.6 paints/s) every CSS animation off std_pipe's `ALARM_FLASH` list is paused and stepped from the paint.
