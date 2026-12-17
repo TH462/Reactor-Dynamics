@@ -86,6 +86,9 @@
     sg_lolo_level: { tile: 'sg', learn: 'Steam generator level is below 17 %.', ind: 'SG level low-low, 17 %' },
     ot_delta_t: { tile: 'tavg', learn: 'The coolant is heating up too much across the core for this pressure and temperature.', ind: 'Overtemperature ΔT' },
     op_delta_t: { tile: 'power', learn: 'The coolant is heating up across the core by more than 115 % of normal.', ind: 'Overpower ΔT' },
+    /* SI rows stay red (TRIP LIMIT): a safety injection signal trips the reactor. Ginna UFSAR ch. 6 (ADAMS ML20339A065):
+     * "The low steam-line pressure setpoint is reached starting safety injection (SI) and causing a reactor trip."
+     * WTSM ML11223A218 lists "c. Safety injection reactor trip" among the reactor trips. */
     si_lo_pzr_press: { tile: 'press', learn: 'Coolant pressure is below 1,715 psi, where a real plant starts emergency cooling.', ind: 'SI demand: PZR pressure low, 1,715 psia' },
     si_lo_steam_press: { tile: null, learn: 'Steam pressure is low enough that a real plant starts emergency cooling.', ind: 'SI demand: steam line pressure low' }
   };
