@@ -421,6 +421,9 @@ function shadowRoot() {
   ck('6b. a switch to another plant_id never carries the profile (critic L5)', l5.a === true && l5.bwrGotSimp === false && l5.svcSimp === false && l5.back === false, JSON.stringify(l5));
 
   /* ---- 7. save, reload, Continue (critic H1) ---- */
+  /* close the first page: it shares this context's localStorage, was switched to pwr2 in section 6, and its own 30 s
+   * autosave timer overwrote q's pagehide save on a slow CI runner (run 50071967642: "saved as pwr2", t 0). */
+  await p.close();
   var q = await ctx.newPage();
   q.on('pageerror', function (e) { errs.push(e.message); });
   var SURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple&dev=1';
