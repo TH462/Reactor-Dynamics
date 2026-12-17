@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — Simplified PWR: TRY AGAIN after a rewind (2026-12-17)
+
+- A REWIND to before the ZERO mark left the mark in place, so TRY AGAIN jumped FORWARD into the timeline the player had rewound away from (MEASURED: mark at 120 s after a cut to 80 MWe, rewind to 30 s, feed cut, TRY AGAIN -> 120 s / 80 MWe). A rewind now drops a mark laid after the restored moment; TRY AGAIN falls back to the boot point. The full PWR never lays a mark (only the Simplified and arcade boards send `set_retry_mark`), so no public route reached it. Found by the arcade board critic; `run_pwr2_simplified` 128 -> 129 per part (red without the fix: 120 s, 80 MWe).
+
 ## [Alpha 1.11.1] — 2026-12-17
 
 ### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)

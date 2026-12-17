@@ -931,6 +931,17 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   b.handleCommand({ action: 'try_again' });
   ck('try again with no mark: back to the boot point, taken after the lineup (first tick)',
      none && none.type === 'error' && H(b) === b0 && b.simTime === 0, 'before any tick: ' + (none && none.type) + '; boot equal ' + (H(b) === b0));
+  /* A REWIND ABANDONS TRY AGAIN'S LATER MARK (arcade board critic, 2026-12-17): mark at 120 s after a cut to 80 MWe, rewind to
+   * 30 s, feed cut, TRY AGAIN jumped FORWARD to 120 s / 80 MWe (MEASURED on this plant before the service fix). */
+  var r2 = boot(true); r2.timeAcceleration = 1; r2.tick();
+  function adv(sec) { var t1 = r2.simTime + sec; while (r2.simTime < t1 - 1e-9) r2.advanceCycles(1); }
+  adv(30); r2._pushCheckpoint(); adv(30); r2.handleCommand({ action: 'set_load_target', mwe: 80 }); adv(60); r2.handleCommand({ action: 'set_retry_mark' });
+  adv(20); r2.handleCommand({ action: 'rewind', steps: 1 }); var tr = r2.simTime;
+  r2.handleCommand({ action: 'set_feedwater_flow', pct: 0 }); adv(60); r2._pushCheckpoint(); adv(30);
+  r2.handleCommand({ action: 'try_again' });
+  var tl = r2.simTime, ld = r2.engine.getControlState().load_target_mwe;
+  ck('try again after a rewind past the ZERO mark never jumps forward into the abandoned timeline (boot point, load 100 MWe)',
+     tl <= tr + 1e-6 && ld === 100, 'rewound to ' + tr.toFixed(0) + ' s; TRY AGAIN -> ' + tl.toFixed(0) + ' s, load ' + ld + ' MWe');
 })();
 
 // ---------------------------------------------------------------- a load cut raises Tavg (owner 2026-12-17)
