@@ -56,6 +56,8 @@
  *                     boil-off backstops the floor, so only removing BOTH (154e5d98's state) lets the bulk water superheat
  *   P5-R1 sat + closure ← boil_pzr_empty_only (154e5d98's sink: boil-off only with the pressurizer empty, the floor on
  *                                               the capped outlet — Tavg 905 °F as liquid at 2 h on (a), MEASURED)
+ *   P5 recovery       ← sg_tubes_always_wet (no dry-tube cut-off: feed at 40 min recovers an untripped (a))
+ *   SG level span     ← sg_level_unclamped  (a dry SG reads below 0 %)
  *   P5-R2 Tcold         ← tcold_unbounded    (single-phase 32.7·q/W at low flow: Tcold under the SG water)
  * TIME (critic M1, P5 round 1): every P5 time here is PLANT seconds, and the service runs at real time — a player
  * waits those seconds. Heat-up is not compressed; decay heat is (slow groups ×60), which LENGTHENS a boil-off.
@@ -145,7 +147,7 @@ function p5ride(inject, r, opt) {
   for (var t = 1; t <= (opt.T || r.T); t++) {
     if (opt.ventProbe && vent === null && E._st._satFloor && (E._st._mRelLiq || 0) > 0 && (E._st.uc || 0) === 0 && E._st.Vl > 0 && E.state.pzr_level_pct <= 0) {
       /* energy closure over ONE sub-step of a saturated, venting, covered primary */
-      var st = E._st, Ta0 = st.Ta, m0 = st._mRelLiq, hfg0 = NS.water.hfg(Math.min(Ta0, 365)), cpM = st.M * NS.CONFIG.cp_primary;
+      var st = E._st, Ta0 = st.Ta, m0 = st._mRelLiq, hfg0 = NS.water.hfgPri(Ta0), cpM = st.M * NS.CONFIG.cp_primary;
       E.step(E.DT_INTERNAL);
       if (!st._boil) {
         var hh = E.DT_INTERNAL, exp = hh * (st._Qcore - st._Qsg - m0 * hfg0) / cpM, ventTerm = hh * m0 * hfg0 / cpM;
@@ -189,7 +191,7 @@ function tsatPwr2(P) { var lo = 200, hi = 373.9; for (var i = 0; i < 50; i++) { 
 function closureRide(inject, k, trip) {
   var E = NS.createEngine({ inject: inject }); P5R[k].setup(E);
   var st = E._st, h = E.DT_INTERNAL, cp = NS.CONFIG.cp_primary, direct = (inject || []).indexOf('boil_pzr_empty_only') >= 0, T = Math.min(P5R[k].T, 5400);
-  function hg(Tb) { return NS.water.hfg(Math.min(Tb, 365)); }
+  function hg(Tb) { return NS.water.hfgPri(Tb); }
   function stored() { return st.M * cp * st.Ta + (st.Mst || 0) * (cp * (st._TB || st.Ta) + hg(st._TB || st.Ta)); }
   var e0 = stored(), qin = 0, res = 0, worst = -1e9, wt = 0, taMax = -1e9, tr = false;
   for (var i = 1; i <= Math.round(T / h); i++) {
@@ -443,6 +445,29 @@ var PROBES = [
       out.push([lab + ': core heat to water = SG duty + relief enthalpy + stored change, within 1 %', Math.abs(o.closure) <= 0.01, (100 * o.closure).toFixed(3) + ' % of ' + (o.qin / 1e6).toFixed(0) + ' GJ']);
     });
     return out;
+  } },
+  /* ---- P5 review round 3: the recovery window on (a) — feed back early with a trip saves the core; late, the SG
+   *      tubes are already dry (loop void past void_sg_tubes_frac 36.5 %, no reflux modelled) and feed cannot help ---- */
+  { name: 'P5 recovery window', inj: 'sg_tubes_always_wet', run: function (inject) {
+    function ride(tAct, trip) {
+      var E = NS.createEngine({ inject: inject }); P5R.a.setup(E); var dmg = null, voidAt = 0, invAt = 0;
+      for (var t = 1; t <= 7200; t++) {
+        if (t === tAct) { if (trip) E.command({ action: 'scram' }); E.command({ action: 'set_feed_coupled', coupled: true }); voidAt = E.state.loop_void_pct; invAt = E.state.rcs_inventory_pct; }
+        E.step(1); if (E.state.core_damage && dmg === null) dmg = t;
+      }
+      return { dmg: dmg, voidAt: voidAt, invAt: invAt, inv: E.state.rcs_inventory_pct };
+    }
+    /* the LATE ride is tripped too, so only the dry tubes decide it: untripped, cold feed into wet tubes re-criticalises
+     * the core (143 % power, MEASURED with the injection at 40 min) and the outcome turns on that instead (HR10) */
+    var e = ride(1800, true), l = ride(3000, true);
+    return [['(a) feed restored with a trip at 30 min: no core damage in 2 h', e.dmg === null, 'loop void ' + e.voidAt.toFixed(1) + ' %, inventory ' + e.invAt.toFixed(1) + ' % at 30 min; end ' + e.inv.toFixed(1) + ' %; damage ' + (e.dmg || '—')],
+            ['(a) feed restored with a trip at 50 min: the SG tubes are dry (loop void past 36.5 %) and the core is damaged', l.dmg !== null, 'loop void ' + l.voidAt.toFixed(1) + ' % at 50 min; damage ' + (l.dmg ? l.dmg + ' s' : '—')]];
+  } },
+
+  { name: 'SG level span', inj: 'sg_level_unclamped', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); P5R.a.setup(E); var lo = 1e9, hi = -1e9;
+    for (var t = 1; t <= 1800; t++) { E.step(1); lo = Math.min(lo, E.state.sg_level_pct, E.state.inst.sg_level_pct); hi = Math.max(hi, E.state.sg_level_pct); }
+    return [['(a) the SG level reads within its 0–100 % span as the SG dries (truth and gauge)', lo >= 0 && hi <= 100, 'min ' + lo.toFixed(1) + ' %, max ' + hi.toFixed(1) + ' %']];
   } },
   /* ---- P5 critic round 2 R2: the cold leg is never colder than the SG water ---- */
   { name: 'P5-R2 Tcold above the SG', inj: 'tcold_unbounded', run: function (inject) {

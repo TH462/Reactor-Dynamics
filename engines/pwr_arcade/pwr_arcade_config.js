@@ -213,6 +213,7 @@
     inst_tau_s: { power: 0.1, pressure: 0.2, pzr_level: 0.5, sg_level: 0.5, flow: 0.2, temp: 1.0, steam_pressure: 0.2 },
 
     /* ---- time compression (ruled 2026-12-17: 60×, slow processes only) ---- */
+    hfg_pri_fit: [5.569642814821396, 0.37254611443025293, 0.004845153323694565, -0.00019681936184336112],   /* kJ/kg, ln hfg = cubic in ln(373.946 − T); DERIVED, fit to pwr2_water.h_fg_T 280–373 degC, max err 0.30 % */
     decay_slow_factor: 60,         /* decay heat's slow groups — PENDING OWNER (60x vs 1x, 2026-12-17; the 60x ruling named xenon). ONE LINE */
     sg_min_approach_c: 1.0,        /* cold leg ≥ SG water + this (R2), PROPOSED */
     slow_factor: 60

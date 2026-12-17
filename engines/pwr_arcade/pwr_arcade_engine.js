@@ -56,6 +56,10 @@
     return T;
   }
   function hfg(T) { return poly3(C.hfg_fit, (T - 270) / 50); }
+  /* primary-side latent heat, 280–373.9 degC (P5 review round 3): the secondary fit above was made over 150–300 degC
+   * and overstated hfg by 6.9 % at 347 degC, 12.8 % at 355 and 33.5 % at 365 against PWR2's h_fg_T. This fit:
+   * ln hfg = cubic in ln(Tc − T), least squares against pwr2_water.h_fg_T every 0.25 degC; max error 0.30 % (MEASURED). */
+  function hfgPri(T) { var u = Math.log(Math.max(1e-3, 373.946 - T)), c = C.hfg_pri_fit; return Math.exp(c[0] + u * (c[1] + u * (c[2] + u * c[3]))); }
   function hf(T) { return poly3(C.hf_fit, (T - 270) / 50); }
 
   /* ---------------------------------------------------------------- reactivity pieces */
@@ -92,7 +96,7 @@
       no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), no_cmd_validation: has(INJ, 'no_cmd_validation'),
       no_loop_voiding: has(INJ, 'no_loop_voiding'), no_uncovered_heatup: has(INJ, 'no_uncovered_heatup'),
       no_void_reactivity: has(INJ, 'no_void_reactivity'), no_vent_energy: has(INJ, 'no_vent_energy'),
-      damage_unlatched: has(INJ, 'damage_unlatched'), no_oxidation: has(INJ, 'no_oxidation'), sat_one_sided: has(INJ, 'sat_one_sided'), old_selector: has(INJ, 'old_selector'), no_migration: has(INJ, 'no_migration'), qvent_pzr_water: has(INJ, 'qvent_pzr_water'), floor_unbounded: has(INJ, 'floor_unbounded'), no_core_boiling: has(INJ, 'no_core_boiling'), no_pzr_flash: has(INJ, 'no_pzr_flash'), boil_pzr_empty_only: has(INJ, 'boil_pzr_empty_only'), tcold_unbounded: has(INJ, 'tcold_unbounded'), relief_taper: has(INJ, 'relief_taper'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      damage_unlatched: has(INJ, 'damage_unlatched'), no_oxidation: has(INJ, 'no_oxidation'), sat_one_sided: has(INJ, 'sat_one_sided'), old_selector: has(INJ, 'old_selector'), no_migration: has(INJ, 'no_migration'), qvent_pzr_water: has(INJ, 'qvent_pzr_water'), floor_unbounded: has(INJ, 'floor_unbounded'), no_core_boiling: has(INJ, 'no_core_boiling'), no_pzr_flash: has(INJ, 'no_pzr_flash'), boil_pzr_empty_only: has(INJ, 'boil_pzr_empty_only'), sg_tubes_always_wet: has(INJ, 'sg_tubes_always_wet'), sg_level_unclamped: has(INJ, 'sg_level_unclamped'), tcold_unbounded: has(INJ, 'tcold_unbounded'), relief_taper: has(INJ, 'relief_taper'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -231,7 +235,7 @@
       var wet = I.no_sg_floor ? 1 : Math.max(0, Math.min(1, s.Msg / (C.sg_dry_frac * C.M_sg0_kg)));
       /* P5: the SG tubes are the highest water in the loop and drain first; a drained tube moves no heat.
        * SIMPLIFICATION, DECLARED: no reflux condensation in drained tubes (understates the heat sink late on). */
-      var wetSG = I.no_loop_voiding ? 1 : 1 - Math.max(0, Math.min(1, (s._Vvoid || 0) / (C.void_sg_tubes_frac * VLOOP)));
+      var wetSG = (I.no_loop_voiding || I.sg_tubes_always_wet) ? 1 : 1 - Math.max(0, Math.min(1, (s._Vvoid || 0) / (C.void_sg_tubes_frac * VLOOP)));
       var Qsg = wetSG * wet * UA * (s.Ta - s.Ts) * Math.pow(s.W, C.sg_flow_exp);
 
       /* ---- secondary flows ---- */
@@ -269,7 +273,7 @@
       /* only once the pressurizer is EMPTY (critic H1): before that the relief draws on the pressurizer's own steam and
        * water, not the loop's; charging it to the lumped loop cooled Ta by 4.9 degC on a pump trip and the MTC drove
        * power UP. The injection restores the old gate. */
-      var Qvent = (!I.no_vent_energy && !I.relief_taper && s._satFloor && (s._mRelLiq || 0) > 0 && (I.qvent_pzr_water || s.Vl < VLOOP)) ? s._mRelLiq * Math.max(0, hfg(Math.min(s.Ta, 365))) : 0;
+      var Qvent = (!I.no_vent_energy && !I.relief_taper && s._satFloor && (s._mRelLiq || 0) > 0 && (I.qvent_pzr_water || s.Vl < VLOOP)) ? s._mRelLiq * Math.max(0, hfgPri(s.Ta)) : 0;
       s.Ta += h * (QcoreW - Qsg - Qvent) / cpM;
       /* BOIL-OFF (P5): a two-phase loop (pressurizer empty) cannot heat its water past saturation at the safety
        * lift — the surplus boils water off through the safeties. Below 2 % of the starting inventory the surplus is
@@ -283,13 +287,13 @@
        * pressurizer empties. Subcooled water condenses it back. The injection restores the 154e5d98 condition. */
       var TB = I.boil_pzr_empty_only ? TCAP : tsatPri(s.P, s._tsat), dst = 0;
       if (!I.no_loop_voiding && !I.relief_taper && (I.boil_pzr_empty_only ? s.Vl < VLOOP : true) && s.Ta > TB) {
-        var dmb = (s.Ta - TB) * cpM / Math.max(1, hfg(Math.min(TB, 365)));
+        var dmb = (s.Ta - TB) * cpM / Math.max(1, hfgPri(TB));
         var Mb = s.M; s.M = Math.max(0.02 * M0, s.M - dmb); s._boil = dmb / h; s.Ta = TB;
         if (!I.boil_pzr_empty_only) { dst = Mb - s.M; s.Mst = (s.Mst || 0) + dst; }
       } else {
         s._boil = 0;
         if (!I.boil_pzr_empty_only && (s.Mst || 0) > 0 && s.Ta < TB) {
-          var hB = hfg(Math.min(TB, 365)), dmc = Math.min(s.Mst, (TB - s.Ta) * cpM / Math.max(1, hB));
+          var hB = hfgPri(TB), dmc = Math.min(s.Mst, (TB - s.Ta) * cpM / Math.max(1, hB));
           s.Mst -= dmc; s.Ta += dmc * (hB + C.cp_primary * (TB - s.Ta)) / ((s.M + dmc) * C.cp_primary); s.M += dmc; dst = -dmc;
         }
       }
@@ -360,7 +364,7 @@
           var Pfl = psatPri(s.Tpz);
           if (s.P < Pfl) {
             var Mlq = Math.max(1, s.Vl - VLOOP) * rhoW(s.Tpz);
-            s.Tpz = Math.max(280, s.Tpz - Math.max(0, -ins) * C.rho_steam_pzr * hfg(Math.min(s.Tpz, 365)) / (Mlq * C.cp_primary));
+            s.Tpz = Math.max(280, s.Tpz - Math.max(0, -ins) * C.rho_steam_pzr * hfgPri(s.Tpz) / (Mlq * C.cp_primary));
             s.P = psatPri(s.Tpz);
           } else if (s.Vl - VLOOP < C.V_pzr_m3) s.Tpz = 0;
         }
@@ -379,7 +383,7 @@
       var ThRaw = s.Ta + dTq / 2;
       var abT = 0;
       if (!I.no_core_boiling && ThRaw > s._tsat) {
-        var rl = rhoW(s._tsat), xq = Math.min(1, C.cp_primary * (ThRaw - s._tsat) / Math.max(1, hfg(Math.min(s._tsat, 365))));
+        var rl = rhoW(s._tsat), xq = Math.min(1, C.cp_primary * (ThRaw - s._tsat) / Math.max(1, hfgPri(s._tsat)));
         abT = 0.5 * xq * rl / (xq * rl + (1 - xq) * C.rho_steam_pzr);
       }
       s.ab = abT + ((s.ab || 0) - abT) * f.void;   /* voids form and collapse on the void time constant; undelayed, they chattered
@@ -443,7 +447,7 @@
       s.t += h;
     }
 
-    function sgLevel(s) { return sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1); }
+    function sgLevel(s) { var v = sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1); return I.sg_level_unclamped ? v : Math.max(0, Math.min(100, v)); }   /* the narrow-range span: a dry SG read −60 %, an overfed one 11,459 % (MEASURED) */
     /* the level span ends at the top of the vessel (critic B2): a water-solid pressurizer reads 100 %, and
      * pzr_solid says so. Past it the steam-space floor (Vst ≥ 5 %) still stands in for liquid compression
      * — the full solid-plant treatment is P5's. */
@@ -488,7 +492,7 @@
        * all read this one value (Hard Rule 1; critic L3). The would_trip_truth injection reads truth instead. */
       var g = s.gauge || (s.gauge = {}), b = I.gauge_no_bias ? NO_BIAS : instBias;
       g.power_pct = si.power_pct + (b.power_pct || 0); g.pressure_mpa = si.pressure_mpa + (b.pressure_mpa || 0);
-      g.pzr_level_pct = si.pzr_level_pct + (b.pzr_level_pct || 0); g.sg_level_pct = si.sg_level_pct + (b.sg_level_pct || 0);
+      g.pzr_level_pct = si.pzr_level_pct + (b.pzr_level_pct || 0); g.sg_level_pct = I.sg_level_unclamped ? si.sg_level_pct + (b.sg_level_pct || 0) : Math.max(0, Math.min(100, si.sg_level_pct + (b.sg_level_pct || 0)));
       g.core_level_pct = si.core_level_pct + (b.core_level_pct || 0);
       g.flow_pct = si.flow_pct + (b.flow_pct || 0); g.thot_c = si.thot_c + (b.thot_c || 0); g.tcold_c = si.tcold_c + (b.tcold_c || 0);
       g.tavg_c = si.tavg_c + (b.tavg_c || 0); g.steam_pressure_mpa = si.steam_pressure_mpa + (b.steam_pressure_mpa || 0);
@@ -634,7 +638,7 @@
       pub.steam_pressure_mpa = s._Ps !== undefined ? s._Ps : C.Ps0_mpa;
       pub.t_sg_c = s.Ts;
       pub.sg_mass_kg = s.Msg; pub.hotwell_mass_kg = s.Mhw;
-      pub.sg_level_pct = sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1);
+      pub.sg_level_pct = sgLevel(s);
       pub.steam_flow_pct = 100 * ((s._mt || m_rated) + (s._md || 0) + (s._msv || 0)) / m_rated;
       pub.feed_flow_pct = 100 * s.fw / m_rated;
       pub.dump_pct = 100 * s.dump;
@@ -800,5 +804,5 @@
   }
 
   NS.createEngine = createEngine;
-  NS.water = { rhoW: rhoW, psatSec: psatSec, psatPri: psatPri, tsatSec: tsatSec, hfg: hfg, hf: hf };
+  NS.water = { rhoW: rhoW, psatSec: psatSec, psatPri: psatPri, tsatSec: tsatSec, hfg: hfg, hfgPri: hfgPri, hf: hf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
