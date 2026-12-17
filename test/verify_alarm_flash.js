@@ -11,6 +11,13 @@
  * LOAD (2026-12-15): 4/6 twice in 8 parallel copies ("one flasher" and "phase", 2 samples) — a re-parented tile sat off
  * the origin until the next paint's sync. app.js's watchAlarmFlashes now re-syncs in the microtask after the DOM
  * change: 10/10 and 12/12 parallel copies 6/6; both injections above still red.
+ * SIMPLIFIED PWR (2026-12-17, owner: "a lot of strobing of the indications in the simplified plant ... usually it strobes with
+ * alarms but sometimes without"): its REACTOR TRIP button flash (sbdTripFlash) was off the ALARM_FLASH list and animated
+ * box-shadow/background: MEASURED before the fix, paint mode + CPU x8, 120/120 samples paused, 7 phases. Here: feed cut to 0
+ * for 240 plant-s (trip limit crossed, critical tiles in), the same 6 s sample over every alarm flash on that page. And one
+ * flasher means one rate: every alarm flash's period must be equal (the gauge flash was 0.6 s beside 0.9 s tiles).
+ * INJECTIONS (run and seen red 2026-12-17): sbdTripFlash removed from ALARM_FLASH -> "Simplified: trip flash running" and
+ * "on the one flasher" red; gauge-alarm-flash back to .6s -> "one rate" red.
  * Run: node test/verify_alarm_flash.js */
 'use strict';
 var path = require('path');
@@ -38,7 +45,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var iv = setInterval(function () {
       var list = document.getAnimations().filter(function (a) { return a.animationName === 'alarmCritFlash' || a.animationName === 'gauge-alarm-flash'; });
       list.forEach(function (a) { anims++; if (a.playState !== 'running') notRun++; if (a.startTime !== 0) off0++;
-        var per = a.animationName === 'alarmCritFlash' ? 900 : 600, d = (((a.currentTime - document.timeline.currentTime) % per) + per) % per;
+        var per = a.effect.getTiming().duration, d = (((a.currentTime - document.timeline.currentTime) % per) + per) % per;
         phase[a.animationName + Math.round(d)] = 1; });
       document.querySelectorAll('.alarm-tile.unack.crit').forEach(function (t) { nodes.add(t);
         if (getComputedStyle(t).backgroundColor !== 'rgba(0, 0, 0, 0)') bg++;
@@ -53,6 +60,41 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('the phase against the document clock is constant (one value per flash kind)', r.phases <= 2, r.phases + ' distinct phases');
   ck('the tile stays clear; the tint is the compositor-run opacity overlay', r.tileBg === 0 && r.noOverlay === 0, 'bg ' + r.tileBg + ', no overlay ' + r.noOverlay);
   ck('no page errors', !errs.length, errs[0]);
+  // ---- one rate: every alarm flash's declared period, read from the stylesheets themselves (a file:// page cannot read
+  // its own cssRules). Every `animation: <name> <dur>` use of an alarm flash keyframe must carry the same duration.
+  var fs = require('fs'), rates = {};
+  ['ui/shell.css', 'ui/diagram/board/pwr_simple_board.css'].forEach(function (f) {
+    var src = fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), re = /animation:\s*(alarmCritFlash|gauge-alarm-flash|sbdTripFlash)\s+([\d.]+m?s)/g, m;
+    while ((m = re.exec(src))) { var ms = /ms$/.test(m[2]) ? parseFloat(m[2]) : parseFloat(m[2]) * 1000; (rates[m[1]] = rates[m[1]] || []).push(ms); }
+  });
+  rates = Object.keys(rates).reduce(function (o, k) { o[k] = rates[k].join('/'); return o; }, {});
+  var rv = Object.keys(rates).map(function (k) { return rates[k]; });
+  ck('one flasher, one rate: every alarm flash has the same period', Object.keys(rates).length >= 2 && Object.keys(rates).length === 3 && rv.join('/').split('/').every(function (x) { return +x === +rv[0].split('/')[0]; }), JSON.stringify(rates));
+  // ---- the Simplified PWR: trip button flash + critical tiles, paint mode forced, CPU x8
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), errs2 = [];
+  q.on('pageerror', function (e) { errs2.push(e.message); });
+  await q.goto(URL.replace('engine=pwr2', 'engine=pwr_simple').replace('channel=public', 'mmode=free')); await q.waitForSelector('#mainMenuBtn'); await q.waitForTimeout(1500);
+  for (var c = 0; c < 3; c++) { var cl = q.getByRole('button', { name: 'Close' }); if (await cl.count() && await cl.first().isVisible()) { await cl.first().click(); await q.waitForTimeout(300); } }
+  await q.evaluate(function () { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false; d.cmd({ action: 'set_feedwater_flow', pct: 0 });
+    while (s.simTime < 240) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+  await q.evaluate(function () { window.StdPipe._forcePaintLock(); });
+  var cdp2 = await q.context().newCDPSession(q); await cdp2.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await q.waitForTimeout(2000);
+  var t = await q.evaluate(function () { return new Promise(function (res) {
+    var n = 0, k = {}, t0 = performance.now();
+    var iv = setInterval(function () {
+      document.getAnimations().forEach(function (a) { var nm = a.animationName;
+        if (nm !== 'sbdTripFlash' && nm !== 'alarmCritFlash' && nm !== 'gauge-alarm-flash') return;
+        var o = k[nm] || (k[nm] = { samples: 0, notRunning: 0, offOrigin: 0 });
+        o.samples++; if (a.playState !== 'running') o.notRunning++; if (a.startTime !== 0) o.offOrigin++; });
+      if (++n >= 120 || performance.now() - t0 > 6000) { clearInterval(iv); res({ n: n, k: k, trip: (document.querySelector('#simpleBoard .sbd-trip') || {}).className }); }
+    }, 50); }); });
+  var tf = t.k.sbdTripFlash || { samples: 0, notRunning: 0, offOrigin: 0 };
+  ck('Simplified: the trip button is lit and flashing (feed cut, a trip limit crossed)', /\blit\b/.test(t.trip || '') && tf.samples > 0, (t.trip || 'no button') + '; ' + JSON.stringify(t.k));
+  ck('Simplified: the trip flash is running, never stepped from the paint', tf.samples > 0 && tf.notRunning === 0, tf.notRunning + ' of ' + tf.samples + ' samples paused');
+  ck('Simplified: every alarm flash on the page sits on the one flasher (startTime 0)', Object.keys(t.k).every(function (x) { return t.k[x].offOrigin === 0; }) && tf.samples > 0, JSON.stringify(t.k));
+  ck('Simplified: no page errors', !errs2.length, errs2[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

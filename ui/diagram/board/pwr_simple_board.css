@@ -61,7 +61,14 @@
 #simpleBoard .sbd-trip .sub { font-size: 11px; letter-spacing: .05em; line-height: 1.3; text-align: center; max-width: 100%; }
 #simpleBoard .sbd-trip.idle { background: #2a1010; border: 2px solid #5a2222; border-bottom-width: 5px; color: #c0453f; }
 #simpleBoard .sbd-trip.idle:hover { border-color: #8a3030; }
-#simpleBoard .sbd-trip.lit { background: #3a0e0e; border: 2px solid #ff5a5a; border-bottom-width: 5px; color: #ff7a7a; animation: sbdTripFlash 0.9s steps(1, end) infinite; }
+/* THE TRIP FLASH IS ON THE ONE FLASHER (owner 2026-12-17: "There's a lot of strobing of the indications in the simplified
+ * plant ... usually it strobes with alarms but sometimes without"). It used to animate box-shadow and background and was not
+ * in std_pipe's ALARM_FLASH, so in the owner's paint mode (4.6 paints/s) it was paused and stepped from the paint: MEASURED,
+ * forced paint lock + CPU x8, 120 of 120 samples paused, 7 distinct phases -- a strobe that needs no alarm. Now the button is
+ * steady and an overlay's OPACITY flashes (compositor-run, like .alarm-tile.unack.crit::after), on the shared 0.9 s flasher. */
+#simpleBoard .sbd-trip.lit { background: #2a0c0c; border: 2px solid #ff5a5a; border-bottom-width: 5px; color: #ff7a7a; isolation: isolate; box-shadow: inset 0 0 18px rgba(0,0,0,.55); }
+#simpleBoard .sbd-trip.lit::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+  background: #4a1010; box-shadow: 0 0 20px 7px rgba(255,70,70,.55); opacity: 0;   /* spread +2 px: the overlay starts inside the 2 px border, the old glow started outside it */ will-change: opacity; animation: sbdTripFlash 0.9s steps(1, end) infinite; }
 #simpleBoard .sbd-trip.lit .sub { color: #ffd166; }
 #simpleBoard .sbd-trip.tripped { background: #1a1414; border: 2px solid #4a3434; border-bottom-width: 5px; color: #c9a27a; }
 #simpleBoard .sbd-trip.tripped .big { font-size: 20px; }
@@ -70,11 +77,11 @@
   background: #1a1610; border: 2px solid #3a3222; border-bottom-width: 5px; color: #5a4c30; }
 #simpleBoard .sbd-lamp.lit { background: #3a2c0e; border-color: #ffd166; color: #ffd166; box-shadow: 0 0 14px 2px rgba(255,209,102,.35); }
 @keyframes sbdTripFlash {
-  0%   { box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 18px 4px rgba(255,70,70,.55); background: #4a1010; }
-  50%  { box-shadow: inset 0 0 18px rgba(0,0,0,.55); background: #2a0c0c; }
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  #simpleBoard .sbd-trip.lit { animation: none; box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 16px 3px rgba(255,70,70,.45); }
+  #simpleBoard .sbd-trip.lit::after { animation: none; opacity: 1; box-shadow: 0 0 16px 3px rgba(255,70,70,.45); }
 }
 
 /* reactivity strip */

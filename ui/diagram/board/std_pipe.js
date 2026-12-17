@@ -223,7 +223,9 @@
    * layer (ui/shell.css), which the compositor keeps on the wall clock. Keyed on the keyframe name. */
   /* bdActuatedFlash (protection latch) and bdMsgFlash (board message) joined 2026-12-15 (critic): opacity too, so the
    * compositor runs them. They sit on the board, so a FROZEN board still holds them (syncFlash), as before. */
-  var ALARM_FLASH = { alarmCritFlash: 1, 'gauge-alarm-flash': 1, bdActuatedFlash: 1, bdMsgFlash: 1 };
+  /* sbdTripFlash (the Simplified PWR's REACTOR TRIP button) joined 2026-12-17: the owner's "strobing ... sometimes without
+   * alarms" -- stepped from the paint it took 7 phases in 6 s. Opacity now, on the overlay (pwr_simple_board.css). */
+  var ALARM_FLASH = { alarmCritFlash: 1, 'gauge-alarm-flash': 1, bdActuatedFlash: 1, bdMsgFlash: 1, sbdTripFlash: 1 };
   /* ONE FLASHER: every alarm flash runs, anchored to the document timeline's origin, so all of them blink together
    * and a tile re-parented by the alarm layout (which restarts its CSS animation: layoutAlarms moves every tile through
    * a probe column) picks the common phase back up instead of restarting at "off". Measured before: one tile's flash

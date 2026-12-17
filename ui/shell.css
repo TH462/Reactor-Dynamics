@@ -330,7 +330,7 @@ body {
 .gauge .g-value { flex: 0 0 auto; font-size: 22px; font-weight: 650; line-height: 1.05; color: #5aad7c; }
 .gauge .g-units { font-size: 10px; color: var(--clr-dim-label); }
 .gauge.warn  .g-value { color: #ffd166; }
-.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after */
+.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .9s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after. 0.9 s since 2026-12-17: ONE flasher, one rate -- at 0.6 s beside the 0.9 s tiles and trip button the two beat (in step every 1.8 s), part of the owner's "strobing" */
 @keyframes gauge-alarm-flash { 50% { opacity: .4; } }
 /* trend arrow: dim at rest; color (not direction) signals deviation */
 .gauge .g-trend { font-size: 11px; color: #3a4e60; }
@@ -2002,7 +2002,7 @@ select.num-input { width: auto; }
 .pd-row.subcool { padding: 6px 0; border-top: 1px solid #141b24; border-bottom: 1px solid #141b24; }
 .pd-row.subcool .pv { font-size: 15px; }
 .pd-row.subcool .pv.warn { color: var(--caution); }
-.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; will-change: opacity; }
+.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .9s steps(1,end) infinite; will-change: opacity; }
 .sat-badge { font-size: 8px; font-weight: 700; color: var(--critical); border: .5px solid #6a1808; background: #1a0600;
   border-radius: 2px; padding: 1px 4px; margin-left: 6px; letter-spacing: .05em; }
 
