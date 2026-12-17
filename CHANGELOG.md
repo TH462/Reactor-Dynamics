@@ -65,6 +65,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc9] — 2026-12-16
 
+### Fixed — low-temperature overpressure protection is armed on any cold plant; walkthrough Part 1 step 8b keeps its time warp (#952, 2026-12-16)
+
+- **LTOP is armed whenever both leg temperatures are at or below 322 °F (161.1 °C), from any initial condition, with a bubble or water-solid; it disarms above 323 °F.** Before, it armed only on a cooldown's 322 °F crossing or a water-solid pressurizer and disarmed once a bubble was drawn (Westinghouse 1991, ML17262A378), so the `cold_shutdown` start was never armed. Source: Ginna TS Bases B 3.4.12 Rev 101 (ML20339A221), LTOP applies "in MODE 4 when any RCS cold leg temperature is less than or equal to the LTOP enable temperature … in MODE 5 … and in MODE 6 when the reactor vessel head is on", with no bubble exception.
+- **MEASURED, walkthrough Part 1 step 8b with the heaters on early (cold_shutdown, seed 42, full stack):** before, 666 psia (4.59 MPa) at Tavg 207.6 °F with the PORV shut, and the accumulator speed hold granted 1x for 5,278 plant-s. Pressure kept climbing to 1,615 psia (11.1 MPa) at 321.5 °F. After, the PORV lifts at about 420 psia (2.90 MPa) and holds the plant at 414–422 psia, and the hold never fires. Each lift is a new warning that drops WARP to 60x.
+- **Step 8b's row now reads "Check OFF is lit under HEATER. If it is not, press OFF."** It also carries a note on the repeated lifts. The heaters stay off until 8c.
+- **New gate:** a `heaters_early` route in `run_walkthrough_routes` rides with speed holds ON and asserts 8b's granted speed never falls under 60x. Reverting the fix turns it red: 1x at 665.5 psia.
+- Migration: none (`ltopSolidSeen` is kept in saves and is now always false).
+
 ### Changed — Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp (#950, 2026-12-16)
 
 - **On the simplified profile the pressurizer PORV and code safeties, the SG code safeties and the steam ADV vent and the same mass returns in the same step as cooler water, at the charging enthalpy, about 515 °F (268 °C) at power** — coordinator proposal 2026-12-16 on the owner's words ("Or we could cap the pressure without losing inventory?  This would be like having a fast makeup source while relieving pressure." / "We could think of the simplified plant as the 'arcade' version."); NOT an owner ruling. The vented fluid takes its enthalpy, which caps the pressure. Primary makeup enters at the charging connection (cold leg) at the charging stream's enthalpy; secondary makeup enters the hotwell. The PRT sees no flow, and the condenser carries none of the relief heat. This replaces the closed secondary's relief-to-condenser-while-available rule (`reliefCond`, `cd.last_relief_cond_kgs`). The full PWR is bit-identical: the true_state hash over a 1220 s full rejection and over a 900 s heater ride matches, and so does the save hash.

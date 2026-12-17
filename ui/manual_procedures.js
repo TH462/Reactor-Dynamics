@@ -1022,9 +1022,13 @@
               ask: 'Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.',
               wait_speed: 1, label: 'HX SPLIT at 0 %', hl: ['RHR — HX Split'] },
             { p: 'tavg_c', op: '>', v: 165.56,
-              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. Leave HEATER as it is; PRIMARY PRESSURE stays under 425 psi.',
+              /* #952 (2026-12-16): the heaters stay OFF until 8c. With them on here, LTOP (armed below 322 F from any IC
+               * since #952) lifts the PORV at about 420 psia every 30-60 plant-s and each lift drops WARP to 60x (MEASURED,
+               * cold_shutdown seed 42); before #952 nothing lifted and the accumulator hold froze the clock at 1x. */
+              ask: 'Check OFF is lit under HEATER. If it is not, press OFF. Then wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps; PRIMARY PRESSURE stays under 425 psi.',
+              note: 'Heaters on now lift the relief valve at 425 psi again and again, and each lift slows the clock.',
               wait_speed: 600, label: 'AVG COOLANT TEMPERATURE at 330 °F',
-              hl: [], hl_watch: ['Tavg', 'Primary Pressure'] },
+              hl: [], hl_watch: ['Tavg', 'Primary Pressure', 'Pressurizer Heater — Off'] },
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split
              * (carried over); 9a is the press, 1x. */
             { p: 'heater_auto', op: '>', v: 0, cmd: { action: 'set_heater', auto: true },
@@ -1072,7 +1076,7 @@
            * ALARM_DROP_PRIORITIES, so declaring `pzr_level_dev_high` would buy nothing and would
            * still be a claim about what this step causes. */
           expect_alarms: ['rhr_not_aligned'],
-          hl: ['RHR — HX Split', 'Pressurizer Heater — Auto'], hl_watch: ['Tavg', 'Pressurizer Heaters (PZR)', 'Primary Pressure'] },
+          hl: ['RHR — HX Split', 'Pressurizer Heater — Auto'], hl_watch: ['Tavg', 'Pressurizer Heaters (PZR)', 'Primary Pressure', 'Pressurizer Heater — Off'] },
         /* THE WINDOW IS A TRANSIT, AND THE NUMBERS WERE STALE *(OWNER, 2026-09-02 playtest, #608
          * item 3, filed as a BLOCKER: "I couldnt open the valve, something was blocking it and the
          * step wasnt clear as to what i need to do")*.

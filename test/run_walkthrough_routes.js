@@ -228,6 +228,14 @@ var ROUTES = {
       { id: 'pressure_sp_high', kind: 'overshoot', at: 'cmd:set_pressure_setpoint',
         set: { policy: 'seq', gap_s: 120, cmds: [{ action: 'set_pressure_setpoint', mpa: 15.9 }, { action: 'set_pressure_setpoint', mpa: 15.41 }] } },
       { id: 'rewind_mid_heaters', kind: 'rewind mid-step', at: 'cmd:set_heater', set: { rewind_after: 600 } },
+      /* #952 (2026-12-16): the heaters pressed to AUTO at 8a, before the heat-up wait, and left on. With SPEED HOLDS ON
+       * (the player's service), 8b's granted clock must never fall under the WARP drop's 60x: LTOP caps pressure under
+       * the 665 psi accumulator window, so the accumulator speed hold (1x) cannot latch. Each LTOP lift is a new warning
+       * on a quiet board and drops WARP to 60x (simulation_service _dropWarp) -- the plant telling the truth, and the
+       * reason 8b's first row now asks for HEATER OFF; the floor is 60, not 600 (MEASURED 2026-12-16: min 60x). Before #952 a cold boot with a bubble was never
+       * LTOP-armed; pressure reached 666 psia at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
+      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 2, v: 600, floor: 60 },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
        * to AUTO early — step 13's press, made at step 5 — so step 6 opens with 6a unmet, which is
        * also how a plant cooled down by `pwr_cooldown` arrives (dump in AUTO, measured). The
@@ -1231,7 +1239,7 @@ function runJob(legId, routeId, mutId, ctx) {
     svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MIS0 && MIS0.seed) || 42) });   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
     /* a mistake may start the leg on another IC (`from`) -- the manual's Walkthrough button starts it on the plant as it stands (#823 review) */
     svc.selectPlant('pwr2', (MIS0 && MIS0.from) || proc.from, null, undefined);
-    svc.running = true; svc.attentionStops = false; svc.speedHolds = false;
+    svc.running = true; svc.attentionStops = false; svc.speedHolds = !!(MIS0 && MIS0.speed_holds);   /* #952: a mistake may ride the player's speed holds */
     svc.configurePacing({ warp: true });
     svc.timeAcceleration = 10;
   }
@@ -1650,6 +1658,14 @@ function runJob(legId, routeId, mutId, ctx) {
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
     setSpeed(spd);
+    /* `grant` (#952): the speed the SERVICE granted while the named row is the first unmet one and the card asks for its rung */
+    if (MIS0 && MIS0.grant && k === MIS0.grant.step - 1 && out[k]) {
+      var gq = -1; for (var gi = 0; gi < rows.length; gi++) if (!rows[gi].met) { gq = gi; break; }
+      if (gq === MIS0.grant.row - 1 && spd >= MIS0.grant.v) {
+        out[k].grant_n = (out[k].grant_n || 0) + 1;
+        if (out[k].grant_min == null || svc.timeAcceleration < out[k].grant_min) { out[k].grant_min = svc.timeAcceleration; out[k].grant_min_t = t() - T0; out[k].grant_min_p = pv('pressure_mpa'); }
+      }
+    }
     /* `act_pause_s` (2026-11-13): a step that stops the clock on a late press. The plant-second delay below can never
      * elapse on a held clock, so the dawdling player is the one who presses once the card says the clock is stopped --
      * after a few held ticks, like the `pause` ack above. */
@@ -2685,6 +2701,13 @@ function verdicts(r) {
       v.max_dur = { ok: !!sx && sx.dur_min != null && sx.dur_min * 60 <= MD.max_dur.s,
         name: '[' + r.kind + ']: step ' + MD.max_dur.step + ' is done inside ' + MD.max_dur.s + ' plant-s',
         note: sx ? 'step ' + sx.n + ' ' + f(sx.dur_min) + ' plant-min, by ' + (sx.by || '-') : 'step never reached' };
+    }
+    /* `grant` (#952): the granted clock never fell under the card's rung while the row waited */
+    if (MD && MD.grant) {
+      var sgx = (r.steps || []).filter(function (st) { return st.n === MD.grant.step; })[0];
+      v.grant = { ok: !!sgx && sgx.grant_n > 0 && sgx.grant_min >= MD.grant.floor,
+        name: '[' + r.kind + ']: step ' + MD.grant.step + ' row ' + MD.grant.row + ' asks ' + MD.grant.v + 'x and is never GRANTED under ' + MD.grant.floor + 'x with speed holds on (no speed hold latches)',
+        note: sgx && sgx.grant_n ? 'granted min ' + sgx.grant_min + 'x over ' + sgx.grant_n + ' ticks' + (sgx.grant_min < MD.grant.v ? ' (first under ' + MD.grant.v + 'x at +' + f(sgx.grant_min_t / 60) + ' plant-min, ' + f(sgx.grant_min_p * 145.038) + ' psia)' : '') : 'row never waited at the rung' };
     }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
