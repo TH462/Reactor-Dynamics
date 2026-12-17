@@ -65,6 +65,10 @@
 #simpleBoard .sbd-trip.lit .sub { color: #ffd166; }
 #simpleBoard .sbd-trip.tripped { background: #1a1414; border: 2px solid #4a3434; border-bottom-width: 5px; color: #c9a27a; }
 #simpleBoard .sbd-trip.tripped .big { font-size: 20px; }
+/* the RELIEF OPEN lamp (#950): the trip button's lamp shape, steady (no flash), in the board's amber */
+#simpleBoard .sbd-lamp { position: absolute; display: flex; font-family: "IBM Plex Mono", ui-monospace, monospace; align-items: center; justify-content: center; z-index: 1; box-sizing: border-box; font-size: 17px; font-weight: 700; letter-spacing: .14em; border-radius: 6px;
+  background: #1a1610; border: 2px solid #3a3222; border-bottom-width: 5px; color: #5a4c30; }
+#simpleBoard .sbd-lamp.lit { background: #3a2c0e; border-color: #ffd166; color: #ffd166; box-shadow: 0 0 14px 2px rgba(255,209,102,.35); }
 @keyframes sbdTripFlash {
   0%   { box-shadow: inset 0 0 18px rgba(0,0,0,.55), 0 0 18px 4px rgba(255,70,70,.55); background: #4a1010; }
   50%  { box-shadow: inset 0 0 18px rgba(0,0,0,.55); background: #2a0c0c; }

@@ -59,11 +59,14 @@
    * drove backpressure to C-9 removal (7.6 inHg abs) and the dumps limit-cycled 0 <-> 213 kg/s.
    * MEASURED 2026-12-16, 1200 s full rejection from hot full power, rods held: scale 1 -> 205 C-9
    * transitions, 18 safety lifts, backpressure 7.61 inHg abs; 1.5 -> 0, 0, 4.57; 2.14 -> 0, 0,
-   * 2.42 (the design point); 3 -> 0, 0, 1.50. At normal power the simplified condenser reads 0.93 vs
-   * 2.40 inHg abs backpressure, 11.4 vs 24.5 degF CW rise and 76.8 vs 107.2 degF shell temperature
-   * against the full PWR's (MEASURED by the critic, 2026-12-16) — UNVERIFIED, a consequence of the
-   * sizing, not a sourced condenser. */
-  var SIMPLE_COND_SCALE = 2.14;
+   * 2.42 (the ~2.1 design point); 3 -> 0, 0, 1.50. SHIPPED AT 1.5 (coordinator proposal 2026-12-16,
+   * with the vent-plus-makeup relief: the relief steam no longer loads the condenser, so the
+   * margin above the dump alone is not needed; 4.57 inHg abs is still under C-9's 7.6). At normal
+   * power (300 s settled, hot full power) the simplified condenser at 1.5 reads 1.34 vs 2.40 inHg
+   * abs backpressure, 16.3 vs 24.5 degF CW rise and 88.2 vs 107.3 degF shell temperature against
+   * the full PWR's (MEASURED 2026-12-16; at 2.14 it read 0.93, 11.4, 76.8) — UNVERIFIED, a
+   * consequence of the sizing, not a sourced condenser. */
+  var SIMPLE_COND_SCALE = 1.5;
   /* #514: per-step temperature through the table (pwr2_core's idiom) */
   var VT = RD.vtable;
   var TFH = VT ? VT.T_from_h : W.T_from_h;
@@ -958,8 +961,9 @@
     /* THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
      * better" (RULINGS.md, 2026-12-16: "Not venting would remove two parts, the vent and the
      * makeup water. I think simpler is better. Thoughts?"). NOT an owner ruling. On the
-     * simplified plant the code safeties and the ADV discharge to the condenser (stepInner,
-     * the hotwell ledger) and there is no hotwell makeup or reject: the CST stays inert. The
+     * simplified plant there is no hotwell makeup or reject: the CST stays inert. Its relief
+     * paths vent with instant makeup (2026-12-16, stepInner reliefMakeup — that replaced the
+     * relief-to-condenser rule this note first described). The
      * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
     if (eng.simplified) eng.cd.makeup_enabled = false;
     return eng;
@@ -1820,13 +1824,12 @@
        * after this, on this step's P_cond — one step old, the house convention), at the
        * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
        * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
-      dump_kgs: (eng.cd.last_dump_kgs || 0) +
-                /* #950 CLOSED SECONDARY (coordinator proposal 2026-12-16 on the owner's "simpler is
-                 * better"): on the simplified plant the safeties' and the ADV's steam goes to the
-                 * condenser too, so it loads the condenser exactly as dump steam does — the mass
-                 * comes back to the hotwell, the latent heat has to go somewhere, and that is the
-                 * circulating water. Last step's flow, the same one-step convention. */
-                (eng.simplified === true ? (eng.cd.last_relief_cond_kgs || 0) : 0),
+      /* #950 VENT PLUS INSTANT MAKEUP (coordinator proposal 2026-12-16 on the owner's words — see
+       * reliefMakeup below): the safeties' and the ADV's steam is NOT condenser load on either
+       * plant. On the simplified plant its enthalpy leaves with the vented steam, which is what
+       * caps the pressure; only its mass comes back, cold, to the hotwell. (Retired: the closed
+       * secondary's relief-to-condenser rule, last_relief_cond_kgs.) */
+      dump_kgs: (eng.cd.last_dump_kgs || 0),
       dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
@@ -1885,13 +1888,20 @@
       dump_capacity_frac: eng.simplified === true ? 1.0 : undefined
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
-    /* #950 closed secondary: written on the simplified plant ONLY, so the shipped plant's cd (and
-     * its save) is unchanged; an old save carries no field and reads 0 for one step */
-    /* ... and ONLY while the condenser can take it (C-9 available: vacuum and circulating water).
-     * With the condenser lost the relief steam vents and leaves the loop (critic M1, 2026-12-16:
-     * without this gate a CW-pump trip "condensed" 61.2 t into the hotwell in 300 s). */
-    var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : 0;
-    if (eng.simplified === true) eng.cd.last_relief_cond_kgs = reliefCond;
+    /* #950 VENT PLUS INSTANT MAKEUP, SECONDARY (coordinator proposal 2026-12-16 on the owner's
+     * words, RULINGS.md — NOT an owner ruling: "Or we could cap the pressure without losing
+     * inventory?  This would be like having a fast makeup source while relieving pressure."; "We
+     * could think of the simplified plant as the 'arcade' version."). On the simplified plant the
+     * code safeties and the ADV VENT exactly as on the shipped plant — the steam leaves the SG
+     * with its enthalpy, which is what caps the pressure — and the SAME mass comes back in the
+     * same step as condensate-temperature water into the hotwell (the hotwell carries no
+     * temperature: feed leaves it at the fixed G.SG.h_feed, so "condensate temperature" is that
+     * plant-wide convention). Unconditional — it does not need the condenser, so a lost condenser
+     * no longer drains the loop either. DECLARED: an arcade simplification, no real plant has it.
+     * Shipped plant: 0, its relief leaves the loop. Replaces the closed secondary's
+     * relief-to-condenser-while-available rule (reliefCond / cd.last_relief_cond_kgs, retired
+     * 2026-12-16; an earlier simplified save may still carry that cd field, read by nothing). */
+    var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0;
     /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
      * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
      * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
@@ -2043,12 +2053,11 @@
      * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
      * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
      * named path and is counted vented — the same mass the steam ledger already loses.)
-     * THE CLOSED SECONDARY (#950, coordinator proposal 2026-12-16 on the owner's "simpler is
-     * better" — not an owner ruling): on the SIMPLIFIED plant the safeties and the ADV discharge
-     * to the condenser while it is available, so their share ends in the hotwell as well, and
-     * makeup/reject is off — nothing leaves the loop and nothing enters it. The steam line break still leaves: it is a
-     * failure, and the simplified plant has none. */
-    var toCond = steam + rr.dump_kgs + reliefCond;
+     * THE SIMPLIFIED PLANT (#950, coordinator proposal 2026-12-16 on the owner's words — not an
+     * owner ruling): the safeties' and the ADV's share returns to the hotwell as instant makeup
+     * (reliefMakeup above), and makeup/reject is off — the loop's mass never changes. The steam
+     * line break still leaves: it is a failure, and the simplified plant has none. */
+    var toCond = steam + rr.dump_kgs + reliefMakeup;
     var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;
     var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs,
                                            rated_kgs: eng.rated_steam, afw_kgs: afwCst });
@@ -2193,6 +2202,19 @@
           srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });
           break;
         }
+      }
+      /* #950 VENT PLUS INSTANT MAKEUP, PRIMARY (coordinator proposal 2026-12-16 on the owner's
+       * words, RULINGS.md — NOT an owner ruling: "Or we could cap the pressure without losing
+       * inventory?  This would be like having a fast makeup source while relieving pressure.").
+       * On the simplified plant the PORV and code-safety discharge leaves with its enthalpy (the
+       * pressurizer's own debit, above) and the SAME mass returns in the same step as the loop's
+       * debit, at the existing charging connection (the cold leg) and at the charging stream's own
+       * enthalpy (pwr2_cvcs's h_in, the regen-HX outlet). It does not ride the charging pumps: an
+       * arcade makeup source, DECLARED, no real plant has it. Boron: the stream carries the
+       * loop's own concentration, so the one ledger needs no entry. */
+      if (eng.simplified === true) {
+        var chgIn = (cvr.sources || [])[0];
+        srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: chgIn ? chgIn.h : W.h_l(60, sys.P), tag: 'relief_makeup' });
       }
     }
     var heats = rrx.heats;
@@ -2480,7 +2502,10 @@
      * `dtAcc`, the plant's own report. Mass the plant did not lose cannot arrive anywhere, so a
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
-    var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
+    /* #950 vent plus instant makeup (coordinator proposal 2026-12-16): on the simplified plant the
+     * relief does NOT go to the PRT — the tank sees no flow, and the vented steam's mass and energy
+     * leave the model (its mass is returned as makeup, above); containment sees nothing either. */
+    var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;
     if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
     /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
      * would have made is never stepped rather than stepped and dropped (critic L1) */

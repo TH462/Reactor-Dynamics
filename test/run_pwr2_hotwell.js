@@ -324,7 +324,7 @@ var MUTATIONS = [
   ['an old save migrates to an empty hotwell', 'pwr2_condenser', 'isFinite(cd.hotwell_kg))) cd.hotwell_kg = hotwellNormalKg();', 'isFinite(cd.hotwell_kg))) cd.hotwell_kg = 0;'],
   ['the level is not pegged at the span', 'pwr2_condenser', 'function hotwellLevelPct(kg) { return Math.max(0, Math.min(100, 100 * kg / hotwellSpanKg())); }',
    'function hotwellLevelPct(kg) { return Math.max(0, 100 * kg / hotwellSpanKg()); }'],
-  ['the dumps\' condensate is dropped', 'pwr2_engine', 'var toCond = steam + rr.dump_kgs + reliefCond;', 'var toCond = steam + reliefCond;'],
+  ['the dumps\' condensate is dropped', 'pwr2_engine', 'var toCond = steam + rr.dump_kgs + reliefMakeup;', 'var toCond = steam + reliefMakeup;'],
   ['vented steam counted as condensate', 'pwr2_engine', 'var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;',
    'var condKgs = sr.steam_delivered_kgs;'],
   ['the feed cap at the inventory is removed', 'pwr2_engine', 'if (dt > 0 && feedKgs * dt > eng.cd.hotwell_kg) {', 'if (false) {'],
@@ -334,10 +334,11 @@ var MUTATIONS = [
   ['true_state drops the inventory', 'pwr2_true_state', "put('hotwell_mass_kg',             cd.hotwell_kg);", ''],
   ['the instrument reads the wrong source', 'pwr2_instruments', "src: 'hotwell_level_pct',", "src: 'sg_level_pct',"],
   /* the critic's four (M1, 2026-12-16) — blind to the engine-ledger closure, each must redden now */
-  /* anchors moved 2026-12-16 (#950 closed secondary: the shipped plant's arm of the reliefCond ternary) */
-  ['ADV counted as condensate', 'pwr2_engine', 'var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : 0;', 'var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : rr.adv_kgs;'],
-  ['safeties counted as condensate', 'pwr2_engine', 'var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : 0;', 'var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : rr.safety_kgs;'],
-  ['SLB counted as condensate', 'pwr2_engine', 'var toCond = steam + rr.dump_kgs + reliefCond;', 'var toCond = steam + rr.dump_kgs + slbDemand + reliefCond;'],
+  /* anchors moved 2026-12-16 (#950 closed secondary: the shipped plant's arm of the reliefCond ternary);
+   * re-pointed 2026-12-16 again (vent plus instant makeup: reliefCond became reliefMakeup) */
+  ['ADV counted as condensate', 'pwr2_engine', 'var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0;', 'var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : rr.adv_kgs;'],
+  ['safeties counted as condensate', 'pwr2_engine', 'var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0;', 'var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : rr.safety_kgs;'],
+  ['SLB counted as condensate', 'pwr2_engine', 'var toCond = steam + rr.dump_kgs + reliefMakeup;', 'var toCond = steam + rr.dump_kgs + slbDemand + reliefMakeup;'],
   ['condensate at demand, not delivered', 'pwr2_engine', 'var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;', 'var condKgs = toCond;'],
   /* H2 — the annunciators */
   ['HOTWELL LVL LO setpoint drifts off the band', 'pwr_control', "instrument: 'hotwell_level',    direction: 'low',      setpoint: 43.75,", "instrument: 'hotwell_level',    direction: 'low',      setpoint: 30.0,"],
