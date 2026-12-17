@@ -127,7 +127,7 @@
     pwr_arcade: {
       label: 'Arcade PWR',
       stage: 'preview',
-      desc: 'The Simplified PWR on its own faster arcade engine (test_pwr_arcade.html; no board yet).',
+      desc: 'The Simplified PWR on its own faster arcade engine: the home-page card (index.html) and its board, ui/arcade.html (and the P4 smoke page, test_pwr_arcade.html).',
       soon: 'The arcade PWR, a faster all-manual plant for watching the dynamics, is being built.',
     },
   };

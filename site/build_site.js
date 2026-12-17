@@ -210,6 +210,7 @@ function checkHtml(rel) {
 }
 ALL_PAGES.forEach(checkHtml);
 checkHtml('ui/shell.html');
+checkHtml('ui/arcade.html');   // the arcade board (flag pwr_arcade), an app page like the shell: link-checked, rewritten, busted
 APP_PAGES.forEach(checkHtml);
 
 /* ------------------------------------------------ EXTENSIONLESS URLS, OUTPUT ONLY
@@ -266,6 +267,7 @@ function rewriteHtml(rel) {
 }
 ALL_PAGES.forEach(rewriteHtml);
 rewriteHtml('ui/shell.html');
+rewriteHtml('ui/arcade.html');
 if (deadLinks.length) {
   console.error('\nRewrite skipped these — the target is not in the output:');
   deadLinks.forEach((d) => console.error('  ' + d));
@@ -327,6 +329,7 @@ function bustAssets(rel) {
 }
 ALL_PAGES.forEach(bustAssets);
 bustAssets('ui/shell.html');
+bustAssets('ui/arcade.html');
 
 // /sim must land on the FINAL url, not one that redirects again.
 fs.writeFileSync(path.join(OUT, '_redirects'),

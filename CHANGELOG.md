@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — Arcade PWR board, preview only (2026-12-17)
+
+- **`ui/arcade.html`**, the board for the arcade plant (`pwr_arcade`), built to the owner-adopted design (`inbox/arcade_design/design.md` revision 3): six gauges, the full board's diagram cut down to one loop and one feed pump, control cards beside their components on a desktop and in four thumb tabs (REACTOR, COOLANT, STEAM, TREND) on a phone, a XENON card that leads with rod steps, WHAT IS MOVING POWER (boron fixed, read-only), WHERE THE HEAT GOES, a strip chart with REWIND, an end-state banner with TRY AGAIN on core damage or melt, a first-visit "How to play" card, FEEDBACK and MENU.
+- **Behind flag `pwr_arcade` (preview):** on the public channel the page builds nothing; the home page's Works in Progress section gets an "Arcade PWR" row beside the Simplified PWR row, which stays until the owner retires that profile (spec §9 item 6).
+- Every reading is an instrument: `pwr_arcade_shell.js` publishes the board's other indications (generator output, flows, dump and valve positions, trip demands, subcooling margin from the pressure and hot-leg gauges, and the computed xenon and reactivity displays). Gate: `test/verify_arcade_board_ui.js`, 21 checks, 19 injections.
+
 ## [Alpha 1.11.1] — 2026-12-17
 
 ### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)

@@ -804,5 +804,5 @@
   }
 
   NS.createEngine = createEngine;
-  NS.water = { rhoW: rhoW, psatSec: psatSec, psatPri: psatPri, tsatSec: tsatSec, hfg: hfg, hfgPri: hfgPri, hf: hf };
+  NS.water = { rhoW: rhoW, psatSec: psatSec, psatPri: psatPri, tsatPri: tsatPri, tsatSec: tsatSec, hfg: hfg, hfgPri: hfgPri, hf: hf };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -55,8 +55,30 @@
     var r = {}, g = p.inst || {};
     for (k in g) r[k] = g[k];
     r.rps_scrammed = p.scrammed === true;   /* the STATUS instrument the layer mirrors into its rps latch (control_kernel) */
+    boardReadings(p, r);
     this.instruments.reading = r;
   };
+
+  /* THE BOARD'S OTHER READINGS (arcade board build, 2026-12-17). The arcade board reads ONLY snap.instruments
+   * (Hard Rule 1), so every value it shows that the engine's lagged instrument layer does not carry is published
+   * here, named as the indication a real board would have. These are UNLAGGED: position, breaker and flow
+   * indications, the generator meter, the trip-demand annunciator (would_trip is evaluated on the lagged gauges,
+   * pwr_arcade_engine.js evalTrips) and two COMPUTED displays no plant has a meter for (xenon effect, reactivity
+   * balance; the board labels them computed). The subcooling margin is the subcooling monitor's own sum: Tsat of
+   * the PRESSURE GAUGE minus the HOT-LEG GAUGE, both lagged instruments. */
+  function boardReadings(p, r) {
+    var W = NS.water;
+    r.mwe_output = p.mwe; r.steam_flow_pct = p.steam_flow_pct; r.feed_flow_pct = p.feed_flow_pct;
+    r.dump_pct = p.dump_pct; r.governor_pct = p.governor_pct; r.rcp_running = p.rcp_running === true;
+    r.relief_open = p.porv_open === true || p.pzr_safety_open === true;
+    r.heater_kw = p.pzr_heater_kw; r.spray_valve_pct = p.spray_pct;
+    r.rod_steps = p.rod_steps; r.boron_ppm = p.boron_ppm;
+    r.core_heat_pct = p.core_heat_pct;                 /* the calorimetric: core heat, not fission power */
+    r.would_trip = p.would_trip; r.core_state = p.core_state; r.pzr_solid = p.pzr_solid === true;
+    r.xenon_pct_eq = p.xenon_pct_eq; r.xenon_effect = p.xenon_effect; r.reactivity_terms_pcm = p.reactivity_terms_pcm;
+    var g = r.pressure_mpa, th = r.thot_c;
+    r.subcool_margin_c = (typeof g === 'number' && g > 0.1 && typeof th === 'number' && W && W.tsatPri) ? W.tsatPri(g, th) - th : null;
+  }
 
   ArcadeEngine.prototype.step = function (dt) { this.E.step(dt); this._sync(); };
   ArcadeEngine.prototype.getTrueState = function () { return this._ts; };
