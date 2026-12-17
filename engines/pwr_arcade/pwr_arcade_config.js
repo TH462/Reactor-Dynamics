@@ -149,6 +149,7 @@
     porv_reseat_psi: +85,          /* INHERITED pwr2_pressurizer.js:523 */
     porv_kg_s: 179000 / 7936.64,   /* 22.55 kg/s, one PORV, INHERITED pwr2_pressurizer.js:495 ("179,000 lb/hr") */
     safety_open_mpa: 17.24,        /* INHERITED pwr2_pressurizer.js:521 */
+    safety_accum: 0.03,            /* pressurizer safeties: +3 % accumulation, PROPOSED by analogy with the SG safeties' INHERITED pwr2_relief.js:100 (critic H1) */
     safety_reseat_mpa: 17.24 * 0.97, /* PROPOSED 3 % blowdown */
     safety_kg_s: 2 * 179000 / 7936.64, /* PROPOSED: two PORVs' worth */
     heater_loss_kW: 16.41,         /* MEASURED: the heater power that holds full power steady */

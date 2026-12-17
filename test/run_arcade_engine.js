@@ -47,6 +47,13 @@
  *   P5 oxidation      ← no_oxidation         (reddens the "exceeds decay heat" row)
  *   P5 latches        ← damage_unlatched     (damage recomputed each step: a quench clears it)
  *   P5 trip ×3        ← trip_blind           (no protection function asserts, so the player never trips)
+ *   H1 pump trip      ← no_core_boiling      (critic H1, P5 round 1: an outlet past saturation raises pressure instead
+ *                                               of boiling — power 100.8 % at 60 s, PORV and safeties lift, MEASURED)
+ *   H1 backstop ×2    ← floor_unbounded      (boiling off: the floor follows Psat(Thot) to 21.98 MPa, past lift + 3 %)
+ *                     ← qvent_pzr_water      (boiling off: vent latent heat charged to the loop with water still in the
+ *                                               pressurizer — Ta −4.83 °C, power 120.6 %, the critic's H1 mechanism)
+ * TIME (critic M1, P5 round 1): every P5 time here is PLANT seconds, and the service runs at real time — a player
+ * waits those seconds. Heat-up is not compressed; decay heat is (slow groups ×60), which LENGTHENS a boil-off.
  *   no boron          ← boron_cmd_accepted   — only the set_auto_setpoint refusal carries the proof;
  *                                            set_boron and dilute are labelled default refusals (no case)
  *
@@ -155,6 +162,16 @@ function p5ride(inject, r, opt) {
     if (opt.stopAt === 'melt' && ev.melt && t > ev.melt + 30) break;
   }
   return { E: E, ev: ev, trip: trip, badAt: badAt, satWorst: satWorst, satN: satN, fisMax: fisMax, oxLow: oxLow, oxHigh: oxHigh, coveredHot: coveredHot, hotUncov: hotUncov, vent: vent };
+}
+function h1ride(inject) {
+  var E = NS.createEngine({ inject: inject }); E.command({ action: 'set_rcp', running: false });
+  var pMax = 0, nMax = 0, ta20 = 0, taMin = 1e9, n60 = 0;
+  for (var i = 1; i <= 600; i++) {
+    E.step(0.1); var st = E._st, t = i / 10;
+    pMax = Math.max(pMax, st.P); if (t > 15) nMax = Math.max(nMax, st.n); if (i === 200) ta20 = st.Ta; if (i === 600) n60 = st.n;
+    if (t > 20 && E.state.loop_void_pct === 0) taMin = Math.min(taMin, st.Ta);
+  }
+  return { pMax: pMax, nMax: nMax, n60: n60, taDrop: ta20 - taMin };
 }
 function fmtEv(ev) { return ['empty', 'uncover', 'damage', 'melt'].map(function (k) { return k + ' ' + (ev[k] ? ev[k] + ' s' : '—'); }).join(', '); }
 
@@ -367,6 +384,25 @@ var PROBES = [
       return ['(' + k + ') tripped when would_trip first lists: no uncovery and no damage in ' + T + ' s', o.trip !== null && !o.ev.uncover && !o.ev.damage,
         'trip at ' + o.trip + ' s; ' + fmtEv(o.ev) + '; end inventory ' + o.E.state.rcs_inventory_pct.toFixed(1) + ' %'];
     });
+  } },
+
+  /* ---- critic H1 (P5 round 1): a pump trip with no scram — power falls and pressure stays under the safeties ---- */
+  { name: 'P5-H1 pump trip, no scram', inj: 'no_core_boiling', run: function (inject) {
+    var o = h1ride(inject), cap = NS.CONFIG.safety_open_mpa * (1 + NS.CONFIG.safety_accum);
+    /* PWR2 Simplified, same action (critic probe p5b, MEASURED): 69.7 % at 30 s, 59.1 % at 60 s, 2,090 psia, no PORV */
+    return [['pump trip, no scram: power falls (≤ 80 % at 60 s; PWR2 59.1 %) and never exceeds rated after 15 s; pressure ≤ lift + 3 %',
+      o.n60 <= 0.80 && o.nMax < 1.0 && o.pMax <= cap + 1e-4,
+      'power ' + (100 * o.n60).toFixed(1) + ' % at 60 s, max ' + (100 * o.nMax).toFixed(1) + ' %; ' + (o.pMax * 145.038).toFixed(0) + ' psia max (' + o.pMax.toFixed(2) + ' MPa) vs ' + (cap * 145.038).toFixed(0)]];
+  } },
+  { name: 'P5-H1 backstop floor bounded', inj: 'floor_unbounded', run: function (inject) {
+    var o = h1ride(['no_core_boiling'].concat(inject || [])), cap = NS.CONFIG.safety_open_mpa * (1 + NS.CONFIG.safety_accum);
+    return [['boiling off (backstop alone): the saturation floor stops at the safety lift + 3 % accumulation', o.pMax <= cap + 1e-4,
+      (o.pMax * 145.038).toFixed(0) + ' psia max (' + o.pMax.toFixed(3) + ' MPa) vs ' + cap.toFixed(3) + ' MPa']];
+  } },
+  { name: 'P5-H1 backstop vent heat', inj: 'qvent_pzr_water', run: function (inject) {
+    var o = h1ride(['no_core_boiling'].concat(inject || []));
+    return [['boiling off: no vent latent heat is charged to the loop while the pressurizer holds water (Ta falls ≤ 1 °C)', o.taDrop <= 1,
+      'Ta fell ' + o.taDrop.toFixed(2) + ' °C (' + (o.taDrop * 1.8).toFixed(2) + ' °F) from 20 s to the pressurizer emptying']];
   } },
 
   /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */
