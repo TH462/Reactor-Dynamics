@@ -74,7 +74,8 @@
  *         layer that knows where each kilogram went); this module owns the inventory.
  *   ⚠ THE SIMPLIFIED PWR IS A CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the
  *         owner's "simpler is better", not an owner ruling: there the safeties and the ADV
- *         discharge to THIS shell (mass to the hotwell, heat with the dump steam) and makeup is
+ *         discharge to THIS shell while it is available (mass to the hotwell, heat with the dump
+ *         steam; the shell is sized up by drivers.capacity_scale) and makeup is
  *         forced off, so only the break leaves (pwr2_engine, the hotwell ledger). The full PWR
  *         is as written above.
  *
@@ -449,6 +450,11 @@
                       'will not derive it from a steam flow that has already expanded.');
     }
     var cw = cd.cw_flow_kgs !== null ? cd.cw_flow_kgs : cwFlowKgs(cd.rated_thermal_kW);
+    /* drivers.capacity_scale (#950): a profile's own condenser size, multiplying the circulating
+     * water flow and the conductance together. Only the simplified PWR passes one (UNVERIFIED,
+     * sized for its 100 % dump — pwr2_engine SIMPLE_COND_SCALE). Absent, the sourced condenser. */
+    var capScale = drivers.capacity_scale > 0 ? drivers.capacity_scale : 1;
+    if (capScale !== 1) cw *= capScale;
     var running = drivers.cw_pumps_running === undefined ? true : !!drivers.cw_pumps_running;
     if (!running) cw = 0;
 
@@ -466,6 +472,7 @@
                                   Math.max(0, Math.min(1, drivers.air_binding_frac || 0)));
     if (degrade < 0) degrade = 0;
     var UA_kW = COND.U_w_m2k * areaM2() * degrade / 1000;
+    if (capScale !== 1) UA_kW *= capScale;
 
     /* THE HEAT ARRIVING (#874 b). Two streams, and they are NOT the same kind of heat:
      *   the turbine EXHAUST has already done work, so it brings the cycle's rejection, which

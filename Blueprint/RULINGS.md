@@ -347,8 +347,9 @@ and a quote.
   "simpler is better"; NOT an owner ruling.** *(OWNER, 2026-12-16: "Not venting would remove two
   parts, the vent and the makeup water. I think simpler is better. Thoughts?")* The question is his;
   the build is the coordinator's proposal, the default while he gives no other answer: (1) safety
-  and ADV steam on the simplified plant goes to the condenser (pressure still relieved, the mass
-  returns to the hotwell, the heat loads the condenser like dump steam); (2) `cd.makeup_enabled` is
+  and ADV steam on the simplified plant goes to the condenser while it is available (pressure still
+  relieved, the mass returns to the hotwell, the heat loads the condenser like dump steam; with the
+  condenser lost it vents), the condenser sized for the 100 % dump (UNVERIFIED); (2) `cd.makeup_enabled` is
   forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
   bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
   and the simplified plant has none.

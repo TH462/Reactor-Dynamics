@@ -2438,6 +2438,13 @@
 
   function buildFailures() {
     var list = $('failList'); list.innerHTML = '';
+    /* THE SIMPLIFIED PWR HAS NO FAILURES (#950; OWNER 2026-12-16: "no safety injections or anything
+     * because we won't have any failures"). The whole Inject Failure tab goes — the catalog and the
+     * advanced instrument-failure panel both live in its pane — and comes back on any other plant
+     * (syncFailuresTab owns the tab's visibility). UI only: the engine's failure path stays,
+     * run_pwr2_simplified drives a steam break on it. */
+    syncFailuresTab(latest);
+    if (engSimp()) return;
     groupFailures(service.layer.getFailureCatalog()).forEach(function (g) {
       if (g.title) {
         var h = document.createElement('div');
@@ -5371,7 +5378,9 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario;
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario ||
+      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
+      engSimp();
     if (btn.hidden === busy) return;
     btn.hidden = busy;
     if (busy && btn.classList.contains('on')) selectTab('instructor');

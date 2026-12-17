@@ -50,6 +50,7 @@ var PATCH = {
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
+  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -111,6 +112,9 @@ function shadowRoot() {
     return { opener: !!document.querySelector('[data-opener-start]'), bar: !!document.querySelector('[data-open-ckl]'), walk: /Walkthroughs/.test(t), simpleText: /Simplified PWR/.test(t) }; });
   ck('1e. no full-PWR opener is offered on this plant (critic H2)', ins.opener === false, JSON.stringify(ins));
   ck('1f. ...nor the walkthroughs bar, and the idle help is the Simplified PWR\'s own', ins.bar === false && ins.walk === false && ins.simpleText === true, JSON.stringify(ins));
+  /* #950 (owner 2026-12-16, "we won't have any failures"): no Inject Failure tab on this plant */
+  var ft = await p.evaluate(function () { var b = document.querySelector('#tabbar [data-tab="failures"]'); return b ? (b.hidden || b.offsetParent === null) : null; });
+  ck('1g. ...and no Inject Failure tab (the failure catalog is hidden on the simplified plant)', ft === true, String(ft));
 
   // helpers --------------------------------------------------------------
   /* rearm: a player who presses the speed back up after every other drop (an alarm drops it too) —
@@ -261,6 +265,8 @@ function shadowRoot() {
   ck('6a. switching to the full PWR gives a non-simplified plant on the full board', fu.simp === false && !fu.sb && fu.fb && !fu.dom, JSON.stringify(fu));
   var fo = await p.evaluate(function () { return !!document.querySelector('[data-opener-start]') && !!document.querySelector('[data-open-ckl]'); });
   ck('6a2. ...where the opener and the walkthroughs bar are offered again', fo === true, String(fo));
+  var ft6 = await p.evaluate(function () { var b = document.querySelector('#tabbar [data-tab="failures"]'); return b ? (!b.hidden && b.offsetParent !== null) : null; });
+  ck('6a3. ...and the Inject Failure tab is back', ft6 === true, String(ft6));
   var l5 = await p.evaluate(function () {
     var svc = RD.__dev.service(), Real = RD.pwr2.shell.PWR2Engine, seen = [];
     RD.BWREngine = function (o) { seen.push(o.simplified === true); return new Real(o); };
