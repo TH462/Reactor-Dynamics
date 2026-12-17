@@ -125,6 +125,28 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "        if (eng.simplified === true) {\n          throw new Error('pwr2_engine: hotwell makeup REFUSED", "        if (false) {\n          throw new Error('pwr2_engine: hotwell makeup REFUSED"],
   ['a simplified save carrying makeup on keeps it on',
    'engines/pwr2/pwr2_engine.js', "    if (eng.simplified === true) eng.cd.makeup_enabled = false;\n    if (CD.makeupOn", "    if (CD.makeupOn"],
+  /* #950 ARCADE DRIVE — shutdown-bank speed is the owner's request (2026-12-16); the rest is a
+   * coordinator proposal on his words. Speed up the operator, never the plant. */
+  ['the simplified shutdown bank drives at the shipped speed',
+   'engines/pwr2/pwr2_engine.js', "return eng.simplified === true ? BANK() / SIMPLE_SD_TRAVEL_S : ROD_SPEEDS[eng.rodSpeedSel];", "return ROD_SPEEDS[eng.rodSpeedSel];"],
+  ['the fast shutdown drive leaks onto the shipped plant',
+   'engines/pwr2/pwr2_engine.js', "return eng.simplified === true ? BANK() / SIMPLE_SD_TRAVEL_S :", "return true ? BANK() / SIMPLE_SD_TRAVEL_S :"],
+  ['the simplified control bank drives at the shipped speed',
+   'engines/pwr2/pwr2_engine.js', "return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT :", "return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] :"],
+  ['the x3 control drive leaks onto the shipped plant',
+   'engines/pwr2/pwr2_engine.js', "return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT :", "return true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT :"],
+  ['the trip inserts the shutdown bank slower (scram must not get slower)',
+   'engines/pwr2/pwr2_engine.js', "  var SD_SCRAM_S = 2.0;", "  var SD_SCRAM_S = 4.0;"],
+  ['the simplified profile does not pass its boron speed',
+   'engines/pwr2/pwr2_engine.js', "boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined", "boron_speed: undefined"],
+  ['the x10 boron leaks onto the shipped plant',
+   'engines/pwr2/pwr2_engine.js', "boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined", "boron_speed: SIMPLE_BORON_SPEED"],
+  ['the VCT holdup keeps its shipped drain on the simplified plant',
+   'engines/pwr2/pwr2_cvcs.js', "var dv = drain(Ev, bFlow, vctHoldupKg(), dt);", "var dv = drain(Ev, inFlow, vctHoldupKg(), dt);"],
+  ['try again ignores the ZERO mark (always the boot point)',
+   'layers/simulation_service.js', "var tgt = this._retryMark || this._retryBoot;", "var tgt = this._retryBoot || this._retryMark;"],
+  ['the boot point is never armed',
+   'layers/simulation_service.js', "this._retryBootPending = simp === true;", "this._retryBootPending = false;"],
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
@@ -498,6 +520,82 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   }
   ck('closed secondary, simplified: SG + hotwell inventory is conserved over 1 h of load cycling (50, 0, 100, 30, 100 MWe)',
      Math.abs(inv(eC) - m0) < 1, 'inventory change ' + (inv(eC) - m0).toFixed(3) + ' kg');
+})();
+
+// ---------------------------------------------------------------- 11. the arcade drive (#950)
+/* OWNER, 2026-12-16 (RULINGS.md): "The shutdown rods could move quickly and go full in or out in a few
+ * seconds." The control bank x3 and boron x10 are COORDINATOR PROPOSALS on the same words. Speed up the
+ * OPERATOR, never the PLANT: kinetics, feedback, heat capacities and flows are untouched.
+ * MEASURED 2026-12-16 (1x, hot full power): shutdown bank 627 -> 0 in 3.04 s (was 784 s at 48 steps/min);
+ * control bank 24/144/216 steps/min (was 8/48/72); +50 ppm reaches 90 % in 94 s (was 967 s); the
+ * shipped plant's true_state hash over a rod-and-boron ride and its save hash unchanged. */
+(function () {
+  function sdIn(simp) {
+    var svc = boot(simp), e = svc.engine.eng, t0; svc.timeAcceleration = 1; svc.tick();
+    svc.handleCommand({ action: 'rod_start', group_id: 'shutdown_rods', direction: -1 }); t0 = svc.simTime;
+    var p0 = e.sdSteps; while (svc.simTime - t0 < 10 && e.sdSteps > 0) svc.tick();
+    return { t: e.sdSteps === 0 ? svc.simTime - t0 : null, spm: (p0 - e.sdSteps) / (svc.simTime - t0) * 60 };
+  }
+  function ctrlSpm(simp) {
+    var svc = boot(simp), e = svc.engine.eng; svc.timeAcceleration = 1; svc.tick();
+    var a = e.rodSteps, t0 = svc.simTime;
+    svc.handleCommand({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'normal' });
+    while (svc.simTime - t0 < 10) svc.tick();
+    return (a - e.rodSteps) / (svc.simTime - t0) * 60;
+  }
+  function scramSd(simp) {
+    var svc = boot(simp), e = svc.engine.eng; svc.timeAcceleration = 1; svc.tick();
+    svc.handleCommand({ action: 'scram' }); var t0 = svc.simTime;
+    while (svc.simTime - t0 < 5 && e.sdSteps > 0) svc.tick();
+    return e.sdSteps === 0 ? svc.simTime - t0 : null;
+  }
+  function boron(simp, d, T) {
+    var svc = boot(simp), e = svc.engine.eng; for (var i = 0; i < 20; i++) svc.tick();
+    var c0 = e.cv.boron_ppm, t0 = svc.simTime, del = 0;
+    svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.assembleSnapshot().instruments.boron_analyzer) + d, engage: true });
+    while (svc.simTime - t0 < T) { svc.tick(); if (svc.simTime - t0 < 40) del = e.cv.boron_rate_delivered; }
+    return { dC: e.cv.boron_ppm - c0, del: del };
+  }
+  var sS = sdIn(true), sF = sdIn(false), cS = ctrlSpm(true), cF = ctrlSpm(false), kS = scramSd(true), kF = scramSd(false);
+  ck('arcade, simplified: the shutdown bank goes fully in within 2.5-3.5 s (owner: "a few seconds")',
+     sS.t !== null && sS.t >= 2.5 && sS.t <= 3.5, sS.t !== null ? sS.t.toFixed(2) + ' s' : 'not seated in 10 s');
+  ck('arcade, simplified: the control bank drives at 3x the shipped normal speed (144 steps/min)',
+     Math.abs(cS / cF - 3) < 0.03, cS.toFixed(1) + ' vs ' + cF.toFixed(1) + ' steps/min, ratio ' + (cS / cF).toFixed(3));
+  ck('arcade, shipped: the full PWR\'s rod speeds are unchanged (48 steps/min, both banks)',
+     Math.abs(cF - 48) < 0.5 && Math.abs(sF.spm - 48) < 0.5, 'control ' + cF.toFixed(2) + ', shutdown ' + sF.spm.toFixed(2) + ' steps/min');
+  ck('arcade: the trip seats the shutdown bank no slower than 2.0 s on either plant (scram untouched)',
+     kS !== null && kF !== null && kS <= 2.05 && kF <= 2.05, 'simplified ' + kS + ' s, shipped ' + kF + ' s');
+  var bS = boron(true, 50, 120), bF = boron(false, 50, 120), dS = boron(true, -50, 300), dF = boron(false, -50, 300);
+  ck('arcade, simplified: boration meters at 10x the shipped rate (delivered ppm/s)',
+     Math.abs(bS.del / bF.del - 10) < 0.2, bS.del.toFixed(4) + ' vs ' + bF.del.toFixed(4) + ' ppm/s, ratio ' + (bS.del / bF.del).toFixed(2));
+  ck('arcade, shipped: the full PWR meters boration at the kernel\'s 0.05 ppm/s, unchanged',
+     Math.abs(bF.del - 0.05) < 1e-9, bF.del + ' ppm/s');
+  ck('arcade, simplified: a +50 ppm target is in the coolant within 2 min (>= 45 ppm); the shipped plant moves < 6',
+     bS.dC >= 45 && bF.dC < 6, 'simplified +' + bS.dC.toFixed(1) + ', shipped +' + bF.dC.toFixed(1) + ' ppm at 120 s');
+  ck('arcade, simplified: a -50 ppm target is >= 25 ppm into the coolant in 5 min (VCT holdup x10 faster); the shipped plant < 3',
+     dS.dC <= -25 && dF.dC > -3, 'simplified ' + dS.dC.toFixed(1) + ', shipped ' + dF.dC.toFixed(1) + ' ppm at 300 s');
+})();
+
+// ---------------------------------------------------------------- 12. try again (#950 arcade)
+(function () {
+  function H(svc) { return JSON.stringify(svc.saveState().engine); }
+  var svc = boot(true); svc.timeAcceleration = 1;
+  var none = svc.handleCommand({ action: 'try_again' });
+  svc.tick(); var bootH = null;
+  for (var i = 0; i < 5; i++) svc.tick();
+  var markR = svc.handleCommand({ action: 'set_retry_mark' }), markH = H(svc), markT = svc.simTime;
+  svc.handleCommand({ action: 'rod_start', group_id: 'control_rods', direction: -1 });
+  for (i = 0; i < 20; i++) svc.tick();
+  var moved = H(svc) !== markH;
+  svc.handleCommand({ action: 'try_again' });
+  ck('try again: back to the ZERO mark bit for bit (engine save equal), the clock at the mark',
+     markR && markR.type === 'ok' && moved && H(svc) === markH && svc.simTime === markT, 'moved ' + moved + ', equal ' + (H(svc) === markH) + ', t ' + svc.simTime + ' vs ' + markT);
+  var b = boot(true); b.timeAcceleration = 1; b.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var b0 = H(b); b.tick(); b.handleCommand({ action: 'rod_start', group_id: 'control_rods', direction: -1 });
+  for (i = 0; i < 20; i++) b.tick();
+  b.handleCommand({ action: 'try_again' });
+  ck('try again with no mark: back to the boot point, taken after the lineup (first tick)',
+     none && none.type === 'error' && H(b) === b0 && b.simTime === 0, 'before any tick: ' + (none && none.type) + '; boot equal ' + (H(b) === b0));
 })();
 
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */

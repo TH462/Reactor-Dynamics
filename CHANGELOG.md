@@ -65,6 +65,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.1-rc9] — 2026-12-16
 
+### Changed — Simplified PWR "arcade" drive: fast rods, fast boron, Try again (#950, 2026-12-16)
+
+- **Shutdown bank fully in or out in ~3 s on the simplified profile** — the owner's request (2026-12-16: "The shutdown rods could move quickly and go full in or out in a few seconds"). **Control bank 3x the selected speed, boron 10x, and a TRY AGAIN button** beside the reactivity ZERO are coordinator proposals on his words, not owner rulings (`Blueprint/RULINGS.md`). Rule: speed up the operator, never the plant — kinetics, feedback, heat capacities and flows untouched; the trip insertion (2.0 s) untouched.
+- Built: `pwr2_engine` `ctrlRodSpeed`/`sdRodSpeed` (`SIMPLE_CTRL_ROD_MULT` 3, `SIMPLE_SD_TRAVEL_S` 3.0); `pwr2_cvcs` `drivers.boron_speed` (passed 10 only by the simplified engine) scales the makeup's boron flux, blender ceiling and VCT/line drain, never the water flows; the service's `set_retry_mark` / `try_again` reuse M5's restore core (ZERO lays the mark; the boot point is taken at the first tick, after the lineup).
+- MEASURED, simplified, 1x (before → after): shutdown bank 627 → 0 steps in 784 s (48 steps/min) → 3.04 s; control bank 8/48/72 → 24/144/216 steps/min; +50 ppm to 90 % in 967 → 94 s; −50 ppm at 600 s −4.3 → −48.1 ppm. Hold OUT 5 s from hot full power: peak 101.8 → 103.1 % power, +7.6 → +15.7 pcm (the 103 % rod stop ends it). From low power: +20.8 → +60.1 pcm, 10.7 → 12.8 %. From hot zero power, held out continuously: peak +592 pcm (0.91 beta) and a source-range would-trip at 108 s (normal), +622 pcm (0.96 beta) at 74 s (fast), against +525 pcm at 207 s for the shipped fastest speed — not prompt-critical, 28 pcm short.
+- The full PWR: `true_state` SHA-256 over a 600 s rod-and-boron ride `536b0634…` and its save hash `d3ebf948…`, unchanged.
+- Gate: `run_pwr2_simplified` 74 → 94 (10 checks, 10 mutations); `verify_simple_board_ui` 35 → 37 (injections `retry_ignored`, `zero_no_mark`).
+
 ### Changed — Simplified PWR: a closed secondary, nothing vents and nothing is made up (#950, 2026-12-16)
 
 - **On the simplified profile the SG code safeties and the ADV discharge to the condenser while it is available, and hotwell makeup/reject is off** — coordinator proposal 2026-12-16 on the owner's "simpler is better" ("Not venting would remove two parts, the vent and the makeup water. I think simpler is better. Thoughts?"); not an owner ruling (`Blueprint/RULINGS.md`). The relief mass returns to the hotwell and its heat loads the condenser as dump steam does (`eng.cd.last_relief_cond_kgs`, simplified only). With the condenser unavailable (C-9 out or no circulating water) the relief steam vents and leaves. `cd.makeup_enabled` is forced off at construction and on every step, and `hotwell_makeup` is refused by name. The steam line break still leaves the loop.

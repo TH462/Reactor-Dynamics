@@ -160,6 +160,25 @@
    * a captured local: `RODS` is the object a retune edits, and a consumer that snapshotted the
    * value at module load would keep answering with the old scale. */
   function BANK() { return RD.kinetics.RODS.max_steps; }
+  /* THE ARCADE DRIVE (#950, simplified profile ONLY). Speed up the OPERATOR, never the PLANT:
+   * these change how fast the player's hands reach the rods and the boron, and nothing else —
+   * reactor kinetics, feedback coefficients, heat capacities and flows are untouched.
+   *   - SHUTDOWN BANK FULL TRAVEL IN ~3 s: the OWNER'S REQUEST (RULINGS.md, 2026-12-16: "The
+   *     shutdown rods could move quickly and go full in or out in a few seconds"). Still slower
+   *     than the trip's SD_SCRAM_S (2.0 s), which this does not touch.
+   *   - CONTROL BANK x3 THE SELECTED SPEED, and BORON x10 (pwr2_cvcs `boron_speed`): COORDINATOR
+   *     PROPOSALS on those words, not owner rulings. Not prototypical — no real drive runs there
+   *     (WTSM 8.1: 72 steps/min maximum); declared, flag-gated (`eng.simplified`).
+   * The shipped plant reads ROD_SPEEDS exactly as before. */
+  var SIMPLE_SD_TRAVEL_S = 3.0;
+  var SIMPLE_CTRL_ROD_MULT = 3;
+  var SIMPLE_BORON_SPEED = 10;
+  function ctrlRodSpeed(eng) {
+    return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT : ROD_SPEEDS[eng.rodSpeedSel];
+  }
+  function sdRodSpeed(eng) {
+    return eng.simplified === true ? BANK() / SIMPLE_SD_TRAVEL_S : ROD_SPEEDS[eng.rodSpeedSel];
+  }
   /* THE ROD INSERTION LIMIT (#507 §B, wave 8) — [adopted tune] pwr1's power-dependent curve
    * on this bank: NO limit below 5 % power (a startup drives the bank deep; boron and the
    * shutdown bank hold the margin), then the %-withdrawn floor ramps linearly 5 → 70 % at
@@ -1732,7 +1751,7 @@
       eng.rodTarget = eng.rodSteps;   /* the latched demand follows the fault, so clearing
                                        * the failure HOLDS position rather than snapping back */
     } else if (eng.rodSteps !== eng.rodTarget) {
-      var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dS = ctrlRodSpeed(eng) * dt;   /* x3 on the simplified profile only (ARCADE DRIVE) */
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
        * outward motion is refused — inward is always allowed (it HELPS). One step old.
@@ -1749,7 +1768,7 @@
      * CONTROL bank's approach to the delta-T trip; the shutdown bank's outward motion is a
      * deliberate shutdown-margin evolution and is not guarded here. */
     if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {
-      var dSd = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dSd = sdRodSpeed(eng) * dt;    /* ~3 s full travel on the simplified profile only */
       eng.sdSteps += Math.max(-dSd, Math.min(dSd, eng.sdTarget - eng.sdSteps));
     }
     eng.rodBank[0].steps = eng.rodSteps;
@@ -2077,7 +2096,9 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
-    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
+    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm,
+      /* ARCADE DRIVE (#950): the simplified profile's makeup boron moves x10; absent, the sourced path stands */
+      boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
     /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
@@ -2810,6 +2831,7 @@
      * a constant only a gate reads is still worth exporting, because the alternative is a
      * consumer nothing can contradict. */
     ROD_SPEEDS: ROD_SPEEDS, runawayRodSpeed: runawayRodSpeed,
+    ARCADE: { sd_travel_s: SIMPLE_SD_TRAVEL_S, ctrl_rod_mult: SIMPLE_CTRL_ROD_MULT, boron_speed: SIMPLE_BORON_SPEED },
     MWE_RATED: MWE_RATED
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

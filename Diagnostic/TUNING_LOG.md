@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-16-develop-i (lane/arcade: #950 the Simplified PWR "arcade" drive — fast rods, fast boron, Try again)
+
+- **Labels:** shutdown bank ~3 s is the owner's request; control x3, boron x10 and Try again are coordinator proposals on his words (RULINGS row). Rule: speed up the operator, never the plant.
+- **Built (simplified only):** `pwr2_engine` `ctrlRodSpeed`/`sdRodSpeed`; `pwr2_cvcs` `drivers.boron_speed` scales the makeup's boron flux, the blender ceiling and both holdups' drain — water flows untouched; service `set_retry_mark`/`try_again` on `_restore`; board TRY AGAIN beside ZERO (ZERO also lays the mark).
+- **Which boron lag dominates (MEASURED, hot full power):** boration — the kernel's 0.05 ppm/s batch metering (`pwr_control` `boron_conc` rate; 50 ppm = 1000 s; t90 967 s). Dilution — the blender ceiling: pure water at the charging lineup (30.1 gpm + 5 gpm seal, INHERITED from the `pwr_control` note) delivers −0.025 ppm/s against −0.05 asked, then the VCT holdup (~9 min) delays arrival: −4.3 ppm in the coolant at 600 s. The kernel is not touched: it counts the plant's delivered rate (#654), so a x10 plant lands the dose on its own books.
+- **MEASURED (before → after):** shutdown 627 → 0 in 3.04 s; control 8/48/72 → 24/144/216 steps/min; +50 ppm t90 967 → 94 s, 2 min response −0.84 → −13.0 % power, −1.6 → −25.3 °F (−0.87 → −14.1 °C) Tavg; −50 ppm at 600 s −4.3 → −48.1 ppm, 2 min response +1.5 %, +5.1 °F (2.8 °C). Hold OUT 5 s: hot full power 103.1 % / +15.7 pcm (was 101.8 / +7.6; the 103 % rod stop ends it at 5.3 steps); low power 12.8 % / +60.1 pcm (was 10.7 / +20.8).
+- **Prompt critical? Not reached, but close (MEASURED, rods held OUT continuously):** from hot zero power, +592 pcm = 0.91 beta (beta 0.006502), source-range would-trip at 108 s, normal; +622 pcm = 0.96 beta, would-trip at 74 s, fast. Shipped fastest (72 steps/min) +525 pcm at 207 s. From low power the bank runs out (50 s) at +149 pcm, 48.6 %, no would-trip; from hot full power the rod stop holds it at 103 %. Not tuned away — reported.
+- **Full PWR bit-identical:** `true_state` SHA-256 over a 600 s rod (both banks) and boron (+30/−40 ppm) ride `536b0634d55a3989`, engine save `d3ebf94834584308`, before and after.
+- **Trap:** the reactivity strip's own mark cannot diverge from the Try-again point — the restore is bit-exact and the strip re-marks whenever the clock goes back past its mark — so a "strip not reset" injection cannot redden; the strip check is graded through `retry_ignored`.
+- **Gate:** `run_pwr2_simplified` 74 → 94 (10 checks + 10 mutations, each red); `verify_simple_board_ui` 35 → 37, injections `retry_ignored`, `zero_no_mark` red. Anchors re-pointed: `run_pwr2_cvcs` (tank clamp), `run_pwr2_engine` (CVCS/ECCS vital-bus wires) — the edited lines, same mutation.
+- **Not verified:** a browser look at the TRY AGAIN button's fit in the header beyond the verifier's clicks; the arcade drive on scenarios/openers started on the simplified profile.
+
 ## Session log — 2026-12-16-develop-g (lane/closedloop: #950 the Simplified PWR's secondary is closed — coordinator proposal 2026-12-16 on the owner's "simpler is better")
 
 - **Built (simplified profile only):** safety + ADV share of delivered steam joins the turbine and dumps in the hotwell ledger (`pwr2_engine` `toCond`); their flow also loads the condenser with the dump steam (`cd.last_relief_cond_kgs`, one step old, written only when `eng.simplified`); `cd.makeup_enabled` forced off at construction, each step and at the `hotwell_makeup` switch. Not an owner ruling — RULINGS row in that form.

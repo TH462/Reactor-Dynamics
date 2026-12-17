@@ -52,6 +52,9 @@ var PATCH = {
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
   failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
+  /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
+  retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
+  zero_no_mark:        [B, "if (last) api.update(last); cmd({ action: 'set_retry_mark' }); });", "if (last) api.update(last); });"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -217,6 +220,7 @@ function shadowRoot() {
   await ride(5, 1);
   await p.click('#sbRxZero'); await p.waitForTimeout(80);
   var zs = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { return Math.abs(+c.getAttribute('data-v')); }); });
+  var zMark = await p.evaluate(function () { var svc = RD.__dev.service(); return { h: JSON.stringify(svc.saveState().engine), t: svc.simTime }; });
   ck('5a. ZERO sets every reactivity bar to 0', zs.length === 7 && Math.max.apply(null, zs) < 1e-9, zs.map(function (v) { return v.toFixed(3); }).join(' '));
   await p.click('[data-sb-feed="auto"]');   // keep the SG in hand through the cut; the strip is the subject
   await sliderTo('load', 80 / 120);
@@ -227,6 +231,13 @@ function shadowRoot() {
   ck('5b. a load cut 100 -> 80 MWe: the moderator term goes negative, Doppler positive (2 min)', Math.abs(lc.c.load_cmd_mwe - 80) < 0.6 && rv.moderator < -2 && rv.doppler > 2,
      'load ' + lc.c.load_cmd_mwe + ', MWe ' + lc2.i.mwe_output.toFixed(1) + ', mod ' + rv.moderator.toFixed(1) + ', dop ' + rv.doppler.toFixed(1) + ', net ' + rv.net.toFixed(1) + ' pcm');
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_loadcut.png') });
+  /* 5c. TRY AGAIN (#950 arcade): back to the ZERO mark through the service, and the strip starts over */
+  await p.click('#sbRxRetry'); await p.waitForTimeout(150);
+  var ta = await p.evaluate(function () { var svc = RD.__dev.service(); return { h: JSON.stringify(svc.saveState().engine), t: svc.simTime, cmds: window.__cmds.slice(),
+    v: [].map.call(document.querySelectorAll('#sbRx [data-rx]'), function (c) { return Math.abs(+c.getAttribute('data-v')); }) }; });
+  ck('5c. TRY AGAIN returns the plant to the ZERO mark bit for bit (engine save equal), through the service', ta.h === zMark.h && ta.t === zMark.t && ta.cmds.indexOf('try_again') >= 0 && ta.cmds.indexOf('set_retry_mark') >= 0,
+     'equal ' + (ta.h === zMark.h) + ', t ' + ta.t + ' vs ' + zMark.t + ', load cut undone: MWe target ' + (await snap()).c.load_cmd_mwe);
+  ck('5d. ...and the reactivity strip reads 0 again', ta.v.length === 7 && Math.max.apply(null, ta.v) < 1e-6, ta.v.map(function (v) { return v.toFixed(3); }).join(' '));
 
   /* ---- 4. feed to 0: the flash, the clock, the manual trip ---- */
   await fresh();

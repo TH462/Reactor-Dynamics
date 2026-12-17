@@ -353,6 +353,16 @@ and a quote.
   forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
   bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
   and the simplified plant has none.
+- **Simplified PWR "arcade" drive (#950): the shutdown bank goes fully in or out in about 3 s —
+  the OWNER'S REQUEST; the control bank at 3x the selected speed, boron at 10x (the makeup path's
+  boron transport, not its water), and a TRY AGAIN button that returns to the last reactivity ZERO
+  (else the boot point) — COORDINATOR PROPOSALS on his words, NOT owner rulings.** *(OWNER,
+  2026-12-16: "We could think of the simplified plant as the 'arcade' version. What else could we do
+  to speed things up and make it easier for player to operate and see effects?  The shutdown rods
+  could move quickly and go full in or out in a few seconds.")* The coordinator's rule for all of
+  it: speed up the OPERATOR, never the PLANT — reactor kinetics, feedback coefficients, heat
+  capacities and flows stay as they are. The trip insertion is not slowed; the full PWR is unchanged,
+  bit for bit.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

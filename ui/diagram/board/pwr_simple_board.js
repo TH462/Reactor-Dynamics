@@ -249,13 +249,17 @@
       return '<div class="cell" data-rx="' + t.key + '"><div class="nm">' + t.label + '<span class="s"></span></div><div class="bar"><div class="axis"></div><div class="b"></div></div><div class="v">0</div></div>';
     }).join('');
     w.innerHTML = '<div class="hd" title="Computed from the physics. No real plant has a meter for reactivity."><span class="ttl mono">REACTIVITY</span>' +
-      '<span class="calc mono">COMPUTED</span><span class="since"></span><button class="bd-btn zero" id="sbRxZero" title="Start counting from now">ZERO</button></div>' +
+      '<span class="calc mono">COMPUTED</span><span class="since"></span><button class="bd-btn zero" id="sbRxZero" title="Start counting from now, and remember this moment for TRY AGAIN">ZERO</button>' +
+      '<button class="bd-btn zero retry" id="sbRxRetry" title="Go back to the moment you last pressed ZERO (or to the start)">TRY AGAIN</button></div>' +
       '<div class="grid">' + cells + '<div class="cell net" data-rx="net"><div class="nm">Net<span class="s"></span></div><div class="bar"><div class="axis"></div><div class="b"></div></div><div class="v">0</div></div></div>' +
       '<div class="foot mono"><span class="lo"></span><span>pcm · + adds power</span><span class="hi"></span></div>';
     parent.appendChild(w);
     var mark = null, markT = 0;
     function setMark(s) { var t = TS(s).reactivity_terms_pcm; if (!t) return; mark = Object.assign({}, t); markT = (s.metadata && s.metadata.sim_time) || 0; }
-    w.querySelector('#sbRxZero').addEventListener('click', function () { if (last) setMark(last); if (last) api.update(last); });
+    /* ZERO also lays the service's Try-again mark; TRY AGAIN restores it (or the boot point) through the
+     * service (HR5) and starts the strip over (#950 arcade, coordinator proposal 2026-12-16) */
+    w.querySelector('#sbRxZero').addEventListener('click', function () { if (last) setMark(last); if (last) api.update(last); cmd({ action: 'set_retry_mark' }); });
+    w.querySelector('#sbRxRetry').addEventListener('click', function () { mark = null; cmd({ action: 'try_again' }); });
     function clock(t) { t = Math.max(0, Math.round(t)); var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60, x = t % 60; return 'T+' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (x < 10 ? '0' : '') + x; }
     function sub(key, s) {
       var i = IN(s), t = TS(s), g = rodGroup(s, 'control_rods');
