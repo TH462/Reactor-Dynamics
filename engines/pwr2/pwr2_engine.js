@@ -59,7 +59,10 @@
    * drove backpressure to C-9 removal (7.6 inHg abs) and the dumps limit-cycled 0 <-> 213 kg/s.
    * MEASURED 2026-12-16, 1200 s full rejection from hot full power, rods held: scale 1 -> 205 C-9
    * transitions, 18 safety lifts, backpressure 7.61 inHg abs; 1.5 -> 0, 0, 4.57; 2.14 -> 0, 0,
-   * 2.42 (the design point); 3 -> 0, 0, 1.50. */
+   * 2.42 (the design point); 3 -> 0, 0, 1.50. At normal power the simplified condenser reads 0.93 vs
+   * 2.40 inHg abs backpressure, 11.4 vs 24.5 degF CW rise and 76.8 vs 107.2 degF shell temperature
+   * against the full PWR's (MEASURED by the critic, 2026-12-16) — UNVERIFIED, a consequence of the
+   * sizing, not a sourced condenser. */
   var SIMPLE_COND_SCALE = 2.14;
   /* #514: per-step temperature through the table (pwr2_core's idiom) */
   var VT = RD.vtable;
