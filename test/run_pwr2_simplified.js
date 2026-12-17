@@ -123,23 +123,47 @@ var MUTATIONS = [
    * rule): a planted 100 kg/s of relief steam in the condenser's duty while the safeties are open */
   ['the relief heat still loads the condenser',
    'engines/pwr2/pwr2_engine.js', "dump_kgs: (eng.cd.last_dump_kgs || 0),", "dump_kgs: (eng.cd.last_dump_kgs || 0) + (eng.simplified === true && eng.rl.safety_open ? 100 : 0),"],
-  /* #950 PRIMARY RELIEF TO THE PRT (OWNER 2026-12-16, "Go with your proposals": instant makeup on the
-   * SECONDARY relief paths only). Adjudicated one at a time against the retired primary makeup:
-   *   'the primary makeup is dropped' -> inverted: the defect is now a makeup that comes back;
-   *   'the primary makeup leaks onto the shipped plant' -> retired, there is no makeup on either plant
-   *     (the shipped PORV-fills-PRT check and the bit-identity hash cover the shipped side);
-   *   'returns half the relieved mass' -> kept as a planted half-makeup (the ledger's tolerance);
-   *   'returns saturated steam (critic M1)' -> retired with the makeup enthalpy check it guarded;
-   *   'the simplified relief still fills the PRT' -> inverted: the bypass coming back is the defect;
-   *   'the PRT bypass leaks onto the shipped plant' -> widened: the PRT sees no relief on either plant. */
-  ['the primary relief makeup comes back on the simplified plant (the relief keeps the RCS full)',
-   'engines/pwr2/pwr2_engine.js', "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });", "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h }); if (eng.simplified === true) srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: W.h_l(260, sys.P) });"],
-  ['half the relieved mass comes back on the simplified plant',
-   'engines/pwr2/pwr2_engine.js', "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h });", "srcs.push({ node: 'hot_leg', mdot: -eng._pzRelief, h: sys.nodes[iHL].h }); if (eng.simplified === true) srcs.push({ node: 'cold_leg', mdot: 0.5 * eng._pzRelief, h: W.h_l(260, sys.P) });"],
-  ['the simplified relief bypasses the PRT again',
-   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;"],
+  /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words: "Can we make it a
+   * toggle option so I can try both and then decide?"; "Don't we want an auto fill for the primary loop
+   * that has an on off toggle?"). ON = rc9's makeup (its six mutations come back, re-anchored on the toggle);
+   * OFF = c5d0840b's PRT path (its "makeup comes back" becomes "the makeup ignores the toggle", its
+   * "bypasses the PRT again" becomes "the PRT bypass ignores the toggle"); plus the toggle's doors. */
+  ['ON: the primary makeup is dropped (the relief drains the RCS)',
+   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true && eng.primary_auto_fill !== false) {\n        var chgIn", "      if (false) {\n        var chgIn"],
+  ['the primary makeup leaks onto the shipped plant',
+   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true && eng.primary_auto_fill !== false) {\n        var chgIn", "      if (true) {\n        var chgIn"],
+  ['ON: the primary makeup returns half the relieved mass',
+   'engines/pwr2/pwr2_engine.js', "mdot: eng._pzRelief, h: chgIn", "mdot: 0.5 * eng._pzRelief, h: chgIn"],
+  ['ON: the primary makeup returns saturated steam, not charging water (critic M1)',
+   'engines/pwr2/pwr2_engine.js', "h: chgIn ? chgIn.h : W.h_l(60, sys.P)", "h: W.h_g(sys.P)"],
+  ['OFF: the makeup ignores the toggle (the relief keeps the RCS full)',
+   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true && eng.primary_auto_fill !== false) {\n        var chgIn", "      if (eng.simplified === true) {\n        var chgIn"],
+  ['ON: the simplified relief still fills the PRT',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && !(eng.simplified === true && eng.primary_auto_fill !== false) ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;"],
+  ['OFF: the PRT bypass ignores the toggle',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && !(eng.simplified === true && eng.primary_auto_fill !== false) ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;"],
   ['the PRT sees no relief on either plant',
-   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;", "var mPz = 0;"],
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && !(eng.simplified === true && eng.primary_auto_fill !== false) ? eng._pzRelief : 0;", "var mPz = 0;"],
+  ['OFF leaves the level controller able to run (the step guard dropped)',
+   'engines/pwr2/pwr2_engine.js', " && !(eng.simplified === true && eng.primary_auto_fill === false)) {", ") {"],
+  ['OFF does not take the panel out of AUTO (_plcsAuto left on)',
+   'engines/pwr2/pwr2_engine.js', "else { eng._plcsAuto = false; eng.cv.chargingDemand = balancedChargingDemand(eng); }", "else { eng.cv.chargingDemand = balancedChargingDemand(eng); }"],
+  ['OFF does not balance charging (the auto demand is left standing)',
+   'engines/pwr2/pwr2_engine.js', "else { eng._plcsAuto = false; eng.cv.chargingDemand = balancedChargingDemand(eng); }", "else { eng._plcsAuto = false; }"],
+  ['OFF balances charging without the seal injection',
+   'engines/pwr2/pwr2_engine.js', "return Math.max(0, Math.min(1, (letdown - seal) / max));", "return Math.max(0, Math.min(1, letdown / max));"],
+  ['the switch boots OFF',
+   'engines/pwr2/pwr2_engine.js', "eng.simplified ? opts.primary_auto_fill !== false : false;", "eng.simplified ? opts.primary_auto_fill === true : false;"],
+  ['the full PWR accepts the switch (no refusal)',
+   'engines/pwr2/pwr2_engine.js', "        if (eng.simplified !== true) {\n          throw new Error('pwr2_engine: primary auto-fill REFUSED", "        if (false) {\n          throw new Error('pwr2_engine: primary auto-fill REFUSED"],
+  ['the service ignores the switch position (always ON)',
+   'engines/pwr2/pwr2_shell.js', "EN.command(e, 'primary_auto_fill', c.on !== false);", "EN.command(e, 'primary_auto_fill', true);"],
+  ['the save drops the toggle',
+   'engines/pwr2/pwr2_shell.js', "        primary_auto_fill: e.primary_auto_fill === true,\n", ""],
+  ['an old simplified save loads with the toggle OFF',
+   'engines/pwr2/pwr2_shell.js', "e.primary_auto_fill = e.simplified === true;", "e.primary_auto_fill = false;"],
+  ['control_state does not publish the toggle',
+   'engines/pwr2/pwr2_shell.js', "      primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL", "      _x: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL"],
   ['the simplified plant boots with makeup on',
    'engines/pwr2/pwr2_engine.js', "    if (eng.simplified) eng.cd.makeup_enabled = false;\n", ""],
   ['makeup is turned off on the shipped plant too',
@@ -442,14 +466,17 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      F.pk > 0.2 && F.pk < 0.5 && S.pk > 2.5 * F.pk, 'peak dump ' + (F.pk * 100).toFixed(1) + ' % of rated vs ' + (S.pk * 100).toFixed(1) + ' %');
 })();
 
-/* 11. THE SIMPLIFIED PLANT'S RELIEF: SECONDARY VENT PLUS INSTANT MAKEUP, PRIMARY TO THE PRT (#950) — coordinator proposal 2026-12-16
- * on the owner's words (RULINGS.md; NOT an owner ruling): "Or we could cap the pressure without losing
- * inventory?  This would be like having a fast makeup source while relieving pressure."; "We could
- * think of the simplified plant as the 'arcade' version." The SECONDARY relief paths (SG code safeties,
- * steam ADV) VENT — the steam leaves with its enthalpy, which caps the pressure — and the same mass
- * returns in the same step into the hotwell; the condenser carries none of the relief heat. The PRIMARY
- * relief (PORV, pressurizer code safeties) discharges to the PRT and leaves the RCS exactly as on the
- * full PWR (OWNER 2026-12-16, "Go with your proposals": secondary makeup only, so meltdown is reachable).
+/* 11. THE SIMPLIFIED PLANT'S RELIEF (#950). SECONDARY: the vent plus instant makeup is a coordinator
+ * proposal 2026-12-16 on the owner's words (RULINGS.md; "Or we could cap the pressure without losing
+ * inventory?"; "We could think of the simplified plant as the 'arcade' version."): the SG code safeties
+ * and the steam ADV VENT — the steam leaves with its enthalpy, which caps the pressure — and the same
+ * mass returns in the same step into the hotwell; the condenser carries none of the relief heat.
+ * PRIMARY: a SWITCH, owner-ruled 2026-12-16 ("3. I'm not sold on this yet. Can we make it a toggle option
+ * so I can try both and then decide?"), built as PRIMARY AUTO-FILL (coordinator proposal on the owner's
+ * "Don't we want an auto fill for the primary loop that has an on off toggle?"). ON (default): the
+ * AUTOMATIC pressurizer level control runs charging and the PORV/safety discharge is made up at once,
+ * PRT bypassed. OFF: level control off, charging held at the letdown balance, the relief fills the PRT
+ * and leaves the RCS, as on the full PWR.
  * Makeup/reject stays off; the condenser is sized 1.5x (UNVERIFIED, pwr2_engine SIMPLE_COND_SCALE).
  * MEASURED 2026-12-16 from hot full power, rods held (vent plus makeup, scale 1.5):
  *   full rejection (1200 s): 0 C-9 transitions, 0 safety lifts, peak 871.1 psig, backpressure peak
@@ -524,42 +551,108 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   /* THE PRIMARY. Heaters 100 %, spray 0 until the relief lifts, then 120 s more. The RCS ledger is
    * sys.M_total less every CVCS kilogram (integrated at the module's own dt, so nothing else moves it on
    * the simplified plant: no SI, no breaks). Block shut forces the code safeties; block open, the PORV. */
-  var CVI = 0, cv0 = RD.pwr2.cvcs.stepCVCS;
-  RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVI += (r.net_kgs || 0) * dt; return r; };
-  function pzRide(simp, block, cap) {
+  /* critic M1 (rc9): the ON makeup's ENTHALPY, read off the plant step's own source list during the lift */
+  var MKH = { n: 0, bad: 0, hMax: 0, hcMin: Infinity }, sp0 = RD.pwr2.sources.stepPlant;
+  RD.pwr2.sources.stepPlant = function (sys, dt, d) {
+    (d && d.sources || []).forEach(function (q) {
+      if (q.tag !== 'relief_makeup' || !(q.mdot > 0)) return;
+      var hc = NaN; sys.nodes.forEach(function (n) { if (n.id === 'cold_leg') hc = n.h; });
+      MKH.n++; MKH.hMax = Math.max(MKH.hMax, q.h); MKH.hcMin = Math.min(MKH.hcMin, hc);
+      if (!(q.h > 0 && q.h <= hc)) MKH.bad++;
+    });
+    return sp0.apply(this, arguments);
+  };
+  var CVI = 0, CVL = null, cv0 = RD.pwr2.cvcs.stepCVCS;
+  RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVI += (r.net_kgs || 0) * dt; CVL = r; return r; };
+  function pzRide(simp, block, cap, mkOff) {
     var svc = boot(simp), e = svc.engine.eng, t0 = svc.simTime;
+    if (mkOff) svc.handleCommand({ action: 'set_primary_auto_fill', on: false });   /* through the service (HR5) */
     while (svc.simTime - t0 < 20) svc.tick();
     RD.pwr2.engine.command(e, 'pzr_heaters_manual', 1); RD.pwr2.engine.command(e, 'pzr_spray_manual', 0);
     if (!block) RD.pwr2.engine.command(e, 'block_valve', false);
     CVI = 0; t0 = svc.simTime;
     var last = t0, M0 = e.sys.M_total, prtM0 = e.ctm.prt.m_w, prtP0 = e.ctm.prt.P_mpa, tEnd = Infinity,
-        r = { pk: 0, relief: 0, safLifts: 0, porvS: 0 }, sa = false;
+        r = { pk: 0, relief: 0, safLifts: 0, porvS: 0, dMin: Infinity, dMax: -Infinity }, sa = false;
     while (svc.simTime - t0 < Math.min(cap, tEnd)) {
       svc.tick(); var dt = svc.simTime - last; last = svc.simTime;
       r.pk = Math.max(r.pk, e.sys.P * 145.038 - 14.696);
       r.relief += (e._pzRelief || 0) * dt;
       if (e.pz.safetyOpen && !sa) r.safLifts++; sa = !!e.pz.safetyOpen;
       if (e.pz.porv_open) r.porvS += dt;
+      r.dMin = Math.min(r.dMin, e.cv.chargingDemand); r.dMax = Math.max(r.dMax, e.cv.chargingDemand);
       if (e._pzRelief > 0 && tEnd === Infinity) tEnd = svc.simTime - t0 + 120;
     }
     r.resid = e.sys.M_total - M0 - CVI; r.dPrt = e.ctm.prt.m_w - prtM0; r.dPrtP = e.ctm.prt.P_mpa - prtP0;
     return r;
   }
-  var PS = pzRide(true, false, 1200), PP = pzRide(true, true, 900), PF = pzRide(false, true, 900);
+  /* PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words: "Can we make it a toggle
+   * option so I can try both and then decide?" / "Don't we want an auto fill for the primary loop that
+   * has an on off toggle?"). ON (default) = automatic level control + the rc9 relief makeup: RCS keeps
+   * its mass, PRT bypassed. OFF = level control off, charging balanced, the PRT fills (c5d0840b). */
+  var PS = pzRide(true, false, 1200), PP = pzRide(true, true, 900);
+  var mkhOn = { n: MKH.n, bad: MKH.bad, hMax: MKH.hMax, hcMin: MKH.hcMin }; MKH.n = 0;
+  var PSo = pzRide(true, false, 1200, true), PPo = pzRide(true, true, 900, true), mkhOff = MKH.n;
+  var PF = pzRide(false, true, 900);
+  RD.pwr2.cvcs.stepCVCS = cv0; RD.pwr2.sources.stepPlant = sp0;
+  ck('relief, simplified, auto-fill ON: the makeup arrives as charging water, 0 < h <= the cold leg\'s enthalpy, on every lift step',
+     mkhOn.n > 10 && mkhOn.bad === 0, mkhOn.n + ' makeup steps, ' + mkhOn.bad + ' out of band, h max ' + mkhOn.hMax.toFixed(1) + ' kJ/kg vs cold leg min ' + mkhOn.hcMin.toFixed(1) + ' kJ/kg');
+  ck('relief, simplified, auto-fill ON: the code safeties lift and the RCS keeps its mass (residual under 1 kg)',
+     PS.safLifts >= 1 && PS.relief > 30 && Math.abs(PS.resid) < 1,
+     PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PS.resid.toFixed(3) + ' kg');
+  ck('relief, simplified, auto-fill ON: the PORV lifts and the RCS keeps its mass (residual under 1 kg)',
+     PP.relief > 5 && Math.abs(PP.resid) < 1,
+     PP.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PP.resid.toFixed(3) + ' kg');
+  ck('relief, simplified, auto-fill ON: the PRT sees nothing (mass and pressure unchanged through both lifts)',
+     PS.relief > 30 && PP.relief > 5 && Math.abs(PS.dPrt) < 1e-6 && Math.abs(PP.dPrt) < 1e-6 && Math.abs(PS.dPrtP) < 1e-6 && Math.abs(PP.dPrtP) < 1e-6,
+     'PRT mass change ' + PS.dPrt.toFixed(6) + ' / ' + PP.dPrt.toFixed(6) + ' kg');
+  /* OFF (OWNER 2026-12-16, "Go with your proposals", now one position of the toggle). The ledger is RCS
+   * loss against PRT gain: `relief` is sampled once a service tick and is off by up to 20 % either way
+   * (41.7 vs 49.1 kg one run, 20.7 vs 17.0 kg another), so it gates only that a lift happened. */
+  ck('relief, simplified, auto-fill OFF: no makeup source on any step, and the code safeties lift with the RCS losing what the PRT gains (within 5 %)',
+     mkhOff === 0 && PSo.safLifts >= 1 && PSo.relief > 30 && PSo.dPrt > 30 && Math.abs(PSo.resid + PSo.dPrt) < 0.05 * PSo.dPrt,
+     mkhOff + ' makeup steps; ' + PSo.safLifts + ' lift(s), ' + PSo.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PSo.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PSo.resid.toFixed(1) + ' kg');
+  ck('relief, simplified, auto-fill OFF: the PORV lifts and the RCS loses what the PRT gains (within 5 %)',
+     PPo.relief > 5 && PPo.dPrt > 5 && Math.abs(PPo.resid + PPo.dPrt) < 0.05 * PPo.dPrt,
+     PPo.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PPo.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PPo.resid.toFixed(1) + ' kg');
+  ck('relief, simplified, auto-fill OFF: the PRT gains mass (over 30 kg / 5 kg) and its pressure rises, both lifts',
+     PSo.dPrt > 30 && PPo.dPrt > 5 && PSo.dPrtP > 0 && PPo.dPrtP > 0,
+     'PRT +' + PSo.dPrt.toFixed(1) + ' / +' + PPo.dPrt.toFixed(1) + ' kg, +' + (PSo.dPrtP * 145.038).toFixed(2) + ' / +' + (PPo.dPrtP * 145.038).toFixed(2) + ' psi');
+  /* PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words: "Don't we want an auto fill
+   * for the primary loop that has an on off toggle?"): ON, the automatic level controller moves charging
+   * through the heater ride; OFF, charging stands still at the balance it was given. */
+  ck('auto-fill ON: the automatic pressurizer level control moves charging through the lift (demand range > 1 % of rating)',
+     PS.dMax - PS.dMin > 0.01, 'demand ' + (100 * PS.dMin).toFixed(2) + '-' + (100 * PS.dMax).toFixed(2) + ' %');
+  ck('auto-fill OFF: the level controller is held off — charging demand constant through both lifts',
+     PSo.dMax - PSo.dMin === 0 && PPo.dMax - PPo.dMin === 0,
+     'demand ' + (100 * PSo.dMin).toFixed(3) + '-' + (100 * PSo.dMax).toFixed(3) + ' % / ' + (100 * PPo.dMin).toFixed(3) + '-' + (100 * PPo.dMax).toFixed(3) + ' %');
+  /* the toggle's doors: default ON, the full PWR refuses by name, a save carries OFF, an old save loads ON */
+  var eS = RD.pwr2.engine.createEngine({ simplified: true }), eF = RD.pwr2.engine.createEngine({}), refF = null;
+  try { RD.pwr2.engine.command(eF, 'primary_auto_fill', true); } catch (err) { refF = String(err.message || err); }
+  ck('auto-fill switch: ON at construction on the simplified plant, false on the full PWR, which REFUSES the command by name',
+     eS.primary_auto_fill === true && eF.primary_auto_fill === false && /REFUSED/.test(refF || ''),
+     'simplified ' + eS.primary_auto_fill + ', full ' + eF.primary_auto_fill + ', refusal ' + (refF ? 'thrown' : 'none'));
+  RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVL = r; return r; };
+  var svT = boot(true), tT = svT.simTime; while (svT.simTime - tT < 30) svT.tick();
+  var netOn = CVL.net_kgs;
+  svT.handleCommand({ action: 'set_primary_auto_fill', on: false }); svT.tick();
+  var netOff = CVL.net_kgs, cvAutoOff = svT.assembleSnapshot().control_state.cvcs_auto, dOff = svT.engine.eng.cv.chargingDemand;
+  svT.handleCommand({ action: 'set_cvcs_auto', active: true }); tT = svT.simTime; while (svT.simTime - tT < 60) svT.tick();
+  var dAfter = svT.engine.eng.cv.chargingDemand;
   RD.pwr2.cvcs.stepCVCS = cv0;
-  /* OWNER 2026-12-16 ("Go with your proposals"): the primary relief leaves the RCS for the PRT on the
-   * simplified plant too. Replaces 'RCS keeps its mass' x2, 'the PRT sees nothing' and the makeup
-   * enthalpy check (retired with the makeup). The ledger is RCS loss against PRT gain: `relief` is
-   * sampled once a service tick and under-counts a code-safety lift (41.7 kg against 49.1 kg). */
-  ck('relief, simplified: the pressurizer code safeties lift and the RCS loses what the PRT gains (within 5 %)',
-     PS.safLifts >= 1 && PS.relief > 30 && PS.dPrt > 30 && Math.abs(PS.resid + PS.dPrt) < 0.05 * PS.dPrt,
-     PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PS.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PS.resid.toFixed(1) + ' kg');
-  ck('relief, simplified: the PORV lifts and the RCS loses what the PRT gains (within 5 %)',
-     PP.relief > 5 && PP.dPrt > 5 && Math.abs(PP.resid + PP.dPrt) < 0.05 * PP.dPrt,
-     PP.relief.toFixed(1) + ' kg relieved (tick-sampled), PRT +' + PP.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PP.resid.toFixed(1) + ' kg');
-  ck('relief, simplified: the PRT gains the relieved mass (at least 90 %) and its pressure rises, both lifts',
-     PS.dPrt > 0.9 * PS.relief && PP.dPrt > 0.9 * PP.relief && PS.dPrtP > 0 && PP.dPrtP > 0,
-     'PRT +' + PS.dPrt.toFixed(1) + ' / +' + PP.dPrt.toFixed(1) + ' kg, +' + (PS.dPrtP * 145.038).toFixed(2) + ' / +' + (PP.dPrtP * 145.038).toFixed(2) + ' psi');
+  ck('auto-fill OFF: charging plus seal injection balances letdown at the switch (net under 0.005 kg/s; ON was ' + netOn.toFixed(3) + ' kg/s)',
+     Math.abs(netOff) < 0.005 && Math.abs(netOn) > 0.01, 'net ' + netOff.toFixed(5) + ' kg/s after, ' + netOn.toFixed(4) + ' before');
+  ck('auto-fill OFF: the panel reads MANUAL (cvcs_auto false) and an AUTO request moves nothing (60 s)',
+     cvAutoOff === false && dAfter === dOff, 'cvcs_auto ' + cvAutoOff + ', demand ' + (100 * dOff).toFixed(4) + ' -> ' + (100 * dAfter).toFixed(4) + ' %');
+  var csOff = svT.assembleSnapshot().control_state.primary_auto_fill, sav = svT.engine.saveState();
+  var svL = boot(true); svL.tick(); svL.engine.loadState(JSON.parse(JSON.stringify(sav)));
+  var loadedOff = svL.engine.eng.primary_auto_fill;
+  var old = JSON.parse(JSON.stringify(sav)); delete old.state.scalars.primary_auto_fill;
+  svL.engine.loadState(old); var oldOn = svL.engine.eng.primary_auto_fill;
+  var svF = boot(false); svF.tick(); var oldF = svF.engine.saveState(); delete oldF.state.scalars.primary_auto_fill;
+  svF.engine.loadState(oldF);
+  ck('auto-fill switch: the service sets OFF (control_state reads it), a save carries OFF, an old save loads ON (simplified) / false (full PWR)',
+     csOff === false && loadedOff === false && oldOn === true && svF.engine.eng.primary_auto_fill === false,
+     'control_state ' + csOff + ', loaded ' + loadedOff + ', old simplified save ' + oldOn + ', old full save ' + svF.engine.eng.primary_auto_fill);
   ck('relief, simplified: RCS pressure capped by the code safeties at or below 2,500 psig (17.34 MPa)',
      PS.pk > 2400 && PS.pk <= 2500, 'peak ' + PS.pk.toFixed(1) + ' psig');
   ck('relief, shipped: the PORV still fills the PRT and the RCS loses the same mass',

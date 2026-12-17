@@ -20,7 +20,7 @@
   var host = null, ctx = null, root = null, world = null, stage = null, under = null, ro = null;
   var mounted = false, last = null, sc = 1, stageSc = 1;
   var C = {}, tilesI = [], sliders = {}, readouts = [], pipesDrawn = {}, kit = null;
-  var trip = null, rodUI = null, feedUI = null, rx = null, relief = null;
+  var trip = null, rodUI = null, feedUI = null, rx = null, relief = null, autoFill = null;
   var heldRod = 0, wouldTripPrev = false;
 
   function D() { return window.RD_PWR_SIMPLE_BOARD_DOC; }
@@ -28,7 +28,11 @@
   function drv() { return RD.PwrBoardDriver || null; }
   function cmd(c) { if (ctx && ctx.cmd) ctx.cmd(c); }
   function el(tag, cls, html, style) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (style) e.style.cssText = style; return e; }
-  function env() { return { h: RD.BoardH.h, uid: RD.BoardH.uid, StdPipe: window.StdPipe, onControl: function () {} }; }
+  /* Equipment that carries its own control: the RCP's built-in ON/OFF toggle sends the full board's
+   * own pump command (set_rcp, the ON/OFF buttons' command in pwr_board_wiring), through ctx.cmd (HR5).
+   * Owner 2026-12-16: "The coolant pumps should have the on/off controls". */
+  var COMP_CTL = { imrobpq4a70: function (action, v) { if (action === 'toggle') cmd({ action: 'set_rcp', running: !!v }); } };
+  function env(ref) { return { h: RD.BoardH.h, uid: RD.BoardH.uid, StdPipe: window.StdPipe, onControl: function (a, v) { if (COMP_CTL[ref]) COMP_CTL[ref](a, v); } }; }
   function CS(s) { return (s && s.control_state) || {}; }
   function IN(s) { return (s && s.instruments) || {}; }
   function TS(s) { return (s && s.true_state) || {}; }
@@ -259,12 +263,39 @@
   function buildRelief(parent, b) {
     var w = el('div', 'sbd-lamp', 'RELIEF OPEN', 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
     w.id = 'sbRelief';
-    w.title = 'Lights while a relief valve is open: the pressurizer relief valve or safeties, the steam generator safeties, or the steam dump to atmosphere. On this plant the water they let out is replaced at once.';
+    w.title = 'Lights while a relief valve is open: the pressurizer relief valve or safeties, the steam generator safeties, or the steam dump to atmosphere. Steam-side water they let out is replaced at once; reactor-coolant water only while PRIMARY AUTO-FILL is ON.';
     parent.appendChild(w);
     return { el: w, update: function (s) {
       var on = reliefOpen(s);
       w.className = 'sbd-lamp' + (on.length ? ' lit' : '');
       w.setAttribute('data-relief', on.join(','));
+    } };
+  }
+
+  // ------------------------------------------------------------------ primary auto-fill switch
+  /* ONE two-position switch (#950, coordinator proposal 2026-12-16 on the owner's words: "Can we make it
+   * a toggle option so I can try both and then decide?" / "Don't we want an auto fill for the primary
+   * loop that has an on off toggle?"). Reads control_state.primary_auto_fill (the operator's own
+   * selection); sends set_primary_auto_fill through ctx.cmd (HR5). */
+  var AUTOFILL_TIP = 'PRIMARY AUTO-FILL. ON: charging is run automatically to hold pressurizer level, and any ' +
+    'reactor coolant the relief valves let out is put back at once. OFF: charging is held at a flow that ' +
+    'balances letdown, nothing holds the level, and relief-valve discharge goes to the relief tank and is ' +
+    'lost from the plant, as on a real plant.';
+  function buildAutoFill(parent, b) {
+    var w = el('div', 'sbd-bx', '<span class="ttl">PRIMARY AUTO-FILL</span>', 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
+    w.id = 'sbAutoFill'; w.title = AUTOFILL_TIP;
+    var row = el('div', 'sbd-row', null, 'top:28px');
+    var bon = el('button', 'bd-btn sbd-btn', 'ON'), boff = el('button', 'bd-btn sbd-btn', 'OFF');
+    bon.setAttribute('data-sb-autofill', 'on'); boff.setAttribute('data-sb-autofill', 'off');
+    bon.style.setProperty('--bd-color', '#46A35E');
+    bon.title = AUTOFILL_TIP; boff.title = AUTOFILL_TIP;
+    bon.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: true }); });
+    boff.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: false }); });
+    row.appendChild(bon); row.appendChild(boff); w.appendChild(row); parent.appendChild(w);
+    return { el: w, update: function (s) {
+      var on = CS(s).primary_auto_fill !== false;
+      bon.classList.toggle('bd-active', on); boff.classList.toggle('bd-active', !on);
+      w.setAttribute('data-autofill', on ? 'on' : 'off');
     } };
   }
 
@@ -335,7 +366,7 @@
     t.appendChild(inner); stage.appendChild(t);
     var reg = RD.BoardComps && RD.BoardComps[it.comp];
     if (!reg) return;
-    try { var inst = reg.build(it, env()); inner.appendChild(inst.el); C[ref] = { t: t, it: it, inst: inst }; }
+    try { var inst = reg.build(it, env(ref)); inner.appendChild(inst.el); C[ref] = { t: t, it: it, inst: inst }; }
     catch (e) { if (window.console) console.warn('simple board: ' + ref, e); }
   }
   function portXY(ref, name) {
@@ -452,6 +483,7 @@
     doc.comps.forEach(comp);
     doc.panels.forEach(panel);
     if (doc.reliefLamp) relief = buildRelief(stage, doc.reliefLamp);
+    if (doc.autoFill) autoFill = buildAutoFill(stage, doc.autoFill);
     doc.tags.forEach(function (t) {
       var e = el('div', 'sbd-tag', t.label + '<b></b>', 'left:' + t.x + 'px;top:' + t.y + 'px');
       stage.appendChild(e);
@@ -470,7 +502,7 @@
     window.removeEventListener('blur', rodStop);
     if (host && root && root.parentNode === host) host.removeChild(root);
     host = null; root = null; world = null; stage = null; under = null; mounted = false; last = null;
-    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null;
+    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null; autoFill = null;
     wouldTripPrev = false;
   }
   function render(s) {
@@ -489,6 +521,7 @@
     readouts.forEach(function (r) { r.update(s); });
     if (trip) trip.update(s);
     if (relief) relief.update(s);
+    if (autoFill) autoFill.update(s);
     if (rx) rx.update(s);
     drawPipes(s);
   }

@@ -59,6 +59,10 @@ var PATCH = {
   relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
   relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
   relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
+  rcp_toggle_dead:     [B, "if (action === 'toggle') cmd({ action: 'set_rcp', running: !!v });", "if (false) cmd({ action: 'set_rcp', running: !!v });"],
+  rcp_controls_hidden: ['ui/diagram/board/pwr_simple_board_data.js', "showControls: true, control: 'toggle', name: 'PUMPS'", "showControls: false, control: 'toggle', name: 'PUMPS'"],
+  autofill_off_dead:   [B, "boff.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: false }); });", "boff.addEventListener('click', function () {});"],
+  autofill_lamp_stuck: [B, "var on = CS(s).primary_auto_fill !== false;", "var on = true;"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -289,6 +293,35 @@ function shadowRoot() {
   });
   ck('4j. the lamp lights on each relief channel alone (PORV indicator, PZR safety, SG safety, ADV above 1 %) and on none without one',
      law.none === '' && law.porv === 'porv' && law.pzr === 'pzr_safety' && law.sg === 'sg_safety' && law.adv === 'adv' && law.advCrack === '', JSON.stringify(law));
+
+  /* ---- 4k. RCP ON/OFF on the board (owner 2026-12-16: "The coolant pumps should have the on/off
+   * controls"): the pump's own toggle sends set_rcp through the service; the pump stops and loop flow
+   * coasts down rather than vanishing. ---- */
+  await fresh();
+  await ride(3, 10);
+  async function pumpBtn() { var r = await p.evaluate(function () { var t = document.querySelector('[data-sb-comp="imrobpq4a70"] rect[style*="pointer"]'); if (!t) return null; var b = t.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, txt: t.parentNode.textContent }; }); return r; }
+  var pb = await pumpBtn();
+  if (pb) { await p.mouse.click(pb.x, pb.y); await p.waitForTimeout(100); }
+  var pc = await cmds(), p0 = await snap();
+  await ride(2, 1); var p2 = await snap();
+  await ride(60, 10); var p60 = await snap();
+  ck('4k. the pump\'s ON/OFF toggle sends set_rcp OFF through the service; the pump stops and loop flow coasts (2 s, then 60 s)',
+     pb && pc.indexOf('set_rcp') >= 0 && p2.i.rcp_running === false && p2.i.rcs_flow > 30 && p60.i.rcs_flow < p2.i.rcs_flow - 20,
+     JSON.stringify({ btn: !!pb, cmds: pc, flow0: p0.i.rcs_flow, flow2: p2.i.rcs_flow, flow60: p60.i.rcs_flow, run: p2.i.rcp_running }));
+
+  /* ---- 4l. PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): OFF and ON through
+   * the service; the switch reads control_state, and OFF takes the level controller out of AUTO. ---- */
+  await fresh();
+  await ride(2, 10);
+  var af0 = await p.evaluate(function () { var e = document.getElementById('sbAutoFill'); return e ? e.getAttribute('data-autofill') + '|' + e.title.length : null; });
+  await p.click('[data-sb-autofill="off"]'); await ride(1, 1);
+  var afOff = await snap(), afOffD = await p.evaluate(function () { return document.getElementById('sbAutoFill').getAttribute('data-autofill'); });
+  await p.click('[data-sb-autofill="on"]'); await ride(1, 1);
+  var afOn = await snap(), afOnD = await p.evaluate(function () { return document.getElementById('sbAutoFill').getAttribute('data-autofill'); }), afc = await cmds();
+  ck('4l. PRIMARY AUTO-FILL reads ON at start; OFF and ON go through the service; OFF takes charging out of AUTO, ON puts it back',
+     /^on\|\d{2,}/.test(af0 || '') && afOff.c.primary_auto_fill === false && afOff.c.cvcs_auto === false && afOffD === 'off' &&
+     afOn.c.primary_auto_fill === true && afOn.c.cvcs_auto === true && afOnD === 'on' && afc.filter(function (x) { return x === 'set_primary_auto_fill'; }).length === 2,
+     JSON.stringify({ start: af0, off: [afOff.c.primary_auto_fill, afOff.c.cvcs_auto, afOffD], on: [afOn.c.primary_auto_fill, afOn.c.cvcs_auto, afOnD] }));
 
   /* ---- 6. the full PWR, and the profile across a plant switch ---- */
   await p.evaluate(function () { RD.__dev.switchEngine('pwr2'); RD.__dev.service().stop(); });

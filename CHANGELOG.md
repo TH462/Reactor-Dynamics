@@ -37,14 +37,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Changed — Simplified PWR: the PORV and pressurizer safeties relieve to the PRT again, so meltdown is reachable (2026-12-16, #950; owner "Go with your proposals")
+### Added — Simplified PWR: a PRIMARY AUTO-FILL switch and the reactor coolant pump ON/OFF (2026-12-16, #950; switch: coordinator proposal on the owner's words, pumps: owner)
 
-- **Primary relief leaves the RCS** on the simplified plant, exactly as on the full PWR: the PORV and code-safety discharge goes to the pressurizer relief tank (PRT) and its rupture disc. The primary instant makeup (rc9, a `relief_makeup` source at the cold-leg charging connection) and the PRT bypass are removed. The SG safeties' and ADV's instant makeup to the hotwell, the RELIEF OPEN lamp and the 1.5x condenser are unchanged.
-- **Measured, simplified plant, heaters 100 %, spray 0, PORV block shut:** one code-safety lift, RCS mass less net CVCS −49.1 kg, PRT +49.1 kg (+2.39 psi (16.5 kPa)). Block open: PORV lift, RCS −19.3 kg, PRT +19.3 kg.
-- **Measured, loss of all feed at 100 % with no trip, 6 h:** the PRT disc bursts at 1.9 min, core void passes 0.5 at 6.0 min, the RCS falls from 16,404 to about 2,400 kg and stays there, pressure holds about 2,310 psig (15.93 MPa) on the PORV; cladding peaks at 1,454 °F (790 °C) at 72 min and falls; no fuel damage, no melt. With a manual trip at 60 s: disc 14.4 min, void 23.5 min, clad peak 1,387 °F (753 °C), no damage. Before (rc9, primary makeup): no damage in 4 h 40 min, pressure pinned at 2,596 psig (17.90 MPa).
-- **Why no meltdown with the pumps running:** the reactor coolant pumps keep running on a voided core and the fuel model counts a running pump as covering every rod (#947, open; `core_uncovered_frac` reads 0 throughout). Trip the pumps when the core voids and it melts: no reactor trip — damage 21.1 min, melt 46.0 min; tripped at 60 s — damage 42.8 min, melt 71.3 min.
-- **Full PWR bit-identical** (true_state and save hashes on a full rejection and a heater ride, before and after).
-- Migration: none (no save-format change).
+- **PRIMARY AUTO-FILL** (`set_primary_auto_fill {on}`, `control_state.primary_auto_fill`, default ON, refused by name on the full PWR; an old save loads ON). ON: the AUTOMATIC pressurizer level control runs charging, and PORV/pressurizer-safety discharge is made up at once (PRT bypassed) — the rc9 plant. OFF: level control off, charging held at the flow that balances letdown (seal injection included) at the moment of switching, and the relief goes to the pressurizer relief tank (PRT) and leaves the RCS, as on the full PWR. SG safety and ADV makeup unchanged.
+- **Board:** a two-position PRIMARY AUTO-FILL switch under BORON, with a hover explaining both positions; the reactor coolant pump shows its own ON/OFF toggle (the full board's `set_rcp`). The RELIEF OPEN lamp's hover now says which water is replaced.
+- **Measured, heaters 100 %, spray 0, PORV block shut:** ON — one code-safety lift, 55.4 kg relieved, RCS mass net of CVCS 0.000 kg, PRT unchanged. OFF — RCS −48.3 kg, PRT +48.3 kg (+2.35 psi (16.2 kPa)).
+- **Measured, loss of all feed at 100 %, no reactor trip, 6 h:** OFF, pumps running — PRT disc 1.9 min, core void past 0.5 at 6.0 min, fuel damage 136.8 min, melt 306.3 min. OFF, pumps stopped with the board command at void > 0.5 (6.0 min) — damage 21.5 min, melt 46.5 min. ON, pumps running — no damage, cladding peak 677 °F (358 °C). ON, pumps stopped at void > 0.5 (18.7 min) — no damage in 6 h, but cladding still climbing (1151 °F (622 °C) at 6 h).
+- **Why the first OFF build (c5d0840b) never melted with the pumps running:** the AUTOMATIC pressurizer level control kept running charging and replaced the boil-off (critic, MEASURED: with it off, damage at 141 min). The running-pump coverage defect (#947) only sets the margin. OFF now takes the level control out with it.
+- **1 h load cycle (50, 0, 100, 30, 100 MWe), OFF:** pressurizer level 61.9 → 63.5 %, range 51.7–65.6 %, RCS −2 kg. ON: 61.9 → 60.0 %, range 53.6–64.1 %.
+- **Full PWR bit-identical** in true_state on a full rejection and a heater ride; its save carries one new field (`primary_auto_fill: false`) and is otherwise byte-identical.
+- Migration: an old save without `primary_auto_fill` loads ON on the Simplified PWR, false on the full PWR.
 
 ### Added — the Simplified PWR board, layout A (2026-12-16, #950 Phase 1b; home-page card is preview-flagged, nothing on the website)
 
