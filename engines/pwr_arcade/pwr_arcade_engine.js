@@ -60,7 +60,7 @@
     var I = {
       no_moderator: has(INJ, 'no_moderator'), no_feedback: has(INJ, 'no_feedback'),
       sg_pressure_frozen: has(INJ, 'sg_pressure_frozen'), no_dump: has(INJ, 'no_dump'),
-      feed_no_subcool: has(INJ, 'feed_no_subcool'), boron_instant: has(INJ, 'boron_instant'),
+      feed_no_subcool: has(INJ, 'feed_no_subcool'), boron_cmd_accepted: has(INJ, 'boron_cmd_accepted'),
       no_swell: has(INJ, 'no_swell'),
       no_bias: has(INJ, 'no_bias'), slow_step: has(INJ, 'slow_step'), hotwell_leak: has(INJ, 'hotwell_leak'),
       no_insurge: has(INJ, 'no_insurge'), no_expansion: has(INJ, 'no_expansion'), relief_leak: has(INJ, 'relief_leak'),
@@ -74,7 +74,7 @@
       feed_mass_trim: has(INJ, 'feed_mass_trim'), no_loop_lag: has(INJ, 'no_loop_lag'), gauge_no_bias: has(INJ, 'gauge_no_bias'),
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
-      tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge')
+      tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -101,7 +101,7 @@
       D: C.decay_H0.slice(), i: 1, held: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       listed: [false, false, false, false, false, false, false, false, false, false], wt: [],
       dTl: C.dT_full_c, dTq: C.dT_full_c, in_steady: true, steady_s: C.steady_hold_s, xe_ref_t: 0, xe_ref_power: 100, xe_ref: -C.xenon_worth * 1e5, n_prev: 1, Ta_prev: C.Tavg0_c, gauge: null, llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
-      B: C.boron0_ppm, B_tgt: C.boron0_ppm, x: 1, q: 1,
+      B: C.boron0_ppm, x: 1, q: 1,      /* B is a CONSTANT: no boron control (ruled 2026-12-17) */
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
     };
@@ -156,12 +156,10 @@
         s.zc_tgt = 0; s.zc = Math.max(0, s.zc - C.rod_max_steps / C.scram_ctrl_s * h);
         if (!I.scram_no_sd) { s.zs_tgt = 0; s.zs = Math.max(0, s.zs - C.rod_max_steps / C.scram_sd_s * h); }
       }
-      var dz = C.rod_speed_ctrl * h;
+      var dz = I.rods_instant ? C.rod_max_steps : C.rod_speed_ctrl * h;
       if (s.zc < s.zc_tgt) s.zc = Math.min(s.zc_tgt, s.zc + dz); else if (s.zc > s.zc_tgt) s.zc = Math.max(s.zc_tgt, s.zc - dz);
       var dzs = C.rod_max_steps / C.rod_sd_travel_s * h;
       if (s.zs < s.zs_tgt) s.zs = Math.min(s.zs_tgt, s.zs + dzs); else if (s.zs > s.zs_tgt) s.zs = Math.max(s.zs_tgt, s.zs - dzs);
-      if (I.boron_instant) s.B = s.B_tgt;
-      else { var dB = C.boron_rate_ppm_s * h; if (s.B < s.B_tgt) s.B = Math.min(s.B_tgt, s.B + dB); else if (s.B > s.B_tgt) s.B = Math.max(s.B_tgt, s.B - dB); }
 
       /* ---- reactivity and kinetics ---- */
       var rho = rhoSum(rhoParts(s)) + RHO_BIAS;
@@ -336,6 +334,7 @@
       ON[8] = P <= T.si_lo_pzr_press_mpa;
       ON[9] = s.llY <= T.si_lo_steam_press_mpa;
       var changed = false;
+      if (I.trip_blind) for (var jb = 0; jb < ON.length; jb++) ON[jb] = false;
       for (var j = 0; j < TRIP_ORDER.length; j++) {
         var id = TRIP_ORDER[j];
         HELD[j] = ON[j] ? HELD[j] + h : 0;
@@ -487,8 +486,9 @@
           if (!I.reset_ignored) { s.scram = false; s.zc_tgt = s.zc; s.zs_tgt = s.zs; }
           return { ok: true };
         case 'set_auto_setpoint':
-          if (c.channel_id !== 'boron_conc') return refuse(c);
-          s.B_tgt = Math.max(0, +c.value); return { ok: true };
+          /* the injection re-opens the old boron command, for the gate's proof only */
+          if (I.boron_cmd_accepted && c.channel_id === 'boron_conc') { s.B = Math.max(0, +c.value); return { ok: true }; }
+          return { ok: false, refused: true, reason: 'pwr_arcade has no boron control (ruled 2026-12-17): boron is fixed at ' + C.boron0_ppm + ' ppm' };
         default: return refuse(c);
       }
     }

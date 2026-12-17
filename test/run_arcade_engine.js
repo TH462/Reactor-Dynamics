@@ -27,6 +27,9 @@
  *   H1 auto latch     ← xe_ref_never         (the reference never latches)
  *   L-b hot leg       ← hot_leg_lag          (Thot lags with the loop, as round 1 had it)
  *   N1 Tavg gauge ×2  ← tavg_lumped_gauge    (the gauge reads the lumped Ta again)
+ *   no boron          ← boron_cmd_accepted   (the retired boron command re-opened)
+ *   rods ramp         ← rods_instant         (the bank jumps to its target)
+ *   withdrawal seen   ← trip_blind           (no protection function ever asserts)
  *   N2 every latch ×3 ← old_steady_detector  (latches mid-transient)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
@@ -171,6 +174,31 @@ var PROBES = [
     return [['after 100→80 MWe the reference latches by itself, the first time on a quiet xenon (|rate| < 0.02 pcm/s)',
       latches >= 1 && Math.abs(rateAt) < 0.02 && Math.abs(chAt) < 1,
       latches + ' latch(es) at ' + times.join(', ') + ' s; first rate ' + (rateAt === null ? '-' : rateAt.toFixed(4)) + ' pcm/s; last ref ' + prev.toFixed(0) + ' pcm']];
+  } },
+
+  /* ---- faster arcade rods (owner ruling 2026-12-17) ---- */
+  { name: 'rods ramp', inj: 'rods_instant', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E._st.zc = E._st.zc_tgt = 0; E.command({ action: 'set_rod_target', group_id: 'control', steps: 627 });
+    var t = 0; while (E.state.rod_steps < 627 && t < 120) { E.step(0.05); t += 0.05; }
+    return [['a full control-bank stroke is rate-limited: 20–30 s, not instant', t >= 20 && t <= 30, t.toFixed(2) + ' s']];
+  } },
+  { name: 'withdrawal is seen', inj: 'trip_blind', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }), first = null, pAt = null;
+    E.command({ action: 'rod_start', group_id: 'control', direction: 1 });
+    for (var i = 1; i <= 1200 && !first; i++) { E.step(0.1); if (E.wouldTrip().length) { first = E.wouldTrip().slice(); pAt = i / 10; } }
+    var ok = !!first && (first.indexOf('hi_flux_hi') >= 0 || first.indexOf('ot_delta_t') >= 0 || first.indexOf('op_delta_t') >= 0);
+    return [['a full-speed withdrawal from mid-bank lists high flux or OTΔT/OPΔT', ok, first ? '[' + first.join(',') + '] at ' + pAt.toFixed(1) + ' s, power ' + E.state.power_pct.toFixed(0) + ' %' : 'nothing listed in 120 s']];
+  } },
+
+  /* ---- no boron control (owner ruling 2026-12-17) ---- */
+  { name: 'no boron', inj: 'boron_cmd_accepted', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }), B0 = E.state.boron_ppm;
+    var r1 = E.command({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: B0 + 100 }), r2 = E.command({ action: 'set_boron', ppm: 0 }),
+        r3 = E.command({ action: 'dilute', ppm: 50 });
+    for (var i = 0; i < 600; i++) E.step(1.0);
+    return [['boron commands are refused out loud and boron stays at its constant through 600 s',
+      !r1.ok && r1.refused && !r2.ok && r2.refused && !r3.ok && r3.refused && E.state.boron_ppm === B0,
+      'refused ' + [r1.ok, r2.ok, r3.ok].map(function (o) { return !o; }).join('/') + '; boron ' + B0 + ' → ' + E.state.boron_ppm]];
   } },
 
   /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */

@@ -96,18 +96,27 @@
     feed_max: 1.5,                 /* × rated, PROPOSED */
 
     /* ---- SG level: collapsed level from mass, plus the void (shrink and swell) ---- */
-    sg_level0_pct: 65.26,          /* MEASURED (the PWR2 narrow-range instrument at full power) */
+    sg_level0_pct: 65.0,           /* = the AUTO level program (INHERITED layers/control/pwr_control.js:2010), so the IC is a fixed point; PWR2 MEASURES 65.26 % at full power */
     sg_level_per_kg: 0.0078,       /* PROPOSED: fitted to PWR2's MEASURED −30.7 points in 120 s at 80 % feed */
     sg_void_worth_pct: 25.5,       /* PROPOSED: PWR2's MEASURED gauge drop 63.7 → 38.2 % 10 s after a trip */
     tau_void_s: 5.0,               /* INHERITED PWR2 swell lag (#872, UNVERIFIED there) */
     M_hw0_kg: 35543,               /* MEASURED hotwell mass */
 
     /* ---- operator drives ---- */
-    rod_speed_ctrl: 48 / 60 * 3,   /* steps/s: normal 48 steps/min (pwr2_engine.js:124) × arcade 3 (pwr2_engine.js:177) */
+    /* FASTER ARCADE RODS (owner ruling 2026-12-17: "Keep speed for standard plant. Give arcade faster rods.").
+     * PROPOSED: a full 627-step stroke in 25 s = 25.08 steps/s (1,505 steps/min). Was 2.4 steps/s (48/min × 3,
+     * pwr2_engine.js:124,177), a 261 s stroke. Still rate-limited, so a withdrawal ramps. The full PWR keeps its
+     * sourced 72 steps/min maximum. DECLARED DEPARTURE: no real drive runs this fast. */
+    rod_stroke_s: 25.0,
+    rod_speed_ctrl: 627 / 25.0,
     rod_sd_travel_s: 3.0,          /* INHERITED pwr2_engine.js:176 */
-    boron_rate_ppm_s: 0.51,        /* MEASURED: PWR2 Simplified +50 ppm demand, +2.5 ppm at 10 s, +28.1 at 60 s → 0.51 ppm/s over 10–60 s */
-    rod_ctrl0: 606,                /* MEASURED control-bank position at full power */
-    boron0_ppm: 613.367,           /* MEASURED */
+    /* NO BORON CONTROL (owner ruling 2026-12-17: "Let's drop boron from the arcade plant."). DECLARED
+     * DEPARTURE: a real PWR runs near all-rods-out on boron; this plant runs on rods parked mid-bank with
+     * boron a fixed constant. The full PWR keeps boron. */
+    rod_ctrl0: 314,                /* PROPOSED: mid-travel. The integral curve is symmetric about 313.5 steps
+                                    * (2,034 pcm each way); at 314: 2,029.6 pcm out, 2,038.4 pcm in */
+    boron0_ppm: 419.011,           /* DERIVED: the fixed boron that holds the full-power balance with the bank at
+                                    * 314 and PWR2's reactivity budget unchanged (was MEASURED 613.367 at 606 steps) */
 
     /* ---- pressurizer (P2) ---- */
     V_pzr_m3: 4.176,               /* INHERITED pwr2_pressurizer.js:126 */

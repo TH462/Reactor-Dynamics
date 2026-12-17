@@ -31,7 +31,11 @@
  *       row 7  ← feed_no_subcool     red: Tavg first move, power first move
  *       row 8  ← no_feedback         red: Tavg first move, power peaks first, power returns
  *       row 9  ← no_feedback         red: trough order, power returns
- *       row 10 ← boron_instant       red: slower than rods
+ *       row 10 — (boron_instant retired with the boron drive, 2026-12-17)
+ *
+ * NO BORON ON THE ARCADE PLANT (owner ruling 2026-12-17: "Let's drop boron from the arcade plant."):
+ * row 10 runs on PWR2 only, as a reference; no arcade check is graded on it. The arcade IC parks the
+ * control bank mid-travel (314 steps) on a fixed 419.011 ppm.
  *   P2  row 2  ← no_insurge          red: pressure first move
  *       row 3  ← no_expansion        red: level first move, level extreme
  *       row 3  ← relief_leak         red: primary mass unchanged
@@ -289,7 +293,7 @@ var ROWS = [
     },
     info: function (r) { return 'P ' + d(r, 'P', at(r, 5)).toFixed(1) + ' % at 5 s; Tavg ' + (argPeak(r, 'Tavg', -1).v * 1.8).toFixed(2) + ' °F trough; −2 % at ' + timeTo(r, 'P', -2).toFixed(1) + ' s'; },
     measured: function (r) { return [['power at 5 s ≈ −5.2 %', d(r, 'P', at(r, 5)), -5.2, 0.35]]; } },
-  { n: 10, title: 'Boron +50 ppm: power, Tavg ↓, slower than row 9', ride: { act: [{ at: 0, a: 'boron_delta', v: 50 }], w: 300 }, needs: 9,
+  { n: 10, pwr2Only: true, title: 'Boron +50 ppm: power, Tavg ↓, slower than row 9 (PWR2 reference only: the arcade plant has no boron)', ride: { act: [{ at: 0, a: 'boron_delta', v: 50 }], w: 300 }, needs: 9,
     checks: function (r, ctx) {
       var p = firstMove(r, 'P'), ta = firstMove(r, 'Tavg'), t10 = timeTo(r, 'P', -2), t9 = ctx.row9 ? timeTo(ctx.row9, 'P', -2) : NaN;
       return [['power first move −', p.sign < 0, sgn(p.sign)], ['Tavg first move −', ta.sign < 0, sgn(ta.sign)],
@@ -391,6 +395,7 @@ function runEngine(ad, ctx) {
   var cache = {}, results = {};
   ROWS.forEach(function (row) {
     if (ROWS_ONLY && ROWS_ONLY.indexOf(Math.floor(row.n)) < 0 && !(row.n === 9 && ROWS_ONLY.indexOf(10) >= 0)) return;
+    if (row.pwr2Only && ad.name !== 'PWR2') return;
     var src = row.ride ? row : ROWS.filter(function (x) { return x.shared === row.shared && x.ride; })[0];
     var key = row.shared || ('row' + row.n), t0 = Date.now();
     var r = cache[key] || (cache[key] = rowRide(ad, src));
@@ -419,7 +424,6 @@ var INJECTIONS = [
   { row: 7, inj: 'feed_no_subcool' },
   { row: 8, inj: 'no_feedback' },          /* Doppler and moderator off: power never returns */
   { row: 9, inj: 'no_feedback' },
-  { row: 10, inj: 'boron_instant' },       /* boron reaches its target at once: faster than the rods */
   { row: 2, inj: 'no_insurge' },           /* the insurge no longer compresses the steam space */
   { row: 3, inj: 'no_expansion' },         /* the level no longer follows Tavg */
   { row: 3, inj: 'relief_leak' },          /* 0.5 kg/s leaves the primary: the mass check must see it */
