@@ -59,10 +59,10 @@ var PATCH = {
   relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
   relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
   relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
-  rcp_toggle_dead:     [B, "if (action === 'toggle') cmd({ action: 'set_rcp', running: !!v });", "if (false) cmd({ action: 'set_rcp', running: !!v });"],
-  rcp_controls_hidden: ['ui/diagram/board/pwr_simple_board_data.js', "showControls: true, control: 'toggle', name: 'PUMPS'", "showControls: false, control: 'toggle', name: 'PUMPS'"],
-  autofill_off_dead:   [B, "boff.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: false }); });", "boff.addEventListener('click', function () {});"],
-  autofill_lamp_stuck: [B, "var on = CS(s).primary_auto_fill !== false;", "var on = true;"],
+  rcp_send_dead:       [B, "function (on) { cmd({ action: 'set_rcp', running: on }); });", "function (on) {});"],
+  rcp_label_rotor:     [B, "function (s) { return IN(s).rcp_running === true; },", "function (s) { return (IN(s).rcs_flow || 0) > 2; },"],
+  autofill_send_dead:  [B, "function (on) { cmd({ action: 'set_primary_auto_fill', on: on }); });", "function (on) {});"],
+  autofill_lamp_stuck: [B, "function (s) { return CS(s).primary_auto_fill !== false; },", "function (s) { return true; },"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -294,20 +294,24 @@ function shadowRoot() {
   ck('4j. the lamp lights on each relief channel alone (PORV indicator, PZR safety, SG safety, ADV above 1 %) and on none without one',
      law.none === '' && law.porv === 'porv' && law.pzr === 'pzr_safety' && law.sg === 'sg_safety' && law.adv === 'adv' && law.advCrack === '', JSON.stringify(law));
 
-  /* ---- 4k. RCP ON/OFF on the board (owner 2026-12-16: "The coolant pumps should have the on/off
-   * controls"): the pump's own toggle sends set_rcp through the service; the pump stops and loop flow
-   * coasts down rather than vanishing. ---- */
+  /* ---- 4k. COOLANT PUMPS ON/OFF on the board (owner 2026-12-16: "The coolant pumps should have the on/off
+   * controls"): OFF sends set_rcp through the service; the pump stops and loop flow coasts down rather than
+   * vanishing; the panel reads the BREAKER, so it says OFF during the coastdown, and ON restarts (critic M2). ---- */
   await fresh();
   await ride(3, 10);
-  async function pumpBtn() { var r = await p.evaluate(function () { var t = document.querySelector('[data-sb-comp="imrobpq4a70"] rect[style*="pointer"]'); if (!t) return null; var b = t.getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height / 2, txt: t.parentNode.textContent }; }); return r; }
-  var pb = await pumpBtn();
-  if (pb) { await p.mouse.click(pb.x, pb.y); await p.waitForTimeout(100); }
-  var pc = await cmds(), p0 = await snap();
+  var p0 = await snap();
+  await p.click('[data-sb-rcp="off"]'); await p.waitForTimeout(100);
+  var pc = await cmds();
   await ride(2, 1); var p2 = await snap();
+  var lab2 = await p.evaluate(function () { var e = document.getElementById('sbPumps'); return e ? e.getAttribute('data-rcp') + '|' + document.querySelector('[data-sb-rcp="off"]').classList.contains('bd-active') + '|' + e.title : null; });
   await ride(60, 10); var p60 = await snap();
-  ck('4k. the pump\'s ON/OFF toggle sends set_rcp OFF through the service; the pump stops and loop flow coasts (2 s, then 60 s)',
-     pb && pc.indexOf('set_rcp') >= 0 && p2.i.rcp_running === false && p2.i.rcs_flow > 30 && p60.i.rcs_flow < p2.i.rcs_flow - 20,
-     JSON.stringify({ btn: !!pb, cmds: pc, flow0: p0.i.rcs_flow, flow2: p2.i.rcs_flow, flow60: p60.i.rcs_flow, run: p2.i.rcp_running }));
+  ck('4k. COOLANT PUMPS OFF sends set_rcp through the service; the pump stops and loop flow coasts (2 s, then 60 s)',
+     pc.indexOf('set_rcp') >= 0 && p2.i.rcp_running === false && p2.i.rcs_flow > 30 && p60.i.rcs_flow < p2.i.rcs_flow - 20,
+     JSON.stringify({ cmds: pc, flow0: p0.i.rcs_flow, flow2: p2.i.rcs_flow, flow60: p60.i.rcs_flow, run: p2.i.rcp_running }));
+  await p.click('[data-sb-rcp="on"]'); await ride(1, 1); var pOn = await snap();
+  ck('4k2. the panel reads the breaker: OFF while the rotor still turns (2 s), with the hover; ON restarts the pump',
+     /^off\|true\|Reactor coolant pumps — click to stop \/ start$/.test(lab2 || '') && p2.i.rcs_flow > 30 && pOn.i.rcp_running === true,
+     JSON.stringify({ label: lab2, flow2: p2.i.rcs_flow, restarted: pOn.i.rcp_running }));
 
   /* ---- 4l. PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): OFF and ON through
    * the service; the switch reads control_state, and OFF takes the level controller out of AUTO. ---- */

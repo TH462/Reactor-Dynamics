@@ -20,7 +20,7 @@
   var host = null, ctx = null, root = null, world = null, stage = null, under = null, ro = null;
   var mounted = false, last = null, sc = 1, stageSc = 1;
   var C = {}, tilesI = [], sliders = {}, readouts = [], pipesDrawn = {}, kit = null;
-  var trip = null, rodUI = null, feedUI = null, rx = null, relief = null, autoFill = null;
+  var trip = null, rodUI = null, feedUI = null, rx = null, relief = null, autoFill = null, pumps = null;
   var heldRod = 0, wouldTripPrev = false;
 
   function D() { return window.RD_PWR_SIMPLE_BOARD_DOC; }
@@ -28,11 +28,7 @@
   function drv() { return RD.PwrBoardDriver || null; }
   function cmd(c) { if (ctx && ctx.cmd) ctx.cmd(c); }
   function el(tag, cls, html, style) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; if (style) e.style.cssText = style; return e; }
-  /* Equipment that carries its own control: the RCP's built-in ON/OFF toggle sends the full board's
-   * own pump command (set_rcp, the ON/OFF buttons' command in pwr_board_wiring), through ctx.cmd (HR5).
-   * Owner 2026-12-16: "The coolant pumps should have the on/off controls". */
-  var COMP_CTL = { imrobpq4a70: function (action, v) { if (action === 'toggle') cmd({ action: 'set_rcp', running: !!v }); } };
-  function env(ref) { return { h: RD.BoardH.h, uid: RD.BoardH.uid, StdPipe: window.StdPipe, onControl: function (a, v) { if (COMP_CTL[ref]) COMP_CTL[ref](a, v); } }; }
+  function env() { return { h: RD.BoardH.h, uid: RD.BoardH.uid, StdPipe: window.StdPipe, onControl: function () {} }; }
   function CS(s) { return (s && s.control_state) || {}; }
   function IN(s) { return (s && s.instruments) || {}; }
   function TS(s) { return (s && s.true_state) || {}; }
@@ -277,26 +273,43 @@
    * a toggle option so I can try both and then decide?" / "Don't we want an auto fill for the primary
    * loop that has an on off toggle?"). Reads control_state.primary_auto_fill (the operator's own
    * selection); sends set_primary_auto_fill through ctx.cmd (HR5). */
-  var AUTOFILL_TIP = 'PRIMARY AUTO-FILL. ON: charging is run automatically to hold pressurizer level, and any ' +
-    'reactor coolant the relief valves let out is put back at once. OFF: charging is held at a flow that ' +
-    'balances letdown, nothing holds the level, and relief-valve discharge goes to the relief tank and is ' +
-    'lost from the plant, as on a real plant.';
-  function buildAutoFill(parent, b) {
-    var w = el('div', 'sbd-bx', '<span class="ttl">PRIMARY AUTO-FILL</span>', 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
-    w.id = 'sbAutoFill'; w.title = AUTOFILL_TIP;
+  var AUTOFILL_TIP = 'PRIMARY AUTO-FILL. ON: charging runs automatically on pressurizer level, and reactor ' +
+    'coolant the relief valves let out is put back at once. ON does not protect the core: with the relief ' +
+    'valves lifting, the pressurizer can read full while the plant still drains through letdown. OFF: charging ' +
+    'is held at the flow that balanced letdown when you switched, so the level drifts (it rises if pressure ' +
+    'falls); letdown still shuts itself on low pressurizer level, as on a real plant; relief-valve discharge ' +
+    'goes to the relief tank and is lost from the plant.';
+  var RCP_TIP = 'Reactor coolant pumps — click to stop / start';
+  /* A two-position switch panel (ON / OFF), `isOn(s)` from the snapshot, `send(on)` a service command. */
+  function buildSwitch(parent, b, id, title, key, tip, isOn, send) {
+    var w = el('div', 'sbd-bx', '<span class="ttl">' + title + '</span>', 'left:' + b.x + 'px;top:' + b.y + 'px;width:' + b.w + 'px;height:' + b.h + 'px');
+    w.id = id; w.title = tip;
     var row = el('div', 'sbd-row', null, 'top:28px');
     var bon = el('button', 'bd-btn sbd-btn', 'ON'), boff = el('button', 'bd-btn sbd-btn', 'OFF');
-    bon.setAttribute('data-sb-autofill', 'on'); boff.setAttribute('data-sb-autofill', 'off');
+    bon.setAttribute('data-sb-' + key, 'on'); boff.setAttribute('data-sb-' + key, 'off');
     bon.style.setProperty('--bd-color', '#46A35E');
-    bon.title = AUTOFILL_TIP; boff.title = AUTOFILL_TIP;
-    bon.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: true }); });
-    boff.addEventListener('click', function () { cmd({ action: 'set_primary_auto_fill', on: false }); });
+    bon.title = tip; boff.title = tip;
+    bon.addEventListener('click', function () { send(true); });
+    boff.addEventListener('click', function () { send(false); });
     row.appendChild(bon); row.appendChild(boff); w.appendChild(row); parent.appendChild(w);
     return { el: w, update: function (s) {
-      var on = CS(s).primary_auto_fill !== false;
+      var on = isOn(s);
       bon.classList.toggle('bd-active', on); boff.classList.toggle('bd-active', !on);
-      w.setAttribute('data-autofill', on ? 'on' : 'off');
+      w.setAttribute('data-' + key, on ? 'on' : 'off');
     } };
+  }
+  function buildAutoFill(parent, b) {
+    return buildSwitch(parent, b, 'sbAutoFill', 'PRIMARY AUTO-FILL', 'autofill', AUTOFILL_TIP,
+      function (s) { return CS(s).primary_auto_fill !== false; },
+      function (on) { cmd({ action: 'set_primary_auto_fill', on: on }); });
+  }
+  /* REACTOR COOLANT PUMPS (owner 2026-12-16: "The coolant pumps should have the on/off controls"). Reads
+   * the BREAKER (instruments.rcp_running), not the rotor: it reads OFF through the coastdown and a press
+   * of ON restarts. Sends the full board's own pump command, set_rcp (pwr_board_wiring ON/OFF buttons). */
+  function buildPumps(parent, b) {
+    return buildSwitch(parent, b, 'sbPumps', 'COOLANT PUMPS', 'rcp', RCP_TIP,
+      function (s) { return IN(s).rcp_running === true; },
+      function (on) { cmd({ action: 'set_rcp', running: on }); });
   }
 
   // ------------------------------------------------------------------ reactivity strip
@@ -366,7 +379,7 @@
     t.appendChild(inner); stage.appendChild(t);
     var reg = RD.BoardComps && RD.BoardComps[it.comp];
     if (!reg) return;
-    try { var inst = reg.build(it, env(ref)); inner.appendChild(inst.el); C[ref] = { t: t, it: it, inst: inst }; }
+    try { var inst = reg.build(it, env()); inner.appendChild(inst.el); C[ref] = { t: t, it: it, inst: inst }; }
     catch (e) { if (window.console) console.warn('simple board: ' + ref, e); }
   }
   function portXY(ref, name) {
@@ -484,6 +497,7 @@
     doc.panels.forEach(panel);
     if (doc.reliefLamp) relief = buildRelief(stage, doc.reliefLamp);
     if (doc.autoFill) autoFill = buildAutoFill(stage, doc.autoFill);
+    if (doc.pumpCtl) pumps = buildPumps(stage, doc.pumpCtl);
     doc.tags.forEach(function (t) {
       var e = el('div', 'sbd-tag', t.label + '<b></b>', 'left:' + t.x + 'px;top:' + t.y + 'px');
       stage.appendChild(e);
@@ -502,7 +516,7 @@
     window.removeEventListener('blur', rodStop);
     if (host && root && root.parentNode === host) host.removeChild(root);
     host = null; root = null; world = null; stage = null; under = null; mounted = false; last = null;
-    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null; autoFill = null;
+    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null; autoFill = null; pumps = null;
     wouldTripPrev = false;
   }
   function render(s) {
@@ -522,6 +536,7 @@
     if (trip) trip.update(s);
     if (relief) relief.update(s);
     if (autoFill) autoFill.update(s);
+    if (pumps) pumps.update(s);
     if (rx) rx.update(s);
     drawPipes(s);
   }

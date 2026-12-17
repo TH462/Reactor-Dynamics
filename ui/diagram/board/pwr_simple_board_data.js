@@ -34,9 +34,7 @@
       ['reactorVessel',    316,  70, 1.10, null],
       ['pressurizer',      640,  40, 1.00, null],
       ['steamGenerator',   960,  50, 1.15, null],
-      // RCP: its own ON/OFF toggle shows (owner 2026-12-16: "The coolant pumps should have the on/off
-      // controls"); taller by the control box (viewBox 154 -> 184) so the art keeps its size.
-      ['imrobpq4a70',      712, 424, 1.30, { suctionAngle: 0, dischargeAngle: 180, showControls: true, control: 'toggle', name: 'PUMPS', height: 103 }],
+      ['imrobpq4a70',      730, 463, 1.00, { suctionAngle: 0, dischargeAngle: 180, showControls: false }],
       ['imrr45syy4v',     1160,  16, 1.00, { showControls: false }],
       ['turbineGenerator', 1240,   8, 1.30, null],
       // HOOK (#950, hotwell — owner 2026-12-16 "The diagram itself can be the hot well level
@@ -103,6 +101,9 @@
     // PRIMARY AUTO-FILL switch (#950, coordinator proposal 2026-12-16 on the owner's words: "Don't we
     // want an auto fill for the primary loop that has an on off toggle?"): ON / OFF, stage units.
     autoFill: { x: 12, y: 404, w: 290, h: 64 },
+    // COOLANT PUMPS ON / OFF beside the pump (owner 2026-12-16: "The coolant pumps should have the on/off
+    // controls"); reads the breaker, sends set_rcp.
+    pumpCtl: { x: 880, y: 430, w: 190, h: 64 },
     // Loop temperature tags on the legs.
     tags: [
       { x: 770, y: 350, label: 'THOT', read: 'thot' },

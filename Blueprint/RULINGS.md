@@ -385,11 +385,15 @@ and a quote.
   the makeup switch above: ON = the automatic pressurizer level control runs charging and the PORV
   and pressurizer safeties' discharge is made up at once (PRT bypassed); OFF = level control off,
   charging held at the flow that balances letdown (seal injection included) at the moment of
-  switching, and the relief fills the PRT and leaves the RCS. Refused by name on the full PWR; an old
-  save loads ON.
+  switching, and the relief fills the PRT and leaves the RCS; the automatic letdown isolation on low
+  pressurizer level stays in both positions. Refused by name on the full PWR; an old save loads ON.
+  Neither position protects the core on a loss of feed with no trip (MEASURED 2026-12-16): OFF, pumps
+  running — damage 136.8 min, melt 306.3 min; OFF, pumps stopped at core void > 0.5 — damage 21.5 min,
+  melt 46.5 min; ON, pumps running — no damage in 10 h but the RCS drains to 2,563 kg; ON, pumps
+  stopped — damage 385 min, melt 467 min (critic).
 - **Simplified PWR: the reactor coolant pumps get their ON/OFF control on the board (#950).**
-  *(OWNER, 2026-12-16: "The coolant pumps should have the on/off controls")* Built as the pump
-  component's own ON/OFF toggle, sending the full board's `set_rcp`.
+  *(OWNER, 2026-12-16: "The coolant pumps should have the on/off controls")* Built as a COOLANT PUMPS
+  ON/OFF panel beside the pump, reading the breaker and sending the full board's `set_rcp`.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

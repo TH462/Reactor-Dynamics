@@ -152,6 +152,8 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "else { eng._plcsAuto = false; eng.cv.chargingDemand = balancedChargingDemand(eng); }", "else { eng._plcsAuto = false; }"],
   ['OFF balances charging without the seal injection',
    'engines/pwr2/pwr2_engine.js', "return Math.max(0, Math.min(1, (letdown - seal) / max));", "return Math.max(0, Math.min(1, letdown / max));"],
+  ['OFF disables the low-level letdown isolation too (critic M1)',
+   'engines/pwr2/pwr2_engine.js', "    if (pzr.letdown_isolated) eng.cv.letdownIsolated = true;", "    if (pzr.letdown_isolated && !(eng.simplified === true && eng.primary_auto_fill === false)) eng.cv.letdownIsolated = true;"],
   ['the switch boots OFF',
    'engines/pwr2/pwr2_engine.js', "eng.simplified ? opts.primary_auto_fill !== false : false;", "eng.simplified ? opts.primary_auto_fill === true : false;"],
   ['the full PWR accepts the switch (no refusal)',
@@ -643,6 +645,17 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      Math.abs(netOff) < 0.005 && Math.abs(netOn) > 0.01, 'net ' + netOff.toFixed(5) + ' kg/s after, ' + netOn.toFixed(4) + ' before');
   ck('auto-fill OFF: the panel reads MANUAL (cvcs_auto false) and an AUTO request moves nothing (60 s)',
      cvAutoOff === false && dAfter === dOff, 'cvcs_auto ' + cvAutoOff + ', demand ' + (100 * dOff).toFixed(4) + ' -> ' + (100 * dAfter).toFixed(4) + ' %');
+  /* critic M1 (round 2): OFF keeps the AUTOMATIC letdown isolation on low pressurizer level (the 17 % cut,
+   * WTSM §4.1.3.1 as cited in pwr2_engine) — a real interlock, declared, not part of the auto-fill. Drain
+   * the pressurizer through the PORV with auto-fill OFF; letdown must shut itself. */
+  var svI = boot(true), eI = svI.engine.eng, tI = svI.simTime;
+  svI.handleCommand({ action: 'set_primary_auto_fill', on: false }); svI.handleCommand({ action: 'open_porv_manual' });
+  while (svI.simTime - tI < 900 && !eI.cv.letdownIsolated) svI.tick();
+  var isoT = svI.simTime - tI; tI = svI.simTime; while (svI.simTime - tI < 10) svI.tick();
+  var siI = svI.assembleSnapshot().instruments;
+  ck('auto-fill OFF: letdown still isolates itself on low pressurizer level (PORV held open; within 900 s)',
+     eI.cv.letdownIsolated === true && eI.primary_auto_fill === false && siI.letdown_flow < 1e-3,
+     'isolated ' + eI.cv.letdownIsolated + ' at ' + isoT.toFixed(0) + ' s, level ' + siI.pzr_level.toFixed(1) + ' %, letdown flow ' + siI.letdown_flow.toExponential(1));
   var csOff = svT.assembleSnapshot().control_state.primary_auto_fill, sav = svT.engine.saveState();
   var svL = boot(true); svL.tick(); svL.engine.loadState(JSON.parse(JSON.stringify(sav)));
   var loadedOff = svL.engine.eng.primary_auto_fill;
