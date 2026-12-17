@@ -2,7 +2,7 @@
 
 **Document:** PWR-SIM-01  
 **Title:** Reactor⚛️Dynamics — PWR Trainer Operation  
-**Revision:** 33  
+**Revision:** 34  
 
 ---
 
@@ -32,7 +32,7 @@ Provide step-by-step instructions to launch the simulator, navigate the human-ma
 | 1 | Press **Main Menu** in the tools row (it also opens on every load) |
 | 2 | Click **Free Play** |
 | 3 | Select the starting condition (or pick **Walkthroughs** or **Lessons** for a guided session, or **Scenarios** for an accident) |
-| 4 | Starting conditions: **Hot Full Power** (Mode 1), **50 % Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
+| 4 | Starting conditions: **Hot Full Power** (Mode 1), **At Power — power ascension** (Mode 1), **Hot Standby** (Mode 3), or **Cold Shutdown** (Mode 5) |
 | 5 | Press **Play** if paused; set speed **1×** until familiar |
 
 ---
@@ -253,18 +253,17 @@ plant** and **Cancel** beside it. Nothing happens until you press one.
 | State ID | Label | Plant MODE | Board meaning |
 |----------|-------|------------|---------------|
 | `hot_full_power` | Hot Full Power | **Mode 1, At Power** | Critical ~100 %, ~100 MWe |
-| `50_percent` | 50 % Power | **Mode 1, At Power** | Critical, 50 % power, 50 MWe |
 | `low_power` | At Power — power ascension | **Mode 1, At Power** | Critical, about **10 %** power and **10 MWe** — the hand-off point between the startup and the power ascension |
 | `hot_zero_power` | Hot Standby | **Mode 3, Hot Standby** | Subcritical, hot T/P, control bank in, SR on |
 | `cold_shutdown` | Cold Shutdown | **Mode 5, Cold Shutdown** | Subcritical, RCS **122 °F (50 °C) / 363 psi (2.50 MPa)**, **RCPs secured**, **RHR in service**, both banks in, the P-11 blocks taken, SR on, boron 938 ppm — the SG secondary rides at its own saturation, **1.8 psi (0.0127 MPa)** |
 
-The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These five states are the whole Free Play list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
+The cold end is **Mode 5, Cold Shutdown**. Take the plant up with **PWR-T20**, or run **PWR-T21** down from power; both run end to end. These four states are the whole Free Play list — there is no Mode 4, Hot Shutdown start; you pass through Mode 4 on the way.
 
 ### 5.4 The Three Mile Island scenario
 
 Press **Main Menu → Scenarios → Three Mile Island → Start**. State ID `three_mile_island`. The strip chart starts on pressure, subcooling, pressurizer level and coolant inventory. The plant runs at **97 %** power and **97 MWe**. The pressurizer relief valve (PORV) will stick open the next time it opens, its lamp will read CLOSED, and the AFW block valve is shut. The PORV and its lamp read active on the Inject Failure tab.
 
-Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined, and the line above the list says so: *Underlined steps are yours. The rest happens by itself.* The time column has one form per kind of row: a bare time (`8 min`) is a moment, *from* a state that starts then (`from 14 min`), *by* a trend that has arrived by then (`by 27 min`), two times a spread (`25–30 min`), *~* a step cued on a reading rather than the clock (`~1 h 50 min`), and *if* a step most players never reach. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. An underlined step still open a minute (or a tenth of its time, if longer) past its listed time turns amber with a **!**, and clears when it checks off; the times are typical, steps cued on a reading ("When PRESSURIZER LEVEL is below 95 %", marked *~*) and *if* steps never turn amber, and nor do the rows that report what the plant did. A step that follows the plant, such as a valve left shut, un-checks if you undo it, unless a later step of the list undid it (STOP after START). Nothing is graded. The same holds in every Scenarios list. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
+Nothing goes wrong until you press **Start the accident** at the top of the Instructor tab. The clock at the top counts down (T-), and five plant-seconds later the condensate polisher trips, main feedwater is lost and the clock starts again from T+0. Below the button is a short list of the accident and of what the operators did to recover, with times; the steps you take are underlined, and the line above the list says so: *Underlined steps are yours. The rest happens by itself.* The time column has one form per kind of row: a bare time (`8 min`) is a moment, *from* a state that starts then (`from 14 min`), *by* a trend that has arrived by then (`by 27 min`), two times a spread (`25–30 min`), *~* a step cued on a reading rather than the clock (`~1 h 50 min`), and *if* a step most players never reach. A step turns light green with a tick once it has happened, and pointing at one lights its equipment on the board. An underlined step still open a minute (or a tenth of its time, if longer) past its listed time turns amber with a **!**, and clears when it checks off; the times are typical, steps cued on a reading ("When PRESSURIZER LEVEL is below 95 %", marked *~*) and *if* steps never turn amber, and nor do the rows that report what the plant did. A step that follows the plant, such as a valve left shut, un-checks if you undo it, unless a later step of the list undid it (STOP after START). Nothing is graded. The same holds in every Scenarios list. On Three Mile Island the line under the list gives the result once you press RCP ON, the last step: whether the fuel was damaged. The **×** closes the list; a button on the Instructor tab brings it back. Rewind to before the press, or Reset, brings the start button back.
 
 ### 5.5 The Davis-Besse scenario
 

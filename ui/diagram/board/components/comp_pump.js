@@ -201,6 +201,7 @@
         /* one duration, and the speed as a rate on the shared clock (std_pipe tickAnimations): see `__animRate` */
         var anim = spinDur > 0 ? 'rcpSpin 1s linear infinite' : '';
         impellerG.__animRate = spinDur > 0 ? 1 / spinDur : 1;
+        impellerG.__animSym = 6;   // six vanes: the art repeats every 60 deg (std_pipe tickAnimations step cap)
         if (anim !== lastAnim) { lastAnim = anim; impellerG.style.animation = anim; }
         var on = spd > 2;
         if (on !== lastOn) {

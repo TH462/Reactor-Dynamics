@@ -739,14 +739,14 @@ var MUTATIONS = [
   /* ⚠ RE-AIMED BY #633 — this mutation's anchor line gained the `* dumpF` term, and an
    * anchor that no longer exists reports as a BLIND SPOT rather than as a caught defect. */
   ['the dump ignores condenser availability',
-   '    var dump = avail ? demand * RELIEF.dump_capacity_frac * rated * msivFrac * dumpF : 0;',
-   '    var dump = demand * RELIEF.dump_capacity_frac * rated * msivFrac * dumpF;'],
+   '    var dump = avail ? demand * dumpFrac * rated * msivFrac * dumpF : 0;',
+   '    var dump = demand * dumpFrac * rated * msivFrac * dumpF;'],
   /* ---- #633 ITSELF, replayed. The top one IS the shipped defect. ---- */
   ['#633: THE ADV IGNORES UPSTREAM PRESSURE (the shipped defect — SG to -14 psig)',
    '    var adv = advFrac * RELIEF.adv_kgs * advF;', '    var adv = advFrac * RELIEF.adv_kgs;'],
   ['#633: the DUMPS ignore upstream pressure',
-   '    var dump = avail ? demand * RELIEF.dump_capacity_frac * rated * msivFrac * dumpF : 0;',
-   '    var dump = avail ? demand * RELIEF.dump_capacity_frac * rated * msivFrac : 0;'],
+   '    var dump = avail ? demand * dumpFrac * rated * msivFrac * dumpF : 0;',
+   '    var dump = avail ? demand * dumpFrac * rated * msivFrac : 0;'],
   ['#633: the SAFETIES ignore upstream pressure (the ratchet swallows the density too)',
    '        safetyFrac += st.lift * S.share * flowFactor(P_mpa, pAtm, S.ref_mpa);',
    '        safetyFrac += st.lift * S.share;'],

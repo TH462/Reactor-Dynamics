@@ -3854,10 +3854,10 @@ var MUTATIONS = [
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9;',
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9 && eng._runbackSig;', { grp: 'C' }],
   ['the 103 % rod stop only pauses a held withdrawal: the standing demand resumes it (#907)',
-   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
-   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'C' }],
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'C' }],
   ['the 103 % rod stop never blocks a held withdrawal (#907)',
-   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'C' }],
   /* ⚠ RE-GROUPED C -> I at #574. The checks that catch this live in group I (the IR rod stop
    * during a controlled withdrawal); the tag said C, so the grp:-scoped replay ran a group with
@@ -3865,11 +3865,11 @@ var MUTATIONS = [
    * engine by hand: it reddens TWO group-I checks. A wrong group tag is a mutation that scores
    * as uncovered while being covered — the mirror of one that scores as covered while not. */
   ['the rod stop never blocks (outward motion continues at 3 % from the trip)',
-   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'J' }],
   ['the rod stop only pauses the bank: the standing demand resumes it when the stop drops (#907)',
-   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
-   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'J' }],
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'J' }],
   ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
    'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
    'dc: DC.createDumpCtl({}),', { grp: 'K' }],
@@ -3919,7 +3919,8 @@ var MUTATIONS = [
    '', { grp: 'E' }],
   /* THE FEED TRAIN (2026-08-21) */
   ['feed ≡ steam quietly restored (the module computed, the SG fed what leaves it)',
-   'var sr = G.stepSG(eng.sg, tavg, dt, { feed: fwr.feed_frac * eng.rated_steam, steam: out,',
+   /* anchor re-pointed 2026-12-16 (#950): the SG is fed `feedKgs`, the delivered feed capped at the hotwell */
+   'var sr = G.stepSG(eng.sg, tavg, dt, { feed: feedKgs, steam: out,',
    'var sr = G.stepSG(eng.sg, tavg, dt, { feed: out, steam: out,', { grp: 'F' }],
   ['loss of both pumps no longer trips the turbine (half the ch10 sentence)',
    '    if (mfLost) eng.tb.tripped = true;',
@@ -3958,11 +3959,14 @@ var MUTATIONS = [
    '      loss_of_offsite: !offsiteOk,',
    '      loss_of_offsite: false,', { grp: 'G' }],
   ['the feed train\'s grid wire is cut (blacked-out feed pumps keep feeding)',
-   '      power_ok: offsiteOk\n    });',
-   '      power_ok: true\n    });', { grp: 'G' }],
+   /* anchor re-pointed 2026-12-16 (#950): the hotwell's suction_frac now follows power_ok */
+   '      power_ok: offsiteOk,\n      /* THE HOTWELL',
+   '      power_ok: true,\n      /* THE HOTWELL', { grp: 'G' }],
   /* #874 — each half of the condenser fix reverted on its own */
   ['the dump flow never reaches the condenser call (dumps heat-free again, #874 b)',
-   '      dump_kgs: eng.cd.last_dump_kgs || 0,', '      dump_kgs: 0,', { grp: 'G' }],
+   /* anchor re-pointed 2026-12-16 (#950 closed secondary: the simplified relief term follows);
+    * again 2026-12-16 (vent plus instant makeup: the relief term is gone, the line ends in a comma) */
+   '      dump_kgs: (eng.cd.last_dump_kgs || 0),', '      dump_kgs: 0,', { grp: 'G' }],
   ['the relief layer\'s dump flow is never stored for the next condenser step (#874 b)',
    '    eng.cd.last_dump_kgs = rr.dump_kgs;', '    eng.cd.last_dump_kgs = 0;', { grp: 'G' }],
   ['the turbine trips on the C-9 state again, not the sourced trips (#874 a)',
@@ -3988,8 +3992,8 @@ var MUTATIONS = [
    '      cw_pumps_running: eng.cwPumps', { grp: 'G' }],
   /* anchor re-pointed #510 batches 1-3: the CVCS call grew rhr_letdown_ok + the SI boron pair */
   ['the CVCS and ECCS vital-bus wires are cut (charging and SI survive the blackout)',
-   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });",
-   '    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });\n    var ecr = EC.stepECCS(eng.ec, sys, dt);', { grp: 'G' }],
+   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm,\n      /* ARCADE DRIVE (#950): the simplified profile's makeup boron moves x10; absent, the sourced path stands */\n      boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined });\n    var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });",   /* re-pointed #950 arcade: the call grew boron_speed */
+   "    var cvr = CV.stepCVCS(eng.cv, sys, dt, { rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm,\n      /* ARCADE DRIVE (#950): the simplified profile's makeup boron moves x10; absent, the sourced path stands */\n      boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined });\n    var ecr = EC.stepECCS(eng.ec, sys, dt);", { grp: 'G' }],
   ['the operator\'s charging-pump state is not passed to the CVCS step (OFF stops the pump in name only)',
    'pump_running: eng._chargingPumpOn !== false, ', '', { grp: 'G' }],
   ['the pressurizer\'s electrical drivers are cut (the wire that was dark before wave 4)',

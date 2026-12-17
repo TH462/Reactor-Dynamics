@@ -663,6 +663,24 @@ async function testBlockedRodRefusalWording(page) {
     console.error('FAIL: CSV export must carry the unit in the header and convert the value (US board): headers ' + hdr.join('|') + ' value ' + tv + ' (#818)');
     process.exitCode = 1;
   } else console.log('  CSV header ' + hdr[ti] + ' = ' + tv.toFixed(1));
+  /* #921 CSV LOG CHANNELS: sr_cps / ir_amps are plotted as log10 but the header names the linear
+   * unit, so the exported value must be the linear one (10^exponent), not the exponent. */
+  var lg = await page.evaluate(function () {
+    RD.__dev.setSeries('sr_cps', true); RD.__dev.setSeries('ir_amps', true);
+    var L = RD.__dev.buildCsv().split(String.fromCharCode(10)), h = L[0].split(','), r = L[L.length - 1].split(',');
+    var ins = RD.__dev.service().assembleSnapshot().instruments, out = { hdr: h.join('|'), snap: { sr_cps: ins.source_range, ir_amps: ins.intermediate_range } };
+    ['sr_cps', 'ir_amps'].forEach(function (id) { var i = h.findIndex(function (x) { return x.indexOf(id) === 0; }); out[id] = i < 0 ? null : { h: h[i], v: parseFloat(r[i]), raw: r[i] }; });
+    RD.__dev.setSeries('sr_cps', false); RD.__dev.setSeries('ir_amps', false);
+    return out;
+  });
+  // Compared with the instrument snapshot taken at the same instant (within a factor of 2 for the sample lag),
+  // so a reverted exponent fails whatever state the channel is in.
+  function near(id) { var r = lg[id] && lg.snap[id] > 0 ? lg[id].v / lg.snap[id] : NaN; return r > 0.5 && r < 2; }
+  var lgOk = lg.sr_cps && lg.ir_amps && /\(cps\)/.test(lg.sr_cps.h) && /\(A\)/.test(lg.ir_amps.h) && near('sr_cps') && near('ir_amps');
+  if (!lgOk) {
+    console.error('FAIL: log-scale CSV channels must export the linear value under a header naming the unit (#921): ' + JSON.stringify(lg));
+    process.exitCode = 1;
+  } else console.log('  CSV log channels linear: ' + lg.sr_cps.h + ' = ' + lg.sr_cps.raw + ', ' + lg.ir_amps.h + ' = ' + lg.ir_amps.raw);
   /* #818 7b: the Inject Failure tab is free play only; open on it, start a walkthrough -> hidden and
    * the Instructor is shown; end it -> back. */
   var ft = await page.evaluate(async function () {
@@ -2171,6 +2189,16 @@ async function testMissionCloseResumes(page) {
   await page.click('#mainMenuBtn');
   await page.waitForTimeout(400);
   if (!(await page.isVisible('#missionOverlay'))) throw new Error('could not reopen Plant & Mission');
+  /* #812 (OWNER, 2026-12-16: "get rid of the 50% starting condition and replace it with where you start the
+   * mode 1 power ascension walkthrough"): the Free Play list offers the raise-power start and not 50_percent. */
+  if (!(await page.isVisible('[data-mfree]'))) await page.click('[data-mmode="free"]', { timeout: 4000 });
+  var icRows = await page.evaluate(function () {
+    return Array.prototype.map.call(document.querySelectorAll('#missionOverlay [data-minit]'),
+      function (r) { return r.getAttribute('data-minit'); });
+  });
+  if (icRows.indexOf('50_percent') >= 0 || icRows.indexOf('low_power') < 0 || icRows.length < 4)
+    throw new Error('#812: Free Play start list is [' + icRows.join(', ') + '] - expected low_power and no 50_percent');
+  log.push('#812 Free Play starts: ' + icRows.join(', '));
   await startFreePlay(page);
   /* was waitForTimeout(1200): wait on the two states the assertions read — closed AND
    * running (#513). On the defect it waits the ceiling and reds as before. NOTE the

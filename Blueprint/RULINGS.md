@@ -197,6 +197,14 @@ and a quote.
 - **Add a steam line break failure to the PWR.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.", on the develop-n finding that PWR2 has no steam line break model, so the corrected high-high steam flow isolation could not be measured on a real break.)*
 - **Build a guided scenario for each steam line break location (inside containment, outside containment), after the break itself is done.** *(OWNER RULING, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations")*
 - **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
+- **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
+- **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
+- **Git tags: the July pre-launch tags are renamed prelaunch-v1.10.0 / prelaunch-v1.11.0, and v1.10.0 / v1.11.0 now mark the December releases (c98e8d03, 8b1e4d41).** *(OWNER RULING, 2026-12-16: "4. Yes change them", reversing the same day's "4. Leave as is for now.")*
+- **Cooldown Rate High and the overtemperature-approach alarm get a turn-off margin (deadband), a declared simulator margin, as SUBCOOL LOST has.** *(OWNER RULING, 2026-12-16: "2. Yes, add a turn off margin")*
+- **The website changelog has no bullet cap; one clear, concise bullet per change, larger new features first and small bug fixes last** (supersedes the 8-bullet cap). *(OWNER RULINGS, 2026-12-16: "You can have more than 8 bullets in the changelog but keep each bullet clear and concise." / "For the changes in the changelog order them so that the larger new features are first and small bugfixes last.")*
+- **The ops dashboard's Analytics window keeps up with the date.** *(OWNER, 2026-12-16: "The analytics page just doesn't show Tuesday in the chart or lists." / "I think the date range it shows is fixed and doesn't shift with time")*
+- **No power-range negative flux-rate trip (#948): the plant follows Ginna, whose rod drop protection does not trip the reactor (UFSAR §15.4.6.3.1); ROD MG at power trips the reactor about 25 s later on low pressurizer pressure, and a turbine trip still ends on high pressurizer pressure (#933).** *(OWNER RULING, 2026-12-16: "B. Don't add the trip.")*
+- **#927 and #924 closed.** *(OWNER RULING, 2026-12-16: "5, 6 close these.")* #924: SG FEED OFF and TURBINE TRIP stay one-press.
 
 ## What binds, and document hygiene
 
@@ -225,6 +233,20 @@ and a quote.
   more efficient with time and tokens without sacrificing quality?")*. Counted across two lanes that
   day: ~34 dispatches, 13 full `run_all` runs, ~8 h of gate wall time; the expensive agents ran
   300–360 tool calls each; seven agents ran 84–156 for five of them, then 1231 and 2274.
+- **Context and call economy.** *(OWNER, 2026-12-17: "I believe atomic sandbox, and the Hermes system
+  both have some newer methods of token, saving and time, saving and stuff that methods that we worked
+  out. Can you take a look at those and see what you could implement?")* Adopted from the Atomic
+  Sandbox process review (`~/dev/Project_Gadget/scratch/process-review/REPORT.md`, 2026-12-03; its
+  owner adopted it that day): the lead's context reached 605k, 356 text-only replies to
+  notifications cost 86M tokens, and 92 % of subagent turns made one tool call (2,317 single small
+  reads, 298M).
+- **Four Atomic Sandbox practices adopted.** *(OWNER, 2026-12-17: "Implement all four of those")*, on
+  this list put to him that day: (1) turn off the claude.ai connectors in this project's settings
+  (`disableClaudeAiConnectors`: Vercel, Gmail, Docs; the Atomic Sandbox precedent); (2) a Sonnet critic
+  for low-risk work (docs, tests, tooling, non-physics data), amending 2026-10-18's "Use opus as the
+  critic"; (3) Reactor Dynamics' heavy runs join `~/dev/heavy-run.lock` (`tools/heavy_lock.js`);
+  (4) drop the STILL OUTSTANDING block (the Atomic Sandbox did on 2026-11-29: "Remove the still
+  outstanding requirement part of your replies"), keeping KEEP GOING and the three waiting reasons.
 - **Sonnet by default, Opus where judgement is the work.** *(OWNER DIRECTIVE, 2026-09-18: "change
   our standard practice to use sonnet agents for well scoped work and only use opus agents for
   Work that needs more intelligence")*
@@ -291,3 +313,151 @@ and a quote.
   rc10, after the full test run", asked with the caveat that the R⚛D repo and tester URL are
   public while the lab's source repo is private, so the AGPL source offer is not settled.)* The
   bundle is Project_Gadget d059763 under `lab/`. Renamed the Atomic Sandbox (owner, 2026-11-06, relayed: "Let's lock it in. I like the suggestion of using atomic sandbox by itself whenever reactor dynamics context is clear. Also, yes on the colon."), and its link is a home-page row, not a Main Menu door (owner, 2026-11-06: "The Atomic Sandbox link should be on the home page not in the simulator selection page."). The row sits behind the preview-stage `lab` flag, so offering it on the public site is still his call.
+- **"Was this clear?" 👍/👎 under every walkthrough step; a 👎 offers the feedback form.** *(OWNER,
+  2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough step
+  discreetly below everything")* *(OWNER, 2026-12-16: "If they click things down, below it, it
+  should ask them if they want to leave feedback and provide a link to the form.")* Built as the
+  step card's last line, under Continue (`rating{kind:'step'}`, id `<leg>.<step number>`); the 👎
+  prompt opens the form from `step_rating` with the step as its context line. Departure, reported to
+  him: the prompt takes the thumbs' place on the same line, not a line "below it", because a second
+  line lifted the pinned Continue or landed half under the fold (MEASURED 1440x900, 2026-12-16).
+- **A second PWR: a simple, all-manual plant on the PWR2 engine for showing dynamics; the full PWR
+  keeps procedures and accidents (#950).** *(OWNER, 2026-12-16: "I would like to start a new plant.
+  This will be a simplified version of the current PWR. It will use the same physics engine. This
+  will be a stripped down version of it entirely manual no safety injections or anything because we
+  won't have any failures. This plant will be used to more easily show the reactor dynamics in the
+  different plant dynamics. The current plant would be more used for procedures and accidents and
+  things like that.")* Plan and the owner's open decisions live on #950.
+- **Simplified PWR decisions (#950).** *(OWNER, 2026-12-16: "1. No automatic trip, but it should
+  still have alarms. Maybe when we would be hitting an automatic trip it should start flashing the
+  scram button. Then at least the player would know that they've hit a limit and should be ramming
+  it at this point or the plant would be automatically ramming, but it wouldn't take away their
+  manual control. 2. We should include meltdown. 3. Yes include manual feed water. 4. A new simpler
+  board based off of today's board at least we could reuse some of the components. Unless you have
+  a better idea for how this board should be laid out or designed. We could reuse the major
+  components and just re-organize them. 5. We can call it the simplified PWR. Until we find a better
+  name.")* So: no automatic trip; alarms stay; the Reactor Trip button flashes where the full plant
+  would have tripped; the damage/meltdown model stays; feedwater is manual; a new board reusing
+  today's components; working name "Simplified PWR".
+- **Simplified PWR: feedwater MANUAL and AUTO; setpoints are sliders (#950).** *(OWNER, 2026-12-16:
+  "What if we have a manual and automatic modes? And then this way, I can try out both modes and if
+  it's not too much of a pain leave out the automatic mode. I'm also thinking that instead of
+  filling out a field with a number, those will get sliders so the player can intuitively see how
+  much of what they're doing is at the higher or lower middle point")* Feed AUTO matches feed to
+  steam flow; MANUAL is the feed slider. AUTO may be removed after he tries both. Every setpoint
+  control is a slider showing its position in range.
+- **Simplified PWR board: layout A; control rods stay buttons (#950).** *(OWNER, 2026-12-16: "Layout
+  A. I'm thinking we should keep the control rods as a button. What are your thoughts on that?")*
+  Agreed in reply: hold-to-move IN/OUT buttons at the fixed bank speed, plus a read-only position
+  bar (fully in to fully out, with steps) beside them; the other setpoints stay sliders.
+- **A hotwell on the secondary, both PWR plants (#950).** *(OWNER, 2026-12-16: "Should we model a
+  hot well? That would give us a nice closed loop on the secondary side." / "I'm also thinking we
+  should model the hot well for the old plant as well")* The owner ruled only that a hotwell is
+  modelled on both plants. Building it mass-only (condensed steam fills it, feed draws from it, low
+  level costs the feed pumps their suction), first without makeup or reject, was the
+  COORDINATOR'S design choice, not his words; makeup is put to him separately (2026-12-16).
+- **Simplified PWR: a closed secondary — the code safeties and the ADV discharge to the condenser,
+  and there is no hotwell makeup or reject (#950). Coordinator proposal 2026-12-16 on the owner's
+  "simpler is better"; NOT an owner ruling.** *(OWNER, 2026-12-16: "Not venting would remove two
+  parts, the vent and the makeup water. I think simpler is better. Thoughts?")* The question is his;
+  the build is the coordinator's proposal, the default while he gives no other answer: (1) safety
+  and ADV steam on the simplified plant goes to the condenser while it is available (pressure still
+  relieved, the mass returns to the hotwell, the heat loads the condenser like dump steam; with the
+  condenser lost it vents), the condenser sized for the 100 % dump (UNVERIFIED); (2) `cd.makeup_enabled` is
+  forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
+  bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
+  and the simplified plant has none.
+- **Simplified PWR: no rod stops, no shutdown-rod locks, no shutdown-rod panel — Reset pulls the shutdown
+  rods and the board warns (#950).** *(OWNER RULING, 2026-12-16: "Go with your proposals", answering the
+  coordinator's three proposals:)* (1) every rod stop is removed on the simplified plant — the 103 %
+  overpower stop, the intermediate-range stop (and the startup-rate block the proposal named; this plant
+  has none) — and warns instead: the stops still compute, the alarms still light and the Trip button
+  still flashes, but the rods keep moving; (2) the shutdown-bank locks (control rods fully in; never
+  critical on the shutdown rods) become WARNINGS — nothing is refused; (3) the SHUTDOWN RODS panel is
+  removed from the board: the shutdown rods stay out at power and drop on a trip as before, pressing
+  Reset withdraws them in about 3 s, and when that pull would be unsafe (boron too low, or control rods
+  not fully in) the board shows "Boron too low: pulling the shutdown rods can go prompt critical" (or
+  the control-rod form) and still does it. The full PWR is unchanged.
+- **Simplified PWR "arcade" drive (#950): the shutdown bank goes fully in or out in about 3 s —
+  the OWNER'S REQUEST; the control bank at 3x the selected speed, boron at 10x (the makeup path's
+  boron transport, not its water), and a TRY AGAIN button that returns to the last reactivity ZERO
+  (else the boot point) — COORDINATOR PROPOSALS on his words, NOT owner rulings.** *(OWNER,
+  2026-12-16: "We could think of the simplified plant as the 'arcade' version. What else could we do
+  to speed things up and make it easier for player to operate and see effects?  The shutdown rods
+  could move quickly and go full in or out in a few seconds.")* The coordinator's rule for all of
+  it: speed up the OPERATOR, never the PLANT — reactor kinetics, feedback coefficients, heat
+  capacities and flows stay as they are. The trip insertion is not slowed; the full PWR is unchanged,
+  bit for bit. The x10 boron leaves the boron balance OPEN (declared): the makeup's effective
+  concentration is above the 2,500 ppm tank on a boration and negative on a dilution. The
+  shutdown-rod panel and its two refusing doors that stood here as a COORDINATOR DEFAULT are
+  superseded by the owner ruling below.
+
+- **Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp; condenser
+  scale 1.5 (#950). Coordinator proposal 2026-12-16 on the owner's words; NOT an owner ruling.**
+  *(OWNER, 2026-12-16: "Or we could cap the pressure without losing inventory?  This would be like
+  having a fast makeup source while relieving pressure." / "We could think of the simplified plant
+  as the 'arcade' version.")* The build is the coordinator's proposal, the default while he gives no
+  other answer. It SUPERSEDES item (1) of the closed-secondary row above: (1) the pressurizer PORV
+  and code safeties, the SG code safeties and the steam ADV all vent — the fluid leaves with its
+  enthalpy, which caps the pressure — and the same mass returns in the same step as cooler water:
+  the primary's at the charging enthalpy, about 515 °F (268 °C) at power, through the charging
+  connection (cold leg); the secondary's into the hotwell at condensate temperature; the PRT sees no flow and the condenser
+  carries none of the relief heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
+  not 2.14 (UNVERIFIED); (3) one RELIEF OPEN lamp on the simplified board, read from instruments;
+  (4) the full PWR is unchanged, bit for bit. Items (2)–(3) of the row above stand.
+- **Simplified PWR: meltdown — instant makeup on the SECONDARY relief paths only; the PORV and the
+  pressurizer safeties lose inventory to the PRT again (#950).** *(OWNER, 2026-12-16: "Go with your
+  proposals")*, answering the coordinator's proposal: "Meltdown on the Simplified plant: instant
+  makeup on the SECONDARY relief paths only; primary relief (PORV, pressurizer safeties) loses
+  inventory to the PRT again, as on a real plant." It stands on the earlier ruling *(OWNER,
+  2026-12-16: "2. We should include meltdown.")* (row "Simplified PWR decisions" above). Scope:
+  exactly this item. It SUPERSEDES the primary half of item (1) of the vent-plus-makeup row above
+  (the primary makeup at the charging connection and the PRT bypass are retired); the SG safeties'
+  and ADV's instant makeup, the RELIEF OPEN lamp, the condenser scale and the full PWR stand.
+- **Simplified PWR: the primary relief makeup becomes a switch the owner can try both ways (#950).**
+  *(OWNER, 2026-12-16: "3. I'm not sold on this yet. Can we make it a toggle option so I can try both
+  and then decide?")*, on the row above. The switch is his ruling; its shape is the next row.
+- **Simplified PWR: ONE switch, PRIMARY AUTO-FILL, default ON (#950). Coordinator proposal 2026-12-16
+  on the owner's words; NOT an owner ruling, pending his confirmation.** *(OWNER, 2026-12-16: "If we
+  have charging in manual we will slowly overfill the plant since there's no letdown. Don't we want
+  an auto fill for the primary loop that has an on off toggle?")* The coordinator merged this with
+  the makeup switch above: ON = the automatic pressurizer level control runs charging and the PORV
+  and pressurizer safeties' discharge is made up at once (PRT bypassed); OFF = level control off,
+  charging held at the flow that balances letdown (seal injection included) at the moment of
+  switching, and the relief fills the PRT and leaves the RCS; the automatic letdown isolation on low
+  pressurizer level stays in both positions. Refused by name on the full PWR; an old save loads ON.
+  Neither position protects the core on a loss of feed with no trip (MEASURED 2026-12-16): OFF, pumps
+  running — damage 136.8 min, melt 306.3 min; OFF, pumps stopped at core void > 0.5 — damage 21.5 min,
+  melt 46.5 min; ON, pumps running — no damage in 10 h but the RCS drains to 2,563 kg; ON, pumps
+  stopped — damage 385 min, melt 467 min (critic).
+- **Simplified PWR: the reactor coolant pumps get their ON/OFF control on the board (#950).**
+  *(OWNER, 2026-12-16: "The coolant pumps should have the on/off controls")* Built as a COOLANT PUMPS
+  ON/OFF panel beside the pump, reading the breaker and sending the full board's `set_rcp`.
+- **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
+  itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
+  a level indication on the left side, similar to the pressurizer and steam generator. This
+  indication could show the normal operating range on it as well.")* Read as: shorten the condenser
+  drawing's tube bundle so the hotwell water shows at its bottom, with a level scale on the left like
+  the pressurizer and steam generator, marked with the normal operating band. ("YouTube" is taken as
+  a dictation slip for the tubes; stated to him.)
+- **"Was this clear?" for guided scenarios too.** *(OWNER, 2026-12-16, cut off mid-sentence: "So we
+  added the thumbs up/down to the walk-throughs, but we never added them to the scenarios. We should
+  add that to the")* Coordinator's reading, same day: give each guided scenario the per-step rating
+  walkthrough steps have, keeping the list's end-of-list rating. Built as ONE line at the foot of the
+  guided list rating the current (cyan) row (`rating{kind:'scenario_step'}`, id `<start id>.<row>`),
+  because the list is one fitted checklist with no room for a line per row.
+- **Full PWR: SCRAM stays the reactor trip breakers alone; the separate ROD MG button is kept as is (no merge).** *(OWNER RULING, 2026-12-17: "2. Keep the rod MG button as is." — to "Should SCRAM also trip the ROD MG sets so the ROD MG button can go?", options 1 keep separate / 2 merge / 3 keep but guard it)*
+- **Simplified PWR: the trip button goes back to green when the plant is back inside every trip limit.** *(OWNER DIRECTIVE, 2026-12-17: "Also, I think the scram button goes red when a real plant would trip but it never goes back to green when out of that danger zone. It should.")*
+- **Simplified PWR: adopt Fable's clean-slate board design (2026-12-17 prototype), with the control rods as a slider and one feed pump drawn, not two.** *(OWNER DIRECTIVE, 2026-12-17: "I like the new design fable came up with. Let's make a few adjustments. Make the rod control a slider. Remove one of the SG feed pumps.")*
+- **Simplified PWR: proposal for its own simpler "arcade" physics engine — under discussion, not yet ruled.** *(OWNER, 2026-12-17: "I'm thinking we build a new, simpler physics engine for the simplified plant. What are your thoughts on this? I would like it to be more of an \"arcade\" mode where things happen more quickly and it doesn't have to be perfectly accurate but it should show the correct trends. This would allow people to tinker and see the dynamics. It could also remove the need for coolant management while still showing shrink and swell.")*
+- **Simplified PWR arcade engine: go; slow processes run about 60x (xenon peak ~7 min), adjustable later; the screen shows xenon level and its effect.** *(OWNER RULING, 2026-12-17: "Yes on the time compression for slow processes. We could adjust this later if it doesn't feel right. We should show xenon level and affect on the screen." — to the proposal: build a separate lumped arcade engine with a direction-parity gate against PWR2, ~60x on slow processes)*
+- **Simplified PWR: steam dump to 100 % of rated steam flow; no plant manual (#950).** *(OWNER,
+  2026-12-16: "Make the dump go to 100%. The simplified it meant to be prototypical. It doesn't
+  need a plant manual.")* Coordinator's reading, same day: "it meant to be prototypical" is a
+  dictation slip for "isn't meant to be prototypical", since it is given as the reason for a
+  non-prototypical dump. Built as a per-profile override: the simplified profile passes
+  `dump_capacity_frac: 1.0` to `stepRelief`; the full PWR keeps the sourced 28 % (Ginna §10.4).
+  MEASURED before the change, rods held, from 100 %: a 100 % dump keeps the safeties shut on cuts
+  to 80 and 50 MWe and nearly shut on a full rejection (97 kg vented in 5 min against 13,543 kg at
+  28 %), but over-cools on a half-load cut (power 109.3 % after 5 min). No Manuals/ chapter is
+  written for the Simplified PWR.

@@ -50,6 +50,23 @@
    * pump's rated-density reference and these normalizations must be the same numbers, and
    * a second typed copy is the PROTECTION_DT trap class */
   var TREF = S.DESIGN.tavg_c, P0 = S.DESIGN.P_mpa, RATED_KW = 300000, MWE_RATED = 100;
+  /* THE SIMPLIFIED PWR'S CONDENSER (#950, critic M2 2026-12-16) — UNVERIFIED, it follows from the
+   * owner's 100 % dump ruling ("Make the dump go to 100%"), not from a source. Sized by the
+   * condenser's design duty (the cycle's rejection, RATED_KW x (1 - eta) = 200 MW) against what
+   * a 100 % dump brings: rated steam's whole enthalpy above shell condensate, ~428 MW — a ratio of
+   * ~2.1, multiplying both the circulating water flow and the conductance (pwr2_condenser
+   * drivers.capacity_scale). The sourced condenser could not take its own dumps: a full rejection
+   * drove backpressure to C-9 removal (7.6 inHg abs) and the dumps limit-cycled 0 <-> 213 kg/s.
+   * MEASURED 2026-12-16, 1200 s full rejection from hot full power, rods held: scale 1 -> 205 C-9
+   * transitions, 18 safety lifts, backpressure 7.61 inHg abs; 1.5 -> 0, 0, 4.57; 2.14 -> 0, 0,
+   * 2.42 (the ~2.1 design point); 3 -> 0, 0, 1.50. SHIPPED AT 1.5 (coordinator proposal 2026-12-16,
+   * with the vent-plus-makeup relief: the relief steam no longer loads the condenser, so the
+   * margin above the dump alone is not needed; 4.57 inHg abs is still under C-9's 7.6). At normal
+   * power (300 s settled, hot full power) the simplified condenser at 1.5 reads 1.34 vs 2.40 inHg
+   * abs backpressure, 16.3 vs 24.5 degF CW rise and 88.2 vs 107.3 degF shell temperature against
+   * the full PWR's (MEASURED 2026-12-16; at 2.14 it read 0.93, 11.4, 76.8) — UNVERIFIED, a
+   * consequence of the sizing, not a sourced condenser. */
+  var SIMPLE_COND_SCALE = 1.5;
   /* #514: per-step temperature through the table (pwr2_core's idiom) */
   var VT = RD.vtable;
   var TFH = VT ? VT.T_from_h : W.T_from_h;
@@ -146,6 +163,64 @@
    * a captured local: `RODS` is the object a retune edits, and a consumer that snapshotted the
    * value at module load would keep answering with the old scale. */
   function BANK() { return RD.kinetics.RODS.max_steps; }
+  /* THE ARCADE DRIVE (#950, simplified profile ONLY). Speed up the OPERATOR, never the PLANT:
+   * these change how fast the player's hands reach the rods and the boron, and nothing else —
+   * reactor kinetics, feedback coefficients, heat capacities and flows are untouched.
+   *   - SHUTDOWN BANK FULL TRAVEL IN ~3 s: the OWNER'S REQUEST (RULINGS.md, 2026-12-16: "The
+   *     shutdown rods could move quickly and go full in or out in a few seconds"). Still slower
+   *     than the trip's SD_SCRAM_S (2.0 s), which this does not touch.
+   *   - CONTROL BANK x3 THE SELECTED SPEED, and BORON x10 (pwr2_cvcs `boron_speed`): COORDINATOR
+   *     PROPOSALS on those words, not owner rulings. Not prototypical — no real drive runs there
+   *     (WTSM 8.1: 72 steps/min maximum); declared, flag-gated (`eng.simplified`).
+   * The shipped plant reads ROD_SPEEDS exactly as before. */
+  var SIMPLE_SD_TRAVEL_S = 3.0;
+  var SIMPLE_CTRL_ROD_MULT = 3;
+  var SIMPLE_BORON_SPEED = 10;
+  function ctrlRodSpeed(eng) {
+    return eng.simplified === true ? ROD_SPEEDS[eng.rodSpeedSel] * SIMPLE_CTRL_ROD_MULT : ROD_SPEEDS[eng.rodSpeedSel];
+  }
+  function sdRodSpeed(eng) {
+    return eng.simplified === true ? BANK() / SIMPLE_SD_TRAVEL_S : ROD_SPEEDS[eng.rodSpeedSel];
+  }
+  /* THE SHUTDOWN-ROD PULL WARNING (#950 arcade, simplified profile ONLY). History: critic round 1 found a
+   * 3 s pull with the control bank out reaches prompt critical (1.03 / 1.12 beta after 60 / 180 s in,
+   * critic MEASURED), and a 200 ppm dilution with the banks in then a pull reaches 1.35 beta, 406 %
+   * (MEASURED). Two refusing doors were built as a coordinator default; the OWNER RULED 2026-12-16 ("Go
+   * with your proposals", RULINGS.md) that they become WARNINGS: nothing is refused, the board warns.
+   * The prediction below decides when the "boron too low" warning shows: the core is predicted less than
+   * SIMPLE_SD_MARGIN_PCM subcritical with the shutdown bank fully out.
+   * THE PREDICTION IS AT THE NO-LOAD STATE, FROM THE PLANT'S STATE (critic round 2): the kinetics
+   * module's own terms evaluated with the shutdown bank out, the control bank where it is, today's
+   * boron, xenon and pressure, and the moderator AND fuel at the no-load Tavg 547 °F (286.11 °C) or
+   * the current Tavg if colder — the zero-power state a tripped plant cools to. The first build added
+   * the bank's worth to the LAST STEP'S total, which after a trip still carried the hot fuel's Doppler
+   * and the hot moderator: cooling won back ~500 pcm and a 250 ppm dilution went critical on the
+   * shutdown rods (critic MEASURED, −1 pcm, 39 % power). It also read 0 after a load or Try again
+   * (an unsaved field), cancelling a pull in progress. Nothing here is cached: a restore predicts
+   * exactly what the original run predicted. Not covered: xenon decaying AFTER the bank is out.
+   * Simulator-only rule, declared. */
+  var SIMPLE_SD_MARGIN_PCM = 500;
+  var SIMPLE_POWER_SCREEN_PCT = 5000;   /* the model-held power screen on the simplified plant */
+  function sdNoLoadRhoPcm(eng) {
+    var K = RD.kinetics, kin = eng.rx && eng.rx.kin;
+    if (!kin) return -Infinity;
+    var T = Math.min(G.primaryTavg(eng.sys), DC.DUMP.tavg_noload_c);
+    var groups = [{ steps: eng.rodSteps, max_steps: BANK(), worth: eng.rodBank[0].worth },
+                  { steps: BANK(), max_steps: BANK(), worth: eng.rodBank[1].worth }];
+    return K.reactivity(kin, T, T, eng.cv.boron_ppm, groups, eng.sys.P) * 1e5;
+  }
+  function sdPullWouldCrit(eng) {
+    return sdNoLoadRhoPcm(eng) > -SIMPLE_SD_MARGIN_PCM;
+  }
+  /* THE WARNING, NOT A LOCK (OWNER RULING 2026-12-16, "Go with your proposals" — RULINGS.md, items 2
+   * and 3): nothing is refused. The board shows this while the shutdown bank is short of full out and
+   * a pull would be unsafe; Reset withdraws the bank anyway. The prediction above keeps it honest. */
+  function sdPullWarning(eng) {
+    if (eng.simplified !== true || !(eng.sdSteps < BANK())) return null;
+    if (eng.rodSteps > 0) return 'Control rods not fully in: pulling the shutdown rods can make power jump in a fraction of a second';
+    if (sdPullWouldCrit(eng)) return 'Boron too low: pulling the shutdown rods can make power jump in a fraction of a second';
+    return null;
+  }
   /* THE ROD INSERTION LIMIT (#507 §B, wave 8) — [adopted tune] pwr1's power-dependent curve
    * on this bank: NO limit below 5 % power (a startup drives the bank deep; boron and the
    * shutdown bank hold the margin), then the %-withdrawn floor ramps linearly 5 → 70 % at
@@ -636,7 +711,7 @@
       rl: RL.createRelief({}),
       /* the SG shrink/swell filter (#872, pwr2_instruments stepSwell) — primed on the first step */
       swell: {},
-      cd: CD.createCondenser({}),
+      cd: CD.createCondenser({ makeup_enabled: opts.hotwell_makeup }),   /* makeup/reject: coordinator recommendation pending owner ruling 2026-12-16 */
       /* at the IC's OWN dispatch (#885): the C-7 load references otherwise start at 100 %, so
        * every part-power start booted as a load rejection and held the dumps armed 3-4 min */
       dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),
@@ -934,6 +1009,45 @@
       eng.fw.feed_frac = ic.pf;
       eng.fw.valve = ic.pf / (2 * FWM.FW.pump_frac_each);
     }
+    /* THE SIMPLIFIED PWR PROFILE (#950) — `opts.simplified === true`. Saved with the engine
+     * (pwr2_shell scalars); an old save has none and loads as the shipped plant. The automatic
+     * actuation is cut in stepInner (suppressAutoActuation); the accumulators, a passive ESF
+     * that no switch reaches at power (the 1600 psig lock), are isolated here at boot — the
+     * owner's "no safety injections or anything" (RULINGS, 2026-12-16). */
+    eng.simplified = opts.simplified === true;
+    if (eng.simplified && eng.ec.acc) eng.ec.acc.valve_open = false;
+    /* THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
+     * better" (RULINGS.md, 2026-12-16: "Not venting would remove two parts, the vent and the
+     * makeup water. I think simpler is better. Thoughts?"). NOT an owner ruling. On the
+     * simplified plant there is no hotwell makeup or reject: the CST stays inert. Its relief
+     * paths vent with instant makeup (2026-12-16, stepInner reliefMakeup — that replaced the
+     * relief-to-condenser rule this note first described). The
+     * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
+    if (eng.simplified) eng.cd.makeup_enabled = false;
+    /* THE SIMPLIFIED PLANT'S DUMPS HOLD STEAM PRESSURE, NOT Tavg (owner 2026-12-17: "tavg drops when I lower load. It
+     * should rise when load is lowered. The full plant the tavg rises when cutting load"). Its dumps pass 100 % of rated
+     * steam (owner 2026-12-16); in Tavg mode the loss-of-load controller then steers Tavg onto the LOAD PROGRAM, which
+     * falls with load, and with the rods held the colder coolant raises power. MEASURED, rods held, 15 plant-min,
+     * 100 -> 50 MWe: Tavg mode 580.3 -> 576.1 degF at 109.8 % power; steam pressure mode 580.3 -> 590.4 degF at 73.2 %
+     * (80 MWe: +7.8 degF, 79.3 %; 0 MWe: +10.4 degF, 72.3 %, safeties open 6 s). Steam pressure mode is a real dump mode
+     * (WTSM 11.2.2.1) and the one this plant's controls imply: nothing automatic chases a temperature program, so the
+     * dumps act only as the steam header's relief below the safeties. At-power ICs only (the others already choose).
+     * The setpoint is the shipped no-load one (7.03 MPa, 1005 psig); the low-power IC's header is 982 psig, dumps shut.
+     * WITH ANTI-WINDUP (pwr2_dumpctl `pressure_int_floor_zero`): without it the integral, wound to its clamp at power,
+     * kept the dumps shut until ~36 psi over the setpoint and a full rejection held one SG safety open 50.5 s at this
+     * setpoint (37.0 s at 7.00 MPa, 7.7 s at 6.97 -- a cliff). With it, MEASURED 6.94-7.03 MPa: one lift, 4.9-5.9 s,
+     * peak 1089-1096 psig (Opus critic round 1 found the cliff). */
+    if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';
+    if (eng.simplified && eng.dcDrivers) eng.dcDrivers.pressure_int_floor_zero = true;
+    /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md:
+     * "Can we make it a toggle option so I can try both and then decide?" / "Don't we want an auto
+     * fill for the primary loop that has an on off toggle?"). ONE switch, simplified plant only.
+     * ON (the default): the AUTOMATIC pressurizer level control runs charging (_plcsAuto) and the
+     * PORV/safety discharge is made up at once at the charging connection, PRT bypassed. OFF: the
+     * level controller is held off, charging is held at the flow that balances letdown at the moment
+     * of switching (balancedChargingDemand), and the relief fills the PRT and leaves the RCS, as on
+     * the full PWR. The full PWR is always false (and refuses the command). */
+    eng.primary_auto_fill = eng.simplified ? opts.primary_auto_fill !== false : false;
     return eng;
   }
 
@@ -1002,6 +1116,9 @@
      * arrives mid-travel, with the demand already standing, is not a command and cannot be
      * refused at a door. */
     if (!(target > steps + 1e-9)) return;
+    /* NO ROD STOP ACTS ON THE SIMPLIFIED PLANT (OWNER RULING 2026-12-16, item 1): the stops still
+     * compute and their alarms still light; the rods keep moving. */
+    if (eng.simplified === true) return;
     var causes = eng.rpsReport && eng.rpsReport.rod_stop_causes;
     if (!causes) return;
     var why = causes.ir_high_flux ? ROD_STOP_WHY.ir_high_flux
@@ -1012,6 +1129,19 @@
   }
 
   /* ---- THE ONE DOOR ------------------------------------------------------------------------ */
+  /* #950 PRIMARY AUTO-FILL OFF: the charging demand (fraction of the pump's rating) at which charging
+   * plus seal injection equals letdown NOW — the same orifice/RHR law pwr2_cvcs steps, read off this
+   * plant's state. Held fixed afterwards: letdown follows pressure, so the inventory drifts. */
+  function balancedChargingDemand(eng) {
+    var C = CV.CVCS, cv = eng.cv, P = eng.sys.P;
+    var iso = cv.letdownIsolated === true, dP = P - C.letdown_backpressure_mpa;
+    var orifice = (iso || cv.letdownOpen <= 0 || dP <= 0) ? 0 : cv.letdownOpen * cv.K * Math.sqrt(dP);
+    var rhrPath = (!iso && eng.rh && eng.rh.running === true) ? CV.normalLetdownKgs() : 0;
+    var letdown = Math.max(orifice, rhrPath);
+    var seal = eng._chargingPumpOn === false ? 0 : CV.gpmToKgs(CV.sealInjectionGpm(), 1000);
+    var max = CV.gpmToKgs(C.charging_max_gpm(), 1000);
+    return Math.max(0, Math.min(1, (letdown - seal) / max));
+  }
   function command(eng, name, value) {
     switch (name) {
       case 'load_mwe':       eng.tb.load_target_mwe = Math.max(0, Math.min(MWE_RATED, +value)); break;
@@ -1183,6 +1313,26 @@
          * the next step if the sourced 32 s condition still stands */
         eng.fw.isolated = !!value;
         break;
+      case 'primary_auto_fill':
+        /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): the full PWR
+         * has no such switch, and says so by name (#505/#545 surfaced refusal) */
+        if (eng.simplified !== true) {
+          throw new Error('pwr2_engine: primary auto-fill REFUSED — only the Simplified PWR has it; ' +
+            'the full PWR runs charging from its own panel and relieves to the PRT');
+        }
+        eng.primary_auto_fill = !!value;
+        if (value) { eng._plcsAuto = true; }
+        else { eng._plcsAuto = false; eng.cv.chargingDemand = balancedChargingDemand(eng); }
+        break;
+      /* hotwell makeup/reject against the CST — coordinator recommendation pending owner ruling 2026-12-16 */
+      case 'hotwell_makeup':
+        /* #950 closed secondary (coordinator proposal 2026-12-16): the simplified plant has no
+         * makeup, and says so by name rather than ignoring the press (#505/#545 surfaced refusal) */
+        if (eng.simplified === true) {
+          throw new Error('pwr2_engine: hotwell makeup REFUSED — the Simplified PWR has a closed ' +
+            'secondary with no makeup or reject (coordinator proposal 2026-12-16)');
+        }
+        eng.cd.makeup_enabled = !!value; break;
       case 'cw_pumps':       eng.cwPumps = !!value; break;
       /* CONDENSER AIR LEAK (#530): severity 0..1, the instructor's casualty — 0 seals it and
        * the ejectors draw the blanket down (pwr2_condenser COND.air_*, fitted, §8.50) */
@@ -1272,6 +1422,10 @@
       case 'msiv':
         /* #511 — demanded position; the step strokes eng.msiv.pos toward it (~5 s class).
          * WHO may close it and when is the caller's law (HR5) — this is the valve. */
+        /* WHO SHUT IT (MSLI board cause): an open clears the record; a close of an OPEN valve is the
+         * operator's own, and a close pressed on a valve already shut keeps the cause it has. The
+         * automatic close writes its signal below, beside the demand it overrides. */
+        if (value) eng.msiv.cause = null; else if (eng.msiv.open) eng.msiv.cause = 'operator';
         eng.msiv.open = !!value; break;
       case 'accumulator_valve':
         /* #511 — the motor-operated isolation valve. The sourced >1600 psig administrative
@@ -1401,7 +1555,11 @@
        * envelope, so no inner guard fires. This screen is that family's latch, not merely a
        * sanity floor — and it also keeps the held snapshot SANE (a state can be numerically
        * wild while technically finite; measured power 2.6e54 passing isFinite). */
-      if (out.power_pct < 500 && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
+      /* THE SIMPLIFIED PWR'S POWER SCREEN is 10x higher (#950 arcade, critic round 3): a board-only
+       * route (dilute 400-500 ppm, trip, Reset pulls the shutdown bank in 3 s) peaks at 455-484 %
+       * on a sub-second excursion that the kinetics carry cleanly (MEASURED to the end, TUNING_LOG
+       * 2026-12-16-develop-i). Fuel and pressure screens unchanged; full PWR stays at 500. */
+      if (out.power_pct < (eng.simplified === true ? SIMPLE_POWER_SCREEN_PCT : 500) && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
           out.pressure_mpa >= 0) {
         eng._lastTs = out;
       } else {
@@ -1691,7 +1849,7 @@
       eng.rodTarget = eng.rodSteps;   /* the latched demand follows the fault, so clearing
                                        * the failure HOLDS position rather than snapping back */
     } else if (eng.rodSteps !== eng.rodTarget) {
-      var dS = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dS = ctrlRodSpeed(eng) * dt;   /* x3 on the simplified profile only (ARCADE DRIVE) */
       var move = Math.max(-dS, Math.min(dS, eng.rodTarget - eng.rodSteps));
       /* THE ROD STOP [sourced, ch7 §7.2.3.2.1]: within 3 % of a delta-T trip setpoint,
        * outward motion is refused — inward is always allowed (it HELPS). One step old.
@@ -1700,7 +1858,7 @@
        * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
        * press rode the bank to full out through 67 assertions. More outward motion is a new
        * operator press, which rodDriveDoor refuses while the stop stands. */
-      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }
+      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }   /* none on the simplified plant (owner, 2026-12-16) */
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is
@@ -1708,7 +1866,7 @@
      * CONTROL bank's approach to the delta-T trip; the shutdown bank's outward motion is a
      * deliberate shutdown-margin evolution and is not guarded here. */
     if (eng._scramT === null && rodDrivePowered && eng.sdSteps !== eng.sdTarget) {
-      var dSd = ROD_SPEEDS[eng.rodSpeedSel] * dt;
+      var dSd = sdRodSpeed(eng) * dt;    /* ~3 s full travel on the simplified profile only */
       eng.sdSteps += Math.max(-dSd, Math.min(dSd, eng.sdTarget - eng.sdSteps));
     }
     eng.rodBank[0].steps = eng.rodSteps;
@@ -1779,11 +1937,19 @@
        * after this, on this step's P_cond — one step old, the house convention), at the
        * steam's own enthalpy (a throttle is isenthalpic). Without it the dumps were heat-free:
        * 29.57 inHg with the dumps 100 % open in Mode 3, and C-9 could never be lost to them. */
-      dump_kgs: eng.cd.last_dump_kgs || 0,
+      /* #950 VENT PLUS INSTANT MAKEUP (coordinator proposal 2026-12-16 on the owner's words — see
+       * reliefMakeup below): the safeties' and the ADV's steam is NOT condenser load on either
+       * plant. On the simplified plant its enthalpy leaves with the vented steam, which is what
+       * caps the pressure; only its mass comes back, cold, to the hotwell. (Retired: the closed
+       * secondary's relief-to-condenser rule, last_relief_cond_kgs.) */
+      dump_kgs: (eng.cd.last_dump_kgs || 0),
       dump_h_kJkg: W.h_g(eng.sg.P),
       /* CW pumps are NONVITAL loads (#507 wave 4) — the selector stays where the operator
        * put it; the bus takes the power (the #200 split, delivered vs demanded) */
       cw_pumps_running: eng.cwPumps && offsiteOk,
+      /* #950: the simplified plant's condenser is sized for its 100 % dump — UNVERIFIED, it follows
+       * from the owner's 100 % dump ruling (see SIMPLE_COND_SCALE). Absent, the sourced condenser. */
+      capacity_scale: eng.simplified === true ? SIMPLE_COND_SCALE : undefined,
       air_leak: eng.airLeak || 0   /* #530; a pre-#530 save carries no field */
     });
     eng._cdAvail = cr.available;
@@ -1830,9 +1996,25 @@
        * at low steam pressure and can never overstate them. */
       P_cond_mpa: cr.P_cond_mpa,
       /* the dumps are DOWNSTREAM of the MSIV (#511 — B 3.7.2); safeties/ADV are upstream */
-      msiv_frac: eng.msiv.pos
+      msiv_frac: eng.msiv.pos,
+      /* #950: the simplified profile's dumps pass 100 % of rated steam flow (owner 2026-12-16) */
+      dump_capacity_frac: eng.simplified === true ? 1.0 : undefined
     });
     eng.cd.last_dump_kgs = rr.dump_kgs;   /* the condenser reads it next step (#874 b) — rides the save in cd */
+    /* #950 VENT PLUS INSTANT MAKEUP, SECONDARY (coordinator proposal 2026-12-16 on the owner's
+     * words, RULINGS.md — NOT an owner ruling: "Or we could cap the pressure without losing
+     * inventory?  This would be like having a fast makeup source while relieving pressure."; "We
+     * could think of the simplified plant as the 'arcade' version."). On the simplified plant the
+     * code safeties and the ADV VENT exactly as on the shipped plant — the steam leaves the SG
+     * with its enthalpy, which is what caps the pressure — and the SAME mass comes back in the
+     * same step as condensate-temperature water into the hotwell (the hotwell carries no
+     * temperature: feed leaves it at the fixed G.SG.h_feed, so "condensate temperature" is that
+     * plant-wide convention). Unconditional — it does not need the condenser, so a lost condenser
+     * no longer drains the loop either. DECLARED: an arcade simplification, no real plant has it.
+     * Shipped plant: 0, its relief leaves the loop. Replaces the closed secondary's
+     * relief-to-condenser-while-available rule (reliefCond / cd.last_relief_cond_kgs, retired
+     * 2026-12-16; an earlier simplified save may still carry that cd field, read by nothing). */
+    var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0;
     /* THE STEAM LINE BREAK (2026-12-14) — demand this step, from last step's SG pressure, the
      * same one-step convention the relief paths use. Location (ii) sits downstream of the MSIV,
      * so its flow rides the valve's travel exactly like the turbine's and the dumps'. */
@@ -1866,8 +2048,17 @@
       si_active: eng.pt.si,
       /* main feed pumps are NONVITAL loads (#507 wave 4) — capacity dies with the grid,
        * the pump selectors stay where the operator left them */
-      power_ok: offsiteOk
+      power_ok: offsiteOk,
+      /* THE HOTWELL (#950): the feed pumps' suction, off the inventory one step old */
+      suction_frac: CD.hotwellSuctionFrac(CD.hotwellKg(eng.cd))
     });
+    /* ... and never more than is there: delivery capped at the inventory this step (binds only
+     * at an empty hotwell, where the pump lag would otherwise overdraw the last kilograms). */
+    var feedKgs = fwr.feed_frac * eng.rated_steam;
+    if (dt > 0 && feedKgs * dt > eng.cd.hotwell_kg) {
+      feedKgs = eng.cd.hotwell_kg / dt;
+      eng.fw.feed_frac = fwr.feed_frac = feedKgs / eng.rated_steam;
+    }
     /* [sourced ch10]: "If both main feedwater pumps fail, the turbine will be tripped" —
      * level, not edge, same as the reactor-trip→turbine wiring. The source's own ">50% of full
      * power" reactor trip is removed (owner, #933): the reactor runs on to a limit of its own.
@@ -1916,6 +2107,22 @@
     /* the MDAFW pump is a VITAL load — it lives through a plain LOOP (diesels) and dies in
      * a blackout; the TDAFW pump is steam-driven and NEVER gated (WTSM 5.7.5) */
     var awr = AW.stepAFW(eng.aw, dt, { mdafw_power_ok: acAvail });
+    /* AFW DRAWS ON THE CST FIRST when makeup is on (Ginna ch10 §10.4.10: the CSTs "provide water to
+     * the suction of the preferred auxiliary feedwater pumps") — coordinator recommendation pending
+     * owner ruling 2026-12-16. What the CST cannot supply comes from service water, which Ginna
+     * lists as "Unlimited service water" among the AFW sources (Table 10.1-1). ⚠ DECLARED: the
+     * switchover is instant and automatic. The sources split: NUREG-1431 B 3.7.5 (ML12100A228,
+     * line 15042) — "A low level in the CST will automatically realign the pump suctions to the
+     * Essential Service Water (ESW) System"; Ginna's TS Bases (ML20339A221, Rev 101 line 10912) —
+     * operators decide "when to manually replenish the CST or align the safety related source of
+     * water (service water)". This plant takes the automatic form (MEASURED why it matters: on
+     * run_start_tmi2's 10-hour late recovery the CST empties at 346 min, and an AFW that lost
+     * suction there stalled the cooldown at 376 degF Tcold). Off, AFW keeps its unlimited source. */
+    var afwCst = 0;
+    /* #950 closed secondary (coordinator proposal 2026-12-16): no makeup on the simplified plant;
+     * an earlier simplified save may carry it on */
+    if (eng.simplified === true) eng.cd.makeup_enabled = false;
+    if (CD.makeupOn(eng.cd) && awr.total_kgs > 0 && dt > 0) afwCst = Math.min(awr.total_kgs, CD.cstKg(eng.cd) / dt);
     /* ---- WHAT THE PRIMARY SIDE OF THE BUNDLE IS DOING (#588) --------------------------------
      * The steam generator's tube-side film scales with flow AND phase, exactly as
      * `pwr2_fuel.filmCoefficient` and `pwr2_core`'s `WALL_FILM` do — Ginna UFSAR ch15
@@ -1934,7 +2141,7 @@
     for (var iSG = 0; iSG < sys.nodes.length; iSG++) {
       if (sys.nodes[iSG].id === 'sg_primary') { sgpN = sys.nodes[iSG]; break; }
     }
-    var sr = G.stepSG(eng.sg, tavg, dt, { feed: fwr.feed_frac * eng.rated_steam, steam: out,
+    var sr = G.stepSG(eng.sg, tavg, dt, { feed: feedKgs, steam: out,
                                           flowFrac: LP.flowFrac(sys),
                                           voidFrac: sgpN ? W.voidFraction(sgpN.h, sys.P) : 0,
                                           afw_kgs: awr.total_kgs, afw_h: awr.h_kJkg,
@@ -1955,11 +2162,33 @@
      * reason. */
     eng._lastSr = sr;   /* the generator's result, for a gate asserting the blanket's EFFECT (the _lastCtr shelf) */
     var steamShare = out > 0 ? sr.steam_delivered_kgs * (steam / out) : 0;
+    /* THE HOTWELL'S LEDGER (#950). What the generator delivered splits by demand share: the
+     * turbine's and the dumps' end in the condenser; the code safeties', the ADV's and the
+     * break's leave the loop. (With nothing demanded, a solid generator's overflow has no
+     * named path and is counted vented — the same mass the steam ledger already loses.)
+     * THE SIMPLIFIED PLANT (#950, coordinator proposal 2026-12-16 on the owner's words — not an
+     * owner ruling): the safeties' and the ADV's share returns to the hotwell as instant makeup
+     * (reliefMakeup above), and makeup/reject is off — the loop's mass never changes. The steam
+     * line break still leaves: it is a failure, and the simplified plant has none. */
+    var toCond = steam + rr.dump_kgs + reliefMakeup;
+    var condKgs = out > 0 ? sr.steam_delivered_kgs * (toCond / out) : 0;
+    var hwr = CD.stepHotwell(eng.cd, dt, { condensate_kgs: condKgs, feed_kgs: feedKgs,
+                                           rated_kgs: eng.rated_steam, afw_kgs: afwCst });
+    cr.hotwell_kg = hwr.hotwell_kg;
+    cr.hotwell_level_pct = hwr.level_pct;
+    cr.hotwell_suction_frac = hwr.suction_frac;
+    cr.cst_kg = hwr.cst_kg;
+    cr.cst_level_pct = hwr.cst_level_pct;
+    eng._lastHw = { condensate_kgs: condKgs, feed_kgs: feedKgs,
+                    vented_kgs: sr.steam_delivered_kgs - condKgs,
+                    afw_kgs: awr.total_kgs || 0, tube_leak_kgs: eng._sgtrKgs || 0,
+                    makeup_kgs: hwr.makeup_kgs, reject_kgs: hwr.reject_kgs, afw_cst_kgs: hwr.afw_cst_kgs };
     /* the break's share of what the generator actually exported — what reaches containment
      * (location i) and what the steam-flow venturi sees */
     eng._slbKgs = out > 0 ? sr.steam_delivered_kgs * (slbDemand / out) : 0;
     var tr = TB.stepTurbine(eng.tb, dt, { steam_kgs: steamShare, P_mpa: sr.P_sec,
                                           h_feed: G.SG.h_feed,
+                                          h_steam: sr.carryover_frac > 0 ? sr.steam_out_h : undefined,   /* wet steam (W1) */
                                           valve_frac: gov.valve_frac, valve_limited: gov.limited });
 
     /* charging and the SI pumps are VITAL loads — diesel-carried through a LOOP, dead in a
@@ -1971,7 +2200,9 @@
      * convention. si_kgs/si_ppm (#510 M-1): safety injection is RWST water and the RWST is
      * BORATED — the flow is last step's (the ECCS steps after the CVCS), the house lag
      * convention again. */
-    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm });
+    var cvr = CV.stepCVCS(eng.cv, sys, dt, { ac_available: acAvail, pump_running: eng._chargingPumpOn !== false, rhr_letdown_ok: eng.rh.running === true, si_kgs: eng._eccsKgs, si_ppm: EC.ECCS.rwst_boron_ppm,
+      /* ARCADE DRIVE (#950): the simplified profile's makeup boron moves x10; absent, the sourced path stands */
+      boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined });
     var ecr = EC.stepECCS(eng.ec, sys, dt, { ac_available: acAvail });
     eng._eccsKgs = ecr.total_kgs || 0;
     /* COLD WATER INJECTION (owner request, 2026-12-09; shell inject_failure `cold_water_injection`).
@@ -2088,6 +2319,18 @@
           break;
         }
       }
+      /* #950 PRIMARY RELIEF MAKEUP — rides the PRIMARY AUTO-FILL switch on the simplified plant
+       * (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md). ON (default): the
+       * PORV and code-safety discharge leaves with its enthalpy (the pressurizer's own debit, above)
+       * and the SAME mass returns in the same step at the existing charging connection (the cold
+       * leg) at the charging stream's own enthalpy (pwr2_cvcs's h_in); the PRT is bypassed (mPz
+       * below). It does not ride the charging pumps: an arcade source, DECLARED, no real plant has
+       * it. Boron: the loop's own concentration, so the one ledger needs no entry. OFF: no source,
+       * the relief fills the PRT and leaves the RCS exactly as on the full PWR. */
+      if (eng.simplified === true && eng.primary_auto_fill !== false) {
+        var chgIn = (cvr.sources || [])[0];
+        srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: chgIn ? chgIn.h : W.h_l(60, sys.P), tag: 'relief_makeup' });
+      }
     }
     var heats = rrx.heats;
     if (rhrR.duty_kW > 0) {
@@ -2168,7 +2411,9 @@
     eng._pzReliefH = pzr.relief_h;
     eng._pzSurgeHeat = pzr.surge_heat_kW || 0;
     /* the level controller drives charging unless the operator took it */
-    if (eng.cv.chargingDemand === null || eng._plcsAuto !== false) {
+    /* #950: the simplified plant's PRIMARY AUTO-FILL OFF holds the level controller off whatever
+     * else asks for AUTO (always true on the full PWR) */
+    if ((eng.cv.chargingDemand === null || eng._plcsAuto !== false) && !(eng.simplified === true && eng.primary_auto_fill === false)) {
       eng.cv.chargingDemand = pzr.charging_demand;
     }
     /* THE 17 % CUT ISOLATES; IT DOES NOT RE-LINE THE PLANT (#624 item 14, owner-ruled
@@ -2182,6 +2427,12 @@
      *   automatic restoration — letdown stays shut until you re-open an orifice by hand."
      * The retired kernel's row (layers/control/pwr_control.js) was designed the same way. */
     if (pzr.letdown_isolated) eng.cv.letdownIsolated = true;
+    /* THE SIMPLIFIED PLANT RE-LINES LETDOWN ITSELF (2026-12-17, independent review W2). Its board has no letdown control,
+     * so the operator act above has no button: once isolated, the pressurizer filled solid with no way back (MEASURED,
+     * hot_full_power, scram, feed left at 100 %: isolated at 205 s / 17.2 %, 100 % level by 1.5 h, PORV cycling). Here the
+     * re-line is taken as soon as the low-level cut has cleared (above 20 %), exactly when the `letdown` command would be
+     * accepted. DECLARED DEPARTURE (DESIGN_CRITERIA Q4, orphan state): a real plant waits for the operator. */
+    if (eng.simplified === true && eng.cv.letdownIsolated && eng.pz.lowLevelCut !== true) eng.cv.letdownIsolated = false;
 
     /* HR1: THE RPS READS THE INSTRUMENTS, NOT THE PLANT. Every analog driver below comes
      * from ins.reading — one step old (the instruments step at the END of each step, on that
@@ -2256,6 +2507,14 @@
       tavg_c: rd.tavg !== undefined ? rd.tavg : tavg   /* stepInner's own — #514, was a
                                                         * third primaryTavg leg-inverse pair */
     });
+    /* THE SIMPLIFIED PWR PROFILE (#950, OWNER 2026-12-16: "No automatic trip, but it should still
+     * have alarms"; "entirely manual no safety injections"). Protection above has COMPUTED every
+     * function, timer and `tripping` flag — the report's `functions` are left untouched, which is
+     * what the board's would-trip signal reads — and this line takes away only the AUTOMATIC
+     * actuation, here at the caller's half where every latch is consumed. The manual pushbutton
+     * trip survives (and still trips the turbine below). Absent flag: this line is a no-op and the
+     * shipped plant is bit-identical. */
+    if (eng.simplified === true) suppressAutoActuation(eng.pt, ptr);
     eng.rpsReport = ptr;      /* the full function report, for consumers (the page, the gate) */
     eng._rodStopSig = ptr.rod_stop; eng._runbackSig = ptr.runback;
     /* THE CALLER'S HALF of HR5: the RPS reports, the plant acts. scramBlocked (#507 wave 6)
@@ -2318,6 +2577,17 @@
      * split, which is this house's idiom for exactly this. */
     /* steam-line isolation, sealed in — a valve that shut on the containment signal stays shut */
     /* ...and on high-high steam flow coincident with SI (Ginna B 3.3.2 Fn 4e, 2026-12-14) */
+    /* THE CAUSE IS RECORDED ON THE VALVE, not read off the signal: `msli_steam_flow` is LIVE and
+     * drops the moment the shut valve stops the flow (MEASURED 2026-12-16: hot zero power, 100 %
+     * downstream break, MSIV shut at 3.3 s), so a board that read the signal would name the cause
+     * for a breath and then show a valve shut for no reason. FIRST OUT, as the reactor trip's
+     * cause is (critic round 1, 2026-12-16): written on the CLOSING edge, or on a shut valve with no
+     * cause, and never over one already standing — a valve the operator shut stays the operator's
+     * when an isolation signal arrives later, until it is reopened. Steam flow wins a same-step tie
+     * (the line break is the event, Ginna B 3.3.2 Fn 4e). Saved with eng.msiv; an old save has
+     * none and the board shows no cause rather than a wrong one. */
+    if ((ptr.msli_ctmt || ptr.msli_steam_flow) && (eng.msiv.open || !eng.msiv.cause))
+      eng.msiv.cause = ptr.msli_steam_flow ? 'msli_steam_flow' : 'msli_ctmt';
     if (ptr.msli_ctmt || ptr.msli_steam_flow) eng.msiv.open = false;
     /* the CRFC safety realign is ON ANY SAFETY INJECTION, not on containment pressure
      * [sourced — Ginna TS Bases B 3.6.6 (ML20339A221): "In post accident operation following a
@@ -2355,7 +2625,10 @@
      * `dtAcc`, the plant's own report. Mass the plant did not lose cannot arrive anywhere, so a
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
-    var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;
+    /* #950 PRIMARY AUTO-FILL (coordinator proposal on the owner's words): with it ON the tank
+     * sees no flow (the vented mass came back as makeup, above); OFF, and on the full PWR always,
+     * the relief reaches the PRT. */
+    var mPz = eng._pzRelief > 0 && !(eng.simplified === true && eng.primary_auto_fill !== false) ? eng._pzRelief : 0;
     if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
     /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
      * would have made is never stepped rather than stepped and dropped (critic L1) */
@@ -2520,6 +2793,9 @@
     eng._prevAccP = accP;
     if (!accShut || !accInWin || eng._accEverOpened === true) eng._accHold = false;
     else if (accRising) eng._accHold = true;
+    /* THE SIMPLIFIED PWR (#950) ISOLATES THE ACCUMULATORS BY DESIGN — there is nothing to arm, so a
+     * hold telling the player to arm them would be an instruction the board cannot carry out. */
+    if (eng.simplified === true) eng._accHold = false;
     ts.speed_hold = eng._accHold
       ? 'accumulator window open — arm the accumulators before accelerating again'
       : null;
@@ -2621,6 +2897,29 @@
    * KEEP THIS IN STEP WITH THE SITES. Each entry names the line that holds it; adding a
    * seventh level-hold without an entry here re-creates the silent-overwrite defect, and
    * `run_pwr2_engine` counts the sites against this list so that cannot happen quietly. */
+  /* suppressAutoActuation(pr, ptr) — the Simplified PWR's one cut (#950). Clears every
+   * AUTOMATIC latch in the protection state AND in this step's report, so nothing downstream —
+   * the actuation lines in stepInner, the reset timers the shell reads, the board's latched
+   * annunciators — sees an actuation that did not happen. Each latch re-forms next step if its
+   * function is still tripping and is cleared again: the latch never stands, the computation
+   * never stops. A MANUAL trip (`trip_cause === 'manual'`) is kept: the operator's pushbutton. */
+  function suppressAutoActuation(pr, ptr) {
+    if (pr.reactor_trip && pr.trip_cause !== 'manual') { pr.reactor_trip = false; pr.trip_cause = null; }
+    ptr.reactor_trip = pr.reactor_trip; ptr.trip_cause = pr.trip_cause;
+    pr.si = false; pr.si_cause = null; pr.si_t = 0;
+    pr.afas_mdafw = false; pr.afas_mdafw_cause = null;
+    pr.afas_tdafw = false; pr.afas_tdafw_cause = null; pr.afas_t = 0;
+    pr.fwi = false; pr.fwi_cause = null; pr.fwi_t = 0;
+    pr.fwi_lo_tavg = false;
+    pr.cse = false; pr.cse_cause = null; pr.cse_t = 0;
+    ptr.si = false; ptr.si_cause = null;
+    ptr.afas_mdafw = false; ptr.afas_tdafw = false; ptr.afas_mdafw_cause = null; ptr.afas_tdafw_cause = null;
+    ptr.fwi = false; ptr.fwi_cause = null; ptr.fwi_lo_tavg = false; ptr.turbine_trip_hi_level = false;
+    ptr.cse = false; ptr.cse_cause = null; ptr.msli_ctmt = false; ptr.msli_steam_flow = false;
+    ptr.ctmt_spray_demand = false;
+    ptr.runback = false;      /* the automatic turbine runback (OTΔT/OPΔT approach) */
+  }
+
   function turbineTripCauses(eng) {
     var out = [];
     var ptr = eng.rpsReport || {};
@@ -2659,6 +2958,8 @@
      * a constant only a gate reads is still worth exporting, because the alternative is a
      * consumer nothing can contradict. */
     ROD_SPEEDS: ROD_SPEEDS, runawayRodSpeed: runawayRodSpeed,
+    ARCADE: { sd_travel_s: SIMPLE_SD_TRAVEL_S, ctrl_rod_mult: SIMPLE_CTRL_ROD_MULT, boron_speed: SIMPLE_BORON_SPEED,
+              sd_margin_pcm: SIMPLE_SD_MARGIN_PCM, sdNoLoadRhoPcm: sdNoLoadRhoPcm, sdPullWarning: sdPullWarning },
     MWE_RATED: MWE_RATED
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

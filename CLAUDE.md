@@ -31,23 +31,12 @@ lane/branch state.
   ruling" with the options somewhere else — no exceptions for brevity. Rank them if there are
   several. Routine calls: make them, state the assumption, move on. `Blueprint/SOP.md` §5.
 
-**End with what is still outstanding** (owner, 2026-07-30; 2026-09-20; 2026-09-25) — last thing
-before you stop, scoped to the task in hand:
-
-```
-**— STILL OUTSTANDING —**
-- <item> — <waits on: his RULING / his PERMISSION (push, merge) / a CLOCK (a gate running)>
-**Next:** <the ONE thing you recommend, and why>
-**— END STILL OUTSTANDING —**
-```
-
-Every item names one of those three. Waiting on none of them is unstarted — do it before you
-stop. "Waiting on your yes" is not a category: if you would act the instant he said yes and
-nothing in it is irreversible or his to judge, the yes was never load-bearing — make the call,
-do the work, say what you did. He cannot monitor; the default is KEEP GOING. Omit the block when nothing is outstanding and say
-so in a sentence; show it only when it changed or carries a decision, else one status line. It is
-a report: never a substitute for asking when genuinely blocked (SOP §5), never a plan built on an
-unmeasured claim (HR12).
+**End with the next step, in plain text** (owner, 2026-12-17, retiring the STILL OUTSTANDING block
+of 2026-07-30/09-20/09-25): what waits on his ruling, his permission or a clock, and the one thing
+you recommend next. Anything waiting on none of those is unstarted — do it before you stop.
+"Waiting on your yes" is not a category: if you would act the instant he said yes and nothing in it
+is irreversible or his to judge, make the call, do the work, say what you did. He cannot monitor;
+the default is KEEP GOING. Never a substitute for asking when genuinely blocked (SOP §5).
 
 **First Principles — a canary, not an essay** (owner, 2026-07-29). Optional, one per reply, never
 padded:
@@ -259,9 +248,8 @@ pointers here, never a changelog (owner, 2026-07-27).
 No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr2`)
 or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Standalone
 engine pages: `test_rbmk.html`, `test_bwr.html`. Offline single file:
-`node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB);
-`tools/make_portable.cmd` wraps it (batch files stay pure ASCII — one UTF-8 em dash ends an
-`if (…)` block early). `test/run_portable.js` keeps that possible — read its header before adding
+`node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB).
+`test/run_portable.js` keeps that possible — read its header before adding
 any runtime load.
 
 ## Running the tests
@@ -271,7 +259,7 @@ global-namespace file into `globalThis.RD`.
 
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
-node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/6 --list
+node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/7 --list
 node test/run_m4.js             # also run_m5, run_m6, run_autoctl, run_contract, run_checklist;
                                 #   on hold: run_rbmk, run_bwr, run_ops, run_procedures[_stack]
 node test/run_pwr2_engine.js --no-mutations   # four parts (bare, _b, _c, _d); --all unsplit;
@@ -282,8 +270,11 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 - `run_all` discovers `test/(run|verify)_*.js` and fails on a runner with no baseline — add the
   `BASELINES` entry in the same change. Drift is symmetric: scoring better than baseline also
   fails; acknowledge it (update `BASELINES`, close the issue).
+- **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
+  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
+  budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
 - Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
-  runner (~14 min). CI is a 6-way `--shard=i/6` matrix whose fan-in job is named exactly
+  runner (~14 min). CI is a 7-way `--shard=i/7` matrix whose fan-in job is named exactly
   `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
@@ -308,6 +299,11 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   `LANES.md` §9). No agent where no judgement is needed and the facts are in hand. A brief carries
   constraints and numbers, not rationale. Never cut the re-measurement pass, the injection proof
   on every added check, or the agent saying what it did not verify. Worked cases: `SOP.md` §6.
+- **Context and call economy** (owner, 2026-12-17, adopting the Atomic Sandbox process review of
+  2026-12-03: there, 983M tokens in 9 days, about half avoidable). Keep the main session under ~150k
+  context; compact at each commit or merge (state lives in the issue and `TUNING_LOG.md`). Batch
+  independent reads and greps into one message; read a range once, not in slices. Say nothing on a
+  no-change notification. Every brief carries the batch and no-polling lines.
 - **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18). Well-scoped = the
   brief already names the files, the interface and the checks; Opus buys an open diagnosis or
   per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
@@ -330,6 +326,8 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   SAME builder (resume it, so it keeps its context), which fixes and re-gates; the critic then
   re-checks. Stop at `VERDICT: PASS` (no HIGH/MEDIUM left) or after 3 rounds — then report what
   is left. Report every finding and what was done; one declined, with the reason.
+  **Low-risk work — docs, tests, tooling, non-physics data — gets a Sonnet critic** (owner,
+  2026-12-17; spawn `critic.md` with `model: sonnet`); plant, board and player-facing text keep Opus.
 - Release → skill `release-to-main`: version bump + `changelog.html` entry + `CHANGELOG.md` roll in
   one change, `run_release` green, a PR to protected `main` (`--merge`, never squash), and **a
   `Production` deployment must exist for the released SHA** (owner, 2026-08-04;
@@ -354,8 +352,9 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   the pending version wears `-rc<N>`, digits required (never relax `run_release` to quiet a red,
   #611), N bumped on every push to `develop` that changes the sim, later pushes extend the one
   entry, and a website-only change gets no bump (owner, 2026-09-03; 2026-08-06); the
-  `changelog.html` entry is facts only, at most 8 bullets,
-  simulator changes only, no flag-gated features (owner, 2026-08-04; 2026-08-06; 2026-09-03).
+  `changelog.html` entry is facts only, one short clear bullet per change, biggest features first
+  and small fixes last, no bullet cap, simulator changes only, no flag-gated features (owner,
+  2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
   `run_release.js` gates the agreement, not the digit. Procedure: skill `version-changelog`.
 
 ## Code conventions

@@ -349,7 +349,14 @@
       armed = true;
       var pe = (drivers.steam_pressure_mpa === undefined ? dc.pressure_setpoint_mpa
                 : drivers.steam_pressure_mpa) - dc.pressure_setpoint_mpa;
-      dc.pErrInt = clip(dc.pErrInt + pe * dt, -0.5 / PI_PRESS.ki_per_mpa_s,
+      /* ANTI-WINDUP, opt-in (`drivers.pressure_int_floor_zero`, the Simplified PWR, 2026-12-17). Held at power with the
+       * header ~150 psi under the setpoint, the integral sits on its -0.5 clamp, so on a load rejection the proportional
+       * term must first cancel it: the dumps start to open only ~36 psi (0.25 MPa) above the setpoint. With the setpoint
+       * near the SG safeties' 1048.7 psig reseat the header then hangs above it -- MEASURED, Simplified, immediate full
+       * rejection from settled: setpoint 7.00 MPa held a safety open 37.0 s, 7.03 MPa 50.5 s, 6.97 MPa 7.7 s. Flooring the
+       * integral at zero (no credit for error while the valves are shut) lets them open at the setpoint. The full PWR
+       * keeps the shipped clamp, bit for bit. */
+      dc.pErrInt = clip(dc.pErrInt + pe * dt, drivers.pressure_int_floor_zero === true ? 0 : -0.5 / PI_PRESS.ki_per_mpa_s,
                                                0.5 / PI_PRESS.ki_per_mpa_s);
       demand = clip(PI_PRESS.kp_per_mpa * pe + PI_PRESS.ki_per_mpa_s * dc.pErrInt, 0, 1);
       dc.c7Armed = false;

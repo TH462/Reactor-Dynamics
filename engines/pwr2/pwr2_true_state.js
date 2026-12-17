@@ -279,6 +279,8 @@
     put('decay_heat_pct', rx.decay_pct);
     put('fuel_temp_c',    rx.T_fuel_c);
     put('reactivity_pcm', rx.rho_pcm);
+    /* THE BREAKDOWN (#950), a fresh copy so a consumer cannot write back into the step's report */
+    if (rx.rho_terms_pcm) put('reactivity_terms_pcm', Object.assign({}, rx.rho_terms_pcm));
     put('xenon_pct_eq',   rx.xenon_pct_eq);
     put('boron_ppm',      ctx.boron_ppm);
     /* period_s is genuinely Infinity at true steady state -- reported as such (a perfectly
@@ -400,6 +402,12 @@
     put('condenser_vacuum_kpa',        cd.condenser_vacuum_kpa);
     put('cw_inlet_temp_c',             cd.cw_inlet_temp_c);
     put('condenser_cooling_available', cd.available);
+    /* THE HOTWELL (#950) — the inventory, and its level on the gauge span (0-100 %, pegged) */
+    put('hotwell_mass_kg',             cd.hotwell_kg);
+    put('hotwell_level_pct',           cd.hotwell_level_pct);
+    /* THE CST (makeup/reject source and AFW suction; coordinator recommendation pending owner ruling 2026-12-16) */
+    put('cst_mass_kg',                 cd.cst_kg);
+    put('cst_level_pct',               cd.cst_level_pct);
 
     /* --- ECCS ---
      * [derived] naming state pwr2_eccs.js already carries, not new physics: `mode` and the two

@@ -24,6 +24,7 @@ export const FROM_LABELS = {
   level_complete: 'the "Send feedback" button on a finished level',
   nudge: 'the one-time note pointing at the Feedback button',
   rating: '"Tell us more" after a 👍/👎',
+  step_rating: '"Leave feedback" after a 👎 on a walkthrough or scenario step',
 };
 /* The nudge and the rating (owner, 2026-12-15: "Implement your three suggestions") ride the same two
  * reads: feedback_nudge keys its act, rating keys id:kind:v (worker/src/index.js KEY_OF). */
@@ -36,7 +37,7 @@ export function ratingRows(byKey) {
   const by = new Map();
   for (const r of byKey) {
     if (r.ev !== 'rating') continue;
-    const m = /^(.+):(walkthrough|guided|lesson|mission):(up|down)$/.exec(String(r.k || ''));
+    const m = /^(.+):(walkthrough|guided|lesson|mission):(up|down)$/.exec(String(r.k || ''));   // 'step' has its own table
     if (!m) continue;
     const id = m[1] + ':' + m[2];
     const o = by.get(id) || { id: m[1], kind: m[2], up: 0, down: 0 };
@@ -46,6 +47,30 @@ export function ratingRows(byKey) {
   return [...by.values()].sort((a, b) => (b.up + b.down) - (a.up + a.down) || a.id.localeCompare(b.id))
     .map((o) => ({ what: '<span class="mono">' + esc(o.id) + '</span> <span class="muted">' + ({ guided: 'scenario', lesson: 'lesson', mission: 'mission' }[o.kind] || 'walkthrough') + '</span>',
       up: o.up, down: o.down, pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
+}
+
+/* PER STEP (owner, 2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough step
+ * discreetly below everything"). Key `<leg id>.<step number>:step:<up|down>` (ui/app.js renderChecklist; the
+ * number is 1-based, as the card prints it). Sorted by 👎, most first, so the steps that confuse people lead;
+ * ties by total, then leg and step in order. The step's words are not on the wire (an open enum carries no
+ * spaces), so the row names the leg id and the number: the card itself is the lookup. */
+/* `kind` 'scenario_step' (owner, 2026-12-16: "...we never added them to the scenarios"): a guided scenario's list
+ * row, `<start id>.<row number>` (1-based down the whole list), rated from the line at the foot of the list. */
+export function stepRatingRows(byKey, kind = 'step') {
+  const by = new Map();
+  const re = kind === 'scenario_step' ? /^(.+)\.(\d+):scenario_step:(up|down)$/ : /^(.+)\.(\d+):step:(up|down)$/;
+  for (const r of byKey) {
+    if (r.ev !== 'rating') continue;
+    const m = re.exec(String(r.k || ''));
+    if (!m) continue;
+    const id = m[1] + '.' + Number(m[2]);
+    const o = by.get(id) || { leg: m[1], step: Number(m[2]), up: 0, down: 0 };
+    o[m[3]] += Number(r.n || 0);
+    by.set(id, o);
+  }
+  return [...by.values()].sort((a, b) => b.down - a.down || (b.up + b.down) - (a.up + a.down) || a.leg.localeCompare(b.leg) || a.step - b.step)
+    .map((o) => ({ leg: '<span class="mono">' + esc(o.leg) + '</span>', step: o.step, up: o.up, down: o.down,
+      pct: Math.round((100 * o.up) / (o.up + o.down)) + '%' }));
 }
 
 // Bug reports the bucket received in the window: key bundles/<utc day>/<base36 ms>-<rand>.json[.gz].
@@ -89,7 +114,7 @@ export async function feedbackSection(apiToken, env, from, to) {
   const bots = await botFilter(apiToken, since);
   const where = `WHERE blob1 IN ${EVENTS} AND blob2 <> 'dev' AND ${since}${bots.where}`;
   const byKey = await sql(apiToken, `SELECT blob1 AS ev, blob5 AS k, count(DISTINCT blob4) AS n
-      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 500`);
+      FROM ${DATASET} ${where} GROUP BY ev, k LIMIT 2000`);   /* 2000: the per-step keys (2026-12-16) add up to 2 per step, 79 pwr2 steps today */
   const byEv = await sql(apiToken, `SELECT blob1 AS ev, count(DISTINCT blob4) AS n
       FROM ${DATASET} ${where} GROUP BY ev LIMIT 10`);
   const evN = (ev) => Number((byEv.find((r) => r.ev === ev) || {}).n || 0);
@@ -104,6 +129,8 @@ export async function feedbackSection(apiToken, env, from, to) {
   const shown = keyN('feedback_nudge', (k) => k === 'shown');
   const clicked = keyN('feedback_nudge', (k) => k === 'clicked');
   const rates = ratingRows(byKey);
+  const stepRates = stepRatingRows(byKey);
+  const scenStepRates = stepRatingRows(byKey, 'scenario_step');
 
   const pc = (n) => (opened ? pctBar((100 * n) / opened, Math.round((100 * n) / opened) + '%') : '');
   const rows = [{ step: '<b>Opened the feedback form</b>', n: opened, bar: pc(opened) }];
@@ -139,6 +166,19 @@ export async function feedbackSection(apiToken, env, from, to) {
       ? table(rates, [{ key: 'what', label: 'Walkthrough or scenario', raw: true }, { key: 'up', label: '👍', num: true },
         { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
       : '<p class="muted">No ratings in this window, or the window is from before the 👍/👎 shipped; a zero there is no data.</p>')
+    + '<h3>Was this step clear?</h3>'
+    + (stepRates.length
+      ? table(stepRates, [{ key: 'leg', label: 'Walkthrough', raw: true }, { key: 'step', label: 'Step', num: true },
+        { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
+        + '<p class="muted">Most 👎 first. Step numbers are as the card printed them in that release: a step added or removed renumbers the ones after it.</p>'
+      : '<p class="muted">No step ratings in this window, or the window is from before the per-step 👍/👎 shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
+    + '<h3>Was this scenario step clear?</h3>'
+    + (scenStepRates.length
+      ? table(scenStepRates, [{ key: 'leg', label: 'Scenario', raw: true }, { key: 'step', label: 'Row', num: true },
+        { key: 'up', label: '👍', num: true }, { key: 'down', label: '👎', num: true }, { key: 'pct', label: '% 👍', num: true }])
+        + '<p class="muted">Most 👎 first. Row numbers count down the scenario\'s whole list, as it stood in that release.</p>'
+      : '<p class="muted">No scenario step ratings in this window, or the window is from before they shipped (2026-12-16 onward, once that release is live); a zero there is no data.</p>')
+    + (byKey.length >= 2000 ? '<p class="muted">Truncated at 2000 rows: some rows above are missing or short.</p>' : '')
     + botNote(bots, esc)
     + '<p class="muted">Counts sessions, not people; never what anyone wrote. Dev builds and bot sessions are left out.</p>';
 }

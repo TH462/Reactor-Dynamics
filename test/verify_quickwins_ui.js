@@ -781,8 +781,13 @@ function ck(name, ok, detail) {
 
   // Rewind, save + load, Reset.
   var keep = await cm.page.evaluate(function () { return { n: RD.Events.actions().length, cps: RD.__dev.service().checkpoints.map(function (c) { return c.metadata.sim_time; }), save: RD.__dev.service().saveState(), acts: RD.Events.actions().map(function (m) { return m.t; }) }; });
-  var rs = keep.cps.length - 1, rt = keep.cps[rs];
-  await cm.page.evaluate(function (n) { RD.__dev.cmd({ action: 'rewind', steps: n, exact: true }); }, 0);
+  /* SETUP, not the claim (2026-12-17, CI run 50095384145: "5 -> 5 at T+36.42"): on a slow runner the newest checkpoint was
+   * written AFTER the last mark, so rewinding to it had nothing to drop. Rewind to the newest checkpoint before the last
+   * mark (steps counts back from the newest, as the chart's Rewind does: length - index). */
+  var lastAct = Math.max.apply(null, keep.acts), rs = keep.cps.length - 1;
+  while (rs > 0 && keep.cps[rs] >= lastAct - 0.001) rs--;
+  var rt = keep.cps[rs];
+  await cm.page.evaluate(function (n) { RD.__dev.cmd({ action: 'rewind', steps: n, exact: true }); }, keep.cps.length - rs);
   await cm.page.waitForTimeout(900);
   var rAfter = await cm.page.evaluate(function () { return RD.Events.actions().map(function (m) { return m.t; }); });
   var rWant = keep.acts.filter(function (t) { return t <= rt + 0.001; }).length;

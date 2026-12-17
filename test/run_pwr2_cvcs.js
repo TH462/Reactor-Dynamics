@@ -731,8 +731,8 @@ var MUTATIONS = [
    "    if (cv.boron_rate_cmd !== 0 && inFlow > 0 && M > 0) {",
    '    if (false) {', { grp: 'F' }],
   ['the tank clamp is deleted (a firehose demand borates at any rate the caller likes)',
-   '      C_in = Math.max(0, Math.min(CVCS.boric_acid_ppm,\n        cv.boron_ppm + cv.boron_rate_cmd * M / inFlow));',
-   '      C_in = cv.boron_ppm + cv.boron_rate_cmd * M / inFlow;', { grp: 'F' }],
+   '      C_in = Math.max(0, Math.min(CVCS.boric_acid_ppm,\n        cv.boron_ppm + rateCmd * M / bFlow));',   /* #950 arcade: rateCmd/bFlow are the shipped cmd/inFlow when boron_speed is absent */
+   '      C_in = cv.boron_ppm + rateCmd * M / bFlow;', { grp: 'F' }],
   /* THE MAKEUP PATH'S HOLDUP (#807) — the pre-#807 plant, and each half of the routing */
   ['the makeup path is bypassed (the blend reaches the RCS in the same step — the #807 defect)',
    '      var dC = (inFlow * cv.boron_ppm + fluxIn + si * C_si - letdown * cv.boron_ppm) / M;',

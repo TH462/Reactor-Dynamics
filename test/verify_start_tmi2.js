@@ -27,7 +27,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
-    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 5 && !/Three Mile/.test(await p.textContent('#mpContent')));
+    ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 4 && !/Three Mile/.test(await p.textContent('#mpContent')));
     await p.click('[data-mmode="accidents"]');
     // Two starts since Davis-Besse (2026-12-13), three since the small-break LOCA, five since the two steam breaks (2026-12-14): Three Mile Island first.
     ck(T + 'Scenarios offers Three Mile Island first, then Davis-Besse, the small-break LOCA and the two steam breaks', (await p.$$('#mpContent .btn')).length === 5 && /Three Mile Island[\s\S]*Davis-Besse[\s\S]*Small-break LOCA[\s\S]*Steam break outside containment[\s\S]*Steam break inside containment/.test(await p.textContent('#mpContent')));
@@ -58,7 +58,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,9,11,12,13,14' && /^With ECCS off the fuel was damaged\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,9,11,12,13,14' && /^ECCS off damaged the fuel\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -107,6 +107,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.hover('[data-sl-row="9"]'); var swap = await lit();
     await p.hover('#mainMenuBtn'); var off = await lit();
     ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
+    /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
+     * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
+     * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
+    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([14]); s._broadcast(sn); });
+    await p.waitForTimeout(400);
+    var vtxt = await text('.sl-end'), vf = await fit();
+    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
+    await p.waitForTimeout(300);
+    ck(T + 'and un-checked, the end line is the lesson again', /^ECCS off damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
@@ -116,6 +126,49 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var small = await p.evaluate(function () { return parseFloat(getComputedStyle(document.querySelector('.start-list')).fontSize); });
     ck(T + 'a wide system font still fits, in smaller type', f.ok && small < 12 && small >= 10, f.note + ' at ' + small + ' px');
     await wide.evaluate(function (e) { e.remove(); });
+    // SCRAMMED FITS ITS BUTTON (owner's playtest 2026-12-15: "the new smaller scram button has the text spill over it when
+    // scrammed"). MEASURED before the fit, at 1440: SCRAMMED overhung both edges by 0.9 px on the default fonts and 13.1 px
+    // on Verdana (CI's override). INJECTION: drop the fitScram call in paintScram -> both checks red.
+    var scramFit = function () { return p.evaluate(function () { var bad = [];
+      [].forEach.call(document.querySelectorAll('button.bd-scram'), function (btn) { var r = btn.getBoundingClientRect();
+        [].forEach.call(btn.querySelectorAll('span'), function (e) { var q = e.getBoundingClientRect();
+          if (q.left < r.left + 2 || q.right > r.right - 2) bad.push('"' + e.textContent + '" ' + (q.left - r.left).toFixed(1) + '/' + (r.right - q.right).toFixed(1)); }); });
+      return bad.join('; ') || 'ok ' + document.querySelector('button.bd-scram span').textContent; }); };
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await p.waitForTimeout(1200);
+    var sf1 = await scramFit();
+    var vd = await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+    await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'trip_rod_mg' }); }); await p.waitForTimeout(1200);
+    var sf2 = await scramFit();
+    await vd.evaluate(function (e) { e.remove(); });
+    ck(T + 'scrammed, SCRAM and ROD MG captions sit inside their buttons', sf1 === 'ok SCRAMMED', sf1);
+    ck(T + 'and on a wide font (Verdana) as well', sf2 === 'ok SCRAMMED', sf2);
+    // THE RATE BADGE DOES NOT STROBE (owner's playtest 2026-12-15, "actual time acceleration indicator" flashing; MEASURED
+    // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
+    // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
+    var flips = await p.evaluate(function () { return new Promise(function (res) {
+      var real = RD.Perf.summary, n = 0, ch = 0, el = document.getElementById('ffRate'), last = null;
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
+      RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
+      var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
+      mo.observe(el, { attributes: true, attributeFilter: ['class'] });
+      setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
+    // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
+    // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
+    // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).
+    // INJECTIONS: `straining = false` after the hold -> the first red; the hold latching true for ever -> the second red;
+    // a 0 s hold -> both red on the floor.
+    var held = await p.evaluate(function () { return new Promise(function (res) {
+      var real = RD.Perf.summary, on = true, el = document.getElementById('ffRate'), t0 = performance.now(), tRed = null, tOut = null;
+      RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); x.interval_ms = { p95: on ? 1000 : 10 }; x.nominal_ms = 100; x.fps = 60; return x; };
+      RD.__dev.service().handleCommand({ action: 'set_speed', value: 2 });   // 2x: the plant clock stays under the save check's T+00:00:59 below
+      var iv = setInterval(function () { var t = performance.now() - t0, bad = el.classList.contains('bad');
+        if (on && bad && tRed === null) { tRed = t; on = false; t0 = performance.now(); }
+        else if (!on && !bad && tOut === null) tOut = t;
+        if ((on && t > 6000) || (!on && (tOut !== null || t > 6000))) { clearInterval(iv); RD.Perf.summary = real;
+          RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ red: tRed, out: tOut }); } }, 50); }); });
+    ck(T + 'a strain verdict held true turns the rate badge red after the hold (2.5-4.2 s)', held.red !== null && held.red >= 2500 && held.red <= 4200, JSON.stringify(held));
+    ck(T + 'and released, the badge leaves red after the hold (2.5-4.2 s)', held.out !== null && held.out >= 2500 && held.out <= 4200, JSON.stringify(held));
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400);
     ck(T + 'the list closes to the idle tab with a button to bring it back', !(await text('.start-list')) && !!(await text('[data-sl-show]')));
     await p.click('[data-sl-show]'); await p.waitForTimeout(300);

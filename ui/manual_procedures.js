@@ -837,7 +837,7 @@
          * alone would pass on a plant whose cross-connect was still carrying everything. */
         { text: 'Open letdown before the pressure climb shuts the residual heat removal (RHR) path.',
         why: 'Charging always pumps water in, so letdown must always let it out. Letdown now goes through RHR, which shuts itself at 600 psi during the climb. With letdown shut, the plant would fill solid: water all the way up the pressurizer, no steam space left.',
-          aim: 'Above 600 psi, the orifices are the only way water leaves the loop.',
+          aim: 'Above 600 psi, letdown (the LETDOWN card) is the only way water leaves the loop.',   /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
           wait_speed: 1, speed_text: true,
           control: 'Letdown Orifices (CVCS)', target: 'OPEN lit; LETDOWN reads above 0 gpm',
           cmd: { action: 'set_letdown', open: true }, hold: 10,
@@ -1007,12 +1007,12 @@
          * allows 608.7 psia at 60 F and 618.7 at 85 F (FTI 86-1234820-03, ML17264B045), so the old 665 psi climb at about
          * 150 F sat over it. A plant brought down by pwr_cooldown arrives with LTOP ARMED (the 322 F crossing): the old
          * order raised the heaters there and vented the bubble to the relief tank until containment pressure tripped SI
-         * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the THIRD row, pressed only once the
+         * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the FOURTH row (#952 added the OFF check), pressed only once the
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Heat to 330 °F on the pumps, then raise PRIMARY PRESSURE to the 665 psi accumulator window on the heaters.',
         why: 'A cold reactor vessel is brittle, so pressure stays low until the metal is warm. Below 322 °F the relief valve (PORV) opens at 425 psi by itself, low-temperature overpressure protection. Above it, SET PZR PRESSURE reads 1700 psi, its lowest, so the heaters run full until near it. Pressure stops there because above 1972 psi emergency injection re-arms, and with the steam side cold it would fire on a healthy plant.',
           predicts_alarms: ['rhr_not_aligned', 'pzr_level_dev_high'], aim: 'The accumulator valve opens only between 665 and 1615 psi, so pressure comes up first, once the plant is warm.',
-          control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
+          control: 'Pressurizer Heaters (PZR)', target: 'HX SPLIT 0 %; OFF lit under HEATER; AVG COOLANT TEMPERATURE 330 °F, then AUTO lit under HEATER; PRIMARY PRESSURE climbing to 665 psi',
           hold: 12600, wait_hint: false, accs_ordered: true,
           accs: [
             /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
@@ -1021,8 +1021,17 @@
             { cmd: { action: 'set_rhr_hx', pct: 0 }, p: 'rhr_hx_fraction', op: '<', v: 0.005,
               ask: 'Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.',
               wait_speed: 1, label: 'HX SPLIT at 0 %', hl: ['RHR — HX Split'] },
+            /* #952 (2026-12-16, critic round 1 M2: its own graded row): the heaters stay OFF until 8d. With them on during
+             * 8c, LTOP (armed below 322 F from any IC since #952) lifts the PORV at about 420 psia, and every lift drops
+             * WARP to 60x and logs an alarm; the relief tank keeps the heat and its disc blows (MEASURED, heaters_early
+             * route, numbers in run_walkthrough_routes). Before #952 nothing lifted and the accumulator hold froze the
+             * clock at 1x. Graded on the board's own OFF lamp (`heater_off_lit`); met on entry from the cold IC. */
+            { cmd: { action: 'set_heater', power_pct: 0 }, p: 'heater_off_lit', op: '>', v: 0,
+              ask: 'Check OFF is lit under HEATER. If it is not, press OFF.',
+              note: 'Heaters on now open the relief valve at 425 psi again and again. Each opening slows the clock, and the relief tank fills until its disc can blow.',
+              wait_speed: 1, label: 'OFF lit under HEATER', hl: ['Pressurizer Heater — Off'] },
             { p: 'tavg_c', op: '>', v: 165.56,
-              ask: 'Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. Leave HEATER as it is; PRIMARY PRESSURE stays under 425 psi.',
+              ask: 'Leave HEATER off. Wait while AVG COOLANT TEMPERATURE climbs to 330 °F on the pumps. PRIMARY PRESSURE stays under 425 psi.',
               wait_speed: 600, label: 'AVG COOLANT TEMPERATURE at 330 °F',
               hl: [], hl_watch: ['Tavg', 'Primary Pressure'] },
             /* 9b's 600x is the rung the 30 s rule gave this step's `hold: 2700` before the split
@@ -1034,11 +1043,15 @@
             { p: 'pressure_mpa', op: '>', v: 4.585,
               ask: 'Wait while PRIMARY PRESSURE climbs to 665 psi.',
               /* #809 item 7 (OWNER: "the description under this step is a bit too wordy"): the
-               * start-pressure and climb-time sentence is cut; the clock drop and the two expected
-               * alarms stay. MEASURED (typical / rewind_mid_heaters / pressure_sp_high, seed 42): Shutdown
-               * Cooling Not In Service at 599 psi, Pressurizer Level Above Program at 700 psi, cleared by
-               * step 12's entry. Each would otherwise read as a fault. */
-              note: 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.',
+               * start-pressure and climb-time sentence is cut; the clock drop and the expected alarms stay.
+               * RE-MEASURED 2026-12-17 (layman #952 S-1; every pwr_heatup route, seed 42): since #952 holds the
+               * heaters off until 8d, Tavg crosses 350 °F (Mode 3) at 582 psia, BEFORE the RHR autoclosure at
+               * 598 psia, so Shutdown Cooling Not In Service (gated to Modes 4/5) never lights on the player's
+               * route; the four Mode 3 alarms below come in together at 582 psia / 350.4 °F instead, and
+               * Pressurizer Level Above Program arrives in step 10 (833 psia), not here. They stay lit into
+               * steps 10-13 (Low Coolant Temperature clears at 533 °F, Very Low at 1803 psia, Low at 2175).
+               * Gated: `named_alarms` in run_walkthrough_routes (injection heatup_8e_stale_alarms). */
+              note: 'Expected alarms when AVG COOLANT TEMPERATURE passes 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand. At 665 psi the clock drops to 1×.',
               hl: [], hl_watch: ['Primary Pressure'],
               wait_speed: 600, label: 'PRIMARY PRESSURE at 665 psi, the accumulator window' },
           ],
@@ -1070,9 +1083,19 @@
            *
            * THE CAUTION IS NOT DECLARED. Only `critical` and `warning` are in
            * ALARM_DROP_PRIORITIES, so declaring `pzr_level_dev_high` would buy nothing and would
-           * still be a claim about what this step causes. */
-          expect_alarms: ['rhr_not_aligned'],
-          hl: ['RHR — HX Split', 'Pressurizer Heater — Auto'], hl_watch: ['Tavg', 'Pressurizer Heaters (PZR)', 'Primary Pressure'] },
+           * still be a claim about what this step causes.
+           *
+           * RE-MEASURED 2026-12-17 (layman #952 S-1), AFTER #952 MOVED THE HEATERS TO 8d: the block above
+           * is history. On the player's route RHR autocloses at 598 psia AFTER Mode 3 entry (350.4 °F at
+           * 582 psia), so `rhr_not_aligned` never lights there; it still lights on the heaters_early and
+           * heaters_on_entry routes (595 psia, 337 °F, Mode 4), so it stays declared. The four Mode 3
+           * alarms are declared because this step causes them (every route that reaches Mode 3 in step 8
+           * raises all four at once). They do NOT drop the clock today: in Modes 4/5 they stand as
+           * acknowledged `status` tiles, and `_newAlarmOfPriority` counts only a clear -> active arrival
+           * (MEASURED: attention stops on, r = null at 174.73 plant-min, 600x held). Declared anyway so a
+           * change to that rule does not turn this step's own Mode 3 entry into an interruption. */
+          expect_alarms: ['rhr_not_aligned', 'low_tavg', 'pzr_pressure_low', 'pzr_pressure_lolo', 'turbine_trip'],
+          hl: ['RHR — HX Split', 'Pressurizer Heater — Off', 'Pressurizer Heater — Auto'], hl_watch: ['Tavg', 'Pressurizer Heaters (PZR)', 'Primary Pressure'] },
         /* THE WINDOW IS A TRANSIT, AND THE NUMBERS WERE STALE *(OWNER, 2026-09-02 playtest, #608
          * item 3, filed as a BLOCKER: "I couldnt open the valve, something was blocking it and the
          * step wasnt clear as to what i need to do")*.
@@ -1154,6 +1177,8 @@
            * subcooling is the margin). `moves` LATCHES and owes the whole 600 s window, so it cannot tick on entry.
            * Hard Rule 1: both channels grade the board INSTRUMENTS, and that moves the tick. MEASURED, routes harness,
            * per-broadcast trace of this step, 600 s windows, seed 42 typical:
+           *   - [2026-12-17: the bullets below predate #952 and are history. Re-measured: the tile arrives at 137 °F
+           *     (687 psia), pegs 211-283 plant-min, row ticks after the peg; see 10a's own comment.]
            *   - THE GAUGE IS PEGGED FOR TWO-THIRDS OF THE RIDE. The SUBCOOLING MARGIN instrument tops out at 83 degC
            *     (149.4 degF) and sits there until 205.5 plant-min in (Tavg 465 degF, true margin 147.5 degF). The plan's
            *     81.5 plant-min tick was the TRUE margin (true_state), which no tile draws -- INHERITED and refuted here.
@@ -1166,7 +1191,7 @@
            *     identical to typical; dump_auto_early 217.0 (step 295.0). */
           accs: [{ p: 'tavg_c', op: 'moves', dir: 'up', v: 2.778, window: 600, with: { p: 'subcooling_c', dir: 'down', v: 2.778 },
                    hl_watch: ['Subcooling Margin', 'Tavg'],
-                   ask: 'Watch SUBCOOLING MARGIN come off its 149 °F top and start to fall.',   /* review 2026-10-15: the tile pegs at 149 °F (83 degC, its scale top) until 205.5 plant-min in, every heatup route measured */
+                   ask: 'Watch SUBCOOLING MARGIN rise to its 149 °F top, then start to fall.',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE climbs 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F' },
                  { p: 'tavg_c', op: '>', v: 283,
                    hl_watch: ['Tavg'],
@@ -1174,8 +1199,11 @@
                    /* 2026-09-25, AGENT-DRAFTED (layman pass 5): MEASURED on the route gate's chain, seed
                     * 42, both heatups -- `pzr_pressure_lolo` (1800 psia, critical outside Modes 4-5)
                     * and `pzr_pressure_low` raise in this step at 1726 psia as the plant enters Mode 3
-                    * with the pressure setpoint at its 1700 psi floor; the step ends at 1715 psia. */
-                   note: 'Expected near the end: Pressurizer Pressure Very Low, Pressurizer Pressure Low and Turbine Trip / Low Steam Demand alarms. Very Low stays lit while PRIMARY PRESSURE is under its 1800 psi setpoint, even as pressure rises.',   // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
+                    * with the pressure setpoint at its 1700 psi floor; the step ends at 1715 psia.
+                    * STALE SINCE #952, RE-MEASURED 2026-12-17 (every pwr_heatup route): Mode 3 now comes in step 8 at
+                    * 582 psia, so all three are lit for the whole of this step (Very Low clears at 1803 psia in step 13,
+                    * Low at 2175). "near the end" became "since step 8"; `named_alarms` grades the names. */
+                   note: 'Expected, lit since step 8: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low and Turbine Trip / Low Steam Demand alarms. Very Low stays lit while PRIMARY PRESSURE is under its 1800 psi setpoint, even as pressure rises.',   // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
                    label: 'AVG COOLANT TEMPERATURE 542 °F or higher' }],
           /* ⚠ AND THE LONG RIDE DECLARES THE ONE THE RIDE ITSELF CAUSES (same 2026-09-14 ruling).
            * This is the leg's longest hold — 40,000 s — i.e. exactly where the player is at 600x.
@@ -1254,8 +1282,8 @@
          * which at this point can only be the orifices. Two entries, because either one alone
          * passes on the wrong plant: flow > 0 is satisfied by a cross-connect still in service,
          * and RHR out is satisfied by a plant with no letdown path at all. */
-        { text: 'Confirm letdown now leaves only through the orifices.',
-        why: 'The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an interlock. Letdown now leaves only through the orifices, about 11 gpm here. Zero means water in and nothing out.',
+        { text: 'Confirm letdown still flows now that RHR has shut.',   /* layman #952 S-6 (2026-12-17): was "only through the orifices", a word no board label carries */
+        why: 'The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an interlock. Letdown (the LETDOWN card) is now the only way out, about 11 gpm here. Zero means water in and nothing out.',
           aim: 'Charging keeps pumping in; with no letdown the pressurizer fills solid.',
           wait_speed: 1, speed_text: true,
           accs: [
@@ -1376,7 +1404,7 @@
            * trip it is the press that gives the plant its automatic injection back. Graded on the light. */
           accs: [{ cmd: { action: 'set_hpi', auto: true },
                    p: 'eccs_auto_on', op: '>', v: 0, wait_speed: 1,
-                   ask: 'Press AUTO on the ECCS card; the light comes on, so safety injection will start by itself again.',
+                   ask: 'Check AUTO is lit on the ECCS card. If it is not, press AUTO, so safety injection will start by itself again.',   /* layman #952 S-5 (2026-12-17): MEASURED met on entry (tick 0.0 min) from the fresh Mode 5 boot; "Press" read as an order to a player whose light was already on */
                    label: 'AUTO lit on the ECCS card', hl: ['ECCS — Auto'], hl_watch: ['HPI/LPI'] },
                  { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344,
                    ask: 'Set SET PZR PRESSURE to 2235 psi.',
@@ -1384,6 +1412,11 @@
                    hl: ['Pressure SP'], hl_watch: [] },
                  { p: 'pressure_mpa', op: '>', v: 15.1719,
                    ask: 'Wait for PRIMARY PRESSURE to read above 2200 psi.',
+                   /* layman #952 S-4 (2026-12-17): TRIP BLOCKS turned amber here with no word on the card. MEASURED, every
+                    * pwr_heatup route reaching step 13 (typical seed 42): `lo_press` and `si_trip` blocked from the Mode 5
+                    * boot until P-11 releases both at 1985 psia (13.69 MPa) in this row, which is the plant-taken release
+                    * that flashes the button (noteTripBlockEvents). */
+                   note: 'Near 1985 psi TRIP BLOCKS flashes amber: the plant puts the low-pressure trip and safety injection back in service by itself. Open it to read why.',
                    label: 'PRIMARY PRESSURE above 2200 psi', wait_speed: 600,
                    hl: [], hl_watch: ['Primary Pressure'] }],
           /* 'Primary Pressure' is an INDICATION and belongs in the steady list (#744 template

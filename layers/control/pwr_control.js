@@ -569,8 +569,32 @@
     // routes (typical / hands-off / mistake / early SCRAM), re-lights after the first clear:
     // 1 / 3-4 / 3 / 3 with no margin (hands-off varies with where the count starts); typical 0, hands-off 1 at 1-2 °F/hr; 0 / 0 / 0 / 0 at 3 °F/hr (chosen,
     // the smallest that clears all four once). Cost: the clear lands 6-13 s later.
-    { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
-    { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
+    // TURN-OFF MARGIN IN TIME (owner 2026-12-16, "2. Yes, add a turn off margin"): lit, the tile drops
+    // out only after the meter has read under the limit for 25 s straight (`clear_hold_s`, kernel
+    // _evalAlarms). A VALUE margin cannot do it: the meter is the smaller of a 600 s and a 30 s filter,
+    // so in a cooldown hovering at the limit it follows the fast one, swinging -100 to -30 degF/hr in a
+    // ~30 s cycle. MEASURED (run_start_sbloca, all routes): 186 arrivals, 135 within 30 s of the last
+    // clear, with the 3 degF/hr margin alone; a clear at -54 degF/hr (-30 degC/hr) still 151. With the
+    // hold: 15 s 104, 20 s 75, 25 s 66 (45 within 30 s), 30 s 56, 40 s 24, 45 s 21.
+    // THE CEILING IS THE LOWER-POWER WALKTHROUGH, SWEPT ON SIX SEEDS (42, 7, 99, 123, 1, 2024): its last
+    // load stair really cools past 100 degF/hr (meter -108 to -110 degF/hr, 42-63 s under the line) and
+    // ends 33-39 s before the card's last tick, so a hold of 30 s or more leaves the tile lit on the end
+    // card ("stays put" check, seed 7 red at 30 s, five seeds red at 35-40 s). 25 s is green on all six,
+    // on the leg and on part E. A longer hold needs that card's pacing changed first. TMI-2 list route
+    // (ECCS START to STOP), seed 42: 6 arrivals, 3 re-lit 4-8 s after a clear, before. Arrival is
+    // untouched: a real cooldown past the limit lights it on the evaluation it happens. DECLARED
+    // SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus.
+    { id: 'cooldown_rate_high', instrument: 'tavg_rate', direction: 'low',  setpoint: -55.6, clears_above: -53.9, clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Cooldown Rate High (>100 °F/hr)', label_industry: 'RCS COOLDOWN RATE HI' },
+    // HEATUP RATE HI TURN-OFF MARGIN (an agent call, applied by extension from the owner's 2026-12-16 Cooldown Rate High ruling, "2. Yes, add a turn off margin"): the same 25 s clear hold as
+    // COOLDOWN RATE HI above, on the same meter. MEASURED arrivals, six seeds (42, 7, 99, 123, 1, 2024), re-lights within
+    // 30 s of a clear in brackets, before -> after: Three Mile Island list route to 16 h 40 min 20 (2: 0 s and 0 s) -> 18 (0);
+    // its late branch to 10 h 46 (2: 2 s and 4 s) -> 44 (0); steam break outside, MSIV shut at 3 min (seeds 42, 7) 3 (1: 2 s)
+    // -> 2 (0). The TMI list route's other close pair (95-111 s apart with the hold, at the ECCS STOP) is two
+    // reheat surges, left as two. A value margin (clear under 97 degF/hr, 53.9 degC/hr) on top moved nothing (the same counts),
+    // so none is set. The lower-power walkthrough forbids this tile's arrival and the "stays put" end check does not read it.
+    // DECLARED SIMULATOR MARGIN, unsourced: find_source finds no annunciator reset delay or deadband in the corpus (2026-12-16,
+    // 0 hits in this lane's 43 documents; the workbench and backshop corpora were not on the machine to scan).
+    { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
     { id: 'pzr_pressure_high', instrument: 'primary_pressure', direction: 'high',    setpoint: 15.86, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure High',       label_industry: 'PZR PRESS HI' },
     { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
@@ -643,7 +667,14 @@
     // (Diagnostic/TUNING_LOG.md, 2026-12-13-develop-a). This one is relative, and arrives first.
     { id: 'hi_flux_shutdown',  instrument: 'source_range',     direction: 'rise',    setpoint: null,  factor: 10, arm_delay_s: 10, priority: 'warning',  panel: 'A', category: 'reactivity', condition: ['sr_energized', 'control_bank_in'], label_learning: 'Source Counts Rising at Shutdown', label_industry: 'HI FLUX AT SHUTDOWN' },
     { id: 'subcooling_low',    instrument: 'subcooling_margin', direction: 'low',    setpoint: 11.1,  priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Subcooling Margin',           label_industry: 'LO SUBCOOL' },
-    { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
+    // RESET DIFFERENTIAL (owner's TMI-2 playtest 2026-12-15: "lots of things flashing ... pressing ack all ... stopped it
+    // but it came back later ... and the ack all didn't help"). MEASURED, his bundle replayed (seed 4660, the commands at
+    // their plant times): with the coolant saturated (true margin 0.00 for 59 samples, 11,083-11,385 s) the meter reads
+    // -0.85 to +2.85 degF, so a bare 0 clear re-lit this CRITICAL tile unacknowledged every ~21 plant-seconds (7 arrivals
+    // in 141 s; 0.35 s apart on the wall at 60x) -- each a fresh flash an ACK cannot hold, and the 2 s dropout cannot
+    // bridge a 21 s cycle. Clears only above +5 degF (2.8 degC), past that band; arrival is untouched. UNSOURCED: a
+    // simulator margin set past the measured meter swing; no source gives a plant reset differential (find_source: none).
+    { id: 'subcooling_lost',   instrument: 'subcooling_margin', direction: 'low',    setpoint: 0.0,   clears_above: 2.8, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Subcooling Lost — Coolant Boiling', label_industry: 'SUBCOOL LOST' },
     { id: 'pzr_level_high',    instrument: 'pzr_level',        direction: 'high',    setpoint: 75.0,  priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level High',          label_industry: 'PZR LVL HI' },
     // PROGRAM-RELATIVE SINCE 2026-08-29 (#500) *(OWNER RULING, 2026-08-28: "go with as
     // recommended for all")*. It was a FIXED 25 % and that number IS this plant's own sourced
@@ -995,6 +1026,16 @@
     { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
     { id: 'cond_vac_low',   instrument: 'condenser_vacuum', direction: 'low',      setpoint: 84.7, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Low',           label_industry: 'COND VAC LO' },
     { id: 'cond_vac_trip',  instrument: 'condenser_vacuum', direction: 'low',      setpoint: 74.5, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Trip Level',    label_industry: 'COND VAC TRIP' },
+    /* THE HOTWELL (#950) — Ginna UFSAR ch10 §10.4.3: "High and low hotwell levels produce alarms in the main
+     * control room." Setpoints are the band edges in % of span, ONE authority: pwr2_condenser hotwellBand()
+     * (low 50 x 21/24, high 50 x 28/24, WTSM 7.2's makeup/reject points as ratios — UNVERIFIED for Ginna);
+     * run_pwr2_hotwell asserts these equal it. This file loads before the engines, so it cannot read them. */
+    { id: 'hotwell_lvl_lo', instrument: 'hotwell_level',    direction: 'low',      setpoint: 43.75, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level Low',   label_industry: 'HOTWELL LVL LO' },
+    /* THE CST (coordinator recommendation pending owner ruling 2026-12-16) — Ginna ch10 §10.5: "Redundant level
+     * indications and low level alarms in the control room are provided for the condensate storage tanks". The line is
+     * the TS minimum, 24,350 of 60,000 gal = 40.58 % (pwr2_condenser cstLowPct(); run_pwr2_hotwell asserts it). */
+    { id: 'cst_lvl_lo',     instrument: 'cst_level',        direction: 'low',      setpoint: 40.58, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condensate Storage Tank Level Low', label_industry: 'CST LVL LO' },
+    { id: 'hotwell_lvl_hi', instrument: 'hotwell_level',    direction: 'high',     setpoint: 58.33, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level High',  label_industry: 'HOTWELL LVL HI' },
   ];
 
   // Failures (kind per HR7). physics_parameter → implemented in the engine;
@@ -2110,10 +2151,16 @@
     // lights as the breakers open teaches nothing. Panel A (reactor), category `reactivity` —
     // both are power-distribution protection, not a coolant fault.
     PWR_ALARMS_A.push(
-      { id: 'otdt_approach', instrument: 'otdt_margin', direction: 'low', setpoint: _stop,
+      // TURN-OFF MARGIN (owner 2026-12-16, "2. Yes, add a turn off margin"): both tiles clear only once
+      // the margin is back past twice the rod-stop line (6 %), the same reset the rod-stop interlocks
+      // above carry. MEASURED with a bare-setpoint clear: OTΔT re-lit 0.1 s after a clear at ECCS START
+      // on the TMI-2 list route; run_start_sbloca 17 OTΔT arrivals (8 within 10 s of a clear) and 15
+      // OPΔT (9); run_start_tmi2 51 / 17 (23 / 2). With 6 %: run_start_sbloca 9 / 5 (0 / 0). DECLARED
+      // SIMULATOR MARGIN for the annunciator, unsourced (WTSM 12.2 gives the 3 % rod stop, no reset).
+      { id: 'otdt_approach', instrument: 'otdt_margin', direction: 'low', setpoint: _stop, clears_above: _stop * 2,
         priority: 'warning', panel: 'A', category: 'reactivity',
         label_learning: 'Overtemperature Limit Approaching', label_industry: 'OTΔT ROD STOP' },
-      { id: 'opdt_approach', instrument: 'opdt_margin', direction: 'low', setpoint: _stop,
+      { id: 'opdt_approach', instrument: 'opdt_margin', direction: 'low', setpoint: _stop, clears_above: _stop * 2,
         priority: 'warning', panel: 'A', category: 'reactivity',
         label_learning: 'Overpower Limit Approaching', label_industry: 'OPΔT ROD STOP' }
     );

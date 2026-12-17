@@ -442,6 +442,13 @@
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
+    /* A FONT THAT ARRIVES LATE (the web font swapping in, a player's own override) widens a caption with no state
+     * change to repaint on: the caption's own box changing is the cue to re-fit. The fit lands on the size it had, so
+     * it does not re-trigger. MEASURED: without this, Verdana applied after the scram left SCRAMMED 5.1 px over. */
+    if (typeof ResizeObserver !== 'undefined') {
+      var ro = new ResizeObserver(function () { if (!rec.fitting) fitScram(rec, it); });
+      ro.observe(labelEl); ro.observe(subEl);
+    }
     btn.addEventListener('click', function () {
       var d = driver();
       if (rec.state === 'fired') { if (d && d.onScramReset) d.onScramReset(it); return; }
@@ -510,6 +517,26 @@
     // A blocked reset is dimmed rather than hidden — the operator can still press it and
     // get the full reason in the scanner bar, which is how they learn what to wait for.
     rec.subEl.style.opacity = (note && !note.ready) ? '0.6' : '0.85';
+    fitScram(rec, it);
+  }
+  /* THE CAPTIONS FIT THE BUTTON IN EVERY STATE (owner's TMI-2 playtest 2026-12-15: "the new smaller scram button has
+   * the text spill over it when scrammed"). #903 cut SCRAM to 116 px for ROD MG beside it; SCRAMMED at 20 px with
+   * 0.14em tracking is wider than the 106 px inside border and padding (MEASURED 2026-12-15: 0.9 px over each edge
+   * on the default fonts, 13.1 px on Verdana), and the longer reset notes (TRIP SIGNAL STANDING) can be too. Each caption steps down from its own size to the width it has, on whatever font the
+   * machine draws (the tracking is in em, so it shrinks with it). Off-screen (no width yet) it waits: the render loop
+   * re-fits once the board is shown (`rec.fitDue`). */
+  function fitScram(rec, it) {
+    var avail = rec.btn.clientWidth - 8;   // 2 px padding a side, 2 px clear of the border a side
+    rec.fitDue = !(avail > 0);
+    if (rec.fitDue) return;
+    rec.fitting = true;
+    [[rec.labelEl, it.fontSize || 20], [rec.subEl, 9]].forEach(function (pr) {
+      var el = pr[0], base = pr[1];
+      el.style.fontSize = base + 'px';
+      var w = el.offsetWidth;
+      if (w > avail) el.style.fontSize = Math.max(6, Math.floor(base * avail / w * 10) / 10) + 'px';
+    });
+    rec.fitting = false;
   }
 
   function buildNumber(it) {
@@ -2010,7 +2037,7 @@
         if (want !== rec.state || noteKey !== rec.noteKey) {
           rec.state = want; rec.note = note; rec.noteKey = noteKey;
           paintScram(rec, rec.item);
-        }
+        } else if (rec.fitDue) fitScram(rec, rec.item);
       });
       if (d.afterRender) d.afterRender(s);
     }

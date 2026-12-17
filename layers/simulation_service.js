@@ -343,7 +343,8 @@
     this._lastTickWallMs = null;
 
     if (opts.plant_id) {
-      this.selectPlant(opts.plant_id, opts.initial_state || 'hot_full_power', opts.design_version || null);
+      this.selectPlant(opts.plant_id, opts.initial_state || 'hot_full_power', opts.design_version || null,
+                       opts.simplified === true ? { simplified: true } : undefined);
     }
   }
 
@@ -359,7 +360,19 @@
     //    progress must not outlive its plant. (start_scenario loads AFTER this.)
     if (this.instructor.unload) this.instructor.unload();
     // 1. Construct the engine and extract its protection config.
-    this.engine = new Ctor({ initial_state: initialState, design_version: designVersion || null, seed: this.seed });
+    var ctorOpts = { initial_state: initialState, design_version: designVersion || null, seed: this.seed };
+    // The Simplified PWR profile (#950): an engine create option, passed through only when true,
+    // so every other plant's constructor sees exactly the options it always did. THE PROFILE IS
+    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario, start_opener,
+    // start_follow) keeps the current profile unless the caller sets `simplified` explicitly
+    // (coordinator decision, 2026-12-16: scenarios, openers and follows keep it).
+    // ...but only for the SAME plant: a switch to another plant_id never carries the profile over
+    // (critic L5, #950 Phase 1b) — the profile is a PWR2 option and means nothing to another engine.
+    var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified
+             : (this._simplified === true && plantId === this.activePlantId);
+    if (simp) ctorOpts.simplified = true;
+    this.engine = new Ctor(ctorOpts);
+    this._simplified = simp;
     var config = this.engine.getProtectionConfig();
     // 2. (Re)build the Control Layer for this plant (the kernel holds no plant state).
     this.layer = new RD.ControlLayer(this.engine, config);
@@ -379,12 +392,17 @@
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
+    this._prevWouldTrip = false;
     this._prevSpeedHold = null;
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
     this.checkpoints = [];             // a fresh plant invalidates the rewind ring
     this._rewindCursor = null;
     this._lastSandboxCpMs = null;
+    /* TRY AGAIN (#950 arcade, simplified profile): a fresh plant has no ZERO mark, and its boot
+     * point is taken at the FIRST tick — after the board's own lineup, which runs as commands
+     * once this call returns. Only the simplified profile arms it; every other plant never pays. */
+    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true;
     this._resetPacing();
     // Restore the selected register into the rebuilt layer/instructor.
     this.layer.handleCommand({ action: 'set_register', value: this.activeRegister });
@@ -456,6 +474,35 @@
     }
     return fired;
   };
+  /* ONE CONDITION OF A ROW'S `done` (or of the verdict below): equal to `v`, or at or past `min` / `max`, on the true state or,
+   * with `ch: 'instr'`, on the instrument channel the tile draws. `any: [...]` (layman pass 2026-12-15, Three Mile Island's heater
+   * band): met when one of them is. "OFF above 1,050 psi" is (heaters off) OR (the tile at or under 1,050); the row ticked on
+   * MANUAL at 1,103 psi before. `ch: 'ctl'` reads the engine's control state (getControlState), the selector the player
+   * set rather than what the plant did with it: Three Mile Island's heater row grades `heater_auto` there (2026-12-16), where a
+   * pressure proxy for "not AUTO" un-checked the row with the heaters correctly OFF while the restarted ECCS pushed pressure past
+   * it. `ctl` is an object or a function returning one (read only when a condition asks for it). RD.startVerdict passes no `ctl`, so a
+   * verdict case cannot use `ch: 'ctl'` (it would never be met). */
+  function startCondMet(c, ts, ins, ctl) {
+    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl); });
+    var src = c.ch === 'instr' ? ins : c.ch === 'ctl' ? (typeof ctl === 'function' ? ctl() : ctl) : ts;
+    var x = (src || {})[c.p];
+    return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
+  }
+  /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
+   * `{ after: <row id>, cases: [{ if: <condition>, text }, ..., { text }] }`. Once the row with that `done.id` is checked, the
+   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before. Read by ui/app.js. */
+  RD.startVerdict = function (list, ts, ins, done) {
+    var v = list && list.verdict, rows = [], at = -1;
+    if (!v || !v.cases) return null;
+    list.parts.forEach(function (p) { rows = rows.concat(p.rows); });
+    rows.forEach(function (r, i) { if (r[3] && r[3].done && r[3].done.id === v.after) at = i; });
+    if (at < 0 || (done || []).indexOf(at) < 0) return null;
+    for (var i = 0; i < v.cases.length; i++) {
+      var c = v.cases[i];
+      if (!c.if || [].concat(c.if).every(function (k) { return startCondMet(k, ts, ins); })) return c.text;
+    }
+    return null;
+  };
   /* CHECK OFF THE LIST'S ROWS. `done` holds the checked rows' numbers, counted down the whole list.
    * Display only: nothing grades or acts on it. Rewind and a save carry it, so a row un-checks with
    * the plant that checked it. */
@@ -466,6 +513,7 @@
     var share = this._startShare || (this._startShare = {});
     if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
+    var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
      * and the pzr filled again, the "when level falls below..." step became white again.")*: a later row on the SAME
      * plant value, checked after this one, is the list itself asking for the opposite (START, then STOP), so this
@@ -484,7 +532,7 @@
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
       /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
-      var met = function (c) { var x = (c.ch === 'instr' ? (ins || {}) : ts)[c.p]; return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v; };
+      var met = function (c) { return startCondMet(c, ts, ins, ctl); };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
@@ -565,6 +613,7 @@
   // One broadcast cycle: inner physics steps (fixed dt), evaluate, assemble, emit.
   SimulationService.prototype.tick = function () {
     if (!this.running || !this.engine) return null;
+    if (this._retryBootPending) { this._retryBootPending = false; this._retryBoot = this.saveState(); }   // TRY AGAIN's boot point (#950)
     // PHYSICS COST, measured here because only this function knows where the step loop
     // begins and ends. Recorded on the SERVICE INSTANCE, deliberately not on the snapshot:
     // the snapshot is a contract (CONTEXT.md §6.3, gated by run_contract) and a profiling
@@ -1005,7 +1054,8 @@
     // Any attention-stop event also starts WARP's quiet timer (#625), whether or not the
     // clock was accelerated at the time.
     var stopDetail = stop === 'scram' ? 'reactor trip' : stop === 'failure' ? 'equipment failure'
-                   : stop === 'alarm' ? 'new alarm: ' + (this._attnAlarmLabel || '') : null;
+                   : stop === 'alarm' ? 'new alarm: ' + (this._attnAlarmLabel || '')
+                   : stop === 'trip_limit' ? 'trip limit crossed' : null;
     if (stop) this._lockWarp(stopDetail || stop);
     if (stop && this.timeAcceleration > 1) {
       this.timeAcceleration = 1.0;
@@ -1287,6 +1337,15 @@
     var holdNow = (snap && snap.true_state && snap.true_state.speed_hold) || null;
     var holdRose = !!holdNow && !this._prevSpeedHold;
     this._prevSpeedHold = holdNow;
+    /* THE WOULD-TRIP EDGE (#950 Phase 1b). On the Simplified PWR nothing trips automatically; the
+     * Reactor Trip button flashes instead (OWNER 2026-12-16: "when we would be hitting an automatic
+     * trip it should start flashing the scram button"). The clock comes back to real time the
+     * moment the list first fills, as a trip would have — so the flash is not missed at 600x.
+     * Edge state advances above every early return (same rule as the hold). On the shipped plant
+     * the list fills on the step the trip latches, and the 'scram' stop below reports it first. */
+    var wt = (snap && snap.rps_state && snap.rps_state.would_trip) || [];
+    var wtRose = wt.length > 0 && !this._prevWouldTrip;
+    this._prevWouldTrip = wt.length > 0;
 
     /* THE PLANT-DECLARED HOLD IGNORES THE DROPOUT TOGGLE, and this is above that return on
      * purpose (#619 item 13). It is not an attention stop — those are the plant INTERRUPTING
@@ -1303,6 +1362,7 @@
     if (!this._prevTrueState) return null;
     if (!this.attentionStops) return null;          // operator turned dropouts off (Settings)
     if (this._snapScrammed(snap) && !this._prevScrammed) return 'scram';
+    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';   // not once tripped (critic L4)
     if (this._anyNewFailure(snap.active_failures)) return 'failure';
     // …and the arrival has to be one that ASKS for something. A status-class tile
     // arrives already acknowledged (#240 follow-up ruling) because it reports a
@@ -1474,7 +1534,8 @@
     switch (command.action) {
       case 'play':  this.start(); return null;
       case 'pause': this.stop(); return null;
-      case 'reset': return this.selectPlant(command.plant_id, command.initial_state, command.design_version || null);
+      case 'reset': return this.selectPlant(command.plant_id, command.initial_state, command.design_version || null,
+                                            typeof command.simplified === 'boolean' ? { simplified: command.simplified } : undefined);
       /* REFUSED WHILE THE PLANT HOLDS THE CLOCK (#619 item 13). Dropping out of warp is not
        * enough on its own — the player's next act is to press the speed button again, and at
        * 600x the accumulator window shuts in a few seconds of wall clock. So the hold also
@@ -1492,6 +1553,25 @@
         return this._setSpeed(command.value, false);   // #625: tiers + refusal
       case 'set_attention_stops': this.attentionStops = !!command.value; return null;
       case 'save_state': return this.saveState();
+      /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
+       * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or
+       * the boot point when there is none. M5's own restore core (_restore, the rewind's), a full
+       * saveState, so the return is bit-exact. The mark survives its own use: press again, go back
+       * again. Not a plant command, so neither clears plantFresh until the restore itself. */
+      case 'set_retry_mark':
+        if (!this.engine) return { type: 'error', code: 'COMMAND_ERROR', message: 'no active plant', received: command };
+        this._retryMark = this.saveState();
+        return { type: 'ok', sim_time: this.simTime };
+      case 'try_again': {
+        var tgt = this._retryMark || this._retryBoot;
+        if (!tgt) return { type: 'error', code: 'COMMAND_ERROR', message: 'nothing to go back to yet', received: command };
+        this.plantFresh = false;
+        var tT = tgt.metadata.sim_time;   // the ring's later points are a future that no longer happened
+        this.checkpoints = this.checkpoints.filter(function (c) { return c.metadata.sim_time <= tT; });
+        this._rewindCursor = null;
+        this._lastSandboxCpMs = this._now();
+        return this._restore(tgt, false, false, false);
+      }
       case 'load_state': return this.loadState(command.state);
       case 'set_register':
         // Dispatched to both consuming layers; also recorded for the UI (§5).
@@ -1779,6 +1859,9 @@
 
     this.engine = eng;
     this.layer = lay;
+    // the profile rides the ENGINE save (scalars.simplified, #950), so a load or a rewind takes the
+    // service's profile from the plant it installed — a page reload keeps it, an old save clears it
+    this._simplified = !!(eng.eng && eng.eng.simplified === true);
     if (this.instructor.connect) this.instructor.connect(this.layer);
 
     if (!skipInstructor) {
@@ -1799,6 +1882,8 @@
       this.plantFresh = false;         // a restored plant is somebody's session (#811 follow-up)
       this.checkpoints = [];           // a user file-load invalidates the rewind ring
       this._rewindCursor = null;
+      /* ...and Try again's points: the loaded plant is the new boot (#950 arcade) */
+      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true;
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
     }
@@ -1825,6 +1910,7 @@
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
+    this._prevWouldTrip = false;
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
     this._resetPacing();   // the tier follows the restored speed; the quiet timer restarts (#625)

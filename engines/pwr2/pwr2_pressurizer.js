@@ -554,8 +554,6 @@
     ltop_enable_hyst_c: 5 / 9,                /* disarm 1 °F above it, [open] */
     ltop_open_mpa:    (410 + 14.696) / 145.037738,   /* 410 psig nominal = 2.928 MPa */
     ltop_reseat_mpa:  (395 + 14.696) / 145.037738,   /* 15 psi deadband, [open] */
-    ltop_solid_level_pct: 99.5,               /* indicated 'water-solid', UNVERIFIED */
-    ltop_normal_band_pct: 5,                  /* 'normal level' = 25 % +/- 5, UNVERIFIED */
     /* the tailpipe's two time constants, [open] — the ASYMMETRY is the claim (fast heat from
      * live steam, slow cool through pipe lagging), not the numbers; see step 3b */
     tail_tau_heat_s: 30,
@@ -876,17 +874,9 @@
     var cold = T <= RELIEF.ltop_enable_c ? true
              : (T >= RELIEF.ltop_enable_c + RELIEF.ltop_enable_hyst_c ? false
              : (pz.ltopCold === true));
-    var solid = level_ctl >= RELIEF.ltop_solid_level_pct;
-    if (!cold) { pz.ltopArmed = false; pz.ltopSolidSeen = false; }
-    else {
-      if (pz.ltopCold === false) pz.ltopArmed = true;            /* the cooldown crossing */
-      if (solid) { pz.ltopArmed = true; pz.ltopSolidSeen = true; }
-      else if (pz.ltopArmed === true && pz.ltopSolidSeen === true &&
-               Math.abs(level_ctl - 100 * GEOM.level_program_noload) <= RELIEF.ltop_normal_band_pct) {
-        pz.ltopArmed = false; pz.ltopSolidSeen = false;          /* the bubble is drawn */
-      }
-    }
-    if (pz.ltopArmed !== true) pz.ltopArmed = false;
+    /* #952: ARMED WHENEVER COLD, from any initial condition, bubble or solid (Ginna TS B 3.4.12) */
+    pz.ltopArmed = cold === true;
+    pz.ltopSolidSeen = false;                                    /* retired by #952; kept for saves */
     pz.ltopCold = cold;
   }
 
@@ -1227,21 +1217,25 @@
      * untouched, so an un-stuck PORV still cycles on its own ladder. */
     /* LTOP (#854; RELIEF.ltop_* carries the sources). AUTOMATIC, NO SWITCH — *(OWNER RULING,
      * 2026-12-11: "854 = A.")*, option A of the #854 report: automatic arming, no operator switch.
-     * THE ARMING LOGIC, each condition with its source:
-     *   ARM on cooldown, as the temperature falls through 322 F — ML17264B045 §2: the PORVs "are
-     *     reset to a low setpoint, whenever the reactor coolant system temperature is less than
-     *     322°F"; ML17262A378 §1.2: "During a normal plant cooldown, the LTOPS is armed as the
-     *     reactor coolant temperature is decreased below the preset value."
-     *   ARM while water-solid (below 322 F) — ML17262A378 §1.2: "During normal plant heatup, the
-     *     RCS is operated in a water solid mode until the steam bubble is formed. During these
-     *     low-temperature low-pressure operating conditions, the LTOPS is armed".
-     *   DISARM once the bubble is drawn and level is normal — same §1.2: "After the steam bubble
-     *     is formed and the pressurizer water level is at its normal value for no-load operation,
-     *     the LTOPS is disarmed". A DRAW, so it needs the solid plant first (`ltopSolidSeen`): on
-     *     cooldown the same report arms LTOP "At this time there is a steam bubble ... and the
-     *     water level is at the normal level", so a bubble at normal level alone cannot disarm.
-     *   DISARM above 323 F (the 1 F band UNVERIFIED) — above the enable temperature the
-     *     pressurizer safeties protect the vessel (Ginna TS Bases B 3.4.12).
+     * THE ARMING LOGIC (#952, 2026-12-16): ARMED WHENEVER THE PLANT IS COLD, from any initial
+     *   condition, bubble or solid; DISARMED above 323 F (the 1 F band UNVERIFIED).
+     *   [sourced] Ginna TS Bases B 3.4.12, Rev 101 (ML20339A221), APPLICABILITY: "This LCO is
+     *     applicable in MODE 4 when any RCS cold leg temperature is less than or equal to the LTOP
+     *     enable temperature specified in the PTLR or the RHR system is in the RHR operating mode,
+     *     in MODE 5 when the SG primary system manway and pressurizer manway are closed and secured
+     *     in position, and in MODE 6 when the reactor vessel head is on"; LCO a.: "A PORV is
+     *     OPERABLE for LTOP when its block valve is open, its lift setpoint is set to the limit
+     *     required by the PTLR"; B 3.4.11: "The PORV setpoint is reduced for LTOP in MODES 4, 5,
+     *     and 6 with the reactor vessel head in place." No bubble or water-solid exception.
+     *   ML17264B045 §2 (INHERITED quote): the PORVs "are reset to a low setpoint, whenever the
+     *     reactor coolant system temperature is less than 322°F."
+     *   SUPERSEDED: the 1991 Westinghouse description (ML17262A378 §1.2, INHERITED quote) that "After
+     *     the steam bubble is formed and the pressurizer water level is at its normal value for
+     *     no-load operation, the LTOPS is disarmed" — the pre-#952 bubble-draw disarm. It left a
+     *     cold boot with a bubble unprotected: heaters on during the Part 1 heat-up took the plant
+     *     to 666 psia at 207.6 F and 1,615 psia at 321.5 F with the PORV shut (MEASURED, #952).
+     *   Water-solid and the shell's manway/head states are not separate inputs: the model has no
+     *     open-manway or head-off state, so the TS's MODE 5/6 conditions are always met cold.
      * THE TEMPERATURE IS 2-OF-2 (cold leg AND hot leg channels both at or below 322 F) — DECLARED,
      *   UNVERIFIED: NUREG-1431 B 3.4.12 auctioneers the LOWEST temperature for the setpoint, and a
      *   real plant arms by an operator act, so one failed-low RTD at power cannot arm it there.
@@ -1252,11 +1246,7 @@
      *   solid plant BLOCKS arming — that plant then relieves only at setpoint + 100 psi, the
      *   pre-#854 plant. Chosen over the round-1 defect because failing open at power is a LOCA
      *   and failing to arm cold is the condition the real plant's alarms and TS surveillances
-     *   (SR 3.4.12.6 COT) exist to catch. Likewise one LEVEL channel stuck HIGH on a cold plant
-     *   with a bubble reads "solid" and ARMS it until 323 F — harmless while pressure stays under
-     *   the 410 psig lift, a PORV lift at 425 psia if it does not.
-     * "Water-solid" and "normal level" are the INDICATED level (HR1): solid at or above 99.5 %,
-     *   normal within 5 % of WTSM 10.3's 25 % no-load program (both thresholds UNVERIFIED).
+     *   (SR 3.4.12.6 COT) exist to catch. Level no longer enters the arming (#952).
      * With no temperature channel at all, never armed (a layer-local fixture is the pre-LTOP
      * plant). Old saves carry none of the three fields and start disarmed with no edge, then
      * arm by the rules above. */

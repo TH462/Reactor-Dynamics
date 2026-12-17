@@ -98,14 +98,26 @@ console.log('wrote ' + path.relative(ROOT, OUT));
 
 function parseLog(text) {
   text = text.replace(/\x1b\[[0-9;]*m/g, '').replace(/\^\[\[[0-9;]*m/g, '');
-  var shards = {}, times = {};
+  var shards = {}, times = {}, started = {};
   text.split('\n').forEach(function (line) {
     var cols = line.split('\t');
-    if (cols.length < 3 || !/^Aggregate gate \(shard \d+ of \d+\)/.test(cols[1])) return;
-    var sh = /shard (\d+) of (\d+)/.exec(cols[1]);
-    var ts = /^(\d{4}-\d\d-\d\dT[\d:.]+Z)\s?(.*)$/.exec(cols.slice(2).join('\t'));
+    if (cols.length < 3) return;
+    var sh = /^Aggregate gate \(shard (\d+) of (\d+)\)/.exec(cols[1]);
+    var ts = /^\uFEFF?(\d{4}-\d\d-\d\dT[\d:.]+Z)\s?(.*)$/.exec(cols.slice(2).join('\t'));
     if (!ts) return;
     var t = Date.parse(ts[1]), msg = ts[2];
+    // 2026-12-16: `gh run view --log` began printing every step as "UNKNOWN STEP" (run
+    // 49688200078). Fall back to the job name, "gate-shard (i)", and start the shard at its
+    // run_all header ("shard i/N: k of M runners") so setup steps do not count as runner time.
+    if (!sh && cols[1] === 'UNKNOWN STEP') {
+      var job = /^gate-shard \((\d+)\)$/.exec(cols[0]);
+      if (!job) return;
+      var hdr = /shard (\d+)\/(\d+): \d+ of \d+ runners/.exec(msg);
+      if (hdr) started[job[1]] = +hdr[2];
+      if (!started[job[1]]) return;
+      sh = [null, job[1], String(started[job[1]])];
+    }
+    if (!sh) return;
     var s = shards[sh[1]] = shards[sh[1]] || { n: +sh[2], count: null, done: [], t0: t, t1: t };
     s.t0 = Math.min(s.t0, t); s.t1 = Math.max(s.t1, t);
     var hd = /Aggregate gate — (\d+) runners/.exec(msg);

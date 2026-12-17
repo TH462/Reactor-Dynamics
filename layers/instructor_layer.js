@@ -2102,6 +2102,12 @@
       if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
       return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
     },
+    /* #952 (2026-12-16): the PRESSURIZER card's OFF lamp under HEATER, the board's own test
+     * (pwr_board_wiring imro96h8lip: not AUTO and delivered heater power 0) -- pwr_heatup 8b */
+    heater_off_lit: function (cs) {
+      if (!cs || typeof cs.heater_auto !== 'boolean') return undefined;
+      return (!cs.heater_auto && (cs.heater_power_pct || 0) === 0) ? 1 : 0;
+    },
     boron_status_hold: function (cs) {
       var r = cs ? cs.boron_adjust : undefined;
       if (typeof r !== 'number') return undefined;

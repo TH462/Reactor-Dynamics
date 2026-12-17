@@ -148,6 +148,13 @@
     <div class="row"><h3>Three Mile Island <small class="mono">new</small></h3><p>Relive the 1979 accident minute by minute. A relief valve sticks open while its lamp reads closed, and the water level the operators trusted says the plant is full. Follow what they did, or save the core.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Play the scenario</a></div>
     <div class="row"><h3>Casualties</h3><p>Trips, stuck valves, pump trips, tube leaks, loss of heat sink. Inject them and work the recovery.</p><a href="manuals/07-abnormal-emergency.html">Casualty procedures</a></div>
     <div class="row" data-flag="walkthroughs"><h3>Startup and shutdown</h3><p>Guided walkthroughs from cold shutdown to full power and back.</p><a href="ui/shell.html?engine=pwr2&amp;mmode=walkthroughs">Start a walkthrough</a></div>
+  </div>
+</section>
+
+<section class="index">
+  <div><h2>Works in Progress</h2></div>
+  <div class="rows">
+    <div class="row" data-flag="simple_pwr"><h3>Simplified PWR <small class="mono">preview</small></h3><p>Being rebuilt as an arcade plant on its own faster engine. Today: the same physics with no automatic trip and no safety injection; feed and pressurizer start in manual. Use rods, boron, load and feed to see how power, temperature and reactivity respond. Starts at power or at low power.</p><a href="ui/shell.html?engine=pwr_simple">Open the Simplified PWR</a> &middot; <a href="ui/shell.html?engine=pwr_simple&amp;init=low_power">at low power</a></div>
     <div class="row" data-flag="lab"><h3>Atomic Sandbox <small class="mono">v0.1.0</small></h3><p>An early experiment: watch neutrons in a block of fuel. A very early work in progress: expect rough edges and changes.</p><a href="lab/">Open the lab</a></div>
   </div>
 </section>
@@ -181,6 +188,12 @@
     var proto = (/[?&]dev=1/.test(location.search) && window.RD && RD.__labProtocol) || location.protocol;
     if (row && proto === 'file:') row.hidden = true;
   })();
+  /* A section whose every row is hidden (Works in Progress on the public channel offline: the lab cannot run from file://
+     and the Simplified PWR is a preview) would leave a bare heading: hide it too. */
+  Array.prototype.forEach.call(document.querySelectorAll('section.index'), function (sec) {
+    var rows = sec.querySelectorAll('.row');
+    if (rows.length && Array.prototype.every.call(rows, function (r) { return r.hidden; })) sec.hidden = true;
+  });
 </script>
 </body>
 </html>

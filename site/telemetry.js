@@ -205,7 +205,7 @@
      * openFeedback), `attached` whether the session recording rode along, `ok` whether the
      * POST came back accepted, `sent` whether an accepted send happened before the close.
      * Closing with sent:false is the drop-off. */
-    feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating'] } },
+    feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating', 'step_rating'] } },
     feedback_send:   { props: { attached: 'bool', ok: 'bool' } },
     feedback_close:  { props: { sent: 'bool' } },
 
@@ -217,9 +217,15 @@
      * whose events are sent anyway. `rating` is the "Was this clear?"
      * thumbs at the end of a walkthrough leg or a followed procedure (kind 'walkthrough'), a guided
      * scenario's list (kind 'guided'), the opener lesson (kind 'lesson') or a mission (kind 'mission'): `id` the procedure / scenario / start id, an OPEN
-     * enum for the failure_inject reason; `v` up or down. One per completion. */
+     * enum for the failure_inject reason; `v` up or down. One per completion. Kind 'step' (owner,
+     * 2026-12-16) is the same thumbs under each walkthrough step: `id` is `<leg id>.<step number>`
+     * (1-based, as the card prints it; steps author no id, so an inserted or removed step renumbers
+     * the rest from the release that ships it), one per step per run of the leg; its 👎 offers the
+     * form, which then opens from:'step_rating'. Kind 'scenario_step' (owner, 2026-12-16) is the same for a
+     * guided scenario's list: `id` `<start id>.<row number>` (1-based down the whole list), the row being the
+     * current one when the line at the list's foot was tapped; its 👎 also opens from:'step_rating'. */
     feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
-    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission'], v: ['up', 'down'] } },
+    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a

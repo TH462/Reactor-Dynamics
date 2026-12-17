@@ -108,6 +108,22 @@ var STARTS = [
       return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c'), tcv: b.pipeFlowState('pmsgu156z57') }; });
     ck(T + (S.id === 'steam_break_inside' ? 'MSIV shut: the line past it stands still, the SG outlet still runs' : 'MSIV open: the line past it runs'),
       S.id === 'steam_break_inside' ? fl.msiv === false && fl.dn === 'paused' && fl.tcv === 'paused' && fl.up === 'running' : fl.msiv === true && fl.dn === 'running', JSON.stringify(fl));
+    /* WHY THE MSIV SHUT (2026-12-16): inside, the plant's own steam line isolation shut it (high-high containment
+     * pressure, near 100 s) and the board named no cause — the MSIV SHUT tile read the same as an operator's close and the
+     * valve's hover line was empty (MEASURED before the fix). Now the alarm tile appends the cause as the REACTOR TRIP tile
+     * appends its first-out, fitting its tile under Verdana, and hovering the valve says it. Outside, the operator's close
+     * reads Manual. INJECTIONS, from source (each seen red 2026-12-16, lane/msli): the shell's msiv_close_cause forced null
+     * -> all four red; the app.js tile append removed -> the tile checks red; the liveNoteFor MSIV branch removed -> the
+     * hover checks red. */
+    if (S.id !== 'steam_break_inside') { await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'close_msiv' }); }); await p.waitForTimeout(900); }
+    var mc = await p.evaluate(function () { var t = document.querySelector('.alarm-tile[data-ack="msiv_closed"]'), sp = t && t.querySelector('span:last-child, .at-name') || t;
+      return t ? { text: t.textContent.trim().replace(/^\d\d:\d\d:\d\d/, ''), over: sp.scrollWidth - sp.clientWidth } : null; });
+    var want = S.id === 'steam_break_inside' ? ' — Automatic: Containment Pressure Hi-Hi' : ' — Manual';
+    ck(T + 'the MSIV SHUT tile names why the valve shut (' + want.slice(3) + '), whole on its tile', !!mc && mc.text.slice(-want.length) === want && mc.over <= 0, JSON.stringify(mc));
+    await p.hover('[data-item="imrpp99kx2y"]'); await p.waitForTimeout(400);
+    var sc = await p.evaluate(function () { var e = document.querySelector('#scanner .scan-live'); return e ? e.textContent : ''; });
+    ck(T + 'hovering the MSIV says who shut it', S.id === 'steam_break_inside' ? /^SHUT BY PROTECTION — steam line isolation on high-high containment pressure$/.test(sc) : sc === 'SHUT BY OPERATOR', sc);
+    await p.hover('#mainMenuBtn');
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the MSIV step lights the valve symbol itself (bd-tile imrpp99kx2y) while the row is pointed at: the shared hover design.
      * INJECTION: INJECT=msiv_hl points the row at 'Letdown — OPEN' -> red. */

@@ -105,19 +105,39 @@
    * by the bug-report recorder — this table decides only what earns a place on a timeline
    * a human reads. A setpoint nudge is tier 3 for the reason the spec gives: at TMI the
    * PORV cycled repeatedly, and a chart that draws every minor action is a picket fence. */
+  /* KEYED ON THE COMMANDS THE BOARD SENDS (#919). The first draft named commands this plant
+   * never receives (trip_reactor, set_porv, set_msiv, set_boron...), so MSIV, PORV, block
+   * valve and turbine-trip actions fell to tier 3 with no ref; run_events TR-9 now compares
+   * both tables with what pwr_board_wiring.js sends. */
   var CMD_TIER = {
-    scram: TIER.PLANT, trip_reactor: TIER.PLANT, reset_trip: TIER.PLANT, trip_rod_mg: TIER.PLANT, reset_rod_mg: TIER.PLANT,
-    set_rcp: TIER.COMPONENT, set_porv: TIER.COMPONENT, set_msiv: TIER.COMPONENT,
-    set_rhr_valve: TIER.COMPONENT, set_hpi: TIER.COMPONENT, set_afw: TIER.COMPONENT,
+    scram: TIER.PLANT, reset_rps: TIER.PLANT, trip_rod_mg: TIER.PLANT, reset_rod_mg: TIER.PLANT, trip_turbine: TIER.PLANT,
+    set_rcp: TIER.COMPONENT, open_porv_manual: TIER.COMPONENT, close_porv: TIER.COMPONENT,
+    open_msiv: TIER.COMPONENT, close_msiv: TIER.COMPONENT, open_block_valve: TIER.COMPONENT, close_block_valve: TIER.COMPONENT,
+    open_accumulator_valve: TIER.COMPONENT, close_accumulator_valve: TIER.COMPONENT,
+    set_rhr: TIER.COMPONENT, set_hpi: TIER.COMPONENT, set_afw: TIER.COMPONENT, latch_turbine: TIER.COMPONENT,
     start_scenario: TIER.COMPONENT, start_follow: TIER.COMPONENT, start_checklist: TIER.COMPONENT,
     inject_failure: TIER.COMPONENT, clear_failure: TIER.COMPONENT
   };
   var CMD_REF = {
-    scram: 'SCRAM', trip_reactor: 'SCRAM', reset_trip: 'SCRAM', trip_rod_mg: 'ROD MG', reset_rod_mg: 'ROD MG',
-    set_rcp: 'Reactor Coolant Pumps (RCP)', set_porv: 'Relief Valve (PORV)', set_msiv: 'MSIV',
-    set_rhr_valve: 'Residual Heat Removal (RHR)', set_hpi: 'HPI', set_afw: 'AFW',
-    rod_nudge: 'Control Bank', set_rod_speed: 'Rod Speed', set_boron: 'Boron',
-    set_load: 'Turbine Load', set_steam_dump_setpoint: 'Steam Dump', set_pressure_setpoint: 'Pressure SP'
+    scram: 'SCRAM', reset_rps: 'SCRAM', trip_rod_mg: 'ROD MG', reset_rod_mg: 'ROD MG',
+    trip_turbine: 'Turbine — Trip', latch_turbine: 'Turbine — Latch', set_load_target: 'Turbine Load',
+    set_rcp: 'Reactor Coolant Pumps (RCP)', open_porv_manual: 'Relief Valve (PORV)', close_porv: 'Relief Valve (PORV)',
+    open_msiv: 'MSIV', close_msiv: 'MSIV', open_block_valve: 'PORV Block Valve', close_block_valve: 'PORV Block Valve',
+    open_accumulator_valve: 'Accumulator valve', close_accumulator_valve: 'Accumulator valve', set_rhr: 'Residual Heat Removal (RHR)', set_hpi: 'HPI', set_afw: 'AFW',
+    rod_nudge: 'Control Bank', set_steam_dump_setpoint: 'Steam Dump', set_pressure_setpoint: 'Pressure SP'
+  };
+
+  /* Board commands that are tier 3 ON PURPOSE (#919): the other half of the partition run_events
+   * TR-9 enforces — every command the board sends is in CMD_TIER or here, with the reason. */
+  var REG = 'a regulating or setpoint adjustment: tier 3, or the ribbon becomes a picket fence';
+  var MINOR_BY_DESIGN = {
+    rod_start: 'rod motion is a control mark, not an event', rod_nudge: 'rod motion is a control mark, not an event',
+    rod_stop: 'ends the mark rod_start opened', set_trip_block: 'a permissive block, shown on the TRIP BLOCKS card',
+    set_esf_auto: REG, set_charging_pump: REG, set_cvcs_auto: REG, set_charging_flow: REG, set_letdown: REG,
+    set_auto_channel: REG, set_auto_setpoint: REG, set_spray: REG, set_heater: REG, set_steam_dump: REG,
+    set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG,
+    set_feed_coupled: REG, set_feed_pump_speed: REG, isolate_feedwater: REG, set_rhr_hx: REG, set_condenser_cw_temp: REG,
+    set_afw_block: REG, disconnect_grid: 'the load coming off shows as the turbine and load channels, not a ribbon event'
   };
 
   /* THE PLAYER'S CONTROL ACTIONS (#938) — which commands are a control being worked, in the
@@ -393,6 +413,7 @@
   RD.Events.reading = reading;
   RD.Events.CMD_TIER = CMD_TIER;
   RD.Events.CMD_REF = CMD_REF;
+  RD.Events.MINOR_BY_DESIGN = MINOR_BY_DESIGN;
   RD.Events.ACTS = ACTS;
   RD.Events.MAX_EVENTS = MAX_EVENTS;
 }(typeof globalThis !== 'undefined' ? globalThis : this));

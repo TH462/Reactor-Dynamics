@@ -3,8 +3,8 @@
 **Plant:** Pressurized Water Reactor (PWR)  
 **Trainer:** Reactor⚛️Dynamics educational plant simulator  
 **Document set:** Commercial-style operating manuals for training use  
-**Revision:** 33  
-**Date:** 2026-12-11  
+**Revision:** 34  
+**Date:** 2026-12-15  
 
 ---
 

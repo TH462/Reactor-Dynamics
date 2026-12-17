@@ -330,7 +330,7 @@ body {
 .gauge .g-value { flex: 0 0 auto; font-size: 22px; font-weight: 650; line-height: 1.05; color: #5aad7c; }
 .gauge .g-units { font-size: 10px; color: var(--clr-dim-label); }
 .gauge.warn  .g-value { color: #ffd166; }
-.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .6s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after */
+.gauge.alarm .g-value { color: #ff6a4d; animation: gauge-alarm-flash .9s steps(1, end) infinite; will-change: opacity; }   /* compositor-run: see .alarm-tile.unack.crit::after. 0.9 s since 2026-12-17: ONE flasher, one rate -- at 0.6 s beside the 0.9 s tiles and trip button the two beat (in step every 1.8 s), part of the owner's "strobing" */
 @keyframes gauge-alarm-flash { 50% { opacity: .4; } }
 /* trend arrow: dim at rest; color (not direction) signals deviation */
 .gauge .g-trend { font-size: 11px; color: #3a4e60; }
@@ -1296,6 +1296,21 @@ html[data-channel="dev"] .logo-test {
 /* "Was this clear?" (2026-12-15): one line, two thumbs, then the thanks. */
 .fb-rate { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
 .fb-thumb { min-width: 34px; padding: 2px 8px; font-size: 15px; line-height: 1.3; }
+/* ...and per walkthrough step (owner, 2026-12-16: "discreetly below everything"): the step card's last
+   line, under Continue. Small, muted, no button chrome until hovered or focused. 👎's prompt takes the thumbs' place
+   on the SAME 20 px line: a second line under it either lifts the pinned Continue (the log scrolled to its foot
+   grows by a line) or lands half under the fold (MEASURED 1440x900, pwr_heatup step 1). It wraps only when the
+   column is too narrow to hold it. */
+.fb-step { display: flex; flex-wrap: wrap; align-items: center; gap: 0 2px; margin-top: 8px; padding-top: 5px;
+  border-top: 1px solid var(--border); font-size: 11px; line-height: 20px; color: var(--muted); }
+/* grey at rest, colour only on intent (Fable taste pass 2026-12-16: the yellow glyphs out-shone Continue) */
+.fb-step-thumb { height: 20px; padding: 0 5px; font-size: 12px; line-height: 18px; background: none;
+  border: 1px solid transparent; border-radius: 4px; cursor: pointer; filter: grayscale(1); opacity: 0.6; }
+.fb-step-thumb:first-of-type { margin-left: 6px; }
+.fb-step-thumb:hover, .fb-step-thumb:focus-visible { filter: none; opacity: 1; border-color: var(--border); background: var(--bg-right); }
+.fb-step-thumb:focus-visible, .fb-step-link:focus-visible { outline: 2px solid var(--normal); outline-offset: 1px; }
+.fb-step-link { padding: 0; border: 0; background: none; font: inherit; color: var(--text-2); text-decoration: underline; cursor: pointer; }
+.fb-step-link:hover { color: var(--text); }
 /* The feedback nudge (2026-12-15): a callout under the header Feedback button, arrow up at it. */
 .fb-nudge {
   position: absolute; z-index: 900; display: flex; align-items: flex-start; gap: 4px;
@@ -1806,6 +1821,9 @@ select.num-input { width: auto; }
    text, the bar stays (the late rule follows this one in the cascade only for colour, so it is written to win here). */
 .sl-t tr.sl-cur td, .sl-t tr.sl-cur .sl-time { color: #7cf1ff; }
 .sl-t tr.sl-cur.sl-late td, .sl-t tr.sl-cur.sl-late .sl-time { color: var(--caution); }
+/* the guided list's "Was this step clear?" line wears the current row's bar: the bar is what names the step it rates */
+.sl-rate .fb-step { position: relative; padding-left: 9px; }
+.sl-rate .fb-step::before { content: ""; position: absolute; left: 0; top: 8px; height: 14px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .sl-t tr.sl-cur .sl-time::before { content: ""; position: absolute; left: 0; top: 2px; bottom: 2px; width: 3px; border-radius: 1px; background: #5af0ff; }
 .coach-toast-x { background: none; border: 0; color: var(--text-2); font-size: 16px; cursor: pointer; padding: 0 4px; }
 .coach-toast-x:hover { color: var(--text); }
@@ -1984,7 +2002,7 @@ select.num-input { width: auto; }
 .pd-row.subcool { padding: 6px 0; border-top: 1px solid #141b24; border-bottom: 1px solid #141b24; }
 .pd-row.subcool .pv { font-size: 15px; }
 .pd-row.subcool .pv.warn { color: var(--caution); }
-.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .6s steps(1,end) infinite; will-change: opacity; }
+.pd-row.subcool .pv.alarm { color: var(--critical); animation: gauge-alarm-flash .9s steps(1,end) infinite; will-change: opacity; }
 .sat-badge { font-size: 8px; font-weight: 700; color: var(--critical); border: .5px solid #6a1808; background: #1a0600;
   border-radius: 2px; padding: 1px 4px; margin-left: 6px; letter-spacing: .05em; }
 

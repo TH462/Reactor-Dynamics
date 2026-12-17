@@ -45,6 +45,17 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-16-develop-k — LTOP is armed on any cold plant; the bubble-draw disarm is retired (#952)
+
+- **Decision:** below 322 °F (2-of-2 legs) the PORV low setpoint is live from any IC, bubble or solid. This is within the 2026-12-11 ruling ("854 = A.", automatic arming on temperature); only the implementer's bubble/solid conditions change.
+- **Why:** Ginna TS Bases B 3.4.12 Rev 101 (ML20339A221) applies LTOP in MODE 4 at or below the enable temperature, MODE 5 and MODE 6 with the head on, with no bubble exception. It supersedes the 1991 Westinghouse heatup description. The old rule left the `cold_shutdown` IC unarmed (666 psia at 207.6 °F with the heaters on, MEASURED). Numbers: `Diagnostic/TUNING_LOG.md` 2026-12-16-develop-k.
+
+## 2026-12-16-develop-d — The Simplified PWR is an engine profile cut at the actuation point, not a protection fork (#950)
+
+- **`simplified: true` (create option, saved) → `suppressAutoActuation` after `PT.stepProtection`.** Protection is unchanged and still computes everything, so the would-trip signal (`rps_state.would_trip`) is the shipped plant's own protection. Clearing the latches *and* the report every step means no downstream consumer (shell reset timers, annunciators, the actuation lines) sees an actuation; a manual trip (`trip_cause === 'manual'`) survives. Rod stops stay (they block withdrawal and actuate nothing).
+- **`would_trip` is a list as well as a row flag**, because `trip_setpoints` carries only the rows a tile draws (`DRAWN_TRIPS`); OTΔT, the first function to stand on a 2000 gpm leak (8 s), is not drawn.
+- **`reactivity_terms_pcm` is extrapolated to the same midpoint as `reactivity_pcm`** (`rho_terms_last` rides `rx.kin`), so the terms sum to the total; the raw terms would not.
+
 ## 2026-12-15-develop-e — Containment structural heat sinks (#799, owner "Add the containment heat sinks")
 
 - **Decision:** Ginna UFSAR ch6 Tables 6.2-19/6.2-20 as layered slabs; Uchida (SRP 6.2.1.5 BTP CSB 6-1 Table 3) at 1.0×; sump rows excluded (licensing model: submerged); wall-hotter-than-air return at 2 Btu/hr-ft²-°F [open]; sink 11 read as 18,846 ft² (OCR "18.846"). Peaks fall (large break 49.1 → 40.6 psig at seed 0xC7E84, 46.6 → 41.1 at seed 4660; inside SLB 78.5 → 70.2). **Not achieved:** the small-break trip order — that is set by the 1.0 psig analysis initial condition; owner question (TUNING_LOG 2026-12-15-develop-e). **Then (owner ruling 2026-12-15, "Yes"):** containment starts at 0 psig (UFSAR ch6 §6.2.2.1.2.2, normal operation), departing from the TS Bases B 3.6.4 1.0 psig analysis value; the 5 % break now trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure (was CONTAINMENT PRESSURE HIGH at 1:01). Peaks from 0 psig: large break 39.3 psig (seed 4660), inside SLB 69.1 (100 %) / 49.4 (14 %).

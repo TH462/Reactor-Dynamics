@@ -525,7 +525,11 @@
      * rather than the atmosphere. A dump into a condenser stays choked down to ~0.014 MPa
      * upstream, which is why the vacuum matters far less than the steam pressure does. */
     var dumpF = flowFactor(P_mpa, pCond, RELIEF.dump_ref_mpa);
-    var dump = avail ? demand * RELIEF.dump_capacity_frac * rated * msivFrac * dumpF : 0;
+    /* THE SIMPLIFIED PWR'S DUMP (#950, owner 2026-12-16: "Make the dump go to 100%"). A driver
+     * may override the sourced 28 % with its own fraction of rated steam flow; only the
+     * simplified profile passes one (1.0). Absent, the sourced figure stands. */
+    var dumpFrac = drivers.dump_capacity_frac > 0 ? drivers.dump_capacity_frac : RELIEF.dump_capacity_frac;
+    var dump = avail ? demand * dumpFrac * rated * msivFrac * dumpF : 0;
 
     var total = safety + dump + adv;
     rl.relieved_kg += total * dt;

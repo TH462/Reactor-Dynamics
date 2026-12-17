@@ -2,7 +2,7 @@
 
 **Document:** PWR-ARP-01  
 **Title:** Annunciator Response — PWR  
-**Revision:** 33  
+**Revision:** 34  
 
 ---
 
@@ -227,6 +227,7 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Subcooling ≤ **0 °F** (0 °C) |
+| **Clears** | Only once the margin is back above **+5 °F** (2.8 °C). At saturation the meter swings between about −1 and +3 °F, and a clear at 0 re-lit this tile, unacknowledged, every 20 seconds or so. The +5 °F is a simulator margin set past that measured swing; no source gives a plant reset differential. |
 | **Means** | Coolant at/above saturation — boiling / voiding. |
 | **Actions** | 1) Verify SCRAM if not already. 2) **HPI On** — do not throttle on high PZR level. 3) Isolate stuck PORV path. 4) Restore heat sink. 5) Treat as LOCA-class event. → **PWR-E07**, **E09**, **X01** |
 
@@ -526,8 +527,9 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Indicated Tavg falling faster than **100 °F/hr** (55.6 °C/hr) — the technical-specification-class heatup/cooldown limit |
+| **Clears** | Only once the meter has read slower than **97 °F/hr** (53.9 °C/hr) for **25 seconds** straight. In a cooldown held near the limit the meter swings between about −100 and −30 °F/hr (−55.6 and −16.7 °C/hr) in a cycle of about 30 seconds, and a prompt clear re-lit this tile every half-minute (186 times across the small-break LOCA scenario's routes; 66 with the hold). It still lights the moment the rate passes 100 °F/hr; only the clear waits. The 25 seconds is a simulator margin, kept short enough that a cooldown which really ended half a minute ago no longer shows; no source gives a plant reset delay. |
 | **Means** | The primary is shedding heat faster than the limit written to protect the vessel and nozzles from thermal stress. The classic cause is a steam path taken too far: a Dump SP walked deep below the program, a stuck-open dump or relief, or an uncontrolled blowdown. |
-| **The meter** | The rate channel is **derived from the indicated Tavg**, so it inherits the Tavg channel's lag and any failure on it. It is the agreement of **two filters**: a slow one, damped over about ten minutes like a chart recorder, and a fast one of about 30 seconds that says what Tavg is doing *now*. The meter reads the smaller of the two when they point the same way, and zero when they do not — so a rate reads high only while it is both **sustained and still happening**. After a reactor trip from full power, Tavg drops about 27 °F (15 °C) in the first minute and then sits nearly flat: the meter peaks near −154 °F/hr (−85.3 °C/hr), the tile lights, and it clears about **3 minutes** after the trip. Steady plant jitter reads a few °F/hr; a genuine cooldown reads tens to hundreds and keeps the tile lit for as long as it lasts. The Heatup Rate High tile (PWR-A35) reads the same meter. ⚠ **Basis UNVERIFIED:** no source this plant has describes how a real plant computer forms this rate — the two-filter method is this plant's own. What is sourced is that a reactor trip is a different design transient from a cooldown (WTSM 3.2 Table 3.2-10, ML11223A213). |
+| **The meter** | The rate channel is **derived from the indicated Tavg**, so it inherits the Tavg channel's lag and any failure on it. It is the agreement of **two filters**: a slow one, damped over about ten minutes like a chart recorder, and a fast one of about 30 seconds that says what Tavg is doing *now*. The meter reads the smaller of the two when they point the same way, and zero when they do not — so a rate reads high only while it is both **sustained and still happening**. After a reactor trip from full power, Tavg drops about 27 °F (15 °C) in the first minute and then sits nearly flat: the meter peaks near −178 °F/hr (−98.9 °C/hr), the tile lights, and it clears about **3¼ minutes** after the trip. Steady plant jitter reads a few °F/hr; a genuine cooldown reads tens to hundreds and keeps the tile lit for as long as it lasts. The Heatup Rate High tile (PWR-A35) reads the same meter. ⚠ **Basis UNVERIFIED:** no source this plant has describes how a real plant computer forms this rate — the two-filter method is this plant's own. What is sourced is that a reactor trip is a different design transient from a cooldown (WTSM 3.2 Table 3.2-10, ML11223A213). |
 | **Immediate operator actions** | 1) Find the heat path: steam dump position and setpoint, PORV/SG safeties, feed lineup. 2) Close it down — raising the Dump SP back toward the program arrests a dump-driven cooldown at once. 3) Cross-check pressure and pressurizer level: a cooling primary shrinks. 4) If the cooldown is *planned*, slow it to the limit — the limit applies **especially** during planned cooldowns. |
 | **Not reclassified when cold** | Modes 4/5 do **not** demote this tile. The limit binds exactly during a planned cooldown; exceeding it there is the error, not the lineup. |
 
@@ -538,6 +540,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Setpoint** | Indicated Tavg rising faster than **100 °F/hr** (55.6 °C/hr) — the same technical-specification-class limit, in the other direction |
+| **Clears** | Only once the meter has read slower than **100 °F/hr** (55.6 °C/hr) for **25 seconds** straight — the same hold as Cooldown Rate High (PWR-A34), on the same meter. When a reheat hovers at the limit the meter crosses it back and forth seconds apart, and a prompt clear re-lit the tile within 4 seconds of going dark (on the Three Mile Island and steam-break scenarios). It still lights the moment the rate passes 100 °F/hr; only the clear waits. The 25 seconds is a simulator margin; no source gives a plant reset delay. |
 | **Means** | The primary is gaining heat faster than the vessel stress limit allows. Causes run from an overdriven heatup (rods, pumps against a bottled secondary) to a lost heat sink with the core still making power. |
 | **Immediate operator actions** | 1) Check the heat sink first: steam path open, feed available, condenser alive. 2) If this is a planned heatup, slow it to the limit. 3) Cross-check pressurizer pressure and level — an expanding primary swells into the pressurizer. |
 
@@ -644,7 +647,7 @@ equivalent annunciator.
 | Field | Content |
 |-------|---------|
 | **Logic** | `porv_indicator` shows open **and** `ltop_lift`: the low-temperature overpressure protection (LTOP) controller itself is commanding the relief valve open (LTOP armed and the controller's demand, not the operator's lever) |
-| **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed: below **322 °F (161.1 °C)** on a cooldown, or water-solid below it; disarmed by drawing the bubble (**09** §3.0). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together (except up to 2 s at an arming edge). The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
+| **Means** | The cold plant reached the LTOP lift, **425 psi (2.93 MPa)**, and the automatic pressurizer relief valve opened to hold it. It reseats at **410 psi (2.83 MPa)**. This is the protection working, not a leak. Armed whenever the coolant is at or below **322 °F (161.1 °C)**, bubble or water-solid; disarmed above 323 °F (**09** §3.0, #952). A lift at the normal **2335 psi (16.10 MPa)**, or a valve you opened by hand even while armed, reads **PORV OPEN** (**A07**); the two tiles do not show together (except up to 2 s at an arming edge). The tile follows the command, like the valve lamp, so a disc stuck open that the controller is not commanding shows no tile (**07** PWR-E07). Name on a real board: UNVERIFIED; the wording is plain language. |
 | **Actions** | 1) Find what is adding pressure or mass to a cold plant: charging against shut letdown, a heatup rate, a pump start. 2) Stop it; pressure should fall to the reseat and the tile clear. 3) If pressure keeps falling below 410 psi (2.83 MPa) after the tile clears, the valve may be stuck: check tailpipe temperature, then isolate the block valve (as **A07** steps 3 and 4). |
 | **Where you will see it** | A water-solid plant with charging in and letdown out. Measured: a fresh heatup does not reach the lift. |
 
@@ -659,6 +662,38 @@ equivalent annunciator.
 | **Actions** | 1) **Stop the dilution**: boron control OFF (or a target at or above the present boron), or stop the charging pump if the water is not yours. 2) Watch **STARTUP RATE** and the source-range counts: they should stop rising. 3) Borate back to the boron you started from to restore shutdown margin. 4) The alarm clears when the counts fall back under the setpoint. **Nothing stops the dose for you** — no interlock, no automatic stop. |
 | **How long you have** | Measured, boron target 0 ppm on the free-play lineup: from cold shutdown the alarm is in **41 min** before the core goes critical; from hot shutdown **43 min**; from hot zero power only **7 min**, because that core is closest to critical (about 1,140 pcm). Cold Water Injection from hot zero power (17.5 gpm (1.10 kg/s), 0 ppm, 70 °F (21.1 °C)): **5 min**. Ginna's analysis requires at least 15 min **from the start of the dilution** to the loss of shutdown margin (§15.4.4.3.2); every case here takes longer than that to reach criticality. |
 | **Not the same as** | **SR HI FLUX** (**A09**), a fixed 5e4 cps caution for the hand-off to the intermediate range during a rod startup. On a dilution it comes in only **after** criticality (measured 2.4 to 2.7 min after). Withdrawing the control bank turns this alarm off — the moment a real crew blocks it at the drawers. With the control bank in after a trip, **xenon decay alone can bring it in**: one ride measured it 42.2 h after a trip, shutdown bank pulled, boron 613 ppm — −905 pcm, 648 cps against a 74.8 cps baseline. That is a real loss of shutdown margin, not a nuisance: borate. That block switch is not modelled (**DESIGN_COMPANION** §8.46). |
+
+---
+
+## PWR-A47 — Condenser Hotwell Level Low (HOTWELL LVL LO)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` below **43.75 %** of span. Normal is **50 %**. The real plant has the alarm (Ginna UFSAR ch10 §10.4.3: *"High and low hotwell levels produce alarms in the main control room"*) but gives no number; this one is the Westinghouse reference plant's makeup point taken as a ratio (WTSM §7.2: makeup opens at 21 in. against a 24 in. normal). |
+| **Means** | Main feed is drawing water out of the hotwell faster than condensed steam comes back. That means steam is leaving the plant: the generator code safeties, the atmospheric relief valve or a steam line break, while main feed keeps the generator level up. At this level the **makeup valve** starts to open from the condensate storage tanks (CST), fully open by 16.7 %. It passes at most about **36 lbm/s (16.4 kg/s)**, so a bigger vent still drains the hotwell, and the CST behind it. Makeup is on by default; it is a coordinator recommendation pending the owner's ruling. With makeup switched off nothing refills the hotwell. Below **5 %** the feed pumps start losing suction, and their flow reaches zero at empty. There is no feed pump trip, but the generator level then falls to the low-low reactor trip. |
+| **Actions** | 1) Find the vent: the SG safeties, the relief valve, a break. 2) Stop it: bring steam back to the condenser (turbine load or the steam dumps), or bring reactor power down to what the turbine is taking. 3) Watch hotwell, CST and SG levels together. |
+| **How long you have** | Measured on the raise-power walkthrough with a player stuck at 15 MWe while the reactor ran near 31 %. The relief valve and the code safeties vented up to about 108 lbm/s (49 kg/s). This alarm came in at **12.6 min** and makeup opened with it. The feed pumps began to starve at **31.2 min** and the reactor tripped on SG low-low level at **34.9 min**, with the CST still at 56 %. Without makeup the same ride starves at 27.6 min and trips at 30.4 min. On decay heat alone (turbine tripped, dumps off, main feed matching what the safeties vent, aux feed off), the feed pumps had not starved after 4 hours with makeup on. Without makeup they start starving at about 2½ hours. |
+
+---
+
+## PWR-A48 — Condenser Hotwell Level High (HOTWELL LVL HI)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `hotwell_level` above **58.33 %** of span (the reference plant's reject point, 28 in. against 24 in., taken as a ratio; Ginna gives no number). |
+| **Means** | Condensed steam is coming back faster than main feed takes it. The usual case is a long run on aux feed with the steam dumps carrying the heat: aux feed comes from the CST, and its steam ends up in the hotwell. At this level the **reject valve** opens and returns water to the CST (fully open at 83.3 %, at most about 36 lbm/s (16.4 kg/s)). Measured at hot zero power: the hotwell reaches the alarm about 3½ hours after a start at normal and is then held near 59 %, with the CST settling near 64 %. With makeup switched off there is no reject, so the level keeps rising and the gauge pegs above 100 %. A full hotwell has no effect in this plant (tube flooding and lost vacuum are not modelled). |
+| **Actions** | 1) Confirm the reject valve is holding the level (the CST level rises). 2) Shift the generator feed from aux feed to main feed when the plant allows. |
+
+---
+
+## PWR-A49 — Condensate Storage Tank Level Low (CST LVL LO)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `cst_level` below **40.6 %** of capacity. That is the technical-specification minimum, 24,350 of 60,000 gal (Ginna UFSAR ch10: *"the minimum amount of water needed to remove decay heat for 2 hours after a reactor trip from full power"*). |
+| **Means** | The tanks that feed aux feed are below the water reserved for it. They feed aux feed, hotwell makeup and take hotwell reject. Every start opens at 80 %. The tanks drain when aux feed or makeup draws more than reject returns. Empty, aux feed carries on from service water, which Ginna lists among its sources (*"Unlimited service water"*, UFSAR ch10 Table 10.1-1). The simulator makes that switch instantly and by itself, as the standard technical specifications describe (NUREG-1431 B 3.7.5: *"A low level in the CST will automatically realign the pump suctions"*); at Ginna the crew lines it up by hand (Technical Specification Bases: *"when to manually replenish the CST or align the safety related source of water (service water)"*). Only active while makeup is on (the default; a coordinator recommendation pending the owner's ruling). |
+| **Actions** | 1) Find the draw: aux feed running unthrottled, or makeup chasing a vent. 2) Throttle aux feed to what holds generator level. 3) Stop the vent that is costing the hotwell water. 4) The simulator shifts auxiliary feed to service water when the tanks are empty; watch auxiliary feed flow. |
+| **How long you have** | Measured from full power with the turbine tripped and the dumps off, aux feed running (the shipped lineup with feed isolation held off): CST LVL LO at **53.5 min**, the tanks empty at **137.5 min**. |
 
 ---
 

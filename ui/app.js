@@ -393,6 +393,7 @@
   function ctorPresent(key) {
     switch (key) {
       case 'pwr2':      return !!(RD.pwr2 && RD.pwr2.shell);
+      case 'pwr_simple': return !!(RD.pwr2 && RD.pwr2.shell && RD.PwrSimpleBoard);
       case 'rbmk_pre':
       case 'rbmk_post': return !!RD.RBMKEngine;
       case 'bwr':       return !!RD.BWREngine;
@@ -448,7 +449,9 @@
     // player against the wrong plant. Lifts when the scenario-compat pass runs.
     pwr2:      { plant: 'pwr', engine: 'pwr2', dv: null, init: 'hot_full_power',
                  initStates: [['hot_full_power', 'Hot Full Power (Mode 1)'],
-                              ['50_percent', '50 % Power (Mode 1)'],
+                              /* OWNER, 2026-12-16 (#812): "We should get rid of the 50% starting condition and replace
+                               * it with where you start the mode 1 power ascension walkthrough." `50_percent` is OFF
+                               * this menu only; the preset stays in the engine (gates, scenarios, old saves). */
                               /* OWNER, 2026-09-28: "Add the power ascensions starting point to the list of
                                * starting points." — the startup's hand-off state the power-ascension
                                * walkthrough starts from; same label as the retired plant's entry. */
@@ -473,6 +476,18 @@
                        'TMI level deception as physics rather than script. Cold Shutdown ' +
                        '(Mode 5) to full power on integrated physics. Free Play — the guided ' +
                        'content is being re-validated on this engine.' },
+    /* THE SIMPLIFIED PWR (#950; OWNER 2026-12-16, RULINGS.md: "a simplified version of the current
+     * PWR. It will use the same physics engine ... entirely manual"). Same engine and same service
+     * plant_id as `pwr2`; `simplified` is the engine profile, passed EXPLICITLY on every build
+     * (engSimp below), so it never rides over from one plant to the other. Its own board
+     * (RD.PwrSimpleBoard, layout A) and its own trend preset: load -> Tavg -> reactivity -> power. */
+    pwr_simple: { plant: 'pwr', engine: 'pwr2', simplified: true, dv: null, init: 'hot_full_power',
+                 initStates: [['hot_full_power', 'At Power (Mode 1)'], ['low_power', 'Low Power (Mode 1)']],
+                 series: { mwe: true, tavg: true, rho: true, power: true },
+                 freePlayOnly: true,
+                 label: 'Simplified PWR', sub: 'All-manual PWR for plant dynamics',
+                 desc: 'The same physics with no automatic trip and no safety injection. ' +
+                       'Feed and pressurizer start in manual.' },
     rbmk_pre:  { plant: 'rbmk', dv: 'pre_chernobyl',   init: 'full_power', soon: true,
                  label: 'RBMK pre-1986', sub: 'Chernobyl-type · original design',
                  desc: 'Graphite-moderated, positive void coefficient, graphite-tipped rods — the design that failed at Chernobyl.' },
@@ -530,7 +545,10 @@
              instr: o.ins, hint: o.hint, detail: o.detail,
              get: function (i) { var x = i[o.ins]; return (x > 0) ? Math.log10(x) : o.range[0]; },
              tru: o.tru ? function (t) { var x = t[o.tru]; return (x > 0) ? Math.log10(x) : o.range[0]; } : undefined,
-             fmt: function (v) { return Math.pow(10, v).toExponential(1) + ' ' + o.u; } };
+             fmt: function (v) { return Math.pow(10, v).toExponential(1) + ' ' + o.u; },
+             // The CSV export's way back to the linear value (#921): the header names `u`, so
+             // the value must be in it, not the plotted exponent.
+             lin: function (v) { return Math.pow(10, v); }, linUnit: o.u };
   }
 
   // ====================================================================== profiles
@@ -819,6 +837,8 @@
         // ---------------------------------------------------------------- steam & feed
         { id: 'steam_p',  instr: 'steam_pressure', grp: 'Steam & feed', label: 'Steam P',  c: '#60789a', get: function (i) { return i.steam_pressure; }, tru: function (t) { return t.steam_pressure_mpa; }, range: [0, 10], dHi: 8.0, fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); } },
         { id: 'sg_level', instr: 'sg_level', grp: 'Steam & feed', label: 'SG Level', c: '#806890', get: function (i) { return i.sg_level; }, tru: function (t) { return t.sg_level_pct; }, range: [0, 100], dLo: 12, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'cst',      instr: 'cst_level', grp: 'Steam & feed', label: 'CST Level', c: '#7a9a6a', get: function (i) { return i.cst_level; }, tru: function (t) { return t.cst_level_pct; }, range: [0, 100], dLo: 40.58, fmt: function (v) { return v.toFixed(0) + '%'; } },   // condensate storage tank; dLo = the TS minimum (CST LVL LO)
+        { id: 'hotwell',  instr: 'hotwell_level', grp: 'Steam & feed', label: 'Hotwell Level', c: '#5a8a9a', get: function (i) { return i.hotwell_level; }, tru: function (t) { return t.hotwell_level_pct; }, range: [0, 100], dLo: 5, fmt: function (v) { return v.toFixed(0) + '%'; } },   // #950: % of span, normal 50; dLo = the feed pumps' suction knee
         { id: 'steam_flow',instr: 'steam_flow', grp: 'Steam & feed', label: 'Steam Flow',c: '#8a9a5a', get: function (i) { return i.steam_flow * 100; }, tru: function (t) { return t.steam_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'fw_flow',  instr: 'fw_flow', grp: 'Steam & feed', label: 'Feed Flow',c: '#4a8a86', get: function (i) { return i.fw_flow * 100; }, tru: function (t) { return t.fw_flow_normalized * 100; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + '%'; } },
         // AFW Flow. The axis is [0, 120] like its two siblings above, NOT the old [0, 40]
@@ -2418,6 +2438,13 @@
 
   function buildFailures() {
     var list = $('failList'); list.innerHTML = '';
+    /* THE SIMPLIFIED PWR HAS NO FAILURES (#950; OWNER 2026-12-16: "no safety injections or anything
+     * because we won't have any failures"). The whole Inject Failure tab goes — the catalog and the
+     * advanced instrument-failure panel both live in its pane — and comes back on any other plant
+     * (syncFailuresTab owns the tab's visibility). UI only: the engine's failure path stays,
+     * run_pwr2_simplified drives a steam break on it. */
+    syncFailuresTab(latest);
+    if (engSimp()) return;
     groupFailures(service.layer.getFailureCatalog()).forEach(function (g) {
       if (g.title) {
         var h = document.createElement('div');
@@ -3270,6 +3297,10 @@
     // Anything rendered but not keyed would freeze on screen — which is the failure mode
     // a dirty-check trades for the flicker, so it is the thing to get right.
     var tripCause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason) || '';
+    /* WHY THE MSIV SHUT (2026-12-16): the board's word list (pwr_board_wiring msivCause) — keyed
+     * too, it is a second label that changes without its id changing */
+    var msivC = (RD.PwrBoardDriver && RD.PwrBoardDriver.msivCause) ? RD.PwrBoardDriver.msivCause(s, ui.register) : null;
+    tripCause += msivC ? '\u0003' + msivC.tile : '';
     var predA = cklPredictedAlarms(s);   /* #818: "predicted by step N" tags, keyed so they come and go */
     var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
@@ -3291,6 +3322,7 @@
         var cause = tripCauseLabel(s.rps_state && s.rps_state.last_trip_reason);
         if (cause) label += ' — ' + cause;
       }
+      if (a.id === 'msiv_closed' && msivC) label += ' — ' + msivC.tile;
       // Time and name only (#939); everything else the tile used to print is in the Scanner hint.
       var stamp = alarmSeen[a.id] != null ? alarmClock(alarmSeen[a.id]) : '';
       // Mode/lineup-reclassified tile (#240): the control layer dropped this
@@ -3320,6 +3352,7 @@
   // drop out at a set point); keep the speed seg + FF badge honest.
   var SPEED_SNAP_MSG = {
     scram: 'Dropped to real time — reactor trip',
+    trip_limit: 'Dropped to real time — trip limit crossed',   // the Simplified PWR's would-trip (#950)
     failure: 'Dropped to real time — equipment failure',
     // #655: the service names the alarm ("new alarm: Heatup Rate High"); a bare 'new alarm'
     // is the fallback for a snap without a detail.
@@ -3544,7 +3577,7 @@
    * faster than they land (RD.Perf's own verdicts) *(OWNER RULING, 2026-09-04: "2A" — red is
    * the page straining, not the physics behind the request)*. The WARP buttons go dark while the
    * service would refuse them, so a click that would land at 60x is never offered as 3600x. */
-  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0;
+  var _lastPacingKey = null, _shownRate = 0, _shownReq = 0, _strainShown = false, _strainSince = 0;
   function syncPacingUI(s) {
     var p = s && s.metadata ? s.metadata.pacing : null;
     var el = $('ffRate');
@@ -3558,6 +3591,16 @@
         straining = !!(iv && iv.p95 > sm.nominal_ms * 1.6) || (sm.fps !== null && sm.fps < 20 && sm.coalesced > sm.paints);
       } catch (e) {}
     }
+    /* THE RED VERDICT HOLDS 3 s OF WALL TIME BEFORE IT CHANGES (owner's TMI-2 playtest 2026-12-15, SwiftShader at 4.8
+     * frames/s: "lots of things flashing ... actual time acceleration indicator"). Both terms are re-tested every broadcast
+     * and sit on their lines on a slow machine, so the badge painted red and amber in turn. MEASURED headless, 6x CPU
+     * throttle, TMI-2 at 60x, 12 s: 23 red/amber flips before this hold, 0 after (verify_start_tmi2 pins it). */
+    var nowW = Date.now();
+    if (straining !== _strainShown) {
+      if (!_strainSince) _strainSince = nowW;
+      if (nowW - _strainSince >= 3000) { _strainShown = straining; _strainSince = 0; }
+    } else _strainSince = 0;
+    straining = _strainShown;
     var cls = '', text = '';
     if (req > 1 && ach != null) {
       var ratio = ach / req;
@@ -3836,6 +3879,21 @@
     '<button type="button" class="btn linkish" data-open-tour="1">Quick tour</button> · ' +
     'advanced failures under <b>Inject Failure</b>.</p>' +
     '</div>';
+  /* The Simplified PWR's idle panel (#950 critic H2): no walkthroughs or courses exist for it, so
+   * the lines that point at them go. */
+  var IDLE_INSTR_SIMPLE_HTML =
+    '<div class="instr-idle">' +
+    '<p class="instr-idle-lead">Free play on the Simplified PWR: no automatic trip; feed and pressurizer start in manual; PRIMARY AUTO-FILL starts ON (automatic charging, relief-valve water put back).</p>' +
+    '<ol class="instr-idle-list">' +
+    '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
+    '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
+    '<li><b>Reactor Trip</b> flashes when a real plant would trip itself. Here, tripping is your call.</li>' +
+    '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again and remembers that moment; <b>TRY AGAIN</b> takes the plant back to it (or to the start, if you never pressed ZERO).</li>' +
+    '<li><b>Shutdown rods</b> — out at power, they drop on a trip; <b>Reset</b> pulls them back out in about 3 seconds. The Reset button warns you first if that pull could make power jump in a fraction of a second.</li>' +
+    '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition and reset.</li>' +
+    '</ol>' +
+    '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +
+    '</div>';
   /* IN FREE PLAY THE INSTRUCTOR POINTS AT THE CHECKLISTS TAB (#443 -> #598 item 16).
    *
    * It is the default open panel and it had nothing to say when no module is running, so it
@@ -3856,7 +3914,7 @@
    * updates lastToolsTab and fires the panel telemetry. Calling selectTab() directly would
    * switch the tab and silently drop both. */
   function idleLauncherHtml() {
-    if (!flagOn('checklists')) return '';
+    if (!flagOn('checklists') || engSimp()) return '';   // the Simplified PWR has no walkthroughs (#950)
     return '<div class="instr-launch"><button type="button" class="btn instr-launch-bar" ' +
       'data-open-ckl="1" data-scanner-hint="Open Main Menu → Walkthroughs — guided procedures ' +
       'that check themselves off the instruments as you operate.">' +
@@ -3880,7 +3938,10 @@
    * plant starts at once. `openerConfirm` is the id awaiting that confirm. */
   var openerConfirm = null;
   function openerFor() {
-    if (!flagOn('openers') || !service) return null;
+    /* The Simplified PWR (#950 critic H2): the openers are authored on the full plant's board and
+     * lineup, so none is offered there. Keyed on the profile, not on freePlayOnly — the full PWR
+     * wears freePlayOnly too and keeps its opener. */
+    if (!flagOn('openers') || !service || engSimp()) return null;
     var all = RD.OPENERS || {};
     for (var k in all) {
       var o = all[k];
@@ -3915,7 +3976,7 @@
     if (!cur) return;
     cur.classList.add('instr-standby');
     cur.setAttribute('data-idle-key', idleKey());
-    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + IDLE_INSTR_HTML);
+    cur.innerHTML = (startShowHtml() + openerOfferHtml(openerFor()) + idleLauncherHtml() + (engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML));
   }
   /* WRAPPED, NOT APPENDED TO. renderInstructor dispatches to renderFollow / renderChat /
    * renderChecklist / renderLevelComplete and RETURNS from each — five early returns — so
@@ -4009,6 +4070,35 @@
       cur.querySelector('.start-list').insertAdjacentHTML('beforeend', rateHtml(slId, 'guided', list.title, 'guided|' + runK));
       fitStartList(cur.querySelector('.start-list'), true);
     }
+    /* "WAS THE CURRENT STEP CLEAR?" *(OWNER, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we
+     * never added them to the scenarios. We should add that to the")*. The list is a whole checklist that is fitted to
+     * the tab, not one card per step, so a line per row would not fit: ONE line at the foot of the list rates the
+     * CURRENT row (the cyan one, `curN`), the same 11 px `.fb-step` line a walkthrough step ends with, led by the
+     * current row's cyan gutter bar, which is what says "this step" (Fable taste pass, 2026-12-16). It is drawn
+     * from the start press until the last row checks, when the list's own rating takes the same place. One rating
+     * per row per run (key run + row); the line follows the current row, but not while the pointer is on it or focus
+     * is in it, so a row checking itself cannot move the target from under a tap, nor the thanks from under focus. */
+    var srEl = cur.querySelector('.start-list > .sl-rate');
+    /* never with the list's own rating drawn: a `live` row un-checking after the end would bring the step line back above it (critic L2) */
+    var srKey = curN >= 0 && ss.armed_at != null && !cur.querySelector('.fb-rate[data-rate-key="guided|' + mesc(runK) + '"]') ? 'sstep|' + runK + '|' + curN : '';
+    /* held while the pointer is on it or focus is anywhere in it: after a tap focus sits on "Leave feedback" or the thanks, and
+     * a row checking then moved the line and dropped focus to <body> (critic M1, measured on 3 scenarios). It follows once focus leaves. */
+    var srHeld = srEl && srKey && (srEl.matches(':hover') || srEl.contains(document.activeElement));   // nothing to hold once the list is over
+    if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
+      if (srEl) srEl.remove();
+      if (srKey) {
+        var srRow = flat[curN] || [], srTxt = String((srRow[1] || '') + ' ' + (srRow[2] || '')).replace(/\s+/g, ' ').trim().split(' ');
+        var srWords = srTxt.slice(0, 8).join(' ') + (srTxt.length > 8 ? '…' : '');
+        var endP = cur.querySelector('.start-list > .sl-end');
+        var srHtml = '<div class="sl-rate" data-sl-key="' + mesc(srKey) + '">' +
+          rateHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords, srKey, 'Was this step clear?') + '</div>';
+        if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
+      }
+      if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
+    }
+    /* THE VERDICT replaces the end line once the list's last step is done (RD.startVerdict; layman pass 2026-12-15) */
+    var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
+    if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); fitStartList(cur.querySelector('.start-list'), true); }
     fitStartList(cur.querySelector('.start-list'));
     if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
   }
@@ -5289,7 +5379,11 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario;
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario ||
+      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
+      engSimp();
+    /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
+    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';
     if (btn.hidden === busy) return;
     btn.hidden = busy;
     if (busy && btn.classList.contains('on')) selectTab('instructor');
@@ -5491,6 +5585,7 @@
    * develop was deleting the handler. Neither diff is wrong and the conflict named only the
    * handler, so the orphan would have merged in silently and read as live code. */
   function resetCkl() {
+    cklRateRun = null;   // the next walkthrough shown is a new run: its steps rate afresh
     if (!cklState.key) return;
     cklState = { key: null, step: null, view: 'list', userScrolled: false, preconHtml: null, cautionsOpen: null };
     var run = $('cklRun'); if (run) { run.hidden = true; run.innerHTML = ''; }
@@ -5631,6 +5726,7 @@
      * selected, which is control_state; the kW and the spray flow in true_state cannot tell an
      * AUTO selection from a manual demand that happens to sit at the same output */
     heater_auto:            { bool: 'AUTO is lit under HEATER' },
+    heater_off_lit:         { bool: 'OFF is lit under HEATER' },   // #952: pwr_heatup 8b, derived by the instructor layer (the board's own OFF lamp test)
     spray_auto:             { bool: 'AUTO is lit under SPRAY' },
     /* …and the DELIVERED flow, which the cooldown grades (#729). The two above read the AUTO
      * lamp; this reads what the valve is actually passing, which is what `pwr_cooldown` needs
@@ -5877,7 +5973,10 @@
 
   function cklMoreCue(log) {
     if (!log || !log.classList) return;
-    var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4;
+    /* the per-step "Was this clear?" row under Continue is not "more" to scroll for: an active step's
+     * row (the last thing in the log while the leg runs) is left out of the measure */
+    var rr = log.querySelector('.ckl-active:not(.ckl-last-kept) .fb-step');
+    var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4 + (rr ? rr.offsetHeight + 6 : 0);
     if (log.classList.contains('ckl-more') !== more) log.classList.toggle('ckl-more', more);
   }
 
@@ -5934,9 +6033,21 @@
       (p.mean != null ? 'm' + Number(p.mean).toPrecision(3) : '');
   }
 
+  /* A NEW RUN OF A LEG RATES ITS STEPS AFRESH (2026-12-16): a different leg, the same leg again after it
+   * finished, or any leg after the card was torn down (resetCkl clears `cklRateRun`). Within a run a
+   * rewind or a rebuilt paint keeps each step's thanks. */
+  var cklRateRun = null;
+  function stepFirstWords(t) {
+    var w = String(t || '').replace(/\s+/g, ' ').trim().split(' ');
+    return w.slice(0, 8).join(' ') + (w.length > 8 ? '…' : '');
+  }
   function renderChecklist(s, ck) {
     cklSnap = s;
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
+    if (!cklRateRun || cklRateRun.id !== ck.procedure_id || (cklRateRun.complete && !ck.complete)) {
+      Object.keys(rateDone).forEach(function (k) { if (k.indexOf('step|') === 0) delete rateDone[k]; });
+    }
+    cklRateRun = { id: ck.procedure_id, complete: !!ck.complete };
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6721,6 +6832,14 @@
           (ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
       }
       h += ackRow;
+      /* "WAS THIS CLEAR?" PER STEP (owner, 2026-12-16) -- the card's last element, under Continue. The
+       * finished leg's kept step draws no fresh thumbs (the leg-end rating below is the one asked there);
+       * a step already rated keeps its thanks. Id `<leg>.<step number>`: steps author no id. */
+      var stRateKey = 'step|' + pr.id + '|' + i;
+      if (!lastShown || rateDone[stRateKey]) {
+        h += rateHtml(pr.id + '.' + (i + 1), 'step', (legName(ui.engineKey, pr) || pr.title || pr.id) + ' — step ' + (i + 1) + ': ' +
+          stepFirstWords(st.text), stRateKey);
+      }
       h += '</div></div>';
     }
     if (ck.complete) {
@@ -7812,6 +7931,16 @@
   // a plant that isn't the active one; default is the running engine.
   // the ENGINE id for the service (PWR2 parallel phase: board 'pwr', engine 'pwr2')
   function engId(key) { var e = ENGINES[key || ui.engineKey]; return (e && e.engine) || (e && e.plant); }
+  /* The Simplified PWR profile (#950), ALWAYS explicit — true or false — so a switch between the two
+   * PWRs (one plant_id) never inherits the other's profile (critic L5). */
+  function engSimp(key) { var e = ENGINES[key || ui.engineKey]; return !!(e && e.simplified); }
+  function defaultSeriesNow() { var e = ENGINES[ui.engineKey]; return Object.assign({}, (e && e.series) || prof().defaultSeries); }
+  function activePwrBoard() { return engSimp() && RD.PwrSimpleBoard ? RD.PwrSimpleBoard : RD.PwrBoard; }
+  /* The simplified board's start lineup (feed MANUAL, pressurizer MANUAL) after every build of it. */
+  function simpleLineup() {
+    if (!engSimp() || !RD.PwrSimpleBoard || !service.assembleSnapshot) return;
+    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());
+  }
   // ...and the inverse seam: snapshots from the service carry plant_id 'pwr2' while the
   // parallel phase wears the pwr BOARD — normalize wherever a snapshot id meets ui.plant,
   // or the foreign-snapshot guards refuse to render and the catch-up path installs a plant
@@ -8211,7 +8340,7 @@
     } catch (e) { /* never break the menu */ }
   }
   function openerForEngine(key) {
-    if (!flagOn('openers')) return null;
+    if (!flagOn('openers') || engSimp(key)) return null;   // none on the Simplified PWR (#950 critic H2)
     var pid = engId(key), all = RD.OPENERS || {};
     for (var k in all) if (all[k].plant_id === pid) return all[k];
     return null;
@@ -8793,6 +8922,9 @@
   function selectTab(name) {
     var bar = $('tabbar'); if (!bar) return;
     var btn = bar.querySelector('[data-tab="' + name + '"]'); if (!btn) return;
+    /* a hidden tab is not reachable by any path (#950 critic round 2: the instructor header's
+     * toggle reopened a hidden Inject Failure pane through lastToolsTab) */
+    if (btn.hidden) return;
     bar.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === btn); });
     document.querySelectorAll('.tabpane').forEach(function (p) {
       p.classList.toggle('on', p.getAttribute('data-pane') === name);
@@ -10281,7 +10413,32 @@
     var why = ts.model_held_why && ts.model_held_why !== 'none' ? ts.model_held_why : '';
     var el = $('haltWhy');
     if (el) el.textContent = why ? 'Reported cause — ' + why : '';
+    haltWording(why);
     openModal('haltOverlay');
+  }
+
+  /* THE SIMPLIFIED PWR'S HALT WORDS (#950 arcade, critic round 3). The shipped text blames a deep
+   * loss of coolant and says the run cannot continue; on the simplified plant the reachable halt is
+   * a power excursion (the shutdown bank pulled with the boron too low) and TRY AGAIN recovers it.
+   * Name the real cause in plain words and offer the way back. The full PWR keeps its text. */
+  var HALT_EXPLAIN_FULL = null, HALT_NOTE_FULL = null;
+  function haltWording(why) {
+    var ex = $('haltExplain'), note = $('haltNote'), retry = $('haltRetry');
+    if (!ex || !note) return;
+    if (HALT_EXPLAIN_FULL === null) { HALT_EXPLAIN_FULL = ex.innerHTML; HALT_NOTE_FULL = note.innerHTML; }
+    var simp = service && service._simplified === true;
+    if (retry) retry.hidden = !simp;
+    if (!simp) { ex.innerHTML = HALT_EXPLAIN_FULL; note.innerHTML = HALT_NOTE_FULL; return; }
+    var pm = /^screen: power (\S+?),/.exec(String(why || ''));   /* the engine's screen string */
+    var power = !!pm && !(parseFloat(pm[1]) < 500);                /* NaN or past the screen */
+    ex.innerHTML = power
+      ? 'The reactor power ran away faster than the model can follow. That usually means the ' +
+        'shutdown rods came out while the boron was too low, so the reactor jumped far past full ' +
+        'power in a fraction of a second. Rather than invent numbers, the model stops.'
+      : 'The plant went somewhere the model cannot calculate. Rather than invent numbers, the ' +
+        'model stops.';
+    note.innerHTML = 'Press <strong>Try again</strong> to go back to your last ZERO mark (or the ' +
+      'start of this run) and play on, or <strong>Reset plant</strong> to start over.';
   }
 
   function openModal(id) {
@@ -11167,20 +11324,35 @@
    * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
   var rateDone = {};
   var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
-  function rateHtml(id, kind, title, key) {
+  /* PER STEP *(OWNER, 2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough
+   * step discreetly below everything"; and the same day: "If they click things down, below it, it should
+   * ask them if they want to leave feedback and provide a link to the form.")*. Kind 'step', class
+   * `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): 👍 is "Thanks." alone; 👎 is
+   * "What was unclear? Leave feedback" in the thumbs' place, the link opening the form (from:'step_rating'). No
+   * "Thanks." there: the thumbs going away already says the tap landed (Fable taste pass, 2026-12-16). Everything
+   * it adds is BELOW the Continue row, on the thumbs' one line, so the tap never moves the button the player is
+   * about to press. */
+  var RATE_STEP_DOWN = '<span class="fb-step-ask">What was unclear? ' +
+    '<button type="button" class="fb-step-link" data-rate-more="1">Leave feedback</button></span>';
+  /* a scenario's guided-list step (kind 'scenario_step', owner 2026-12-16) rates exactly as a walkthrough step does */
+  function rateIsStep(kind) { return kind === 'step' || kind === 'scenario_step'; }
+  function rateThanks(kind, v) { return rateIsStep(kind) ? (v === 'down' ? RATE_STEP_DOWN : '<span>Thanks.</span>') : RATE_THANKS; }
+  function rateHtml(id, kind, title, key, ask) {
     key = key || (kind + '|' + id);
-    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
-      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
-      '><span>Was this clear?</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
-      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
+    var step = rateIsStep(kind);
+    return '<div class="' + (step ? 'fb-step' : 'fb-rate') + '" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
+      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + rateThanks(kind, rateDone[key]) :
+      '><span>' + mesc(ask || 'Was this clear?') + '</span> <button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="up" aria-label="Yes, ' + (step ? 'this step' : 'it') + ' was clear">👍</button>' +
+      '<button type="button" class="' + (step ? 'fb-step-thumb' : 'btn fb-thumb') + '" data-rate="down" aria-label="No, ' + (step ? 'this step' : 'it') + ' was not clear">👎</button>') + '</div>';
   }
   function rateClick(e) {
     var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
-    var box = t && t.closest('.fb-rate');
+    var box = t && t.closest('.fb-rate, .fb-step');
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
     if (t.hasAttribute('data-rate-more')) {
-      openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
+      if (rateIsStep(kind)) openFeedback('step_rating', title);
+      else openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
       return;
     }
     var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
@@ -11188,7 +11360,14 @@
     rateDone[key] = v;
     box.setAttribute('data-rated', v);
     TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    box.innerHTML = RATE_THANKS;
+    box.innerHTML = rateThanks(kind, v);
+    /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
+     * keyboard player to <body>. It goes to the form link when the thanks carries one (a step's 👎, the leg-end
+     * "Tell us more"), else to the thanks itself, announced as a status. preventScroll: moving focus must not
+     * scroll #cklLog under the pinned Continue. */
+    var nextF = box.querySelector('[data-rate-more]');
+    if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
+    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }
   }
   document.addEventListener('click', rateClick);
 
@@ -12055,6 +12234,10 @@
       closeModal('haltOverlay');
       doReset(true);
     });
+    $('haltRetry').addEventListener('click', function () {
+      try { service.handleCommand({ action: 'try_again' }); } catch (e) { /* the button stays */ }
+      closeModal('haltOverlay');
+    });
     $('haltDismiss').addEventListener('click', function () { closeModal('haltOverlay'); });
     $('haltInspect').addEventListener('click', function () { closeModal('haltOverlay'); });
     // Settings — a pausing modal off the header (#439, spec §1).
@@ -12470,6 +12653,9 @@
       // drive continuously (at the S/M/F speed); a quick tap moves one step — the board's
       // rod machine owns the tap-vs-hold decision, so we just relay down/up here.
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+        if (ui.plant === 'pwr' && RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) {   // the Simplified PWR's rods (#950 critic L1)
+          e.preventDefault(); if (!e.repeat) RD.PwrSimpleBoard.rodStart(e.key === 'ArrowUp' ? 1 : -1); return;
+        }
         if (ui.plant !== 'pwr' || !RD.PwrBoard || !RD.PwrBoard.isMounted()) return;
         e.preventDefault();
         if (e.repeat) return;   // key auto-repeat: the hold is already running
@@ -12480,6 +12666,7 @@
     // Release the rod drive when the arrow key comes up (parity with button release).
     document.addEventListener('keyup', function (e) {
       if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      if (RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) RD.PwrSimpleBoard.rodStop();
       if (RD.PwrBoard && RD.PwrBoard.driveRod) RD.PwrBoard.driveRod('control_rods', 0, false);
     });
     // Safety net: if the window loses focus mid-hold (alt-tab, etc.) the keyup can be
@@ -13515,11 +13702,12 @@
     var e = ENGINES[key]; if (!e) return;
     ui.engineKey = key; ui.plant = e.plant; ui.initState = init || e.init;
     ui.scenario = null; ui.follow = null;   // a manual plant switch ends instructed content
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     startChart = { id: null, saved: null, key: null };   // picking the start again seeds its chart again
     pauseSim('plant_change');
-    service.handleCommand({ action: 'reset', plant_id: (e.engine || e.plant), initial_state: ui.initState, design_version: e.dv });
+    service.handleCommand({ action: 'reset', plant_id: (e.engine || e.plant), initial_state: ui.initState, design_version: e.dv, simplified: engSimp(key) });
+    simpleLineup();
     rebuildPlantUI();
     diagReset('plant_change', { engine_key: key, initial_state: ui.initState });
     // The hold covered the swap; the swap is done. It does NOT resume a plant the player
@@ -13566,8 +13754,10 @@
      * save — and on a published build that engine is not in the page at all, so the next
      * Reset would ask engineCtor() for a constructor that does not exist. Latent while both
      * engines loaded everywhere and the two keys differed only in the menu highlight. */
-    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre') : pid;
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.engineKey = pid === 'rbmk' ? (dv === 'post_chernobyl' ? 'rbmk_post' : 'rbmk_pre')
+                 /* the Simplified PWR shares plant_id 'pwr2'; the restored engine carries the profile (#950 critic H1) */
+                 : (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     /* The defaults above just replaced any trend a beat put on the chart; forget which one was
      * applied so the next render puts it back. Measured (#811 QA2): loading a save made on the
@@ -13584,7 +13774,8 @@
     if (!armed && !confirm('Reset to ' + ui.initState + '? Current run is lost.')) return;
     ui.scenario = null; ui.follow = null;   // a plant reset ends instructed content
     pauseSim('reset');
-    service.handleCommand({ action: 'reset', plant_id: engId(), initial_state: ui.initState, design_version: ENGINES[ui.engineKey].dv });
+    service.handleCommand({ action: 'reset', plant_id: engId(), initial_state: ui.initState, design_version: ENGINES[ui.engineKey].dv, simplified: engSimp() });
+    simpleLineup();
     rebuildPlantUI();
     if (RD.Events) RD.Events.reset(0, ui.plant);   // a run still at T+0 has no step back in time to drop its marks on
     // Same transient hold, same release *(OWNER SELECTION, 2026-08-11, from the options
@@ -13758,7 +13949,7 @@
     var cols = [];
     prof().series.forEach(function (s) {
       var side = sideOf(s); if (!side) return;
-      var dim = csvDim(s), u = dim ? unit(dim) : '', sfx = u ? ' (' + u + ')' : '';
+      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || ''), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
         cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
         cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
@@ -13766,7 +13957,7 @@
     });
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); return (v == null || !isFinite(v)) ? '' : v.toFixed(3); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : v.toFixed(3)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -14122,7 +14313,7 @@
     // ui.plant catches up — never feed a foreign snapshot to a display.
     var snapPlant = uiPlantOf(s && s.metadata && s.metadata.plant_id);
     if (snapPlant && snapPlant !== ui.plant) return;
-    if (ui.plant === 'pwr') { RD.PwrBoard.render(s); return; }   // one learning-board stage — no views
+    if (ui.plant === 'pwr') { activePwrBoard().render(s); return; }   // one learning-board stage — no views (the Simplified PWR mounts its own)
     renderStatusBar(s);
     if (ui.view === 'primary' || ui.view === 'secondary') renderPdRows(ui.view, s);
     if (ui.view === 'all') renderPdAll(s);
@@ -14165,10 +14356,14 @@
     positionBottomRow(syn);
     if (!syn) {
       if (RD.PwrBoard && RD.PwrBoard.isMounted()) RD.PwrBoard.unmount();
+      if (RD.PwrSimpleBoard && RD.PwrSimpleBoard.isMounted()) RD.PwrSimpleBoard.unmount();
     }
     if (syn) {
       $('statusBar').innerHTML = ''; $('viewTabs').innerHTML = ''; $('pdCtlRow').innerHTML = '';
-      RD.PwrBoard.mount($('viewArea'), {
+      var otherBoard = activePwrBoard() === RD.PwrBoard ? RD.PwrSimpleBoard : RD.PwrBoard;   // one board at a time (#950)
+      if (otherBoard && otherBoard.isMounted()) otherBoard.unmount();
+      activePwrBoard().mount($('viewArea'), {
+        tripLabel: tripCauseLabel,   // the Simplified PWR's trip button names the would-trip functions
         cmd: cmd, conv: conv, unit: unit,
         dispP: dispP, dispT: dispT, dispTd: dispTd, dispV: dispV,
         // The board's display-unit layer reads this and nothing else (#238). It is an
@@ -14227,6 +14422,7 @@
         holds: function () { return Object.keys(pauseWhy); },
         nudge: function () { return nudge; },   // verify_feedback_ui: the feedback nudge's clock (runS) without a 120 s wait   // the named clock holds standing now (verify_ckl_focus: a beat is cancelled, not waited out)
         tripCauseLabel: tripCauseLabel,
+        switchEngine: function (k, init) { switchEngine(k, init); },   // verify_simple_board_ui: the two PWRs, one plant_id
         tripCauses: function () { return TRIP_CAUSE; },
         /* The finished card's chain handoff, as the renderer calls it — see nextLegFor.
          * `verify_flags_ui` drives it on both channels; exposing the real function rather
@@ -14239,6 +14435,7 @@
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
         buildCsv: buildCsv,
+        setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
         /* #670 redesign — the walkthrough chart preset as the chart holds it, and the synoptic mode the
@@ -14283,7 +14480,7 @@
     if (RD.OneOverM) { RD.OneOverM.init({ getSnap: autoSnap, cmd: cmd }); service.subscribe(RD.OneOverM.tick); }
     bindUI(); bindCommands(); bindAutomate();
     // optional ?engine= override (dev convenience / sharing)
-    var em = /[?&]engine=(pwr2|pwr|rbmk_pre|rbmk_post|bwr)/.exec(location.search || '');   /* pwr2 BEFORE pwr — alternation takes the first match */
+    var em = /[?&]engine=(pwr_simple|pwr2|pwr|rbmk_pre|rbmk_post|bwr)/.exec(location.search || '');   /* pwr2 BEFORE pwr — alternation takes the first match */
     /* PWR2 IS THE DEFAULT since 2026-08-26. Every site link still carries ?engine=pwr2
        explicitly — a bare shell.html is a path no visitor takes, which is the trap
        test/verify_e2e_ui.js:26 records — so this default is what a hand-typed url and the
@@ -14303,13 +14500,14 @@
     var initm = /[?&]init=([a-z0-9_]+)/.exec(location.search || '');
     var initList = allStarts(startEng);
     if (initm && initList.some(function (s) { return s[0] === initm[1]; })) ui.initState = initm[1];
-    ui.series = Object.assign({}, prof().defaultSeries);
+    ui.series = defaultSeriesNow();
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     buildSeriesIndex();   // must precede the first chartSample — see rebuildPlantUI
     syncUnitsScope();
     buildGauges(); buildIndications(); buildPhysics();
     buildPlantDisplay();
-    service.selectPlant(engId(startKey), ui.initState, startEng.dv);   // initial snapshot → render (defaults engaged in-stack)
+    service.selectPlant(engId(startKey), ui.initState, startEng.dv, { simplified: engSimp(startKey) });   // initial snapshot → render (defaults engaged in-stack)
+    simpleLineup();
     rebaseAutosave();   // #816 review: boot skips rebuildPlantUI, so without this the boot plant never autosaved
     bootUntouched = true; bootWrote = false;
     diagReset('init', { engine_key: startKey, initial_state: ui.initState });

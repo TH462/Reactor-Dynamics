@@ -433,6 +433,7 @@ snapshot = {
         "scrammed":          bool,
         "last_trip_reason":  string | null,
         "trip_blocks":       { "<trip_id>": true },   // manually blocked startup trips (PWR: ir_high, pr_low_setpoint; P-10 gated, auto-reinstated below it)
+        "would_trip":        [ string ] | absent,     // PWR2: ids of RPS/ESFAS functions asserted past their delay — what would trip the reactor (#950; the Simplified PWR flashes its trip button on it). Rows of `trip_setpoints` carry the same `tripping` flag.
     },
     "automation": {                        // the Control Layer's channel runtime (per-plant channels as data)
         "channels": [ {
@@ -619,6 +620,15 @@ physical-quantity vocabulary.
                                       //   board's lit states key on. A planned `disconnect_grid` is NOT a trip (#230).
     "cw_inlet_temp_c": number,        // circulating-water inlet temperature (set_condenser_cw_temp) — the
                                       //   condenser's heat-sink boundary condition, hence backpressure and MWe
+    "hotwell_mass_kg": number,        // PWR2: condenser hotwell inventory (#950, mass-only). Condensed turbine/dump steam in,
+                                      //   main feed out; safeties/ADV/break steam leaves the loop. Opens at normal (35,541 kg)
+    "hotwell_level_pct": number,      // PWR2: that inventory as % of gauge span (0-100, pegged; normal 50, band 43.75-58.33 —
+                                      //   pwr2_condenser hotwellBand()); feeds instruments.hotwell_level. Old saves migrate to normal
+    "cst_mass_kg": number,            // PWR2: condensate storage tank inventory (2 x 30,000 gal Ginna, power-scaled: 38,311 kg full).
+                                      //   Hotwell makeup/reject and AFW suction draw on it while cd.makeup_enabled (default true —
+                                      //   coordinator recommendation pending owner ruling 2026-12-16); constant when off. Opens at 80 %
+    "cst_level_pct": number,          // PWR2: that inventory as % of nominal capacity (0-100); CST LO at the TS minimum 40.6 %;
+                                      //   feeds instruments.cst_level. Old saves migrate to 80 %
     "scrammed": bool, "melted": bool, "steam_demand_mwe": float,
     "destruction_cause": string,      // "none" | "thermal_melt" — outcome-grading hook, sibling of fuel_damaged/melted
                                       //   (same field as the RBMK/BWR blocks below, minus the steam-explosion case)
@@ -630,6 +640,7 @@ physical-quantity vocabulary.
     "steam_pressure_mpa": number,     // secondary/SG pressure (surfaced for the UI loop diagram)
     "condenser_cooling_available": bool,   // condenser heat-sink availability (also §8.8 status)
     "reactivity_pcm": float, "startup_rate_dpm": float, "reactor_period_s": float,  // reactivity proxies — reactivity computer / SUR / period; display/derived only, NEVER fed to trips (HR1). The PWR carries a startup_rate INSTRUMENT (lagged/noisy twin of the SUR proxy) that feeds the rod-withdrawal interlock — an M4 command block with its own annunciator, not a protection trip.
+    "reactivity_terms_pcm": object,   // PWR2 (#950): the terms of reactivity_pcm in pcm — { excess, rods, doppler, moderator, void, boron, xenon, total }; total === reactivity_pcm, the seven terms sum to it (roundoff). Display/derived only (HR1). An old save carries no prior-step terms: for its first step the terms are raw and miss total by the one-step ramp correction.
     "plant_mode": number,             // DERIVED commercial plant MODE 1–6, from power, reactivity and Tavg
     "plant_mode_name": string,        // its name ("At Power", "Hot Shutdown", "Cold Shutdown", …) — write as *Mode N, Name*
     "tavg_rate_c_per_hr": float,      // RCS heatup/cooldown rate (°C/hr), signed — the Mode 5↔1 transition
@@ -786,6 +797,10 @@ physical-quantity vocabulary.
                                       //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
                                       //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
+    "heater_demand_pct": float|null,   // the operator's manual heater demand, % of the bank; null in auto (#950)
+    "primary_auto_fill": bool,        // PWR2 Simplified (#950, coordinator proposal 2026-12-16 on the owner's words): ON = automatic
+                                      //   pressurizer level control runs charging + PORV/safety discharge made up at once, PRT bypassed;
+                                      //   OFF = level control off, charging held at the letdown balance, relief fills the PRT. Always false on the full PWR
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 
     "charging_flow_normalized": float,   // CVCS charging SETPOINT (command) — under AUTO the true flow (instruments.charging_flow) modulates away from this

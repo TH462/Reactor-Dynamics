@@ -265,7 +265,12 @@
                       'depends on the pressure it arrives at.');
     }
     var h_feed = drivers.h_feed === undefined ? 0 : drivers.h_feed;
-    var dh = W.h_g(drivers.P_mpa) - h_feed;
+    /* WET STEAM MAKES LESS WORK (2026-12-17, independent review W1). `h_steam` is the enthalpy the generator actually
+     * exported (pwr2_sg `steam_out_h`); the caller passes it only while the SG carries water over, so dry steam keeps
+     * h_g(P) bit for bit. Before: an overfilled SG at 37 % carryover exported 2212 kJ/kg against 2788 dry and the
+     * turbine still made 100 MWe on 74.7 % core heat -- 1.338 MWe per % of core heat against 1.004, energy from nowhere.
+     * Reachable on the Simplified PWR (no SG hi-hi turbine trip, feed manual) within minutes of an uncompensated cut. */
+    var dh = (drivers.h_steam !== undefined ? drivers.h_steam : W.h_g(drivers.P_mpa)) - h_feed;
     if (!(dh > 0)) dh = 0;
 
     var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * etaCycle();

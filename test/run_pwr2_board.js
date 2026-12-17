@@ -1356,6 +1356,13 @@ function runSuite(quietRec) {
   var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
   q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
     prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
+  /* THE HOTWELL LEVEL (#950, 2026-12-16): the condenser drawing's water reads the INSTRUMENT, % of span — it was a
+   * hard-coded 55. Fixture where instrument and truth differ: instrument 30 %, truth 80 %; the live plant opens at the
+   * 50 % normal. INJECTION: the constant restored -> red. */
+  prtIns.hotwell_level = 30; prtTs.hotwell_level_pct = 80;
+  var hwV = (D.compProps({ id: 'condenser' }, prtSn) || {}).hotwellLevel, hwLive = (D.compProps({ id: 'condenser' }, sfOff) || {}).hotwellLevel;
+  q('the condenser hotwell level reads the INSTRUMENT (instrument 30 %, truth 80 %); the live plant reads about its 50 % normal',
+    hwV === 30 && Math.abs(hwLive - 50) < 2, hwV + ' | live ' + hwLive);
   /* CONTAINMENT PRESSURE (#100, 2026-12-14): one number beside the relief tank, the INSTRUMENT as gauge. Fixture where
    * instrument and truth differ: instrument 0.2 MPa abs (14.3 psig), truth 0.5 MPa. INJECTION: read true_state -> red. */
   prtIns.containment_pressure = 0.2; prtTs.containment_pressure_mpa = 0.5;
@@ -1488,6 +1495,17 @@ function runSuite(quietRec) {
       w0 === 'STM PRESS' && wMid === 'RAMPING' && flagMid === true && wEnd === 'STM PRESS' && flagEnd === false,
       'hold "' + w0 + '" -> 120 psi typed, +30 s "' + wMid + '" (working ' +
       (work * 145.038).toFixed(0) + ' psia) -> arrived "' + wEnd + '"');
+    /* ...BUT ONLY WITH THE DUMP OPEN (2026-12-16). MEASURED full stack before the fix: hot zero power, both aux feed
+     * pumps at full manual flow, 145 psi lower target, and the card read RAMPING over a 0 % opening for the whole
+     * 1103 s walk — the plant outran the walk and the valve stayed shut. Graded on the opening tag's own rounding
+     * (r0 of the indicated position): 0 and 0.4 % draw "0" and read STM PRESS, 3 % reads RAMPING, mid-walk. */
+    var mid = JSON.parse(JSON.stringify(wR.snap())), at = function (v) {
+      var sn = JSON.parse(JSON.stringify(mid)); sn.metadata.sim_time += 1e6;
+      sn.control_state.steam_dump_mode = 'pressure'; sn.control_state.steam_dump_ramping = true; sn.instruments.steam_dump_valve = v;
+      return word(sn) + '/' + String((D.valueFor({ id: 'imsgunuyvon' }, sn) || {}).text !== undefined ? D.valueFor({ id: 'imsgunuyvon' }, sn).text : D.valueFor({ id: 'imsgunuyvon' }, sn)); };
+    var a0 = at(0), a04 = at(0.4), a3 = at(3);
+    q('...and only while the dump is open: mid-walk with the valve shut (the opening tag drawing 0) it reads STM PRESS, open 3 % RAMPING',
+      a0 === 'STM PRESS/0' && a04 === 'STM PRESS/0' && a3 === 'RAMPING/3', [a0, a04, a3].join(', '));
   })();
   /* ---- STEAM DUMP + ADV MANUAL, AND THE DARK DUMP SETPOINT IN TAVG (OWNER RULINGS 2026-12-09:
    * "Grey the box in Tavg (Recommended)"; "Add manual % control (Recommended)"; "When selecting
@@ -2420,8 +2438,17 @@ function runSuite(quietRec) {
   return rec;
 }
 
+/* THE SPLIT (2026-12-16, CI run 49688200078: this runner 1914.7 s on a 3-way pool, over the 1890 s shard bound
+ * alone). The cost is (1 + one replay per mutation) x the suite, so the cut is in the mutation table: PART A
+ * (the bare file) runs the counted clean pass -- every check this file asserts -- and mutations [0, MUT_SPLIT);
+ * PART B (run_pwr2_board_b.js) re-rides the clean pass QUIET (nothing counted, it only feeds the #644 clean-run
+ * guard) and replays mutations [MUT_SPLIT, end). `--all` is the unsplit whole. Every mutation row is replayed by
+ * exactly one part: the two printed tallies sum to the table length. */
+var BPART = globalThis.__PWR2_BOARD_PART || 0;         // 0 = A (default), 1 = B
+var BALL = process.argv.indexOf('--all') >= 0;
 console.log('\nPWR2 x THE BOARD DRIVER — the #506 seams, pinned headless');
-runSuite(null);
+if (BPART === 1 && !BALL) { var cleanRec = []; runSuite(cleanRec); nFail = cleanRec.filter(function (r) { return !r.ok; }).length; }
+else runSuite(null);
 
 /* ---- injection self-test ------------------------------------------------------------------ */
 var WSRC = fs.readFileSync(WIRING_PATH, 'utf8').replace(/\r\n/g, '\n');
@@ -2475,6 +2502,8 @@ var MUTS = [
    "      var p = IN(s).containment_pressure; if (p == null", "      var p = s.true_state.containment_pressure_mpa; if (p == null"],
   ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
    "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
+  ['the hotwell level is a constant again (#950: the gauge that could not move)', WIRING_PATH, WSRC,
+   "hotwellLevel: IN(s).hotwell_level,", "hotwellLevel: 55,"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind leaves the leg steam latch standing (old phase after a Rewind)', WIRING_PATH, WSRC,
@@ -2878,8 +2907,11 @@ var MUTS = [
    "      steam_dump_ramping: dumpMode(e) === 'pressure' && !!e.dc &&",
    "      steam_dump_ramping: false && !!e.dc &&"],
   ['the dump status word ignores the walk (RAMPING never drawn)', WIRING_PATH, WSRC,
-   "return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';",
+   "return CS(s).steam_dump_ramping && dumpOpen ? 'RAMPING' : 'STM PRESS';",
    "return 'STM PRESS';"],
+  ['the dump status word says RAMPING over a shut dump again (2026-12-16)', WIRING_PATH, WSRC,
+   "return CS(s).steam_dump_ramping && dumpOpen ? 'RAMPING' : 'STM PRESS';",
+   "return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';"],
   ['the ramping flag never clears (RAMPING stays up after the walk arrives)', SHPATH, SHSRC,
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > 1e-6,",
    "          ? e.dcDrivers.pressure_setpoint_mpa : e.dc.pressure_target_mpa) > -1,"],
@@ -2963,8 +2995,13 @@ var MUTS = [
  * COUNTERS rather than a record for its clean pass, so the guard gets the count and the banner
  * names no checks; the FAIL lines are already on screen above it. Rationale, the measured case
  * and the refuse-vs-subtract ruling: mut_flags.requireCleanRun's header. */
-MUT.requireCleanRun(nFail, '  run_pwr2_board: ' + nPass + ' passed, ' + nFail +
+MUT.requireCleanRun(nFail, '  run_pwr2_board' + (BPART === 1 && !BALL ? '_b' : '') + ': ' + nPass + ' passed, ' + nFail +
   ' failed  (' + (nPass + nFail) + ' checks)');
+var MUT_SPLIT = 70;                              // part A replays [0, 70), part B [70, end)
+var MUTS_ALL = MUTS.length;
+var MUT_LO = BALL ? 0 : (BPART === 1 ? MUT_SPLIT : 0), MUT_HI = BALL ? MUTS_ALL : (BPART === 1 ? MUTS_ALL : MUT_SPLIT);
+MUTS = MUTS.slice(MUT_LO, MUT_HI);
+if (MUT_SPLIT <= 0 || MUT_SPLIT >= MUTS_ALL || MUTS.length === 0) throw new Error('run_pwr2_board: the mutation split leaves a part empty');
 
 /* Counted, not written down: the number went stale the first time a mutation was added. */
 console.log('\ninjection self-test (' + MUTS.length + ' mutations):');
@@ -2986,6 +3023,8 @@ MUTS.forEach(function (m) {
 console.log('\n' + '='.repeat(70));
 console.log('  injection self-test: ' + (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught' +
   (blind ? '  ** ' + blind + ' BLIND SPOTS -- GATE FAILS **' : ', no blind spots'));
-console.log('  run_pwr2_board: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+console.log(BPART === 1 && !BALL
+  ? '  run_pwr2_board_b: ' + (MUTS.length - blind) + '/' + MUTS.length + ' mutations caught, rows ' + MUT_LO + ' to ' + (MUT_HI - 1) + ' of ' + MUTS_ALL + ' (the counted clean pass is part A)'
+  : '  run_pwr2_board: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
 console.log('='.repeat(70) + '\n');
 process.exit(nFail > 0 || blind > 0 ? 1 : 0);

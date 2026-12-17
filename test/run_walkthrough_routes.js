@@ -228,6 +228,21 @@ var ROUTES = {
       { id: 'pressure_sp_high', kind: 'overshoot', at: 'cmd:set_pressure_setpoint',
         set: { policy: 'seq', gap_s: 120, cmds: [{ action: 'set_pressure_setpoint', mpa: 15.9 }, { action: 'set_pressure_setpoint', mpa: 15.41 }] } },
       { id: 'rewind_mid_heaters', kind: 'rewind mid-step', at: 'cmd:set_heater', set: { rewind_after: 600 } },
+      /* #952 (2026-12-16): the heaters pressed to AUTO 60 s into step 8, after 8b's OFF row has latched (8d's press made
+       * during 8c's heat-up wait), and left on. With SPEED HOLDS ON (the player's service), 8c's granted clock must never
+       * fall under the WARP drop's 60x: LTOP caps pressure under the 665 psi accumulator window, so the accumulator speed
+       * hold (1x) cannot latch. Each LTOP lift is a new warning on a quiet board and drops WARP to 60x (simulation_service
+       * _dropWarp) -- the plant telling the truth, and the reason 8b is its own graded HEATER OFF row; the floor is 60,
+       * not 600 (MEASURED: min 60x). The relief tank keeps the heat of every lift and its disc blows: asserted by `prt`
+       * (MEASURED 142.9 plant-min). Before #952 a cold boot with a bubble was never LTOP-armed; pressure reached 666 psia
+       * at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
+      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 3, v: 600, floor: 60 }, prt: { disc: true, from_min: 120, to_min: 165 },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', auto: true } }] } },
+      /* #952 critic round 2 L2: heaters pressed to AUTO during step 7, so step 8 opens with them ON. 8b must HOLD (not
+       * tick on entry) until the player presses OFF, as its ask says; then the leg completes. `row_hold` asserts 8b's tick
+       * came no sooner than `min_s` into the step (ENTRY_S, the player's read) -- the injection removes 8b's grading. */
+      { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 5 },
+        set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
        * to AUTO early — step 13's press, made at step 5 — so step 6 opens with 6a unmet, which is
        * also how a plant cooled down by `pwr_cooldown` arrives (dump in AUTO, measured). The
@@ -703,6 +718,15 @@ var MUTATIONS = [
   { id: 'tmi_melt_fed_skips_drain_8', leg: 'pwr_tmi2_meltdown', route: 'afw_opened_at_start', expect: 'recap',
     why: 'the drain step skipped on a fed generator again (#933): the pumps come off at 12 plant-min on a full, fed plant, the heat-up never comes, and the end card is never drawn (MEASURED: a strand)',
     mutate: function (P) { P.steps[7].overtaken.or.push({ p: 'afw_blocked', op: '<', v: 1 }); } },
+  { id: 'heatup_8b_ungraded', leg: 'pwr_heatup', route: 'heaters_on_entry', expect: 'row_hold',
+    why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
+    mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
+  { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'layman #952 S-1: 8e\'s note put back to the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
+    mutate: function (P) { P.steps[7].accs.filter(function (e) { return /Expected alarms/.test(e.note || ''); })[0].note = 'Expected alarms: Shutdown Cooling Not In Service and Pressurizer Level Above Program. At 665 psi the clock drops to 1×.'; } },
+  { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
+    why: 'critic round 1 MEDIUM 1: step 10\'s "lit since step 8" note without Low Coolant Temperature, which is lit at entry',
+    mutate: function (P) { P.steps[9].accs.forEach(function (e) { if (/lit since step 8/.test(e.note || '')) e.note = e.note.replace('Low Coolant Temperature (it clears near 533 °F), ', ''); }); } },
   { id: 'tmi_melt_no_relief_4', leg: 'pwr_tmi2_meltdown', route: 'block_closed_on_4', expect: 'max_dur',
     why: 'step 4 without its closed-relief-line overtake (pressure stops falling, injection waits)',
     mutate: function (P) { delete P.steps[3].overtaken; } },
@@ -1231,12 +1255,19 @@ function runJob(legId, routeId, mutId, ctx) {
     svc = new RD.SimulationService({ seed: +(process.env.WR_SEED || (MIS0 && MIS0.seed) || 42) });   // WR_SEED: a measurement knob, never the gate; a mistake's `seed` (#824 typical_seed7) is
     /* a mistake may start the leg on another IC (`from`) -- the manual's Walkthrough button starts it on the plant as it stands (#823 review) */
     svc.selectPlant('pwr2', (MIS0 && MIS0.from) || proc.from, null, undefined);
-    svc.running = true; svc.attentionStops = false; svc.speedHolds = false;
+    svc.running = true; svc.attentionStops = false; svc.speedHolds = !!(MIS0 && MIS0.speed_holds);   /* #952: a mistake may ride the player's speed holds */
     svc.configurePacing({ warp: true });
     svc.timeAcceleration = 10;
   }
   var s = (ctx && ctx.s) || null;
-  function tick() { var r = svc.tick(); if (r) s = r; watchPull(); return s; }
+  /* `prt` (#952 critic round 1 H1): the relief tank and the PORV's lifts, watched every tick on a route that names it */
+  var W952 = { lifts: [], open: false, disc: null, prtMax: 0 };
+  function tick() { var r = svc.tick(); if (r) s = r; watchPull();
+    if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
+      if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
+      if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
+      if (ts9.prt_pressure_mpa > W952.prtMax) W952.prtMax = ts9.prt_pressure_mpa; }
+    return s; }
   function t() { return s.metadata.sim_time; }
   function pv(p) { return IL.paramValue(s, p); }
   function grp() { return (s.control_state.rod_groups || []).filter(function (g) { return g.function === 'control'; })[0]; }
@@ -1389,6 +1420,26 @@ function runJob(legId, routeId, mutId, ctx) {
       Object.keys(table.forbid_raise || {}).forEach(function (fk) { if (resolveKey(proc, fk) === k) out[k].forbid = table.forbid_raise[fk]; });
       if (st.expect_alarms) out[k].expect = st.expect_alarms.slice();   /* #825: the rate verdict counts an alarm unless its step declares it */
       S.alarm0 = activeAlarms();
+      /* THE ALARMS A NOTE NAMES AS EXPECTED (2026-12-17, layman #952 S-1): heatup 8e's note named two alarms that
+       * #952 had moved out of the step and missed the four that do come, and no gate read prose. The registry
+       * alarms whose board label (before any " — " qualifier) appears in a note that says "expected" are the
+       * step's claim; `named_alarms` grades it on the typical route. */
+      /* Per NOTE (critic round 1, LOW 2): only a note that says "expected" (not "unexpected") names alarms, and the hedge
+       * ("can light", "may come in ... or not at all") is that note's own. */
+      var expN = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
+        .filter(function (n) { return /(^|[^n])expected/i.test(n.replace(/unexpected/gi, '')); });
+      if (expN.length) {
+        var lcA = expN.join(' ').toLowerCase();
+        /* the REGISTRY's Learning label, not the live `tile_label`: in Modes 4/5 the cold-plant alarms carry their status
+         * reclassification at step entry, and the note is written for the board the player reaches */
+        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].trim().toLowerCase(); return lb.length > 3 && lcA.indexOf(lb) >= 0; })
+          .map(function (a) { return a.id; });
+        if (nmA.length) { out[k].named = nmA; out[k].standing = Object.keys(S.alarm0);
+          /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
+           * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
+          if (expN.some(function (n) { return /lit since|still lit/i.test(n); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; });
+          out[k].named_hedged = expN.every(function (n) { return /\b(can|may|might)\b|or not at all/i.test(n); }); }
+      }
     }
     /* the step's pressure / subcooling floor and the alarms it RAISED (layman pass 5, S-4/S-5/S-6:
      * a stepped report of what the player's board did, printed by stepTable, asserted nowhere) */
@@ -1408,6 +1459,7 @@ function runJob(legId, routeId, mutId, ctx) {
     (s.alarms || []).forEach(function (a) {
       if (a.state && a.state !== 'clear' && !S.alarm0[a.id] && a.priority !== 'status') {
         S.alarm0[a.id] = 1; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
+        if (a.priority === 'warning' || a.priority === 'critical') (out[k].raised_wc = out[k].raised_wc || []).push(a.id);   /* named_alarms */
         ALON[a.id] = t();
       }
     });
@@ -1650,6 +1702,14 @@ function runJob(legId, routeId, mutId, ctx) {
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
     setSpeed(spd);
+    /* `grant` (#952): the speed the SERVICE granted while the named row is the first unmet one and the card asks for its rung */
+    if (MIS0 && MIS0.grant && k === MIS0.grant.step - 1 && out[k]) {
+      var gq = -1; for (var gi = 0; gi < rows.length; gi++) if (!rows[gi].met) { gq = gi; break; }
+      if (gq === MIS0.grant.row - 1 && spd >= MIS0.grant.v) {
+        out[k].grant_n = (out[k].grant_n || 0) + 1;
+        if (out[k].grant_min == null || svc.timeAcceleration < out[k].grant_min) { out[k].grant_min = svc.timeAcceleration; out[k].grant_min_t = t() - T0; out[k].grant_min_p = pv('pressure_mpa'); }
+      }
+    }
     /* `act_pause_s` (2026-11-13): a step that stops the clock on a late press. The plant-second delay below can never
      * elapse on a held clock, so the dawdling player is the one who presses once the card says the clock is stopped --
      * after a few held ticks, like the `pause` ack above. */
@@ -1692,6 +1752,8 @@ function runJob(legId, routeId, mutId, ctx) {
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
+    lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
   if (mistake && mistake.recap && result.kind === 'complete') {
@@ -2474,16 +2536,20 @@ var PART_D = ['pwr_tmi2_meltdown'];
 /* PART E (CI run 49558371823, 2026-12-15): part B hit 2691 s on CI and shard 1 timed out at 45 min. pwr_cooldown's
  * ROUTES and the hold/lower/heatup/shutdown legs left B for E; B keeps pwr_raise_power alone. MEASURED locally,
  * job-seconds by leg: raise_power 686, hold_power 442, lower_power 86, heatup 59, cooldown routes 71, shutdown 0. */
-var PART_E = ['pwr_cooldown', 'pwr_hold_power', 'pwr_lower_power', 'pwr_heatup', 'pwr_shutdown'];
-PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E).forEach(function (g) {
+var PART_E = ['pwr_cooldown', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown'];
+/* PART F (CI run 49982904617, 2026-12-17): #952 added two plant-hours-long pwr_heatup routes (heaters_early rides to the PRT
+ * disc at ~143 plant-min; heaters_on_entry completes the leg at ~396 plant-min) and part E went 1186 s -> 2167 s on CI, one
+ * runner above run_ci_shards' 0.7 x 45-min budget on its own. pwr_heatup leaves E for F. */
+var PART_F = ['pwr_heatup'];
+PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0; });
+PART_B.concat(PART_C, PART_D, PART_E, PART_F).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : 0; }
+function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
@@ -2494,7 +2560,7 @@ function groupOf(j) {
 }
 var PART = globalThis.__WR_PART || 0;
 var ALL = ARGV.indexOf('--all') >= 0;
-var JOBS = Math.max(1, +(flag('jobs') || 8));   // 4 -> 8 (2026-09-27): measured at the new default, see THE PARTITION above
+var JOBS = Math.max(1, +(flag('jobs') || process.env.RD_FORK_JOBS || 8));   // 4 -> 8 (2026-09-27): measured at the new default, see THE PARTITION above. RD_FORK_JOBS (2026-12-16, lane/civar): run_all's cap, this part's lane share of the machine -- 2 on CI's 4 cores, where 8 children beside two other runners slowed them 2-5x
 var B = '\x1b[1m', G = '\x1b[32m', R = '\x1b[31m', Y = '\x1b[33m', D = '\x1b[2m', X = '\x1b[0m';
 var jobs = [];
 Object.keys(ROUTES).forEach(function (leg) {
@@ -2658,6 +2724,19 @@ function verdicts(r) {
     var fe = fl('first_entry'), fex = (ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm;
     v.first = { ok: fe.length === 0 && (!!fex || r.first_struct !== false), name: 'the first step carries a command and is not complete on entry: Continue waits for the player\'s first action (#823)',
       note: (!fex && r.first_struct === false ? 'step 1 carries no command (no step cmd, no cmd row); ' : '') + (fe.length ? 'step 1 lit at +' + f(fe[0].at_s) + ' s with nothing pressed' : ((ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm ? 'exempt: ' + ROUTES[r.leg.replace(/#2$/, '')].first_step_confirm : 'none')) };
+    /* A NOTE'S "EXPECTED ALARMS" ARE A MEASUREMENT (2026-12-17, layman #952 S-1; see `named` at step entry). Two halves on the
+     * typical route: every alarm the note names is lit during that step (standing at entry or raised in it), and every warning or critical the step raises is
+     * named. Only steps whose note names an alarm and says "expected" are graded; a hedged note only on the second half. INJECTION heatup_8e_stale_alarms. */
+    var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [];
+    nmS.forEach(function (st) {
+      var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
+      if (!st.named_hedged) st.named.forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
+      rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
+      if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
+    });
+    if (nmS.length) v.named_alarms = { ok: nmBad.length === 0,
+      name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name',
+      note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') };
     var h = fl('hollow');
     v.hollow = { ok: h.length === 0, name: 'no step checks off on entry before the player acts (hollow)',
       note: h.length ? h.map(function (x) { return 'step ' + x.step + ' lit at +' + f(x.at_s) + ' s'; }).join('; ') : 'none' };
@@ -2685,6 +2764,33 @@ function verdicts(r) {
       v.max_dur = { ok: !!sx && sx.dur_min != null && sx.dur_min * 60 <= MD.max_dur.s,
         name: '[' + r.kind + ']: step ' + MD.max_dur.step + ' is done inside ' + MD.max_dur.s + ' plant-s',
         note: sx ? 'step ' + sx.n + ' ' + f(sx.dur_min) + ' plant-min, by ' + (sx.by || '-') : 'step never reached' };
+    }
+    /* `grant` (#952): the granted clock never fell under the card's rung while the row waited */
+    if (MD && MD.grant) {
+      var sgx = (r.steps || []).filter(function (st) { return st.n === MD.grant.step; })[0];
+      v.grant = { ok: !!sgx && sgx.grant_n > 0 && sgx.grant_min >= MD.grant.floor,
+        name: '[' + r.kind + ']: step ' + MD.grant.step + ' row ' + MD.grant.row + ' asks ' + MD.grant.v + 'x and is never GRANTED under ' + MD.grant.floor + 'x with speed holds on (no speed hold latches)',
+        note: sgx && sgx.grant_n ? 'granted min ' + sgx.grant_min + 'x over ' + sgx.grant_n + ' ticks' + (sgx.grant_min < MD.grant.v ? ' (first under ' + MD.grant.v + 'x at +' + f(sgx.grant_min_t / 60) + ' plant-min, ' + f(sgx.grant_min_p * 145.038) + ' psia)' : '') : 'row never waited at the rung' };
+    }
+    /* `row_hold` (#952): the named row did not tick on entry -- it waited for the player's press */
+    if (MD && MD.row_hold) {
+      var sh = (r.steps || []).filter(function (st) { return st.n === MD.row_hold.step; })[0], th = sh && sh.ticks && sh.ticks[MD.row_hold.row - 1];
+      v.row_hold = { ok: !!th && th[0] * 60 >= MD.row_hold.min_s,
+        name: '[' + r.kind + ']: step ' + MD.row_hold.step + ' row ' + MD.row_hold.row + ' holds until the press (ticks no sooner than ' + MD.row_hold.min_s + ' plant-s in)',
+        note: th ? 'ticked at ' + f(th[0] * 60, 1) + ' plant-s, reading ' + th[1] + (sh.fired ? '; fired ' + sh.fired.join(',') : '') : 'row never ticked' };
+    }
+    /* `prt` (#952 critic round 1 H1): the relief tank's outcome is ASSERTED, not left to luck. Heaters left on through the
+     * cold heat-up lift the LTOP PORV over and over into a tank with no cooling (pwr2_containment "THE TANK KEEPS ITS
+     * HEAT"), and the rupture disc blows. This is the plant's answer, not a pass: the window is the measured one. */
+    if (MD && MD.prt) {
+      var pr = r.prt || {}, lf = pr.lifts || [], gaps = [];
+      for (var li = 1; li < lf.length; li++) gaps.push((lf[li] - lf[li - 1]) * 60);
+      gaps.sort(function (a, b) { return a - b; });
+      var q = function (x) { return gaps.length ? gaps[Math.min(gaps.length - 1, Math.floor(x * gaps.length))] : null; };
+      v.prt = { ok: MD.prt.disc ? (pr.disc_min != null && pr.disc_min >= MD.prt.from_min && pr.disc_min <= MD.prt.to_min) : pr.disc_min == null,
+        name: '[' + r.kind + ']: the relief tank disc ' + (MD.prt.disc ? 'blows between ' + MD.prt.from_min + ' and ' + MD.prt.to_min + ' plant-min (declared, measured)' : 'stays intact'),
+        note: 'disc ' + (pr.disc_min == null ? 'intact' : 'blown at ' + f(pr.disc_min) + ' plant-min') + ', PRT peak ' + f(pr.prt_max_psig) + ' psig, ' + lf.length + ' PORV lifts' + (lf.length ? ' (' + f(lf[0]) + '-' + f(lf[lf.length - 1]) + ' plant-min, ' + f(lf.length / Math.max(1e-9, (lf[lf.length - 1] - lf[0]) / 60), 0) + ' per plant-hour)' : '') +
+          (gaps.length ? ', interval min ' + f(gaps[0], 0) + ' / p10 ' + f(q(0.1), 0) + ' / median ' + f(q(0.5), 0) + ' / p90 ' + f(q(0.9), 0) + ' / max ' + f(gaps[gaps.length - 1], 0) + ' s' : '') };
     }
     /* #824: a mistake the card has a recovery for must COMPLETE -- a named trip passes the invariant above */
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',

@@ -167,6 +167,24 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
+      <h2>Hotwell, step feedback, steadier alarms</h2>
+      <span class="log-ver mono">Alpha 1.11.1</span>
+      <time class="log-date mono" datetime="2026-12-17">17 December 2026</time>
+    </summary>
+    <ul>
+      <li><span class="log-tag added">Added</span><strong>Condenser hotwell and condensate storage tanks</strong>: the hotwell level follows condensate in and feed out, with HOTWELL LVL LO/HI and CST LVL LO alarms; the tanks supply auxiliary feed.</li>
+      <li><span class="log-tag added">Added</span><strong>&ldquo;Was this clear?&rdquo;</strong> 👍/👎 on every walkthrough step and guided-scenario step.</li>
+      <li><span class="log-tag added">Added</span><strong>MSIV SHUT says why</strong> the valve shut: which protection signal, Automatic, or Manual.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Three Mile Island</strong>: the ending shows whether the fuel was damaged; the start list explains the RCS Inventory graph, the overpower alarm at 0 % power and pump cavitation.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Free Play</strong>: the 50 % Power start is replaced by At Power &mdash; power ascension (about 10 %).</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Alarms that flickered on and off</strong> now hold: SUBCOOL LOST, COOLDOWN and HEATUP RATE HI, the OTΔT and OPΔT rod stops. Every alarm flash blinks together at one rate, and spinning pumps and turbine blades turn smoothly instead of flickering, so the board no longer strobes on slow computers.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up</strong>: low-temperature overpressure protection is armed below 322 °F from cold shutdown; the walkthrough text matches the plant; the Three Mile Island heater step stays ticked.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Board and chart</strong>: steam dump RAMPING only while open; CSV writes Source Range in counts per second and Intermediate Range in amps; the chart draws a manual turbine trip and a protection reset; turbine output falls when the steam generator carries water over; the speed readout no longer flickers; SCRAMMED fits its button.</li>
+    </ul>
+  </details>
+
+  <details class="log-entry" open>
+    <summary class="log-head">
       <h2>Hydrogen, containment fan coolers and cold overpressure protection</h2>
       <span class="log-ver mono">Alpha 1.11.0</span>
       <time class="log-date mono" datetime="2026-12-15">15 December 2026</time>

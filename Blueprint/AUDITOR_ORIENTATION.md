@@ -253,8 +253,8 @@ and use `--body-file`; inline `--body` mangles markdown.
 - **Two registers** — every label/instructional string exists in a **Learning** (plain language) and
   an **Industry** (real plant terminology) form.
 - **Be brief. Facts, numbers, decisions.** Lead with what you found and the number that shows it.
-- **Close any response that leaves work unfinished** with a `— STILL OUTSTANDING —` block naming
-  what is not done, why, and the ONE thing you recommend next.
+- **Close any response that leaves work unfinished** with a plain line naming what is not done, why,
+  and the ONE thing you recommend next (the STILL OUTSTANDING block was retired 2026-12-17).
 - **When you ask the owner something, bring your recommendation with it.**
 
 ## 9. What this document deliberately omits

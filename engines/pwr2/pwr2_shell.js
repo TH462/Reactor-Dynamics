@@ -522,7 +522,15 @@
     /* THE #511 VALVES — real machinery behind the two diagram symbols #509 item 11 had to
      * disable. The MSIV strokes ~5 s and closing it at load trips the turbine (engine). */
     open_msiv:        function (e, c) { EN.command(e, 'msiv', true); },
-    close_msiv:       function (e, c) { EN.command(e, 'msiv', false); },
+    /* `cause: 'auto'` — a SCRIPTED close standing in for the plant's own isolation (start_davis_besse: "the full trip
+     * at 0:58 shut the MSIVs"). Without it the engine stamps a close of an open valve 'operator', and the player who
+     * pressed nothing read "MSIV SHUT — Manual" beside the list's "The MSIV shuts by itself" (critic round 1,
+     * 2026-12-16). Only this value is taken; the board never sends a cause. */
+    close_msiv:       function (e, c) {
+      var was = e.msiv && e.msiv.open;
+      EN.command(e, 'msiv', false);
+      if (c.cause === 'auto' && was && e.msiv) e.msiv.cause = 'auto';
+    },
     open_accumulator_valve:  function (e, c) { accValve(e, true); },
     /* `lineup: true` — A STANDING LINEUP, NOT AN OPERATOR STROKE (2026-12-11). The lock above refuses
      * the player's press at power; a start's `setup` (scenarios/start_tmi2.js) describes valves found
@@ -576,6 +584,10 @@
       }
       EN.command(e, 'reset_protection', true);
       e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
+      /* THE SIMPLIFIED PLANT'S RESET PULLS THE SHUTDOWN RODS (OWNER RULING 2026-12-16, "Go with your
+       * proposals", item 3): out in ~3 s, whatever the warning says — the board has no shutdown-rod
+       * control. The full PWR keeps them where they are. */
+      if (e.simplified === true) EN.command(e, 'sd_target', bankSteps());
     },
     /* THE ROD DRIVE MG SETS (#903; OWNER RULING 2026-12-14, "2. A") — trip their supply, and
      * restore it. The trip is the Ginna EOP action "trip the buses feeding the rod drive
@@ -1192,6 +1204,9 @@
     /* set_rcp: OFF secures the pump (the trip actuator + the SECURED display latch), ON is
      * a real motor start since #507 wave 9 (offsite-bus gated in the engine — the refusal
      * surfaces through #505's path when the grid is down) */
+    /* #950 the simplified plant's PRIMARY AUTO-FILL switch (coordinator proposal 2026-12-16 on the
+     * owner's words); the engine refuses it on the full PWR by name */
+    set_primary_auto_fill: function (e, c) { EN.command(e, 'primary_auto_fill', c.on !== false); },
     set_rcp:          function (e, c) {
       if (c.running === false) {
         EN.command(e, 'pump_trip', true);
@@ -2102,13 +2117,27 @@
     (rp.functions || []).forEach(function (f) {
       var d = DRAWN_TRIPS[f.id];
       if (d) tripSetpoints.push({ id: f.id, instrument: d[0], direction: f.dir > 0 ? 'high' : 'low',
-                                  setpoint: f.setpoint * d[1], armed: f.armed === true });
+                                  setpoint: f.setpoint * d[1], armed: f.armed === true,
+                                  /* asserted PAST its delay — protection's own flag, not re-derived */
+                                  tripping: f.tripping === true });
+    });
+    /* THE WOULD-TRIP LIST (#950, OWNER 2026-12-16: "when we would be hitting an automatic trip it
+     * should start flashing the scram button"). Every function standing past its delay whose
+     * latch trips the reactor: kind 'rps' directly, kind 'esfas' through the SI latch (the SI
+     * signal trips the reactor, pwr2_protection). A LIST, not only the row flag above, because
+     * `trip_setpoints` carries just the rows a tile draws (DRAWN_TRIPS): OTΔT/OPΔT, the first
+     * functions to stand on a small LOCA, are not drawn and would be missed. Truthful on the
+     * shipped plant too: there it is non-empty on the step the reactor trip latches. */
+    var wouldTrip = [];
+    (rp.functions || []).forEach(function (f) {
+      if (f.tripping === true && (f.kind === 'rps' || f.kind === 'esfas')) wouldTrip.push(f.id);
     });
 
     return {
       trip_blocks: { sr_high: srB, pr_low_setpoint: blocked, ir_high: irB, lo_press: loB,
                      si_trip: siB },
       trip_setpoints: tripSetpoints,
+      would_trip: wouldTrip,
       /* `permissive` IS PUBLISHED SEPARATELY FROM `can_block`, AND THE REASON IS THAT
        * `can_block` CANNOT ANSWER IT (#716/#738, 2026-09-13).
        *
@@ -2364,6 +2393,10 @@
       nis_sr_inuse_cps: ts.nis_sr_inuse_cps,
       nis_ir_inuse_a:   ts.nis_ir_inuse_a,
       heater_auto: e.pzDrivers.heaters_manual === undefined,
+      /* THE OPERATOR'S MANUAL HEATER DEMAND, % of the full bank (#950 Phase 1b, critic M1); null in AUTO.
+       * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
+      heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
+      primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL; always false on the full PWR */
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
       /* THE DIAL'S OWN SPAN (#598 item 3), 1700-2500 psig. The board's setpoint box declared
@@ -2442,6 +2475,8 @@
       /* the commanded boron rate — the board's BORATING/DILUTING/HOLD word and the
        * boron_trim channel's read-back both key on this one field (#507 wave 1) */
       boron_adjust: e.cv.boron_rate_cmd || 0,
+      /* the simplified plant's shutdown-rod pull warning (owner 2026-12-16; null when safe, absent on the full PWR) */
+      sd_pull_warning: e.simplified === true ? EN.ARCADE.sdPullWarning(e) : undefined,
       /* what the makeup path is actually DELIVERING, ppm/s signed (#654) — the batch
        * totalizer counts this, not the command, because the blender clamps at pure water /
        * the acid tank and the plant then delivers less than it was asked */
@@ -2618,6 +2653,12 @@
       afw_flow_gpm_full: RD.afw.ratedGpm(),
       sr_energized: ts.sr_energized === true,
       msiv_open: ts.msiv_open === true,
+      /* WHY THE MSIV IS SHUT (MSLI board cause): 'msli_steam_flow' (high-high steam flow with SI,
+       * Ginna B 3.3.2 Fn 4e) | 'msli_ctmt' (high-high containment pressure) | 'auto' (a scripted
+       * automatic close, close_msiv {cause:'auto'}) | 'operator' | null
+       * (open, or shut with no record — an old save or a starting lineup). Protection state, the
+       * si_actuated class: what the logic did, not a plant reading. */
+      msiv_close_cause: e.msiv && e.msiv.open === false && e.msiv.cause ? e.msiv.cause : null,
       /* flow_pct is what the board's pump animation SPINS on (pumpProps speed) — without it
        * the driver computed NaN and the RCP impeller froze with its pipe ports dark
        * (#506.5, measured). pump_flow_pct is the true-state's own loop-flow fraction. */
@@ -2806,6 +2847,12 @@
         scramBlocked: e.scramBlocked, runaway: e.runaway,
         /* #903: the rod drive MG set trip. An old save has none: MG sets running (migrated below). */
         rodMgTripped: e.rodMgTripped === true,
+        /* THE SIMPLIFIED PWR PROFILE (#950): the plant's identity, not a lineup — a save made on the
+         * Simplified PWR must load as one. An old save has none: the shipped plant (migrated below). */
+        simplified: e.simplified === true,
+        /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16). An old save has none: ON on the
+         * simplified plant, off on the full PWR (migrated below). */
+        primary_auto_fill: e.primary_auto_fill === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2918,6 +2965,19 @@
     /* #903 MIGRATION: a save from before the MG set trip has the MG sets running. Explicit,
      * because a missing scalar would otherwise keep whatever the live session held. */
     if (st.scalars.rodMgTripped === undefined) e.rodMgTripped = false;
+    /* #950 MIGRATION: a save from before the Simplified PWR profile is the shipped plant. Explicit,
+     * like the MG set above. The profile also rides `_opts`, so a reset() after the load rebuilds
+     * the SAME plant rather than the constructor's. */
+    if (st.scalars.simplified === undefined) e.simplified = false;
+    /* #950 PRIMARY AUTO-FILL MIGRATION: a save from before the switch loads ON on the simplified
+     * plant (the rc9 behaviour it was saved with), false on the full PWR. */
+    if (st.scalars.primary_auto_fill === undefined) e.primary_auto_fill = e.simplified === true;
+    /* #950 DUMP MODE MIGRATION (2026-12-17): a Simplified save from before the steam-pressure dumps carries no selection
+     * (its board has no dump control, so no player ever chose one) and would load in Tavg mode -- the load cut that lowered
+     * Tavg. It loads in steam pressure mode with the dump anti-windup, as a new Simplified plant boots (pwr2_engine create). */
+    if (e.simplified === true && e.dcDrivers && e.dcDrivers.mode === undefined) e.dcDrivers.mode = 'pressure';
+    if (e.simplified === true && e.dcDrivers) e.dcDrivers.pressure_int_floor_zero = true;
+    this._opts = Object.assign({}, this._opts, { simplified: e.simplified === true });
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */
     if (st.scalars.slb === undefined) { e.slb = null; e._slbKgs = 0; }

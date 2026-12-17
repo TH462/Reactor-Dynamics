@@ -583,7 +583,33 @@
   // condition, which is the #294/#303 defect shape.
   // Module scope so selfTest can reach it — the driver object literal cannot call its
   // own methods from inside selfTest.
+  /* WHY THE MSIV IS SHUT (2026-12-16). Main steam line isolation closed the valve with nothing on
+   * the board saying so: MEASURED before this, hot zero power with a 100 % downstream break, the
+   * protection shut the MSIV at 3.3 s and the board showed "Main Steam Isolated (MSIV Shut)" — the
+   * same tile an operator's own close draws — no lamp, no hover line. The engine records the cause
+   * on the valve (`control_state.msiv_close_cause`, pwr2_engine: the live coincidence drops as soon
+   * as the shut valve stops the flow, so the signal itself cannot be read after the fact). Two
+   * surfaces, both existing idioms: the alarm tile appends it as the REACTOR TRIP tile appends its
+   * first-out (ui/app.js), and the MSIV's hover line says it (liveNoteFor below). The words are
+   * the engine's own row names (pwr2_protection `hi_hi_steam_flow`, `ctmt_hihi_press`). */
+  var MSIV_CAUSE = {
+    msli_steam_flow: { learning: 'Automatic: Steam Flow Very High + SI', industry: 'MSLI: Hi-Hi Stm Flow + SI',
+      note: 'SHUT BY PROTECTION — steam line isolation on high-high steam flow with safety injection' },
+    msli_ctmt: { learning: 'Automatic: Containment Pressure Hi-Hi', industry: 'MSLI: CTMT Press Hi-Hi',
+      note: 'SHUT BY PROTECTION — steam line isolation on high-high containment pressure' },
+    /* a scripted close that stands in for an automatic isolation the plant does not model (Davis-Besse 1977) */
+    auto: { learning: 'Automatic', industry: 'Auto', note: 'SHUT AUTOMATICALLY' },
+    operator: { learning: 'Manual', industry: 'Manual', note: 'SHUT BY OPERATOR' }
+  };
+  function msivCause(s, reg) {
+    var c = s && CS(s).msiv_close_cause, m = c && MSIV_CAUSE[c];
+    return m ? { id: c, tile: m[reg === 'industry' ? 'industry' : 'learning'], note: m.note } : null;
+  }
   function liveNoteFor(id, s) {
+    if (id === 'imrpp99kx2y') {
+      var mc = msivCause(s, REG());
+      return mc ? { channel: null, engaged: false, note: mc.note, text: mc.note } : null;
+    }
     var cid = ITEM_CHANNEL[id];
     if (!cid || !s) return null;
     var c = chan(s, cid);
@@ -1732,7 +1758,20 @@
       }
       if (m === 'manual') return 'MAN ' + Math.round(CS(s).steam_dump_manual_pct || 0) + '%';
       if (CS(s).steam_dump_p12) return { text: 'LO TAVG', color: BD_WARN };   // P-12 is holding it shut (#893)
-      if (m === 'pressure') return CS(s).steam_dump_ramping ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
+      /* RAMPING IS THE DUMP DOING THE WALK, so it needs the dump OPEN (2026-12-16). `steam_dump_ramping` is only the
+       * WORKING setpoint still stepping down to the target; when something else cools the plant faster than the walk
+       * (MEASURED: hot zero power, both aux feed pumps at full manual flow, 145 psi lower target) steam pressure runs
+       * under that setpoint, the valve stays shut, and the card read RAMPING over a 0 % opening for the whole 1103 s
+       * walk (11,033 of 11,033 cycles). Graded on the number the opening tag beside the valve draws (imsgunuyvon,
+       * r0 of the INDICATED position, Hard Rule 1), so the word and the tag can never disagree; shut, the controller is
+       * in steam-pressure mode with nothing to vent, which is what STM PRESS already says at hot standby.
+       * LATCHED, NOT A BARE ROUNDING (critic round 1): with one aux feed pump throttled to 30 % the valve hovered at the tag's
+       * 0/1 boundary and the word flipped 187 times in the 1103 s walk (about every 6 s). It lights at 1 % open and drops when
+       * the valve is back at or under 0.5 % (the tag drawing 0), so it never reads RAMPING over a 0: 46 flips there now, the
+       * valve genuinely cycling (a 2 % threshold gave 32 but missed a normal hot-zero-power walk 30 s in, which sits near 2 %);
+       * evaluated every call so a stale latch cannot carry into the next walk. */
+      var dumpOpen = hyst('dumpword', IN(s).steam_dump_valve || 0, 1, 0.5);
+      if (m === 'pressure') return CS(s).steam_dump_ramping && dumpOpen ? 'RAMPING' : 'STM PRESS';   // 2026-09-28 ruling
       if (m === 'tavg') return CS(s).steam_dump_c7 === true ? 'ARMED' : 'TAVG';   // #881: armed until AUTO resets it
       /* CLOSED, not MANUAL (critic round 2, 2026-12-09): with a MAN button on the card, "MANUAL"
        * appeared exactly when MAN was dark. Only a plant that publishes the mode says CLOSED; the
@@ -2099,7 +2138,9 @@
       // is authored `showControls: false`. Renaming a component prop to fix a readout nobody
       // can see would be the wrong trade. If that panel is ever turned on, it needs the
       // family treatment and a prop name that does not claim a unit.
-      return { steamLoad: IN(s).power_range, hotwellLevel: 55,
+      // hotwellLevel (#950): the hotwell INSTRUMENT, % of span (HR1) — it was a hard-coded 55, a
+      // gauge that could not move while the inventory it drew emptied.
+      return { steamLoad: IN(s).power_range, hotwellLevel: IN(s).hotwell_level,
         coolingFlow: IN(s).condenser_cooling_available ? 80 : 0,
         temp: condTemp(s),
         vacuumInHg: kPa2inHg(IN(s).condenser_vacuum) };
@@ -5586,6 +5627,8 @@
 
   // ================================================================ driver API
   RD.PwrBoardDriver = {
+    /* the MSIV's close cause for the alarm tile (ui/app.js) — one word list, here */
+    msivCause: function (s, reg) { return msivCause(s, reg); },
     onMount: function (doc, ctx, r) {
       ctxRef = ctx; refs = r; closePop();
       tbReset();      // a new world — see tbReset (#738 quality pass: 2 false messages on a plant switch)

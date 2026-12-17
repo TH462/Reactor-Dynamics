@@ -155,6 +155,7 @@
       if (!el) return;
       if (dur > 0) {
         el.__animRate = 1 / dur;   // speed as a rate on the shared clock (std_pipe tickAnimations), never a new duration
+        if (name === 'tgScrollBlade') el.__animSym = 2;   // stages sit half a 40 px period apart: the eye sees a 20 px repeat (std_pipe step cap)
         if (!el.__bdAnim) { el.style.animation = name + ' 1s linear infinite'; el.__bdAnim = true; }
       } else if (el.__bdAnim) { el.style.animation = ''; el.__bdAnim = false; }
     }
