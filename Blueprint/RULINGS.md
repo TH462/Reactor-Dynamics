@@ -353,6 +353,17 @@ and a quote.
   forced off on the simplified plant, so the CST is inert; (3) the full PWR is unchanged, bit for
   bit (atmospheric vent, CST makeup). The steam line break still leaves the loop: it is a failure,
   and the simplified plant has none.
+- **Simplified PWR: no rod stops, no shutdown-rod locks, no shutdown-rod panel — Reset pulls the shutdown
+  rods and the board warns (#950).** *(OWNER RULING, 2026-12-16: "Go with your proposals", answering the
+  coordinator's three proposals:)* (1) every rod stop is removed on the simplified plant — the 103 %
+  overpower stop, the intermediate-range stop (and the startup-rate block the proposal named; this plant
+  has none) — and warns instead: the stops still compute, the alarms still light and the Trip button
+  still flashes, but the rods keep moving; (2) the shutdown-bank locks (control rods fully in; never
+  critical on the shutdown rods) become WARNINGS — nothing is refused; (3) the SHUTDOWN RODS panel is
+  removed from the board: the shutdown rods stay out at power and drop on a trip as before, pressing
+  Reset withdraws them in about 3 s, and when that pull would be unsafe (boron too low, or control rods
+  not fully in) the board shows "Boron too low: pulling the shutdown rods can go prompt critical" (or
+  the control-rod form) and still does it. The full PWR is unchanged.
 - **Simplified PWR "arcade" drive (#950): the shutdown bank goes fully in or out in about 3 s —
   the OWNER'S REQUEST; the control bank at 3x the selected speed, boron at 10x (the makeup path's
   boron transport, not its water), and a TRY AGAIN button that returns to the last reactivity ZERO
@@ -363,12 +374,9 @@ and a quote.
   it: speed up the OPERATOR, never the PLANT — reactor kinetics, feedback coefficients, heat
   capacities and flows stay as they are. The trip insertion is not slowed; the full PWR is unchanged,
   bit for bit. The x10 boron leaves the boron balance OPEN (declared): the makeup's effective
-  concentration is above the 2,500 ppm tank on a boration and negative on a dilution. COORDINATOR
-  DEFAULT while the owner decides (critic round 1, 2026-12-16): a SHUTDOWN RODS panel on the simple
-  board (hold IN/OUT, ~3 s either way), and shutdown-rod WITHDRAWAL only with the control rods fully
-  in (the startup order) and only if the core stays at least 500 pcm subcritical with the shutdown
-  rods out (never critical on the shutdown rods); both refused by name. Reason MEASURED: without
-  them a 3 s pull reached 1.03-1.35 beta.
+  concentration is above the 2,500 ppm tank on a boration and negative on a dilution. The
+  shutdown-rod panel and its two refusing doors that stood here as a COORDINATOR DEFAULT are
+  superseded by the owner ruling below.
 
 - **Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp; condenser
   scale 1.5 (#950). Coordinator proposal 2026-12-16 on the owner's words; NOT an owner ruling.**

@@ -3854,10 +3854,10 @@ var MUTATIONS = [
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9;',
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9 && eng._runbackSig;', { grp: 'C' }],
   ['the 103 % rod stop only pauses a held withdrawal: the standing demand resumes it (#907)',
-   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
-   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'C' }],
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'C' }],
   ['the 103 % rod stop never blocks a held withdrawal (#907)',
-   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'C' }],
   /* ⚠ RE-GROUPED C -> I at #574. The checks that catch this live in group I (the IR rod stop
    * during a controlled withdrawal); the tag said C, so the grp:-scoped replay ran a group with
@@ -3865,11 +3865,11 @@ var MUTATIONS = [
    * engine by hand: it reddens TWO group-I checks. A wrong group tag is a mutation that scores
    * as uncovered while being covered — the mirror of one that scores as covered while not. */
   ['the rod stop never blocks (outward motion continues at 3 % from the trip)',
-   '      if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'J' }],
   ['the rod stop only pauses the bank: the standing demand resumes it when the stop drops (#907)',
-   'if (eng._rodStopSig && move > 0) { move = 0; eng.rodTarget = eng.rodSteps; }',
-   'if (eng._rodStopSig && move > 0) move = 0;', { grp: 'J' }],
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'J' }],
   ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
    'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',
    'dc: DC.createDumpCtl({}),', { grp: 'K' }],

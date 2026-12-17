@@ -63,9 +63,9 @@ var PATCH = {
   relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
   relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
   relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
-  /* #950 arcade critic round 1 H1: the SHUTDOWN RODS panel */
-  sd_btns_drive_ctrl:  [B, "b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} rodStart(d, gid); });", "b.addEventListener('pointerdown', function (e) { e.preventDefault(); try { b.setPointerCapture(e.pointerId); } catch (x) {} rodStart(d); });"],
-  sd_why_hidden:       [B, "t.textContent = txt; w.setAttribute('data-why', txt);", "t.textContent = ''; w.setAttribute('data-why', '');"],
+  /* #950 arcade, owner ruling 2026-12-16: Reset pulls the shutdown rods; the trip button warns */
+  sd_warn_hidden:      [B, "var warn = CS(s).sd_pull_warning || '';", "var warn = '';"],
+  panel_back:          ['ui/diagram/board/pwr_simple_board_data.js', "      { id: 'boron', title: 'BORON',", "      { id: 'sdrods', title: 'SHUTDOWN RODS', x: 320, y: 400, w: 200, h: 100, rows: [ { kind: 'rodbtns', y: 30, group: 'shutdown_rods' } ] },\n      { id: 'boron', title: 'BORON',"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -195,15 +195,11 @@ function shadowRoot() {
   await p.keyboard.down('ArrowUp'); await ride(6, 1); await p.keyboard.up('ArrowUp'); await p.waitForTimeout(80);
   var g3 = (await snap()).c.rod_groups[0].steps; await ride(2, 1); var g3b = (await snap()).c.rod_groups[0].steps;
   ck('3b2. the Up arrow drives the rods out, release stops them (critic L1)', g3 > g2 && g3b === g3, g2 + ' -> ' + g3 + ' -> ' + g3b);
-  /* 3h. the SHUTDOWN RODS panel (#950 arcade, critic H1 — coordinator default) */
-  async function hold(sel, sec) { var bx = await p.evaluate(function (q) { var e = document.querySelector(q).getBoundingClientRect(); return { x: e.left + e.width / 2, y: e.top + e.height / 2 }; }, sel);
-    await p.mouse.move(bx.x, bx.y); await p.mouse.down(); await ride(sec, 1); await p.mouse.up(); await p.waitForTimeout(100); }
-  function sdNow() { return p.evaluate(function () { var e = RD.__dev.service().engine.eng; return { sd: e.sdSteps, ctrl: e.rodSteps,
-    bar: (document.querySelectorAll('.sbd-rodbar .val b')[1] || {}).textContent, why: (document.querySelector('[data-sb-panel="sdrods"] [data-why]') || { getAttribute: function () { return null; } }).getAttribute('data-why') }; }); }
-  await hold('[data-sb-sd="in"]', 4); var sdi = await sdNow();
-  ck('3h. holding SHUTDOWN IN drives the shutdown rods fully in within ~3 s, and its bar reads the plant', sdi.sd === 0 && sdi.bar === '0', JSON.stringify(sdi));
-  await hold('[data-sb-sd="out"]', 4); var sdo = await sdNow();
-  ck('3h2. ...OUT with the control rods out is refused: the bank stays in and the panel says why', sdo.sd === 0 && /control rods must be fully IN/.test(sdo.why || ''), JSON.stringify(sdo));
+  /* 3h. no shutdown-rod control on the board (owner ruling 2026-12-16, item 3) */
+  function sdNow() { return p.evaluate(function () { var e = RD.__dev.service().engine.eng, b = document.getElementById('sbTrip');
+    return { sd: e.sdSteps, ctrl: e.rodSteps, warn: b.getAttribute('data-sd-warn'), sub: b.querySelector('.sub').textContent }; }); }
+  var nPanel = await p.evaluate(function () { return document.querySelectorAll('[data-sb-panel="sdrods"], [data-sb-sd]').length; });
+  ck('3h. the board has no shutdown-rod panel or buttons (owner, 2026-12-16)', nPanel === 0, String(nPanel));
   await p.evaluate(function () { window.__cmds = []; });
   await sliderTo('boron', 0.8);
   var sb = await snap(), ch = (sb.a.channels || []).filter(function (c) { return c.id === 'boron_conc'; })[0];
@@ -259,11 +255,18 @@ function shadowRoot() {
      'equal ' + (ta.h === zMark.h) + ', t ' + ta.t + ' vs ' + zMark.t + ', load cut undone: MWe target ' + (await snap()).c.load_cmd_mwe);
   ck('5d. ...and the reactivity strip reads 0 again', ta.v.length === 7 && Math.max.apply(null, ta.v) < 1e-6, ta.v.map(function (v) { return v.toFixed(3); }).join(' '));
 
-  /* 3i. the restart path from the board alone: hot zero power, trip, reset, shutdown OUT (~3 s) */
-  await fresh('hot_zero_power');
-  await p.click('#sbTrip'); await ride(3, 1); await p.click('#sbTrip'); await ride(1, 1);
-  var r0 = await sdNow(); await hold('[data-sb-sd="out"]', 4); var r1 = await sdNow();
-  ck('3i. board-only restart: after a trip and reset (both banks in), SHUTDOWN OUT pulls the bank fully out in ~3 s', r0.sd === 0 && r0.ctrl === 0 && r0.why === '' && r1.sd === 627 && r1.why === '', JSON.stringify([r0, r1]));
+  /* 3i. the restart path from the board alone, from a menu start (critic round 2 L2): low power, trip, then Reset pulls the shutdown rods */
+  await fresh('low_power');
+  await p.click('#sbTrip'); await ride(3, 1); var r0 = await sdNow(); await p.click('#sbTrip'); await ride(4, 1); var r1 = await sdNow();
+  ck('3i. board-only restart: trip, then the Reset press pulls the shutdown rods fully out in ~3 s (no warning when safe)', r0.sd === 0 && r0.ctrl === 0 && !r0.warn && r1.sd === 627 && r1.ctrl === 0 && !r1.warn, JSON.stringify([r0, r1]));
+  /* 3j. the warning: trip from hot full power, PLANT -250 ppm once the rods are in -> the button warns, Reset still pulls */
+  await fresh();
+  await p.click('#sbTrip'); await ride(3, 1);
+  await p.evaluate(function () { RD.__dev.service().engine.eng.cv.boron_ppm -= 250; });
+  await ride(1, 1); var w0 = await sdNow(); await p.click('#sbTrip'); await ride(1, 1); var w1 = await sdNow(); await ride(3, 1); var w2 = await sdNow();
+  ck('3j. boron too low: the trip button warns before and during the pull, and Reset pulls the shutdown rods anyway',
+     /^Boron too low: pulling the shutdown rods can go prompt critical/.test(w0.warn || '') && /BORON TOO LOW/.test(w0.sub) && /BORON TOO LOW/.test(w1.sub) && w1.sd > 0 && w2.sd === 627,
+     JSON.stringify([w0, w1.sd, w1.sub, w2.sd]));
 
   /* ---- 4. feed to 0: the flash, the clock, the manual trip ---- */
   await fresh();

@@ -3889,7 +3889,7 @@
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
     '<li><b>Reactor Trip</b> flashes when a real plant would trip itself. Here, tripping is your call.</li>' +
     '<li><b>Reactivity</b> (under the plant) — what each cause is adding or taking away. ZERO starts the count again and remembers that moment; <b>TRY AGAIN</b> takes the plant back to it (or to the start, if you never pressed ZERO).</li>' +
-    '<li><b>Shutdown rods</b> — hold IN or OUT, about 3 seconds all the way. They come out only with the control rods fully in, and not if the boron is too low.</li>' +
+    '<li><b>Shutdown rods</b> — out at power, they drop on a trip; <b>Reset</b> pulls them back out in about 3 seconds. The Reset button warns you first if that pull could go prompt critical.</li>' +
     '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition and reset.</li>' +
     '</ol>' +
     '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button></p>' +

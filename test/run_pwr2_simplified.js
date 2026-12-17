@@ -162,15 +162,24 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "boron_speed: eng.simplified === true ? SIMPLE_BORON_SPEED : undefined", "boron_speed: SIMPLE_BORON_SPEED"],
   ['the VCT holdup keeps its shipped drain on the simplified plant',
    'engines/pwr2/pwr2_cvcs.js', "var dv = drain(Ev, bFlow, vctHoldupKg(), dt);", "var dv = drain(Ev, inFlow, vctHoldupKg(), dt);"],
-  /* critic round 1 H1/H2 — coordinator default: the startup-order interlock and never-critical-on-shutdown-rods door */
-  ['the startup-order interlock is dropped at the door',
-   'engines/pwr2/pwr2_engine.js', "    if (eng.rodSteps > 0) {\n      throw new Error('SHUTDOWN ROD WITHDRAWAL BLOCKED: drive", "    if (false) {\n      throw new Error('SHUTDOWN ROD WITHDRAWAL BLOCKED: drive"],
-  ['the interlock does not hold during motion',
-   'engines/pwr2/pwr2_engine.js', "(eng.rodSteps > 0 || sdPullWouldCrit(eng))) eng.sdTarget = eng.sdSteps;", "(sdPullWouldCrit(eng))) eng.sdTarget = eng.sdSteps;"],
-  ['the critical-on-shutdown-rods door is dropped at the door',
-   'engines/pwr2/pwr2_engine.js', "    if (sdPullWouldCrit(eng)) {", "    if (false) {"],
-  ['the subcritical margin is gone (the shutdown rods may take the core critical)',
-   'engines/pwr2/pwr2_engine.js', "  var SIMPLE_SD_MARGIN_PCM = 500;", "  var SIMPLE_SD_MARGIN_PCM = -1e9;"],
+  /* OWNER RULING 2026-12-16 ("Go with your proposals"): no rod stop acts, Reset pulls the shutdown rods, warn don't lock */
+  ['a rod stop still clamps the simplified plant\'s control bank in motion',
+   'engines/pwr2/pwr2_engine.js', "if (eng._rodStopSig && move > 0 && eng.simplified !== true)", "if (eng._rodStopSig && move > 0)"],
+  ['a rod stop still refuses a withdrawal press on the simplified plant',
+   'engines/pwr2/pwr2_engine.js', "    if (eng.simplified === true) return;\n    var causes = eng.rpsReport", "    var causes = eng.rpsReport"],
+  ['the full PWR loses its rod stops too',
+   'engines/pwr2/pwr2_engine.js', "if (eng._rodStopSig && move > 0 && eng.simplified !== true)", "if (false)"],
+  ['Reset does not pull the shutdown rods on the simplified plant',
+   'engines/pwr2/pwr2_shell.js', "      if (e.simplified === true) EN.command(e, 'sd_target', bankSteps());\n", ""],
+  ['Reset pulls the shutdown rods on the full PWR too',
+   'engines/pwr2/pwr2_shell.js', "      if (e.simplified === true) EN.command(e, 'sd_target', bankSteps());\n", "      EN.command(e, 'sd_target', bankSteps());\n"],
+  ['the boron-too-low warning is dropped',
+   'engines/pwr2/pwr2_engine.js', "    if (sdPullWouldCrit(eng)) return 'Boron too low", "    if (false) return 'Boron too low"],
+  /* critic round 2 M1/M2: the prediction is at the no-load state, from the plant's (restorable) state */
+  ['the prediction uses the CURRENT moderator and fuel temperatures (the stale hot-penalty class)',
+   'engines/pwr2/pwr2_engine.js', "return K.reactivity(kin, T, T, eng.cv.boron_ppm", "return K.reactivity(kin, G.primaryTavg(eng.sys), eng.rx.fuel.T_fuel_c, eng.cv.boron_ppm"],
+  ['the door reads an unsaved cache (reads 0 after Try again or a load)',
+   'engines/pwr2/pwr2_engine.js', "    return sdNoLoadRhoPcm(eng) > -SIMPLE_SD_MARGIN_PCM;", "    return (typeof eng._sdCache === 'number' ? eng._sdCache : 0) > -SIMPLE_SD_MARGIN_PCM;"],
   ['try again ignores the ZERO mark (always the boot point)',
    'layers/simulation_service.js', "var tgt = this._retryMark || this._retryBoot;", "var tgt = this._retryBoot || this._retryMark;"],
   ['the boot point is never armed',
@@ -660,45 +669,47 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      dS.dC <= -25 && dF.dC > -3, 'simplified ' + dS.dC.toFixed(1) + ', shipped ' + dF.dC.toFixed(1) + ' ppm at 300 s');
 })();
 
-// ---------------------------------------------------------------- 11b. the shutdown rods' doors (#950 arcade, critic round 1)
-/* COORDINATOR DEFAULT while the owner decides. MEASURED before the doors (critic): hot full power, shutdown
- * bank in, wait 60 / 180 s, out in 3 s -> 1.03 / 1.12 beta; mine: control bank in, dilute 200 ppm, shutdown
- * bank out -> 1.35 beta, 406 % power. After: worst constructed pull 0.96 beta (control bank, fast, hot zero
- * power). beta = 650 pcm (pwr2_kinetics 0.006502). */
+// ---------------------------------------------------------------- 11b. rod stops and the shutdown rods (#950 arcade)
+/* OWNER RULING 2026-12-16, "Go with your proposals" (RULINGS.md): (1) no rod stop acts on the simplified
+ * plant — they compute and their alarms light, the rods keep moving; (2)/(3) no shutdown-rod panel and no
+ * locks: Reset pulls the shutdown rods out in ~3 s and the board warns when that pull is unsafe. The full
+ * PWR keeps its rod stops and its Reset. */
 (function () {
   function msg(svc, c) { try { var r = svc.handleCommand(c); return r && r.message ? String(r.message) : ''; } catch (e) { return String(e.message || e); } }
   function ride(svc, T, f) { var t0 = svc.simTime; while (svc.simTime - t0 < T - 1e-9) { var s = svc.tick(); if (f && s) f(s, svc.simTime - t0); } }
-  /* (a) hot full power: shutdown bank in, then OUT with the control bank at 606 -> refused by name, stays in */
-  var A = boot(true), eA = A.engine.eng; A.timeAcceleration = 1; A.tick();
-  A.handleCommand({ action: 'rod_start', group_id: 'shutdown_rods', direction: -1 }); ride(A, 5);
-  var mA = msg(A, { action: 'rod_start', group_id: 'shutdown_rods', direction: 1 }); ride(A, 5);
-  ck('shutdown doors: withdrawal with the control bank out is REFUSED by name and the bank stays in',
-     /SHUTDOWN ROD WITHDRAWAL BLOCKED: drive the control rods fully IN/.test(mA) && eA.sdSteps === 0, 'sd ' + eA.sdSteps.toFixed(0) + ', ctrl ' + eA.rodSteps.toFixed(0) + ', "' + mA.slice(0, 60) + '"');
-  /* (b) hot zero power: trip, reset (both banks at 0), shutdown OUT ~3 s with the control bank in */
-  function hzp() { var s = boot(true, 'hot_zero_power'); s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' }); ride(s, 5); s.handleCommand({ action: 'reset_rps' }); ride(s, 1); return s; }
-  var B = hzp(), eB = B.engine.eng, tOut = null, b0 = eB.sdSteps;
-  B.handleCommand({ action: 'rod_start', group_id: 'shutdown_rods', direction: 1 });
-  ride(B, 6, function (s, t) { if (tOut === null && eB.sdSteps >= 627) tOut = t; });
-  ck('shutdown doors: with the control bank fully in, the shutdown bank comes OUT in 2.5-3.5 s',
-     b0 === 0 && tOut !== null && tOut >= 2.5 && tOut <= 3.5, 'from ' + b0 + ', full out at ' + tOut);
-  /* (c) the interlock holds during motion: the control bank leaves the bottom mid-pull, the pull stops */
-  var Cc = hzp(), eC = Cc.engine.eng;
-  Cc.handleCommand({ action: 'rod_start', group_id: 'shutdown_rods', direction: 1 }); ride(Cc, 1);
-  Cc.handleCommand({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' }); ride(Cc, 4);
-  ck('shutdown doors: the pull stops the moment the control bank leaves the bottom',
-     eC.sdSteps > 100 && eC.sdSteps < 400 && eC.sdTarget === eC.sdSteps, 'sd ' + eC.sdSteps.toFixed(0) + ', ctrl ' + eC.rodSteps.toFixed(0));
-  /* (d) never critical on the shutdown rods: PLANTED 200 ppm dilution with both banks in */
-  var D = hzp(), eD = D.engine.eng; eD.cv.boron_ppm -= 200; ride(D, 1);
-  var mD = msg(D, { action: 'rod_start', group_id: 'shutdown_rods', direction: 1 }), pkD = -1e9; ride(D, 6, function (s) { pkD = Math.max(pkD, s.true_state.reactivity_pcm); });
-  ck('shutdown doors: a pull that would go critical on the shutdown rods (planted -200 ppm) is REFUSED by name; peak < 1 beta',
-     /would go critical on the shutdown/.test(mD) && eD.sdSteps === 0 && pkD < 650, 'sd ' + eD.sdSteps.toFixed(0) + ', peak ' + pkD.toFixed(0) + ' pcm, "' + mD.slice(0, 60) + '"');
-  /* (e) the worst constructed pull: shutdown out, then the control bank OUT at fast, held, hot zero power */
-  var E = hzp(), eE = E.engine.eng, pkE = -1e9;
-  E.handleCommand({ action: 'rod_start', group_id: 'shutdown_rods', direction: 1 }); ride(E, 5);
-  E.handleCommand({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
-  ride(E, 200, function (s) { pkE = Math.max(pkE, s.true_state.reactivity_pcm); });
-  ck('shutdown doors: worst constructed withdrawal (shutdown out, control bank fast, hot zero power) peaks below 1.0 beta (650 pcm)',
-     eE.sdSteps === 627 && pkE < 650, 'peak ' + pkE.toFixed(0) + ' pcm = ' + (pkE / 650).toFixed(3) + ' beta');
+  function holdOut(simp) {
+    var svc = boot(simp), e = svc.engine.eng, r = { stop: false, refused: '' }; svc.timeAcceleration = 1; svc.tick();
+    msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' });
+    ride(svc, 20, function () { if (e.rpsReport && e.rpsReport.rod_stop) { r.stop = true;
+      if (!r.refused) r.refused = msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' }) || 'accepted'; } });
+    r.rod = e.rodSteps; return r;
+  }
+  var hS = holdOut(true), hF = holdOut(false);
+  ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press is accepted',
+     hS.stop && hS.rod === 627 && hS.refused === 'accepted', 'stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
+  ck('rod stops, full PWR: unchanged — the 103 % stop holds the bank and refuses the press by name',
+     hF.stop && hF.rod < 615 && /ROD WITHDRAWAL BLOCKED/.test(hF.refused), 'rod ' + hF.rod.toFixed(1) + ', press "' + hF.refused.slice(0, 40) + '"');
+  function tripPlant(simp, ic, dppm) { var s = boot(simp, ic), e = s.engine.eng; s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' });
+    var n = 0; while ((e.sdSteps > 0 || e.rodSteps > 0) && n++ < 200) s.tick(); e.cv.boron_ppm -= dppm || 0; s.tick(); return s; }
+  var R = tripPlant(true, 'hot_full_power'), eR = R.engine.eng, wR = R.assembleSnapshot().control_state.sd_pull_warning, tR = null;
+  R.handleCommand({ action: 'reset_rps' }); ride(R, 5, function (s, t) { if (tR === null && eR.sdSteps >= 627) tR = t; });
+  ck('Reset, simplified: pulls the shutdown rods fully out in ~3 s (control rods stay in); no warning when the pull is safe',
+     tR !== null && tR >= 2.5 && tR <= 3.5 && eR.rodSteps === 0 && wR === null, 'out at ' + tR + ' s, ctrl ' + eR.rodSteps + ', warning ' + wR);
+  var Rf = tripPlant(false, 'hot_full_power'), eRf = Rf.engine.eng; Rf.handleCommand({ action: 'reset_rps' }); ride(Rf, 5);
+  ck('Reset, full PWR: unchanged — the shutdown rods stay in', eRf.sdSteps === 0, 'sd ' + eRf.sdSteps);
+  /* the warning, honest (critic round 2 M1): after a trip from hot full power, PLANT -250 ppm once the rods are in.
+   * The stale prediction (last step's total + bank worth) called this safe; it went critical (critic MEASURED). */
+  var W = tripPlant(true, 'hot_full_power', 250), eW = W.engine.eng, wW = W.assembleSnapshot().control_state.sd_pull_warning, pkW = -1e9;
+  W.handleCommand({ action: 'reset_rps' }); ride(W, 30, function (s) { pkW = Math.max(pkW, s.true_state.reactivity_pcm); });
+  ck('warning: a -250 ppm core after a trip shows "Boron too low: ... prompt critical" (no-load prediction), and Reset pulls the bank anyway',
+     /^Boron too low: pulling the shutdown rods can go prompt critical/.test(wW || '') && eW.sdSteps === 627,
+     'warning "' + wW + '", prediction ' + RD.pwr2.engine.ARCADE.sdNoLoadRhoPcm(eW).toFixed(0) + ' pcm, sd ' + eW.sdSteps + ', peak ' + (pkW / 650).toFixed(2) + ' beta');
+  /* critic round 2 M2: Try again to a mark taken mid-pull replays to 627 (no cached state) */
+  var Gq = tripPlant(true, 'hot_full_power'), eG = Gq.engine.eng; Gq.handleCommand({ action: 'reset_rps' }); ride(Gq, 1);
+  var gMark = eG.sdSteps; Gq.handleCommand({ action: 'set_retry_mark' }); ride(Gq, 4); var gRun1 = eG.sdSteps;
+  Gq.handleCommand({ action: 'try_again' }); var eG2 = Gq.engine.eng, gAt = eG2.sdSteps; ride(Gq, 4);
+  ck('Try again to a mark taken mid-pull replays the pull to 627',
+     gMark > 100 && gMark < 600 && gRun1 === 627 && gAt === gMark && eG2.sdSteps === 627, 'mark ' + gMark.toFixed(0) + ', first run ' + gRun1 + ', after Try again ' + gAt.toFixed(0) + ' -> ' + eG2.sdSteps.toFixed(0));
 })();
 
 // ---------------------------------------------------------------- 12. try again (#950 arcade)

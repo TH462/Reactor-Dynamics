@@ -144,16 +144,15 @@
       val.textContent = fmt(g.steps, 0); mx.textContent = String(mxs);
     } };
   }
-  /* hold-to-move, one group at a time: heldRod is the direction, heldGid the group (the arrow keys drive
-   * the control rods; the SHUTDOWN RODS buttons pass 'shutdown_rods', #950 arcade critic H1) */
-  var heldGid = 'control_rods', sdWhy = null;
+  /* hold-to-move, one group at a time: heldRod is the direction, heldGid the group. The board drives only
+   * the control rods (the shutdown rods have no board control, owner 2026-12-16; Reset pulls them). */
+  var heldGid = 'control_rods';
   function rodStart(dir, gid) {
     gid = gid || 'control_rods';
     if (heldRod === dir && heldGid === gid) return; if (heldRod) rodStop();
     heldRod = dir; heldGid = gid;
-    var r = cmd(gid === 'shutdown_rods' ? { action: 'rod_start', group_id: gid, direction: dir }
+    cmd(gid === 'shutdown_rods' ? { action: 'rod_start', group_id: gid, direction: dir }
                                          : { action: 'rod_start', group_id: gid, direction: dir, speed: 'normal' });
-    if (gid === 'shutdown_rods') sdWhy = (r && (r.type === 'blocked' || r.type === 'error')) ? (r.message || 'refused') : null;
   }
   function rodStop() { if (!heldRod) return; heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid }); }
   function buildRodButtons(parent, y, gid) {
@@ -180,19 +179,6 @@
       var g = rodGroup(s, gid) || {};
       bin.classList.toggle('bd-active', !!g.moving && g.direction < 0);
       bout.classList.toggle('bd-active', !!g.moving && g.direction > 0);
-    } };
-  }
-  /* WHY THE SHUTDOWN RODS WILL NOT COME OUT (#950 arcade, the startup-order interlock — coordinator default):
-   * read from the plant's own rod positions, or the engine's refusal of the last press */
-  function buildSdWhy(parent, y) {
-    var w = el('div', 'sbd-row', '<span class="lbl word sdwhy"></span>', 'top:' + y + 'px'); parent.appendChild(w);
-    var t = w.firstChild;
-    return { update: function (s) {
-      var c = rodGroup(s, 'control_rods') || {}, g = rodGroup(s, 'shutdown_rods') || {};
-      var mx = g.max_steps || 627, txt = '';
-      if (fin(g.steps) && g.steps < mx && fin(c.steps) && c.steps > 0.5) txt = 'OUT locked: control rods must be fully IN first';
-      else if (sdWhy && fin(g.steps) && g.steps < mx) txt = /critical/.test(sdWhy) ? 'OUT locked: boron too low, it would go critical' : 'OUT locked';
-      t.textContent = txt; w.setAttribute('data-why', txt);
     } };
   }
   function buildFeedMode(parent, y) {
@@ -266,6 +252,16 @@
         sub.innerHTML = 'TRIP LIMIT CROSSED<br>' + names[0].toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;') + (names.length > 1 ? ' +' + (names.length - 1) : '');
         t.title = 'A real plant would trip itself now. This one leaves it to you.\nPast the limit: ' + names.join(', ') + '\nPress to trip the reactor.';
       } else { sub.innerHTML = '&nbsp;'; t.title = 'Trip the reactor: drop every rod. It flashes when the plant crosses a limit where a real plant would trip itself.'; }
+      /* THE SHUTDOWN-ROD PULL WARNING (OWNER RULING 2026-12-16, "Go with your proposals", item 3): Reset pulls
+       * the shutdown rods out in ~3 s; when that pull is unsafe the button says so before and during it, and
+       * the pull still happens. The plant computes it (control_state.sd_pull_warning). */
+      var warn = CS(s).sd_pull_warning || '';
+      t.setAttribute('data-sd-warn', warn);
+      t.classList.toggle('sdwarn', !!warn);
+      if (warn && !(tripped && wt.length) && !lit) {
+        sub.innerHTML = '⚠ ' + warn.split(':')[0].toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;') + '<br>SHUTDOWN ROD PULL CAN GO PROMPT CRITICAL';
+        t.title = warn + '.\n' + (tripped ? 'Reset pulls the shutdown rods out in about 3 seconds anyway.' : 'The shutdown rods are coming out now.') + '\n' + t.title;
+      }
     } };
   }
 
@@ -428,7 +424,6 @@
       if (r.kind === 'slider') { if (p.id === 'pzr' && D().pressurizerAuto) { /* AUTO/MAN row would go here */ } sliders[r.ctl] = buildSlider(b, r.y, r.ctl); }
       else if (r.kind === 'rodbar') { var k1 = r.group === 'shutdown_rods' ? 'sdBar' : 'bar'; rodUI = rodUI || {}; rodUI[k1] = buildRodBar(b, r.y, r.group); }
       else if (r.kind === 'rodbtns') { var k2 = r.group === 'shutdown_rods' ? 'sdBtns' : 'btns'; rodUI = rodUI || {}; rodUI[k2] = buildRodButtons(b, r.y, r.group); }
-      else if (r.kind === 'sdwhy') { rodUI = rodUI || {}; rodUI.why = buildSdWhy(b, r.y); }
       else if (r.kind === 'feedmode') { if (D().feedAuto) feedUI = buildFeedMode(b, r.y); }
       else if (r.kind === 'readout') readouts.push(buildReadout(b, r.y, r));
       else if (r.kind === 'word') { var we = el('div', 'sbd-row', '<span class="lbl word"></span>', 'top:' + r.y + 'px'); b.appendChild(we);
@@ -504,7 +499,7 @@
     window.removeEventListener('blur', rodStop);
     if (host && root && root.parentNode === host) host.removeChild(root);
     host = null; root = null; world = null; stage = null; under = null; mounted = false; last = null;
-    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null; sdWhy = null;
+    C = {}; tilesI = []; sliders = {}; readouts = []; pipesDrawn = {}; trip = null; rodUI = null; feedUI = null; rx = null; relief = null;
     wouldTripPrev = false;
   }
   function render(s) {
