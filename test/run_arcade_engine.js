@@ -26,6 +26,8 @@
  *   H1 never zero ×3  ← old_steady_detector  (power/Tavg-rate detector, re-latching every sub-step)
  *   H1 auto latch     ← xe_ref_never         (the reference never latches)
  *   L-b hot leg       ← hot_leg_lag          (Thot lags with the loop, as round 1 had it)
+ *   N1 Tavg gauge ×2  ← tavg_lumped_gauge    (the gauge reads the lumped Ta again)
+ *   N2 every latch ×3 ← old_steady_detector  (latches mid-transient)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
  * the measured figure is printed. Engine-direct only: the service and board are not timed here.
@@ -44,7 +46,7 @@ function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log(' 
 /* the three rides the xenon-reference checks use (critic round 2): two load cuts and a trip followed by a
  * restart through 8 % (reset at 60 s, both banks pulled, load 30 MWe) */
 var RIDES = [
-  { name: '100→80 MWe', acts: [{ t: 0, c: { action: 'set_load_target', mwe: 80 } }] },
+  { name: '100→80 MWe', T: 4200, acts: [{ t: 0, c: { action: 'set_load_target', mwe: 80 } }] },
   { name: '100→50 MWe', acts: [{ t: 0, c: { action: 'set_load_target', mwe: 50 } }] },
   { name: 'trip + restart', acts: [{ t: 0, c: { action: 'scram' } }, { t: 60, c: { action: 'reset_rps' } },
     { t: 61, c: { action: 'set_rod_target', group_id: 'shutdown', steps: 627 } }, { t: 65, c: { action: 'set_rod_target', group_id: 'control', steps: 627 } },
@@ -128,7 +130,7 @@ var PROBES = [
     RIDES.forEach(function (rd) {
       var E = NS.createEngine({ inject: inject }), bad = 0, n = 0;
       rd.acts.filter(function (a) { return a.t === 0; }).forEach(function (a) { E.command(a.c); });
-      for (var t = 1; t <= 3600; t++) {
+      for (var t = 1; t <= (rd.T || 3600); t++) {
         E.step(1.0); rd.acts.filter(function (a) { return a.t === t; }).forEach(function (a) { E.command(a.c); });
         var x = E.state.xenon_effect; if (Math.abs(x.rate_pcm_s) > 0.1) { n++; if (Math.abs(x.xenon_change_pcm) < 1e-6) bad++; }
       }
@@ -136,16 +138,50 @@ var PROBES = [
     });
     return out;
   } },
+  { name: 'N2 every automatic latch is quiet', inj: 'old_steady_detector', run: function (inject) {
+    /* every latch on every ride, sampled at the sub-step: a single mid-transient latch reds this */
+    var out = [];
+    RIDES.forEach(function (rd) {
+      var E = NS.createEngine({ inject: inject }), prev = E.state.xenon_effect.xenon_ref_pcm, latches = 0, loud = 0, worst = '';
+      rd.acts.filter(function (a) { return a.t === 0; }).forEach(function (a) { E.command(a.c); });
+      var T = rd.T || 3600;
+      for (var k = 1; k <= T * 20; k++) {
+        E.step(0.05);
+        if (k % 20 === 0) rd.acts.filter(function (a) { return a.t === k / 20; }).forEach(function (a) { E.command(a.c); });
+        var x = E.state.xenon_effect;
+        if (x.xenon_ref_pcm !== prev) {
+          prev = x.xenon_ref_pcm; latches++;
+          var di = Math.abs(E.state.iodine_pct_eq - E.state.power_pct) / E.state.power_pct;
+          var ok = Math.abs(x.rate_pcm_s) < 0.02 && di < 0.01 && Math.abs(x.xenon_ref_t - E.state.t) < 0.06 && Math.abs(x.xenon_ref_power_pct - E.state.power_pct) < 0.1;
+          if (!ok) { loud++; if (!worst) worst = ' first loud at ' + E.state.t.toFixed(1) + ' s, rate ' + x.rate_pcm_s.toFixed(3) + ', iodine off ' + (100 * di).toFixed(1) + ' %'; }
+        }
+      }
+      out.push(['every automatic latch has |rate| < 0.02 pcm/s, iodine within 1 %, ref time and power stamped — ' + rd.name + ' (' + T + ' s)', loud === 0, latches + ' latch(es), ' + loud + ' loud' + worst]);
+    });
+    return out;
+  } },
   { name: 'H1 automatic latch', inj: 'xe_ref_never', run: function (inject) {
-    var E = NS.createEngine({ inject: inject }), ref0 = E.state.xenon_effect.xenon_ref_pcm, latches = 0, prev = ref0, rateAt = null, chAt = null;
+    var E = NS.createEngine({ inject: inject }), ref0 = E.state.xenon_effect.xenon_ref_pcm, latches = 0, prev = ref0, rateAt = null, chAt = null, times = [];
     E.command({ action: 'set_load_target', mwe: 80 });
-    for (var t = 1; t <= 3600; t++) {
+    for (var t = 1; t <= 4200; t++) {
       E.step(1.0); var x = E.state.xenon_effect;
-      if (x.xenon_ref_pcm !== prev) { latches++; prev = x.xenon_ref_pcm; rateAt = x.rate_pcm_s; chAt = x.xenon_change_pcm; }
+      if (x.xenon_ref_pcm !== prev) { latches++; prev = x.xenon_ref_pcm; times.push(t); if (latches === 1) { rateAt = x.rate_pcm_s; chAt = x.xenon_change_pcm; } }
     }
-    return [['after 100→80 MWe the reference latches by itself exactly once, on a quiet xenon (|rate| < 0.02 pcm/s)',
-      latches === 1 && Math.abs(rateAt) < 0.02 && Math.abs(chAt) < 1,
-      latches + ' latch(es); rate there ' + (rateAt === null ? '-' : rateAt.toFixed(4)) + ' pcm/s, ref ' + prev.toFixed(0) + ' pcm']];
+    /* "exactly once" was a 3,600 s window artefact: at 4,200 s a second, equally quiet latch appears (N2 grades every one) */
+    return [['after 100→80 MWe the reference latches by itself, the first time on a quiet xenon (|rate| < 0.02 pcm/s)',
+      latches >= 1 && Math.abs(rateAt) < 0.02 && Math.abs(chAt) < 1,
+      latches + ' latch(es) at ' + times.join(', ') + ' s; first rate ' + (rateAt === null ? '-' : rateAt.toFixed(4)) + ' pcm/s; last ref ' + prev.toFixed(0) + ' pcm']];
+  } },
+
+  /* ---- critic round 3 N1: the Tavg gauge is the mean of the leg gauges ---- */
+  { name: 'N1 Tavg gauge = mean of legs', inj: 'tavg_lumped_gauge', run: function (inject) {
+    var out = [];
+    [{ action: 'set_rcp', running: false }, { action: 'scram' }].forEach(function (act) {
+      var E = NS.createEngine({ inject: inject }), worst = 0, wt = 0; E.command(act);
+      for (var i = 1; i <= 3000; i++) { E.step(0.1); var g = E.state.inst, d = (g.tavg_c - 0.5 * (g.thot_c + g.tcold_c)) * 1.8; if (Math.abs(d) > Math.abs(worst)) { worst = d; wt = i / 10; } }
+      out.push(['gauge Tavg = mean of the Thot and Tcold gauges within 0.1 °F over 300 s — ' + act.action, Math.abs(worst) <= 0.1, 'worst ' + worst.toFixed(3) + ' °F at ' + wt.toFixed(1) + ' s']);
+    });
+    return out;
   } },
 
   /* ---- critic round 2 L-b: Thot reads the core ΔT at once; only Tcold waits for the loop ---- */
