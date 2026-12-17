@@ -259,9 +259,8 @@ pointers here, never a changelog (owner, 2026-07-27).
 No build step: open `index.html` (the landing page; the PWR card opens `ui/shell.html?engine=pwr2`)
 or `ui/shell.html` directly, or serve the folder statically; it runs from `file://`. Standalone
 engine pages: `test_rbmk.html`, `test_bwr.html`. Offline single file:
-`node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB);
-`tools/make_portable.cmd` wraps it (batch files stay pure ASCII — one UTF-8 em dash ends an
-`if (…)` block early). `test/run_portable.js` keeps that possible — read its header before adding
+`node tools/make_portable.js` → `dist/Reactor_Dynamics_<version>.html` (~2.5 MB).
+`test/run_portable.js` keeps that possible — read its header before adding
 any runtime load.
 
 ## Running the tests
@@ -308,6 +307,11 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   `LANES.md` §9). No agent where no judgement is needed and the facts are in hand. A brief carries
   constraints and numbers, not rationale. Never cut the re-measurement pass, the injection proof
   on every added check, or the agent saying what it did not verify. Worked cases: `SOP.md` §6.
+- **Context and call economy** (owner, 2026-12-17, adopting the Atomic Sandbox process review of
+  2026-12-03: there, 983M tokens in 9 days, about half avoidable). Keep the main session under ~150k
+  context; compact at each commit or merge (state lives in the issue and `TUNING_LOG.md`). Batch
+  independent reads and greps into one message; read a range once, not in slices. Say nothing on a
+  no-change notification. Every brief carries the batch and no-polling lines.
 - **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18). Well-scoped = the
   brief already names the files, the interface and the checks; Opus buys an open diagnosis or
   per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);

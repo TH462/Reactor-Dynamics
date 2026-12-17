@@ -233,6 +233,13 @@ and a quote.
   more efficient with time and tokens without sacrificing quality?")*. Counted across two lanes that
   day: ~34 dispatches, 13 full `run_all` runs, ~8 h of gate wall time; the expensive agents ran
   300–360 tool calls each; seven agents ran 84–156 for five of them, then 1231 and 2274.
+- **Context and call economy.** *(OWNER, 2026-12-17: "I believe atomic sandbox, and the Hermes system
+  both have some newer methods of token, saving and time, saving and stuff that methods that we worked
+  out. Can you take a look at those and see what you could implement?")* Adopted from the Atomic
+  Sandbox process review (`~/dev/Project_Gadget/scratch/process-review/REPORT.md`, 2026-12-03; its
+  owner adopted it that day): the lead's context reached 605k, 356 text-only replies to
+  notifications cost 86M tokens, and 92 % of subagent turns made one tool call (2,317 single small
+  reads, 298M).
 - **Sonnet by default, Opus where judgement is the work.** *(OWNER DIRECTIVE, 2026-09-18: "change
   our standard practice to use sonnet agents for well scoped work and only use opus agents for
   Work that needs more intelligence")*
