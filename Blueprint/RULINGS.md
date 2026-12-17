@@ -391,6 +391,34 @@ and a quote.
   carries none of the relief heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
   not 2.14 (UNVERIFIED); (3) one RELIEF OPEN lamp on the simplified board, read from instruments;
   (4) the full PWR is unchanged, bit for bit. Items (2)–(3) of the row above stand.
+- **Simplified PWR: meltdown — instant makeup on the SECONDARY relief paths only; the PORV and the
+  pressurizer safeties lose inventory to the PRT again (#950).** *(OWNER, 2026-12-16: "Go with your
+  proposals")*, answering the coordinator's proposal: "Meltdown on the Simplified plant: instant
+  makeup on the SECONDARY relief paths only; primary relief (PORV, pressurizer safeties) loses
+  inventory to the PRT again, as on a real plant." It stands on the earlier ruling *(OWNER,
+  2026-12-16: "2. We should include meltdown.")* (row "Simplified PWR decisions" above). Scope:
+  exactly this item. It SUPERSEDES the primary half of item (1) of the vent-plus-makeup row above
+  (the primary makeup at the charging connection and the PRT bypass are retired); the SG safeties'
+  and ADV's instant makeup, the RELIEF OPEN lamp, the condenser scale and the full PWR stand.
+- **Simplified PWR: the primary relief makeup becomes a switch the owner can try both ways (#950).**
+  *(OWNER, 2026-12-16: "3. I'm not sold on this yet. Can we make it a toggle option so I can try both
+  and then decide?")*, on the row above. The switch is his ruling; its shape is the next row.
+- **Simplified PWR: ONE switch, PRIMARY AUTO-FILL, default ON (#950). Coordinator proposal 2026-12-16
+  on the owner's words; NOT an owner ruling, pending his confirmation.** *(OWNER, 2026-12-16: "If we
+  have charging in manual we will slowly overfill the plant since there's no letdown. Don't we want
+  an auto fill for the primary loop that has an on off toggle?")* The coordinator merged this with
+  the makeup switch above: ON = the automatic pressurizer level control runs charging and the PORV
+  and pressurizer safeties' discharge is made up at once (PRT bypassed); OFF = level control off,
+  charging held at the flow that balances letdown (seal injection included) at the moment of
+  switching, and the relief fills the PRT and leaves the RCS; the automatic letdown isolation on low
+  pressurizer level stays in both positions. Refused by name on the full PWR; an old save loads ON.
+  Neither position protects the core on a loss of feed with no trip (MEASURED 2026-12-16): OFF, pumps
+  running — damage 136.8 min, melt 306.3 min; OFF, pumps stopped at core void > 0.5 — damage 21.5 min,
+  melt 46.5 min; ON, pumps running — no damage in 10 h but the RCS drains to 2,563 kg; ON, pumps
+  stopped — damage 385 min, melt 467 min (critic).
+- **Simplified PWR: the reactor coolant pumps get their ON/OFF control on the board (#950).**
+  *(OWNER, 2026-12-16: "The coolant pumps should have the on/off controls")* Built as a COOLANT PUMPS
+  ON/OFF panel beside the pump, reading the breaker and sending the full board's `set_rcp`.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram
   itself can be the hot well level gauge. We can shorten the YouTube inside the diagram and then add
   a level indication on the left side, similar to the pressurizer and steam generator. This

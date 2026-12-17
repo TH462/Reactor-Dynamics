@@ -98,6 +98,12 @@
     // open — PORV, pressurizer safeties, SG safeties, steam ADV (#950 vent plus instant makeup,
     // coordinator proposal 2026-12-16 on the owner's words; read from instruments, HR1).
     reliefLamp: { x: 760, y: 280, w: 200, h: 44 },
+    // PRIMARY AUTO-FILL switch (#950, coordinator proposal 2026-12-16 on the owner's words: "Don't we
+    // want an auto fill for the primary loop that has an on off toggle?"): ON / OFF, stage units.
+    autoFill: { x: 12, y: 404, w: 290, h: 64 },
+    // COOLANT PUMPS ON / OFF beside the pump (owner 2026-12-16: "The coolant pumps should have the on/off
+    // controls"); reads the breaker, sends set_rcp.
+    pumpCtl: { x: 880, y: 430, w: 190, h: 64 },
     // Loop temperature tags on the legs.
     tags: [
       { x: 770, y: 350, label: 'THOT', read: 'thot' },

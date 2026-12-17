@@ -3883,7 +3883,7 @@
    * the lines that point at them go. */
   var IDLE_INSTR_SIMPLE_HTML =
     '<div class="instr-idle">' +
-    '<p class="instr-idle-lead">Free play on the Simplified PWR: no automatic trip; feed and pressurizer start in manual.</p>' +
+    '<p class="instr-idle-lead">Free play on the Simplified PWR: no automatic trip; feed and pressurizer start in manual; PRIMARY AUTO-FILL starts ON (automatic charging, relief-valve water put back).</p>' +
     '<ol class="instr-idle-list">' +
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +

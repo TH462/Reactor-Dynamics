@@ -798,6 +798,9 @@ physical-quantity vocabulary.
                                       //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
     "heater_demand_pct": float|null,   // the operator's manual heater demand, % of the bank; null in auto (#950)
+    "primary_auto_fill": bool,        // PWR2 Simplified (#950, coordinator proposal 2026-12-16 on the owner's words): ON = automatic
+                                      //   pressurizer level control runs charging + PORV/safety discharge made up at once, PRT bypassed;
+                                      //   OFF = level control off, charging held at the letdown balance, relief fills the PRT. Always false on the full PWR
     "heater_auto": bool, "spray_auto": bool,   // pressurizer controls in engine auto (override null) — Automate tab state
 
     "charging_flow_normalized": float,   // CVCS charging SETPOINT (command) — under AUTO the true flow (instruments.charging_flow) modulates away from this

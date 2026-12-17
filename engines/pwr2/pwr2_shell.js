@@ -1204,6 +1204,9 @@
     /* set_rcp: OFF secures the pump (the trip actuator + the SECURED display latch), ON is
      * a real motor start since #507 wave 9 (offsite-bus gated in the engine — the refusal
      * surfaces through #505's path when the grid is down) */
+    /* #950 the simplified plant's PRIMARY AUTO-FILL switch (coordinator proposal 2026-12-16 on the
+     * owner's words); the engine refuses it on the full PWR by name */
+    set_primary_auto_fill: function (e, c) { EN.command(e, 'primary_auto_fill', c.on !== false); },
     set_rcp:          function (e, c) {
       if (c.running === false) {
         EN.command(e, 'pump_trip', true);
@@ -2393,6 +2396,7 @@
       /* THE OPERATOR'S MANUAL HEATER DEMAND, % of the full bank (#950 Phase 1b, critic M1); null in AUTO.
        * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
       heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
+      primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL; always false on the full PWR */
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
       /* THE DIAL'S OWN SPAN (#598 item 3), 1700-2500 psig. The board's setpoint box declared
@@ -2846,6 +2850,9 @@
         /* THE SIMPLIFIED PWR PROFILE (#950): the plant's identity, not a lineup — a save made on the
          * Simplified PWR must load as one. An old save has none: the shipped plant (migrated below). */
         simplified: e.simplified === true,
+        /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16). An old save has none: ON on the
+         * simplified plant, off on the full PWR (migrated below). */
+        primary_auto_fill: e.primary_auto_fill === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2962,6 +2969,9 @@
      * like the MG set above. The profile also rides `_opts`, so a reset() after the load rebuilds
      * the SAME plant rather than the constructor's. */
     if (st.scalars.simplified === undefined) e.simplified = false;
+    /* #950 PRIMARY AUTO-FILL MIGRATION: a save from before the switch loads ON on the simplified
+     * plant (the rc9 behaviour it was saved with), false on the full PWR. */
+    if (st.scalars.primary_auto_fill === undefined) e.primary_auto_fill = e.simplified === true;
     this._opts = Object.assign({}, this._opts, { simplified: e.simplified === true });
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */

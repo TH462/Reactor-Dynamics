@@ -1024,6 +1024,15 @@
      * relief-to-condenser rule this note first described). The
      * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
     if (eng.simplified) eng.cd.makeup_enabled = false;
+    /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md:
+     * "Can we make it a toggle option so I can try both and then decide?" / "Don't we want an auto
+     * fill for the primary loop that has an on off toggle?"). ONE switch, simplified plant only.
+     * ON (the default): the AUTOMATIC pressurizer level control runs charging (_plcsAuto) and the
+     * PORV/safety discharge is made up at once at the charging connection, PRT bypassed. OFF: the
+     * level controller is held off, charging is held at the flow that balances letdown at the moment
+     * of switching (balancedChargingDemand), and the relief fills the PRT and leaves the RCS, as on
+     * the full PWR. The full PWR is always false (and refuses the command). */
+    eng.primary_auto_fill = eng.simplified ? opts.primary_auto_fill !== false : false;
     return eng;
   }
 
@@ -1105,6 +1114,19 @@
   }
 
   /* ---- THE ONE DOOR ------------------------------------------------------------------------ */
+  /* #950 PRIMARY AUTO-FILL OFF: the charging demand (fraction of the pump's rating) at which charging
+   * plus seal injection equals letdown NOW — the same orifice/RHR law pwr2_cvcs steps, read off this
+   * plant's state. Held fixed afterwards: letdown follows pressure, so the inventory drifts. */
+  function balancedChargingDemand(eng) {
+    var C = CV.CVCS, cv = eng.cv, P = eng.sys.P;
+    var iso = cv.letdownIsolated === true, dP = P - C.letdown_backpressure_mpa;
+    var orifice = (iso || cv.letdownOpen <= 0 || dP <= 0) ? 0 : cv.letdownOpen * cv.K * Math.sqrt(dP);
+    var rhrPath = (!iso && eng.rh && eng.rh.running === true) ? CV.normalLetdownKgs() : 0;
+    var letdown = Math.max(orifice, rhrPath);
+    var seal = eng._chargingPumpOn === false ? 0 : CV.gpmToKgs(CV.sealInjectionGpm(), 1000);
+    var max = CV.gpmToKgs(C.charging_max_gpm(), 1000);
+    return Math.max(0, Math.min(1, (letdown - seal) / max));
+  }
   function command(eng, name, value) {
     switch (name) {
       case 'load_mwe':       eng.tb.load_target_mwe = Math.max(0, Math.min(MWE_RATED, +value)); break;
@@ -1275,6 +1297,17 @@
         /* operator isolation AND the operator's reset; the SI-driven latch re-asserts on
          * the next step if the sourced 32 s condition still stands */
         eng.fw.isolated = !!value;
+        break;
+      case 'primary_auto_fill':
+        /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): the full PWR
+         * has no such switch, and says so by name (#505/#545 surfaced refusal) */
+        if (eng.simplified !== true) {
+          throw new Error('pwr2_engine: primary auto-fill REFUSED — only the Simplified PWR has it; ' +
+            'the full PWR runs charging from its own panel and relieves to the PRT');
+        }
+        eng.primary_auto_fill = !!value;
+        if (value) { eng._plcsAuto = true; }
+        else { eng._plcsAuto = false; eng.cv.chargingDemand = balancedChargingDemand(eng); }
         break;
       /* hotwell makeup/reject against the CST — coordinator recommendation pending owner ruling 2026-12-16 */
       case 'hotwell_makeup':
@@ -2270,16 +2303,15 @@
           break;
         }
       }
-      /* #950 VENT PLUS INSTANT MAKEUP, PRIMARY (coordinator proposal 2026-12-16 on the owner's
-       * words, RULINGS.md — NOT an owner ruling: "Or we could cap the pressure without losing
-       * inventory?  This would be like having a fast makeup source while relieving pressure.").
-       * On the simplified plant the PORV and code-safety discharge leaves with its enthalpy (the
-       * pressurizer's own debit, above) and the SAME mass returns in the same step as the loop's
-       * debit, at the existing charging connection (the cold leg) and at the charging stream's own
-       * enthalpy (pwr2_cvcs's h_in, the regen-HX outlet). It does not ride the charging pumps: an
-       * arcade makeup source, DECLARED, no real plant has it. Boron: the stream carries the
-       * loop's own concentration, so the one ledger needs no entry. */
-      if (eng.simplified === true) {
+      /* #950 PRIMARY RELIEF MAKEUP — rides the PRIMARY AUTO-FILL switch on the simplified plant
+       * (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md). ON (default): the
+       * PORV and code-safety discharge leaves with its enthalpy (the pressurizer's own debit, above)
+       * and the SAME mass returns in the same step at the existing charging connection (the cold
+       * leg) at the charging stream's own enthalpy (pwr2_cvcs's h_in); the PRT is bypassed (mPz
+       * below). It does not ride the charging pumps: an arcade source, DECLARED, no real plant has
+       * it. Boron: the loop's own concentration, so the one ledger needs no entry. OFF: no source,
+       * the relief fills the PRT and leaves the RCS exactly as on the full PWR. */
+      if (eng.simplified === true && eng.primary_auto_fill !== false) {
         var chgIn = (cvr.sources || [])[0];
         srcs.push({ node: 'cold_leg', mdot: eng._pzRelief, h: chgIn ? chgIn.h : W.h_l(60, sys.P), tag: 'relief_makeup' });
       }
@@ -2363,7 +2395,9 @@
     eng._pzReliefH = pzr.relief_h;
     eng._pzSurgeHeat = pzr.surge_heat_kW || 0;
     /* the level controller drives charging unless the operator took it */
-    if (eng.cv.chargingDemand === null || eng._plcsAuto !== false) {
+    /* #950: the simplified plant's PRIMARY AUTO-FILL OFF holds the level controller off whatever
+     * else asks for AUTO (always true on the full PWR) */
+    if ((eng.cv.chargingDemand === null || eng._plcsAuto !== false) && !(eng.simplified === true && eng.primary_auto_fill === false)) {
       eng.cv.chargingDemand = pzr.charging_demand;
     }
     /* THE 17 % CUT ISOLATES; IT DOES NOT RE-LINE THE PLANT (#624 item 14, owner-ruled
@@ -2569,10 +2603,10 @@
      * `dtAcc`, the plant's own report. Mass the plant did not lose cannot arrive anywhere, so a
      * refused step delivers nothing and a mid-latch step delivers its accepted fraction. */
     var mBr = br && !toSG && br.mdot_kgs > 0 ? br.mdot_kgs : 0;
-    /* #950 vent plus instant makeup (coordinator proposal 2026-12-16): on the simplified plant the
-     * relief does NOT go to the PRT — the tank sees no flow, and the vented steam's mass and energy
-     * leave the model (its mass is returned as makeup, above); containment sees nothing either. */
-    var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;
+    /* #950 PRIMARY AUTO-FILL (coordinator proposal on the owner's words): with it ON the tank
+     * sees no flow (the vented mass came back as makeup, above); OFF, and on the full PWR always,
+     * the relief reaches the PRT. */
+    var mPz = eng._pzRelief > 0 && !(eng.simplified === true && eng.primary_auto_fill !== false) ? eng._pzRelief : 0;
     if (!eng.ctm.prt) eng.ctm.prt = CT.createPrt({});
     /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
      * would have made is never stepped rather than stepped and dropped (critic L1) */

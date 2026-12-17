@@ -63,6 +63,10 @@ var PATCH = {
   relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
   relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
   relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
+  rcp_send_dead:       [B, "function (on) { cmd({ action: 'set_rcp', running: on }); });", "function (on) {});"],
+  rcp_label_rotor:     [B, "function (s) { return IN(s).rcp_running === true; },", "function (s) { return (IN(s).rcs_flow || 0) > 2; },"],
+  autofill_send_dead:  [B, "function (on) { cmd({ action: 'set_primary_auto_fill', on: on }); });", "function (on) {});"],
+  autofill_lamp_stuck: [B, "function (s) { return CS(s).primary_auto_fill !== false; },", "function (s) { return true; },"],
   /* #950 arcade, owner ruling 2026-12-16: Reset pulls the shutdown rods; the trip button warns */
   sd_warn_hidden:      [B, "var warn = CS(s).sd_pull_warning || '';", "var warn = '';"],
   panel_back:          ['ui/diagram/board/pwr_simple_board_data.js', "      { id: 'boron', title: 'BORON',", "      { id: 'sdrods', title: 'SHUTDOWN RODS', x: 320, y: 400, w: 200, h: 100, rows: [ { kind: 'rodbtns', y: 30, group: 'shutdown_rods' } ] },\n      { id: 'boron', title: 'BORON',"],
@@ -342,6 +346,39 @@ function shadowRoot() {
   });
   ck('4j. the lamp lights on each relief channel alone (PORV indicator, PZR safety, SG safety, ADV above 1 %) and on none without one',
      law.none === '' && law.porv === 'porv' && law.pzr === 'pzr_safety' && law.sg === 'sg_safety' && law.adv === 'adv' && law.advCrack === '', JSON.stringify(law));
+
+  /* ---- 4k. COOLANT PUMPS ON/OFF on the board (owner 2026-12-16: "The coolant pumps should have the on/off
+   * controls"): OFF sends set_rcp through the service; the pump stops and loop flow coasts down rather than
+   * vanishing; the panel reads the BREAKER, so it says OFF during the coastdown, and ON restarts (critic M2). ---- */
+  await fresh();
+  await ride(3, 10);
+  var p0 = await snap();
+  await p.click('[data-sb-rcp="off"]'); await p.waitForTimeout(100);
+  var pc = await cmds();
+  await ride(2, 1); var p2 = await snap();
+  var lab2 = await p.evaluate(function () { var e = document.getElementById('sbPumps'); return e ? e.getAttribute('data-rcp') + '|' + document.querySelector('[data-sb-rcp="off"]').classList.contains('bd-active') + '|' + e.title : null; });
+  await ride(60, 10); var p60 = await snap();
+  ck('4k. COOLANT PUMPS OFF sends set_rcp through the service; the pump stops and loop flow coasts (2 s, then 60 s)',
+     pc.indexOf('set_rcp') >= 0 && p2.i.rcp_running === false && p2.i.rcs_flow > 30 && p60.i.rcs_flow < p2.i.rcs_flow - 20,
+     JSON.stringify({ cmds: pc, flow0: p0.i.rcs_flow, flow2: p2.i.rcs_flow, flow60: p60.i.rcs_flow, run: p2.i.rcp_running }));
+  await p.click('[data-sb-rcp="on"]'); await ride(1, 1); var pOn = await snap();
+  ck('4k2. the panel reads the breaker: OFF while the rotor still turns (2 s), with the hover; ON restarts the pump',
+     /^off\|true\|Reactor coolant pumps — click to stop \/ start$/.test(lab2 || '') && p2.i.rcs_flow > 30 && pOn.i.rcp_running === true,
+     JSON.stringify({ label: lab2, flow2: p2.i.rcs_flow, restarted: pOn.i.rcp_running }));
+
+  /* ---- 4l. PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): OFF and ON through
+   * the service; the switch reads control_state, and OFF takes the level controller out of AUTO. ---- */
+  await fresh();
+  await ride(2, 10);
+  var af0 = await p.evaluate(function () { var e = document.getElementById('sbAutoFill'); return e ? e.getAttribute('data-autofill') + '|' + e.title.length : null; });
+  await p.click('[data-sb-autofill="off"]'); await ride(1, 1);
+  var afOff = await snap(), afOffD = await p.evaluate(function () { return document.getElementById('sbAutoFill').getAttribute('data-autofill'); });
+  await p.click('[data-sb-autofill="on"]'); await ride(1, 1);
+  var afOn = await snap(), afOnD = await p.evaluate(function () { return document.getElementById('sbAutoFill').getAttribute('data-autofill'); }), afc = await cmds();
+  ck('4l. PRIMARY AUTO-FILL reads ON at start; OFF and ON go through the service; OFF takes charging out of AUTO, ON puts it back',
+     /^on\|\d{2,}/.test(af0 || '') && afOff.c.primary_auto_fill === false && afOff.c.cvcs_auto === false && afOffD === 'off' &&
+     afOn.c.primary_auto_fill === true && afOn.c.cvcs_auto === true && afOnD === 'on' && afc.filter(function (x) { return x === 'set_primary_auto_fill'; }).length === 2,
+     JSON.stringify({ start: af0, off: [afOff.c.primary_auto_fill, afOff.c.cvcs_auto, afOffD], on: [afOn.c.primary_auto_fill, afOn.c.cvcs_auto, afOnD] }));
 
   /* ---- 6. the full PWR, and the profile across a plant switch ---- */
   await p.evaluate(function () { RD.__dev.switchEngine('pwr2'); RD.__dev.service().stop(); });
