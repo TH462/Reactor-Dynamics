@@ -223,13 +223,15 @@ var MUTATIONS = [
    'layers/simulation_service.js', "this._retryBootPending = simp === true;", "this._retryBootPending = false;"],
   /* 2026-12-17 (owner: "tavg drops when I lower load"): the simplified plant's dumps hold steam pressure */
   ['the simplified plant\'s dumps stay in Tavg mode (a load cut lowers Tavg and raises power)',
-   'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) { eng.dcDrivers.mode = 'pressure';", "if (false) {"],
-  ['the simplified dump setpoint is the 7.03 MPa default (the safety hangs open near its reseat)',
-   'engines/pwr2/pwr2_engine.js', "eng.dcDrivers.pressure_setpoint_mpa = SIMPLE_DUMP_SETPOINT_MPA; }", "}"],
+   'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';", ""],
+  ['the simplified dumps lose their anti-windup (a full rejection holds the safety open ~50 s near its reseat)',
+   'engines/pwr2/pwr2_engine.js', "    if (eng.simplified && eng.dcDrivers) eng.dcDrivers.pressure_int_floor_zero = true;", ""],
+  ['the dump anti-windup leaks onto the full PWR',
+   'engines/pwr2/pwr2_dumpctl.js', "drivers.pressure_int_floor_zero === true ? 0 :", "true ? 0 :"],
   ['steam pressure dumps leak onto the full PWR',
-   'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) {", "if (eng.dcDrivers && eng.dcDrivers.mode === undefined) {"],
+   'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';", "if (eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';"],
   ['an old simplified save keeps its Tavg-mode dumps (migration dropped)',
-   'engines/pwr2/pwr2_shell.js', "if (e.simplified === true && e.dcDrivers && e.dcDrivers.mode === undefined) {", "if (false) {"],
+   'engines/pwr2/pwr2_shell.js', "    if (e.simplified === true && e.dcDrivers && e.dcDrivers.mode === undefined) e.dcDrivers.mode = 'pressure';\n", ""],
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
@@ -576,8 +578,8 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
    * dumps opened on the loss-of-load error at once (MEASURED 2026-12-16: 0 lifts, peak 871.1 psig) and held Tavg on the
    * falling program. Holding the header at its no-load setpoint they open only above it, so a FULL rejection with no trip
    * overshoots into one brief safety lift -- what the plant does with these dumps, and the RELIEF OPEN lamp shows it.
-   * MEASURED at the 6.97 MPa setpoint (pwr2_engine SIMPLE_DUMP_SETPOINT_MPA): 1 lift, open 8.1 s, peak 1109.6 psig (at the
-   * 7.03 MPa default the safety hung open 49.0 s near its reseat). The bars below are the new form: C-9 still never drops; at most one lift, short;
+   * MEASURED with the dump anti-windup (pwr2_dumpctl pressure_int_floor_zero): 1 lift, ~5.6 s, peak ~1094 psig; without it
+   * the wound integral held the safety open 49.0 s near its reseat. The bars below are the new form: C-9 still never drops; at most one lift, short;
    * the peak bounded under 1,125 psig (7.86 MPa). Cuts to 80 and 50 MWe still lift none (loadcut measurement, TUNING_LOG). */
   ck('relief, simplified: a full rejection never drops C-9 (the condenser takes the 100 % dump) and lifts a safety at most once, for under 15 s',
      S.c9 === 0 && S.lifts <= 1 && S.liftS < 15, S.c9 + ' C-9 transitions, ' + S.lifts + ' safety lifts, open ' + S.liftS.toFixed(1) + ' s in 300 s');
@@ -943,11 +945,16 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   ck('load cut 100 -> 50 MWe, rods held: Tavg RISES at least 5 degF in 5 min and never dips 0.5 degF below its start (MEASURED ~+10)',
      T1 - T0 >= 5 && mn > T0 - 0.5, T0.toFixed(1) + ' -> ' + T1.toFixed(1) + ' degF, min ' + mn.toFixed(1));
   ck('load cut 100 -> 50 MWe, rods held: power FALLS (moderator feedback) below 90 %', P1 < 90 && P1 < P0, P0.toFixed(1) + ' -> ' + P1.toFixed(1) + ' %');
+  var fp = boot(false); fp.timeAcceleration = 1; fp.handleCommand({ action: 'set_steam_dump', mode: 'pressure' });
+  var tf = fp.simTime; while (fp.simTime < tf + 60) fp.tick();
+  ck('dumps: the full PWR keeps the shipped pressure PI (no anti-windup): held at power under the setpoint its integral winds below zero',
+     fp.engine.eng.dc.pErrInt < -1e-6 && fp.engine.eng.dcDrivers.pressure_int_floor_zero !== true, 'pErrInt ' + fp.engine.eng.dc.pErrInt.toFixed(4));
   var b = JSON.parse(JSON.stringify(boot(true).saveState()));
   /* an rc11 simplified save, as written: no driver selection (scalars.dcDrivers {}) and the controller's own mode 'tavg' */
   b.engine.state.scalars.dcDrivers = {}; b.engine.state.dc.mode = 'tavg';
   var s2 = new RD.SimulationService({ seed: 4242 }); s2.loadState(b); s2.running = true; s2.tick();
-  ck('dumps: a simplified save with no dump selection (before 2026-12-17) loads in steam pressure mode', s2.assembleSnapshot().control_state.steam_dump_mode === 'pressure', s2.assembleSnapshot().control_state.steam_dump_mode);
+  ck('dumps: a simplified save with no dump selection (before 2026-12-17) loads in steam pressure mode, with the anti-windup', s2.assembleSnapshot().control_state.steam_dump_mode === 'pressure' && s2.engine.eng.dcDrivers.pressure_int_floor_zero === true,
+     s2.assembleSnapshot().control_state.steam_dump_mode + ', floor ' + s2.engine.eng.dcDrivers.pressure_int_floor_zero);
 })();
 
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */

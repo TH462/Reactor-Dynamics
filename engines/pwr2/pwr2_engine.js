@@ -200,7 +200,6 @@
    * exactly what the original run predicted. Not covered: xenon decaying AFTER the bank is out.
    * Simulator-only rule, declared. */
   var SIMPLE_SD_MARGIN_PCM = 500;
-  var SIMPLE_DUMP_SETPOINT_MPA = 6.97;   /* the simplified plant's steam-pressure dump setpoint (2026-12-17), see createEngine */
   var SIMPLE_POWER_SCREEN_PCT = 5000;   /* the model-held power screen on the simplified plant */
   function sdNoLoadRhoPcm(eng) {
     var K = RD.kinetics, kin = eng.rx && eng.rx.kin;
@@ -1033,11 +1032,13 @@
      * (80 MWe: +7.8 degF, 79.3 %; 0 MWe: +10.4 degF, 72.3 %, safeties open 6 s). Steam pressure mode is a real dump mode
      * (WTSM 11.2.2.1) and the one this plant's controls imply: nothing automatic chases a temperature program, so the
      * dumps act only as the steam header's relief below the safeties. At-power ICs only (the others already choose).
-     * THE SETPOINT, 6.97 MPa (996 psig): an immediate full rejection with no trip lifts one SG safety either way (peak
-     * 1109 psig), but at the 7.03 MPa default the header then hangs near the reseat and the safety stays open 49.0 s;
-     * MEASURED 7.00 -> 8.5 s, 6.97 -> 8.1 s, 6.94 -> 8.1 s. The low-power IC's header sits at 982 psig, 14 psi under it,
-     * dumps shut (MEASURED, 5 min). */
-    if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) { eng.dcDrivers.mode = 'pressure'; eng.dcDrivers.pressure_setpoint_mpa = SIMPLE_DUMP_SETPOINT_MPA; }
+     * The setpoint is the shipped no-load one (7.03 MPa, 1005 psig); the low-power IC's header is 982 psig, dumps shut.
+     * WITH ANTI-WINDUP (pwr2_dumpctl `pressure_int_floor_zero`): without it the integral, wound to its clamp at power,
+     * kept the dumps shut until ~36 psi over the setpoint and a full rejection held one SG safety open 50.5 s at this
+     * setpoint (37.0 s at 7.00 MPa, 7.7 s at 6.97 -- a cliff). With it, MEASURED 6.94-7.03 MPa: one lift, 4.9-5.9 s,
+     * peak 1089-1096 psig (Opus critic round 1 found the cliff). */
+    if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';
+    if (eng.simplified && eng.dcDrivers) eng.dcDrivers.pressure_int_floor_zero = true;
     /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md:
      * "Can we make it a toggle option so I can try both and then decide?" / "Don't we want an auto
      * fill for the primary loop that has an on off toggle?"). ONE switch, simplified plant only.
