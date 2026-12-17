@@ -584,6 +584,10 @@
       }
       EN.command(e, 'reset_protection', true);
       e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
+      /* THE SIMPLIFIED PLANT'S RESET PULLS THE SHUTDOWN RODS (OWNER RULING 2026-12-16, "Go with your
+       * proposals", item 3): out in ~3 s, whatever the warning says — the board has no shutdown-rod
+       * control. The full PWR keeps them where they are. */
+      if (e.simplified === true) EN.command(e, 'sd_target', bankSteps());
     },
     /* THE ROD DRIVE MG SETS (#903; OWNER RULING 2026-12-14, "2. A") — trip their supply, and
      * restore it. The trip is the Ginna EOP action "trip the buses feeding the rod drive
@@ -2471,6 +2475,8 @@
       /* the commanded boron rate — the board's BORATING/DILUTING/HOLD word and the
        * boron_trim channel's read-back both key on this one field (#507 wave 1) */
       boron_adjust: e.cv.boron_rate_cmd || 0,
+      /* the simplified plant's shutdown-rod pull warning (owner 2026-12-16; null when safe, absent on the full PWR) */
+      sd_pull_warning: e.simplified === true ? EN.ARCADE.sdPullWarning(e) : undefined,
       /* what the makeup path is actually DELIVERING, ppm/s signed (#654) — the batch
        * totalizer counts this, not the command, because the blender clamps at pure water /
        * the acid tank and the plant then delivers less than it was asked */

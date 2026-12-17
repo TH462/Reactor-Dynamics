@@ -105,3 +105,7 @@
 #simpleBoard .sbd-rx .cell.net { grid-area: 4 / 2; }
 #simpleBoard .sbd-sl.warn .lbl { color: #ffd166; }
 #simpleBoard .sbd-rx .hd .calc { font-size: 9px; letter-spacing: .12em; color: #7f96a8; border: 1px solid #2f3f4b; border-radius: 3px; padding: 0 5px; }
+#simpleBoard .sbd-trip.sdwarn { gap: 1px; }
+#simpleBoard .sbd-trip.sdwarn .sub { color: #ffd166; letter-spacing: 0; line-height: 1.15; }
+#simpleBoard .sbd-trip.sdwarn .sub .sdw-head { display: block; font-size: 16px; font-weight: 700; }
+#simpleBoard .sbd-trip.sdwarn .sub .sdw-body { display: block; font-size: 14px; }   /* #950 arcade: the shutdown-rod pull warning (owner 2026-12-16) */

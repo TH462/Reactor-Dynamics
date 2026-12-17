@@ -511,17 +511,18 @@
             <p class="halt-lead">The simulator has stopped calculating and is holding the last
               state it could compute. The clock is still running, but <strong>nothing on the
               board is moving and controls will not take effect.</strong></p>
-            <p>This is not a crash, and it is not something you did wrong. The plant reached a
+            <p id="haltExplain">This is not a crash, and it is not something you did wrong. The plant reached a
               condition the physics model has no way to compute — in practice the far end of a
               deep loss of coolant, where the water property tables run out below about
               15&nbsp;pounds per square inch absolute. Rather than invent numbers for it, the
               model stops and says so.</p>
             <p class="halt-why mono" id="haltWhy"></p>
-            <p class="halt-note">Everything you can see is the last valid reading. To carry on,
+            <p class="halt-note" id="haltNote">Everything you can see is the last valid reading. To carry on,
               reset the plant to its initial condition — the current run cannot be continued.</p>
           </div>
           <div class="halt-foot">
             <button class="btn" id="haltInspect">Leave it — let me look at the board</button>
+            <button class="btn halt-go" id="haltRetry" hidden>Try again</button>
             <button class="btn halt-go" id="haltReset">Reset plant</button>
           </div>
         </div>
