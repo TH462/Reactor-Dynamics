@@ -130,6 +130,8 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true) {\n        var chgIn", "      if (true) {\n        var chgIn"],
   ['the primary makeup returns half the relieved mass',
    'engines/pwr2/pwr2_engine.js', "mdot: eng._pzRelief, h: chgIn", "mdot: 0.5 * eng._pzRelief, h: chgIn"],
+  ['the primary makeup returns saturated steam, not charging water (critic M1)',
+   'engines/pwr2/pwr2_engine.js', "h: chgIn ? chgIn.h : W.h_l(60, sys.P)", "h: W.h_g(sys.P)"],
   ['the simplified relief still fills the PRT',
    'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;"],
   ['the PRT bypass leaks onto the shipped plant (its PORV stops filling the tank)',
@@ -521,6 +523,17 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   /* THE PRIMARY. Heaters 100 %, spray 0 until the relief lifts, then 120 s more. The RCS ledger is
    * sys.M_total less every CVCS kilogram (integrated at the module's own dt, so nothing else moves it on
    * the simplified plant: no SI, no breaks). Block shut forces the code safeties; block open, the PORV. */
+  /* critic M1: the makeup's ENTHALPY, read off the plant step's own source list during the lift */
+  var MKH = { n: 0, bad: 0, hMax: 0, hcMin: Infinity }, sp0 = RD.pwr2.sources.stepPlant;
+  RD.pwr2.sources.stepPlant = function (sys, dt, d) {
+    (d && d.sources || []).forEach(function (q) {
+      if (q.tag !== 'relief_makeup' || !(q.mdot > 0)) return;
+      var hc = NaN; sys.nodes.forEach(function (n) { if (n.id === 'cold_leg') hc = n.h; });
+      MKH.n++; MKH.hMax = Math.max(MKH.hMax, q.h); MKH.hcMin = Math.min(MKH.hcMin, hc);
+      if (!(q.h > 0 && q.h <= hc)) MKH.bad++;
+    });
+    return sp0.apply(this, arguments);
+  };
   var CVI = 0, cv0 = RD.pwr2.cvcs.stepCVCS;
   RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVI += (r.net_kgs || 0) * dt; return r; };
   function pzRide(simp, block, cap) {
@@ -543,7 +556,9 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
     return r;
   }
   var PS = pzRide(true, false, 1200), PP = pzRide(true, true, 900), PF = pzRide(false, true, 900);
-  RD.pwr2.cvcs.stepCVCS = cv0;
+  RD.pwr2.cvcs.stepCVCS = cv0; RD.pwr2.sources.stepPlant = sp0;
+  ck('relief, simplified: the primary makeup arrives as charging water, 0 < h <= the cold leg\'s enthalpy, on every lift step',
+     MKH.n > 10 && MKH.bad === 0, MKH.n + ' makeup steps, ' + MKH.bad + ' out of band, h max ' + MKH.hMax.toFixed(1) + ' kJ/kg vs cold leg min ' + MKH.hcMin.toFixed(1) + ' kJ/kg');
   ck('relief, simplified: the pressurizer code safeties lift and the RCS keeps its mass (residual under 1 kg)',
      PS.safLifts >= 1 && PS.relief > 30 && Math.abs(PS.resid) < 1,
      PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PS.resid.toFixed(3) + ' kg');

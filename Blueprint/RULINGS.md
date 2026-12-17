@@ -360,10 +360,10 @@ and a quote.
   as the 'arcade' version.")* The build is the coordinator's proposal, the default while he gives no
   other answer. It SUPERSEDES item (1) of the closed-secondary row above: (1) the pressurizer PORV
   and code safeties, the SG code safeties and the steam ADV all vent — the fluid leaves with its
-  enthalpy, which caps the pressure — and the same mass returns in the same step as cool water: the
-  primary's at the charging connection (cold leg) at the charging stream's enthalpy, the
-  secondary's into the hotwell; the PRT sees no flow and the condenser carries none of the relief
-  heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
+  enthalpy, which caps the pressure — and the same mass returns in the same step as cooler water:
+  the primary's at the charging enthalpy, about 515 °F (268 °C) at power, through the charging
+  connection (cold leg); the secondary's into the hotwell at condensate temperature; the PRT sees no flow and the condenser
+  carries none of the relief heat, with or without circulating water; (2) the simplified condenser's capacity scale is 1.5,
   not 2.14 (UNVERIFIED); (3) one RELIEF OPEN lamp on the simplified board, read from instruments;
   (4) the full PWR is unchanged, bit for bit. Items (2)–(3) of the row above stand.
 - **The hotwell level is drawn in the condenser itself (#950).** *(OWNER, 2026-12-16: "The diagram

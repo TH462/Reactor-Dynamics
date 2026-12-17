@@ -244,7 +244,10 @@
   /* ONE lamp for the four relief paths (#950 vent plus instant makeup — coordinator proposal
    * 2026-12-16 on the owner's words: "Or we could cap the pressure without losing inventory?").
    * HR1: every input is an instrument — the PORV position indicator, the pressurizer safety
-   * monitor, the SG safety indication and the ADV position. */
+   * monitor, the SG safety indication and the ADV position. porv_indicator is the COMMANDED
+   * position (pwr2_shell, the TMI-2 indicator kept): with the block valve shut it can read open
+   * with no flow, and the lamp lights. The simplified board has no block-valve control, so only
+   * a command from outside the board (instructor, console) can get there. */
   function reliefOpen(s) {
     var i = IN(s), on = [];
     if (i.porv_indicator === 'open') on.push('porv');
@@ -507,6 +510,7 @@
   RD.PwrSimpleBoard = {
     mount: mount, unmount: unmount, render: render, lineup: lineup,
     isMounted: function () { return mounted; },
+    reliefOpen: reliefOpen,   // the RELIEF OPEN lamp's input law, exposed for verify_simple_board_ui 4j
     lastSnapshot: function () { return last; },
     // test seams (verify_simple_board_ui): the same paths a player's hands take
     slider: function (k) { return sliders[k] || null; },
