@@ -107,16 +107,35 @@ var MUTATIONS = [
   ['a service load does not take the profile from the plant it installed',
    'layers/simulation_service.js', "    this._simplified = !!(eng.eng && eng.eng.simplified === true);\n", ''],
   /* #950 CLOSED SECONDARY — coordinator proposal 2026-12-16 on the owner's "simpler is better" */
-  ['the simplified safeties/ADV still leave the loop (routing to the condenser dropped)',
-   'engines/pwr2/pwr2_engine.js', "var reliefCond = (eng.simplified === true && cr.available) ? rr.safety_kgs + rr.adv_kgs : 0;", "var reliefCond = 0;"],
-  ['the condenser routing leaks onto the shipped plant (its safeties stop venting)',
-   'engines/pwr2/pwr2_engine.js', "var reliefCond = (eng.simplified === true && cr.available) ?", "var reliefCond = (cr.available) ?"],
-  ['relief steam "condenses" with the condenser lost (critic M1)',
-   'engines/pwr2/pwr2_engine.js', "var reliefCond = (eng.simplified === true && cr.available) ?", "var reliefCond = (eng.simplified === true) ?"],
+  /* re-pointed 2026-12-16 (vent plus instant makeup, coordinator proposal on the owner's words):
+   * the closed secondary's reliefCond became reliefMakeup; same claims, same red count (1 each) */
+  ['the simplified safeties/ADV leave the loop (the secondary makeup dropped)',
+   'engines/pwr2/pwr2_engine.js', "var reliefMakeup = eng.simplified === true ? rr.safety_kgs + rr.adv_kgs : 0;", "var reliefMakeup = 0;"],
+  ['the secondary makeup leaks onto the shipped plant (its safeties stop venting)',
+   'engines/pwr2/pwr2_engine.js', "var reliefMakeup = eng.simplified === true ?", "var reliefMakeup = true ?"],
+  /* replaces 'relief steam "condenses" with the condenser lost (critic M1)': the rule it guarded is
+   * retired — the makeup no longer needs the condenser, so gating it on C-9 is now the defect */
+  ['the secondary makeup is gated on the condenser again (the retired closed-secondary rule)',
+   'engines/pwr2/pwr2_engine.js', "var reliefMakeup = eng.simplified === true ?", "var reliefMakeup = (eng.simplified === true && cr.available) ?"],
   ['the simplified condenser is not sized for the 100 % dump (critic M2: C-9 limit cycle)',
    'engines/pwr2/pwr2_engine.js', "capacity_scale: eng.simplified === true ? SIMPLE_COND_SCALE : undefined,", "capacity_scale: undefined,"],
-  ['the relief steam returned to the condenser carries no heat',
-   'engines/pwr2/pwr2_engine.js', "(eng.simplified === true ? (eng.cd.last_relief_cond_kgs || 0) : 0),", "0,"],
+  /* replaces 'the relief steam returned to the condenser carries no heat' (the inverse is now the
+   * rule): a planted 100 kg/s of relief steam in the condenser's duty while the safeties are open */
+  ['the relief heat still loads the condenser',
+   'engines/pwr2/pwr2_engine.js', "dump_kgs: (eng.cd.last_dump_kgs || 0),", "dump_kgs: (eng.cd.last_dump_kgs || 0) + (eng.simplified === true && eng.rl.safety_open ? 100 : 0),"],
+  /* #950 VENT PLUS INSTANT MAKEUP, PRIMARY + PRT (coordinator proposal 2026-12-16 on the owner's words) */
+  ['the primary makeup is dropped (the relief drains the RCS)',
+   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true) {\n        var chgIn", "      if (false) {\n        var chgIn"],
+  ['the primary makeup leaks onto the shipped plant',
+   'engines/pwr2/pwr2_engine.js', "      if (eng.simplified === true) {\n        var chgIn", "      if (true) {\n        var chgIn"],
+  ['the primary makeup returns half the relieved mass',
+   'engines/pwr2/pwr2_engine.js', "mdot: eng._pzRelief, h: chgIn", "mdot: 0.5 * eng._pzRelief, h: chgIn"],
+  ['the primary makeup returns saturated steam, not charging water (critic M1)',
+   'engines/pwr2/pwr2_engine.js', "h: chgIn ? chgIn.h : W.h_l(60, sys.P)", "h: W.h_g(sys.P)"],
+  ['the simplified relief still fills the PRT',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;", "var mPz = eng._pzRelief > 0 ? eng._pzRelief : 0;"],
+  ['the PRT bypass leaks onto the shipped plant (its PORV stops filling the tank)',
+   'engines/pwr2/pwr2_engine.js', "var mPz = eng._pzRelief > 0 && eng.simplified !== true ? eng._pzRelief : 0;", "var mPz = 0;"],
   ['the simplified plant boots with makeup on',
    'engines/pwr2/pwr2_engine.js', "    if (eng.simplified) eng.cd.makeup_enabled = false;\n", ""],
   ['makeup is turned off on the shipped plant too',
@@ -441,36 +460,40 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
      F.pk > 0.2 && F.pk < 0.5 && S.pk > 2.5 * F.pk, 'peak dump ' + (F.pk * 100).toFixed(1) + ' % of rated vs ' + (S.pk * 100).toFixed(1) + ' %');
 })();
 
-/* 11. THE CLOSED SECONDARY (#950) — coordinator proposal 2026-12-16 on the owner's "simpler is
- * better" (RULINGS.md; NOT an owner ruling). Simplified: the code safeties and the ADV discharge
- * to the condenser WHILE IT IS AVAILABLE, makeup/reject is off, and the condenser is sized for the
- * 100 % dump (UNVERIFIED, pwr2_engine SIMPLE_COND_SCALE). Shipped: vents to atmosphere, makeup on.
- * MEASURED 2026-12-16 from hot full power, rods held:
- *   full rejection (1200 s): 0 C-9 transitions, dumps 164.2-164.9 kg/s after 30 s, 810.3-871.1
- *     psig, 0 safety lifts, backpressure peak 2.42 inHg abs (before the sizing: 205, 0-213.4,
- *     818.3-1091.1, 18, 7.61);
- *   MSIV shut at power (300 s): safeties open 292 s, peak 1155.4 psig, inventory change 0 kg;
- *   CW pumps off (300 s): relief vents, inventory change -30,257 kg.
- * The full rejection no longer lifts the safeties, so the relief path's closure is graded on the
- * MSIV-shut ride, where every kilogram of steam leaves through the safeties and the ADV. */
+/* 11. THE SIMPLIFIED PLANT'S RELIEF: VENT PLUS INSTANT MAKEUP (#950) — coordinator proposal 2026-12-16
+ * on the owner's words (RULINGS.md; NOT an owner ruling): "Or we could cap the pressure without losing
+ * inventory?  This would be like having a fast makeup source while relieving pressure."; "We could
+ * think of the simplified plant as the 'arcade' version." Every relief path of the simplified plant
+ * (pressurizer PORV and code safeties, SG code safeties, steam ADV) VENTS — the fluid leaves with its
+ * enthalpy, which caps the pressure — and the same mass returns in the same step as cool water: the
+ * primary's at the charging connection, the secondary's into the hotwell. The PRT sees no flow and the
+ * condenser carries none of the relief heat. Makeup/reject stays off; the condenser is sized 1.5x
+ * (UNVERIFIED, pwr2_engine SIMPLE_COND_SCALE). Shipped: the PORV fills the PRT, the safeties vent.
+ * MEASURED 2026-12-16 from hot full power, rods held (vent plus makeup, scale 1.5):
+ *   full rejection (1200 s): 0 C-9 transitions, 0 safety lifts, peak 871.1 psig, backpressure peak
+ *     4.57 inHg abs, inventory change 0 kg;
+ *   MSIV shut at power (300 s): SG safeties open 291.5 s, peak 1155.5 psig, inventory change 0 kg;
+ *   heaters 100 %, spray 0, PORV block shut (900 s): one code-safety lift, 55.4 kg relieved, peak
+ *     2485.6 psig, RCS mass change less net CVCS 0.000 kg (before: -48.7 kg, PRT +49.1 kg); PRT 0 kg;
+ *   the same, block open (408 s): PORV open 8.5 s, 20.7 kg relieved, residual 0.000 kg, PRT 0 kg;
+ *   shipped, block open: residual -19.0 kg, PRT +19.3 kg. */
 (function () {
   function inv(e) { return e.sg.mass + e.cd.hotwell_kg; }
   function ride(simp, act, T) {
     var svc = boot(simp), e = svc.engine.eng, t0 = svc.simTime;
     /* at construction, before any step (the service steps once on install) */
     var r = { mkBoot: RD.pwr2.engine.createEngine(simp ? { simplified: true } : {}).cd.makeup_enabled,
-              pk: 0, liftS: 0, lifts: 0, c9: 0, reliefMax: 0, svc: svc };
+              pk: 0, liftS: 0, lifts: 0, c9: 0, dutyOpen: 0, svc: svc };
     while (svc.simTime - t0 < 20) svc.tick();
     act(svc, e);
     t0 = svc.simTime; var last = t0, m0 = inv(e), open = false, c9 = e.cd.c9_out;
     while (svc.simTime - t0 < T) {
       svc.tick(); var dt = svc.simTime - last; last = svc.simTime;
       r.pk = Math.max(r.pk, e.sg.P * 145.038 - 14.696);
-      if (e.rl.safety_open) { r.liftS += dt; if (!open) r.lifts++; }
+      if (e.rl.safety_open) { r.liftS += dt; if (!open) r.lifts++; r.dutyOpen = Math.max(r.dutyOpen, e._lastCr.dump_duty_kW || 0); }
       open = e.rl.safety_open;
       if (e.cd.c9_out !== c9) r.c9++;
       c9 = e.cd.c9_out;
-      r.reliefMax = Math.max(r.reliefMax, e.cd.last_relief_cond_kgs || 0);
     }
     r.dInv = inv(e) - m0; r.mk = e.cd.makeup_enabled;
     return r;
@@ -479,36 +502,34 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   var S = ride(true, rejectAll, 300), F = ride(false, rejectAll, 200);
   var M = ride(true, function (svc, e) { RD.pwr2.engine.command(e, 'msiv', false); }, 200);
   var W = ride(true, function (svc, e) { RD.pwr2.engine.command(e, 'cw_pumps', false); }, 200);
-  ck('closed secondary, simplified: a full rejection never drops C-9 (the condenser takes the 100 % dump) and lifts no safety',
+  ck('relief, simplified: a full rejection never drops C-9 (the condenser takes the 100 % dump) and lifts no safety',
      S.c9 === 0 && S.lifts === 0, S.c9 + ' C-9 transitions, ' + S.lifts + ' safety lifts in 300 s');
-  ck('closed secondary, simplified: steam pressure stays bounded at or below 1,100 psig (7.69 MPa) on a full rejection',
+  ck('relief, simplified: steam pressure stays bounded at or below 1,100 psig (7.69 MPa) on a full rejection',
      S.pk <= 1100, 'peak ' + S.pk.toFixed(1) + ' psig');
-  ck('closed secondary, simplified: a full rejection moves no mass out of SG + hotwell',
+  ck('relief, simplified: a full rejection moves no mass out of SG + hotwell',
      Math.abs(S.dInv) < 1, 'inventory change ' + S.dInv.toFixed(3) + ' kg');
-  ck('closed secondary, simplified: MSIV shut at power, every kilogram through the safeties/ADV returns (SG + hotwell conserved)',
-     M.liftS > 100 && M.reliefMax > 50 && Math.abs(M.dInv) < 1,
-     'safeties open ' + M.liftS.toFixed(1) + ' s, relief-to-condenser peak ' + M.reliefMax.toFixed(1) + ' kg/s, inventory change ' + M.dInv.toFixed(3) + ' kg');
-  ck('closed secondary, simplified: with the circulating water lost the relief steam vents (inventory falls)',
-     W.liftS > 0 && W.dInv < -5000, 'safeties open ' + W.liftS.toFixed(1) + ' s, inventory change ' + W.dInv.toFixed(0) + ' kg');
-  /* the effect, not the write: plant 10 kg/s of relief steam with the dumps shut and step once —
-   * the shell's dump duty must carry its heat (~2,600 kJ/kg to condensate) */
-  var eP = M.svc.engine.eng;
-  eP.cd.last_dump_kgs = 0; eP.cd.last_relief_cond_kgs = 10;
-  RD.pwr2.engine.step(eP, 0.02);
-  ck('closed secondary, simplified: relief steam returned to the condenser loads it like dump steam',
-     eP._lastCr.dump_duty_kW > 10 * 2000, 'planted 10 kg/s -> ' + (eP._lastCr.dump_duty_kW / 1000).toFixed(1) + ' MW');
-  ck('closed secondary, simplified: makeup is off at construction and after the ride; the CST is inert',
+  ck('relief, simplified: MSIV shut at power, the SG safeties vent and the same mass returns (SG + hotwell conserved)',
+     M.liftS > 100 && Math.abs(M.dInv) < 1,
+     'safeties open ' + M.liftS.toFixed(1) + ' s, inventory change ' + M.dInv.toFixed(3) + ' kg');
+  ck('relief, simplified: MSIV shut, steam pressure capped by the safeties at or below 1,200 psig (8.37 MPa)',
+     M.pk > 1000 && M.pk <= 1200, 'peak ' + M.pk.toFixed(1) + ' psig');
+  /* the dumps sit downstream of the MSIV, so with it shut any condenser dump duty is relief heat */
+  ck('relief, simplified: the vented steam carries its heat away — the condenser takes none of it (MSIV shut, safeties open)',
+     M.liftS > 100 && M.dutyOpen < 1000, 'condenser dump duty peak ' + (M.dutyOpen / 1000).toFixed(2) + ' MW while the safeties were open');
+  ck('relief, simplified: with the circulating water lost the safeties still vent and the mass still returns (no condenser needed)',
+     W.liftS > 0 && Math.abs(W.dInv) < 1, 'safeties open ' + W.liftS.toFixed(1) + ' s, inventory change ' + W.dInv.toFixed(3) + ' kg');
+  ck('relief, simplified: makeup is off at construction and after the ride; the CST is inert',
      S.mkBoot === false && S.mk === false, 'construction ' + S.mkBoot + ', end ' + S.mk);
-  ck('closed secondary, shipped: a full rejection vents to atmosphere (inventory falls)',
+  ck('relief, shipped: a full rejection vents to atmosphere (SG safeties lift, inventory falls)',
      F.liftS > 0 && F.dInv < -10, 'safeties open ' + F.liftS.toFixed(1) + ' s, inventory change ' + F.dInv.toFixed(1) + ' kg');
-  ck('closed secondary, shipped: makeup stays on', F.mkBoot === true && F.mk === true, 'construction ' + F.mkBoot + ', end ' + F.mk);
+  ck('relief, shipped: makeup stays on', F.mkBoot === true && F.mk === true, 'construction ' + F.mkBoot + ', end ' + F.mk);
   /* the doors: the switch refuses BY NAME (#545 pattern), and an earlier simplified save carrying
    * makeup on loads with it off */
   var e = S.svc.engine.eng, refused = null;
   try { RD.pwr2.engine.command(e, 'hotwell_makeup', true); } catch (err) { refused = String(err.message || err); }
   var sv = S.svc.engine.saveState(); sv.state.cd.makeup_enabled = true;
   S.svc.engine.loadState(sv); S.svc.tick();
-  ck('closed secondary, simplified: the makeup switch is REFUSED by name, and a save carrying makeup on loads with it off',
+  ck('relief, simplified: the makeup switch is REFUSED by name, and a save carrying makeup on loads with it off',
      /REFUSED/.test(refused || '') && e.cd.makeup_enabled === false && S.svc.engine.eng.cd.makeup_enabled === false,
      'refusal ' + (refused ? 'thrown' : 'none') + ', after load ' + S.svc.engine.eng.cd.makeup_enabled);
   /* LOW 1: the 1 h closure claim, gated. set_load_target needs immediate:true or the ramp eats it. */
@@ -518,8 +539,62 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
     if (k < steps.length && t >= steps[k][0]) { svc.handleCommand({ action: 'set_load_target', mwe: steps[k][1], immediate: true }); k++; }
     svc.tick();
   }
-  ck('closed secondary, simplified: SG + hotwell inventory is conserved over 1 h of load cycling (50, 0, 100, 30, 100 MWe)',
+  ck('relief, simplified: SG + hotwell inventory is conserved over 1 h of load cycling (50, 0, 100, 30, 100 MWe)',
      Math.abs(inv(eC) - m0) < 1, 'inventory change ' + (inv(eC) - m0).toFixed(3) + ' kg');
+
+  /* THE PRIMARY. Heaters 100 %, spray 0 until the relief lifts, then 120 s more. The RCS ledger is
+   * sys.M_total less every CVCS kilogram (integrated at the module's own dt, so nothing else moves it on
+   * the simplified plant: no SI, no breaks). Block shut forces the code safeties; block open, the PORV. */
+  /* critic M1: the makeup's ENTHALPY, read off the plant step's own source list during the lift */
+  var MKH = { n: 0, bad: 0, hMax: 0, hcMin: Infinity }, sp0 = RD.pwr2.sources.stepPlant;
+  RD.pwr2.sources.stepPlant = function (sys, dt, d) {
+    (d && d.sources || []).forEach(function (q) {
+      if (q.tag !== 'relief_makeup' || !(q.mdot > 0)) return;
+      var hc = NaN; sys.nodes.forEach(function (n) { if (n.id === 'cold_leg') hc = n.h; });
+      MKH.n++; MKH.hMax = Math.max(MKH.hMax, q.h); MKH.hcMin = Math.min(MKH.hcMin, hc);
+      if (!(q.h > 0 && q.h <= hc)) MKH.bad++;
+    });
+    return sp0.apply(this, arguments);
+  };
+  var CVI = 0, cv0 = RD.pwr2.cvcs.stepCVCS;
+  RD.pwr2.cvcs.stepCVCS = function (cv, sys, dt) { var r = cv0.apply(this, arguments); CVI += (r.net_kgs || 0) * dt; return r; };
+  function pzRide(simp, block, cap) {
+    var svc = boot(simp), e = svc.engine.eng, t0 = svc.simTime;
+    while (svc.simTime - t0 < 20) svc.tick();
+    RD.pwr2.engine.command(e, 'pzr_heaters_manual', 1); RD.pwr2.engine.command(e, 'pzr_spray_manual', 0);
+    if (!block) RD.pwr2.engine.command(e, 'block_valve', false);
+    CVI = 0; t0 = svc.simTime;
+    var last = t0, M0 = e.sys.M_total, prtM0 = e.ctm.prt.m_w, prtP0 = e.ctm.prt.P_mpa, tEnd = Infinity,
+        r = { pk: 0, relief: 0, safLifts: 0, porvS: 0 }, sa = false;
+    while (svc.simTime - t0 < Math.min(cap, tEnd)) {
+      svc.tick(); var dt = svc.simTime - last; last = svc.simTime;
+      r.pk = Math.max(r.pk, e.sys.P * 145.038 - 14.696);
+      r.relief += (e._pzRelief || 0) * dt;
+      if (e.pz.safetyOpen && !sa) r.safLifts++; sa = !!e.pz.safetyOpen;
+      if (e.pz.porv_open) r.porvS += dt;
+      if (e._pzRelief > 0 && tEnd === Infinity) tEnd = svc.simTime - t0 + 120;
+    }
+    r.resid = e.sys.M_total - M0 - CVI; r.dPrt = e.ctm.prt.m_w - prtM0; r.dPrtP = e.ctm.prt.P_mpa - prtP0;
+    return r;
+  }
+  var PS = pzRide(true, false, 1200), PP = pzRide(true, true, 900), PF = pzRide(false, true, 900);
+  RD.pwr2.cvcs.stepCVCS = cv0; RD.pwr2.sources.stepPlant = sp0;
+  ck('relief, simplified: the primary makeup arrives as charging water, 0 < h <= the cold leg\'s enthalpy, on every lift step',
+     MKH.n > 10 && MKH.bad === 0, MKH.n + ' makeup steps, ' + MKH.bad + ' out of band, h max ' + MKH.hMax.toFixed(1) + ' kJ/kg vs cold leg min ' + MKH.hcMin.toFixed(1) + ' kJ/kg');
+  ck('relief, simplified: the pressurizer code safeties lift and the RCS keeps its mass (residual under 1 kg)',
+     PS.safLifts >= 1 && PS.relief > 30 && Math.abs(PS.resid) < 1,
+     PS.safLifts + ' lift(s), ' + PS.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PS.resid.toFixed(3) + ' kg');
+  ck('relief, simplified: the PORV lifts and the RCS keeps its mass (residual under 1 kg)',
+     PP.relief > 5 && Math.abs(PP.resid) < 1,
+     PP.relief.toFixed(1) + ' kg relieved, RCS mass less net CVCS ' + PP.resid.toFixed(3) + ' kg');
+  ck('relief, simplified: the PRT sees nothing (mass and pressure unchanged through both lifts)',
+     PS.relief > 30 && PP.relief > 5 && Math.abs(PS.dPrt) < 1e-6 && Math.abs(PP.dPrt) < 1e-6 && Math.abs(PS.dPrtP) < 1e-6 && Math.abs(PP.dPrtP) < 1e-6,
+     'PRT mass change ' + PS.dPrt.toFixed(6) + ' / ' + PP.dPrt.toFixed(6) + ' kg');
+  ck('relief, simplified: RCS pressure capped by the code safeties at or below 2,500 psig (17.34 MPa)',
+     PS.pk > 2400 && PS.pk <= 2500, 'peak ' + PS.pk.toFixed(1) + ' psig');
+  ck('relief, shipped: the PORV still fills the PRT and the RCS loses the same mass',
+     PF.relief > 5 && PF.dPrt > 0.9 * PF.relief && Math.abs(PF.resid + PF.relief) < 0.1 * PF.relief,
+     PF.relief.toFixed(1) + ' kg relieved, PRT +' + PF.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PF.resid.toFixed(1) + ' kg');
 })();
 
 // ---------------------------------------------------------------- 11. the arcade drive (#950)

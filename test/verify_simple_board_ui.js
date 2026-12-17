@@ -17,6 +17,7 @@
  *      tripped, the same button sends reset_rps, held (and captioned) while the trip function stands;
  *   5. the reactivity strip: ZERO zeroes every bar; a load cut 100 -> 80 MWe shows the moderator term
  *      negative and Doppler positive after 2 min;
+ *   4h. the RELIEF OPEN lamp: dark at power, lit with the MSIV shut and the SG safeties lifting;
  *   6. switching to the full PWR gives a non-simplified plant on the full board; a switch to another
  *      plant_id never carries the profile (critic L5).
  * INJECT=<name> replays one planted defect (PATCH below); each must turn a check red.
@@ -55,6 +56,13 @@ var PATCH = {
   /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
   retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
   zero_no_mark:        [B, "if (last) api.update(last); cmd({ action: 'set_retry_mark' }); });", "if (last) api.update(last); });"],
+
+  relief_lamp_dark:    [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp';"],
+  relief_no_porv:      [B, "if (i.porv_indicator === 'open') on.push('porv');", ''],
+  relief_no_pzr_safety:[B, "if (i.safety_relief_active === true) on.push('pzr_safety');", ''],
+  relief_no_sg_safety: [B, "if (i.sg_safety_open === true) on.push('sg_safety');", ''],
+  relief_no_adv:       [B, "if (fin(i.adv_valve) && i.adv_valve > 1) on.push('adv');", ''],
+  relief_lamp_stuck:   [B, "w.className = 'sbd-lamp' + (on.length ? ' lit' : '');", "w.className = 'sbd-lamp lit';"],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -269,6 +277,30 @@ function shadowRoot() {
   var r4 = await ride(60, 60, true);
   ck('4g. tripped first, a later would-trip edge does not drop the clock (critic L4)', r4.firstWt && r4.dropWhy !== 'trip_limit',
      (r4.firstWt ? 'first would-trip ' + r4.firstWt.t.toFixed(1) + ' s ' + r4.firstWt.ids.join(',') : 'no would-trip edge') + ', drop ' + r4.dropWhy);
+
+  /* ---- 4h. the RELIEF OPEN lamp (#950 vent plus instant makeup — coordinator proposal 2026-12-16 on the
+   * owner's words). Dark at power; the MSIV shut through the service lifts the SG safeties and the lamp
+   * lights, naming the path it read from the instruments (HR1). ---- */
+  await fresh();
+  await ride(5, 10);
+  var rl0 = await p.evaluate(function () { var e = document.getElementById('sbRelief'); return e ? { cls: e.className, on: e.getAttribute('data-relief') } : null; });
+  await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'close_msiv' }); });
+  await ride(40, 10);
+  var rl1 = await p.evaluate(function () { var e = document.getElementById('sbRelief'), s = RD.__dev.service().assembleSnapshot();
+    return e ? { cls: e.className, on: e.getAttribute('data-relief'), sgs: s.instruments.sg_safety_open, txt: e.textContent } : null; });
+  if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_relief.png') });
+  ck('4h. the RELIEF OPEN lamp is dark at power', rl0 && !/\blit\b/.test(rl0.cls) && rl0.on === '', JSON.stringify(rl0));
+  ck('4i. ...and lights when the MSIV is shut and the SG safeties lift (read from the instruments)', rl1 && /\blit\b/.test(rl1.cls) && /sg_safety/.test(rl1.on) && rl1.sgs === true && /RELIEF OPEN/.test(rl1.txt), JSON.stringify(rl1));
+
+  /* 4j (critic L1): each of the four instrument keys ALONE lights the lamp's law; none lit, nothing */
+  var law = await p.evaluate(function () {
+    var f = RD.PwrSimpleBoard.reliefOpen, base = { porv_indicator: 'closed', safety_relief_active: false, sg_safety_open: false, adv_valve: 0 };
+    function one(k, v) { var i = Object.assign({}, base); i[k] = v; return f({ instruments: i }).join(','); }
+    return { none: f({ instruments: base }).join(','), porv: one('porv_indicator', 'open'), pzr: one('safety_relief_active', true),
+             sg: one('sg_safety_open', true), adv: one('adv_valve', 5), advCrack: one('adv_valve', 0.5) };
+  });
+  ck('4j. the lamp lights on each relief channel alone (PORV indicator, PZR safety, SG safety, ADV above 1 %) and on none without one',
+     law.none === '' && law.porv === 'porv' && law.pzr === 'pzr_safety' && law.sg === 'sg_safety' && law.adv === 'adv' && law.advCrack === '', JSON.stringify(law));
 
   /* ---- 6. the full PWR, and the profile across a plant switch ---- */
   await p.evaluate(function () { RD.__dev.switchEngine('pwr2'); RD.__dev.service().stop(); });

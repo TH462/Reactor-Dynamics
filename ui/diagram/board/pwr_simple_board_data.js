@@ -94,6 +94,10 @@
         { kind: 'readout', y: 228, label: 'SG PRESSURE', read: 'sgPsi' }
       ] }
     ],
+    // ONE "RELIEF OPEN" lamp (stage units), under the pressurizer panel: lit while any relief path is
+    // open — PORV, pressurizer safeties, SG safeties, steam ADV (#950 vent plus instant makeup,
+    // coordinator proposal 2026-12-16 on the owner's words; read from instruments, HR1).
+    reliefLamp: { x: 760, y: 280, w: 200, h: 44 },
     // Loop temperature tags on the legs.
     tags: [
       { x: 770, y: 350, label: 'THOT', read: 'thot' },
