@@ -251,7 +251,7 @@
       else if (lit) {
         sub.innerHTML = 'TRIP LIMIT CROSSED<br>' + names[0].toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;') + (names.length > 1 ? ' +' + (names.length - 1) : '');
         t.title = 'A real plant would trip itself now. This one leaves it to you.\nPast the limit: ' + names.join(', ') + '\nPress to trip the reactor.';
-      } else { sub.innerHTML = '&nbsp;'; t.title = 'Trip the reactor: drop every rod. It flashes when the plant crosses a limit where a real plant would trip itself.'; }
+      } else { sub.innerHTML = 'WITHIN TRIP LIMITS'; t.title = 'Trip the reactor: drop every rod. It flashes when the plant crosses a limit where a real plant would trip itself.'; }
       /* THE SHUTDOWN-ROD PULL WARNING (OWNER RULING 2026-12-16, "Go with your proposals", item 3): Reset pulls
        * the shutdown rods out in ~3 s; when that pull is unsafe the button says so before and during it, and
        * the pull still happens. The plant computes it (control_state.sd_pull_warning). */

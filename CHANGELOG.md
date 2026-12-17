@@ -46,6 +46,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A full rejection with no trip lifts one SG safety for about 6 s** (peak 1094 psig, 7.54 MPa); cuts to 80 and 50 MWe lift none. Full PWR unchanged.
 - Migration: a Simplified save with no dump selection loads in steam pressure mode.
 
+### Changed — Simplified PWR: the trip button is green inside every trip limit (owner, 2026-12-17)
+
+- The button flashes red past a limit where a real plant would trip, and turns green again, captioned WITHIN TRIP LIMITS, once the plant is back inside. Before, its resting colour was a darker red, so recovering read as still red. (verify_simple_board_ui 47 → 48.)
+
 ### Fixed — turbine output from wet steam; Simplified PWR letdown restores itself (independent review, 2026-12-17)
 
 - **The turbine makes work from the steam the generator actually exports.** An overfilled SG carrying water over (37 % liquid, 2212 vs 2788 kJ/kg) still made 100 MWe on 74.7 % core heat; now 69.0 MWe on 74.8 %. Dry steam unchanged. Both PWRs; reachable on the Simplified PWR, which has no high SG level turbine trip.

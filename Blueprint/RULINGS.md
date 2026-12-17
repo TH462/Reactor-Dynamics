@@ -446,6 +446,8 @@ and a quote.
   walkthrough steps have, keeping the list's end-of-list rating. Built as ONE line at the foot of the
   guided list rating the current (cyan) row (`rating{kind:'scenario_step'}`, id `<start id>.<row>`),
   because the list is one fitted checklist with no room for a line per row.
+- **Full PWR: SCRAM stays the reactor trip breakers alone; the separate ROD MG button is kept as is (no merge).** *(OWNER RULING, 2026-12-17: "2. Keep the rod MG button as is." — to "Should SCRAM also trip the ROD MG sets so the ROD MG button can go?", options 1 keep separate / 2 merge / 3 keep but guard it)*
+- **Simplified PWR: the trip button goes back to green when the plant is back inside every trip limit.** *(OWNER DIRECTIVE, 2026-12-17: "Also, I think the scram button goes red when a real plant would trip but it never goes back to green when out of that danger zone. It should.")*
 - **Simplified PWR: steam dump to 100 % of rated steam flow; no plant manual (#950).** *(OWNER,
   2026-12-16: "Make the dump go to 100%. The simplified it meant to be prototypical. It doesn't
   need a plant manual.")* Coordinator's reading, same day: "it meant to be prototypical" is a

@@ -420,6 +420,21 @@ function shadowRoot() {
   });
   ck('6b. a switch to another plant_id never carries the profile (critic L5)', l5.a === true && l5.bwrGotSimp === false && l5.svcSimp === false && l5.back === false, JSON.stringify(l5));
 
+  /* ---- 6c. the trip button goes back to green (owner 2026-12-17: "it never goes back to green when out of that danger
+   * zone. It should.") — green within limits, red past one, green again once the plant is back inside ---- */
+  await fresh();
+  var tb = function () { return p.evaluate(function () { var b = document.getElementById('sbTrip'), cs = getComputedStyle(b); var m = cs.backgroundColor.match(/\d+/g).map(Number);
+    return { cls: b.className, sub: b.querySelector('.sub').textContent, green: m[1] > m[0] && m[1] > m[2], red: m[0] > m[1] }; }); };
+  var g0 = await tb();
+  await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_feedwater_flow', pct: 0 }); });
+  await ride(55, 60, true); var g1 = await tb();
+  await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_feedwater_flow', pct: 110 }); });
+  var gWt = null; for (var gi = 0; gi < 20; gi++) { await ride(20, 10, true); gWt = (await snap()).r.would_trip || []; if (!gWt.length) break; }
+  var g2 = await tb();
+  ck('6c. the trip button is green within limits, red past one, and green again once the plant is back inside (feed cut, then restored)',
+     /\bidle\b/.test(g0.cls) && g0.green && /within trip limits/i.test(g0.sub) && /\blit\b/.test(g1.cls) && g1.red && gWt.length === 0 && /\bidle\b/.test(g2.cls) && g2.green && /within trip limits/i.test(g2.sub),
+     JSON.stringify({ start: g0, crossed: g1, after: g2, wt: gWt }));
+
   /* ---- 7. save, reload, Continue (critic H1) ---- */
   /* close the first page: it shares this context's localStorage, was switched to pwr2 in section 6, and its own 30 s
    * autosave timer overwrote q's pagehide save on a slow CI runner (run 50071967642: "saved as pwr2", t 0). */
