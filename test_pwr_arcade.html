@@ -60,23 +60,28 @@
     document.getElementById('plant').hidden = false;
     var svc = new RD.SimulationService({ seed: 42 });
     var saved = null, msg = document.getElementById('msg');
+    /* INSTRUMENTS (Hard Rule 1): what the board shows is snap.instruments — lagged, biasable readings. The rows
+     * below the rule come from snap.true_state and are labelled DIAGNOSTIC: no instrument carries them yet. */
     var ROWS = [['power_pct', 'Power, %', 1], ['tavg_c', 'Tavg, °F', 'F'], ['pressure_mpa', 'Pressure, psia', 'psia'],
-      ['pzr_level_pct', 'Pressurizer level, %', 1], ['sg_level_pct', 'SG level, %', 1], ['mwe', 'Generator, MWe', 1],
-      ['rod_steps', 'Control bank, steps', 0], ['xenon_pcm', 'Xenon, pcm', 0]];
+      ['pzr_level_pct', 'Pressurizer level, %', 1], ['sg_level_pct', 'SG level, %', 1], ['steam_pressure_mpa', 'Steam pressure, psia', 'psia']];
+    var DIAG = [['mwe', 'Generator, MWe', 1], ['rod_steps', 'Control bank, steps', 0], ['xenon_pcm', 'Xenon, pcm', 0]];
     function fmt(v, u) { return u === 'F' ? (v * 1.8 + 32).toFixed(1) : u === 'psia' ? (v * 145.038).toFixed(0) : v.toFixed(u); }
     function render(snap) {
-      var ts = snap.true_state, h = '<tr><td>sim time, s</td><td class="v">' + snap.metadata.sim_time.toFixed(1) + '</td></tr>';
-      ROWS.forEach(function (r) { h += '<tr><td>' + r[1] + '</td><td class="v">' + fmt(ts[r[0]], r[2]) + '</td></tr>'; });
-      h += '<tr><td>would trip</td><td class="v">' + (ts.would_trip.join(', ') || '—') + '</td></tr>';
+      var ins = snap.instruments, ts = snap.true_state, h = '<tr><td>sim time, s</td><td class="v">' + snap.metadata.sim_time.toFixed(1) + '</td></tr>';
+      ROWS.forEach(function (r) { h += '<tr><td>' + r[1] + '</td><td class="v">' + fmt(ins[r[0]], r[2]) + '</td></tr>'; });
+      h += '<tr><td colspan="2"><em>diagnostic — true state, not an instrument</em></td></tr>';
+      DIAG.forEach(function (r) { h += '<tr><td>' + r[1] + ' (diagnostic)</td><td class="v">' + fmt(ts[r[0]], r[2]) + '</td></tr>'; });
+      h += '<tr><td>would trip (diagnostic)</td><td class="v">' + (ts.would_trip.join(', ') || '—') + '</td></tr>';
       document.getElementById('tbl').innerHTML = h;
     }
     function show(r) { msg.textContent = r && r.type && r.type !== 'state' ? (r.message || r.type) : ''; }
-    svc.subscribe(render);
+    var snapNow = null;
+    svc.subscribe(function (sn) { snapNow = sn; render(sn); });
     svc.selectPlant('pwr_arcade', 'hot_full_power', null);
     Array.prototype.forEach.call(document.querySelectorAll('button[data-c]'), function (b) {
       b.onclick = function () {
         var c = JSON.parse(b.getAttribute('data-c'));
-        if (c.delta !== undefined) { c = { action: 'set_load_target', mwe: svc.engine.getTrueState().load_target_mwe + c.delta }; }
+        if (c.delta !== undefined) { c = { action: 'set_load_target', mwe: snapNow.control_state.load_target_mwe + c.delta }; }
         show(svc.handleCommand(c));
       };
     });

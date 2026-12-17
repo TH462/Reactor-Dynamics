@@ -104,5 +104,8 @@
   };
 
   NS.ArcadeEngine = ArcadeEngine;
+  /* the service builds the arcade plant only while its flag is on (critic P4 on P4): dark on the public channel
+   * even through a hand-typed plant id or a save file */
+  NS.available = function () { return !!(RD.Flags && RD.Flags.on && RD.Flags.on('pwr_arcade')); };
   NS.SAVE_SCHEMA = SCHEMA;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

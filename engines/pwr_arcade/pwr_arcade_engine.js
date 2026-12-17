@@ -80,7 +80,7 @@
       xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
       old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag'),
       tavg_lumped_gauge: has(INJ, 'tavg_lumped_gauge'), rods_instant: has(INJ, 'rods_instant'), trip_blind: has(INJ, 'trip_blind'),
-      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
+      no_sg_floor: has(INJ, 'no_sg_floor'), no_psat_floor: has(INJ, 'no_psat_floor'), no_republish: has(INJ, 'no_republish'), no_cmd_validation: has(INJ, 'no_cmd_validation'), loadraw_unchecked: has(INJ, 'loadraw_unchecked'), pzr_level_unclamped: has(INJ, 'pzr_level_unclamped')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -425,6 +425,47 @@
     }
 
     var pub = {};
+    /* LOADABLE STATE (critic P4 on P4): only the keys a fresh plant has, plus the per-step scratch fields below,
+     * each the type its fresh value has (numbers finite); anything else in a save is ignored, __proto__ and
+     * constructor included. A bad field REFUSES the whole save before `st` is touched. The injection restores
+     * the old copy-everything load. */
+    var ST_REF = JSON.parse(JSON.stringify(st));
+    var ST_EXTRA = { _md: 'number', _mRel: 'number', _msv: 'number', _mt: 'number', _pr: 'number', _Ps: 'number', _Qcore: 'number',
+      _Qh: 'number', _Qsg: 'number', _rho: 'number', _spray: 'number', _w: 'number', _satFloor: 'boolean' };
+    function scalarOk(v, t) { return t === 'number' ? (typeof v === 'number' && isFinite(v)) : typeof v === t; }
+    function loadable(o) {
+      var src = o && o.st, out = {}, k, v, r, i;
+      if (I.loadraw_unchecked) return JSON.parse(JSON.stringify(src));
+      if (!src || typeof src !== 'object') throw new Error('pwr_arcade: save has no plant state');
+      function no(key, why) { return new Error('pwr_arcade: save field "' + key + '" ' + why + ' — save REFUSED'); }
+      for (k in ST_REF) {
+        if (!Object.prototype.hasOwnProperty.call(src, k)) throw no(k, 'is missing');
+        v = src[k]; r = ST_REF[k];
+        if (Array.isArray(r)) {
+          if (!Array.isArray(v) || (r.length && v.length !== r.length)) throw no(k, 'is not a list of ' + r.length);
+          for (i = 0; i < v.length; i++) if (!scalarOk(v[i], r.length ? typeof r[i] : 'string')) throw no(k + '[' + i + ']', 'has the wrong type');
+          out[k] = v.slice();
+        } else if (r === null) {
+          if (v === null) { out[k] = null; continue; }
+          if (typeof v !== 'object' || Array.isArray(v)) throw no(k, 'is not an object');
+          var c2 = {};
+          for (var j in v) {
+            if (!Object.prototype.hasOwnProperty.call(v, j) || j === '__proto__' || j === 'constructor') continue;
+            if (!scalarOk(v[j], 'number') && typeof v[j] !== 'boolean') throw no(k + '.' + j, 'is not a finite number');
+            c2[j] = v[j];
+          }
+          out[k] = c2;
+        } else {
+          if (!scalarOk(v, typeof r)) throw no(k, 'is not a ' + (typeof r === 'number' ? 'finite number' : typeof r));
+          out[k] = v;
+        }
+      }
+      for (k in ST_EXTRA) if (Object.prototype.hasOwnProperty.call(src, k)) {
+        if (!scalarOk(src[k], ST_EXTRA[k])) throw no(k, 'is not a ' + ST_EXTRA[k]);
+        out[k] = src[k];
+      }
+      return out;
+    }
     function publish() {
       var s = st, dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       pub.t = s.t;
@@ -488,30 +529,43 @@
       if (s.scram && c && (c.action === 'rod_nudge' || c.action === 'set_rod_target' || c.action === 'rod_start'))
         return { ok: false, refused: true, reason: 'reactor tripped: reset before moving rods' };
       switch (c && c.action) {
-        case 'set_load_target': s.load = Math.max(0, Math.min(C.MWe_rated, +c.mwe)); return { ok: true };
+        /* NUMERIC ARGUMENTS (critic P1 on P4): a missing or non-finite number is REFUSED out loud — the old unary +
+         * took 'abc' as NaN, answered ok and killed the session. Key forms follow PWR2's shell so the board can
+         * reuse its commands: `value` aliases mwe / pct / steps; for heater and spray `value` is a FRACTION, as in
+         * pwr2_shell.js set_heater/set_spray. The injection restores the old unchecked reads. */
+        case 'set_load_target': { var v1 = arg(c, ['mwe', 'value']); if (v1.bad) return v1.bad; s.load = Math.max(0, Math.min(C.MWe_rated, v1.v)); return { ok: true }; }
         case 'set_feed_coupled': s.feed_auto = !!(c.coupled !== undefined ? c.coupled : c.value); if (!s.feed_auto) s.feed_pct = 100 * s.fw / m_rated; return { ok: true };
-        case 'set_feedwater_flow': s.feed_auto = false; s.feed_pct = Math.max(0, Math.min(100 * C.feed_max, +c.pct)); return { ok: true };
+        case 'set_feedwater_flow': { var v2 = arg(c, ['pct', 'value']); if (v2.bad) return v2.bad; s.feed_auto = false; s.feed_pct = Math.max(0, Math.min(100 * C.feed_max, v2.v)); return { ok: true }; }
         case 'rod_nudge': {
+          var v3 = c.steps === undefined && c.value === undefined && typeof c.direction === 'number' && isFinite(c.direction) && c.direction !== 0
+            ? { v: c.direction > 0 ? 1 : -1 } : arg(c, ['steps', 'value']);
+          if (v3.bad) return v3.bad;
           var sd = c.group_id === 'shutdown' || c.group_id === 'shutdown_rods';
-          if (sd) s.zs_tgt = clampZ(s.zs + (+c.steps)); else s.zc_tgt = clampZ(s.zc + (+c.steps));
+          if (sd) s.zs_tgt = clampZ(s.zs + v3.v); else s.zc_tgt = clampZ(s.zc + v3.v);
           return { ok: true };
         }
         case 'set_rod_target': {
-          if (c.group_id === 'shutdown' || c.group_id === 'shutdown_rods') s.zs_tgt = clampZ(+c.steps); else s.zc_tgt = clampZ(+c.steps);
+          var v4 = arg(c, ['steps', 'value']); if (v4.bad) return v4.bad;
+          if (c.group_id === 'shutdown' || c.group_id === 'shutdown_rods') s.zs_tgt = clampZ(v4.v); else s.zc_tgt = clampZ(v4.v);
           return { ok: true };
         }
         case 'rod_start': {
-          var tgt = (+c.direction) > 0 ? C.rod_max_steps : 0;
+          var v5 = arg(c, ['direction']); if (v5.bad) return v5.bad;
+          var tgt = v5.v > 0 ? C.rod_max_steps : 0;
           if (c.group_id === 'shutdown' || c.group_id === 'shutdown_rods') s.zs_tgt = tgt; else s.zc_tgt = tgt;
           return { ok: true };
         }
         case 'rod_stop': s.zc_tgt = s.zc; s.zs_tgt = s.zs; return { ok: true };
-        case 'set_heater':
+        case 'set_heater': {
           if (c.auto) { s.heater_auto = true; return { ok: true }; }
-          s.heater_auto = false; s.heater_pct = Math.max(0, Math.min(100, +c.power_pct)); return { ok: true };
-        case 'set_spray':
+          var v6 = pctArg(c, false); if (v6.bad) return v6.bad;
+          s.heater_auto = false; s.heater_pct = Math.max(0, Math.min(100, v6.v)); return { ok: true };
+        }
+        case 'set_spray': {
           if (c.auto) { s.spray_auto = true; return { ok: true }; }
-          s.spray_auto = false; s.spray_pct = Math.max(0, Math.min(100, +c.pct)); return { ok: true };
+          var v7 = pctArg(c, true); if (v7.bad) return v7.bad;
+          s.spray_auto = false; s.spray_pct = Math.max(0, Math.min(100, v7.v)); return { ok: true };
+        }
         case 'set_rcp':
           if (!c.running && s.rcp) { s.rcp = false; s.Wp_off = s.Wp; s.t_off = s.t; }
           else if (c.running) s.rcp = true;
@@ -530,6 +584,24 @@
         default: return refuse(c);
       }
     }
+    function arg(c, keys) {
+      for (var i = 0; i < keys.length; i++) if (c[keys[i]] !== undefined) {
+        var v = c[keys[i]];
+        if (I.no_cmd_validation) return { v: +v };
+        if (typeof v === 'number' && isFinite(v)) return { v: v };
+        return { bad: badArg(c, keys, v) };
+      }
+      return I.no_cmd_validation ? { v: NaN } : { bad: badArg(c, keys, undefined) };
+    }
+    function pctArg(c, open) {             /* percent from power_pct / pct; `value` is a fraction; spray also takes `open` */
+      if (c.power_pct !== undefined || c.pct !== undefined) return arg(c, ['power_pct', 'pct']);
+      if (open && c.open !== undefined) return { v: c.open ? 100 : 0 };
+      var f = arg(c, ['value']); return f.bad ? { bad: badArg(c, open ? ['power_pct', 'pct', 'value', 'open'] : ['power_pct', 'pct', 'value'], c.value) } : { v: 100 * f.v };
+    }
+    function badArg(c, keys, v) {
+      return { ok: false, refused: true, reason: 'pwr_arcade: ' + (c && c.action) + ' needs a finite number in ' + keys.join(' or ') +
+        '; got ' + (v === undefined ? 'nothing' : JSON.stringify(v)) };
+    }
     function clampZ(z) { return Math.max(0, Math.min(C.rod_max_steps, z)); }
     function refuse(c) { return { ok: false, refused: true, reason: 'pwr_arcade does not model "' + (c && c.action) + '"' }; }
 
@@ -546,11 +618,12 @@
        * variable is a constant or a scratch object rebuilt by publish()). JSON round-trips doubles exactly. */
       saveRaw: function () { return JSON.parse(JSON.stringify({ st: st, bias: instBias })); },
       loadRaw: function (o) {
-        var k, src = JSON.parse(JSON.stringify(o.st));
+        var k, src = loadable(o);
         for (k in st) if (Object.prototype.hasOwnProperty.call(st, k)) delete st[k];
         for (k in src) st[k] = src[k];
         for (k in instBias) delete instBias[k];
-        for (k in (o.bias || {})) instBias[k] = o.bias[k];
+        var b = (o && o.bias) || {};
+        for (k in b) if (Object.prototype.hasOwnProperty.call(b, k) && k !== '__proto__' && k !== 'constructor' && typeof b[k] === 'number' && isFinite(b[k])) instBias[k] = b[k];
         publish();
       },
       /* REFERENCE ONLY, for gates: boron is a constant (ruled 2026-12-17) and the board offers no boron

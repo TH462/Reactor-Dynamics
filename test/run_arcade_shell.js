@@ -12,12 +12,20 @@
  *   save/load         ← save_drops_gauge  (the save omits the instrument lag state; reddens the bit-exact check)
  *   rewind            ← no_republish      (a command's demand is not published until the next step, so the
  *                                          checkpoint differs from the plant rebuilt from it)
- *   cross-plant       ← schema_any        (the arcade shell takes any save schema; reddens the refusal check)
+ *   cross-plant       ← schema_any + loadraw_unchecked (the shell takes any schema AND the engine copies any
+ *                                          state in; schema_any alone stays green since the typed load refuses
+ *                                          a PWR2 state too — defence in depth, MEASURED)
+ *   malformed 9 of 10 ← no_cmd_validation (the old unary-plus reads: 'abc' accepted, plant NaN; the PWR2-forms
+ *                                          row holds under it, as it should)
+ *   flag gate ×2      ← flag_ignored      (RD.pwr_arcade.available always true)
+ *   typed load ×2     ← loadraw_unchecked (the old copy-everything load)
  *   no boron          ← kernel_swallow    (the layer's set_auto_setpoint path answers null for the
  *                                          unknown channel, as before P4)
  *   RPS latch+reset ×2 ← no_rps_status    (the shell stops publishing the rps_scrammed status instrument)
  *   TRY AGAIN         ← retry_unarmed     (the boot point is not armed for pwr_arcade, as before P4)
- *   flag ×2           ← flag_public       (the pwr_arcade flag's stage set to 'public')
+ *   flag ×2           ← flag_public       (the pwr_arcade flag's stage set to 'public'). The page check is STATIC
+ *                                          (source order + NOT_PUBLISHED); the browser view was driven by the
+ *                                          critic's Playwright smoke, not here
  *
  * Run: node test/run_arcade_shell.js
  */
@@ -36,7 +44,7 @@ function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log(' 
 /* run `fn` with an injection in force; every injection is undone afterwards */
 function withInject(inj, fn) {
   var Ctor = NS.ArcadeEngine, kern = RD.ControlLayer.prototype.handleCommand, reg = RD.FLAG_REGISTRY.pwr_arcade.stage;
-  var sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
+  var avail = NS.available, sync = NS.ArcadeEngine.prototype._sync, sel = RD.SimulationService.prototype.selectPlant;
   try {
     if (inj === 'unregistered') NS.ArcadeEngine = undefined;
     else if (inj === 'kernel_swallow') RD.ControlLayer.prototype.handleCommand = function (c) {
@@ -45,16 +53,22 @@ function withInject(inj, fn) {
     };
     else if (inj === 'no_rps_status') NS.ArcadeEngine.prototype._sync = function () { sync.call(this); delete this.instruments.reading.rps_scrammed; };
     else if (inj === 'flag_public') RD.FLAG_REGISTRY.pwr_arcade.stage = 'public';
+    else if (inj === 'flag_ignored') NS.available = function () { return true; };
     else if (inj === 'retry_unarmed') RD.SimulationService.prototype.selectPlant = function () { var r = sel.apply(this, arguments); this._retryBootPending = false; return r; };
     else if (inj) NS.SHELL_INJECT = inj;
     return fn();
   } finally {
     NS.ArcadeEngine = Ctor; RD.ControlLayer.prototype.handleCommand = kern; RD.FLAG_REGISTRY.pwr_arcade.stage = reg;
-    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel;
+    NS.ArcadeEngine.prototype._sync = sync; NS.SHELL_INJECT = null; RD.SimulationService.prototype.selectPlant = sel; NS.available = avail;
   }
 }
 function svc(seed) { var s = new RD.SimulationService({ seed: seed || 42 }); var r = s.selectPlant('pwr_arcade', 'hot_full_power', null); return { s: s, r: r }; }
 function plant(snap) { return JSON.stringify([snap.true_state, snap.instruments, snap.control_state, snap.rps_state]); }
+function sweep(o, pre, bad) {
+  pre = pre || ''; bad = bad || [];
+  for (var k in o) { var v = o[k]; if (typeof v === 'number') { if (!isFinite(v)) bad.push(pre + k); } else if (v && typeof v === 'object') sweep(v, pre + k + '.', bad); }
+  return bad;
+}
 function asChannel(ch, fn) { var p = globalThis.RD_CHANNEL; globalThis.RD_CHANNEL = ch; try { return fn(); } finally { globalThis.RD_CHANNEL = p; } }
 
 var PROBES = [
@@ -90,7 +104,7 @@ var PROBES = [
     return [['rewind restores the checkpoint bit for bit', plant(back) === mark, plant(back) === mark ? 'identical' : 'differs'],
             ['…and the next 30 cycles replay identically', plant(v.s.advanceCycles(30)) === next, 'replayed']];
   } },
-  { name: 'cross-plant', inj: 'schema_any', run: function () {
+  { name: 'cross-plant', inj: ['schema_any', 'loadraw_unchecked'], run: function () {
     var v = svc(); v.s.advanceCycles(10); var before = plant(v.s.assembleSnapshot());
     var p2 = new RD.SimulationService({ seed: 42 }); p2.selectPlant('pwr2', 'hot_full_power', null);
     var bad = JSON.parse(JSON.stringify(p2.saveState())); bad.metadata.plant_id = 'pwr_arcade';    /* a PWR2 plant labelled arcade */
@@ -113,6 +127,48 @@ var PROBES = [
     var cleared = v.s.engine.getTrueState().scrammed === false && v.s.layer.rps.scrammed === false;
     return [['a manual trip latches the layer RPS and stays latched 5 s on (the scrammed status instrument)', latched, 'rps latched ' + latched + ' at 5 s'],
             ['RESET through the service clears the engine trip and the latch', cleared, 'engine scrammed ' + v.s.engine.getTrueState().scrammed + ', reply ' + JSON.stringify(rr).slice(0, 60)]];
+  } },
+  { name: 'malformed commands', inj: 'no_cmd_validation', run: function () {
+    var BAD = [{ action: 'set_load_target', mwe: 'abc' }, { action: 'set_load_target' }, { action: 'set_load_target', value: NaN },
+      { action: 'rod_nudge', group_id: 'control', steps: 'x' }, { action: 'set_rod_target', group_id: 'control', steps: null },
+      { action: 'rod_start', group_id: 'control' }, { action: 'set_heater', power_pct: 'q' }, { action: 'set_spray', pct: Infinity },
+      { action: 'set_feedwater_flow', pct: '50' }];
+    var out = [];
+    BAD.forEach(function (c) {
+      var v = svc(), r = v.s.handleCommand(c); v.s.advanceCycles(100);
+      var bad = sweep(v.s.assembleSnapshot());
+      out.push(['refused out loud and the plant stays finite 10 s on: ' + JSON.stringify(c), !!r && r.type === 'error' && bad.length === 0,
+        (r && r.type === 'error' ? 'refused (' + String(r.message).slice(0, 60) + ')' : 'accepted') + '; non-finite: ' + (bad.slice(0, 3).join(',') || 'none')]);
+    });
+    /* the PWR2 forms the board reuses: `value` for load (MWe) and for heater/spray (a fraction) */
+    var v = svc(); v.s.handleCommand({ action: 'set_load_target', value: 70 }); v.s.handleCommand({ action: 'set_heater', value: 0.5 });
+    v.s.handleCommand({ action: 'set_spray', open: true });
+    var cs = v.s.engine.getControlState();
+    out.push(['PWR2 forms accepted: load {value: 70}, heater {value: 0.5}, spray {open: true}', cs.load_target_mwe === 70 && cs.heater_pct === 50 && cs.spray_pct === 100,
+      cs.load_target_mwe + ' MWe, heater ' + cs.heater_pct + ' %, spray ' + cs.spray_pct + ' %']);
+    return out;
+  } },
+  { name: 'flag gates the service', inj: 'flag_ignored', run: function () {
+    var save = svc().s.saveState();
+    return asChannel('public', function () {
+      var s = new RD.SimulationService({ seed: 42 }), r = s.selectPlant('pwr_arcade', 'hot_full_power', null);
+      var w = new RD.SimulationService({ seed: 42 }); w.selectPlant('pwr2', 'hot_full_power', null);
+      var l = w.loadState(JSON.parse(JSON.stringify(save)));
+      return [['on the public channel the service refuses to build pwr_arcade', !!r && r.type === 'error', r && (r.message || r.type)],
+              ['…and refuses an arcade save file, keeping the running plant', !!l && l.type === 'error' && w.activePlantId === 'pwr2', (l && (l.message || l.type)) + '; plant ' + w.activePlantId]];
+    });
+  } },
+  { name: 'typed load', inj: 'loadraw_unchecked', run: function () {
+    var v = svc(); v.s.advanceCycles(10); var before = plant(v.s.assembleSnapshot());
+    var bad = JSON.parse(JSON.stringify(v.s.saveState())); bad.engine.raw.st.Ta = 'x';
+    var err = null; try { v.s.loadState(bad); } catch (e) { err = e; }
+    var kept = plant(v.s.assembleSnapshot()) === before;
+    var evil = JSON.parse(JSON.stringify(v.s.saveState()).replace('"st":{', '"st":{"__proto__":{"polluted":1},"constructor":{"x":1},"evil":7,'));
+    var e2 = null; try { v.s.loadState(evil); } catch (e) { e2 = e; }
+    var st = v.s.engine.E._st, clean = !e2 && !Object.prototype.hasOwnProperty.call(st, 'evil') && !Object.prototype.hasOwnProperty.call(st, 'constructor') &&
+      st.polluted === undefined && ({}).polluted === undefined;
+    return [['a save with a non-number Tavg is REFUSED and the plant kept', !!err && /REFUSED/.test(err.message) && kept, err ? err.message.slice(0, 70) : 'loaded'],
+            ['unknown keys, __proto__ and constructor in a save are ignored', clean, clean ? 'ignored' : (e2 ? e2.message.slice(0, 50) : 'copied in')]];
   } },
   { name: 'TRY AGAIN', inj: 'retry_unarmed', run: function () {
     var v = svc(), boot = plant(v.s.assembleSnapshot()); v.s.advanceCycles(1);   /* the boot point: saved at the START of the first tick, before it steps */

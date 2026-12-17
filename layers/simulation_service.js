@@ -236,8 +236,9 @@
   function engineCtor(plantId) {
     // No 'pwr': that engine was deleted 2026-12-11, so its old saves get the unknown-plant error.
     if (plantId === 'pwr2') return RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.PWR2Engine;
-    /* the Simplified PWR arcade plant (P4, arcade spec): its own engine, loaded only by pages that carry it */
-    if (plantId === 'pwr_arcade') return RD.pwr_arcade && RD.pwr_arcade.ArcadeEngine;
+    /* the Simplified PWR arcade plant (P4, arcade spec): its own engine, loaded only by pages that carry it, and
+     * built only while flag pwr_arcade is on (RD.pwr_arcade.available) */
+    if (plantId === 'pwr_arcade') return RD.pwr_arcade && RD.pwr_arcade.available && RD.pwr_arcade.available() ? RD.pwr_arcade.ArcadeEngine : null;   /* flag pwr_arcade */
     if (plantId === 'rbmk') return RD.RBMKEngine;
     if (plantId === 'bwr') return RD.BWREngine;
     return null;
