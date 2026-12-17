@@ -910,7 +910,7 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
 if (quiet) process.exit(nFail > 0 ? 2 : 0);   /* 2 = a check failed; a crash exits 1 and is NOT a catch */
 
 // ---------------------------------------------------------------- mutations
-var NO_MUT = process.argv.indexOf('--no-mutations') >= 0;
+var NO_MUT = process.argv.indexOf('--no-mutations') >= 0, routeArg = '';
 if (!NO_MUT) {
   console.log('\nMUTATIONS (each replayed in a child process; each must turn a check red)');
   /* A BOUNDED POOL (2026-12-17, CI shard 2 killed three times, exit 143, no runner finished in 32 min). All 73 mutation
@@ -920,7 +920,7 @@ if (!NO_MUT) {
   var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));
   /* --route=<text>: only the mutations whose name contains it (debugging). Prints "N runs, K at a time" first, the line
    * run_ci_shards reads to prove the runner honours the RD_FORK_JOBS run_all gives it; no match exits 1 before a child. */
-  var routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
+  routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
   var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return !routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0; });
   console.log('  ' + MSEL.length + ' runs, ' + POOL + ' at a time');
   if (!MSEL.length) { console.log('  no mutation matches --route=' + routeArg); process.exit(1); }
@@ -949,5 +949,6 @@ function finish() {
   console.log('\n' + '='.repeat(74));
   console.log('  run_pwr2_simplified: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
   console.log('='.repeat(74) + '\n');
-  process.exit(nFail > 0 || NO_MUT ? 1 : 0);
+  if (routeArg) console.log('--route: a filtered run. Forced non-zero; never a baseline.');
+  process.exit(nFail > 0 || NO_MUT || routeArg ? 1 : 0);
 }
