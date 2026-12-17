@@ -75,7 +75,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
 
-## [Alpha 1.11.1-rc10] — 2026-12-16
+## [Alpha 1.11.1-rc11] — 2026-12-17
+
+### Fixed — heat-up walkthrough text since #952; a gate on "expected alarms" notes (#952 layman findings, 2026-12-17)
+
+- **Why it went stale:** #952 holds the heaters off until 8d, so Tavg crosses 350 °F (Mode 3) at 582 psia (4.01 MPa), before the RHR autoclosure at 598 psia. Shutdown Cooling Not In Service (Modes 4/5) no longer lights on the player's route; Low Coolant Temperature, Pressurizer Pressure Low / Very Low and Turbine Trip come in together (MEASURED, every pwr_heatup route, seed 42).
+- **Text:** 8e names those four "when AVG COOLANT TEMPERATURE passes 350 °F" (`expect_alarms` declares them; `rhr_not_aligned` kept for the heaters-early routes, 595 psia); step 10's note is "lit since step 8" and includes Low Coolant Temperature (clears ~533 °F); 10a: SUBCOOLING MARGIN arrives at 137 °F and climbs to its 149 °F peg (211–283 plant-min) before it falls; 13a ECCS AUTO is check-then-press (met on entry from a fresh boot); 13 notes the TRIP BLOCKS flash (P-11 releases `lo_press`/`si_trip` at 1985 psia (13.69 MPa)); "the orifices" → the LETDOWN card.
+- **Not changed:** COOLDOWN RATE reads +72 to +77 °F/hr during the heat-up; the meter is signed and the caption is ruled (#700).
+- **Trap recorded:** a cold-plant status tile reclassified to warning/critical at Mode 3 never drops fast-forward (`_newAlarmOfPriority` counts clear → active only).
+- **Gate:** `named_alarms` in `run_walkthrough_routes` (typical routes): an "expected" note's alarms are lit in the step, nothing raised goes unnamed, a "lit since" note names everything standing; hedged notes grade only the raised half. Injections `heatup_8e_stale_alarms`, `heatup_10_standing_unnamed`. Critic: 2 rounds, PASS.
+- Migration: none.
 
 ### Changed — Simplified PWR "arcade" drive: fast rods, fast boron, Try again (#950, 2026-12-16)
 

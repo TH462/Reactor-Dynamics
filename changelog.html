@@ -168,8 +168,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Three Mile Island playtest fixes</h2>
-      <span class="log-ver mono">Alpha 1.11.1-rc10</span>
-      <time class="log-date mono" datetime="2026-12-16">16 December 2026</time>
+      <span class="log-ver mono">Alpha 1.11.1-rc11</span>
+      <time class="log-date mono" datetime="2026-12-17">17 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag added">Added</span><strong>Condenser hotwell</strong>: the water drawn in the condenser follows the hotwell level, with HOTWELL LVL LO and HI alarms. Steam that vents to the air lowers it.</li>
@@ -182,6 +182,7 @@
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island alarms explained</strong>: the ECCS START step says why the overpower alarm lights at 0 % power, and the RCP step why the pump cavitates at saturation.</li>
       <li><span class="log-tag changed">Changed</span><strong>Free Play start list</strong>: 50 % Power is replaced by At Power &mdash; power ascension (about 10 %), where the power ascension walkthrough begins.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Low-temperature overpressure protection</strong> is armed whenever the coolant is below 322 °F, including from cold shutdown. Heat-up step 8 now asks you to check the heaters are OFF, so time warp is not held while the plant warms.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Heat-up walkthrough text</strong> matches the plant again: the alarms expected at 350 °F (steps 8 and 10), the subcooling margin climbing before it falls (step 10), the ECCS AUTO check and why TRIP BLOCKS flashes near 1985 psi (step 13), and LETDOWN named as on the board.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Three Mile Island heater step</strong> stays ticked with the heaters OFF while a restarted ECCS raises pressure; only AUTO un-ticks it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>SUBCOOL LOST</strong> clears only above +5 °F of margin, so it no longer comes back every few seconds while the coolant boils.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>COOLDOWN RATE HI</strong> waits 25 seconds under the limit before it clears, so it stops flashing on and off.</li>
