@@ -75,7 +75,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
 
-## [Alpha 1.11.1-rc9] — 2026-12-16
+## [Alpha 1.11.1-rc10] — 2026-12-16
 
 ### Changed — Simplified PWR "arcade" drive: fast rods, fast boron, Try again (#950, 2026-12-16)
 
@@ -88,6 +88,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **No rod stops, no shutdown-rod locks, no shutdown-rod panel on the simplified plant; Reset pulls the shutdown rods** — owner ruling 2026-12-16 ("Go with your proposals"). The 103 % and intermediate-range stops still compute and alarm; the rods keep moving. Reset withdraws the shutdown rods in ~3 s; when the pull is unsafe the Reset button warns ("Boron too low: pulling the shutdown rods can go prompt critical") and pulls anyway. The warning's prediction is taken at the no-load state from the plant's own state (critic round 2: the first form carried the hot-fuel penalty and read 0 after Try again).
 - MEASURED, simplified, control rods held OUT at the board's speed (144 steps/min) for 30 min: from low power 0.23 beta peak, 49 % power, shortest period 20.8 s; trip → reset → pull from hot full power 0.36 beta, 104 %; from hot full power 0.04 beta, 109 %, fuel 1,344 °F (729 °C); 250 ppm dilution → trip → reset → pull 0.10 beta, 165 %, fuel 1,853 °F (1,011 °C), clad 747 °F (397 °C), ending at 122.8 % and 2,611 psi (18.0 MPa). No case reached prompt critical, fuel damage or melt; no NaN. The full PWR's `true_state` and save hashes are unchanged.
 - Gate: `run_pwr2_simplified` and `verify_simple_board_ui` re-baselined (rod stops, Reset pull, warning, Try again mid-pull; injections `sd_warn_hidden`, `panel_back`).
+
+### Fixed — low-temperature overpressure protection is armed on any cold plant; walkthrough Part 1 step 8b keeps its time warp (#952, 2026-12-16)
+
+- **LTOP is armed whenever both leg temperatures are at or below 322 °F (161.1 °C), from any initial condition, with a bubble or water-solid; it disarms above 323 °F.** Before, it armed only on a cooldown's 322 °F crossing or a water-solid pressurizer and disarmed once a bubble was drawn (Westinghouse 1991, ML17262A378), so the `cold_shutdown` start was never armed. Source: Ginna TS Bases B 3.4.12 Rev 101 (ML20339A221), LTOP applies "in MODE 4 when any RCS cold leg temperature is less than or equal to the LTOP enable temperature … in MODE 5 … and in MODE 6 when the reactor vessel head is on", with no bubble exception.
+- **MEASURED, walkthrough Part 1 step 8b with the heaters on early (cold_shutdown, seed 42, full stack):** before, 666 psia (4.59 MPa) at Tavg 207.6 °F with the PORV shut, and the accumulator speed hold granted 1x for 5,278 plant-s. Pressure kept climbing to 1,615 psia (11.1 MPa) at 321.5 °F. After, the PORV lifts at about 420 psia (2.90 MPa) and holds the plant at 414–422 psia, and the hold never fires. Each lift is a new warning that drops WARP to 60x and adds an alarm-log entry. Lifts come every 9–123 plant-s (median 33), about 99 per plant-hour. The relief tank has no cooling, so left on, its disc blows at 142.9 plant-min on the route, about 2 h 13 min into step 8.
+- **Step 8 has a new graded row, 8b: "Check OFF is lit under HEATER. If it is not, press OFF."** It is graded on the board's own OFF lamp (new derived param `heater_off_lit`: not AUTO and heater power 0) and comes before the temperature wait (now 8c). Its note names the consequence: repeated relief-valve openings slow the clock, and the relief tank fills until its disc can blow. The heaters stay off until 8d.
+- **New gate:** a `heaters_early` route in `run_walkthrough_routes` rides with speed holds ON and asserts that 8c's granted speed never falls under 60x and that the relief tank disc blows at 120–165 plant-min (declared, measured). Reverting the fix turns both red: 1x at 665.5 psia, disc intact.
+- Migration: none (`ltopSolidSeen` is kept in saves and is now always false).
 
 ### Changed — Simplified PWR: every relief path vents with instant makeup; one RELIEF OPEN lamp (#950, 2026-12-16)
 

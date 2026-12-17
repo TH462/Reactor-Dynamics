@@ -45,6 +45,11 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-16-develop-k — LTOP is armed on any cold plant; the bubble-draw disarm is retired (#952)
+
+- **Decision:** below 322 °F (2-of-2 legs) the PORV low setpoint is live from any IC, bubble or solid. This is within the 2026-12-11 ruling ("854 = A.", automatic arming on temperature); only the implementer's bubble/solid conditions change.
+- **Why:** Ginna TS Bases B 3.4.12 Rev 101 (ML20339A221) applies LTOP in MODE 4 at or below the enable temperature, MODE 5 and MODE 6 with the head on, with no bubble exception. It supersedes the 1991 Westinghouse heatup description. The old rule left the `cold_shutdown` IC unarmed (666 psia at 207.6 °F with the heaters on, MEASURED). Numbers: `Diagnostic/TUNING_LOG.md` 2026-12-16-develop-k.
+
 ## 2026-12-16-develop-d — The Simplified PWR is an engine profile cut at the actuation point, not a protection fork (#950)
 
 - **`simplified: true` (create option, saved) → `suppressAutoActuation` after `PT.stepProtection`.** Protection is unchanged and still computes everything, so the would-trip signal (`rps_state.would_trip`) is the shipped plant's own protection. Clearing the latches *and* the report every step means no downstream consumer (shell reset timers, annunciators, the actuation lines) sees an actuation; a manual trip (`trip_cause === 'manual'`) survives. Rod stops stay (they block withdrawal and actuate nothing).
