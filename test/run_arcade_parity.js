@@ -23,6 +23,15 @@
  * P0 (this file's first commit): the PWR2 half alone, which must reproduce the spec's MEASURED
  * column — the row checks pass on PWR2, and the magnitudes the spec quotes are re-measured within
  * the stated tolerance (a canary that the REFERENCE moved, #508).
+ *
+ * INJECTION RECORD (arcade; the runner re-asserts each one every run — see INJECTIONS below):
+ *   P1  row 1  ← sg_pressure_frozen  red: Ps first move, order
+ *       row 5  ← no_dump             red: dump opens, Ps at 300 s
+ *       row 6  ← feed_no_subcool     red: Tavg first move (+ the P3 listing)
+ *       row 7  ← feed_no_subcool     red: Tavg first move, power first move
+ *       row 8  ← no_feedback         red: Tavg first move, power peaks first, power returns
+ *       row 9  ← no_feedback         red: trough order, power returns
+ *       row 10 ← boron_instant       red: slower than rods
  */
 'use strict';
 var path = require('path');

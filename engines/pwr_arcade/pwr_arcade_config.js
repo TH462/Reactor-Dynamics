@@ -1,0 +1,115 @@
+/* pwr_arcade_config.js — constants for the Simplified PWR "arcade" engine
+ * (Blueprint/pwr_arcade_engine_spec.md, owner-approved 2026-12-17).
+ *
+ * EVERY constant carries one tag:
+ *   INHERITED  copied from PWR2; the file:line is given (workbench tree at 8ff61ac3).
+ *   MEASURED   stepped on PWR2's Simplified profile, full stack, seed 4242, hot_full_power, 30 s
+ *              settle (the spec's probes; re-measured by test/run_arcade_parity.js P0).
+ *   DERIVED    computed from INHERITED/MEASURED values by the algebra stated beside it.
+ *   PROPOSED   this engine's own number, to be tuned. No recalled plant numbers.
+ * SI internally: MPa, degC, kg, s, MW / kW.
+ */
+(function (root) {
+  'use strict';
+  var RD = root.RD = root.RD || {};
+  var NS = RD.pwr_arcade = RD.pwr_arcade || {};
+
+  var FT3 = 0.0283168466;          /* m3 per ft3 */
+  var PSI = 145.0377;              /* psi per MPa */
+
+  /* six-group delayed set, INHERITED pwr2_kinetics.js:149-150; collapsed to one group below */
+  var BETA_I = [0.000215, 0.001424, 0.001274, 0.002568, 0.000748, 0.000273];
+  var LAMBDA_I = [0.0124, 0.0305, 0.111, 0.301, 1.14, 3.01];
+  var meanDelay = 0; for (var g = 0; g < 6; g++) meanDelay += BETA_I[g] / LAMBDA_I[g];
+  meanDelay /= 0.006502;           /* 13.04 s */
+
+  var C = {
+    PSI: PSI,
+    /* ---- rating ---- */
+    Q_rated_MW: 300.0,             /* INHERITED pwr2_turbine.js:78 */
+    MWe_rated: 100.0,              /* INHERITED pwr2_turbine.js:77 */
+
+    /* ---- kinetics: one-group point kinetics, exact 2x2 exponential per sub-step ---- */
+    beta: 0.006502,                /* INHERITED pwr2_kinetics.js:151 */
+    Lambda: 2.0e-5,                /* s, INHERITED pwr2_kinetics.js:155 */
+    lambda_c: 1 / meanDelay,       /* s^-1, DERIVED: 1 / (Σβi/λi / β) = 1/13.04 s (pwr2_kinetics.js:149-151) */
+    source: 1.0988e-6,             /* fraction of rated per s, INHERITED pwr2_kinetics.js:435 */
+    n_max: 20.0,                   /* PROPOSED: a cap on fission power (2000 %) so a prompt excursion stays finite */
+
+    /* ---- reactivity ---- */
+    rod_worth_control: 0.04068,    /* dk/k, INHERITED pwr2_kinetics.js:316 */
+    rod_worth_shutdown: 0.03676,   /* dk/k, INHERITED pwr2_kinetics.js:317 */
+    rod_max_steps: 627,            /* INHERITED pwr2_kinetics.js:335 */
+    rod_curve_K: 0.36,             /* S-curve flattening, INHERITED pwr2_kinetics.js:360 (scruve, :741) */
+    boron_worth_per_ppm: 1.0e-4,   /* dk/k per ppm, INHERITED pwr2_kinetics.js:279 */
+    mod_anchor_pcm_per_F: -31.43,  /* INHERITED pwr2_kinetics.js:197 */
+    mod_boron_zero_ppm: 986.0,     /* INHERITED pwr2_kinetics.js:196 */
+    mod_cal_T_c: 260.0,            /* the anchor's own temperature, INHERITED pwr2_kinetics.js:202 */
+    mod_g_min: -0.076,             /* boron-factor floor, INHERITED pwr2_kinetics.js:627 ("about -0.076") */
+    T_mod_ref_c: 304.5,            /* INHERITED pwr2_kinetics.js:311 */
+    alpha_D: -2.5e-5,              /* Doppler chord, K^-1, INHERITED pwr2_kinetics.js:373 */
+    T_hzp_c: 291.67,               /* INHERITED pwr2_kinetics.js:293 */
+    T_fuel_ref_c: 684.2,           /* INHERITED pwr2_kinetics.js:310; the log form is pwr2_kinetics.js:450-457 */
+    xenon_worth: 0.025,            /* dk/k at full-power equilibrium, INHERITED pwr2_kinetics.js:397 */
+
+    /* ---- fuel ---- */
+    tau_fuel_s: 3.26,              /* INHERITED pwr2_reactor.js:18 */
+    fuel_rise_c: 397.3,            /* MEASURED: T_fuel 701.92 − Tavg 304.60 degC at full power */
+
+    /* ---- primary coolant (one lump) ---- */
+    V_loop_m3: 858.1 * FT3,        /* 24.30 m3, INHERITED pwr2_geometry.js:70 */
+    cp_primary: 5.698,             /* kJ/kg-K, DERIVED pwr2_water.cp_l(304.6 degC, 15.41 MPa) */
+    Tavg0_c: 304.599,              /* MEASURED */
+    dT_full_c: 32.71,              /* full-power loop delta-T, INHERITED pwr2_sources.js:230 (DESIGN.dt_c) */
+    /* liquid density at 15.41 MPa, quartic in x = (T − 300)/50, fitted to pwr2_water.rho_l over
+     * 240–345 degC (max error 0.76 kg/m3). DERIVED. */
+    rho_fit: [725.8862144523089, -102.31661338554186, -27.085130475582403, -18.08730361626568, -7.857565589424808],
+
+    /* ---- steam generator (one saturated pool) ---- */
+    sg_flow_exp: 0.3,              /* duty ∝ flow^0.3, PROPOSED */
+    M_sg0_kg: 12785,               /* INHERITED pwr2_sg.js:46 */
+    h_feed: 962.0,                 /* kJ/kg, INHERITED pwr2_sg.js:48 */
+    Ps0_mpa: 5.6974,               /* MEASURED */
+    c_sg: 5.0,                     /* kJ/kg-K effective pool heat capacity, PROPOSED (≈ saturated-liquid cp near 272 degC) */
+    /* secondary saturation, fitted to pwr2_water over 150–300 degC, x = (T − 270)/50. DERIVED. */
+    lnPsat_fit: [1.7055639623087993, 0.782179871545687, -0.07318228989269245, 0.0077379758324463005, -0.001234672761278228],
+    hfg_fit: [1604.5813929798244, -298.59653719049453, -51.189945476867635, -6.323528212718732],
+    hf_fit: [1185.4457936705328, 255.32477917969604, 15.481922667575535, 2.1822399460111828],
+
+    /* ---- turbine, dump, SG safeties ---- */
+    tau_governor_s: 2.0,           /* PROPOSED (spec §2 item 7) */
+    governor_max: 1.10,            /* PROPOSED valve margin: at 1.00 the valves sit wide open at rated and a
+                                    * rods-in transient cannot restore load (MEASURED: power stuck −1.09 % at 300 s) */
+    tau_turbine_trip_s: 0.2,       /* PROPOSED: stop-valve closure on a reactor trip */
+    dump_open_mpa: 7.03,           /* INHERITED pwr2_sg.js:49 */
+    dump_band_mpa: 50 / PSI,       /* full open 50 psi above, PROPOSED */
+    dump_capacity: 1.0,            /* × rated steam flow, ruled 2026-12-16 */
+    tau_dump_s: 1.0,               /* PROPOSED valve stroke lag */
+    sgsv_lift_mpa: (1085.0 + 14.7) / PSI,  /* INHERITED pwr2_relief.js:118-119 */
+    sgsv_accum: 0.03,              /* full flow at +3 % accumulation, INHERITED pwr2_relief.js:100 */
+    sgsv_capacity: 1.0,            /* × rated steam flow, PROPOSED */
+
+    /* ---- feed ---- */
+    tau_feed_s: 2.0,               /* PROPOSED valve/pump lag */
+    feed_trim_tau_s: 120.0,        /* AUTO level trim, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
+    feed_max: 1.5,                 /* × rated, PROPOSED */
+
+    /* ---- SG level: collapsed level from mass, plus the void (shrink and swell) ---- */
+    sg_level0_pct: 65.26,          /* MEASURED (the PWR2 narrow-range instrument at full power) */
+    sg_level_per_kg: 0.0078,       /* PROPOSED: fitted to PWR2's MEASURED −30.7 points in 120 s at 80 % feed */
+    sg_void_worth_pct: 25.5,       /* PROPOSED: PWR2's MEASURED gauge drop 63.7 → 38.2 % 10 s after a trip */
+    tau_void_s: 5.0,               /* INHERITED PWR2 swell lag (#872, UNVERIFIED there) */
+    M_hw0_kg: 35543,               /* MEASURED hotwell mass */
+
+    /* ---- operator drives ---- */
+    rod_speed_ctrl: 48 / 60 * 3,   /* steps/s: normal 48 steps/min (pwr2_engine.js:124) × arcade 3 (pwr2_engine.js:177) */
+    rod_sd_travel_s: 3.0,          /* INHERITED pwr2_engine.js:176 */
+    boron_rate_ppm_s: 0.51,        /* MEASURED: PWR2 Simplified +50 ppm demand, +2.5 ppm at 10 s, +28.1 at 60 s → 0.51 ppm/s over 10–60 s */
+    rod_ctrl0: 606,                /* MEASURED control-bank position at full power */
+    boron0_ppm: 613.367,           /* MEASURED */
+
+    /* ---- time compression (ruled 2026-12-17: 60×, slow processes only) ---- */
+    slow_factor: 60
+  };
+  NS.CONFIG = C;
+})(typeof globalThis !== 'undefined' ? globalThis : this);
