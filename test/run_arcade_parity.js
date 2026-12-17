@@ -43,6 +43,10 @@
  *       row 12 ← no_decay_heat       red: core heat at 300 s is decay heat
  *       row 12.5 ← xenon_uncompressed red: peak time, 8.5 min
  *       row 16 ← would_trip_latch    red: the list empties
+ *   critic round 1 (2026-12-17):
+ *       row 13 ← no_coastdown        red: flow at 2 s > 60 %
+ *       row 12 ← no_loop_lag         red: Tcold peaks no earlier than 3 s
+ *       row 17, 17.5 ← feed_mass_trim red: SG level back toward the 65 % program
  */
 'use strict';
 var path = require('path');
@@ -309,6 +313,7 @@ var ROWS = [
       var q = firstMove(r, 'Q'), th = firstMove(r, 'Th'), l = firstMove(r, 'L'), pz = firstMove(r, 'Prz'), g = firstMove(r, 'SG'), q300 = at(r, 300).Q;
       return [['core heat first move −', q.sign < 0, sgn(q.sign)], ['core heat at 300 s is decay heat, not 0 (> 0.3 %)', q300 > 0.3, q300.toFixed(2) + ' %'],
         ['Thot first move −', th.sign < 0, sgn(th.sign)], ['pressurizer level first move −', l.sign < 0, sgn(l.sign)],
+        ['Tcold peaks no earlier than 3 s (loop transit)', argPeak(r, 'Tc', 1, 60).t >= 3, '+' + (argPeak(r, 'Tc', 1, 60).v * 1.8).toFixed(1) + ' °F at ' + argPeak(r, 'Tc', 1, 60).t.toFixed(1) + ' s'],
         ['pressure first move −', pz.sign < 0, sgn(pz.sign)], ['SG level first move −', g.sign < 0, sgn(g.sign)]];
     },
     info: function (r) { return 'Q ' + d(r, 'Q', at(r, 2)).toFixed(1) + ' % at 2 s, ' + at(r, 300).Q.toFixed(2) + ' % at 300 s; L ' + extreme(r, 'L', 300).v.toFixed(1) + ' pts; P ' + (extreme(r, 'Prz', 300).v * PSI).toFixed(0) + ' psi; SG ' + r.s0.SG.toFixed(1) + ' → ' + at(r, 10).SG.toFixed(1) + ' % at 10 s'; },
@@ -324,12 +329,22 @@ var ROWS = [
     },
     info: function (r) { var pk = argPeak(r, 'xe', 1); return 'peak ' + (r.s0.xe + pk.v).toFixed(1) + ' % at ' + (pk.t / 3600).toFixed(2) + ' h (' + (pk.t / 60).toFixed(2) + ' min)'; },
     measured: function (r) { var pk = argPeak(r, 'xe', 1); return [['xenon peak ≈ 189.5 %', r.s0.xe + pk.v, 189.5, 0.02], ['peak time ≈ 8.48 h', pk.t / 3600, 8.48, 0.05]]; } },
+  { n: 17, title: 'Feed AUTO returns SG level toward the 65 % program after a load cut (§9 item 5)', ride: { act: LOAD50, w: 600 },
+    checks: function (r) { var e = at(r, 600).SG, worst = 0; r.s.forEach(function (s) { worst = Math.max(worst, Math.abs(s.SG - 65)); });
+      return [['SG level within 5 pts of 65 % at 600 s and closer than its worst', Math.abs(e - 65) <= 5 && Math.abs(e - 65) < worst, e.toFixed(1) + ' % (worst ' + worst.toFixed(1) + ' pts off)']]; },
+    info: function (r) { return 'SG ' + at(r, 300).SG.toFixed(1) + ' % at 300 s, ' + at(r, 600).SG.toFixed(1) + ' % at 600 s'; } },
+  { n: 17.5, title: 'Feed AUTO returns SG level toward the 65 % program after a trip', ride: { act: [{ at: 0, a: 'scram' }], w: 600 },
+    checks: function (r) { var e = at(r, 600).SG, worst = 0; r.s.forEach(function (s) { worst = Math.max(worst, Math.abs(s.SG - 65)); });
+      return [['SG level within 10 pts of 65 % at 600 s and closer than its worst', Math.abs(e - 65) <= 10 && Math.abs(e - 65) < worst, e.toFixed(1) + ' % (worst ' + worst.toFixed(1) + ' pts off)']]; },
+    info: function (r) { return 'SG ' + at(r, 300).SG.toFixed(1) + ' % at 300 s, ' + at(r, 600).SG.toFixed(1) + ' % at 600 s'; } },
   { n: 13, title: 'RCPs off: flow ↓ to a floor > 0; Thot ↑, Tcold ↓; low flow, then OTΔT', ride: { act: [{ at: 0, a: 'rcp_off' }], w: 300 },
     checks: function (r) {
       var f = firstMove(r, 'flow'), th = firstMove(r, 'Th'), tc = firstMove(r, 'Tc'), fmin = Infinity;
       r.s.forEach(function (s) { fmin = Math.min(fmin, s.flow); });
       var lf = firstListed(r, 'lo_flow'), ot = firstListed(r, 'ot_delta_t');
+      var f2 = at(r, 2).flow;
       return [['flow first move −', f.sign < 0, sgn(f.sign)], ['flow floor > 5 %', fmin > 5, fmin.toFixed(1) + ' %'],
+        ['pumps coast down: flow at 2 s > 60 % (spec: −14 % at 2 s)', f2 > 60, f2.toFixed(1) + ' %'],
         ['Thot first move +', th.sign > 0, sgn(th.sign)], ['Tcold first move −', tc.sign < 0, sgn(tc.sign)],
         ['low flow listed, then OTΔT', isFinite(lf) && isFinite(ot) && lf < ot, lf.toFixed(1) + ' s, ' + ot.toFixed(1) + ' s']];
     },
@@ -415,7 +430,11 @@ var INJECTIONS = [
   { row: 11, inj: 'xenon_uncompressed' },  /* xenon at 1×: no peak inside the 10-minute window */
   { row: 12, inj: 'no_decay_heat' },       /* core heat = fission power: falls to ~0 */
   { row: 12.5, inj: 'xenon_uncompressed' },
-  { row: 16, inj: 'would_trip_latch' }     /* a listed trip never clears */
+  { row: 16, inj: 'would_trip_latch' },    /* a listed trip never clears */
+  { row: 13, inj: 'no_coastdown' },        /* flow drops straight to the natural-circulation floor (critic L1) */
+  { row: 12, inj: 'no_loop_lag' },         /* loop ΔT follows core heat at once (critic L2) */
+  { row: 17, inj: 'feed_mass_trim' },      /* AUTO trims to the starting SG mass, not the level program (critic M1) */
+  { row: 17.5, inj: 'feed_mass_trim' }
 ];
 function runInjections(ctx) {
   INJECTIONS.forEach(function (j) {

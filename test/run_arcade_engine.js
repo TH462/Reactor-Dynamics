@@ -20,6 +20,9 @@
  *   P3 clears         ← would_trip_latch     (a listed trip stays listed)
  *   P3 scram          ← scram_no_sd          (the shutdown bank stays out on a trip)
  *   P3 reset          ← reset_ignored        (RESET leaves the trip latched)
+ *   M2 bounded+signed ← steps_differential   (the old total pcm ÷ differential worth)
+ *   M2 zero at latch  ← xe_ref_never         (the reference never latches)
+ *   L3 gauge          ← gauge_no_bias        (the error reaches protection but not the gauge)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
  * the measured figure is printed. Engine-direct only: the service and board are not timed here.
@@ -104,6 +107,40 @@ var PROBES = [
     for (var i = 0; i < 30; i++) E.step(0.1);
     var was = E.wouldTrip().length; E.setInstrumentBias('pressure_mpa', 0); E.step(0.1);
     return [['the list empties on the first step after the condition goes', was > 0 && E.wouldTrip().length === 0, was + ' → ' + E.wouldTrip().length]];
+  } },
+
+  /* ---- critic round 1 M2: the rod-step equivalent of the xenon CHANGE since the last steady state ---- */
+  { name: 'M2 steps bounded and signed', inj: 'steps_differential', run: function (inject) {
+    var bad = 0, badSign = 0, n = 0, maxAbs = 0;
+    [{ action: 'scram' }, { action: 'set_load_target', mwe: 50 }].forEach(function (act) {
+      var E = NS.createEngine({ inject: inject }); E.command(act);
+      for (var i = 0; i < 1200; i++) {
+        E.step(1.0); var x = E.state.xenon_effect, st = x.rod_steps_equiv, dp = x.xenon_change_pcm; n++;
+        maxAbs = Math.max(maxAbs, Math.abs(st));
+        if (!(Math.abs(st) <= 627 && isFinite(st))) bad++;
+        if (Math.sign(st) !== Math.sign(Math.abs(dp) < 1e-9 ? 0 : dp) && !(Math.abs(st) < 1e-9 && Math.abs(dp) < 1e-9)) badSign++;
+      }
+    });
+    return [['rod-step equivalent always within [0, 627] (trip and 50 % cut, 1,200 s each)', bad === 0, bad + ' of ' + n + ' out; max |' + maxAbs.toFixed(1) + '| steps'],
+            ['its sign matches the xenon pcm change', badSign === 0, badSign + ' of ' + n + ' mismatched']];
+  } },
+  { name: 'M2 zero at the latch', inj: 'xe_ref_never', run: function (inject) {
+    /* after a trip: below P-7 nothing re-latches on its own, so the change is large until the command */
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'scram' });
+    for (var i = 0; i < 300; i++) E.step(1.0);
+    var before = E.state.xenon_effect.xenon_change_pcm; E.command({ action: 'xenon_ref' }); E.step(0.05);
+    var x = E.state.xenon_effect;
+    return [['0 pcm and 0 steps right after the xenon reference is latched', Math.abs(x.xenon_change_pcm) < 0.5 && Math.abs(x.rod_steps_equiv) < 0.1,
+      'before ' + before.toFixed(0) + ' pcm; after ' + x.xenon_change_pcm.toFixed(2) + ' pcm, ' + x.rod_steps_equiv.toFixed(2) + ' steps']];
+  } },
+
+  /* ---- critic round 1 L3: the gauge and protection read the same instrument value ---- */
+  { name: 'L3 gauge = protection', inj: 'gauge_no_bias', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.setInstrumentBias('pressure_mpa', 1.0);
+    for (var i = 0; i < 30; i++) E.step(0.1);
+    var d = E.state.inst.pressure_mpa - E.state.pressure_mpa;
+    return [['an instrument error moves the gauge by its full size (+1 MPa) and protection lists it', Math.abs(d - 1) < 0.01 && E.wouldTrip().indexOf('hi_pzr_press') >= 0,
+      'gauge − truth ' + d.toFixed(3) + ' MPa; [' + E.wouldTrip().join(',') + ']']];
   } },
 
   /* ---- P3: trip and reset ---- */

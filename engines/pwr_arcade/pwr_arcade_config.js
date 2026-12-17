@@ -91,7 +91,8 @@
 
     /* ---- feed ---- */
     tau_feed_s: 2.0,               /* PROPOSED valve/pump lag */
-    feed_trim_tau_s: 120.0,        /* AUTO level trim, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
+    feed_trim_tau_s: 120.0,        /* AUTO level trim time constant, PROPOSED (ruled 2026-12-17: "a slow trim toward the level program") */
+    sg_level_program_pct: 65.0,    /* INHERITED layers/control/pwr_control.js:2010 (program: 65 % NR; = sg_level_nominal, engines/pwr/pwr_config.js:1636) */
     feed_max: 1.5,                 /* × rated, PROPOSED */
 
     /* ---- SG level: collapsed level from mass, plus the void (shrink and swell) ---- */
@@ -134,6 +135,8 @@
     coast_tau_s: 14.0,             /* PROPOSED: W = 1/(1 + t/14 s), fitted to PWR2 MEASURED 86/58/41 % at 2/10/20 s */
     natcirc_scale: 0.233,          /* PROPOSED: W_nc = 0.233 (Q/Q_rated)^(1/3); shape sourced (CLAUDE.md), scale fitted to PWR2's 20.7 %, not a real-plant figure */
     pump_start_tau_s: 5.0,         /* PROPOSED */
+    loop_dt_tau_s: 5.4,            /* the loop ΔT lags by half a loop transit at full flow, scaled 1/W: DERIVED
+                                    * 17,403 kg / (300 MW / (5.698 kJ/kg-K × 32.71 K)) = 10.8 s transit; the half is PROPOSED */
 
     /* ---- decay heat (P3) ---- */
     decay_H0: [0.0268319, 0.0193747, 0.00772324, 0.00855037],              /* INHERITED pwr2_kinetics.js:165 (sum 0.06248) */
@@ -146,6 +149,9 @@
     sigma_phi: 7.9e-5,                         /* s^-1 at rated flux, INHERITED pwr2_kinetics.js:185 */
     xenon_forecast_s: 600,                     /* the forecast horizon: 10 plant-minutes (ruled 2026-12-17) */
     xenon_forecast_pts: 11,                    /* PROPOSED: one point a minute, 0..10 */
+    steady_power_rate: 0.0005,     /* /s (0.05 %/s): steady-state detector for the xenon reference, PROPOSED */
+    steady_tavg_rate_c: 0.01,      /* degC/s, PROPOSED */
+    steady_hold_s: 30,             /* both rates under threshold this long = steady, PROPOSED */
 
     /* ---- trip (P3) ---- */
     scram_ctrl_s: 2.5,             /* control bank insertion, INHERITED pwr2_engine.js:239 */
