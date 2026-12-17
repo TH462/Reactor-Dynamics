@@ -31,23 +31,12 @@ lane/branch state.
   ruling" with the options somewhere else — no exceptions for brevity. Rank them if there are
   several. Routine calls: make them, state the assumption, move on. `Blueprint/SOP.md` §5.
 
-**End with what is still outstanding** (owner, 2026-07-30; 2026-09-20; 2026-09-25) — last thing
-before you stop, scoped to the task in hand:
-
-```
-**— STILL OUTSTANDING —**
-- <item> — <waits on: his RULING / his PERMISSION (push, merge) / a CLOCK (a gate running)>
-**Next:** <the ONE thing you recommend, and why>
-**— END STILL OUTSTANDING —**
-```
-
-Every item names one of those three. Waiting on none of them is unstarted — do it before you
-stop. "Waiting on your yes" is not a category: if you would act the instant he said yes and
-nothing in it is irreversible or his to judge, the yes was never load-bearing — make the call,
-do the work, say what you did. He cannot monitor; the default is KEEP GOING. Omit the block when nothing is outstanding and say
-so in a sentence; show it only when it changed or carries a decision, else one status line. It is
-a report: never a substitute for asking when genuinely blocked (SOP §5), never a plan built on an
-unmeasured claim (HR12).
+**End with the next step, in plain text** (owner, 2026-12-17, retiring the STILL OUTSTANDING block
+of 2026-07-30/09-20/09-25): what waits on his ruling, his permission or a clock, and the one thing
+you recommend next. Anything waiting on none of those is unstarted — do it before you stop.
+"Waiting on your yes" is not a category: if you would act the instant he said yes and nothing in it
+is irreversible or his to judge, make the call, do the work, say what you did. He cannot monitor;
+the default is KEEP GOING. Never a substitute for asking when genuinely blocked (SOP §5).
 
 **First Principles — a canary, not an essay** (owner, 2026-07-29). Optional, one per reply, never
 padded:
@@ -281,6 +270,9 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 - `run_all` discovers `test/(run|verify)_*.js` and fails on a runner with no baseline — add the
   `BASELINES` entry in the same change. Drift is symmetric: scoring better than baseline also
   fails; acknowledge it (update `BASELINES`, close the issue).
+- **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
+  with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
+  budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
 - Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
   runner (~14 min). CI is a 6-way `--shard=i/6` matrix whose fan-in job is named exactly
   `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
@@ -334,6 +326,8 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   SAME builder (resume it, so it keeps its context), which fixes and re-gates; the critic then
   re-checks. Stop at `VERDICT: PASS` (no HIGH/MEDIUM left) or after 3 rounds — then report what
   is left. Report every finding and what was done; one declined, with the reason.
+  **Low-risk work — docs, tests, tooling, non-physics data — gets a Sonnet critic** (owner,
+  2026-12-17); plant, board and player-facing text keep Opus.
 - Release → skill `release-to-main`: version bump + `changelog.html` entry + `CHANGELOG.md` roll in
   one change, `run_release` green, a PR to protected `main` (`--merge`, never squash), and **a
   `Production` deployment must exist for the released SHA** (owner, 2026-08-04;

@@ -240,6 +240,13 @@ and a quote.
   owner adopted it that day): the lead's context reached 605k, 356 text-only replies to
   notifications cost 86M tokens, and 92 % of subagent turns made one tool call (2,317 single small
   reads, 298M).
+- **Four Atomic Sandbox practices adopted.** *(OWNER, 2026-12-17: "Implement all four of those")*, on
+  this list put to him that day: (1) turn off the claude.ai connectors in this project's settings
+  (`disableClaudeAiConnectors`: Vercel, Gmail, Docs; the Atomic Sandbox precedent); (2) a Sonnet critic
+  for low-risk work (docs, tests, tooling, non-physics data), amending 2026-10-18's "Use opus as the
+  critic"; (3) Reactor Dynamics' heavy runs join `~/dev/heavy-run.lock` (`tools/heavy_lock.js`);
+  (4) drop the STILL OUTSTANDING block (the Atomic Sandbox did on 2026-11-29: "Remove the still
+  outstanding requirement part of your replies"), keeping KEEP GOING and the three waiting reasons.
 - **Sonnet by default, Opus where judgement is the work.** *(OWNER DIRECTIVE, 2026-09-18: "change
   our standard practice to use sonnet agents for well scoped work and only use opus agents for
   Work that needs more intelligence")*

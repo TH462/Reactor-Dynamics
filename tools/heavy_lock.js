@@ -1,0 +1,105 @@
+/* tools/heavy_lock.js — Reactor Dynamics' side of the Mac's shared heavy-run protocol (owner, 2026-12-17:
+ * "Implement all four of those"; Blueprint/RULINGS.md, Gates).
+ *
+ * THE PROTOCOL IS NOT OURS. Atomic Sandbox (~/dev/Project_Gadget/lab/tools/labstep.sh) and Hermes_Building agreed it
+ * on 2026-11-25/29 and 2026-12-03; this file follows it and changes nothing in it:
+ *   - `~/dev/heavy-run.lock` is a DIRECTORY taken with mkdir; its `who` file names the holder. A held lock means wait.
+ *     Never remove one we did not take (the lab holds it for hours across its shared steps; that is not stale).
+ *   - `python3 ~/models/membudget.py check-dev` must print `OK` (it says WARNING from 25.6 GB, OVER past the 32 GB
+ *     development share, and the figure includes the household's Hermes sessions). Wait while it does not.
+ *   - Quiet windows (Tim's commute tests of the duplex trial): no heavy run STARTS whose expected end, plus slack,
+ *     reaches one. `~/dev/Project_Gadget/scratch/quiet-windows` ("HH:MM-HH:MM ..."), else 05:00-05:45 15:00-16:20.
+ *   - The lab releases after each step and waits 120 s before retrying, so a waiter takes the lock in that gap.
+ *
+ * WHAT TAKES IT HERE: the full aggregate (`run_all` with no --only / --shard). An --only run waits on the memory
+ * check only: the lab can hold the lock continuously, and every change's --only gate stalling behind it would cost
+ * more than the contention it saves. Off on CI (`CI` set), off where ~/dev or membudget.py is absent (Windows, other
+ * machines), and RD_HEAVY_LOCK=0 turns it off for one run.
+ *
+ * Peak memory of a full run_all: UNMEASURED (the `who` line says so). */
+'use strict';
+var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
+
+var HOME = os.homedir();
+var LOCK = process.env.RD_HEAVY_LOCK_DIR || path.join(HOME, 'dev', 'heavy-run.lock');
+var MEMBUDGET = path.join(HOME, 'models', 'membudget.py');
+var QUIET_FILE = path.join(HOME, 'dev', 'Project_Gadget', 'scratch', 'quiet-windows');
+var QUIET_DEFAULT = '05:00-05:45 15:00-16:20';
+var POLL_MS = 30000;
+
+function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+function enabled() {
+  if (process.env.RD_HEAVY_LOCK === '0' || process.env.CI) return false;
+  return fs.existsSync(path.dirname(LOCK)) && fs.existsSync(MEMBUDGET);
+}
+
+/* exit 0 and a line starting OK: under budget. Anything else (WARNING, OVER, a crash) is "wait". */
+function memState() {
+  var r = cp.spawnSync('python3', ['-I', MEMBUDGET, 'check-dev'], { encoding: 'utf8', timeout: 30000 });
+  var out = String(r.stdout || '').trim();
+  return { ok: r.status === 0 && /^OK/.test(out), text: out || ('membudget exit ' + r.status) };
+}
+
+/* null if a run of `spanS` seconds starting now stays clear of every quiet window, else the window it hits. Malformed
+ * spec fails closed (as labstep does). */
+function quietHit(spanS) {
+  var spec = QUIET_DEFAULT;
+  try { spec = fs.readFileSync(QUIET_FILE, 'utf8').trim() || QUIET_DEFAULT; } catch (e) { /* default */ }
+  var now = Date.now(), end = now + (spanS + 90) * 1000, d0 = new Date(now);
+  var ws = spec.split(/\s+/);
+  for (var i = 0; i < ws.length; i++) {
+    var m = /^(\d\d):(\d\d)-(\d\d):(\d\d)$/.exec(ws[i]);
+    if (!m) return 'BAD quiet window "' + ws[i] + '"';
+    for (var day = -1; day <= 1 + Math.floor(spanS / 86400); day++) {
+      var s = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + day, +m[1], +m[2]).getTime();
+      var e = new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + day, +m[3], +m[4]).getTime();
+      if (now < e && end > s) return ws[i];
+    }
+  }
+  return null;
+}
+
+function readWho() { try { return fs.readFileSync(path.join(LOCK, 'who'), 'utf8').trim(); } catch (e) { return ''; } }
+
+/* Our own lock left by a run killed with -9: the `who` names Reactor Dynamics and a pid that is gone. Only ours. */
+function reapOwnStale() {
+  var m = /^Reactor Dynamics run_all pid (\d+)/.exec(readWho());
+  if (!m) return;
+  try { process.kill(+m[1], 0); } catch (e) { if (e.code === 'ESRCH') fs.rmSync(LOCK, { recursive: true, force: true }); }
+}
+
+var held = false;
+function release() {
+  if (!held) return;
+  held = false;
+  if (readWho().indexOf('Reactor Dynamics run_all pid ' + process.pid + ' ') === 0) fs.rmSync(LOCK, { recursive: true, force: true });
+}
+
+/* opts: { full: bool, spanS: expected seconds, log: fn }. Resolves when the run may start. */
+async function take(opts) {
+  if (!enabled()) return { taken: false, why: 'off' };
+  var log = opts.log || function (s) { console.log(s); }, said = {};
+  function once(k, s) { if (!said[k]) { said[k] = 1; log(s); } }
+  for (;;) {
+    var q = opts.full ? quietHit(opts.spanS || 1500) : null;
+    if (q) { once('q' + q, '  heavy-run: waiting — a full run now would reach the quiet window ' + q + ' (' + new Date().toLocaleTimeString() + ')'); await sleep(POLL_MS); continue; }
+    var mem = memState();
+    if (!mem.ok) { once('m' + mem.text.slice(0, 20), '  heavy-run: waiting on the memory budget — ' + mem.text); await sleep(POLL_MS); continue; }
+    if (!opts.full) return { taken: false, why: 'memory ok' };
+    reapOwnStale();
+    try { fs.mkdirSync(LOCK); } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      once('h' + readWho().slice(0, 40), '  heavy-run: waiting — ~/dev/heavy-run.lock held by: ' + (readWho() || '(no who file)'));
+      await sleep(POLL_MS); continue;
+    }
+    held = true;
+    var endT = new Date(Date.now() + (opts.spanS || 1500) * 1000);
+    fs.writeFileSync(path.join(LOCK, 'who'), 'Reactor Dynamics run_all pid ' + process.pid + ' (full aggregate) since ' + new Date().toString() +
+      '; expected end ' + endT.toTimeString().slice(0, 5) + '; peak memory unmeasured\n');
+    process.on('exit', release);
+    ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { release(); process.exit(143); }); });
+    return { taken: true };
+  }
+}
+
+module.exports = { take: take, release: release, quietHit: quietHit, enabled: enabled, LOCK: LOCK };

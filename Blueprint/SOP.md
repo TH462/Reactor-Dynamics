@@ -308,7 +308,7 @@ to make → do it directly. Recording a ruling, posting a cross-link, a status l
 
 - **Do not answer a spurious agent wake-up with a status check.** One lane did this fifteen-odd times
   to report "still running". Silence costs nothing; the notification is the signal.
-- **Scope `STILL OUTSTANDING` to the task in hand.** `CLAUDE.md` already requires this. Printing a
+- **Scope the closing next-step line to the task in hand** (the STILL OUTSTANDING block it replaced was retired 2026-12-17). Printing a
   six-to-eight item backlog every turn is the exact "appears every turn, stops being read" failure
   that rule was written against.
 - **Lead a peer message with the ask or the number.** Several ran 700–900 words where the

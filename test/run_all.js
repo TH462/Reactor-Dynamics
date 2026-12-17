@@ -2442,6 +2442,11 @@ async function main() {
     process.exit(unknown.length || missing.length ? 1 : 0);
   }
 
+  /* THE MAC'S SHARED HEAVY-RUN PROTOCOL (owner, 2026-12-17: "Implement all four of those"; tools/heavy_lock.js). The
+   * full aggregate takes ~/dev/heavy-run.lock, waits on the memory budget and keeps clear of the quiet windows; an
+   * --only or --shard run waits on the memory budget only. A no-op on CI and off the Mac; RD_HEAVY_LOCK=0 skips it. */
+  await require(path.join(__dirname, '..', 'tools', 'heavy_lock.js')).take({ full: !only && !shard, spanS: 1500 });
+
   // LONGEST FIRST. Makespan on a fixed pool is dominated by when the slowest job STARTS, and
   // discovery order is alphabetical, which puts `verify_manual_follow` — the longest runner
   // by a factor of two — dead last. Sorting by the `secs` hint in BASELINES pulls the heavy
