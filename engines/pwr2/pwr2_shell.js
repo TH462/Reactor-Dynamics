@@ -2972,6 +2972,10 @@
     /* #950 PRIMARY AUTO-FILL MIGRATION: a save from before the switch loads ON on the simplified
      * plant (the rc9 behaviour it was saved with), false on the full PWR. */
     if (st.scalars.primary_auto_fill === undefined) e.primary_auto_fill = e.simplified === true;
+    /* #950 DUMP MODE MIGRATION (2026-12-17): a Simplified save from before the steam-pressure dumps carries no selection
+     * (its board has no dump control, so no player ever chose one) and would load in Tavg mode -- the load cut that lowered
+     * Tavg. It loads in steam pressure mode, as a new Simplified plant boots (pwr2_engine create). */
+    if (e.simplified === true && e.dcDrivers && e.dcDrivers.mode === undefined) { e.dcDrivers.mode = 'pressure'; e.dcDrivers.pressure_setpoint_mpa = 6.97; }   /* pwr2_engine SIMPLE_DUMP_SETPOINT_MPA */
     this._opts = Object.assign({}, this._opts, { simplified: e.simplified === true });
     /* STEAM LINE BREAK MIGRATION (2026-12-14): a save from before the break has none. Explicit,
      * for the same reason as the MG set above. */

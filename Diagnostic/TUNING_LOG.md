@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-17-develop-b (Simplified PWR: strobing; a load cut lowered Tavg; CI shard 2 memory)
+
+- **Strobing (owner: "usually with alarms but sometimes without"):** the REACTOR TRIP flash (`sbdTripFlash`) was off std_pipe's `ALARM_FLASH`, so in paint mode it was stepped from the paint: MEASURED 120/120 samples paused, 7 phases (forced paint lock, CPU ×8). Now an opacity overlay on the list, 0/120. Gauge flash 0.6 → 0.9 s (one rate). Not fixed, next suspect if he still sees it without alarms: the vessel and pressurizer froth bubbles (`bubbleRise*`, `pzrBubbleRise`) animate opacity 0→1 and pop in coarse steps at 4.6 paints/s (Sonnet critic).
+- **Load cut lowered Tavg (owner):** the Simplified plant's 100 % dumps (owner 2026-12-16) in Tavg mode steer Tavg onto the falling load program; rods held, the colder coolant raised power. MEASURED 100 → 50 MWe, 15 min: 580.3 → 576.1 °F (304.6 → 302.3 °C) at 109.8 %. Steam pressure mode: → 590.4 °F (310.2 °C) at 73.2 %; 80 MWe +7.8 °F (+4.3 °C); 0 MWe +10.4 °F (+5.8 °C). Fix: the Simplified plant boots in steam pressure mode at 6.97 MPa (996 psig).
+- **Trap: a dump setpoint next to the SG safety reseat holds the safety open.** Immediate full rejection, no trip: one lift either way (peak 1109 psig, 7.65 MPa), but at the 7.03 MPa default the safety stayed open 49.0 s; 7.00 → 8.5 s, 6.97 → 8.1 s. The low-power IC's header is 982 psig (6.77 MPa), 14 psi under 6.97, dumps shut.
+- **Condenser scale no longer exercised:** the injection "condenser not sized for the 100 % dump" stopped reddening (pressure-mode dumps peak ~88 %, C-9 holds at scale 1.0); retired. `SIMPLE_COND_SCALE` 1.5 (UNVERIFIED) kept, not shown necessary.
+- **CI shard 2 OOM:** `run_pwr2_simplified` started all 72 mutation children at once: MEASURED 78-process tree, 21.4 GB peak at RD_CORES=4 (a 16 GB runner); pooled to RD_FORK_JOBS (2 on CI), children exit at first red: 0.79 GB, 472 s.
+
 ## Session log — 2026-12-17-develop-a (#952 layman findings S-1 to S-6 re-measured; heatup card text since #952; `named_alarms` gate)
 
 - **Root cause of S-1 and S-2, MEASURED (every pwr_heatup route, seed 42, routes harness):** #952 keeps the heaters off until 8d (330 °F), so Tavg now crosses 350 °F (Mode 3) at 582 psia, BEFORE the RHR autoclosure at 598 psia (`emergency.rhr_autoclose_mpa` 4.14). `rhr_not_aligned` is gated to Modes 4/5, so it never lights on the player's route; it still lights on `heaters_early`/`heaters_on_entry` at 595 psia, 337 °F. Four Mode 3 alarms come in together at 582 psia / 350.4 °F: `low_tavg`, `pzr_pressure_low`, `pzr_pressure_lolo`, `turbine_trip`. `pzr_level_dev_high` arrives in step 10 at 833 psia, not step 8.

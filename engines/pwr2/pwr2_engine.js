@@ -200,6 +200,7 @@
    * exactly what the original run predicted. Not covered: xenon decaying AFTER the bank is out.
    * Simulator-only rule, declared. */
   var SIMPLE_SD_MARGIN_PCM = 500;
+  var SIMPLE_DUMP_SETPOINT_MPA = 6.97;   /* the simplified plant's steam-pressure dump setpoint (2026-12-17), see createEngine */
   var SIMPLE_POWER_SCREEN_PCT = 5000;   /* the model-held power screen on the simplified plant */
   function sdNoLoadRhoPcm(eng) {
     var K = RD.kinetics, kin = eng.rx && eng.rx.kin;
@@ -1024,6 +1025,19 @@
      * relief-to-condenser rule this note first described). The
      * shipped plant keeps the atmospheric vent and CST makeup, bit for bit. */
     if (eng.simplified) eng.cd.makeup_enabled = false;
+    /* THE SIMPLIFIED PLANT'S DUMPS HOLD STEAM PRESSURE, NOT Tavg (owner 2026-12-17: "tavg drops when I lower load. It
+     * should rise when load is lowered. The full plant the tavg rises when cutting load"). Its dumps pass 100 % of rated
+     * steam (owner 2026-12-16); in Tavg mode the loss-of-load controller then steers Tavg onto the LOAD PROGRAM, which
+     * falls with load, and with the rods held the colder coolant raises power. MEASURED, rods held, 15 plant-min,
+     * 100 -> 50 MWe: Tavg mode 580.3 -> 576.1 degF at 109.8 % power; steam pressure mode 580.3 -> 590.4 degF at 73.2 %
+     * (80 MWe: +7.8 degF, 79.3 %; 0 MWe: +10.4 degF, 72.3 %, safeties open 6 s). Steam pressure mode is a real dump mode
+     * (WTSM 11.2.2.1) and the one this plant's controls imply: nothing automatic chases a temperature program, so the
+     * dumps act only as the steam header's relief below the safeties. At-power ICs only (the others already choose).
+     * THE SETPOINT, 6.97 MPa (996 psig): an immediate full rejection with no trip lifts one SG safety either way (peak
+     * 1109 psig), but at the 7.03 MPa default the header then hangs near the reseat and the safety stays open 49.0 s;
+     * MEASURED 7.00 -> 8.5 s, 6.97 -> 8.1 s, 6.94 -> 8.1 s. The low-power IC's header sits at 982 psig, 14 psi under it,
+     * dumps shut (MEASURED, 5 min). */
+    if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) { eng.dcDrivers.mode = 'pressure'; eng.dcDrivers.pressure_setpoint_mpa = SIMPLE_DUMP_SETPOINT_MPA; }
     /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words, RULINGS.md:
      * "Can we make it a toggle option so I can try both and then decide?" / "Don't we want an auto
      * fill for the primary loop that has an on off toggle?"). ONE switch, simplified plant only.
