@@ -23,6 +23,9 @@
  *   M2 bounded+signed ← steps_differential   (the old total pcm ÷ differential worth)
  *   M2 zero at latch  ← xe_ref_never         (the reference never latches)
  *   L3 gauge          ← gauge_no_bias        (the error reaches protection but not the gauge)
+ *   H1 never zero ×3  ← old_steady_detector  (power/Tavg-rate detector, re-latching every sub-step)
+ *   H1 auto latch     ← xe_ref_never         (the reference never latches)
+ *   L-b hot leg       ← hot_leg_lag          (Thot lags with the loop, as round 1 had it)
  *
  * The speed floor is the spec's 1,000,000 sub-steps/s on this machine's best of three 1 s windows;
  * the measured figure is printed. Engine-direct only: the service and board are not timed here.
@@ -37,6 +40,16 @@ var NS = globalThis.RD.pwr_arcade;
 
 var pass = 0, fail = 0, n = 0;
 function check(name, ok, got) { n++; if (ok) pass++; else fail++; console.log('  ' + (ok ? 'PASS' : 'FAIL') + '  ' + name + (got !== undefined ? '  [' + got + ']' : '')); }
+
+/* the three rides the xenon-reference checks use (critic round 2): two load cuts and a trip followed by a
+ * restart through 8 % (reset at 60 s, both banks pulled, load 30 MWe) */
+var RIDES = [
+  { name: '100→80 MWe', acts: [{ t: 0, c: { action: 'set_load_target', mwe: 80 } }] },
+  { name: '100→50 MWe', acts: [{ t: 0, c: { action: 'set_load_target', mwe: 50 } }] },
+  { name: 'trip + restart', acts: [{ t: 0, c: { action: 'scram' } }, { t: 60, c: { action: 'reset_rps' } },
+    { t: 61, c: { action: 'set_rod_target', group_id: 'shutdown', steps: 627 } }, { t: 65, c: { action: 'set_rod_target', group_id: 'control', steps: 627 } },
+    { t: 65, c: { action: 'set_load_target', mwe: 30 } }] }
+];
 
 /* each probe returns [ [name, ok, got], ... ] for an engine built with `inject` */
 var PROBES = [
@@ -109,19 +122,57 @@ var PROBES = [
     return [['the list empties on the first step after the condition goes', was > 0 && E.wouldTrip().length === 0, was + ' → ' + E.wouldTrip().length]];
   } },
 
+  /* ---- critic round 2 H1: the xenon reference latches ONCE, on a xenon steady state ---- */
+  { name: 'H1 never zero while xenon moves', inj: 'old_steady_detector', run: function (inject) {
+    var out = [];
+    RIDES.forEach(function (rd) {
+      var E = NS.createEngine({ inject: inject }), bad = 0, n = 0;
+      rd.acts.filter(function (a) { return a.t === 0; }).forEach(function (a) { E.command(a.c); });
+      for (var t = 1; t <= 3600; t++) {
+        E.step(1.0); rd.acts.filter(function (a) { return a.t === t; }).forEach(function (a) { E.command(a.c); });
+        var x = E.state.xenon_effect; if (Math.abs(x.rate_pcm_s) > 0.1) { n++; if (Math.abs(x.xenon_change_pcm) < 1e-6) bad++; }
+      }
+      out.push(['xenon_change_pcm ≠ 0 whenever |rate| > 0.1 pcm/s — ' + rd.name, bad === 0, bad + ' of ' + n + ' moving samples read 0']);
+    });
+    return out;
+  } },
+  { name: 'H1 automatic latch', inj: 'xe_ref_never', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }), ref0 = E.state.xenon_effect.xenon_ref_pcm, latches = 0, prev = ref0, rateAt = null, chAt = null;
+    E.command({ action: 'set_load_target', mwe: 80 });
+    for (var t = 1; t <= 3600; t++) {
+      E.step(1.0); var x = E.state.xenon_effect;
+      if (x.xenon_ref_pcm !== prev) { latches++; prev = x.xenon_ref_pcm; rateAt = x.rate_pcm_s; chAt = x.xenon_change_pcm; }
+    }
+    return [['after 100→80 MWe the reference latches by itself exactly once, on a quiet xenon (|rate| < 0.02 pcm/s)',
+      latches === 1 && Math.abs(rateAt) < 0.02 && Math.abs(chAt) < 1,
+      latches + ' latch(es); rate there ' + (rateAt === null ? '-' : rateAt.toFixed(4)) + ' pcm/s, ref ' + prev.toFixed(0) + ' pcm']];
+  } },
+
+  /* ---- critic round 2 L-b: Thot reads the core ΔT at once; only Tcold waits for the loop ---- */
+  { name: 'L-b hot leg undelayed', inj: 'hot_leg_lag', run: function (inject) {
+    var E = NS.createEngine({ inject: inject }); E.command({ action: 'set_rcp', running: false });
+    for (var i = 0; i < 20; i++) E.step(0.1);
+    var st = E._st, want = 32.71 * st.q / st.W / 2, got = E.state.thot_c - E.state.tavg_c;
+    return [['2 s into a pump trip, Thot − Tavg is the core’s half-ΔT', Math.abs(got - want) <= 0.01 * want, got.toFixed(2) + ' vs ' + want.toFixed(2) + ' °C']];
+  } },
+
   /* ---- critic round 1 M2: the rod-step equivalent of the xenon CHANGE since the last steady state ---- */
   { name: 'M2 steps bounded and signed', inj: 'steps_differential', run: function (inject) {
     var bad = 0, badSign = 0, n = 0, maxAbs = 0;
-    [{ action: 'scram' }, { action: 'set_load_target', mwe: 50 }].forEach(function (act) {
-      var E = NS.createEngine({ inject: inject }); E.command(act);
-      for (var i = 0; i < 1200; i++) {
-        E.step(1.0); var x = E.state.xenon_effect, st = x.rod_steps_equiv, dp = x.xenon_change_pcm; n++;
+    RIDES.forEach(function (rd) {
+      var E = NS.createEngine({ inject: inject });
+      rd.acts.filter(function (a) { return a.t === 0; }).forEach(function (a) { E.command(a.c); });
+      for (var t = 1; t <= 1200; t++) {
+        E.step(1.0); rd.acts.filter(function (a) { return a.t === t; }).forEach(function (a) { E.command(a.c); });
+        var x = E.state.xenon_effect, st = x.rod_steps_equiv, dp = x.xenon_change_pcm; n++;
         maxAbs = Math.max(maxAbs, Math.abs(st));
         if (!(Math.abs(st) <= 627 && isFinite(st))) bad++;
-        if (Math.sign(st) !== Math.sign(Math.abs(dp) < 1e-9 ? 0 : dp) && !(Math.abs(st) < 1e-9 && Math.abs(dp) < 1e-9)) badSign++;
+        /* a CLAMPED zero is right: the bank has no travel left that way */
+        var ok = Math.sign(st) === Math.sign(Math.abs(dp) < 1e-9 ? 0 : dp) || (Math.abs(st) < 1e-9 && (Math.abs(dp) < 1e-9 || x.rod_steps_clamped));
+        if (!ok) badSign++;
       }
     });
-    return [['rod-step equivalent always within [0, 627] (trip and 50 % cut, 1,200 s each)', bad === 0, bad + ' of ' + n + ' out; max |' + maxAbs.toFixed(1) + '| steps'],
+    return [['rod-step equivalent always within [0, 627] (both cuts and a trip + restart, 1,200 s each)', bad === 0, bad + ' of ' + n + ' out; max |' + maxAbs.toFixed(1) + '| steps'],
             ['its sign matches the xenon pcm change', badSign === 0, badSign + ' of ' + n + ' mismatched']];
   } },
   { name: 'M2 zero at the latch', inj: 'xe_ref_never', run: function (inject) {

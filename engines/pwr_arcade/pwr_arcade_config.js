@@ -149,9 +149,14 @@
     sigma_phi: 7.9e-5,                         /* s^-1 at rated flux, INHERITED pwr2_kinetics.js:185 */
     xenon_forecast_s: 600,                     /* the forecast horizon: 10 plant-minutes (ruled 2026-12-17) */
     xenon_forecast_pts: 11,                    /* PROPOSED: one point a minute, 0..10 */
-    steady_power_rate: 0.0005,     /* /s (0.05 %/s): steady-state detector for the xenon reference, PROPOSED */
-    steady_tavg_rate_c: 0.01,      /* degC/s, PROPOSED */
-    steady_hold_s: 30,             /* both rates under threshold this long = steady, PROPOSED */
+    /* the xenon reference latches ONCE on entering a XENON steady state (critic round 2 H1): at power (P-7),
+     * |xenon rate| under steady_xe_rate and iodine within steady_iodine_frac of its equilibrium for the
+     * current power, held steady_hold_s. All PROPOSED. */
+    steady_xe_rate_pcm_s: 0.02,
+    steady_iodine_frac: 0.01,
+    steady_hold_s: 30,
+    steady_power_rate: 0.0005,     /* /s — the OLD detector, kept only for the old_steady_detector injection */
+    steady_tavg_rate_c: 0.01,      /* degC/s — ditto */
 
     /* ---- trip (P3) ---- */
     scram_ctrl_s: 2.5,             /* control bank insertion, INHERITED pwr2_engine.js:239 */

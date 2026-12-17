@@ -72,7 +72,8 @@
       boron_worth_no_mod: has(INJ, 'boron_worth_no_mod'), xenon_rate_unscaled: has(INJ, 'xenon_rate_unscaled'),
       scram_no_sd: has(INJ, 'scram_no_sd'), reset_ignored: has(INJ, 'reset_ignored'),
       feed_mass_trim: has(INJ, 'feed_mass_trim'), no_loop_lag: has(INJ, 'no_loop_lag'), gauge_no_bias: has(INJ, 'gauge_no_bias'),
-      xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential')
+      xe_ref_never: has(INJ, 'xe_ref_never'), steps_differential: has(INJ, 'steps_differential'),
+      old_steady_detector: has(INJ, 'old_steady_detector'), hot_leg_lag: has(INJ, 'hot_leg_lag')
     };
     var SF = I.xenon_uncompressed ? 1 : C.slow_factor;
     var F0 = 0; for (var k0 = 0; k0 < 4; k0++) F0 += C.decay_H0[k0];
@@ -98,7 +99,7 @@
       heater_auto: true, heater_pct: 0, spray_auto: true, spray_pct: 0,
       D: C.decay_H0.slice(), i: 1, held: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
       listed: [false, false, false, false, false, false, false, false, false, false], wt: [],
-      dTl: C.dT_full_c, steady_s: C.steady_hold_s, xe_ref: -C.xenon_worth * 1e5, n_prev: 1, Ta_prev: C.Tavg0_c, gauge: null, llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
+      dTl: C.dT_full_c, dTq: C.dT_full_c, in_steady: true, steady_s: C.steady_hold_s, xe_ref: -C.xenon_worth * 1e5, n_prev: 1, Ta_prev: C.Tavg0_c, gauge: null, llY: C.Ps0_mpa, llU: C.Ps0_mpa, inst: null, zc: C.rod_ctrl0, zs: C.rod_max_steps, zc_tgt: C.rod_ctrl0, zs_tgt: C.rod_max_steps,
       B: C.boron0_ppm, B_tgt: C.boron0_ppm, x: 1, q: 1,
       /* operator demands */
       load: C.MWe_rated, feed_auto: true, feed_pct: 100, rcp: true, scram: false
@@ -247,18 +248,28 @@
       /* ---- loop ΔT: lags by half a loop transit, longer at low flow (critic L2) ---- */
       var dTq = C.dT_full_c * s.q / s.W;
       s.dTl = I.no_loop_lag ? dTq : dTq + (s.dTl - dTq) * Math.exp(-h * Math.max(s.W, 0.2) / C.loop_dt_tau_s);
+      s.dTq = dTq;   /* Thot reads the core's ΔT at once; only the cold leg waits for the loop (critic round 2 L-b) */
 
       /* ---- steady-state detector: the xenon reference tracks xenon while the plant is steady ---- */
       var dn = Math.abs(s.n - s.n_prev) / h, dTa = Math.abs(s.Ta - s.Ta_prev) / h; s.n_prev = s.n; s.Ta_prev = s.Ta;
       /* at power only (P-7, 8 %): a tripped core is quiet, not steady — re-latching there zeroes the
        * very change a restart needs (MEASURED: 0 pcm at 300 s after a trip without this gate) */
-      s.steady_s = (s.n >= C.trip.p7_frac && dn < C.steady_power_rate && dTa < C.steady_tavg_rate_c) ? s.steady_s + h : 0;
+      if (I.old_steady_detector) s.steady_s = (s.n >= C.trip.p7_frac && dn < C.steady_power_rate && dTa < C.steady_tavg_rate_c) ? s.steady_s + h : 0;
 
       /* ---- iodine and xenon, normalised to full-power equilibrium, rates × 60 ---- */
       s.i = s.n + (s.i - s.n) * f.iod;
       var xA = (C.lambda_X + C.sigma_phi) * SF, xB = (C.lambda_X + C.sigma_phi * s.n) * SF;
       s.x = (s.x + h * xA * (YI * s.i + YX * s.n)) / (1 + h * xB);
-      if (s.steady_s >= C.steady_hold_s && !I.xe_ref_never) s.xe_ref = -C.xenon_worth * 1e5 * s.x;
+      if (I.old_steady_detector) { if (s.steady_s >= C.steady_hold_s && !I.xe_ref_never) s.xe_ref = -C.xenon_worth * 1e5 * s.x; }
+      else {
+        var xeRate = Math.abs(C.xenon_worth * 1e5 * (xA * (YI * s.i + YX * s.n) - xB * s.x));
+        var xeSteady = s.n >= C.trip.p7_frac && xeRate < C.steady_xe_rate_pcm_s && Math.abs(s.i - s.n) <= C.steady_iodine_frac * s.n;
+        s.steady_s = xeSteady ? s.steady_s + h : 0;
+        if (!xeSteady) s.in_steady = false;
+        else if (!s.in_steady && s.steady_s >= C.steady_hold_s) {      /* latch ONCE, on entering */
+          s.in_steady = true; if (!I.xe_ref_never) s.xe_ref = -C.xenon_worth * 1e5 * s.x;
+        }
+      }
 
       /* ---- instruments (lag only; P4 adds noise) and would_trip on them (Hard Rule 1) ---- */
       instruments(s, f, h);
@@ -272,10 +283,10 @@
 
     function sgLevel(s) { return sgLc0 + C.sg_level_per_kg * (s.Msg - C.M_sg0_kg) + C.sg_void_worth_pct * s.void / (s._pr || 1); }
     function truthReadings(s, o) {     /* fills `o` in place: no allocation per sub-step */
-      var dTl = s.dTl;
+      var dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       o = o || {};
       o.power_pct = 100 * s.n; o.pressure_mpa = s.P; o.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3; o.sg_level_pct = sgLevel(s);
-      o.flow_pct = 100 * s.W; o.thot_c = s.Ta + dTl / 2; o.tcold_c = s.Ta - dTl / 2; o.tavg_c = s.Ta;
+      o.flow_pct = 100 * s.W; o.thot_c = s.Ta + dTh / 2; o.tcold_c = s.Ta - dTl / 2; o.tavg_c = s.Ta;
       o.steam_pressure_mpa = s._Ps !== undefined ? s._Ps : C.Ps0_mpa;
       return o;
     }
@@ -376,11 +387,11 @@
 
     var pub = {};
     function publish() {
-      var s = st, dTl = s.dTl;
+      var s = st, dTl = s.dTl, dTh = I.hot_leg_lag ? s.dTl : s.dTq;
       pub.t = s.t;
       pub.power_pct = 100 * s.n;
       pub.core_heat_pct = 100 * s.q;
-      pub.tavg_c = s.Ta; pub.thot_c = s.Ta + dTl / 2; pub.tcold_c = s.Ta - dTl / 2;
+      pub.tavg_c = s.Ta; pub.thot_c = s.Ta + dTh / 2; pub.tcold_c = s.Ta - dTl / 2;
       pub.fuel_temp_c = s.Tf;
       pub.pressure_mpa = s.P;
       pub.pzr_level_pct = 100 * (s.Vl - VLOOP) / C.V_pzr_m3;
