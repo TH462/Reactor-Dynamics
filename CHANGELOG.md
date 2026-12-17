@@ -63,7 +63,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **`true_state.reactivity_terms_pcm`** — `{ excess, rods, doppler, moderator, void, boron, xenon, total }`; `total` is `reactivity_pcm`, the terms sum to it within 4e-12 pcm.
 - **Migration:** a save without `scalars.simplified` loads as the shipped plant; a save without `rx.kin.rho_terms_last` loads, and for its first step the terms are raw (they miss `total` by that step's ramp correction).
 
-## [Alpha 1.11.1-rc8] — 2026-12-16
+## [Alpha 1.11.1-rc9] — 2026-12-16
 
 ### Changed — Simplified PWR: a closed secondary, nothing vents and nothing is made up (#950, 2026-12-16)
 
