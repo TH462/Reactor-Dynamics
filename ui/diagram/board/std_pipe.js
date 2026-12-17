@@ -245,7 +245,7 @@
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
     for (var i = 0; i < list.length; i++) if (ALARM_FLASH[list[i].animationName]) syncFlash(list[i], frozen);
   }
-  var animPrevMs = 0, STEP_MAX_FRAC = 0.3;
+  var animPrevMs = 0, STEP_MAX_FRAC = 0.4;   /* < 0.5, where direction is lost; 0.4 binds a full-speed RCP only past 23 ms paints (0.3 bound at 17.5 ms: a 60 Hz machine with jitter) */
   function tickAnimations(now) {
     if (!document.getAnimations) return;
     var dt = animPrevMs ? now - animPrevMs : 0;
@@ -281,7 +281,8 @@
        * on/off, the "flashing". `__animSym` = how many times the art repeats per keyframe cycle (impeller: 6). Capped, a
        * fast rotor turns slower than its plant speed on a slow machine instead of strobing. */
       var adv = dt * ((el && el.__animRate) || 1);
-      var per = r.dur / ((el && el.__animSym) || 1);
+      /* OPT-IN: only art that declares its repeat (`__animSym`) is capped; one-shot fades and the refused flash keep real time */
+      var per = el && el.__animSym ? r.dur / el.__animSym : 0;
       if (per > 0 && adv > STEP_MAX_FRAC * per) adv = STEP_MAX_FRAC * per;
       try { a.currentTime = r.t + adv; } catch (e) {}
     });

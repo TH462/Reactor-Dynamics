@@ -48,7 +48,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — spinning pumps and turbine blades no longer flicker on a slow computer (owner report, 2026-12-17)
 
-- In the paint mode a slow or software-rendered computer uses, each paint moved a pump impeller 1.7 vane-spacings and the turbine blade rows 0.67 of their repeat, which reads as random flashing (a wagon wheel), with or without an alarm. Each paint now moves at most 0.3 of the repeat: the rotors turn smoothly, slower than plant speed on such a machine. Both boards. (verify_alarm_flash 12 → 13.) Readout last-digit noise is real instrument noise and is left as is.
+- In the paint mode a slow or software-rendered computer uses, each paint moved a pump impeller 1.7 vane-spacings and the turbine blade rows 0.67 of their repeat, which reads as random flashing (a wagon wheel), with or without an alarm. Each paint now moves at most 0.4 of the repeat (only the rotors; fades and flashes keep real time): the rotors turn smoothly, slower than plant speed on such a machine. Both boards. (verify_alarm_flash 12 → 13.) Readout last-digit noise is real instrument noise and is left as is.
 
 ### Changed — Simplified PWR: the trip button is green inside every trip limit (owner, 2026-12-17)
 
