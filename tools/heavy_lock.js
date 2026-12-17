@@ -16,7 +16,9 @@
  * more than the contention it saves. Off on CI (`CI` set), off where ~/dev or membudget.py is absent (Windows, other
  * machines), and RD_HEAVY_LOCK=0 turns it off for one run.
  *
- * Peak memory of a full run_all: UNMEASURED (the `who` line says so). */
+ * Peak memory of a full run_all: UNMEASURED (the `who` line says so).
+ * A run_all killed with -9 leaves our lock; the next full run reaps it (dead pid). Until then it blocks the lab and
+ * Hermes: remove ~/dev/heavy-run.lock by hand ONLY when `who` names Reactor Dynamics and a dead pid. */
 'use strict';
 var fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process');
 
@@ -44,7 +46,8 @@ function memState() {
  * spec fails closed (as labstep does). */
 function quietHit(spanS) {
   var spec = QUIET_DEFAULT;
-  try { spec = fs.readFileSync(QUIET_FILE, 'utf8').trim() || QUIET_DEFAULT; } catch (e) { /* default */ }
+  try { spec = fs.readFileSync(QUIET_FILE, 'utf8').trim(); } catch (e) { /* no file: the default */ }   /* an EMPTY file means no windows, as in labstep */
+  if (!spec) return null;
   var now = Date.now(), end = now + (spanS + 90) * 1000, d0 = new Date(now);
   var ws = spec.split(/\s+/);
   for (var i = 0; i < ws.length; i++) {
@@ -72,7 +75,8 @@ var held = false;
 function release() {
   if (!held) return;
   held = false;
-  if (readWho().indexOf('Reactor Dynamics run_all pid ' + process.pid + ' ') === 0) fs.rmSync(LOCK, { recursive: true, force: true });
+  var w = readWho();   /* ours, or the empty `who` of a write that failed after our mkdir (critic LOW 1) */
+  if (w === '' || w.indexOf('Reactor Dynamics run_all pid ' + process.pid + ' ') === 0) fs.rmSync(LOCK, { recursive: true, force: true });
 }
 
 /* opts: { full: bool, spanS: expected seconds, log: fn }. Resolves when the run may start. */
@@ -92,12 +96,12 @@ async function take(opts) {
       once('h' + readWho().slice(0, 40), '  heavy-run: waiting — ~/dev/heavy-run.lock held by: ' + (readWho() || '(no who file)'));
       await sleep(POLL_MS); continue;
     }
-    held = true;
+    held = true;   /* handlers BEFORE the `who` write, so a failed write still releases (critic LOW 1) */
+    process.on('exit', release);
+    ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { release(); process.exit(143); }); });
     var endT = new Date(Date.now() + (opts.spanS || 1500) * 1000);
     fs.writeFileSync(path.join(LOCK, 'who'), 'Reactor Dynamics run_all pid ' + process.pid + ' (full aggregate) since ' + new Date().toString() +
       '; expected end ' + endT.toTimeString().slice(0, 5) + '; peak memory unmeasured\n');
-    process.on('exit', release);
-    ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach(function (sig) { process.on(sig, function () { release(); process.exit(143); }); });
     return { taken: true };
   }
 }

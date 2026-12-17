@@ -259,7 +259,7 @@ global-namespace file into `globalThis.RD`.
 
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
-node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/6 --list
+node test/run_all.js --fast | --jobs=1 | --only a,b | --record | --shard=i/7 --list
 node test/run_m4.js             # also run_m5, run_m6, run_autoctl, run_contract, run_checklist;
                                 #   on hold: run_rbmk, run_bwr, run_ops, run_procedures[_stack]
 node test/run_pwr2_engine.js --no-mutations   # four parts (bare, _b, _c, _d); --all unsplit;
@@ -274,7 +274,7 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
   with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
   budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
 - Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
-  runner (~14 min). CI is a 6-way `--shard=i/6` matrix whose fan-in job is named exactly
+  runner (~14 min). CI is a 7-way `--shard=i/7` matrix whose fan-in job is named exactly
   `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
@@ -327,7 +327,7 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   re-checks. Stop at `VERDICT: PASS` (no HIGH/MEDIUM left) or after 3 rounds — then report what
   is left. Report every finding and what was done; one declined, with the reason.
   **Low-risk work — docs, tests, tooling, non-physics data — gets a Sonnet critic** (owner,
-  2026-12-17); plant, board and player-facing text keep Opus.
+  2026-12-17; spawn `critic.md` with `model: sonnet`); plant, board and player-facing text keep Opus.
 - Release → skill `release-to-main`: version bump + `changelog.html` entry + `CHANGELOG.md` roll in
   one change, `run_release` green, a PR to protected `main` (`--merge`, never squash), and **a
   `Production` deployment must exist for the released SHA** (owner, 2026-08-04;
