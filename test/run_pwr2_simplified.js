@@ -182,6 +182,10 @@ var MUTATIONS = [
    'engines/pwr2/pwr2_engine.js', "    return sdNoLoadRhoPcm(eng) > -SIMPLE_SD_MARGIN_PCM;", "    return (typeof eng._sdCache === 'number' ? eng._sdCache : 0) > -SIMPLE_SD_MARGIN_PCM;"],
   ['an automatic function overwrites the cause of a standing manual trip (suppression then clears it every step)',
    'engines/pwr2/pwr2_protection.js', "if (anyRps && !pr.reactor_trip) { pr.reactor_trip = true; pr.trip_cause = anyRps; }", "if (anyRps) { pr.reactor_trip = true; pr.trip_cause = anyRps; }"],
+  ['the simplified plant keeps the full plant\'s 500 % power screen (the extreme pull halts the model)',
+   'engines/pwr2/pwr2_engine.js', "var SIMPLE_POWER_SCREEN_PCT = 5000;", "var SIMPLE_POWER_SCREEN_PCT = 500;"],
+  ['the power screen is dropped on the simplified plant (no runaway latch at all)',
+   'engines/pwr2/pwr2_engine.js', "out.power_pct < (eng.simplified === true ? SIMPLE_POWER_SCREEN_PCT : 500)", "(eng.simplified === true || out.power_pct < 500)"],
   ['try again ignores the ZERO mark (always the boot point)',
    'layers/simulation_service.js', "var tgt = this._retryMark || this._retryBoot;", "var tgt = this._retryBoot || this._retryMark;"],
   ['the boot point is never armed',
@@ -703,8 +707,8 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
    * The stale prediction (last step's total + bank worth) called this safe; it went critical (critic MEASURED). */
   var W = tripPlant(true, 'hot_full_power', 250), eW = W.engine.eng, wW = W.assembleSnapshot().control_state.sd_pull_warning, pkW = -1e9;
   W.handleCommand({ action: 'reset_rps' }); ride(W, 30, function (s) { pkW = Math.max(pkW, s.true_state.reactivity_pcm); });
-  ck('warning: a -250 ppm core after a trip shows "Boron too low: ... prompt critical" (no-load prediction), and Reset pulls the bank anyway',
-     /^Boron too low: pulling the shutdown rods can go prompt critical/.test(wW || '') && eW.sdSteps === 627,
+  ck('warning: a -250 ppm core after a trip shows "Boron too low: ... power jump" (no-load prediction), and Reset pulls the bank anyway',
+     /^Boron too low: pulling the shutdown rods can make power jump in a fraction of a second/.test(wW || '') && eW.sdSteps === 627,
      'warning "' + wW + '", prediction ' + RD.pwr2.engine.ARCADE.sdNoLoadRhoPcm(eW).toFixed(0) + ' pcm, sd ' + eW.sdSteps + ', peak ' + (pkW / 650).toFixed(2) + ' beta');
   /* critic round 2 M2: Try again to a mark taken mid-pull replays to 627 (no cached state) */
   var Gq = tripPlant(true, 'hot_full_power'), eG = Gq.engine.eng; Gq.handleCommand({ action: 'reset_rps' }); ride(Gq, 1);
@@ -746,6 +750,37 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
        flashing && held && edges === 1 && unl === 0 && e.rodSteps === 0 && e.sdSteps === 0 && (rs === null || (rs === 'ok' && !e.pt.reactor_trip)),
        'would-trip [' + w + '], +2 s ' + at2 + ', +5 s ' + e.rodSteps + '/' + e.sdSteps + ', edges ' + edges + ', unlatched steps ' + unl + (rs ? ', reset ' + rs : ''));
   });
+})();
+
+// ---------------------------------------------------------------- 11d. extreme shutdown-rod pulls do not halt the model
+/* Critic round 3: dilute 400-500 ppm, trip, Reset pulls the shutdown bank in 3 s -> 455-484 % power crossed the 500 % model
+ * screen and the board froze. The simplified plant's power screen is 5,000 % (fuel and pressure screens kept). Fixture: trip at
+ * hot full power, then ramp the boron down 1 ppm per step (PLANTED, gradual; harsher than the board route: all rods in first),
+ * then Reset. MEASURED: 400 ppm 1.03 beta 1171 %, 500 ppm 1.01 beta 1324 %, fuel <= 2880 F, no damage, no hold, no NaN. */
+(function () {
+  [400, 500].forEach(function (d) {
+    var svc = boot(true), e = svc.engine.eng; svc.timeAcceleration = 1; svc.tick();
+    svc.handleCommand({ action: 'scram' });
+    var t0 = svc.simTime; while (svc.simTime - t0 < 5) svc.tick();
+    var tg = e.cv.boron_ppm - d; t0 = svc.simTime;
+    while (svc.simTime - t0 < 60) { e.cv.boron_ppm = Math.max(tg, e.cv.boron_ppm - 1); svc.tick(); }
+    try { svc.handleCommand({ action: 'reset_rps' }); } catch (x) { /* the check reads the state */ }
+    var pk = 0, bad = false, held = false, dmg = false; t0 = svc.simTime;
+    while (svc.simTime - t0 < 120) { var ts = svc.tick().true_state; pk = Math.max(pk, ts.power_pct);
+      bad = bad || !isFinite(ts.power_pct) || !isFinite(ts.fuel_temp_c); held = held || ts.model_held === true || !!e._dead;
+      dmg = dmg || ts.fuel_damaged === true || ts.melted === true; }
+    var endP = svc.assembleSnapshot().true_state.power_pct;
+    ck('extreme pull, ' + d + ' ppm diluted after a trip: Reset pulls the shutdown rods past 500 % power and the model carries it (no hold, finite, no fuel damage)',
+       pk > 500 && !held && !bad && !dmg && e.sdSteps === 627 && endP < 200,
+       'peak ' + pk.toFixed(0) + ' %, end ' + endP.toFixed(1) + ' %, held ' + held + ', damaged ' + dmg + ', shutdown rods ' + e.sdSteps.toFixed(0));
+  });
+  /* ...and the screen still exists: a PLANTED instant -200 ppm (~2,000 pcm in one step) runs the kinetics to ~2e10 and must
+   * latch the hold (MEASURED 2026-12-16; without the latch the board would publish that number). */
+  var sv = boot(true), en = sv.engine.eng; sv.timeAcceleration = 1; sv.tick(); en.cv.boron_ppm -= 200;
+  for (var i = 0; i < 5; i++) sv.tick();
+  var hs = sv.assembleSnapshot().true_state;
+  ck('the simplified plant still holds on a numerically wild excursion (planted instant -200 ppm at power)',
+     en._dead === true && hs.model_held === true && hs.power_pct < 5000, 'held ' + hs.model_held + ', published power ' + hs.power_pct.toFixed(1) + ' %, why ' + en._deadWhy);
 })();
 
 // ---------------------------------------------------------------- 12. try again (#950 arcade)

@@ -200,6 +200,7 @@
    * exactly what the original run predicted. Not covered: xenon decaying AFTER the bank is out.
    * Simulator-only rule, declared. */
   var SIMPLE_SD_MARGIN_PCM = 500;
+  var SIMPLE_POWER_SCREEN_PCT = 5000;   /* the model-held power screen on the simplified plant */
   function sdNoLoadRhoPcm(eng) {
     var K = RD.kinetics, kin = eng.rx && eng.rx.kin;
     if (!kin) return -Infinity;
@@ -216,8 +217,8 @@
    * a pull would be unsafe; Reset withdraws the bank anyway. The prediction above keeps it honest. */
   function sdPullWarning(eng) {
     if (eng.simplified !== true || !(eng.sdSteps < BANK())) return null;
-    if (eng.rodSteps > 0) return 'Control rods not fully in: pulling the shutdown rods can go prompt critical';
-    if (sdPullWouldCrit(eng)) return 'Boron too low: pulling the shutdown rods can go prompt critical';
+    if (eng.rodSteps > 0) return 'Control rods not fully in: pulling the shutdown rods can make power jump in a fraction of a second';
+    if (sdPullWouldCrit(eng)) return 'Boron too low: pulling the shutdown rods can make power jump in a fraction of a second';
     return null;
   }
   /* THE ROD INSERTION LIMIT (#507 §B, wave 8) — [adopted tune] pwr1's power-dependent curve
@@ -1506,7 +1507,11 @@
        * envelope, so no inner guard fires. This screen is that family's latch, not merely a
        * sanity floor — and it also keeps the held snapshot SANE (a state can be numerically
        * wild while technically finite; measured power 2.6e54 passing isFinite). */
-      if (out.power_pct < 500 && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
+      /* THE SIMPLIFIED PWR'S POWER SCREEN is 10x higher (#950 arcade, critic round 3): a board-only
+       * route (dilute 400-500 ppm, trip, Reset pulls the shutdown bank in 3 s) peaks at 455-484 %
+       * on a sub-second excursion that the kinetics carry cleanly (MEASURED to the end, TUNING_LOG
+       * 2026-12-16-develop-i). Fuel and pressure screens unchanged; full PWR stays at 500. */
+      if (out.power_pct < (eng.simplified === true ? SIMPLE_POWER_SCREEN_PCT : 500) && out.fuel_temp_c < 5000 && out.pressure_mpa < 25 &&
           out.pressure_mpa >= 0) {
         eng._lastTs = out;
       } else {

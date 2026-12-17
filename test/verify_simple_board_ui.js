@@ -66,6 +66,8 @@ var PATCH = {
   /* #950 arcade, owner ruling 2026-12-16: Reset pulls the shutdown rods; the trip button warns */
   sd_warn_hidden:      [B, "var warn = CS(s).sd_pull_warning || '';", "var warn = '';"],
   panel_back:          ['ui/diagram/board/pwr_simple_board_data.js', "      { id: 'boron', title: 'BORON',", "      { id: 'sdrods', title: 'SHUTDOWN RODS', x: 320, y: 400, w: 200, h: 100, rows: [ { kind: 'rodbtns', y: 30, group: 'shutdown_rods' } ] },\n      { id: 'boron', title: 'BORON',"],
+  halt_words_full:     [A, "    haltWording(why);\n", ''],
+  halt_retry_dead:     [A, "      try { service.handleCommand({ action: 'try_again' }); } catch (e) { /* the button stays */ }\n", ''],
   no_lineup:           [A, "    RD.PwrSimpleBoard.lineup(function (c) { service.handleCommand(c); }, service.assembleSnapshot());\n", ''],
 };
 /* A shadow tree: every path a symlink back to ROOT except the one patched file. */
@@ -265,8 +267,26 @@ function shadowRoot() {
   await p.evaluate(function () { RD.__dev.service().engine.eng.cv.boron_ppm -= 250; });
   await ride(1, 1); var w0 = await sdNow(); await p.click('#sbTrip'); await ride(1, 1); var w1 = await sdNow(); await ride(3, 1); var w2 = await sdNow();
   ck('3j. boron too low: the trip button warns before and during the pull, and Reset pulls the shutdown rods anyway',
-     /^Boron too low: pulling the shutdown rods can go prompt critical/.test(w0.warn || '') && /BORON TOO LOW/.test(w0.sub) && /BORON TOO LOW/.test(w1.sub) && w1.sd > 0 && w2.sd === 627,
+     /^Boron too low: pulling the shutdown rods can make power jump in a fraction of a second/.test(w0.warn || '') && /Boron too low/.test(w0.sub) && /Boron too low/.test(w1.sub) && w1.sd > 0 && w2.sd === 627,
      JSON.stringify([w0, w1.sd, w1.sub, w2.sd]));
+
+  /* 3k. the halt dialog on the simplified plant (critic round 3): names the real cause in plain words and offers TRY AGAIN,
+   * which recovers. The held state is PLANTED (the 5,000 % screen no longer halts the board route, run_pwr2_simplified 11d) —
+   * the dialog is the unit under test. */
+  await fresh();
+  await ride(2, 1);
+  await p.evaluate(function () { var e = RD.__dev.service().engine.eng; e._dead = true; e._deadWhy = 'screen: power 6123.4, fuel 1100, P 15.5'; });
+  await ride(1, 1);
+  var h0 = await p.evaluate(function () { var o = document.getElementById('haltOverlay'), r = document.getElementById('haltRetry');
+    return { open: !o.hidden, txt: o.innerText.replace(/\s+/g, ' '), retry: !!r && !r.hidden }; });
+  if (h0.retry) await p.click('#haltRetry');
+  await ride(2, 1, true);
+  var h1 = await p.evaluate(function () { var s = RD.__dev.service(), o = document.getElementById('haltOverlay');
+    return { open: !o.hidden, dead: !!s.engine.eng._dead, held: s.assembleSnapshot().true_state.model_held === true }; });
+  ck('3k. halt dialog: says power ran away faster than the model can follow (not a loss of coolant), offers Try again, and Try again recovers',
+     h0.open && /power ran away faster than the model can follow/.test(h0.txt) && !/loss of coolant/.test(h0.txt) && !/cannot be continued/.test(h0.txt) &&
+     h0.retry && !h1.open && !h1.dead && !h1.held,
+     JSON.stringify({ open: h0.open, retry: h0.retry, after: h1, txt: h0.txt.slice(0, 160) }));
 
   /* ---- 4. feed to 0: the flash, the clock, the manual trip ---- */
   await fresh();

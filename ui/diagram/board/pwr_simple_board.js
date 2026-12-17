@@ -259,7 +259,10 @@
       t.setAttribute('data-sd-warn', warn);
       t.classList.toggle('sdwarn', !!warn);
       if (warn && !(tripped && wt.length) && !lit) {
-        sub.innerHTML = '⚠ ' + warn.split(':')[0].toUpperCase().replace(/&/g, '&amp;').replace(/</g, '&lt;') + '<br>SHUTDOWN ROD PULL CAN GO PROMPT CRITICAL';
+        /* plain words, sentence case, at a size readable when the board is scaled to 1366 (critic round 3) */
+        var wp = warn.split(': '), esc = function (x) { return x.replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+        sub.innerHTML = '<span class="sdw-head">⚠ ' + esc(wp[0]) + '</span><span class="sdw-body">' +
+          esc(wp.slice(1).join(': ').replace(/^./, function (c) { return c.toUpperCase(); })) + '</span>';
         t.title = warn + '.\n' + (tripped ? 'Reset pulls the shutdown rods out in about 3 seconds anyway.' : 'The shutdown rods are coming out now.') + '\n' + t.title;
       }
     } };
