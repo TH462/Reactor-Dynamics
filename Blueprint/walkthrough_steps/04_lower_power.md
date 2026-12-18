@@ -54,7 +54,7 @@ Note: About 20 to 30 taps in all, the ones while LOAD walks included. Faster ins
 
 ()2d. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
 
-()2e. Check RATE on the turbine card reads 5 MW/min or less, the procedure rate.
+()2e. Check RATE on the turbine card still reads 5 MW/min or less, the procedure rate, then press Continue promptly.
 
 Note: Faster than 5 MW/min, the plant reads the drop as a lost load and arms the steam dump (Industry: C-7, the loss-of-load arming signal); armed, it opens and holds REACTOR POWER up while the coolant runs hot.
 
@@ -140,7 +140,7 @@ Note: LOAD walks down in 8 plant-minutes. INSERT in the CONTROL column, as in st
 
 ()5c. Check AVG COOLANT TEMPERATURE reads below 557 °F; if not, keep tapping INSERT 4 times a plant-minute apart.
 
-Note: About 5 to 35 taps in all, the ones while LOAD walks included.
+Note: About 5 to 40 taps in all, the ones while LOAD walks included.
 
 ()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.
 ()   AVG COOLANT TEMPERATURE 547 °F or more.
