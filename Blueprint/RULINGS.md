@@ -472,3 +472,6 @@ and a quote.
   RULING, 2026-12-18: "Let's do it" — given to "Do you accept 25 % fewer frames per second on your PC in exchange for no
   blank readouts?")*. MEASURED: 4.1 to 3.1 frames/s at CPU x6; a board with nothing moving makes 3.5, so no layer cut
   keeps 4.1 (`Diagnostic/TUNING_LOG.md`, session 2026-12-18-develop-f). Paint mode only; clock mode is unchanged.
+- **The standard PWR's free-play strip chart starts with net reactivity on it, beside Turbine Load, Reactor Power and Tavg.**
+  *(OWNER RULING, 2026-12-18: "I want the plant to start in free play showing reactivity on the strip chart as well")*.
+  `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
