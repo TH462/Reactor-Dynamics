@@ -70,7 +70,6 @@ function ride(seed, o) {
     if (porv === null && ts.porv_open) porv = t;
     if (scram === null && ts.scrammed) scram = t;
     if (r.disc === null && ts.prt_disc_ruptured) r.disc = t;
-    r.prtMax = Math.max(r.prtMax || 0, ts.prt_pressure_mpa * 145.038);   /* gauge (CONTEXT §6.3) */
     if (r.tail === null && ts.porv_tailpipe_temp_c >= 93.33) r.tail = t;   // 200 degF, 1977's alarm
     if (t === 600) r.heat10 = ts.core_heat_pct;
     if (r.unc_at === null && ts.core_uncovered_frac > 0.001) r.unc_at = t;
@@ -100,11 +99,9 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
    * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2). */
   ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 880-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 880 && r.minP < 960,
      r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
-  // Tailpipe 200 degF at 1:08 against 1977's alarm at 1:35. THE DISC (2026-12-18, lane/prtauto): it burst at 12:53 on this route
-  // until the PRT spray became AUTOMATIC (200 degF on, owner "Could we make it automatic?"). On this route (STOP at 6:16) the
-  // spray now holds it: MEASURED both seeds, never burst, peak printed. 1977's burst at ~5-6 min; this is a declared fidelity
-  // cost (DESIGN_COMPANION 8.57), asserted here as what the plant now does (HR9) so a change in either direction is seen.
-  ck('seed ' + seed + ': with the automatic PRT spray the relief tank disc holds on this route, and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc === null && r.prtMax < 100 && r.tail - r.porv < 30, 'disc ' + (r.disc === null ? 'intact' : mmss(r.disc)) + ', PRT peak ' + r.prtMax.toFixed(1) + ' psig, ' + mmss(r.tail));
+  // MEASURED 12:53 against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
+  // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
+  ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
   ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,
      'dip ' + r.dip.toFixed(1) + ' %, STOP at ' + mmss(r.stop2) + ', peak ' + r.peakAfter.toFixed(0) + ' psig, lifts ' + r.lifts);
   ck('seed ' + seed + ': the core never uncovers and the fuel is undamaged', r.unc === 0 && !r.dmg, r.unc.toFixed(4));
