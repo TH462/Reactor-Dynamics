@@ -211,7 +211,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      * the budget always binds: 40 ms stops near 44 ms p50, 70 near 75. */
     var s = RD.__dev.service(), eng = s.engine, st0 = eng.step;
     eng.step = function () { var e = performance.now() + 0.4; while (performance.now() < e) {} return st0.apply(this, arguments); };
-    s.timeAcceleration = 60; var ms = [], t0 = Date.now();
+    /* _authoredSpeed (2026-12-18): since #959 the load cut set up at the top walks at RATE 5 MW/min, so a few plant-
+     * minutes in a new alarm (TAVG DEV HI, the rods untouched) snaps the clock back to 1x (_attentionStop) and the phase
+     * measured 5 steps at 1x. An authored speed rides through alarm stops, as a scenario's beat.speed does (#105). */
+    s.timeAcceleration = 60; s._authoredSpeed = true; var ms = [], t0 = Date.now();
     var iv = setInterval(function () { if (s._perfStepMs != null) ms.push(s._perfStepMs);
       if (Date.now() - t0 > 6000) { clearInterval(iv); eng.step = st0; ms.sort(function (x, y) { return x - y; });
         res({ budget: s.pacing.stepBudgetMs, tier: s._tier, stepP50: Math.round(ms[Math.floor(ms.length / 2)] || 0), steps: s._perfSteps, req: s._perfStepsRequested }); } }, 100); }); });
