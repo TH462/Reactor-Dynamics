@@ -35,6 +35,11 @@ require('./load_pwr2.js');
   .forEach(function (f) { require(R + '/' + f); });
 var RD = globalThis.RD;
 var NO_MUT = process.argv.indexOf('--no-mutations') !== -1;
+/* THE SPLIT (2026-12-18): unsplit, this file was 1,862 s on CI shard 5 (run 50327372059), the shard's long pole, and the
+ * release PR's shard 5 timed out twice at 45 min under contention. Part A (this file) runs the suite; part B
+ * (run_tavg_dev_b.js) runs only the mutation table. `--all` runs both here, for local debugging. */
+var PART = globalThis.__TAVG_DEV_PART || (process.argv.indexOf('--all') !== -1 ? 'all' : 'a');
+if (PART === 'a') NO_MUT = true;
 var H = 3600, F = function (c) { return c * 1.8 + 32; }, DF = function (c) { return c * 1.8; };
 var IDS = ['tavg_dev_low', 'tavg_dev_high'];
 
@@ -228,7 +233,7 @@ var MUTS = [
 
 var rec = [];
 console.log('\nrun_tavg_dev — TAVG DEV LO / HI (#754), full stack, seed 7\n');
-suite(null, rec, false);
+if (PART !== 'b') suite(null, rec, false);
 var mutRed = 0, mutN = 0;
 if (!NO_MUT) {
   console.log('\nmutations (each must redden at least one check):');
@@ -244,5 +249,5 @@ if (!NO_MUT) {
   });
 }
 var fails = rec.filter(function (x) { return !x.ok; }).length;
-console.log('\n  run_tavg_dev: ' + (rec.length - fails) + ' passed, ' + fails + ' failed  (' + rec.length + ' checks)');
+console.log('\n  run_tavg_dev' + (PART === 'b' ? '_b' : '') + ': ' + (rec.length - fails) + ' passed, ' + fails + ' failed  (' + rec.length + ' checks)');
 process.exit(fails ? 1 : 0);
