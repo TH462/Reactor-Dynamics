@@ -582,8 +582,14 @@
        * changing load is among the most likely first actions in free play at 50 %.
        *
        * `mwe` IS the turbine-load channel here — there is no separate series for it
-       * (OWNER SELECTION 2026-08-10, from the options presented: "mwe = Turbine Load"). */
-      defaultSeries: { mwe: true, power: true, tavg: true },
+       * (OWNER SELECTION 2026-08-10, from the options presented: "mwe = Turbine Load").
+       *
+       * Net reactivity joins the three (OWNER 2026-12-18, RULINGS.md: "I want the plant to start in
+       * free play showing reactivity on the strip chart as well"): it is the link between the load
+       * step and the power answer — the moderator's push shows as reactivity before power moves. It
+       * reads true state (no instrument exists for it), the same series the simplified PWR's preset
+       * already carries. */
+      defaultSeries: { mwe: true, power: true, tavg: true, rho: true },
       // `instr` names the snapshot instrument the gauge reads — the key into the
       // generated manual reference (RD.MANUAL indications) that the inspection
       // block quotes range, lag and driven alarms from (#96).
