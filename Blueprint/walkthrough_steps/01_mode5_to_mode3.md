@@ -202,7 +202,7 @@ Note: Expected near the end: Pressurizer Pressure Very Low and Low (pressure is 
 
 Background
 
-The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 44 % near 280 °F, then level control lets the extra out and it falls back to about 25 % by 435 °F, its program for a plant this cool. STEAM PRESS climbs toward 1020 psi; the next step hands it to the steam dump.
+The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 44 % near 280 °F, then level control lets the extra out and it falls back to about 25 % by 435 °F, its program for a plant this cool. SG PRESS climbs toward 1020 psi; the next step hands it to the steam dump.
 
 [HIGHLIGHTED: Tavg, Primary Pressure, SG Pressure (steady)]
 
@@ -226,9 +226,9 @@ The RHR suction valve shut itself when PRIMARY PRESSURE passed 600 psi, an inter
 
 
 
-12. Hand STEAM PRESS to the steam dump to hold.
+12. Hand SG PRESS to the steam dump to hold.
 
-*Pump heat has STEAM PRESS at about 1020 psi, or past it with the ATMOS DUMP venting, and something has to hold it.*
+*Pump heat has SG PRESS at about 1020 psi, or past it with the ATMOS DUMP venting, and something has to hold it.*
 
 ()12a. Check DUMP SETPOINT reads 1020 psi. If it does not, set it to 1020 psi.
 
@@ -258,7 +258,7 @@ Suggested time warp: 600×.
 
 Background
 
-Crossing 1972 psi re-arms emergency injection. It is safe now: STEAM PRESS sits near 1020 psi, far above the 328 psi that would trigger it. That is why this waited for the heatup.
+Crossing 1972 psi re-arms emergency injection. It is safe now: SG PRESS sits near 1020 psi, far above the 328 psi that would trigger it. That is why this waited for the heatup.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Primary Pressure (steady)]
 
@@ -274,13 +274,13 @@ Crossing 1972 psi re-arms emergency injection. It is safe now: STEAM PRESS sits 
 
 ()14c. Check ATMOS DUMP reads 0 %.
 
-()14d. Check STEAM PRESS reads near 1020 psi.
+()14d. Check SG PRESS reads near 1020 psi.
 
 Suggested time warp: 1×.
 
 Background
 
-Hot Standby (Mode 3) is hot and at pressure, reactor shut down. STEAM PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat.
+Hot Standby (Mode 3) is hot and at pressure, reactor shut down. SG PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat.
 
 [HIGHLIGHTED: Tavg, Primary Pressure, SG Pressure, ADV (steady)]
 
@@ -370,7 +370,7 @@ Three word changes beyond the split, for your review:
 | 10 | Open the accumulator valve while PRIMARY PRESSURE is inside its window. |
 | 11 | Heat the plant to 542 °F on pump heat alone. |
 | 12 | Confirm letdown now leaves only through the orifices. |
-| 13 | Hand STEAM PRESS to the steam dump to hold. |
+| 13 | Hand SG PRESS to the steam dump to hold. |
 | 14 | Bring PRIMARY PRESSURE up to normal operating pressure. |
 | 17 | Confirm the heatup made no fission power. |
 
@@ -542,7 +542,7 @@ leg's `prereq` text and two `precond` labels ("near 122 °F", "near 363 psi"); t
   condition written into the line (§16: the line IS the check-off).
 - 15a–c — the one "Read … 547 °F, … 2235 psi, CONTROL ROD POSITION still 0" line became three
   check-offs, each a reading the step now claims to check. Before, only "Plant in Mode 3, Hot
-  Standby", ATMOS DUMP and STEAM PRESS were graded.
+  Standby", ATMOS DUMP and SG PRESS were graded.
 
 **Wording only, no meaning change:** "Read" / "Verify" → "Check" on every observe substep (1, 4, 6,
 12, 15, 16, 17 — the 02 model's verb; "Read" was an agent's word per the 2026-09-24 port record, 12a's
@@ -639,7 +639,7 @@ value. So (1) step 1 is skipped whole by its catch-up (`past`: shutdown bank 98 
 3 ticks on entry (bank already out), as do 5 and 7 (feed AUTO, orifices in); (3) BEFORE this change
 the leg stranded at step 11 for 2000 plant-min at 341.6 °F — the dump in AUTO carried the pump heat
 away; 6a's CLOSE now stops that; (4) WITH it, step 13's AUTO press opens the dump to 100 % against
-the low DUMP SETPOINT, STEAM PRESS falls from 1022 psi, and safety injection trips the reactor on
+the low DUMP SETPOINT, SG PRESS falls from 1022 psi, and safety injection trips the reactor on
 low steam pressure during step 14. The route gate's chain starts at this leg's preset, so it sees
 none of it. Ruled the same day: see below (13a here; the cooldown's end state is the cooldown leg's).
 
@@ -655,7 +655,7 @@ Hard Rule 11):
 **13a measured** (live runtime, seed 42): preset — met on entry (+0.3 s, box 7.03 MPa, 1019.6 psi),
 no action; 13b +5.7 s; the leg completes, 394.3 plant-min. After the cooldown walkthrough — the box
 arrives at 0.827 MPa (120 psi); set to 1020 psi, 13a ticks +5.6 s, AUTO +5.7 s, the dump stays shut
-(0 %) with STEAM PRESS 1023 psi, step 14 reaches 2217 psi with no trip, step 15 is met on entry, and
+(0 %) with SG PRESS 1023 psi, step 14 reaches 2217 psi with no trip, step 15 is met on entry, and
 the leg completes, 398.9 plant-min. Still on that route until the cooldown's half lands: step 1
 skipped and steps 3, 5 and 7 met on entry.
 

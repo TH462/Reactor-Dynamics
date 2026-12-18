@@ -88,7 +88,7 @@ Note: If the status reads TAVG, the dump holds temperature and ignores DUMP SETP
 
 Suggested time warp: 1×.
 
-Note: The dump walks STEAM PRESS down to 120 by itself at about 60 °F per hour; its status reads RAMPING meanwhile. The clock moves to 60× by itself.
+Note: The dump walks SG PRESS down to 120 by itself at about 60 °F per hour; its status reads RAMPING meanwhile. The clock moves to 60× by itself.
 
 ()4c. Wait for AVG COOLANT TEMPERATURE to read below 347 °F.
 
@@ -98,7 +98,7 @@ Note: COOLDOWN RATE holds near -60, which is 60 °F per hour. Low Coolant Temper
 
 Background
 
-Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. STEAM PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.
+Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. SG PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.
 
 [HIGHLIGHTED: Steam Dump — Auto, Dump Setpoint (pulsing); Steam Dump Status, Tavg (steady)]
 
@@ -338,7 +338,7 @@ Note: One INSERT click runs the bank in by itself, about 9 plant-minutes. The ro
 
 Background
 
-Left at 120 psi, the dump would pull STEAM PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.
+Left at 120 psi, the dump would pull SG PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.
 
 [HIGHLIGHTED: Rod Speed — Fast, Shutdown Bank — Insert, Steam Dump — Close, Dump Setpoint, SCRAM (pulsing); Shutdown Rod Position, Steam Dump, Steam Dump Status (steady)]
 

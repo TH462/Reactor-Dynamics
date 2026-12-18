@@ -1255,7 +1255,7 @@
     bdPrtSprayLbl: 'bdPrtSpray',        // "PRT" caption over the relief tank SPRAY button (#953)
     bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
-    ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading
+    ims3wu2kxnl: 'imrr1gwi93j'          // "SG PRESS" caption over the SG pressure reading
   };
 
   // ================================================================ containment
