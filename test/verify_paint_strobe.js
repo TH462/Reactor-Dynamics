@@ -118,16 +118,17 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   /* COST (critic 2026-12-18: the first inline freeze made paintTick ~5x dearer). Same page, same plant, alternating 7 s
    * windows with the pose path on and off (off = every loop paused and seeked, the 691e05c2 behaviour): p95 ratio. */
   var cost = await p.evaluate(function () { return new Promise(function (res) {
-    var orig = StdPipe.paintTick, cur = null, ms = { on: [], off: [] };
-    StdPipe.paintTick = function () { var a = performance.now(); orig.apply(this, arguments); if (cur) ms[cur].push(performance.now() - a); };
+    var orig = StdPipe.paintTick, cur = null, ms = { on: [], off: [], slow: [] };
+    var S0 = JSON.stringify(StdPipe._inlStats());
+    StdPipe.paintTick = function () { var a = performance.now(); var p0 = StdPipe._inlStats().passes, t0 = StdPipe._inlStats().touched; orig.apply(this, arguments); var d = performance.now() - a; if (cur) { ms[cur].push(d); if (cur === 'on' && d > 8) ms.slow.push(d.toFixed(1) + (StdPipe._inlStats().passes > p0 ? ' resample' : '') + (StdPipe._inlStats().touched > t0 ? ' touched' : '')); } };
     var seq = ['on', 'off', 'on', 'off'], i = 0;
     (function next() {
-      if (i === seq.length) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length }); return; }
+      if (i === seq.length) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length, slow: ms.slow.join(',') + (ms.slow.length ? ' [' + StdPipe._inlStats().why.slice(-3).join(' / ').slice(0, 200) + ']' : '') }); return; }
       cur = null; StdPipe._inlOff(seq[i] === 'off');
       setTimeout(function () { cur = seq[i]; setTimeout(function () { i++; next(); }, 6000); }, 2500);   // 2.5 s settle: the re-freeze after a switch is not steady-state cost
     })();
   }); });
-  ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n);
+  ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n + (cost.slow ? ', pose paints > 8 ms: ' + cost.slow : ''));
   /* A STOPPED PUMP STOPS (critic L-E 2026-12-18). A posed rotor is no animation, so nothing in the browser stops it: the
    * component's own stop write (comp_pump update: `impellerG.style.animation = ''`) has to release it. Its drawn
    * transform must stop changing within 2 paints -- on the pose path, and on the animated path clock mode uses. */

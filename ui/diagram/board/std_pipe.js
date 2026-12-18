@@ -339,7 +339,7 @@
    * INL_REFRESH paints each is released and re-checked (a rolling slice), for a change made on an ancestor. Loops on stroke-dashoffset do
    * not promote and keep their seek; an element that also runs a one-shot, a flash or a second loop is left animated.
    * Clock mode is untouched. */
-  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlStyled = false, inlCycle = 0, POSE_N = 32, INL_REFRESH = 64, inlIx = 0;
+  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlStyled = false, inlCycle = 0, POSE_N = 32, INL_REFRESH = 64, inlIx = 0, inlGlobal = {};
   var INL_SKIP = { offset: 1, easing: 1, composite: 1, computedOffset: 1 };
   function kebab(k) { return k.charAt(0) === '-' ? k : k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
   var INL_PROMOTES = { transform: 1, opacity: 1, filter: 1, translate: 1, rotate: 1, scale: 1 }, inlMeta = {};
@@ -355,13 +355,16 @@
           if (INL_PROMOTES[p]) m.ok = true;
           if (m.props.indexOf(p) < 0) m.props.push(p);
           String(k[key]).replace(/var\((--[\w-]+)/g, function (_, v) { if (m.vars.indexOf(v) < 0) m.vars.push(v); return _; });
+          if (/%|\d(em|rem|vw|vh)\b/.test(String(k[key]))) m.relative = true;   // depends on the element's own size: no sharing
         }
       });
     } catch (e) {}
     return (inlMeta[nm] = m);
   }
   function inlEligible(a) { return inlMetaOf(a).ok; }
-  function inlKey(el, a, dur) { return a.animationName + '|' + dur; }
+  /* The poses are indexed by fraction of a cycle, so a new duration (a pump changing speed by rewriting `animation`) is
+   * the same poses stretched in time: the key is the keyframes' name alone, and only a change of keyframes re-samples. */
+  function inlKey(el, a, dur) { return a.animationName; }
   /* The element's own custom properties (`--sg-rise`, `--pzr-rise`: the distance to the water line) shape the pose. The
    * components rewrite them every render with level noise (MEASURED: 20 of 98 loops a paint, 0.1 px steps), so a change
    * under INL_VAR_TOL px neither releases nor re-samples; a real level change does both. */
@@ -390,7 +393,37 @@
     for (k in st.vars) if (!(k in now)) return true;
     return false;
   }
+  /* ELEMENTS BORN BETWEEN PAINTS (L-C, 2026-12-18). A component that rebuilds (comp_pressurizer's bubble field when the
+   * heater power changes the count) appends live animations after this paint's freeze: MEASURED, 2 pzrBubbleRise held
+   * layers (14 drawing layers) until the next paint. They are adopted in the observer's microtask, before the frame. */
+  var inlAddMO = null;
+  function inlAdopt(recs) {
+    if (flowMode !== 'paint' || inlOff) return;
+    var rows = [], frozenStage = document.querySelector('.pwr-board-stage.bd-frozen');
+    recs.forEach(function (m) {
+      for (var i = 0; i < m.addedNodes.length; i++) {
+        var n = m.addedNodes[i], list;
+        if (n.nodeType !== 1 || !n.getAnimations) continue;
+        try { list = n.getAnimations({ subtree: true }); } catch (e) { continue; }
+        var per = new Map();
+        list.forEach(function (a) { var t = a.effect && a.effect.target; if (t) per.set(t, (per.get(t) || []).concat([a])); });
+        per.forEach(function (as, el) {
+          if (as.length !== 1 || !el.classList || el.classList.contains(INL_CLASS)) return;
+          var a = as[0], tm; try { tm = a.effect.getTiming(); } catch (e) { return; }
+          if (tm.iterations !== Infinity || ALARM_FLASH[a.animationName] || a.constructor.name === 'CSSTransition' || !inlEligible(a) || !(+tm.duration > 0)) return;
+          try { a.pause(); } catch (e) { return; }
+          var t = a.currentTime || 0;
+          rows.push({ a: a, el: el, t: t, t1: t, dur: +tm.duration, delay: +tm.delay || 0, dir: tm.direction || 'normal', loop: true, inl: true, key: inlKey(el, a, +tm.duration) });
+        });
+      }
+    });
+    if (rows.length) { inlStats.adopted = (inlStats.adopted || 0) + rows.length; inlFreeze(rows, frozenStage, 0); }
+  }
   function inlSheet() {
+    if (!inlAddMO && typeof MutationObserver === 'function') {
+      var stage = document.querySelector('.pwr-board-stage');
+      if (stage) { inlAddMO = new MutationObserver(inlAdopt); inlAddMO.observe(stage, { childList: true, subtree: true }); }
+    }
     if (inlStyled) return;
     inlStyled = true;
     var css = document.createElement('style');
@@ -398,7 +431,7 @@
     (document.head || document.documentElement).appendChild(css);
   }
   var inlNorm = document.createElement('div'), inlOff = false;
-  var inlStats = { sampled: 0, passes: 0, released: 0, ticks: 0, touched: 0 };
+  var inlStats = { sampled: 0, passes: 0, released: 0, ticks: 0, touched: 0, why: [] };
   function inlLetGo(el) { inlStats.released++; el.classList.remove(INL_CLASS); if (el.__rdInl) el.__rdInl.live = false; }
   // Release what a component touched (or everything, every INL_REFRESH paints); the rest stay posed with no style work.
   function inlRelease(frozen) {
@@ -413,7 +446,8 @@
        * a 13 ms spike at CPU x6, the p95 of a 6 s window */
       if (all || (el.__rdInlIx == null ? (el.__rdInlIx = inlIx++) : el.__rdInlIx) % INL_REFRESH === slot) inlLetGo(el);
       else if (touched.has(el)) {
-        if (inlSig(el, st.props) !== st.sig) { inlStats.touched++; inlLetGo(el); }
+        var sg = inlSig(el, st.props);
+        if (sg !== st.sig) { inlStats.touched++; if (inlStats.why.length < 12) inlStats.why.push(st.name + ' :: ' + st.sig + ' -> ' + sg); inlLetGo(el); }
         else if (inlVarsMoved(el, st)) { inlStats.touched++; st.poses = null; inlLetGo(el); }
       }
     });
@@ -474,10 +508,15 @@
   function inlFreeze(fresh, frozen, dt) {
     var need = fresh.filter(function (r) {
       var st = r.el.__rdInl || r.el.__rdInlCache;
+      /* A component that rebuilds its elements (comp_pressurizer re-creates its bubbles: MEASURED, the only re-sample left
+       * in the gate's windows, 1-26 new pzrBubbleRise at a time) gets the poses of the same keyframes already sampled:
+       * absolute keyframes plus one custom property followed by slope are the same for every element. */
+      if (!st) { var g = inlGlobal[r.key], vk = Object.keys(inlVars(r.el)); if (g && !inlMetaOf(r.a).relative && (g.vname ? vk.length === 1 && vk[0] === g.vname : !vk.length)) st = g; }
       if (st && st.key === r.key && st.poses && !inlVarsMoved(r.el, st)) { if (!r.el.__rdInl) { r.poses = st.poses; r.vars = st.vars; r.slopes = st.slopes; r.vname = st.vname; } return false; }
+      if (st && st === inlGlobal[r.key] && st.slopes) { r.poses = st.poses; r.vars = st.vars; r.slopes = st.slopes; r.vname = st.vname; return false; }
       return true;
     });
-    if (need.length) { inlSample(need); inlStats.sampled += need.length; inlStats.passes++; }
+    if (need.length) { inlSample(need); need.forEach(function (r) { if (!inlMetaOf(r.a).relative && (r.slopes || !Object.keys(r.vars).length)) inlGlobal[r.key] = { key: r.key, poses: r.poses, vars: r.vars, slopes: r.slopes, vname: r.vname }; }); inlStats.sampled += need.length; inlStats.passes++; if (inlStats.why.length < 12) inlStats.why.push('sampled ' + need.length + ': ' + need.slice(0, 4).map(function (r) { return r.a.animationName + (r.el.__rdInlCache ? ' (cached, other key)' : ' (new element)'); }).join(', ')); }
     var seen = new Set();
     fresh.forEach(function (r) {
       var el = r.el, nm = r.a.animationName, st = el.__rdInl;
