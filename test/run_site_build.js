@@ -166,7 +166,7 @@ check('MANUALS', 'site/build_manuals.js', 'withheld chapters (' + MANUAL_WITHHEL
 var SERVED = [], undeclared = [];
 OUT_HTML.forEach(function (rel) {
   if (PAGES.indexOf(rel) !== -1 || MANUAL_PAGES.indexOf(rel) !== -1 ||
-      APP_PAGES.indexOf(rel) !== -1 || rel === 'ui/shell.html') { SERVED.push(rel); return; }
+      APP_PAGES.indexOf(rel) !== -1 || rel === 'ui/shell.html' || rel === 'ui/arcade.html') { SERVED.push(rel); return; }   // arcade: the arcade board, served like the shell (2026-12-17)
   // download/ holds the single-file OFFLINE build — everything inlined, downloaded rather
   // than served, so it is neither a page nor bustable.
   if (/^download\//.test(rel)) return;
@@ -179,8 +179,8 @@ undeclared.forEach(function (f) {
   check('PAGES', f, 'is published but declared nowhere — a dev harness on the live domain', null);
 });
 check('PAGES', 'the built output', SERVED.length + ' served pages vs ' + PAGES.length + ' + ' +
-  MANUAL_PAGES.length + ' declared', SERVED.length === PAGES.length + MANUAL_PAGES.length + APP_PAGES.length + 1
-    ? 'every declared page, every manual chapter, the app pages and the control room, and nothing extra' : null);
+  MANUAL_PAGES.length + ' declared', SERVED.length === PAGES.length + MANUAL_PAGES.length + APP_PAGES.length + 2
+    ? 'every declared page, every manual chapter, the app pages, the control room and the arcade board, and nothing extra' : null);
 
 // THE LAB (Fission Sandbox): every file of the source bundle is in the output, the redirect that
 // makes its relative ./assets/ resolve is present next to /sim, and it is not a sitemap page.

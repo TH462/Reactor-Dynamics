@@ -239,7 +239,12 @@
       case 'clear_all_failures':       return this.clearAllFailures();
       case 'set_register':             this.register = command.value; return null;
       case 'set_auto_channel':         return this.setAutoChannel(command.channel_id, command.engaged);
-      case 'set_auto_setpoint':        return this.setAutoSetpoint(command.channel_id, command.value, command.engage === true);
+      case 'set_auto_setpoint':
+        /* A config with NO automation channels (the arcade plant, P4) forwards to the engine's own door,
+         * the set_trip_block precedent below: setAutoSetpoint answers null for an unknown channel, which
+         * swallowed the arcade engine's out-loud no-boron refusal. Configs with channels never reach this. */
+        if (!(this.config.channels || []).length && this.engine && this.engine.applyCommand) return this.engine.applyCommand(command);
+        return this.setAutoSetpoint(command.channel_id, command.value, command.engage === true);
       case 'set_esf_auto':             return this.setEsfAuto(command.system, command.auto);
       case 'set_trip_block':
         /* PWR2 (#507 wave 7): its RPS lives in the ENGINE and this config's trips list is

@@ -48,7 +48,9 @@ function lex(s) {
     }
     else if (/[\w$\u0080-￿]/.test(c)) {
       let j = i; while (j < n && /[\w$\u0080-￿]/.test(s[j])) j++;
-      const w = s.slice(i, j); push('x', w); i = j; value = !KW.has(w);
+      /* a keyword after "." is a property name (`s.void / k`, the arcade engine's sgLevel, 2026-12-17): it ends a value */
+      let p = out.length - 1; while (p >= 0 && out[p].t === 'g') p--;
+      const w = s.slice(i, j); push('x', w); i = j; value = (p >= 0 && out[p].s === '.') || !KW.has(w);
     }
     else {
       if (c === '}' && tpl.length && tpl[tpl.length - 1] === 0) { tpl.pop(); template(i); continue; }

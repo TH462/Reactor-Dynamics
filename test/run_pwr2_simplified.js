@@ -220,7 +220,7 @@ var MUTATIONS = [
   ['try again ignores the ZERO mark (always the boot point)',
    'layers/simulation_service.js', "var tgt = this._retryMark || this._retryBoot;", "var tgt = this._retryBoot || this._retryMark;"],
   ['the boot point is never armed',
-   'layers/simulation_service.js', "this._retryBootPending = simp === true;", "this._retryBootPending = false;"],
+   'layers/simulation_service.js', "this._retryBootPending = simp === true || plantId === 'pwr_arcade';", "this._retryBootPending = false;"],
   /* 2026-12-17 (owner: "tavg drops when I lower load"): the simplified plant's dumps hold steam pressure */
   ['the simplified plant\'s dumps stay in Tavg mode (a load cut lowers Tavg and raises power)',
    'engines/pwr2/pwr2_engine.js', "if (eng.simplified && eng.dcDrivers && eng.dcDrivers.mode === undefined) eng.dcDrivers.mode = 'pressure';", ""],
