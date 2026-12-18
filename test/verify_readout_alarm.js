@@ -17,11 +17,12 @@
  *   4. COST: the compositor layer count (CDP LayerTree) is the same with the cue on as off.
  *
  * Run: node test/verify_readout_alarm.js [--shots]       (--shots writes inbox/outline/*.png)
- *      node test/verify_readout_alarm.js --inject=nocue | colour | drop | boxstyle | frozen
+ *      node test/verify_readout_alarm.js --inject=nocue | colour | drop | boxstyle | frozen | inward
  *        nocue  : the cue's colour rule served blank          -> sections 1-2 must RED
  *        colour : amber and red swapped                       -> section 2 must RED
  *        drop   : the SG pressure reading dropped from the map -> sections 1-2 must RED
  *        frozen : an empty derivation cached for the mount (the round-1 defect) -> section 6 must RED
+ *        inward : the round-2 wholly inward box on the alarm class -> section 7 must RED
  *        boxstyle: caution drawn SOLID like the alarm (the colour-blind channel lost) -> sections 1, 5 must RED
  *      An injection run exits 0 only when the gate CAUGHT it. */
 'use strict';
@@ -39,6 +40,8 @@ var INJECTS = {
   colour: { file: CSS_P, from: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }',
             to: '.ro-alarm-caution { color: #ff6a4d !important; outline: 2px dashed #ff6a4d; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ffd166 !important; outline: 2px solid #ffd166;  outline-offset: 3px; }' },
   frozen: { file: WIR_P, from: "if (!e.ids.length && (mode !== e.mode ||", to: "if (false && (mode !== e.mode ||" },
+  inward: { file: CSS_P, from: ".pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: -2px; }",
+            to: ".pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: calc(-1 * max(2px, calc(2px / var(--bd-s, 1) + 1px))); }" },
   boxstyle: { file: CSS_P, from: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }',
             to: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px solid #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }' },
   drop:   { file: WIR_P, from: "if (txt(f, snap(true, alts[i])) !== base) { out.push(id); return; }",
@@ -102,7 +105,8 @@ var TOOLKIT = function () {
   window.__r = {
     cued: function () {
       return [].slice.call(document.querySelectorAll('.ro-alarm-caution:not(.bd-ip-val), .ro-alarm-alarm:not(.bd-ip-val)')).map(function (e) {
-        var t = e.closest('[data-item]'), cs = getComputedStyle(e), bf = getComputedStyle(e, '::before');
+        var t = e.closest('[data-item]'), cs = getComputedStyle(e), tg = e.querySelector(':scope > .ro-tag'),
+            bf = tg && getComputedStyle(tg).display !== 'none' ? getComputedStyle(tg, '::before') : { content: 'none' };
         return { id: t && t.getAttribute('data-item'), color: cs.color, anim: cs.animationName, line: cs.outlineStyle + ' ' + cs.outlineWidth, lineColor: cs.outlineColor,
                  tag: bf.content === 'none' ? '' : bf.content.replace(/"/g, ''), w: e.getBoundingClientRect().width };
       });
@@ -125,6 +129,33 @@ var TOOLKIT = function () {
       return { priority: pr, cued: window.__r.cued() };
     },
     clear: function () { RD.PwrBoard.render(window.__r.allClear(window.__r.clone())); return window.__r.cued(); },
+    /* GEOMETRY of every cued reading (critic round 2): box line width and tag size on SCREEN, and the tag,
+     * the digits and the unit all inside the box's inner edge (nothing crossed or clipped by the line). */
+    geom: function (ids) {
+      var s = window.__r.allClear(window.__r.clone());
+      (s.alarms || []).forEach(function (a) { if (ids.indexOf(a.id) >= 0) a.state = 'active_unacknowledged'; });
+      RD.PwrBoard.render(s);
+      var sc = +getComputedStyle(document.querySelector('.pwr-board-stage')).getPropertyValue('--bd-s') || 1;
+      return [].slice.call(document.querySelectorAll('.ro-alarm-caution:not(.bd-ip-val), .ro-alarm-alarm:not(.bd-ip-val)')).map(function (e) {
+        var cs = getComputedStyle(e), w = parseFloat(cs.outlineWidth), off = parseFloat(cs.outlineOffset), r = e.getBoundingClientRect();
+        var inner = { l: r.left - off * sc, t: r.top - off * sc, r: r.right + off * sc, b: r.bottom + off * sc };
+        if (off < 0) inner = { l: r.left + -off * sc, t: r.top + -off * sc, r: r.right - -off * sc, b: r.bottom - -off * sc };
+        else inner = { l: r.left - off * sc, t: r.top - off * sc, r: r.right + off * sc, b: r.bottom + off * sc };
+        var parts = [], tg = e.querySelector(':scope > .ro-tag'), un = e.querySelector(':scope > .bd-unit');
+        if (tg) parts.push(['tag', tg.getBoundingClientRect()]);
+        if (un) parts.push(['unit', un.getBoundingClientRect()]);
+        for (var i = 0; i < e.childNodes.length; i++) {
+          var n = e.childNodes[i];
+          if (n.nodeType === 3 && n.nodeValue.trim()) { var rg = document.createRange(); rg.selectNodeContents(n); parts.push(['digits', rg.getBoundingClientRect()]); }
+        }
+        var bad = parts.filter(function (p) { var q = p[1]; return q.left < inner.l - 0.3 || q.right > inner.r + 0.3 || q.top < inner.t - 0.3 || q.bottom > inner.b + 0.3; })
+          .map(function (p) { var q = p[1]; return p[0] + ' [' + [q.left, q.top, q.right, q.bottom].map(function (x) { return x.toFixed(1); }) + ']'; });
+        return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2),
+          tagScreen: tg ? +(parseFloat(getComputedStyle(tg).fontSize) * sc).toFixed(2) : 0,
+          digitScreen: +(parseFloat(cs.fontSize) * sc).toFixed(2),
+          inner: [inner.l, inner.t, inner.r, inner.b].map(function (x) { return +x.toFixed(1); }), crossed: bad };
+      });
+    },
     /* one tile: set its instrument, force one alarm in (or none), render, read the number's cue */
     tileCase: function (tile, inst, v, alarm) {
       var s = window.__r.allClear(window.__r.clone()); s.instruments[inst] = v; s.metadata.sim_time = null;
@@ -200,7 +231,7 @@ var TOOLKIT = function () {
   await page.waitForTimeout(400);
   var lc = await page.evaluate(function () { return window.__r.cued(); });
   var sg = lc.filter(function (c) { return c.id === SG_READ; })[0];
-  ck('the SG pressure reading is amber, dashed amber box, HI tag, steady', !!sg && sg.color === AMBER && sg.tag === 'HI' && sg.anim === 'none' && sg.line === 'dashed 2px' && sg.lineColor === AMBER,
+  ck('the SG pressure reading is amber, dashed amber box, HI tag, steady', !!sg && sg.color === AMBER && sg.tag === 'HI' && sg.anim === 'none' && sg.line.indexOf('dashed ') === 0 && sg.lineColor === AMBER,
     JSON.stringify(sg || null));
   var others = lc.filter(function (c) { return c.id !== SG_READ; });
   /* other alarms are standing on this plant too; any cue elsewhere must belong to one of them —
@@ -245,8 +276,8 @@ var TOOLKIT = function () {
       if (c.color !== col) why.push(c.id + ' colour ' + c.color + ' want ' + col);
       if (c.tag !== tag) why.push(c.id + ' tag "' + c.tag + '" want "' + tag + '"');
       if (c.anim !== 'none') why.push(c.id + ' animates ' + c.anim);
-      var wantLine = col === RED ? 'solid 2px' : 'dashed 2px';
-      if (c.line !== wantLine || c.lineColor !== col) why.push(c.id + ' box ' + c.line + ' ' + c.lineColor + ' want ' + wantLine + ' ' + col);
+      var wantLine = col === RED ? 'solid' : 'dashed';   /* width: the screen floor in section 7 */
+      if (c.line.split(' ')[0] !== wantLine || c.lineColor !== col) why.push(c.id + ' box ' + c.line + ' ' + c.lineColor + ' want ' + wantLine + ' ' + col);
     });
     if (why.length) bad.push(a.id + ' [' + r.priority + ']: ' + why.join('; '));
   }
@@ -269,7 +300,7 @@ var TOOLKIT = function () {
   /* a critical-class example for the screenshots */
   var crit = await page.evaluate(function () { return window.__r.force('ctmt_press_hihi'); });
   ck('CTMT PRESS HI-HI (critical) turns the containment pressure reading red, solid red box, HI tag',
-    crit.cued.length === 1 && crit.cued[0].id === 'bdCtmtPress' && crit.cued[0].color === RED && crit.cued[0].tag === 'HI' && crit.cued[0].line === 'solid 2px', JSON.stringify(crit.cued));
+    crit.cued.length === 1 && crit.cued[0].id === 'bdCtmtPress' && crit.cued[0].color === RED && crit.cued[0].tag === 'HI' && crit.cued[0].line.indexOf('solid ') === 0, JSON.stringify(crit.cued));
   if (SHOTS) {
     var cb = await page.evaluate(function () { var e = document.querySelector('[data-item="bdCtmtPress"]'); var r = e.getBoundingClientRect(); return { x: r.left, y: r.top }; });
     await page.screenshot({ path: path.join(ROOT, 'inbox', 'outline', 'ctmt_press_hihi_forced_zoom.png'),
@@ -361,6 +392,47 @@ var TOOLKIT = function () {
   ck('OTdT APPROACH forced at cold shutdown lights nothing (the box is masked there)', cache.cold.length === 0, JSON.stringify(cache));
   ck('…and the same mount at hot full power lights the OTdT/OPdT box (empty list re-derived on the mode change)',
     cache.hot.length === 1 && cache.hot[0] === 'bdDtMargin', JSON.stringify(cache));
+
+  /* ---- 7. GEOMETRY AT TWO SCREEN SIZES -------------------------------------------------------- */
+  console.log('\n' + B + '7. Geometry, all 13 lighting alarms in at once, at 1600x1000 and 1366x768' + X);
+  async function geomAt(pg, label) {
+    await pg.evaluate(TOOLKIT);
+    await pg.evaluate(function () { RD.__dev.service().stop(); return window.__r.grab(); });
+    /* one alarm per reading direction: forcing HI and LO on one reading together blanks its tag by design */
+    var g = await pg.evaluate(function (ids) { return window.__r.geom(ids); },
+      Object.keys(HAND).filter(function (k) { return k !== 'tavg_dev_low' && k !== 'cooldown_rate_high'; }));
+    var bad = [];
+    g.forEach(function (x) {
+      if (x.lineScreen < 2 - 0.05) bad.push(x.id + ' line ' + x.lineScreen + ' px');
+      var floor = Math.min(9, 0.85 * x.digitScreen);   /* 9 px, or 0.85 of digits that are themselves under ~10.6 px */
+      if (x.tagScreen < floor - 0.05) bad.push(x.id + ' tag ' + x.tagScreen + ' px (floor ' + floor.toFixed(2) + ', digits ' + x.digitScreen + ')');
+      if (x.crossed.length) bad.push(x.id + ' crossed: ' + x.crossed.join(', ') + ' inner ' + JSON.stringify(x.inner));
+    });
+    var clr = await pg.evaluate(function () {
+      var e = document.querySelector('[data-item="imrr1gwi93j"]'), cs = getComputedStyle(e), r = e.getBoundingClientRect();
+      var sc = +getComputedStyle(document.querySelector('.pwr-board-stage')).getPropertyValue('--bd-s') || 1;
+      var lab = document.querySelector('[data-item="ims31tq7mgc"] > div');
+      return { boxBottom: r.bottom + (parseFloat(cs.outlineOffset) + parseFloat(cs.outlineWidth)) * sc, lineTop: lab ? lab.getBoundingClientRect().top : null };
+    });
+    if (!(clr.lineTop != null && clr.boxBottom <= clr.lineTop + 0.1)) bad.push('SG PRESS box bottom ' + clr.boxBottom.toFixed(1) + ' crosses the DUMP SETPOINT range line top ' + clr.lineTop);
+    var lines = g.map(function (x) { return x.lineScreen; }), tags = g.map(function (x) { return x.tagScreen; });
+    ck(label + ': box line >= 2 screen px, tag >= min(9 px, 0.85 x digits), tag/digits/unit inside the box (9 distinct readings), SG box clear of the DUMP SETPOINT range line',
+      bad.length === 0 && g.length === 9, bad.slice(0, 4).join(' | ') || (g.length + ' readings, line ' + Math.min.apply(null, lines) +
+      '-' + Math.max.apply(null, lines) + ' px, tag ' + Math.min.apply(null, tags) + '-' + Math.max.apply(null, tags) + ' px, SG box bottom ' +
+      clr.boxBottom.toFixed(1) + ' vs range line ' + clr.lineTop.toFixed(1)));
+  }
+  var small = await browser.newPage({ viewport: { width: 1366, height: 768 } });
+  small.on('pageerror', function (e) { errs.push(String(e.message)); });
+  await small.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  try { if (await small.isVisible('#missionOverlay')) await small.click('#missionClose'); } catch (e) {}
+  await small.waitForTimeout(800);
+  var big = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
+  big.on('pageerror', function (e) { errs.push(String(e.message)); });
+  await big.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  try { if (await big.isVisible('#missionOverlay')) await big.click('#missionClose'); } catch (e) {}
+  await big.waitForTimeout(800);
+  await geomAt(big, '1600x1000');
+  await geomAt(small, '1366x768');
 
   ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await browser.close(); srv.close();

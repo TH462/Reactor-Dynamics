@@ -5307,6 +5307,10 @@
       /* "STEAM PRESS" -> "SG PRESS" (2026-12-18): the caption over the SG pressure reading (imrr1gwi93j) now
        * matches the SG PRESS HI annunciator that watches it, so the tile and the reading it cues share a name. */
       ims3wu2kxnl: { props: { text: 'SG PRESS' } },
+      /* DUMP SETPOINT box (its "29-1350 psi" range line on top) down 3 px, 440 -> 443 (critic round 2, option 2):
+       * the SG PRESS reading above it, boxed while SG PRESS HI is in, reached 1.8 screen px into that line at
+       * 1366x768 (box bottom 253.7, line top 251.9). */
+      ims31tq7mgc: { props: { top: 443 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against

@@ -1898,8 +1898,14 @@
             if (acls) rec.el.classList.add(acls);
             rec._acls = acls;
           }
+          /* The HI/LO tag is a real (empty) span, drawn by its own ::before from data-tag: a measurable rect
+           * for the gate (a pseudo-element on the reading has none), and no text added to the reading. */
           if (rec._atag !== atag) {
-            if (atag) rec.el.setAttribute('data-ro-dir', atag); else rec.el.removeAttribute('data-ro-dir');
+            if (atag && !rec.tagEl) {
+              rec.tagEl = document.createElement('span'); rec.tagEl.className = 'ro-tag';
+              rec.el.insertBefore(rec.tagEl, rec.el.firstChild);
+            }
+            if (rec.tagEl) { if (atag) rec.tagEl.setAttribute('data-tag', atag); else rec.tagEl.removeAttribute('data-tag'); }
             rec._atag = atag;
           }
         }

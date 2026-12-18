@@ -507,7 +507,7 @@
    2026-12-18: "We could indicate alarming numbers with a yellow or red box around them or
    similar."; OWNER RULING, 2026-12-18: "Les go with your idea")*. One class per reading, set by the renderer only when it changes:
    `ro-alarm-caution` (warning/caution priority, amber) or `ro-alarm-alarm` (critical, red), plus
-   `data-ro-dir` = HI / LO from the alarm row's direction.
+   a `.ro-tag` span carrying HI / LO from the alarm row's direction.
 
    DEFAULT STYLE: the DIGITS take the gauge strip's colours (ui/shell.css .gauge.warn #ffd166 /
    .gauge.alarm #ff6a4d) and a small HI/LO tag sits on the LEFT of the number. Left, because these
@@ -527,22 +527,28 @@
    walkthrough's press ring: dashed 3px at 2px) — verify_reduced_motion compares them. */
 .ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }
 .ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }
-/* NEVER THINNER THAN 2 SCREEN PX, NEVER A TAG UNDER 9 SCREEN PX (critic round 1): the board is scaled by
+/* NEVER THINNER THAN 2 SCREEN PX, NEVER A TAG UNDER 9 SCREEN PX (critic rounds 1-2): the board is scaled by
    --bd-s (0.605 at 1366x768, where 2px drew 1.2px and the tag 6px). Counter-scaled only when it shrinks. */
 .pwr-board-stage .ro-alarm-caution,
-.pwr-board-stage .ro-alarm-alarm { outline-width: max(2px, calc(2px / var(--bd-s, 1) + 0.7px)); }
-/* A right-anchored reading's box sits wholly INSIDE its own element (offset = -width): the SG pressure
-   reading's element already reaches the DUMP SETPOINT range line under it (1.3 px at 2236x1289), so any
-   outward offset drew the box across that line. */
+.pwr-board-stage .ro-alarm-alarm { outline-width: max(2px, calc(2px / var(--bd-s, 1) + 1px)); }
+/* A right-anchored reading's box: inner edge ON the reading's 2px padding edge (offset -2px), so the tag, the
+   digits and the unit (their whole content boxes, measured) sit inside it, and as little as possible sticks out
+   toward the DUMP SETPOINT range line under the SG pressure reading. A wholly inward box (offset -width) cut the
+   tag and the "g" of psig at 1366x768 (critic round 2); a wholly outward one crossed the range line.
+   Width: computed outline widths snap DOWN to whole px, so +1px keeps >= 2 SCREEN px at every --bd-s. */
 .pwr-board-stage .bd-value.ro-alarm-caution,
-.pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: calc(-1 * max(2px, calc(2px / var(--bd-s, 1) + 0.7px))); }
-.ro-alarm-caution[data-ro-dir]::before,
-.ro-alarm-alarm[data-ro-dir]::before {
-  content: attr(data-ro-dir);
-  font-size: max(0.6em, calc(9px / var(--bd-s, 1))); font-weight: 700; letter-spacing: 0.04em;
-  line-height: 0;   /* a counter-scaled tag must not grow the reading's line box into the row below */
-  vertical-align: 0.55em; margin-right: 0.3em;
+.pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: -2px; }
+/* The tag: an empty span the renderer puts first in the reading, drawn from data-tag. On the BASELINE (a raised
+   tag rose through the inward box); 9 screen px floor, but never above 0.85 of the reading's own digits (the
+   14 px readings draw their digits at 8.5 screen px at 1366x768, and a tag taller than its number crossed the
+   box); line-height 0 so it never grows the line box. */
+.ro-tag { display: none; }
+.ro-alarm-caution > .ro-tag[data-tag],
+.ro-alarm-alarm > .ro-tag[data-tag] {
+  display: inline; font-size: max(0.6em, min(0.85em, calc(9px / var(--bd-s, 1)))); font-weight: 700; letter-spacing: 0.04em;
+  line-height: 0; vertical-align: baseline; margin-right: 0.3em;
 }
+.ro-tag[data-tag]::before { content: attr(data-tag); }
 /* On a vital tile the number holds a fixed width at the tile's left edge (comp_indicator_panel.js,
    "strobing"), so the tag goes AFTER THE UNIT, in the cue's colour, where the row has free space. */
 .bd-ip-unit[data-ro-dir]::after {
