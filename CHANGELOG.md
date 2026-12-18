@@ -54,6 +54,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Removed — the feedback window's file download (owner, 2026-12-18)
+
+- "Download session diagnostics" is gone from the feedback window (owner: "I want to remove the file download option from the feedback window"). The session recording still goes with a report through the Send box's "Attach this session's recording" tick; on a build with no send endpoint the window gives the email address only. The `export-diag` action, which had no button, went with it. `verify_e2e_ui` reads the attached bundle through `RD.__dev.buildDiagBundle` and fails if `#fbDiag` returns (injection: button restored → red).
+
 ### Added — TAVG DEV LO / HI: Tavg against its programme annunciates (#754, 2026-12-18)
 
 - **Defect (#752, #754 MEASURED):** trimming rods only as xenon builds, the plant settles 24.1–24.9 °F (13.4–13.8 °C) below its own Tavg programme at 100 MWe, 23.6 °F (13.1 °C) above the absolute LO TAVG line (532.4 °F (278 °C)). Sixty plant-hours, panel dark.

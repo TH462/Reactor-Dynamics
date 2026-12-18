@@ -710,9 +710,9 @@
            in-app form that packaged a JSON report as a download, with a POST to
            /api/feedback planned behind it; there is no such endpoint and the
            download went nowhere anyone reads. It is now just the address to write
-           to (owner, 2026-07-29). The diagnostics download stays, because the
-           bundle is worth attaching to a bug report and this overlay is the only
-           place it is reachable from — the 'export-diag' action has no button.
+           to (owner, 2026-07-29). The diagnostics download button was removed
+           (owner, 2026-12-18: "I want to remove the file download option from the
+           feedback window"): the recording rides the Send box's attach tick instead.
            Telemetry still comes ONLY from the live session recorder, never from a
            user-supplied file (owner ruling). -->
       <div class="mission-overlay" id="feedbackOverlay" hidden>
@@ -780,13 +780,7 @@
                  turns "broken" into "not on this build, here is the route that works". -->
             <div class="fb-field fb-nosend" id="fbNoSend" hidden>
               <div class="fb-hint">Sending a report from inside the simulator is not available on
-                this build — use the address above. The diagnostics file below attaches to it.</div>
-            </div>
-            <div class="fb-field fb-diag">
-              <button class="btn" id="fbDiag">Download session diagnostics ⭳</button>
-              <div class="fb-hint">Optional, for a bug report — plant readings, alarms, and the
-                commands you issued this session, so what you saw can be replayed. Nothing about
-                you or your device. Attach the file to your email.</div>
+                this build — use the address above.</div>
             </div>
             <!-- THE BUILD-STAMP LINE WAS REMOVED *(OWNER, 2026-09-14, #755 item 5: "also remove
                  \"Build alpha · dev — quoting this in a bug report says exactly which version you

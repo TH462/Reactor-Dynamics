@@ -11226,24 +11226,13 @@
       notes: notes || null
     });
   }
-  function downloadJSON(obj, name) {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
-    a.download = name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-  }
-  function exportDiag() {
-    var bundle = buildDiagBundle();
-    if (!bundle) return;
-    var stamp = bundle.exported_at.slice(0, 16).replace(/:/g, '');   // 2026-07-07T0046
-    downloadJSON(bundle, 'rd_diag_' + stamp + '_' + ui.plant + '.json');
-  }
+  // NO DOWNLOAD (owner, 2026-12-18: "I want to remove the file download option from the feedback
+  // window"). The bundle leaves only as the Send box's attachment; verify_e2e_ui reads it through
+  // RD.__dev.buildDiagBundle.
   // Player feedback (💬). This was an in-app form that packaged a JSON report as a
   // download, against a planned POST /api/feedback that was never built — so the
   // file landed in the player's downloads folder and nowhere else. It is now just
-  // the address (owner, 2026-07-29); the diagnostics bundle is still offered
-  // separately, to attach by hand.
+  // the address (owner, 2026-07-29), plus the send box; the bundle rides that as an attachment.
   var FEEDBACK_EMAIL = 'reactordynamics@gmail.com';
   // Open the feedback form (#438) — callable from the header button, the Settings entry,
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
@@ -11531,7 +11520,6 @@
 
   var ACTS = {
     scram: function () { cmd({ action: 'scram' }); },
-    'export-diag': function () { exportDiag(); },
     'ack-all': function () {
       // #237: a flood ack shouldn't be silent — say how many just went quiet.
       var n = latest ? latest.alarms.filter(function (a) { return a.state === 'active_unacknowledged'; }).length : 0;
@@ -12436,7 +12424,6 @@
     $('fbClose').addEventListener('click', closeFeedback);
     $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
-    $('fbDiag').addEventListener('click', function () { exportDiag(); });
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
@@ -14503,7 +14490,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv, csvNum: csvNum,
+        buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,

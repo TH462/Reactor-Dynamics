@@ -2476,7 +2476,7 @@ async function testRewindPicker(page) {
  */
 async function testDiagBundle(page) {
   var log = [];
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2',
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1',
     { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page);                         /* was waitForTimeout(1500) — #513 */
@@ -2507,16 +2507,15 @@ async function testDiagBundle(page) {
   // now pauses the plant, which would change what this test is measuring.
   await page.click('#fbHeaderBtn');
   await page.waitForTimeout(200);
-  var dl = (await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#fbDiag')]))[0];
-  var out = path.join(SCRATCH, 'diag-bundle.json');
-  await dl.saveAs(out);
-
-  var b = JSON.parse(fs.readFileSync(out, 'utf8'));
+  // THE DOWNLOAD BUTTON IS GONE (owner, 2026-12-18): the bundle the Send box attaches is read
+  // straight from the shipped app's builder, and the button must not come back.
+  if (await page.$('#fbDiag')) throw new Error('the feedback window still offers a file download (#fbDiag)');
+  var b = JSON.parse(await page.evaluate(function () { return JSON.stringify(RD.__dev.buildDiagBundle()); }));
   var ts = b.timeseries || {};
   if (b.schema_version !== '1.2') throw new Error('diag bundle schema is ' + b.schema_version + ', expected 1.2');
   if ('sample_hz' in (b.manifest || {})) throw new Error('diag manifest still carries sample_hz');
   if (!ts.fields || !ts.t || !ts.lo || !ts.hi) throw new Error('diag timeseries is not columnar with extremes');
-  // AND THE ROUNDING IS ON THE BROWSER'S OWN PATH (#681). This is the DOWNLOAD button's bundle,
+  // AND THE ROUNDING IS ON THE BROWSER'S OWN PATH (#681). This is the Send box's attached bundle,
   // built by the shipped app, so it is the one place outside Node that proves build() rounds at
   // all — the report was 2,939 KB of 17-significant-figure doubles against a 2 MB wire cap.
   var over = null;
