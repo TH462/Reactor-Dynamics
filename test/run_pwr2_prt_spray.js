@@ -129,6 +129,14 @@ function runSuite(RD2, rec, quiet) {
   for (k = 0; k < 20; k++) EN.step(eb, DT);
   ckT('a blackout stops the spray: selector stands, nothing delivered (vital AC)',
       eb.prtSprayDemand === true && !(eb.ctm.prt.spray_kg > 0), 'spray_kg ' + eb.ctm.prt.spray_kg);
+  var shB = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
+  shB.applyCommand({ action: 'set_prt_spray', on: true });
+  EN.command(shB.eng, 'station_blackout', true); shB.step(DT);
+  var csB = shB.getControlState();
+  ckT('control_state under a blackout: prt_spray (selector) true, prt_spray_active (delivery) false',
+      csB.prt_spray === true && csB.prt_spray_active === false, JSON.stringify({ d: csB.prt_spray, a: csB.prt_spray_active }));
+  var hz = C.stepPrt(C.createPrt({}), 0, { ctmt_mpa: CT0, spray_on: true });
+  ckT('a held step (dt 0) reports spray_kgs 0, not undefined', hz.spray_kgs === 0, 'spray_kgs ' + hz.spray_kgs);
   var ea = EN.createEngine({ initial_state: 'cold_shutdown' });
   EN.command(ea, 'prt_spray', true);
   for (k = 0; k < 20; k++) EN.step(ea, DT);
@@ -190,6 +198,8 @@ var MUTATIONS = [
   ['the engine boots with the spray ON', 'pwr2_engine', '    eng.prtSprayDemand = false;\n    return eng;', '    eng.prtSprayDemand = true;\n    return eng;'],
   ['the engine accepts any value', 'pwr2_engine', "if (value !== true && value !== false) {", 'if (false) {'],
   ['the shell reads a missing key as ON', 'pwr2_shell', "EN.command(e, 'prt_spray', c.on); },", "EN.command(e, 'prt_spray', c.on !== false); },"],
+  ['control_state reports delivery as the demand (critic round 1, L3)', 'pwr2_shell', 'prt_spray_active: !!(e._lastCtr && e._lastCtr.prt && e._lastCtr.prt.spray_kgs > 0),', 'prt_spray_active: e.prtSprayDemand === true,'],
+  ['the held step omits spray_kgs', 'pwr2_containment', "level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3, spray_kgs: 0 };", "level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };"],
   ['the save drops the selector', 'pwr2_shell', '        prtSprayDemand: e.prtSprayDemand === true,\n', ''],
   ['an old save keeps whatever the plant had', 'pwr2_shell', 'if (st.scalars.prtSprayDemand === undefined) e.prtSprayDemand = false;', ''],
   ['PRT HI TEMP setpoint moves to the 114 degF spray trigger', 'pwr_control', "direction: 'high',     setpoint: 93.33, priority: 'caution', panel: 'A'", "direction: 'high',     setpoint: 45.56, priority: 'caution', panel: 'A'"],

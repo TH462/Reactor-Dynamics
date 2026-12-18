@@ -1181,11 +1181,13 @@
       left: PRT_LEFT + 54, top: 304, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
     /* PRT SPRAY (#953, WTSM §3.2.3.3: "the tank is cooled by spraying in cool primary makeup water and
      * draining the warm mixture to the reactor coolant drain tank"). One toggle, lit while ON — the
-     * letdown/charging-pump idiom of a single lit button. GEOMETRY, measured in board_check at its
-     * pinned viewport: left of the pressure readout, under the PORV tailpipe, x 862-892 between the
-     * pressurizer dome's right shoulder and the readout's left edge (~895), level with the readout. */
+     * letdown/charging-pump idiom of a single lit button. CAPTIONED "PRT" over the button (critic round 1,
+     * M2: a bare SPRAY beside the pressurizer read as PRESSURIZER spray). GEOMETRY, measured in board_check
+     * at its pinned viewport: the column x 860-894 between the pressurizer's right wall (~858) and the
+     * readout's left edge (~895), from the readout's row down to the SG TEMP card's top (~327). */
+    { id: 'bdPrtSprayLbl', kind: 'text', name: '', left: PRT_LEFT - 27, top: 303, text: 'PRT', fontSize: 8, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdPrtSpray', kind: 'button', name: 'PRT SPRAY (relief tank cooling)  ·  sim: set_prt_spray on',
-      left: PRT_LEFT - 31, top: 305, label: 'SPRAY', width: 30, height: 16, color: '#5aad7c', fontSize: 8 },
+      left: PRT_LEFT - 32, top: 312, label: 'SPRAY', width: 30, height: 14, color: '#5aad7c', fontSize: 8 },
     /* CONTAINMENT PRESSURE (2026-12-14, inventory row #100). The containment model always ran (spray, fans, six
      * alarms) but its pressure lived only on a strip-chart series, so the LOCA-versus-tube-rupture tell — a leak
      * into containment raises it, a leak into the steam generator does not — was off the board. One number,
@@ -4185,7 +4187,7 @@
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
-      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdPrtSpray' /* PRT SPRAY (#953) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
+      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdPrtSprayLbl', 'bdPrtSpray' /* PRT SPRAY (#953) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,

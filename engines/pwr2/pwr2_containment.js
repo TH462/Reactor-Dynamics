@@ -708,7 +708,7 @@
     if (!(dt > 0)) {
       return { pressure_mpa: p.P_mpa, gauge_mpa: p.P_mpa - Pct, temp_c: p.T_c, ruptured: p.ruptured,
                burst: false, vent_kgs: 0, vent_h: 0, m_water_kg: p.m_w,
-               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };
+               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3, spray_kgs: 0 };
     }
     var mdot = drivers.mdot_kgs > 0 ? drivers.mdot_kgs : 0;
     var dm = mdot * dt;

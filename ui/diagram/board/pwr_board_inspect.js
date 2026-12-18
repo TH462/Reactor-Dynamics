@@ -415,7 +415,7 @@
     imrsi2svtgn: e('Pressurizer Relief Tank',
       'Where the PORV (power-operated relief valve) and the code safety valves discharge. Steam is condensed under water inside it.',
       'The number inside is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
-      'and holds after the valve shuts, because nothing cools the tank. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
+      'and holds after the valve shuts unless PRT SPRAY is on. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
       'opens to containment and the reading falls to about 1 psig while containment pressure rises.', CI, '6.0'),
     bdPrtPress: e('Relief Tank Pressure',
       'The pressurizer relief tank pressure, measured above containment pressure.',
@@ -1249,6 +1249,7 @@
     bdSafetyLbl: 'bdSafetyStatus',      // "SAFETY" caption of the safety status word
     bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
+    bdPrtSprayLbl: 'bdPrtSpray',        // "PRT" caption over the relief tank SPRAY button (#953)
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading
   };

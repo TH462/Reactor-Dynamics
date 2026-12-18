@@ -677,7 +677,7 @@ physical-quantity vocabulary.
                                       //   difference TMI-2's RCDT transmitter sensed). ~3 psig normal; rises as PORV /
                                       //   code-safety discharge is quenched; the rupture disc blows at 100 psig and it
                                       //   falls to near 0. Feeds instruments.prt_pressure (the in-tank board readout)
-    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); truth only, no instrument
+    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); feeds instruments.prt_temp (PRT HI TEMP, 200 °F; #953)
     "prt_disc_ruptured": bool,        // relief tank rupture disc has blown — PERSISTENT (saved); the tank then vents to
                                       //   containment. Truth only: TMI-2 had "no direct indication" (Rogovin)
     "containment_temp_c": float,      // containment atmosphere temperature — saturation at the steam partial
