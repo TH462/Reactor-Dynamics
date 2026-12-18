@@ -364,7 +364,8 @@
   function inlEligible(a) { return inlMetaOf(a).ok; }
   /* The poses are indexed by fraction of a cycle, so a new duration (a pump changing speed by rewriting `animation`) is
    * the same poses stretched in time: the key is the keyframes' name alone, and only a change of keyframes re-samples. */
-  function inlKey(el, a, dur) { return a.animationName; }
+  // + the timing function (critic L-G): the same keyframes eased differently are different poses
+  function inlKey(el, a, dur) { var tf = ''; try { tf = getComputedStyle(el).animationTimingFunction; } catch (e) {} return a.animationName + '|' + tf; }
   /* The element's own custom properties (`--sg-rise`, `--pzr-rise`: the distance to the water line) shape the pose. The
    * components rewrite them every render with level noise (MEASURED: 20 of 98 loops a paint, 0.1 px steps), so a change
    * under INL_VAR_TOL px neither releases nor re-samples; a real level change does both. */

@@ -153,6 +153,27 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     }); }, off);
   }
   var rs = await rotorStops(false), rc = await rotorStops(true);
+  /* FREEZE ON APPEND (critic, a306446e). A component that appends a looping element between paints (comp_pressurizer
+   * rebuilding its bubbles) must not leave it a live, layer-promoting animation until the next paint: adopted in the
+   * observer's microtask. A posed sgBubbleRise is cloned without the class, given back its inline animation, appended. */
+  var adopt = await p.evaluate(async function () {
+    var src = null;
+    for (var w = 0; w < 40 && !src; w++) {   // the rotor checks above switched the pose path off and on: wait for it to re-pose
+      src = Array.prototype.find.call(document.querySelectorAll('.rd-anim-inl'), function (e) { return e.__rdInl && e.__rdInl.name === 'sgBubbleRise'; });
+      if (!src) await new Promise(function (r) { setTimeout(r, 100); });
+    }
+    if (!src) return { err: 'no posed sgBubbleRise' };
+    var c = src.cloneNode(true);
+    c.classList.remove('rd-anim-inl'); c.style.removeProperty('transform'); c.style.removeProperty('opacity');
+    c.style.animation = src.style.animation;
+    src.parentNode.appendChild(c);
+    var liveAtAppend = c.getAnimations().length;
+    await Promise.resolve(); await Promise.resolve();
+    var out = { liveAtAppend: liveAtAppend, adopted: c.classList.contains('rd-anim-inl'), running: c.getAnimations().filter(function (a) { return a.playState === 'running'; }).length, pose: c.style.transform || '' };
+    c.remove();
+    return out;
+  });
+  ck('paint mode: a looping element appended between paints is posed in the same task (no live animation until the next paint)', !adopt.err && adopt.liveAtAppend > 0 && adopt.adopted && adopt.running === 0 && /matrix/.test(adopt.pose), JSON.stringify(adopt).slice(0, 200));
   ck('a stopped pump\'s rotor stops changing within 2 paints, on the pose path and on the animated (clock-mode) path', !rs.err && !rc.err && rs.movedBefore && rc.movedBefore && rs.changesAfter === 0 && rc.changesAfter === 0, 'pose ' + JSON.stringify(rs) + ', animated ' + JSON.stringify(rc));
   // A tight tile budget, as on a software-rendered machine: count frames the compositor drew with tiles missing.
   var fs = require('fs'), os = require('os'), tracePath = path.join(os.tmpdir(), 'rd_paint_strobe_trace_' + process.pid + '.json');
