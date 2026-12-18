@@ -54,6 +54,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Changed — the shutdown walkthrough scrams first, then sets LOAD to 0 (#880, 2026-12-18)
+
+- **Defect (audit #835 F-835-03, MEASURED full stack, seed 42):** from the walkthrough's own start (9.6 % power, 10 MWe) step 1's LOAD 0 is a 10 % cut, which does not arm the steam dump's loss-of-load interlock (C-7 arms above 10 %). The turbine stayed latched at 0 MWe and the dump stayed shut, so steam pressure climbed 986 → 1090 psig (6.80 → 7.52 MPa) and an SG safety valve lifted 47 s after LOAD 0. A player who read step 2 for a minute before pressing SCRAM lifted it. Step 1 said "the turbine trips"; it did not.
+- **Fix:** step 1 is the scram (PWR-N14's own order); the reactor trip trips the turbine, OUTPUT falls to 0 MW and the dump takes the steam, peak 1010 psig (6.96 MPa), nothing lifts. New 1d row: OUTPUT below 5 MW. Step 2 sets LOAD to 0 after the trip (graded on the LOAD box). Plant and C-7 unchanged.
+- **Gate:** `run_walkthrough_routes` grades `no_lift` (no SG safety valve, no PORV) on every shutdown route; the typical player now reads 30 s / 60 s before acting. Injection `shutdown_old_order` (the old card) lifts the safety at 1.3 plant-min and reddens it. `shutdown_from_full` retired (its subject is gone); mistake `scram_early` became `load_first`.
+
 ### Removed — the feedback window's file download (owner, 2026-12-18)
 
 - "Download session diagnostics" is gone from the feedback window (owner: "I want to remove the file download option from the feedback window"). The session recording still goes with a report through the Send box's "Attach this session's recording" tick; on a build with no send endpoint the window gives the email address only. The `export-diag` action, which had no button, went with it. `verify_e2e_ui` reads the attached bundle through `RD.__dev.buildDiagBundle` and fails if `#fbDiag` returns (injection: button restored → red).

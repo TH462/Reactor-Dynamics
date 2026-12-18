@@ -224,9 +224,9 @@ var STEP_UI = {
     { i: 3, view: 'board', control: 'Turbine Load' },
     { i: 4, view: 'board', control: 'Turbine Load' },
   ],
-  'pwr2:pwr_shutdown': [
-    { i: 0, view: 'board', control: 'Turbine Load' },
-    { i: 1, view: 'board', control: 'SCRAM' },
+  'pwr2:pwr_shutdown': [   /* #880: scram first, then LOAD 0 */
+    { i: 0, view: 'board', control: 'SCRAM' },
+    { i: 1, view: 'board', control: 'Turbine Load' },
   ],
   'pwr2:pwr_cooldown': [
     { i: 0, view: 'board', control: 'Boron control' },

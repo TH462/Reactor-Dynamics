@@ -14,33 +14,17 @@
 
 ---
 
-1. Take the load off the generator before the scram.
-
-*The scram is meant to come with no electricity on the generator.*
-
-()1a. Set LOAD to 0 MW and wait for OUTPUT to fall below 5 MW.
-
-Suggested time warp: 1×.
-
-
-
-Background
-
-OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays where it was, about 10 to 16 %, until the scram, so the scram comes from low power with the generator unloaded.
-
-[HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load, Generator Output (steady)]
-
-
-
-2. Shut the reactor down.
+1. Shut the reactor down.
 
 *Hot Standby is a shut-down reactor, and a scram gets it there in seconds.*
 
-()2a. Press SCRAM on the ROD CONTROL card: once to arm it (PRESS TO ARM), then again to scram.
+()1a. Press SCRAM on the ROD CONTROL card: once to arm it (PRESS TO ARM), then again to scram.
 
-()2b. Check CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.
+()1b. Check CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.
 
-()2c. Check REACTOR POWER is falling below 5 %.
+()1c. Check REACTOR POWER is falling below 5 %.
+
+()1d. Check OUTPUT has fallen below 5 MW: the trip took the turbine off line too.
 
 Suggested time warp: 1×.
 
@@ -48,9 +32,27 @@ Suggested time warp: 1×.
 
 Background
 
-A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). The fuel keeps making about 2 % of full power from decay; the next step checks where that heat goes.
+A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.
 
-[HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power (steady)]
+[HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power, Generator Output (steady)]
+
+
+
+2. Take the load demand off the turbine.
+
+*A tripped turbine is brought back from LOAD 0.*
+
+()2a. Set LOAD to 0 MW.
+
+Suggested time warp: 1×.
+
+
+
+Background
+
+The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe the turbine has no load waiting when the startup latches it again; that walkthrough raises LOAD itself.
+
+[HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load (steady)]
 
 
 
@@ -267,3 +269,12 @@ with the STEAM DUMP card, its status word, REACTOR POWER, STEAM PRESS and the du
 ### Concise pass — 2026-10-02 (#819)
 
 2026-10-02 (#819): concise pass, owner directive 2026-10-01 ("we dont need to hide the background. we just need to clean up the steps and subtext to be more streamlined and concise."). Words/step 133 -> 118 (400 -> 353 over 3 steps; step line through Background, HIGHLIGHTED lines excluded). No predicate, target, band, hold, command, highlight or step/substep count changed; the pool is brought down word for word (script compare).
+
+
+---
+
+**#880 (2026-12-18): steps 1 and 2 swapped — scram first, then LOAD 0.** The old step 1 (LOAD 0, "the turbine trips")
+was false from the leg's own `low_power` start (9.6 %, 10 MWe): a 10 % cut does not arm C-7, the turbine stays latched at
+0 MWe and the steam dump stays shut, so STEAM PRESS climbed 986 -> 1090 psig and an SG safety valve lifted 47 s after
+LOAD 0 (MEASURED, full stack, seed 42). Scram first is PWR-N14's own order and lifts nothing (peak 1010 psig). Agent-drafted
+text, for the owner's review: step 1's 1d row and Background, step 2 whole.
