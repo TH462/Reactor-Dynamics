@@ -52,9 +52,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Board copy, taste pass (2026-12-17):** every card and gauge help rewritten to what the arcade plant measurably does. Rods: out gives a power spike then a hotter loop (to 400 steps: 164 % at 2 s, 103 % at 60 s, Tavg +21 °F / +11.7 °C); in gives a cooler loop and, far enough, less output (230 steps: Tavg −37.7 °F / −20.9 °C, 88 MWe). Xenon is named as sped up (60×) and moves coolant temperature as well as power. The gauge help names all four band colors (gray included). REWIND says how far it went. RELIEF OPEN says REWIND or TRY AGAIN restores the coolant, and a tap shows it on a phone. One pump, one chart name (TREND), one minutes notation (min).
 
-### Fixed — TRY AGAIN after a rewind no longer jumps forward (2026-12-17)
+## [Alpha 1.11.2-rc1] — 2026-12-17
 
-- In the shared simulation service, a rewind now drops a TRY AGAIN mark laid later than the moment it restores; TRY AGAIN falls back to the boot point until a new mark is laid. Measured before the fix on the arcade plant, the Simplified PWR and the full PWR service path: mark at 120 s after a cut to 80 MWe, rewind to 30 s, feed cut, TRY AGAIN landed at 120 s and 80 MWe in the abandoned timeline. After the fix it lands at 0 s and 100 MWe. The public full PWR never lays a mark (only the Simplified and arcade boards send `set_retry_mark`), so no shipped player route reached it.
+### Changed — strip chart: tighter bands, a Load Setting trace, steady labels (owner reports, build 7c932b7)
+
+- **Bands:** reactivity has a minimum span of 10 pcm and the temperatures 1.8 °F (1 °C), down from a tenth of full scale (100 pcm, 10.8 °F / 6 °C). MEASURED on a 100 -> 80 MWe cut, 300 s window: reactivity fills 47 % of its band (was 9 %), Tavg 67 % (was 20 %). Power and Output unchanged.
+- **Load Setting MW** (`load_sp`): a new trace for the dial setting (`control_state.load_cmd_mwe`), drawn on Output's scale beside Load Target MW, the ramped reference; also in the CSV. 10 s into a raise to 100 MWe: setting 100, reference 80.8.
+- **Flashing labels:** the label layer is built once per structure and patched in place; lane-name nodes were re-created on 80 of 80 paints, now 0 of 120. `verify_chart_bands` 12/12 (new).
 
 ## [Alpha 1.11.1] — 2026-12-17
 
