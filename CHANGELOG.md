@@ -37,6 +37,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the strip chart no longer slows down as its history fills (2026-12-18)
+
+- **drawChart keeps each finished pixel bucket's sum, count and extremes** instead of re-averaging every visible row on every paint, and finds the window start by binary search. Drawn output is bit-identical (pinned old loop, `test/run_chart_buckets.js`; in-browser A/B 0 mismatches in 3,438 series-paints across window changes, series switched on, a rewind).
+- **Measured** (headless, CPU x6, PWR2 at power, minutes 2-6): at 60x drawChart 40.1 -> 9.9 ms p50, render 53.0 -> 22.2 ms p50, 8.5 -> 9.2 fps, warp 23.3x -> 24.3x (now physics-step-bound); at 10x drawChart 23.7 -> 10.1 ms, render 36.7 -> 22.6 ms.
+- The fine chart sampler writes into a reused pair of arrays instead of allocating two per call (the service only folds them).
+
 ## [Alpha 1.11.2] — 2026-12-18
 
 ### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
