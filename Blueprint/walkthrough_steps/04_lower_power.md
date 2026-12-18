@@ -43,7 +43,7 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 
 *The reactor follows the turbine: load comes off first, rods follow.*
 
-()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
+()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).
 ()   On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises.
 ()   OUTPUT settled near 75 MW.
 
@@ -69,11 +69,11 @@ Less steam drawn leaves the heat nowhere to go: the water warms, and warmer wate
 
 
 
-3. Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.
+3. Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.
 
 *Each drop is the same pair of moves: turbine first, rods second.*
 
-()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
+()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times (CONTROL column).
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.
 
@@ -91,17 +91,17 @@ Suggested time warp: 10×.
 
 Background
 
-STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it.
+STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it. COOLDOWN RATE (under the ECCS card) reads below zero for most of steps 3 to 5: the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. Step 5 ends by bringing it back near zero.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
 
 
-4. Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.
+4. Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.
 
-*The band walks down with the load, so the rods keep following.*
+*The band where AVG COOLANT TEMPERATURE reads green walks down with the load, so the rods keep following.*
 
-()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
+()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times (CONTROL column).
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
@@ -119,19 +119,19 @@ Suggested time warp: 10×.
 
 Background
 
-The band is walking back down toward 547 °F. A plant left hot at low load sends the difference to the condenser through the steam dump.
+The band is where AVG COOLANT TEMPERATURE should sit at the present load, about 5 °F either side of a target that falls from 580 °F at full load toward 547 °F at no load; inside it the tile's number reads green. A plant left hot at low load sends the difference to the condenser through the steam dump. PRESSURIZER LEVEL falls too, from about 60 % at full load to about 30 % by the end of step 5: the water shrinks as it cools, and the programmed level falls with it.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
 
 
-5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.
+5. Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.
 
-*15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
+*15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
 ()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
+Note: INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
 ()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.
 
@@ -139,9 +139,11 @@ Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
 Note: About 20 to 40 taps in all, the ones after each cut included.
 
-()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.
+()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.
 ()   AVG COOLANT TEMPERATURE 547 °F or more.
 ()   COOLDOWN RATE between −30 and +30 °F/hr.
+
+Note: If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.
 
 Suggested time warp: 10×.
 

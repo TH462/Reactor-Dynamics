@@ -3916,8 +3916,8 @@
     },
     {
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
-      title: 'Mode 1, At Power — load rampdown to 15 MWe',
-      purpose: 'Bring the plant down from full power to low power in stages. Turbine leads, rods follow: lower LOAD, let the reactor follow it down, then insert rods so AVG COOLANT TEMPERATURE does not ride above its band. About 20 to 50 plant-minutes.',
+      title: 'Mode 1, At Power — load rampdown to 15 MW',
+      purpose: 'Bring the plant down from full power to low power in stages. Turbine leads, rods follow: lower LOAD, let the reactor follow it down, then insert rods so AVG COOLANT TEMPERATURE does not ride above its band, the range where its number reads green. About 20 to 50 plant-minutes.',
       from: 'hot_full_power',
       prereq: ['Reactor at power: REACTOR POWER above 10 % (auto-checked).', 'Turbine on line: OUTPUT above 5 MW (auto-checked).', 'SG FEED in AUTO.'],
       precond: [
@@ -4007,7 +4007,7 @@
         { text: 'Take the first load off the turbine and let the reactor follow it down.',
         why: 'Less steam drawn leaves the heat nowhere to go: the water warms, and warmer water walks power down by itself. Insert first and you starve a reactor still asked for full steam, walking the steam generator down.',
           aim: 'The reactor follows the turbine: load comes off first, rods follow.',
-          control: 'Turbine Load', target: 'OUTPUT 75 MWe',
+          control: 'Turbine Load', target: 'OUTPUT 75 MW',
           /* the chart for this leg's relation (relations plan, lower power 2): LOAD, power, the water, and the dump that
            * takes over the load once the water runs hot. 15 min holds the whole stair at the 5x rung. */
           trend: ['power', 'tavg', 'mwe', 'dump_valve'], window: 900, pair: ['power', 'tavg'],   /* the pair FIRST: at the default chart height only two lanes fit, later series demote to numeric rows (review 2026-10-15) */
@@ -4070,7 +4070,7 @@
                  { p: 'power_pct', op: 'moves', dir: 'down', v: 3, window: 60, with: { p: 'tavg_c', dir: 'up', v: 0.278 },
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
-                   ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.',
+                   ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F. The steam dump\'s status word may change to ARMED during these cuts; step 5 resets it.',   /* #881: MEASURED, 5 MW a plant-minute arms C-7 at the cut to 80 MW, 3.0 plant-min in (seeds 42/7/123) */
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
@@ -4110,10 +4110,10 @@
            * all: the boration cools a plant left 12 plant-min a stage. The next cut warms it (step 5 peaks 553.1 degF). The
            * typical route ends in band (568.0 / 560.7 / 555.9 degF). Hence the b note: leave the rods, do not insert into a
            * cold plant. */
-        { text: 'Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.',
-        why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it.',
+        { text: 'Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.',
+        why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it. COOLDOWN RATE (under the ECCS card) reads below zero for most of steps 3 to 5: the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. Step 5 ends by bringing it back near zero.',
           aim: 'Each drop is the same pair of moves: turbine first, rods second.',
-          control: 'Turbine Load', target: 'OUTPUT 50 MWe; AVG COOLANT TEMPERATURE below 569 °F',
+          control: 'Turbine Load', target: 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 720, wait_hint: false,
           /* OWNER RULING 2026-09-26 (selected "Walk them too": "5 MW per plant-minute with inserts,
            * the same pace as step 2. That is the sourced 5 %-a-minute design ramp, and it gives the
@@ -4151,7 +4151,7 @@
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
           /* OUTPUT +/-2 (was +/-5), as step 2: at +/-5 the 55 MW stair tread (54.8 on the gauge) met
            * the row and the next reading (55.07) un-ticked it, MEASURED on the walked route. */
-          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 50, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times (CONTROL column).',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 50 MW' },
@@ -4176,10 +4176,10 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 70 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.',
-        why: 'The band is walking back down toward 547 °F. A plant left hot at low load sends the difference to the condenser through the steam dump.',
-          aim: 'The band walks down with the load, so the rods keep following.',
-          control: 'Turbine Load', target: 'OUTPUT 30 MWe; AVG COOLANT TEMPERATURE below 562 °F',
+        { text: 'Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.',
+        why: 'The band is where AVG COOLANT TEMPERATURE should sit at the present load, about 5 °F either side of a target that falls from 580 °F at full load toward 547 °F at no load; inside it the tile\'s number reads green. A plant left hot at low load sends the difference to the condenser through the steam dump. PRESSURIZER LEVEL falls too, from about 60 % at full load to about 30 % by the end of step 5: the water shrinks as it cools, and the programmed level falls with it.',
+          aim: 'The band where AVG COOLANT TEMPERATURE reads green walks down with the load, so the rods keep following.',
+          control: 'Turbine Load', target: 'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F',
           cmd: { action: 'set_load_target', mwe: 30 }, hold: 600, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 30. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [50, 45, 40, 35, 30, 30, 30, 30, 30, 30, 30] }],
@@ -4195,7 +4195,7 @@
            * 0 (the replay's full wait) to 45-46 (a player who inserts as soon as 5a ticks, seeds 42/7/99).
            * SUPERSEDED 2026-09-26 (walked card): 15-21 steps, 04_lower_power.md Notes. */
           wait_speed: 10, accs_ordered: true,   /* 5 -> 10x and ORDERED (OWNER, 2026-11-03, #825, see step 2): the insert rule rides on a with the cuts; b keeps inserting into the band once OUTPUT has settled; c checks REACTOR POWER followed, and cannot tick before the cuts AND the trim are done (owner, 2026-11-03, #825: 'it checked it off before I finished lowering load to the point temp raised above 577'). Taps, not held MED pulls, at 10x. */
-          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.',
+          accs: [{ p: 'mwe_output', op: '~', v: 30, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times (CONTROL column).',
                    note: 'The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 30 MW' },
@@ -4220,10 +4220,10 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 45 %' }],
           hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { text: 'Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.',
+        { text: 'Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.',
         why: 'A scram from full power is a thermal shock. At about 11 to 16 % power the trip is gentle, and the steam generator still has steam to dump afterwards.',
-          aim: '15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
-          control: 'Turbine Load', target: 'OUTPUT 15 MWe; REACTOR POWER about 11 to 16 %',
+          aim: '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
+          control: 'Turbine Load', target: 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %',
           cmd: { action: 'set_load_target', mwe: 15 }, hold: 900, wait_hint: false,
           /* OWNER RULING 2026-09-26 ("Walk them too"), as step 4: 5 MW a plant-minute, then 15. */
           ramp: [{ action: 'set_load_target', arg: 'mwe', points: [30, 25, 20, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15, 15] }],
@@ -4273,7 +4273,7 @@
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
                  { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
+                   note: 'INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
                  /* THE CUTS ARE DONE AND THE RISE HAS HAPPENED (OWNER, 2026-11-03, #825: "I think the issue is that it saw
@@ -4307,7 +4307,8 @@
                   * (after the climb, seeds 7 / 123: done at 4.4 plant-min, then PZR PRESS LOW and COOLDOWN RATE HI after the card). */
                  { p: 'tavg_rate_ind_c_per_hr', op: '~', v: 0, tol: 16.39,
                    hl: ['Withdraw'], hl_watch: ['Tavg', 'Residual Heat Removal (RHR)'],
-                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.',
+                   ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.',
+                   note: 'If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.',   /* #942 item 3: MEASURED (route runner, typical seeds 42/7 and 7 mistake routes) REACTOR POWER bottoms at 9.4 to 11.4 % in step 5 and settles 12.8 to 13.6 % at 15 MW once the rate is in; the typical player withdraws 10 times here */
                    wait_speed: 10,
                    label: 'COOLDOWN RATE between −30 and +30 °F/hr' },
                  { cont: true, p: 'tavg_c', op: '~', v: 290.0, tol: 4.16,
@@ -4344,7 +4345,7 @@
           hl: ['Load Setpoint', 'Insert', 'Withdraw', 'Steam Dump — Auto'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Residual Heat Removal (RHR)', 'Steam Dump Status'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'Plant at 15 MWe, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
+      outcome: 'Plant at 15 MW, REACTOR POWER about 11 to 16 %, AVG COOLANT TEMPERATURE in its band. Go straight on to the shutdown walkthrough: held here, the plant slowly cools below its band.',
       /* THE BANNER'S OWN CHECK (#715, second cause). `outcome` above is an authored plant-state
        * claim ("15 MWe") that nothing verified before this — instructor_layer.js's
        * `_gradeOutcomeGuard` re-grades this array against the LIVE plant for as long as the

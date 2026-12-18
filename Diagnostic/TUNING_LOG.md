@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-17-develop-c (lane/lower: #942 power-reduction walkthrough, five beginner confusions — text only)
+
+- **Measured with a sampling probe over the route runner's own jobs** (`node -r probe.js test/run_walkthrough_routes.js --job=pwr_lower_power:<route>`, typical seeds 42/7, seven mistake routes, chains climb/hold). No grading value moved; the runner's insert regex still reads every card line.
+- **COOLDOWN RATE (item 3) is a text gap and a content behaviour, not a plant defect.** #879's overcool is gone (typical ends 550.0 °F (287.8 °C), 1.9 °F (1.1 °C) under program, boron 679 ppm). But step 5's 10-tap inserts take the readout to −95 °F/hr (−52.8 °C/hr) at seed 42 and −108 °F/hr (−60.0 °C/hr) at seed 7, which raises COOLDOWN RATE HI on the TYPICAL route (also rewind_mid_load50 −101, overinsert_5 −171). Step 5's `forbid` list omits `cooldown_rate_high`, so the gate cannot see it. Steps 3/4 reach −50/−67 °F/hr (−27.8/−37.2 °C/hr). REACTOR POWER bottoms 9.4–11.4 % in step 5 against 12.8–13.6 % settled at 15 MW: hence 5d's withdraw (10 taps on the typical route).
+- **PRESSURIZER LEVEL (item 4) is the program working:** 58.7–62.7 % at entry, 25.7–34.0 % at the end of step 5, against `levelProgram` 25 % at 547 °F to 61.5 % at full power (WTSM 10.3).
+- **MW (item 5):** the OUTPUT tile and LOAD box print MW; the owner ruled "use the board's" (2026-09-24), but `bare_megawatt` only exempted one phrase, so the leg kept MWe. Eight phrases exempted by exact match; `pwr_raise_power`'s step lines and targets still print MWe.
+- **Layman pass (confirming, 5 of 5 steps, 15 MW at 12.3 %):** it found the "green band" the first draft defined could not be seen: the tile's band is shaded at 0.09 opacity and its bar reads grey/amber; what does show is the number turning green (`REGION_COLORS.normal`). The band is now defined in degrees and by the green number. It also saw the post-card drift again (551 → 542 °F in 15 plant-min, COOLDOWN RATE −37 to −46 °F/hr) and found step 1's note "Press ON before setting the target" names a button removed 2026-12-14 (`pwr_board_wiring.js` row-3 note): not fixed here, outside #942.
+- **The 40-word ask cap (`run_checklist_pwr2_b`) bit twice:** naming the column pushed 2a/5a/5d to 42–43 words; 5a's column moved to its note and 5d's "If both already hold, go on. If not" became "If either misses". 2a now sits at exactly 40.
+- **Trap:** a gate's forbidden-alarm list is a hand-kept map; an alarm left off it is invisible on the very route it guards.
+
 ## Session log — 2026-12-17-develop-b (Simplified PWR: strobing; a load cut lowered Tavg; CI shard 2 memory)
 
 - **Strobing (owner: "usually with alarms but sometimes without"):** the REACTOR TRIP flash (`sbdTripFlash`) was off std_pipe's `ALARM_FLASH`, so in paint mode it was stepped from the paint: MEASURED 120/120 samples paused, 7 phases (forced paint lock, CPU ×8). Now an opacity overlay on the list, 0/120. Gauge flash 0.6 → 0.9 s (one rate). Not fixed, next suspect if he still sees it without alarms: the vessel and pressurizer froth bubbles (`bubbleRise*`, `pzrBubbleRise`) animate opacity 0→1 and pop in coarse steps at 4.6 paints/s (Sonnet critic).

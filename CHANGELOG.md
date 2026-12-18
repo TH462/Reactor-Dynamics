@@ -61,6 +61,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Flashing labels:** the label layer is built once per structure and patched in place; lane-name nodes were re-created on 80 of 80 paints, now 0 of 120. `verify_chart_bands` 12/12 (new).
 - **CSV export (#921, rest):** a column whose value is written unconverted names its unit in the header (`power (%)`, `mwe (MWe)`, `rho (pcm)`); a column whose display converts (`prt_p`, MPa shown as psig) stays bare rather than mislabelled. Values under 0.1 keep four significant figures: startup power 1.9e-7 % exported as `0.000` before, `1.900e-7` now. Headers changed: `boron_sp` is `boron_sp (ppm)`, `load_sp` is `load_sp (MWe)`. Checked in `verify_e2e_ui` (reverted unit -> red).
 
+### Changed — power-reduction walkthrough text: five beginner confusions (#942)
+
+- **Which INSERT:** steps 2a, 3a and 4a now say the CONTROL column, 5a's note says the same, and 5d's WITHDRAW likewise; 5d reads "If either misses" in place of "If both already hold, go on. If not" to stay inside the 40-word ask cap. The rod card has two INSERT buttons.
+- **"The band"** in step 4 is now defined: about 5 °F either side of a target falling from 580 °F at full load toward 547 °F at no load, where the AVG COOLANT TEMPERATURE number reads green (the tile's shaded band is too faint to read, layman pass); the leg's purpose says the same.
+- **COOLDOWN RATE:** step 3's Background says it reads below zero through steps 3 to 5 and step 5 brings it back; 5d gains a note giving the reason to withdraw. MEASURED, route runner: typical route minimum −50 / −67 / −95 °F/hr in steps 3 / 4 / 5 (seed 42), −108 °F/hr in step 5 at seed 7; REACTOR POWER bottoms at 9.4 to 11.4 % in step 5 against 12.8 to 13.6 % at 15 MW, and the typical player withdraws 10 times in 5d.
+- **PRESSURIZER LEVEL:** step 4's Background says it falls from about 60 % to about 30 %, on its program (25 % at 547 °F, 61.5 % at full power). MEASURED 58.7 to 62.7 % at entry, 25.7 to 34.0 % at the end of step 5, across 2 seeds, 7 mistake routes and 2 chains.
+- **MW, not MWe:** the leg's title, outcome, step lines 3 to 5, step 5's aim and the targets now print MW, as the OUTPUT tile and LOAD box do (owner ruling 2026-09-24, "use the board's"); `run_style` exempts the eight phrases by exact match. No grading value moved.
+
 ## [Alpha 1.11.1] — 2026-12-17
 
 ### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)
