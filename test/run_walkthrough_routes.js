@@ -493,13 +493,22 @@ var ROUTES = {
     ],
   },
   pwr_shutdown: {
-    steps: {},
+    /* #880: the typical player reads each card before acting -- a minute on step 2 (LOAD 0 since #880, the scram's step
+     * before). On the old card (LOAD 0, then the scram) that minute lifted an SG safety valve: MEASURED, low_power seed 42,
+     * steam 986 -> 1090 psig, the safety open from 47 s after LOAD 0 to 8 s after a scram at 60 s; a scram inside ~45 s
+     * lifted nothing. `no_lift` grades every route. */
+    no_lift: true,
+    steps: { '#1': { delay_s: 30 }, '#2': { delay_s: 60 } },
     // chained, the dump has been in AUTO / PRESS since the heatup's step 13, so 3a is true on
     // arrival (layman pass 4). The step is no longer: 3c's STEAM PRESS 1015-1025 psi row
     // (2026-09-25 bring-down) holds it until the pressure comes down from 1043 psi (34 s,
     // measured on this chain), so `chain_entry_met: ['#3']` came out and the hollow check binds.
+    // #880: since the scram comes first STEAM PRESS is already inside 3c's band at step 3's entry on the typical
+    // route (7.059 MPa, about 1024 psia, met 0.00 min in); 3a (AUTO) is what holds the step there.
     mistakes: [
-      { id: 'scram_early', kind: 'press early', at: 'cmd:set_load_target', set: { policy: 'seq', cmds: [
+      /* #880: the old card's order, done back to back (LOAD 0 first, the scram at once): the dump is shut until the trip,
+       * but nothing lifts inside ~45 s. Replaces `scram_early` (the scram pressed early on the LOAD step). */
+      { id: 'load_first', kind: 'wrong order', at: '#1', set: { policy: 'seq', cmds: [
         { action: 'set_load_target', mwe: 0 }, { action: 'scram' }] } },
       { id: 'double_scram', kind: 'double press', at: 'cmd:scram', set: { repeat: 2 } },
       { id: 'rewind_mid_dumps', kind: 'rewind mid-step', at: 'cmd:set_steam_dump', set: { rewind_after: 30 } },
@@ -1005,9 +1014,11 @@ var MUTATIONS = [
     why: 'raise-power 4 as a LEVEL (delta-REF at -2 degF or lower) with no 545 degF row: already true on the chain when LOAD is pressed',
     mutate: function (P) { var lr = P.steps[3].accs[3]; lr.op = '<='; lr.v = -1.111; delete lr.window; delete lr.with;
       P.steps[3].accs = P.steps[3].accs.slice(1); P.steps[3].accs.splice(0, 0, { p: 'tavg_c', op: '>', v: 0, label: 'mutant: any temperature' }); } },
-  { id: 'shutdown_from_full', leg: 'pwr_shutdown', route: 'typical', expect: 'complete',
-    why: 'pwr_shutdown started at 100 %: LOAD 0 trips the reactor before the step that scrams it',
-    mutate: function (P) { P.from = 'hot_full_power'; } },
+  /* `shutdown_from_full` RETIRED 2026-12-18 (#880): its subject -- LOAD 0 at 100 % tripping the reactor before the step
+   * that scrams it -- is gone with the order; the scram is step 1 now. Replaced by the old order itself: */
+  { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
+    why: 'pwr_shutdown as it was before #880 (LOAD 0, then the scram a minute\'s read later): an SG safety valve lifts',
+    mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
   { id: 'raise_one_move_4', leg: 'pwr_raise_power', route: 'late_pull', expect: 'must_complete',
     why: 'raise-power 4 as one 10 to 30 MWe move (the card before review H-1): a late first pull trips on high level',
     mutate: function (P) { P.steps[3].accs = P.steps[3].accs.filter(function (e, q) { return q > 4; }); } },
@@ -1270,11 +1281,16 @@ function runJob(legId, routeId, mutId, ctx) {
   var s = (ctx && ctx.s) || null;
   /* `prt` (#952 critic round 1 H1): the relief tank and the PORV's lifts, watched every tick on a route that names it */
   var W952 = { lifts: [], open: false, disc: null, prtMax: 0 };
+  /* `no_lift` (#880, audit #835 F-835-03): the shutdown's typical route lifted an SG safety valve 47 s after LOAD 0 and the
+   * gate looked at no relief or safety valve at all. Watched on every route; graded only on a leg that names `no_lift`. */
+  var LIFT = { list: [], open: {} };
   function tick() { var r = svc.tick(); if (r) s = r; watchPull();
     if (MIS0 && MIS0.prt && s && s.true_state) { var ts9 = s.true_state, tt9 = s.metadata.sim_time;
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
       if (ts9.prt_pressure_mpa > W952.prtMax) W952.prtMax = ts9.prt_pressure_mpa; }
+    if (s && s.true_state) { var tsL = s.true_state;   /* #880: every SG safety / PORV lift, every tick (a PORV lift lasts seconds); the pressurizer code safeties and the ADV are NOT watched */
+      ['sg_safety_open', 'porv_open'].forEach(function (k) { if (tsL[k] && !LIFT.open[k]) LIFT.list.push({ k: k, t: s.metadata.sim_time, step: cur >= 0 ? cur + 1 : 'setup' }); LIFT.open[k] = !!tsL[k]; }); }
     return s; }
   function t() { return s.metadata.sim_time; }
   function pv(p) { return IL.paramValue(s, p); }
@@ -1762,6 +1778,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
+  ret.lifts = LIFT.list.map(function (x) { return { k: x.k, step: x.step, min: (x.t - T0) / 60 }; });
   ret.hour = { fall_F: HR_.fall * 9 / 5, fall_step: HR_.fall_step, fall_min: HR_.fall_t, rise_F: HR_.rise * 9 / 5, rise_step: HR_.rise_step, rise_min: HR_.rise_t };
   /* the end card, by ui/app.js's OWN `cklRouteField` (cut from the file, not copied) on the final broadcast */
   if (mistake && mistake.recap && result.kind === 'complete') {
@@ -2694,6 +2711,13 @@ function verdicts(r) {
    * true Tavg never falls more than `rate_hour_max_F` inside any trailing hour (`hourTrack` above). The tile margin
    * (`rate_max_F_hr`, the 600 s readout) is the owner's 2026-09-25 pacing ruling; this is the limit itself. */
   var RH = ROUTES[r.leg.replace(/#2$/, '')] && ROUTES[r.leg.replace(/#2$/, '')].rate_hour_max_F;
+  /* #880: NO SG SAFETY VALVE AND NO PORV LIFTS on a leg that names `no_lift` -- every route, typical, mistake and chained,
+   * unless the mistake declares `lift_ok` (its premise is the lift). Injection `shutdown_old_order` reddens it. */
+  var NL = ROUTES[r.leg.replace(/#2$/, '')] && ROUTES[r.leg.replace(/#2$/, '')].no_lift;
+  var misL = ((ROUTES[r.leg] || {}).mistakes || []).filter(function (m) { return m.id === r.route; })[0];
+  if (NL && r.lifts && !(misL && misL.lift_ok)) v.no_lift = { ok: r.lifts.length === 0,
+    name: 'no SG safety valve and no PORV lifts anywhere on the route (#880)',
+    note: r.lifts.length ? r.lifts.map(function (x) { return (x.k === 'porv_open' ? 'PORV' : 'SG safety') + ' lifted in step ' + x.step + ' at ' + f(x.min) + ' plant-min'; }).join('; ') : 'none' };
   if (RH && r.hour) v.rate_hour = { ok: r.hour.fall_F <= RH,
     name: 'true Tavg never falls more than ' + RH + ' degF in any one hour (WTSM 19 App. 19-1; hourly basis, NUREG-1431 B 3.4.3)',
     note: 'worst hour ' + f(r.hour.fall_F) + ' degF (step ' + r.hour.fall_step + ', ' + f(r.hour.fall_min) + ' plant-min), margin ' + f(RH - r.hour.fall_F) + ' degF' +

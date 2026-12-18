@@ -61,6 +61,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Changed — a feedback report carries the whole session (owner, 2026-12-18)
 
 - Owner: "Can we make it so when I send feedback on the test site it sends the whole recording instead of cutting it off?" The recorder kept the newest 14,400 rows (4 h at 1×) and dropped older ones, so his 5 h 31 min TMI report (`mxsyilq2`) arrived starting at 5238 s. A full ring now merges its older half in pairs (later value, min/max of both buckets), so the start of the session stays, a 3 s spike in a merged stretch still shows, recent hours keep 1 s rows, and the row count, hence the upload size, is unchanged. `manifest.sampling.compactions` says how many times; `fetch_bug_reports.js` prints it. Applies to every channel. `run_diag_bundle` 70 -> 74 (4 of the new checks red with the old drop restored).
+### Changed — the shutdown walkthrough scrams first, then sets LOAD to 0 (#880, 2026-12-18)
+
+- **Defect (audit #835 F-835-03, MEASURED full stack, seed 42):** from the walkthrough's own start (9.6 % power, 10 MWe) step 1's LOAD 0 is a 10 % cut, which does not arm the steam dump's loss-of-load interlock (C-7 arms above 10 %). The turbine stayed latched at 0 MWe and the dump stayed shut, so steam pressure climbed 986 → 1090 psig (6.80 → 7.52 MPa) and an SG safety valve lifted 47 s after LOAD 0. A player who read step 2 for a minute before pressing SCRAM lifted it. Step 1 said "the turbine trips"; it did not.
+- **Fix:** step 1 is the scram (PWR-N14's own order); the reactor trip trips the turbine, OUTPUT falls to 0 MW and the dump takes the steam, peak 1010 psig (6.96 MPa), nothing lifts. New 1d row: OUTPUT below 5 MW. Step 2 sets LOAD to 0 after the trip (graded on the LOAD box). Plant and C-7 unchanged.
+- **Gate:** `run_walkthrough_routes` grades `no_lift` (no SG safety valve, no PORV) on every shutdown route; the typical player now reads 30 s / 60 s before acting. Injection `shutdown_old_order` (the old card) lifts the safety at 1.3 plant-min and reddens it. `shutdown_from_full` retired (its subject is gone); mistake `scram_early` became `load_first`.
 
 ### Removed — the feedback window's file download (owner, 2026-12-18)
 

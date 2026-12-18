@@ -162,7 +162,7 @@ The approach to criticality is **not** part of this phase — it is Phase C. Hea
 
 ```
 Mode 1, At Power         [sim]
-        │  reduce power / off-load turbine
+        │  reduce power (turbine load follows it down)
         ▼
 Mode 2, Startup                 [sim]  (optional plateau ≤ 5 %)
         │  SCRAM or full insertion
@@ -264,7 +264,7 @@ This is the deepest **fully simulated** shutdown state.
 |------|--------|-----|
 | 1 | Reduce power (still Mode 1, At Power while > 5 %) | **PWR-N08** |
 | 2 | Pass ≤ 5 % critical → **Mode 2, Startup** (optional hold) | — |
-| 3 | Off-load turbine; SCRAM | **PWR-N14** |
+| 3 | SCRAM (the trip takes the turbine off line); LOAD to 0 | **PWR-N14** |
 | 4 | Stabilize hot, subcritical → **Mode 3, Hot Standby** | **PWR-T06** |
 
 ### PWR-T05 — Mode 1, At Power power increase (stay in Mode 1, At Power)

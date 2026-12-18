@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-b (lane/shutdown: #880 the shutdown walkthrough scrams first)
+
+- **Trap: a 10 % load cut is exactly NOT a C-7 arm.** From `low_power` (9.6 %, 10 MWe) LOAD 0 is a 10.0 % step and C-7 arms only above 10 % (and the 120 s rate lag keeps the ramp half at ~5 %/min, also not above). The turbine stays latched at 0 MWe, the Tavg-mode dump stays at 0 %, STEAM PRESS 986 -> 1090 psig (6.80 -> 7.52 MPa), SG safety open from 47 s after LOAD 0 (MEASURED, full stack, seed 42, no scram, 200 s: still open). Scram at +5 / 20 / 30 / 40 s: peak 1009 / 1040 / 1065 / 1077 psig, no lift; at +60 s the safety had lifted (open 47 -> 68 s). Chained from `pwr_lower_power` (~15 MWe, a 15 % cut) C-7 arms -- INHERITED from the #696 note, not re-measured standalone; the chain run in routes part C grades `no_lift` and is green.
+- **Trap: a typical-route harness with zero read time hides a dwell-sized defect.** The routes harness scrammed 12 s after LOAD 0; a 60 s read before SCRAM lifts the safety at 1.3 plant-min. The shutdown typical route now reads 30 s / 60 s before acting.
+- **Fix: scram first, then LOAD 0** (PWR-N14's own order). Reactor trip -> turbine trip -> C-8 arms the turbine-trip dump controller: dump 9.4 % at +0 s, STEAM PRESS peak 1010 psig (6.96 MPa), no lift whatever the dwell (MEASURED seed 42; seed 7 identical). Typical route: scram at 0.51 plant-min, OUTPUT row ticks on the same broadcast (1.2 MWe), leg 1.8 plant-min. The board cannot reach the sourced order (WTSM 11.2: dumps in steam pressure mode below ~15 %, then unload) because AUTO selects Tavg while the turbine is latched and a hand turbine TRIP (the generator card's TRIP button, still on the board; #933 removed only the turbine-trip scram) leaves the reactor at power; scram-first is the documented PWR-N14 order -- not changed here.
+- **Gates:** routes `no_lift` (every shutdown route, chain included; injection `shutdown_old_order` reds it), replay `guard.never` sg_safety_open / porv_open (injection in run_checklist_pwr2 part A). `shutdown_from_full` retired (its premise left with the order). Part B's 3c band pair now rides a LOAD-first route: scram-first never brings STEAM PRESS into the band from above (first met 1024.6 psi with the wide band).
+
 ## Session log — 2026-12-18-develop-a (lane/tavgdev: #754 TAVG DEV LO / HI)
 
 - **Setpoint UNVERIFIED, DERIVED ±20 °F (11.1 °C):** find_source (develop corpus only; workbench/backshop absent on the Mac) has no Tavg–Tref deviation annunciator number. WTSM 8.1 gives ±5 °F only for AUTO rods on design transients; free-play rods are manual.

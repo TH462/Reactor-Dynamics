@@ -4361,10 +4361,12 @@
     {
       id: 'pwr_shutdown', category: 'shutdown', manual_ref: 'PWR-N14', next: 'pwr_cooldown',
       title: 'Mode 1, At Power → Mode 3, Hot Standby — normal shutdown',
-      purpose: 'Shut the reactor down from low power: take the load off the generator, scram the reactor, and check the steam dump is carrying the heat the fuel still makes. Under 10 plant-minutes.',
+      purpose: 'Shut the reactor down from low power: scram the reactor, which takes the turbine off line with it, set LOAD to 0, and check the steam dump is carrying the heat the fuel still makes. Under 10 plant-minutes.',
       /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
        * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
-       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it. */
+       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
+       * #880 (2026-12-18): the steps below were reordered (scram first, LOAD 0 second); "step 1's LOAD 0" here and
+       * in the #696 note below means the pre-#880 card. */
       from: 'low_power',
       prereq: ['Reactor at low power, 9 to 20 %, with the turbine on line (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of
@@ -4414,37 +4416,36 @@
        * THE WHAT / WHY / HOW BRING-DOWN (2026-09-25, `exp/p2-shutdown`; the step file's reword
        * record): `aim` = his italic why line, one lettered substep = one HEAD entry, a warp the
        * substeps share is authored ONCE on the step (`wait_speed` + `speed_text: true`), 3a keeps
-       * its own 1× because 3b-3d differ. 3 steps, 8 substeps, 9 check-offs (2b is ONE substep with
+       * its own 1× because 3b-3d differ. 3 steps, 9 substeps, 10 check-offs since #880 (1b is ONE substep with
        * a `cont` row: one gauge per row). New grading, all MEASURED in the step file's
-       * "Bring-down record": 2a `scrammed`, 3c STEAM PRESS 1015-1025 psi.
+       * "Bring-down record": the SCRAM row `scrammed` (2a then, 1a since #880), 3c STEAM PRESS 1015-1025 psi.
        *
-       * STEP 1: `acc` -> one head row. `< 5` became `< 4.5` — OUTPUT is drawn `r0()` (whole MWe),
-       * so 4.5-4.99 still draws "5"; 4.5 is the floor of the band that draws "4" (#749). MEASURED,
-       * live checklist, full stack: chained from `pwr_lower_power` (seeds 42 and 7) OUTPUT falls
-       * 14.6 -> 0.65 MWe inside 0.7 s of the LOAD 0 press, so both thresholds tick on the same
-       * broadcast; standalone `hot_full_power` 100.1 -> 0.64 MWe in 1.1 s. Never met on entry
-       * (14.6 / 15.6 / 100.1 MWe). */
+       * #880 SWAPPED STEPS 1 AND 2 (scram first, then LOAD 0): the record is on step 1 below. The old step 1's
+       * OUTPUT row (`< 4.5`, the "4" band floor) moved onto the scram step. */
       steps: [
-        { text: 'Take the load off the generator before the scram.',
-        why: 'OUTPUT drops to 0 MWe at once and the turbine trips; REACTOR POWER stays where it was, about 10 to 16 %, until the scram, so the scram comes from low power with the generator unloaded.',
-          aim: 'The scram is meant to come with no electricity on the generator.',
-          control: 'Turbine Load', target: 'OUTPUT below 5 MWe',
-          cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, wait_hint: false,
-          wait_speed: 1, speed_text: true,
-          accs: [{ p: 'mwe_output', op: '<', v: 4.5,
-                   ask: 'Set LOAD to 0 MW and wait for OUTPUT to fall below 5 MW.',
-                   label: 'OUTPUT below 5 MW' }],
-          hl: ['Load Setpoint'], hl_watch: ['Turbine Load', 'Generator Output'] },
-        /* STEP 2: his Target ("both rod positions 0 of 627; REACTOR POWER falling below 5 %") is now
-         * the check-off, three rows. The two ROD POSITION rows are NEW (control_state, exact
-         * integers, `<` latches): MEASURED, chained seed 42, both banks 566/627 -> 411/357 0.8 s
-         * after the scram and 0/0 by 3.0 s; standalone 606/627 -> 0/0 inside 3.0 s. Neither is met
-         * on entry. The power row `< 5` became `< 4.95` (REACTOR POWER draws one decimal, so 4.95-4.99
-         * still draws "5.0"); the tile falls 12.9 -> 2.8 % in 0.8 s, same broadcast either way. */
+        /* SCRAM FIRST, THEN LOAD 0 (#880, audit #835 F-835-03, 2026-12-18). The card used to set LOAD 0 first and scram
+         * on the next step, telling the player "the turbine trips". From this leg's own `low_power` IC (9.6 %, 10 MWe) it
+         * does not: 10 -> 0 MWe is a 10 % cut and C-7 arms only above 10 % (pwr2_dumpctl, WTSM 11.2), so the steam dump
+         * stayed shut in Tavg mode with the turbine latched at 0 MWe and the reactor still at 9.6 %. MEASURED, full stack,
+         * seed 42, no scram: STEAM PRESS 986 -> 1090 psig, an SG safety valve open from 47 s after LOAD 0 and still open at
+         * 200 s; a scram at 30 / 40 s lifted nothing (peak 1065 / 1077 psig), at 60 s the safety had already lifted.
+         * A player who reads step 2 before pressing SCRAM sits in that window (routes harness, a 60 s read: lift at
+         * 1.3 plant-min). The plant is right (HR9: C-7 and the dump are sourced and not retuned for content); the card
+         * asked the player to unload a turbine onto a dump that was not armed. The board has no turbine trip (#933)
+         * and AUTO selects Tavg mode while the turbine is latched, so the sourced order (WTSM 11.2: below ~15 % the
+         * dumps sit in steam pressure mode and take the steam as the turbine unloads) is not reachable from it.
+         * Scramming first is PWR-N14's own order (Manuals/04: "SCRAM forces turbine Disconnected"): the reactor
+         * trip trips the turbine, C-8 arms the dump's turbine-trip controller, STEAM PRESS peaks 1010 psig (MEASURED,
+         * seed 42) and nothing lifts however long the player reads. LOAD 0 stays as step 2 so the turbine has no load
+         * waiting when the startup latches it again. `no_lift` (run_walkthrough_routes) grades every route.
+         *
+         * THE SCRAM ROWS (moved from step 2): ROD POSITION rows exact integers, `<` latches; REACTOR POWER `< 4.95`
+         * (the one-decimal tile's "5.0" band floor). OUTPUT `< 4.5`: drawn `r0()`, so 4.5 is the floor of the band that
+         * draws "4" (#749); never met on entry (10 MWe standalone, ~15 chained). */
         { text: 'Shut the reactor down.',
-        why: 'A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). The fuel keeps making about 2 % of full power from decay; the next step checks where that heat goes.',
+        why: 'A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights: leave it, aux feed now carries the steam generator. The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.',
           aim: 'Hot Standby is a shut-down reactor, and a scram gets it there in seconds.',
-          control: 'SCRAM', target: 'both rod positions 0 of 627; REACTOR POWER falling below 5 %',
+          control: 'SCRAM', target: 'both rod positions 0 of 627; REACTOR POWER falling below 5 %; OUTPUT below 5 MWe',
           cmd: { action: 'scram' }, hold: 60, wait_hint: false,
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'scrammed', op: '>', v: 0,
@@ -4459,8 +4460,25 @@
                  { p: 'power_pct', op: '<', v: 4.95,
                    hl_watch: ['Reactor Power'],
                    ask: 'Check REACTOR POWER is falling below 5 %.',
-                   label: 'REACTOR POWER below 5 %' }],
-          hl: ['SCRAM'], hl_watch: ['Control Rod Position', 'Shutdown Rod Position', 'Reactor Power'] },
+                   label: 'REACTOR POWER below 5 %' },
+                 { p: 'mwe_output', op: '<', v: 4.5,
+                   hl_watch: ['Generator Output'],
+                   ask: 'Check OUTPUT has fallen below 5 MW: the trip took the turbine off line too.',
+                   label: 'OUTPUT below 5 MW' }],
+          hl: ['SCRAM'], hl_watch: ['Control Rod Position', 'Shutdown Rod Position', 'Reactor Power', 'Generator Output'] },
+        /* STEP 2 (#880): LOAD 0 after the trip. Graded on the LOAD box (`load_target_mwe`, the machine's reference, #825),
+         * not on OUTPUT, which the trip already took to 0: an OUTPUT row would tick on entry. `< 0.5` is the floor of the
+         * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
+        { text: 'Take the load demand off the turbine.',
+        why: 'The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe the turbine has no load waiting when the startup latches it again; that walkthrough raises LOAD itself.',
+          aim: 'Clear the load setting the trip left behind.',
+          control: 'Turbine Load', target: 'LOAD reads 0 MWe',
+          cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
+          wait_speed: 1, speed_text: true,
+          accs: [{ p: 'load_target_mwe', op: '<', v: 0.5,
+                   ask: 'Set LOAD to 0 MW.',
+                   label: 'LOAD reads 0 MW' }],
+          hl: ['Load Setpoint'], hl_watch: ['Turbine Load'] },
         /* THE DUMP'S MODE IS THE SHUTDOWN LEG'S TO SET (layman playtest pass 2, #653 S-11; the seam
          * pass 1 found as S2). After the scram the dump is still in 'tavg' mode from power; AUTO
          * with the turbine tripped selects pressure mode. The tile reads FISSION power (0.2 %
@@ -4515,7 +4533,7 @@
           wait_speed: 10, speed_text: true,
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the STEAM DUMP card (amber after the trip, or dark if the dump was not in AUTO) to return it to normal: it turns green and its status reads STM PRESS.',
+                   ask: 'Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  { p: 'power_pct', op: '<', v: 0.95,
                    hl_watch: ['Reactor Power'],
@@ -4532,7 +4550,10 @@
                    label: 'STEAM DUMP open, carrying the decay heat' }],
           hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump', 'Steam Dump Status', 'Reactor Power', 'SG Pressure', 'Steam Dump Opening'] },
       ],
-      guard: { never_melted: true },
+      /* #880 (audit #835 F-835-03): the replay asserts no SG safety valve and no PORV lift across the whole leg -- the
+       * gate scored 14/14 while a safety valve was open. Injection: the old order (LOAD 0, the scram after step 1's
+       * 120 s hold) lifts the SG safety (run_procedures_stack / run_checklist_pwr2 replay; MEASURED in the commit). */
+      guard: { never_melted: true, never: [{ p: 'sg_safety_open', op: '>', v: 0 }, { p: 'porv_open', op: '>', v: 0 }] },
       outcome: 'Reactor shut down at Mode 3, Hot Standby; decay heat going to the steam dump. The cooldown walkthrough takes the plant to Mode 5.',
     },
     {
@@ -4792,7 +4813,7 @@
            * into this leg. */
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Check STEAM DUMP AUTO is green and its status reads STM PRESS. If not, press AUTO.',
+                   ask: 'Check STEAM DUMP AUTO is green and the status word at the top right of the card reads STM PRESS. If not, press AUTO.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  /* 4b: the box renders whole psi, so "120" is [119.5, 120.5) psi = 0.8274 +/- 0.0035 MPa. */
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,

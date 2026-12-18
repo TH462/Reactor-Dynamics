@@ -78,7 +78,7 @@ To the protection, pressure falling on a hot plant looks exactly like a leak. ST
 
 *The steam pressure the dump holds sets the temperature the reactor water follows down.*
 
-()4a. Check STEAM DUMP AUTO is lit and its status reads STM PRESS. If not, press AUTO until it reads STM PRESS.
+()4a. Check STEAM DUMP AUTO is lit and the status word at the top right of the card reads STM PRESS. If not, press AUTO until it reads STM PRESS.
 
 Suggested time warp: 1×.
 
