@@ -1004,8 +1004,8 @@ function ck(name, ok, detail) {
   });
   ck('QW16 pair direction over the graded window: lower power 2 reads AVG COOLANT TEMPERATURE "rising" beside its tick (not the last-30 s "falling")',
      /AVG COOLANT TEMPERATURE \S+ rising$/.test(qgs.a || '') && /^REACTOR POWER \S+ falling/.test(qgs.a || ''), JSON.stringify([qgs.pair, qgs.a]));
-  ck('QW16 pair direction on a slow tail (STEAM PRESS -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
-     /^STEAM PRESS \S+ \S+ falling/.test(qgs.b || '') && /^STEAM PRESS \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
+  ck('QW16 pair direction on a slow tail (SG PRESS -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
+     /^SG PRESS \S+ \S+ falling/.test(qgs.b || '') && /^SG PRESS \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
   await qwJump(QG.page, 0);
   await QG.page.waitForTimeout(900);
   var qgc = await QG.page.evaluate(function () { return !!document.querySelector('#cklRun [data-ckl-pair]'); });

@@ -128,6 +128,19 @@ and a quote.
   Tavg mode and the atmospheric dump setpoint unchangeable. A box the running plant does not read
   is darkened with a hover note saying when it is used, or made to work; it is not left live.
   Design question 4 (`DESIGN_CRITERIA.md`, orphan control) as a standing rule.
+- **A reading an alarm is watching turns the alarm's colour, steady, with a HI/LO tag.** *(OWNER
+  RULING, 2026-12-18: "Les go with your idea")* — answering the proposal "the number itself turns
+  amber or red, steady, with a small HI or LO tag beside it; no flashing; clicking an alarm tile to
+  locate its readout is separate, later work", itself a reply to his *(OWNER, 2026-12-18: "We could
+  indicate alarming numbers with a yellow or red box around them or similar. Thoughts?")*. Built as
+  `readoutAlarms` (`ui/diagram/board/pwr_board_wiring.js`) and `.ro-alarm-*` (`pwr_board.css`).
+  Refined the same day *(OWNER, 2026-12-18: "My only thought with the colored numbers is color
+  blind players and a box would bring more attention to it. We could still do the hi/low. We could
+  do a dashed amber box and a solid red box and color the numbers too. Thoughts on this? We could
+  do it with the vital strip too")*: triple encoding — coloured digits, HI/LO tag, and a box,
+  DASHED amber for caution and SOLID red for alarm, so line style alone separates them; the six
+  vital tiles get the same box and tag on their amber/red bands. All steady: the alarm tile keeps
+  the only flash (2026-12-17).
 
 ## The plant is the ground truth; evidence; testing order
 

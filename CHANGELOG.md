@@ -39,6 +39,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — the number an alarm is watching turns the alarm's colour (owner ruling, 2026-12-18)
+
+- **Owner:** "We could indicate alarming numbers with a yellow or red box around them or similar." Ruled on the proposal "the number itself turns amber or red, steady, with a small HI or LO tag beside it; no flashing": "Les go with your idea".
+- While a limit alarm is in, every board reading that draws its instrument turns amber (warning, caution) or red (critical) inside a box, DASHED amber or SOLID red so the line tells them apart without colour (owner, 2026-12-18: "My only thought with the colored numbers is color blind players and a box would bring more attention to it."), with HI or LO on its left; steady, and gone when the alarm clears. Readings lit: SG PRESS, CTMT PRESS, condenser vacuum (2), charging flow, OTdT/OPdT margin, startup rate, cooldown/heatup rate, Tavg-Tref. State alarms (the PORV's OPEN/CLOSED word) are left to the word's own colour.
+- The six vital tiles at the top take the same box and a HI/LO tag after the unit whenever their number is in its amber or red band.
+- The reading-to-instrument map is measured, not listed: each reading whose printed text moves when the instrument moves. Three saturation-temperature readings are excluded by name. Gate: `test/verify_readout_alarm.js` (a live SG PRESS HI, every alarm row checked against the drawn text, cleared, layer count 106 with and without the cue).
+- **"STEAM PRESS" is now "SG PRESS"** on the steam dump card, the chart, and the walkthrough and start-list text, so it matches the SG PRESS HI alarm.
+
 ### Fixed — flicker and the time-warp ceiling on a software-rendered computer (owner report, 2026-12-18)
 
 - **Owner:** "Still getting flickering on some elements after playing for a few minutes." and "Time warp struggles to get above 30%." (Chrome, SwiftShader software rendering, 4.7 frames/s.)

@@ -1157,7 +1157,7 @@
          * acceptance line, both of which render — but the numbered instruction, which is what a
          * player reads first, said only "watch Tavg". A step that waits on a number names it. */
         { text: 'Heat the plant to 542 °F on pump heat alone.',
-        why: 'The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 44 % near 280 °F, then level control lets the extra out and it falls back to about 25 % by 435 °F, its program for a plant this cool. STEAM PRESS climbs toward 1020 psi; the next step hands it to the steam dump.',
+        why: 'The pumps do the work: AVG COOLANT TEMPERATURE climbs and REACTOR POWER stays at zero. PRESSURIZER LEVEL rises as the water expands, to about 44 % near 280 °F, then level control lets the extra out and it falls back to about 25 % by 435 °F, its program for a plant this cool. SG PRESS climbs toward 1020 psi; the next step hands it to the steam dump.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip'], aim: 'Hot Standby needs near-operating temperature; the pumps get there without the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1168,7 +1168,7 @@
           wait_hint: false,   /* was `true`: the substep-format warp line below is the one speed line (workbench-f) */
           hold: 40000,
           saw: { p: 'tavg_c', op: '>', v: 150 },
-          /* THE CHART THIS LEG IS LED BY (relations plan): Tavg and its margin, with PRIMARY PRESSURE and STEAM PRESS for
+          /* THE CHART THIS LEG IS LED BY (relations plan): Tavg and its margin, with PRIMARY PRESSURE and SG PRESS for
            * the reason the margin turns. 6 h is the 600x rung that holds the whole ride. Held from here to the leg's end. */
           trend: ['tavg', 'subcool', 'pressure', 'steam_p'], window: 21600,
           pair: ['tavg', 'subcool'],
@@ -1269,7 +1269,7 @@
            * lever he is told to move, and this heatup's rate is what pump heat does whether he
            * likes it or not. `Manuals/` is unchanged and still carries the limit; a walkthrough
            * is not the manual. Same record in `Blueprint/WALKTHROUGH_STEPS_OWNER.md`. */
-          /* SUBCOOLING MARGIN, NOT PRIMARY PRESSURE OR STEAM PRESS *(OWNER, 2026-11-03, #825: "step 10 has PRIMARY
+          /* SUBCOOLING MARGIN, NOT PRIMARY PRESSURE OR SG PRESS *(OWNER, 2026-11-03, #825: "step 10 has PRIMARY
            * PRESSURE highlighted when it should have SUBCOOLING MARGIN highlighted. primary pressure is never mentioned
            * in the step.")*. The step authors no `hl`, and neither substep authored its own lists, so the board fell back
            * to this step-level `hl_watch`, which named PRIMARY PRESSURE and SG PRESSURE (the chart's reason-why series)
@@ -1342,16 +1342,16 @@
          * 0.4-2.9 % once they are holding the anchor and the valve position cannot tell an
          * in-service controller from a shut one. The EFFECT is asserted in the Mode 3
          * confirmation below, which reads the atmospheric dump valve and the header pressure. */
-        { text: 'Hand STEAM PRESS to the steam dump to hold.',
+        { text: 'Hand SG PRESS to the steam dump to hold.',
         why: 'The plant now makes more heat than it needs, and the dump sends the excess to the condenser. Without it the ATMOS DUMP vents steam to the sky. Real plants hold pressure this way whenever the turbine is off.',
           control: 'Steam Dump', target: 'AUTO lit on the STEAM DUMP card, status reading STM PRESS',
           cmd: { action: 'set_steam_dump', mode: 'auto' }, hold: 10,
-          aim: 'Something has to hold STEAM PRESS, or the ATMOS DUMP vents steam to the sky.',
+          aim: 'Something has to hold SG PRESS, or the ATMOS DUMP vents steam to the sky.',
           wait_speed: 1, speed_text: true,
           /* 13a (OWNER RULING, 2026-09-25, selected "Both A and B" — option text, not his words): the
            * DUMP SETPOINT box is checked BEFORE AUTO. Measured on one plant (cooldown walkthrough,
            * then this one, seed 42): the cooldown walks the box down to 1.36 MPa (197 psi), and
-           * AUTO against it opened the dump to 100 %, STEAM PRESS fell from 1022 psi and safety
+           * AUTO against it opened the dump to 100 %, SG PRESS fell from 1022 psi and safety
            * injection tripped the reactor on low steam pressure during step 14. Same band as
            * `pwr_startup` 3b: 7.0327 +- 0.0034 MPa, every value the whole-psi box draws as 1020. */
           accs: [{ p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034,
@@ -1370,7 +1370,7 @@
           hl: ['Steam Dump — Auto'],
           hl_watch: ['Steam Dump', 'Steam Dump Status', 'SG Pressure', 'Dump Setpoint'] },
         { text: 'Bring PRIMARY PRESSURE up to normal operating pressure.',
-        why: 'Crossing 1972 psi re-arms emergency injection. It is safe now: STEAM PRESS sits near 1020 psi, far above the 328 psi that would trigger it. That is why this waited for the heatup.',
+        why: 'Crossing 1972 psi re-arms emergency injection. It is safe now: SG PRESS sits near 1020 psi, far above the 328 psi that would trigger it. That is why this waited for the heatup.',
           aim: 'With the steam side hot, passing 1972 psi will not fire emergency injection.',
           /* no step-level `speed_text` since #809 item 8 split this into 14a (1x) and 14b (600x): each
            * substep prints its own rung, and the step line repeated 14b's "600x" (layman 2026-09-28) */
@@ -1455,7 +1455,7 @@
          * the 30 s window, #685 the watch list) is in git at the parent of this change. `hold` 60 is the
          * old step 15's, the one row that needs a window filled (SOURCE RANGE steady, 30 s, x2). */
         { text: 'Confirm Hot Standby: hot, at pressure, reactor shut down.',
-        why: 'Hot Standby (Mode 3) is hot and at pressure, reactor shut down. STEAM PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat. No gauge reads how shut down a reactor is: the signs are SOURCE RANGE steady at background, STARTUP RATE at zero, the control bank in and boron on HOLD. Power above 0 % would mean a chain reaction, not the pumps, did the heating.',
+        why: 'Hot Standby (Mode 3) is hot and at pressure, reactor shut down. SG PRESS near 1020 psi with the ATMOS DUMP shut means the steam dump, not the sky, carries the heat. No gauge reads how shut down a reactor is: the signs are SOURCE RANGE steady at background, STARTUP RATE at zero, the control bank in and boron on HOLD. Power above 0 % would mean a chain reaction, not the pumps, did the heating.',
           aim: 'This catches a pressure that never came up, steam venting to the sky, or a core creeping toward critical. The startup that follows assumes a core a long way from critical.',
           hold: 60, wait_hint: false,   /* the replay must see the 30 s SOURCE RANGE window full: 2x (#809) */
           wait_speed: 10, speed_text: true,
@@ -1477,8 +1477,8 @@
               ask: 'Check ATMOS DUMP reads 0 %.',
               label: 'ATMOS DUMP 0 %' },
             { p: 'steam_pressure_mpa', op: '~', v: 7.03, tol: 0.15,
-              ask: 'Check STEAM PRESS reads near 1020 psi.',
-              label: 'STEAM PRESS near 1020 psi' },
+              ask: 'Check SG PRESS reads near 1020 psi.',
+              label: 'SG PRESS near 1020 psi' },
             /* 14e-14h, the old step 15 (OWNER RULING 2026-09-24, "Grade board readings"; #807 item 5 and #809
              * item 9 set the window). MEASURED from arrival on the typical route (seeds 42/7/123, 30 plant-min
              * held): the SOURCE RANGE row ticks at 30.2 / 31 / 36 s at 1x / 10x / 60x, zero un-ticks. The
@@ -4456,7 +4456,7 @@
        * substeps share is authored ONCE on the step (`wait_speed` + `speed_text: true`), 3a keeps
        * its own 1× because 3b-3d differ. 3 steps, 9 substeps, 10 check-offs since #880 (1b is ONE substep with
        * a `cont` row: one gauge per row). New grading, all MEASURED in the step file's
-       * "Bring-down record": the SCRAM row `scrammed` (2a then, 1a since #880), 3c STEAM PRESS 1015-1025 psi.
+       * "Bring-down record": the SCRAM row `scrammed` (2a then, 1a since #880), 3c SG PRESS 1015-1025 psi.
        *
        * #880 SWAPPED STEPS 1 AND 2 (scram first, then LOAD 0): the record is on step 1 below. The old step 1's
        * OUTPUT row (`< 4.5`, the "4" band floor) moved onto the scram step. */
@@ -4465,7 +4465,7 @@
          * on the next step, telling the player "the turbine trips". From this leg's own `low_power` IC (9.6 %, 10 MWe) it
          * does not: 10 -> 0 MWe is a 10 % cut and C-7 arms only above 10 % (pwr2_dumpctl, WTSM 11.2), so the steam dump
          * stayed shut in Tavg mode with the turbine latched at 0 MWe and the reactor still at 9.6 %. MEASURED, full stack,
-         * seed 42, no scram: STEAM PRESS 986 -> 1090 psig, an SG safety valve open from 47 s after LOAD 0 and still open at
+         * seed 42, no scram: SG PRESS 986 -> 1090 psig, an SG safety valve open from 47 s after LOAD 0 and still open at
          * 200 s; a scram at 30 / 40 s lifted nothing (peak 1065 / 1077 psig), at 60 s the safety had already lifted.
          * A player who reads step 2 before pressing SCRAM sits in that window (routes harness, a 60 s read: lift at
          * 1.3 plant-min). The plant is right (HR9: C-7 and the dump are sourced and not retuned for content); the card
@@ -4473,7 +4473,7 @@
          * and AUTO selects Tavg mode while the turbine is latched, so the sourced order (WTSM 11.2: below ~15 % the
          * dumps sit in steam pressure mode and take the steam as the turbine unloads) is not reachable from it.
          * Scramming first is PWR-N14's own order (Manuals/04: "SCRAM forces turbine Disconnected"): the reactor
-         * trip trips the turbine, C-8 arms the dump's turbine-trip controller, STEAM PRESS peaks 1010 psig (MEASURED,
+         * trip trips the turbine, C-8 arms the dump's turbine-trip controller, SG PRESS peaks 1010 psig (MEASURED,
          * seed 42) and nothing lifts however long the player reads. LOAD 0 stays as step 2 so the turbine has no load
          * waiting when the startup latches it again. `no_lift` (run_walkthrough_routes) grades every route.
          *
@@ -4547,7 +4547,7 @@
          * became `< 0.95` (the one-decimal tile's "0.9" floor). ⚠ MEASURED, chained route (seeds 42
          * and 7, scram 5 s and 40 s into step 2): all three rows are met 0.3 s after entry and the
          * step completes with STEAM DUMP status still TAVG — it reads PRESS only after the AUTO
-         * press — so 3a's "status PRESS" was not what the row graded. STEAM PRESS 1019-1022 psi
+         * press — so 3a's "status PRESS" was not what the row graded. SG PRESS 1019-1022 psi
          * with PRESS selected, 1026-1029 psi left in TAVG (600 s after).
          *
          * GRADED ON THE MODE since 2026-09-24 (OWNER RULING, selected "Grade the mode": "Give the
@@ -4580,8 +4580,8 @@
                    label: 'REACTOR POWER below 1 %' },
                  { p: 'steam_pressure_mpa', op: '~', v: 7.0327, tol: 0.0378,
                    hl_watch: ['SG Pressure'],
-                   ask: 'Check STEAM PRESS is holding at 1015 to 1025 psi.',
-                   label: 'STEAM PRESS 1015 to 1025 psi' },
+                   ask: 'Check SG PRESS is holding at 1015 to 1025 psi.',
+                   label: 'SG PRESS 1015 to 1025 psi' },
                  { p: 'steam_dump_valve_pct', op: '>', v: 0.5,
                    hl_watch: ['Steam Dump Opening'],
                    ask: 'Check the STEAM DUMP is open, above 0 %.',
@@ -4819,7 +4819,7 @@
          * the step's Continue waits on 4b. Injection: the dump put in TAVG before this step and
          * AUTO never pressed leaves the row unmet (see 06_cooldown.md Notes). */
         { text: 'Cool the plant on the steam dump to where residual heat removal (RHR) can take over.',
-        why: 'Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. STEAM PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.',
+        why: 'Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. SG PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.',
           aim: 'The steam pressure the dump holds sets the temperature the reactor water follows down.',
           control: 'Dump SP', target: 'STEAM DUMP status STM PRESS; DUMP SETPOINT 120 psi; AVG COOLANT TEMPERATURE below 347 °F',
           wait_hint: false,
@@ -4833,10 +4833,10 @@
            * and 7 and Continue 120 s late: the step is 208.1 plant-min. In the browser (review 2026-10-15) the badge read
            * "actual 430x" and the step took 28.9 s of wall: about half a minute at 600x; slower machines take longer. */
           wait_speed: 600,
-          /* THE CHART THIS LEG IS LED BY (relations plan): STEAM PRESS and the water it drags down, with PRIMARY
+          /* THE CHART THIS LEG IS LED BY (relations plan): SG PRESS and the water it drags down, with PRIMARY
            * PRESSURE for the pressurizer's half. No SUBCOOLING MARGIN lane (review 2026-10-15): in Learning mode it traced
-           * the true ~289 degF beside a tile pegged at 149 degF, and the pair is STEAM PRESS + Tavg. 4 h, NOT SHORTER: the
-           * lesson is the whole curve (STEAM PRESS 1020 -> 120 psi over 208 plant-min, fast at the top, slow at the
+           * the true ~289 degF beside a tile pegged at 149 degF, and the pair is SG PRESS + Tavg. 4 h, NOT SHORTER: the
+           * lesson is the whole curve (SG PRESS 1020 -> 120 psi over 208 plant-min, fast at the top, slow at the
            * bottom), and the lanes auto-range -- the reviewer's 50-min screenshot shows Steam P on a 580-1160 psi span with
            * the fall filling the lane. A 1 h window would scroll the top of the curve off before the step is half done. */
           trend: ['steam_p', 'tavg', 'pressure'], window: 14400,
@@ -4857,11 +4857,11 @@
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,
                    hl: ['Dump Setpoint'],
                    ask: 'Type 120 into DUMP SETPOINT and press Enter.',
-                   note: 'STEAM DUMP status reads RAMPING while it walks STEAM PRESS down to 120 psi by itself.',
+                   note: 'STEAM DUMP status reads RAMPING while it walks SG PRESS down to 120 psi by itself.',
                    wait_speed: 1, label: 'DUMP SETPOINT reads 120 psi' },
                  { p: 'tavg_c', op: '<', v: 174.72,
                    hl_watch: ['Tavg', 'SG Pressure'],
-                   ask: 'Watch STEAM PRESS and AVG COOLANT TEMPERATURE fall together, on the tiles and the chart, until AVG COOLANT TEMPERATURE reads below 347 °F.',
+                   ask: 'Watch SG PRESS and AVG COOLANT TEMPERATURE fall together, on the tiles and the chart, until AVG COOLANT TEMPERATURE reads below 347 °F.',
                    speed_text: '600×, while you watch them fall.',
                    note: 'Low Coolant Temperature and Shutdown Cooling Not In Service come in: expected.',
                    label: 'AVG COOLANT TEMPERATURE below 347 °F' },
@@ -4871,20 +4871,20 @@
                   * 4c, appended so no letter or row index moves. `moves` LATCHES and owes the whole 600 s window, so it
                   * cannot tick on entry. Both channels are board INSTRUMENTS (Hard Rule 1).
                   * MEASURED 2026-10-15, routes harness at 600x, instrument trace every broadcast (60 plant-s apart at 600x):
-                  *   - Before DUMP SETPOINT is typed STEAM PRESS sits at 1014-1020 psia: nothing moves, nothing can tick.
-                  *   - The row ticks 17.6 plant-min into the step (STEAM PRESS 881 psia) on typical seeds 42 and 7, Continue
+                  *   - Before DUMP SETPOINT is typed SG PRESS sits at 1014-1020 psia: nothing moves, nothing can tick.
+                  *   - The row ticks 17.6 plant-min into the step (SG PRESS 881 psia) on typical seeds 42 and 7, Continue
                   *     120 s late, and the five mistake routes alike: the window fills at ~10.5 min, then the 5-instant debounce
                   *     costs five 60 s broadcasts. A few seconds of wall after 4b.
-                  *   - Every 10 plant-min of the step meets it (394 of 394 windows, seed 42): STEAM PRESS falls 76 psi per
+                  *   - Every 10 plant-min of the step meets it (394 of 394 windows, seed 42): SG PRESS falls 76 psi per
                   *     10 min at the top and 15.5 psi at the bottom while AVG COOLANT TEMPERATURE falls 8.8-10 degF each time
                   *     (the saturation curve flattening, ~9.5 -> ~1.7 psi per degF). Seed 7's thinnest window is 14.9 psi, at
-                  *     the step's end, long after the latch. No pegged gauge on either channel (STEAM PRESS 0-1740 psia). */
+                  *     the step's end, long after the latch. No pegged gauge on either channel (SG PRESS 0-1740 psia). */
                  { cont: true, p: 'steam_pressure_mpa', op: 'moves', dir: 'down', v: 0.1034, window: 600,
                    with: { p: 'tavg_c', dir: 'down', v: 2.778 },
-                   /* PAST TENSE, NO NUMBERS (review 2026-10-15): the row latches, and by the step's end STEAM PRESS sits flat at
+                   /* PAST TENSE, NO NUMBERS (review 2026-10-15): the row latches, and by the step's end SG PRESS sits flat at
                     * 120 psi, so a present-tense label is false after the tick; and 15 psi is ~0.4 px on the chart's pressure
                     * lane over 4 h, so the label claims only what a player can see. The grading keeps its numbers above. */
-                   label: 'AVG COOLANT TEMPERATURE fell as STEAM PRESS fell (tiles and chart)' }],
+                   label: 'AVG COOLANT TEMPERATURE fell as SG PRESS fell (tiles and chart)' }],
           hl: ['Steam Dump — Auto', 'Dump Setpoint'], hl_watch: ['Steam Dump Status', 'Tavg', 'SG Pressure'] },
         { text: 'Take the pressure setpoint to the bottom of its range.',
         why: 'Below 1700 psi the heaters have nothing to hold. A real cooldown leaves the setpoint there and lowers pressure with the spray.',
@@ -5303,7 +5303,7 @@
          * render band of "1020", 1019.5-1020.5 psi = 7.0327 ± 0.0034 MPa, `pwr_startup` 3b's band;
          * a `~` row, so a player who retypes it un-ticks it. */
         { text: 'Leave the plant lined up for the next heatup.',
-        why: 'Left at 120 psi, the dump would pull STEAM PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.',
+        why: 'Left at 120 psi, the dump would pull SG PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.',
           aim: 'A dump left at 120 psi cools the plant again when the next heatup starts.',
           control: 'Shutdown Bank', target: 'SHUTDOWN ROD POSITION 0 of 627; STEAM DUMP CLOSE lit; DUMP SETPOINT 1020 psi; SCRAM reset',
           /* The INSERT is the STEP `cmd`, not a row `cmd`: a row carrying a `cmd` is latched met by

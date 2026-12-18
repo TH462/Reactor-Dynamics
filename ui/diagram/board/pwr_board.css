@@ -503,6 +503,44 @@
   .bd-value.bd-val-hfas { animation: none; }
 }
 
+/* THE READING AN ALARM IS WATCHING (2026-12-18; readoutAlarms in pwr_board_wiring.js) — *(OWNER,
+   2026-12-18: "We could indicate alarming numbers with a yellow or red box around them or
+   similar."; OWNER RULING, 2026-12-18: "Les go with your idea")*. One class per reading, set by the renderer only when it changes:
+   `ro-alarm-caution` (warning/caution priority, amber) or `ro-alarm-alarm` (critical, red), plus
+   `data-ro-dir` = HI / LO from the alarm row's direction.
+
+   DEFAULT STYLE: the DIGITS take the gauge strip's colours (ui/shell.css .gauge.warn #ffd166 /
+   .gauge.alarm #ff6a4d) and a small HI/LO tag sits on the LEFT of the number. Left, because these
+   readings are right-anchored: a tag on the right would shove the number sideways the moment the
+   alarm came in. The unit keeps its muted colour. STEADY, no animation and no will-change: the
+   alarm tile owns the only flash (2026-12-17), and a static colour adds no compositor layer.
+   The non-colour channel is the tag, not a line, so it collides with none of the board's outline
+   vocabulary. `!important` because buildValue writes the authored colour INLINE (see the
+   rod-step note above).
+
+   THE BOX IS THE COLOUR-BLIND CHANNEL *(OWNER, 2026-12-18: "My only thought with the colored
+   numbers is color blind players and a box would bring more attention to it. We could still do
+   the hi/low. We could do a dashed amber box and a solid red box and color the numbers too.")*:
+   DASHED = caution, SOLID = alarm, so the line style alone tells them apart. An OUTLINE, not a
+   border: it takes no layout space, so the reading does not move when it comes in. 2px at a 3px
+   offset is a tuple no other board signal carries (protection latch: solid 2px at 2px; the
+   walkthrough's press ring: dashed 3px at 2px) — verify_reduced_motion compares them. */
+.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }
+.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }
+.ro-alarm-caution[data-ro-dir]::before,
+.ro-alarm-alarm[data-ro-dir]::before {
+  content: attr(data-ro-dir);
+  font-size: 0.6em; font-weight: 700; letter-spacing: 0.04em;
+  vertical-align: 0.55em; margin-right: 0.3em;
+}
+/* On a vital tile the number holds a fixed width at the tile's left edge (comp_indicator_panel.js,
+   "strobing"), so the tag goes AFTER THE UNIT, in the cue's colour, where the row has free space. */
+.bd-ip-unit[data-ro-dir]::after {
+  content: attr(data-ro-dir); margin-left: 0.4em; font-weight: 700; letter-spacing: 0.04em;
+}
+.bd-ip-unit[data-ro-sev="ro-alarm-caution"]::after { color: #ffd166; }
+.bd-ip-unit[data-ro-sev="ro-alarm-alarm"]::after   { color: #ff6a4d; }
+
 /* ---- readout (caption + reading as one item; see buildReadout) ----
    Left-anchored, unlike .bd-value: a readout carries its own width from the
    diagram, so it is NOT pulled back by translateX(-100%). */

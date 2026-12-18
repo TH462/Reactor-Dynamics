@@ -170,10 +170,12 @@
       textAlign: 'right', fontFamily: "'IBM Plex Sans',system-ui,sans-serif", fontSize: valueSize + 'px',
       fontWeight: 700, lineHeight: 0.9, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums'
     } }, '—');
+    if (valEl.setAttribute) valEl.setAttribute('class', 'bd-ip-val');   /* the alarm box's hook (pwr_board.css) */
     var unitEl = h('span', { style: {
       color: '#9ab0c0', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
       fontSize: unitSize + 'px', fontWeight: 500
     } }, st.unit);
+    if (unitEl.setAttribute) unitEl.setAttribute('class', 'bd-ip-unit');   /* the HI/LO tag's hook */
     var trendEl = h('div', { style: {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       width: '22px', height: '22px', flex: 'none', fontSize: '15px', lineHeight: 1
@@ -427,6 +429,27 @@
       // colour when the instructor's scope dims this tile (pwr_board.css, bd-alarm-hue).
       var inAlarm = curKey === 'alarm' || curKey === 'trip';
       if (root.classList.contains('bd-alarm-hue') !== inAlarm) root.classList.toggle('bd-alarm-hue', inAlarm);
+      /* THE BOX AND THE HI/LO TAG (OWNER, 2026-12-18: "We could do a dashed amber box and a solid red box and
+       * color the numbers too ... We could do it with the vital strip too"). Same classes and look as the
+       * board readings an alarm is watching (pwr_board.css `.ro-alarm-*`): the alarm band -> dashed amber,
+       * the trip band -> solid red, the side of the normal band -> HI or LO. Written only on a change. */
+      var cueCls = curKey === 'trip' ? 'ro-alarm-alarm' : curKey === 'alarm' ? 'ro-alarm-caution' : '';
+      var cueDir = '';
+      if (cueCls) {
+        for (var nr = 0; nr < REG.length; nr++) if (REG[nr].key === 'normal') { cueDir = cur < REG[nr].lo ? 'LO' : 'HI'; break; }
+      }
+      if (valEl.classList && valEl._cue !== cueCls) {
+        if (valEl._cue) valEl.classList.remove(valEl._cue);
+        if (cueCls) valEl.classList.add(cueCls);
+        valEl._cue = cueCls;
+      }
+      /* the tag rides AFTER THE UNIT: the number is pinned to the tile's left edge at a fixed width, and
+       * the unit's right has the row's free space, so nothing moves and nothing is clipped. */
+      if (unitEl.setAttribute && unitEl._cueDir !== cueDir + cueCls) {
+        if (cueDir) { unitEl.setAttribute('data-ro-dir', cueDir); unitEl.setAttribute('data-ro-sev', cueCls); }
+        else { unitEl.removeAttribute('data-ro-dir'); unitEl.removeAttribute('data-ro-sev'); }
+        unitEl._cueDir = cueDir + cueCls;
+      }
       /* NEGATIVE ZERO IS A READING (#670 operator pass 2, S-11). `(-0.18).toFixed(0)` is the
        * string "-0", and SUBCOOLING MARGIN genuinely sits there for minutes as the plant
        * reaches saturation — an operator watching the one gauge that says whether the coolant
