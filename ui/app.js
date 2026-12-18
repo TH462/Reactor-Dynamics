@@ -2421,7 +2421,7 @@
        * argument as the achieved-rate ruling applies — a colour that is warm on every machine
        * at the top rung trains the player to ignore it. The prefixes below are unchanged. */
       v.className = 'perf-verdict' +
-        (/SPENDING THE WARP BUDGET/.test(p.verdict) ? ' ok' :
+        (/SPENDING THE (WARP|PLAY) BUDGET/.test(p.verdict) ? ' ok' :   /* PLAY: paint mode's 70 ms, 2026-12-18 */
          /COMPUTE-BOUND/.test(p.verdict) ? ' warn' :
          /RENDER-BOUND|SLIPPING|DROPPED/.test(p.verdict) ? ' bad' :
          /healthy/.test(p.verdict) ? ' ok' : '');
@@ -2777,11 +2777,28 @@
       if (!snap) return;
       // #613: on a slow machine the pipe-flow clock stops requesting its own frames and steps
       // here, once per painted broadcast. A no-op until std_pipe latches that mode.
-      if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
-      if (!RD.Perf) { renderNow(snap); return; }
-      var t0 = RD.Perf.renderStart();
-      try { renderNow(snap); } finally { RD.Perf.renderEnd(t0); }
+      paintModeBudget();
+      /* paintTick inside the render timing (critic 2026-12-18): the board's paint-mode work is paint cost, and the bundle's
+       * render_ms has to show it. */
+      var t0 = RD.Perf ? RD.Perf.renderStart() : 0;
+      try {
+        if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
+        renderNow(snap);
+      } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
+  }
+  /* PAINT MODE SPENDS THE IDLE MAIN THREAD ON THE PHYSICS (owner 2026-12-18, SwiftShader: "Time warp struggles to get
+   * above 30%"). PLAY holds 60 of each 100 ms broadcast back for input and paint, so 60x ran at what 40 ms of steps buys:
+   * MEASURED, his bundle (step 12.8 ms for 50 steps at 10x) ~29x; here, software GL + CPU x6, 60x -> 21-24x. Once std_pipe
+   * has latched paint mode the browser is handing the page a frame every ~200-300 ms whatever the main thread does --
+   * the raster, not the script, is the bottleneck -- and the held-back time sits idle. MEASURED, same profile, 60x:
+   * budget 40 -> 20.9x at 4.03 frames/s, 60 -> 31.6x at 3.78, 80 -> 40.6x at 3.78. So in paint mode PLAY gets WARP's 70.
+   * A machine that never latches paint mode keeps 40. */
+  var PAINT_MODE_STEP_BUDGET_MS = 70;
+  function paintModeBudget() {
+    if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;
+    if (StdPipe.flowMode() === 'paint' && service.pacing.stepBudgetMs > 0 && service.pacing.stepBudgetMs < PAINT_MODE_STEP_BUDGET_MS)
+      service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS });
   }
   function renderNow(s) {
     // `rawIns` used to mean "captured BEFORE display damping". There is no damping

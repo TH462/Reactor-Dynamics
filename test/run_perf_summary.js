@@ -410,7 +410,7 @@ head('verdict: the four ORIGINAL branches still fire under the old conditions');
  * plain sentence, and WARP physics well PAST its budget must too. */
 var WARP_PACING = { tier: 'warp', step_budget_ms: 70 };
 var PLAY_PACING = { tier: 'play', step_budget_ms: 40 };
-/* PLAY configured with the WARP figure — not what ships, but the ONLY fixture in which `tier`
+/* PLAY configured with the WARP figure — what paint mode ships since 2026-12-18 (ui/app.js paintModeBudget); before that, the ONLY fixture in which `tier`
  * is the single differing field. With the shipped 40 a PLAY broadcast costing 68 ms is already
  * over its own budget, so it falls through for the SECOND reason and a mutation that deletes
  * the tier test entirely stays green. That is the hollow-check shape, and it was: the first cut
@@ -428,11 +428,12 @@ head('verdict: WARP spending its own step budget is not a fault (#631)');
   ck('summary carries the tier', sw.tier === 'warp', sw.tier);
   ck('summary carries the effective step budget', sw.step_budget_ms === 70, sw.step_budget_ms);
 
-  // THE DISCRIMINATOR: identical timings AND an identical budget, PLAY tier. Only `tier` differs.
+  // PLAY AT 70 SHIPS since 2026-12-18 (paint mode, ui/app.js paintModeBudget): the same timings and budget on PLAY read
+  // as spending the PLAY budget, never "Lower the speed setting" as a fault. The discriminator is the BUDGET (below).
   var play = scenario({ t0: 0 }).perf;
   feed(play, { intervalMs: 100, stepMs: 68, renderMs: 2, nominal: 100, pacing: PLAY_AT_WARP_BUDGET }, 20);
   var vPlay = play.summary().verdict;
-  ck('the same timings and the same budget on PLAY read as the plain COMPUTE-BOUND fault', /^COMPUTE-BOUND — the physics/.test(vPlay), vPlay);
+  ck('paint-mode PLAY spending its 70 ms budget says so (not the plain fault)', /^COMPUTE-BOUND — SPENDING THE PLAY BUDGET/.test(vPlay) && /70 ms PLAY/.test(vPlay), vPlay);
 
   // …and the SHIPPED PLAY budget (40 ms) over-run, which is a genuine fault on that tier.
   var playShipped = scenario({ t0: 0 }).perf;
@@ -571,11 +572,11 @@ function warpOverBudgetVerdict(src) {
 
 var MUTATIONS = [
   {
-    name: 'the WARP-budget branch stops checking the TIER (PLAY gets the excuse too)',
-    anchor: "if (s.tier === 'warp' && s.step_budget_ms > 0",
-    replace: 'if (s.step_budget_ms > 0',
+    name: 'the budget branch re-gated on WARP (the pre-2026-12-18 gating: paint-mode PLAY at 70 ms told to lower the speed)',
+    anchor: 'if (s.step_budget_ms > 0 && s.step_ms.p95 <= s.step_budget_ms * BUDGET_OVERSHOOT)',
+    replace: "if (s.tier === 'warp' && s.step_budget_ms > 0 && s.step_ms.p95 <= s.step_budget_ms * BUDGET_OVERSHOOT)",
     run: playAtWarpCostVerdict,
-    picksIntended: function (v) { return /^COMPUTE-BOUND — the physics/.test(v); },
+    picksIntended: function (v) { return /^COMPUTE-BOUND — SPENDING THE PLAY BUDGET/.test(v); },
   },
   {
     name: 'BUDGET_OVERSHOOT raised until no overrun can fall through (the branch excuses anything)',

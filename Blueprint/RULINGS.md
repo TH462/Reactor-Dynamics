@@ -467,3 +467,7 @@ and a quote.
   to 80 and 50 MWe and nearly shut on a full rejection (97 kg vented in 5 min against 13,543 kg at
   28 %), but over-cools on a half-load cut (power 109.3 % after 5 min). No Manuals/ chapter is
   written for the Simplified PWR.
+- **On a software-rendered computer the board gives up about a quarter of its frame rate so no readout blanks.** *(OWNER
+  RULING, 2026-12-18: "Let's do it" — given to "Do you accept 25 % fewer frames per second on your PC in exchange for no
+  blank readouts?")*. MEASURED: 4.1 to 3.1 frames/s at CPU x6; a board with nothing moving makes 3.5, so no layer cut
+  keeps 4.1 (`Diagnostic/TUNING_LOG.md`, session 2026-12-18-develop-f). Paint mode only; clock mode is unchanged.

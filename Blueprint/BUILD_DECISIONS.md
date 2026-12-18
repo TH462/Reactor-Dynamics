@@ -45,6 +45,14 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-18-develop-f — Paint mode: a quarter repeat per paint, and PLAY spends WARP's 70 ms
+
+- **Decision:** once std_pipe latches paint mode (a machine whose browser paints under 12 frames/s), every periodic board motion (rotors, looping CSS art, flow dashes) moves at most 0.25 of its visual repeat per paint, and the PLAY tier's step budget rises 40 → 70 ms (`ui/app.js` `paintModeBudget`). Every cap is gated on paint mode; clock mode (and its tab-resume catch-up) is untouched. The bundle verdict reads any tier inside its step budget as spending it (`ui/perf.js`), so paint-mode PLAY is not told to lower the speed.
+- **Why:** owner 2026-12-18 (SwiftShader): flicker "after playing for a few minutes" and a ~30x warp ceiling. MEASURED on a reproduced profile: 0.4-capped pumps and the uncapped dashes/loops still blinked (pixel A-B-A counts in `verify_paint_strobe.js`'s header); the frame rate is raster-bound there, so step budget 40/60/80 ms gave 20.9/31.6/40.6x at 4.03/3.78/3.78 frames/s.
+- **Paint mode holds looping art off its CSS animation between paints** (inline values sampled once per paint, `std_pipe` INL_CLASS): a live transform/opacity animation is a compositor layer, and 107 of them starved a tight tile budget into blank readouts (owner: "the readout disappears for a fraction of a second"). 3 layers after; under 64 MB, 0–5 of ~40 frames miss 1–4 tiles (was 34–49 of ~50–58, up to 72) and no readout blanks.
+- **Cost:** motion slower than plant speed on such a machine; a click can wait up to 70 ms for the current step loop (the WARP figure, #631).
+- **Pose path, paint mode only (2026-12-18, owner: "Why not optimize for all machines?").** A promoting loop (transform/opacity keyframes) is sampled once per cycle shape and written inline from a stored time; touched loops are released by a MutationObserver. Not extended to clock mode: on a GPU machine compositor animation is the cheap path and draws no missing tiles; and no layer cut tried keeps the software machine's 4.1 fps (a static board makes 3.45), so the trade on such a machine is ~25 % frame rate for no blank readouts — **accepted, OWNER RULING 2026-12-18: "Let's do it"** (`Blueprint/RULINGS.md`).
+
 ## 2026-12-16-develop-k — LTOP is armed on any cold plant; the bubble-draw disarm is retired (#952)
 
 - **Decision:** below 322 °F (2-of-2 legs) the PORV low setpoint is live from any IC, bubble or solid. This is within the 2026-12-11 ruling ("854 = A.", automatic arming on temperature); only the implementer's bubble/solid conditions change.
