@@ -68,8 +68,13 @@
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
           ['1 h 13 min', 'Press OFF on the RCP FLOW card.', 'Shaking would wreck the pumps.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
-          ['1 h 43 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %; they thought it too full.',
+          // #956 (2026-12-18): 1 h 43 min -> 1 h 29 min. MEASURED seeds 42 / 7 on this list's route: uncovered 89.05 / 88.95 min.
+          // The old 102.4 min held only because the vessel manometer's flow after the pumps stopped was read as their froth.
+          ['1 h 29 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %; they thought it too full.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }]] },
+        // SUPERSEDED BY #956 (2026-12-18) where it gives 102.5 / 147.0-147.5 min: those rode the manometer-froth defect. On this
+        // list's route the core now uncovers at 89.0 min and is damaged at 130.8; with the last pumps off at 1 h 41 min (1979, E111)
+        // 106.4 and 135.9 (run_start_tmi2's 1979 check). The 1 h 25 min / AFW-never lines below are not re-ridden.
         // 1979's times (NUREG/CR-1250). MEASURED seeds 42 and 7 (2026-12-14, two high-head pumps, STOP at 8 min): with the AFW
         // opened at 8 min the core still uncovers (102.5 min) and the fuel is damaged (147.0-147.5 min; 1979: 102-112 and
         // 140-150); the block valve closed and ECCS started at 1 h 25 min keep it covered. With the AFW never opened (1 h 19½ min,
@@ -83,7 +88,10 @@
           // MOVED below the block valve (text review 2026-12-15: it falls 9 min after it). MEASURED seeds 42 / 7, block valve at
           // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
           // never damaged (the core uncovered 1:42:10 to then). So the valve alone does not save it.
-          ['2 h 27 min', 'The fuel is damaged.', 'ECCS is still off.',
+          // #956 (2026-12-18): 2 h 27 min -> 2 h 11 min, MEASURED seeds 42 / 7: damaged 130.85 / 130.75 min -- now 7 min BEFORE
+          // the block valve, as Rogovin puts it ("Between 5:41 when the last two pumps are turned off and 6:18 when the block
+          // valve is closed, the principal core damage begins", NUREG/CR-1250 Vol. I). Row order left for the owner (#956).
+          ['2 h 11 min', 'The fuel is damaged.', 'ECCS is still off.',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }],
           // REWORDED (text review 2026-12-15: "which the AFW reaches in about 10 minutes" was the late branch). MEASURED seeds 42 / 7
           // on this list's route: PRIMARY PRESSURE 1,026 psi at 3:20, INJ FLOW at 3:20:05 (1,019-1,020 psi). Late branch (AFW 2 h 50 min,
@@ -96,7 +104,10 @@
           // ΔT alone, and the function "uses the ΔT of each loop as a measure of reactor power" (Ginna TS Bases B 3.3.1 item 6,
           // ML20339A221), true only with the pumps moving the water. In 1979 "the narrow range hot-leg temperatures went offscale
           // high, and cold-leg temperatures went offscale low" shortly after 2 h (NUREG/CR-1250 Vol. II Pt 2, p. 324).
-          ['3 h 20 min', 'Press START on the ECCS card.', 'Cold water, not power, lights the Overpower alarm.',
+          // #956 (2026-12-18): the core no longer re-covers by itself after the block valve (it did at 2 h 42 min); it is 70 %
+          // uncovered at the START and covered again at 3 h 42 min (MEASURED seeds 42 / 7: 222.1 / 222.2 min). The Overpower
+          // alarm the old hint explained no longer lights on this route (0 arrivals START to STOP, run_start_tmi2 pins it).
+          ['3 h 20 min', 'Press START on the ECCS card.', 'The core is covered again about 22 min later.',
             { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: ['stop', 'block'] }, hl: ['ECCS — Start'] }],
           // Owner ruling 2026-12-11 ("Yes add the stop the ECCS step"). MEASURED, the 1979 times with the AFW open at
           // 8 min, BEFORE PRIMARY HYDROGEN: STOP at 100 % came at 4 h 36 min; with START below 80 % it held to 16 h with no solid pressurizer,

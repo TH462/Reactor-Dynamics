@@ -29,6 +29,21 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-b (lane/recover: #956 the TMI core re-covered itself after the block valve)
+
+- **Trap: a flow that fills the core from below was read as a froth sweeping it.** `froth_flow` (pwr2_fuel) calls the core covered
+  above 3 % of rated loop flow. With the siphon broken, that flow is the vessel manometer (downcomer water pushing into the core),
+  not circulation. MEASURED list route seed 4660: after the 148 min oxidation burst 55-88 kg/s (3.4-5.4 %) with siphon 0.00-0.08
+  re-covered a core whose node stood at void 0.65-0.72. Fix: pwr2_sources `circShare` = (pump + loop head) / (those + manometer);
+  pwr2_reactor separates on `flowFrac x circShare`. Exactly 1 whenever the manometer is idle.
+- **Trap: gas in a node made the node read wetter.** pwr2_core gives hydrogen room and (`vapourFirst`) takes it out of the steam, so
+  the coolant left in `sg_primary` read void 0.50 while the node was 86 % gas: siphon 0.4-0.7, 90-139 kg/s, re-cover (STOP 13 min,
+  seed 42). Fix: `fluidShare` = V/V0 in the buoyancy densities and the siphon void.
+- Moved: list route uncover 102.4 -> 89.0 min, damage 147 -> 130.8, no self-re-cover (0.63-0.70 uncovered to the 200 min START,
+  covered 222 min). STOP sweep 4.5-15 min: every STOP damages (124-151 min); the 10-11 min cliff is gone; only never-STOP saves.
+  Pumps off at 1 h 41 (1979): uncover 106.4, damage 135.9 (inside Rogovin's 101-138). Refill ladder edge 1,300 -> 1,100 degF.
+  UI recovery clicks with the AFW shut save at <= 82 min, not 85. Not re-measured: the meltdown walkthrough's Manuals/08 §4-5 figures.
+
 ## Session log — 2026-12-18-develop-a (lane/tavgdev: #754 TAVG DEV LO / HI)
 
 - **Setpoint UNVERIFIED, DERIVED ±20 °F (11.1 °C):** find_source (develop corpus only; workbench/backshop absent on the Mac) has no Tavg–Tref deviation annunciator number. WTSM 8.1 gives ±5 °F only for AUTO rods on design transients; free-play rods are manual.

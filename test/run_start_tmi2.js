@@ -92,9 +92,18 @@ ck('opening the AFW valve by its own control feeds the steam generator, shut 8 m
  * MARGIN (critic L4): 102.5 min sits 0.5 min above the 102-min floor (6120 s) -- one 30 s sample. A plant change that
  * uncovers the core 31 s earlier reddens this check; read it as the window's edge, not a defect, before re-cueing the STOP.
  * INJECTION: pwr2_fuel's steam bound replaced by the old stagnant floor -> red (no damage in the window). */
-ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers at 102-112 min and the fuel is damaged at 140-150 min, NUREG/CR-1250\'s window', (function () {
+/* RE-FORMED 2026-12-18 (#956, HR10). The old form stopped every pump at 1 h 13 min and asked for damage at 140-150 min; it was
+ * met only because the vessel manometer's flow, read as the pumps' froth, kept the stopped core covered for 30 min (uncovered
+ * 102.4, damaged 147.4 min). With that flow no longer read as circulation the same route uncovers at 89.0 and damages at 130.8
+ * min (seeds 42 / 7 / 4660). 1979's LAST pumps stopped at 1 h 41 min (E111, 05:41:37) and Rogovin dates the damage from there:
+ * "Between 5:41 when the last two pumps are turned off and 6:18 when the block valve is closed, the principal core damage
+ * begins to take place" (NUREG/CR-1250 Vol. I, the narrative). So the route stops the pumps at 1 h 41 min and the damage window
+ * is 101-138 min. MEASURED seeds 42 / 7 / 4660: uncovered 106.35, damaged 135.85-135.95 min (2.1 min inside the edge).
+ * BOTH FORMS ON BOTH PLANTS: the pre-#956 plant on this form damages at 147.3-147.5 min -> red; this plant on the old form
+ * uncovers at 89.0 -> red. INJECTION: pwr2_sources circShare forced to 1 -> the pre-#956 numbers, red. */
+ck('the 1979 actions with the AFW opened at 8 minutes and the last pumps off at 1 h 41 min: the core uncovers at 102-112 min and the fuel is damaged before the block valve, 101-138 min (NUREG/CR-1250)', (function () {
   var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, unc = null, dmg = null;
-  var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }]];
+  var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [6060, { action: 'set_rcp', running: false }]];
   for (var t = 60; t <= 9600 && dmg === null; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     var ts = to(q, t0 + t).true_state;
@@ -102,7 +111,7 @@ ck('the 1979 actions with the AFW opened at 8 minutes: the core uncovers at 102-
     if (ts.fuel_damaged) dmg = t;
   }
   /* #140 review M1: the historical window, both sides. INJECTION (MEASURED): STOP back at 660 s -> uncovered 111.5, damaged 157.0 min -> red. */
-  return unc !== null && unc >= 6120 && unc <= 6720 && dmg !== null && dmg >= 8400 && dmg <= 9000;
+  return unc !== null && unc >= 6120 && unc <= 6720 && dmg !== null && dmg >= 6060 && dmg <= 8280;
 })());
 
 /* A MELTED CORE STAYS INSIDE THE PROPERTY RANGE (critic round 2 H1, 2026-12-11). The crew's actions with the AFW never opened melt
@@ -155,7 +164,7 @@ var recov = (function () {
     /* the band as printed, on the tile (psia; text review round 3, 2026-12-15) */
     if (hOn !== true && tile < 950) { hOn = true; q.handleCommand({ action: 'set_heater', power_pct: 50 }); }
     else if (hOn === true && tile > 1050) { hOn = false; q.handleCommand({ action: 'set_heater', power_pct: 0 }); }
-    if (!ld && psig > 500) { ld = true; q.handleCommand({ action: 'set_letdown', open: true }); }
+    if (!ld && psig > 500) { try { q.handleCommand({ action: 'set_letdown', open: true }); ld = true; } catch (e) { if (!/LETDOWN BLOCKED/.test(e.message)) throw e; } }
     maxL = Math.max(maxL, ts.pzr_level_pct); minTc = Math.min(minTc, tc);
     if (tc < 322) coldP = Math.max(coldP, psig);
   }
@@ -190,30 +199,32 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
       if (!on && alPrev[id]) alClr[id] = alT; alPrev[id] = on; }, this);
   };
   var ev = [[480, { action: 'set_afw_block', open: true }], [480, { action: 'set_hpi', active: false }], [4380, { action: 'set_rcp', running: false }],
-            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {}, band = {};
+            [8280, { action: 'close_block_valve' }], [12000, { action: 'set_hpi', active: true }]], chk = {}, band = {}, uncB = { min: Infinity, t: null };
   for (var t = 60; t <= 18000; t += 60) {
     while (ev.length && ev[0][0] <= t) { to(q, t0 + ev[0][0]); q.handleCommand(ev.shift()[1]); }
     var zz = to(q, t0 + t), ts = zz.true_state;
     (zz.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
+    if (t >= 8580 && t < 12000 && ts.core_uncovered_frac < uncB.min) { uncB.min = ts.core_uncovered_frac; uncB.t = t; }
     if (stop === null && t > 12060 && ts.core_inventory_pct >= 75) {
       stop = t; q.handleCommand({ action: 'set_hpi', active: false });
       /* THE BAND AS PRINTED, AT THE STOP (layman pass 2026-12-15): the row ticked on HEATER MANUAL at 1,103 psi on the tile,
        * where it says OFF. Probed from a save, then put back, so the ride below goes on with the heaters untouched.
        * MEASURED seed 42: STOP 3:39:11, tile 1,101 psi, LETDOWN lit OPEN and not isolated.
        * INJECTION: drop the row's first `any` term -> 'MANUAL leaves it unchecked' red. */
-      var sv0 = JSON.parse(JSON.stringify(q.saveState())), cs0 = zz.control_state;
+      var cs0 = zz.control_state;
       band.ld = cs0.letdown_open === true && cs0.letdown_isolated === false && ts.letdown_flow_actual > 0;
-      q.handleCommand({ action: 'set_heater', power_pct: 50 }); var zm = to(q, q.simTime + 20);
-      band.tileM = zm.instruments.primary_pressure * 145.038; band.man = ss(q).done.indexOf(13) >= 0; band.kwM = zm.true_state.pzr_heater_kw;
-      q.handleCommand({ action: 'set_heater', power_pct: 0 }); var zo = to(q, q.simTime + 20);
-      band.tileO = zo.instruments.primary_pressure * 145.038; band.off = ss(q).done.indexOf(13) >= 0;
-      q.loadState(sv0); q.timeAcceleration = 60; q.attentionStops = false;
+      band.tileStop = zz.instruments.primary_pressure * 145.038;
     }
   }
+  /* #956 (2026-12-18): AFTER THE BLOCK VALVE, NO INJECTION, THE CORE DOES NOT RE-COVER BY ITSELF. 1979: "with all that steam in
+   * the system, no natural circulating flow occurs. The system stagnates" and injection "just after 7:20 a.m. ... probably
+   * covers the core" (NUREG/CR-1250 Vol. I, the narrative). On the pre-#956 plant this route re-covered at 161.8-161.9 min,
+   * the vessel manometer's 55-88 kg/s read as the pumps' froth. MEASURED seeds 42 / 7: lowest 0.631 at 143 min, 0.70 at the
+   * START. Same ride, no extra plant time. INJECTION: the pre-#956 plant (circShare and fluidShare both forced to 1) -> 0.000 at
+   * 176 min, red. */
+  ck('the list\'s own times: from 5 min after the block valve to the ECCS START, with no injection, more than a quarter of the core stays uncovered (#956)',
+     uncB.min > 0.25, 'lowest ' + uncB.min.toFixed(3) + ' at ' + (uncB.t / 60) + ' min');
   ck('the list\'s own times, at the ECCS STOP: LETDOWN already reads OPEN and flows (the row says press it only if not lit)', band.ld === true);
-  ck('...HEATER MANUAL above 1,050 psi on the tile leaves the heaters-and-letdown row unchecked; OFF checks it',
-     band.tileM > 1050.5 && band.kwM > 0 && band.man === false && band.tileO > 1050.5 && band.off === true,
-     'tile ' + (band.tileM || 0).toFixed(0) + ' psi MANUAL ' + band.man + ', tile ' + (band.tileO || 0).toFixed(0) + ' psi OFF ' + band.off);
   var d = function () { return ss(q).done.indexOf(13) >= 0; }, psig = ts.pressure_mpa * 145.038 - 14.7;
   ck('the list\'s own times, 5 h: letdown flowing under 1,100 psig with the heaters untouched leaves the row unchecked',
      stop !== null && !d() && ts.letdown_flow_actual > 0 && psig < 1100 && ts.pzr_heaters_shed === true, psig.toFixed(0) + ' psig');
@@ -234,6 +245,17 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
   }
   ck('heaters OFF, ECCS restarted: the row stays checked while the injected water carries pressure past 1,100 psig',
      off.hi >= 6 && off.lost === 0 && off.kw === 0, 'peak ' + off.pk.toFixed(0) + ' psig, ' + off.hi + ' samples over 1,100, ' + off.lost + ' unchecked, ' + off.kw + ' kW');
+  /* THE BAND AS PRINTED (layman pass 2026-12-15: the row ticked on HEATER MANUAL at 1,103 psi on the tile, where it says OFF).
+   * MOVED 2026-12-18 (#956) from the ECCS STOP, where the tile now reads 973-974 psi (seeds 42 / 7) and the band's upper edge
+   * is not reached before 5 h: probed here, with the injected water holding the tile past 1,050 psi.
+   * INJECTION: drop the row's first `any` term -> 'MANUAL leaves it unchecked' red. */
+  q.handleCommand({ action: 'set_heater', power_pct: 50 }); var zm = to(q, q.simTime + 20);
+  band.tileM = zm.instruments.primary_pressure * 145.038; band.man = d(); band.kwM = zm.true_state.pzr_heater_kw;
+  q.handleCommand({ action: 'set_heater', power_pct: 0 }); var zo = to(q, q.simTime + 20);
+  band.tileO = zo.instruments.primary_pressure * 145.038; band.off = d();
+  ck('...HEATER MANUAL above 1,050 psi on the tile leaves the heaters-and-letdown row unchecked; OFF checks it',
+     band.tileM > 1050.5 && band.kwM > 0 && band.man === false && band.tileO > 1050.5 && band.off === true,
+     'tile ' + (band.tileM || 0).toFixed(0) + ' psi MANUAL ' + band.man + ', tile ' + (band.tileO || 0).toFixed(0) + ' psi OFF ' + band.off + ' (tile at the STOP ' + (band.tileStop || 0).toFixed(0) + ')');
   q.loadState(JSON.parse(JSON.stringify(sv5))); q.timeAcceleration = 60; q.attentionStops = false; to(q, q.simTime + 10);
   /* INJECTION: drop the row's `heater_auto` term -> red (AUTO at ~1,010 psig passes the band and the old pressure term). */
   var wasOn = d(); q.handleCommand({ action: 'set_heater', auto: true }); var za = to(q, q.simTime + 10);
@@ -253,7 +275,11 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
   var cr = AL.cooldown_rate_high, ot = AL.otdt_approach;
   ck('the list\'s own times, ECCS START to STOP: COOLDOWN RATE HI lights for the injection cooldown and never re-lights within 30 s of clearing',
      cr.arr >= 1 && cr.arr <= 4 && cr.relit === 0, cr.arr + ' arrivals, gaps ' + (cr.gaps.join('/') || '-') + ' s');
-  ck('...and OTdT ROD STOP lights and never re-lights within 30 s of clearing', ot.arr >= 1 && ot.relit === 0, ot.arr + ' arrivals, gaps ' + (ot.gaps.join('/') || '-') + ' s');
+  /* #956 (2026-12-18): on this route OTdT ROD STOP no longer lights between the START and the STOP (MEASURED seeds 42 / 7: 0
+   * arrivals; the pre-#956 plant lit it twice): the START now refills a core 70 % uncovered, pressure dips to 973 psi and
+   * never passes 1,030. So the START row no longer promises it, and this check pins that it stays dark; the clears_above
+   * margin stays covered by the in-and-out OTdT check below (2.9-4.1 % margin, one arrival). */
+  ck('...and OTdT ROD STOP stays dark from ECCS START to STOP, as the START row now reads', ot.arr === 0, ot.arr + ' arrivals, gaps ' + (ot.gaps.join('/') || '-') + ' s');
   ck('the list\'s own times: rows 0-12 check off before their due time', !lateT.length, lateT.join('; ') || rowsT.slice(0, 13).map(function (row, i) { return i + ':' + chk[i] + '/' + RD.startRowDue(row); }).join(' '));
 })();
 
