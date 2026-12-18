@@ -8,6 +8,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
 
+- **Feedback reports keep the whole session: 8 plant-hours at 1× (was 4), under a 4 MB upload cap (was 2 MB).** `ui/diag_recorder.js` MAX_SAMPLES 14,400 -> 28,800; `worker/src/index.js` MAX_BUNDLE_BYTES and `site/telemetry.js` WIRE_CAP 2 -> 4 MB. MEASURED (`run_diag_bundle` TR-10): a full 28,800-row 14-field PWR2 ring gzips to 3,162 KB, 77 % of the cap; unrounded it is still over (6,789 KB), so the defect check stays live. The Worker was deployed 2026-12-18 (version 6db69263, `verify_worker_deploy` PASS) before this client change ships. Owner: "sends the whole recording instead of cutting it off" / "We might want to increase the public feedback limit as well."
+
 ### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13)
 
 - **`stuck_porv_open` severity is the stuck fraction** of one valve's area (#408's ruled meaning). The PWR2 plant ignored it and always stuck the valve fully open. No severity is still fully stuck, so every existing scenario is unchanged.

@@ -577,12 +577,12 @@
   // bytes, so that is what is counted here. It also means the un-gzipped path an older browser
   // takes (no CompressionStream) is protected too, and that path is the one still over the cap
   // after rounding: 3.54 MB raw.
-  var WIRE_CAP = 2 * 1024 * 1024;              // worker/src/index.js MAX_BUNDLE_BYTES, verbatim
+  var WIRE_CAP = 4 * 1024 * 1024;              // worker/src/index.js MAX_BUNDLE_BYTES, verbatim (2 -> 4 MB 2026-12-18)
   // 128 KiB of headroom under it. The measurement here IS the body handed to fetch, so in
   // principle none is needed; what it buys is (a) the request line and headers the server also
   // reads, (b) the trim's granularity — each pass drops whole rows and cannot land on an exact
   // byte, and (c) somewhere to grow for a future non-timeseries part of the bundle before this
-  // constant has to move. 1,966,080 bytes = 94 % of the Worker's cap.
+  // constant has to move. 4,063,232 bytes = 97 % of the Worker's cap (1,966,080 = 94 % at the old 2 MB).
   var WIRE_BUDGET = WIRE_CAP - 128 * 1024;
   var MAX_TRIM_PASSES = 12;
 

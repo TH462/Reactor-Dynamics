@@ -1717,7 +1717,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var fs = require('fs');
     var cap = load({}).T;
     ck('the default wire budget sits under the Worker\'s cap',
-      cap.WIRE_CAP === 2 * 1024 * 1024 && cap.WIRE_BUDGET === 2 * 1024 * 1024 - 128 * 1024 &&
+      cap.WIRE_CAP === 4 * 1024 * 1024 && cap.WIRE_BUDGET === 4 * 1024 * 1024 - 128 * 1024 &&
       cap.WIRE_BUDGET < cap.WIRE_CAP,
       cap.WIRE_BUDGET + ' of ' + cap.WIRE_CAP);
 
