@@ -25,7 +25,7 @@
  *     before, 37.6x after, frames/s 3.4-4.0 before vs 3.8-4.1 after, same profile).
  * INJECTIONS (run and seen red 2026-12-18): PAINT_STEP_FRAC back to the clock mode's 0.4 for rotors -> "rotors" red;
  * the loop branch removed -> "looping decoration" red; the dash cap removed from advanceClock -> "flow dashes" red;
- * paintModeBudget() not called -> "70 ms" and "spends it" red.
+ * paintModeBudget() not called -> "70 ms" and "spends it" red (2026-12-18 round 2: chunk-checked, CPU x1 phase).
  * Run: node test/verify_paint_strobe.js */
 'use strict';
 var path = require('path');
@@ -80,6 +80,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, the cap binds, one-shot animations are never capped', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS && r.once.capped === 0, JSON.stringify(r.loop) + ', one-shot ' + JSON.stringify(r.once));
   ck('flow dashes step at most 0.25 of a dash period per paint, and the cap binds', r.dash.n >= 10 && r.dash.bound > 0 && r.dash.mx <= CAP + EPS, JSON.stringify(r.dash) + ', reversals ' + (r.reversals || 0));
   // ---- the warp ceiling: paint mode spends the idle main thread on the physics
+  /* CPU x1 for this phase (paint mode is already latched): the loop reads its clock only every 25 steps
+   * (simulation_service BUDGET_CHECK_EVERY), so it stops on whole 25-step chunks. Throttled, a chunk was ~30 ms and a
+   * slower runner put budget 40 past any fixed bar; unthrottled with the 0.4 ms busy-wait a chunk is ~11-13 ms. */
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   var w = await p.evaluate(function () { return new Promise(function (res) {
     /* EVERY STEP COSTS 0.4 ms of wall (busy-wait on the engine step), so 300 steps at 60x need ~120 ms on any runner and
      * the budget always binds: 40 ms stops near 44 ms p50, 70 near 75. */
@@ -90,7 +94,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (Date.now() - t0 > 6000) { clearInterval(iv); eng.step = st0; ms.sort(function (x, y) { return x - y; });
         res({ budget: s.pacing.stepBudgetMs, tier: s._tier, stepP50: Math.round(ms[Math.floor(ms.length / 2)] || 0), steps: s._perfSteps, req: s._perfStepsRequested }); } }, 100); }); });
   ck('paint mode gives PLAY the 70 ms step budget', w.budget === 70 && w.tier === 'play', JSON.stringify(w));
-  ck('at 60x the physics spends it (step p50 >= 65 ms: 40 stops at <= 58 here, 25-step clock reads; 70 cannot stop under 70)', w.stepP50 >= 65 && w.steps > 0 && w.steps < w.req, JSON.stringify(w));
+  var chunk = w.steps > 0 ? w.stepP50 / w.steps * 25 : Infinity;
+  ck('the warp regime is reproduced (a 25-step budget chunk <= 28 ms, so budget 40 cannot reach 70)', chunk <= 28, 'chunk ' + chunk.toFixed(1) + ' ms');
+  ck('at 60x the physics spends it (step p50 >= 70 ms with the budget cutting the steps; 70 cannot stop under 70)', w.stepP50 >= 70 && w.steps > 0 && w.steps < w.req, JSON.stringify(w));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
