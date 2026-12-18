@@ -2441,6 +2441,7 @@
        * selector with auto off), whether water is actually going in (vital AC), and the mode */
       prt_spray: e.prtSprayDemand === true,
       prt_spray_auto: e.prtSprayAuto !== false,
+      prt_spray_isolated: e.prtSprayIsolated === true,   /* SI closed the makeup line (containment isolation, latched past the SI reset) */
       prt_spray_active: !!(e._lastCtr && e._lastCtr.prt && e._lastCtr.prt.spray_kgs > 0),
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
@@ -2906,6 +2907,7 @@
          * latch OFF, auto ON (migrated below). */
         prtSprayDemand: e.prtSprayDemand === true,
         prtSprayAuto: e.prtSprayAuto !== false,
+        prtSprayIsolated: e.prtSprayIsolated === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -3032,6 +3034,7 @@
      * has no manual control left. A pre-auto save with the operator's spray ON keeps the latch, so the
      * controller carries it down to 120 degF and drops it there. */
     if (st.scalars.prtSprayAuto === undefined) e.prtSprayAuto = true;
+    if (st.scalars.prtSprayIsolated === undefined) e.prtSprayIsolated = false;   /* pre-isolation saves: open (an active SI re-closes it next step) */
     /* #950 DUMP MODE MIGRATION (2026-12-17): a Simplified save from before the steam-pressure dumps carries no selection
      * (its board has no dump control, so no player ever chose one) and would load in Tavg mode -- the load cut that lowered
      * Tavg. It loads in steam pressure mode with the dump anti-windup, as a new Simplified plant boots (pwr2_engine create). */

@@ -432,8 +432,8 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   tank and the warm water drains to the drain tank, so the level holds (WTSM §3.2: *"the tank is
   cooled by spraying in cool primary makeup water and draining the warm mixture to the reactor
   coolant drain tank"*). It stops when the reading is back to **120 °F (48.9 °C)**. A tank that has
-  taken one design discharge takes about an hour from 200 to 120 °F. It needs AC power, and it
-  cannot keep up with a relief valve that keeps lifting: the tank stays near 146 °F (63.3 °C) while
+  taken one design discharge takes about an hour from 200 to 120 °F. It needs AC power, **safety injection closes it for the rest of the run** (the makeup line isolates with
+  containment; resetting SI does not reopen it, 12 §7.5), and it cannot keep up with a relief valve that keeps lifting: the tank stays near 146 °F (63.3 °C) while
   the PORV keeps cycling (12 §7.5). Real plants spray from 114 °F (45.6 °C); this one waits for
   200 °F, a declared departure (12 §7.5).  
 - **PRT HI TEMP** (06 PWR-A50) comes in when the tank water passes **200 °F (93.3 °C)**. The tank's

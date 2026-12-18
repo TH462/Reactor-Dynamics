@@ -640,7 +640,10 @@
      * closed — remote, not necessarily automatic); (2) WTSM's operating trigger is 114 degF, but this
      * tank boots at WTSM's 120 degF design-initial temperature, so a 114 degF trigger would spray from
      * every start. The band understates the real crew's care: the tank runs hotter (up to 200 degF)
-     * before anything cools it. */
+     * before anything cools it.
+     * ISOLATED ON SI (sourced; the gate is in pwr2_engine at the stepPrt call): Ginna UFSAR Table 6.2 121a valve 508
+     * "Fails closed" (a containment isolation line); TECo Davis-Besse 1977-09-24 (ML19322C362): "the quench tank
+     * cooling being isolated by the SFAS actuation, the quench tank pressure increased and the rupture disc ruptured." */
     auto_on_f: 200,                     /* [sourced design span, used as a setpoint] = PRT HI TEMP */
     auto_off_f: 120,                    /* [sourced design span, used as a setpoint] = PRT.initial_temp_f */
     src: 'WTSM §3.2.3.3 (ML11223A213); Ginna TS Bases (ML20339A221)'

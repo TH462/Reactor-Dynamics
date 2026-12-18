@@ -1056,6 +1056,8 @@
      * becomes a manual selector, off unless commanded. The latch starts OFF (the tank boots at 120 degF). */
     eng.prtSprayAuto = true;
     eng.prtSprayDemand = false;
+    /* the makeup line's containment isolation latch (2026-12-18): set by SI, NOT cleared by the SI reset */
+    eng.prtSprayIsolated = false;
     return eng;
   }
 
@@ -1332,6 +1334,13 @@
           throw new Error('pwr2_engine: prt_spray REFUSED — the PRT spray is automatic; send prt_spray_auto false first');
         }
         eng.prtSprayDemand = value;
+        break;
+      case 'prt_spray_reopen':
+        /* 2026-12-18: the DELIBERATE OPERATOR ACTION that reopens the isolated makeup line (Ginna UFSAR §6.2.4.4.1,
+         * NUREG-0737 II.E.4.2(4)). Engine-level only — no board control (the spray was made automatic so the player
+         * has no relief-tank control); refused while SI is still active, since the signal would close it again. */
+        if (eng.pt.si === true) throw new Error('pwr2_engine: prt_spray_reopen REFUSED — safety injection is still active; reset SI first');
+        eng.prtSprayIsolated = false;
         break;
       case 'prt_spray_auto':
         /* 2026-12-18 AUTOMATIC PRT SPRAY: on/off, true/false only. Turning it OFF drops the latch (the
@@ -2670,8 +2679,19 @@
      * would have made is never stepped rather than stepped and dropped (critic L1) */
     var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
       { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP,
-        /* #953: DELIVERY — the latch (auto) or selector (manual) AND the vital buses (the makeup pump is a motor load) */
-        spray_on: eng.prtSprayDemand === true && acAvail });
+        /* #953: DELIVERY — the latch (auto) or selector (manual) AND the vital buses (the makeup pump is a motor load)
+         * AND NOT SAFETY INJECTION (2026-12-18): the makeup line is a containment isolation line, closed on the SI
+         * signal (eng.pt.si, the SI latch) and reopened only when SI is reset — auto cannot open it. SOURCED:
+         * Ginna UFSAR Ch 6 (ML20339A065) Table 6.2, penetration 121a "Makeup water to pressurizer relief tank",
+         * valve 508, "Fails closed"; TECo reportable occurrence, Davis-Besse 1977-09-24 (ML19322C362): "As a result
+         * of the electromagnetic relief staying open and the quench tank cooling being isolated by the SFAS
+         * actuation, the quench tank pressure increased and the rupture disc ruptured." THE ISOLATION LATCHES: the SI
+         * reset does NOT reopen it — Ginna UFSAR §6.2.4.4.1 (ML20339A065): "resetting the isolation signal will not
+         * result in the automatic reopening of containment isolation valves but reopening will require deliberate
+         * operator action" (also NUREG-0737 II.E.4.2(4), ML051400209); Table 6.2-33 lists 121a "Nonessential".
+         * Only prt_spray_reopen (engine-level) clears it. DECLARED: the board has no reopen control, so after an SI
+         * the player's tank is never sprayed again in that run (understates a real crew, who could reopen it). */
+        spray_on: eng.prtSprayDemand === true && acAvail && !(eng.prtSprayIsolated = eng.prtSprayIsolated === true || eng.pt.si === true) });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
     /* THE STEAM LINE BREAK INSIDE CONTAINMENT (location i) discharges saturated steam into the
      * building at the generator's own enthalpy (a throttle is isenthalpic). Location (ii) is

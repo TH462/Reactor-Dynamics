@@ -247,6 +247,28 @@ function runSuite(RD2, rec, quiet) {
      au.off / 60, m0 / C.prtSprayKgs() * Math.log((W.h_l_sat(f2c(205)) - h80) / (W.h_l_sat(f2c(120)) - h80)) / 60, 1.0, 'min');
   var mid = ride(195, true, 600);
   ckT('AUTO: a 195 degF tank (inside the band, latch off) is never sprayed', mid.on === null && mid.sprayKg === 0, JSON.stringify(mid));
+  /* SI ISOLATES THE SPRAY (2026-12-18): Ginna UFSAR Table 6.2 penetration 121a, valve 508 "Fails closed"; TECo
+   * Davis-Besse 1977-09-24 (ML19322C362): "the quench tank cooling being isolated by the SFAS actuation". */
+  var shS = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
+  for (k = 0; k < 20; k++) shS.step(DT);
+  var pS = shS.eng.ctm.prt; pS.h_w = W.h_l_sat(f2c(205)); pS.T_c = f2c(205); shS.eng.pt.si = true;
+  for (k = 0; k < 1200; k++) shS.step(DT);
+  var csS = shS.getControlState();
+  ckT('SI active, tank at 205 degF for 2 min: the latch calls for spray, nothing is delivered, control_state says isolated',
+      shS.eng.prtSprayDemand === true && !(pS.spray_kg > 0) && csS.prt_spray_active === false && csS.prt_spray_isolated === true &&
+      c2f(pS.T_c) > 204.5, JSON.stringify({ d: shS.eng.prtSprayDemand, kg: pS.spray_kg, iso: csS.prt_spray_isolated, T: c2f(pS.T_c) }));
+  var refR = false; try { EN.command(shS.eng, 'prt_spray_reopen', true); } catch (x) { refR = /prt_spray_reopen REFUSED/.test(x.message); }
+  ckT('reopen while SI is active is REFUSED by name', refR && shS.eng.prtSprayIsolated === true, '');
+  EN.command(shS.eng, 'reset_si', true);
+  for (k = 0; k < 200; k++) shS.step(DT);
+  ckT('SI reset does NOT reopen it (Ginna UFSAR 6.2.4.4.1): still isolated, nothing delivered after 20 s', shS.eng.pt.si === false &&
+      !(pS.spray_kg > 0) && shS.getControlState().prt_spray_isolated === true, 'spray_kg ' + pS.spray_kg);
+  var svI = JSON.parse(JSON.stringify(shS.saveState())), shI = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' }); shI.loadState(svI);
+  ckT('a save round-trips the isolation latch', shI.eng.prtSprayIsolated === true, '');
+  EN.command(shS.eng, 'prt_spray_reopen', true);
+  for (k = 0; k < 20; k++) shS.step(DT);
+  ckT('the deliberate reopen: the spray resumes (the tank is still above 120 degF)', pS.spray_kg > 0 &&
+      shS.getControlState().prt_spray_isolated === false, 'spray_kg ' + pS.spray_kg);
   var blind = ride(205, true, 600, true);
   ckT('HR1: with the prt_temp channel failed LOW the controller never sees 205 degF — no spray', blind.on === null && blind.sprayKg === 0,
       JSON.stringify(blind));
@@ -261,13 +283,18 @@ var MUTATIONS = [
   ['the drain ignores the arrivals', 'pwr2_containment', 'var drainM = sprayM + Math.min(dm, sprayM);', 'var drainM = sprayM;'],
   ['the drain has no capacity limit', 'pwr2_containment', 'var drainM = sprayM + Math.min(dm, sprayM);', 'var drainM = sprayM + dm;'],
   ['the drain is booked at the spray enthalpy', 'pwr2_containment', 'p.drain_kJ = (p.drain_kJ || 0) + drainM * p.h_w;', 'p.drain_kJ = (p.drain_kJ || 0) + drainM * hS;'],
-  ['the engine ignores vital AC', 'pwr2_engine', 'spray_on: eng.prtSprayDemand === true && acAvail });', 'spray_on: eng.prtSprayDemand === true });'],
+  ['the engine ignores vital AC', 'pwr2_engine', 'spray_on: eng.prtSprayDemand === true && acAvail && !(', 'spray_on: eng.prtSprayDemand === true && !('],
   /* RETIRED 2026-12-18: 'the engine boots with the spray ON' — benign since the spray is automatic: the tank boots at
    * 120 degF, the OFF point, so the controller drops the latch on step 1 before any water is delivered. */
   ['the engine accepts any value', 'pwr2_engine', "if (value !== true && value !== false) {", 'if (false) {'],
   ['the engine boots in MANUAL', 'pwr2_engine', '    eng.prtSprayAuto = true;\n', '    eng.prtSprayAuto = false;\n'],
   ['the auto ON point moves (200 -> 250 degF)', 'pwr2_containment', 'auto_on_f: 200,', 'auto_on_f: 250,'],
   ['the auto OFF point moves (120 -> 160 degF)', 'pwr2_containment', 'auto_off_f: 120,', 'auto_off_f: 160,'],
+  ['SI does not isolate the spray', 'pwr2_engine', '!(eng.prtSprayIsolated = eng.prtSprayIsolated === true || eng.pt.si === true)', '!(eng.prtSprayIsolated = false)'],
+  ['the SI reset reopens it (no latch)', 'pwr2_engine', '!(eng.prtSprayIsolated = eng.prtSprayIsolated === true || eng.pt.si === true)', '!(eng.prtSprayIsolated = eng.pt.si === true)'],
+  ['reopen accepted during SI', 'pwr2_engine', "if (eng.pt.si === true) throw new Error('pwr2_engine: prt_spray_reopen REFUSED", "if (false) throw new Error('pwr2_engine: prt_spray_reopen REFUSED"],
+  ['control_state never reports the isolation', 'pwr2_shell', "prt_spray_isolated: e.prtSprayIsolated === true,", 'prt_spray_isolated: false,'],
+  ['the save drops the isolation latch', 'pwr2_shell', '        prtSprayIsolated: e.prtSprayIsolated === true,\n', ''],
   ['the controller reads truth (HR1)', 'pwr2_engine', 'var prtInd = eng.ins.reading.prt_temp !== undefined ? eng.ins.reading.prt_temp : eng.ctm.prt.T_c;', 'var prtInd = eng.ctm.prt.T_c;'],
   ['no hysteresis (off below 200)', 'pwr2_engine', 'else if (prtInd <= CT.f2c(CT.PRT_SPRAY.auto_off_f)) eng.prtSprayDemand = false;', 'else eng.prtSprayDemand = false;'],
   ['the controller runs in MANUAL too', 'pwr2_engine', '    if (eng.prtSprayAuto !== false) {\n      var prtInd', '    if (true) {\n      var prtInd'],
