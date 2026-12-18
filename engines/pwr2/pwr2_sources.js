@@ -147,6 +147,8 @@
   function siphonFactor(sys, sgNode, rho_sg) {
     if (!(rho_sg < SIPHON.rho_gate) || !W || !W.voidFraction) return 1;   /* liquid: one compare, no property call */
     var a = W.voidFraction(sgNode.h, sys.P);
+    var fw = fluidShare(sgNode);                                          /* #956: gas is not liquid */
+    if (fw < 1) a = 1 - (1 - a) * fw;
     if (!(a > SIPHON.void_lo)) return 1;
     if (a >= SIPHON.void_hi) return 0;
     var x = (a - SIPHON.void_lo) / (SIPHON.void_hi - SIPHON.void_lo);
@@ -302,13 +304,29 @@
     if (Z) return Z;
     Z = {}; GEO.NODES.forEach(function (x) { Z[x.id] = x.z; }); return Z;
   }
+  /* fluidShare(node) -> the share of a node's volume its coolant holds (#956). pwr2_core gives a
+   * non-condensable gas room inside the node (`V` = `V0` - gas volume) and keeps the coolant's own
+   * enthalpy for what is left — and with `vapourFirst` that coolant is LIQUID-RICHER than before,
+   * because the gas took its steam. A column's weight and a high point's void are properties of
+   * the WHOLE volume: hydrogen at loop pressure weighs ~3 kg/m3 against steam's ~36, so it is
+   * counted as empty (DECLARED: its mass is dropped from the column). Exactly 1 with no gas
+   * (V0 undefined or V === V0), so every gas-free state is bit-identical.
+   * MEASURED 2026-12-18 (Three Mile Island start, STOP at 13 min, seed 42): 6.3 m3 of hydrogen in
+   * the 7.34 m3 generator node left 1.04 m3 of coolant at void 0.50; read alone, the siphon factor
+   * called the top of the loop bubbly (0.4-0.7) and drove 90-139 kg/s round a loop whose
+   * generator tubes were 93 % gas and steam. GEND-061 §4.3.2 names the upper OTSG among "the
+   * large regions of the RCS that held hydrogen during the accident"; Rogovin (NUREG/CR-1250
+   * Vol. II Pt 2, p. 27): "Natural circulation was blocked by steam". */
+  function fluidShare(n) {
+    return n.V0 > 0 && n.V < n.V0 ? n.V / n.V0 : 1;
+  }
   function buoyancy(sys) {
     var g = 9.80665, dP = 0, z = elevations();
     var zc = null, zh = null, rc = null, rh = null, sgN = null, dcN = null;
     for (var i = 0; i < sys.nodes.length; i++) {
       var n = sys.nodes[i];
-      if (n.id === 'core') { zc = z.core; rc = RHO(n.h, sys.P); }
-      else if (n.id === 'sg_primary') { zh = z.sg_primary; rh = RHO(n.h, sys.P); sgN = n; }
+      if (n.id === 'core') { zc = z.core; rc = RHO(n.h, sys.P) * fluidShare(n); }
+      else if (n.id === 'sg_primary') { zh = z.sg_primary; rh = RHO(n.h, sys.P) * fluidShare(n); sgN = n; }
       else if (n.id === 'downcomer') dcN = n;
     }
     if (zc === null || zh === null) return 0;
@@ -321,14 +339,16 @@
     dP = (rh - rc) * g * (zh - zc);                 // Pa
     sys.siphon = siphonFactor(sys, sgN, rh);        // 1 liquid-continuous ... 0 steam at the loop's high point
     dP *= sys.siphon;
+    var dPman = 0;
     if (sys.siphon < 1 && dcN) {                    // the vessel manometer carries the broken share
-      var rd = RHO(dcN.h, sys.P);
+      var rd = RHO(dcN.h, sys.P) * fluidShare(dcN);
       if (rd > rc) {
-        var wetDc = 1 - W.voidFraction(dcN.h, sys.P);
-        if (wetDc > 0) dP += (1 - sys.siphon) * wetDc * (rd - rc) * g * VESSEL.H_core_m;
+        var wetDc = (1 - W.voidFraction(dcN.h, sys.P)) * fluidShare(dcN);
+        if (wetDc > 0) dPman = (1 - sys.siphon) * wetDc * (rd - rc) * g * VESSEL.H_core_m;
       }
     }
-    return dP / 1e6;                                // MPa
+    sys._headSplit = { loop_MPa: dP / 1e6, manometer_MPa: dPman / 1e6 };   /* read by stepPlant (#956) */
+    return (dP + dPman) / 1e6;                      // MPa
   }
 
   /* stepPlant(sys, dt, drivers)
@@ -400,6 +420,27 @@
     var dPf = sys.Kf * sys.mdot_loop * Math.abs(sys.mdot_loop) / densityRatio(sys);
     var dPb = buoyancy(sys);
     var net = dPp - dPf + dPb;                                     // MPa
+    /* ---- WHICH SHARE OF THE FLOW CIRCULATES (#956) ----
+     * The vessel manometer above is the downcomer pushing water into a core that holds less: it
+     * fills the core FROM BELOW. The pump head and the siphon-weighted thermal-centre head drive
+     * the coolant ROUND THE LOOP, past the generator, and only that circulation sweeps a froth
+     * through the core. In the one-flow ring both move the same `mdot_loop`, so the flow is
+     * apportioned by the head that drives it: `circShare` = (pump + loop buoyancy) / (those +
+     * manometer), each taken only where it drives forward. EXACTLY 1 whenever the manometer is
+     * idle — the siphon intact, or the downcomer no denser than the core — so every liquid-continuous
+     * state is bit-identical. With the pumps running on a two-phase loop the manometer can be live
+     * but the pump head dwarfs it: MEASURED 0.99970 at 72.5 min on the Three Mile Island start (critic,
+     * #956 round 1), inert because that flow sits far above the 3 % froth threshold. pwr2_reactor separates the phases on
+     * `flowFrac * circShare` (pwr2_fuel `froth_flow`), and the core's own void (the swell proxy)
+     * then decides how much of it stands in steam. DECLARED: a head-share split of one flow is a
+     * lumped stand-in for the two paths a real vessel has; no source sizes it. MEASURED
+     * 2026-12-18, Three Mile Island start, list route, seed 4660: after the 148 min oxidation
+     * burst the manometer drove 55-88 kg/s (3.4-5.4 % of rated) round the ring with the siphon
+     * at 0.00-0.08, which `froth_flow` read as the pumps' froth and re-covered a core whose node
+     * stood at void 0.65-0.72 — the self-re-cover of #956. */
+    var hs = sys._headSplit, circ = (dPp > 0 ? dPp : 0) + (hs && hs.loop_MPa > 0 ? hs.loop_MPa : 0);
+    var man = hs && hs.manometer_MPa > 0 ? hs.manometer_MPa : 0;
+    sys.circShare = man > 0 ? circ / (circ + man) : 1;
     /* (L/A) dmdot/dt = dP  ->  dmdot = dt * dP * 1e6 / (L/A) */
     sys.mdot_loop = sys.mdot_loop + dt * net * 1e6 / sys.LA;
     if (sys.mdot_loop < 0) sys.mdot_loop = 0;                      // no reverse flow at this layer

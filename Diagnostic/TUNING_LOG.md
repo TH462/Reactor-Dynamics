@@ -29,6 +29,20 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-c (lane/recover: #956 the TMI core re-covered itself after the block valve)
+
+- **Trap: a flow that fills the core from below was read as a froth sweeping it.** `froth_flow` (pwr2_fuel) calls the core covered
+  above 3 % of rated loop flow. With the siphon broken, that flow is the vessel manometer (downcomer water pushing into the core),
+  not circulation. MEASURED list route seed 4660: after the 148 min oxidation burst 55-88 kg/s (3.4-5.4 %) with siphon 0.00-0.08
+  re-covered a core whose node stood at void 0.65-0.72. Fix: pwr2_sources `circShare` = (pump + loop head) / (those + manometer);
+  pwr2_reactor separates on `flowFrac x circShare`. Exactly 1 whenever the manometer is idle.
+- **Trap: gas in a node made the node read wetter.** pwr2_core gives hydrogen room and (`vapourFirst`) takes it out of the steam, so
+  the coolant left in `sg_primary` read void 0.50 while the node was 86 % gas: siphon 0.4-0.7, 90-139 kg/s, re-cover (STOP 13 min,
+  seed 42). Fix: `fluidShare` = V/V0 in the buoyancy densities and the siphon void.
+- Moved: list route uncover 102.4 -> 89.0 min, damage 147 -> 130.8, no self-re-cover (0.63-0.70 uncovered to the 200 min START,
+  covered 222 min). STOP sweep 4.5-15 min: every STOP damages (124-151 min); the 10-11 min cliff is gone; only never-STOP saves.
+  Pumps off at 1 h 41 (1979): uncover 106.4, damage 135.9 (inside Rogovin's 101-138). Refill ladder edge 1,300 -> 1,100 degF.
+  UI recovery clicks with the AFW shut save at <= 82 min, not 85. Not re-measured: the meltdown walkthrough's Manuals/08 §4-5 figures.
 ## Session log — 2026-12-18-develop-b (lane/shutdown: #880 the shutdown walkthrough scrams first)
 
 - **Trap: a 10 % load cut is exactly NOT a C-7 arm.** From `low_power` (9.6 %, 10 MWe) LOAD 0 is a 10.0 % step and C-7 arms only above 10 % (and the 120 s rate lag keeps the ramp half at ~5 %/min, also not above). The turbine stays latched at 0 MWe, the Tavg-mode dump stays at 0 %, STEAM PRESS 986 -> 1090 psig (6.80 -> 7.52 MPa), SG safety open from 47 s after LOAD 0 (MEASURED, full stack, seed 42, no scram, 200 s: still open). Scram at +5 / 20 / 30 / 40 s: peak 1009 / 1040 / 1065 / 1077 psig, no lift; at +60 s the safety had lifted (open 47 -> 68 s). Chained from `pwr_lower_power` (~15 MWe, a 15 % cut) C-7 arms -- INHERITED from the #696 note, not re-measured standalone; the chain run in routes part C grades `no_lift` and is green.

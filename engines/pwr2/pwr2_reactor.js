@@ -172,8 +172,12 @@
      * fuel so a save carries it; seeded at the flow the plant is at, so a plant at power starts
      * at 1 and nothing is uncovered. */
     var fuelS = rx.fuel, tauS = F.OPEN.froth_flow.tau_s;
-    if (fuelS.f_sep === undefined || !(tauS > 0)) fuelS.f_sep = reg.flowFrac;
-    else fuelS.f_sep += (reg.flowFrac - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);
+    /* #956: the CIRCULATING share of the flow (pwr2_sources `circShare`, last step's — the house
+     * lag); the vessel manometer's share fills the core from below and acts through its void.
+     * Absent (a Layer 4 fixture with no plant momentum, the first step of an old save): 1. */
+    var fSep = reg.flowFrac * (sys.circShare >= 0 && sys.circShare < 1 ? sys.circShare : 1);
+    if (fuelS.f_sep === undefined || !(tauS > 0)) fuelS.f_sep = fSep;
+    else fuelS.f_sep += (fSep - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);
     var uncNow = F.uncoveredFrac(fuelS.f_sep, reg.voidFrac);
     /* THE LEVEL THE RODS SEE IS SETTLED, NOT INSTANTANEOUS (`level_tau_s`). The core node's void
      * flutters from step to step, and every flutter moves a sliver of fuel across the split and

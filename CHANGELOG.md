@@ -37,6 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.2] — 2026-12-18
+
 ### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
 
 - `lab/` replaced with Atomic Sandbox v0.2.0 (TH462/RD-Atomic-Sandbox d7353863, tag `v0.2.0`), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files. Every checksum matches the lab's except index.html, which carries the commit stamp `v0.2.0 · d7353863`. Adds the Plutonium hammer scenario and Steel paint. Supersedes v0.1.0. No network calls in the bundle. Not in the offline download. Website-only: no version bump.
@@ -52,7 +54,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Board copy, taste pass (2026-12-17):** every card and gauge help rewritten to what the arcade plant measurably does. Rods: out gives a power spike then a hotter loop (to 400 steps: 164 % at 2 s, 103 % at 60 s, Tavg +21 °F / +11.7 °C); in gives a cooler loop and, far enough, less output (230 steps: Tavg −37.7 °F / −20.9 °C, 88 MWe). Xenon is named as sped up (60×) and moves coolant temperature as well as power. The gauge help names all four band colors (gray included). REWIND says how far it went. RELIEF OPEN says REWIND or TRY AGAIN restores the coolant, and a tap shows it on a phone. One pump, one chart name (TREND), one minutes notation (min).
 
-## [Alpha 1.11.2-rc2] — 2026-12-18
+### Fixed — Three Mile Island: the core stays uncovered until injection restarts (#956, owner playtest)
+
+- After the PORV block valve shut with injection off, the core re-covered by itself (uncovered 0.75 → 0 between 150 and 163 min, seed 4660) while inventory kept falling; Rogovin: "with all that steam in the system, no natural circulating flow occurs. The system stagnates." Two terms were wrong: the froth rule counted manometer-driven filling flow as circulation (`circShare` in pwr2_sources, used by pwr2_reactor), and the siphon test ignored hydrogen in the generator tubes (`fluidShare` = V/V0; the gas's own mass is dropped from the column, declared). MEASURED list route: uncovered 102.4 → 89.0 min, damaged 146.8 → 130.8 min, 63–70 % uncovered from block valve + 5 min to START; the HPI STOP cliff is gone (STOP 4½/8/10/11/13/15 min damages at 124/131/137/141/146/151 min). Start list rev 3: fuel row 2 h 11 above the block valve, uncover row 1 h 29, STOP ~3 h 42, late-branch LETDOWN "once level is over 20 %"; old saves renumber. Critic PASS.
 
 ### Changed — load cuts walk, at a LOAD RATE the operator sets (#959, owner rulings 2026-12-18)
 

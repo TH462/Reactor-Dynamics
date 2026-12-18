@@ -211,6 +211,29 @@ function runSuite(S, rec, quiet, only) {
   var man = plantWith(7.0, { core: 3300, downcomer: 1100 }, 2850), bMan = S.buoyancy(man);
   var wantMan = (W.rho_from_h(1100, 7.0) - W.rho_from_h(3300, 7.0)) * gz * S.VESSEL.H_core_m / 1e6;
   ck('water standing in the downcomer pushes into a dry core with the full column head', bMan, wantMan, wantMan * 1e-6, 'MPa');
+  /* #956 (2026-12-18). Hydrogen in the generator node: pwr2_core gives it room (V < V0) and, with `vapourFirst`, the
+   * coolant left in that room is liquid-richer. MEASURED on the Three Mile Island start (STOP 13 min, seed 42): 6.3 m3
+   * of gas in the 7.34 m3 node, 1.04 m3 of coolant at void 0.50; read alone the siphon factor was 0.4-0.7 and the loop
+   * ran 90-139 kg/s, re-covering the core with no injection. The tube volume is 93 % gas and steam: the siphon is broken.
+   * INJECTION: fluidShare() returning 1 -> red (factor 0.5). */
+  var hv5 = (function () { var lo = W.h_f(7.0), hi = W.h_g(7.0);       /* the enthalpy at coolant void 0.50 */
+    for (var k = 0; k < 60; k++) { var mid = (lo + hi) / 2; if (W.voidFraction(mid, 7.0) < 0.5) lo = mid; else hi = mid; }
+    return (lo + hi) / 2; })();
+  var hg5 = plantWith(7.0, {}, hv5), sg5 = null;
+  hg5.nodes.forEach(function (n) { if (n.id === 'sg_primary') sg5 = n; });
+  var aFl = W.voidFraction(sg5.h, hg5.P);
+  var aLo = S.SIPHON.void_lo, aHi = S.SIPHON.void_hi;
+  sg5.V0 = sg5.V; sg5.V = 0.14 * sg5.V0;       /* 86 % of the node is gas, as measured */
+  S.buoyancy(hg5);
+  ckT('a generator node mostly HYDROGEN breaks the siphon whatever its own coolant\'s void (#956)',
+      aFl > aLo && aFl < aHi && hg5.siphon === 0,
+      'coolant void ' + aFl.toFixed(2) + ' alone would give a factor above 0; with the gas: ' + hg5.siphon);
+  /* #956: the flow the vessel manometer drives fills the core from below; only pump + loop head circulates. On the
+   * flooded-downcomer fixture above, steam at the top, the manometer is all the head there is: circShare 0. On the liquid
+   * loop the manometer is idle: EXACTLY 1. INJECTION: `sys.circShare = 1` unconditionally -> the first red. */
+  S.stepPlant(man, 0.02, {}); S.stepPlant(liq, 0.02, {});
+  ckT('the vessel manometer\'s flow is not circulation: circShare 0 with only the manometer driving, EXACTLY 1 on a liquid loop (#956)',
+      man.circShare === 0 && liq.circShare === 1, 'manometer-only ' + man.circShare + ', liquid loop ' + liq.circShare);
   ckT('...and that head moves the loop flow off zero',
       (function () { for (var q = 0; q < 50; q++) S.stepPlant(man, 0.02, {}); return man.mdot_loop > 1; })(),
       man.mdot_loop.toFixed(1) + ' kg/s after 1 s from rest');
@@ -494,7 +517,7 @@ var MUTATIONS = [
    '      _rhoRated = 1000;', { grp: 'H' }],
   ['buoyancy sign flipped (kills natural circulation silently)',
    'dP = (rh - rc) * g * (zh - zc);', 'dP = (rc - rh) * g * (zh - zc);', { grp: 'C' }],
-  ['buoyancy zeroed entirely', 'return dP / 1e6;                                // MPa', 'return 0;',
+  ['buoyancy zeroed entirely', 'return (dP + dPman) / 1e6;                      // MPa', 'return 0;',
    { grp: 'C' }],
   ['pump inertia replaced by a round number (fitted, not sourced)',
    'inertia_kgm2: 80000 * 0.0421401,', 'inertia_kgm2: 5000,', { grp: 'A' }],
@@ -507,9 +530,9 @@ var MUTATIONS = [
   ['the siphon factor is dropped (a loop of steam thermosiphons through the generator again)',
    '    dP *= sys.siphon;', '', { grp: 'C' }],
   ['the vessel manometer is deleted (water in the downcomer never reaches a dry core)',
-   "        if (wetDc > 0) dP += (1 - sys.siphon) * wetDc * (rd - rc) * g * VESSEL.H_core_m;", '', { grp: 'C' }],
+   "        if (wetDc > 0) dPman = (1 - sys.siphon) * wetDc * (rd - rc) * g * VESSEL.H_core_m;", '', { grp: 'C' }],
   ['the manometer loses its liquid weighting (two columns of steam drive a flow)',
-   '        var wetDc = 1 - W.voidFraction(dcN.h, sys.P);', '        var wetDc = 1;', { grp: 'C' }],
+   '        var wetDc = (1 - W.voidFraction(dcN.h, sys.P)) * fluidShare(dcN);', '        var wetDc = 1;', { grp: 'C' }],
   ['pump work smeared away instead of located at the RCP',
    "heats.rcp = (heats.rcp || 0) + pumpKW;", '', { grp: 'D' }],
   ['pump keeps working after the trip',
