@@ -233,10 +233,11 @@ var ROUTES = {
        * fall under the WARP drop's 60x: LTOP caps pressure under the 665 psi accumulator window, so the accumulator speed
        * hold (1x) cannot latch. Each LTOP lift is a new warning on a quiet board and drops WARP to 60x (simulation_service
        * _dropWarp) -- the plant telling the truth, and the reason 8b is its own graded HEATER OFF row; the floor is 60,
-       * not 600 (MEASURED: min 60x). The relief tank keeps the heat of every lift and its disc blows: asserted by `prt`
-       * (MEASURED 142.9 plant-min). Before #952 a cold boot with a bubble was never LTOP-armed; pressure reached 666 psia
+       * not 600 (MEASURED: min 60x). The relief tank's disc blew here at 142.9 plant-min (MEASURED) until 2026-12-18; the
+       * PRT spray is now AUTOMATIC (200 degF on, 120 degF off) and holds it, so `prt` asserts the disc stays intact (engine
+       * ride, heaters at full power from cold shutdown: spray on at 70.8 min, peak 23.7 psig, 146 degF at 4 h). Before #952 a cold boot with a bubble was never LTOP-armed; pressure reached 666 psia
        * at 207.6 degF and the hold granted 1x for 5,278 plant-s (MEASURED). */
-      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 3, v: 600, floor: 60 }, prt: { disc: true, from_min: 120, to_min: 165 },
+      { id: 'heaters_early', kind: 'press early', at: '#8', must_complete: true, speed_holds: true, grant: { step: 8, row: 3, v: 600, floor: 60 }, prt: { disc: false },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, after_s: 60, cmd: { action: 'set_heater', auto: true } }] } },
       /* #952 critic round 2 L2: heaters pressed to AUTO during step 7, so step 8 opens with them ON. 8b must HOLD (not
        * tick on entry) until the player presses OFF, as its ask says; then the leg completes. `row_hold` asserts 8b's tick

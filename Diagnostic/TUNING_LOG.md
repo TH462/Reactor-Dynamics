@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-g (lane/prtauto: the PRT spray made automatic, button removed)
+
+- **Manual first (auto held off), engine + shell, cold shutdown, heaters 100 %, seed 4242:** 18.6 psig / 188.0 °F at 1 h, 62.9 psig / 252.4 °F at 2 h, disc at 143.8 min, peak 275 °F. **Auto (200 on / 120 off on `prt_temp`):** on at 70.8 min (200.0 °F indicated, 23.7 psig), max indicated 200.1 °F, 146.2 °F / 11.2 psig at 4 h, heaters off at 240 min, off at 267.9 min at 120.0 °F, ends 7.8 psig (relief water still in the tank). Script: scratch `prt_ride.js`.
+- **Trap: the automatic spray moves the stuck-PORV disc time.** Full stack seed 42: TMI-2 start 12.28 → 16.51 min, Davis-Besse 14.07 → 17.92 min (no operator action). On the Davis-Besse runner's route (HPI STOP at 6:16) the disc NEVER bursts now (peak 90.1 psig, both seeds, a 10 psi margin) — the check now asserts that, flagged as a fidelity cost. Walkthrough routes `heaters_early` declared `prt: {disc: false}` (was disc 120–165 min).
+- **Trap: a boot-latch mutation went benign.** 'the engine boots with the spray ON' cannot be seen once the controller runs: the tank boots AT the 120 °F off point and the latch drops on step 1. Retired with a note; the pre-#953-save check now reads the latch before the first step, else the migration mutation was blind too.
+- **Evidence pass:** no source says manual or automatic (WTSM §3.2 passive; Ginna UFSAR Table 6.2 valve 508 remote, fails closed). WTSM's 114 °F trigger not adopted (tank boots at 120 °F). DESIGN_COMPANION §8.57.
+
 ## Session log — 2026-12-18-develop-f (lane/flicker: owner's SwiftShader flicker "after a few minutes" and the ~30x warp ceiling)
 
 - **Trap: a per-paint step cap below 0.5 is not enough, and a cap on one kind of art is not a cap.** 1.11.1 capped the rotors at 0.4 of a repeat; the pumps still blinked, and the flow dashes, the generator scroll (1.38 cycles/paint), the PORV vent and the ADV jet had no cap. "After a few minutes" is the strip chart filling: render p95 35 → 51 ms over the first ~4 min, so paints spread and every uncapped step grows. MEASURED (software GL, CPU ×6, 2236x1289, PWR2 hot full power 10×, A-B-A blink px over ~117 screencast frames): feed pump 6868 → 1658, RCP 5237 → 1056, condensate 3784 → 625, vessel flow lines 9682 → 1098 with paint-mode rotors, loops and dash phase capped at 0.25. SG bubbles 19001 → 16184: a particle field twinkles at 3 frames/s whatever the cap.

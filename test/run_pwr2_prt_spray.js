@@ -17,8 +17,15 @@
  *      the drain carries arrivals up to one spray rate; the energy ledger closes; vital AC gates it.
  *   4. PRT HI TEMP: one row, the prt_temp INSTRUMENT, 200 degF; full stack (shell -> board
  *      instruments -> M4); clear while TRUTH is past the line and the lagged instrument is not (HR1).
- *   5. THE COMMAND: set_prt_spray {on} through the shell; anything but a boolean is REFUSED by name;
- *      a save round-trips it; an old save (no field) loads OFF.
+ *   5. THE COMMANDS (engine-level since 2026-12-18; the shell's set_prt_spray and the board button are
+ *      gone): prt_spray (manual, only with auto OFF) and prt_spray_auto, anything but a boolean REFUSED
+ *      by name; a save round-trips both; an old save loads AUTO with its latch.
+ *   6. AUTOMATIC SPRAY (2026-12-18, owner: "Could we make it automatic?"), manual mode first: with auto
+ *      OFF a 205 degF tank keeps its heat; with auto ON the spray starts at the 200 degF INSTRUMENT
+ *      reading, runs through the band and stops at 120 degF; 195 degF never starts it; it reads the
+ *      instrument, not truth (HR1). The heaters-on LTOP ride (7 h, too long for a mutation loop) is
+ *      measured in Diagnostic/TUNING_LOG.md: auto OFF the disc blows at 143.8 min; auto ON the tank
+ *      peaks at 200.1 degF indicated, 23.7 psig, and the spray stops at 120.0 degF at 267.9 min.
  * Each mutation below must redden at least one check (the house injection self-test).
  */
 'use strict';
@@ -103,8 +110,9 @@ function runSuite(RD2, rec, quiet) {
       g.spray_kg === undefined && g.drain_kg === undefined, Object.keys(g).join(','));
   var e2 = EN.createEngine({ initial_state: 'cold_shutdown' });
   for (k = 0; k < 50; k++) EN.step(e2, DT);
-  ckT('a fresh engine boots with the selector OFF and the tank unsprayed',
-      e2.prtSprayDemand === false && e2.ctm.prt.spray_kg === undefined, 'demand ' + e2.prtSprayDemand);
+  ckT('a fresh engine boots AUTO, latch OFF, the tank unsprayed (120 degF is inside the band)',
+      e2.prtSprayAuto === true && e2.prtSprayDemand === false && e2.ctm.prt.spray_kg === undefined,
+      'auto ' + e2.prtSprayAuto + ' demand ' + e2.prtSprayDemand);
 
   head('3. SPRAY ON — the design case, the level, the drain, the ledger, the AC gate');
   var d = C.createPrt({});
@@ -125,12 +133,12 @@ function runSuite(RD2, rec, quiet) {
   ck('arrivals past the drain (3 kg/s): the tank fills by (3 - spray rate) x 60 s', b.m_w - bM,
       (3.0 - C.prtSprayKgs()) * 60, 1e-6, 'kg');
   var eb = EN.createEngine({ initial_state: 'cold_shutdown' });
-  EN.command(eb, 'prt_spray', true); EN.command(eb, 'station_blackout', true);
+  EN.command(eb, 'prt_spray_auto', false); EN.command(eb, 'prt_spray', true); EN.command(eb, 'station_blackout', true);
   for (k = 0; k < 20; k++) EN.step(eb, DT);
   ckT('a blackout stops the spray: selector stands, nothing delivered (vital AC)',
       eb.prtSprayDemand === true && !(eb.ctm.prt.spray_kg > 0), 'spray_kg ' + eb.ctm.prt.spray_kg);
   var shB = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
-  shB.applyCommand({ action: 'set_prt_spray', on: true });
+  EN.command(shB.eng, 'prt_spray_auto', false); EN.command(shB.eng, 'prt_spray', true);
   EN.command(shB.eng, 'station_blackout', true); shB.step(DT);
   var csB = shB.getControlState();
   ckT('control_state under a blackout: prt_spray (selector) true, prt_spray_active (delivery) false',
@@ -138,7 +146,7 @@ function runSuite(RD2, rec, quiet) {
   var hz = C.stepPrt(C.createPrt({}), 0, { ctmt_mpa: CT0, spray_on: true });
   ckT('a held step (dt 0) reports spray_kgs 0, not undefined', hz.spray_kgs === 0, 'spray_kgs ' + hz.spray_kgs);
   var ea = EN.createEngine({ initial_state: 'cold_shutdown' });
-  EN.command(ea, 'prt_spray', true);
+  EN.command(ea, 'prt_spray_auto', false); EN.command(ea, 'prt_spray', true);
   for (k = 0; k < 20; k++) EN.step(ea, DT);
   ck('with AC the engine delivers the sized rate (20 steps)', ea.ctm.prt.spray_kg, C.prtSprayKgs() * 20 * DT, 1e-9, 'kg');
 
@@ -149,6 +157,7 @@ function runSuite(RD2, rec, quiet) {
   ck('setpoint = 200 degF (WTSM design-discharge final temperature)', row.setpoint, f2c(DOC.alarm_f), 0.005, 'degC');
   function annunciate(Tc, steps) {
     var sh = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
+    EN.command(sh.eng, 'prt_spray_auto', false);   /* the alarm alone: the automatic spray would cool the 205 degF case */
     var L = new RD.ControlLayer(sh, sh.getProtectionConfig());
     for (var j = 0; j < 20; j++) { sh.step(DT); if (j % 5 === 4) L.evaluate(sh.getInstruments(), 5 * DT); }
     var p = sh.eng.ctm.prt; p.h_w = W.h_l_sat(Tc); p.T_c = Tc;
@@ -162,27 +171,85 @@ function runSuite(RD2, rec, quiet) {
       lag.st === 'clear' && lag.tru > row.setpoint && lag.ins < row.setpoint, JSON.stringify(lag));
   ck('the instrument settles on the tank temperature (205 degF case)', hot.ins, f2c(205), 0.3, 'degC');
 
-  head('5. THE COMMAND — through the shell, validated, saved');
+  head('5. THE COMMANDS — engine-level, validated, saved; no shell action');
   var sh5 = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
-  sh5.applyCommand({ action: 'set_prt_spray', on: true }); sh5.step(DT);
+  function refusedE(e, cmd, v, re) { try { EN.command(e, cmd, v); return false; } catch (x) { return re.test(x.message); } }
+  ckT('in AUTO a manual prt_spray is REFUSED by name (the controller owns the latch)',
+      refusedE(sh5.eng, 'prt_spray', true, /prt_spray REFUSED — the PRT spray is automatic/) && sh5.eng.prtSprayDemand === false, '');
+  ckT('prt_spray_auto "yes" / 1 / undefined are REFUSED by name, auto untouched',
+      refusedE(sh5.eng, 'prt_spray_auto', 'yes', /prt_spray_auto REFUSED/) && refusedE(sh5.eng, 'prt_spray_auto', 1, /prt_spray_auto REFUSED/) &&
+      refusedE(sh5.eng, 'prt_spray_auto', undefined, /prt_spray_auto REFUSED/) && sh5.eng.prtSprayAuto === true, '');
+  var noAct = false; try { sh5.applyCommand({ action: 'set_prt_spray', on: true }); } catch (x) { noAct = /unknown action/.test(x.message); }
+  ckT('the shell has no set_prt_spray action any more (the board button is gone)', noAct, '');
+  EN.command(sh5.eng, 'prt_spray_auto', false); EN.command(sh5.eng, 'prt_spray', true); sh5.step(DT);
   var cs5 = sh5.getControlState();
-  ckT('set_prt_spray {on:true}: control_state.prt_spray and prt_spray_active true', cs5.prt_spray === true && cs5.prt_spray_active === true,
-      JSON.stringify({ d: cs5.prt_spray, a: cs5.prt_spray_active }));
-  function refused(c) { try { sh5.applyCommand(c); return false; } catch (e) { return /prt_spray REFUSED/.test(e.message); } }
-  ckT('{on:"yes"}, {on:1} and {} are REFUSED by name, the selector untouched',
-      refused({ action: 'set_prt_spray', on: 'yes' }) && refused({ action: 'set_prt_spray', on: 1 }) &&
-      refused({ action: 'set_prt_spray' }) && sh5.eng.prtSprayDemand === true, '');
+  ckT('manual mode: prt_spray true -> control_state prt_spray, prt_spray_active true, prt_spray_auto false',
+      cs5.prt_spray === true && cs5.prt_spray_active === true && cs5.prt_spray_auto === false,
+      JSON.stringify({ d: cs5.prt_spray, a: cs5.prt_spray_active, m: cs5.prt_spray_auto }));
+  ckT('manual prt_spray "yes" / 1 are REFUSED by name, the selector untouched',
+      refusedE(sh5.eng, 'prt_spray', 'yes', /prt_spray REFUSED — needs/) && refusedE(sh5.eng, 'prt_spray', 1, /prt_spray REFUSED — needs/) &&
+      sh5.eng.prtSprayDemand === true, '');
   var sv = JSON.parse(JSON.stringify(sh5.saveState()));
   var sh6 = new RD2.shell.PWR2Engine({ initial_state: 'hot_full_power' }); sh6.loadState(sv); sh6.step(DT);
-  ckT('a save round-trips the selector ON (and it keeps spraying)', sh6.getControlState().prt_spray === true &&
-      sh6.getControlState().prt_spray_active === true, '');
-  var old = JSON.parse(JSON.stringify(sv)); delete old.state.scalars.prtSprayDemand;
-  var sh7 = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
-  sh7.applyCommand({ action: 'set_prt_spray', on: true }); sh7.loadState(old); sh7.step(DT);
-  ckT('an OLD save (no field) loads the spray OFF', sh7.getControlState().prt_spray === false &&
-      sh7.getControlState().prt_spray_active === false, '');
-  sh5.applyCommand({ action: 'set_prt_spray', on: false }); sh5.step(DT);
-  ckT('set_prt_spray {on:false} turns it off', sh5.getControlState().prt_spray === false && sh5.getControlState().prt_spray_active === false, '');
+  ckT('a save round-trips manual mode with the selector ON (and it keeps spraying)', sh6.getControlState().prt_spray === true &&
+      sh6.getControlState().prt_spray_active === true && sh6.getControlState().prt_spray_auto === false, '');
+  var old = JSON.parse(JSON.stringify(sv)); delete old.state.scalars.prtSprayAuto;
+  var sh8 = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' }); EN.command(sh8.eng, 'prt_spray_auto', false);
+  sh8.loadState(old);
+  ckT('a pre-auto save (spray ON, no auto field) loads AUTO and keeps the latch',
+      sh8.getControlState().prt_spray_auto === true && sh8.eng.prtSprayDemand === true, JSON.stringify(sh8.getControlState().prt_spray_auto));
+  sh8.step(DT);
+  ckT('... and on its next step the controller drops the latch, the tank being at 120 degF', sh8.eng.prtSprayDemand === false, '');
+  delete old.state.scalars.prtSprayDemand;
+  var sh7 = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' }); EN.command(sh7.eng, 'prt_spray_auto', false);
+  EN.command(sh7.eng, 'prt_spray', true); sh7.loadState(old);
+  ckT('a pre-#953 save (neither field) loads the latch OFF at once (before any controller step)', sh7.eng.prtSprayDemand === false, '');
+  sh7.step(DT);
+  ckT('a pre-#953 save (neither field) loads AUTO, spray OFF', sh7.getControlState().prt_spray === false &&
+      sh7.getControlState().prt_spray_active === false && sh7.getControlState().prt_spray_auto === true, '');
+  EN.command(sh5.eng, 'prt_spray', false); sh5.step(DT);
+  ckT('manual prt_spray false turns it off', sh5.getControlState().prt_spray === false && sh5.getControlState().prt_spray_active === false, '');
+  EN.command(sh5.eng, 'prt_spray', true); EN.command(sh5.eng, 'prt_spray_auto', true); EN.command(sh5.eng, 'prt_spray_auto', false);
+  ckT('auto -> manual drops the latch (the pre-auto plant, spray off)', sh5.eng.prtSprayDemand === false, '');
+
+  head('6. AUTOMATIC SPRAY — manual mode first, then the band (200 on / 120 off, the INSTRUMENT)');
+  /* ride(T0 degF, auto, seconds, fail): a cold-shutdown plant whose tank is set to T0 after 2 s;
+   * returns the first ON / OFF times, the instrument at each, and the tank at the end. */
+  function ride(T0f, auto, secs, failLow) {
+    var sh = new RD2.shell.PWR2Engine({ initial_state: 'cold_shutdown' });
+    if (!auto) EN.command(sh.eng, 'prt_spray_auto', false);
+    for (var j = 0; j < 20; j++) sh.step(DT);
+    var p = sh.eng.ctm.prt; p.h_w = W.h_l_sat(f2c(T0f)); p.T_c = f2c(T0f);
+    if (failLow) EN.command(sh.eng, 'instrument_fail', { id: 'prt_temp', mode: 'low' });
+    var r = { on: null, off: null, onInd: null, offInd: null, maxAfterOn: -1e9 }, prev = false;
+    for (j = 0; j < secs / DT; j++) {
+      sh.step(DT);
+      var d = sh.eng.prtSprayDemand, ind = c2f(sh.eng.ins.reading.prt_temp);
+      if (d && !prev && r.on === null) { r.on = j * DT; r.onInd = ind; }
+      if (!d && prev && r.off === null) { r.off = j * DT; r.offInd = ind; }
+      if (r.on !== null && r.off === null) r.maxAfterOn = Math.max(r.maxAfterOn, c2f(sh.eng.ctm.prt.T_c));
+      prev = d;
+      if (r.off !== null && j * DT > r.off + 60) break;   /* a minute past the stop is enough to see it stay off */
+    }
+    r.endF = c2f(sh.eng.ctm.prt.T_c); r.endDemand = sh.eng.prtSprayDemand; r.sprayKg = sh.eng.ctm.prt.spray_kg || 0;
+    return r;
+  }
+  var man = ride(205, false, 600);
+  ckT('MANUAL (auto OFF): a 205 degF tank keeps its heat for 10 min, nothing sprayed',
+      man.on === null && man.sprayKg === 0 && Math.abs(man.endF - 205) < 0.5, JSON.stringify(man));
+  var au = ride(205, true, 3 * 3600);
+  ckT('AUTO: the spray starts within the 10 s instrument lag once the reading reaches 200 degF',
+      au.on !== null && au.on < 30 && au.onInd >= 200 && au.onInd < 200.5, JSON.stringify({ on: au.on, ind: au.onInd }));
+  ckT('AUTO: it stops when the reading reaches 120 degF and stays off', au.off !== null && au.offInd <= 120 && au.offInd > 119.5 &&
+      au.endDemand === false && au.endF > 119 && au.endF < 121, JSON.stringify({ off: au.off, ind: au.offInd, end: au.endF }));
+  var m0 = C.createPrt({}).m_w, h80 = W.h_l_sat(f2c(DOC.spray_water_f));
+  ck('AUTO: 205 -> 120 degF on the well-mixed exponential of the boot tank (M0 / rate) ln((h205-h80)/(h120-h80))',
+     au.off / 60, m0 / C.prtSprayKgs() * Math.log((W.h_l_sat(f2c(205)) - h80) / (W.h_l_sat(f2c(120)) - h80)) / 60, 1.0, 'min');
+  var mid = ride(195, true, 600);
+  ckT('AUTO: a 195 degF tank (inside the band, latch off) is never sprayed', mid.on === null && mid.sprayKg === 0, JSON.stringify(mid));
+  var blind = ride(205, true, 600, true);
+  ckT('HR1: with the prt_temp channel failed LOW the controller never sees 205 degF — no spray', blind.on === null && blind.sprayKg === 0,
+      JSON.stringify(blind));
 }
 
 var MUTATIONS = [
@@ -195,9 +262,20 @@ var MUTATIONS = [
   ['the drain has no capacity limit', 'pwr2_containment', 'var drainM = sprayM + Math.min(dm, sprayM);', 'var drainM = sprayM + dm;'],
   ['the drain is booked at the spray enthalpy', 'pwr2_containment', 'p.drain_kJ = (p.drain_kJ || 0) + drainM * p.h_w;', 'p.drain_kJ = (p.drain_kJ || 0) + drainM * hS;'],
   ['the engine ignores vital AC', 'pwr2_engine', 'spray_on: eng.prtSprayDemand === true && acAvail });', 'spray_on: eng.prtSprayDemand === true });'],
-  ['the engine boots with the spray ON', 'pwr2_engine', '    eng.prtSprayDemand = false;\n    return eng;', '    eng.prtSprayDemand = true;\n    return eng;'],
+  /* RETIRED 2026-12-18: 'the engine boots with the spray ON' — benign since the spray is automatic: the tank boots at
+   * 120 degF, the OFF point, so the controller drops the latch on step 1 before any water is delivered. */
   ['the engine accepts any value', 'pwr2_engine', "if (value !== true && value !== false) {", 'if (false) {'],
-  ['the shell reads a missing key as ON', 'pwr2_shell', "EN.command(e, 'prt_spray', c.on); },", "EN.command(e, 'prt_spray', c.on !== false); },"],
+  ['the engine boots in MANUAL', 'pwr2_engine', '    eng.prtSprayAuto = true;\n', '    eng.prtSprayAuto = false;\n'],
+  ['the auto ON point moves (200 -> 250 degF)', 'pwr2_containment', 'auto_on_f: 200,', 'auto_on_f: 250,'],
+  ['the auto OFF point moves (120 -> 160 degF)', 'pwr2_containment', 'auto_off_f: 120,', 'auto_off_f: 160,'],
+  ['the controller reads truth (HR1)', 'pwr2_engine', 'var prtInd = eng.ins.reading.prt_temp !== undefined ? eng.ins.reading.prt_temp : eng.ctm.prt.T_c;', 'var prtInd = eng.ctm.prt.T_c;'],
+  ['no hysteresis (off below 200)', 'pwr2_engine', 'else if (prtInd <= CT.f2c(CT.PRT_SPRAY.auto_off_f)) eng.prtSprayDemand = false;', 'else eng.prtSprayDemand = false;'],
+  ['the controller runs in MANUAL too', 'pwr2_engine', '    if (eng.prtSprayAuto !== false) {\n      var prtInd', '    if (true) {\n      var prtInd'],
+  ['a manual write is accepted in AUTO', 'pwr2_engine', "if (eng.prtSprayAuto !== false) {\n          throw new Error('pwr2_engine: prt_spray REFUSED — the PRT", "if (false) {\n          throw new Error('pwr2_engine: prt_spray REFUSED — the PRT"],
+  ['auto -> manual keeps the latch', 'pwr2_engine', 'if (value === false && eng.prtSprayAuto !== false) eng.prtSprayDemand = false;', ''],
+  ['control_state reports auto always ON', 'pwr2_shell', 'prt_spray_auto: e.prtSprayAuto !== false,', 'prt_spray_auto: true,'],
+  ['the save drops the auto mode', 'pwr2_shell', '        prtSprayAuto: e.prtSprayAuto !== false,\n', ''],
+  ['an old save keeps the mode it was loaded over', 'pwr2_shell', 'if (st.scalars.prtSprayAuto === undefined) e.prtSprayAuto = true;', ''],
   ['control_state reports delivery as the demand (critic round 1, L3)', 'pwr2_shell', 'prt_spray_active: !!(e._lastCtr && e._lastCtr.prt && e._lastCtr.prt.spray_kgs > 0),', 'prt_spray_active: e.prtSprayDemand === true,'],
   ['the held step omits spray_kgs', 'pwr2_containment', "level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3, spray_kgs: 0 };", "level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };"],
   ['the save drops the selector', 'pwr2_shell', '        prtSprayDemand: e.prtSprayDemand === true,\n', ''],
