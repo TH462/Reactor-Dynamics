@@ -201,8 +201,10 @@ var typ = {};
     /* critic round 1 (2026-12-16): this check read the walk flag and called it the card. MEASURED on the card's own word at
      * 15 min (seed 42): the walk is under way but the dumps stand at 0.06 % open — the break is already cooling the plant
      * about as fast — so the card truthfully reads STM PRESS, not RAMPING (RAMPING needs the opening tag above 0). */
-    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 0.5 % open, and the card reads STM PRESS',
-       r.ramping === true && r.dump900 < 0.5 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump ' + (r.dump900 || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
+    /* #960 (2026-12-18): 0.5 -> 2 %, the 'cd' row's own opening threshold. MEASURED 0.06 % with no positioner lag, 0.85 % with
+     * the 3 s lag (INFERRED: it smooths a near-zero demand instead of following it to the seat); the card word is the claim. */
+    ck('15 min: pressure mode is walking down to the typed 135 (the walk flag), the dumps under 2 % open (not cooling), and the card reads STM PRESS',
+       r.ramping === true && r.dump900 < 2 && r.word900 === 'STM PRESS', 'walk ' + r.ramping + ', dump ' + (r.dump900 || 0).toFixed(2) + ' %, card ' + r.word900, 'auto_only');
     /* THE END LINE: at 3 h primary pressure 560-640 psig, above RHR's 440 psi permissive; subcooling gone again. */
     ck('the end line: at 3 h primary pressure reads 560-640 psig (about 600) and subcooling is under 18 degF',
        r.end.P > 560 && r.end.P < 640 && r.end.sub < 18,

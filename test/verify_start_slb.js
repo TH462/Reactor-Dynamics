@@ -14,7 +14,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 45, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*ride it out/,
     lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
@@ -102,7 +102,8 @@ var STARTS = [
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     /* DOWNSTREAM OF A SHUT MSIV NOTHING FLOWS (owner 2026-12-15, note 2): inside, the MSIV shut itself at 72 s and the
      * break, upstream, still blows down, so the SG outlet runs and the header past the valve stands still. Outside,
-     * the MSIV is still open at 45 s and the header runs. INJECTION (seen red 2026-12-15, lane/boardfix): the wiring
+     * the MSIV is still open at 55 s and the header runs (55 s, was 45: #960's positioner lag holds the
+     * post-trip dumps over 1 % to 0:49, so the tell row ticks at 0:49, not 0:40). INJECTION (seen red 2026-12-15, lane/boardfix): the wiring
      * with `msl` reading sg_steam_flow regardless of msiv_open (the old 'steam' gate) reds the inside check. */
     var fl = await p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
       return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c'), tcv: b.pipeFlowState('pmsgu156z57') }; });

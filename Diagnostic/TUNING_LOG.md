@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-chatter-b (lane/chatter: #960 content re-measured after the 3 s dump positioner lag)
+
+- Method: every red adjudicated by A/B on the merged tree (`positioner_tau_s` 3 vs 0, same seeds); all five runners are green at 0, so every red below is the lag.
+- **SLB inside:** containment peak 49.4 → 48.9 psig (0.442 → 0.439 MPa abs) at 7:23, both seeds; the `over` row 49.3 → 48.8 psig, ticks 6:47 / 6:52 (printed 7 min). Rows 6-9 tick again.
+- **SLB outside:** the tell row (dumps ≤ 1 %) 0:40 → 0:49, inside its 20 s; `verify_start_slb` samples at 55 s (was 45).
+- **SBLOCA:** hands off, the post-trip Tavg-mode dumps stand 2.6 % open at 994 psig at 1:58 and ticked the "press AUTO, type 135" row with no press. **Trap: a valve-position proxy for an operator action breaks when the valve's dynamics change.** The row now also needs `steam_dump_mode === 'pressure'` (`ch: 'ctl'`). 15-min dump 0.06 → 0.85 %; bound 0.5 → 2 % (the card word STM PRESS is the claim).
+- **Davis-Besse:** the second ECCS STOP 2:00:20 / 2:02:08 → 2:08:02 / 2:03:20 (seeds 42 / 7); printed ~2 h 1 min → ~2 h 5 min.
+- **NOT re-authored, left red — SLB outside, MSIV 40 s late, letdown reopened (seed 42):** at 0 s lag primary bottoms 1713 psig at 18:20 and the stable row ticks 49:24; at 3 s it sags on to 1697 psig, ECCS starts between 18:20 and 19:10, the SI edge latches the heaters off (NUREG-0737 II.E.3.1 shed), and primary sits at 1550-1580 psig for 2 h. A threshold bifurcation: the route was 16 psi from the actuation before #960. The row note "45 min to an hour" is false on that route; the fix is content (cue the heater re-load), not the plant.
+- **NOT re-authored, left red — raise-power chain step 4 (`run_walkthrough_routes_c` 2 FAIL):** the dumps stay at 0 % through the whole step at both lags (MEASURED, WR_TRACE). The step opens 0.6 °F warmer and 1 bank step higher, carried in from earlier legs; the harness pulls 14 steps instead of 13, ΔREF climbs to +4.56 °F (relieved by `overtaken` at 8.18 min, not earned), and Tavg reaches 570.7 °F (HEATUP RATE HI, SG PRESS HI). At 0 s lag it bottoms at 563.1 °F. A route bifurcation, not a step-4 mechanism.
+
 ## Session log — 2026-12-18-develop-f (lane/flicker: owner's SwiftShader flicker "after a few minutes" and the ~30x warp ceiling)
 
 - **Trap: a per-paint step cap below 0.5 is not enough, and a cap on one kind of art is not a cap.** 1.11.1 capped the rotors at 0.4 of a repeat; the pumps still blinked, and the flow dashes, the generator scroll (1.38 cycles/paint), the PORV vent and the ADV jet had no cap. "After a few minutes" is the strip chart filling: render p95 35 → 51 ms over the first ~4 min, so paints spread and every uncapped step grows. MEASURED (software GL, CPU ×6, 2236x1289, PWR2 hot full power 10×, A-B-A blink px over ~117 screencast frames): feed pump 6868 → 1658, RCP 5237 → 1056, condensate 3784 → 625, vessel flow lines 9682 → 1098 with paint-mode rotors, loops and dash phase capped at 0.25. SG bubbles 19001 → 16184: a particle field twinkles at 3 frames/s whatever the cap.
