@@ -245,7 +245,17 @@
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
     for (var i = 0; i < list.length; i++) if (ALARM_FLASH[list[i].animationName]) syncFlash(list[i], frozen);
   }
-  var animPrevMs = 0, STEP_MAX_FRAC = 0.4;   /* < 0.5, where direction is lost; 0.4 binds a full-speed RCP only past 23 ms paints (0.3 bound at 17.5 ms: a 60 Hz machine with jitter) */
+  var animPrevMs = 0, STEP_MAX_FRAC = 0.4, PAINT_STEP_FRAC = 0.25;   /* < 0.5, where direction is lost; 0.4 binds a full-speed RCP only past 23 ms paints (0.3 bound at 17.5 ms: a 60 Hz machine with jitter) */
+  /* PAINT MODE: A QUARTER OF A REPEAT PER PAINT, FOR EVERY PERIODIC MOTION (owner 2026-12-18, SwiftShader: "Still getting
+   * flickering on some elements after playing for a few minutes."). 0.4 still blinked, and only the rotors were capped:
+   * MEASURED, software GL + CPU x6 at 2236x1289, A-B-A blinks per region over ~117 screencast frames (300-350 ms paints,
+   * longer as the strip chart fills, hence "after a few minutes"): feed pump 6868 -> 1658, RCP 5237 -> 1056, condensate
+   * pump 3784 -> 625, the vessel's flow lines 9682 -> 1098. Uncapped, the generator scroll stepped 1.38 cycles per paint,
+   * the 0.5 s ADV jet and the 0.9 s PORV vent close to half, the flow dashes (no cap at all) 0.37+ of a dash. So in paint
+   * mode a rotor steps at most PAINT_STEP_FRAC of its visual repeat, any other LOOPING animation at most PAINT_STEP_FRAC of
+   * its cycle (one-shot fades keep real time), and advanceClock caps each flow system's dash phase the same way: such a
+   * machine shows the motion slower than plant speed instead of strobing. Clock mode keeps STEP_MAX_FRAC, and at its
+   * 24 Hz a dash at the top speed steps 0.16, under the cap: no change on a fast machine. Gate: verify_paint_strobe.js. */
   function tickAnimations(now) {
     if (!document.getAnimations) return;
     var dt = animPrevMs ? now - animPrevMs : 0;
@@ -263,9 +273,10 @@
       if (ALARM_FLASH[a.animationName]) { syncFlash(a, frozen); continue; }
       var st = a.playState;
       if (st === 'finished' || st === 'idle') continue;
-      var dur = 0; try { dur = +a.effect.getTiming().duration || 0; } catch (e) {}
-      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0, dur: dur });
+      var dur = 0, loop = false; try { var tm = a.effect.getTiming(); dur = +tm.duration || 0; loop = tm.iterations === Infinity; } catch (e) {}
+      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0, dur: dur, loop: loop });
     }
+    var paint = flowMode === 'paint';
     todo.forEach(function (r) {
       var a = r.a;
       if (r.running) { try { a.pause(); } catch (e) { return; } }
@@ -283,7 +294,8 @@
       var adv = dt * ((el && el.__animRate) || 1);
       /* OPT-IN: only art that declares its repeat (`__animSym`) is capped; one-shot fades and the refused flash keep real time */
       var per = el && el.__animSym ? r.dur / el.__animSym : 0;
-      if (per > 0 && adv > STEP_MAX_FRAC * per) adv = STEP_MAX_FRAC * per;
+      if (per > 0 && adv > (paint ? PAINT_STEP_FRAC : STEP_MAX_FRAC) * per) adv = (paint ? PAINT_STEP_FRAC : STEP_MAX_FRAC) * per;
+      else if (!per && paint && r.loop && adv > PAINT_STEP_FRAC * r.dur) adv = PAINT_STEP_FRAC * r.dur;
       try { a.currentTime = r.t + adv; } catch (e) {}
     });
   }
@@ -385,7 +397,11 @@
   var flowPhase = {}, flowCyc = {};
   function advanceClock(ms) {
     flowClockMs += ms;
-    for (var k in flowCyc) flowPhase[k] = (flowPhase[k] + ms / 1000 / flowCyc[k]) % 1;
+    for (var k in flowCyc) {
+      var d = ms / 1000 / flowCyc[k];
+      if (d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* no dash steps more than a quarter period per write (see PAINT_STEP_FRAC) */
+      flowPhase[k] = (flowPhase[k] + d) % 1;
+    }
   }
   function writeDashes() {
     var els = document.querySelectorAll('polyline[data-dash-cyc]');
