@@ -3453,8 +3453,8 @@ if (!only && RUN_LIVE) {
      * it, and `precondSaid` latches for the run, so it never came back.
      *
      * `pwr_shutdown` on `hot_zero_power` is the shipped case: its first precondition is REACTOR
-     * POWER above 10 % (the plant reads about 1.9e-7 %) and step 1's acceptance — OUTPUT below
-     * 5 MWe — is already true, so the catch-up fires on the first pass. This is the walkthrough
+     * POWER above 10 % (the plant reads about 1.9e-7 %) and step 1's acceptance — the SCRAM rows since
+     * #880 (OUTPUT below 5 MWe before), met once the fixture has tripped the plant — is already true, so the catch-up fires on the first pass. This is the walkthrough
      * equivalent of the player opening the wrong procedure, which is exactly when the comment has
      * something to say.
      *

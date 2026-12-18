@@ -4364,7 +4364,9 @@
       purpose: 'Shut the reactor down from low power: scram the reactor, which takes the turbine off line with it, set LOAD to 0, and check the steam dump is carrying the heat the fuel still makes. Under 10 plant-minutes.',
       /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
        * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
-       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it. */
+       * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
+       * #880 (2026-12-18): the steps below were reordered (scram first, LOAD 0 second); "step 1's LOAD 0" here and
+       * in the #696 note below means the pre-#880 card. */
       from: 'low_power',
       prereq: ['Reactor at low power, 9 to 20 %, with the turbine on line (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of

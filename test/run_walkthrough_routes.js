@@ -503,6 +503,8 @@ var ROUTES = {
     // arrival (layman pass 4). The step is no longer: 3c's STEAM PRESS 1015-1025 psi row
     // (2026-09-25 bring-down) holds it until the pressure comes down from 1043 psi (34 s,
     // measured on this chain), so `chain_entry_met: ['#3']` came out and the hollow check binds.
+    // #880: since the scram comes first STEAM PRESS is already inside 3c's band at step 3's entry on the typical
+    // route (7.059 MPa, about 1024 psia, met 0.00 min in); 3a (AUTO) is what holds the step there.
     mistakes: [
       /* #880: the old card's order, done back to back (LOAD 0 first, the scram at once): the dump is shut until the trip,
        * but nothing lifts inside ~45 s. Replaces `scram_early` (the scram pressed early on the LOAD step). */
@@ -1287,8 +1289,8 @@ function runJob(legId, routeId, mutId, ctx) {
       if (ts9.porv_open && !W952.open) W952.lifts.push(tt9); W952.open = !!ts9.porv_open;
       if (ts9.prt_disc_ruptured && W952.disc == null) W952.disc = tt9;
       if (ts9.prt_pressure_mpa > W952.prtMax) W952.prtMax = ts9.prt_pressure_mpa; }
-    if (s && s.true_state) { var tsL = s.true_state;   /* #880: every SG safety / PORV lift, every tick (a PORV lift lasts seconds) */
-      ['sg_safety_open', 'porv_open'].forEach(function (k) { if (tsL[k] && !LIFT.open[k]) LIFT.list.push({ k: k, t: s.metadata.sim_time, step: cur + 1 }); LIFT.open[k] = !!tsL[k]; }); }
+    if (s && s.true_state) { var tsL = s.true_state;   /* #880: every SG safety / PORV lift, every tick (a PORV lift lasts seconds); the pressurizer code safeties and the ADV are NOT watched */
+      ['sg_safety_open', 'porv_open'].forEach(function (k) { if (tsL[k] && !LIFT.open[k]) LIFT.list.push({ k: k, t: s.metadata.sim_time, step: cur >= 0 ? cur + 1 : 'setup' }); LIFT.open[k] = !!tsL[k]; }); }
     return s; }
   function t() { return s.metadata.sim_time; }
   function pv(p) { return IL.paramValue(s, p); }
