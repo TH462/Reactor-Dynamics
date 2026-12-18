@@ -253,7 +253,7 @@
    * pump 3784 -> 625, the vessel's flow lines 9682 -> 1098. Uncapped, the generator scroll stepped 1.38 cycles per paint,
    * the 0.5 s ADV jet and the 0.9 s PORV vent close to half, the flow dashes (no cap at all) 0.37+ of a dash. So in paint
    * mode a rotor steps at most PAINT_STEP_FRAC of its visual repeat, any other LOOPING animation at most PAINT_STEP_FRAC of
-   * its cycle (one-shot fades keep real time), and advanceClock caps each flow system's dash phase the same way: such a
+   * its cycle (one-shot fades keep real time), and advanceClock caps each flow system's dash phase the same way (paint mode only): such a
    * machine shows the motion slower than plant speed instead of strobing. Clock mode keeps STEP_MAX_FRAC, and at its
    * 24 Hz a dash at the top speed steps 0.16, under the cap: no change on a fast machine. Gate: verify_paint_strobe.js. */
   function tickAnimations(now) {
@@ -399,7 +399,7 @@
     flowClockMs += ms;
     for (var k in flowCyc) {
       var d = ms / 1000 / flowCyc[k];
-      if (d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* no dash steps more than a quarter period per write (see PAINT_STEP_FRAC) */
+      if (flowMode === 'paint' && d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* paint mode only: no dash steps more than a quarter period per paint (see PAINT_STEP_FRAC); clock mode and a tab resume keep real time */
       flowPhase[k] = (flowPhase[k] + d) % 1;
     }
   }

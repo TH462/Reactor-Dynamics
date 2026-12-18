@@ -2421,7 +2421,7 @@
        * argument as the achieved-rate ruling applies — a colour that is warm on every machine
        * at the top rung trains the player to ignore it. The prefixes below are unchanged. */
       v.className = 'perf-verdict' +
-        (/SPENDING THE WARP BUDGET/.test(p.verdict) ? ' ok' :
+        (/SPENDING THE (WARP|PLAY) BUDGET/.test(p.verdict) ? ' ok' :   /* PLAY: paint mode's 70 ms, 2026-12-18 */
          /COMPUTE-BOUND/.test(p.verdict) ? ' warn' :
          /RENDER-BOUND|SLIPPING|DROPPED/.test(p.verdict) ? ' bad' :
          /healthy/.test(p.verdict) ? ' ok' : '');

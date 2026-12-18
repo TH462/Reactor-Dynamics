@@ -47,7 +47,7 @@ where the two differ or where judgment was exercised.
 
 ## 2026-12-18-develop-f — Paint mode: a quarter repeat per paint, and PLAY spends WARP's 70 ms
 
-- **Decision:** once std_pipe latches paint mode (a machine whose browser paints under 12 frames/s), every periodic board motion (rotors, looping CSS art, flow dashes) moves at most 0.25 of its visual repeat per paint, and the PLAY tier's step budget rises 40 → 70 ms (`ui/app.js` `paintModeBudget`). Clock mode is untouched.
+- **Decision:** once std_pipe latches paint mode (a machine whose browser paints under 12 frames/s), every periodic board motion (rotors, looping CSS art, flow dashes) moves at most 0.25 of its visual repeat per paint, and the PLAY tier's step budget rises 40 → 70 ms (`ui/app.js` `paintModeBudget`). Every cap is gated on paint mode; clock mode (and its tab-resume catch-up) is untouched. The bundle verdict reads any tier inside its step budget as spending it (`ui/perf.js`), so paint-mode PLAY is not told to lower the speed.
 - **Why:** owner 2026-12-18 (SwiftShader): flicker "after playing for a few minutes" and a ~30x warp ceiling. MEASURED on a reproduced profile: 0.4-capped pumps and the uncapped dashes/loops still blinked (pixel A-B-A counts in `verify_paint_strobe.js`'s header); the frame rate is raster-bound there, so step budget 40/60/80 ms gave 20.9/31.6/40.6x at 4.03/3.78/3.78 frames/s.
 - **Cost:** motion slower than plant speed on such a machine; a click can wait up to 70 ms for the current step loop (the WARP figure, #631).
 

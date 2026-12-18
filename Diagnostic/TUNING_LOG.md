@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-f (lane/flicker: owner's SwiftShader flicker "after a few minutes" and the ~30x warp ceiling)
+
+- **Trap: a per-paint step cap below 0.5 is not enough, and a cap on one kind of art is not a cap.** 1.11.1 capped the rotors at 0.4 of a repeat; the pumps still blinked, and the flow dashes, the generator scroll (1.38 cycles/paint), the PORV vent and the ADV jet had no cap. "After a few minutes" is the strip chart filling: render p95 35 → 51 ms over the first ~4 min, so paints spread and every uncapped step grows. MEASURED (software GL, CPU ×6, 2236x1289, PWR2 hot full power 10×, A-B-A blink px over ~117 screencast frames): feed pump 6868 → 1658, RCP 5237 → 1056, condensate 3784 → 625, vessel flow lines 9682 → 1098 with paint-mode rotors, loops and dash phase capped at 0.25. SG bubbles 19001 → 16184: a particle field twinkles at 3 frames/s whatever the cap.
+- **Trap: the warp ceiling was the play budget, not the page.** 60× at budget 40/60/80 ms: 20.9/31.6/40.6× at 4.03/3.78/3.78 frames/s; the frame rate is raster-bound in paint mode, so held-back main-thread time sat idle. Paint mode now gives PLAY 70 ms: 37.6× at 3.84 frames/s. The bundle verdict's green branch was gated on the WARP tier and would have told him to lower the speed; it now reads any tier inside its budget (`run_perf_summary` mutation: re-gated on WARP → caught).
+- Side effect, by arithmetic: looping flashes off the alarm flasher (the SCRAM banner 0.5 s, status flashes 0.5–0.8 s) step a quarter cycle per paint — about 0.6 Hz at 4.6 frames/s; `rcpShake` (0.11 s) reads as a slow wobble.
+- Gate: `test/verify_paint_strobe.js` 7/7; injections red (rotors 0.4, loop cap off, dash cap off, budget not applied).
+
 ## Session log — 2026-12-18-develop-c (lane/recover: #956 the TMI core re-covered itself after the block valve)
 
 - **Trap: a flow that fills the core from below was read as a froth sweeping it.** `froth_flow` (pwr2_fuel) calls the core covered

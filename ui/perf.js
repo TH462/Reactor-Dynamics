@@ -363,10 +363,15 @@
        * behind, and painting it as a problem is how a warning colour stops being read. The
        * discriminator is the BUDGET, not the tier alone: physics well past what it was
        * allowed falls through to the sentence below, on WARP as anywhere else. */
-      if (s.tier === 'warp' && s.step_budget_ms > 0 && s.step_ms.p95 <= s.step_budget_ms * BUDGET_OVERSHOOT) {
-        return 'COMPUTE-BOUND — SPENDING THE WARP BUDGET — the physics is using ' +
-          Math.round(stepShare * 100) + '% of the broadcast interval, which is the ' +
-          s.step_budget_ms + ' ms WARP is given on a quiet plant. Expected; lower the speed setting for more headroom.';
+      /* ANY TIER, since 2026-12-18 (lane/flicker): PLAY in paint mode is handed 70 ms too (ui/app.js paintModeBudget, the
+       * software-rendered machine's idle main thread), and gated on WARP its bundle read "COMPUTE-BOUND ... Lower the speed
+       * setting" for a budget given on purpose. PLAY's shipped 40 ms still falls through once overrun (68 ms > 56). */
+      if (s.step_budget_ms > 0 && s.step_ms.p95 <= s.step_budget_ms * BUDGET_OVERSHOOT) {
+        var warpT = s.tier === 'warp';
+        return 'COMPUTE-BOUND — SPENDING THE ' + (warpT ? 'WARP' : 'PLAY') + ' BUDGET — the physics is using ' +
+          Math.round(stepShare * 100) + '% of the broadcast interval, which is the ' + s.step_budget_ms + ' ms ' +
+          (warpT ? 'WARP is given on a quiet plant' : 'PLAY is given on a software-rendered machine (paint mode)') +
+          '. Expected; lower the speed setting for more headroom.';
       }
       return 'COMPUTE-BOUND — the physics is using ' + Math.round(stepShare * 100) +
         '% of the broadcast budget. Lower the speed setting; this is expected at high acceleration.';

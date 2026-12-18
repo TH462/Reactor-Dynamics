@@ -16,10 +16,12 @@
  * Checks, over every paint for ~12 s with paint mode forced and CPU x6 (StdPipe.paintTick wrapped, so each delta is exactly
  * one paint, no sampler spanning two):
  *   - the regime is reproduced (paint interval long enough that an uncapped step would exceed the cap);
- *   - rotors (`__animSym` art): at most 0.25 of the visual repeat per paint;
+ *   - rotors (`__animSym` art): at most 0.25 of the visual repeat per paint, the cap seen binding;
  *   - looping decoration (iterations infinite, no `__animSym`): at most 0.25 of a cycle per paint, the cap seen binding;
+ *     one-shot animations never capped;
  *   - flow dashes: at most 0.25 of a dash period per paint, the cap seen binding;
- *   - paint mode gives PLAY the 70 ms step budget, and at 60x the physics spends it (warp ceiling: 60x -> 20.9-24.2x
+ *   - paint mode gives PLAY the 70 ms step budget, and at 60x the physics spends it (each engine step made to cost 0.4 ms
+ *     of wall, so the budget binds on any runner) (warp ceiling: 60x -> 20.9-24.2x
  *     before, 37.6x after, frames/s 3.4-4.0 before vs 3.8-4.1 after, same profile).
  * INJECTIONS (run and seen red 2026-12-18): PAINT_STEP_FRAC back to the clock mode's 0.4 for rotors -> "rotors" red;
  * the loop branch removed -> "looping decoration" red; the dash cap removed from advanceClock -> "flow dashes" red;
@@ -74,19 +76,21 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       o.paints = iv.length; o.intervalP50 = Math.round(iv[Math.floor(iv.length / 2)] || 0); res(o); }, 12000);
   }); }, CAP);
   ck('the software-rendered regime is reproduced (paint mode, >= 15 paints, paint interval p50 >= 150 ms)', r.paints >= 15 && r.intervalP50 >= 150, r.paints + ' paints, p50 ' + r.intervalP50 + ' ms');
-  ck('rotors (impellers, turbine blades) step at most 0.25 of their visual repeat per paint', r.rot.n >= 10 && r.rot.mx <= CAP + EPS, JSON.stringify(r.rot));
-  ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, and the cap binds', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS, JSON.stringify(r.loop));
+  ck('rotors (impellers, turbine blades) step at most 0.25 of their visual repeat per paint, and the cap binds', r.rot.n >= 10 && r.rot.bound > 0 && r.rot.mx <= CAP + EPS, JSON.stringify(r.rot));
+  ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, the cap binds, one-shot animations are never capped', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS && r.once.capped === 0, JSON.stringify(r.loop) + ', one-shot ' + JSON.stringify(r.once));
   ck('flow dashes step at most 0.25 of a dash period per paint, and the cap binds', r.dash.n >= 10 && r.dash.bound > 0 && r.dash.mx <= CAP + EPS, JSON.stringify(r.dash) + ', reversals ' + (r.reversals || 0));
   // ---- the warp ceiling: paint mode spends the idle main thread on the physics
   var w = await p.evaluate(function () { return new Promise(function (res) {
-    var s = RD.__dev.service(); s.timeAcceleration = 60; var ms = [], t0 = Date.now();
+    /* EVERY STEP COSTS 0.4 ms of wall (busy-wait on the engine step), so 300 steps at 60x need ~120 ms on any runner and
+     * the budget always binds: 40 ms stops near 44 ms p50, 70 near 75. */
+    var s = RD.__dev.service(), eng = s.engine, st0 = eng.step;
+    eng.step = function () { var e = performance.now() + 0.4; while (performance.now() < e) {} return st0.apply(this, arguments); };
+    s.timeAcceleration = 60; var ms = [], t0 = Date.now();
     var iv = setInterval(function () { if (s._perfStepMs != null) ms.push(s._perfStepMs);
-      if (Date.now() - t0 > 6000) { clearInterval(iv); ms.sort(function (x, y) { return x - y; });
+      if (Date.now() - t0 > 6000) { clearInterval(iv); eng.step = st0; ms.sort(function (x, y) { return x - y; });
         res({ budget: s.pacing.stepBudgetMs, tier: s._tier, stepP50: Math.round(ms[Math.floor(ms.length / 2)] || 0), steps: s._perfSteps, req: s._perfStepsRequested }); } }, 100); }); });
   ck('paint mode gives PLAY the 70 ms step budget', w.budget === 70 && w.tier === 'play', JSON.stringify(w));
-  /* > 50 ms: with the budget left at 40 the loop stops at 44 ms p50 here (125 of 300 steps). A runner fast enough to do all
-   * 300 steps inside 40 ms has no warp ceiling to lift and passes on `steps === req`. */
-  ck('at 60x the physics spends it (step p50 > 50 ms, past the 40 ms budget, or every requested step done)', w.stepP50 > 50 || (w.steps > 0 && w.steps === w.req), JSON.stringify(w));
+  ck('at 60x the physics spends it (step p50 >= 65 ms: 40 stops at <= 58 here, 25-step clock reads; 70 cannot stop under 70)', w.stepP50 >= 65 && w.steps > 0 && w.steps < w.req, JSON.stringify(w));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
