@@ -153,12 +153,13 @@ function paint(CM, P, stores, active, win, pickT0, opsNew, opsOld) {
 // ---- the cases ----
 function scenarios(CM, only) {
   var res = {};
-  function run(name, seed, fn) { if (only && name.indexOf(only) !== 0) return; var P = Plant(seed), st = { stores: {}, bad: 0, paints: 0 }; fn(P, st); res[name] = st; }
+  function run(name, seed, fn) { if (only && name.indexOf(only) !== 0) return; var P = Plant(seed), st = { stores: {}, bad: 0, paints: 0, maxLen: 0 }; fn(P, st); res[name] = st; }
+  function track(st) { for (var k in st.stores) if (st.stores[k] && st.stores[k].cnt.length > st.maxLen) st.maxLen = st.stores[k].cnt.length; }
   var A = [{ col: 0, side: 'ind' }, { col: 0, side: 'phys' }, { col: 1, side: 'ind' }, { col: 3, side: 'ind' }];
   function go(P, st, act, win, n, simPer, nFine, pick) {
     for (var i = 0; i < n; i++) {
       P.broadcast(simPer, nFine);
-      st.bad += paint(CM, P, st.stores, act, win, pick ? pick(P) : null); st.paints++;
+      st.bad += paint(CM, P, st.stores, act, win, pick ? pick(P) : null); st.paints++; track(st);
     }
   }
   run('1x cadence, 300 s window, NaN gaps, both sides', 1, function (P, st) { go(P, st, A, 300, 7000, 0.1, 1); });
@@ -181,6 +182,23 @@ function scenarios(CM, only) {
   run('reset to an empty buffer, then refill', 7, function (P, st) {
     go(P, st, A, 300, 800, 0.5, 2); P.buf = []; go(P, st, A, 300, 800, 0.5, 2);
   });
+  /* The left edge moving BACK while the store's last folded row survives: right after a prune
+   * (fromG = bOrigin + 1), pop every row of the newest bucket — t1 falls back one bucket, so does
+   * bOrigin, and the bucket now at bk = 1 is older than the store holds. The `fromG <= bOrigin + 1`
+   * guard must rebuild; without it that bucket would draw empty. */
+  run('left edge moves back after a prune, last folded row survives', 10, function (P, st) {
+    st.events = 0;
+    for (var i = 0; i < 4000; i++) {
+      P.broadcast(0.5, 2); st.bad += paint(CM, P, st.stores, A, 300, null); st.paints++; track(st);
+      var buf = P.buf, t1 = buf[buf.length - 1].t, t0 = t1 - 300, spb = 300 / NB, bO = Math.floor(t0 / spb), sto = st.stores['0|ind'];
+      if (i < 1200 || i - (st.lastEv || 0) < 40 || !sto || sto.fromG !== bO + 1 || !sto.last) continue;   // warm (buffer > window), and spaced out
+      var gL = Math.floor(t1 / spb), k = buf.length - 1;
+      while (k > 0 && Math.floor(buf[k].t / spb) >= gL) k--;
+      if (buf[k] !== sto.last || Math.floor((buf[k].t - 300) / spb) >= bO) continue;   // must move the left edge back
+      P.rewindTo(buf[k].at); st.bad += paint(CM, P, st.stores, A, 300, null); st.paints++; st.events++; st.lastEv = i;
+    }
+    if (!st.events) st.bad++;   // the case never arose: the check would be hollow
+  });
   run('window wider than retention: rows shifted off a visible bucket', 8, function (P, st) {
     P.rec = 300; go(P, st, A, 600, 2500, 0.5, 2);
   });
@@ -202,7 +220,11 @@ function cost(CM) {
 
 function checks(CM, only) {
   var out = [], sc = scenarios(CM, only && only.indexOf('identical: ') === 0 ? only.slice(11) : (only ? '\u0000' : null));
-  Object.keys(sc).forEach(function (k) { out.push({ name: 'identical: ' + k, ok: sc[k].bad === 0 && sc[k].paints > 0, note: sc[k].bad + ' mismatched series-paints of ' + sc[k].paints + ' paints' }); });
+  Object.keys(sc).forEach(function (k) { out.push({ name: 'identical: ' + k, ok: sc[k].bad === 0 && sc[k].paints > 0, note: sc[k].bad + ' mismatched series-paints of ' + sc[k].paints + ' paints' + (sc[k].events != null ? ', ' + sc[k].events + ' edge-back events' : '') }); });
+  if (!only || only.indexOf('store size') === 0) {
+    var mx = 0, sc2 = only ? scenarios(CM, '1x cadence') : sc; Object.keys(sc2).forEach(function (k) { if (sc2[k].maxLen > mx) mx = sc2[k].maxLen; });
+    out.push({ name: 'store size: at most 2 x plot width buckets per series', ok: mx > 0 && mx <= 2 * NB, note: 'largest ' + mx + ', bound ' + (2 * NB) });
+  }
   if (only && only.indexOf('cost:') !== 0) return out;
   var c = cost(CM);
   out.push({ name: 'cost: paint work at 9k vs 2k visible rows within 1.3x', ok: c.ratio <= 1.3,
@@ -211,10 +233,35 @@ function checks(CM, only) {
   return out;
 }
 
+/* ---- THE STORE'S PREMISES, CHECKED IN THE SOURCE (critic round 1, M1) ----
+ * bucketMeans assumes ui/app.js changes chartBuf ONLY by: pushing new rows at the end (strictly later t), popping
+ * off the end (a rewind), shifting off the front (retention), and building a NEW array (thinning, every reset);
+ * never a write into a stored row. Every write site in app.js is collected and must match this allowlist exactly.
+ * Blind spot: a write through an alias (`var r = chartBuf[k]; r.v[0] = …`) — none today; grep before adding one. */
+var APP = fs.readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+var ALLOW = { 'var chartBuf = []': 1, 'chartBuf.pop(': 1, 'chartBuf.push({ t: fg,': 1, 'chartBuf.push({ t: gridT,': 1,
+              'chartBuf.shift(': 1, 'chartBuf = keep': 1, 'chartBuf = []': 3 };
+function writeSites(src) {
+  var re = /(var\s+)?chartBuf(\s*=(?!=)\s*[\w\[\]]+|\.(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\((\{\s*t:\s*\w+,)?|(\[[^\]]*\])+(\.\w+|\[[^\]]*\])*\s*(=(?!=)|[-+*\/|&]=|\+\+|--)|\.length\s*=(?!=))/g, m, got = {};
+  while ((m = re.exec(src))) { var k = m[0].replace(/\s+/g, ' ').replace(/\(\{ t: (\w+),$/, '({ t: $1,'); got[k] = (got[k] || 0) + 1; }
+  return got;
+}
+function siteCheck(src) {
+  var got = writeSites(src), extra = [], missing = [];
+  Object.keys(got).forEach(function (k) { if (ALLOW[k] !== got[k]) extra.push(k + ' x' + got[k]); });
+  Object.keys(ALLOW).forEach(function (k) { if (!got[k]) missing.push(k); });
+  return { ok: !extra.length && !missing.length, note: extra.length || missing.length ? 'unexpected: ' + extra.join('; ') + (missing.length ? ' | missing: ' + missing.join('; ') : '') : Object.keys(got).length + ' write patterns, all allowed' };
+}
 var pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (note ? '   (' + note + ')' : '')); }
 var base = checks(load(SRC));
 base.forEach(function (c) { ck(c.name, c.ok, c.note); });
+var sc0 = siteCheck(APP); ck('app.js writes chartBuf only at the allowed sites', sc0.ok, sc0.note);
+[['a write into a stored row', 'chartBuf[chartBuf.length - 1].v[0] = 0;'], ['an in-place sort', 'chartBuf.sort(function (a, b) { return a.t - b.t; });'],
+ ['a splice into the middle', 'chartBuf.splice(3, 1);']].forEach(function (inj) {
+  var planted = APP.replace('function drawChart() {', 'function drawChart() { ' + inj[1]);
+  ck('injection red: ' + inj[0] + ' in app.js', planted !== APP && !siteCheck(planted).ok, 'watches "app.js writes chartBuf"');
+});
 
 // ---- injections: each must turn its named check red ----
 var MUT = [
@@ -224,6 +271,8 @@ var MUT = [
   ['no row-identity check after a rewind pop', "if (k >= 0) from = k + 1; else store = null;", "from = k >= 0 ? k + 1 : lowerG(rows, store.fromG, spb);", 'identical: rewind pop'],
   ['no array-identity check (thinning, reset)', "store && store.rows === rows && store.spb", "store && store.spb", 'identical: 60x cadence'],
   ['no bucket-width check (window change, pick framing)', "store.rows === rows && store.spb === spb &&", "store.rows === rows &&", 'identical: window change'],
+  ['no left-edge guard (edge moved back after a prune)', "store.spb === spb && store.fromG <= bOrigin + 1)", "store.spb === spb)", 'identical: left edge moves back'],
+  ['no pruning of scrolled-off buckets', "if (dead > 0 && dead * 2 > store.cnt.length) {", "if (false) {", 'store size'],
   ['store rebuilt every paint (the old cost)', "var from = -1;", "var from = -1; store = null;", 'cost:'],
 ];
 MUT.forEach(function (m) {
