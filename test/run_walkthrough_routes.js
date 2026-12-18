@@ -420,7 +420,10 @@ var ROUTES = {
   },
   pwr_lower_power: {
     chain_steps: { '#1': { policy: 'seq', cmds: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'chem+30' }] } },   // #879: from the climb the card's number is 30 ppm above BORON CHEM
-    forbid_raise: { '#2': LP_FORBID, '#3': LP_FORBID, '#4': LP_FORBID, '#5': LP_FORBID },   /* 5 steps since #825 (old step 3 merged into 2) */
+    /* #942 (2026-12-18): step 5 also forbids COOLDOWN RATE HI. MEASURED, typical route on the old card (10 taps after the cuts, then 5):
+     * -94.6 / -107.8 / -106.4 degF/hr at seeds 42 / 7 / 123, the alarm (-100) raised at 7 and 123; on 3 and 3 (the card since #942):
+     * -77.2 / -81.4 / -77.4, rewind_mid_load50 -87.7, every route complete. overinsert_5 (60 taps at once) raises it honestly and allows it by name. */
+    forbid_raise: { '#2': LP_FORBID, '#3': LP_FORBID, '#4': LP_FORBID, '#5': LP_FORBID.concat(['cooldown_rate_high']) },   /* 5 steps since #825 (old step 3 merged into 2) */
     /* step 2's relation row (relations plan, 2026-10-15) must tick ON ITS OWN on the typical route, never by its
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
     own_row: { step: 2, row: 1 },   /* the relation row is 2a's HEAD since #825 (was the third row, a cont of 2b) */
@@ -448,7 +451,7 @@ var ROUTES = {
        * while the tile reads above 577 degF after the last cut -- so 4-6 renumber to 3-5. */
       '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
       '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_rate: 5 } },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, last: { pull: 3, wd_rate: 5 } },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -456,6 +459,7 @@ var ROUTES = {
        * the first insert the card asks for (tile above 577 degF after a cut) taken as 80 steps at once, not 3 taps. */
       { id: 'insert_x2', kind: 'overshoot', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 80, dwell: 600 } },
       { id: 'rewind_mid_load50', kind: 'rewind mid-step', at: 'cmd:set_load_target:2', set: { rewind_after: 120 } },
+      { id: 'typical_seed7', kind: 'seed', at: '#5', seed: 7, must_complete: true, set: {} },   /* #942: the old card raised COOLDOWN RATE HI on this seed, not on 42 */
       /* RELATIONS PLAN, lower power 2 (2026-10-15): rods driven in ahead of the load, 10 steps every 30 plant-s while the
        * tile reads above 570 degF. MEASURED seeds 42 / 7: power falls with the water COOLING, the relation row never
        * latches, and its row-level `overtaken` (power under 85 %) relieves it at 2.2 plant-min; the step completes at
@@ -467,7 +471,7 @@ var ROUTES = {
         override: {
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60, trim_after_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, trim_after_s: 60, last: { pull: 5, wd_rate: 5 } } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, trim_after_s: 60, last: { pull: 3, wd_rate: 5 } } } },
       /* #825 critic round 1: the SLOW CUTTER -- cuts 180 plant-s apart, the card's taps after each cut. The `mwe_output steady`
        * rows of 96fbe70f ticked the trim 10-11 s after such a cut; `stopped` on the LOAD target holds it 120 s. */
       { id: 'slow_cut_180', kind: 'slow cuts', must_complete: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
@@ -476,9 +480,9 @@ var ROUTES = {
            * previous step's last-cut heat arrive on its own */
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
           '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 10, dwell: 60, delay_s: 60, last: { pull: 5, wd_rate: 5 } } } },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 3, dwell: 60, delay_s: 60, last: { pull: 3, wd_rate: 5 } } } },
       /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
-      { id: 'overinsert_5', kind: 'overshoot', at: '#5', set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
+      { id: 'overinsert_5', kind: 'overshoot', at: '#5', forbid_allow: ['cooldown_rate_high'], set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
        * At 570 on the 1/T plant the water cooled faster (568.8 degF at 3.5 min vs 571.5 linear), so the inserts stopped one pull
        * early (bank 536 vs 526) and the LAST cut, 80 -> 75 MW at 4.27 min, landed on still rods: power -4.2 points with Tavg
@@ -1129,6 +1133,10 @@ var MUTATIONS = [
     why: 'lower-power 5 without its COOLDOWN RATE row and with 10 taps after the last cut: the plant goes on cooling after the card',
     mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.p !== 'tavg_rate_ind_c_per_hr'; }); P.steps[4].accs[3].cont = false; P.steps[4].accs[3].ask = 'x'; },
     override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 } } },
+  /* #942: step 5 at the old tap counts (10 after the cuts to 25 and 20, then 5): seed 7 reached -107.8 degF/hr and raised COOLDOWN RATE HI. */
+  { id: 'lower_old_taps_5', leg: 'pwr_lower_power', route: 'typical_seed7', expect: 'forbid',
+    why: 'lower-power 5 at its old 10-then-5 taps: the typical player at seed 7 raises COOLDOWN RATE HI',
+    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_rate: 5 } } } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
     mutate: function (P) { var e = P.steps[1].accs.filter(function (x) { return x.op === 'moves'; })[0]; e.overtaken.op = '<'; e.overtaken.v = 999; e.v = 999; } },
@@ -2874,7 +2882,7 @@ function verdicts(r) {
     v.end_press = { ok: res.end.pressure_psia <= epm, name: 'the leg ends with PRIMARY PRESSURE under the RHR suction interlock (' + epm + ' psia)',
       note: f(res.end.pressure_psia) + ' psia at the end' };
   var fb = [];
-  (r.steps || []).forEach(function (st) { (st.forbid || []).forEach(function (id) { (st.raised || []).forEach(function (a) { if (a.indexOf(id + '@') === 0) fb.push('step ' + st.n + ' ' + a); }); }); });
+  (r.steps || []).forEach(function (st) { (st.forbid || []).forEach(function (id) { if (misP && misP.forbid_allow && misP.forbid_allow.indexOf(id) >= 0) return; (st.raised || []).forEach(function (a) { if (a.indexOf(id + '@') === 0) fb.push('step ' + st.n + ' ' + a); }); }); });
   if ((r.steps || []).some(function (st) { return st.forbid; }) && !(misP && misP.no_forbid))
     v.forbid = { ok: fb.length === 0, name: 'no step raises an alarm its card is written to prevent (read every 4 s of wall at the card\'s speed)',
       note: fb.length ? 'RAISED ' + fb.join('; ') : 'none' };

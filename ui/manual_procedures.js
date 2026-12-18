@@ -3401,7 +3401,7 @@
            * plant-min and 660.5 at 25.2 after the press (MEASURED, seed 42, 10x).
            * ⚠ 2026-11-03 (#825): ON THE ROUTES HARNESS'S PLAYER, 663 ppm LANDS 44 TO 48 PLANT-MIN AFTER THE PRESS
            * (step 9's 9c row), not 24 -- the 24.1 above was the replay's pace and is not the player's. */
-          control: 'Boron control', target: 'BORON target reads 855 ppm, ON lit',
+          control: 'Boron control', target: 'BORON target reads 855 ppm',
           /* `wait_hint` ("The dilution keeps working between stages. Start it now.") dropped
            * 2026-09-24: 3a's note already says it in his words, and a string hint would print a
            * second speed line under 3a's own "Suggested time warp: 1×". */
@@ -3943,7 +3943,7 @@
         { text: 'Start adding boron before any load comes off.',
         why: 'Coming down is the climb in reverse. Each percent of power shed hands reactivity back as the fuel cools and the water thickens. Boron carries part of it out; rods take the rest.',
           aim: 'Shedding power hands reactivity back, so slow boron has to be working already.',
-          control: 'Boron control', target: 'BORON target 680 ppm, or BORON CHEM plus 30 ppm at 650 or more, ON lit',
+          control: 'Boron control', target: 'BORON target 680 ppm, or BORON CHEM plus 30 ppm at 650 or more',
           /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
            * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
@@ -3972,7 +3972,6 @@
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    ask: 'Set the boron target in the BORON card\'s box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.',
                    label: 'BORON target reads 680 ppm, or BORON CHEM plus 30 ppm at 650 or more' }],
-          note: 'Press ON before setting the target: pressing ON resets the target to the current reading.',
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
          * *(OWNER, #724 item 18: "this step has yuou put rods in after lowering turbine output to
@@ -4111,7 +4110,7 @@
            * typical route ends in band (568.0 / 560.7 / 555.9 degF). Hence the b note: leave the rods, do not insert into a
            * cold plant. */
         { text: 'Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.',
-        why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it. COOLDOWN RATE (under the ECCS card) reads below zero for most of steps 3 to 5: the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. Step 5 ends by bringing it back near zero.',
+        why: 'STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it. COOLDOWN RATE (under the ECCS card) reads below zero for most of steps 3 to 5, down to about −80 °F/hr: the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. Step 5 ends by bringing it back near zero.',
           aim: 'Each drop is the same pair of moves: turbine first, rods second.',
           control: 'Turbine Load', target: 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 720, wait_hint: false,
@@ -4272,7 +4271,11 @@
           accs: [/* TWO-SIDED (#736): 15.00 at the end of this hold, 30.00 at its entry, 0 on a
                   * scram — and this is the leg's LAST step, the one whose latched floor let the
                   * completion banner fire on a dead plant. */
-                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.',
+                 /* #942 (2026-12-18): 10 taps after the cuts and 5 after them -> 3 and 3. MEASURED, route runner, typical seeds 42 / 7 / 123:
+                  * COOLDOWN RATE bottomed at -94.6 / -107.8 / -106.4 degF/hr on the old counts (COOLDOWN RATE HI, -100, at 7 and 123), -77.2 /
+                  * -81.4 / -77.4 on 3 and 3; 5 and 3 gave -87.1 / -88.7 / -86.5. Every route still completes, the step's peak is 557-563 degF
+                  * (note: under about 566) and 12 to 30 taps in all (note). The route gate now forbids the alarm in this step. */
+                 { p: 'mwe_output', op: '~', v: 15, tol: 2, ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 3 times.',
                    note: 'INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.',
                    wait_speed: 10,
                    label: 'OUTPUT settled near 15 MW' },
@@ -4286,11 +4289,11 @@
                   * so a player cutting every 180 s had the trim tick 10-11 s after the cut, at 573.0 degF. */
                  { p: 'load_target_mwe', op: 'stopped', v: 120,
                    hl: ['Insert'], hl_watch: ['Tavg'],
-                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.',
+                   ask: 'After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 3 times.',
                    wait_speed: 10,
                    label: 'No LOAD cut for 2 plant-minutes' },
-                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.',
-                   note: 'About 20 to 40 taps in all, the ones after each cut included.',
+                 { p: 'tavg_c', op: '<', v: 291.38, ask: 'Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.',
+                   note: 'About 10 to 30 taps in all, the ones after each cut included.',
                    wait_speed: 10,
                    label: 'AVG COOLANT TEMPERATURE below 557 °F' },
                  /* #879: the leg's last word on temperature had no floor, and a replay that ended at 506 degF scored 29/29.
@@ -4308,7 +4311,7 @@
                  { p: 'tavg_rate_ind_c_per_hr', op: '~', v: 0, tol: 16.39,
                    hl: ['Withdraw'], hl_watch: ['Tavg', 'Residual Heat Removal (RHR)'],
                    ask: 'Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.',
-                   note: 'If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.',   /* #942 item 3: MEASURED (route runner, typical seeds 42/7 and 7 mistake routes) REACTOR POWER bottoms at 9.4 to 11.4 % in step 5 and settles 12.8 to 13.6 % at 15 MW once the rate is in; the typical player withdraws 10 times here */
+                   note: 'If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.',   /* #942 item 3: MEASURED on the old 10/5 taps (route runner, typical seeds 42/7 and 7 mistake routes) REACTOR POWER bottomed at 9.4 to 11.4 % in step 5 and settled 12.8 to 13.6 % at 15 MW; on 3 and 3 (2026-12-18) the typical player still withdraws 10 times here, which is what the note rests on */
                    wait_speed: 10,
                    label: 'COOLDOWN RATE between −30 and +30 °F/hr' },
                  { cont: true, p: 'tavg_c', op: '~', v: 290.0, tol: 4.16,
@@ -4569,7 +4572,7 @@
         { text: 'Add the boron a cold core needs before any cooling starts.',
         why: 'Cold water adds reactivity, so a core that is safely shut down hot needs more boron to stay that way cold: 938 ppm at 122 °F. The boron goes in before the cold arrives.',
           aim: 'Cold water makes the chain reaction easier, so the boron goes in first.',
-          control: 'Boron control', target: 'BORON reads 938 ppm, ON lit',
+          control: 'Boron control', target: 'BORON reads 938 ppm',
           /* 3 ppm A MINUTE IS THE PLANT'S OWN NUMBER, AND IT IS FLAT (#753, re-measured 2026-09-14
            * after the figure was filed as refuted). BORATION AND DILUTION ARE NOT THE SAME SHAPE:
            * dilution is a first-order approach and slows as it closes, which is the finding that
