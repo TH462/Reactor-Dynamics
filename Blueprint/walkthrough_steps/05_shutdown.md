@@ -32,7 +32,7 @@ Suggested time warp: 1×.
 
 Background
 
-A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.
+A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights: leave it, aux feed now carries the steam generator. The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.
 
 [HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power, Generator Output (steady)]
 
@@ -40,7 +40,7 @@ A planned scram from low power: both rod banks drop into the core and the chain 
 
 2. Take the load demand off the turbine.
 
-*A tripped turbine is brought back from LOAD 0.*
+*Clear the load setting the trip left behind.*
 
 ()2a. Set LOAD to 0 MW.
 
@@ -60,7 +60,7 @@ The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it h
 
 *With the turbine off line, the steam dump is where the decay heat leaves.*
 
-()3a. Press AUTO on the STEAM DUMP card until its status reads STM PRESS.
+()3a. Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.
 
 Suggested time warp: 1×.
 

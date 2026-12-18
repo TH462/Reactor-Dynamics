@@ -4443,7 +4443,7 @@
          * (the one-decimal tile's "5.0" band floor). OUTPUT `< 4.5`: drawn `r0()`, so 4.5 is the floor of the band that
          * draws "4" (#749); never met on entry (10 MWe standalone, ~15 chained). */
         { text: 'Shut the reactor down.',
-        why: 'A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.',
+        why: 'A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights: leave it, aux feed now carries the steam generator. The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.',
           aim: 'Hot Standby is a shut-down reactor, and a scram gets it there in seconds.',
           control: 'SCRAM', target: 'both rod positions 0 of 627; REACTOR POWER falling below 5 %; OUTPUT below 5 MWe',
           cmd: { action: 'scram' }, hold: 60, wait_hint: false,
@@ -4471,7 +4471,7 @@
          * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
         { text: 'Take the load demand off the turbine.',
         why: 'The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe the turbine has no load waiting when the startup latches it again; that walkthrough raises LOAD itself.',
-          aim: 'A tripped turbine is brought back from LOAD 0.',
+          aim: 'Clear the load setting the trip left behind.',
           control: 'Turbine Load', target: 'LOAD reads 0 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
           wait_speed: 1, speed_text: true,
@@ -4533,7 +4533,7 @@
           wait_speed: 10, speed_text: true,
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Press AUTO on the STEAM DUMP card (amber after the trip, or dark if the dump was not in AUTO) to return it to normal: it turns green and its status reads STM PRESS.',
+                   ask: 'Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  { p: 'power_pct', op: '<', v: 0.95,
                    hl_watch: ['Reactor Power'],
@@ -4813,7 +4813,7 @@
            * into this leg. */
           accs: [{ cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_press_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
-                   ask: 'Check STEAM DUMP AUTO is green and its status reads STM PRESS. If not, press AUTO.',
+                   ask: 'Check STEAM DUMP AUTO is green and the status word at the top right of the card reads STM PRESS. If not, press AUTO.',
                    wait_speed: 1, label: 'STEAM DUMP AUTO lit, status STM PRESS' },
                  /* 4b: the box renders whole psi, so "120" is [119.5, 120.5) psi = 0.8274 +/- 0.0035 MPa. */
                  { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035,
