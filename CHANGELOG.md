@@ -37,6 +37,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the steam dump no longer chatters while it modulates (2026-12-18, #960)
+
+- **The steam dump valve positioner now lags its command** (3 s, so a full stroke still finishes inside Ginna's "3 to 20 sec"). Before, the valve copied every flicker of the Tavg gauge's noise. On the owner's 100 → 90 → 80 MWe ride, reversals of 0.5 % or more fell from 435 to 109 and the median move from 1.42 % to 0.22 % per half second; at hot standby in steam-pressure mode reversals fell from 790 to 75. Trip-open is unchanged (3 s).
+
 ## [Alpha 1.11.2] — 2026-12-18
 
 ### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
