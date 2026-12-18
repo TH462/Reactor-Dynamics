@@ -314,6 +314,19 @@ ck('...and on that branch letdown is isolated at the ECCS STOP, so the row\'s LE
   ck('a save from before the check-offs loads, and checks what still holds', done() === '0,1,2,6', done());
 })();
 
+/* NO VERDICT FROM A PUMP BUMPED BACK ON MID-ACCIDENT (#955, owner playtest mxsyilq2, public 1.11.1): pumps off at 80.15 min, one
+ * back on 6 s later, before the block valve or any ECCS restart. With the row's old `after: 'off'` it checked and the verdict read
+ * "never damaged" for 1.3 min, 70 min before his damage latched. INJECTION: `after: 'restart'` back to 'off' -> red. */
+(function () {
+  var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime;
+  to(q, t0 + 480); q.handleCommand({ action: 'set_afw_block', open: true }); q.handleCommand({ action: 'set_hpi', active: false });
+  to(q, t0 + 4810); q.handleCommand({ action: 'set_rcp', running: false });
+  to(q, t0 + 4816); q.handleCommand({ action: 'set_rcp', running: true }); var z = to(q, t0 + 4846);
+  var LT = RD.FREE_PLAY_STARTS.three_mile_island.list, d = ss(q).done || [], v = RD.startVerdict(LT, z.true_state, z.instruments, d);
+  ck('a pump bumped back on at 80 min, before the block valve or an ECCS restart, does not check the last row or give a verdict',
+     z.true_state.pump_running === true && d.indexOf(14) < 0 && v === null, 'done ' + d.join(',') + '; verdict ' + v);
+})();
+
 /* THE VERDICT'S PICKER (RD.startVerdict, simulation_service.js): none until the RCP ON row is checked; then by fuel_damaged.
  * INJECTION: the picker's `done` test dropped -> the first goes red. */
 (function () {

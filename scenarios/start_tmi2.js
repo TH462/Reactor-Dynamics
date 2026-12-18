@@ -188,7 +188,11 @@
           // "2275 psig" at 14 h 43 min, then the pump "was run for 10 seconds, with normal amperage and flow" (NUREG/CR-1250
           // Vol. II Pt 2, p. 331).
           ['15 h 50 min', 'Press ON on the RCP FLOW card.', 'At 0 SUBCOOLING MARGIN it cavitates.',
-            { act: true, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'off' }, hl: ['RCP — On'] }]] }],
+            { act: true, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'restart' }, hl: ['RCP — On'] }]] }],
+          // AFTER THE ECCS RESTART, NOT AFTER THE PUMPS STOP (#955, owner playtest mxsyilq2): with `after: 'off'` a pump bumped
+          // back on mid-accident (his 80.1 min, before any recovery) checked this row and RD.startVerdict printed "the fuel was
+          // never damaged" for 1.3 min, 70 min before his fuel damage latched (152.7 min). 1979's restart came after injection
+          // was back; so does the row now. run_start_tmi2 replays his bump.
       /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): once RCP ON is checked it replaces `end` (RD.startVerdict).
        * 1979's damage at 140-150 min: NUREG/CR-1250 (the window run_start_tmi2 gates the list's route against).
        * AFW IS IN THE LINE (critic round 1, 2026-12-15): with the AFW never opened the block valve and ECCS START at 1 h 25 min

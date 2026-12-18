@@ -54,6 +54,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Fixed — Three Mile Island: no verdict from a pump bumped back on mid-accident (#955, owner playtest)
+
+- The start list's last row (RCP ON, "15 h 50 min") checked off on any pump restart after a stop, and its verdict "the fuel was never damaged" then showed. On the owner's route (pumps off 80.15 min, one back on 6 s later) it read for 1.3 min, 70 min before his fuel damage latched. The row now waits for the ECCS restart row, as 1979's restart came after injection. `run_start_tmi2` 79 -> 80, the new check red with the old guard (verdict printed at 80 min).
+
 ### Changed — a feedback report carries the whole session (owner, 2026-12-18)
 
 - Owner: "Can we make it so when I send feedback on the test site it sends the whole recording instead of cutting it off?" The recorder kept the newest 14,400 rows (4 h at 1×) and dropped older ones, so his 5 h 31 min TMI report (`mxsyilq2`) arrived starting at 5238 s. A full ring now merges its older half in pairs (later value, min/max of both buckets), so the start of the session stays, a 3 s spike in a merged stretch still shows, recent hours keep 1 s rows, and the row count, hence the upload size, is unchanged. `manifest.sampling.compactions` says how many times; `fetch_bug_reports.js` prints it. Applies to every channel. `run_diag_bundle` 70 -> 74 (4 of the new checks red with the old drop restored).
