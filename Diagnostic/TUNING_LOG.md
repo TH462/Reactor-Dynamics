@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-d (lane/ratebox: #959 the power-reduction walkthrough on the walked load)
+
+- **Trap: a load walked at RATE hands the rods the heat a whole cut handed the dump.** Before #959 each 5 MW cut landed whole, armed C-7 and the steam dump carried the excess; walked at 5 MWe/min, C-7 never arms. On the old taps all four chains raised SG PRESS HIGH (7.33 MPa, 1063 psia) in `pwr_lower_power` 4 and 5 (chain:climb 573.4 / 565.5 °F). The alarm sits near 572 °F at 30 MW and 562 °F at 15 MW. The one entry and the 5 MW-a-plant-minute stair are the same plant to the decimal (the reference walks either way).
+- **Card (route runner seed 42, both routes):** LOAD typed once per step; step 4 at 8 taps (was 5); step 5 adds 4 taps every half plant-minute while LOAD walks at 554 °F or more, then 3 a plant-minute from 557. Chains' step-5 peaks 557.1–560.0 °F, steam 1032–1056 psia (chain:chain 7 psi under the alarm, thin; seed 7 1039–1047); typical seeds 42 / 7 / 123 bottom at −90 / −91 / −90 °F/hr against −100; every route completes, no forbidden alarm. Rejected, measured: 553 °F stop (COOLDOWN RATE HI −103 on insert_x2), 10 taps in step 4, more boron on the climb path, heavier taps after the walk.
+- **Why the previous builder's 8/10-tap probe "changed nothing":** NOT REPRODUCED. The chain uses `ROUTES.pwr_lower_power.steps` plus `chain_steps['#1']` only; WR_OVERRIDE reaches it. At 10 taps chain:climb step 4 peaked 566.1 °F (was 573.4), bank 495, no alarm; step 5 still alarmed.
+- **Injections:** lower_no_row_overtaken_2 red again (rods_lead_2 566 → 564 °F); lower_old_taps_5 re-formed walked (−115 °F/hr); + lower_old_taps_walked (chain:climb); lower_last_step_unsettled and lower_latch_steady_form RETIRED (blind on every form; reasons at their old place in the route runner). New route-runner knobs: `walk{pull,dwell,above}` in `load_stair`, `WR_SET`, four more `WR_TRACE` fields.
+- **Critic round 1 (MEDIUM): the half-minute is load-bearing.** Walk taps once a plant-minute (the rhythm 2a-4a teach) raise SG PRESS HIGH on the chains (562.3-562.4 °F, 1070-1071 psia); 8 a plant-minute raise COOLDOWN RATE HI. 5a now leads with "Now twice as often"; + injection lower_walk_minute_5 (chain:climb, red at 562.4 °F).
+- Gates: routes_c 170/170 (was 164/168 tracked red), routes_e 219/219 (was 217/221 tracked red), checklist_pwr2_b 208/1 (its tracked raise-power 2ar.7), routes A/B/D/F, checklist_pwr2/_c/_d, checklist, procedures(+stack), campaign at baseline.
+
 ## Session log — 2026-12-18-develop-c (lane/recover: #956 the TMI core re-covered itself after the block valve)
 
 - **Trap: a flow that fills the core from below was read as a froth sweeping it.** `froth_flow` (pwr2_fuel) calls the core covered

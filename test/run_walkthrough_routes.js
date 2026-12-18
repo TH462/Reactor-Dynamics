@@ -442,16 +442,22 @@ var ROUTES = {
     steps: {
       /* LAYMAN PASS 7 (2026-09-26) S-5: 2a/2b walk LOAD down 5 MW a plant-minute with 3-step inserts
        * whenever the tile reads above 577 degF; the alarms that one 25 MW cut raised are forbidden */
-      '#2': { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 },
+      /* #959 (2026-12-18): LOAD is TYPED ONCE per step and walks at the turbine card's RATE, 5 MWe/min (`step` = the whole drop).
+       * MEASURED, chain:climb seed 42: the one entry and the old 5 MW-a-plant-minute stair give the same plant to the decimal (the
+       * reference walks at 5 MWe/min either way), so the stair routes below stay as players who type in stages. */
+      '#2': { policy: 'load_stair', from: 100, to: 75, step: 25, wait_s: 60, ins_above: 577, pull: 3, dwell: 60 },
       /* OWNER RULING 2026-09-26 ("Walk them too"): 4-6 walk LOAD the same way, 5 MW a plant-minute,
        * 5-step inserts (3 until #879) whenever the tile reads above the band top the step's c row names, and the
        * inserts go on after the last cut until it reads under it (c). The OLD one-cut routes are
        * the injections `lower_load_step4/5/6` below (retired 2026-09-27: one cut is harmless on the TAVG-mode chain). */
       /* #825: the old step 3 (the trim after the 75 MW stair) is 2b now -- '#2's load_stair already goes on inserting
        * while the tile reads above 577 degF after the last cut -- so 4-6 renumber to 3-5. */
-      '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
-      '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, last: { pull: 3, wd_rate: 5 } },
+      '#3': { policy: 'load_stair', from: 75, to: 50, step: 25, wait_s: 60, ins_above: 569, pull: 5, dwell: 60 },
+      /* #959: 4 at 8 taps (was 5) and 5's walk rule -- 4 taps every half plant-minute while LOAD walks and the tile reads 554 or
+       * more, then 3 a plant-minute at 557 -- because without C-7 the dump no longer carries the chain's heat: at 5 / 3 taps the
+       * four chains raised SG PRESS HIGH in 4 and 5 (chain:climb 573.4 / 565.5 degF peaks). Numbers: the card's notes. */
+      '#4': { policy: 'load_stair', from: 50, to: 30, step: 20, wait_s: 60, ins_above: 562, pull: 8, dwell: 60 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, walk: { pull: 4, dwell: 30, above: 554 }, last: { pull: 3, wd_rate: 5 } },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -479,17 +485,21 @@ var ROUTES = {
           /* `delay_s`: this player reads the new card a plant-minute before the first cut, so the carried watch sees the
            * previous step's last-cut heat arrive on its own */
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
-          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 3, dwell: 60, delay_s: 60, last: { pull: 3, wd_rate: 5 } } } },
+          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 8, dwell: 60, delay_s: 60 },   /* #959: the card's taps */
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 3, dwell: 60, delay_s: 60, walk: { pull: 4, dwell: 30, above: 554 }, last: { pull: 3, wd_rate: 5 } } } },
       /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
-      { id: 'overinsert_5', kind: 'overshoot', at: '#5', forbid_allow: ['cooldown_rate_high'], set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547 } },
+      { id: 'overinsert_5', kind: 'overshoot', at: '#5', forbid_allow: ['cooldown_rate_high'], set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547, walk: null } },   /* #959: no walk taps -- the 60 at once is the mistake */
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
        * At 570 on the 1/T plant the water cooled faster (568.8 degF at 3.5 min vs 571.5 linear), so the inserts stopped one pull
        * early (bank 536 vs 526) and the LAST cut, 80 -> 75 MW at 4.27 min, landed on still rods: power -4.2 points with Tavg
        * +1.6 degF inside 60 s, the relation honestly met at 4.75 min -- lower_no_row_overtaken_2 went BLIND (complete). MEASURED,
        * seed 42, at 568: bank 526 at the last cut on the 1/T plant (the linear route's own 570 profile), base completes on the
        * relief at 2.25 min on BOTH terms (bank 526 / 516); without the relief, strand at step 2 on BOTH; lower_latch_old_form red. */
-      { id: 'rods_lead_2', kind: 'wrong order', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 566, pull: 10, dwell: 30 } },   // 568 -> 566 (#870): at 568 the no-relief mutant stranded on seeds 42 / 7 but completed on 123 ALREADY ON develop (the relation row caught noise as OUTPUT arrived), and one tick's shift flipped 42; at 566 it strands on 42 / 7 / 123 / 1
+      /* #959 RE-AIMED 566 -> 564 degF: on the walked load the 566 player stopped inserting at bank ~526 while LOAD still walked, the
+       * water warmed as power fell and the relation was honestly met -- lower_no_row_overtaken_2 went BLIND (completes, 28.4 plant-min).
+       * MEASURED seed 42: at 564 the rods lead the whole walk (90 steps, Tavg 559-580 degF, no step-2 alarm), the base completes on the
+       * relief, 29.6 plant-min; without the relief it strands at step 2 (so do 562 / 558 / 554, with COOLDOWN RATE HI on the base). */
+      { id: 'rods_lead_2', kind: 'wrong order', at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 564, pull: 10, dwell: 30 } },   // 568 -> 566 (#870): at 568 the no-relief mutant stranded on seeds 42 / 7 but completed on 123 ALREADY ON develop (the relation row caught noise as OUTPUT arrived), and one tick's shift flipped 42; at 566 it strands on 42 / 7 / 123 / 1
     ],
   },
   pwr_shutdown: {
@@ -1138,16 +1148,32 @@ var MUTATIONS = [
   { id: 'lower_boron_719', leg: 'pwr_lower_power', route: 'slow_cut_180', expect: 'must_complete',
     why: 'lower-power 1 back at 719 ppm: the slow cutter ends below the band (539 degF), so 5d\'s floor row never ticks',
     mutate: function (P) { var e = P.steps[0].accs[0]; P.steps[0].cmd.value = e.cmd.value = 719; e.p = 'boron_target_ppm'; e.op = '~'; e.v = 719; e.tol = 0.5; } },
-  /* 2026-12-11: the card before the layman pass -- 10 taps after the last cut too, and no wait for a steady temperature. MEASURED,
-   * seeds 42 / 7 / 123 / 1 from the preset, cuts 60 s apart: COOLDOWN RATE HI 80 to 110 plant-s after the last tick. */
-  { id: 'lower_last_step_unsettled', leg: 'pwr_lower_power', route: 'typical', expect: 'after',
-    why: 'lower-power 5 without its COOLDOWN RATE row and with 10 taps after the last cut: the plant goes on cooling after the card',
-    mutate: function (P) { P.steps[4].accs = P.steps[4].accs.filter(function (e) { return e.p !== 'tavg_rate_ind_c_per_hr'; }); P.steps[4].accs[3].cont = false; P.steps[4].accs[3].ask = 'x'; },
-    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60 } } },
-  /* #942: step 5 at the old tap counts (10 after the cuts to 25 and 20, then 5): seed 7 reached -107.8 degF/hr and raised COOLDOWN RATE HI. */
+  /* lower_last_step_unsettled RETIRED 2026-12-18 (#959, the walked load). It pinned "step 5 without its COOLDOWN RATE row, 10 taps after the
+   * last cut: COOLDOWN RATE HI 80 to 110 plant-s after the last tick" -- measured when each cut landed whole. On the walked load the
+   * mutant ends the card at 5.2 plant-min of step 5 and the plant cools on at -78 to -94 degF/hr for the 10 untouched plant-minutes
+   * (Tavg 551 -> 538-543 degF) without COOLDOWN RATE HI, PZR PRESS LOW or SG PRESS HIGH -- MEASURED seed 42, four tap forms: 10 a
+   * plant-minute after the walk (-78), + the card's walk taps (-87), 8 per half-minute walk taps (-85), 10 a minute through the walk at
+   * 554 or more (-94). Heavier forms raise the alarm inside the step or strand it (Tavg 508 degF), never after. The row still earns its
+   * place (the card's own route ends at -45 degF/hr after, against -78 to -94 without it), but no `after` form shows it. */
+  /* #942: step 5 at the old tap counts (10 after the cuts to 25 and 20, then 5): seed 7 reached -107.8 degF/hr and raised COOLDOWN RATE HI.
+   * #959 RE-FORMED on the walked load: the old stair form raised nothing at seed 7 (-85 degF/hr), and the literal old card (taps only at
+   * 557 degF or more) taps zero times there (step-5 peak 556.0 degF). The counts with no temperature gate -- 10 taps each plant-minute
+   * while LOAD walks, 5 after -- MEASURED seed 7: COOLDOWN RATE HI in step 5, rate tile -115 degF/hr (seed 42: -110). */
   { id: 'lower_old_taps_5', leg: 'pwr_lower_power', route: 'typical_seed7', expect: 'forbid',
-    why: 'lower-power 5 at its old 10-then-5 taps: the typical player at seed 7 raises COOLDOWN RATE HI',
-    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, last: { pull: 5, wd_rate: 5 } } } },
+    why: 'lower-power 5 at the old 10-then-5 counts on the walked load (10 taps every plant-minute while LOAD walks, at any temperature; 5 after): the typical player at seed 7 raises COOLDOWN RATE HI',
+    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, walk: { pull: 10, dwell: 60 }, last: { pull: 5, wd_rate: 5 } } } },
+  /* #959 critic round 1 (MEDIUM): the half-minute in 5a is load-bearing. A player keeping steps 2-4's once-a-plant-minute rhythm (4 taps
+   * a plant-minute while LOAD walks at 554 degF or more) raises SG PRESS HIGH on the chains -- MEASURED by the critic, seed 42: chain
+   * 562.3 degF / 1070 psia, climb 562.4 / 1071. 8 taps a plant-minute instead raises COOLDOWN RATE HI and PZR PRESS LOW on both. */
+  { id: 'lower_walk_minute_5', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'forbid',
+    why: 'lower-power 5 with its walk taps once a plant-minute, not every half plant-minute: the climb chain raises SG PRESS HIGH',
+    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, walk: { pull: 4, dwell: 60, above: 554 }, last: { pull: 3, wd_rate: 5 } } } },
+  /* #959: the card's taps before the walked load (4 at 5 taps a plant-minute from 562 degF, 5 at 3 from 557, no half-minute walk taps). MEASURED
+   * chain:climb seed 42: SG PRESS HIGH in step 4 (572.4 degF) and step 5 (563.8 degF) -- the four chains' tracked red of af05ab1f. */
+  { id: 'lower_old_taps_walked', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'forbid',
+    why: 'lower-power 4 and 5 at their pre-walk taps (5 at 562, 3 at 557, no walk taps): the climb chain raises SG PRESS HIGH',
+    override: { '#4': { policy: 'load_stair', from: 50, to: 30, step: 20, wait_s: 60, ins_above: 562, pull: 5, dwell: 60 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, last: { pull: 3, wd_rate: 5 } } } },
   { id: 'lower_row_always_overtaken_2', leg: 'pwr_lower_power', route: 'typical', expect: 'own_row',
     why: 'lower-power 2 relation row overtaken on any reading: the typical route ticks it by the relief, not by the relation',
     mutate: function (P) { var e = P.steps[1].accs.filter(function (x) { return x.op === 'moves'; })[0]; e.overtaken.op = '<'; e.overtaken.v = 999; e.v = 999; } },
@@ -1157,12 +1183,13 @@ var MUTATIONS = [
   { id: 'lower_latch_old_form', leg: 'pwr_lower_power', route: 'rods_lead_2', expect: 'latch',
     why: 'lower-power trim rows in the old form (unordered, no OUTPUT-steady wait): a trim row latches before the rise it guards',
     mutate: function (P) { P.steps.slice(1, 5).forEach(function (st) { delete st.accs_ordered; st.accs = st.accs.filter(function (e) { return e.op !== 'steady'; }); }); } },
-  /* #825 critic round 1: the 96fbe70f form -- a half-means `mwe_output steady` wait in place of `stopped` on the LOAD target --
-   * on the 180 s cutter: the trim row ticks ~10 s after the last cut and the heat arrives after Continue (the carried watch). */
-  { id: 'lower_latch_steady_form', leg: 'pwr_lower_power', route: 'slow_cut_180', expect: 'latch',
-    why: 'lower-power trim rows behind an OUTPUT-steady window instead of "no LOAD cut for 120 s": the trim ticks before the last cut\'s heat arrives',
-    mutate: function (P) { P.steps.slice(1, 5).forEach(function (st) { st.accs.forEach(function (e) {
-      if (e.p === 'load_target_mwe' && e.op === 'stopped') { e.p = 'mwe_output'; e.op = 'steady'; e.v = 0.02; e.window = 120; } }); }); } },
+  /* lower_latch_steady_form RETIRED 2026-12-18 (#959, the walked load). It pinned the 96fbe70f form -- a half-means `mwe_output steady`
+   * wait in place of `stopped` on the LOAD reference -- ticking the trim ~10 s after a cut that landed whole, before its heat arrived.
+   * On the walked load the heat arrives DURING the walk, so the trim row is still unmet when OUTPUT steadies, and the form ticks no
+   * earlier than the shipped one. MEASURED seed 42: BLIND ('latch' stays green) on all 22 probes -- the original form on slow_cut_180,
+   * and three forms (window 120 s / v 0.02, 60 s / 0.02, 120 s / 0.05) on typical, typical_seed7, slow_cut, double_load75,
+   * rewind_mid_load50, insert_x2 and rods_lead_2. The `latch`
+   * verdict keeps its proof in lower_latch_old_form. */
   /* lower_no_inserts_2 RETIRED 2026-12-14 (rc17 CI red, after #884's level reset 15 s -> 60 s): it pinned a BIFURCATION.
    * The card's walk WITH its 3-step inserts peaks 588.3 degF against the note's "under about 593" (chain, seed 42).
    * Without them the step-2 peak scatters across the bar by stair shape -- MEASURED, 5 MW/60 s 593.8 (macOS; CI read
@@ -1260,6 +1287,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (i !== mIdx) return base;
     var o = {}; Object.keys(base).forEach(function (k) { o[k] = base[k]; });
     Object.keys(mistake.set).forEach(function (k) { o[k] = mistake.set[k]; });
+    if (process.env.WR_SET) { var ws = JSON.parse(process.env.WR_SET); Object.keys(ws).forEach(function (k) { o[k] = ws[k]; }); }   // WR_SET='{spec}' on a --job run: overlays the mistake's own step (a measurement knob, never the gate)
     return o;
   }
   /* A leg that COMMANDS its scram still fails on a trip that comes first (2026-12-10: pwr_shutdown started at 100 %
@@ -1674,11 +1702,12 @@ function runJob(legId, routeId, mutId, ctx) {
                   e.pz.tavgProg_c != null ? +(100 * RD.pwr2.pressurizer.levelProgram(e.pz.tavgProg_c)).toFixed(1) : null]; })()));
     }
     /* WR_TRACE=<step,step>: a measurement knob, never the gate — [min into step, bank, power %,
-     * startup rate, source range, true rho pcm, INTER RANGE A, SG level %, PRIMARY PRESSURE psia] every 15 plant-seconds on the named steps */
+     * startup rate, source range, true rho pcm, INTER RANGE A, SG level %, PRIMARY PRESSURE psia, IR block, Tavg degF, steam psia, LOAD reference MWe, COOLDOWN RATE degF/hr] every 15 plant-seconds on the named steps */
     if (process.env.WR_TRACE && (',' + process.env.WR_TRACE + ',').indexOf(',' + (k + 1) + ',') >= 0 && t() - (S.trT == null ? -1e9 : S.trT) >= 15) {
       S.trT = t(); (out[k].trace = out[k].trace || []).push([+(el / 60).toFixed(2), S.lastReadings.bank, +pw.toFixed(3),
         S.lastReadings.sur_dpm != null ? +S.lastReadings.sur_dpm.toFixed(3) : null, S.lastReadings.sr_cps != null ? Math.round(S.lastReadings.sr_cps) : null,
-        S.lastReadings.rho_pcm != null ? +S.lastReadings.rho_pcm.toFixed(1) : null, S.lastReadings.ir_amps, S.lastReadings.sg_level_pct != null ? +S.lastReadings.sg_level_pct.toFixed(1) : null, +S.lastReadings.pressure_psia.toFixed(1), S.lastReadings.ir_blk]);
+        S.lastReadings.rho_pcm != null ? +S.lastReadings.rho_pcm.toFixed(1) : null, S.lastReadings.ir_amps, S.lastReadings.sg_level_pct != null ? +S.lastReadings.sg_level_pct.toFixed(1) : null, +S.lastReadings.pressure_psia.toFixed(1), S.lastReadings.ir_blk,
+        +(pv('tavg_c') * 1.8 + 32).toFixed(1), +((pv('steam_pressure_mpa') || 0) * 145.0377).toFixed(0), pv('load_target_mwe'), +((s.instruments || {}).tavg_rate * 1.8 || 0).toFixed(0)]);
     }
     /* --- invariant: trip / bound ------------------------------------------------------- */
     var scr = !!((s.rps_state && s.rps_state.scrammed) || (s.true_state && s.true_state.scrammed));
@@ -2392,6 +2421,15 @@ function runJob(legId, routeId, mutId, ctx) {
       var lastCut = S.memo.lsp <= spec.to;
       if (lastCut && spec.last) spec = Object.assign({}, spec, spec.last);   /* `last`: what changes once the last cut is in */
       var trimOk = spec.trim_after_s == null || (S.memo.lsp <= spec.to && t() - S.memo.lat >= spec.trim_after_s);
+      /* `walk{pull,dwell,above}` (#959): while the LOAD reference is still walking to the value last typed, at RATE, `pull` steps every `dwell` s
+       * while the whole-degree tile reads `above` or more (any reading when absent) -- the rods following the turbine in step, not after the heat arrives */
+      var walking = spec.walk && pv('load_target_mwe') > S.memo.lsp + 0.05;   /* the reference still walking to the last value typed */
+      if (walking) {
+        if (!moving() && t() - (S.memo.lastPull || -1e9) >= (spec.walk.dwell || 60) && (spec.walk.above == null || Math.round(pv('tavg_c') * 9 / 5 + 32) >= spec.walk.above)) {
+          nudge(-spec.walk.pull, 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + spec.walk.pull; out[cur].walk_n = (out[cur].walk_n || 0) + spec.walk.pull;
+        }
+        return;
+      }
       if (trimOk && spec.ins_above != null && !moving() && (spec.ins_raw ? pv('tavg_c') * 9 / 5 + 32 > spec.ins_above : Math.round(pv('tavg_c') * 9 / 5 + 32) >= spec.ins_above) && t() - (S.memo.lastPull || -1e9) >= (spec.dwell || 60)) {
         nudge(-(spec.pull || 3), 'normal'); S.acts++; S.memo.lastPull = t(); out[cur].inserted_n = (out[cur].inserted_n || 0) + (spec.pull || 3);
       }
