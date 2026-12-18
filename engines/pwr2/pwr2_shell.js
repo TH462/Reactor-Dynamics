@@ -1207,6 +1207,9 @@
     /* #950 the simplified plant's PRIMARY AUTO-FILL switch (coordinator proposal 2026-12-16 on the
      * owner's words); the engine refuses it on the full PWR by name */
     set_primary_auto_fill: function (e, c) { EN.command(e, 'primary_auto_fill', c.on !== false); },
+    /* #953 PRT SPRAY (WTSM §3.2.3.3 spray-and-drain). `{on}` is a boolean and nothing else: a
+     * missing or non-boolean key is REFUSED by the engine by name, never read as ON. */
+    set_prt_spray:    function (e, c) { EN.command(e, 'prt_spray', c.on); },
     set_rcp:          function (e, c) {
       if (c.running === false) {
         EN.command(e, 'pump_trip', true);
@@ -1346,9 +1349,10 @@
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: 8e-6 m2 leaks ~1.2 kg/s at operating pressure against
          * the sourced-scaled 1.85 kg/s max charging — holdable with margin, the row's
-         * teaching point. ⚠ Holdable by CHARGING; containment holds only the bottom of the
-         * slider (#894: the normal-operation fan coolers carry 5 % and 20 %, 40 % and 100 % still
-         * reach the 3.5 psig SI backup — the measured table is in pwr_control.js's catalog row). Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
+         * teaching point. ⚠ #894, re-measured 2026-12-18 with the four fan coolers: 40 % holds
+         * containment (15.86 psia at 3 h, no SI); 100 % trips SI at 7-8 h and its pressurizer
+         * level falls to 19.5 % at 30 min, past what charging holds — the numbers are in
+         * pwr_control.js's catalog row. Wave 6: the SLIDER IS HONORED (wave 3 discarded it — a rendered
          * control that did nothing); linear in area, sev 2/3 reproduces the wave-3 area
          * exactly, and sev 1.0 (1.2e-5 m2) sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
@@ -2397,6 +2401,9 @@
        * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
       heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
       primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL; always false on the full PWR */
+      /* #953 PRT SPRAY: the operator's selector, and whether water is actually going in (vital AC) */
+      prt_spray: e.prtSprayDemand === true,
+      prt_spray_active: !!(e._lastCtr && e._lastCtr.prt && e._lastCtr.prt.spray_kgs > 0),
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
       /* THE DIAL'S OWN SPAN (#598 item 3), 1700-2500 psig. The board's setpoint box declared
@@ -2853,6 +2860,8 @@
         /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16). An old save has none: ON on the
          * simplified plant, off on the full PWR (migrated below). */
         primary_auto_fill: e.primary_auto_fill === true,
+        /* #953 PRT SPRAY selector. An old save has none: OFF (migrated below). */
+        prtSprayDemand: e.prtSprayDemand === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2972,6 +2981,9 @@
     /* #950 PRIMARY AUTO-FILL MIGRATION: a save from before the switch loads ON on the simplified
      * plant (the rc9 behaviour it was saved with), false on the full PWR. */
     if (st.scalars.primary_auto_fill === undefined) e.primary_auto_fill = e.simplified === true;
+    /* #953 PRT SPRAY MIGRATION: a save from before the spray existed loads it OFF — the only state
+     * the tank could have been in when it was saved. */
+    if (st.scalars.prtSprayDemand === undefined) e.prtSprayDemand = false;
     /* #950 DUMP MODE MIGRATION (2026-12-17): a Simplified save from before the steam-pressure dumps carries no selection
      * (its board has no dump control, so no player ever chose one) and would load in Tavg mode -- the load cut that lowered
      * Tavg. It loads in steam pressure mode with the dump anti-windup, as a new Simplified plant boots (pwr2_engine create). */

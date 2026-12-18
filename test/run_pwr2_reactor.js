@@ -746,7 +746,7 @@ var MUTATIONS = [
   ['the uncovered fraction never reaches the fuel (one node again: a dry stalled core cannot heat a region)',
    '      uncovered:  unc,\n', '      uncovered:  0,\n'],
   ['the separation flow is not lagged (a surge re-covers the whole core at once)',
-   "    else fuelS.f_sep += (reg.flowFrac - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);", '    else fuelS.f_sep = reg.flowFrac;'],
+   "    else fuelS.f_sep += (fSep - fuelS.f_sep) * (dt < tauS ? dt / tauS : 1);", '    else fuelS.f_sep = fSep;'],
   ['the level is not settled (the split jumps with the instantaneous void)',
    "    else fuelS.u_lvl += (uncNow - fuelS.u_lvl) * (dt < tauL ? dt / tauL : 1);", '    else fuelS.u_lvl = uncNow;'],
   /* THE COOLANT REGIME (2026-08-17). The first two are the failure this section exists for:

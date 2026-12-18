@@ -123,7 +123,7 @@
    *
    * *(OWNER, 2026-09-09, #675: "When we hit the max length we can send for feedback we
    * should trim older data. Usually the most recent data is the most relevant.")* Note that
-   * the ring ALREADY trims oldest-first — MAX_SAMPLES/MAX_EVENTS/MAX_COMMANDS all shift().
+   * the ring ALREADY bounds itself — MAX_SAMPLES by compacting old rows (2026-12-18), MAX_EVENTS/MAX_COMMANDS by shift().
    * This is a second DENOMINATION of that same behaviour, in bytes rather than rows, not a
    * new policy. It is the BACKSTOP: with the rounding above, a full 4-hour ring gzips to
    * 32 % of the cap and this never fires. It exists so a wider field list or a longer ring
@@ -245,10 +245,37 @@
       r.v[i].push(r.pend.v[i]); r.lo[i].push(r.pend.lo[i]); r.hi[i].push(r.pend.hi[i]);
     }
     r.pend = null;
-    if (r.t.length > MAX_SAMPLES) {
-      r.t.shift(); r.accel.shift();
-      for (var k = 0; k < r.fields.length; k++) { r.v[k].shift(); r.lo[k].shift(); r.hi[k].shift(); }
+    if (r.t.length > MAX_SAMPLES) compact(r);
+  }
+
+  /* KEEP THE WHOLE SESSION *(OWNER, 2026-12-18: "Can we make it so when I send feedback on the test
+   * site it sends the whole recording instead of cutting it off?")*. The ring used to shift() its
+   * oldest row once full, so a 5 h 31 min TMI report arrived with only its last 4 h (bundle
+   * mxsyilq2, 14,400 rows from 5238 s). Now a full ring MERGES the older half in pairs: each pair
+   * becomes one row stamped at the later instant, carrying the later value and the min/max of both
+   * buckets, so a short excursion still leaves its mark (the same fold the grid already does). Every
+   * compaction frees a quarter of the ring; repeated ones leave the oldest stretch coarsest and the
+   * recent hours at full resolution. Row count, and so the wire size, stays bounded by MAX_SAMPLES.
+   * `r.compactions` rides out in manifest.sampling so a reader knows the spacing is not uniform. */
+  function compact(r) {
+    var n = r.t.length, half = Math.floor(n / 2), pairs = Math.floor(half / 2), F = r.fields.length;
+    function fold(arr, pick) {
+      var out = [];
+      for (var i = 0; i < pairs; i++) out.push(pick(arr[2 * i], arr[2 * i + 1]));
+      return out.concat(arr.slice(2 * pairs));
     }
+    var later = function (a, b) { return b; };
+    // A missing reading (null / NaN) is "no reading", never 0: Math.min(null, 5) is 0.
+    var ok = function (x) { return typeof x === 'number' && isFinite(x); };
+    var lo = function (a, b) { return !ok(a) ? b : !ok(b) ? a : Math.min(a, b); };
+    var hi = function (a, b) { return !ok(a) ? b : !ok(b) ? a : Math.max(a, b); };
+    r.t = fold(r.t, later); r.accel = fold(r.accel, later);
+    for (var k = 0; k < F; k++) {
+      r.v[k] = fold(r.v[k], later);
+      r.lo[k] = fold(r.lo[k], lo);
+      r.hi[k] = fold(r.hi[k], hi);
+    }
+    r.compactions = (r.compactions || 0) + 1;
   }
 
   /* One broadcast. `fineRows` is what the service accrued inside its step loop — the same
@@ -360,7 +387,7 @@
         // NOT a rate. `grid_s` is the FLOOR — the true spacing is whatever the service's
         // fine grid gave, and only the per-row `t` knows it. See the header.
         sampling: {
-          grid_s: GRID_SEC, extremes: true,
+          grid_s: GRID_SEC, extremes: true, compactions: r.compactions || 0,
           source: r.sawFine ? (r.sawBroadcast ? 'mixed' : 'fine') : 'broadcast'
         },
         precision: { value_dp: VALUE_DP, value_sig_below_1: VALUE_SIG, time_dp: TIME_DP }

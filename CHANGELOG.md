@@ -37,6 +37,77 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.2] — 2026-12-18
+
+### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
+
+- `lab/` replaced with Atomic Sandbox v0.2.0 (TH462/RD-Atomic-Sandbox d7353863, tag `v0.2.0`), built from a clean clone with `npm ci && npm run build` and copied as built: 10 files. Every checksum matches the lab's except index.html, which carries the commit stamp `v0.2.0 · d7353863`. Adds the Plutonium hammer scenario and Steel paint. Supersedes v0.1.0. No network calls in the bundle. Not in the offline download. Website-only: no version bump.
+
+### Fixed — Simplified PWR: TRY AGAIN after a rewind (2026-12-17)
+
+- A REWIND to before the ZERO mark left the mark in place, so TRY AGAIN jumped FORWARD into the timeline the player had rewound away from (MEASURED: mark at 120 s after a cut to 80 MWe, rewind to 30 s, feed cut, TRY AGAIN -> 120 s / 80 MWe). A rewind now drops a mark laid after the restored moment; TRY AGAIN falls back to the boot point. The full PWR never lays a mark (only the Simplified and arcade boards send `set_retry_mark`), so no public route reached it. Found by the arcade board critic; `run_pwr2_simplified` 128 -> 129 per part (red without the fix: 120 s, 80 MWe).
+### Added — Arcade PWR board, preview only (2026-12-17)
+
+- **`ui/arcade.html`**, the board for the arcade plant (`pwr_arcade`), built to the owner-adopted design (`inbox/arcade_design/design.md` revision 3): six gauges, the full board's diagram cut down to one loop and one feed pump, control cards beside their components on a desktop and in four thumb tabs (REACTOR, COOLANT, STEAM, TREND) on a phone, a XENON card that leads with rod steps, WHAT IS MOVING POWER (boron fixed, read-only), WHERE THE HEAT GOES, a strip chart with REWIND, an end-state banner with TRY AGAIN on core damage or melt, a first-visit "How to play" card, FEEDBACK and MENU. Heaters and spray start in AUTO; a slider takes manual and an AUTO chip on the pressurizer card hands both back. TRY AGAIN returns to the last moment the board judged steady: no trip demand, inside the green bands, flows in balance and pressure and temperature still for 30 plant-seconds.
+- **Behind flag `pwr_arcade` (preview):** on the public channel the page builds nothing; the home page's Works in Progress section gets an "Arcade PWR" row beside the Simplified PWR row, which stays until the owner retires that profile (spec §9 item 6).
+- Every reading is an instrument: `pwr_arcade_shell.js` publishes the board's other indications (generator output, flows, dump and valve positions, trip demands, subcooling margin from the pressure and hot-leg gauges, and the computed xenon and reactivity displays). Gate: `test/verify_arcade_board_ui.js`, 26 checks, 25 injections.
+
+- **Board copy, taste pass (2026-12-17):** every card and gauge help rewritten to what the arcade plant measurably does. Rods: out gives a power spike then a hotter loop (to 400 steps: 164 % at 2 s, 103 % at 60 s, Tavg +21 °F / +11.7 °C); in gives a cooler loop and, far enough, less output (230 steps: Tavg −37.7 °F / −20.9 °C, 88 MWe). Xenon is named as sped up (60×) and moves coolant temperature as well as power. The gauge help names all four band colors (gray included). REWIND says how far it went. RELIEF OPEN says REWIND or TRY AGAIN restores the coolant, and a tap shows it on a phone. One pump, one chart name (TREND), one minutes notation (min).
+
+### Fixed — Three Mile Island: the core stays uncovered until injection restarts (#956, owner playtest)
+
+- After the PORV block valve shut with injection off, the core re-covered by itself (uncovered 0.75 → 0 between 150 and 163 min, seed 4660) while inventory kept falling; Rogovin: "with all that steam in the system, no natural circulating flow occurs. The system stagnates." Two terms were wrong: the froth rule counted manometer-driven filling flow as circulation (`circShare` in pwr2_sources, used by pwr2_reactor), and the siphon test ignored hydrogen in the generator tubes (`fluidShare` = V/V0; the gas's own mass is dropped from the column, declared). MEASURED list route: uncovered 102.4 → 89.0 min, damaged 146.8 → 130.8 min, 63–70 % uncovered from block valve + 5 min to START; the HPI STOP cliff is gone (STOP 4½/8/10/11/13/15 min damages at 124/131/137/141/146/151 min). Start list rev 3: fuel row 2 h 11 above the block valve, uncover row 1 h 29, STOP ~3 h 42, late-branch LETDOWN "once level is over 20 %"; old saves renumber. Critic PASS.
+
+### Fixed — Three Mile Island: no verdict from a pump bumped back on mid-accident (#955, owner playtest)
+
+- The start list's last row (RCP ON, "15 h 50 min") checked off on any pump restart after a stop, and its verdict "the fuel was never damaged" then showed. On the owner's route (pumps off 80.15 min, one back on 6 s later) it read for 1.3 min, 70 min before his fuel damage latched. The row now waits for the ECCS restart row, as 1979's restart came after injection. `run_start_tmi2` 79 -> 80, the new check red with the old guard (verdict printed at 80 min).
+
+### Changed — a feedback report carries the whole session (owner, 2026-12-18)
+
+- Owner: "Can we make it so when I send feedback on the test site it sends the whole recording instead of cutting it off?" The recorder kept the newest 14,400 rows (4 h at 1×) and dropped older ones, so his 5 h 31 min TMI report (`mxsyilq2`) arrived starting at 5238 s. A full ring now merges its older half in pairs (later value, min/max of both buckets), so the start of the session stays, a 3 s spike in a merged stretch still shows, recent hours keep 1 s rows, and the row count, hence the upload size, is unchanged. `manifest.sampling.compactions` says how many times; `fetch_bug_reports.js` prints it. Applies to every channel. `run_diag_bundle` 70 -> 74 (4 of the new checks red with the old drop restored).
+### Changed — the shutdown walkthrough scrams first, then sets LOAD to 0 (#880, 2026-12-18)
+
+- **Defect (audit #835 F-835-03, MEASURED full stack, seed 42):** from the walkthrough's own start (9.6 % power, 10 MWe) step 1's LOAD 0 is a 10 % cut, which does not arm the steam dump's loss-of-load interlock (C-7 arms above 10 %). The turbine stayed latched at 0 MWe and the dump stayed shut, so steam pressure climbed 986 → 1090 psig (6.80 → 7.52 MPa) and an SG safety valve lifted 47 s after LOAD 0. A player who read step 2 for a minute before pressing SCRAM lifted it. Step 1 said "the turbine trips"; it did not.
+- **Fix:** step 1 is the scram (PWR-N14's own order); the reactor trip trips the turbine, OUTPUT falls to 0 MW and the dump takes the steam, peak 1010 psig (6.96 MPa), nothing lifts. New 1d row: OUTPUT below 5 MW. Step 2 sets LOAD to 0 after the trip (graded on the LOAD box). Plant and C-7 unchanged.
+- **Gate:** `run_walkthrough_routes` grades `no_lift` (no SG safety valve, no PORV) on every shutdown route; the typical player now reads 30 s / 60 s before acting. Injection `shutdown_old_order` (the old card) lifts the safety at 1.3 plant-min and reddens it. `shutdown_from_full` retired (its subject is gone); mistake `scram_early` became `load_first`.
+
+### Removed — the feedback window's file download (owner, 2026-12-18)
+
+- "Download session diagnostics" is gone from the feedback window (owner: "I want to remove the file download option from the feedback window"). The session recording still goes with a report through the Send box's "Attach this session's recording" tick; on a build with no send endpoint the window gives the email address only. The `export-diag` action, which had no button, went with it. `verify_e2e_ui` reads the attached bundle through `RD.__dev.buildDiagBundle` and fails if `#fbDiag` returns (injection: button restored → red).
+
+### Added — TAVG DEV LO / HI: Tavg against its programme annunciates (#754, 2026-12-18)
+
+- **Defect (#752, #754 MEASURED):** trimming rods only as xenon builds, the plant settles 24.1–24.9 °F (13.4–13.8 °C) below its own Tavg programme at 100 MWe, 23.6 °F (13.1 °C) above the absolute LO TAVG line (532.4 °F (278 °C)). Sixty plant-hours, panel dark.
+- **TAVG DEV LO / TAVG DEV HI** (06 PWR-A51/A52, caution, Panel A) on the existing `tavg_tref_dev` instrument (indicated Tavg minus Tref, Hard Rule 1): ±20 °F (11.1 °C), clear at ±19 °F (10.6 °C), armed only in Mode 1/2 with the turbine latched.
+- **Setpoint UNVERIFIED (DERIVED):** no Tavg–Tref deviation annunciator setpoint in the corpus (find_source, develop lane only). Set from measured excursions, full stack: steady 100 MWe −1.2 to +1.2 °F (−0.7 to +0.7 °C); 100 → 70 → 100 MWe with a player trimming, 14 h, −18.4 to +14.1 °F (−10.2 to +7.8 °C).
+- **Measured (`run_tavg_dev`):** stranded by +42 ppm with the bank withdrawn (−26.3 °F (−14.6 °C)), DEV LO in at 0.25 h, one arrival, clear after dilution; a Tavg transmitter drifting high clears it at indicated −18.8 °F (−10.4 °C) while the true deficit is −27.4 °F (−15.2 °C); rods driven in, DEV LO at 11.0 min against LO TAVG at 21.5 min; dark on every tick for 1 h after a full-power trip (deviation 33.8 °F (18.8 °C), gate shut) and at hot shutdown; 100 → 40 MWe hands off lights DEV HI (+28.0 °F (+15.6 °C)), trimming clears it.
+- The AVG COOLANT TEMPERATURE gauge's 20 °F cold edge now reads the DEV LO setpoint live, so lamp and gauge are one number.
+
+### Added — the relief tank gets a spray, a drain and an alarm (#953, 2026-12-17)
+
+- **Defect (MEASURED, full stack):** LTOP armed from cold shutdown with the heaters at full power lifted the PORV about 100 times an hour; the relief tank (PRT) kept every joule: 18.1 psig (0.125 MPa) and 186.8 °F (86.0 °C) at 1 h, 60.0 psig (0.414 MPa) and 249.9 °F (121.1 °C) at 2 h, rupture disc blown at 146 min, no alarm.
+- **PRT SPRAY** (`set_prt_spray {on}`, SPRAY button left of the tank's pressure, off at every start): makeup water in, the warm mix drained out so the level holds (WTSM §3.2, ML11223A213: *"the tank is cooled by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant drain tank"*). Rate solved from *"cool the tank from 200°F to 120°F in approximately one hour"* on this tank after a design discharge: 16.4 gpm (1.03 kg/s); measured 60.0 min. Makeup water 80 °F (26.7 °C) is declared (no source). The drain also carries the step's relief arrivals up to one spray rate. Vital-AC gated. Saves migrate (old save: off).
+- **PRT HI TEMP** (06 PWR-A50) at 200 °F (93.3 °C) on the new `prt_temp` instrument (10 s lag), the design-discharge final temperature. Not WTSM's 114 °F spray trigger: the tank starts at 120 °F on every initial condition, so 114 °F would stand lit. PRT HI PRESS / LEVEL not built (no sourced setpoint). Relief Tank Temp added to the Indications chart.
+- **Measured, same ride:** alarm at 72 min (23.6 psig); spray on at the alarm, disc holds (14.5 psig, 165 °F at 2 h; 11.1 psig, 145 °F at 4 h); spray on from the start, the tank levels at 143 °F and 5.4 psig. It never gets back under 114 °F while the PORV keeps lifting: *"This tank is not designed to accept a continuous discharge"*.
+- Spray off is the old tank: a module fixture matches develop c228906a to the last bit, and the full-stack cold-shutdown ride's true_state and instruments are bit-identical once the service's alarm-arrival cadence flip (a new alarm shortens the broadcast interval) is held equal. `run_pwr2_prt_spray` 25/25, 18/18 mutations (new).
+
+### Changed — strip chart: tighter bands, a Load Setting trace, steady labels (owner reports, build 7c932b7)
+
+- **Bands:** reactivity has a minimum span of 10 pcm and the temperatures 1.8 °F (1 °C), down from a tenth of full scale (100 pcm, 10.8 °F / 6 °C). MEASURED on a 100 -> 80 MWe cut, 300 s window: reactivity fills 47 % of its band (was 9 %), Tavg 67 % (was 20 %). Power and Output unchanged.
+- **Load Setting MW** (`load_sp`): a new trace for the dial setting (`control_state.load_cmd_mwe`), drawn on Output's scale beside Load Target MW, the ramped reference; also in the CSV. 10 s into a raise to 100 MWe: setting 100, reference 80.8.
+- **Flashing labels:** the label layer is built once per structure and patched in place; lane-name nodes were re-created on 80 of 80 paints, now 0 of 120. `verify_chart_bands` 12/12 (new).
+- **CSV export (#921, rest):** a column whose value is written unconverted names its unit in the header (`power (%)`, `mwe (MWe)`, `rho (pcm)`); a column whose display converts (`prt_p`, MPa shown as psig) stays bare rather than mislabelled. Values under 0.1 keep four significant figures: startup power 1.9e-7 % exported as `0.000` before, `1.900e-7` now. Headers changed: `boron_sp` is `boron_sp (ppm)`, `load_sp` is `load_sp (MWe)`. Checked in `verify_e2e_ui` (reverted unit -> red).
+
+### Changed — power-reduction walkthrough text: five beginner confusions (#942)
+
+- **Which INSERT:** steps 2a, 3a and 4a now say the CONTROL column, 5a's note says the same, and 5d's WITHDRAW likewise; 5d reads "If either misses" in place of "If both already hold, go on. If not" to stay inside the 40-word ask cap. The rod card has two INSERT buttons.
+- **"The band"** in step 4 is now defined: about 5 °F either side of a target falling from 580 °F at full load toward 547 °F at no load, where the AVG COOLANT TEMPERATURE number reads green (the tile's shaded band is too faint to read, layman pass); the leg's purpose says the same.
+- **COOLDOWN RATE:** step 3's Background says it reads below zero through steps 3 to 5 and step 5 brings it back; 5d gains a note giving the reason to withdraw. MEASURED, route runner, typical route: −50 / −67 °F/hr in steps 3 / 4, and in step 5 −77 to −81 °F/hr on the new 3-tap card (−95 to −108 on the old one); the typical player withdraws 10 times in 5d.
+- **PRESSURIZER LEVEL:** step 4's Background says it falls from about 60 % to about 30 %, on its program (25 % at 547 °F, 61.5 % at full power). MEASURED 58.7 to 62.7 % at entry, 25.7 to 34.0 % at the end of step 5, across 2 seeds, 7 mistake routes and 2 chains.
+- **Step 5 taps 3 at a time, not 10 then 5,** so the typical route no longer raises COOLDOWN RATE HI. MEASURED, typical seeds 42 / 7 / 123: −94.6 / −107.8 / −106.4 °F/hr before (alarm at −100 on seeds 7 and 123), −77.2 / −81.4 / −77.4 after; every route completes. The route gate now forbids the alarm in step 5, with a seed-7 typical route and an injection that keeps the old counts (red).
+- **Stale BORON ON:** step 1's note "Press ON before setting the target" named a button removed 2026-12-14; deleted. The ", ON lit" in the boron targets of the raise-power, power-reduction and cooldown walkthroughs is gone too.
+- **MW, not MWe:** the leg's title, outcome, step lines 3 to 5, step 5's aim and the targets now print MW, as the OUTPUT tile and LOAD box do (owner ruling 2026-09-24, "use the board's"); `run_style` exempts the eight phrases by exact match. No grading value moved.
+
 ## [Alpha 1.11.1] — 2026-12-17
 
 ### Fixed — Simplified PWR: a load cut raises Tavg; the steam dumps hold steam pressure (2026-12-17)

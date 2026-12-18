@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-12  
 **Plant:** **SLS-100** (Single Loop Simulated, ≈ 100 MWe / ≈ 300 MWt)  
-**Revision:** 34  
+**Revision:** 35  
 
 ---
 
@@ -736,9 +736,14 @@ The PORV and code-safety discharge goes into a **relief tank inside containment*
 
 **What it does, measured at full power with no operator action** (gauge readings): a 5 s manual PORV lift puts 51 lb (23 kg) in and moves the tank from 3.0 to 4.1 psig and 120 to 128 °F (49 to 53 °C). A code-safety lift on a turbine trip with the reactor trip failed puts in 29 lb (13 kg), 3.0 to 3.6 psig. A PORV stuck open climbs steadily, faster as the water heats, and the disc blows at about **12 minutes** (11.7 min with the operator's PORV stuck, 12.2 min in the TMI-2 start). TMI-2's drain-tank disc blew at about 15 minutes (Rogovin, NUREG/CR-1250). Then the tank is open to the building. The disc's rating (scaled to this plant, 40 lb/s (18.2 kg/s) of steam) is the flow it passes at 100 psi of drop, not a limit: more flow takes more pressure, so relief beyond the rating (the PORV and both safeties together, 51 lb/s (23.2 kg/s)) holds the open tank above 100 psig rather than overheating its water. A tank that bursts hot flashes its excess heat out over tens of seconds: the reading falls from 100 to 9 psig (0.06 MPa) in 16 s and to about **0.1 psig** within 80 s, and containment rises about **1.6 psi (0.011 MPa)** over the same 80 s. Its pressure is solved each step from that step's own vent flow; spilled water counts toward the disc's pressure drop at the square root of the water-to-steam density ratio (water passes an opening far denser than steam). In a break that pressurizes containment the reading goes **negative** and pegs at **−15 psig (−0.10 MPa)**: the gauge reads the tank against the building, and the sealed tank is below it. (Measured on a large break: truth −41 psig (−0.28 MPa).)
 
-**Simplifications, each one understating something:** every kilogram arriving condenses (perfect quench). The tank keeps its heat: nothing sprays it, drains it or cools it, so after a lift the pressure **holds** where a real crew would spray it down. Hydrogen still passes straight to containment rather than collecting in the cover gas. The tank's own design check is a cross-check, not a fit: WTSM sizes it so the design discharge ends at 50 psig and 200 °F (93.3 °C); this model gives **40.7 psig (0.28 MPa) and 225 °F (107.2 °C)**. There is no pressure alarm on it: no setpoint was found in the source documents.
+**Simplifications, each one understating something:** every kilogram arriving condenses (perfect quench). The tank keeps its heat unless the operator turns on **PRT SPRAY** (2026-12-17, below): with it off nothing cools the tank, so after a lift the pressure **holds**. Hydrogen still passes straight to containment rather than collecting in the cover gas. The tank's own design check is a cross-check, not a fit: WTSM sizes it so the design discharge ends at 50 psig and 200 °F (93.3 °C); this model gives **40.7 psig (0.28 MPa) and 225 °F (107.2 °C)**. There is no pressure alarm on it: no setpoint was found in the source documents.
 
 ## 8.0 Secondary side
+
+
+**PRT SPRAY (2026-12-17, #953).** WTSM §3.2: *"If the temperature inside the PRT rises above 114°F during plant operation, the tank is cooled by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant drain tank"*, and *"The spray rate inside the PRT is designed to cool the tank from 200°F to 120°F in approximately one hour following the design discharge of pressurizer steam."* The model: makeup water at **80 °F (26.7 °C)** (declared; no source in the library gives the makeup water temperature) mixes perfectly with the tank water. The drain takes the same mass back out at the mixed temperature, plus whatever the relief brought in that step, up to one more spray rate. So the level holds and the tank cools as a well-mixed exponential. The rate is solved from the sourced hour on this plant's tank after a design discharge (7,418 lbm (3,365 kg) of water): **16.4 gpm (1.03 kg/s)**. Measured: 200 → 120 °F (93.3 → 48.9 °C) in 60.0 min, 24.7 → 8.6 psig. The spray needs the vital AC buses. It keeps working after the disc has blown: it cools the water, which stops the flashing, but nothing reseats the disc.
+
+**Measured, heaters on with LTOP lifting the PORV from cold shutdown:** spray off, 18.1 psig and 186.8 °F at 1 h, 60.0 psig and 249.9 °F at 2 h, the disc blows at 146 min. Spray on from the start, the tank levels off near **143 °F (61.7 °C) and 5.4 psig** and the disc holds. Spray on at PRT HI TEMP (72 min), 14.5 psig at 2 h and 11.1 psig at 4 h, and the disc holds. The tank never gets back under 114 °F while the lifts go on: the relief brings in about 150 kW (510,000 BTU/hr), close to the 157.8 kW of heaters driving it, and the spray only balances that with the tank about 63 °F (35 °C) above the makeup water. That is WTSM's *"not designed to accept a continuous discharge"*, and it is why the fix is at the pressurizer. A discharge bigger than the drain, such as a stuck-open PORV, still fills the tank.
 
 ### 8.1 Steam generator level — a mass ledger, two ranges, one physical column
 
@@ -1080,7 +1085,7 @@ If you expect one of these and cannot find it, it is not hidden — it does not 
 - Natural-circulation magnitude fitted rather than sourced (§12.4) — the mechanism itself IS modeled
 - No steam-table property model — correlations only (§5.1)
 - No boron plate-out, boron dilution accidents, or boil-off boron concentration (steam carries no boron in reality; the loss term here is lumped)
-- No relief tank **level**, spray, drain or vent. The tank's pressure and rupture disc are modelled since 2026-12-12 (§7.5); its art lights while the relief line is indicated open (it follows the commanded-position lamp, not the true disc, since 2026-12-12, #943) and it carries no level
+- No relief tank **level** indication and no vent to waste gas; the spray and its drain are modelled since 2026-12-17 (§7.5). The tank's pressure and rupture disc are modelled since 2026-12-12 (§7.5); its art lights while the relief line is indicated open (it follows the commanded-position lamp, not the true disc, since 2026-12-12, #943) and it carries no level
 
 **Balance of plant**
 - No turbine roll, no no-load speed hold, and no synchroscope — synchronising is one action and the generator breaker is not a separate control (§12.14, **04** PWR-N05)

@@ -608,7 +608,7 @@
         {
           "id": "prt_pressure",
           "name": "Relief Tank Pressure",
-          "measures": "Pressurizer relief tank pressure, measured above containment. About 3 psig normally; it climbs while the PORV or a code safety valve discharges into the tank and holds after, because nothing cools the tank. The rupture disc blows at 100 psig and the tank then vents to containment, so a sudden drop with containment pressure rising means the disc has gone. A sealed tank in a pressurized building reads negative.",
+          "measures": "Pressurizer relief tank pressure, measured above containment. About 3 psig normally; it climbs while the PORV or a code safety valve discharges into the tank and holds after unless PRT SPRAY is on. The rupture disc blows at 100 psig and the tank then vents to containment, so a sudden drop with containment pressure rising means the disc has gone. A sealed tank in a pressurized building reads negative.",
           "unit": "MPa",
           "range": [
             -0.1034,
@@ -653,6 +653,21 @@
           ]
         },
         {
+          "id": "prt_temp",
+          "name": "Relief Tank Temp",
+          "measures": "Pressurizer relief tank water temperature. 120 °F (48.9 °C) at every start; it rises with every PORV or safety lift. PRT SPRAY brings it back down. PRT HI TEMP comes in at 200 °F (93.3 °C), the end of one design discharge.",
+          "range": [
+            0,
+            250
+          ],
+          "lag_s": 10,
+          "derived": false,
+          "boolean": false,
+          "alarms": [
+            "prt_temp_hi"
+          ]
+        },
+        {
           "id": "subcooling_margin",
           "name": "Subcooling Margin",
           "measures": "How far the coolant is from boiling (from indicated pressure & temperature). The truth-teller at TMI.",
@@ -690,7 +705,7 @@
         {
           "id": "tavg_tref_dev",
           "name": "Tavg − Tref (ΔREF)",
-          "measures": "Indicated Tavg minus its program. Zero is on program; positive means the coolant is hotter than the load calls for, which is what the steam dump and your rod moves act on. A failed Tavg transmitter moves it.",
+          "measures": "Indicated Tavg minus its program. Zero is on program; positive means the coolant is hotter than the load calls for, which is what the steam dump and your rod moves act on. A failed Tavg transmitter moves it. TAVG DEV LO / HI come in at 20 °F (11.1 °C) either side, Mode 1/2 with the turbine latched.",
           "unit": "°C",
           "range": [
             -60,
@@ -699,7 +714,10 @@
           "lag_s": 0,
           "derived": false,
           "boolean": false,
-          "alarms": []
+          "alarms": [
+            "tavg_dev_low",
+            "tavg_dev_high"
+          ]
         },
         {
           "id": "tref",

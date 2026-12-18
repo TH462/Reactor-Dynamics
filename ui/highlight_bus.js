@@ -57,7 +57,7 @@
     // Subcooling derives from the loop bulk AND the core-exit thermocouple — the spec's own
     // example of why an entry has to be a set.
     subcool: ['Tavg', 'Plant Pressure'],
-    boron: ['Boron'], mwe: ['Turbine Load'], load_tgt: ['Turbine Load'],
+    boron: ['Boron'], mwe: ['Turbine Load'], load_tgt: ['Turbine Load'], load_sp: ['Turbine Load'],
     steam_flow: ['Steam Flow'], fw_flow: ['Feed Flow'], sg_press: ['Steam Dump'],
     porv: ['Relief Valve (PORV)'], relief_act: ['Pressurizer Safety Valves'],
     msiv: ['MSIV'], rcp_run: ['Reactor Coolant Pumps (RCP)'],

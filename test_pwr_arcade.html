@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en" data-channel="dev">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arcade PWR — P4 smoke page (dev preview)</title>
+  <!-- ============================================================================
+       test_pwr_arcade.html — the arcade plant's P4 smoke page (2026-12-17).
+
+       WHAT THIS IS: the Simplified PWR arcade engine (engines/pwr_arcade/) mounted
+       through the REAL stack — M5 SimulationService, plant_id 'pwr_arcade', the M4
+       control layer — so it can be loaded, stepped, saved and rewound by hand.
+       Every button is a service command (Hard Rule 5).
+
+       WHAT THIS IS NOT: the board. The Fable design build comes after P4. Listed in
+       NOT_PUBLISHED (site/build_site.js) and gated on flag `pwr_arcade` (preview):
+       on the public channel it builds nothing and shows the flag's `soon` text.
+       ============================================================================ -->
+  <style>
+    body { font: 13px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #0f1115; color: #d8dee9; margin: 0; padding: 14px 18px; }
+    h1 { font-size: 17px; margin: 0 0 8px; }
+    table { border-collapse: collapse; margin-top: 10px; }
+    td { padding: 2px 10px; border-bottom: 1px solid #2a3040; }
+    td.v { text-align: right; }
+    button { font: inherit; margin: 2px; }
+    #soon { color: #e0c98c; }
+  </style>
+  <script src="site/channel.js"></script>
+  <script src="site/flags.js"></script>
+  <script src="layers/control/control_kernel.js"></script>
+  <script src="layers/simulation_service.js"></script>
+  <script src="engines/pwr_arcade/pwr_arcade_config.js"></script>
+  <script src="engines/pwr_arcade/pwr_arcade_engine.js"></script>
+  <script src="engines/pwr_arcade/pwr_arcade_shell.js"></script>
+</head>
+<body>
+  <h1>Arcade PWR — smoke page</h1>
+  <div id="soon" hidden></div>
+  <div id="plant" hidden>
+    <div>
+      <button data-c='{"action":"set_load_target","delta":-10}'>Load −10 MWe</button>
+      <button data-c='{"action":"set_load_target","delta":10}'>Load +10 MWe</button>
+      <button data-c='{"action":"rod_nudge","group_id":"control","steps":-10}'>Rods in 10</button>
+      <button data-c='{"action":"rod_nudge","group_id":"control","steps":10}'>Rods out 10</button>
+      <button data-c='{"action":"scram"}'>Trip</button>
+      <button data-c='{"action":"reset_rps"}'>Reset</button>
+      <button id="save">Save</button> <button id="load">Load</button> <button id="rw">Rewind 1</button>
+    </div>
+    <div id="msg"></div>
+    <table id="tbl"></table>
+  </div>
+  <script>
+  (function () {
+    'use strict';
+    var RD = window.RD;
+    if (!RD.Flags.on('pwr_arcade')) {            /* the gate: dark on the public channel */
+      var s0 = document.getElementById('soon'); s0.textContent = RD.Flags.soon('pwr_arcade'); s0.hidden = false;
+      return;
+    }
+    document.getElementById('plant').hidden = false;
+    var svc = new RD.SimulationService({ seed: 42 });
+    var saved = null, msg = document.getElementById('msg');
+    /* INSTRUMENTS (Hard Rule 1): what the board shows is snap.instruments — lagged, biasable readings. The rows
+     * below the rule come from snap.true_state and are labelled DIAGNOSTIC: no instrument carries them yet. */
+    var ROWS = [['power_pct', 'Power, %', 1], ['tavg_c', 'Tavg, °F', 'F'], ['pressure_mpa', 'Pressure, psia', 'psia'],
+      ['pzr_level_pct', 'Pressurizer level, %', 1], ['sg_level_pct', 'SG level, %', 1], ['steam_pressure_mpa', 'Steam pressure, psia', 'psia'], ['core_level_pct', 'Vessel level over the core, %', 0]];
+    var DIAG = [['core_hotspot_c', 'Core hot spot, °F', 'F'], ['mwe', 'Generator, MWe', 1], ['rod_steps', 'Control bank, steps', 0], ['xenon_pcm', 'Xenon, pcm', 0]];
+    function fmt(v, u) { return u === 'F' ? (v * 1.8 + 32).toFixed(1) : u === 'psia' ? (v * 145.038).toFixed(0) : v.toFixed(u); }
+    function render(snap) {
+      var ins = snap.instruments, ts = snap.true_state, h = '<tr><td>sim time, s</td><td class="v">' + snap.metadata.sim_time.toFixed(1) + '</td></tr>';
+      ROWS.forEach(function (r) { h += '<tr><td>' + r[1] + '</td><td class="v">' + fmt(ins[r[0]], r[2]) + '</td></tr>'; });
+      h += '<tr><td colspan="2"><em>diagnostic — true state, not an instrument</em></td></tr>';
+      DIAG.forEach(function (r) { h += '<tr><td>' + r[1] + ' (diagnostic)</td><td class="v">' + fmt(ts[r[0]], r[2]) + '</td></tr>'; });
+      h += '<tr><td>core state (diagnostic)</td><td class="v">' + ts.core_state + '</td></tr>';
+      h += '<tr><td>would trip (diagnostic)</td><td class="v">' + (ts.would_trip.join(', ') || '—') + '</td></tr>';
+      document.getElementById('tbl').innerHTML = h;
+    }
+    function show(r) { msg.textContent = r && r.type && r.type !== 'state' ? (r.message || r.type) : ''; }
+    var snapNow = null;
+    svc.subscribe(function (sn) { snapNow = sn; render(sn); });
+    svc.selectPlant('pwr_arcade', 'hot_full_power', null);
+    Array.prototype.forEach.call(document.querySelectorAll('button[data-c]'), function (b) {
+      b.onclick = function () {
+        var c = JSON.parse(b.getAttribute('data-c'));
+        if (c.delta !== undefined) { c = { action: 'set_load_target', mwe: snapNow.control_state.load_target_mwe + c.delta }; }
+        show(svc.handleCommand(c));
+      };
+    });
+    document.getElementById('save').onclick = function () { saved = JSON.stringify(svc.saveState()); msg.textContent = 'saved'; };
+    document.getElementById('load').onclick = function () {
+      if (!saved) return;
+      try { show(svc.loadState(JSON.parse(saved))); } catch (e) { msg.textContent = String(e.message || e); }
+    };
+    document.getElementById('rw').onclick = function () { show(svc.handleCommand({ action: 'rewind', steps: 1 })); };
+    svc.start();
+  })();
+  </script>
+</body>
+</html>

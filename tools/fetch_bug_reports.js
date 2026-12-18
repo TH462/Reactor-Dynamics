@@ -294,7 +294,8 @@ function summarise(doc, label) {
     // a reassuring median and a 360 s hole exactly where the answer was.
     const coarse = hi != null && hi > 10;
     const line = med == null ? 'one sample' : `every ${med.toFixed(1)} s typical` +
-      (lo != null && (hi - lo) > 0.05 ? `, worst gap ${hi.toFixed(1)} s` : '');
+      (lo != null && (hi - lo) > 0.05 ? `, worst gap ${hi.toFixed(1)} s` : '') +
+      (m && m.sampling && m.sampling.compactions ? `, older rows merged ${m.sampling.compactions}x to keep the whole session` : '');
     console.log(`\n${C.b}Sampling${C.x}`);
     console.log(`  ${coarse ? C.y : C.g}${line}${C.x} · ` +
       (ts.extremes ? `${C.g}min/max per bucket${C.x}` : `${C.y}point samples, NO extremes${C.x}`) +

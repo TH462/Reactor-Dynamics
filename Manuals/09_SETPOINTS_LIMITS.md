@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-01  
 **Title:** Operating Limits and Protection Setpoints — PWR  
-**Revision:** 34  
+**Revision:** 35  
 **Source:** the as-built plant; normal values captured from the live engine  
 
 **NOTE:** Values are trainer setpoints (SI). Real US plant Tech Specs differ.
@@ -222,6 +222,8 @@ Inward motion still takes — that is the source's own scope, quoted at the end 
 | pzr_level_high | PZR LVL HI | pzr_level | high | **75 %** | caution |
 | pzr_level_low | PZR LVL LO | pzr_level_dev | low | **20 % below program** | warning |
 | pzr_level_dev_high | PZR LVL DEV HI | pzr_level_dev | high | **10 % above program** | caution |
+| tavg_dev_low | TAVG DEV LO | tavg_tref_dev | low | **20 °F (11.1 °C) below program**, clears at 19 °F (10.6 °C); Mode 1/2, turbine latched | caution |
+| tavg_dev_high | TAVG DEV HI | tavg_tref_dev | high | **20 °F (11.1 °C) above program**, clears at 19 °F (10.6 °C); Mode 1/2, turbine latched | caution |
 | pzr_level_cutoff | PZR LTDN ISOL | pzr_level | low | **17 %** | warning |
 | pzr_level_lolo | PZR LVL LO LO | pzr_level | low | **12 %** | critical |
 | rod_limit | ROD INS LIMIT | rod_at_limit | true | — | warning |

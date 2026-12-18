@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en" data-channel="dev">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Arcade PWR · Reactor Dynamics</title>
+<!-- ============================================================================
+     ui/arcade.html — the ARCADE PWR board (2026-12-17; design: inbox/arcade_design/design.md rev 3,
+     owner-adopted 2026-12-17). Plant id `pwr_arcade` (engines/pwr_arcade/), behind flag `pwr_arcade`
+     (preview): on the public channel this page builds NOTHING and shows the flag's `soon` text.
+
+     The diagram is the full board's own renderer (RD.PwrBoard) and components, fed a cut-down
+     document by ui/diagram/board/pwr_arcade_board.js, which also wires every card below.
+     HR5: every control is a service command (SimulationService.handleCommand).
+     HR1: every gauge and readout reads snap.instruments (pwr_arcade_shell.js boardReadings).
+     The card markup lives here; one set of DOM, filed into the desktop columns or the phone tabs.
+     Gate: test/verify_arcade_board_ui.js.
+     ============================================================================ -->
+<link rel="stylesheet" href="diagram/board/pwr_board.css">
+<link rel="stylesheet" href="diagram/board/pwr_arcade_board.css">
+<script src="../site/version.js"></script>
+<script src="../site/release.js"></script>
+<script src="../site/channel.js"></script>
+<script src="../site/flags.js"></script>
+<script src="../site/telemetry_endpoint.js"></script>
+<script src="../site/telemetry.js"></script>
+</head>
+<body>
+<div class="soon" id="soon" hidden><p id="soonText"></p><p><a href="../index.html">Back to the main page</a></p></div>
+
+<div class="app" id="app" hidden>
+  <header class="top">
+    <div class="wordmark"><a href="../index.html" title="Main page">Reactor<span class="atom">&#9883;&#65039;</span>Dynamics</a> <span class="plant">Arcade PWR</span></div>
+    <div class="clock" id="clock">T+00:00:00</div>
+    <div class="warp" id="warp">
+      <button class="bd-btn" data-w="0" style="--bd-color:#5aad7c" title="Pause">II</button>
+      <button class="bd-btn bd-active" data-w="1" style="--bd-color:#5aad7c" title="Real time">1&times;</button>
+      <button class="bd-btn" data-w="10" style="--bd-color:#5aad7c" title="Ten times faster">10&times;</button>
+      <button class="bd-btn" data-w="60" style="--bd-color:#ffd166" title="Sixty times faster">60&times;</button>
+    </div>
+    <button class="bd-btn top-btn" id="tryAgain" style="--bd-color:#8ba4b6">TRY AGAIN</button>
+    <div class="reg" id="reg">
+      <button class="bd-btn bd-active" data-reg="learn" style="--bd-color:#4fe3ff">LEARNING</button>
+      <button class="bd-btn" data-reg="ind" style="--bd-color:#4fe3ff">INDUSTRY</button>
+    </div>
+    <button class="bd-btn" id="fbBtn" style="--bd-color:#8ba4b6">FEEDBACK</button>
+    <button class="bd-btn" id="menuBtn" style="--bd-color:#8ba4b6">MENU</button>
+  </header>
+
+  <section class="gauges" id="gauges"></section>
+
+  <main class="work">
+    <aside class="col" id="colL"></aside>
+    <div class="dg" id="dg">
+      <div class="dg-host" id="boardHost"></div>
+      <div class="dg-overlay" id="dgOverlay"></div>
+      <div class="dg-zones" id="dgZones">
+        <button data-tab="reactor" aria-label="Reactor controls"></button>
+        <button data-tab="coolant" aria-label="Coolant controls"></button>
+        <button data-tab="steam" aria-label="Steam side controls"></button>
+      </div>
+    </div>
+    <aside class="col" id="colR"></aside>
+  </main>
+
+  <div class="scanner" id="scanner"><span class="sc-tag">SCANNER</span><span id="scanText">Hover or tap a card or a gauge to see what it does.</span></div>
+
+  <section class="bottom" id="bottom"></section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="reactor" class="on">REACTOR</button>
+    <button data-tab="coolant">COOLANT</button>
+    <button data-tab="steam">STEAM</button>
+    <button data-tab="trend">TREND</button>
+  </nav>
+  <section class="dock" id="dock">
+    <div class="tabpane on" id="tab-reactor"></div>
+    <div class="tabpane" id="tab-coolant"></div>
+    <div class="tabpane" id="tab-steam"></div>
+    <div class="tabpane scroll" id="tab-trend"></div>
+  </section>
+  <section class="dock-trip" id="dockTrip"></section>
+</div>
+
+<aside class="menu" id="menu" aria-label="Menu">
+  <div class="menu-head"><span>MENU</span><button class="bd-btn" id="menuClose" style="--bd-color:#8ba4b6">CLOSE</button></div>
+  <div class="menu-how">
+    <div class="menu-h">How to play</div>
+    <ol class="howto-list">
+      <li>Move one control. TURBINE LOAD is a good first one.</li>
+      <li>Watch the gauges along the top. Each arrow shows which way its reading is heading.</li>
+      <li>If REACTOR TRIP turns red, a real plant would have shut itself down. Press it, or steer back inside the limits.</li>
+      <li>REWIND steps back along the trend chart. TRY AGAIN puts the plant back to the last moment it was steady and inside every limit.</li>
+    </ol>
+  </div>
+  <div class="menu-rows">
+    <button class="menu-row phone-only" id="menuTry"><b>Try again</b><span>Back to the last steady moment inside every limit</span></button>
+    <div class="menu-row phone-only as-div"><b>Wording</b><span class="seg" id="segReg2"><button class="bd-btn bd-active" data-reg="learn" style="--bd-color:#4fe3ff">LEARNING</button><button class="bd-btn" data-reg="ind" style="--bd-color:#4fe3ff">INDUSTRY</button></span></div>
+    <button class="menu-row" id="menuFb"><b>Feedback</b><span>Report a problem or send a note</span></button>
+    <button class="menu-row" id="menuHelp"><b>Help</b><span>Show How to play</span></button>
+    <button class="menu-row desk-only" id="menuFull"><b>Full screen</b><span>Hide the browser's bars</span></button>
+    <a class="menu-row" id="menuMain" href="../index.html"><b>Home page</b><span>Other plants</span></a>
+  </div>
+</aside>
+
+<!-- first visit: the floating "How to play" card (coordinator pick 2026-12-17) -->
+<div class="howto" id="howto" hidden role="dialog" aria-label="How to play">
+  <div class="menu-h">How to play</div>
+  <ol class="howto-list"></ol>
+  <button class="bd-btn" id="howtoOk" style="--bd-color:#5aad7c">GOT IT</button>
+</div>
+
+<!-- core damage / melt: the end-state banner -->
+<div class="endban" id="endban" hidden role="alertdialog" aria-labelledby="endbanHead">
+  <div class="endban-box">
+    <div class="endban-head" id="endbanHead">CORE DAMAGED</div>
+    <p class="endban-body" id="endbanBody"></p>
+    <button class="bd-btn" id="endbanTry" style="--bd-color:#ffd166">TRY AGAIN</button>
+  </div>
+</div>
+
+<!-- feedback: the same route as the full plant (site/telemetry.js sendBundle), or email -->
+<div class="fbov" id="fbov" hidden role="dialog" aria-label="Send feedback">
+  <div class="fbov-box">
+    <div class="menu-head"><span>FEEDBACK</span><button class="bd-btn" id="fbClose" style="--bd-color:#8ba4b6">CLOSE</button></div>
+    <p>Tell us anything: something confusing, something wrong, or an idea.</p>
+    <textarea id="fbNote" rows="5" placeholder="What were you doing, and what did the board show?"></textarea>
+    <div class="fbov-row"><button class="bd-btn" id="fbSend" style="--bd-color:#5aad7c">SEND</button><span id="fbStatus"></span></div>
+    <p class="fbov-mail">Or email <a href="mailto:reactordynamics@gmail.com?subject=Reactor%20Dynamics%20feedback%20(Arcade%20PWR)">reactordynamics@gmail.com</a></p>
+  </div>
+</div>
+
+<div id="cards" hidden>
+
+  <div class="card trip-card" id="card-trip" data-scan-learn="REACTOR TRIP drops every rod into the core and stops the chain reaction. This plant never trips itself: the button turns red when a real plant would have tripped, and green again when you are back inside every limit. Tripped, press it again to reset." data-scan-ind="Manual reactor trip; press again to reset. No automatic protection on this plant: the button flashes on any standing trip demand (high flux, high or low pressure, high pressurizer level, low-low SG level, low flow, OTΔT, OPΔT, SI demand) and clears with it.">
+    <button class="bd-scram idle" id="tripBtn"><span class="t-main">REACTOR TRIP</span><span class="t-sub">WITHIN TRIP LIMITS</span></button>
+    <div class="trip-why" id="tripWhy"></div>
+    <div class="lamp" id="reliefLamp" title="Lights while the pressurizer relief valve or a safety valve is open. Coolant that leaves this way stays gone until you REWIND or TRY AGAIN.">RELIEF OPEN</div>
+  </div>
+
+  <div class="card" id="card-rods" data-scan-learn="CONTROL RODS soak up neutrons. Pull them OUT and power jumps for a moment, then the hotter coolant pulls it back to what the turbine takes: what lasts is a hotter loop. Push them IN and the loop cools; far enough and the output falls too. The rods travel at their own speed, about 25 seconds end to end: the green tick shows where they are now." data-scan-ind="Control bank position demand, 0 to 627 steps; the tick is actual bank position. Bank speed 25 steps/s, far faster than any real drive. No rod stops.">
+    <div class="bd-box-title c-title"><span data-learn="CONTROL RODS" data-ind="CONTROL BANK">CONTROL RODS</span><span class="c-val"><b id="rodVal">0</b> / 627 steps</span></div>
+    <div class="sl" id="slRods" data-min="0" data-max="627" data-out="rodVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Control rods"><div class="sl-fill"></div><div class="sl-tick" title="where the rods are now"></div><div class="sl-thumb"></div></div><div class="sl-ends"><span data-learn="in (cooler)" data-ind="inserted">in (cooler)</span><span data-learn="out (hotter)" data-ind="withdrawn">out (hotter)</span></div></div>
+  </div>
+
+  <div class="card" id="card-xenon" data-scan-learn="XENON is a gas the fuel makes as it runs, and it soaks up neutrons. Cut power and it builds for a few minutes, pulling coolant temperature and power down; raise power and it burns out, letting them drift up. Then it swings back. Sped up here: minutes on this plant are hours on a real one. The card says how many rod steps that is worth; the curve shows where it is heading." data-scan-ind="Xe-135 reactivity change since the last steady state, as the control-bank travel that cancels it on the integral rod curve, its rate, and a forecast at the current power held. Computed, not an instrument. Xenon runs at 60× real speed on this plant.">
+    <div class="bd-box-title c-title"><span>XENON</span><span class="c-val" id="xeHint">—</span></div>
+    <div class="xe-lead" id="xeLead">no pull on power right now</div>
+    <div class="xe-cue"><span id="xeCue" class="xe-steady">steady</span><span id="xePcm"></span></div>
+    <svg class="xe-fc" id="xeFc" viewBox="0 0 200 36" preserveAspectRatio="none" aria-label="Xenon forecast"><line x1="0" x2="200" y1="18" y2="18" class="xe-zero"/><polyline id="xeLine" points=""/><circle id="xePeak" r="2.5" cx="-10" cy="-10"/></svg>
+    <div class="xe-foot"><span>now</span><span id="xePeakTxt"></span><span id="xeEnd">+10 min</span></div>
+  </div>
+
+  <div class="card" id="card-react" data-scan-learn="Four things push reactor power up or down. Each bar is how far one has moved since the plant was last steady, in pcm, the unit of reactivity. When they add up to zero, power holds. Boron is fixed." data-scan-ind="Reactivity balance in pcm since the last steady state: rods, xenon, moderator temperature, Doppler. Boron is fixed on this plant. Computed, not an instrument.">
+    <div class="bd-box-title c-title"><span data-learn="WHAT IS MOVING POWER" data-ind="REACTIVITY BALANCE">WHAT IS MOVING POWER</span><span class="c-val">pcm &middot; +up &minus;down</span></div>
+    <div class="rx" id="rx"></div>
+    <div class="rx-boron"><span data-learn="Boron in the coolant" data-ind="RCS boron">Boron in the coolant</span><b id="boronVal">—</b><span class="rx-fixed" data-learn="fixed" data-ind="fixed, no control">fixed</span></div>
+  </div>
+
+  <div class="card ov" id="card-pzr" data-scan-learn="The PRESSURIZER sets the pressure of the whole coolant loop. HEATERS boil water and raise pressure; SPRAY cools the steam and lowers it. Both run themselves until you move a slider. AUTO hands them back." data-scan-ind="Pressurizer heaters and spray. They start in AUTO (pressure control); a slider takes MANUAL, the AUTO chip hands both back. The heater tick is delivered power.">
+    <div class="bd-box-title c-title"><span data-learn="PRESSURIZER" data-ind="PRESSURIZER (PZR)">PRESSURIZER</span><button class="bd-btn pzr-auto" id="pzrAuto" hidden style="--bd-color:#5aad7c" title="Hand heaters and spray back to automatic pressure control">AUTO</button></div>
+    <div class="mini s"><span class="mini-l" data-learn="HEATERS" data-ind="PZR HEATERS">HEATERS</span><div class="sl" id="slHeat" data-min="0" data-max="100" data-out="heatVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Heaters"><div class="sl-fill"></div><div class="sl-tick" title="heat delivered now"></div><div class="sl-thumb"></div></div></div><span class="mini-v"><b id="heatVal">0</b> %</span></div>
+    <div class="mini s"><span class="mini-l" data-learn="SPRAY" data-ind="PZR SPRAY">SPRAY</span><div class="sl" id="slSpray" data-min="0" data-max="100" data-out="sprayVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Spray"><div class="sl-fill"></div><div class="sl-thumb"></div></div></div><span class="mini-v"><b id="sprayVal">0</b> %</span></div>
+  </div>
+
+  <div class="card ov" id="card-rcp" data-scan-learn="The COOLANT PUMP pushes water through the core and the steam generator. Off, hot water still rises and circulates, far more slowly." data-scan-ind="Reactor coolant pump, breaker ON/OFF. Off: coastdown to natural circulation.">
+    <div class="mini"><span class="mini-l" data-learn="COOLANT PUMP" data-ind="RCP">COOLANT PUMP</span><div class="seg" id="segRcp"><button class="bd-btn" data-rcp="on" style="--bd-color:#5aad7c">ON</button><button class="bd-btn" data-rcp="off" style="--bd-color:#ffd166">OFF</button></div></div>
+  </div>
+
+  <div class="card" id="card-load" data-scan-learn="TURBINE LOAD is how much electricity you ask for. Ask for less and the turbine takes less steam, so less heat leaves the coolant." data-scan-ind="Generator load demand, 0 to 100 MWe. The tick is delivered output.">
+    <div class="bd-box-title c-title"><span data-learn="TURBINE LOAD" data-ind="GENERATOR LOAD">TURBINE LOAD</span><span class="c-val"><b id="loadVal">0</b> MWe</span></div>
+    <div class="sl" id="slLoad" data-min="0" data-max="100" data-out="loadVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Turbine load"><div class="sl-fill"></div><div class="sl-tick" title="output now"></div><div class="sl-thumb"></div></div><div class="sl-ends"><span>0</span><span data-learn="tick = output now" data-ind="tick = MWe delivered">tick = output now</span><span>100</span></div></div>
+  </div>
+
+  <div class="card" id="card-heat" data-scan-learn="Every bit of heat the reactor makes has to go somewhere. Most goes through the turbine. What the turbine will not take goes through the steam dump straight to the condenser. If the reactor makes more than the steam takes, the coolant heats up; if less, it cools down." data-scan-ind="Core heat against steam flow, % of rated: turbine, steam dump, and the mismatch that moves Tavg.">
+    <div class="bd-box-title c-title"><span data-learn="WHERE THE HEAT GOES" data-ind="HEAT BALANCE">WHERE THE HEAT GOES</span><span class="c-val">% of full</span></div>
+    <div class="heat">
+      <div class="heat-row"><span class="heat-l" data-learn="reactor makes" data-ind="core heat">reactor makes</span><div class="heat-bar"><div class="hb hb-rx" id="hbRx"></div></div><b id="hvRx">0</b></div>
+      <div class="heat-row"><span class="heat-l" data-learn="steam takes" data-ind="steam flow">steam takes</span><div class="heat-bar"><div class="hb hb-tu" id="hbTu"></div><div class="hb hb-du" id="hbDu"></div></div><b id="hvSt">0</b></div>
+      <div class="heat-key"><span><i class="k-tu"></i>turbine <b id="hvTu">0</b></span><span><i class="k-du"></i>steam dump <b id="hvDu">0</b></span><span class="heat-net" id="heatNet">in balance</span></div>
+    </div>
+  </div>
+
+  <div class="card" id="card-feed" data-scan-learn="FEEDWATER refills the steam generator as it boils water into steam. Feed less than the steam leaving and the level falls. AUTO matches feed to steam for you." data-scan-ind="Main feedwater flow demand, % of rated. AUTO: steam-flow matching with a slow trim to the level program. MANUAL: the slider. The tick is steam flow.">
+    <div class="bd-box-title c-title"><span data-learn="FEEDWATER" data-ind="MAIN FEEDWATER">FEEDWATER</span><div class="seg" id="segFeed"><button class="bd-btn" data-feed="auto" style="--bd-color:#5aad7c">AUTO</button><button class="bd-btn" data-feed="man" style="--bd-color:#4fe3ff">MANUAL</button></div></div>
+    <div class="sl" id="slFeed" data-min="0" data-max="120" data-out="feedVal"><div class="sl-track" role="slider" tabindex="0" aria-label="Feedwater"><div class="sl-fill"></div><div class="sl-tick" title="steam leaving"></div><div class="sl-thumb"></div></div><div class="sl-ends"><span><span data-learn="water in" data-ind="feed flow">water in</span> <b id="feedVal">0</b> %</span><span><span data-learn="tick = steam out" data-ind="tick = steam flow">tick = steam out</span> <b id="steamVal">0</b> %</span></div></div>
+  </div>
+
+  <div class="card chart-card" id="card-chart" data-scan-learn="The trend chart draws the last few minutes. Move one control and watch which lines follow, and in what order. REWIND steps back along the chart." data-scan-ind="Trend: power, Tavg, pressurizer pressure, SG level, generator output; each line scaled to its own range in the window. REWIND restores the previous checkpoint.">
+    <div class="bd-box-title c-title chart-head"><span>TREND</span>
+      <span class="c-val chart-note">each line scaled to its own range</span>
+      <span class="chart-tools"><button class="bd-btn" id="rewindBtn" style="--bd-color:#4fe3ff">&#9664;&#9664; REWIND</button><span class="seg" id="segWin"><button class="bd-btn" data-win="60" style="--bd-color:#5aad7c">1 min</button><button class="bd-btn bd-active" data-win="300" style="--bd-color:#5aad7c">5 min</button><button class="bd-btn" data-win="600" style="--bd-color:#5aad7c">10 min</button><button class="bd-btn" data-win="1800" style="--bd-color:#5aad7c">30 min</button></span></span>
+    </div>
+    <svg id="chart" viewBox="0 0 800 120" preserveAspectRatio="none"></svg>
+    <div class="chart-key" id="chartKey"></div>
+  </div>
+
+  <div class="card alarms-card" id="card-alarms" data-scan-learn="ALARMS lists each gauge that has gone into its alarm band (yellow) and each trip limit you have crossed (red)." data-scan-ind="Board alarms: gauge alarm bands (yellow) and standing trip demands (red).">
+    <div class="bd-box-title c-title"><span>ALARMS</span><span class="c-val" id="alarmCount">0</span></div>
+    <div class="alarms" id="alarms"><div class="none" id="alarmNone">no active alarms</div></div>
+  </div>
+</div>
+
+<script src="chart_math.js"></script>
+<script src="../layers/control/control_kernel.js"></script>
+<script src="../layers/simulation_service.js"></script>
+<script src="../engines/pwr_arcade/pwr_arcade_config.js"></script>
+<script src="../engines/pwr_arcade/pwr_arcade_engine.js"></script>
+<script src="../engines/pwr_arcade/pwr_arcade_shell.js"></script>
+<script src="diagram/board/board_h.js"></script>
+<script src="diagram/board/std_pipe.js"></script>
+<script src="diagram/board/pwr_board_data.js"></script>
+<script src="diagram/board/components/comp_reactor_vessel.js"></script>
+<script src="diagram/board/components/comp_steam_generator.js"></script>
+<script src="diagram/board/components/comp_pressurizer.js"></script>
+<script src="diagram/board/components/comp_pump.js"></script>
+<script src="diagram/board/components/comp_valve.js"></script>
+<script src="diagram/board/components/comp_turbine_generator.js"></script>
+<script src="diagram/board/components/comp_condenser.js"></script>
+<script src="diagram/board/components/comp_cooling_tower.js"></script>
+<script src="diagram/board/components/comp_tee.js"></script>
+<script src="diagram/board/components/comp_indicator_panel.js"></script>
+<script src="diagram/board/pwr_board.js"></script>
+<script src="diagram/board/pwr_arcade_board.js"></script>
+<script>
+(function () {
+  'use strict';
+  var RD = window.RD;
+  if (RD.Flags && RD.Flags.applyDom) RD.Flags.applyDom(document);
+  if (!RD.Flags.on('pwr_arcade') || !RD.pwr_arcade || !RD.pwr_arcade.available()) {   /* the gate: dark on the public channel */
+    document.getElementById('soonText').textContent = RD.Flags.soon('pwr_arcade');
+    document.getElementById('soon').hidden = false;
+    return;
+  }
+  var svc = new RD.SimulationService({ seed: 42 });
+  document.getElementById('app').hidden = false;
+  RD.PwrArcadeBoard.boot(svc);
+  if (/[?&]dev=1/.test(location.search)) RD.__dev = { service: function () { return svc; }, cmd: function (c) { return svc.handleCommand(c); } };
+})();
+</script>
+</body>
+</html>

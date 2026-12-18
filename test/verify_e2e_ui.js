@@ -681,6 +681,20 @@ async function testBlockedRodRefusalWording(page) {
     console.error('FAIL: log-scale CSV channels must export the linear value under a header naming the unit (#921): ' + JSON.stringify(lg));
     process.exitCode = 1;
   } else console.log('  CSV log channels linear: ' + lg.sr_cps.h + ' = ' + lg.sr_cps.raw + ', ' + lg.ir_amps.h + ' = ' + lg.ir_amps.raw);
+  /* #921 rest: undimensioned columns name their unit when the value is written unconverted (power (%),
+   * mwe (MWe)); a column whose fmt converts (prt_p, MPa -> psig) stays bare rather than mislabelled;
+   * values under 0.1 keep four significant figures (1.9e-7 % exported as 0.000 before). */
+  var pu = await page.evaluate(function () {
+    ['power', 'mwe', 'prt_p'].forEach(function (k) { RD.__dev.setSeries(k, true); });
+    var h = RD.__dev.buildCsv().split(String.fromCharCode(10))[0].split(',');
+    return { hdr: h, small: RD.__dev.csvNum(1.9e-7), big: RD.__dev.csvNum(547.2154), zero: RD.__dev.csvNum(0) };
+  });
+  var puOk = pu.hdr.indexOf('power (%)') >= 0 && pu.hdr.indexOf('mwe (MWe)') >= 0 && pu.hdr.indexOf('prt_p') >= 0 &&
+             pu.small === '1.900e-7' && pu.big === '547.215' && pu.zero === '0.000';
+  if (!puOk) {
+    console.error('FAIL: CSV plain units and small-value precision (#921): ' + JSON.stringify(pu));
+    process.exitCode = 1;
+  } else console.log('  CSV plain units: power (%), mwe (MWe), prt_p bare; 1.9e-7 -> ' + pu.small);
   /* #818 7b: the Inject Failure tab is free play only; open on it, start a walkthrough -> hidden and
    * the Instructor is shown; end it -> back. */
   var ft = await page.evaluate(async function () {
@@ -2462,7 +2476,7 @@ async function testRewindPicker(page) {
  */
 async function testDiagBundle(page) {
   var log = [];
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2',
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1',
     { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page);                         /* was waitForTimeout(1500) — #513 */
@@ -2493,16 +2507,15 @@ async function testDiagBundle(page) {
   // now pauses the plant, which would change what this test is measuring.
   await page.click('#fbHeaderBtn');
   await page.waitForTimeout(200);
-  var dl = (await Promise.all([page.waitForEvent('download', { timeout: 20000 }), page.click('#fbDiag')]))[0];
-  var out = path.join(SCRATCH, 'diag-bundle.json');
-  await dl.saveAs(out);
-
-  var b = JSON.parse(fs.readFileSync(out, 'utf8'));
+  // THE DOWNLOAD BUTTON IS GONE (owner, 2026-12-18): the bundle the Send box attaches is read
+  // straight from the shipped app's builder, and the button must not come back.
+  if (await page.$('#fbDiag')) throw new Error('the feedback window still offers a file download (#fbDiag)');
+  var b = JSON.parse(await page.evaluate(function () { return JSON.stringify(RD.__dev.buildDiagBundle()); }));
   var ts = b.timeseries || {};
   if (b.schema_version !== '1.2') throw new Error('diag bundle schema is ' + b.schema_version + ', expected 1.2');
   if ('sample_hz' in (b.manifest || {})) throw new Error('diag manifest still carries sample_hz');
   if (!ts.fields || !ts.t || !ts.lo || !ts.hi) throw new Error('diag timeseries is not columnar with extremes');
-  // AND THE ROUNDING IS ON THE BROWSER'S OWN PATH (#681). This is the DOWNLOAD button's bundle,
+  // AND THE ROUNDING IS ON THE BROWSER'S OWN PATH (#681). This is the Send box's attached bundle,
   // built by the shipped app, so it is the one place outside Node that proves build() rounds at
   // all — the report was 2,939 KB of 17-significant-figure doubles against a 2 MB wire cap.
   var over = null;

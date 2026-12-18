@@ -863,6 +863,42 @@
     // it is the mirror of `pzr_level_dev_low` above: one number, ten points, either way, which
     // is one thing for the player to learn rather than two (DESIGN_CRITERIA Q4).
     { id: 'pzr_level_dev_high', instrument: 'pzr_level_dev',   direction: 'high',    setpoint: 10.0, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Above Program', label_industry: 'PZR LVL DEV HI' },
+    // ---- Tavg against its PROGRAM, both directions (#754) -------------------------------
+    // THE DEFECT. LO TAVG above is ABSOLUTE (278 degC / 532.4 degF). Trimming rods only as xenon
+    // builds, the plant settles 24.1-24.9 degF (13.4-13.8 degC) below its own programme at 100 MWe,
+    // 23.6 degF above that line: sixty plant-hours, panel dark (#752 measured, #754). The level pair
+    // above annunciates deviation-from-programme; temperature did not.
+    //
+    // CHANNEL: `tavg_tref_dev` (#818) — INDICATED Tavg minus the host plant's Tref (PWR2's sliding
+    // programme off turbine load, the line its rods and dump hold to). Hard Rule 1: a failed Tavg
+    // transmitter corrupts it exactly as it corrupts the rods.
+    //
+    // SETPOINT: +/-20 degF (11.1 degC) — UNVERIFIED, DERIVED, no source claimed. find_source
+    // 2026-12-18 (develop lane only; workbench/backshop corpora absent on this box) finds no
+    // Tavg-Tref deviation annunciator setpoint. What the corpus does give: WTSM 8.1 (ML11223A252)
+    // "the average temperature of the reactor coolant remains within +/-5 degF of the temperature
+    // program" during design transients WITH AUTOMATIC RODS; WAT 05 (ML11216A094) §5.4.8 the
+    // loss-of-load dump controller acts on Tavg - Tref > 5 degF. This plant's free-play rods are
+    // MANUAL, so the player's own excursions set the floor. MEASURED full stack, seed 7, ACCEL 10:
+    //     steady 100 MWe, 12 h, rods untouched                  -1.2 .. +1.1 degF
+    //     100 -> 70 -> 100 MWe, player trimming, 14 h            -18.4 .. +14.1 (load-change peaks; run_tavg_dev TD-3)
+    //     100 -> 70 -> 100 MWe, hands off                         -8.0 .. +14.2
+    //     the stranded state (#752)                              -24.1 / -24.9  (FAULT)
+    // 20 clears the worst honest load-change peak by 1.6 degF and catches the stranded plant; it
+    // is the AVG COOLANT TEMPERATURE gauge's cold edge (ui/app.js, #703, measured there against its
+    // own set), which now READS THIS ROW rather than a second literal, so lamp and gauge cannot
+    // disagree. One number, either way — the level pair's shape (DESIGN_CRITERIA Q4).
+    //
+    // GATED to Mode 1/2 with the turbine latched: with the turbine tripped Tref sits at the no-load
+    // anchor and Tavg is the dump's to hold (heatup, cooldown, hot standby, after a trip), where a
+    // programme deviation is not a rod-control question — hot_shutdown reads -297 degF. `caution`,
+    // the level pair's class: find-it-and-fix-it, not a casualty.
+    //
+    // RESET DIFFERENTIAL 1 degF (the #811 idiom): Tavg drifts through the line at xenon pace with
+    // its 0.17 degC (0.3 degF) noise on it. MEASURED without it, stranding the plant by boration:
+    // six on/off cycles in 0.11 h at the crossing. 1 degF is 3.3 sigma of that noise.
+    { id: 'tavg_dev_low',      instrument: 'tavg_tref_dev',    direction: 'low',     setpoint: -20 * 5 / 9, clears_above: -19 * 5 / 9, priority: 'caution', panel: 'A', category: 'coolant', condition: ['!turbine_tripped', { instrument: 'plant_mode', in: [1, 2] }], label_learning: 'Coolant Temperature Below Program', label_industry: 'TAVG DEV LO' },
+    { id: 'tavg_dev_high',     instrument: 'tavg_tref_dev',    direction: 'high',    setpoint: 20 * 5 / 9,  clears_below: 19 * 5 / 9, priority: 'caution', panel: 'A', category: 'coolant', condition: ['!turbine_tripped', { instrument: 'plant_mode', in: [1, 2] }], label_learning: 'Coolant Temperature Above Program', label_industry: 'TAVG DEV HI' },
     { id: 'charging_high',     instrument: 'charging_flow',    direction: 'high',    setpoint: 8.0e-5, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Charging Flow High — make-up is working hard',            label_industry: 'CHG FLOW HI' },   // #408 real currency: 36 gpm, nominal letdown 30 + a sev-0.2 seal leak — keeps the documented "from about severity 0.2 up" cue; was 0.036, unreachable once max charging became 1.333e-4
   ];
   var PWR_ALARMS_B = [
@@ -1036,6 +1072,15 @@
      * the TS minimum, 24,350 of 60,000 gal = 40.58 % (pwr2_condenser cstLowPct(); run_pwr2_hotwell asserts it). */
     { id: 'cst_lvl_lo',     instrument: 'cst_level',        direction: 'low',      setpoint: 40.58, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condensate Storage Tank Level Low', label_industry: 'CST LVL LO' },
     { id: 'hotwell_lvl_hi', instrument: 'hotwell_level',    direction: 'high',     setpoint: 58.33, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level High',  label_industry: 'HOTWELL LVL HI' },
+    /* PRT HI TEMP (#953) — reads the INSTRUMENTED tank water temperature (HR1). No annunciator
+     * setpoint for the relief tank is in the corpus (find_source 2026-12-17). [derived from a sourced
+     * design figure]: 93.33 degC = 200 degF, WTSM §3.2.3.3's "final temperature of 200°F" — the tank
+     * has absorbed one design discharge and the spray is sized to bring it back from there in about
+     * an hour. NOT WTSM's 114 degF spray trigger: this plant's tank sits at the design-analysis
+     * initial 120 degF on every initial condition (pwr2_containment PRT.initial_temp_f), so a 114 degF
+     * line would stand lit from boot (measured 2026-12-17). On the heaters-on LTOP ride it comes in
+     * about 72 min before the disc goes. PRT HI PRESS / HI LEVEL: not built — no sourced setpoint. */
+    { id: 'prt_temp_hi',    instrument: 'prt_temp',         direction: 'high',     setpoint: 93.33, priority: 'caution', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Relief Tank Temperature High', label_industry: 'PRT HI TEMP' },
   ];
 
   // Failures (kind per HR7). physics_parameter → implemented in the engine;
@@ -1079,13 +1124,15 @@
     // `large_loca` is severity 0.01 = 5.0e-3 frac/s, about 7x beyond what charging can hold.
     // You could not get there by turning the LOCA down; the control has no such position.
     //
-    // ⚠ HOLDABLE BY CHARGING, NOT BY CONTAINMENT (#894, re-measured 2026-12-11). Make-up holds
-    // pressurizer level across the range, but the leak heats containment, and only the two
-    // normal-operation fan coolers (TS Bases B 3.6.6, built #894) take that heat back out.
-    // MEASURED full stack, hot_full_power, no operator action, injected at 30 s: 5 % levels off at
-    // 16.22 psia (0.112 MPa) and 20 % at 17.03 psia (0.117 MPa), both held 12 h; 40 % reaches the
-    // 3.5 psig SI backup and trips at 51.4 min, 100 % at 10.1 min. Before the normal fans every
-    // position tripped (86.9 / 37.7 / 19.0 / 8.1 min). So the claim below is about charging only.
+    // ⚠ CONTAINMENT AND CHARGING, RE-MEASURED 2026-12-18 (#894) with the FOUR normal-operation fan
+    // coolers (owner ruling 2026-12-12, Ginna UFSAR ch6 §6.2.2.1.2.1). Full stack, hot_full_power,
+    // seed 4242, no operator action: 40 % (the default) levels containment at 15.86 psia
+    // (0.1093 MPa) at 3 h with no SI, pressurizer level holding 61.4 %. 100 % reaches 18.16 psia
+    // (0.1252 MPa) at 7 h and SI trips between 7 and 8 h; its pressurizer level falls to 19.5 % at
+    // 30 min, so charging does NOT hold the top of the slider either. History: with two fans
+    // (2026-12-11) 40 % tripped at 51.4 min and 100 % at 10.1 min; with none, every position
+    // tripped (86.9 / 37.7 / 19.0 / 8.1 min). The "every position HOLDABLE" claim below fails at
+    // 100 % (the level fall above); 0 % is the 1e-6 m2 area floor in pwr2_shell.js, not zero.
     //
     // THE RANGE IS THE WHOLE POINT: every position on this slider is HOLDABLE. leak_flow is
     // `severity · (meta.max/100) · leak_scale`, so 0–100 maps onto 0 → 3.5e-4 inventory-frac/s.

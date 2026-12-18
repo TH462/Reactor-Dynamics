@@ -1048,6 +1048,9 @@
      * of switching (balancedChargingDemand), and the relief fills the PRT and leaves the RCS, as on
      * the full PWR. The full PWR is always false (and refuses the command). */
     eng.primary_auto_fill = eng.simplified ? opts.primary_auto_fill !== false : false;
+    /* #953 PRT SPRAY (WTSM §3.2.3.3 spray-and-drain; pwr2_containment PRT_SPRAY): the operator's
+     * selector, OFF at boot — every pre-#953 plant is this plant with it off. */
+    eng.prtSprayDemand = false;
     return eng;
   }
 
@@ -1312,6 +1315,13 @@
         /* operator isolation AND the operator's reset; the SI-driven latch re-asserts on
          * the next step if the sourced 32 s condition still stands */
         eng.fw.isolated = !!value;
+        break;
+      case 'prt_spray':
+        /* #953 PRT SPRAY: an operator selector, true/false only (#505 surfaced refusal) */
+        if (value !== true && value !== false) {
+          throw new Error('pwr2_engine: prt_spray REFUSED — needs true (spray and drain) or false (off), got ' + value);
+        }
+        eng.prtSprayDemand = value;
         break;
       case 'primary_auto_fill':
         /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16 on the owner's words): the full PWR
@@ -2633,7 +2643,9 @@
     /* over the time the plant ACCEPTED (#585): a held step moves the tank not at all, so the vent it
      * would have made is never stepped rather than stepped and dropped (critic L1) */
     var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,
-      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });
+      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP,
+        /* #953: DELIVERY — the selector AND the vital buses (the makeup pump is a motor load) */
+        spray_on: eng.prtSprayDemand === true && acAvail });
     var mVent = prtR.vent_kgs > 0 ? prtR.vent_kgs : 0;
     /* THE STEAM LINE BREAK INSIDE CONTAINMENT (location i) discharges saturated steam into the
      * building at the generator's own enthalpy (a throttle is isenthalpic). Location (ii) is

@@ -236,6 +236,9 @@
   function engineCtor(plantId) {
     // No 'pwr': that engine was deleted 2026-12-11, so its old saves get the unknown-plant error.
     if (plantId === 'pwr2') return RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.PWR2Engine;
+    /* the Simplified PWR arcade plant (P4, arcade spec): its own engine, loaded only by pages that carry it, and
+     * built only while flag pwr_arcade is on (RD.pwr_arcade.available) */
+    if (plantId === 'pwr_arcade') return RD.pwr_arcade && RD.pwr_arcade.available && RD.pwr_arcade.available() ? RD.pwr_arcade.ArcadeEngine : null;   /* flag pwr_arcade */
     if (plantId === 'rbmk') return RD.RBMKEngine;
     if (plantId === 'bwr') return RD.BWREngine;
     return null;
@@ -402,7 +405,7 @@
     /* TRY AGAIN (#950 arcade, simplified profile): a fresh plant has no ZERO mark, and its boot
      * point is taken at the FIRST tick — after the board's own lineup, which runs as commands
      * once this call returns. Only the simplified profile arms it; every other plant never pays. */
-    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true;
+    this._retryMark = null; this._retryBoot = null; this._retryBootPending = simp === true || plantId === 'pwr_arcade';   /* and the arcade plant (P4) */
     this._resetPacing();
     // Restore the selected register into the rebuilt layer/instructor.
     this.layer.handleCommand({ action: 'set_register', value: this.activeRegister });
@@ -1194,7 +1197,14 @@
     // here, so the next sandbox checkpoint lands a full interval later instead of
     // immediately on top of the target.
     this._lastSandboxCpMs = this._now();
-    return this._restore(target, scope === 'world', silent);
+    var rr = this._restore(target, scope === 'world', silent);
+    /* A REWIND ABANDONS THE FUTURE, TRY AGAIN'S MARK WITH IT (arcade critic round 2, 2026-12-17). A mark laid after the
+     * restored moment belongs to a timeline that no longer happened: TRY AGAIN jumped FORWARD into it (MEASURED: mark at
+     * 120 s, rewind to 30 s, feed cut, TRY AGAIN -> 120 s and 80 MWe, with the feed-loss branch's 90 s checkpoint left
+     * in the ring under it). Drop it; TRY AGAIN falls back to the boot point until a new mark is laid. The ring is
+     * already cut at the target above. */
+    if (rr && this._retryMark && this._retryMark.metadata && this._retryMark.metadata.sim_time > target.metadata.sim_time + 1e-9) this._retryMark = null;
+    return rr;
   };
 
   // The snapshot's instructor block: the extended shape (M6 getSnapshotBlock —
@@ -1883,7 +1893,7 @@
       this.checkpoints = [];           // a user file-load invalidates the rewind ring
       this._rewindCursor = null;
       /* ...and Try again's points: the loaded plant is the new boot (#950 arcade) */
-      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true;
+      this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true || m.plant_id === 'pwr_arcade';
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
     }

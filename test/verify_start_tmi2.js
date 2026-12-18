@@ -58,7 +58,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,9,11,12,13,14' && /^ECCS off damaged the fuel\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14' && /^ECCS off damaged the fuel\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -104,7 +104,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="1"]'); var on = await lit();
-    await p.hover('[data-sl-row="9"]'); var swap = await lit();
+    await p.hover('[data-sl-row="10"]'); var swap = await lit();   // the block valve row (9 until list rev 3, #956)
     await p.hover('#mainMenuBtn'); var off = await lit();
     ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
@@ -201,7 +201,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     if (asked) await p.click('[data-mconfirm-go]');
     await p.waitForTimeout(500);
     ck(T + 'the Scenarios start asks before replacing a running plant, then starts over', asked && /^Start the accident$/.test(await text('.sl-start') || ''), asked + ' ' + await text('.sl-top'));
-    // THE RECOVERY, by clicking what the list names, at 1 h 25 min: paused at 1440, running at 1366.
+    // THE RECOVERY, by clicking what the list names, at 1 h 18 min: paused at 1440, running at 1366.
+    // MOVED 2026-12-18 (#956) from 1 h 25 min: with the AFW shut until the clicks the core uncovers at 79.3 min, and since the
+    // vessel manometer's flow is no longer read as froth the injected water must fill the core before it is covered. MEASURED
+    // seeds 42 / 7 (engine, same route): clicks at 76 / 78 / 80 / 82 min save it (peak 874 / 1,151 / 1,428 / 1,689 degF,
+    // covered 98.2 / 102.0 / 104.9 / 107.5 min); at 85 min it is damaged at 94.1 min (peak 3,141-3,256 degF). Pre-#956: 85 saved.
     // (Paused, the PAUSED button once lay on the AFW valve and took the click.)
     var paused = vp.width === 1440;
     var ride = function (min) { return p.evaluate(function (min) {
@@ -218,7 +222,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.click('[data-sl-start]');
     await ride(8); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
     await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
-    await ride(85); await p.waitForTimeout(400); await setPaused(paused);
+    await ride(78); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {
       var coveredBy = function () { return p.evaluate(function () {
         var v = document.getElementById('pausedVeil'), bad = [];
@@ -241,15 +245,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var still = !await p.evaluate(function () { return RD.__dev.service().running; });
     ck(T + 'the three recovery clicks leave the clock as it was', still === paused);
     await setPaused(false); await p.waitForTimeout(800);
-    var r1 = await ride(86);
+    var r1 = await ride(79);
     ck(T + 'each recovery click lands: PORV block valve shut, AFW valve open and flowing', r1.blk === false && r1.afwShut === false && r1.afw > 0.5, JSON.stringify(r1));
     await p.waitForTimeout(400);
     var lit = await p.evaluate(function () {
       var b = function (id) { return document.querySelector('[data-item="' + id + '"] .bd-btn'); };
       return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, psi: parseFloat(document.querySelector('[data-item="ims3w1lj7n6"]').textContent.replace(/,/g, '')), start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
     ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.psi > 1350 && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
-    var r2 = await ride(105);
-    ck(T + 'the core is covered and cooling 20 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
+    var r2 = await ride(108);
+    ck(T + 'the core is covered and cooling 30 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
     await p.waitForTimeout(600);
     var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
     await p.click('#graphWindow [data-win]:last-child').catch(function () {}); await p.waitForTimeout(600);

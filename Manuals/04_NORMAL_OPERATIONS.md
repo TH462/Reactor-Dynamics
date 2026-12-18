@@ -2,7 +2,7 @@
 
 **Document:** PWR-NOP-01  
 **Plant:** Pressurized Water Reactor (PWR)  
-**Revision:** 34  
+**Revision:** 35  
 
 ---
 
@@ -805,7 +805,7 @@ Mode 1 or Mode 2.
 | 1 | Optional: controlled down-power via **PWR-N08** | Turbine / rods | Load falling |
 | 2 | SCRAM (or controlled insertion then trip) | **SCRAM** | Power collapsing |
 | 3 | Confirm REACTOR TRIP; power collapsing through 5 % | Alarms / power | Shutdown nuclear |
-| 4 | Confirm turbine disconnected | Turbine | Disconnected |
+| 4 | Confirm turbine disconnected — the reactor trip trips it; then set LOAD to 0. Do not set LOAD to 0 before the scram: at about 10 % power that cut does not arm the steam dump, and steam pressure lifts an SG safety valve within a minute | Turbine | Disconnected; LOAD 0 |
 | 5 | Maintain SG level with feed or **AFW** | Feed / AFW | Heat sink present |
 | 6 | Hold PZR P/level; subcooling healthy | PZR / CVCS | Mode 3 board |
 | 7 | Monitor decay heat | (observe) | Decay heat > 0 |

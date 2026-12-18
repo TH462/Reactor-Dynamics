@@ -167,6 +167,7 @@
   var CHART_RECORD_SEC = 1800;   // recomputed from the speed; the chart DISPLAYS only ui.window
   var CHART_ROW_BUDGET = 9000;   // rows retained, regardless of how much sim time they span
   var CHART_SAMPLE_SEC = 0.2;    // …at most one row per 0.2 s of SIM time — see the record path
+  var chartLastExt = {};         // last drawChart's per-series data extent (dev hook only)
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
   var smoothed = {};        // id -> display-damped instrument value
 
@@ -644,7 +645,7 @@
         { id: 'sur',      instr: 'startup_rate', grp: 'Reactor core', label: 'Startup Rate', c: '#c0913e', get: function (i) { return i.startup_rate; }, tru: function (t) { return t.startup_rate_dpm; }, range: [-2, 3], fmt: function (v) { return v.toFixed(1) + ' DPM'; } },
         // Net reactivity has no instrument — the board shows it as a true-state teaching
         // quantity, and this is the same number over time.
-        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], fmt: function (v) { return v.toFixed(0) + ' pcm'; } },
+        { id: 'rho',      grp: 'Reactor core', label: 'Reactivity', c: '#d08fc0', tru: function (t) { return t.reactivity_pcm; }, range: [-500, 500], minSpan: 10, fmt: function (v) { return v.toFixed(0) + ' pcm'; } },
         // Xenon has no instrument at all — true state in both modes, which `seriesTruth`
         // already delivers for any series with `tru` and no `get`. It used to declare a `get`
         // reading `i.xenon_pct_eq`, a key no instrument publishes, with `chartSample` copying
@@ -701,13 +702,13 @@
         { id: 'zirc',     grp: 'Core damage', label: 'Zr Oxidation Heat', c: '#e07030', tru: function (t) { return t.zirc_heat_pct; }, range: [0, 5], dHi: 0.01, fmt: function (v) { return v.toFixed(2) + '%'; } },
 
         // ---------------------------------------------------------------- primary coolant
-        { id: 'tavg',     instr: 'tavg', grp: 'Primary coolant', label: 'Tavg',     c: '#b07830', get: function (i) { return i.tavg; }, tru: function (t) { return t.tavg_c; }, range: [270, 330], dHi: 335, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
+        { id: 'tavg',     instr: 'tavg', grp: 'Primary coolant', label: 'Tavg',     c: '#b07830', get: function (i) { return i.tavg; }, tru: function (t) { return t.tavg_c; }, range: [270, 330], minSpan: 1, dHi: 335, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
         // the number manual rod control is about, shown as ΔREF on the ROD CONTROL card.
-        { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
+        { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the ROD CONTROL card shows it as ΔREF', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
-        { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
+        { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
+        { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
         // exactly why it is worth plotting: the indicated split put the cold leg above
         // the hot leg in 48.3 % of post-trip samples before that fix.
@@ -826,6 +827,8 @@
         // the sourced setpoints are psig and an intact building must read 0, not 14.7.
         { id: 'ctmt_p',   instr: 'containment_pressure', grp: 'Containment', label: 'Containment Press', c: '#a878c0', get: function (i) { return i.containment_pressure; }, tru: function (t) { return t.containment_pressure_mpa; }, range: [0.1, 0.55], dHi: 0.3081, fmt: function (v) { return physPg(v); } },
         { id: 'prt_p',    instr: 'prt_pressure', grp: 'Pressure boundary', label: 'Relief Tank Press', c: '#b08a5a', get: function (i) { return i.prt_pressure; }, tru: function (t) { return t.prt_pressure_mpa; }, range: [-0.1034, 1.0342], dHi: 0.6895, fmt: function (v) { return ui.units === 'SI' ? (v * 1000).toFixed(0) + ' kPa g' : (v * 145.038).toFixed(1) + ' psig'; } },   // gauge on containment; disc at 100 psig
+        // #953: the tank's WATER temperature, what PRT HI TEMP reads (200 degF line)
+        { id: 'prt_t',    instr: 'prt_temp', grp: 'Pressure boundary', label: 'Relief Tank Temp', c: '#c0a070', get: function (i) { return i.prt_temp; }, tru: function (t) { return t.prt_temp_c; }, range: [20, 180], dHi: 93.33, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'ctmt_t',   instr: 'containment_temp', grp: 'Containment', label: 'Containment Temp', c: '#c08890', get: function (i) { return i.containment_temp; }, tru: function (t) { return t.containment_temp_c; }, range: [20, 200], dHi: 100, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d05070', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
@@ -934,7 +937,13 @@
         { id: 'charging', instr: 'charging_flow', grp: 'Controls', label: 'Charging Flow', c: '#7ab0d8', get: function (i) { return i.charging_flow * GPM_PER_FRAC; }, tru: function (t) { return t.charging_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
         { id: 'letdown',  instr: 'letdown_flow', grp: 'Controls', label: 'Letdown Flow', c: '#b87a90', get: function (i) { return i.letdown_flow * GPM_PER_FRAC; }, tru: function (t) { return t.letdown_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
         { id: 'seal_inj', instr: 'seal_injection_flow', grp: 'Controls', label: 'Seal Injection', c: '#8fb8c8', get: function (i) { return i.seal_injection_flow * GPM_PER_FRAC; }, tru: function (t) { return t.seal_injection_flow_actual * GPM_PER_FRAC; }, range: [0, 20], fmt: function (v) { return v.toFixed(1) + ' gpm'; }, hint: 'the water the charging pump forces into the reactor coolant pump seals, about 5 gpm (0.32 kg/s).', detail: 'It enters the primary whenever the charging supply is powered and the chemical and volume control system is not isolated, regardless of the charging demand box. It falls to zero only if that supply is lost.' },
-        { id: 'load_tgt', setting: true, grp: 'Controls', label: 'Load Target MW', c: '#8898b8', ctl: function (c) { return c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the turbine has been asked to make.', detail: 'The secondary side sets the pace on a pressurized water reactor: raise this and the extra steam draw cools the primary, average temperature falls, and the negative moderator coefficient raises reactor power on its own. The reactor follows the turbine, not the other way round.' },
+        /* THE LOAD SETTING (owner bundle 2026-12-17: "Add load setting to the strip chart options") — what the player
+         * dialled, `control_state.load_cmd_mwe`, which steps at the press. `load_tgt` under it is the machine's REFERENCE,
+         * which walks to the dial at the ramp rate and is what the generator follows, so on a load change the two part.
+         * Both draw on Output MW's scale (`scaleOf`) when it is plotted, so setting, reference and output read against one
+         * axis. Falls back to the reference on a plant that publishes no separate demand. */
+        { id: 'load_sp', setting: true, scaleOf: 'mwe', grp: 'Controls', label: 'Load Setting MW', c: '#a8b8d8', ctl: function (c) { return c.load_cmd_mwe != null ? c.load_cmd_mwe : c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the player has dialled on the turbine load setting.', detail: 'The number you set. The turbine does not jump to it: the load reference walks toward it at the ramp rate and the generator follows the reference. Plot it with Output MW and Load Target MW and all three share one scale, so the lag between what you asked for and what the plant makes is on the chart.' },
+        { id: 'load_tgt', setting: true, scaleOf: 'mwe', grp: 'Controls', label: 'Load Target MW', c: '#8898b8', ctl: function (c) { return c.load_target_mwe; }, range: [0, 110], fmt: function (v) { return v.toFixed(0) + ' MWe'; }, hint: 'the electrical output the turbine has been asked to make.', detail: 'The secondary side sets the pace on a pressurized water reactor: raise this and the extra steam draw cools the primary, average temperature falls, and the negative moderator coefficient raises reactor power on its own. The reactor follows the turbine, not the other way round.' },
         { id: 'press_sp', setting: true, grp: 'Controls', label: 'Pressure Setpoint', c: '#70a070', ctl: function (c) { return c.pressure_setpoint; }, range: [0, 18], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the pressure the pressurizer control system is holding to.', detail: 'Moving this setpoint is how a cooldown is driven: the heaters and spray chase it, so lowering it walks the plant down in a controlled way instead of letting pressure fall wherever the temperature takes it. The relief and safety valve setpoints do NOT move with it.' },
         { id: 'dump_sp', setting: true,  grp: 'Controls', label: 'Dump Setpoint', c: '#a0a860', ctl: function (c) { return c.steam_dump_setpoint; }, range: [0, 10], fmt: function (v) { return conv(v, 'pressure').toFixed(0) + ' ' + unit('pressure'); }, hint: 'the steam pressure the dump valves are controlling to.', detail: 'Lowering it opens the dump and cools the secondary, which cools the primary through the tubes — this is the steam-side half of a cooldown, and the rate limit on it is what keeps the vessel inside its 100 degree Fahrenheit per hour (55.6 Celsius per hour) heatup and cooldown limit.' },
       ],
@@ -1721,7 +1730,15 @@
    * itself missing) is the plant's own LO TAVG (P-12) annunciator setpoint (`low_tavg`,
    * absolute, 278 °C / 532.4 °F, ~8 °C below the no-load anchor) — read live, never retyped,
    * the same #676/`liveAlarm()` pattern; a plain literal if even that row is unavailable. */
+  /* #754: the band is now the TAVG DEV LO annunciator's own setpoint (`tavg_dev_low`, degC,
+   * negative), read LIVE — lamp and gauge edge are one number and cannot drift apart. The literal
+   * is only the fallback for a config without that row; both are 20 degF (11.1 degC) today. */
   var TAVG_DEV_CAUTION_F = 20;
+  function tavgDevBandC() {
+    var a = liveAlarm('tavg_dev_low');
+    return (a && a.instrument === 'tavg_tref_dev' && typeof a.setpoint === 'number' && a.setpoint < 0)
+      ? -a.setpoint : TAVG_DEV_CAUTION_F * 5 / 9;
+  }
   function tavgGaugeCautionLo(s, authoredC) {
     var tavgC = s && s.instruments ? s.instruments.tavg : null;
     if (tavgC == null || !isFinite(tavgC)) return authoredC;   /* isFinite(null) is TRUE — order matters */
@@ -1733,7 +1750,7 @@
       return (lo && lo.instrument === 'tavg' && lo.setpoint != null) ? lo.setpoint : authoredC;
     }
     var ref = CTL.trefProgram(Math.max(0, Math.min(1, loadFrac)));
-    return ref - (TAVG_DEV_CAUTION_F * 5 / 9);
+    return ref - tavgDevBandC();
   }
   /* EXPORTED so a gate can assert the RULE and not just the source text. A source scan cannot
    * tell you an edge is reachable or that it moved — the standing trap — and the vital strip
@@ -9638,6 +9655,10 @@
       // of full scale, and a fortieth for the slow-moving boron trend.
       // A series may name its own floor: power's tenth (12 %) hid a rod trim — 5 steps out
       // at 100 % moves power +0.8 % (MEASURED 2026-12-11, owner: "I cant see small changes").
+      // Reactivity (10 pcm) and the loop temperatures (1 °C = 1.8 °F) name theirs too (owner bundle 2026-12-17: "some of the
+      // y axis bands are too wide to see the subtle changes for things like dropping load from 100 to 80%"). MEASURED on
+      // a 100 -> 80 MWe cut, 300 s window: the tenth gave reactivity a 200 pcm band for an 18.7 pcm excursion (9 %) and
+      // Tavg 18 °F (10 °C) for 3.6 °F (2.0 °C) (20 %). The floor still keeps a flat noisy channel from filling its lane.
       var minSpan = ser.minSpan || full * ((ser.id === 'boron' || ser.scaleOf === 'boron') ? 0.025 : 0.1);
       var h = chartRange[ser.id];
       if (!isFinite(vmin) || !isFinite(vmax)) {
@@ -9668,6 +9689,7 @@
       ranges[ser.id] = [h.lo, h.hi];
     });
     active.forEach(function (ser) { if (!ranges[ser.id]) ranges[ser.id] = ranges[ser.scaleOf]; });
+    chartLastExt = extents;   // the data's extent per series this draw — RD.__dev.chartBands (verify_chart_bands)
     // NO LEGEND BLOCK (#440, spec §8). It carried a swatch, a name and the fitted range
     // for every trace — exactly the three things that now sit INSIDE each lane, where they
     // name the trace they belong to instead of asking the eye to match a colour. Removing
@@ -10067,10 +10089,23 @@
    * STRUCTURAL savings the ~220 px budget is made of; trimming padding alone does not get
    * there. The measured geometry is ui/test_panel/lane_reference.html.
    */
+  /* BUILT ONCE, WRITTEN IN PLACE (owner bundle 2026-12-17, 4.6 paints/s software GL: "I'm still getting flashing of
+   * some indications. This time is was the strip chart numbers and words."). This function used to rebuild the whole
+   * layer with one innerHTML string per paint, and the string changed EVERY paint while the run is young — the T+0 tag's
+   * `left` scrolls — so every lane name, range and value was destroyed and re-created each paint. MEASURED, paint lock +
+   * CPU x8, 8 s: the lane-name nodes were replaced on 80 of 80 chart paints while their text changed on 0 and a value
+   * changed on 20. A re-created node is new paint work for the rasterizer on every frame; on a software rasterizer that is
+   * where a label goes missing for a frame. Now the nodes are kept and only a CHANGED text or position is written: the
+   * layer is rebuilt only when its STRUCTURE changes (a lane added or dropped, a lane turning hot, the cursor, a pair).
+   * An honest value change still writes its digits — that is the reading moving, not flicker. verify_chart_bands
+   * "no label flicker" pins the node identity. */
+  var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
+  function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
+  function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
   function drawLanes(lanes, numRows, zeroPct) {
     var host = $('chartFloats'); if (!host) return;
     numRows = numRows || [];
-    if (!lanes.length && !numRows.length) { setHTML(host, ''); return; }
+    if (!lanes.length && !numRows.length) { laneDom = null; setHTML(host, ''); return; }
     /* The run-start line's LABEL. Without it the line is one more unexplained vertical among
      * checkpoints, tier-1 events and the cursor — and the x-axis cannot disambiguate it,
      * because those ticks read seconds BEFORE NOW ("−300s … 0"), so the axis's own "0" is the
@@ -10080,40 +10115,63 @@
     // …and it is DROPPED when channels have been demoted to numeric rows, because those
     // occupy the bottom strip it would otherwise sit in. The LINE still draws — only its
     // label goes, which is the right half to lose: the mark stays, the collision does not.
-    var zeroTag = (zeroPct == null || numRows.length) ? '' :
-      '<div class="run-start-tag" style="left:' + zeroPct.toFixed(2) + '%">T+0</div>';
-    var h = lanes.map(function (L) {
-      var s = L.ser;
-      /* A 'both' lane prints BOTH readings in the one value column — the instrument first
-       * and the physics under it, styled to match its dashed trace. The pair is the point
-       * of the setting: overlapping traces tell you the two agree, but only the two numbers
-       * tell you BY HOW MUCH, which is the question #449 raised (three steady-state
-       * disagreements 20-400x larger than instrument lag). */
-      return '<div class="lane-chrome' + (L.hot ? ' hot' : '') + '" data-ser="' + esc(s.id) +
-               '" style="top:' + L.top.toFixed(2) + '%">' +
-               '<span class="lane-name" style="color:' + s.c + '">' + mesc(s.label) + '</span>' +
-               '<span class="lane-rng">' + mesc(s.fmt(L.lo)) + ' – ' + mesc(s.fmt(L.hi)) + '</span>' +
-             '</div>' +
-             '<div class="lane-value' + (L.hot ? ' hot' : '') + (L.cursor ? ' at-cursor' : '') +
-               (L.dval == null ? '' : ' paired') + '" style="top:' + L.mid.toFixed(2) +
-               '%;--cf:' + s.c + '">' + mesc(L.val == null ? '—' : s.fmt(L.val)) +
-               (L.dval == null ? '' : '<span class="lane-value-phys">' + mesc(s.fmt(L.dval)) + '</span>') +
-             '</div>';
-    }).join('');
-    // The numeric rows sit under the lanes in their own strip. They are the SAME pinned
-    // list rendered differently, not a second feature — which is why they share this host
-    // and the value column's alignment.
-    if (numRows.length) {
-      h += '<div class="lane-nums">' + numRows.map(function (R) {
-        return '<div class="lane-num' + (R.hot ? ' hot' : '') + '" style="--cf:' + R.ser.c + '">' +
-                 '<span class="lane-name" style="color:' + R.ser.c + '">' + mesc(R.ser.label) + '</span>' +
-                 '<span class="lane-numv">' + mesc(R.val == null ? '—' : R.ser.fmt(R.val)) +
-                   (R.dval == null ? '' : ' <span class="lane-value-phys">' + mesc(R.ser.fmt(R.dval)) + '</span>') +
-                 '</span>' +
+    var showTag = zeroPct != null && !numRows.length;
+    // THE STRUCTURE — everything that is markup rather than a text or a position. Unchanged, nothing is rebuilt.
+    // The label and colour are markup too: a register or unit switch that renames a series must rebuild.
+    var key = lanes.map(function (L) { return L.ser.id + '~' + L.ser.label + '~' + L.ser.c + (L.hot ? '!' : '') + (L.cursor ? '@' : '') + (L.dval == null ? '' : '2'); }).join(',') +
+              '|' + numRows.map(function (R) { return R.ser.id + '~' + R.ser.label + '~' + R.ser.c + (R.hot ? '!' : '') + (R.dval == null ? '' : '2'); }).join(',') + '|' + (showTag ? 'T' : '');
+    if (!laneDom || laneDom.key !== key || laneDom.host !== host || host.__h !== laneDom.html) {
+      var h = lanes.map(function (L) {
+        var s = L.ser;
+        /* A 'both' lane prints BOTH readings in the one value column — the instrument first
+         * and the physics under it, styled to match its dashed trace. The pair is the point
+         * of the setting: overlapping traces tell you the two agree, but only the two numbers
+         * tell you BY HOW MUCH, which is the question #449 raised (three steady-state
+         * disagreements 20-400x larger than instrument lag). */
+        return '<div class="lane-chrome' + (L.hot ? ' hot' : '') + '" data-ser="' + esc(s.id) + '">' +
+                 '<span class="lane-name" style="color:' + s.c + '">' + mesc(s.label) + '</span>' +
+                 '<span class="lane-rng"></span>' +
+               '</div>' +
+               '<div class="lane-value' + (L.hot ? ' hot' : '') + (L.cursor ? ' at-cursor' : '') +
+                 (L.dval == null ? '' : ' paired') + '" style="--cf:' + s.c + '"><span class="lv-n"></span>' +
+                 (L.dval == null ? '' : '<span class="lane-value-phys"></span>') +
                '</div>';
-      }).join('') + '</div>';
+      }).join('');
+      // The numeric rows sit under the lanes in their own strip. They are the SAME pinned
+      // list rendered differently, not a second feature — which is why they share this host
+      // and the value column's alignment.
+      if (numRows.length) {
+        h += '<div class="lane-nums">' + numRows.map(function (R) {
+          return '<div class="lane-num' + (R.hot ? ' hot' : '') + '" data-ser="' + esc(R.ser.id) + '" style="--cf:' + R.ser.c + '">' +
+                   '<span class="lane-name" style="color:' + R.ser.c + '">' + mesc(R.ser.label) + '</span>' +
+                   '<span class="lane-numv"><span class="lv-n"></span>' +
+                     (R.dval == null ? '' : ' <span class="lane-value-phys"></span>') +
+                   '</span>' +
+                 '</div>';
+        }).join('') + '</div>';
+      }
+      if (showTag) h += '<div class="run-start-tag">T+0</div>';
+      setHTML(host, h);
+      var chromes = host.querySelectorAll('.lane-chrome'), vals = host.querySelectorAll('.lane-value'), nums = host.querySelectorAll('.lane-num');
+      laneDom = { key: key, host: host, html: h, tag: host.querySelector('.run-start-tag'),
+        lanes: lanes.map(function (L, i) { return { chrome: chromes[i], rng: chromes[i].querySelector('.lane-rng'), vbox: vals[i],
+          val: vals[i].querySelector('.lv-n'), phys: vals[i].querySelector('.lane-value-phys') }; }),
+        nums: numRows.map(function (R, i) { return { val: nums[i].querySelector('.lv-n'), phys: nums[i].querySelector('.lane-value-phys') }; }) };
     }
-    setHTML(host, h + zeroTag);
+    lanes.forEach(function (L, i) {
+      var d = laneDom.lanes[i], s = L.ser;
+      setPos(d.chrome, 'top', L.top.toFixed(2) + '%');
+      setPos(d.vbox, 'top', L.mid.toFixed(2) + '%');
+      setTxt(d.rng, s.fmt(L.lo) + ' – ' + s.fmt(L.hi));
+      setTxt(d.val, L.val == null ? '—' : s.fmt(L.val));
+      if (d.phys) setTxt(d.phys, s.fmt(L.dval));
+    });
+    numRows.forEach(function (R, i) {
+      var d = laneDom.nums[i];
+      setTxt(d.val, R.val == null ? '—' : R.ser.fmt(R.val));
+      if (d.phys) setTxt(d.phys, R.ser.fmt(R.dval));
+    });
+    if (laneDom.tag) setPos(laneDom.tag, 'left', zeroPct.toFixed(2) + '%');
   }
 
   /* ==================================== CHART SETTINGS WINDOW (#454, 2026-08-11) ========
@@ -11168,24 +11226,13 @@
       notes: notes || null
     });
   }
-  function downloadJSON(obj, name) {
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(obj)], { type: 'application/json' }));
-    a.download = name;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
-  }
-  function exportDiag() {
-    var bundle = buildDiagBundle();
-    if (!bundle) return;
-    var stamp = bundle.exported_at.slice(0, 16).replace(/:/g, '');   // 2026-07-07T0046
-    downloadJSON(bundle, 'rd_diag_' + stamp + '_' + ui.plant + '.json');
-  }
+  // NO DOWNLOAD (owner, 2026-12-18: "I want to remove the file download option from the feedback
+  // window"). The bundle leaves only as the Send box's attachment; verify_e2e_ui reads it through
+  // RD.__dev.buildDiagBundle.
   // Player feedback (💬). This was an in-app form that packaged a JSON report as a
   // download, against a planned POST /api/feedback that was never built — so the
   // file landed in the player's downloads folder and nowhere else. It is now just
-  // the address (owner, 2026-07-29); the diagnostics bundle is still offered
-  // separately, to attach by hand.
+  // the address (owner, 2026-07-29), plus the send box; the bundle rides that as an attachment.
   var FEEDBACK_EMAIL = 'reactordynamics@gmail.com';
   // Open the feedback form (#438) — callable from the header button, the Settings entry,
   // and the level-complete prompt. Fills the build stamp and the attachment DISCLOSURE:
@@ -11473,7 +11520,6 @@
 
   var ACTS = {
     scram: function () { cmd({ action: 'scram' }); },
-    'export-diag': function () { exportDiag(); },
     'ack-all': function () {
       // #237: a flood ack shouldn't be silent — say how many just went quiet.
       var n = latest ? latest.alarms.filter(function (a) { return a.state === 'active_unacknowledged'; }).length : 0;
@@ -12378,7 +12424,6 @@
     $('fbClose').addEventListener('click', closeFeedback);
     $('feedbackOverlay').addEventListener('click', function (e) { if (e.target === $('feedbackOverlay')) closeFeedback(); });
     $('fbCopy').addEventListener('click', copyFeedbackEmail);
-    $('fbDiag').addEventListener('click', function () { exportDiag(); });
     // About docs (#259) — Settings → Disclaimer / License / Changelog. Content is
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
@@ -13938,6 +13983,17 @@
     var m = ser.fmt ? /conv\(\s*v\s*,\s*'(\w+)'\s*\)/.exec(String(ser.fmt)) : null;
     return m ? m[1] : null;
   }
+  /* #921: the unit of a column whose value is written UNCONVERTED — a fmt of the exact form
+   * `v.toFixed(n) + ' unit'` (or sgnFix) names the unit of v itself. A fmt that converts v
+   * (prt_p's MPa -> psig) or prints words (LIFT / seated) gives no unit: guessing it from the
+   * printed text would label MPa as psig. */
+  function csvPlainUnit(ser) {
+    var m = ser.fmt ? /^function\s*\(v\)\s*\{\s*return\s+(?:v\.toFixed\(\d\)|sgnFix\(v,\s*\d\))\s*\+\s*'\s*([^']+?)'\s*;?\s*\}$/.exec(String(ser.fmt)) : null;
+    return m ? m[1] : '';
+  }
+  /* Three fixed decimals erased the startup range (power 1.9e-7 % exported as 0.000): below
+   * 0.1 a value keeps four significant figures instead. */
+  function csvNum(v) { return v !== 0 && Math.abs(v) < 0.1 ? v.toPrecision(4) : v.toFixed(3); }
   function buildCsv() {
     /* ONE COLUMN PER TRACE, not per channel (#454). A channel set to 'both' is two traces,
      * so it exports two columns — `id_ind` and `id_phys` — because the export's whole
@@ -13949,7 +14005,7 @@
     var cols = [];
     prof().series.forEach(function (s) {
       var side = sideOf(s); if (!side) return;
-      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || ''), sfx = u ? ' (' + u + ')' : '';
+      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || csvPlainUnit(s)), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
         cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
         cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
@@ -13957,7 +14013,7 @@
     });
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : v.toFixed(3)); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -14434,7 +14490,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv,
+        buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
@@ -14443,6 +14499,10 @@
         chart: function () { return { series: Object.keys(ui.series).filter(function (k) { return ui.series[k]; }).sort(), window: ui.window, windowAuto: ui.windowAuto, record: CHART_RECORD_SEC,
           lit: (function () { var b = document.querySelector('#graphWindow [data-win].on'); return b ? +b.getAttribute('data-win') : null; })() }; },   // the ladder rung the player reads as the width
         setDiagMode: function (m) { ui.diagMode = m; },
+        /* verify_chart_bands: each traced series' held band and the data extent it was fitted to, as drawChart left them */
+        chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
+          o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
+        drawChart: function () { drawChart(); },
       };
     }
     // Fine strip-chart sampling. The service calls this on a fixed SIM-time interval inside

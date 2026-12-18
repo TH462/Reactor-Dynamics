@@ -94,12 +94,17 @@ ckT('...and waiting longer never leaves the cladding cooler at its peak',
     A.every(function (r, i) { return !i || !r.saved || !A[i - 1].saved || r.peak > A[i - 1].peak - 5; }), 'peaks rise along the ladder');
 var e0 = sv.indexOf(false);
 /* PINNED to the measured pattern (critic round 1 M1, 2026-12-11): "any one edge" let the edge wander two rungs unseen. */
-ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,300 degF saved, 1,500 and above lost', sv.join() === 'true,true,true,true,false,false', show(A));
+/* MOVED ONE RUNG DOWN 2026-12-18 (#956): 1,300 is now lost. ADJUDICATED (HR10): the vessel manometer's flow, which carries the
+ * injected water from the downcomer into the core, used to be read as circulating froth, so `froth_flow` called the core covered
+ * once that flow passed 3 % of rated, before the water had filled it; now the core's own void decides (pwr2_sources circShare).
+ * The later re-wet is the fix working: Ginna UFSAR ch15 §15.6.4.2.3.4, "The hot assembly continues to experience a nearly
+ * adiabatic heatup as the lower plenum fills with ECCS water". MEASURED: 700 saved (1,252), 900 (1,603), 1,100 (1,861), 1,300 lost. */
+ckT('THE EDGE IS WHERE IT WAS MEASURED: 700 to 1,100 degF saved, 1,300 and above lost', sv.join() === 'true,true,true,false,false,false', show(A));
 var never = ride(P, null, 0.02);
 ckT('with no press at all the fuel IS damaged', !never.saved, 'peak ' + never.peak.toFixed(0));
-var fLo = 1300, fHi = 1500;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140) */
+var fLo = 1100, fHi = 1300;   /* pinned: the two rungs either side of the 0.02 s edge (M1; moved 900/1100 -> 1300/1500 by #140; 1100/1300 by #956) */
 var h1 = ride(P, fLo, 0.01), h2 = ride(P, fHi, 0.01);
-ckT('the edge is the same at HALF the time step: 1,300 degF saved, 1,500 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
+ckT('the edge is the same at HALF the time step: 1,100 degF saved, 1,300 lost at 0.01 s', h1.saved && !h2.saved, '0.01 s: ' + fLo + ' ' + (h1.saved ? 'saved' : 'LOST') + ', ' + fHi + ' ' + (h2.saved ? 'saved' : 'lost'));
 var n1 = ride(P, LADDER[0], 0.02, true), n2 = ride(P, LADDER[e0 - 1], 0.02, true);
 ckT('injection alone does it: accumulators ISOLATED, every press below the edge is still saved', n1.saved && n2.saved, LADDER[0] + ' and ' + LADDER[e0 - 1] + ' degF: peaks ' + n1.peak.toFixed(0) + ' and ' + n2.peak.toFixed(0));
 

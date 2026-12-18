@@ -1,0 +1,115 @@
+/* verify_chart_bands.js — the strip chart on the full PWR, three owner reports in one bundle (2026-12-17, build 7c932b7,
+ * hot_full_power, a load cut 100 -> 80 MWe and back, Windows Chrome with software GL at 4.6 paints/s):
+ *   "1. in the strip charts, some of the y axis bands are too wide to see the subtle changes for things like dropping load
+ *    from 100 to 80%. for example reactivity and tavg. Power % in some instances too.
+ *    2. Add load setting to the strip chart options
+ *    3. I'm still getting flashing of some indications. This time is was the strip chart numbers and words."
+ *
+ * 1 BAND FIT. A 100 -> 80 MWe cut on the default 300 s window, one plant-second per animation frame and five chart draws
+ *   per plant-second (the owner's ~4.6 paints/s at 1x). 120 plant-s after the cut every lane's excursion must fill
+ *   >= 40 % of its held band. MEASURED before the fix: reactivity 18.7 pcm in a 200 pcm band (9 %), Tavg 3.6 °F (2.0 °C)
+ *   in 18 °F (10 °C) (20 %); after: 47 % and 67 %. Power 75 % and Output 50 % both before and after.
+ * 2 LOAD SETTING. `load_sp` is offered, reads `control_state.load_cmd_mwe` (the dial), and on a raise 80 -> 100 MWe it
+ *   reads the new setting at once while the reference (`load_tgt`, ramped at 5 %/min) is still on its way — the check
+ *   that it is the dial and not a recomputed or ramped value. It goes in the CSV export with the other traces.
+ * 3 NO LABEL FLICKER. Paint lock forced, CPU x8, 6 s: the lane-name and range nodes must survive every chart paint (the
+ *   layer used to be rebuilt by innerHTML each paint: MEASURED 80 of 80 paints replaced every label while their text
+ *   changed on 0), and a range label may change only when its band does.
+ * INJECTIONS (each run and seen red 2026-12-17, lane/chart): reactivity's `minSpan: 10` removed -> "reactivity fills"
+ *   red (9 %); load_sp's ctl reading `load_target_mwe` -> "reads the dial at once" red; drawLanes rebuilding the
+ *   layer by innerHTML every paint (the pre-fix form) -> "lane labels survive every paint" red.
+ * Run: node test/verify_chart_bands.js */
+'use strict';
+var path = require('path');
+var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&mmode=free';
+var pass = 0, fail = 0;
+function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
+(async function () {
+  var b = await require('playwright').chromium.launch({ headless: true });
+  var p = await b.newPage({ viewport: { width: 1440, height: 900 } }), errs = [];
+  p.on('pageerror', function (e) { errs.push(e.message); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn'); await p.waitForTimeout(1500);
+  await p.evaluate(function () { RD.__dev.switchEngine('pwr2', 'hot_full_power'); });
+  await p.keyboard.press('Escape'); await p.waitForTimeout(800);
+  var IDS = ['power', 'rho', 'tavg', 'mwe', 'load_sp', 'load_tgt'];
+  await p.evaluate(function (ids) { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false;
+    d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ids.forEach(function (k) { d.setSeries(k, true); }); }, IDS);
+  async function sec(n) { for (var i = 0; i < n; i++) await p.evaluate(function () { return new Promise(function (res) { var d = RD.__dev;
+    d.service().advanceCycles(10); requestAnimationFrame(function () { for (var j = 1; j < 5; j++) d.drawChart(); res(); }); }); }); }
+  await sec(60);
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });
+  await sec(120);
+  // ---- 1 band fit
+  var bands = await p.evaluate(function () { return { b: RD.__dev.chartBands(), win: RD.__dev.chart().window }; });
+  var F = 1.8;
+  [['power', 'Power', 1, '%'], ['rho', 'reactivity', 1, ' pcm'], ['tavg', 'Tavg', F, ' °F'], ['mwe', 'Output (with the load setting and target on its scale)', 1, ' MWe']].forEach(function (c) {
+    var x = bands.b[c[0]]; if (!x) { ck(c[1] + ' fills >= 40 % of its band', false, 'no band'); return; }
+    var exc = x.vmax - x.vmin, band = x.hi - x.lo, f = exc / band;
+    ck(c[1] + ' fills >= 40 % of its band 120 s after a 100 -> 80 MWe cut (' + bands.win + ' s window)', f >= 0.4,
+       (exc * c[2]).toFixed(1) + c[3] + ' in ' + (band * c[2]).toFixed(1) + c[3] + ' = ' + (100 * f).toFixed(0) + ' %');
+  });
+  // ---- 2 the load setting
+  var ls = await p.evaluate(function () {
+    var row = document.querySelector('#chartFloats .lane-chrome[data-ser="load_sp"]'), num = document.querySelector('#chartFloats .lane-num[data-ser="load_sp"]');
+    var v = row ? row.nextElementSibling.querySelector('.lv-n').textContent : num ? num.querySelector('.lv-n').textContent : null;
+    return { lane: !!(row || num), trace: !!row, val: v, cmd: RD.__dev.service().assembleSnapshot().control_state.load_cmd_mwe };
+  });
+  ck('the Load Setting is a chart option and is drawn (a trace lane, or a numeric row when the stack is full)', ls.lane, JSON.stringify(ls));
+  ck('its lane reads control_state.load_cmd_mwe (80 MWe after the cut)', ls.val === Math.round(ls.cmd) + ' MWe' && Math.round(ls.cmd) === 80, ls.val + ' vs ' + ls.cmd);
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });
+  await sec(10);
+  var up = await p.evaluate(function () {
+    function lane(id) { var r = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"]'), n = document.querySelector('#chartFloats .lane-num[data-ser="' + id + '"]');
+      return r ? r.nextElementSibling.querySelector('.lv-n').textContent : n ? n.querySelector('.lv-n').textContent : null; }
+    var c = RD.__dev.service().assembleSnapshot().control_state;
+    var csv = RD.__dev.buildCsv().split('\n'), head = csv[0].split(','), last = csv[csv.length - 1].split(',');
+    var i = head.indexOf('load_sp (MWe)'), j = head.indexOf('load_tgt (MWe)');
+    return { sp: lane('load_sp'), tgt: lane('load_tgt'), cmd: c.load_cmd_mwe, ref: c.load_target_mwe, csvSp: i < 0 ? null : +last[i], csvTgt: j < 0 ? null : +last[j] };
+  });
+  // A full stack can drop load_sp to a numeric row; with room it must be a trace lane, on Output's scale.
+  await p.evaluate(function () {
+    RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); });
+    ['mwe', 'load_sp', 'load_tgt'].forEach(function (k) { RD.__dev.setSeries(k, true); });
+  });
+  await sec(2);
+  var tr = await p.evaluate(function () {
+    var row = document.querySelector('#chartFloats .lane-chrome[data-ser="load_sp"]');
+    return { trace: !!row, lanes: [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (c) { return c.getAttribute('data-ser'); }),
+             val: row ? row.nextElementSibling.querySelector('.lv-n').textContent : null, cmd: RD.__dev.service().assembleSnapshot().control_state.load_cmd_mwe };
+  });
+  ck('with room on the stack, load_sp is drawn as a trace lane reading the dial', tr.trace && tr.val === Math.round(tr.cmd) + ' MWe', JSON.stringify(tr));
+  await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
+  ck('10 s into a raise to 100 MWe it reads the dial at once while the ramped reference lags', up.sp === '100 MWe' && up.ref < 99, JSON.stringify(up));
+  ck('the CSV export carries load_sp, equal to the dial', up.csvSp != null && Math.abs(up.csvSp - up.cmd) < 1e-3, 'load_sp ' + up.csvSp + ', dial ' + up.cmd);
+  // ---- 3 no label flicker under paint lock
+  await p.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 5; s.start(); window.StdPipe._forcePaintLock(); });
+  var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
+  await p.waitForTimeout(1500);
+  var fl = await p.evaluate(function () { return new Promise(function (res) {
+    var host = document.getElementById('chartFloats'), ids = new WeakMap(), nid = 0;
+    function id(n) { if (!n) return 0; if (!ids.has(n)) ids.set(n, ++nid); return ids.get(n); }
+    function snap() { var bb = RD.__dev.chartBands();
+      return { svg: document.getElementById('chartCanvas').innerHTML.length + ':' + RD.__dev.service().simTime,
+        L: [].slice.call(host.querySelectorAll('.lane-chrome')).map(function (c) { var k = c.getAttribute('data-ser'), x = bb[k];
+          return { k: k, n: id(c.querySelector('.lane-name')), r: id(c.querySelector('.lane-rng')), rt: c.querySelector('.lane-rng').textContent, band: x ? x.lo + ',' + x.hi : '' }; }) }; }
+    var prev = snap(), t0 = performance.now(), o = { frames: 0, paints: 0, replaced: 0, rngNoBand: 0, empty: 0 };
+    (function tick() {
+      var s = snap(); o.frames++;
+      if (!s.L.length) o.empty++;
+      if (s.svg !== prev.svg) o.paints++;
+      s.L.forEach(function (l, i) { var q = prev.L[i]; if (!q || q.k !== l.k) return;
+        if (q.n !== l.n || q.r !== l.r) o.replaced++;
+        if (q.rt !== l.rt && q.band === l.band) o.rngNoBand++; });
+      prev = s;
+      if (performance.now() - t0 < 6000) requestAnimationFrame(tick); else res(o);
+    })();
+  }); });
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  ck('the chart painted under paint lock + CPU x8', fl.paints >= 10 && fl.empty === 0, JSON.stringify(fl));
+  ck('lane labels survive every paint (no node re-created)', fl.replaced === 0, fl.replaced + ' label replacements over ' + fl.paints + ' paints');
+  ck('a range label changes only with its band', fl.rngNoBand === 0, fl.rngNoBand + ' changes with the band held');
+  ck('no page errors', !errs.length, errs[0]);
+  await b.close();
+  console.log('\n' + pass + '/' + (pass + fail) + ' passed');
+  process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.error(e); process.exit(1); });

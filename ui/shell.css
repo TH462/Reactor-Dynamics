@@ -1357,7 +1357,6 @@ html[data-channel="dev"] .logo-test {
 .fb-addr { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
 .fb-mail { font-size: 17px; color: var(--running); text-decoration: none; border-bottom: 1px dotted var(--running); word-break: break-all; }
 .fb-mail:hover { color: var(--text); border-bottom-color: var(--text); }
-.fb-diag { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border); }
 .help-keys { font-size: 11px; color: var(--text-2); }
 
 /* ===================================================== right col: instructor */

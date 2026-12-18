@@ -677,7 +677,7 @@ physical-quantity vocabulary.
                                       //   difference TMI-2's RCDT transmitter sensed). ~3 psig normal; rises as PORV /
                                       //   code-safety discharge is quenched; the rupture disc blows at 100 psig and it
                                       //   falls to near 0. Feeds instruments.prt_pressure (the in-tank board readout)
-    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); truth only, no instrument
+    "prt_temp_c": float,              // relief tank water temperature (120 °F normal); feeds instruments.prt_temp (PRT HI TEMP, 200 °F; #953)
     "prt_disc_ruptured": bool,        // relief tank rupture disc has blown — PERSISTENT (saved); the tank then vents to
                                       //   containment. Truth only: TMI-2 had "no direct indication" (Rogovin)
     "containment_temp_c": float,      // containment atmosphere temperature — saturation at the steam partial
@@ -733,6 +733,36 @@ physical-quantity vocabulary.
     "water_regime": string,           // whether the water state is inside the property tables: "ok" … "out"
     "model_held": bool, "model_held_why": string,   // the engine froze the plant past what it models, and why ("none")
     "speed_hold": string|null,        // why fast-forward is held at 1x (the accumulator window), or null
+}
+```
+
+**PWR_ARCADE:** (service plant_id `pwr_arcade`, the Simplified PWR arcade engine, P4 2026-12-17 —
+`engines/pwr_arcade/`; SI, lumped. The instrument readings are `instruments`, not listed here.)
+```javascript
+"true_state": {
+    "t": number,                      // engine plant seconds
+    "power_pct": number, "core_heat_pct": number, "decay_heat_pct": number,   // fission power; core heat incl. decay
+    "tavg_c": number, "thot_c": number, "tcold_c": number, "fuel_temp_c": number,
+    "pressure_mpa": number, "pzr_level_pct": number,   // level clamped to the 0–100 % span
+    "pzr_solid": bool, "pzr_sat_floor": bool,          // water-solid; pressure held at hot-leg saturation this step
+    "pzr_heater_kw": number, "spray_pct": number, "porv_open": bool, "pzr_safety_open": bool, "relief_kg_s": number,
+    "rcp_running": bool, "rcs_mass_kg": number, "flow_pct": number,
+    "steam_pressure_mpa": number, "t_sg_c": number, "sg_mass_kg": number, "hotwell_mass_kg": number, "sg_level_pct": number,
+    "steam_flow_pct": number, "feed_flow_pct": number, "dump_pct": number, "governor_pct": number, "mwe": number,
+    "boron_ppm": number,              // a CONSTANT: no boron control (ruled 2026-12-17)
+    "rod_steps": number, "shutdown_rod_steps": number,
+    "xenon_pct_eq": number, "xenon_pcm": number, "iodine_pct_eq": number,
+    "reactivity_terms_pcm": object,   // rods, boron, doppler, moderator, xenon, bias, total
+    "xenon_effect": object,           // xenon shown by effect (ruled 2026-12-17): change since steady, rod-step equivalent, 10-min forecast
+    "scrammed": bool, "feed_auto": bool, "load_target_mwe": number,
+    "would_trip": array,              // protection functions that WOULD trip, read from instruments (Hard Rule 1); the plant never trips itself
+    "rcs_inventory_pct": number,      // P5: primary mass, % of the full-power inventory
+    "loop_void_pct": number,          // P5: steam in the loop once the pressurizer is empty, % of the loop volume
+    "core_level_pct": number,         // P5: collapsed level over the core, 100 covered … 0 bare (also an instrument)
+    "core_hotspot_c": number,         // P5: hottest fuel/clad temperature (uncovered hot spot; the hot leg while covered)
+    "clad_oxidation_frac": number, "oxidation_heat_mw": number,   // P5: Zr–steam (Baker-Just) consumed share and heat
+    "core_damage": bool, "core_melt": bool,   // P5: latched at 2,200 °F (1,204 °C) and at UO2 melt, 5,120 °F (2,827 °C)
+    "core_state": string,             // P5: "covered" | "uncovered" | "damaged" | "melted" — the end state the board shows
 }
 ```
 
