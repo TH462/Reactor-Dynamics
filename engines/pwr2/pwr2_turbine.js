@@ -370,9 +370,13 @@
       admitted_mwe:    tb.tripped ? 0 : kW_adm / 1000,
       steam_path_stored_kJ: stored_kJ,
       load_target_mwe: tb.tripped ? 0 : tb.load_target_mwe,
-      /* THE MISMATCH, reported. Positive means the turbine is being admitted less steam than its
-       * demand needs — the plant is not delivering what the operator asked for, which is the
-       * observable that makes a load rejection legible. */
+      /* THE MISMATCH, reported: the load demanded minus what the METER reads. At steady state a
+       * positive value means the turbine is admitted less steam than its demand needs (valves
+       * wide open, the SG short of pressure) — the observable that makes a shortfall legible.
+       * Since the steam-path lag (owner 2026-12-18) it also swings for seconds on ANY load
+       * change: positive for ~5 s after a raise while the reheater fills, negative after a cut.
+       * Read it as a shortfall only once the plant has settled. (The board's load_imbalance_mwe
+       * is computed separately in pwr2_true_state from the same two quantities.) */
       deficit_mwe:     (tb.tripped ? 0 : tb.load_target_mwe) - kW / 1000,
       steam_kgs:       drivers.steam_kgs,
       specific_work_kJ_per_kg: dh * etaCycle(),
