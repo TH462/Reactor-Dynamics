@@ -129,7 +129,7 @@ namespace_id = "1001"
 # beacon, so this stays tight rather than scaling with EVENTS above. 5 requests/60s per
 # address allows a handful of people behind one shared IP to report the same visible
 # glitch inside the same minute — the realistic shared-address case — while still
-# stopping a scripted repeat of a near-MAX_BUNDLE_BYTES (2 MB) upload from turning into
+# stopping a scripted repeat of a near-MAX_BUNDLE_BYTES (4 MB since 2026-12-18) upload from turning into
 # real R2 storage and bandwidth cost. New namespace: 1001 and 1002 are already taken
 # (ingest above, LOGIN_LIMITER below).
 [[ratelimits]]

@@ -102,7 +102,7 @@ const ALLOWED_ORIGINS = [
 // against its own budget of this number minus 128 KiB, trimming oldest rows if it has to
 // (ui/diag_recorder.js, site/telemetry.js). MOVING THIS CONSTANT MOVES THAT BUDGET: it is
 // copied verbatim in site/telemetry.js WIRE_CAP and in test/run_diag_bundle.js TR-10.
-const MAX_BUNDLE_BYTES = 2 * 1024 * 1024;
+const MAX_BUNDLE_BYTES = 4 * 1024 * 1024;   // 2 -> 4 MB 2026-12-18 (owner: "We might want to increase the public feedback limit as well."), with the recorder's 14,400 -> 28,800 rows
 const MAX_EVENTS_BYTES = 64 * 1024;
 const MAX_EVENTS_PER_BATCH = 250;   // Analytics Engine caps writes per invocation
 

@@ -346,7 +346,7 @@ head('TR-9  the first alarm scan captures the non-clear starting state ONLY (#50
 head('TR-10  the exported bundle is rounded, and a full ring fits under the wire cap');
 (function () {
   var zlib = require('zlib');
-  var CAP = 2 * 1024 * 1024;                    // worker/src/index.js MAX_BUNDLE_BYTES
+  var CAP = 4 * 1024 * 1024;                    // worker/src/index.js MAX_BUNDLE_BYTES (2 -> 4 MB 2026-12-18)
   var BUDGET = CAP - 128 * 1024;                // site/telemetry.js WIRE_BUDGET
 
   // A synthetic ring, because 4 plant-hours of real stack would cost minutes to prove an
@@ -417,7 +417,7 @@ head('TR-10  the exported bundle is rounded, and a full ring fits under the wire
   function gz(o) { return zlib.gzipSync(Buffer.from(JSON.stringify(o), 'utf8')).length; }
   var fitted = gz(pay(b));
   ck('a full ring gzips under the wire budget', fitted <= BUDGET,
-    (fitted / 1024).toFixed(0) + ' KB = ' + (100 * fitted / CAP).toFixed(0) + '% of the 2 MB cap');
+    (fitted / 1024).toFixed(0) + ' KB = ' + (100 * fitted / CAP).toFixed(0) + '% of the 4 MB cap');
 
   // THE FIXTURE CANARY. Rebuild the same rows unrounded and confirm they are still over the
   // cap — otherwise the check above passes for reasons that have nothing to do with #681.
@@ -490,7 +490,7 @@ head('TR-11  PWR2 has its own field list, with reactivity state, and it reaches 
   // Same technique as TR-10 (a smooth random walk gzip gets the same purchase on as real
   // plant data), extended to the 4 new columns so the cost of #702 is measured, not guessed.
   var zlib = require('zlib');
-  var CAP = 2 * 1024 * 1024, BUDGET = CAP - 128 * 1024;
+  var CAP = 4 * 1024 * 1024, BUDGET = CAP - 128 * 1024;
   var seed2 = 0x702702;
   function rnd2() { seed2 = (seed2 * 1103515245 + 12345) & 0x7fffffff; return seed2 / 0x7fffffff; }
   var N2 = RD.DiagRecorder.MAX_SAMPLES;
@@ -507,7 +507,7 @@ head('TR-11  PWR2 has its own field list, with reactivity state, and it reaches 
     rec2.tick({ metadata: { sim_time: t2, time_acceleration: 1 }, true_state: walk2, alarms: [], rps_state: {} }, null);
   }
   var b2 = rec2.build({});
-  ck('the pwr2 fixture is a full 14,400-row ring, 14 fields', b2.timeseries.t.length === N2 && b2.timeseries.fields.length === 14,
+  ck('the pwr2 fixture is a full ' + N2 + '-row ring, 14 fields', b2.timeseries.t.length === N2 && b2.timeseries.fields.length === 14,
     b2.timeseries.t.length + ' rows x ' + b2.timeseries.fields.length + ' fields');
   function pay2(bundle) { return { v: 1, kind: 'session_bundle', note: 'x', bundle: bundle, build: 't', channel: 'd' }; }
   function gz2(o) { return zlib.gzipSync(Buffer.from(JSON.stringify(o), 'utf8')).length; }
@@ -518,7 +518,7 @@ head('TR-11  PWR2 has its own field list, with reactivity state, and it reaches 
   }())));
   var fitted14 = gz2(pay2(b2));
   ck('a full 14-field PWR2 ring still gzips under the wire budget', fitted14 <= BUDGET,
-    (fitted14 / 1024).toFixed(0) + ' KB = ' + (100 * fitted14 / CAP).toFixed(0) + '% of the 2 MB cap, was ' +
+    (fitted14 / 1024).toFixed(0) + ' KB = ' + (100 * fitted14 / CAP).toFixed(0) + '% of the 4 MB cap, was ' +
     (fitted10 / 1024).toFixed(0) + ' KB at 10 fields (+' + (100 * (fitted14 - fitted10) / fitted10).toFixed(0) + '%)');
 }());
 
