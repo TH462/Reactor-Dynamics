@@ -35,11 +35,25 @@ require('./load_pwr2.js');
   .forEach(function (f) { require(R + '/' + f); });
 var RD = globalThis.RD;
 var NO_MUT = process.argv.indexOf('--no-mutations') !== -1;
-/* THE SPLIT (2026-12-18): unsplit, this file was 1,862 s on CI shard 5 (run 50327372059), the shard's long pole, and the
- * release PR's shard 5 timed out twice at 45 min under contention. Part A (this file) runs the suite; part B
- * (run_tavg_dev_b.js) runs only the mutation table. `--all` runs both here, for local debugging. */
+/* THE SPLIT (2026-12-18): unsplit, this file was 1,862 s on CI shard 5 (run 50327372059) and timed the 1.11.2 release
+ * PR's shard 5 out twice; split in two, the planner put both halves in shard 4 and the mutation half alone ran 2,376 s
+ * there (run 50359965890, shard timed out). Now four parts of ~120-220 s each on the Mac (MEASURED per family / per
+ * mutation 2026-12-18: swing 105, strand 80, steady 44, high 27, trip 9, runaway 3, gate 1; rows_removed 118,
+ * band_10F 112, reads_truth 94, no_differential 86, no_turbine_gate 10, no_gate 1):
+ *   run_tavg_dev.js    suite: swing, gate, runaway, trip
+ *   run_tavg_dev_b.js  suite: steady, strand, high
+ *   run_tavg_dev_c.js  mutations: band_10F, no_differential, no_gate
+ *   run_tavg_dev_d.js  mutations: rows_removed, reads_truth, no_turbine_gate
+ * `--all` runs the whole suite and every mutation here, for local debugging. */
 var PART = globalThis.__TAVG_DEV_PART || (process.argv.indexOf('--all') !== -1 ? 'all' : 'a');
-if (PART === 'a') NO_MUT = true;
+var PARTS = {
+  a: { fams: ['swing', 'gate', 'runaway', 'trip'], muts: [] },
+  b: { fams: ['steady', 'strand', 'high'], muts: [] },
+  c: { fams: [], muts: ['band_10F', 'no_differential', 'no_gate'] },
+  d: { fams: [], muts: ['rows_removed', 'reads_truth', 'no_turbine_gate'] }
+};
+var PSEL = PARTS[PART] || null;   // null = all
+if (PSEL && !PSEL.muts.length) NO_MUT = true;
 var H = 3600, F = function (c) { return c * 1.8 + 32; }, DF = function (c) { return c * 1.8; };
 var IDS = ['tavg_dev_low', 'tavg_dev_high'];
 
@@ -92,8 +106,8 @@ function suite(mut, rec, quiet) {
     if (!quiet) console.log((ok ? '  PASS  ' : '  FAIL  ') + name + (detail ? '  — ' + detail : ''));
   }
 
-  /* TD-1 */
-  if (!mut) {
+  /* TD-1 (a static config check: the unmutated suite runs it; a part runs it when it carries 'gate') */
+  if (!mut || (!mut.fn && mut.only.indexOf('gate') !== -1)) {
     var rows = rowsOf(rig('hot_full_power').svc);
     var lo = rows.filter(function (a) { return a.id === 'tavg_dev_low'; })[0] || {};
     var hi = rows.filter(function (a) { return a.id === 'tavg_dev_high'; })[0] || {};
@@ -233,11 +247,13 @@ var MUTS = [
 
 var rec = [];
 console.log('\nrun_tavg_dev — TAVG DEV LO / HI (#754), full stack, seed 7\n');
-if (PART !== 'b') suite(null, rec, false);
+var FSEL = process.env.RD_TAVG_FAMS ? process.env.RD_TAVG_FAMS.split(',') : (PSEL ? PSEL.fams : null);
+if (!FSEL || FSEL.length) suite(FSEL ? { only: FSEL, fn: null } : null, rec, false);
 var mutRed = 0, mutN = 0;
 if (!NO_MUT) {
   console.log('\nmutations (each must redden at least one check):');
-  MUTS.forEach(function (m) {
+  var MSEL = process.env.RD_TAVG_MUTS ? process.env.RD_TAVG_MUTS.split(',') : (PSEL ? PSEL.muts : null);
+  MUTS.filter(function (m) { return !MSEL || MSEL.indexOf(m.id) !== -1; }).forEach(function (m) {
     var r = [];
     suite(m, r, true);
     var red = r.filter(function (x) { return !x.ok; }).map(function (x) { return x.name.split(' ')[0]; });
@@ -249,5 +265,5 @@ if (!NO_MUT) {
   });
 }
 var fails = rec.filter(function (x) { return !x.ok; }).length;
-console.log('\n  run_tavg_dev' + (PART === 'b' ? '_b' : '') + ': ' + (rec.length - fails) + ' passed, ' + fails + ' failed  (' + rec.length + ' checks)');
+console.log('\n  run_tavg_dev' + (PSEL && PART !== 'a' ? '_' + PART : '') + ': ' + (rec.length - fails) + ' passed, ' + fails + ' failed  (' + rec.length + ' checks)');
 process.exit(fails ? 1 : 0);
