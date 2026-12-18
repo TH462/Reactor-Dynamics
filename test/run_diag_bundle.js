@@ -261,22 +261,35 @@ head('TR-5  with no sampler registered the recorder still works, and SAYS so');
 }());
 
 // ================================================================== TR-6: the ring is bounded
-head('TR-6  the sample ring is bounded, and drops the OLDEST');
+head('TR-6  the sample ring is bounded, and KEEPS THE WHOLE SESSION by compacting old rows (owner, 2026-12-18)');
 (function () {
   var rec = RD.DiagRecorder.create({});
   rec.reset('init', null, 0, 'pwr');
   var N = RD.DiagRecorder.MAX_SAMPLES;
-  // Synthetic broadcasts — this is about the ring, not the plant, and 14,400 real seconds of
-  // sim to prove an array bound would cost minutes for nothing.
-  for (var t = 0; t <= N + 200; t++) {
-    rec.tick({ metadata: { sim_time: t, time_acceleration: 1 }, true_state: { pressure_mpa: 15 + t * 1e-6 }, alarms: [], rps_state: {} }, null);
+  // Synthetic broadcasts — this is about the ring, not the plant. 1.5 rings' worth, so at least
+  // one compaction runs; a 3-second pressure spike at t = 100..102 must survive it in `hi`.
+  var END = Math.round(N * 1.5);
+  for (var t = 0; t <= END; t++) {
+    var p = (t >= 100 && t <= 102) ? 17.5 : 15 + t * 1e-6;
+    rec.tick({ metadata: { sim_time: t, time_acceleration: 1 }, true_state: { pressure_mpa: p }, alarms: [], rps_state: {} }, null);
   }
-  var ts = rec.build({}).timeseries;
+  var b = rec.build({}), ts = b.timeseries;
+  var pi = ts.fields.indexOf('pressure_mpa');
   ck('rows never exceed MAX_SAMPLES', ts.t.length <= N, ts.t.length + ' / ' + N);
-  ck('every column was shifted with `t`', ts.v.every(function (c) { return c.length === ts.t.length; }),
+  ck('every column moved with `t`', ts.v.every(function (c) { return c.length === ts.t.length; }) &&
+    ts.lo.every(function (c) { return c.length === ts.t.length; }) && ts.hi.every(function (c) { return c.length === ts.t.length; }),
     'v lengths ' + Array.from(new Set(ts.v.map(function (c) { return c.length; }))).join(','));
-  ck('it is the OLDEST rows that went', ts.t[0] > 0 && ts.t[ts.t.length - 1] > N,
-    'first t=' + ts.t[0] + ' last t=' + ts.t[ts.t.length - 1]);
+  // A row stamped t carries the bucket ending at t, so after c compactions the first row folds
+  // the first 2^c seconds: stamped at most 2^c - 1 s in. A dropped hour would put it at 3600+.
+  var c = b.manifest.sampling.compactions;
+  ck('the START of the session is still there (nothing dropped)', ts.t[0] <= Math.pow(2, c) - 1 && ts.t[ts.t.length - 1] >= END - 1,
+    'first t=' + ts.t[0] + ' (folds 0..' + ts.t[0] + ' s, ' + c + ' compactions) last t=' + ts.t[ts.t.length - 1] + ', ' + END + ' s recorded');
+  var spike = 0; for (var i = 0; i < ts.t.length && ts.t[i] <= 110; i++) spike = Math.max(spike, ts.hi[pi][i]);
+  ck('a 3 s excursion in the compacted stretch survives in the extremes', spike >= 17.49, 'max hi before 110 s = ' + spike);
+  var dOld = ts.t[1] - ts.t[0], dNew = ts.t[ts.t.length - 1] - ts.t[ts.t.length - 2];
+  ck('old rows are coarser, recent rows keep full resolution', dOld >= 2 && dNew <= 1.001, 'old dt ' + dOld + ' s, recent dt ' + dNew + ' s');
+  ck('the manifest says it was compacted', b.manifest.sampling.compactions >= 1, 'compactions ' + b.manifest.sampling.compactions);
+  ck('times stay strictly increasing', ts.t.every(function (x, j) { return j === 0 || x > ts.t[j - 1]; }), '');
 }());
 
 // ============================================================= TR-7: rewind drops the future
@@ -350,7 +363,7 @@ head('TR-10  the exported bundle is rounded, and a full ring fits under the wire
   for (k in base) walk[k] = base[k];
   var rec = RD.DiagRecorder.create({});
   rec.reset('init', null, 0, 'pwr');
-  for (var t = 0; t <= N + 50; t++) {
+  for (var t = 0; t < N; t++) {   // exactly a full ring: one more row would compact it (2026-12-18)
     for (k in walk) walk[k] = walk[k] * (1 + (rnd() - 0.5) * 0.002);
     rec.tick({ metadata: { sim_time: t, time_acceleration: 1 }, true_state: walk, alarms: [], rps_state: {} }, null);
   }
@@ -489,7 +502,7 @@ head('TR-11  PWR2 has its own field list, with reactivity state, and it reaches 
   for (k2 in base2) walk2[k2] = base2[k2];
   var rec2 = RD.DiagRecorder.create({});
   rec2.reset('init', null, 0, 'pwr2');
-  for (var t2 = 0; t2 <= N2 + 50; t2++) {
+  for (var t2 = 0; t2 < N2; t2++) {   // exactly a full ring (2026-12-18)
     for (k2 in walk2) walk2[k2] = walk2[k2] * (1 + (rnd2() - 0.5) * 0.002);
     rec2.tick({ metadata: { sim_time: t2, time_acceleration: 1 }, true_state: walk2, alarms: [], rps_state: {} }, null);
   }

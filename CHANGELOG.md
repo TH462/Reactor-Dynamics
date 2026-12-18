@@ -54,6 +54,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Changed — a feedback report carries the whole session (owner, 2026-12-18)
+
+- Owner: "Can we make it so when I send feedback on the test site it sends the whole recording instead of cutting it off?" The recorder kept the newest 14,400 rows (4 h at 1×) and dropped older ones, so his 5 h 31 min TMI report (`mxsyilq2`) arrived starting at 5238 s. A full ring now merges its older half in pairs (later value, min/max of both buckets), so the start of the session stays, a 3 s spike in a merged stretch still shows, recent hours keep 1 s rows, and the row count, hence the upload size, is unchanged. `manifest.sampling.compactions` says how many times; `fetch_bug_reports.js` prints it. Applies to every channel. `run_diag_bundle` 70 -> 74 (4 of the new checks red with the old drop restored).
+
 ### Removed — the feedback window's file download (owner, 2026-12-18)
 
 - "Download session diagnostics" is gone from the feedback window (owner: "I want to remove the file download option from the feedback window"). The session recording still goes with a report through the Send box's "Attach this session's recording" tick; on a build with no send endpoint the window gives the email address only. The `export-diag` action, which had no button, went with it. `verify_e2e_ui` reads the attached bundle through `RD.__dev.buildDiagBundle` and fails if `#fbDiag` returns (injection: button restored → red).
