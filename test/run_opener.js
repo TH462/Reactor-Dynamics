@@ -73,7 +73,7 @@ function rec(s) {
   var rg = (s.control_state.rod_groups || []).filter(function (g) { return g.id === 'control_rods'; })[0];
   o.control_state.rods_moving = !!(rg && rg.moving);
   o.control_state.bank_steps = rg ? rg.steps : null;   // the board's step counter (o4_wrong reads it)
-  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
+  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c', 'mwe_output'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
   o.alarm = {};   // the lit state of the alarms a line names (#811 layman pass 2)
   (s.alarms || []).forEach(function (a) { if (ALARMS.indexOf(a.id) !== -1) o.alarm[a.id] = a.state !== 'clear'; });
   return o;
@@ -490,8 +490,10 @@ Object.keys(ROUTES).forEach(function (name) {
      * the generator merely below 100. Validated against the old form: pre-lag both halves pass on every route (the old
      * gauge read 99.92 here); a cut never given (target 100) still fails both halves. */
     ck('o2: the cut has begun when the watch starts -- the walked load reference has left 100 MWe and the generator is following (#959: the cut walks at RATE)',
-       S.o2_watch.control_state.steam_demand_mwe.toFixed(2) + ' / ' + I(S.o2_watch, 'mwe_output').toFixed(2),
-       S.o2_watch.control_state.steam_demand_mwe < 99.95 && I(S.o2_watch, 'mwe_output') < 100 - 1e-3, 'target < 99.95, generator < 100');
+       S.o2_watch.control_state.steam_demand_mwe.toFixed(2) + ' / ' + S.o2_watch.true_state.mwe_output.toFixed(3),
+       /* the generator half on TRUE output (critic LOW 1): the step is ~0.03 MWe against the wattmeter's ~0.2 MWe noise,
+        * so the gauge would grade the seed, not the plant */
+       S.o2_watch.control_state.steam_demand_mwe < 99.95 && S.o2_watch.true_state.mwe_output < 100 - 1e-3, 'target < 99.95, generator (true) < 100');
     var o3 = S.o3_dump ? 'o3_dump' : 'o3_small', S3 = S[o3];
     var pk = max(window_(r, 'o1_load', o3, function (s) { return psi(I(s, 'primary_pressure')); }));
     var tk = max(window_(r, 'o1_load', 'o4_rods', function (s) { return degF(I(s, 'tavg')); }));
