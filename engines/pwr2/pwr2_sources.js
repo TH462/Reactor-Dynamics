@@ -427,8 +427,10 @@
      * through the core. In the one-flow ring both move the same `mdot_loop`, so the flow is
      * apportioned by the head that drives it: `circShare` = (pump + loop buoyancy) / (those +
      * manometer), each taken only where it drives forward. EXACTLY 1 whenever the manometer is
-     * idle — the siphon intact, or the downcomer no denser than the core — so every forced-flow
-     * and liquid-continuous state is bit-identical. pwr2_reactor separates the phases on
+     * idle — the siphon intact, or the downcomer no denser than the core — so every liquid-continuous
+     * state is bit-identical. With the pumps running on a two-phase loop the manometer can be live
+     * but the pump head dwarfs it: MEASURED 0.99970 at 72.5 min on the Three Mile Island start (critic,
+     * #956 round 1), inert because that flow sits far above the 3 % froth threshold. pwr2_reactor separates the phases on
      * `flowFrac * circShare` (pwr2_fuel `froth_flow`), and the core's own void (the swell proxy)
      * then decides how much of it stands in steam. DECLARED: a head-share split of one flow is a
      * lumped stand-in for the two paths a real vessel has; no source sizes it. MEASURED

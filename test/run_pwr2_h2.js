@@ -114,6 +114,14 @@ function node(e, id) { return e.sys.nodes.filter(function (n) { return n.id === 
    * also breaks the siphon (pwr2_sources fluidShare), so b's loop flow -- and with it the primary film in U_eff -- is no longer
    * a's: MEASURED UA_b / UA_a 0.103 against 1 - blanket 0.644. The blanket is the AREA cut and is graded alone here.
    * INJECTION: drop the blanket factor in pwr2_sg stepSG -> red. */
+  /* #956 critic round 1: the gas's EFFECT on the loop, on this fixture (pump stopped, 32 kg made over 80 s). Hydrogen in the
+   * tubes is empty volume at the top of the loop (pwr2_sources fluidShare): it breaks the siphon, the loop flow falls, and the
+   * primary film in U_eff falls with it, on top of the blanket's area cut. MEASURED 2026-12-18: UA_b / UA_a 0.103 (blanket alone
+   * 0.644). Band 0.05-0.30 is that measurement with room either side, not a sourced figure.
+   * INJECTION: fluidShare() returning 1 -> the pre-#956 ratio, near 1 - blanket, red. */
+  ck('hydrogen in the tubes cuts the loop flow and the generator conductance far past the blanket (#956)',
+     ratio > 0.05 && ratio < 0.30 && b.sys.mdot_loop < a.sys.mdot_loop,
+     'UA_b / UA_a ' + ratio.toFixed(3) + ' (1 - blanket ' + (1 - bl).toFixed(3) + '), loop flow ' + b.sys.mdot_loop.toFixed(1) + ' vs ' + a.sys.mdot_loop.toFixed(1) + ' kg/s');
   var srB = b._lastSr, own = srB.UA_kW_per_K / (srB.U_eff * srB.wet_frac * b.sg.area);
   ck('and the generator\'s conductance falls by the blanketed share',
      Math.abs(own - (1 - bl)) < 0.02, 'UA / (U_eff x wet x area) ' + own.toFixed(3) + ' vs ' + (1 - bl).toFixed(3) + ' (UA_b / UA_a ' + ratio.toFixed(3) + ')');

@@ -35,8 +35,10 @@
     list: {
       title: 'Three Mile Island',
       /* rev 2 (text review 2026-12-15): the boil row moved below the two 8 min steps, the fuel row below the block valve.
-       * A save stores checked rows by number; a rev-1 save renumbers old index -> new (simulation_service.js renumberDone). */
-      rev: 2, renumber: { 1: [0, 1, 2, 3, 6, 4, 5, 7, 8, 10, 9, 11, 12, 13, 14] },
+       * rev 3 (#956 critic round 1, 2026-12-18): the fuel row (2 h 11 min) back ABOVE the block valve (2 h 18 min), the last row
+       * of "Recreate the accident" -- time order, and Rogovin puts the damage before the block valve. Fuel 10 -> 9, block 9 -> 10.
+       * A save stores checked rows by number; an older save renumbers old index -> new (simulation_service.js renumberDone). */
+      rev: 3, renumber: { 1: [0, 1, 2, 3, 6, 4, 5, 7, 8, 9, 10, 11, 12, 13, 14], 2: [0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 9, 11, 12, 13, 14] },
       button: 'Start the accident',
       show: 'Show the Three Mile Island list',
       parts: [
@@ -59,6 +61,10 @@
           // uncovers at 96.5 min, 5.5 min before the window. HYPOTHESIS, NOT TESTED: it is early because a whole STOP also removes
           // the pump 1979 only throttled (this plant has one On / Off control; no throttled ride was made). STOP at 8 min (STOP 4½ / 5½ / 6½ / 7½ / 8:
           // uncovered 96.5 / 97.0 / 99.0 / 101.0 / 102.5 min) is the earliest whole STOP inside 102-112.
+          // SUPERSEDED BY #956 (2026-12-18): those uncover times rode the manometer-froth defect. MEASURED now on this list's route
+          // (seeds 4660 / 42): STOP 4½ / 8 / 10 / 11 / 13 / 15 uncovers at 82.9 / 89.0 / 95.1 / 98.2 / 104.4 / 108.9 min and damages
+          // at 124.2 / 130.8 / 137.3 / 140.6 / 146.4 / 151.3; no whole STOP before 13 min uncovers inside 102-112 with the pumps off
+          // at 1 h 13 min, and every STOP damages the fuel. The 8 min cue is kept pending the owner's RCP-time ruling.
           ['8 min', 'Press STOP on the ECCS card.', 'The crew feared a full pressurizer (1979: 4½ min).',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MOVED below the two 8 min steps (text review 2026-12-15: it ticked after them). MEASURED seeds 42 / 7, AFW and STOP at
@@ -71,7 +77,16 @@
           // #956 (2026-12-18): 1 h 43 min -> 1 h 29 min. MEASURED seeds 42 / 7 on this list's route: uncovered 89.05 / 88.95 min.
           // The old 102.4 min held only because the vessel manometer's flow after the pumps stopped was read as their froth.
           ['1 h 29 min', 'The core uncovers.', 'PRESSURIZER LEVEL reads 100 %; they thought it too full.',
-            { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }]] },
+            { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
+          // MOVED BACK above the block valve (#956 critic round 1, 2026-12-18; rev 3). WAS below it (text review 2026-12-15: it fell 9 min after it). PRE-#956 numbers follow: MEASURED seeds 42 / 7, block valve at
+          // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
+          // never damaged (the core uncovered 1:42:10 to then). So the valve alone does not save it.
+          // #956 (2026-12-18): 2 h 27 min -> 2 h 11 min, MEASURED seeds 42 / 7: damaged 130.85 / 130.75 min -- now 7 min BEFORE
+          // the block valve, as Rogovin puts it ("Between 5:41 when the last two pumps are turned off and 6:18 when the block
+          // valve is closed, the principal core damage begins", NUREG/CR-1250 Vol. I).
+          ['2 h 11 min', 'The fuel is damaged.', 'ECCS is still off.',
+            { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
+
         // SUPERSEDED BY #956 (2026-12-18) where it gives 102.5 / 147.0-147.5 min: those rode the manometer-froth defect. On this
         // list's route the core now uncovers at 89.0 min and is damaged at 130.8; with the last pumps off at 1 h 41 min (1979, E111)
         // 106.4 and 135.9 (run_start_tmi2's 1979 check). The 1 h 25 min / AFW-never lines below are not re-ridden.
@@ -85,14 +100,6 @@
         { head: 'Recover the plant', rows: [
           ['2 h 18 min', 'Close the PORV block valve:', 'the shut-off left of the PORV.',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
-          // MOVED below the block valve (text review 2026-12-15: it falls 9 min after it). MEASURED seeds 42 / 7, block valve at
-          // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
-          // never damaged (the core uncovered 1:42:10 to then). So the valve alone does not save it.
-          // #956 (2026-12-18): 2 h 27 min -> 2 h 11 min, MEASURED seeds 42 / 7: damaged 130.85 / 130.75 min -- now 7 min BEFORE
-          // the block valve, as Rogovin puts it ("Between 5:41 when the last two pumps are turned off and 6:18 when the block
-          // valve is closed, the principal core damage begins", NUREG/CR-1250 Vol. I). Row order left for the owner (#956).
-          ['2 h 11 min', 'The fuel is damaged.', 'ECCS is still off.',
-            { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }],
           // REWORDED (text review 2026-12-15: "which the AFW reaches in about 10 minutes" was the late branch). MEASURED seeds 42 / 7
           // on this list's route: PRIMARY PRESSURE 1,026 psi at 3:20, INJ FLOW at 3:20:05 (1,019-1,020 psi). Late branch (AFW 2 h 50 min,
           // START 3 h): 1,773 psi at 3 h, water first goes in at 3:10:10 at 1,384 psi.
@@ -137,7 +144,8 @@
           // least 50 degrees below the saturation temperature"; on this list's branch SUBCOOLING MARGIN peaks at 34 degF
           // (3 h 35 min) and the pressurizer is full at 3 h 45 min before it reaches 50, so that cue never fires in time;
           // on the late branch it would (23 degF at 3 h 30 min, 101 degF at 3 h 35 min). PRESSURIZER LEVEL is the 1979 trap (below).
-          ['~3 h 39 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60\u00a0%. Simulator-only graph; TMI-2 had none.',
+          // #956 (2026-12-18): ~3 h 39 min -> ~3 h 42 min. MEASURED seeds 42 / 7 on this list's route: inventory 75 % at 222 min.
+          ['~3 h 42 min', 'When RCS Inventory (graph) hits 75 %, press ECCS STOP.', 'Restart below 60\u00a0%. Simulator-only graph; TMI-2 had none.',
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }],
           // Owner ruling 2026-12-11 ("2 yes": a reopen-letdown row, once a route is tested that keeps the pressurizer from
           // filling). After the STOP, 5 gpm of seal injection keeps entering; letdown is the only way out, the 17 % cut shut it
@@ -182,7 +190,10 @@
           // START 3 h) the pressurizer is empty at the STOP (3:24:50, 0 %) and letdown ISOLATED until pressed (4:10:53, level 27 %).
           // So letdown is "if not lit", and the heater state must match the tile: OFF (0 kW energized) or the tile at or under 1,050,
           // and ON or the tile at or over 950, on the tile's whole-psi render band (#749: 1,050.5 draws 1,051).
-          ['from 3 h 39 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.', 'Letdown stops overfill; too much pressure can crack cold steel.',
+          // #956 critic round 1 (2026-12-18): "LETDOWN OPEN if unlit" told the late branch to press while the 17 % cut refused it.
+          // MEASURED seed 42, late branch (AFW 2 h 50, START 3 h): STOP 201 min, refused from 201.0 min (level 0.0 %) to 237.0 min,
+          // taken at level 20.0 % (gauge 19.9 %) -- the cut's own 20 % release. The text now names that release. run_start_tmi2 pins it.
+          ['from 3 h 42 min', 'Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit, once level is over 20 %.', 'Letdown stops overfill; too much pressure can crack cold steel.',
             { act: true, done: { p: 'letdown_flow_actual', min: 1e-6, after: 'stop2', live: true, and: [{ p: 'pzr_heaters_shed', v: false }, { p: 'heater_auto', ch: 'ctl', v: false },
               { any: [{ p: 'pzr_heater_kw', max: 0 }, { p: 'primary_pressure', ch: 'instr', max: 1050.5 / 145.038 }] },
               { any: [{ p: 'pzr_heater_kw', min: 1e-3 }, { p: 'primary_pressure', ch: 'instr', min: 949.5 / 145.038 }] }] },
