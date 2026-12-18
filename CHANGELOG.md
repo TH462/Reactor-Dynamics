@@ -54,6 +54,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Added — TAVG DEV LO / HI: Tavg against its programme annunciates (#754, 2026-12-18)
+
+- **Defect (#752, #754 MEASURED):** trimming rods only as xenon builds, the plant settles 24.1–24.9 °F (13.4–13.8 °C) below its own Tavg programme at 100 MWe, 23.6 °F (13.1 °C) above the absolute LO TAVG line (532.4 °F (278 °C)). Sixty plant-hours, panel dark.
+- **TAVG DEV LO / TAVG DEV HI** (06 PWR-A51/A52, caution, Panel A) on the existing `tavg_tref_dev` instrument (indicated Tavg minus Tref, Hard Rule 1): ±20 °F (11.1 °C), clear at ±19 °F (10.6 °C), armed only in Mode 1/2 with the turbine latched.
+- **Setpoint UNVERIFIED (DERIVED):** no Tavg–Tref deviation annunciator setpoint in the corpus (find_source, develop lane only). Set from measured excursions, full stack: steady 100 MWe −1.2 to +1.2 °F (−0.7 to +0.7 °C); 100 → 70 → 100 MWe with a player trimming, 14 h, −18.4 to +14.1 °F (−10.2 to +7.8 °C).
+- **Measured (`run_tavg_dev`):** stranded by +36 ppm with the bank withdrawn, DEV LO in at 0.96 h, one arrival, clear after dilution; a Tavg transmitter drifting high clears it at indicated −18.8 °F (−10.4 °C) while the true deficit is −22.3 °F (−12.4 °C); rods driven in, DEV LO at 11.0 min against LO TAVG at 21.5 min; dark on every tick for 1 h after a full-power trip (deviation 33.8 °F (18.8 °C), gate shut) and at hot shutdown; 100 → 40 MWe hands off lights DEV HI (+28.0 °F (+15.6 °C)), trimming clears it.
+- The AVG COOLANT TEMPERATURE gauge's 20 °F cold edge now reads the DEV LO setpoint live, so lamp and gauge are one number.
+
 ### Added — the relief tank gets a spray, a drain and an alarm (#953, 2026-12-17)
 
 - **Defect (MEASURED, full stack):** LTOP armed from cold shutdown with the heaters at full power lifted the PORV about 100 times an hour; the relief tank (PRT) kept every joule: 18.1 psig (0.125 MPa) and 186.8 °F (86.0 °C) at 1 h, 60.0 psig (0.414 MPa) and 249.9 °F (121.1 °C) at 2 h, rupture disc blown at 146 min, no alarm.

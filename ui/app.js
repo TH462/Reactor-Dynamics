@@ -1730,7 +1730,15 @@
    * itself missing) is the plant's own LO TAVG (P-12) annunciator setpoint (`low_tavg`,
    * absolute, 278 °C / 532.4 °F, ~8 °C below the no-load anchor) — read live, never retyped,
    * the same #676/`liveAlarm()` pattern; a plain literal if even that row is unavailable. */
+  /* #754: the band is now the TAVG DEV LO annunciator's own setpoint (`tavg_dev_low`, degC,
+   * negative), read LIVE — lamp and gauge edge are one number and cannot drift apart. The literal
+   * is only the fallback for a config without that row; both are 20 degF (11.1 degC) today. */
   var TAVG_DEV_CAUTION_F = 20;
+  function tavgDevBandC() {
+    var a = liveAlarm('tavg_dev_low');
+    return (a && a.instrument === 'tavg_tref_dev' && typeof a.setpoint === 'number' && a.setpoint < 0)
+      ? -a.setpoint : TAVG_DEV_CAUTION_F * 5 / 9;
+  }
   function tavgGaugeCautionLo(s, authoredC) {
     var tavgC = s && s.instruments ? s.instruments.tavg : null;
     if (tavgC == null || !isFinite(tavgC)) return authoredC;   /* isFinite(null) is TRUE — order matters */
@@ -1742,7 +1750,7 @@
       return (lo && lo.instrument === 'tavg' && lo.setpoint != null) ? lo.setpoint : authoredC;
     }
     var ref = CTL.trefProgram(Math.max(0, Math.min(1, loadFrac)));
-    return ref - (TAVG_DEV_CAUTION_F * 5 / 9);
+    return ref - tavgDevBandC();
   }
   /* EXPORTED so a gate can assert the RULE and not just the source text. A source scan cannot
    * tell you an edge is reachable or that it moved — the standing trap — and the vital strip

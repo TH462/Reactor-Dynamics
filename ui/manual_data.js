@@ -705,7 +705,7 @@
         {
           "id": "tavg_tref_dev",
           "name": "Tavg − Tref (ΔREF)",
-          "measures": "Indicated Tavg minus its program. Zero is on program; positive means the coolant is hotter than the load calls for, which is what the steam dump and your rod moves act on. A failed Tavg transmitter moves it.",
+          "measures": "Indicated Tavg minus its program. Zero is on program; positive means the coolant is hotter than the load calls for, which is what the steam dump and your rod moves act on. A failed Tavg transmitter moves it. TAVG DEV LO / HI come in at 20 °F (11.1 °C) either side, Mode 1/2 with the turbine latched.",
           "unit": "°C",
           "range": [
             -60,
@@ -714,7 +714,10 @@
           "lag_s": 0,
           "derived": false,
           "boolean": false,
-          "alarms": []
+          "alarms": [
+            "tavg_dev_low",
+            "tavg_dev_high"
+          ]
         },
         {
           "id": "tref",

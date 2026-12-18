@@ -863,6 +863,42 @@
     // it is the mirror of `pzr_level_dev_low` above: one number, ten points, either way, which
     // is one thing for the player to learn rather than two (DESIGN_CRITERIA Q4).
     { id: 'pzr_level_dev_high', instrument: 'pzr_level_dev',   direction: 'high',    setpoint: 10.0, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Level Above Program', label_industry: 'PZR LVL DEV HI' },
+    // ---- Tavg against its PROGRAM, both directions (#754) -------------------------------
+    // THE DEFECT. LO TAVG above is ABSOLUTE (278 degC / 532.4 degF). Trimming rods only as xenon
+    // builds, the plant settles 24.1-24.9 degF (13.4-13.8 degC) below its own programme at 100 MWe,
+    // 23.6 degF above that line: sixty plant-hours, panel dark (#752 measured, #754). The level pair
+    // above annunciates deviation-from-programme; temperature did not.
+    //
+    // CHANNEL: `tavg_tref_dev` (#818) — INDICATED Tavg minus the host plant's Tref (PWR2's sliding
+    // programme off turbine load, the line its rods and dump hold to). Hard Rule 1: a failed Tavg
+    // transmitter corrupts it exactly as it corrupts the rods.
+    //
+    // SETPOINT: +/-20 degF (11.1 degC) — UNVERIFIED, DERIVED, no source claimed. find_source
+    // 2026-12-18 (develop lane only; workbench/backshop corpora absent on this box) finds no
+    // Tavg-Tref deviation annunciator setpoint. What the corpus does give: WTSM 8.1 (ML11223A252)
+    // "the average temperature of the reactor coolant remains within +/-5 degF of the temperature
+    // program" during design transients WITH AUTOMATIC RODS; WAT 05 (ML11216A094) §5.4.8 the
+    // loss-of-load dump controller acts on Tavg - Tref > 5 degF. This plant's free-play rods are
+    // MANUAL, so the player's own excursions set the floor. MEASURED full stack, seed 7, ACCEL 10:
+    //     steady 100 MWe, 12 h, rods untouched                  -1.2 .. +1.1 degF
+    //     100 -> 70 -> 100 MWe, player trimming, 14 h            -18.4 .. +14.1 (load-change peaks; run_tavg_dev TD-3)
+    //     100 -> 70 -> 100 MWe, hands off                         -8.0 .. +14.2
+    //     the stranded state (#752)                              -24.1 / -24.9  (FAULT)
+    // 20 clears the worst honest load-change peak by 1.6 degF and catches the stranded plant; it
+    // is the AVG COOLANT TEMPERATURE gauge's cold edge (ui/app.js, #703, measured there against its
+    // own set), which now READS THIS ROW rather than a second literal, so lamp and gauge cannot
+    // disagree. One number, either way — the level pair's shape (DESIGN_CRITERIA Q4).
+    //
+    // GATED to Mode 1/2 with the turbine latched: with the turbine tripped Tref sits at the no-load
+    // anchor and Tavg is the dump's to hold (heatup, cooldown, hot standby, after a trip), where a
+    // programme deviation is not a rod-control question — hot_shutdown reads -297 degF. `caution`,
+    // the level pair's class: find-it-and-fix-it, not a casualty.
+    //
+    // RESET DIFFERENTIAL 1 degF (the #811 idiom): Tavg drifts through the line at xenon pace with
+    // its 0.17 degC (0.3 degF) noise on it. MEASURED without it, stranding the plant by boration:
+    // six on/off cycles in 0.11 h at the crossing. 1 degF is 3.3 sigma of that noise.
+    { id: 'tavg_dev_low',      instrument: 'tavg_tref_dev',    direction: 'low',     setpoint: -20 * 5 / 9, clears_above: -19 * 5 / 9, priority: 'caution', panel: 'A', category: 'coolant', condition: ['!turbine_tripped', { instrument: 'plant_mode', in: [1, 2] }], label_learning: 'Coolant Temperature Below Program', label_industry: 'TAVG DEV LO' },
+    { id: 'tavg_dev_high',     instrument: 'tavg_tref_dev',    direction: 'high',    setpoint: 20 * 5 / 9,  clears_below: 19 * 5 / 9, priority: 'caution', panel: 'A', category: 'coolant', condition: ['!turbine_tripped', { instrument: 'plant_mode', in: [1, 2] }], label_learning: 'Coolant Temperature Above Program', label_industry: 'TAVG DEV HI' },
     { id: 'charging_high',     instrument: 'charging_flow',    direction: 'high',    setpoint: 8.0e-5, priority: 'caution',  panel: 'A', category: 'coolant', label_learning: 'Charging Flow High — make-up is working hard',            label_industry: 'CHG FLOW HI' },   // #408 real currency: 36 gpm, nominal letdown 30 + a sev-0.2 seal leak — keeps the documented "from about severity 0.2 up" cue; was 0.036, unreachable once max charging became 1.333e-4
   ];
   var PWR_ALARMS_B = [

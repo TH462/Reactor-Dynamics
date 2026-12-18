@@ -182,6 +182,8 @@ var HR1_CONDITION = {
     why: 'accumulator discharge valve position (#273). A real board has a valve position light; the alarm is gated on the LINEUP as well as the reading, which is the whole point of that alarm.' },
   'pwr:control_bank_in': { kind: 'lineup',
     why: 'the control bank\'s rod-bottom indication (#904): bank position at the bottom, the same 0.5-step test as rods_fully_in (pwr2_shell). A real board shows rod bottom lights straight off the rod position indication; there is no process transducer to fool. It arms hi_flux_shutdown, standing in for the source-range block switch (DESIGN_COMPANION 8.46).' },
+  'pwr:turbine_tripped': { kind: 'lineup',
+    why: 'the turbine trip state (pwr2 eng.tb.tripped): a state signal like a breaker position, which pwr2_engine already passes to its own protection direct, not through an analog channel. A real board shows it on the stop-valve position lights. Gates TAVG DEV LO/HI (#754): with the turbine tripped Tref sits at the no-load anchor and the deviation is not a rod-control question; never decides what the deviation reads.' },
   'pwr:rps_scrammed': { kind: 'latch',
     why: 'the RPS trip latch — the control layer reading back its own state, not sensing the plant. Same standing as control_kernel.js:readback above.' },
   'bwr:ads_open': { kind: 'hold', why: 'BWR is ON HOLD. Recorded, not assessed.' },

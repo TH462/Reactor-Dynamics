@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-18-develop-a (lane/tavgdev: #754 TAVG DEV LO / HI)
+
+- **Setpoint UNVERIFIED, DERIVED ±20 °F (11.1 °C):** find_source (develop corpus only; workbench/backshop absent on the Mac) has no Tavg–Tref deviation annunciator number. WTSM 8.1 gives ±5 °F only for AUTO rods on design transients; free-play rods are manual.
+- **Trap: a 30 MWe load change with a player trimming peaks −18.4 °F (−10.2 °C), not the 1.7 °F (0.9 °C) the gauge note quoted for 100 → 90 → 100.** Tref steps with the load dial; Tavg lags it by the rod trim rate. The 20 °F band clears it by 1.6 °F (0.9 °C) — `run_tavg_dev` TD-3 is the canary if the plant or the dial walk changes.
+- **Trap: a slow drift through the line chatters.** Boron-stranding the plant gave six on/off cycles in 0.11 h at −20 °F (−11.1 °C) (Tavg noise 0.17 °C (0.3 °F)). A 1 °F (0.6 °C) reset differential (#811 idiom) makes it one arrival.
+- **Trap: a Tavg transmitter drifting HIGH never reaches DEV HI** — the reactor trips about 2½ min in (indicated deviation +16.4 °F (+9.1 °C) at 2 min) first. TD-5 proves HR1 on the LOW side instead: the drift clears DEV LO at indicated −18.8 °F (−10.4 °C) while the true deficit is −22.3 °F (−12.4 °C).
+- **Gate:** Mode 1/2 AND turbine latched. With the turbine tripped Tref = no-load anchor; a full-power trip reads +33.8 °F (+18.8 °C) in the first seconds and hot_shutdown reads −108 °F (−60 °C, range-clipped). The `!turbine_tripped` half is load-bearing (mutation `no_turbine_gate` reddens TD-7).
+- **Side observation, not filed:** `rod_nudge` and `rod_start` withdrawing from 606 stop at 613 of 627 steps at full power in this tree; ROD BANK FULL OUT therefore never lit in the stranding fixture. Not investigated.
+
 ## Session log — 2026-12-17-workbench-a (#953 PRT spray, drain and PRT HI TEMP)
 
 - **Defect re-measured (full stack, cold shutdown, heaters 100 %, seed 4242):** 18.1 psig / 186.8 °F at 1 h, 60.0 psig / 249.9 °F at 2 h, disc at 146 min; engine-direct 103 PORV lifts in the first hour, 201 kg (443 lbm) into the tank.
