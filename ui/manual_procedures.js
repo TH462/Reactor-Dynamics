@@ -3528,14 +3528,6 @@
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 15 MW.',
                    wait_speed: 1, label: 'LOAD set to 15 MW' },
-                 /* THE RATE USED (#959, OWNER RULING 2026-12-18). From low power this is where it matters: MEASURED (coordinator's raise
-                  * investigation, seed 4660, rods manual) from 10 MWe a +25 MWe STEP empties the pressurizer and trips on low pressure at
-                  * 103.5 s; +40 at 5 %/min trips at 1451 s, at 1 %/min does not. Ordered after the LOAD press: no tick on entry. */
-                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
-                   hl: ['Load Rate'],
-                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
-                   note: 'At low power a faster raise cools the water quicker than the rods and charging can answer: the pressurizer can empty.',
-                   label: 'RATE 5 %/min or slower' },
                  { p: 'mwe_output', op: '>=', v: 14.5,
                    hl_watch: ['Generator Output', 'Tavg'],
                    ask: 'Wait for OUTPUT to reach 15 MW.',
@@ -3588,13 +3580,21 @@
                    note: 'Keep AVG COOLANT TEMPERATURE under 590 °F on every stage: the plant trips on temperature before power. If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.',   /* critic L1: the cut can land while 4g is live */
                    wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cont: true, p: 'power_pct', op: '>', v: 28, label: 'REACTOR POWER near 30 %' },
-                 { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' }],
+                 { cont: true, p: 'tavg_c', op: '~', v: 294.75, tol: 7.25, label: 'AVG COOLANT TEMPERATURE still between 550 and 576 °F' },
+                 /* THE RATE USED (#959, OWNER RULING 2026-12-18). From low power this is where it matters: MEASURED (coordinator's raise
+                  * investigation, seed 4660, rods manual) from 10 MWe a +25 MWe STEP empties the pressurizer and trips on low pressure at
+                  * 103.5 s; +40 at 5 %/min trips at 1451 s, at 1 %/min does not. LAST in the ordered list (no pinned index moves): no tick on entry. */
+                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
+                   hl: ['Load Rate'],
+                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
+                   note: 'At low power a faster raise cools the water quicker than the rods and charging can answer: the pressurizer can empty.',
+                   label: 'RATE 5 %/min or slower' }],
           /* + `Rod Speed — Normal` (#735, develop's item 5 sweep): the text says "at MED" and this
            * is the leg's FIRST rod move. The player arrives from `pwr_startup`, whose last rod
            * step (13 since the 2026-09-23 reconcile) says "Press SLOW", so the selector IS at SLOW and nothing before this step changes it —
            * steps 1-3 touch boron and the turbine only. The press is genuinely required here, and
            * only here: steps 5, 6 and 8 CONTINUE at the speed this step selects and get no ring. */
-          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
+          hl: ['Load Setpoint', 'Rod Speed — Normal', 'Withdraw', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF'] },
         { text: 'Take the second stage to 50 MWe the same way.',
         why: 'Cold water shrinks, so each stage draws PRIMARY PRESSURE down until the pulls warm the water again. Xenon starts building now: boron handles it over hours, rods over minutes.',
           predicts_alarms: ['pzr_pressure_low', 'heatup_rate_high'], control: 'Control Bank', target: 'OUTPUT 50 MWe; ΔREF within ±1.5 °F, held 2 plant-minutes',
@@ -4083,13 +4083,6 @@
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
                    label: 'OUTPUT settled near 75 MW' },
-                 /* THE RATE USED (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"). Ordered after OUTPUT, so it
-                  * cannot tick on entry; it re-grades, so a RATE left above 5 %/min holds the step until it comes back down. */
-                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
-                   hl: ['Load Rate'],
-                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
-                   note: 'Faster than 5 %/min, a cut arms the steam dump (C-7), which opens and holds REACTOR POWER up while the coolant runs hot.',
-                   label: 'RATE 5 %/min or slower' },
                  /* THE CUTS ARE DONE AND THE RISE HAS HAPPENED (OWNER, 2026-11-03, #825: "I think the issue is that it saw
                   * the temperature was below 577 and check it off before it raised above 577"). A latching `<` trim row
                   * graded the moment OUTPUT reached the target caught Tavg BEFORE the last cut's heat arrived (#736: the
@@ -4117,8 +4110,15 @@
                    wait_speed: 10,
                    label: 'REACTOR POWER below 80 %' },
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 5,
-                   label: 'OUTPUT still near 75 MW' }],
-          hl: ['Load Setpoint', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Generator Output'] },
+                   label: 'OUTPUT still near 75 MW' },
+                 /* THE RATE USED (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"). LAST in the ordered list (after every
+                  * pinned row, so no index moves), so it cannot tick on entry; it re-grades, so a RATE left above 5 %/min holds the step until it comes back down. */
+                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
+                   hl: ['Load Rate'],
+                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
+                   note: 'Faster than 5 %/min, a cut arms the steam dump (C-7), which opens and holds REACTOR POWER up while the coolant runs hot.',
+                   label: 'RATE 5 %/min or slower' }],
+          hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Generator Output'] },
           /* BELOW THE BAND (#825 critic round 2): the slow cutter (cuts 180 plant-s apart) ends this step's trim at 557.2 /
            * 544.5 / 552.4 degF for steps 3 / 4 / 5 against bands of about 558-568 / 550-560 / 547-557 -- step 4 with NO taps at
            * all: the boration cools a plant left 12 plant-min a stage. The next cut warms it (step 5 peaks 553.1 degF). The

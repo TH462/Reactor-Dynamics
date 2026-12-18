@@ -1054,14 +1054,12 @@
   // pressurizer's tap with it, PZR_TAP_DX in its viewBox units), the tank 8 px right (885 -> 893), the mark lies flat over
   // the valve, and the discharge leaves the valve level and enters the tank's left wall at SAFETY_TANK_PORT_Y.
   var SAFETY_MARK_L = 851, SAFETY_MARK_T = 234, SAFETY_TANK_PORT_Y = 13, PRT_LEFT = 893, PZR_TAP_DX = -20;
-  var RATE_ROW_PX = 35;   /* the LOAD RATE row's height (#959) — see shiftRightColumn */
   var EXTRA_ITEMS = [
-    /* LOAD RATE (#959, OWNER RULING 2026-12-18) — a fourth row on the TURBINE-GENERATOR card. The card was full
-     * (LOAD, LATCH/TRIP/UNLOAD, OUTPUT, GOVERNOR, TURBINE), so it grows RATE_ROW_PX and every tile under it in the
-     * right column moves down the same amount (`shiftRightColumn`, docPatches). The box matches LOAD's above it. */
-    { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1480, top: 359, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
+    /* LOAD RATE (#959, OWNER RULING 2026-12-18) — a bottom row on the TURBINE-GENERATOR card, in the 30 px its other rows
+     * give up (`shiftRightColumn`, docPatches). The box matches LOAD's above it. */
+    { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1480, top: 336, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
     { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate pct_per_min ⇄ cs.load_rate_pct_min',
-      left: 1535, top: 356, label: '', width: 100, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: '%/min' },
+      left: 1535, top: 331, label: '', width: 100, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: '%/min' },
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
     // RCP FLOW, under the RCP card *(OWNER DIRECTIVE, 2026-08-04: "RCP needs flow indication.
@@ -1422,8 +1420,6 @@
       subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
       firedLabel: 'MG OFF', subFired: 'RESTORE' },
   ];
-  /* the right-column EXTRA_ITEMS move down with the authored tiles (#959 rate row, see shiftRightColumn) */
-  EXTRA_ITEMS.forEach(function (it) { if (inRightColumn(it)) it.top += RATE_ROW_PX; });
 
   // ================================================================ NUMBERS (editable)
   // set(v): issue command from the typed value; get(s): reflect current sim state.
@@ -5463,14 +5459,19 @@
       condenser: { props: { left: 1193 } }
     }
   };
-  /* THE RATE ROW'S ROOM (#959). Absolute and idempotent like DOC_PATCHES: the TURBINE-GENERATOR card grows to
-   * 170 + RATE_ROW_PX and every item of the right column (x 1450-1660) below its old bottom (y >= 360) moves down
-   * RATE_ROW_PX, once — a remount finds `_rateRow` already set. No pipe ends in that column. */
-  function inRightColumn(it) { return it && it.left >= 1450 && it.left < 1660 && it.top >= 360; }
+  /* THE RATE ROW'S ROOM (#959). The TURBINE-GENERATOR card was full and every column of the board ends at the same
+   * y, so the card does NOT grow (a taller board re-flows the whole layout at 1366x768): its rows close up instead —
+   * LOAD 215 -> 212, the button row 255 -> 244 at 22 px tall, the three readouts from a 25 px pitch to 18 — and RATE
+   * takes the freed 30 px at the bottom. Absolute and idempotent, like DOC_PATCHES. */
+  var RATE_ROW_TOPS = { imro8rmka2y: 212, imrppvnburd: 217, imro8ktzs3u: 244, imro8lddxi: 244, imro8len0oi: 244,
+                        imrppilyy52: 269, imrppeh5hkb: 269, imrppim9gdg: 287, imrppej8ulo: 287, imrppgddg4e: 305, imrppee04aj: 305 };
+  var RATE_ROW_BTN_H = 22;
   function shiftRightColumn(doc) {
     (doc.items || []).forEach(function (it) {
-      if (it.id === 'imro8k5pzem' && !it._rateRow) { it.height = 170 + RATE_ROW_PX; it._rateRow = true; }
-      else if (inRightColumn(it) && !it._rateRow) { it.top += RATE_ROW_PX; it._rateRow = true; }
+      var t = RATE_ROW_TOPS[it.id];
+      if (t == null) return;
+      it.top = t;
+      if (it.kind === 'button') it.height = RATE_ROW_BTN_H;
     });
   }
   function applyDocPatches(doc) {

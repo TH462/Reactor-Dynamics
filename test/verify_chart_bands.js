@@ -56,7 +56,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   ck('the Load Setting is a chart option and is drawn (a trace lane, or a numeric row when the stack is full)', ls.lane, JSON.stringify(ls));
   ck('its lane reads control_state.load_cmd_mwe (80 MWe after the cut)', ls.val === Math.round(ls.cmd) + ' MWe' && Math.round(ls.cmd) === 80, ls.val + ' vs ' + ls.cmd);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', pct_per_min: 5 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });   /* #959: back to the default RATE so the reference lags the dial */
   await sec(10);
   var up = await p.evaluate(function () {
     function lane(id) { var r = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"]'), n = document.querySelector('#chartFloats .lane-num[data-ser="' + id + '"]');
