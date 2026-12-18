@@ -3518,12 +3518,16 @@
            * (chain, which starts at 542 degF). The second move then starts from a warmer, fuller plant. */
           /* #870 review M-4: ON PROGRAM FIRST. The chain arrives at 542 degF against a 550 program, so the ΔREF row below was true
            * before LOAD was touched. `overtaken`: the player who set LOAD ahead of it. */
-          accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
+          /* #960 (2026-12-18): HELD 2 plant-minutes before LOAD moves. The chain arrives 8 degF cold; 4a's pulls are still
+           * warming the water when the band is first touched, so a one-step difference in the pull (14 vs 13 steps, inherited
+           * from the startup leg) sent ΔREF to +4.56 degF after LOAD (the `overtaken` relief) and Tavg to 570.7 degF. Held, the
+           * overshoot shows and is tapped back BEFORE LOAD, and the next row starts from a still plant. */
+          accs: [{ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120, latch: true,   /* 2026-12-14-develop-l, OWNER RULING row 5 ("5. Yes"): the band on the ROD CONTROL card's ΔREF readout (Tavg minus its program, `instruments.tavg_tref_dev`), tol = every reading the tile draws as -1.5..+1.5 degF (one decimal, the #749 render floor) */
                    overtaken: { p: 'load_target_mwe', op: '>=', v: 10.5, label: 'LOAD was already raised' },
                    hl: ['Withdraw', 'Insert'], hl_watch: ['ΔREF'],
-                   ask: 'Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
+                   ask: 'Bring ΔREF on ROD CONTROL within ±1.5 °F and hold it there for 2 plant-minutes before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.',
                    note: 'ΔREF is how far AVG COOLANT TEMPERATURE sits from its program: below zero is too cold. Automatic rod control keeps the same band: it starts the rods at 1.5 °F off program and stops them at 1.0 °F.',
-                   wait_speed: 5, label: 'ΔREF within ±1.5 °F' },
+                   wait_speed: 5, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes' },
                  { cmd: { action: 'set_load_target', mwe: 15 },
                    hl: ['Load Setpoint'],
                    ask: 'Set LOAD to 15 MW.',
