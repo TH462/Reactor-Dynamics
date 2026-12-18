@@ -325,6 +325,9 @@
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
   var _damp = { t: null, vals: {}, snap: null, out: null };
+  /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
+   * tile() is first called while the VALUES table builds, long before its own definition site runs. */
+  var TILE_READ = {};
   function IN(s) {
     var raw = (s && s.instruments) || {};
     if (_damp.snap === s) return _damp.out;      // once per snapshot, not once per reader
@@ -2663,8 +2666,8 @@
    * strip's (.gauge.warn / .gauge.alarm in ui/shell.css), steady. */
   var ALARM_READOUT_SEV = { critical: 'ro-alarm-alarm', warning: 'ro-alarm-caution', caution: 'ro-alarm-caution' };
   var ALARM_READOUT_RANK = { 'ro-alarm-caution': 1, 'ro-alarm-alarm': 2 };
-  /* A reading that DEPENDS on the instrument but shows a different quantity. Each pair is gated
-   * (run_pwr2_board_b) to still be a measured dependency, so a stale line reddens. */
+  /* A reading that DEPENDS on the instrument but shows a different quantity. Each pair is gated by test/verify_readout_alarm.js
+   * to still be a measured dependency, so a stale line reddens. */
   var ALARM_READOUT_EXCLUDE = {
     imsgt98wjjc: { steam_pressure: 'SG saturation temperature, a temperature computed from SG pressure' },
     imrr1hecwq7: { steam_pressure: 'steam temperature (saturation), computed from SG pressure' },
@@ -2690,13 +2693,33 @@
       catch (e) { return '!'; }
     }
     try {
-      Object.keys(VALUES).forEach(function (id) {
+      var fns = {}, k;
+      for (k in VALUES) fns[k] = VALUES[k];
+      for (k in TILE_READ) fns[k] = TILE_READ[k];
+      Object.keys(fns).forEach(function (id) {
         if (!raw && ALARM_READOUT_EXCLUDE[id] && ALARM_READOUT_EXCLUDE[id][inst]) return;
-        var f = VALUES[id], base = txt(f, snap(false));
+        var f = fns[id], base = txt(f, snap(false));
         for (var i = 0; i < alts.length; i++) if (txt(f, snap(true, alts[i])) !== base) { out.push(id); return; }
       });
     } finally { _damp = saveD; _hyst = saveH; _band = saveB; }
     return out;
+  }
+  /* THE CACHE MAY NOT FREEZE AN EMPTY ANSWER (critic round 1). A reading can be masked when its alarm first
+   * comes in — the OTdT/OPdT box prints nothing in cold shutdown and after a loss of offsite power, and a plant
+   * change (selectPlant) does not re-mount the board — so an empty list is re-derived on a plant-mode change or
+   * after 30 s of sim time, never every snapshot (~13 ms an instrument at 10x CPU throttle). Time going
+   * backwards (rewind, reset) drops the entry, as legSync does. A non-empty list stands for the mount. */
+  var ALM_REDERIVE_S = 30;
+  function depsFor(inst, s) {
+    var t = (s && s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null;
+    var mode = ((s && s.instruments) || {}).plant_mode;
+    var e = _almDeps[inst];
+    if (e && t != null && e.t != null && t < e.t) e = null;
+    if (!e) { e = _almDeps[inst] = { ids: readoutDeps(inst, s), t: t, mode: mode }; return e.ids; }
+    if (!e.ids.length && (mode !== e.mode || (t != null && e.t != null && t - e.t >= ALM_REDERIVE_S))) {
+      e.ids = readoutDeps(inst, s); e.t = t; e.mode = mode;
+    }
+    return e.ids;
   }
   function alarmRowAny(id) {
     var r = liveAlarmRow(id);
@@ -2717,7 +2740,7 @@
        * (is_true, is_open — the PORV) is shown by a status WORD that already colours itself, and the
        * alarm's minimum on-time would leave "CLOSED" boxed in amber after the valve reseats. */
       if (!row || !row.instrument || !(row.direction === 'high' || row.direction === 'low' || row.direction === 'rise')) continue;
-      var ids = _almDeps[row.instrument] || (_almDeps[row.instrument] = readoutDeps(row.instrument, s));
+      var ids = depsFor(row.instrument, s);
       var tag = row.direction === 'low' ? 'LO' : 'HI';
       ids.forEach(function (id) {
         var cur = out[id];
@@ -3105,6 +3128,7 @@
     ims2immsvn6: 'pressure', ims2immon9z: 'pzr_level', ims2imn1nny: 'sg_level'
   };
   function tile(id, read) {
+    TILE_READ[id] = read;
     return function (s) {
       var b = bandsFor(id, s);           // already in the active DISPLAY unit
       var sc = displayScale(b);
@@ -3185,7 +3209,8 @@
         tripLo: b.tripLo, tripHi: b.tripHi,
         // '' (not null) so the tile CLEARS a stale note rather than keeping the last one —
         // `undefined` means "leave alone" in the component's tri-state contract.
-        note: b.note || '', noteKind: b.noteKind || 'trip'
+        note: b.note || '', noteKind: b.noteKind || 'trip',
+        cue: readoutAlarms(s)[id] || null   /* the alarm box + HI/LO (comp_indicator_panel applyCue) */
       };
     };
   }

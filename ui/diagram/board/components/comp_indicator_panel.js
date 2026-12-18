@@ -429,27 +429,6 @@
       // colour when the instructor's scope dims this tile (pwr_board.css, bd-alarm-hue).
       var inAlarm = curKey === 'alarm' || curKey === 'trip';
       if (root.classList.contains('bd-alarm-hue') !== inAlarm) root.classList.toggle('bd-alarm-hue', inAlarm);
-      /* THE BOX AND THE HI/LO TAG (OWNER, 2026-12-18: "We could do a dashed amber box and a solid red box and
-       * color the numbers too ... We could do it with the vital strip too"). Same classes and look as the
-       * board readings an alarm is watching (pwr_board.css `.ro-alarm-*`): the alarm band -> dashed amber,
-       * the trip band -> solid red, the side of the normal band -> HI or LO. Written only on a change. */
-      var cueCls = curKey === 'trip' ? 'ro-alarm-alarm' : curKey === 'alarm' ? 'ro-alarm-caution' : '';
-      var cueDir = '';
-      if (cueCls) {
-        for (var nr = 0; nr < REG.length; nr++) if (REG[nr].key === 'normal') { cueDir = cur < REG[nr].lo ? 'LO' : 'HI'; break; }
-      }
-      if (valEl.classList && valEl._cue !== cueCls) {
-        if (valEl._cue) valEl.classList.remove(valEl._cue);
-        if (cueCls) valEl.classList.add(cueCls);
-        valEl._cue = cueCls;
-      }
-      /* the tag rides AFTER THE UNIT: the number is pinned to the tile's left edge at a fixed width, and
-       * the unit's right has the row's free space, so nothing moves and nothing is clipped. */
-      if (unitEl.setAttribute && unitEl._cueDir !== cueDir + cueCls) {
-        if (cueDir) { unitEl.setAttribute('data-ro-dir', cueDir); unitEl.setAttribute('data-ro-sev', cueCls); }
-        else { unitEl.removeAttribute('data-ro-dir'); unitEl.removeAttribute('data-ro-sev'); }
-        unitEl._cueDir = cueDir + cueCls;
-      }
       /* NEGATIVE ZERO IS A READING (#670 operator pass 2, S-11). `(-0.18).toFixed(0)` is the
        * string "-0", and SUBCOOLING MARGIN genuinely sits there for minutes as the plant
        * reaches saturation — an operator watching the one gauge that says whether the coolant
@@ -549,8 +528,29 @@
     // ----------------------------------------------------------------- update --
     // Called once per board render with the live instrument value. One sample in,
     // one sample onto the trace — no interpolation, no invented intermediate points.
+    /* THE BOX AND THE HI/LO TAG (OWNER, 2026-12-18: "We could do a dashed amber box and a solid red box and
+     * color the numbers too ... We could do it with the vital strip too"). Driven by the ANNUNCIATOR, not by
+     * this tile's value band: the driver hands `cue` = { cls, tag } from the active alarms on the tile's
+     * instrument (pwr_board_wiring.js readoutAlarms — critical -> solid red, warning/caution -> dashed amber),
+     * or null. A band is not an alarm: PZR LEVEL LO-LO at 10 % sat in the amber band, and HIGH FLUX at 108.5 %
+     * in none (critic round 1). The digits keep their band colour. Written only on a change. The tag rides
+     * AFTER THE UNIT: the number is pinned to the tile's left edge at a fixed width. */
+    var cueCls = '', cueDir = '';
+    function applyCue(cue) {
+      var c = (cue && cue.cls) || '', d = (cue && c && cue.tag) || '';
+      if (valEl.classList && c !== cueCls) {
+        if (cueCls) valEl.classList.remove(cueCls);
+        if (c) valEl.classList.add(c);
+      }
+      if (unitEl.setAttribute && (d + c) !== (cueDir + cueCls)) {
+        if (d) { unitEl.setAttribute('data-ro-dir', d); unitEl.setAttribute('data-ro-sev', c); }
+        else { unitEl.removeAttribute('data-ro-dir'); unitEl.removeAttribute('data-ro-sev'); }
+      }
+      cueCls = c; cueDir = d;
+    }
     function update(props) {
       if (!props) return;
+      if (props.cue !== undefined) applyCue(props.cue);
       var bandsChanged = false;
       ['min', 'max', 'normLo', 'normHi', 'alarmLo', 'alarmHi', 'tripLo', 'tripHi'].forEach(function (k) {
         if (props[k] != null && props[k] !== st[k]) { st[k] = +props[k]; bandsChanged = true; }

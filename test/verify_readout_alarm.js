@@ -17,10 +17,11 @@
  *   4. COST: the compositor layer count (CDP LayerTree) is the same with the cue on as off.
  *
  * Run: node test/verify_readout_alarm.js [--shots]       (--shots writes inbox/outline/*.png)
- *      node test/verify_readout_alarm.js --inject=nocue | colour | drop | boxstyle
+ *      node test/verify_readout_alarm.js --inject=nocue | colour | drop | boxstyle | frozen
  *        nocue  : the cue's colour rule served blank          -> sections 1-2 must RED
  *        colour : amber and red swapped                       -> section 2 must RED
  *        drop   : the SG pressure reading dropped from the map -> sections 1-2 must RED
+ *        frozen : an empty derivation cached for the mount (the round-1 defect) -> section 6 must RED
  *        boxstyle: caution drawn SOLID like the alarm (the colour-blind channel lost) -> sections 1, 5 must RED
  *      An injection run exits 0 only when the gate CAUGHT it. */
 'use strict';
@@ -37,6 +38,7 @@ var INJECTS = {
             to: '.ro-alarm-caution { }\n.ro-alarm-alarm   { }' },
   colour: { file: CSS_P, from: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }',
             to: '.ro-alarm-caution { color: #ff6a4d !important; outline: 2px dashed #ff6a4d; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ffd166 !important; outline: 2px solid #ffd166;  outline-offset: 3px; }' },
+  frozen: { file: WIR_P, from: "if (!e.ids.length && (mode !== e.mode ||", to: "if (false && (mode !== e.mode ||" },
   boxstyle: { file: CSS_P, from: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }',
             to: '.ro-alarm-caution { color: #ffd166 !important; outline: 2px solid #ffd166; outline-offset: 3px; }\n.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }' },
   drop:   { file: WIR_P, from: "if (txt(f, snap(true, alts[i])) !== base) { out.push(id); return; }",
@@ -52,6 +54,19 @@ if (INJ) {
 }
 var AMBER = 'rgb(255, 209, 102)', RED = 'rgb(255, 106, 77)';
 var SG_READ = 'imrr1gwi93j';
+/* HAND-WRITTEN (critic round 1, HR10): the 13 alarm rows that light a board reading, and exactly which.
+ * Written from the board, not from either derivation, so a shared mistake in the perturbation algorithm
+ * (driver and oracle alike) cannot pass. Adding a reading or an alarm is a deliberate edit here. */
+var HAND = {
+  cooldown_rate_high: ['bdRhrCooldownRate'], heatup_rate_high: ['bdRhrCooldownRate'],
+  sur_high: ['imro6qsncb9'],
+  tavg_dev_low: ['bdTrefDev'], tavg_dev_high: ['bdTrefDev'],
+  charging_high: ['imsgti1p0rm'],
+  otdt_approach: ['bdDtMargin'], opdt_approach: ['bdDtMargin'],
+  ctmt_press_hi: ['bdCtmtPress'], ctmt_press_hihi: ['bdCtmtPress'],
+  sg_press_high: ['imrr1gwi93j'],
+  cond_vac_low: ['imrqzuhzre3', 'ims3xp168iy'], cond_vac_trip: ['imrqzuhzre3', 'ims3xp168iy']
+};
 var PORT = 0;
 var B = '\x1b[1m', G = '\x1b[32m', R = '\x1b[31m', D = '\x1b[2m', X = '\x1b[0m';
 var nPass = 0, nFail = 0;
@@ -110,27 +125,24 @@ var TOOLKIT = function () {
       return { priority: pr, cued: window.__r.cued() };
     },
     clear: function () { RD.PwrBoard.render(window.__r.allClear(window.__r.clone())); return window.__r.cued(); },
-    /* a vital tile swept through a range: per value, the digit colour (the tile's own band colour),
-     * the cue class, box and tag on its number */
-    sweep: function (tile, inst, vals) {
-      return vals.map(function (v) {
-        var s = window.__r.allClear(window.__r.clone()); s.instruments[inst] = v;
-        RD.PwrBoard.render(s);
-        var e = document.querySelector('[data-item="' + tile + '"] .bd-ip-val');
-        if (!e) return { v: v, err: 'no .bd-ip-val' };
-        var cs = getComputedStyle(e), un = e.parentNode.querySelector('.bd-ip-unit'), bf = getComputedStyle(un, '::after'), r = e.getBoundingClientRect();
-        var root = document.querySelector('[data-item="' + tile + '"]').getBoundingClientRect(), urr = un.getBoundingClientRect();
-        var out = { v: v, cls: e.className, color: cs.color, line: cs.outlineStyle + ' ' + cs.outlineWidth, lineColor: cs.outlineColor,
-                 tag: bf.content === 'none' ? '' : bf.content.replace(/"/g, ''), tagColor: bf.color, anim: cs.animationName, shift: 0,
-                 inside: urr.right <= root.right + 0.5 && r.left >= root.left - 0.5 };
-        /* does the cue move anything? strip it, measure the number and its unit, put it back */
-        var cls = e.className, dir = un.getAttribute('data-ro-dir'), sev = un.getAttribute('data-ro-sev');
-        e.className = 'bd-ip-val'; un.removeAttribute('data-ro-dir'); un.removeAttribute('data-ro-sev');
-        var r2 = e.getBoundingClientRect(), ru2 = un.getBoundingClientRect();
-        out.shift = Math.abs(r2.left - r.left) + Math.abs(r2.right - r.right) + Math.abs(ru2.left - urr.left);
-        e.className = cls; if (dir) { un.setAttribute('data-ro-dir', dir); un.setAttribute('data-ro-sev', sev); }
-        return out;
-      });
+    /* one tile: set its instrument, force one alarm in (or none), render, read the number's cue */
+    tileCase: function (tile, inst, v, alarm) {
+      var s = window.__r.allClear(window.__r.clone()); s.instruments[inst] = v; s.metadata.sim_time = null;
+      (s.alarms || []).forEach(function (a) { if (a.id === alarm) a.state = 'active_unacknowledged'; });
+      RD.PwrBoard.render(s);
+      var e = document.querySelector('[data-item="' + tile + '"] .bd-ip-val');
+      if (!e) return { err: 'no .bd-ip-val' };
+      var cs = getComputedStyle(e), un = e.parentNode.querySelector('.bd-ip-unit'), bf = getComputedStyle(un, '::after'), r = e.getBoundingClientRect();
+      var root = document.querySelector('[data-item="' + tile + '"]').getBoundingClientRect(), urr = un.getBoundingClientRect();
+      var out = { cls: e.className, style: cs.outlineStyle, lineColor: cs.outlineColor,
+        tag: bf.content === 'none' ? '' : bf.content.replace(/"/g, ''), tagColor: bf.color,
+        inside: urr.right <= root.right + 0.5 && r.left >= root.left - 0.5, shift: 0 };
+      var cls = e.className, dir = un.getAttribute('data-ro-dir'), sev = un.getAttribute('data-ro-sev');
+      e.className = 'bd-ip-val'; un.removeAttribute('data-ro-dir'); un.removeAttribute('data-ro-sev');
+      var r2 = e.getBoundingClientRect(), ru2 = un.getBoundingClientRect();
+      out.shift = Math.abs(r2.left - r.left) + Math.abs(r2.right - r.right) + Math.abs(ru2.left - urr.left);
+      e.className = cls; if (dir) { un.setAttribute('data-ro-dir', dir); un.setAttribute('data-ro-sev', sev); }
+      return out;
     },
     /* the independent oracle: which readings' DRAWN text moves when this instrument moves */
     oracle: function (inst) {
@@ -194,7 +206,11 @@ var TOOLKIT = function () {
   /* other alarms are standing on this plant too; any cue elsewhere must belong to one of them —
    * checked exactly in section 2. Here: only that SG PRESS HI's own reading is lit. */
   ck('…and the cue landed on a drawn element (width > 0)', !!sg && sg.w > 0, sg ? sg.w + ' px' : 'none');
-  console.log(D + '      other cued readings while live: ' + JSON.stringify(others.map(function (c) { return c.id; })) + X);
+  var liveActive = await page.evaluate(function () { return (RD.PwrBoard.lastSnapshot().alarms || []).filter(function (a) { return a.state !== 'clear'; }).map(function (a) { return a.id; }); });
+  var allowed = {}; liveActive.forEach(function (id) { if (id !== 'sg_press_high') (HAND[id] || []).forEach(function (r) { allowed[r] = 1; }); });
+  var stray = others.filter(function (c) { return !allowed[c.id]; });
+  ck('no other reading carries the cue unless another standing alarm watches it (hand table)', stray.length === 0,
+    'others ' + JSON.stringify(others.map(function (c) { return c.id; })) + ', standing alarms ' + liveActive.length);
   if (SHOTS) {
     var dir = path.join(ROOT, 'inbox', 'outline'); fs.mkdirSync(dir, { recursive: true });
     var box = await page.evaluate(function (id) { var e = document.querySelector('[data-item="' + id + '"]'); var r = e.getBoundingClientRect(); return { x: r.left, y: r.top }; }, SG_READ);
@@ -211,7 +227,7 @@ var TOOLKIT = function () {
     return p.map(function (a) { return { id: a.id, instrument: a.instrument, direction: a.direction }; });
   });
   var excl = await page.evaluate(function () { return RD.PwrBoardDriver.alarmReadoutExclude(); });
-  var oracles = {}, bad = [], lit = 0, n = 0, staleEx = [];
+  var oracles = {}, bad = [], lit = 0, n = 0, staleEx = [], litBy = {};
   for (var i = 0; i < rows.length; i++) {
     var a = rows[i];
     if (!oracles[a.instrument]) oracles[a.instrument] = await page.evaluate(function (k) { return window.__r.oracle(k); }, a.instrument);
@@ -222,7 +238,7 @@ var TOOLKIT = function () {
     var tag = (a.direction === 'high' || a.direction === 'rise') ? 'HI' : a.direction === 'low' ? 'LO' : '';
     if (!col || tag === '') expect = [];   /* numbers only: a state alarm (is_true / is_open) cues nothing */
     var got = r.cued.map(function (c) { return c.id; }).sort();
-    if (got.length) lit++;
+    if (got.length) { lit++; litBy[a.id] = got; }
     var why = [];
     if (JSON.stringify(got) !== JSON.stringify(expect.slice().sort())) why.push('lit ' + JSON.stringify(got) + ' want ' + JSON.stringify(expect));
     r.cued.forEach(function (c) {
@@ -244,7 +260,11 @@ var TOOLKIT = function () {
   ck('the drawn-text oracle found the SG pressure reading for steam_pressure (oracle not hollow)',
     (oracles.steam_pressure || []).indexOf(SG_READ) >= 0, JSON.stringify(oracles.steam_pressure));
   ck('every declared exclusion is still a drawn dependency (no stale exclusion)', staleEx.length === 0, staleEx.join(', ') || Object.keys(excl).length + ' readings');
-  ck('at least 8 alarm rows light a reading (the feature is not vacuous)', lit >= 8, lit + ' rows');
+  var handBad = [];
+  Object.keys(HAND).forEach(function (k) { if (JSON.stringify(litBy[k] || []) !== JSON.stringify(HAND[k].slice().sort())) handBad.push(k + ' lit ' + JSON.stringify(litBy[k] || []) + ' hand ' + JSON.stringify(HAND[k])); });
+  Object.keys(litBy).forEach(function (k) { if (!HAND[k]) handBad.push(k + ' lights ' + JSON.stringify(litBy[k]) + ' but is not in the hand table'); });
+  ck('the lit set equals the HAND-WRITTEN alarm -> reading table (13 rows), independent of both derivations', handBad.length === 0,
+    handBad.join(' | ') || Object.keys(HAND).length + ' rows');
 
   /* a critical-class example for the screenshots */
   var crit = await page.evaluate(function () { return window.__r.force('ctmt_press_hihi'); });
@@ -266,38 +286,39 @@ var TOOLKIT = function () {
       clip: { x: Math.max(0, bb.x - 260), y: Math.max(0, bb.y - 160), width: 520, height: 320 } });
   }
 
-  /* ---- 5. VITAL TILES -------------------------------------------------------------------------- */
-  console.log('\n' + B + '5. Vital tiles: the same box and tag on the band the tile already colours' + X);
-  function judgeSweep(name, rows, wantTag) {
-    var bad = [], seen = { c: 0, a: 0, n: 0 }, moved = 0;
-    rows.forEach(function (r) {
-      if (r.err) { bad.push(r.v + ': ' + r.err); return; }
-      if (r.shift > 0.01) moved++;
-      var c = /ro-alarm-caution/.test(r.cls), a = /ro-alarm-alarm/.test(r.cls);
-      if ((c || a) && !r.inside) bad.push(r.v + ' tag/number outside the tile ' + JSON.stringify(r));
-      if ((c || a) && r.tagColor !== (c ? AMBER : RED)) bad.push(r.v + ' tag colour ' + r.tagColor);
-      if (c) { seen.c++; if (r.color !== AMBER || r.line !== 'dashed 2px' || r.lineColor !== AMBER || r.tag !== wantTag) bad.push(r.v + ' caution ' + JSON.stringify(r)); }
-      else if (a) { seen.a++; if (r.color !== RED || r.line !== 'solid 2px' || r.lineColor !== RED || r.tag !== wantTag) bad.push(r.v + ' alarm ' + JSON.stringify(r)); }
-      else { seen.n++; if (r.color === AMBER || r.color === RED || r.line !== 'none 0px' && r.line.indexOf('none') !== 0 || r.tag) bad.push(r.v + ' plain but cued-looking ' + JSON.stringify(r)); }
-    });
-    ck(name + ': amber digits <=> dashed amber box, red digits <=> solid red box, tag ' + wantTag + ', the number does not move',
-      bad.length === 0 && moved === 0,
-      bad.slice(0, 3).join(' | ') || ('plain ' + seen.n + ', caution ' + seen.c + ', alarm ' + seen.a + ', layout moved by the cue on ' + moved));
-    return seen;
+  /* ---- 5. VITAL TILES: the box follows the ANNUNCIATOR, not the tile's band ------------------- */
+  console.log('\n' + B + '5. Vital tiles: box and tag from the alarm on the tile\'s instrument' + X);
+  /* Critic round 1 measured each of these wrong under a band-driven box: LO-LO and SUBCOOLING LOST drew
+   * dashed amber, HIGH FLUX at 108.5 % drew nothing. Hand-written: alarm, tile, value (base units), cue. */
+  var TILE_CASES = [
+    { alarm: 'pzr_level_lolo',  tile: 'ims2immon9z', inst: 'pzr_level',         v: 10,    cls: 'ro-alarm-alarm',   tag: 'LO' },
+    { alarm: 'subcooling_lost', tile: 'ims2immxl2s', inst: 'subcooling_margin', v: 1.5,   cls: 'ro-alarm-alarm',   tag: 'LO' },
+    { alarm: 'high_flux',       tile: 'imrzl4b7g9m', inst: 'power_range',       v: 108.5, cls: 'ro-alarm-alarm',   tag: 'HI' },
+    { alarm: 'sg_level_hihi',   tile: 'ims2imn1nny', inst: 'sg_level',          v: 92,    cls: 'ro-alarm-alarm',   tag: 'HI' },
+    { alarm: 'sg_level_high',   tile: 'ims2imn1nny', inst: 'sg_level',          v: 80,    cls: 'ro-alarm-caution', tag: 'HI' },
+    { alarm: 'pzr_pressure_low', tile: 'ims2immsvn6', inst: 'primary_pressure', v: 13.0,  cls: 'ro-alarm-caution', tag: 'LO' }
+  ];
+  var tBad = [];
+  for (var ti = 0; ti < TILE_CASES.length; ti++) {
+    var tc = TILE_CASES[ti];
+    var on = await page.evaluate(function (c) { return window.__r.tileCase(c.tile, c.inst, c.v, c.alarm); }, tc);
+    var off = await page.evaluate(function (c) { return window.__r.tileCase(c.tile, c.inst, c.v, null); }, tc);
+    var col = tc.cls === 'ro-alarm-alarm' ? RED : AMBER, line = tc.cls === 'ro-alarm-alarm' ? 'solid' : 'dashed';
+    if (on.err || on.cls.indexOf(tc.cls) < 0 || on.style !== line || on.lineColor !== col || on.tag !== tc.tag || on.tagColor !== col || on.shift > 0.01 || !on.inside)
+      tBad.push(tc.alarm + ' on: ' + JSON.stringify(on));
+    if (off.err || /ro-alarm/.test(off.cls) || off.style !== 'none' || off.tag)
+      tBad.push(tc.alarm + ' value held, alarm clear: ' + JSON.stringify(off));
   }
-    var tv = []; for (var c2 = 290; c2 <= 345; c2 += 1) tv.push(c2);
-  var sHi = judgeSweep('AVG COOLANT TEMPERATURE tile, high side', await page.evaluate(function (a) { return window.__r.sweep('ims2immk7ks', 'tavg', a); }, tv), 'HI');
-  var sLo = judgeSweep('PRIMARY PRESSURE tile, low side', await page.evaluate(function (a) { return window.__r.sweep('ims2immsvn6', 'primary_pressure', a); },
-    [15.5, 15.3, 15.0, 14.6, 14.2, 13.8, 13.4, 13.0, 12.6, 12.2, 11.8, 11.4, 11.0, 10.0, 9.0, 8.0, 6.0, 4.0]), 'LO');
-  ck('the tile sweeps reach plain and a cue on both sides, and both caution and alarm (not vacuous; the Tavg tile has no trip band)', sHi.n && sHi.c && sLo.n && sLo.c && sLo.a,
-    'high ' + JSON.stringify(sHi) + ', low ' + JSON.stringify(sLo));
+  ck('each tile case: alarm in -> its box (solid red / dashed amber), tag, colour, no layout shift; same value with the alarm clear -> nothing',
+    tBad.length === 0, tBad.slice(0, 3).join(' | ') || TILE_CASES.length + ' cases x 2');
   if (SHOTS) {
-    await page.evaluate(function () { window.__r.sweep('ims2immsvn6', 'primary_pressure', [15.5, 15.0, 14.2, 13.8]); });
-    var tb = await page.evaluate(function () { var e = document.querySelector('[data-item="ims2immsvn6"]'); var r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
-    var clip = { x: Math.max(0, tb.x - 20), y: Math.max(0, tb.y - 10), width: tb.w + 40, height: tb.h + 20 };
-    await page.screenshot({ path: path.join(ROOT, 'inbox', 'outline', 'tile_pressure_caution.png'), clip: clip });
-    await page.evaluate(function () { window.__r.sweep('ims2immsvn6', 'primary_pressure', [15.5, 15.0, 14.2, 13.8, 13.0, 12.2, 11.4, 10.0]); });
-    await page.screenshot({ path: path.join(ROOT, 'inbox', 'outline', 'tile_pressure_alarm.png'), clip: clip });
+    for (var si = 0; si < 2; si++) {
+      var sc = si ? TILE_CASES[0] : TILE_CASES[5];
+      await page.evaluate(function (c) { return window.__r.tileCase(c.tile, c.inst, c.v, c.alarm); }, sc);
+      var tb = await page.evaluate(function (id) { var e = document.querySelector('[data-item="' + id + '"]'); var r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; }, sc.tile);
+      await page.screenshot({ path: path.join(ROOT, 'inbox', 'outline', si ? 'tile_pzr_level_lolo_alarm.png' : 'tile_pzr_press_low_caution.png'),
+        clip: { x: Math.max(0, tb.x - 20), y: Math.max(0, tb.y - 10), width: tb.w + 40, height: tb.h + 20 } });
+    }
     await page.evaluate(function () { window.__r.clear(); });
   }
 
@@ -320,6 +341,26 @@ var TOOLKIT = function () {
   await page.evaluate(function () { window.__r.clear(); });
   var off2 = await count();
   ck('layer count with the cue on equals off', off != null && on === off && off2 === off, 'off ' + off + ', on ' + on + ', off again ' + off2);
+
+  /* ---- 6. AN EMPTY DERIVATION IS NOT FROZEN FOR THE MOUNT ------------------------------------- */
+  console.log('\n' + B + '6. Derived at cold shutdown (OTdT box prints nothing), then at power: the cue appears' + X);
+  var cache = await page.evaluate(function () {
+    var svc = RD.__dev.service(); svc.stop();
+    function forced(id) {
+      var s = JSON.parse(JSON.stringify(svc.assembleSnapshot()));
+      (s.alarms || []).forEach(function (a) { a.state = a.id === id ? 'active_unacknowledged' : 'clear'; });
+      RD.PwrBoard.render(s);
+      return window.__r.cued().map(function (c) { return c.id; });
+    }
+    svc.selectPlant('pwr2', 'cold_shutdown', null, undefined);
+    var cold = forced('otdt_approach'), modeCold = svc.assembleSnapshot().instruments.plant_mode;
+    svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
+    var hot = forced('otdt_approach'), modeHot = svc.assembleSnapshot().instruments.plant_mode;
+    return { cold: cold, hot: hot, modes: [modeCold, modeHot] };
+  });
+  ck('OTdT APPROACH forced at cold shutdown lights nothing (the box is masked there)', cache.cold.length === 0, JSON.stringify(cache));
+  ck('…and the same mount at hot full power lights the OTdT/OPdT box (empty list re-derived on the mode change)',
+    cache.hot.length === 1 && cache.hot[0] === 'bdDtMargin', JSON.stringify(cache));
 
   ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await browser.close(); srv.close();

@@ -527,16 +527,27 @@
    walkthrough's press ring: dashed 3px at 2px) — verify_reduced_motion compares them. */
 .ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }
 .ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }
+/* NEVER THINNER THAN 2 SCREEN PX, NEVER A TAG UNDER 9 SCREEN PX (critic round 1): the board is scaled by
+   --bd-s (0.605 at 1366x768, where 2px drew 1.2px and the tag 6px). Counter-scaled only when it shrinks. */
+.pwr-board-stage .ro-alarm-caution,
+.pwr-board-stage .ro-alarm-alarm { outline-width: max(2px, calc(2px / var(--bd-s, 1) + 0.7px)); }
+/* A right-anchored reading's box sits wholly INSIDE its own element (offset = -width): the SG pressure
+   reading's element already reaches the DUMP SETPOINT range line under it (1.3 px at 2236x1289), so any
+   outward offset drew the box across that line. */
+.pwr-board-stage .bd-value.ro-alarm-caution,
+.pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: calc(-1 * max(2px, calc(2px / var(--bd-s, 1) + 0.7px))); }
 .ro-alarm-caution[data-ro-dir]::before,
 .ro-alarm-alarm[data-ro-dir]::before {
   content: attr(data-ro-dir);
-  font-size: 0.6em; font-weight: 700; letter-spacing: 0.04em;
+  font-size: max(0.6em, calc(9px / var(--bd-s, 1))); font-weight: 700; letter-spacing: 0.04em;
+  line-height: 0;   /* a counter-scaled tag must not grow the reading's line box into the row below */
   vertical-align: 0.55em; margin-right: 0.3em;
 }
 /* On a vital tile the number holds a fixed width at the tile's left edge (comp_indicator_panel.js,
    "strobing"), so the tag goes AFTER THE UNIT, in the cue's colour, where the row has free space. */
 .bd-ip-unit[data-ro-dir]::after {
   content: attr(data-ro-dir); margin-left: 0.4em; font-weight: 700; letter-spacing: 0.04em;
+  font-size: max(1em, calc(9px / var(--bd-s, 1)));
 }
 .bd-ip-unit[data-ro-sev="ro-alarm-caution"]::after { color: #ffd166; }
 .bd-ip-unit[data-ro-sev="ro-alarm-alarm"]::after   { color: #ff6a4d; }
