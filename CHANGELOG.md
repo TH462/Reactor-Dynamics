@@ -54,6 +54,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc2] — 2026-12-18
 
+### Changed — load cuts walk, at a LOAD RATE the operator sets (#959, owner rulings 2026-12-18)
+
+- Owner: "We are ramping load up so it would make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops." then "1. Let's add the load rate setting." The LOAD box's target now walks in both directions at the turbine card's new **RATE** box: 1, 2, 5, 10, 20 or 200 %/min, default the procedure's 5 %/min (Ginna UFSAR 10.1.2.1; WAT 05 Transients 5.01/5.02). 200 %/min is the ceiling — the runback's sourced speed, a lower bound on valve speed; no valve stroke time is in the corpus (UNVERIFIED). UNLOAD, a turbine trip, the runback and a cut on a tripped turbine stay instant.
+- MEASURED (full power, rods untouched): 100 → 75 MWe at 5 %/min, C-7 never arms, dump 0 %, power 74.0 % at the end of the walk and 73.8–74.3 % for the next 15 min (was: one-step cut, C-7 armed, dump 54 %, power 91.1 %). 100 → 0 MWe at 5 %/min: C-7 signal peaks 4.99977 %/min against its > 5 %/min arm. At 10 %/min the same 25 MWe cut arms C-7. TAVG DEV HI lights once at the end of the 100 → 75 walk (indicated peak 20.7 °F); 80 and 90 MWe do not.
+- The turbine card's rows close up to fit RATE (the board does not grow). Saves: the rate rides the save; an older save loads at 5 %/min. The Simplified PWR keeps its one-step cut (its spec rows were measured on it; owner review asked on #959).
+- Walkthroughs: raise power 4 and lower power 2 grade **RATE 5 %/min or slower** (last row, re-grades). Lower power's notes no longer say the cuts arm the dump. The full-power opener's load beat takes the walk: the dump stays shut, power follows the load, and the rods beat's line is re-measured (power 81.0 → 73.3 % → 79.1 %, Tavg 588.9 → 580.4 °F).
+- Fixtures that needed a load *rejection* use the engine door (`immediate: true`, the automatic runback's form) or RATE 200; `#933`'s "LOAD 0 trips the reactor" check is now UNLOAD's.
+
 ### Fixed — Three Mile Island: no verdict from a pump bumped back on mid-accident (#955, owner playtest)
 
 - The start list's last row (RCP ON, "15 h 50 min") checked off on any pump restart after a stop, and its verdict "the fuel was never damaged" then showed. On the owner's route (pumps off 80.15 min, one back on 6 s later) it read for 1.3 min, 70 min before his fuel damage latched. The row now waits for the ECCS restart row, as 1979's restart came after injection. `run_start_tmi2` 79 -> 80, the new check red with the old guard (verdict printed at 80 min).
