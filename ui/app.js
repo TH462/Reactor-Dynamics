@@ -168,6 +168,7 @@
   var CHART_ROW_BUDGET = 9000;   // rows retained, regardless of how much sim time they span
   var CHART_SAMPLE_SEC = 0.2;    // …at most one row per 0.2 s of SIM time — see the record path
   var chartLastExt = {};         // last drawChart's per-series data extent (dev hook only)
+  var chartBucketStore = {};     // 'serId|side' -> RD.ChartMath.bucketMeans store; self-validating, see there
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
   var smoothed = {};        // id -> display-damped instrument value
 
@@ -2421,7 +2422,7 @@
        * argument as the achieved-rate ruling applies — a colour that is warm on every machine
        * at the top rung trains the player to ignore it. The prefixes below are unchanged. */
       v.className = 'perf-verdict' +
-        (/SPENDING THE WARP BUDGET/.test(p.verdict) ? ' ok' :
+        (/SPENDING THE (WARP|PLAY) BUDGET/.test(p.verdict) ? ' ok' :   /* PLAY: paint mode's 70 ms, 2026-12-18 */
          /COMPUTE-BOUND/.test(p.verdict) ? ' warn' :
          /RENDER-BOUND|SLIPPING|DROPPED/.test(p.verdict) ? ' bad' :
          /healthy/.test(p.verdict) ? ' ok' : '');
@@ -2777,11 +2778,28 @@
       if (!snap) return;
       // #613: on a slow machine the pipe-flow clock stops requesting its own frames and steps
       // here, once per painted broadcast. A no-op until std_pipe latches that mode.
-      if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
-      if (!RD.Perf) { renderNow(snap); return; }
-      var t0 = RD.Perf.renderStart();
-      try { renderNow(snap); } finally { RD.Perf.renderEnd(t0); }
+      paintModeBudget();
+      /* paintTick inside the render timing (critic 2026-12-18): the board's paint-mode work is paint cost, and the bundle's
+       * render_ms has to show it. */
+      var t0 = RD.Perf ? RD.Perf.renderStart() : 0;
+      try {
+        if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
+        renderNow(snap);
+      } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
+  }
+  /* PAINT MODE SPENDS THE IDLE MAIN THREAD ON THE PHYSICS (owner 2026-12-18, SwiftShader: "Time warp struggles to get
+   * above 30%"). PLAY holds 60 of each 100 ms broadcast back for input and paint, so 60x ran at what 40 ms of steps buys:
+   * MEASURED, his bundle (step 12.8 ms for 50 steps at 10x) ~29x; here, software GL + CPU x6, 60x -> 21-24x. Once std_pipe
+   * has latched paint mode the browser is handing the page a frame every ~200-300 ms whatever the main thread does --
+   * the raster, not the script, is the bottleneck -- and the held-back time sits idle. MEASURED, same profile, 60x:
+   * budget 40 -> 20.9x at 4.03 frames/s, 60 -> 31.6x at 3.78, 80 -> 40.6x at 3.78. So in paint mode PLAY gets WARP's 70.
+   * A machine that never latches paint mode keeps 40. */
+  var PAINT_MODE_STEP_BUDGET_MS = 70;
+  function paintModeBudget() {
+    if (!service || !service.configurePacing || !service.pacing || !window.StdPipe || !StdPipe.flowMode) return;
+    if (StdPipe.flowMode() === 'paint' && service.pacing.stepBudgetMs > 0 && service.pacing.stepBudgetMs < PAINT_MODE_STEP_BUDGET_MS)
+      service.configurePacing({ stepBudgetMs: PAINT_MODE_STEP_BUDGET_MS });
   }
   function renderNow(s) {
     // `rawIns` used to mean "captured BEFORE display damping". There is no damping
@@ -2986,14 +3004,23 @@
     for (var i = 0; i < ch.length; i++) o[ch[i].id] = ch[i].setpoint;
     return o;
   }
-  function chartSample(rawIns, trueState, ctlState, setpoints) {
+  // `scratch` (the fine sampler's only): write into a reused pair instead of allocating two
+  // serCols-wide arrays per call. Safe because the service only FOLDS a sampler reading into its
+  // own accumulators (foldExtremes copies every value) and never keeps it; the broadcast row
+  // passes none, because chartBuf keeps that one. Up to CHART_SUB_MAX calls a broadcast.
+  var fineScratch = { v: null, tv: null };
+  function chartSample(rawIns, trueState, ctlState, setpoints, scratch) {
     // RAW instruments — no display smoothing on the chart. This used to clone the dict per
     // sample to graft `xenon_pct_eq` in, which was propping up a `get` on a series that has
     // no instrument; the series dropped its `get` (see there) and `seriesTruth` already
     // traces truth in both modes for any channel-less series, so the clone is gone with it —
     // one fewer object allocation in the sampler, which runs up to 240 times a broadcast.
     var chartIns = rawIns;
-    var v = new Float64Array(serCols), tv = new Float64Array(serCols);
+    var v, tv;
+    if (scratch) {
+      if (!scratch.v || scratch.v.length !== serCols) { scratch.v = new Float64Array(serCols); scratch.tv = new Float64Array(serCols); }
+      v = scratch.v; tv = scratch.tv;
+    } else { v = new Float64Array(serCols); tv = new Float64Array(serCols); }
     v.fill(NaN); tv.fill(NaN);
     prof().series.forEach(function (ser, i) {
       if (ser.ctl) {
@@ -5662,6 +5689,7 @@
     mwe_output:             { label: 'OUTPUT', u: 'MWe' },
     governor_valve_pct:     { label: 'GOVERNOR', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
     load_target_mwe:        { label: 'LOAD', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
+    load_rate_mwe_min:      { label: 'RATE', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
     decay_heat_pct:         { label: 'Decay heat', u: '%' },
     sg_level_pct:           { label: 'STEAM GENERATOR LEVEL', u: '%' },
@@ -9507,6 +9535,7 @@
     var active = prof().series.filter(function (s) { return ui.series[s.id]; });
     if (chartBuf.length < 2) {
       chartRange = {};   // no data → forget held ranges so the next fit starts clean
+      chartBucketStore = {};   // …and the kept buckets, which hold the old buffer alive (a plant change, a reset)
       drawActTip([]);
       // Nothing plotted yet: name the pinned channels in their lanes so the stack reads as
       // "waiting" rather than as empty. Their declared range stands in for the fitted one.
@@ -9550,8 +9579,10 @@
     // points together. The plotted time is the bucket's OWN grid time rather than the mean
     // of whatever samples currently fall in it, so x cannot wobble as membership changes at
     // the edges; a bucket IS a pixel, so nothing is lost by quantising to its centre.
-    var startI = 0;
-    while (startI < chartBuf.length - 1 && chartBuf[startI].t < t0) startI++;
+    /* Binary search, not a scan from row 0 (lane/chartperf): rows are strictly increasing in
+     * t, and the scan was O(rows) on every paint. Same answer: the first row at or after t0,
+     * never past the last row. */
+    var startI = RD.ChartMath.windowStart(chartBuf, t0);
     var NB = Math.max(2, Math.round(PW));   // one bucket per plot pixel
     var ranges = {}, extents = {}, seriesMeans = {}, seriesDash = {};
     // Realistic traces the raw instrument, so it still carries sensor noise. Bucket
@@ -9572,26 +9603,19 @@
     function smoothFor(side) { return side === 'phys' ? 0 : kInd; }
     /* ONE SIDE'S BUCKETED MEANS. Extracted from the loop below so a lane can ask for two of
      * them; the arithmetic is unchanged, including that the BAND is never smoothed. */
+    /* The per-bucket sums are KEPT between paints (RD.ChartMath.bucketMeans, lane/chartperf):
+     * a bucket all of whose rows have arrived never changes on an absolute grid, so a paint
+     * costs the plot's width plus the edge buckets, not every visible row. MEASURED before:
+     * drawChart 10 -> 45 ms p50 as visible rows climbed 2.6k -> 8-9k at 60x. Bit-identical to
+     * the per-paint loop it replaced — test/run_chart_buckets.js pins that loop verbatim. */
     function bucketSide(ser, side) {
-      var sum = {}, cnt = {}, blo = {}, bhi = {};   // sparse per-bucket accumulators
-      for (var j = startI; j < chartBuf.length; j++) {
-        var val = seriesVal(ser, chartBuf[j], side);
-        if (val == null || !isFinite(val)) continue;
-        var bk = Math.floor(chartBuf[j].t / secPerBucket) - bOrigin;
-        if (bk < 0) bk = 0; else if (bk >= NB) bk = NB - 1;
-        if (cnt[bk] === undefined) { sum[bk] = 0; cnt[bk] = 0; blo[bk] = Infinity; bhi[bk] = -Infinity; }
-        sum[bk] += val; cnt[bk] += 1;
-        var ex = seriesExt(ser, chartBuf[j], val, side);
-        if (ex[0] < blo[bk]) blo[bk] = ex[0];
-        if (ex[1] > bhi[bk]) bhi[bk] = ex[1];
-      }
-      var means = [];
-      for (var bk2 = 0; bk2 < NB; bk2++) {
-        if (cnt[bk2] === undefined) continue;
-        // the bucket's OWN time, not the mean of its members — see the grid note above
-        means.push({ t: (bOrigin + bk2 + 0.5) * secPerBucket, v: sum[bk2] / cnt[bk2],
-                     lo: blo[bk2], hi: bhi[bk2] });
-      }
+      var key = ser.id + '|' + side;
+      chartBucketUsed[key] = true;
+      var r = RD.ChartMath.bucketMeans(chartBucketStore[key], chartBuf, startI, NB, secPerBucket, bOrigin,
+        function (row) { return seriesVal(ser, row, side); },
+        function (row, val) { return seriesExt(ser, row, val, side); });
+      chartBucketStore[key] = r.store;
+      var means = r.means;
       // centred moving average — zero net lag, unlike an EWMA (a drifting or stuck
       // sensor survives it untouched; only the per-sample jitter goes)
       // What the player set carries no sensor noise, and averaging it smears the step just made
@@ -9610,6 +9634,7 @@
       }
       return means;
     }
+    var chartBucketUsed = {};
     active.forEach(function (ser, si) {
       var side = sideOf(ser);
       var means = bucketSide(ser, sideSolid(side));
@@ -9635,6 +9660,8 @@
       seriesDash[ser.id] = dashMeans;
       extents[ser.id] = [vmin, vmax];
     });
+    // A store nobody drew this paint is dropped: a series switched off, or a side changed.
+    for (var bkey in chartBucketStore) if (!chartBucketUsed[bkey]) delete chartBucketStore[bkey];
     // Two passes, because a series drawn on another's scale (`scaleOf`) widens the fit of one
     // the first pass has already been through.
     active.forEach(function (ser) {
@@ -14513,7 +14540,7 @@
     // (CHART_FINE_MAX per broadcast) and a sampler that comes and goes would leave gaps in
     // the history whenever the chart tab was closed.
     if (service.setFineSampler) {
-      service.setFineSampler(function (ins, truth, ctl, sps) { return chartSample(ins, truth, ctl, sps); });
+      service.setFineSampler(function (ins, truth, ctl, sps) { return chartSample(ins, truth, ctl, sps, fineScratch); });
     }
     /* PACING (#625): the control room opts into the per-broadcast step budget and the WARP
      * tier; every headless runner keeps the full-count, PLAY-only service it always had.

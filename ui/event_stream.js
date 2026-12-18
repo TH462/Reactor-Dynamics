@@ -120,7 +120,7 @@
   };
   var CMD_REF = {
     scram: 'SCRAM', reset_rps: 'SCRAM', trip_rod_mg: 'ROD MG', reset_rod_mg: 'ROD MG',
-    trip_turbine: 'Turbine — Trip', latch_turbine: 'Turbine — Latch', set_load_target: 'Turbine Load',
+    trip_turbine: 'Turbine — Trip', latch_turbine: 'Turbine — Latch', set_load_target: 'Turbine Load', set_load_rate: 'Load Rate',
     set_rcp: 'Reactor Coolant Pumps (RCP)', open_porv_manual: 'Relief Valve (PORV)', close_porv: 'Relief Valve (PORV)',
     open_msiv: 'MSIV', close_msiv: 'MSIV', open_block_valve: 'PORV Block Valve', close_block_valve: 'PORV Block Valve',
     open_accumulator_valve: 'Accumulator valve', close_accumulator_valve: 'Accumulator valve', set_rhr: 'Residual Heat Removal (RHR)', set_hpi: 'HPI', set_afw: 'AFW',
@@ -135,7 +135,7 @@
     rod_stop: 'ends the mark rod_start opened', set_trip_block: 'a permissive block, shown on the TRIP BLOCKS card',
     set_esf_auto: REG, set_charging_pump: REG, set_cvcs_auto: REG, set_charging_flow: REG, set_letdown: REG,
     set_auto_channel: REG, set_auto_setpoint: REG, set_spray: REG, set_heater: REG, set_steam_dump: REG,
-    set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG,
+    set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG, set_load_rate: REG,
     set_feed_coupled: REG, set_feed_pump_speed: REG, isolate_feedwater: REG, set_rhr_hx: REG, set_condenser_cw_temp: REG,
     set_afw_block: REG, set_prt_spray: REG, disconnect_grid: 'the load coming off shows as the turbine and load channels, not a ribbon event'
   };
@@ -168,6 +168,7 @@
     },
     set_auto_setpoint: function (c) { return c.channel_id === 'boron_conc' ? ['BORON', Math.round(c.value) + ' ppm', 'n'] : null; },
     set_load_target: function (c) { return ['LOAD', Math.round(c.mwe) + ' MW', 'n']; },
+    set_load_rate: function (c) { return ['RATE', c.mwe_per_min + ' MW/min', 'n']; },   // #959 the turbine card's RATE box
     latch_turbine: function () { return ['TURBINE', 'LATCH']; },
     trip_turbine: function () { return ['TURBINE', 'TRIP']; },
     disconnect_grid: function () { return ['TURBINE', 'UNLOAD']; },
