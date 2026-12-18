@@ -163,6 +163,55 @@
      * 810 psig, at the steam generator outlet nozzle"]. A SECOND COPY of pwr2_sg's createSG
      * default; run_pwr2_turbine asserts the two agree, the same discipline as rated flow. */
     P_rated_mpa:  825 / 145.038,
+
+    /* ---- THE STEAM-PATH LAG (OWNER RULINGS 2026-12-18: "1" — add the output lag; then "Let's
+     * make it a 5 second lag" — the reheater constant is 5 s) ----------------------------------
+     * Until this, electrical output was the steam admitted THIS step times the specific work:
+     * the generator followed the governor valve with no delay at all. A real tandem-compound
+     * reheat turbine does not. The valve meters steam into the HP casing; the HP stages make
+     * their share of the work within a fraction of a second (the steam chest and inlet piping
+     * fill), but the steam that leaves the HP goes through the moisture-separator reheater and
+     * the crossover piping before the LP stages see it, and that volume takes seconds to
+     * re-pressurize. So roughly half the shaft power follows the valve almost at once and the
+     * other half follows it on the reheater's time constant.
+     *
+     * WHY THE LAG IS OPEN-LOOP HERE. [sourced] HRTD Transients WAT 05 (ML11216A094) §5.4.4: the
+     * EHC sets valve POSITION and "does not incorporate MW or impulse pressure feedback"; "a load
+     * decrease proceeds as fast as the control valves can close". Nothing closes a loop on MWe,
+     * so the steam path's lag shows on the wattmeter as it is, and the valve leads the meter.
+     *
+     * THE MODEL — the standard reheat-turbine block, two first-order lags IN SERIES:
+     *     x_hp' = (P_adm - x_hp) / tau_chest       (steam chest + HP inlet)
+     *     x_lp' = (x_hp  - x_lp) / tau_reheat      (MSR + crossover, feeding the LP stages)
+     *     P_elec = f_hp * x_hp + (1 - f_hp) * x_lp
+     * where P_adm = steam_admitted * dh * eta is what the admitted steam makes AT STEADY STATE —
+     * the old instantaneous output, so every steady operating point is unchanged bit for bit.
+     * The crossover (~0.7 s) is folded into the reheater: it is a seventh of it and in series.
+     *
+     * ⚠ THE CONSTANTS ARE [derived] AND UNVERIFIED — no Westinghouse turbine time constant is in
+     * any lane's corpus (find_source 2026-12-18: reheater / crossover / time constant / steam
+     * chest). They are the generic textbook reheat-turbine values (steam chest ~0.25 s, reheater
+     * ~5-10 s, HP-and-IP share ~0.5 of the power), taken from a search-result paraphrase, NOT an
+     * opened document; declared as such, DESIGN_COMPANION §8.57. The reheater's 5 s is the owner's
+     * pick (2026-12-18: "This is a small plant so I thought the short end is better. Plus I don't
+     * want people to wait too long") and the LOW end of that range: a real unit may lag up to
+     * twice as long.
+     *
+     * WHERE THE LAGGED ENERGY GOES (energy is conserved, not lost). The SG still delivers the
+     * steam the valve passes — what the PRIMARY sees is unchanged — and the condenser still takes
+     * (1 - eta) of it. The share not yet on the wattmeter is held in the steam path:
+     *     stored = tau_chest * x_hp + (1 - f_hp) * tau_reheat * x_lp      (kJ, kW s)
+     * and d(stored)/dt = P_adm - P_elec exactly (the sum of the two lag equations). On a load
+     * increase the path fills (output trails the valve); on a decrease it empties (output
+     * trails it down). On a TRIP the generator breaker opens and the intercept valves close:
+     * output goes to zero AT ONCE and the stored energy (~275 MJ from 100 %: about 1.4 s of the
+     * condenser's rated duty) leaves the books — in a real unit it goes to the condenser through
+     * the drains and the rotor's overspeed; here it is discarded, a declared simplification. */
+    tau_chest_s:  0.25,    /* [derived] UNVERIFIED — generic steam-chest constant, see above */
+    tau_reheat_s: 5.0,     /* [ruled] owner 2026-12-18 "Let's make it a 5 second lag" — the LOW end of the
+                            * generic 5-10 s reheater range, so the slowest-responding real units lag
+                            * longer than this; UNVERIFIED against any Westinghouse document */
+    f_hp:         0.5,     /* [derived] UNVERIFIED — HP(+IP) share of shaft power, see above */
     src: 'Ginna UFSAR ch10 (ML20339A040) Table 10.1-1, §10.1.2.1, §10.2.2; WAT 05 (ML11216A094) §5.4.4'
   };
 
@@ -275,6 +324,27 @@
 
     var kW = tb.tripped ? 0 : drivers.steam_kgs * dh * etaCycle();
     if (kW < 0) kW = 0;
+
+    /* ---- THE STEAM-PATH LAG (owner ruling 2026-12-18) — the model, the constants and where
+     * the lagged energy goes are at TURB.tau_reheat_s. `kW` above is what the admitted steam
+     * makes AT STEADY STATE; what reaches the generator trails it through the two lags.
+     * TRIPPED: the breaker is open, output is zero at once and the path's stored energy is
+     * dropped (declared there). UNSEEDED (an old save, a fresh IC, a hand-built tb): seed both
+     * lags at the steady value, so a plant boots — and an old save loads — settled, with no
+     * phantom transient. Exact exponentials per step, the shaft's own discipline below: the ops
+     * harness ticks 0.1 s and the campaign coarser, and a forward-Euler lag at 0.25 s would go
+     * unstable at a 0.5 s step. */
+    if (tb.tripped) { tb.lag_hp_kW = 0; tb.lag_lp_kW = 0; }   /* the breaker: THE one place a trip zeroes output */
+    else {
+      if (!isFinite(tb.lag_hp_kW) || !isFinite(tb.lag_lp_kW)) { tb.lag_hp_kW = kW; tb.lag_lp_kW = kW; }
+      if (dt > 0) {
+        tb.lag_hp_kW += (kW - tb.lag_hp_kW) * (1 - Math.exp(-dt / TURB.tau_chest_s));
+        tb.lag_lp_kW += (tb.lag_hp_kW - tb.lag_lp_kW) * (1 - Math.exp(-dt / TURB.tau_reheat_s));
+      }
+    }
+    var kW_adm = kW;
+    kW = TURB.f_hp * tb.lag_hp_kW + (1 - TURB.f_hp) * tb.lag_lp_kW;
+    var stored_kJ = TURB.tau_chest_s * tb.lag_hp_kW + (1 - TURB.f_hp) * TURB.tau_reheat_s * tb.lag_lp_kW;
     tb.generated_kJ += kW * dt;
 
     /* ---- THE SHAFT (#598 item 1) — see TURB for the model and the declared constants ---- */
@@ -294,6 +364,11 @@
     var pct = (kW / 1000) / tb.mwe_rated * 100;
     return {
       mwe_output:      kW / 1000,
+      /* what the admitted steam makes at steady state — the valve's side of the lag — and the
+       * energy held in the steam path between the two (TURB.tau_reheat_s). Report fields only;
+       * no true_state channel reads them. */
+      admitted_mwe:    tb.tripped ? 0 : kW_adm / 1000,
+      steam_path_stored_kJ: stored_kJ,
       load_target_mwe: tb.tripped ? 0 : tb.load_target_mwe,
       /* THE MISMATCH, reported. Positive means the turbine is being admitted less steam than its
        * demand needs — the plant is not delivering what the operator asked for, which is the
