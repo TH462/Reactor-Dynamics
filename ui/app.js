@@ -2777,11 +2777,14 @@
       if (!snap) return;
       // #613: on a slow machine the pipe-flow clock stops requesting its own frames and steps
       // here, once per painted broadcast. A no-op until std_pipe latches that mode.
-      if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
       paintModeBudget();
-      if (!RD.Perf) { renderNow(snap); return; }
-      var t0 = RD.Perf.renderStart();
-      try { renderNow(snap); } finally { RD.Perf.renderEnd(t0); }
+      /* paintTick inside the render timing (critic 2026-12-18): the board's paint-mode work is paint cost, and the bundle's
+       * render_ms has to show it. */
+      var t0 = RD.Perf ? RD.Perf.renderStart() : 0;
+      try {
+        if (window.StdPipe && StdPipe.paintTick) { try { StdPipe.paintTick(); } catch (e) {} }
+        renderNow(snap);
+      } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
     });
   }
   /* PAINT MODE SPENDS THE IDLE MAIN THREAD ON THE PHYSICS (owner 2026-12-18, SwiftShader: "Time warp struggles to get

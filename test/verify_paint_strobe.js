@@ -36,7 +36,7 @@
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&init=hot_full_power&run=1';
-var CAP = 0.25, EPS = 0.01;
+var CAP = 0.25, EPS = 0.01, COST_RATIO = 1.5;
 var pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
@@ -72,7 +72,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         if (a.constructor.name === 'CSSTransition' || FLASH[a.animationName]) return;
         var el = a.effect && a.effect.target, tm = a.effect.getTiming(), dur = +tm.duration || 0, ct = +a.currentTime || 0, p0 = prevA.get(a);
         prevA.set(a, ct);
-        if (tm.iterations === Infinity) { o.liveLoops = (o.liveLoops || 0) + 1; return; }
+        if (tm.iterations === Infinity) {   // a loop on stroke-dashoffset never promotes and stays live; one on transform/opacity must not
+          var kf = ''; try { kf = JSON.stringify(a.effect.getKeyframes()); } catch (e) {}
+          if (/"(transform|opacity|filter|translate|rotate|scale)"/.test(kf)) { o.liveLoops = (o.liveLoops || 0) + 1; o.liveEx = a.animationName; }
+          return; }
         if (p0 === undefined || !dt || !(dur > 0) || a.playState === 'finished') return;
         var d = ct - p0, raw = dt * ((el && el.__animRate) || 1);
         o.once.n++; if (d < raw - 1) o.once.capped++;
@@ -102,7 +105,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   // animation of transform/opacity -- paused and seeked included -- promotes its element and everything above it to compositor
   // layers; short of GPU tile memory the compositor then draws frames with tiles missing, readouts blank. MEASURED before the
   // fix, paint mode, 60x: 107 drawing layers, 6.55 Mpx; under a 64 MB tile budget 34-42 of ~50 frames had missing tiles.
-  ck('paint mode: no looping animation is left live between paints (drawn from inline style)', (r.liveLoops || 0) === 0 && r.loop.n >= 10, 'live looping animations seen after a paint: ' + (r.liveLoops || 0));
+  ck('paint mode: no looping transform/opacity animation is left live between paints (drawn from inline style)', (r.liveLoops || 0) === 0 && r.loop.n >= 10, 'live promoting loops seen after a paint: ' + (r.liveLoops || 0) + (r.liveEx ? ' e.g. ' + r.liveEx : ''));
   var lt = null; cdp.on('LayerTree.layerTreeDidChange', function (e) { if (e.layers) lt = e.layers; });
   await cdp.send('LayerTree.enable'); await p.waitForTimeout(2500);
   var draw = (lt || []).filter(function (l) { return l.drawsContent; }), anim = 0;
@@ -111,6 +114,19 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   /* A one-shot transition (a valve swinging) or an alarm flash may hold a layer while it runs: allow one per live one. */
   var liveOther = await p.evaluate(function () { return document.getAnimations().filter(function (a) { try { return a.effect.getTiming().iterations !== Infinity || /Flash/.test(a.animationName || ''); } catch (e) { return true; } }).length; });
   ck('paint mode: the board is a handful of compositor layers, none promoted by a looping animation (was 107, 61 by animation)', lt && draw.length <= 20 && anim <= liveOther, draw.length + ' drawing layers, ' + anim + ' promoted by an animation, ' + liveOther + ' one-shot/flash animations live');
+  /* COST (critic 2026-12-18: the first inline freeze made paintTick ~5x dearer). Same page, same plant, alternating 7 s
+   * windows with the pose path on and off (off = every loop paused and seeked, the 691e05c2 behaviour): p95 ratio. */
+  var cost = await p.evaluate(function () { return new Promise(function (res) {
+    var orig = StdPipe.paintTick, cur = null, ms = { on: [], off: [] };
+    StdPipe.paintTick = function () { var a = performance.now(); orig.apply(this, arguments); if (cur) ms[cur].push(performance.now() - a); };
+    var seq = ['on', 'off', 'on', 'off'], i = 0;
+    (function next() {
+      if (i === seq.length) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length }); return; }
+      cur = null; StdPipe._inlOff(seq[i] === 'off');
+      setTimeout(function () { cur = seq[i]; setTimeout(function () { i++; next(); }, 6000); }, 1000);   // 1 s settle: the switch paint is not counted
+    })();
+  }); });
+  ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n);
   // A tight tile budget, as on a software-rendered machine: count frames the compositor drew with tiles missing.
   var fs = require('fs'), os = require('os'), tracePath = path.join(os.tmpdir(), 'rd_paint_strobe_trace_' + process.pid + '.json');
   var b2 = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64'] });
