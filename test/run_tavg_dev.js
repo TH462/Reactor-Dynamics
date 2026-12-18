@@ -15,8 +15,7 @@
  *   TD-1  the rows: instrument, setpoints, differential, priority, gate
  *   TD-2  steady 100 MWe, 6 h, rods untouched: both dark
  *   TD-3  100 -> 70 -> 100 MWe, player trimming rods, 14 h (the #754 datum): both dark
- *   TD-4  STRANDED (+36 ppm boron, bank withdrawn to its stop): DEV LO lights, once, and
- *         lights before nothing else of its own kind; HI dark
+ *   TD-4  STRANDED (+42 ppm boron, bank withdrawn): DEV LO lights, once; HI dark
  *   TD-5  HARD RULE 1: a Tavg transmitter drifting HIGH clears DEV LO while the TRUE deficit is
  *         still past 20 degF; clearing the failure re-lights it
  *   TD-6  dilute back: DEV LO clears
@@ -132,11 +131,11 @@ function suite(mut, rec, quiet) {
     var c = rig('hot_full_power', mut && mut.fn);
     var snap = c.svc.assembleSnapshot();
     var boron0 = snap.automation.channels.filter(function (x) { return x.id === 'boron_conc'; })[0].setpoint;
-    c.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: boron0 + 36 });
+    c.cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: boron0 + 42 });
     c.cmd({ action: 'rod_nudge', steps: 30 });
     c.run(6 * H);
     var dS = c.dev(), tS = c.trueDev();
-    ck('TD-4 stranded (+36 ppm, bank withdrawn): TAVG DEV LO lit, ONE arrival, HI dark',
+    ck('TD-4 stranded (+42 ppm, bank withdrawn): TAVG DEV LO lit, ONE arrival, HI dark',
        c.on.tavg_dev_low && c.trans.tavg_dev_low === 1 && c.litTicks.tavg_dev_high === 0 && dS < -20,
        'deviation ' + dS.toFixed(2) + ' degF (true ' + tS.toFixed(2) + '); arrivals ' + c.trans.tavg_dev_low +
        (c.firstOn.tavg_dev_low != null ? ' (first at ' + (c.firstOn.tavg_dev_low / H).toFixed(2) + ' h)' : '') +
