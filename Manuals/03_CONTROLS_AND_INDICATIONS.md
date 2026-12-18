@@ -917,9 +917,10 @@ and in the side-panel readouts, §12.4.)
   power with the rods left alone: 100 → 75 MWe at **5 MWe/min** never arms it (the dump stays shut
   and reactor power follows the load to about **74 %** on its own temperature feedback); at
   **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
-- **The ceiling, 200 MWe/min,** stands for how fast the turbine valves can physically move. It is
-  the automatic runback's sourced 200 %/min, a lower bound; no valve stroke time is in the
-  sources, so the ceiling is **unverified**. The document's **10 % step** allowance is not
+- **The ceiling, 200 MWe/min,** is a load rate a real turbine control panel accepts: Watts Bar's
+  power ascension test typed "200 % per minute" for its 50 % load reduction (ML073600888), and the
+  automatic runback runs at the same 200 %/min. How fast the valves themselves stroke is not in
+  the sources. The document's **10 % step** allowance is not
   modelled: LOAD always walks.
 - **Not walked:** the automatic **OTΔT/OPΔT runback** (200 %/min, its own protective path — and it
   moves your dial down with it, so the load stays where the runback put it), a **turbine trip**
@@ -959,7 +960,7 @@ and in the side-panel readouts, §12.4.)
 | Indication | Meaning |
 |------------|---------|
 | Turbine RPM (strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
-| MWe output | Gross electrical output |
+| MWe output | Gross electrical output. Trails the governor valve by a few seconds — half follows it at once, half on a 5 s lag through the reheater (**12** §8.6); a turbine trip reads 0 at once |
 | Governor valve % | Valve position: the share of the wide-open steam flow being passed. About 95 % at full power; **100 % means wide open** — the turbine can take no more steam at this pressure, and MWe below the load demand is the steam pressure limiting it (**12** §8.6) |
 | TURB TRIP / steam demand low | Turbine not accepting load |
 
