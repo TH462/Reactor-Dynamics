@@ -45,6 +45,10 @@ where the two differ or where judgment was exercised.
 
 ---
 
+## 2026-12-18-ratebox-a — `set_load_target` takes an optional `mwe_per_min` (#959)
+
+PWR2 `set_load_target` accepts an optional `mwe_per_min`, applied before the LOAD entry with the same clamp as `set_load_rate` (`engines/pwr2/pwr2_shell.js`). Why: a walkthrough step's replay issues one `cmd` (and `ramp` entries via `with`), and the lower-power card now has the player type RATE 2 then LOAD; without the field every replay ran RATE 5 and the card's RATE rows read 5 (run_checklist_pwr2, 3 reds, MEASURED). The live board never sends it (the player types both boxes); omitted, the command is unchanged. Not in the manual's command table (03 §18 lists `{mwe}`): `run_manual_commands` and `run_contract` do not require it, and the manual's revision row waits for its next edit. Coordinator call, routine (2026-12-18).
+
 ## 2026-12-16-develop-k — LTOP is armed on any cold plant; the bubble-draw disarm is retired (#952)
 
 - **Decision:** below 322 °F (2-of-2 legs) the PORV low setpoint is live from any IC, bubble or solid. This is within the 2026-12-11 ruling ("854 = A.", automatic arming on temperature); only the implementer's bubble/solid conditions change.

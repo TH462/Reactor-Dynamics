@@ -168,7 +168,7 @@
     },
     set_auto_setpoint: function (c) { return c.channel_id === 'boron_conc' ? ['BORON', Math.round(c.value) + ' ppm', 'n'] : null; },
     set_load_target: function (c) { return ['LOAD', Math.round(c.mwe) + ' MW', 'n']; },
-    set_load_rate: function (c) { return ['RATE', c.mwe_per_min + ' MWe/min', 'n']; },   // #959 the turbine card's RATE box
+    set_load_rate: function (c) { return ['RATE', c.mwe_per_min + ' MW/min', 'n']; },   // #959 the turbine card's RATE box
     latch_turbine: function () { return ['TURBINE', 'LATCH']; },
     trip_turbine: function () { return ['TURBINE', 'TRIP']; },
     disconnect_grid: function () { return ['TURBINE', 'UNLOAD']; },
