@@ -2,7 +2,7 @@
 
 **Document:** PWR-SIM-01  
 **Title:** Reactor⚛️Dynamics — PWR Trainer Operation  
-**Revision:** 35  
+**Revision:** 36  
 
 ---
 
@@ -92,7 +92,7 @@ visible at once, which is the point of a single-stage board.
 | **SIT** | Accumulator status — passive, discharge indication only |
 | **STEAM GEN FEED** | SG level, steam flow / feed flow matched pair, feed pump, MSIV |
 | **STEAM DUMP** | Dump valve position, Dump SP, AUTO/MANUAL |
-| **TURBINE-GENERATOR** | Load mode (Follow / Manual / Off), Turbine Load MWe, main breaker, RPM/MWe |
+| **TURBINE-GENERATOR** | LOAD (MWe), RATE (MWe/min, how fast LOAD walks), LATCH / TRIP / UNLOAD, OUTPUT (MWe), GOVERNOR (%) |
 | **CONDENSER COOLING** | Condenser vacuum, circulating-water inlet temperature |
 
 Drag the grey bar at the diagram's right or bottom edge to resize it; double-click the bar to reset.

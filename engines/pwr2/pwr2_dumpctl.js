@@ -12,8 +12,10 @@
  * by tuning: dispatch-rate load changes never satisfy the C-7 arming interlock, so the dumps
  * stay SHUT and cannot become the parallel heat sink that pinned the old engine's power at
  * 76 % across a 15 MWe span (#489). ⚠ THAT IS A STATEMENT ABOUT DISPATCH-RATE CHANGES ONLY
- * (#881): the board's load dial cuts in ONE step, so a cut of more than 10 % arms C-7, and with the
- * rods left alone (manual, by owner directive: DESIGN_COMPANION 8.36) the dump stays open until the
+ * (#881). Since 2026-12-18 the board's load dial WALKS a cut at the operator's LOAD RATE
+ * (pwr2_shell `LOAD_RATE`, owner rulings that day): at the procedure's 5 MWe/min (5 %/min of rated) it stays under this
+ * C-7 ramp arm, at 6 MWe/min and above it arms; UNLOAD (`disconnect_grid`) still drops the load in
+ * one step and arms it. Once armed, with the rods left alone (manual, by owner directive: DESIGN_COMPANION 8.36) the dump stays open until the
  * operator inserts them (Manuals/03 §14.3). C-7 then LATCHES until the operator resets it, as the
  * source has it — "remains armed until the loss-of-load signal is manually reset by a control room
  * operator" (WTSM 11.2, ML11223A294) — and the reset is the mode selector there too, so here it is

@@ -155,7 +155,9 @@
         ],
         ask_buttons: SHOW_ME,
         branches: [
-          { trigger: inst('mwe_output', 'below', 96), goto: 'o2_watch' },
+          /* #959: LOAD walks at the turbine card's RATE (5 %/min = 5 MW a plant-minute), so OUTPUT leaves 100 within seconds
+           * but takes 4 plant-minutes to reach 80; the watch starts on the first megawatt, not the fourth. */
+          { trigger: inst('mwe_output', 'below', 99), goto: 'o2_watch' },
           showMe('o1_help'),
           helpAfter(44, 'o1_help'),                  // lines read 14.3 s, + 30
         ] },
@@ -172,18 +174,20 @@
           say('Clock to 5× so this moves along. Less steam leaves, so the primary heats up. Watch Tavg climb.',
               'Clock 5×. Steam demand reduced; RCS heating up. Monitor Tavg.'),
         ],
-        // Two endings, because the plant has two: a cut to ~80 MWe opens the steam dump, a small
-        // cut (measured: 90 MWe) never does — the text must be true on the route the player took.
+        // Two endings, because the plant has two. Since #959 a cut walks at the turbine card's RATE: at the procedure's
+        // 5 %/min the steam dump never arms and the reactor follows by itself (o3_small, the route the board defaults to);
+        // a player who raised RATE first gets the loss-of-load dump (o3_dump). The text must be true on the route taken.
         branches: [
           { trigger: { type: 'all', triggers: [inst('steam_dump_valve', 'above', 15), delay(15)] }, goto: 'o3_dump' },
-          { trigger: delay(45), goto: 'o3_small' },
+          { trigger: inst('mwe_output', 'below', 81), goto: 'o3_small' },   /* the walk's end: 4 plant-min at 5 %/min */
+          { trigger: delay(90), goto: 'o3_small' },
         ] },
       { id: 'o3_small',
         trigger: delay(0),
         highlight: { control_label: 'Tavg' },
         dialogue: [
-          sayAt('Pressurizer', 'Warmer water swelled into the pressurizer and pushed pressure up. This cut was small, so the steam dump stayed shut.',
-              'Tavg and pressure up; load step within the plant capacity, steam dumps not required.'),
+          sayAt('Pressurizer', 'Warmer water swelled into the pressurizer and pushed pressure up. The turbine walked down at 5 MW a minute, so the steam dump stayed shut.',
+              'Tavg and pressure up; ramp load decrease at 5 %/min, below the C-7 arming rate, steam dumps not armed.'),
           say('Warmer water also trimmed reactor power a few percent by itself. That is moderator temperature feedback.',
               'Negative moderator temperature coefficient has reduced power several percent.'),
         ],
@@ -248,9 +252,12 @@
         speed: 5,
         highlight: { control_label: 'Tavg' },
         dialogue: [
-          say('Clock to 5×. Rods in means fewer neutrons: power drops toward the load and Tavg comes back down.',
-              'Clock 5×. Power reducing toward load; Tavg restoring toward program.'),
+          say('Clock to 5×. Rods in: power dips below the load, the water cools toward its target, then power climbs back to the load.',
+              'Clock 5×. Power undershoots load; Tavg restoring toward program; power returns to match load.'),
         ],
+        // #959 (MEASURED, shell, the 5 %/min walk to 80 MWe then 40 steps FAST at 235 s): power 81.0 -> 73.3 % at +20 s, back
+        // to 78.1 % at +90 s and 79.1 % at +300 s; Tavg 588.9 -> 580.4 degF (Tref 573.5); dump 0.0 % throughout. Hence the
+        // "dips ... climbs back" line, and o5_settled (a dump-open line) is no longer said on the default-RATE routes.
         // The settled-power line is said only where it is TRUE (#811 layman pass 2, OWNER RULING
         // 2026-09-28): power near 82 % with the steam dump still open. Measured: typical route
         // 83.2-84.8 % with the dump 15-24 % open through this watch (Tavg 7 °F over Tref); the
