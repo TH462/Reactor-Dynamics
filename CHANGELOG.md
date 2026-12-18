@@ -52,7 +52,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Board copy, taste pass (2026-12-17):** every card and gauge help rewritten to what the arcade plant measurably does. Rods: out gives a power spike then a hotter loop (to 400 steps: 164 % at 2 s, 103 % at 60 s, Tavg +21 °F / +11.7 °C); in gives a cooler loop and, far enough, less output (230 steps: Tavg −37.7 °F / −20.9 °C, 88 MWe). Xenon is named as sped up (60×) and moves coolant temperature as well as power. The gauge help names all four band colors (gray included). REWIND says how far it went. RELIEF OPEN says REWIND or TRY AGAIN restores the coolant, and a tap shows it on a phone. One pump, one chart name (TREND), one minutes notation (min).
 
-## [Alpha 1.11.2-rc1] — 2026-12-17
+## [Alpha 1.11.2-rc2] — 2026-12-18
 
 ### Added — the relief tank gets a spray, a drain and an alarm (#953, 2026-12-17)
 
