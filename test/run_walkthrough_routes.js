@@ -456,8 +456,11 @@ var ROUTES = {
       /* #959: 4 at 8 taps (was 5) and 5's walk rule -- 4 taps every half plant-minute while LOAD walks and the tile reads 554 or
        * more, then 3 a plant-minute at 557 -- because without C-7 the dump no longer carries the chain's heat: at 5 / 3 taps the
        * four chains raised SG PRESS HIGH in 4 and 5 (chain:climb 573.4 / 565.5 degF peaks). Numbers: the card's notes. */
-      '#4': { policy: 'load_stair', from: 50, to: 30, step: 20, wait_s: 60, ins_above: 562, pull: 8, dwell: 60 },
-      '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, walk: { pull: 4, dwell: 30, above: 554 }, last: { pull: 3, wd_rate: 5 } },
+      /* #959 round 2 (coordinator lifted "no RATE change"): RATE 2 MW/min for 4 and 5, 5 taps at 562 in 4, 4 taps a plant-minute at
+       * 555 in 5 (one rule, no half-minute). MEASURED seed 42 [7]: chains' step-5 steam 1005-1009 psia (was 1032-1056 at RATE 5 with
+       * the half-minute taps), typical step-5 low -42 [-44] degF/hr (was -90 [-91]); RATE 3 raised SG PRESS HIGH on all four chains. */
+      '#4': { policy: 'load_stair', from: 50, to: 30, step: 20, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, rate: 2 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 555, pull: 4, dwell: 60, rate: 2, last: { pull: 4, wd_rate: 5 } },
     },
     mistakes: [
       { id: 'double_load75', kind: 'double press', at: 'cmd:set_load_target', set: { repeat: 2 } },
@@ -476,8 +479,8 @@ var ROUTES = {
       { id: 'slow_cut', kind: 'late trim', no_peak: true, no_forbid: true /* he skips the taps that hold SG PRESS HIGH off (#879) */, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 60, ins_above: 577, pull: 3, dwell: 60, trim_after_s: 60 },
         override: {
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 60, ins_above: 569, pull: 5, dwell: 60, trim_after_s: 60 },
-          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60 },
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, trim_after_s: 60, last: { pull: 3, wd_rate: 5 } } } },
+          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, trim_after_s: 60, rate: 2 },
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 555, pull: 4, dwell: 60, trim_after_s: 60, rate: 2, last: { pull: 4, wd_rate: 5 } } } },
       /* #825 critic round 1: the SLOW CUTTER -- cuts 180 plant-s apart, the card's taps after each cut. The `mwe_output steady`
        * rows of 96fbe70f ticked the trim 10-11 s after such a cut; `stopped` on the LOAD target holds it 120 s. */
       { id: 'slow_cut_180', kind: 'slow cuts', must_complete: true, at: '#2', set: { policy: 'load_stair', from: 100, to: 75, step: 5, wait_s: 180, ins_above: 577, pull: 3, dwell: 60 },
@@ -485,8 +488,8 @@ var ROUTES = {
           /* `delay_s`: this player reads the new card a plant-minute before the first cut, so the carried watch sees the
            * previous step's last-cut heat arrive on its own */
           '#3': { policy: 'load_stair', from: 75, to: 50, step: 5, wait_s: 180, ins_above: 569, pull: 5, dwell: 60, delay_s: 60 },
-          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 8, dwell: 60, delay_s: 60 },   /* #959: the card's taps */
-          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 557, pull: 3, dwell: 60, delay_s: 60, walk: { pull: 4, dwell: 30, above: 554 }, last: { pull: 3, wd_rate: 5 } } } },
+          '#4': { policy: 'load_stair', from: 50, to: 30, step: 5, wait_s: 180, ins_above: 562, pull: 5, dwell: 60, delay_s: 60, rate: 2 },   /* #959: the card's RATE and taps */
+          '#5': { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 180, ins_above: 555, pull: 4, dwell: 60, delay_s: 60, rate: 2, last: { pull: 4, wd_rate: 5 } } } },
       /* #879: the rods driven too far in on the last step, then the card's recovery (WITHDRAW while the tile reads under 547). */
       { id: 'overinsert_5', kind: 'overshoot', at: '#5', forbid_allow: ['cooldown_rate_high'], set: { policy: 'load_stair', from: 30, to: 15, step: 5, wait_s: 60, ins_above: 557, pull: 60, dwell: 1200, wd_below: 547, walk: null } },   /* #959: no walk taps -- the 60 at once is the mistake */
       /* #768 RE-AIMED 570 -> 568 degF (1/T Doppler, owner ruling 2026-11-18). The premise is a player whose rods lead EVERY cut.
@@ -1161,13 +1164,13 @@ var MUTATIONS = [
    * while LOAD walks, 5 after -- MEASURED seed 7: COOLDOWN RATE HI in step 5, rate tile -115 degF/hr (seed 42: -110). */
   { id: 'lower_old_taps_5', leg: 'pwr_lower_power', route: 'typical_seed7', expect: 'forbid',
     why: 'lower-power 5 at the old 10-then-5 counts on the walked load (10 taps every plant-minute while LOAD walks, at any temperature; 5 after): the typical player at seed 7 raises COOLDOWN RATE HI',
-    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, walk: { pull: 10, dwell: 60 }, last: { pull: 5, wd_rate: 5 } } } },
-  /* #959 critic round 1 (MEDIUM): the half-minute in 5a is load-bearing. A player keeping steps 2-4's once-a-plant-minute rhythm (4 taps
-   * a plant-minute while LOAD walks at 554 degF or more) raises SG PRESS HIGH on the chains -- MEASURED by the critic, seed 42: chain
-   * 562.3 degF / 1070 psia, climb 562.4 / 1071. 8 taps a plant-minute instead raises COOLDOWN RATE HI and PZR PRESS LOW on both. */
-  { id: 'lower_walk_minute_5', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'forbid',
-    why: 'lower-power 5 with its walk taps once a plant-minute, not every half plant-minute: the climb chain raises SG PRESS HIGH',
-    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 3, dwell: 60, walk: { pull: 4, dwell: 60, above: 554 }, last: { pull: 3, wd_rate: 5 } } } },
+    override: { '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 557, pull: 10, dwell: 60, rate: 2, walk: { pull: 10, dwell: 60 }, last: { pull: 5, wd_rate: 5 } } } },
+  /* #959 round 2: RATE 2 is load-bearing. lower_walk_minute_5 (the half-minute taps taken once a plant-minute) RETIRED with the half-minute
+   * rule it pinned. This one: the card's taps (5 at 562, 4 at 555) with RATE left at 5 for steps 4 and 5 -- measured below. */
+  { id: 'lower_rate5_45', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'forbid',
+    why: 'lower-power 4 and 5 with RATE left at 5 MW/min (the card\'s taps): the climb chain raises SG PRESS HIGH',
+    override: { '#4': { policy: 'load_stair', from: 50, to: 30, step: 20, wait_s: 60, ins_above: 562, pull: 5, dwell: 60, rate: 5 },
+      '#5': { policy: 'load_stair', from: 30, to: 15, step: 15, wait_s: 60, ins_above: 555, pull: 4, dwell: 60, rate: 5, last: { pull: 4, wd_rate: 5 } } } },
   /* #959: the card's taps before the walked load (4 at 5 taps a plant-minute from 562 degF, 5 at 3 from 557, no half-minute walk taps). MEASURED
    * chain:climb seed 42: SG PRESS HIGH in step 4 (572.4 degF) and step 5 (563.8 degF) -- the four chains' tracked red of af05ab1f. */
   { id: 'lower_old_taps_walked', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'forbid',
@@ -2410,7 +2413,8 @@ function runJob(legId, routeId, mutId, ctx) {
      * entries, `wait_s` plant-seconds apart, as a card that walks the load rather than steps it
      * reads; the step's other rows are pressed as they go live. */
     if (P === 'load_stair') {
-      if (S.memo.lk == null) { S.memo.lk = 0; S.memo.lsp = spec.from; S.memo.lat = -1e9; }
+      if (S.memo.lk == null) { S.memo.lk = 0; S.memo.lsp = spec.from; S.memo.lat = -1e9;
+        if (spec.rate != null) { send({ action: 'set_load_rate', mwe_per_min: spec.rate }); S.acts++; } }   /* `rate` (#959): RATE typed before the first LOAD entry */
       if (S.memo.lsp > spec.to && t() - S.memo.lat >= spec.wait_s) {
         S.memo.lsp = Math.max(spec.to, S.memo.lsp - spec.step); S.memo.lat = t(); S.memo.lk++; S.acts++;
         send({ action: 'set_load_target', mwe: S.memo.lsp }); out[cur].entries = S.memo.lk;

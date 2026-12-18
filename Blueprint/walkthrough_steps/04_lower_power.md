@@ -44,7 +44,7 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 ()   On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises.
 ()   OUTPUT settled near 75 MW.
 
-Note: At the turbine card's RATE of 5 MWe/min LOAD walks down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut; a faster RATE arms it (status ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.
+Note: At the turbine card's RATE of 5 MW/min LOAD walks down in 5 plant-minutes (30 seconds at 10×) and the steam dump stays shut; a faster RATE arms it (the steam dump card reads ARMED), and step 5 resets it. INSERT is in the CONTROL column. The inserts hold AVG COOLANT TEMPERATURE under about 593 °F.
 
 ()2b. Once OUTPUT reaches 75 MW, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
 
@@ -54,9 +54,9 @@ Note: About 20 to 30 taps in all, the ones while LOAD walks included. Faster ins
 
 ()2d. Check REACTOR POWER has followed down below 80 % and OUTPUT still reads about 75 MW.
 
-()2e. Check RATE on the turbine card reads 5 MWe/min or less, the procedure rate.
+()2e. Check RATE on the turbine card reads 5 MW/min or less, the procedure rate.
 
-Note: Faster than 5 MWe/min, a cut arms the steam dump (C-7), which opens and holds REACTOR POWER up while the coolant runs hot.
+Note: Faster than 5 MW/min, the plant reads the drop as a lost load and arms the steam dump (Industry: C-7, the loss-of-load arming signal); armed, it opens and holds REACTOR POWER up while the coolant runs hot.
 
 Suggested time warp: 10×.
 
@@ -102,17 +102,19 @@ STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEE
 
 *The band where AVG COOLANT TEMPERATURE reads green walks down with the load, so the rods keep following.*
 
-()4a. Type 30 in LOAD, press Enter. While it walks down, each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 8 times.
+()4a. Type 2 in RATE and 30 in LOAD, pressing Enter after each. While it walks down, each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
-Note: LOAD walks down in 4 plant-minutes. The inserts hold AVG COOLANT TEMPERATURE under about 570 °F. Hotter than that at this load, the steam generators' pressure climbs to its high alarm (SG PRESS HI).
+Note: At 2 MW/min LOAD walks down in 10 plant-minutes. Near low load the reactor lags the turbine: at 5 MW/min the coolant runs hot enough to raise the steam generators' pressure alarm (SG PRESS HI). The inserts hold AVG COOLANT TEMPERATURE under about 570 °F.
 
-()4b. Once OUTPUT reaches 30 MW, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 8 times.
+()4b. Once OUTPUT reaches 30 MW, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
 
-()4c. Keep tapping INSERT 8 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.
+()4c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 562 °F.
 
 Note: If AVG COOLANT TEMPERATURE reads below 552 °F, leave the rods: the boron is still cooling the water, and the next load drop warms it.
 
 ()4d. Check REACTOR POWER has followed the load down below 45 %.
+
+()4e. Check RATE on the turbine card reads 2 MW/min or less.
 
 Suggested time warp: 10×.
 
@@ -130,15 +132,15 @@ The band is where AVG COOLANT TEMPERATURE should sit at the present load, about 
 
 *15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Type 15 in LOAD, press Enter. Twice as often now: every half plant-minute while LOAD walks, if AVG COOLANT TEMPERATURE reads 554 °F or more, tap INSERT 4 times.
+()5a. Leave RATE at 2. Type 15 in LOAD, press Enter. While it walks down, each plant-minute AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.
 
-Note: LOAD walks down in 3 plant-minutes; a half plant-minute is 3 seconds at 10×. INSERT in the CONTROL column, as in steps 2 to 4. Near no load the heat arrives fastest, so the taps come twice as often. They hold AVG COOLANT TEMPERATURE under about 562 °F; hotter than that, the steam generators' pressure reaches its high alarm (SG PRESS HI).
+Note: LOAD walks down in 8 plant-minutes. INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 562 °F; hotter than that, the steam generators' pressure reaches its high alarm (SG PRESS HI).
 
-()5b. Once OUTPUT reaches 15 MW, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 3 times.
+()5b. Once OUTPUT reaches 15 MW, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.
 
-()5c. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.
+()5c. Check AVG COOLANT TEMPERATURE reads below 557 °F; if not, keep tapping INSERT 4 times a plant-minute apart.
 
-Note: About 15 to 30 taps in all, the ones while LOAD walks included.
+Note: About 5 to 35 taps in all, the ones while LOAD walks included.
 
 ()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.
 ()   AVG COOLANT TEMPERATURE 547 °F or more.
@@ -146,9 +148,13 @@ Note: About 15 to 30 taps in all, the ones while LOAD walks included.
 
 Note: If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.
 
-()5e. If the steam dump status reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.
+()5e. If the steam dump card reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.
 
-Note: A load cut faster than 5 MWe/min arms the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).
+Note: A load cut faster than 5 MW/min arms the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: this resets C-7, the loss-of-load arming signal, at the steam dump mode selector.
+
+()5f. Check RATE on the turbine card still reads 2 MW/min or less.
+
+Note: RATE stays at 2 until you change it; at 2, LOAD walks 2.5 times slower than at the usual 5.
 
 Suggested time warp: 10×.
 
@@ -216,6 +222,10 @@ comment.
 this leg is decided by it, because no substep asks the player to read REACTOR POWER inside a
 window. Its step 3 table records the replay's rod pull: 40 steps in 49.9 plant-seconds, 10.0 s of
 wall clock at 5×.
+
+### 2026-12-18 — #959 round 2: RATE 2 for the last two drops (lane/ratebox)
+
+At RATE 5 the step-4 margin was narrow both ways (6 taps: SG PRESS HI on two chains; 7: PZR PRESS LOW; an extra set of taps: COOLDOWN RATE HI). Steps 4 and 5 now type RATE 2: step 4 taps 5 at 562 °F, step 5 taps 4 a plant-minute at 555 °F (the half-minute rule retired). MEASURED, seed 42: chains' step-5 steam 1005–1014 psia (alarm 1063; was 1032–1056), typical step-5 cooldown −42 °F/hr (was −90); step 4 with 6 taps, or inserting from 561 or 559 °F, raised nothing (worst −97 °F/hr). RATE 3 raised SG PRESS HI on all four chains in step 5. Card reads MW/min, as the box does; C-7 explained in plain words.
 
 ### 2026-12-18 — #959: the walked load (lane/ratebox)
 

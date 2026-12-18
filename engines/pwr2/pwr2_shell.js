@@ -668,6 +668,9 @@
     },
     set_load_target:  function (e, c) {
       var v = c.mwe !== undefined ? c.mwe : c.value;
+      /* optional `mwe_per_min` (#959, 2026-12-18): RATE then LOAD in one command, so a step's single replay `cmd` can carry
+       * "type 2 in RATE and 30 in LOAD". Same clamp as `set_load_rate`; the live card never issues it (the player types both). */
+      if (c.mwe_per_min !== undefined && isFinite(+c.mwe_per_min)) e._loadRateMweMin = clampLoadRate(+c.mwe_per_min);
       if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);
     },
     trip_turbine:     function (e, c) { EN.command(e, 'turbine_trip', true); },
