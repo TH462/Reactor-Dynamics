@@ -13986,6 +13986,17 @@
     var m = ser.fmt ? /conv\(\s*v\s*,\s*'(\w+)'\s*\)/.exec(String(ser.fmt)) : null;
     return m ? m[1] : null;
   }
+  /* #921: the unit of a column whose value is written UNCONVERTED — a fmt of the exact form
+   * `v.toFixed(n) + ' unit'` (or sgnFix) names the unit of v itself. A fmt that converts v
+   * (prt_p's MPa -> psig) or prints words (LIFT / seated) gives no unit: guessing it from the
+   * printed text would label MPa as psig. */
+  function csvPlainUnit(ser) {
+    var m = ser.fmt ? /^function\s*\(v\)\s*\{\s*return\s+(?:v\.toFixed\(\d\)|sgnFix\(v,\s*\d\))\s*\+\s*'\s*([^']+?)'\s*;?\s*\}$/.exec(String(ser.fmt)) : null;
+    return m ? m[1] : '';
+  }
+  /* Three fixed decimals erased the startup range (power 1.9e-7 % exported as 0.000): below
+   * 0.1 a value keeps four significant figures instead. */
+  function csvNum(v) { return v !== 0 && Math.abs(v) < 0.1 ? v.toPrecision(4) : v.toFixed(3); }
   function buildCsv() {
     /* ONE COLUMN PER TRACE, not per channel (#454). A channel set to 'both' is two traces,
      * so it exports two columns — `id_ind` and `id_phys` — because the export's whole
@@ -13997,7 +14008,7 @@
     var cols = [];
     prof().series.forEach(function (s) {
       var side = sideOf(s); if (!side) return;
-      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || ''), sfx = u ? ' (' + u + ')' : '';
+      var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || csvPlainUnit(s)), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
         cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
         cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
@@ -14005,7 +14016,7 @@
     });
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : v.toFixed(3)); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -14482,7 +14493,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv,
+        buildCsv: buildCsv, csvNum: csvNum,
         setSeries: function (id, on) { ui.series[id] = !!on; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,

@@ -681,6 +681,20 @@ async function testBlockedRodRefusalWording(page) {
     console.error('FAIL: log-scale CSV channels must export the linear value under a header naming the unit (#921): ' + JSON.stringify(lg));
     process.exitCode = 1;
   } else console.log('  CSV log channels linear: ' + lg.sr_cps.h + ' = ' + lg.sr_cps.raw + ', ' + lg.ir_amps.h + ' = ' + lg.ir_amps.raw);
+  /* #921 rest: undimensioned columns name their unit when the value is written unconverted (power (%),
+   * mwe (MWe)); a column whose fmt converts (prt_p, MPa -> psig) stays bare rather than mislabelled;
+   * values under 0.1 keep four significant figures (1.9e-7 % exported as 0.000 before). */
+  var pu = await page.evaluate(function () {
+    ['power', 'mwe', 'prt_p'].forEach(function (k) { RD.__dev.setSeries(k, true); });
+    var h = RD.__dev.buildCsv().split(String.fromCharCode(10))[0].split(',');
+    return { hdr: h, small: RD.__dev.csvNum(1.9e-7), big: RD.__dev.csvNum(547.2154), zero: RD.__dev.csvNum(0) };
+  });
+  var puOk = pu.hdr.indexOf('power (%)') >= 0 && pu.hdr.indexOf('mwe (MWe)') >= 0 && pu.hdr.indexOf('prt_p') >= 0 &&
+             pu.small === '1.900e-7' && pu.big === '547.215' && pu.zero === '0.000';
+  if (!puOk) {
+    console.error('FAIL: CSV plain units and small-value precision (#921): ' + JSON.stringify(pu));
+    process.exitCode = 1;
+  } else console.log('  CSV plain units: power (%), mwe (MWe), prt_p bare; 1.9e-7 -> ' + pu.small);
   /* #818 7b: the Inject Failure tab is free play only; open on it, start a walkthrough -> hidden and
    * the Instructor is shown; end it -> back. */
   var ft = await page.evaluate(async function () {

@@ -63,7 +63,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return r ? r.nextElementSibling.querySelector('.lv-n').textContent : n ? n.querySelector('.lv-n').textContent : null; }
     var c = RD.__dev.service().assembleSnapshot().control_state;
     var csv = RD.__dev.buildCsv().split('\n'), head = csv[0].split(','), last = csv[csv.length - 1].split(',');
-    var i = head.indexOf('load_sp'), j = head.indexOf('load_tgt');
+    var i = head.indexOf('load_sp (MWe)'), j = head.indexOf('load_tgt (MWe)');
     return { sp: lane('load_sp'), tgt: lane('load_tgt'), cmd: c.load_cmd_mwe, ref: c.load_target_mwe, csvSp: i < 0 ? null : +last[i], csvTgt: j < 0 ? null : +last[j] };
   });
   // A full stack can drop load_sp to a numeric row; with room it must be a trace lane, on Output's scale.

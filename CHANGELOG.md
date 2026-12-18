@@ -59,6 +59,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Bands:** reactivity has a minimum span of 10 pcm and the temperatures 1.8 °F (1 °C), down from a tenth of full scale (100 pcm, 10.8 °F / 6 °C). MEASURED on a 100 -> 80 MWe cut, 300 s window: reactivity fills 47 % of its band (was 9 %), Tavg 67 % (was 20 %). Power and Output unchanged.
 - **Load Setting MW** (`load_sp`): a new trace for the dial setting (`control_state.load_cmd_mwe`), drawn on Output's scale beside Load Target MW, the ramped reference; also in the CSV. 10 s into a raise to 100 MWe: setting 100, reference 80.8.
 - **Flashing labels:** the label layer is built once per structure and patched in place; lane-name nodes were re-created on 80 of 80 paints, now 0 of 120. `verify_chart_bands` 12/12 (new).
+- **CSV export (#921, rest):** a column whose value is written unconverted names its unit in the header (`power (%)`, `mwe (MWe)`, `rho (pcm)`); a column whose display converts (`prt_p`, MPa shown as psig) stays bare rather than mislabelled. Values under 0.1 keep four significant figures: startup power 1.9e-7 % exported as `0.000` before, `1.900e-7` now. Headers changed: `boron_sp` is `boron_sp (ppm)`, `load_sp` is `load_sp (MWe)`. Checked in `verify_e2e_ui` (reverted unit -> red).
 
 ## [Alpha 1.11.1] — 2026-12-17
 
