@@ -4949,7 +4949,13 @@ if (!only && RUN_LIVE) {
        * 540 degF before the trip. Now they stay shut: the truth holds ~550 degF, inside step 4's
        * band, while the gauge leaves it (strand); and the gauge passes 302.1 degC at the 30-tick
        * mark (was 296.7), inside step 8's 573-583 degF and past step 4's. MEASURED both ways. */
-      'pwr_raise_power:4:tavg_c': 1,
+      /* 'pwr_raise_power:4:tavg_c' left 2026-12-18 (#754): a bifurcation, not a behaviour. The strand
+       * existed only at the 30-tick mark, where the truth sat 0.2 degC inside the 550-576 degF band
+       * (287.73 vs its 287.5 degC floor) and the gauge 0.2 degC past its 302 degC ceiling. TAVG DEV HI
+       * lighting at tick 24 makes tick 25 a 0.5 s broadcast (ANY new alarm does: PZR LVL DEV LO does it at
+       * tick 12 on both trees), so the mark lands 0.5 plant-s earlier: gauge 302.0 (inside), no strand.
+       * MEASURED, low_power seed 7: true_state identical with and without the TAVG DEV rows (287.73/287.74
+       * at the mark, 286.02, 277.94, 280.08 at 120/300/600). From 120 ticks on, the truth is out of band. */
       'pwr_hold_power:2:tavg_c': 1, 'pwr_hold_power:3:tavg_c': 1, 'pwr_hold_power:4:tavg_c': 1,   /* #932: 588 / 580 degF or below, read off a gauge that drifts hot */
     };
     var DRIFT_TICK = {

@@ -244,5 +244,5 @@ if (!NO_MUT) {
   });
 }
 var fails = rec.filter(function (x) { return !x.ok; }).length;
-console.log('\n' + (rec.length - fails) + 'passed ' + fails + 'failed ' + rec.length + 'checks');
+console.log('\n  run_tavg_dev: ' + (rec.length - fails) + ' passed, ' + fails + ' failed  (' + rec.length + ' checks)');
 process.exit(fails ? 1 : 0);
