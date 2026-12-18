@@ -2,7 +2,7 @@
 
 **Document:** PWR-CI-01  
 **Title:** Control Station Inventory and Operating Instructions  
-**Revision:** 35  
+**Revision:** 36  
 
 ---
 
@@ -888,53 +888,59 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 - Setting a target forces **Manual** mode.  
 - Raising load draws more steam → power follows (with feedback).  
 
-**RAISING LOAD RAMPS; LOWERING IT DOES NOT. Two numbers, and the box shows the first one.**
+**The card, top to bottom:** **LOAD** (MWe), **RATE** (MWe/min), the **LATCH / TRIP / UNLOAD**
+buttons, **OUTPUT** and **GOVERNOR**. (Turbine speed is not on the card: it is on the strip chart
+and in the side-panel readouts, §12.4.)
 
-- What you type is the **dialled target**, and the box reads it back the instant you type it, so
-  ten clicks of the arrow get you to 100 MWe without waiting for anything.
-- **Raising:** the **effective target** — what the turbine is actually being asked for — walks up
-  toward your dial at **5 % of rated per minute**, i.e. **5 MWe/min** on this plant, so 0 → 100
-  MWe is a **20-minute** ramp. Read it on the **MWe output** indication (§12.4), which follows the
-  machine and not your dial.
-- **Lowering: immediate.** A target below where the machine is takes effect at once, whatever the
-  size of the cut.
-- **Why the raise is ramped.** A load *increase* delivered in zero time shrinks the pressurizer
-  faster than charging can answer. Measured on this plant before its startup boron
-  moved to 920 ppm, from 10 MWe with the rods left alone: an instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
+**LOAD SAYS WHERE; RATE SAYS HOW FAST. Both directions walk.**
+
+- What you type in **LOAD** is the **dialled target**, and the box reads it back the instant you
+  type it. The **effective target** — what the turbine is actually being asked for — walks toward
+  it at the **RATE** box's rate, **up or down**. Read the walk on **OUTPUT** (§12.4), which follows
+  the machine and not your dial.
+- **RATE** is a typed box like LOAD: type a number and press Enter; the arrows move it
+  **1 MWe/min** a press. Whole numbers, **1 – 200 MWe/min**. It starts at **5 MWe/min**, the
+  procedure rate, so 100 → 75 MWe takes **5 minutes** and 0 → 100 MWe **20 minutes**.
+- **Why 5 MWe/min.** It is the plant's sourced load-following rate: *"ramp increases of 5% of full
+  power per min ... Similar step and ramp load reductions are possible"* (Ginna UFSAR chapter 10,
+  section 10.1.2.1, ML20339A040); on this 100 MWe plant 5 % a minute is 5 MWe/min.
+- **Raising faster** shrinks the pressurizer faster than charging can answer. Measured on this
+  plant before its startup boron moved to 920 ppm, from 10 MWe with the rods left alone: an
+  instant dial to 30 MWe pulled Tavg down **15.3 °F (8.5 °C)** and took indicated pressurizer
   level from **26.7 % to 16.1 % in 44 seconds**, through the **17 %** low-level isolation
-  (**09** §3.0), which shuts letdown and sheds the heaters. The same change on the 5 %/min ramp
-  gives the rods time to answer. At 920 ppm they have to: with **10 steps a plant-minute** while
-  the megawatts climb, level bottoms at **20.4 %**; with the rods left alone it goes through the cut
-  in about two minutes and bottoms at **7.2 %** (**12** §7.3).
-- **Why the reduction is not.** Lowering load does the opposite to the pressurizer — the loop
-  warms, expands, and level **swells**, away from the low-level cut — so the direction that needs
-  limiting is the raise. Ramping the cut as well would also make the operator's dial incapable of
-  arming the **C-7** loss-of-load steam dump, which arms on a decrease *faster than* 5 %/min: the
-  same number as the ramp. Losing the graded ride-out from the dial is not a trade worth making
-  (§12.3, and **09** §10.0).
-- The rate is the plant's sourced load-following envelope: *"ramp increases of 5% of full power
-  per min"* (Ginna UFSAR chapter 10, section 10.1.2.1, ML20339A040). The same sentence adds that
-  *"similar step and ramp load reductions are possible"* — a statement about what the machine can
-  absorb, not a limit on the operator, and it is not modelled as one. The document allows a
-  **10 % step** as well; that allowance is **not modelled here** — a raise ramps, always.
-- **Also not ramped:** the automatic **OTΔT/OPΔT runback** (200 %/min, its own protective path —
-  and it moves your dial down with it, so the load stays where the runback put it), a **turbine
-  trip**, and the **UNLOAD** button on the turbine card, which opens the breaker rather than
-  turning a dial.
+  (**09** §3.0), which shuts letdown and sheds the heaters. At 5 MWe/min the rods have time to
+  answer. At 920 ppm they have to: with **10 steps a plant-minute** while the megawatts climb,
+  level bottoms at **20.4 %**; with the rods left alone it goes through the cut in about two
+  minutes and bottoms at **7.2 %** (**12** §7.3).
+- **Lowering faster than 5 MWe/min arms the steam dump.** The **C-7** loss-of-load interlock arms
+  on a load decrease *faster than* 5 % of rated a minute (§12.3, **09** §10.0). Measured from full
+  power with the rods left alone: 100 → 75 MWe at **5 MWe/min** never arms it (the dump stays shut
+  and reactor power follows the load to about **74 %** on its own temperature feedback); at
+  **6 MWe/min** it arms, the dump opens and holds power up while the coolant runs hot.
+- **The ceiling, 200 MWe/min,** stands for how fast the turbine valves can physically move. It is
+  the automatic runback's sourced 200 %/min, a lower bound; no valve stroke time is in the
+  sources, so the ceiling is **unverified**. The document's **10 % step** allowance is not
+  modelled: LOAD always walks.
+- **Not walked:** the automatic **OTΔT/OPΔT runback** (200 %/min, its own protective path — and it
+  moves your dial down with it, so the load stays where the runback put it), a **turbine trip**
+  (a LOAD cut typed on a tripped turbine lands at once), and the **UNLOAD** button, which opens
+  the breaker rather than turning a dial — the fast route, and it arms C-7.
 
 **Procedure — raise electrical load (with rods)**
 
-1. Withdraw rods slightly (or dilute) so reactor can support higher power.  
-2. Raise **Turbine Load** to new MWe.  
-3. Wait out the ramp — the machine takes **one minute per 5 MWe**. Trim rods against the ramp,
-   not against the number you typed.  
-4. Verify SG level stable; re-engage feed AUTO if needed.  
+1. Check **RATE** reads **5 MWe/min** or less.  
+2. Withdraw rods slightly (or dilute) so reactor can support higher power.  
+3. Raise **Turbine Load** to new MWe.  
+4. Wait out the walk — at 5 MWe/min the machine takes **one minute per 5 MWe**. Trim rods against
+   the walk, not against the number you typed.  
+5. Verify SG level stable; re-engage feed AUTO if needed.  
 
 **Procedure — lower electrical load**
 
-1. Reduce **Turbine Load** first. A reduction is **not** ramped and lands at once.  
-2. Insert rods (or borate) to match.  
-3. Watch SG swell / level high.  
+1. Check **RATE** reads **5 MWe/min** or less, so the steam dump stays out of the cut.  
+2. Reduce **Turbine Load**; it walks down at RATE.  
+3. Insert rods (or borate) to match.  
+4. Watch SG swell / level high.  
 
 ### 12.3 Steam Dump / Bypass
 
@@ -952,7 +958,7 @@ The **OFF** lamp lights on either condition — breaker open *or* turbine trippe
 
 | Indication | Meaning |
 |------------|---------|
-| Turbine RPM | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
+| Turbine RPM (strip chart and side panel; not on the card since 2026-12-18, when RATE took its row) | ~1800 when synchronized (the grid holds it there at any load, including zero); falls to zero on a coastdown. The overspeed trip is configured but unreachable — no roll model, **12** §12.14 |
 | MWe output | Gross electrical output |
 | Governor valve % | Valve position: the share of the wide-open steam flow being passed. About 95 % at full power; **100 % means wide open** — the turbine can take no more steam at this pressure, and MWe below the load demand is the steam pressure limiting it (**12** §8.6) |
 | TURB TRIP / steam demand low | Turbine not accepting load |
@@ -1258,6 +1264,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Generator **TRIP** (§12.1) | `trip_turbine` | — |
 | Generator **OFF** — planned offline (§12.1) | `disconnect_grid` | — |
 | Turbine load (§12.2) | `set_load_target` | `{mwe}` |
+| Load walk rate — the **RATE** box (§12.2) | `set_load_rate` | `{mwe_per_min}` — whole MWe/min, clamped to 1 – 200 |
 | CW inlet temperature (§13.1) | **CW INLET TEMP** box on the CONDENSER COOLING card, 35 – 85 °F | `set_condenser_cw_temp` |
 | Steam dump / bypass (§12.3) | `set_steam_dump` | `{mode}` or `{mode: 'manual', pct}` — **`auto`, `closed` or `manual`** from the board; `manual` (or a bare `pct`) sets the valve position, 0 – 100 % (2026-12-09), and `open` is still refused by name (there is no full-open lever). **`auto` resolves to one of two control modes on the turbine latch**: steam-pressure mode when the turbine is tripped, Tavg mode when it is on line (§12.3). `pressure` and `tavg` are accepted explicitly as the walkthrough/scenario API for saying which one you mean |
 | Pressure setpoint box (§5) | `set_pressure_setpoint` | `{mpa}` |

@@ -2,7 +2,7 @@
 
 **Document:** PWR-NOP-01  
 **Plant:** Pressurized Water Reactor (PWR)  
-**Revision:** 35  
+**Revision:** 36  
 
 ---
 
@@ -542,11 +542,12 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   at 95 MWe (Tavg about 586 °F (307.8 °C)); the last 5 MWe brings it back near the **580 °F (304.4 °C)** program.
 - **Take 30 MWe in two moves, 15 then 30**, and hold ΔREF within ±1.5 °F (±0.8 °C) for 2 plant-minutes between them. Hands off, one
   20 MWe move takes pressurizer level through the 17 % letdown cut (**12** §7.3).
-- **A load INCREASE ramps at 5 % of rated per minute — 5 MWe/min** (**09** §10.0). What you dial
-  lands on the board at once; the machine takes a minute for every 5 MWe. Trim rods against the
-  megawatts the generator is actually making, not against the number you typed, and expect a
-  20 MWe leg to be four minutes of walking. The ramp is there because a load increase delivered
-  instantly shrinks the pressurizer onto its **17 %** low-level isolation (**12** §7.3).
+- **LOAD walks at the turbine card's RATE, 5 MWe/min unless you change it** (**03** §12.2,
+  **09** §10.0). What you dial lands on the board at once; at 5 MWe/min the machine takes a minute
+  for every 5 MWe. Trim rods against the megawatts the generator is actually making, not against
+  the number you typed, and expect a 20 MWe leg to be four minutes of walking. Keep RATE at
+  5 MWe/min or less: a load increase delivered faster shrinks the pressurizer onto its **17 %**
+  low-level isolation (**12** §7.3).
 - **A turbine trip no longer trips the reactor directly** (no P-9 trip); from full power the pressure surge trips it on high pressurizer pressure within seconds, as at TMI-2. The steam dumps pass only 28 % of full steam
   flow, so above about that power the atmospheric and safety valves take the rest; with the
   condenser gone they take all of it. Trip the reactor, or reset and reload the turbine.
@@ -555,7 +556,7 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
 
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
-| 1 | Raise Turbine Load to new MWe — the target walks up at 5 MWe/min | Turbine Load | Higher MWe settled after the ramp |
+| 1 | Check RATE reads 5 MWe/min or less; raise Turbine Load to new MWe — the target walks up at RATE | Turbine Load, Rate | Higher MWe settled after the walk |
 | 2 | Tap WITHDRAW or INSERT, one tap per degree off, to bring ΔREF back within ±1.5 °F (±0.8 °C) | Rods | ΔREF held within ±1.5 °F (±0.8 °C) for 2 plant-minutes |
 | 3 | Verify SG level and PZR P/level | SG / PZR | Normal bands |
 | 4 | Trim rods or dilute if xenon requires | Rods / Dilute | Power holds |
@@ -580,13 +581,13 @@ Mode 1 (or Mode 2) with turbine on line.
 | **CAUTION** | Turbine **leads** down; rods trim. |
 | **CAUTION** | SG level **shrinks** on a load drop (steam flow falls) and comes back over minutes, not seconds — the water is still there; do not overfeed. Measured on a cut from 100 %: half the dip is gone in 22 to 50 s, and the gauge is within 1 point of the true level after 1 to 2.7 minutes (62 s for a cut to 75 MWe, 130 s to 50 MWe, 159 s to 15 MWe, read on the noise-free channel; on the board with its sensor noise the 15 MWe cut takes about 261 s to settle within about 2 points). |
 | **NOTE** | After a large down-power, xenon builds over hours. |
-| **NOTE** | A load **reduction is not ramped** — it takes effect at once, any size (**09** §10.0). Only increases walk. A large enough cut arms the C-7 loss-of-load steam dump, as does **UNLOAD** — and so does a 5 MWe stair, one cut a plant-minute, as the walkthrough takes it. The arm stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
+| **NOTE** | A load **reduction walks at RATE**, like a raise (**09** §10.0). At **5 MWe/min** the C-7 loss-of-load steam dump stays shut and reactor power follows the load down on its own temperature feedback; at **6 MWe/min** or faster, and on **UNLOAD**, C-7 arms. An armed C-7 stays set after the dump shuts, until you press **AUTO** on the steam dump (**03** §12.3). |
 
 ### Procedure
 
 | Step | Action | Control | Acceptance |
 |------|--------|---------|------------|
-| 1 | Reduce Turbine Load to new MWe | Turbine Load | Lower MWe |
+| 1 | Check RATE reads 5 MWe/min or less; reduce Turbine Load to new MWe | Turbine Load, Rate | Lower MWe, walking at RATE |
 | 2 | Insert rods (bursts) and/or borate | Rods / Borate | Power to target |
 | 3 | Watch SG level; Feed AUTO or manual trim | Feed | Level ~65 % class |
 | 4 | Stabilize Tavg and pressure | PZR / rods | Quiet board |
