@@ -64,7 +64,7 @@ and a quote.
 - **On a positive sweep, warn and ask.** *(OWNER RULING, 2026-07-29: "Maybe it shouldn't be
   automatic. The agent should warn the user and ask if they should use workbench.")*
 - **Merge into `develop` as needed.** *(OWNER DIRECTIVE, 2026-12-11: "Let's change the rule you can
-  merge things into develop as needed")* — supersedes the two rows below it. Was: *(2026-07-31: "We
+  merge things into develop as needed"; re-issued 2026-12-17: "You can merge into develop as needed from now on")* — supersedes the two rows below it. Was: *(2026-07-31: "We
   need a rule to never merge unless I say so. Develop was being worked")*
 - **PWR2 (#479) has a standing hold on top.** *(OWNER DIRECTIVE, 2026-08-14: "Do not merge until I
   explicitly tell you to. We are not going to merge until the new physics have been finished,
