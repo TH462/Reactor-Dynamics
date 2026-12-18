@@ -66,6 +66,19 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var i = head.indexOf('load_sp'), j = head.indexOf('load_tgt');
     return { sp: lane('load_sp'), tgt: lane('load_tgt'), cmd: c.load_cmd_mwe, ref: c.load_target_mwe, csvSp: i < 0 ? null : +last[i], csvTgt: j < 0 ? null : +last[j] };
   });
+  // A full stack can drop load_sp to a numeric row; with room it must be a trace lane, on Output's scale.
+  await p.evaluate(function () {
+    RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); });
+    ['mwe', 'load_sp', 'load_tgt'].forEach(function (k) { RD.__dev.setSeries(k, true); });
+  });
+  await sec(2);
+  var tr = await p.evaluate(function () {
+    var row = document.querySelector('#chartFloats .lane-chrome[data-ser="load_sp"]');
+    return { trace: !!row, lanes: [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (c) { return c.getAttribute('data-ser'); }),
+             val: row ? row.nextElementSibling.querySelector('.lv-n').textContent : null, cmd: RD.__dev.service().assembleSnapshot().control_state.load_cmd_mwe };
+  });
+  ck('with room on the stack, load_sp is drawn as a trace lane reading the dial', tr.trace && tr.val === Math.round(tr.cmd) + ' MWe', JSON.stringify(tr));
+  await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
   ck('10 s into a raise to 100 MWe it reads the dial at once while the ramped reference lags', up.sp === '100 MWe' && up.ref < 99, JSON.stringify(up));
   ck('the CSV export carries load_sp, equal to the dial', up.csvSp != null && Math.abs(up.csvSp - up.cmd) < 1e-3, 'load_sp ' + up.csvSp + ', dial ' + up.cmd);
   // ---- 3 no label flicker under paint lock

@@ -10107,8 +10107,9 @@
     // label goes, which is the right half to lose: the mark stays, the collision does not.
     var showTag = zeroPct != null && !numRows.length;
     // THE STRUCTURE — everything that is markup rather than a text or a position. Unchanged, nothing is rebuilt.
-    var key = lanes.map(function (L) { return L.ser.id + (L.hot ? '!' : '') + (L.cursor ? '@' : '') + (L.dval == null ? '' : '2'); }).join(',') +
-              '|' + numRows.map(function (R) { return R.ser.id + (R.hot ? '!' : '') + (R.dval == null ? '' : '2'); }).join(',') + '|' + (showTag ? 'T' : '');
+    // The label and colour are markup too: a register or unit switch that renames a series must rebuild.
+    var key = lanes.map(function (L) { return L.ser.id + '~' + L.ser.label + '~' + L.ser.c + (L.hot ? '!' : '') + (L.cursor ? '@' : '') + (L.dval == null ? '' : '2'); }).join(',') +
+              '|' + numRows.map(function (R) { return R.ser.id + '~' + R.ser.label + '~' + R.ser.c + (R.hot ? '!' : '') + (R.dval == null ? '' : '2'); }).join(',') + '|' + (showTag ? 'T' : '');
     if (!laneDom || laneDom.key !== key || laneDom.host !== host || host.__h !== laneDom.html) {
       var h = lanes.map(function (L) {
         var s = L.ser;
