@@ -2037,9 +2037,9 @@
                       * walks at the RATE box's rate since #959 (pwr2_shell `stepLoadDial`, both directions), so `stopped` on it
                       * reads "the walk has ended N s ago" -- `pwr_lower_power` 2-5 hold their temperature trim behind it. */
                      load_target_mwe: 1,
-                     /* THE LOAD RATE (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"): `control_state.load_rate_pct_min`,
-                      * the turbine card's RATE box; the load steps grade it at the procedure's 5 %/min. */
-                     load_rate_pct_min: 1 };
+                     /* THE LOAD RATE (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"): `control_state.load_rate_mwe_min`,
+                      * the turbine card's RATE box; the load steps grade it at the procedure's 5 MWe/min. */
+                     load_rate_mwe_min: 1 };
   /* STEAM DUMP IN PRESSURE MODE — the card's status word PRESS, as a number the grader can read
    * *(OWNER RULING, 2026-09-24, selected "Grade the mode": "Give the grader a numeric 'dump in
    * pressure mode' value so PRESS is actually required. This is a small shared change and

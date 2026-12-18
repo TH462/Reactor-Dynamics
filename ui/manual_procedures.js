@@ -3584,11 +3584,11 @@
                  /* THE RATE USED (#959, OWNER RULING 2026-12-18). From low power this is where it matters: MEASURED (coordinator's raise
                   * investigation, seed 4660, rods manual) from 10 MWe a +25 MWe STEP empties the pressurizer and trips on low pressure at
                   * 103.5 s; +40 at 5 %/min trips at 1451 s, at 1 %/min does not. LAST in the ordered list (no pinned index moves): no tick on entry. */
-                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
+                 { p: 'load_rate_mwe_min', op: '<', v: 5.01, latch: false,
                    hl: ['Load Rate'],
-                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
+                   ask: 'Check RATE on the turbine card reads 5 MWe/min or less, the procedure rate.',
                    note: 'At low power a faster raise cools the water quicker than the rods and charging can answer: the pressurizer can empty.',
-                   label: 'RATE 5 %/min or slower' }],
+                   label: 'RATE 5 MWe/min or less' }],
           /* + `Rod Speed — Normal` (#735, develop's item 5 sweep): the text says "at MED" and this
            * is the leg's FIRST rod move. The player arrives from `pwr_startup`, whose last rod
            * step (13 since the 2026-09-23 reconcile) says "Press SLOW", so the selector IS at SLOW and nothing before this step changes it —
@@ -4078,7 +4078,7 @@
                    overtaken: { p: 'power_pct', op: '<', v: 85,
                      label: 'the rods took REACTOR POWER down ahead of the load, so AVG COOLANT TEMPERATURE fell instead of rising' },
                    ask: 'Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).',
-                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F. At the turbine card\'s RATE of 5 %/min the steam dump stays shut; a faster RATE arms it (status ARMED), and step 5 resets it.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
+                   note: 'The inserts hold AVG COOLANT TEMPERATURE under about 593 °F. At the turbine card\'s RATE of 5 MWe/min the steam dump stays shut; a faster RATE arms it (status ARMED), and step 5 resets it.',   /* #881 measured 5 MW a plant-minute arming C-7 when each cut landed whole; since #959 the LOAD box walks at RATE (default 5 %/min) and the C-7 signal stays under its 5 %/min arm */
                    wait_speed: 10,
                    label: 'On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises' },   /* graded at +0.5 degF; the label states no decimal the tiles cannot draw (whole degF; review 2026-10-15, guide U3) */
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 2,
@@ -4112,12 +4112,12 @@
                  { cont: true, p: 'mwe_output', op: '~', v: 75, tol: 5,
                    label: 'OUTPUT still near 75 MW' },
                  /* THE RATE USED (#959, OWNER RULING 2026-12-18: "Walkthroughs grade the rate you use"). LAST in the ordered list (after every
-                  * pinned row, so no index moves), so it cannot tick on entry; it re-grades, so a RATE left above 5 %/min holds the step until it comes back down. */
-                 { p: 'load_rate_pct_min', op: '<', v: 5.01, latch: false,
+                  * pinned row, so no index moves), so it cannot tick on entry; it re-grades, so a RATE left above 5 MWe/min holds the step until it comes back down. */
+                 { p: 'load_rate_mwe_min', op: '<', v: 5.01, latch: false,
                    hl: ['Load Rate'],
-                   ask: 'Check RATE on the turbine card reads 5 %/min or slower, the procedure rate.',
-                   note: 'Faster than 5 %/min, a cut arms the steam dump (C-7), which opens and holds REACTOR POWER up while the coolant runs hot.',
-                   label: 'RATE 5 %/min or slower' }],
+                   ask: 'Check RATE on the turbine card reads 5 MWe/min or less, the procedure rate.',
+                   note: 'Faster than 5 MWe/min, a cut arms the steam dump (C-7), which opens and holds REACTOR POWER up while the coolant runs hot.',
+                   label: 'RATE 5 MWe/min or less' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power', 'Generator Output'] },
           /* BELOW THE BAND (#825 critic round 2): the slow cutter (cuts 180 plant-s apart) ends this step's trim at 557.2 /
            * 544.5 / 552.4 degF for steps 3 / 4 / 5 against bands of about 558-568 / 550-560 / 547-557 -- step 4 with NO taps at
@@ -4352,11 +4352,11 @@
                   * Left standing at power, a later Tavg rise over 5 degF opens the dumps (MEASURED, 75 MWe, 60-step withdrawal:
                   * dump 39 %, power 74 -> 83 %). The reset sits HERE, after the last cut and trim, because each earlier cut
                   * re-arms it. Graded on the published `control_state.steam_dump_c7`; a plant whose cuts never armed it
-                  * meets the row on arrival — since #959 that is the procedure route: at RATE 5 %/min the walk stays under C-7. */
+                  * meets the row on arrival — since #959 that is the procedure route: at RATE 5 MWe/min the walk stays under C-7. */
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_c7', op: '<', v: 0.5,   /* the board's AUTO press */
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
                    ask: 'If the steam dump status reads ARMED, wait for AUTO to turn amber (the dumps have shut), then press it to return it to normal: it turns green and the status reads TAVG. If it already reads TAVG, go on.',
-                   note: 'A load cut faster than 5 %/min arms the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
+                   note: 'A load cut faster than 5 MWe/min arms the dump to open if the coolant runs hot, and it stays armed until AUTO resets it. Left armed, the dump opens and REACTOR POWER climbs if the coolant later runs hot. Industry: reset the loss-of-load arming signal (C-7) at the steam dump mode selector (WTSM 11.2).',
                    wait_speed: 10,
                    label: 'Steam dump status TAVG, not ARMED' },
                 ],

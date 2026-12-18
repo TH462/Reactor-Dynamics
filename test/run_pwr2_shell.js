@@ -2117,7 +2117,7 @@ function runSuite(SH, rec, quiet, only) {
    *
    * Every threshold below is COMPUTED from the module constants. A literal here would be a
    * second copy of a sourced number, and would keep passing after the number moved. */
-  head('THE LOAD DIAL  [#624 item 24 + #959: both directions walk at the operator\'s LOAD RATE, default the sourced 5 %/min]');
+  head('THE LOAD DIAL  [#624 item 24 + #959: both directions walk at the RATE box, default 5 MWe/min (the sourced 5 %/min of rated)]');
   var LVL = globalThis.RD.pwr2.pressurizer.LEVEL;
   var ENV = globalThis.RD.pwr2.turbine.ENVELOPE;
   var RATED = globalThis.RD.pwr2.turbine.TURB.mwe_rated;
@@ -2184,7 +2184,7 @@ function runSuite(SH, rec, quiet, only) {
 
   /* CHECK 3 — A REDUCTION WALKS (#959, OWNER RULING 2026-12-18: "We are ramping load up so it would
    * make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops.").
-   * At the DEFAULT loading rate, `loadRatePctMin()` — the envelope's, computed, never a literal here. From full
+   * At the DEFAULT loading rate, `loadRateMweMin()` — the envelope's, computed, never a literal here. From full
    * power, 100 -> 75 MWe with the rods UNTOUCHED (manual, DESIGN_COMPANION 8.36): (a) the board's
    * box shows the dial at once while the reference walks; (b) it arrives at the rate; (c) C-7
    * never arms and the dump stays shut; (d) reactor power settles within 1.5 points of the
@@ -2199,7 +2199,7 @@ function runSuite(SH, rec, quiet, only) {
     var cs1 = e.getControlState();
     var dialImmediate = Math.abs(cs1.load_cmd_mwe - 75) < 1e-9 && cs1.load_target_mwe > from - 0.05;
     var t = DT, arrive = null, armed = false, dumpMax = 0, pLo = 1e9, pHi = -1e9, ts;
-    var want = (from - 75) / ((SH.loadRatePctMin(e.eng) / 100) * RATED) * 60;
+    var want = (from - 75) / SH.loadRateMweMin(e.eng) * 60;
     while (t < want + 20 * 60) {
       ts = e.step(DT); t += DT;
       if (arrive === null && e.eng.tb.load_target_mwe <= 75 + 1e-9) arrive = t;
@@ -2208,7 +2208,7 @@ function runSuite(SH, rec, quiet, only) {
       if (arrive !== null && t > arrive + 5 * 60) { pLo = Math.min(pLo, ts.power_pct); pHi = Math.max(pHi, ts.power_pct); }
     }
     var eq = 75 / RATED * 100;
-    ck('a load REDUCTION walks at the default loading rate (' + SH.loadRatePctMin(e.eng) + ' %/min): the box shows ' +
+    ck('a load REDUCTION walks at the default loading rate (' + SH.loadRateMweMin(e.eng) + ' MWe/min): the box shows ' +
        'the dial at once, C-7 never arms, and with rods untouched power settles within 1.5 points of ' +
        'the load-equivalent',
        from > 99 && dialImmediate && arrive !== null && Math.abs(arrive - want) <= 2 * DT + 1e-9 &&
@@ -2252,7 +2252,9 @@ function runSuite(SH, rec, quiet, only) {
    * the threshold so a drift either way reds). (b) The setting is honoured both ways: 100 -> 75 at
    * 2 %/min takes 12.5 min and does not arm; at 10 %/min takes 2.5 min and ARMS — the dial can
    * produce the loss-of-load transient again, by breaking the procedure's rate. A raise at 10 walks
-   * at 10. (c) The box offers a short list: a typed 7 lands on 5, 1000 on the 200 ceiling.
+   * at 10; and 6 MWe/min, the first whole number over the arm, ARMS on the same cut (MEASURED before
+   * the box was free entry: 6 %/min armed). (c) RATE is a typed box in MWe/min (OWNER RULINGS
+   * 2026-12-18): a typed 7 stays 7, 5.4 rounds to 5, 1000 clamps to the 200 ceiling, 0 to the 1 floor.
    * (d) UNLOAD, the control valve position limiter's fast path (WAT 05, ML11216A094: "or rapidly
    * via operation of the control valve position limiter"), still zeroes both numbers in ONE step
    * and arms C-7. */
@@ -2260,7 +2262,7 @@ function runSuite(SH, rec, quiet, only) {
     var thr = globalThis.RD.pwr2.dumpctl.DUMP.c7_ramp_frac_per_min * 100;
     var e1 = new SH.PWR2Engine({});
     run(e1, 60);
-    var dflt = e1.getControlState().load_rate_pct_min;
+    var dflt = e1.getControlState().load_rate_mwe_min;
     e1.applyCommand({ action: 'set_load_target', mwe: 0 });
     var armDial = false, t = 0, rateMax = 0;
     while (t < 21 * 60) {
@@ -2271,7 +2273,7 @@ function runSuite(SH, rec, quiet, only) {
     function cut(rate, to) {
       var e = new SH.PWR2Engine({});
       run(e, 60);
-      e.applyCommand({ action: 'set_load_rate', pct_per_min: rate });
+      e.applyCommand({ action: 'set_load_rate', mwe_per_min: rate });
       e.applyCommand({ action: 'set_load_target', mwe: to });
       var tt = 0, arr = null, arm = false;
       while (tt < 15 * 60) {
@@ -2280,21 +2282,25 @@ function runSuite(SH, rec, quiet, only) {
         if (e.eng.dc.c7Armed) arm = true;
         if (arr !== null && tt > arr + 120) break;
       }
-      return { arr: arr, arm: arm, cs: e.getControlState().load_rate_pct_min };
+      return { arr: arr, arm: arm, cs: e.getControlState().load_rate_mwe_min };
     }
-    var c2 = cut(2, 75), c10 = cut(10, 75);
+    var c2 = cut(2, 75), c10 = cut(10, 75), c6 = cut(6, 75);
     var eu = new SH.PWR2Engine({ initial_state: '50_percent' });
     run(eu, 20);
     var fromU = eu.eng.tb.load_target_mwe;
-    eu.applyCommand({ action: 'set_load_rate', pct_per_min: 10 });
+    eu.applyCommand({ action: 'set_load_rate', mwe_per_min: 10 });
     eu.applyCommand({ action: 'set_load_target', mwe: fromU + 10 });
     var tu = 0, arrU = null;
     while (tu < 300 && arrU === null) { eu.step(DT); tu += DT; if (eu.eng.tb.load_target_mwe >= fromU + 10 - 1e-9) arrU = tu; }
     var es = new SH.PWR2Engine({});
-    es.applyCommand({ action: 'set_load_rate', pct_per_min: 7 });
-    var s7 = es.getControlState().load_rate_pct_min;
-    es.applyCommand({ action: 'set_load_rate', pct_per_min: 1000 });
-    var s1000 = es.getControlState().load_rate_pct_min;
+    es.applyCommand({ action: 'set_load_rate', mwe_per_min: 7 });
+    var s7 = es.getControlState().load_rate_mwe_min;
+    es.applyCommand({ action: 'set_load_rate', mwe_per_min: 1000 });
+    var s1000 = es.getControlState().load_rate_mwe_min;
+    es.applyCommand({ action: 'set_load_rate', mwe_per_min: 5.4 });
+    var s54 = es.getControlState().load_rate_mwe_min;
+    es.applyCommand({ action: 'set_load_rate', mwe_per_min: 0 });
+    var s0 = es.getControlState().load_rate_mwe_min;
     var e2 = new SH.PWR2Engine({});
     run(e2, 60);
     e2.applyCommand({ action: 'disconnect_grid' });
@@ -2303,19 +2309,22 @@ function runSuite(SH, rec, quiet, only) {
     var armDisc = false;
     for (var i = 0; i < 120 / DT; i++) { e2.step(DT); if (e2.eng.dc.c7Armed) armDisc = true; }
     var near = function (a, b) { return a !== null && Math.abs(a - b) <= 2 * DT + 1e-9; };
-    ck('LOAD RATE: default ' + ENV.ramp_pct_per_min + ' %/min and the longest cut at it never arms C-7; 2 %/min walks ' +
-       'and does not arm, 10 %/min walks and ARMS, a raise walks at the setting; the box snaps to its list; UNLOAD ' +
-       'still zeroes both numbers in one step and arms C-7',
-       dflt === ENV.ramp_pct_per_min && SH.LOAD_RATE.choices.indexOf(dflt) >= 0 &&
+    ck('RATE: default 5 MWe/min (the envelope\'s ' + ENV.ramp_pct_per_min + ' % of rated) and the longest cut at it never arms C-7; ' +
+       '2 MWe/min walks and does not arm, 6 and 10 walk and ARM, a raise walks at the setting; typed values round and clamp ' +
+       'to [1, 200]; UNLOAD still zeroes both numbers in one step and arms C-7',
+       dflt === ENV.ramp_pct_per_min / 100 * RATED && dflt === 5 &&
+       near(c6.arr, 25 / 6 * 60) && c6.arm === true &&
+       s54 === 5 && s0 === 1 &&
        armDial === false && rateMax > 4.99 && rateMax < thr &&
        near(c2.arr, 12.5 * 60) && c2.arm === false && c2.cs === 2 &&
        near(c10.arr, 2.5 * 60) && c10.arm === true &&
-       near(arrU, 60) && s7 === 5 && s1000 === 200 && armDisc === true && immediate,
+       near(arrU, 60) && s7 === 7 && s1000 === 200 && armDisc === true && immediate,
        'default ' + dflt + ' | 100->0 at default: armed ' + armDial + ', peak C-7 signal ' + rateMax.toFixed(5) +
-       ' %/min vs > ' + thr.toFixed(4) + ' | 2 %/min: ' + (c2.arr === null ? 'never' : (c2.arr / 60).toFixed(2) + ' min') +
-       ', armed ' + c2.arm + ' | 10 %/min: ' + (c10.arr === null ? 'never' : (c10.arr / 60).toFixed(2) + ' min') +
-       ', armed ' + c10.arm + ' | raise +10 MWe at 10: ' + (arrU === null ? 'never' : arrU.toFixed(1) + ' s') +
-       ' | typed 7 -> ' + s7 + ', 1000 -> ' + s1000 + ' | UNLOAD: armed ' + armDisc + ', both 0 in one step ' + immediate);
+       ' %/min vs > ' + thr.toFixed(4) + ' | 2 MWe/min: ' + (c2.arr === null ? 'never' : (c2.arr / 60).toFixed(2) + ' min') +
+       ', armed ' + c2.arm + ' | 10 MWe/min: ' + (c10.arr === null ? 'never' : (c10.arr / 60).toFixed(2) + ' min') +
+       ', armed ' + c10.arm + ' | 6 MWe/min: ' + (c6.arr === null ? 'never' : (c6.arr / 60).toFixed(2) + ' min') +
+       ', armed ' + c6.arm + ' | raise +10 MWe at 10: ' + (arrU === null ? 'never' : arrU.toFixed(1) + ' s') +
+       ' | typed 7 -> ' + s7 + ', 1000 -> ' + s1000 + ', 5.4 -> ' + s54 + ', 0 -> ' + s0 + ' | UNLOAD: armed ' + armDisc + ', both 0 in one step ' + immediate);
   })();
 
   /* CHECK 5b — THE CONTROL LAYER'S RUNBACK FORM (`set_load_target` with `immediate: true`, the
@@ -2387,7 +2396,7 @@ function runSuite(SH, rec, quiet, only) {
     /* and DOWN (#959): a restore taken mid-reduction resumes the same walk, bit for bit */
     var d = new SH.PWR2Engine({});
     run(d, 20);
-    d.applyCommand({ action: 'set_load_rate', pct_per_min: 2 });
+    d.applyCommand({ action: 'set_load_rate', mwe_per_min: 2 });
     d.applyCommand({ action: 'set_load_target', mwe: 75 });
     run(d, 120);
     var midDown = d.eng.tb.load_target_mwe;
@@ -2397,19 +2406,19 @@ function runSuite(SH, rec, quiet, only) {
     run(d, 240); run(d2, 240);
     var resumedDown = d2.eng.tb.load_target_mwe === d.eng.tb.load_target_mwe &&
                       d2.getControlState().load_cmd_mwe === 75 &&
-                      d2.getControlState().load_rate_pct_min === 2 &&
+                      d2.getControlState().load_rate_mwe_min === 2 &&
                       d2.getTrueState().power_pct === d.getTrueState().power_pct;
-    var oldR = JSON.parse(JSON.stringify(dBlob)); delete oldR.state.scalars._loadRatePctMin;
+    var oldR = JSON.parse(JSON.stringify(dBlob)); delete oldR.state.scalars._loadRateMweMin;
     var d3 = new SH.PWR2Engine({}); d3.loadState(oldR);
-    var oldRate = d3.getControlState().load_rate_pct_min;
-    resumed = resumed && resumedDown && midDown > 94 && midDown < 97 && oldRate === ENV.ramp_pct_per_min;
+    var oldRate = d3.getControlState().load_rate_mwe_min;
+    resumed = resumed && resumedDown && midDown > 94 && midDown < 97 && oldRate === 5;
     ck('the dialled target rides the save (a mid-walk restore resumes the walk, up or down), and a save ' +
        'that predates it lands with effective = dialled',
        mid > 12 && mid < 20 && resumed &&
        Math.abs(c.eng.tb.load_target_mwe - c.getControlState().load_cmd_mwe) < 1e-9 &&
        Math.abs(c.eng.tb.load_target_mwe - mid) < 1e-9,
-       'down at 2 %/min: saved at ' + midDown.toFixed(3) + ' MWe, resumed exact ' + resumedDown +
-       ', a save without the rate loads ' + oldRate + ' %/min | up: ' +
+       'down at 2 MWe/min: saved at ' + midDown.toFixed(3) + ' MWe, resumed exact ' + resumedDown +
+       ', a save without the rate loads ' + oldRate + ' MWe/min | up: ' +
        'saved at ' + mid.toFixed(3) + ' MWe -> resumed ' + b.eng.tb.load_target_mwe.toFixed(3) +
        ' vs ' + e.eng.tb.load_target_mwe.toFixed(3) + ' | old save parked at ' +
        c.eng.tb.load_target_mwe.toFixed(3) + ' MWe');
@@ -2550,7 +2559,7 @@ function runSuite(SH, rec, quiet, only) {
   eng.applyCommand({ action: 'set_load_target', mwe: 80 });
   var gap80 = 80 - eng.eng.tb.load_target_mwe;   /* #959: a reduction walks too, at the loading rate */
   var walk80 = Math.abs(gap80) /
-               ((SH.loadRatePctMin(eng.eng) / 100) *
+               ((SH.loadRateMweMin(eng.eng) / 100) *
                 globalThis.RD.pwr2.turbine.TURB.mwe_rated) * 60;
   var t80 = run(eng, walk80 + (quiet ? 40 : 60));
   ck('set_load_target moves the plant',
@@ -3916,21 +3925,24 @@ var MUTATIONS = [
    * only the provenance check can see this, which is why it exists (#534's standing trap: this
    * engine inherited the old plant's constants by reference and each is wrong until measured). */
   ['the default ramp rate is RETYPED instead of read from the sourced envelope',
-   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;",
-   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : 5.0;", { grp: 'L' }],
+   "         : RD.turbine.ENVELOPE.ramp_pct_per_min / 100 * RD.turbine.TURB.mwe_rated;",
+   "         : 5.0;", { grp: 'L' }],
   /* #959: THE RAISES-ONLY BUILD — the shipped design until 2026-12-18: a reduction lands whole, C-7
    * arms on every dial cut over 10 %, and the dump hides the moderator's answer. */
   ['reductions land whole again (the pre-#959 raises-only build: a dial cut arms C-7)',
    "      EN.command(e, 'load_mwe', -gap <= downMwe ? e._loadDialMwe\n                                                : e.tb.load_target_mwe - downMwe);",
    "      EN.command(e, 'load_mwe', e._loadDialMwe);", { grp: 'L' }],
   ['the operator\'s LOAD RATE is ignored (every walk at the envelope\'s 5 %/min)',
-   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;",
-   '    return RD.turbine.ENVELOPE.ramp_pct_per_min;', { grp: 'L' }],
-  ['the LOAD RATE is free entry, not the list (a typed 7 is taken as 7)',
-   '      if (isFinite(v) && v > 0) e._loadRatePctMin = snapLoadRate(v);',
-   '      if (isFinite(v) && v > 0) e._loadRatePctMin = v;', { grp: 'L' }],
+   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r\n         : RD.turbine.ENVELOPE.ramp_pct_per_min / 100 * RD.turbine.TURB.mwe_rated;",
+   '    return RD.turbine.ENVELOPE.ramp_pct_per_min / 100 * RD.turbine.TURB.mwe_rated;', { grp: 'L' }],
+  ['the RATE box is not clamped to its ceiling and floor (a typed 1000 walks at 1000, 0 freezes the turbine)',
+   '      if (isFinite(v)) e._loadRateMweMin = clampLoadRate(v);',
+   '      if (isFinite(v)) e._loadRateMweMin = v;', { grp: 'L' }],
+  ['the RATE box keeps the old short list (a typed 7 lands on 5)',
+   '      if (isFinite(v)) e._loadRateMweMin = clampLoadRate(v);',
+   '      if (isFinite(v)) e._loadRateMweMin = [1, 2, 5, 10, 20, 200].reduce(function (b, x) { return Math.abs(x - v) < Math.abs(b - v) ? x : b; }, 1);', { grp: 'L' }],
   ['the LOAD RATE does not ride the save',
-   '        _loadRatePctMin: e._loadRatePctMin,\n', '', { grp: 'L' }],
+   '        _loadRateMweMin: e._loadRateMweMin,\n', '', { grp: 'L' }],
   ['a cut on a TRIPPED turbine walks (the LOAD box runs ahead of a reference that moves no steam)',
    "      if (e.tb.tripped || e.simplified === true) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
    '', { grp: 'L' }],

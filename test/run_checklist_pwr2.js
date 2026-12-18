@@ -1428,7 +1428,10 @@ if (!only && RUN_LIVE) {
         var c = s.instructor && s.instructor.checklist; if (!c) continue;
         if (c.complete) break;
         /* #880: the scram is step 1 (index 0) and LOAD 0 step 2; "1a" below was "2a" */
-        if ((c.step_index === 1 || (loadFirst && c.step_index === 0)) && !didLoad) { svc.handleCommand({ action: 'set_load_target', mwe: 0 }); didLoad = true; }
+        /* #959: LOAD walks at the RATE box (default 5 MWe/min) since 2026-12-18, so the LOAD-first route sets RATE to its 200 ceiling
+         * first: this fixture is the instant cut that brings STEAM PRESS in from above (50 MWe off in 15 s, before the 30 s scram).
+         * At the default the scram lands at ~47.5 MWe and the 3c injection reads 1024.4 psi, blind (MEASURED). */
+        if ((c.step_index === 1 || (loadFirst && c.step_index === 0)) && !didLoad) { if (loadFirst) svc.handleCommand({ action: 'set_load_rate', mwe_per_min: 200 }); svc.handleCommand({ action: 'set_load_target', mwe: 0 }); didLoad = true; }
         if (c.step_index === 0) {
           var t = s.metadata.sim_time;
           if (t2 == null) t2 = t;

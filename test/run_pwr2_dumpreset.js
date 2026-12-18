@@ -70,7 +70,7 @@ function word(s) { return 'dump ' + s.instruments.steam_dump_valve.toFixed(0) + 
 function ride(reset) {
   var svc = boot(), r = {}, s;
   svc.runTo(10);
-  svc.handleCommand({ action: 'set_load_rate', pct_per_min: 200 });   /* #959: the LOAD box walks at RATE; the fast rate is the player's route to a C-7 cut */
+  svc.handleCommand({ action: 'set_load_rate', mwe_per_min: 200 });   /* #959: the LOAD box walks at RATE; the fast rate is the player's route to a C-7 cut */
   svc.handleCommand({ action: 'set_load_target', mwe: 80 });
   r.cut = svc.runTo(100);
   svc.handleCommand(rods(-60));
@@ -109,7 +109,7 @@ ck('...and the same pull then opens nothing', B.peak < 1 && B.end.control_state.
 (function () {
   var svc = boot(), s;
   svc.runTo(10);
-  svc.handleCommand({ action: 'set_load_rate', pct_per_min: 200 });   /* #959: the LOAD box walks at RATE; the fast rate is the player's route to a C-7 cut */
+  svc.handleCommand({ action: 'set_load_rate', mwe_per_min: 200 });   /* #959: the LOAD box walks at RATE; the fast rate is the player's route to a C-7 cut */
   svc.handleCommand({ action: 'set_load_target', mwe: 80 });
   svc.runTo(30);
   svc.handleCommand(AUTO);

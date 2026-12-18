@@ -37,6 +37,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc1] — 2026-12-18
+
+### Changed — load walks both ways at a RATE box under LOAD; the card's TURBINE rpm row goes (#959, owner rulings 2026-12-18)
+
+- Owner: "I think the rate limit setting might be beneficial but how would it fit on the board?", "Put the rate box under load box and shift the other elements down.", "Default starting  ramp speed should be 5.", "Do we need Rpm?  We could drop it" (and earlier "Don't make each click worth more than 1, I can type in the larger steps."). The TURBINE-GENERATOR card is now LOAD, **RATE**, LATCH/TRIP/UNLOAD, OUTPUT, GOVERNOR; the rpm row left (DOC_REMOVE; rpm stays on the strip chart and side panel), so the card keeps its 170 px and nothing below moves. RATE is a typed box like LOAD (`set_load_rate {mwe_per_min}`, `control_state.load_rate_mwe_min`): whole MWe/min, arrows 1, clamped 1–200, default 5 (Ginna UFSAR 10.1.2.1, read live from the envelope). Ceiling 200 = the runback's sourced 200 %/min, a lower bound on valve speed; no stroke time in the corpus (UNVERIFIED).
+- The LOAD box's target walks toward the dial at RATE in BOTH directions (was: raises at 5 %/min, cuts landed whole). UNLOAD, a turbine trip, a cut on a tripped turbine and the automatic runback (`immediate: true`) stay instant. The Simplified PWR keeps its one-step cut (declared; owner review on #959).
+- MEASURED (full power, rods untouched, `run_pwr2_shell` group L): 100 → 75 MWe at 5 MWe/min, C-7 never arms, dump 0 %, power 73.8–74.3 % from +5 to +20 min (was: one-step cut, C-7 armed, dump 54 %, power 91.1 %). 100 → 0 at 5: C-7 signal peaks 4.99977 %/min against its > 5. 100 → 75 at 6 MWe/min and at 10: arms. Typed 7 → 7, 5.4 → 5, 1000 → 200, 0 → 1.
+- Saves: the rate rides the save (`_loadRateMweMin`); an older save loads at 5.
+- Walkthroughs: raise power step 4 and lower power step 2 grade **RATE 5 MWe/min or less** (last row; met on arrival at the default). The full-power opener's load beat takes the walk: the dump stays shut, power follows the load (power 81.0 → 73.3 % → 79.1 %, Tavg 588.9 → 580.4 °F after the rods beat).
+- Manuals: 02 §3 card row, 03 §12.2 (card layout, RATE, procedures), §12.4 rpm row, §18 `set_load_rate`; 04 PWR-N07/N08; 09 §10.0; 12 §7.3 and §12.21.
+
 ## [Alpha 1.11.2] — 2026-12-18
 
 ### Changed — Atomic Sandbox v0.2.0 (site, 2026-12-17)
@@ -57,14 +68,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — Three Mile Island: the core stays uncovered until injection restarts (#956, owner playtest)
 
 - After the PORV block valve shut with injection off, the core re-covered by itself (uncovered 0.75 → 0 between 150 and 163 min, seed 4660) while inventory kept falling; Rogovin: "with all that steam in the system, no natural circulating flow occurs. The system stagnates." Two terms were wrong: the froth rule counted manometer-driven filling flow as circulation (`circShare` in pwr2_sources, used by pwr2_reactor), and the siphon test ignored hydrogen in the generator tubes (`fluidShare` = V/V0; the gas's own mass is dropped from the column, declared). MEASURED list route: uncovered 102.4 → 89.0 min, damaged 146.8 → 130.8 min, 63–70 % uncovered from block valve + 5 min to START; the HPI STOP cliff is gone (STOP 4½/8/10/11/13/15 min damages at 124/131/137/141/146/151 min). Start list rev 3: fuel row 2 h 11 above the block valve, uncover row 1 h 29, STOP ~3 h 42, late-branch LETDOWN "once level is over 20 %"; old saves renumber. Critic PASS.
-
-### Changed — load cuts walk, at a LOAD RATE the operator sets (#959, owner rulings 2026-12-18)
-
-- Owner: "We are ramping load up so it would make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops." then "1. Let's add the load rate setting." The LOAD box's target now walks in both directions at the turbine card's new **RATE** box: 1, 2, 5, 10, 20 or 200 %/min, default the procedure's 5 %/min (Ginna UFSAR 10.1.2.1; WAT 05 Transients 5.01/5.02). 200 %/min is the ceiling — the runback's sourced speed, a lower bound on valve speed; no valve stroke time is in the corpus (UNVERIFIED). UNLOAD, a turbine trip, the runback and a cut on a tripped turbine stay instant.
-- MEASURED (full power, rods untouched): 100 → 75 MWe at 5 %/min, C-7 never arms, dump 0 %, power 74.0 % at the end of the walk and 73.8–74.3 % for the next 15 min (was: one-step cut, C-7 armed, dump 54 %, power 91.1 %). 100 → 0 MWe at 5 %/min: C-7 signal peaks 4.99977 %/min against its > 5 %/min arm. At 10 %/min the same 25 MWe cut arms C-7. TAVG DEV HI lights once at the end of the 100 → 75 walk (indicated peak 20.7 °F); 80 and 90 MWe do not.
-- The turbine card's rows close up to fit RATE (the board does not grow). Saves: the rate rides the save; an older save loads at 5 %/min. The Simplified PWR keeps its one-step cut (its spec rows were measured on it; owner review asked on #959).
-- Walkthroughs: raise power 4 and lower power 2 grade **RATE 5 %/min or slower** (last row, re-grades). Lower power's notes no longer say the cuts arm the dump. The full-power opener's load beat takes the walk: the dump stays shut, power follows the load, and the rods beat's line is re-measured (power 81.0 → 73.3 % → 79.1 %, Tavg 588.9 → 580.4 °F).
-- Fixtures that needed a load *rejection* use the engine door (`immediate: true`, the automatic runback's form) or RATE 200; `#933`'s "LOAD 0 trips the reactor" check is now UNLOAD's.
 
 ### Fixed — Three Mile Island: no verdict from a pump bumped back on mid-accident (#955, owner playtest)
 

@@ -37,7 +37,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   async function sec(n) { for (var i = 0; i < n; i++) await p.evaluate(function () { return new Promise(function (res) { var d = RD.__dev;
     d.service().advanceCycles(10); requestAnimationFrame(function () { for (var j = 1; j < 5; j++) d.drawChart(); res(); }); }); }); }
   await sec(60);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', pct_per_min: 200 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });   /* #959: the cut walks at RATE; 200 %/min keeps this a cut, not a 4-minute ramp */
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', mwe_per_min: 200 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });   /* #959: the cut walks at RATE; 200 %/min keeps this a cut, not a 4-minute ramp */
   await sec(120);
   // ---- 1 band fit
   var bands = await p.evaluate(function () { return { b: RD.__dev.chartBands(), win: RD.__dev.chart().window }; });
@@ -56,7 +56,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   ck('the Load Setting is a chart option and is drawn (a trace lane, or a numeric row when the stack is full)', ls.lane, JSON.stringify(ls));
   ck('its lane reads control_state.load_cmd_mwe (80 MWe after the cut)', ls.val === Math.round(ls.cmd) + ' MWe' && Math.round(ls.cmd) === 80, ls.val + ' vs ' + ls.cmd);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', pct_per_min: 5 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });   /* #959: back to the default RATE so the reference lags the dial */
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', mwe_per_min: 5 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });   /* #959: back to the default RATE so the reference lags the dial */
   await sec(10);
   var up = await p.evaluate(function () {
     function lane(id) { var r = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"]'), n = document.querySelector('#chartFloats .lane-num[data-ser="' + id + '"]');

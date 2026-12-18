@@ -423,13 +423,20 @@
    * instant. WAT 05 Transients 5.01/5.02 are the procedure's pair: "Ramp Load Increase, 50 - 100%,
    * 5%/min" and "Ramp Load Decrease, 100 - 50%, 5%/min".
    *
-   * THE CHOICES, `LOAD_RATE.choices` (%/min of rated): 1, 2, 5, 10, 20, 200. The default is the
-   * envelope's 5, read live (never retyped). 200 is the CEILING — the control valves' physical
+   * THE RATE BOX, `LOAD_RATE` (MWe per minute — this plant is rated 100 MWe, so 1 MWe/min is
+   * 1 %/min of rated), RE-RULED THE SAME DAY *(OWNER RULINGS, 2026-12-18, Blueprint/RULINGS.md:
+   * "Don't make each click worth more than 1, I can type in the larger steps."; "Put the rate box
+   * under load box and shift the other elements down."; "Default starting  ramp speed should be
+   * 5.")*: a typed box like LOAD, free entry, whole MWe/min (the arrows step 1, the value is
+   * rounded to the whole number the box draws), clamped to [`min`, `max`]. The default is the
+   * envelope's sourced 5 %/min of rated, read live (never retyped): Ginna UFSAR 10.1.2.1
+   * (ML20339A040) "ramp increases of 5% of full power per min ... Similar step and ramp load
+   * reductions are possible". `max` 200 MWe/min is the CEILING — the control valves' physical
    * speed — and it is a sourced LOWER BOUND, not a stroke time: the OTdT/OPdT runback drives this
    * same machine's load reference at "200%/min for 1.5 sec" (WTSM 11.3, `pwr2_engine` runback), so
    * the valves follow at least that fast. No valve stroke time is in any lane's corpus
-   * (find_source, 2026-12-18): a faster ceiling is UNVERIFIED and not offered. 1, 2, 10, 20 are
-   * [derived] steps either side of the procedure's 5, no source names them.
+   * (find_source, 2026-12-18): the ceiling is UNVERIFIED. `min` 1 MWe/min is [derived]: the
+   * smallest step the arrows make; a zero rate would freeze the turbine with a LOAD box ahead of it.
    *
    * THE PROCEDURE'S 5 %/min IS WHAT KEEPS THE DUMP OUT OF A CUT, MEASURED (full power, rods
    * untouched, seed-free shell). The steam dump's loss-of-load arm is "a ramp load decrease at a
@@ -438,6 +445,7 @@
    *
    *      100 -> 75 MWe at  5 %/min   5.00 min   peak C-7 signal 4.589 %/min    never arms, power 74.0 %
    *      100 ->  0 MWe at  5 %/min  20.00 min   peak C-7 signal 4.99977 %/min  never arms
+   *      100 -> 75 MWe at  6 MWe/min                                          ARMS (the first whole RATE over it)
    *      100 -> 75 MWe at 10 %/min                                            ARMS (dump opens)
    *      the one-step cut this replaced: 100 -> 75 armed C-7, dump 54 %, power 91.1 % at 2.5 min
    *
@@ -466,21 +474,19 @@
    *  - The engine's `load_mwe` door itself, which every automatic path writes.
    */
   function loadRampMweS(e) {
-    /* MWe per SECOND, from the operator's loading rate (default the sourced envelope) and the
-     * turbine's own rating. */
-    return (loadRatePctMin(e) / 100) * RD.turbine.TURB.mwe_rated / 60;
+    /* MWe per SECOND, from the operator's loading rate (MWe per minute). */
+    return loadRateMweMin(e) / 60;
   }
-  /* THE OPERATOR'S LOADING RATE, %/min of rated — see the note above. Unset = the envelope's
-   * sourced 5, read live; set only through `set_load_rate`, which snaps to a choice. */
-  var LOAD_RATE = { choices: [1, 2, 5, 10, 20, 200] };
-  function loadRatePctMin(e) {
-    var r = e && e._loadRatePctMin;
-    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;
+  /* THE OPERATOR'S LOADING RATE, MWe/min — see the note above. Unset = the envelope's sourced
+   * 5 %/min of rated, read live; set only through `set_load_rate`, which rounds and clamps. */
+  var LOAD_RATE = { min: 1, max: 200 };
+  function loadRateMweMin(e) {
+    var r = e && e._loadRateMweMin;
+    return (typeof r === 'number' && isFinite(r) && r > 0) ? r
+         : RD.turbine.ENVELOPE.ramp_pct_per_min / 100 * RD.turbine.TURB.mwe_rated;
   }
-  function snapLoadRate(v) {
-    var c = LOAD_RATE.choices, best = c[0];
-    for (var i = 1; i < c.length; i++) if (Math.abs(c[i] - v) < Math.abs(best - v)) best = c[i];
-    return best;
+  function clampLoadRate(v) {
+    return Math.max(LOAD_RATE.min, Math.min(LOAD_RATE.max, Math.round(v)));
   }
   /* the operator's ASK. Clamped the same way the engine door clamps, so the dial cannot hold a
    * number the plant would refuse and then walk toward it for ever. */
@@ -655,11 +661,10 @@
     /* THE DIAL, not the reference — the walk is in step() (see THE OPERATOR'S LOAD DIAL above). */
     /* `immediate: true` is the control layer's AUTOMATIC runback (pwr_control PWR_RUNBACKS `command`):
      * an automatic path, so it bypasses the operator's walk in both directions. No board control sends it. */
-    /* the LOAD RATE selector (OWNER RULING 2026-12-18). Snapped to a choice: the board offers a short
-     * list, not free entry, and a scripted value lands on the nearest one rather than off the list. */
+    /* the RATE box (OWNER RULINGS 2026-12-18): MWe/min, typed, whole numbers, clamped to LOAD_RATE. */
     set_load_rate:    function (e, c) {
-      var v = +(c.pct_per_min !== undefined ? c.pct_per_min : c.value);
-      if (isFinite(v) && v > 0) e._loadRatePctMin = snapLoadRate(v);
+      var v = +(c.mwe_per_min !== undefined ? c.mwe_per_min : c.value);
+      if (isFinite(v)) e._loadRateMweMin = clampLoadRate(v);
     },
     set_load_target:  function (e, c) {
       var v = c.mwe !== undefined ? c.mwe : c.value;
@@ -2575,8 +2580,8 @@
        * directive was written against the retired plant and is honoured here for the first
        * time. Falls back to the reference for a plant that has not stepped yet. */
       load_cmd_mwe: e._loadDialMwe !== undefined ? e._loadDialMwe : e.tb.load_target_mwe,
-      /* the operator's loading rate, %/min of rated (#959) — what the LOAD RATE box reads */
-      load_rate_pct_min: loadRatePctMin(e),
+      /* the operator's loading rate, MWe/min (#959) — what the turbine card's RATE box reads */
+      load_rate_mwe_min: loadRateMweMin(e),
       steam_dump_pct: ts.steam_dump_valve_pct !== undefined ? ts.steam_dump_valve_pct : 0,
       /* real since #506: the dump-mode door is commanded from the board — the DRIVER is the
        * commanded selection (dcDrivers.mode, forwarded each step); the controller default
@@ -2856,7 +2861,7 @@
          * the pre-limiter state exactly. */
         _loadDialMwe: e._loadDialMwe,
         /* the operator's LOAD RATE (#959) — an old save carries none and lands on the envelope's 5 */
-        _loadRatePctMin: e._loadRatePctMin,
+        _loadRateMweMin: e._loadRateMweMin,
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
@@ -3061,7 +3066,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.shell = {
-    PWR2Engine: PWR2Engine, LOAD_RATE: LOAD_RATE, loadRatePctMin: loadRatePctMin,
+    PWR2Engine: PWR2Engine, LOAD_RATE: LOAD_RATE, loadRateMweMin: loadRateMweMin,
     MAPPED: MAPPED, REHOMED: REHOMED, REFUSED: REFUSED
   };
 })(globalThis);

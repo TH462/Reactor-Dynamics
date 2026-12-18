@@ -175,13 +175,11 @@
   // the active display unit by boundsFor(). The renderer clamps every setpoint box to these
   // and auto-corrects an out-of-range entry to the nearest bound (both min and max).
   // Sourced from the engine limits so a retune keeps the UI honest.
-  /* the LOAD RATE box's list — the engine's own when loaded (pwr2_shell LOAD_RATE), else the same numbers */
-  var LOAD_RATE_CHOICES = (window.RD && RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.LOAD_RATE && RD.pwr2.shell.LOAD_RATE.choices) || [1, 2, 5, 10, 20, 200];
-  var _loadRateSeen = 5;
-  function nearestRate(v) { var c = LOAD_RATE_CHOICES, b = c[0]; for (var i = 1; i < c.length; i++) if (Math.abs(c[i] - v) < Math.abs(b - v)) b = c[i]; return b; }
+  /* the RATE box's bounds — the engine's own when loaded (pwr2_shell LOAD_RATE), else the same numbers */
+  var _LR = (window.RD && RD.pwr2 && RD.pwr2.shell && RD.pwr2.shell.LOAD_RATE) || { min: 1, max: 200 };
   var NUM_BOUNDS_BASE = {
     imro8rmka2y: [0, _ID.mwe_rated || 100],                          // generator load, MW (rated)
-    bdLoadRate: [1, 200],                                            // LOAD RATE, %/min (#959: pwr2_shell LOAD_RATE.choices ends)
+    bdLoadRate: [_LR.min, _LR.max],                                  // RATE, MWe/min (#959: pwr2_shell LOAD_RATE)
     imro8xhy2me: [0, 120 * GPM_FEED_PER_PCT],                        // SG feed, gpm (feed pump 0-120%)
     imro929i738: [0, 100],                                           // pzr spray, %
     imro96mj15p: [0, 100],                                           // pzr heater, %
@@ -241,7 +239,7 @@
   // Both boxes here are unit-neutral, so these are absolute and outrank the family step.
   var NUM_STEP = {
     imro8rmka2y: 1,    // generator load: nudge 1 MW per arrow press (authored default was 20)
-    bdLoadRate: 1,     // LOAD RATE: an arrow press moves ONE CHOICE (the setter snaps in the press's direction)
+    bdLoadRate: 1,     // RATE: 1 MWe/min per arrow press (OWNER 2026-12-18: "Don't make each click worth more than 1")
     imrpq29jo7t: 1     // boron target: nudge 1 ppm per arrow press (authored default was 20)
   };
 
@@ -1055,11 +1053,12 @@
   // the valve, and the discharge leaves the valve level and enters the tank's left wall at SAFETY_TANK_PORT_Y.
   var SAFETY_MARK_L = 851, SAFETY_MARK_T = 234, SAFETY_TANK_PORT_Y = 13, PRT_LEFT = 893, PZR_TAP_DX = -20;
   var EXTRA_ITEMS = [
-    /* LOAD RATE (#959, OWNER RULING 2026-12-18) — a bottom row on the TURBINE-GENERATOR card, in the 30 px its other rows
-     * give up (`shiftRightColumn`, docPatches). The box matches LOAD's above it. */
-    { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1480, top: 336, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
-    { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate pct_per_min ⇄ cs.load_rate_pct_min',
-      left: 1535, top: 331, label: '', width: 100, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: '%/min' },
+    /* RATE (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other elements down.";
+     * "Do we need Rpm?  We could drop it") — the row under LOAD on the TURBINE-GENERATOR card; the buttons, OUTPUT
+     * and GOVERNOR move down one row (RATE_ROW_TOPS) into the room the TURBINE rpm row left (DOC_REMOVE). Same box as LOAD. */
+    { id: 'bdLoadRateLbl', kind: 'text', name: '', left: 1465, top: 249, text: 'RATE', fontSize: 14, color: '#9fb3c4', weight: 600, mono: true },
+    { id: 'bdLoadRate', kind: 'number', name: 'Load rate input  ·  sim: set_load_rate mwe_per_min ⇄ cs.load_rate_mwe_min',
+      left: 1522, top: 244, label: '', width: 123, value: 5, step: 1, digits: 0, editable: true, color: '#4fe3ff', fontSize: 14, unit: 'MW/min' },
     // 455/470, the coordinates the deleted REACTIVITY pair occupied (see DOC_REMOVE) — item 5
     // asks for the readout to move UP into that slot, not for a gap where it used to be.
     // RCP FLOW, under the RCP card *(OWNER DIRECTIVE, 2026-08-04: "RCP needs flow indication.
@@ -1440,18 +1439,11 @@
      * then watch the machine walk there at its own rate, which is how a real EHC thumbwheel
      * behaves. The RATE LIMIT IS UNTOUCHED — this changes what the control reads, not how
      * fast the plant may move. Falls back to the reference before any load is set. */
-    /* LOAD RATE (#959, OWNER RULING 2026-12-18: "1. Let's add the load rate setting."). How fast the turbine's
-     * load reference walks to the LOAD box's target, both directions; the dial still sets WHERE. A short list,
-     * not free entry (pwr2_shell LOAD_RATE.choices): an arrow press moves one choice in its direction, a typed
-     * number lands on the nearest choice. Default the procedure's 5 %/min. */
-    bdLoadRate: { set: function (v) {
-        var c = LOAD_RATE_CHOICES, cur = _loadRateSeen, pick = null, i;
-        if (v > cur) { for (i = 0; i < c.length; i++) if (c[i] > cur) { pick = c[i]; break; } if (pick === null) pick = c[c.length - 1]; if (v > pick) pick = nearestRate(v); }
-        else if (v < cur) { for (i = c.length - 1; i >= 0; i--) if (c[i] < cur) { pick = c[i]; break; } if (pick === null) pick = c[0]; if (v < pick) pick = nearestRate(v); }
-        else pick = cur;
-        cmd({ action: 'set_load_rate', pct_per_min: pick });
-      },
-      get: function (s) { var r = CS(s).load_rate_pct_min; if (r != null && isFinite(r)) _loadRateSeen = r; return r != null ? r : 5; } },
+    /* RATE (#959, OWNER RULINGS 2026-12-18). How fast the turbine's load reference walks to the LOAD box's
+     * target, both directions, in MWe/min; LOAD still sets WHERE. Typed like LOAD (Enter), arrows 1 MWe/min,
+     * default 5; the engine rounds to a whole number and clamps to pwr2_shell LOAD_RATE. */
+    bdLoadRate: { set: function (v) { cmd({ action: 'set_load_rate', mwe_per_min: v }); },
+      get: function (s) { var r = CS(s).load_rate_mwe_min; return r != null ? r : 5; } },
     imro8rmka2y: { set: function (v) { cmd({ action: 'set_load_target', mwe: v }); },
       get: function (s) { var c = CS(s); return c.load_cmd_mwe != null ? c.load_cmd_mwe : c.load_target_mwe; } },   // Generator Load MW
     /* A SETPOINT BOX READS BACK THE SETPOINT, NOT THE DELIVERY (#516 item 1, 2026-08-29) — but
@@ -1755,7 +1747,6 @@
      * Resolved through `bankFullScale`, which types no bank size at all — see its comment. */
     imrpk4pjcpd: function (s) { var g = rodGroup(s, 'control_rods'); return g ? { text: String(g.steps), unit: '/' + bankFullScale(g) } : '0'; },
     imrpnzfsfcx: function (s) { var g = rodGroup(s, 'shutdown_rods'); return g ? { text: String(g.steps), unit: '/' + bankFullScale(g) } : '0'; },
-    imrppee04aj: function (s) { return r0(IN(s).turbine_rpm); },                                        // turbine rpm
     // ---- steam-side indications, authored in the 2026-08-05 diagram (#371) ----
     // Read positionally off the board: each sits beside the valve it reports, and the
     // builder's copied names ("STEAM TURB FLOW" on three of them) do NOT identify them.
@@ -4232,7 +4223,7 @@
       'imsgt8to27x', 'imrr1gttt2l', 'imsgupfprkp', 'ims31ngjkf8' /* steam flow */, 'imsgunuyvon', 'imsguptyg16', 'imrqzuhzre3',
       'imro8k5pzem' /* TURBINE-GENERATOR card */, 'imrop5ouw7h' /* STEAM DUMP card */, 'imsgt1ebv1d' /* ATMOS DUMP card */,
       'ims3v3lpw5v' /* CONDENSER COOLING card */,
-      'imrppeh5hkb', 'imrppej8ulo', 'imrppee04aj' /* output, governor, turbine rpm */, 'imrppq5r7kw' /* dump status */, 'bdAdvPct' /* ADV % */, 'imrr1gwi93j' /* SG pressure */, 'ims3wm0d0bu' /* steam flow */,
+      'imrppeh5hkb', 'imrppej8ulo' /* output, governor */, 'imrppq5r7kw' /* dump status */, 'bdAdvPct' /* ADV % */, 'imrr1gwi93j' /* SG pressure */, 'ims3wm0d0bu' /* steam flow */,
       'ims2imn1nny' /* SG Level */,
     ],
     feed: [
@@ -4820,6 +4811,12 @@
   // the 1/M plot are both written against. Two readouts for one fact is DESIGN_CRITERIA Q4.
   // PERIOD takes the vacated slot (see EXTRA_ITEMS) rather than leaving a hole.
   var DOC_REMOVE = {
+    /* THE TURBINE RPM ROW (OWNER, 2026-12-18: "Do we need Rpm?  We could drop it", on the RATE box taking the
+     * card's last row — "Where you proposed we put the rate limit is where the turbine rpm is."). Its label and
+     * value leave the TURBINE-GENERATOR card; the rows below LOAD move down into the room (RATE_ROW_TOPS). The
+     * speed stays on the strip chart ('rpm') and in the side-panel readouts. */
+    imrppgddg4e: 1,    // "Turbine" rpm caption
+    imrppee04aj: 1,    // turbine rpm value
     /* LETDOWN A 3 % and B 4 % (OWNER RULING 2026-12-14, row 4: OPEN/SHUT). A-only and B-only were
      * the same plant (the engine keeps one fraction); OPEN and SHUT take the top two slots. */
     imrmtimrch3: 1,    // A 3% (letdown)
@@ -5199,7 +5196,6 @@
       imrppvnburd: { props: { text: 'LOAD' } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
-      imrppgddg4e: { props: { text: 'TURBINE' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against
       // #5aad7c on every other automation control *(OWNER, 2026-08-01: "the auto rod button
       // doesn't follow the color convention. Auto on it should be green not white.")*.
@@ -5459,19 +5455,23 @@
       condenser: { props: { left: 1193 } }
     }
   };
-  /* THE RATE ROW'S ROOM (#959). The TURBINE-GENERATOR card was full and every column of the board ends at the same
-   * y, so the card does NOT grow (a taller board re-flows the whole layout at 1366x768): its rows close up instead —
-   * LOAD 215 -> 212, the button row 255 -> 244 at 22 px tall, the three readouts from a 25 px pitch to 18 — and RATE
-   * takes the freed 30 px at the bottom. Absolute and idempotent, like DOC_PATCHES. */
-  var RATE_ROW_TOPS = { imro8rmka2y: 212, imrppvnburd: 217, imro8ktzs3u: 244, imro8lddxi: 244, imro8len0oi: 244,
-                        imrppilyy52: 269, imrppeh5hkb: 269, imrppim9gdg: 287, imrppej8ulo: 287, imrppgddg4e: 305, imrppee04aj: 305 };
-  var RATE_ROW_BTN_H = 22;
+  /* THE RATE ROW'S ROOM (#959, OWNER RULINGS 2026-12-18: "Put the rate box under load box and shift the other
+   * elements down."; "Do we need Rpm?  We could drop it"). RATE takes the row under LOAD; the button row and the two
+   * readouts move down one row each into the TURBINE rpm row's room (DOC_REMOVE), so the card keeps its 170 px and
+   * nothing below it moves. LOAD 215 -> 212 (label 220 -> 217), RATE 244 (EXTRA_ITEMS), buttons 255 -> 278, OUTPUT
+   * 285 -> 310, GOVERNOR 310 -> 335; the LOAD and RATE boxes 1522, 123 px wide (was LOAD 1535, 100),
+   * their labels at 1465 with OUTPUT's (was LOAD 1480). Absolute and
+   * idempotent, like DOC_PATCHES. */
+  var RATE_ROW_TOPS = { imro8rmka2y: 212, imrppvnburd: 217, imro8ktzs3u: 278, imro8lddxi: 278, imro8len0oi: 278,
+                        imrppilyy52: 310, imrppeh5hkb: 310, imrppim9gdg: 335, imrppej8ulo: 335 };
   function shiftRightColumn(doc) {
     (doc.items || []).forEach(function (it) {
       var t = RATE_ROW_TOPS[it.id];
       if (t == null) return;
       it.top = t;
-      if (it.kind === 'button') it.height = RATE_ROW_BTN_H;
+      /* LOAD widens with RATE (same left edge and width) so "200 MW/min" fits: at 100 px the unit left room for one digit */
+      if (it.id === 'imro8rmka2y') { it.left = 1522; it.width = 123; }
+      if (it.id === 'imrppvnburd') it.left = 1465;   /* LOAD's label onto OUTPUT's and GOVERNOR's left edge, clear of the wider box */
     });
   }
   function applyDocPatches(doc) {

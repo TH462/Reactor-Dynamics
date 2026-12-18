@@ -1133,20 +1133,17 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', CI, '12.2'),
     bdLoadRate: e('Load Rate',
-      'How fast the turbine walks to the LOAD you set, in % of rated per minute — up and down. The procedure rate is 5 %/min.',
-      'LOAD says where; RATE says how fast. The choices are 1, 2, 5, 10, 20 and 200 %/min; the arrows step through them. ' +
-      'At 5 %/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 %/min), ' +
+      'How fast the turbine walks to the LOAD you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
+      'LOAD says where; RATE says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
+      'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
       'so the reactor follows the turbine down on its own temperature feedback; faster, the dump arms and opens. ' +
-      'From low power a fast RAISE can empty the pressurizer. UNLOAD and TRIP do not walk: they take the load off at once.', CI, '12.2'),
+      'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
+      'UNLOAD and TRIP do not walk: they take the load off at once.', CI, '12.2'),
     turbineGenerator: e('Turbine and Generator',
       'Steam turbine driving the generator — where thermal power becomes electrical power.',
       'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +
       'megawatts on the grid. Blade motion tracks shaft speed (~1800 rpm when synchronized), so after ' +
       'a trip or planned offline you can watch it coast down rather than freeze.', CI, '12.0'),
-    imrppee04aj: e('Turbine RPM',
-      'Turbine shaft speed.',
-      'About 1800 rpm class when synchronized. On a trip it coasts down rather than stopping — the ' +
-      'rotor carries a great deal of energy.', CI, '12.4'),
     imrppeh5hkb: e('Generator Output',
       'Gross electrical output in MWe.',
       'The plant\'s product, and the honest measure of how much heat the secondary side is removing. ' +
@@ -1256,6 +1253,7 @@
     bdCtmtLbl: 'bdCtmtPress',           // "CTMT" caption of the containment pressure (#100)
     bdSafetyMark: 'bdSafetyValve',      // "SAFETY" mark on the valve symbol
     bdPrtSprayLbl: 'bdPrtSpray',        // "PRT" caption over the relief tank SPRAY button (#953)
+    bdLoadRateLbl: 'bdLoadRate',        // "RATE" caption of the turbine card's RATE box (#959)
     imsgt7mfbq1: 'ims2jf7fv7m',         // the PORV panel surround
     ims3wu2kxnl: 'imrr1gwi93j'          // "STEAM PRESS" caption over the SG pressure reading
   };

@@ -60,7 +60,7 @@
       return r && r.text === 'MANUAL — off — main feedwater isolated (AFW has the SGs)'
         ? true : JSON.stringify(r);
     })() === true);
-    ck('driver: liveNote is null for an item that owns no channel', liveNoteFor('imrppee04aj', s) === null);
+    ck('driver: liveNote is null for an item that owns no channel', liveNoteFor('imrppeh5hkb', s) === null);
     // ---- the SCRAM button's RESET half (#75) --------------------------------------------
     // The button drew "PRESS TO RESET" from the day it was built while onScramReset was an
     // empty stub, so an operator pressed it and nothing happened at all — no reset, no

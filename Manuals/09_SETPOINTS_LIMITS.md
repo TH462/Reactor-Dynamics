@@ -2,7 +2,7 @@
 
 **Document:** PWR-SP-01  
 **Title:** Operating Limits and Protection Setpoints — PWR  
-**Revision:** 35  
+**Revision:** 36  
 **Source:** the as-built plant; normal values captured from the live engine  
 
 **NOTE:** Values are trainer setpoints (SI). Real US plant Tech Specs differ.
@@ -508,11 +508,11 @@ Commercial practice keeps boron sufficient for at least **1 % Δk/k** (WTSM 19.2
 |-----------|------------------|
 | Rated MWe | **100** |
 | Dispatch modes | **One** — the operator's load target. There is no Follow or Disconnected selector; the machine is taken off line with **UNLOAD** (**03** §12.1) |
-| **Load-target ramp rate — RAISES ONLY** | **5 % of rated per minute = 5 MWe/min**, applied to a load **increase**. What you type is the dialled target and lands on the board at once; the effective target the turbine sees walks up toward it at this rate. 0 → 100 MWe is a **20-minute** ramp. [sourced] Ginna UFSAR chapter 10, section 10.1.2.1 (ML20339A040) |
-| **Load reductions** | **NOT RATE-LIMITED — a cut takes effect at once, any size.** Three reasons: a decrease *swells* the pressurizer rather than shrinking it into the 17 % cut, so it is the safe direction; it is the retired plant's own ruled design; and limiting it would put the dial's reduction rate exactly on C-7's arming threshold (row below), taking the graded steam-dump ride-out away from the operator. The source's *"similar step and ramp load reductions are possible"* is a statement of what the machine can absorb, not a limit on the operator |
-| **Step load change** | **NOT MODELLED.** The same source allows a **10 % of rated** step; a raise ramps in all cases, deliberately — one rule rather than two regimes (**12** §12.0) |
-| Ramp exemptions | Every reduction; the **OTΔT/OPΔT runback** (200 %/min, and it carries the dial down with it); a **turbine trip**; and **UNLOAD** |
-| C-7 loss-of-load dump arming | On a decrease **faster than 5 %/min** (§3.0) — the *same* sourced number as the raise ramp. Because reductions are not limited, **a dial cut still arms it**, as does **UNLOAD** |
+| **Load-target walk rate — the RATE box** | **Operator-set, both directions: 1 – 200 MWe/min, whole numbers, default 5 % of rated per minute = 5 MWe/min.** What you type in LOAD is the dialled target and lands on the board at once; the effective target the turbine sees walks toward it, up or down, at the **RATE** box's rate (**03** §12.2). At the default, 0 → 100 MWe is a **20-minute** ramp and 100 → 75 MWe a 5-minute one. Default [sourced] Ginna UFSAR chapter 10, section 10.1.2.1 (ML20339A040): *"ramp increases of 5% of full power per min ... Similar step and ramp load reductions are possible"*. Ceiling 200 MWe/min: the runback's sourced 200 %/min (WTSM 11.3), a lower bound on valve speed — no valve stroke time in the sources, **unverified** |
+| **Load reductions** | **Walk at RATE, like raises** (owner rulings 2026-12-18). At 5 MWe/min a cut stays under the C-7 arm (row below); faster, it arms |
+| **Step load change** | **NOT MODELLED.** The same source allows a **10 % of rated** step; LOAD always walks, deliberately — one rule rather than two regimes (**12** §12.0) |
+| Walk exemptions | The **OTΔT/OPΔT runback** (200 %/min, and it carries the dial down with it); a **turbine trip** (a cut typed on a tripped turbine lands at once); and **UNLOAD** |
+| C-7 loss-of-load dump arming | On a decrease **faster than 5 %/min** (§3.0) — the *same* sourced number as the default RATE. Measured from full power, rods untouched: 100 → 75 MWe at 5 MWe/min never arms it (100 → 0 MWe peaks the arming signal at 4.99977 %/min); at 6 MWe/min it arms. **UNLOAD** always arms it |
 
 ---
 
