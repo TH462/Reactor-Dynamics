@@ -69,7 +69,7 @@
   };
 
   var GRID_SEC = 1.0;      // never sample finer than this, however slowly the plant is run
-  var MAX_SAMPLES = 14400; // 4 h at 1× · 24 h at 3600×, where the grid is 6 s
+  var MAX_SAMPLES = 28800; // 8 h at 1× · 48 h at 3600×, where the grid is 6 s (14,400 -> 28,800 2026-12-18, owner: "sends the whole recording instead of cutting it off"; the Worker cap went 2 -> 4 MB with it)
   var MAX_EVENTS = 5000;
   var MAX_COMMANDS = 2000;
   var EPS = 1e-9;
