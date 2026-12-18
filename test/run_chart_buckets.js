@@ -237,13 +237,17 @@ function checks(CM, only) {
  * bucketMeans assumes ui/app.js changes chartBuf ONLY by: pushing new rows at the end (strictly later t), popping
  * off the end (a rewind), shifting off the front (retention), and building a NEW array (thinning, every reset);
  * never a write into a stored row. Every write site in app.js is collected and must match this allowlist exactly.
- * Blind spot: a write through an alias (`var r = chartBuf[k]; r.v[0] = …`) — none today; grep before adding one. */
+ * Row-method writes (.set, .fill, ...), nested brackets and Object.assign are caught by a second pattern (critic round 2). Blind spot: a write through an alias (`var r = chartBuf[k]; r.v[0] = …`) — none today; grep before adding one. */
 var APP = fs.readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8');
 var ALLOW = { 'var chartBuf = []': 1, 'chartBuf.pop(': 1, 'chartBuf.push({ t: fg,': 1, 'chartBuf.push({ t: gridT,': 1,
               'chartBuf.shift(': 1, 'chartBuf = keep': 1, 'chartBuf = []': 3 };
 function writeSites(src) {
   var re = /(var\s+)?chartBuf(\s*=(?!=)\s*[\w\[\]]+|\.(push|pop|shift|unshift|splice|sort|reverse|fill|copyWithin)\s*\((\{\s*t:\s*\w+,)?|(\[[^\]]*\])+(\.\w+|\[[^\]]*\])*\s*(=(?!=)|[-+*\/|&]=|\+\+|--)|\.length\s*=(?!=))/g, m, got = {};
   while ((m = re.exec(src))) { var k = m[0].replace(/\s+/g, ' ').replace(/\(\{ t: (\w+),$/, '({ t: $1,'); got[k] = (got[k] || 0) + 1; }
+  /* critic round 2 LOW-1: in-place writes made through a METHOD on a stored row (or its arrays), nested brackets, and
+   * Object.assign onto chartBuf or a row. None is allowed, so any hit is reported as an unexpected site. */
+  var re2 = /chartBuf\[(?:[^\[\]]|\[[^\]]*\])*\](?:\.\w+|\[(?:[^\[\]]|\[[^\]]*\])*\])*\.(set|fill|copyWithin|sort|reverse|splice|push|pop|shift|unshift)\s*\(|chartBuf\[[^\]]*\[[^\]]*\][^\]]*\]\s*(?:\.\w+|\[[^\]]*\])*\s*(?:=(?!=)|[-+*\/|&]=|\+\+|--)|Object\.assign\(\s*chartBuf/g;
+  while ((m = re2.exec(src))) { var k2 = 'ROW-METHOD ' + m[0].replace(/\s+/g, ' '); got[k2] = (got[k2] || 0) + 1; }
   return got;
 }
 function siteCheck(src) {
@@ -258,7 +262,9 @@ var base = checks(load(SRC));
 base.forEach(function (c) { ck(c.name, c.ok, c.note); });
 var sc0 = siteCheck(APP); ck('app.js writes chartBuf only at the allowed sites', sc0.ok, sc0.note);
 [['a write into a stored row', 'chartBuf[chartBuf.length - 1].v[0] = 0;'], ['an in-place sort', 'chartBuf.sort(function (a, b) { return a.t - b.t; });'],
- ['a splice into the middle', 'chartBuf.splice(3, 1);']].forEach(function (inj) {
+ ['a splice into the middle', 'chartBuf.splice(3, 1);'],
+ ['a typed-array .set into a stored row', 'chartBuf[chartBuf.length - 1].v.set(x);'], ['a .fill on a stored row', 'chartBuf[0].v.fill(NaN);'],
+ ['Object.assign onto a stored row', 'Object.assign(chartBuf[k], o);'], ['a nested-bracket row write', 'chartBuf[a[i]].v[0] = 1;']].forEach(function (inj) {
   var planted = APP.replace('function drawChart() {', 'function drawChart() { ' + inj[1]);
   ck('injection red: ' + inj[0] + ' in app.js', planted !== APP && !siteCheck(planted).ok, 'watches "app.js writes chartBuf"');
 });

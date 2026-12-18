@@ -622,7 +622,7 @@ var BASELINES = {
   // with 50 re-fits, matching frame for frame. The pinned copies are dead code on purpose:
   // a check that only drove the new function would agree with whatever the new function does.
   'run_chart_math.js':     { code: 0, score: '8passed 0failed', secs: 1 },
-  'run_chart_buckets.js':  { code: 0, score: '24passed 0failed', secs: 40 },   /* 16 -> 24 MEASURED 2026-12-18 (critic round 1): app.js chartBuf write sites vs an allowlist (3 planted writes red), left edge moving back after a prune (guard off: 12 mismatches), store <= 2 x plot width (pruning off red). NEW MEASURED 2026-12-18 (lane/chartperf): drawChart's kept pixel buckets bit-identical to the pinned per-paint loop over 8 buffer cases, paint work x1.11 at 9k vs 2k rows (loop x3.99); 7 injections run in-file, each red */
+  'run_chart_buckets.js':  { code: 0, score: '28passed 0failed', secs: 40 },   /* 24 -> 28 MEASURED 2026-12-18 (critic round 2 LOW-1): row-method writes (.set/.fill/...), nested brackets and Object.assign now caught, 4 injections. 16 -> 24 MEASURED 2026-12-18 (critic round 1): app.js chartBuf write sites vs an allowlist (3 planted writes red), left edge moving back after a prune (guard off: 12 mismatches), store <= 2 x plot width (pruning off red). NEW MEASURED 2026-12-18 (lane/chartperf): drawChart's kept pixel buckets bit-identical to the pinned per-paint loop over 8 buffer cases, paint work x1.11 at 9k vs 2k rows (loop x3.99); 7 injections run in-file, each red */
   // PWR2 Layer 0 (#479) — water/steam properties for the NEW engine, built alongside the
   // current one. Asserts the correlations against PUBLISHED steam-table values, not
   // against themselves (HR10). It carries the check `engines/pwr/` cannot make in any
