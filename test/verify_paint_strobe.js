@@ -36,7 +36,7 @@
 'use strict';
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&init=hot_full_power&run=1';
-var CAP = 0.25, EPS = 0.01, COST_RATIO = 1.5;
+var CAP = 0.25, EPS = 0.01, COST_RATIO = 2.5;   // critic M-B 2026-12-18: 1.5 on a p95 of ~33 paints measured 1.23-1.48x, flaky; the first freeze was 5x
 var pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
 (async function () {
@@ -112,8 +112,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   for (var li = 0; li < draw.length; li++) { try { var why = (await cdp.send('LayerTree.compositingReasons', { layerId: draw[li].layerId })).compositingReasons || []; if (why.some(function (x) { return /animation/.test(x); })) anim++; } catch (e) {} }
   await cdp.send('LayerTree.disable');
   /* A one-shot transition (a valve swinging) or an alarm flash may hold a layer while it runs: allow one per live one. */
+  var liveNames = await p.evaluate(function () { return document.getAnimations().map(function (a) { return a.animationName || a.transitionProperty || a.constructor.name; }).filter(function (n) { return !/flowmove|raindown/.test(n); }).join(','); });
   var liveOther = await p.evaluate(function () { return document.getAnimations().filter(function (a) { try { return a.effect.getTiming().iterations !== Infinity || /Flash/.test(a.animationName || ''); } catch (e) { return true; } }).length; });
-  ck('paint mode: the board is a handful of compositor layers, none promoted by a looping animation (was 107, 61 by animation)', lt && draw.length <= 20 && anim <= liveOther, draw.length + ' drawing layers, ' + anim + ' promoted by an animation, ' + liveOther + ' one-shot/flash animations live');
+  ck('paint mode: the board is a handful of compositor layers, none promoted by a looping animation (was 107, 61 by animation)', lt && draw.length <= 20 && anim <= liveOther, draw.length + ' drawing layers, ' + anim + ' promoted by an animation, ' + liveOther + ' one-shot/flash animations live' + (liveNames ? ' [' + liveNames.slice(0, 120) + ']' : ''));
   /* COST (critic 2026-12-18: the first inline freeze made paintTick ~5x dearer). Same page, same plant, alternating 7 s
    * windows with the pose path on and off (off = every loop paused and seeked, the 691e05c2 behaviour): p95 ratio. */
   var cost = await p.evaluate(function () { return new Promise(function (res) {
@@ -123,10 +124,35 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     (function next() {
       if (i === seq.length) { StdPipe.paintTick = orig; StdPipe._inlOff(false); var q = function (v) { v.sort(function (x, y) { return x - y; }); return v.length ? v[Math.floor(v.length * 0.95)] : null; }; res({ on: q(ms.on), off: q(ms.off), n: ms.on.length + '/' + ms.off.length }); return; }
       cur = null; StdPipe._inlOff(seq[i] === 'off');
-      setTimeout(function () { cur = seq[i]; setTimeout(function () { i++; next(); }, 6000); }, 1000);   // 1 s settle: the switch paint is not counted
+      setTimeout(function () { cur = seq[i]; setTimeout(function () { i++; next(); }, 6000); }, 2500);   // 2.5 s settle: the re-freeze after a switch is not steady-state cost
     })();
   }); });
   ck('paint mode: the inline pose costs paintTick p95 at most ' + COST_RATIO + 'x the paused-and-seeked loops it replaces (CPU x6)', cost.on != null && cost.off != null && cost.on <= COST_RATIO * cost.off, 'p95 ' + (cost.on || 0).toFixed(1) + ' vs ' + (cost.off || 0).toFixed(1) + ' ms (' + (cost.on / cost.off).toFixed(2) + 'x), paints ' + cost.n);
+  /* A STOPPED PUMP STOPS (critic L-E 2026-12-18). A posed rotor is no animation, so nothing in the browser stops it: the
+   * component's own stop write (comp_pump update: `impellerG.style.animation = ''`) has to release it. Its drawn
+   * transform must stop changing within 2 paints -- on the pose path, and on the animated path clock mode uses. */
+  async function rotorStops(off) {
+    return p.evaluate(function (off) { return new Promise(function (res) {
+      StdPipe._inlOff(off);
+      var refresh = StdPipe._inlRefresh(1e9);   // only the touch can release it here, not the periodic re-check
+      var orig = StdPipe.paintTick, n = 0, seen = [], el = null, stopAt = 3;
+      el = Array.prototype.find.call(document.querySelectorAll('.pwr-board-stage *'), function (e) { return e.__animSym === 6 && /rcpSpin/.test(e.style.animation || ''); });
+      if (!el) { res({ err: 'no spinning impeller' }); return; }
+      var keep = el.style.animation;
+      StdPipe.paintTick = function () {
+        orig.apply(this, arguments); n++;
+        seen.push(el.style.transform || getComputedStyle(el).transform);   // the drawn pose: inline on the pose path, the animation's otherwise
+        if (n === stopAt) el.style.animation = '';   // what comp_pump writes when the pump stops
+        if (n === stopAt + 8) {
+          StdPipe.paintTick = orig; el.style.animation = keep; StdPipe._inlOff(false); StdPipe._inlRefresh(refresh);
+          var before = seen.slice(0, stopAt), after = seen.slice(stopAt + 2);
+          res({ movedBefore: new Set(before).size > 1, changesAfter: new Set(after).size - 1, ex: String(after[after.length - 1]).slice(0, 40) });
+        }
+      };
+    }); }, off);
+  }
+  var rs = await rotorStops(false), rc = await rotorStops(true);
+  ck('a stopped pump\'s rotor stops changing within 2 paints, on the pose path and on the animated (clock-mode) path', !rs.err && !rc.err && rs.movedBefore && rc.movedBefore && rs.changesAfter === 0 && rc.changesAfter === 0, 'pose ' + JSON.stringify(rs) + ', animated ' + JSON.stringify(rc));
   // A tight tile budget, as on a software-rendered machine: count frames the compositor drew with tiles missing.
   var fs = require('fs'), os = require('os'), tracePath = path.join(os.tmpdir(), 'rd_paint_strobe_trace_' + process.pid + '.json');
   var b2 = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64'] });

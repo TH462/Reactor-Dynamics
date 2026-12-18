@@ -336,10 +336,10 @@
    * writes the interpolated pose as inline style from a stored time -- no animation object, no style read. A component
    * that touches the element (inline style or class attribute) releases it: the CSS animation comes back that paint, at
    * the stored time, and is re-frozen (re-sampled only if its key -- name, duration, custom properties -- changed). Every
-   * INL_REFRESH paints all are released and re-checked, for a change made on an ancestor. Loops on stroke-dashoffset do
+   * INL_REFRESH paints each is released and re-checked (a rolling slice), for a change made on an ancestor. Loops on stroke-dashoffset do
    * not promote and keep their seek; an element that also runs a one-shot, a flash or a second loop is left animated.
    * Clock mode is untouched. */
-  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlStyled = false, inlCycle = 0, POSE_N = 32, INL_REFRESH = 64;
+  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlStyled = false, inlCycle = 0, POSE_N = 32, INL_REFRESH = 64, inlIx = 0;
   var INL_SKIP = { offset: 1, easing: 1, composite: 1, computedOffset: 1 };
   function kebab(k) { return k.charAt(0) === '-' ? k : k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
   var INL_PROMOTES = { transform: 1, opacity: 1, filter: 1, translate: 1, rotate: 1, scale: 1 }, inlMeta = {};
@@ -379,8 +379,12 @@
   }
   /* Touches are found by a MutationObserver, not by re-serialising 98 style attributes a paint (MEASURED: that was the
    * largest single cost, 63 of 294 ms of paintTick). Our own writes are discarded at the end of each freeze. */
-  var inlMO = typeof MutationObserver === 'function' ? new MutationObserver(function () {}) : null;
+  /* The callback must keep what it is handed: a delivered record is gone from takeRecords() (the first form used a no-op
+   * callback and saw 0 touches -- the 64-paint re-check was doing all the releasing; caught by the stopped-pump check). */
+  var inlTouched = new Set();
+  var inlMO = typeof MutationObserver === 'function' ? new MutationObserver(function (recs) { recs.forEach(function (m) { inlTouched.add(m.target); }); }) : null;
   function inlVarsMoved(el, st) {
+    if (st.slopes) return false;   // follows its custom property through the slopes
     var now = inlVars(el), k;
     for (k in now) if (!(k in st.vars) || !(Math.abs(now[k] - st.vars[k]) <= INL_VAR_TOL)) return true;
     for (k in st.vars) if (!(k in now)) return true;
@@ -399,13 +403,15 @@
   // Release what a component touched (or everything, every INL_REFRESH paints); the rest stay posed with no style work.
   function inlRelease(frozen) {
     inlSheet();
-    var all = (++inlCycle % INL_REFRESH) === 0, touched = new Set();
-    if (inlMO) inlMO.takeRecords().forEach(function (m) { touched.add(m.target); }); else all = true;
+    var slot = ++inlCycle % INL_REFRESH, touched = new Set(), all = false;
+    if (inlMO) { inlMO.takeRecords().forEach(function (m) { inlTouched.add(m.target); }); touched = inlTouched; inlTouched = new Set(); } else all = true;
     inlEls.forEach(function (el) {
       var st = el.__rdInl;
       if (!el.isConnected || !st) { inlEls.delete(el); return; }
       if (frozen && frozen.contains(el)) return;   // a frozen board keeps the pose it was drawn in
-      if (all) inlLetGo(el);
+      /* the safety re-check rolls: each loop once every INL_REFRESH paints, a slice a paint -- a release-all in one paint was
+       * a 13 ms spike at CPU x6, the p95 of a 6 s window */
+      if (all || (el.__rdInlIx == null ? (el.__rdInlIx = inlIx++) : el.__rdInlIx) % INL_REFRESH === slot) inlLetGo(el);
       else if (touched.has(el)) {
         if (inlSig(el, st.props) !== st.sig) { inlStats.touched++; inlLetGo(el); }
         else if (inlVarsMoved(el, st)) { inlStats.touched++; st.poses = null; inlLetGo(el); }
@@ -420,39 +426,63 @@
       inlNorm.style.setProperty(p, st.wrote[p]);   // what we wrote, as the browser serialises it
       if (el.style.getPropertyValue(p) === inlNorm.style.getPropertyValue(p)) el.style.setProperty(p, st.saved[p]);
     });
+    // the sampled poses outlive the release: a pump that restarts, or a loop re-frozen after a mode switch, is not re-sampled
+    el.__rdInlCache = st && st.poses ? { key: st.key, poses: st.poses, vars: st.vars, slopes: st.slopes, vname: st.vname } : null;
     el.__rdInl = null;
   }
   function inlNums(v) { var n = []; var tpl = String(v).replace(/-?[\d.]+(?:e-?\d+)?/g, function (x) { n.push(+x); return '#'; }); return { tpl: tpl, n: n }; }
   function inlSample(rows) {
     // all new loops together: one style pass per sample point
-    rows.forEach(function (r) { r.poses = []; });
-    for (var k = 0; k <= POSE_N; k++) {
-      rows.forEach(function (r) { try { r.a.currentTime = r.delay + r.dur * Math.min(k / POSE_N, 1 - 1e-6); } catch (e) {} });
-      rows.forEach(function (r) {
-        var cs = getComputedStyle(r.el), props = inlMetaOf(r.a).props;
-        r.poses.push(props.map(function (p) { return inlNums(cs.getPropertyValue(p)); }));
-      });
+    function pass(list, out) {
+      for (var k = 0; k <= POSE_N; k++) {
+        list.forEach(function (r) { try { r.a.currentTime = r.delay + r.dur * Math.min(k / POSE_N, 1 - 1e-6); } catch (e) {} });
+        list.forEach(function (r) {
+          var cs = getComputedStyle(r.el), props = inlMetaOf(r.a).props;
+          r[out].push(props.map(function (p) { return inlNums(cs.getPropertyValue(p)); }));
+        });
+      }
     }
+    rows.forEach(function (r) { r.poses = []; r.vars = inlVars(r.el); r.vname = null; });
+    pass(rows, 'poses');
+    /* A loop shaped by ONE custom property (the bubbles' rise to the water line) is sampled a second time at another value
+     * of it, and each number gets a slope: the pose follows the level with no re-sample (MEASURED: re-sampling on a 3 px
+     * move was 5 passes in 8 s at 60x, ~10 ms paints at CPU x6). */
+    var lin = rows.filter(function (r) { var ks = Object.keys(r.vars); if (ks.length !== 1) return false; r.vname = ks[0]; return isFinite(r.vars[r.vname]); });
+    lin.forEach(function (r) { r.raw = r.el.style.getPropertyValue(r.vname); r.v2 = r.vars[r.vname] ? r.vars[r.vname] * 1.5 : 100; r.el.style.setProperty(r.vname, String(r.raw).replace(/-?[\d.]+/, String(r.v2))); r.poses2 = []; });
+    if (lin.length) pass(lin, 'poses2');
+    lin.forEach(function (r) {
+      r.el.style.setProperty(r.vname, r.raw);
+      var dv = r.v2 - r.vars[r.vname];
+      r.slopes = r.poses.map(function (row, k) { return row.map(function (a, i) { var b = r.poses2[k][i]; return a.tpl === b.tpl && a.n.length === b.n.length ? a.n.map(function (x, j) { return (b.n[j] - x) / dv; }) : null; }); });
+    });
   }
-  function inlPose(st) {
+  function inlShift(a, sl, dv) { return { tpl: a.tpl, n: a.n.map(function (x, j) { return x + sl[j] * dv; }) }; }
+  function inlPose(st, el) {
     var dur = st.dur[st.name], x = (st.t[st.name] - st.delay) / dur, it = Math.floor(x), f = x - it;
     if (st.dir === 'reverse' || (st.dir === 'alternate' && (it & 1)) || (st.dir === 'alternate-reverse' && !(it & 1))) f = 1 - f;
     var u = f * POSE_N, k = Math.min(POSE_N - 1, Math.floor(u)), w = u - k, A = st.poses[k], B = st.poses[k + 1];
+    var dv = st.slopes ? parseFloat(el.style.getPropertyValue(st.vname)) - st.vars[st.vname] : 0;
+    if (!isFinite(dv)) dv = 0;
     return st.props.map(function (p, i) {
       var a = A[i], b = B[i];
+      if (dv && st.slopes[k][i] && st.slopes[k + 1][i]) { a = inlShift(a, st.slopes[k][i], dv); b = inlShift(b, st.slopes[k + 1][i], dv); }
       if (a.tpl !== b.tpl || a.n.length !== b.n.length) return inlStr(w < 0.5 ? a : b, null, 0);
       return inlStr(a, b, w);
     });
   }
   function inlStr(a, b, w) { var i = 0; return a.tpl.replace(/#/g, function () { var v = b ? a.n[i] + (b.n[i] - a.n[i]) * w : a.n[i]; i++; return String(Math.round(v * 1e4) / 1e4); }); }
   function inlFreeze(fresh, frozen, dt) {
-    var need = fresh.filter(function (r) { var st = r.el.__rdInl; return !(st && st.key === r.key && st.poses && !inlVarsMoved(r.el, st)); });
+    var need = fresh.filter(function (r) {
+      var st = r.el.__rdInl || r.el.__rdInlCache;
+      if (st && st.key === r.key && st.poses && !inlVarsMoved(r.el, st)) { if (!r.el.__rdInl) { r.poses = st.poses; r.vars = st.vars; r.slopes = st.slopes; r.vname = st.vname; } return false; }
+      return true;
+    });
     if (need.length) { inlSample(need); inlStats.sampled += need.length; inlStats.passes++; }
     var seen = new Set();
     fresh.forEach(function (r) {
       var el = r.el, nm = r.a.animationName, st = el.__rdInl;
       if (!st || st.name !== nm) st = el.__rdInl = { t: {}, dur: {}, saved: {}, wrote: {}, last: {} };
-      if (r.poses) { st.poses = r.poses; st.key = r.key; st.vars = inlVars(el); }
+      if (r.poses) { st.poses = r.poses; st.key = r.key; st.vars = r.vars || inlVars(el); st.slopes = r.slopes || null; st.vname = r.vname || null; }
       st.name = nm; st.props = inlMetaOf(r.a).props; st.delay = r.delay; st.dir = r.dir;
       st.t[nm] = r.t1; st.dur[nm] = r.dur; st.live = true; st.last = {};
       el.classList.add(INL_CLASS);
@@ -468,7 +498,7 @@
         var held = el.style.animationPlayState === 'paused';
         if (!held) st.t[st.name] += stepAdv(el, dt, st.dur[st.name], true, true);
       }
-      var vals = inlPose(st);
+      var vals = inlPose(st, el);
       st.props.forEach(function (p, i) {
         if (st.last[p] === vals[i]) return;
         if (!(p in st.saved)) st.saved[p] = el.style.getPropertyValue(p);
@@ -476,7 +506,7 @@
       });
       if (seen.has(el)) st.sig = inlSig(el, st.props);
     });
-    if (inlMO) inlMO.takeRecords();   // our own writes
+    if (inlMO) inlMO.takeRecords();   // our own writes, taken in the same task so the callback never sees them
   }
 
   /* THE DECORATIVE CLOCK YIELDS WHEN THE FRAME BUDGET IS GONE (#613, owner playtest
@@ -837,5 +867,5 @@
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
   window.StdPipe = { paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { flowMode = 'paint'; }, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
