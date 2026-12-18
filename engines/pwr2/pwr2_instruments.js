@@ -185,7 +185,12 @@
      * why P-6 needs no confirmation timer. Appended — each channel seeds its own PRNG (header),
      * and a save without them restores the rest and primes these on the first step. */
     { id: 'source_range',     src: 'sr_counts_cps',            tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1, 1e6] },          /* [adopted] pwr_config nis; sigma_failed in decades, what 'noisy' scales */
-    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] }      /* [adopted] pwr_config nis */
+    { id: 'intermediate_range', src: 'ir_amps',                tau_s: 0.5,  sigma: 0,    sigma_failed: 0.02, log: true, range: [1e-11, 2e-3] },     /* [adopted] pwr_config nis */
+    /* THE RELIEF TANK'S WATER TEMPERATURE (#953) — what PRT HI TEMP reads (HR1). Ginna TS Bases
+     * (ML20339A221): safety flow "is indicated by ... increase in the pressurizer relief tank
+     * temperature or level". [open]: a thermocouple well, 10 s lag, range 32-482 degF (0-250 degC).
+     * sigma 0; appended LAST — each channel seeds its own PRNG. */
+    { id: 'prt_temp',         src: 'prt_temp_c',               tau_s: 10.0, sigma: 0,    range: [0, 250] }          /* [open] */
   ];
 
   function createInstruments(opts) {

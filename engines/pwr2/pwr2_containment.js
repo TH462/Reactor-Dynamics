@@ -579,15 +579,72 @@
    * ⚠ DECLARED SIMPLIFICATIONS, each one stated where it understates:
    *   - PERFECT QUENCH: every kg arriving mixes into the water (sparger). The vapour in the gas
    *     space is carried only as its partial pressure, P_sat(T_water), never as mass.
-   *   - THE TANK KEEPS ITS HEAT. No PRT spray, no drain to the drain tank, no vent to waste gas,
-   *     no loss to the building: after a lift the pressure HOLDS, where a real crew would spray it
-   *     down (WTSM: "If the temperature inside the PRT rises above 114°F during plant operation,
-   *     the tank is cooled by spraying"). No operator control for any of them.
+   *   - THE TANK KEEPS ITS HEAT UNLESS THE OPERATOR SPRAYS IT (#953). With PRT SPRAY off (the
+   *     default) there is no cooling of any kind: no vent to waste gas, no loss to the building
+   *     through the shell, so after a lift the pressure HOLDS. With it on, the spray-and-drain
+   *     below is the ONLY heat path; the waste-gas vent and the nitrogen makeup are still unbuilt,
+   *     and the operator's drain to restore LEVEL (as against the drain that carries the spray
+   *     away) is unbuilt — a tank the relief keeps filling still fills.
    *   - HYDROGEN still passes straight to containment (h2Account) — a real tank would hold it in
    *     its cover gas until the disc went.
    *   - The cover gas that leaves when the disc blows (about 1.5 kg) is not added to the
    *     containment air.
    */
+  /* ---- PRT SPRAY AND DRAIN (#953). SOURCED — WTSM §3.2.3.3 (ML11223A213), verbatim:
+   *   "If the temperature inside the PRT rises above 114°F during plant operation, the tank is cooled
+   *    by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant
+   *    drain tank."
+   *   "The spray rate inside the PRT is designed to cool the tank from 200°F to 120°F in approximately
+   *    one hour following the design discharge of pressurizer steam."
+   *   "This tank is not designed to accept a continuous discharge from the pressurizer."
+   * Ginna TS Bases (ML20339A221) names the indication the crew watches: safety-valve flow "is
+   * indicated by ... increase in the pressurizer relief tank temperature or level".
+   * THE MODEL: spray water at spray_water_f enters and mixes perfectly (the sparger quench's own
+   * assumption); the same mass, plus whatever the relief brought this step (up to one more spray
+   * rate), leaves to the drain tank at the mixed enthalpy, so the level holds and the cooling is the
+   * well-mixed exponential T -> T_spray with time constant M / mdot.
+   * SPRAY RATE, DERIVED (prtSprayKgs): the design case is the tank AFTER the design discharge —
+   *   M0 = 0.75 x V x rho(120 degF) (createPrt), heated 120 -> 200 degF by pressurizer steam at h_g of
+   *   the code-safety set pressure: m_steam = M0 (h(200) - h(120)) / (h_g - h(200)), M = M0 + m_steam.
+   *   For the well-mixed exponential, (T - Ts) = (T0 - Ts) exp(-mdot t / M), so 200 -> 120 degF in
+   *   3600 s needs mdot = (M / 3600) ln((200 - Ts) / (120 - Ts)). With this plant's 4.176 m3 tank:
+   *   M0 = 3,096 kg, m_steam ~ 262 kg, M ~ 3,358 kg; Ts = 80 degF gives ln(120/40) = ln 3 = 1.0986,
+   *   mdot = 3358 x 1.0986 / 3600 = 1.02 kg/s (16.3 gpm). The function recomputes it from the
+   *   live water tables; the comment's figures are the check, not the authority.
+   * DECLARED: spray_water_f 80 degF (26.7 degC) — NO SOURCE in the corpus for the primary makeup
+   *   water temperature (find_source 2026-12-17: "makeup water storage|RMWST", "makeup.{0,40}°F" —
+   *   zero hits). WTSM says only "cool"; 80 degF is a storage tank indoors. The 1 h design time holds
+   *   for any Ts by construction (the rate is solved for it); Ts moves where a CONTINUOUS discharge
+   *   settles, T_eq = Ts + Q / (mdot cp).
+   * DECLARED: AC-gated on the vital buses (the makeup water pump is a motor load; the caller passes
+   *   delivery, the selector stays — the #200/#329 rule). A blackout stops the spray.
+   * DECLARED: THE DISC DOES NOT STOP THE SPRAY. The spray header and the bottom drain do not pass
+   *   through the disc; after a rupture the spray still cools the water, which stops the flashing
+   *   (the vent law below sees a lower h_w) — that is all the physics gives it. It cannot reseat the
+   *   disc or bring the cover gas back. */
+  var PRT_SPRAY = {
+    kind: '[derived from sourced design time]',
+    spray_water_f: 80,                  /* DECLARED, UNVERIFIED — see above */
+    design_from_f: 200,                 /* [sourced] WTSM §3.2.3.3 */
+    design_to_f: 120,                   /* [sourced] */
+    design_time_s: 3600,                /* [sourced] "approximately one hour" */
+    design_steam_mpa: 17.24,            /* the code-safety set pressure, 2485 psig — h_g of the design discharge */
+    hi_temp_f: 114,                     /* [sourced operating threshold] the spray trigger; the alarm's line */
+    src: 'WTSM §3.2.3.3 (ML11223A213); Ginna TS Bases (ML20339A221)'
+  };
+  var _sprayKgs = null;
+  function prtSprayKgs() {
+    if (_sprayKgs !== null) return _sprayKgs;
+    var V = prtVolume(), T0 = f2c(PRT.initial_temp_f);
+    var Tf = f2c(PRT_SPRAY.design_from_f), Tt = f2c(PRT_SPRAY.design_to_f), Ts = f2c(PRT_SPRAY.spray_water_f);
+    var M0 = PRT.water_frac * V * W.rho_l_sat(T0);
+    var mSteam = M0 * (W.h_l_sat(Tf) - W.h_l_sat(T0)) / (W.h_g(PRT_SPRAY.design_steam_mpa) - W.h_l_sat(Tf));
+    var M = M0 + mSteam;
+    _sprayKgs = M / PRT_SPRAY.design_time_s *
+      Math.log((W.h_l_sat(Tf) - W.h_l_sat(Ts)) / (W.h_l_sat(Tt) - W.h_l_sat(Ts)));
+    return _sprayKgs;
+  }
+
   var PRT = {
     kind: '[derived from sourced anchors]',
     volume_ratio_to_pzr: 1800 / 1800,   /* WTSM §3.2.3.1 and Table 3.2-6 */
@@ -651,7 +708,7 @@
     if (!(dt > 0)) {
       return { pressure_mpa: p.P_mpa, gauge_mpa: p.P_mpa - Pct, temp_c: p.T_c, ruptured: p.ruptured,
                burst: false, vent_kgs: 0, vent_h: 0, m_water_kg: p.m_w,
-               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3 };
+               level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3, spray_kgs: 0 };
     }
     var mdot = drivers.mdot_kgs > 0 ? drivers.mdot_kgs : 0;
     var dm = mdot * dt;
@@ -660,6 +717,25 @@
       p.h_w = (p.m_w * p.h_w + dm * drivers.h_kJkg) / (p.m_w + dm);
       p.m_w += dm;
       p.mass_in_kg += dm; p.energy_in_kJ += dm * drivers.h_kJkg;
+    }
+    /* PRT SPRAY AND DRAIN (#953, PRT_SPRAY above): cool water in, the same mass out at the mixed
+     * enthalpy — the level holds, the heat leaves. OFF touches nothing (not even the audit fields,
+     * so a tank that was never sprayed is the pre-#953 object bit for bit). */
+    var sprayM = 0;
+    if (drivers.spray_on === true) {
+      sprayM = prtSprayKgs() * dt;
+      var hS = W.h_l_sat(f2c(PRT_SPRAY.spray_water_f));
+      p.h_w = (p.m_w * p.h_w + sprayM * hS) / (p.m_w + sprayM);
+      /* THE DRAIN HOLDS THE LEVEL: it carries the spray away AND this step's relief arrivals, the
+       * latter up to one more spray-rate's worth (drain capacity 2 x spray, DECLARED). Measured
+       * 2026-12-17 with a spray-only drain on the heaters-on LTOP ride: the water held at 141 degF
+       * but the relief water filled the tank and the cover gas climbed 3.0 -> 22.8 psig in 2.5 h
+       * toward the disc anyway. A discharge bigger than the drain (a stuck-open PORV) still fills
+       * the tank — WTSM: "not designed to accept a continuous discharge". */
+      var drainM = sprayM + Math.min(dm, sprayM);
+      p.m_w += sprayM - drainM;
+      p.spray_kg = (p.spray_kg || 0) + sprayM; p.spray_kJ = (p.spray_kJ || 0) + sprayM * hS;
+      p.drain_kg = (p.drain_kg || 0) + drainM; p.drain_kJ = (p.drain_kJ || 0) + drainM * p.h_w;
     }
     p.T_c = liquidT(p.h_w, p.T_c);
     var ventM = 0, ventE = 0, burst = false;
@@ -735,7 +811,8 @@
       vent_kgs: dt > 0 ? ventM / dt : 0,
       vent_h: ventM > 0 ? ventE / ventM : 0,
       m_water_kg: p.m_w,
-      level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3
+      level_frac: p.m_w / W.rho_l_sat(p.T_c) / p.V_m3,
+      spray_kgs: sprayM / dt
     };
   }
 
@@ -943,7 +1020,7 @@
     migrateState: migrateState,
     HS: HS, uchidaKW: uchidaKW, hsMesh: hsMesh, createHeatSinks: createHeatSinks,
     stepHeatSinks: stepHeatSinks, heatSinkContent: heatSinkContent, heatSinkArea: heatSinkArea, hsAreaFactor: hsAreaFactor,
-    PRT: PRT, createPrt: createPrt, stepPrt: stepPrt, prtVolume: prtVolume, prtDiscKgs: prtDiscKgs,
+    PRT: PRT, PRT_SPRAY: PRT_SPRAY, prtSprayKgs: prtSprayKgs, createPrt: createPrt, stepPrt: stepPrt, prtVolume: prtVolume, prtDiscKgs: prtDiscKgs,
     PSI_PER_MPA: PSI_PER_MPA
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -4046,8 +4046,9 @@ var MUTATIONS = [
   ['a held step still steps the relief tank over dt (critic L1: its vent arrives nowhere)',
    '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc,', '    var prtR = CT.stepPrt(eng.ctm.prt, dtAcc > 0 ? dtAcc : dt,', { grp: 'H' }],
   ['the relief rides at the break\'s h again (#566 — ONE enthalpy, now at the relief tank inlet)',
-   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP });',
-   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH, ctmt_mpa: eng._ctP });',
+   /* anchor re-pointed 2026-12-17 (#953: the call gained a spray_on driver on the next line) */
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: eng._pzReliefH, ctmt_mpa: eng._ctP,\n',
+   '      { mdot_kgs: dtAcc > 0 ? mPz : 0, h_kJkg: mBr > 0 ? br.source.h : eng._pzReliefH, ctmt_mpa: eng._ctP,\n',
    { grp: 'H' }],
   ['the ADV auto demand reads TRUE steam pressure again (#898)',
    '      adv_press_mpa: pSteamInd,', '', { grp: 'I' }],

@@ -115,6 +115,10 @@ The board therefore **reclassifies** these alarms rather than removing them. The
 | PWR-A44 | PZR LVL DEV HI | caution | A |
 | PWR-A45 | LTOP PORV OPEN | warning | A |
 | PWR-A46 | HI FLUX AT SHUTDOWN | warning | A |
+| PWR-A47 | HOTWELL LVL LO | caution | B |
+| PWR-A48 | HOTWELL LVL HI | caution | B |
+| PWR-A49 | CST LVL LO | caution | B |
+| PWR-A50 | PRT HI TEMP | caution | A |
 
 ---
 
@@ -694,6 +698,17 @@ equivalent annunciator.
 | **Means** | The tanks that feed aux feed are below the water reserved for it. They feed aux feed, hotwell makeup and take hotwell reject. Every start opens at 80 %. The tanks drain when aux feed or makeup draws more than reject returns. Empty, aux feed carries on from service water, which Ginna lists among its sources (*"Unlimited service water"*, UFSAR ch10 Table 10.1-1). The simulator makes that switch instantly and by itself, as the standard technical specifications describe (NUREG-1431 B 3.7.5: *"A low level in the CST will automatically realign the pump suctions"*); at Ginna the crew lines it up by hand (Technical Specification Bases: *"when to manually replenish the CST or align the safety related source of water (service water)"*). Only active while makeup is on (the default; a coordinator recommendation pending the owner's ruling). |
 | **Actions** | 1) Find the draw: aux feed running unthrottled, or makeup chasing a vent. 2) Throttle aux feed to what holds generator level. 3) Stop the vent that is costing the hotwell water. 4) The simulator shifts auxiliary feed to service water when the tanks are empty; watch auxiliary feed flow. |
 | **How long you have** | Measured from full power with the turbine tripped and the dumps off, aux feed running (the shipped lineup with feed isolation held off): CST LVL LO at **53.5 min**, the tanks empty at **137.5 min**. |
+
+---
+
+## PWR-A50 — Pressurizer Relief Tank Temperature High (PRT HI TEMP)
+
+| Field | Content |
+|-------|---------|
+| **Setpoint** | `prt_temp` above **200 °F (93.3 °C)**. No source in the library gives the real annunciator's number. 200 °F is the temperature the Westinghouse reference tank reaches after one full design discharge (WTSM §3.2: *"with an initial water temperature of 120°F and increasing to a final temperature of 200°F"*). Real crews spray the tank above **114 °F (45.6 °C)**. This plant's tank sits at 120 °F (48.9 °C) at every start, so a 114 °F alarm would be lit from the start. |
+| **Means** | The relief tank has taken about one design discharge worth of steam from the PORV or the code safeties. Its water is hot, and the gas on top of the water is pushing the tank pressure up toward the **100 psig (0.69 MPa)** rupture disc. The usual cause in Mode 5 is low-temperature overpressure protection lifting the PORV over and over, because the pressurizer heaters are on with the coolant solid or nearly solid. |
+| **Actions** | **First decide which case you are in.** **(a) At power, or RCS pressure falling, or the TAILPIPE temperature staying high after the PORV lamp reads closed:** the PORV has not reseated (the Three Mile Island and Davis-Besse case). 1) Close the **PORV block valve**. It has no caption on the board; it is the valve symbol upstream of the PORV, its hover card reads *Power-Operated Relief Valve (PORV) Block Valve*, and one click shuts it. 2) **Do not reduce charging or safety injection**: cutting injection on a rising pressurizer level is the error the TMI-2 operators made, and it uncovered the core. 3) Watch TAILPIPE fall and pressure recover. Spraying the tank does not help here: a valve stuck open blows the disc anyway. **(b) Water-solid in Mode 5 with LTOP lifting the PORV (LTOP PORV OPEN in and out):** 1) Stop the lifts at the pressurizer: heaters off, letdown up, charging down. 2) Press **SPRAY** (the button captioned **PRT**, left of the relief tank's pressure). It sprays cool makeup water into the tank and drains the warm water away; the level holds. 3) Watch the relief tank pressure fall. |
+| **How long you have** | Measured from cold shutdown with the heaters left at full power and LTOP lifting the PORV: this alarm comes in at **72 min**, at 23.6 psig (0.163 MPa). With nothing done the disc blows at **146 min**. With the spray on at the alarm, the disc holds: the tank is at 165 °F and 14.5 psig at 2 h, and 145 °F and 11.1 psig at 4 h. The alarm clears within a minute, but the tank does not get back under 114 °F while the PORV keeps lifting: the spray cannot keep up with a continuous discharge (WTSM: *"This tank is not designed to accept a continuous discharge from the pressurizer"*). After one design discharge alone, the spray brings the tank from 200 °F back to 120 °F in **60 min**. **At power with the PORV stuck open** (the Three Mile Island start, measured): this alarm at **5.0 min**, the disc at **12.4 min** (Davis-Besse start: 5.9 and 14.1 min). The real TMI-2 board had the same cue: *"Reactor coolant drain tank high temperature alarm"* at 00:03:26 (Kemeny, ML12167A052). |
 
 ---
 

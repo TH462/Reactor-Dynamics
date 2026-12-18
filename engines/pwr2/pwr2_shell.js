@@ -1207,6 +1207,9 @@
     /* #950 the simplified plant's PRIMARY AUTO-FILL switch (coordinator proposal 2026-12-16 on the
      * owner's words); the engine refuses it on the full PWR by name */
     set_primary_auto_fill: function (e, c) { EN.command(e, 'primary_auto_fill', c.on !== false); },
+    /* #953 PRT SPRAY (WTSM §3.2.3.3 spray-and-drain). `{on}` is a boolean and nothing else: a
+     * missing or non-boolean key is REFUSED by the engine by name, never read as ON. */
+    set_prt_spray:    function (e, c) { EN.command(e, 'prt_spray', c.on); },
     set_rcp:          function (e, c) {
       if (c.running === false) {
         EN.command(e, 'pump_trip', true);
@@ -2397,6 +2400,9 @@
        * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
       heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
       primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL; always false on the full PWR */
+      /* #953 PRT SPRAY: the operator's selector, and whether water is actually going in (vital AC) */
+      prt_spray: e.prtSprayDemand === true,
+      prt_spray_active: !!(e._lastCtr && e._lastCtr.prt && e._lastCtr.prt.spray_kgs > 0),
       spray_auto: e.pzDrivers.spray_manual === undefined,
       pressure_setpoint: e.pz.setpoint_mpa,
       /* THE DIAL'S OWN SPAN (#598 item 3), 1700-2500 psig. The board's setpoint box declared
@@ -2853,6 +2859,8 @@
         /* #950 PRIMARY AUTO-FILL (coordinator proposal 2026-12-16). An old save has none: ON on the
          * simplified plant, off on the full PWR (migrated below). */
         primary_auto_fill: e.primary_auto_fill === true,
+        /* #953 PRT SPRAY selector. An old save has none: OFF (migrated below). */
+        prtSprayDemand: e.prtSprayDemand === true,
         /* COLD WATER INJECTION's settings + running total (owner request 2026-12-09). An old
          * save lands on undefined: no injection, the pre-row plant exactly. */
         cwi: e.cwi || null, _cwiKgs: e._cwiKgs || 0,
@@ -2972,6 +2980,9 @@
     /* #950 PRIMARY AUTO-FILL MIGRATION: a save from before the switch loads ON on the simplified
      * plant (the rc9 behaviour it was saved with), false on the full PWR. */
     if (st.scalars.primary_auto_fill === undefined) e.primary_auto_fill = e.simplified === true;
+    /* #953 PRT SPRAY MIGRATION: a save from before the spray existed loads it OFF — the only state
+     * the tank could have been in when it was saved. */
+    if (st.scalars.prtSprayDemand === undefined) e.prtSprayDemand = false;
     /* #950 DUMP MODE MIGRATION (2026-12-17): a Simplified save from before the steam-pressure dumps carries no selection
      * (its board has no dump control, so no player ever chose one) and would load in Tavg mode -- the load cut that lowered
      * Tavg. It loads in steam pressure mode with the dump anti-windup, as a new Simplified plant boots (pwr2_engine create). */

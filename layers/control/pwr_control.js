@@ -1036,6 +1036,15 @@
      * the TS minimum, 24,350 of 60,000 gal = 40.58 % (pwr2_condenser cstLowPct(); run_pwr2_hotwell asserts it). */
     { id: 'cst_lvl_lo',     instrument: 'cst_level',        direction: 'low',      setpoint: 40.58, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condensate Storage Tank Level Low', label_industry: 'CST LVL LO' },
     { id: 'hotwell_lvl_hi', instrument: 'hotwell_level',    direction: 'high',     setpoint: 58.33, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Condenser Hotwell Level High',  label_industry: 'HOTWELL LVL HI' },
+    /* PRT HI TEMP (#953) — reads the INSTRUMENTED tank water temperature (HR1). No annunciator
+     * setpoint for the relief tank is in the corpus (find_source 2026-12-17). [derived from a sourced
+     * design figure]: 93.33 degC = 200 degF, WTSM §3.2.3.3's "final temperature of 200°F" — the tank
+     * has absorbed one design discharge and the spray is sized to bring it back from there in about
+     * an hour. NOT WTSM's 114 degF spray trigger: this plant's tank sits at the design-analysis
+     * initial 120 degF on every initial condition (pwr2_containment PRT.initial_temp_f), so a 114 degF
+     * line would stand lit from boot (measured 2026-12-17). On the heaters-on LTOP ride it comes in
+     * about 72 min before the disc goes. PRT HI PRESS / HI LEVEL: not built — no sourced setpoint. */
+    { id: 'prt_temp_hi',    instrument: 'prt_temp',         direction: 'high',     setpoint: 93.33, priority: 'caution', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Relief Tank Temperature High', label_industry: 'PRT HI TEMP' },
   ];
 
   // Failures (kind per HR7). physics_parameter → implemented in the engine;

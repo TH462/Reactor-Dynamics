@@ -112,6 +112,9 @@
     // The condensate storage tank level, % of capacity (PWR2, coordinator recommendation pending owner
     // ruling 2026-12-16). Appended LAST, noise 0 + noise_failure: no PRNG draw.
     cst_level: 'cst_level_pct',
+    // The pressurizer relief tank's water temperature, degC (#953; PWR2 true_state field). Appended
+    // LAST, noise 0 + noise_failure: no PRNG draw. PRT HI TEMP reads it.
+    prt_temp: 'prt_temp_c',
   };
 
   function PWRInstruments(config, seed) {
