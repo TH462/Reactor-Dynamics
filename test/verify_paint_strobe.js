@@ -26,6 +26,12 @@
  * INJECTIONS (run and seen red 2026-12-18): PAINT_STEP_FRAC back to the clock mode's 0.4 for rotors -> "rotors" red;
  * the loop branch removed -> "looping decoration" red; the dash cap removed from advanceClock -> "flow dashes" red;
  * paintModeBudget() not called -> "70 ms" and "spends it" red (2026-12-18 round 2: chunk-checked, CPU x1 phase).
+ * BLANK READOUTS (owner 2026-12-18, verbatim: "the readout disappears for a fraction of a second and reappears ... worse the
+ * longer I go and also the more calculations"): three checks -- no looping animation live between paints, <= 20 compositor
+ * layers none promoted by a looping animation (was 107), and under --force-gpu-mem-available-mb=64 (no CPU throttle) at most a quarter
+ * of frames with missing tiles, max 12 (fixed: 5/43, max 4; animations live: 49/58, max 67; develop 6c8bf143, CPU x6: 38/48). INJECTION (run and seen red 2026-12-18): std_pipe's inlSeek calls removed -> 6/11
+ * (97 layers, 51 animation-promoted, 49/58 frames missing tiles, max 67; the rotor/loop step checks read the inline seek
+ * state and go red with it).
  * Run: node test/verify_paint_strobe.js */
 'use strict';
 var path = require('path');
@@ -51,15 +57,25 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     StdPipe.paintTick = function () {
       orig.apply(this, arguments);
       var now = performance.now(), dt = lastT ? now - lastT : 0; if (lastT) iv.push(dt); lastT = now;
-      document.getAnimations().forEach(function (a) {
+      // Looping art is drawn from inline style between paints (std_pipe INL_CLASS); its seek time lives on el.__rdInl.
+      document.querySelectorAll('.rd-anim-inl').forEach(function (el) {
+        var st = el.__rdInl; if (!st) return;
+        Object.keys(st.t).forEach(function (nm) {
+          var key = el, m = prevA.get(key) || {}; var p0 = m[nm], ct = st.t[nm], dur = st.dur[nm] || 0; m[nm] = ct; prevA.set(key, m);
+          if (p0 === undefined || !dt || !(dur > 0) || el.style.animationPlayState === 'paused' || false) return;
+          var d = ct - p0, raw = dt * (el.__animRate || 1);
+          if (el.__animSym) rec('rot', d / (dur / el.__animSym), raw / (dur / el.__animSym), nm);
+          else rec('loop', d / dur, raw / dur, nm + ' ' + dur + 'ms');
+        });
+      });
+      document.getAnimations().forEach(function (a) {   // what is still a live animation after the paint: one-shots only
         if (a.constructor.name === 'CSSTransition' || FLASH[a.animationName]) return;
         var el = a.effect && a.effect.target, tm = a.effect.getTiming(), dur = +tm.duration || 0, ct = +a.currentTime || 0, p0 = prevA.get(a);
         prevA.set(a, ct);
-        if (p0 === undefined || !dt || !(dur > 0) || a.playState === 'finished' || (el && el.style && el.style.animationPlayState === 'paused')) return;
+        if (tm.iterations === Infinity) { o.liveLoops = (o.liveLoops || 0) + 1; return; }
+        if (p0 === undefined || !dt || !(dur > 0) || a.playState === 'finished') return;
         var d = ct - p0, raw = dt * ((el && el.__animRate) || 1);
-        if (el && el.__animSym) rec('rot', d / (dur / el.__animSym), raw / (dur / el.__animSym), a.animationName);
-        else if (tm.iterations === Infinity) rec('loop', d / dur, raw / dur, a.animationName + ' ' + dur + 'ms');
-        else { o.once.n++; if (d < raw - 1) o.once.capped++; }
+        o.once.n++; if (d < raw - 1) o.once.capped++;
       });
       document.querySelectorAll('polyline[data-dash-sys]').forEach(function (el) {
         if (el.style.display === 'none' || el.style.animationPlayState === 'paused') return;
@@ -72,13 +88,48 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         rec('dash', d, dt / 1000 / cyc, el.getAttribute('data-dash-sys') + ' cyc ' + cyc);
       });
     };
-    setTimeout(function () { StdPipe.paintTick = orig; iv.sort(function (x, y) { return x - y; });
-      o.paints = iv.length; o.intervalP50 = Math.round(iv[Math.floor(iv.length / 2)] || 0); res(o); }, 12000);
+    /* 12 s, extended to 40 s until 20 paints are in: a runner sharing the machine paints at ~1/s (MEASURED in an 11-way run_all). */
+    var tStart = performance.now(), poll = setInterval(function () {
+      var el = performance.now() - tStart; if (el < 12000 || (iv.length < 20 && el < 40000)) return;
+      clearInterval(poll); StdPipe.paintTick = orig; iv.sort(function (x, y) { return x - y; });
+      o.paints = iv.length; o.intervalP50 = Math.round(iv[Math.floor(iv.length / 2)] || 0); res(o); }, 250);
   }); }, CAP);
   ck('the software-rendered regime is reproduced (paint mode, >= 15 paints, paint interval p50 >= 150 ms)', r.paints >= 15 && r.intervalP50 >= 150, r.paints + ' paints, p50 ' + r.intervalP50 + ' ms');
   ck('rotors (impellers, turbine blades) step at most 0.25 of their visual repeat per paint, and the cap binds', r.rot.n >= 10 && r.rot.bound > 0 && r.rot.mx <= CAP + EPS, JSON.stringify(r.rot));
   ck('looping decoration (bubbles, plumes, sprays, vents) steps at most 0.25 of a cycle per paint, the cap binds, one-shot animations are never capped', r.loop.n >= 10 && r.loop.bound > 0 && r.loop.mx <= CAP + EPS && r.once.capped === 0, JSON.stringify(r.loop) + ', one-shot ' + JSON.stringify(r.once));
   ck('flow dashes step at most 0.25 of a dash period per paint, and the cap binds', r.dash.n >= 10 && r.dash.bound > 0 && r.dash.mx <= CAP + EPS, JSON.stringify(r.dash) + ', reversals ' + (r.reversals || 0));
+  // ---- BLANK READOUTS (owner 2026-12-18: "the readout disappears for a fraction of a second and reappears"). A live CSS
+  // animation of transform/opacity -- paused and seeked included -- promotes its element and everything above it to compositor
+  // layers; short of GPU tile memory the compositor then draws frames with tiles missing, readouts blank. MEASURED before the
+  // fix, paint mode, 60x: 107 drawing layers, 6.55 Mpx; under a 64 MB tile budget 34-42 of ~50 frames had missing tiles.
+  ck('paint mode: no looping animation is left live between paints (drawn from inline style)', (r.liveLoops || 0) === 0 && r.loop.n >= 10, 'live looping animations seen after a paint: ' + (r.liveLoops || 0));
+  var lt = null; cdp.on('LayerTree.layerTreeDidChange', function (e) { if (e.layers) lt = e.layers; });
+  await cdp.send('LayerTree.enable'); await p.waitForTimeout(2500);
+  var draw = (lt || []).filter(function (l) { return l.drawsContent; }), anim = 0;
+  for (var li = 0; li < draw.length; li++) { try { var why = (await cdp.send('LayerTree.compositingReasons', { layerId: draw[li].layerId })).compositingReasons || []; if (why.some(function (x) { return /animation/.test(x); })) anim++; } catch (e) {} }
+  await cdp.send('LayerTree.disable');
+  /* A one-shot transition (a valve swinging) or an alarm flash may hold a layer while it runs: allow one per live one. */
+  var liveOther = await p.evaluate(function () { return document.getAnimations().filter(function (a) { try { return a.effect.getTiming().iterations !== Infinity || /Flash/.test(a.animationName || ''); } catch (e) { return true; } }).length; });
+  ck('paint mode: the board is a handful of compositor layers, none promoted by a looping animation (was 107, 61 by animation)', lt && draw.length <= 20 && anim <= liveOther, draw.length + ' drawing layers, ' + anim + ' promoted by an animation, ' + liveOther + ' one-shot/flash animations live');
+  // A tight tile budget, as on a software-rendered machine: count frames the compositor drew with tiles missing.
+  var fs = require('fs'), os = require('os'), tracePath = path.join(os.tmpdir(), 'rd_paint_strobe_trace_' + process.pid + '.json');
+  var b2 = await require('playwright').chromium.launch({ headless: true, args: ['--use-angle=swiftshader', '--use-gl=angle', '--enable-unsafe-swiftshader', '--force-gpu-mem-available-mb=64'] });
+  var p2 = await b2.newPage({ viewport: { width: 2236, height: 1289 } });
+  await p2.goto(URL); await p2.waitForSelector('#mainMenuBtn'); await p2.waitForTimeout(1500);
+  if (!(await p2.evaluate(function () { return document.getElementById('missionOverlay').hidden; }))) await p2.keyboard.press('Escape');
+  await p2.evaluate(function () { window.StdPipe._forcePaintLock(); RD.__dev.service().timeAcceleration = 60; });
+  /* No CPU throttle here: what this phase strains is tile memory, and a throttled page on a shared runner drew 5 frames in
+   * 10 s (too few to judge). */
+  await p2.waitForTimeout(6000);
+  await b2.startTracing(p2, { path: tracePath, categories: ['cc', 'benchmark'] });
+  await p2.waitForTimeout(15000);
+  await b2.stopTracing(); await b2.close();
+  var frames = JSON.parse(fs.readFileSync(tracePath, 'utf8')).traceEvents.filter(function (e) { return e.name === 'LayerTreeHostImpl::CalculateRenderPasses' && e.args && 'missing tiles' in e.args; });
+  try { fs.unlinkSync(tracePath); } catch (e) {}
+  var missing = frames.filter(function (e) { return e.args['missing tiles'] > 0; }), mx = missing.reduce(function (m, e) { return Math.max(m, e.args['missing tiles']); }, 0);
+  /* Not zero: unthrottled, the fixed board still drew 5 of 43 frames with 1-4 tiles missing (no readout blank in a 64-frame
+   * screencast after the first frame); with the animations live, 49 of 58 frames, up to 67 tiles. The bar sits between. */
+  ck('under a 64 MB GPU tile budget at most a quarter of frames miss tiles, never more than 12 (blank readouts: was 49/58, up to 67)', frames.length >= 15 && missing.length <= 0.25 * frames.length && mx <= 12, frames.length + ' frames, ' + missing.length + ' with missing tiles (max ' + mx + ')');
   // ---- the warp ceiling: paint mode spends the idle main thread on the physics
   /* CPU x1 for this phase (paint mode is already latched): the loop reads its clock only every 25 steps
    * (simulation_service BUDGET_CHECK_EVERY), so it stops on whole 25-step chunks. Throttled, a chunk was ~30 ms and a

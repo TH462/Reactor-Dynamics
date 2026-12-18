@@ -262,6 +262,7 @@
     animPrevMs = now;
     if (!(dt > 0)) return;
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
+    if (flowMode === 'paint') inlRestore(frozen);
     var list;
     try { list = document.getAnimations(); } catch (e) { return; }
     // Read every animation, THEN write: a read after a write makes the browser recompute styles, once per animation.
@@ -281,8 +282,8 @@
       var a = r.a;
       if (r.running) { try { a.pause(); } catch (e) { return; } }
       var el = a.effect && a.effect.target;
-      if (el && el.style && el.style.animationPlayState === 'paused') return;
       if (frozen && el && frozen.contains(el)) return;
+      if (el && el.style && el.style.animationPlayState === 'paused') { if (paint && r.loop && el.classList) inlSeek(el, a, 0, r.t); return; }
       /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
        * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
        * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
@@ -296,7 +297,80 @@
       var per = el && el.__animSym ? r.dur / el.__animSym : 0;
       if (per > 0 && adv > (paint ? PAINT_STEP_FRAC : STEP_MAX_FRAC) * per) adv = (paint ? PAINT_STEP_FRAC : STEP_MAX_FRAC) * per;
       else if (!per && paint && r.loop && adv > PAINT_STEP_FRAC * r.dur) adv = PAINT_STEP_FRAC * r.dur;
+      if (paint && r.loop && el && el.classList) { inlSeek(el, a, adv, r.t); return; }
       try { a.currentTime = r.t + adv; } catch (e) {}
+    });
+    if (paint) inlFreeze(frozen);
+  }
+
+  /* PAINT MODE DRAWS THE LOOPING ART FROM INLINE STYLE, NOT FROM A LIVE ANIMATION (owner 2026-12-18, SwiftShader: "the readout
+   * disappears for a fraction of a second and reappears ... a small number of readouts or ... almost all of them ... worse
+   * the longer I go and also the more calculations"). A CSS animation of transform or opacity promotes its element to its
+   * own compositor layer while it is CURRENT -- paused and seeked from here included -- and everything painted above it is
+   * promoted too. MEASURED, software GL, 2236x1289, paint mode, PWR2 at 60x: 107 drawing layers, 6.55 Mpx (61 animation, 40
+   * "overlaps other composited content"); with the board's animations off, 3 layers, 3.28 Mpx. Under a tight GPU tile budget
+   * (--force-gpu-mem-available-mb=64) the compositor drew 34-42 of every ~50 frames with missing tiles (up to 67): the
+   * readouts and the six vital panels went blank for a frame or more, 534 blank tile-frames in 93 screencast frames; with
+   * the animations off, 0. A software-rendered machine is the one short of tile memory, and more raster per paint (a
+   * transient, a faster clock) pushes more tiles out.
+   * So in paint mode, after each seek, every looping animation's current values are read once (one style pass) and written
+   * as inline style, and the element carries INL_CLASS (`animation-name: none !important`) until the next paint, when the
+   * class comes off, the CSS animation comes back with whatever the component now asks for, and is seeked to its stored
+   * time. Between paints nothing is animated, so nothing is promoted. The motion is unchanged (same seek, same caps).
+   * One-shot animations and the alarm flashes (compositor-run, the one flasher) are left alone. Clock mode is untouched. */
+  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlWork = new Map(), inlStyled = false;
+  var INL_SKIP = { offset: 1, easing: 1, composite: 1, computedOffset: 1 };
+  function kebab(k) { return k.charAt(0) === '-' ? k : k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
+  function inlRestore(frozen) {
+    if (!inlStyled) {
+      inlStyled = true;
+      var css = document.createElement('style');
+      css.textContent = '.' + INL_CLASS + '{animation-name:none!important}';
+      (document.head || document.documentElement).appendChild(css);
+    }
+    inlWork = new Map();
+    inlEls.forEach(function (el) {
+      if (!el.isConnected) { inlEls.delete(el); return; }
+      if (frozen && frozen.contains(el)) return;   // a frozen board keeps the pose it was drawn in
+      el.classList.remove(INL_CLASS);
+    });
+  }
+  function inlSeek(el, a, adv, t) {
+    var st = el.__rdInl || (el.__rdInl = { t: {}, props: {}, dur: {}, saved: null });
+    var name = a.animationName, t0 = st.t[name];
+    if (t0 == null) t0 = t;
+    st.t[name] = t0 + adv;
+    try { a.pause(); a.currentTime = t0 + adv; } catch (e) {}
+    if (st.dur[name] == null) { try { st.dur[name] = +a.effect.getTiming().duration || 0; } catch (e) { st.dur[name] = 0; } }
+    if (!st.props[name]) {
+      var ps = [];
+      try { a.effect.getKeyframes().forEach(function (k) { for (var key in k) if (!INL_SKIP[key] && ps.indexOf(kebab(key)) < 0) ps.push(kebab(key)); }); } catch (e) {}
+      st.props[name] = ps;
+    }
+    var w = inlWork.get(el) || []; w.push(name); inlWork.set(el, w);
+  }
+  function inlFreeze(frozen) {
+    var reads = [];
+    inlWork.forEach(function (names, el) {   // read every element first: one style pass
+      var st = el.__rdInl, props = [];
+      names.forEach(function (n) { st.props[n].forEach(function (p) { if (props.indexOf(p) < 0) props.push(p); }); });
+      var cs = getComputedStyle(el);
+      reads.push([el, props, props.map(function (p) { return cs.getPropertyValue(p); })]);
+    });
+    reads.forEach(function (r) {
+      var el = r[0], st = el.__rdInl;
+      if (!st.saved) st.saved = {};
+      r[1].forEach(function (p, i) { if (!(p in st.saved)) st.saved[p] = el.style.getPropertyValue(p); el.style.setProperty(p, r[2][i]); });
+      el.classList.add(INL_CLASS);
+      inlEls.add(el);
+    });
+    // Taken back off INL_CLASS and no longer animated (the component stopped it): give it back its own inline values.
+    inlEls.forEach(function (el) {
+      if (inlWork.has(el) || el.classList.contains(INL_CLASS)) return;
+      var st = el.__rdInl;
+      if (st && st.saved) Object.keys(st.saved).forEach(function (p) { el.style.setProperty(p, st.saved[p]); });
+      el.__rdInl = null;
+      inlEls.delete(el);
     });
   }
 
@@ -658,5 +732,5 @@
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode === 'paint') flowTick(true); }
   window.StdPipe = { paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    _forcePaintLock: function () { flowMode = 'paint'; }, _inlCount: function () { return inlEls.size; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
