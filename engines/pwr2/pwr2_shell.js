@@ -411,68 +411,76 @@
    * 2.5 %/min 22.92 %. The sourced ramp keeps 4.5 points of margin over the cut; the retired tune
    * keeps none.
    *
-   * RAISES ONLY, NO STEP ALLOWANCE — both DECLARED, and the first one is a decision:
-   *  - RAISES ONLY. A dial ABOVE the effective target walks; a dial BELOW it lands AT ONCE, as it
-   *    did before this change. Three reasons, in order:
-   *      (1) THE DEFECT IS A RAISE. A load increase draws more steam, cools the loop, contracts
-   *          it, and the pressurizer SHRINKS — into the 17 % cut. A decrease does the opposite:
-   *          the loop expands and the pressurizer swells, toward the 87 % high-level trip, which
-   *          is decades of margin away from a dispatch move. Rate-limiting the safe direction
-   *          buys nothing.
-   *      (2) IT IS THE RETIRED PLANT'S OWN DESIGN under the ruling above, and `load_mode.js`
-   *          records at length why symmetry was measurably WRONG there — it turned this plant's
-   *          defining load-rejection ride-out into a leisurely ramp and took out five behaviour
-   *          probes, the `pwr_tour` greedy-ask branch and the SGTR EOP.
-   *      (3) A LIMITED REDUCTION WOULD SIT ON THE C-7 INTERLOCK'S OWN NUMBER. See below — that
-   *          is the reason specific to THIS plant, and it is the strongest of the three.
-   *    The source's second sentence, "similar step and ramp load reductions are possible", is a
-   *    CAPABILITY statement — what the machine can absorb without tripping — not a limiter, and
-   *    it is deliberately not modelled as one.
-   *  - THE 10 % STEP ALLOWANCE IS NOT MODELLED. A pure ramp is one rule the player can hold in
-   *    their head, and a step allowance is a second regime that would need its own measurement
-   *    (10 % of rated is 10 MWe — one third of the disturbance that caused this issue, delivered
-   *    instantly). Recorded as a deliberate simplification, not an oversight.
-   *  - THE RATE IS NEVER RETYPED. It is read from `RD.turbine.ENVELOPE.ramp_pct_per_min` every
-   *    step, so the enforced limit and the reported envelope cannot drift apart — the exact
-   *    written-down-twice class the standing trap list names.
+   * REDUCTIONS WALK TOO, AT A RATE THE OPERATOR SELECTS — RULED 2026-12-18, twice, reversing the
+   * raises-only design of #624 *(OWNER RULINGS, 2026-12-18, Blueprint/RULINGS.md: "We are ramping
+   * load up so it would make sense to ramp load down. It does feel very abrupt to cut load and it
+   * instantly drops." — then "1. Let's add the load rate setting.", selecting "A loading-rate
+   * setting on the turbine card, defaulting to the procedure's 5 %/min, with the valves' physical
+   * speed as the ceiling. Walkthroughs grade the rate you use.")*. [sourced] WAT 05 (ML11216A094)
+   * §5.4.4: "A load change can be input gradually by the operator with the selection of a new
+   * demanded load and loading rate or rapidly via operation of the control valve position
+   * limiter." The dial and LOAD RATE are the first; UNLOAD and the trip are the second, and stay
+   * instant. WAT 05 Transients 5.01/5.02 are the procedure's pair: "Ramp Load Increase, 50 - 100%,
+   * 5%/min" and "Ramp Load Decrease, 100 - 50%, 5%/min".
+   *
+   * THE CHOICES, `LOAD_RATE.choices` (%/min of rated): 1, 2, 5, 10, 20, 200. The default is the
+   * envelope's 5, read live (never retyped). 200 is the CEILING — the control valves' physical
+   * speed — and it is a sourced LOWER BOUND, not a stroke time: the OTdT/OPdT runback drives this
+   * same machine's load reference at "200%/min for 1.5 sec" (WTSM 11.3, `pwr2_engine` runback), so
+   * the valves follow at least that fast. No valve stroke time is in any lane's corpus
+   * (find_source, 2026-12-18): a faster ceiling is UNVERIFIED and not offered. 1, 2, 10, 20 are
+   * [derived] steps either side of the procedure's 5, no source names them.
+   *
+   * THE PROCEDURE'S 5 %/min IS WHAT KEEPS THE DUMP OUT OF A CUT, MEASURED (full power, rods
+   * untouched, seed-free shell). The steam dump's loss-of-load arm is "a ramp load decrease at a
+   * rate GREATER THAN 5 %/min" (`pwr2_dumpctl`, WTSM 11.2) through a 120 s lag whose fixed point IS
+   * the ramp rate, so a 5 %/min walk converges on the threshold from underneath:
+   *
+   *      100 -> 75 MWe at  5 %/min   5.00 min   peak C-7 signal 4.589 %/min    never arms, power 74.0 %
+   *      100 ->  0 MWe at  5 %/min  20.00 min   peak C-7 signal 4.99977 %/min  never arms
+   *      100 -> 75 MWe at 10 %/min                                            ARMS (dump opens)
+   *      the one-step cut this replaced: 100 -> 75 armed C-7, dump 54 %, power 91.1 % at 2.5 min
+   *
+   * The 5 %/min margin on the longest ramp is 2.3e-4 %/min — fifteen orders above an ulp, and no
+   * ramp on this plant is longer than 20 min, so it is a property of the lag, not a coin toss; it
+   * is pinned in run_pwr2_shell group L. Raising: the same 5 %/min keeps the low-power pressurizer
+   * clear of its 17 % cut (the note above); a faster raise is the player's procedural violation and
+   * the plant answers it honestly.
+   *
+   * THE 10 % STEP ALLOWANCE IS NOT MODELLED, in either direction. A pure ramp is one rule the
+   * player can hold in their head; a step allowance is a second regime needing its own measurement.
+   * Recorded as a deliberate simplification.
    *
    * WHAT IS NOT LIMITED, and why each one:
-   *  - EVERY LOAD REDUCTION, per the ruling above.
    *  - THE OTdT/OPdT TURBINE RUNBACK (`pwr2_engine`, sourced 200 %/min for 1.5 s every 30 s).
    *    It is an automatic protective action on its own path and far faster than an operator can
    *    drive the machine. `syncLoadDial` below then pulls the DIAL DOWN to follow it — the
    *    retired plant's `immediate` law ("it moves the ASK as well so the ramp has nothing to
-   *    undo"). Without that the limiter would walk the load back up out of the runback.
+   *    undo"). Without that the limiter would walk the load back up out of the runback. The
+   *    control layer's runback form, `set_load_target` with `immediate: true`, is honoured too.
    *  - `disconnect_grid` — the board's UNLOAD button. A planned offline is the breaker opening,
    *    not a dial change; it zeroes both numbers in the SAME step rather than the next one.
-   *  - A TURBINE TRIP, which stops the machine rather than moving its demand.
-   *
-   * WHY REDUCTIONS ARE NOT LIMITED — THE C-7 REASON, MEASURED. The steam dump's loss-of-load
-   * arming interlock is "a ramp load decrease at a rate GREATER THAN 5 %/min" (`pwr2_dumpctl`
-   * DUMP.c7_ramp_frac_per_min, WTSM 11.2) — THE SAME SOURCED NUMBER as the load envelope. A
-   * symmetric limiter would therefore park the dial's reduction rate exactly ON the interlock's
-   * threshold, against a strict `>`. It was built that way first and measured, from 100 MWe to 0:
-   *
-   *      instant dial cut   peak C-7 rate signal 49.99 %/min      -> ARMS
-   *      5 %/min walk       peak C-7 rate signal  4.999773 %/min  -> NEVER ARMS
-   *                         (peak step gap 0.83 % against a 10 % criterion)
-   *
-   * Two things are wrong with that, and neither is a tuning matter. First, the margin is
-   * 0.00023 %/min — the C-7 rate unit is a 120 s first-order lag whose fixed point IS the ramp
-   * rate, so it converges on the threshold from underneath and 5*(1-e^-10) is what the ride
-   * measures. One bit picks the branch: that is the BIFURCATION trap on CLAUDE.md's standing
-   * list (#543, #588 — a single ulp reproduced the other platform's branch), and a check standing
-   * on it pins a coin toss, not a claim. Second, and worse, it would have removed the operator's
-   * dial as a way to produce the loss-of-load transient AT ALL — a taught coupling, and the
-   * failure mode `engines/load_mode.js` records for the retired plant (its FG-4 note).
-   *
-   * With reductions instantaneous both routes to the graded ride-out are live and are pinned by
-   * one check: a DIAL CUT arms C-7 exactly as it did before this change, and the board's UNLOAD
-   * button (`disconnect_grid`, item imro8len0oi) arms it too. A turbine trip arms C-8 instead.
+   *  - A TURBINE TRIP, which stops the machine rather than moving its demand — and a cut dialled
+   *    WHILE the turbine is tripped lands whole: no steam is drawn, so the walk would protect
+   *    nothing and only leave the LOAD box ahead of the reference (pwr_shutdown step 2).
+   *  - The engine's `load_mwe` door itself, which every automatic path writes.
    */
-  function loadRampMweS() {
-    /* MWe per SECOND, from the sourced envelope and the turbine's own rating. */
-    return (RD.turbine.ENVELOPE.ramp_pct_per_min / 100) * RD.turbine.TURB.mwe_rated / 60;
+  function loadRampMweS(e) {
+    /* MWe per SECOND, from the operator's loading rate (default the sourced envelope) and the
+     * turbine's own rating. */
+    return (loadRatePctMin(e) / 100) * RD.turbine.TURB.mwe_rated / 60;
+  }
+  /* THE OPERATOR'S LOADING RATE, %/min of rated — see the note above. Unset = the envelope's
+   * sourced 5, read live; set only through `set_load_rate`, which snaps to a choice. */
+  var LOAD_RATE = { choices: [1, 2, 5, 10, 20, 200] };
+  function loadRatePctMin(e) {
+    var r = e && e._loadRatePctMin;
+    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;
+  }
+  function snapLoadRate(v) {
+    var c = LOAD_RATE.choices, best = c[0];
+    for (var i = 1; i < c.length; i++) if (Math.abs(c[i] - v) < Math.abs(best - v)) best = c[i];
+    return best;
   }
   /* the operator's ASK. Clamped the same way the engine door clamps, so the dial cannot hold a
    * number the plant would refuse and then walk toward it for ever. */
@@ -482,7 +490,7 @@
     e._loadDialMwe = Math.max(0, Math.min(RD.turbine.TURB.mwe_rated, v));
   }
   /* an AUTOMATIC path moved the load: the dial follows, instantly, in both numbers. */
-  function setLoadImmediate(e, mwe) { dialLoad(e, mwe); EN.command(e, 'load_mwe', mwe); }
+  function setLoadImmediate(e, mwe) { dialLoad(e, mwe); EN.command(e, 'load_mwe', e._loadDialMwe); }
   /* THE WALK. Called once per shell step, BEFORE the engine steps. */
   function stepLoadDial(e, dt) {
     if (e._loadDialMwe === undefined || !isFinite(e._loadDialMwe)) {
@@ -493,11 +501,18 @@
     }
     var gap = e._loadDialMwe - e.tb.load_target_mwe;
     if (gap === 0) return;
-    /* RAISES ONLY — a REDUCTION lands whole, which is what the dial did before this change and
-     * what keeps the C-7 loss-of-load route open. See the ruling and the three reasons above. */
-    if (gap < 0) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }
+    /* both directions walk at the operator's loading rate — see the note above. */
     if (!(dt > 0)) return;
-    var stepMwe = loadRampMweS() * dt;
+    if (gap < 0) {
+      /* a TRIPPED turbine draws no steam (load_frac 0) and C-8, not C-7, owns its dump: there is
+       * nothing for a walk to protect, so a cut lands whole — the reference resets with the trip. */
+      if (e.tb.tripped) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }
+      var downMwe = loadRampMweS(e) * dt;
+      EN.command(e, 'load_mwe', -gap <= downMwe ? e._loadDialMwe
+                                                : e.tb.load_target_mwe - downMwe);
+      return;
+    }
+    var stepMwe = loadRampMweS(e) * dt;
     EN.command(e, 'load_mwe', gap <= stepMwe ? e._loadDialMwe
                                              : e.tb.load_target_mwe + stepMwe);
   }
@@ -635,7 +650,18 @@
       EN.command(e, 'sd_target', e.sdSteps);
     },
     /* THE DIAL, not the reference — the walk is in step() (see THE OPERATOR'S LOAD DIAL above). */
-    set_load_target:  function (e, c) { dialLoad(e, c.mwe !== undefined ? c.mwe : c.value); },
+    /* `immediate: true` is the control layer's AUTOMATIC runback (pwr_control PWR_RUNBACKS `command`):
+     * an automatic path, so it bypasses the operator's walk in both directions. No board control sends it. */
+    /* the LOAD RATE selector (OWNER RULING 2026-12-18). Snapped to a choice: the board offers a short
+     * list, not free entry, and a scripted value lands on the nearest one rather than off the list. */
+    set_load_rate:    function (e, c) {
+      var v = +(c.pct_per_min !== undefined ? c.pct_per_min : c.value);
+      if (isFinite(v) && v > 0) e._loadRatePctMin = snapLoadRate(v);
+    },
+    set_load_target:  function (e, c) {
+      var v = c.mwe !== undefined ? c.mwe : c.value;
+      if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);
+    },
     trip_turbine:     function (e, c) { EN.command(e, 'turbine_trip', true); },
     turbine_trip:     function (e, c) { EN.command(e, 'turbine_trip', true); },
     /* LATCH THE TURBINE (#551/#559, 2026-08-27) — the verb the real plant uses, and the half
@@ -2546,6 +2572,8 @@
        * directive was written against the retired plant and is honoured here for the first
        * time. Falls back to the reference for a plant that has not stepped yet. */
       load_cmd_mwe: e._loadDialMwe !== undefined ? e._loadDialMwe : e.tb.load_target_mwe,
+      /* the operator's loading rate, %/min of rated (#959) — what the LOAD RATE box reads */
+      load_rate_pct_min: loadRatePctMin(e),
       steam_dump_pct: ts.steam_dump_valve_pct !== undefined ? ts.steam_dump_valve_pct : 0,
       /* real since #506: the dump-mode door is commanded from the board — the DRIVER is the
        * commanded selection (dcDrivers.mode, forwarded each step); the controller default
@@ -2824,6 +2852,8 @@
          * step seeds the dial from the restored reference, i.e. effective = dialled, which is
          * the pre-limiter state exactly. */
         _loadDialMwe: e._loadDialMwe,
+        /* the operator's LOAD RATE (#959) — an old save carries none and lands on the envelope's 5 */
+        _loadRatePctMin: e._loadRatePctMin,
         _scramT: e._scramT, _manualTrip: e._manualTrip, _lastTrip: e._lastTrip,
         _rodStopSig: e._rodStopSig, _runbackSig: e._runbackSig, _rbT: e._rbT,
         _rbActive: e._rbActive, _pzRelief: e._pzRelief, _pzReliefH: e._pzReliefH,
@@ -3028,7 +3058,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.shell = {
-    PWR2Engine: PWR2Engine,
+    PWR2Engine: PWR2Engine, LOAD_RATE: LOAD_RATE, loadRatePctMin: loadRatePctMin,
     MAPPED: MAPPED, REHOMED: REHOMED, REFUSED: REFUSED
   };
 })(globalThis);

@@ -1541,7 +1541,9 @@ function runSuite(SH, rec, quiet, only) {
     });
     /* ...and the plant still rides out what the sourced one does: Ginna UFSAR 10.7.1
      * (ML20339A040), "a 50% load rejection without inducing a reactor trip". */
-    [['a 50 % load rejection from 100 %', {}, { action: 'set_load_target', mwe: 50 }],
+    /* `immediate: true` since #959: the operator's dial now WALKS a cut (4.5 %/min), so a dial
+     * command is no longer a rejection; the engine door's step, which the automatic paths use, is. */
+    [['a 50 % load rejection from 100 %', {}, { action: 'set_load_target', mwe: 50, immediate: true }],
      ['a turbine trip from 50 %', { initial_state: '50_percent' }, { action: 'trip_turbine' }]].forEach(function (v) {
       var eB = new SH.PWR2Engine(v[1]), pB = 0;
       for (i = 0; i < 1000; i++) eB.step(0.02);
@@ -1550,12 +1552,13 @@ function runSuite(SH, rec, quiet, only) {
       ck('#933: ' + v[0] + ' does NOT trip the reactor (60 s)', eB.eng.pt.reactor_trip === false,
          'peak ' + pB.toFixed(0) + ' psia ' + (eB.eng.pt.trip_cause || ''));
     });
-    /* ...but not the whole load: the board, Manuals/01 and 03 tell the player this. */
+    /* ...but not the whole load: the board, Manuals/01 and 03 tell the player this. Since #959 the
+     * whole load comes off at once only by UNLOAD (`disconnect_grid`); a dial to 0 walks at 4.5 %/min. */
     var eL0 = new SH.PWR2Engine({}), tL0 = null;
     for (i = 0; i < 1000; i++) eL0.step(0.02);
-    eL0.applyCommand({ action: 'set_load_target', mwe: 0 });
+    eL0.applyCommand({ action: 'disconnect_grid' });
     for (i = 0; i < 1000 && tL0 === null; i++) { eL0.step(0.02); if (eL0.eng.pt.reactor_trip) tL0 = i * 0.02; }
-    ck('#933: LOAD 0 at 100 % trips the reactor on HIGH PRESSURE, 7 to 11 s',
+    ck('#933: UNLOAD at 100 % trips the reactor on HIGH PRESSURE, 7 to 11 s',
        eL0.eng.pt.trip_cause === 'hi_pzr_press' && tL0 >= 7 && tL0 <= 11,
        eL0.eng.pt.trip_cause + ' at ' + (tL0 === null ? '-' : tL0.toFixed(1)) + ' s');
     var eRT = new SH.PWR2Engine({});
@@ -2114,7 +2117,7 @@ function runSuite(SH, rec, quiet, only) {
    *
    * Every threshold below is COMPUTED from the module constants. A literal here would be a
    * second copy of a sourced number, and would keep passing after the number moved. */
-  head('THE LOAD DIAL  [#624 item 24: a RAISE walks at the sourced 5 %/min, a reduction lands whole]');
+  head('THE LOAD DIAL  [#624 item 24 + #959: both directions walk at the operator\'s LOAD RATE, default the sourced 5 %/min]');
   var LVL = globalThis.RD.pwr2.pressurizer.LEVEL;
   var ENV = globalThis.RD.pwr2.turbine.ENVELOPE;
   var RATED = globalThis.RD.pwr2.turbine.TURB.mwe_rated;
@@ -2179,24 +2182,42 @@ function runSuite(SH, rec, quiet, only) {
        ' min vs ' + (want / 60).toFixed(3) + ' expected'));
   })();
 
-  /* CHECK 3 — RAISES ONLY: a REDUCTION lands whole, in one step. This is the retired plant's own
-   * design *(OWNER RULING, 2026-08-08: "Do the 30% increase.")* and it is the direction that
-   * does not need limiting — a load decrease SWELLS the pressurizer, away from the 17 % cut the
-   * raise drives it into. The source's "similar… reductions are possible" is a capability
-   * statement, not a limiter. The C-7 reason is check 5. */
+  /* CHECK 3 — A REDUCTION WALKS (#959, OWNER RULING 2026-12-18: "We are ramping load up so it would
+   * make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops.").
+   * At the DEFAULT loading rate, `loadRatePctMin()` — the envelope's, computed, never a literal here. From full
+   * power, 100 -> 75 MWe with the rods UNTOUCHED (manual, DESIGN_COMPANION 8.36): (a) the board's
+   * box shows the dial at once while the reference walks; (b) it arrives at the rate; (c) C-7
+   * never arms and the dump stays shut; (d) reactor power settles within 1.5 points of the
+   * load-equivalent through the moderator alone — the coupling the one-step cut hid behind a 54 %
+   * dump (MEASURED before #959: C-7 armed, power 91.1 % 2.5 min after the cut). */
   (function () {
-    var e = new SH.PWR2Engine({ initial_state: '50_percent' });
-    run(e, 20);
-    var from = e.eng.tb.load_target_mwe;
-    e.applyCommand({ action: 'set_load_target', mwe: 30 });
+    var e = new SH.PWR2Engine({});
+    run(e, 60);
+    var from = e.eng.tb.load_target_mwe, rods0 = e.eng.rodSteps;
+    e.applyCommand({ action: 'set_load_target', mwe: 75 });
     e.step(DT);
-    var oneStep = e.eng.tb.load_target_mwe;
-    ck('a load REDUCTION is IMMEDIATE — the limiter is RAISES ONLY (the retired plant\'s design, ' +
-       'and the direction that swells the pressurizer rather than shrinking it)',
-       Math.abs(oneStep - 30) < 1e-9 && from > 45,
-       from.toFixed(1) + ' -> 30 MWe: reference reads ' + oneStep.toFixed(3) +
-       ' MWe one step later (a limited reduction would read ' +
-       (from - rampMweMin() * DT / 60).toFixed(3) + ')');
+    var cs1 = e.getControlState();
+    var dialImmediate = Math.abs(cs1.load_cmd_mwe - 75) < 1e-9 && cs1.load_target_mwe > from - 0.05;
+    var t = DT, arrive = null, armed = false, dumpMax = 0, pLo = 1e9, pHi = -1e9, ts;
+    var want = (from - 75) / ((SH.loadRatePctMin(e.eng) / 100) * RATED) * 60;
+    while (t < want + 20 * 60) {
+      ts = e.step(DT); t += DT;
+      if (arrive === null && e.eng.tb.load_target_mwe <= 75 + 1e-9) arrive = t;
+      if (e.eng.dc.c7Armed) armed = true;
+      dumpMax = Math.max(dumpMax, ts.steam_dump_valve_pct);
+      if (arrive !== null && t > arrive + 5 * 60) { pLo = Math.min(pLo, ts.power_pct); pHi = Math.max(pHi, ts.power_pct); }
+    }
+    var eq = 75 / RATED * 100;
+    ck('a load REDUCTION walks at the default loading rate (' + SH.loadRatePctMin(e.eng) + ' %/min): the box shows ' +
+       'the dial at once, C-7 never arms, and with rods untouched power settles within 1.5 points of ' +
+       'the load-equivalent',
+       from > 99 && dialImmediate && arrive !== null && Math.abs(arrive - want) <= 2 * DT + 1e-9 &&
+       !armed && dumpMax < 0.5 && e.eng.rodSteps === rods0 &&
+       Math.abs(pLo - eq) <= 1.5 && Math.abs(pHi - eq) <= 1.5,
+       from.toFixed(1) + ' -> 75 MWe, cmd ' + cs1.load_cmd_mwe + ' / reference ' + cs1.load_target_mwe.toFixed(3) +
+       ' one step in; arrived ' + (arrive === null ? 'never' : (arrive / 60).toFixed(3)) + ' min vs ' +
+       (want / 60).toFixed(3) + '; C-7 armed ' + armed + ', dump max ' + dumpMax.toFixed(2) +
+       ' %; power ' + pLo.toFixed(2) + '-' + pHi.toFixed(2) + ' % from +5 to +20 min vs ' + eq.toFixed(1));
   })();
 
   /* CHECK 4 — PROVENANCE, not agreement. "The walk takes four minutes" is satisfied by a
@@ -2223,27 +2244,57 @@ function runSuite(SH, rec, quiet, only) {
        ' min, ratio ' + (slow / fast).toFixed(4));
   })();
 
-  /* CHECK 5 — BOTH ROUTES TO THE GRADED RIDE-OUT SURVIVE, and this is the check that decided
-   * the raises-only ruling rather than merely recording it. The steam dump's loss-of-load arm is
-   * "a ramp load decrease at a rate GREATER THAN 5 %/min" (pwr2_dumpctl, WTSM 11.2) — THE SAME
-   * SOURCED NUMBER as the load envelope. A symmetric limiter parks the dial's reduction rate
-   * exactly ON that threshold: built and measured that way first, 100 MWe to 0, the C-7 rate
-   * signal asymptoted to 4.999773 %/min against a strict `>` and NEVER armed, where the instant
-   * cut reaches 49.99 %/min. A 0.00023 %/min margin is a BIFURCATION, not a tolerance (#543,
-   * #588 — one ulp reproduced the other platform's branch), and it would have removed the dial
-   * as a way to produce the loss-of-load transient at all. Reductions are therefore instantaneous
-   * and BOTH routes are asserted here, so neither can be lost silently — the failure
-   * `engines/load_mode.js` records for the retired plant. */
+  /* CHECK 5 — THE OPERATOR'S LOAD RATE, AND C-7 (#959, OWNER RULING 2026-12-18: "1. Let's add the
+   * load rate setting."). The steam dump's loss-of-load arm is "a ramp load decrease at a rate
+   * GREATER THAN 5 %/min" (pwr2_dumpctl, WTSM 11.2) through a 120 s lag whose fixed point IS the
+   * ramp rate. (a) The DEFAULT is the envelope's 5 and the longest cut at it (100 MWe to 0) never
+   * arms: the signal converges from underneath (MEASURED 4.99977 %/min; pinned between 4.99 and
+   * the threshold so a drift either way reds). (b) The setting is honoured both ways: 100 -> 75 at
+   * 2 %/min takes 12.5 min and does not arm; at 10 %/min takes 2.5 min and ARMS — the dial can
+   * produce the loss-of-load transient again, by breaking the procedure's rate. A raise at 10 walks
+   * at 10. (c) The box offers a short list: a typed 7 lands on 5, 1000 on the 200 ceiling.
+   * (d) UNLOAD, the control valve position limiter's fast path (WAT 05, ML11216A094: "or rapidly
+   * via operation of the control valve position limiter"), still zeroes both numbers in ONE step
+   * and arms C-7. */
   (function () {
+    var thr = globalThis.RD.pwr2.dumpctl.DUMP.c7_ramp_frac_per_min * 100;
     var e1 = new SH.PWR2Engine({});
     run(e1, 60);
+    var dflt = e1.getControlState().load_rate_pct_min;
     e1.applyCommand({ action: 'set_load_target', mwe: 0 });
-    var armDial = false, t = 0, rateMax = 0, dialT = null;
-    while (t < 10 * 60) {
+    var armDial = false, t = 0, rateMax = 0;
+    while (t < 21 * 60) {
       e1.step(DT); t += DT;
-      if (e1.eng.dc.c7Armed) { if (!armDial) dialT = t; armDial = true; }
+      if (e1.eng.dc.c7Armed) armDial = true;
       rateMax = Math.max(rateMax, -e1.eng.dc.loadRate * 6000);
     }
+    function cut(rate, to) {
+      var e = new SH.PWR2Engine({});
+      run(e, 60);
+      e.applyCommand({ action: 'set_load_rate', pct_per_min: rate });
+      e.applyCommand({ action: 'set_load_target', mwe: to });
+      var tt = 0, arr = null, arm = false;
+      while (tt < 15 * 60) {
+        e.step(DT); tt += DT;
+        if (arr === null && e.eng.tb.load_target_mwe <= to + 1e-9) arr = tt;
+        if (e.eng.dc.c7Armed) arm = true;
+        if (arr !== null && tt > arr + 120) break;
+      }
+      return { arr: arr, arm: arm, cs: e.getControlState().load_rate_pct_min };
+    }
+    var c2 = cut(2, 75), c10 = cut(10, 75);
+    var eu = new SH.PWR2Engine({ initial_state: '50_percent' });
+    run(eu, 20);
+    var fromU = eu.eng.tb.load_target_mwe;
+    eu.applyCommand({ action: 'set_load_rate', pct_per_min: 10 });
+    eu.applyCommand({ action: 'set_load_target', mwe: fromU + 10 });
+    var tu = 0, arrU = null;
+    while (tu < 300 && arrU === null) { eu.step(DT); tu += DT; if (eu.eng.tb.load_target_mwe >= fromU + 10 - 1e-9) arrU = tu; }
+    var es = new SH.PWR2Engine({});
+    es.applyCommand({ action: 'set_load_rate', pct_per_min: 7 });
+    var s7 = es.getControlState().load_rate_pct_min;
+    es.applyCommand({ action: 'set_load_rate', pct_per_min: 1000 });
+    var s1000 = es.getControlState().load_rate_pct_min;
     var e2 = new SH.PWR2Engine({});
     run(e2, 60);
     e2.applyCommand({ action: 'disconnect_grid' });
@@ -2251,14 +2302,41 @@ function runSuite(SH, rec, quiet, only) {
     var immediate = e2.eng.tb.load_target_mwe === 0 && e2.getControlState().load_cmd_mwe === 0;
     var armDisc = false;
     for (var i = 0; i < 120 / DT; i++) { e2.step(DT); if (e2.eng.dc.c7Armed) armDisc = true; }
-    ck('BOTH free-play routes to the C-7 graded ride-out are live: a dial cut to 0 arms it (it ' +
-       'would NOT under a symmetric limiter), and UNLOAD arms it while zeroing both numbers in ' +
-       'the SAME step rather than the next one',
-       armDial === true && armDisc === true && immediate,
-       'dial cut: armed ' + armDial + (dialT === null ? '' : ' at ' + dialT.toFixed(2) + ' s') +
-       ', peak C-7 ramp signal ' + rateMax.toFixed(4) + ' %/min vs threshold > ' +
-       (globalThis.RD.pwr2.dumpctl.DUMP.c7_ramp_frac_per_min * 100).toFixed(4) +
-       ' | UNLOAD: armed ' + armDisc + ', both 0 in one step ' + immediate);
+    var near = function (a, b) { return a !== null && Math.abs(a - b) <= 2 * DT + 1e-9; };
+    ck('LOAD RATE: default ' + ENV.ramp_pct_per_min + ' %/min and the longest cut at it never arms C-7; 2 %/min walks ' +
+       'and does not arm, 10 %/min walks and ARMS, a raise walks at the setting; the box snaps to its list; UNLOAD ' +
+       'still zeroes both numbers in one step and arms C-7',
+       dflt === ENV.ramp_pct_per_min && SH.LOAD_RATE.choices.indexOf(dflt) >= 0 &&
+       armDial === false && rateMax > 4.99 && rateMax < thr &&
+       near(c2.arr, 12.5 * 60) && c2.arm === false && c2.cs === 2 &&
+       near(c10.arr, 2.5 * 60) && c10.arm === true &&
+       near(arrU, 60) && s7 === 5 && s1000 === 200 && armDisc === true && immediate,
+       'default ' + dflt + ' | 100->0 at default: armed ' + armDial + ', peak C-7 signal ' + rateMax.toFixed(5) +
+       ' %/min vs > ' + thr.toFixed(4) + ' | 2 %/min: ' + (c2.arr === null ? 'never' : (c2.arr / 60).toFixed(2) + ' min') +
+       ', armed ' + c2.arm + ' | 10 %/min: ' + (c10.arr === null ? 'never' : (c10.arr / 60).toFixed(2) + ' min') +
+       ', armed ' + c10.arm + ' | raise +10 MWe at 10: ' + (arrU === null ? 'never' : arrU.toFixed(1) + ' s') +
+       ' | typed 7 -> ' + s7 + ', 1000 -> ' + s1000 + ' | UNLOAD: armed ' + armDisc + ', both 0 in one step ' + immediate);
+  })();
+
+  /* CHECK 5b — THE CONTROL LAYER'S RUNBACK FORM (`set_load_target` with `immediate: true`, the
+   * command pwr_control's PWR_RUNBACKS issue) is an AUTOMATIC path and lands whole, both numbers. */
+  (function () {
+    var e = new SH.PWR2Engine({});
+    run(e, 20);
+    e.applyCommand({ action: 'set_load_target', mwe: 80, immediate: true });
+    e.step(DT);
+    /* and a cut dialled on a TRIPPED turbine lands whole (no steam drawn; pwr_shutdown step 2) */
+    var et = new SH.PWR2Engine({});
+    run(et, 20);
+    et.applyCommand({ action: 'trip_turbine' });
+    run(et, 2);
+    et.applyCommand({ action: 'set_load_target', mwe: 0 });
+    et.step(DT);
+    ck('an `immediate` load command (the automatic runback form) is not walked, nor is a cut on a tripped turbine',
+       e.eng.tb.load_target_mwe === 80 && e.getControlState().load_cmd_mwe === 80 &&
+       et.eng.tb.tripped === true && et.eng.tb.load_target_mwe === 0,
+       'immediate: reference ' + e.eng.tb.load_target_mwe.toFixed(3) + ', cmd ' + e.getControlState().load_cmd_mwe +
+       ' | tripped: reference ' + et.eng.tb.load_target_mwe.toFixed(3) + ' one step after LOAD 0');
   })();
 
   /* CHECK 6 — AN AUTOMATIC CUT IS NOT LIMITED, AND IT MOVES THE ASK. The OTdT/OPdT runback
@@ -2306,11 +2384,32 @@ function runSuite(SH, rec, quiet, only) {
     var c = new SH.PWR2Engine({ initial_state: 'low_power' });
     c.loadState(old);
     c.step(DT); run(c, 60);
-    ck('the dialled target rides the save (a mid-walk restore resumes the walk), and a save ' +
+    /* and DOWN (#959): a restore taken mid-reduction resumes the same walk, bit for bit */
+    var d = new SH.PWR2Engine({});
+    run(d, 20);
+    d.applyCommand({ action: 'set_load_rate', pct_per_min: 2 });
+    d.applyCommand({ action: 'set_load_target', mwe: 75 });
+    run(d, 120);
+    var midDown = d.eng.tb.load_target_mwe;
+    var dBlob = d.saveState();
+    var d2 = new SH.PWR2Engine({});
+    d2.loadState(dBlob);
+    run(d, 240); run(d2, 240);
+    var resumedDown = d2.eng.tb.load_target_mwe === d.eng.tb.load_target_mwe &&
+                      d2.getControlState().load_cmd_mwe === 75 &&
+                      d2.getControlState().load_rate_pct_min === 2 &&
+                      d2.getTrueState().power_pct === d.getTrueState().power_pct;
+    var oldR = JSON.parse(JSON.stringify(dBlob)); delete oldR.state.scalars._loadRatePctMin;
+    var d3 = new SH.PWR2Engine({}); d3.loadState(oldR);
+    var oldRate = d3.getControlState().load_rate_pct_min;
+    resumed = resumed && resumedDown && midDown > 94 && midDown < 97 && oldRate === ENV.ramp_pct_per_min;
+    ck('the dialled target rides the save (a mid-walk restore resumes the walk, up or down), and a save ' +
        'that predates it lands with effective = dialled',
        mid > 12 && mid < 20 && resumed &&
        Math.abs(c.eng.tb.load_target_mwe - c.getControlState().load_cmd_mwe) < 1e-9 &&
        Math.abs(c.eng.tb.load_target_mwe - mid) < 1e-9,
+       'down at 2 %/min: saved at ' + midDown.toFixed(3) + ' MWe, resumed exact ' + resumedDown +
+       ', a save without the rate loads ' + oldRate + ' %/min | up: ' +
        'saved at ' + mid.toFixed(3) + ' MWe -> resumed ' + b.eng.tb.load_target_mwe.toFixed(3) +
        ' vs ' + e.eng.tb.load_target_mwe.toFixed(3) + ' | old save parked at ' +
        c.eng.tb.load_target_mwe.toFixed(3) + ' MWe');
@@ -2449,14 +2548,15 @@ function runSuite(SH, rec, quiet, only) {
    * that it re-appears on its own if this fixture ever becomes a raise, or if reductions are
    * ever limited: `walkS` is the walk the rate implies and is 0 in both cases here. */
   eng.applyCommand({ action: 'set_load_target', mwe: 80 });
-  var walk80 = Math.max(0, (80 - eng.eng.tb.load_target_mwe) /
-               ((globalThis.RD.pwr2.turbine.ENVELOPE.ramp_pct_per_min / 100) *
-                globalThis.RD.pwr2.turbine.TURB.mwe_rated) * 60);
+  var gap80 = 80 - eng.eng.tb.load_target_mwe;   /* #959: a reduction walks too, at the loading rate */
+  var walk80 = Math.abs(gap80) /
+               ((SH.loadRatePctMin(eng.eng) / 100) *
+                globalThis.RD.pwr2.turbine.TURB.mwe_rated) * 60;
   var t80 = run(eng, walk80 + (quiet ? 40 : 60));
   ck('set_load_target moves the plant',
      Math.abs(t80.mwe_output - 80) < 2,
      t80.mwe_output.toFixed(1) + ' MWe' +
-     (walk80 > 0 ? ' after a ' + (walk80 / 60).toFixed(1) + ' min ramp' : ' (a reduction: no ramp)'));
+     ' after a ' + (walk80 / 60).toFixed(1) + ' min ramp');
   /* THE FEED LEVERS (2026-08-21) — refusals retired; the wire proven with one round trip.
    * pct 50 = 0.5 of rated through the old payload shape; re-coupled after so the rest of
    * the suite inherits the AUTO lineup it states. */
@@ -3805,9 +3905,9 @@ var MUTATIONS = [
    "      } else if (c.trip_id === 'lo_press') {\n        /* the P-11 pair (#507 wave 10) — the pwr1 board's own ids for the cooldown blocks */\n        EN.command(e, 'lo_press_trip_block', c.blocked !== false);\n      } else if (c.trip_id === 'si_trip') {\n        EN.command(e, 'si_block', c.blocked !== false);\n      }",
    '      }', { grp: 'K' }],
   /* ---- #624 / #619 item 24: the operator's rate-limited load dial ------------------------
-   * FOUR mutations, because the limiter has four separable claims and each of them was a real
-   * shipped state of this plant at some point: no limit at all (today), a retyped rate, raises
-   * only (the retired plant), and a limiter that eats the automatic paths. */
+   * The limiter's separable claims, each a real shipped or drafted state of this plant: no limit
+   * at all, a retyped default, raises only (#624 to #959), the operator's rate ignored, free entry,
+   * a rate lost on save, and a limiter that eats the automatic paths. */
   ['the load dial is not rate-limited at all (the shipped defect: a 20 MWe step drains the ' +
    'pressurizer through its 17 % cut)',
    '    EN.command(e, \'load_mwe\', gap <= stepMwe ? e._loadDialMwe\n                                             : e.tb.load_target_mwe + stepMwe);',
@@ -3815,18 +3915,28 @@ var MUTATIONS = [
   /* the rate becomes a LITERAL. The walk still takes four minutes and check 2 stays green —
    * only the provenance check can see this, which is why it exists (#534's standing trap: this
    * engine inherited the old plant's constants by reference and each is wrong until measured). */
-  ['the ramp rate is RETYPED instead of read from the sourced envelope',
-   '    return (RD.turbine.ENVELOPE.ramp_pct_per_min / 100) * RD.turbine.TURB.mwe_rated / 60;',
-   '    return (5.0 / 100) * RD.turbine.TURB.mwe_rated / 60;', { grp: 'L' }],
-  /* THE SYMMETRIC BUILD — this item's own first draft, and the one the ruling rejected. It parks
-   * the dial's reduction rate exactly on the C-7 arming threshold (the same sourced 5 %/min) with
-   * a 0.00023 %/min structural margin, and the operator loses the loss-of-load transient. Caught
-   * twice, which is the point of keeping it: by the immediate-reduction check, and by the C-7
-   * arming half — a mutation that only the timing check could see would prove nothing about the
-   * interlock. */
-  ['reductions are rate-limited too (the symmetric build: the dial sits on C-7\'s own number)',
-   "    if (gap < 0) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
-   "    if (gap < 0) { if (dt > 0) EN.command(e, 'load_mwe', Math.max(e._loadDialMwe, e.tb.load_target_mwe - loadRampMweS() * dt)); return; }", { grp: 'L' }],
+  ['the default ramp rate is RETYPED instead of read from the sourced envelope',
+   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;",
+   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : 5.0;", { grp: 'L' }],
+  /* #959: THE RAISES-ONLY BUILD — the shipped design until 2026-12-18: a reduction lands whole, C-7
+   * arms on every dial cut over 10 %, and the dump hides the moderator's answer. */
+  ['reductions land whole again (the pre-#959 raises-only build: a dial cut arms C-7)',
+   "      EN.command(e, 'load_mwe', -gap <= downMwe ? e._loadDialMwe\n                                                : e.tb.load_target_mwe - downMwe);",
+   "      EN.command(e, 'load_mwe', e._loadDialMwe);", { grp: 'L' }],
+  ['the operator\'s LOAD RATE is ignored (every walk at the envelope\'s 5 %/min)',
+   "    return (typeof r === 'number' && isFinite(r) && r > 0) ? r : RD.turbine.ENVELOPE.ramp_pct_per_min;",
+   '    return RD.turbine.ENVELOPE.ramp_pct_per_min;', { grp: 'L' }],
+  ['the LOAD RATE is free entry, not the list (a typed 7 is taken as 7)',
+   '      if (isFinite(v) && v > 0) e._loadRatePctMin = snapLoadRate(v);',
+   '      if (isFinite(v) && v > 0) e._loadRatePctMin = v;', { grp: 'L' }],
+  ['the LOAD RATE does not ride the save',
+   '        _loadRatePctMin: e._loadRatePctMin,\n', '', { grp: 'L' }],
+  ['a cut on a TRIPPED turbine walks (the LOAD box runs ahead of a reference that moves no steam)',
+   "      if (e.tb.tripped) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
+   '', { grp: 'L' }],
+  ['the control layer\'s `immediate` runback form is walked like a dial',
+   '      if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);',
+   '      dialLoad(e, v);', { grp: 'L' }],
   /* the AUTOMATIC paths get eaten by the dial: the runback nibbles the load down and the
    * limiter immediately walks it back up, so a protective action becomes a tug of war. */
   ['an automatic load cut does NOT move the ask (the limiter undoes the runback)',
