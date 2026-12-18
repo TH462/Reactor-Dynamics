@@ -185,15 +185,22 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   /* No CPU throttle here: what this phase strains is tile memory, and a throttled page on a shared runner drew 5 frames in
    * 10 s (too few to judge). */
   await p2.waitForTimeout(6000);
-  await b2.startTracing(p2, { path: tracePath, categories: ['cc', 'benchmark'] });
-  await p2.waitForTimeout(15000);
-  await b2.stopTracing(); await b2.close();
-  var frames = JSON.parse(fs.readFileSync(tracePath, 'utf8')).traceEvents.filter(function (e) { return e.name === 'LayerTreeHostImpl::CalculateRenderPasses' && e.args && 'missing tiles' in e.args; });
-  try { fs.unlinkSync(tracePath); } catch (e) {}
+  /* Collect until 30 frames are drawn, in 15 s traces, capped at 60 s (CI runs 3 runners per 4-core box; a contended
+   * local run drew 9 frames in 15 s). The ratio is judged over all of them. */
+  var frames = [], traced = 0;
+  while (frames.length < 30 && traced < 60000) {
+    await b2.startTracing(p2, { path: tracePath, categories: ['cc', 'benchmark'] });
+    await p2.waitForTimeout(15000); traced += 15000;
+    await b2.stopTracing();
+    frames = frames.concat(JSON.parse(fs.readFileSync(tracePath, 'utf8')).traceEvents.filter(function (e) { return e.name === 'LayerTreeHostImpl::CalculateRenderPasses' && e.args && 'missing tiles' in e.args; }));
+    try { fs.unlinkSync(tracePath); } catch (e) {}
+  }
+  await b2.close();
   var missing = frames.filter(function (e) { return e.args['missing tiles'] > 0; }), mx = missing.reduce(function (m, e) { return Math.max(m, e.args['missing tiles']); }, 0);
   /* Not zero: unthrottled, the fixed board still drew 5 of 43 frames with 1-4 tiles missing (no readout blank in a 64-frame
    * screencast after the first frame); with the animations live, 49 of 58 frames, up to 67 tiles. The bar sits between. */
-  ck('under a 64 MB GPU tile budget at most a quarter of frames miss tiles, never more than 12 (blank readouts: was 49/58, up to 67)', frames.length >= 15 && missing.length <= 0.25 * frames.length && mx <= 12, frames.length + ' frames, ' + missing.length + ' with missing tiles (max ' + mx + ')');
+  if (frames.length < 30) ck('the 64 MB tile-budget regime is reproduced (>= 30 frames drawn within 60 s)', false, 'regime not reproduced: ' + frames.length + ' frames in ' + traced / 1000 + ' s');
+  else ck('under a 64 MB GPU tile budget at most a quarter of frames miss tiles, never more than 12 (blank readouts: was 49/58, up to 67)', missing.length <= 0.25 * frames.length && mx <= 12, frames.length + ' frames in ' + traced / 1000 + ' s, ' + missing.length + ' with missing tiles (max ' + mx + ')');
   // ---- the warp ceiling: paint mode spends the idle main thread on the physics
   /* CPU x1 for this phase (paint mode is already latched): the loop reads its clock only every 25 steps
    * (simulation_service BUDGET_CHECK_EVERY), so it stops on whole 25-step chunks. Throttled, a chunk was ~30 ms and a
