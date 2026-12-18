@@ -1132,6 +1132,12 @@
       'reducing LOAD, and the reactor follows the load down on its own through the moderator ' +
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', CI, '12.2'),
+    bdLoadRate: e('Load Rate',
+      'How fast the turbine walks to the LOAD you set, in % of rated per minute — up and down. The procedure rate is 5 %/min.',
+      'LOAD says where; RATE says how fast. The choices are 1, 2, 5, 10, 20 and 200 %/min; the arrows step through them. ' +
+      'At 5 %/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 %/min), ' +
+      'so the reactor follows the turbine down on its own temperature feedback; faster, the dump arms and opens. ' +
+      'From low power a fast RAISE can empty the pressurizer. UNLOAD and TRIP do not walk: they take the load off at once.', CI, '12.2'),
     turbineGenerator: e('Turbine and Generator',
       'Steam turbine driving the generator — where thermal power becomes electrical power.',
       'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +

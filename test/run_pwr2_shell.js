@@ -3932,7 +3932,7 @@ var MUTATIONS = [
   ['the LOAD RATE does not ride the save',
    '        _loadRatePctMin: e._loadRatePctMin,\n', '', { grp: 'L' }],
   ['a cut on a TRIPPED turbine walks (the LOAD box runs ahead of a reference that moves no steam)',
-   "      if (e.tb.tripped) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
+   "      if (e.tb.tripped || e.simplified === true) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
    '', { grp: 'L' }],
   ['the control layer\'s `immediate` runback form is walked like a dial',
    '      if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);',

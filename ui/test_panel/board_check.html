@@ -456,7 +456,7 @@
       //    That lane fixed it in place with ticks(1); this copy also sits BEFORE the RCP
       //    pair, so it is robust to cause 1 as well. Two sessions, one surviving copy.
       setNum('imro8rmka2y', 80); ticks(3);
-      ck('func: generator load 80 MW -> load_target', Math.abs(cs().load_target_mwe - 80) < 1, cs().load_target_mwe);
+      ck('func: generator load 80 MW -> load_cmd (the box; the reference walks at RATE since #959)', Math.abs(cs().load_cmd_mwe - 80) < 1, cs().load_cmd_mwe);
       setNum('imro8rmka2y', 850);
       (function () {
         var last = null;

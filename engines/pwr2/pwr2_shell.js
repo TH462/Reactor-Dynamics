@@ -506,7 +506,10 @@
     if (gap < 0) {
       /* a TRIPPED turbine draws no steam (load_frac 0) and C-8, not C-7, owns its dump: there is
        * nothing for a walk to protect, so a cut lands whole — the reference resets with the trip. */
-      if (e.tb.tripped) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }
+      /* THE SIMPLIFIED PWR (arcade board) keeps its own measured dial: a cut lands whole, as its spec rows were
+       * measured (run_arcade_parity rows 1-5). #959's rulings name the PWR board's turbine card; the arcade board has
+       * no RATE box. Declared, not decided for it — owner review on #959. */
+      if (e.tb.tripped || e.simplified === true) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }
       var downMwe = loadRampMweS(e) * dt;
       EN.command(e, 'load_mwe', -gap <= downMwe ? e._loadDialMwe
                                                 : e.tb.load_target_mwe - downMwe);

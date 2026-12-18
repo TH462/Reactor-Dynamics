@@ -37,7 +37,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   async function sec(n) { for (var i = 0; i < n; i++) await p.evaluate(function () { return new Promise(function (res) { var d = RD.__dev;
     d.service().advanceCycles(10); requestAnimationFrame(function () { for (var j = 1; j < 5; j++) d.drawChart(); res(); }); }); }); }
   await sec(60);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', pct_per_min: 200 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });   /* #959: the cut walks at RATE; 200 %/min keeps this a cut, not a 4-minute ramp */
   await sec(120);
   // ---- 1 band fit
   var bands = await p.evaluate(function () { return { b: RD.__dev.chartBands(), win: RD.__dev.chart().window }; });
