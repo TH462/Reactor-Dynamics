@@ -1124,13 +1124,15 @@
     // `large_loca` is severity 0.01 = 5.0e-3 frac/s, about 7x beyond what charging can hold.
     // You could not get there by turning the LOCA down; the control has no such position.
     //
-    // ⚠ HOLDABLE BY CHARGING, NOT BY CONTAINMENT (#894, re-measured 2026-12-11). Make-up holds
-    // pressurizer level across the range, but the leak heats containment, and only the two
-    // normal-operation fan coolers (TS Bases B 3.6.6, built #894) take that heat back out.
-    // MEASURED full stack, hot_full_power, no operator action, injected at 30 s: 5 % levels off at
-    // 16.22 psia (0.112 MPa) and 20 % at 17.03 psia (0.117 MPa), both held 12 h; 40 % reaches the
-    // 3.5 psig SI backup and trips at 51.4 min, 100 % at 10.1 min. Before the normal fans every
-    // position tripped (86.9 / 37.7 / 19.0 / 8.1 min). So the claim below is about charging only.
+    // ⚠ CONTAINMENT AND CHARGING, RE-MEASURED 2026-12-18 (#894) with the FOUR normal-operation fan
+    // coolers (owner ruling 2026-12-12, Ginna UFSAR ch6 §6.2.2.1.2.1). Full stack, hot_full_power,
+    // seed 4242, no operator action: 40 % (the default) levels containment at 15.86 psia
+    // (0.1093 MPa) at 3 h with no SI, pressurizer level holding 61.4 %. 100 % reaches 18.16 psia
+    // (0.1252 MPa) at 7 h and SI trips between 7 and 8 h; its pressurizer level falls to 19.5 % at
+    // 30 min, so charging does NOT hold the top of the slider either. History: with two fans
+    // (2026-12-11) 40 % tripped at 51.4 min and 100 % at 10.1 min; with none, every position
+    // tripped (86.9 / 37.7 / 19.0 / 8.1 min). The "every position HOLDABLE" claim below fails at
+    // 100 % (the level fall above); 0 % is the 1e-6 m2 area floor in pwr2_shell.js, not zero.
     //
     // THE RANGE IS THE WHOLE POINT: every position on this slider is HOLDABLE. leak_flow is
     // `severity · (meta.max/100) · leak_scale`, so 0–100 maps onto 0 → 3.5e-4 inventory-frac/s.
