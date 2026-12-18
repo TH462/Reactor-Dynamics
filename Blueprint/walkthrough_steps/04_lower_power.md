@@ -21,13 +21,10 @@
 
 *Shedding power hands reactivity back, so slow boron has to be working already.*
 
-()1a. Check ON is lit on the BORON card. If not, press ON.
-
-()1b. Set the boron target in the BORON card's box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.
+()1a. Set the boron target in the BORON card's box and press Enter: 680 ppm if BORON CHEM reads below 650. Otherwise, add 30 to the BORON CHEM reading.
 
 Suggested time warp: 1×.
 
-Note: Press ON before setting the target: pressing ON resets the target to the current reading.
 
 
 
@@ -43,7 +40,7 @@ Coming down is the climb in reverse. Each percent of power shed hands reactivity
 
 *The reactor follows the turbine: load comes off first, rods follow.*
 
-()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.
+()2a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 75 MW: 95, 90, 85, 80, 75. After each cut, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times (CONTROL column).
 ()   On the chart, REACTOR POWER falls 3 points within 1 plant-minute while AVG COOLANT TEMPERATURE rises.
 ()   OUTPUT settled near 75 MW.
 
@@ -69,11 +66,11 @@ Less steam drawn leaves the heat nowhere to go: the water warms, and warmer wate
 
 
 
-3. Take the load down to 50 MWe, then trim AVG COOLANT TEMPERATURE after it.
+3. Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.
 
 *Each drop is the same pair of moves: turbine first, rods second.*
 
-()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times.
+()3a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 50 MW: 70, 65, 60, 55, 50. After each cut, if AVG COOLANT TEMPERATURE reads 569 °F or more, tap INSERT 5 times (CONTROL column).
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 582 °F.
 
@@ -91,17 +88,17 @@ Suggested time warp: 10×.
 
 Background
 
-STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it.
+STEAM GENERATOR LEVEL dips and recovers on each drop; that is normal, and SG FEED in AUTO handles it. COOLDOWN RATE (under the ECCS card) reads below zero for most of steps 3 to 5, down to about −80 °F/hr: the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. Step 5 ends by bringing it back near zero.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
 
 
-4. Take the load down to 30 MWe, then trim AVG COOLANT TEMPERATURE after it.
+4. Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.
 
-*The band walks down with the load, so the rods keep following.*
+*The band where AVG COOLANT TEMPERATURE reads green walks down with the load, so the rods keep following.*
 
-()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times.
+()4a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 30 MW: 45, 40, 35, 30. After each cut, if AVG COOLANT TEMPERATURE reads 562 °F or more, tap INSERT 5 times (CONTROL column).
 
 Note: The inserts hold AVG COOLANT TEMPERATURE under about 574 °F.
 
@@ -119,29 +116,31 @@ Suggested time warp: 10×.
 
 Background
 
-The band is walking back down toward 547 °F. A plant left hot at low load sends the difference to the condenser through the steam dump.
+The band is where AVG COOLANT TEMPERATURE should sit at the present load, about 5 °F either side of a target that falls from 580 °F at full load toward 547 °F at no load; inside it the tile's number reads green. A plant left hot at low load sends the difference to the condenser through the steam dump. PRESSURIZER LEVEL falls too, from about 60 % at full load to about 30 % by the end of step 5: the water shrinks as it cools, and the programmed level falls with it.
 
 [HIGHLIGHTED: Load Setpoint, Insert (pulsing); Turbine Load, Tavg, Reactor Power (steady)]
 
 
 
-5. Take the load down to 15 MWe, then trim AVG COOLANT TEMPERATURE after it.
+5. Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.
 
-*15 MWe, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
+*15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 10 times.
+()5a. Lower LOAD 5 MW at a time, one plant-minute apart (6 seconds at 10×), to 15 MW: 25, 20, 15. After the cuts to 25 and 20, if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 3 times.
 
-Note: The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
+Note: INSERT in the CONTROL column, as in steps 2 to 4. The inserts hold AVG COOLANT TEMPERATURE under about 566 °F.
 
-()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 5 times.
+()5b. After the last cut, leave LOAD alone for 2 plant-minutes. Each plant-minute AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 3 times.
 
-()5c. Keep tapping INSERT 5 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.
+()5c. Keep tapping INSERT 3 times a plant-minute apart until AVG COOLANT TEMPERATURE reads below 557 °F.
 
-Note: About 20 to 40 taps in all, the ones after each cut included.
+Note: About 10 to 30 taps in all, the ones after each cut included.
 
-()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If both already hold, go on. If not, tap WITHDRAW 5 times a plant-minute apart until they do.
+()5d. Check AVG COOLANT TEMPERATURE reads 547 °F or more and COOLDOWN RATE (under the ECCS card) reads between −30 and +30 °F/hr. If either misses, tap WITHDRAW 5 times (CONTROL column) a plant-minute apart until both hold.
 ()   AVG COOLANT TEMPERATURE 547 °F or more.
 ()   COOLDOWN RATE between −30 and +30 °F/hr.
+
+Note: If COOLDOWN RATE reads below −30 °F/hr here, the last inserts left REACTOR POWER below what 15 MW of load needs, and the water keeps cooling until the rods come back out a little.
 
 Suggested time warp: 10×.
 
@@ -215,6 +214,10 @@ wall clock at 5×.
 *(OWNER RULING, 2026-12-11, #879: asked to lower the target from 719 to 680 ppm, "yes")* 680 from the preset; from the climb or the hold 920 becomes BORON CHEM plus 30 (agent, measured). Steps 3 and 4 tap 5 at a time, step 5 taps 10 for the cuts to 25 and 20 MW and 5 after (10 throughout left the core short of power: AVG COOLANT TEMPERATURE fell 8 to 17 °F in the 5 plant-minutes after the card, COOLDOWN RATE HI and PZR PRESS LOW up), and 5d and 5e are a 547 °F floor and a steady plant-minute, each with a WITHDRAW recovery.
 
 *(OWNER RULINGS, 2026-12-09, #870: "Fix the startup boron plan (Recommended)", then "Re-derive low-power IC (Recommended)")* 1b takes 719 from the preset and 920 from the climb; the row grades the number for the plant BORON CHEM shows. Peaks re-measured (the 920 ppm plant answers temperature less). The insertion-limit note is gone: bank 519-582 against a limit of 55-210, MEASURED on no route.
+
+### 2026-12-18 — #942: step 5 taps 3 and 3; the band, MW, BORON ON
+
+Step 5's 10 taps after the cuts to 25 and 20, then 5, became 3 and 3: MEASURED, typical seeds 42 / 7 / 123, COOLDOWN RATE bottomed at −94.6 / −107.8 / −106.4 °F/hr before (COOLDOWN RATE HI at 7 and 123) and −77.2 / −81.4 / −77.4 after; every route completes, 12 to 30 taps in step 5. The route gate forbids the alarm in step 5. "The band" is defined in degrees and by the green number; loads read MW; step 1's BORON ON note and stale 1a are gone (the button went 2026-12-14).
 
 ### 2026-12-11 — the plant after the last tick (layman pass on dac2aa99)
 

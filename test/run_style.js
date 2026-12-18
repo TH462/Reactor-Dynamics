@@ -230,7 +230,16 @@ var CHECKS = [
      * nested `accs[].ask`/`.label` strings carry the same board-literal "MW" under the same
      * ruling; they are not listed here because `scanSteps` never reads inside `accs` (see
      * `stepFields` above) — this list is only for the top-level fields the check inspects. */
-    exempt: ['OUTPUT near 10 MW'],
+    /* #942 item 5 (2026-12-17, the same ruling): `pwr_lower_power`'s step lines, step 5's aim and
+     * its LOAD/OUTPUT targets moved MWe -> MW to match the OUTPUT tile and LOAD box, which print
+     * "MW" (a beginner read the two as different units). Turbine card only; nothing thermal. */
+    exempt: ['OUTPUT near 10 MW',
+      'Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.',
+      'Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.',
+      'Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.',
+      '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
+      'OUTPUT 75 MW', 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
+      'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F', 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %'],
     run: function (d) {
       var self = this;
       var hits = scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'why', 'story'], BARE_MW)
