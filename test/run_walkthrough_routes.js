@@ -2997,14 +2997,14 @@ function verdicts(r) {
        * trigger, and (above, every route) above the plant's insertion limit at its power (`pwr2_engine` `_rilSteps`, NUREG-1431 LCO
        * 3.1.6). INJECTION raise_dawdle_no_dose (the dose sentence cut) -> dawdle_8 'rods' red. */
       /* RE-ANCHORED 2026-12-18 (#754, coordinator option 1): the end bank alone hung on ONE step -- the injected dawdler ended at 619
-       * (base 7bb8736f) and at 618 once TAVG DEV LO's arrival (a new alarm drops the WARP tier) moved the route's timing, so the
+       * (base 7bb8736f) and at 618 once TAVG DEV LO lit (a caution alarm, which does not drop WARP; mechanism not identified) moved the route's timing, so the
        * injection stopped reddening while the card's rule was untouched. The categorical form of the same claim: the card's 619 dose
        * stops the dawdler's pulls BEFORE the top stop. MEASURED (this tree): shipped card, step 8 doses at 122 plant-min and peaks at
        * bank 625; injected (trigger 626), step 8 pulls to 627 -- the stop -- before it doses (123 plant-min). */
       if (/^dawdle_8/.test(r.route)) {
         if (!(eb < 619)) rb.push('ends full power at bank ' + eb + ', at or above the card\'s 619 dilution trigger');
         var s8 = (r.steps || []).filter(function (st) { return st.n === 8; })[0];
-        if (s8 && s8.bhi >= 627) rb.push('step 8 pulled the bank to the 627 top stop before the card\'s dose');
+        if (!s8) rb.push('no step 8 on the route'); else if (s8.bhi >= 627) rb.push('step 8 pulled the bank to the 627 top stop before the card\'s dose');
       }
       else if (r.route !== 'double_dose' && Math.abs(eb - 606) > bankTol) rb.push('ends full power at bank ' + eb + ', more than ' + bankTol + ' from 606');
       var pinS = r.typical ? (r.steps || []).filter(function (st) { return st.bhi >= 627; }) : [];
