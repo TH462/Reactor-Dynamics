@@ -857,11 +857,11 @@ export const GUIDED_STARTS = {
     "Water boils; pumps shake (cavitation).",
     "Press OFF on the RCP FLOW card.",
     "The core uncovers.",
-    "Close the PORV block valve:",
     "The fuel is damaged.",
+    "Close the PORV block valve:",
     "Press START on the ECCS card.",
     "When RCS Inventory (graph) hits 75 %, press ECCS STOP.",
-    "Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit.",
+    "Heaters OFF over 1,050 psi, MANUAL under 950; LETDOWN OPEN if unlit, once level is over 20 %.",
     "Press ON on the RCP FLOW card.",
   ] },
 };

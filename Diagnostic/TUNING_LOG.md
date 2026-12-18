@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-18-develop-b (lane/recover: #956 the TMI core re-covered itself after the block valve)
+## Session log — 2026-12-18-develop-c (lane/recover: #956 the TMI core re-covered itself after the block valve)
 
 - **Trap: a flow that fills the core from below was read as a froth sweeping it.** `froth_flow` (pwr2_fuel) calls the core covered
   above 3 % of rated loop flow. With the siphon broken, that flow is the vessel manometer (downcomer water pushing into the core),
