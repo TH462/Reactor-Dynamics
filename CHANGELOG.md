@@ -39,6 +39,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — the relief tank spray is automatic; its SPRAY button is gone (owner, 2026-12-18)
+
+- **The pressurizer relief tank (PRT) spray starts by itself at 200 °F (93.3 °C) on the tank's temperature instrument (the PRT HI TEMP line) and stops at 120 °F (48.9 °C).** Owner: *"Could we make it automatic?"* The board's SPRAY button and its PRT caption are removed; the shell's `set_prt_spray` action is gone. Engine commands `prt_spray_auto` / `prt_spray` (manual, only with auto off) remain for scripts and tests.
+- **Measured:** heaters-on LTOP from cold shutdown, spray held off: disc at 144 min; automatic: spray on at 71 min, peak 23.7 psig (0.163 MPa), disc holds. A stuck-open PORV's disc goes about 4 min later (TMI-2 start 12.3 → 16.5 min, Davis-Besse 14.1 → 17.9 min, no operator action); on the Davis-Besse start's own route the disc now holds (peak 90.1 psig).
+- **Declared departure** (DESIGN_COMPANION §8.57): no source says whether the real spray is manual or automatic; WTSM's trigger is 114 °F, but this tank starts at 120 °F.
+- Migration: a save without `prtSprayAuto` loads AUTO and keeps its spray latch; the controller drops it at 120 °F.
+
 ### Fixed — flicker and the time-warp ceiling on a software-rendered computer (owner report, 2026-12-18)
 
 - **Owner:** "Still getting flickering on some elements after playing for a few minutes." and "Time warp struggles to get above 30%." (Chrome, SwiftShader software rendering, 4.7 frames/s.)

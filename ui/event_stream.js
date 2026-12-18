@@ -137,7 +137,7 @@
     set_auto_channel: REG, set_auto_setpoint: REG, set_spray: REG, set_heater: REG, set_steam_dump: REG,
     set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG, set_load_rate: REG,
     set_feed_coupled: REG, set_feed_pump_speed: REG, isolate_feedwater: REG, set_rhr_hx: REG, set_condenser_cw_temp: REG,
-    set_afw_block: REG, set_prt_spray: REG, disconnect_grid: 'the load coming off shows as the turbine and load channels, not a ribbon event'
+    set_afw_block: REG, disconnect_grid: 'the load coming off shows as the turbine and load channels, not a ribbon event'
   };
 
   /* THE PLAYER'S CONTROL ACTIONS (#938) — which commands are a control being worked, in the
@@ -185,7 +185,6 @@
     set_letdown: function (c) { return ['LETDOWN', c.open ? 'OPEN' : 'SHUT']; },
     set_letdown_orifices: function (c) { return ['LETDOWN', c.a || c.b ? 'OPEN' : 'SHUT']; },
     set_spray: function (c) { return c.auto ? ['SPRAY', 'AUTO'] : +c.pct > 0 ? ['SPRAY', Math.round(c.pct) + ' %', 'n'] : ['SPRAY', 'OFF']; },
-    set_prt_spray: function (c) { return ['PRT SPRAY', onOff(c.on)]; },   // #953: the relief tank's SPRAY button
     set_heater: function (c) { return c.auto ? ['HEATER', 'AUTO'] : +c.power_pct > 0 ? ['HEATER', Math.round(c.power_pct) + ' %', 'n'] : ['HEATER', 'OFF']; },
     set_pressure_setpoint: function (c, u) { return ['PZR PRESSURE', u.press(c.mpa), 'n']; },
     set_steam_dump: function (c) { return c.mode === 'manual' ? ['STEAM DUMP', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['STEAM DUMP', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },

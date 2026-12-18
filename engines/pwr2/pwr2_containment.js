@@ -579,9 +579,10 @@
    * ⚠ DECLARED SIMPLIFICATIONS, each one stated where it understates:
    *   - PERFECT QUENCH: every kg arriving mixes into the water (sparger). The vapour in the gas
    *     space is carried only as its partial pressure, P_sat(T_water), never as mass.
-   *   - THE TANK KEEPS ITS HEAT UNLESS THE OPERATOR SPRAYS IT (#953). With PRT SPRAY off (the
-   *     default) there is no cooling of any kind: no vent to waste gas, no loss to the building
-   *     through the shell, so after a lift the pressure HOLDS. With it on, the spray-and-drain
+   *   - THE TANK KEEPS ITS HEAT UNTIL THE AUTOMATIC SPRAY STARTS (#953; automatic 2026-12-18, at
+   *     200 degF, off at 120 degF). With the spray off there is no cooling of any kind: no vent to
+   *     waste gas, no loss to the building through the shell, so after a lift the pressure HOLDS
+   *     below 200 degF. With it on, the spray-and-drain
    *     below is the ONLY heat path; the waste-gas vent and the nitrogen makeup are still unbuilt,
    *     and the operator's drain to restore LEVEL (as against the drain that carries the spray
    *     away) is unbuilt — a tank the relief keeps filling still fills.
@@ -629,7 +630,19 @@
     design_to_f: 120,                   /* [sourced] */
     design_time_s: 3600,                /* [sourced] "approximately one hour" */
     design_steam_mpa: 17.24,            /* the code-safety set pressure, 2485 psig — h_g of the design discharge */
-    hi_temp_f: 114,                     /* [sourced operating threshold] the spray trigger; the alarm's line */
+    hi_temp_f: 114,                     /* [sourced operating threshold] WTSM's spray trigger — NOT the controller's, see below */
+    /* AUTOMATIC SPRAY BAND (2026-12-18, owner: "Could we make it automatic?"). ON at 200 degF, the
+     * PRT HI TEMP line; OFF at 120 degF, the tank's own starting temperature. The two numbers are
+     * WTSM's sourced design cooldown span ("cool the tank from 200°F to 120°F"), used as a band.
+     * DECLARED DEPARTURE (DESIGN_COMPANION §8.57): (1) no source in the corpus says whether a
+     * Westinghouse PRT spray is manual or automatic (find_source 2026-12-18; WTSM is passive voice,
+     * Ginna UFSAR Table 6.2 lists the makeup-to-PRT line 121a, valve 508, as remote-operated, fails
+     * closed — remote, not necessarily automatic); (2) WTSM's operating trigger is 114 degF, but this
+     * tank boots at WTSM's 120 degF design-initial temperature, so a 114 degF trigger would spray from
+     * every start. The band understates the real crew's care: the tank runs hotter (up to 200 degF)
+     * before anything cools it. */
+    auto_on_f: 200,                     /* [sourced design span, used as a setpoint] = PRT HI TEMP */
+    auto_off_f: 120,                    /* [sourced design span, used as a setpoint] = PRT.initial_temp_f */
     src: 'WTSM §3.2.3.3 (ML11223A213); Ginna TS Bases (ML20339A221)'
   };
   var _sprayKgs = null;
@@ -1021,6 +1034,6 @@
     HS: HS, uchidaKW: uchidaKW, hsMesh: hsMesh, createHeatSinks: createHeatSinks,
     stepHeatSinks: stepHeatSinks, heatSinkContent: heatSinkContent, heatSinkArea: heatSinkArea, hsAreaFactor: hsAreaFactor,
     PRT: PRT, PRT_SPRAY: PRT_SPRAY, prtSprayKgs: prtSprayKgs, createPrt: createPrt, stepPrt: stepPrt, prtVolume: prtVolume, prtDiscKgs: prtDiscKgs,
-    PSI_PER_MPA: PSI_PER_MPA
+    f2c: f2c, PSI_PER_MPA: PSI_PER_MPA
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
