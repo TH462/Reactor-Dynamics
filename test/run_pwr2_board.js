@@ -1679,9 +1679,10 @@ function runSuite(quietRec) {
     /* CRITIC ROUND 1 (2026-12-14): an ACTIVE C-7 transient keeps AUTO green with the word ARMED — a press
      * then would disarm C-7 and shut the dumps mid-transient (measured 100 -> 0 %, Tavg 588.5 -> 595.7 degF).
      * A real cut to 50 MWe from full power. INJECTION: drop the demand terms of the C-7 clause in
-     * `steam_dump_off_normal` (pwr2_shell) -> amber while the dumps are open. */
+     * `steam_dump_off_normal` (pwr2_shell) -> amber while the dumps are open. #959: the dial now WALKS a
+     * cut under C-7, so the rejection is the engine door's step (`immediate`, the automatic paths' form). */
     var wC = mkWorld('hot_full_power'); bindWorld(wC); wC.tick(2);
-    wC.cmd({ action: 'set_load_target', mwe: 50 });
+    wC.cmd({ action: 'set_load_target', mwe: 50, immediate: true });
     var cSeen = null;
     for (var ic = 0; ic < 40 && !cSeen; ic++) { wC.tick(1); var sc = wC.snap(); if (CS0(sc).steam_dump_c7 === true && (CS0(sc).steam_dump_pct || 0) > 5) cSeen = sc; }
     q('during an active loss-of-load dump (C-7 armed, dumps open) AUTO stays green and the word reads ARMED (critic round 1)',

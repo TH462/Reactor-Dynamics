@@ -95,5 +95,120 @@
     return { lo: lo, hi: hi, held: held, shrinkFor: shrinkFor, refit: refit, small: small };
   }
 
-  RD.ChartMath = { niceStep: niceStep, holdRange: holdRange };
+  /* ---- THE STRIP CHART'S PIXEL BUCKETS, KEPT AS ROWS ARRIVE (lane/chartperf, 2026-12-18) ----
+   * drawChart averaged every VISIBLE row into one time bucket per plot pixel on every paint, so
+   * its cost grew with the row count, not the plot. MEASURED (headless SwiftShader, CPU x6, PWR2
+   * hot_full_power, 60x): drawChart 10 -> 45 ms p50 as visible rows climbed 2.6k -> 8-9k, render
+   * 30 -> 58 ms, warp 22.6x -> ~17.5x. The bucket grid is anchored in ABSOLUTE time (see the
+   * grid note in drawChart), so a bucket every one of whose rows has arrived never changes: its
+   * sum, count and extremes are folded ONCE and read back on every later paint.
+   *
+   * EQUIVALENCE IS BIT-FOR-BIT, not "close". The draw-time answer for each bucket is the one the
+   * old per-paint loop produced: same membership (floor(t / spb) - bOrigin, clamped into
+   * [0, NB-1]), same summation order (row order, from 0), same extremes. Three kinds of bucket
+   * cannot come from the store and are recomputed from rows on every paint, all of them a
+   * bucket's worth of rows: the LEFT EDGE (rows before t0 are excluded, so it is partial), the
+   * RIGHT EDGE (rows past the grid clamp into it, and a float sum of two parts differs from one
+   * running sum), and the bucket the newest row is in (still filling). A bucket at or before the
+   * oldest retained row is also recomputed — rows may have been shifted off its front.
+   * test/run_chart_buckets.js pins the old loop verbatim and compares field by field.
+   *
+   * SELF-VALIDATING, so no mutation site in app.js has to remember to call it. The store is
+   * dropped when the buffer is a different ARRAY (thinning and every reset build a new one),
+   * when the bucket width changes (window, zoom, rewind-pick framing), when the left edge moves
+   * before the oldest folded bucket, or when the last folded ROW is no longer where it was
+   * (a rewind popped into folded territory — pops come off the end, so the last folded row
+   * goes first). Rows shifted off the FRONT are harmless: those buckets are recomputed raw.
+   *
+   * `val(row)` -> number|null; `ext(row, val)` -> [lo, hi]. Returns the bucket list drawChart
+   * smooths and draws: [{ t, v, lo, hi }] for every non-empty bucket, left to right. */
+  function bucketOf(t, spb) { return Math.floor(t / spb); }
+  // First index whose bucket is >= g (rows are strictly increasing in t).
+  function lowerG(rows, g, spb) {
+    var a = 0, b = rows.length;
+    while (a < b) { var m = (a + b) >> 1; if (bucketOf(rows[m].t, spb) < g) a = m + 1; else b = m; }
+    return a;
+  }
+  // drawChart's startI: the first row at or after t0, but never past the last row.
+  function windowStart(rows, t0) {
+    var a = 0, b = rows.length - 1;
+    while (a < b) { var m = (a + b) >> 1; if (rows[m].t < t0) a = m + 1; else b = m; }
+    return a < 0 ? 0 : a;
+  }
+  function findRow(rows, row) {
+    var a = 0, b = rows.length - 1, t = row.t;
+    while (a <= b) { var m = (a + b) >> 1, x = rows[m].t; if (x < t) a = m + 1; else if (x > t) b = m - 1; else return rows[m] === row ? m : -1; }
+    return -1;
+  }
+  function freshStore(rows, spb, fromG) {
+    return { rows: rows, spb: spb, fromG: fromG, last: null, sum: [], cnt: [], lo: [], hi: [] };
+  }
+  function bucketMeans(store, rows, startI, NB, spb, bOrigin, val, ext, ops) {
+    var n = rows.length, out = [];
+    if (!n) return { means: out, store: store };
+    var gLive = bucketOf(rows[n - 1].t, spb), gFirst = bucketOf(rows[0].t, spb);
+    // ---- validate, then fold every row of a now-finished bucket that has not been folded ----
+    var from = -1;
+    if (store && store.rows === rows && store.spb === spb && store.fromG <= bOrigin + 1) {
+      if (store.last) { var k = findRow(rows, store.last); if (k >= 0) from = k + 1; else store = null; }
+      else from = lowerG(rows, store.fromG, spb);
+    } else store = null;
+    if (!store) { store = freshStore(rows, spb, bOrigin + 1); from = lowerG(rows, store.fromG, spb); }
+    // Drop buckets that have scrolled off the left edge, once they are half the store.
+    var dead = bOrigin + 1 - store.fromG;
+    if (dead > 0 && dead * 2 > store.cnt.length) {
+      store.sum.splice(0, dead); store.cnt.splice(0, dead); store.lo.splice(0, dead); store.hi.splice(0, dead);
+      store.fromG += dead;
+    }
+    for (var j = from; j < n; j++) {
+      var r = rows[j], g = bucketOf(r.t, spb);
+      if (g >= gLive) break;
+      store.last = r;
+      if (ops) ops.n++;
+      var v = val(r);
+      if (v == null || !isFinite(v)) continue;
+      var i = g - store.fromG;
+      if (i < 0) continue;                                    // older than the store; never read from it
+      while (store.cnt.length <= i) { store.sum.push(0); store.cnt.push(0); store.lo.push(Infinity); store.hi.push(-Infinity); }
+      store.sum[i] += v; store.cnt[i] += 1;
+      var e = ext(r, v);
+      if (e[0] < store.lo[i]) store.lo[i] = e[0];
+      if (e[1] > store.hi[i]) store.hi[i] = e[1];
+    }
+    // ---- assemble, left to right ----
+    var acc = { s: 0, c: 0, lo: Infinity, hi: -Infinity };
+    function raw(a, stopG) {                                 // rows a.. while bucket <= stopG
+      acc.s = 0; acc.c = 0; acc.lo = Infinity; acc.hi = -Infinity;
+      for (var q = a; q < n; q++) {
+        var rr = rows[q];
+        if (stopG != null && bucketOf(rr.t, spb) > stopG) break;
+        if (ops) ops.n++;
+        var vv = val(rr);
+        if (vv == null || !isFinite(vv)) continue;
+        acc.s += vv; acc.c += 1;
+        var ee = ext(rr, vv);
+        if (ee[0] < acc.lo) acc.lo = ee[0];
+        if (ee[1] > acc.hi) acc.hi = ee[1];
+      }
+    }
+    for (var bk = 0; bk < NB; bk++) {
+      var gb = bOrigin + bk, s, c, lo, hi;
+      if (bk === 0) { raw(startI, bOrigin); s = acc.s; c = acc.c; lo = acc.lo; hi = acc.hi; }
+      else if (bk === NB - 1) { raw(lowerG(rows, gb, spb), null); s = acc.s; c = acc.c; lo = acc.lo; hi = acc.hi; }
+      else if (gb > gFirst && gb < gLive) {
+        var ix = gb - store.fromG;
+        if (ix < 0 || ix >= store.cnt.length || !store.cnt[ix]) continue;
+        s = store.sum[ix]; c = store.cnt[ix]; lo = store.lo[ix]; hi = store.hi[ix];
+      } else {
+        if (gb < gFirst || gb > gLive) continue;            // no row can be in it
+        raw(lowerG(rows, gb, spb), gb); s = acc.s; c = acc.c; lo = acc.lo; hi = acc.hi;
+      }
+      if (!c) continue;
+      // the bucket's OWN time, not the mean of its members — see the grid note in drawChart
+      out.push({ t: (bOrigin + bk + 0.5) * spb, v: s / c, lo: lo, hi: hi });
+    }
+    return { means: out, store: store };
+  }
+
+  RD.ChartMath = { niceStep: niceStep, holdRange: holdRange, bucketMeans: bucketMeans, windowStart: windowStart };
 }(typeof globalThis !== 'undefined' ? globalThis : this));

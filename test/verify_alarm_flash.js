@@ -100,10 +100,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var wh = await q.evaluate(function () { return new Promise(function (res) {
     var prev = new Map(), mx = { rcpSpin: 0, tgScrollBlade: 0 }, n = { rcpSpin: 0, tgScrollBlade: 0 }, t0 = performance.now();
     var iv = setInterval(function () {
-      document.getAnimations().forEach(function (a) { var nm = a.animationName; if (!(nm in mx)) return;
-        var sym = nm === 'rcpSpin' ? 6 : 2, per = (+a.effect.getTiming().duration || 0) / sym, ct = +a.currentTime || 0, p0 = prev.get(a);
+      /* paint mode draws looping art from inline style between paints (std_pipe INL_CLASS, 2026-12-18): the seek time is on el.__rdInl */
+      document.querySelectorAll('.rd-anim-inl').forEach(function (el) { var st = el.__rdInl; if (!st) return; Object.keys(st.t).forEach(function (nm) { if (!(nm in mx)) return;
+        var sym = nm === 'rcpSpin' ? 6 : 2, per = (st.dur[nm] || 0) / sym, ct = st.t[nm], key = el.__rdKey || (el.__rdKey = {}), p0 = prev.get(key);
         if (p0 !== undefined && ct !== p0 && per > 0) { var d = ((ct - p0) % (per * sym) + per * sym) % (per * sym) / per; mx[nm] = Math.max(mx[nm], d); n[nm]++; }
-        prev.set(a, ct); });
+        prev.set(key, ct); }); });
       if (performance.now() - t0 > 3000) { clearInterval(iv); res({ mx: mx, n: n }); }
     }, 10); }); });
   /* 0.45 against the 0.4 cap: a 10 ms sampler delayed under CPU x8 can span two paints and read high (a false red only) */

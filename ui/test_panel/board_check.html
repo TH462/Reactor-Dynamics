@@ -456,7 +456,7 @@
       //    That lane fixed it in place with ticks(1); this copy also sits BEFORE the RCP
       //    pair, so it is robust to cause 1 as well. Two sessions, one surviving copy.
       setNum('imro8rmka2y', 80); ticks(3);
-      ck('func: generator load 80 MW -> load_target', Math.abs(cs().load_target_mwe - 80) < 1, cs().load_target_mwe);
+      ck('func: generator load 80 MW -> load_cmd (the box; the reference walks at RATE since #959)', Math.abs(cs().load_cmd_mwe - 80) < 1, cs().load_cmd_mwe);
       setNum('imro8rmka2y', 850);
       (function () {
         var last = null;
@@ -2005,9 +2005,19 @@
           'narrowest gap ' + (worst ? worst.wd + ' ' + worst.gap.toFixed(1) + ' px' : 'n/a') +
           (bad.length ? '  FAIL: ' + bad.join(', ') : ''));
       })();
-      var rpmTxt = (tileText('imrppee04aj').match(/-?\d+/) || ['NaN'])[0];
-      ck('readout: Mode 5 turbine rpm reads ~0 (was pinned 1800, #235)',
-        Math.abs(parseInt(rpmTxt, 10)) < 100, tileText('imrppee04aj'));
+      /* The turbine rpm tile's ~0-in-Mode-5 pin (#235) is DELETED with its subject: the TURBINE rpm row left the card
+       * (OWNER 2026-12-18, "Do we need Rpm?  We could drop it"; DOC_REMOVE). Pinned instead: it is gone, and RATE sits
+       * under LOAD with the button row below it. */
+      (function () {
+        var gone = !document.querySelector('[data-item="imrppee04aj"]') && !document.querySelector('[data-item="imrppgddg4e"]');
+        function box(id) { var el = document.querySelector('[data-item="' + id + '"]'); return el ? el.getBoundingClientRect() : null; }
+        var ld = box('imro8rmka2y'), rt = box('bdLoadRate'), bt = box('imro8ktzs3u'), card = box('imro8k5pzem');
+        var order = !!(ld && rt && bt && card) && ld.bottom <= rt.top + 1 && rt.bottom <= bt.top + 1 &&
+                    rt.left >= card.left - 1 && rt.right <= card.right + 1;
+        ck('geom: TURBINE rpm row removed; RATE sits under LOAD, above LATCH/TRIP/UNLOAD, inside the card', gone && order,
+          'rpm gone ' + gone + ' | LOAD b ' + (ld && ld.bottom.toFixed(0)) + ', RATE t/b ' + (rt && rt.top.toFixed(0) + '/' + rt.bottom.toFixed(0)) +
+          ', buttons t ' + (bt && bt.top.toFixed(0)));
+      })();
       // authored-geometry corrections (DOC_PATCHES + label tracking, #235/#236):
       // (The two STEAM DUMP readout pins that lived here — label-fits-its-tile and
       //  clear-of-the-dump-valve — are DELETED, not repointed. Their subject `imrzmlyafa3`
