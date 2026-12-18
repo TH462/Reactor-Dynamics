@@ -990,6 +990,15 @@
       'in AUTO, which holds a bottled generator at the ADV setpoint instead of parking it on the code ' +
       'safeties — but that caps pressure, it does not cool the plant. After a loss of vacuum or a ' +
       'blackout, opening the valves with MAN is what starts a cooldown.', CI, '12.3'),
+    bdPrtSpray: e('PRT Spray (Relief Tank Cooling Spray)',
+      'Sprays cool water into the pressurizer relief tank and drains the warm water away. Lit while on.',
+      'Every time the relief valve or a safety valve lifts, its steam ends up in this tank and stays there: ' +
+      'the water heats up and the gas on top of it pushes the pressure up. At 100 psig (0.69 MPa) a ' +
+      'rupture disc bursts and the tank opens into containment. The spray cools a tank that has taken ' +
+      'one full design discharge, 200 °F (93.3 °C), back to 120 °F (48.9 °C) in about an hour, and the ' +
+      'drain keeps the water level where it is. Real crews start it when the tank passes ' +
+      '114 °F (45.6 °C). It cannot keep up with a relief valve that keeps lifting: that has to be stopped at ' +
+      'the pressurizer. Needs AC power. The alarm is PRT HI TEMP at 200 °F (93.3 °C).', AE, null),
     bdAdvAuto: e('AUTO (atmospheric dump)',
       'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.17 MPa) setpoint.',
       'Relief only: it caps a bottled generator below the code safeties, it does not cool the plant. ' +

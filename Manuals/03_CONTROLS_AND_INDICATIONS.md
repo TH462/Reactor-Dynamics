@@ -418,16 +418,23 @@ AUTO at **PWR-N01 step 5b**, after the pumps are started at step 2.
   tank. It holds **OPEN** for 20 s after the last lift, so a valve chattering on a water-solid
   pressurizer reads as lifting rather than blinking. There are no controls on it.  
 
-### 6.4 Relief tank pressure (indication only, 2026-12-12)
+### 6.4 Relief tank pressure and PRT SPRAY (2026-12-12; spray 2026-12-17)
 
 - The number drawn **inside the relief tank** on the schematic, in **psig**, measured against the
   containment atmosphere. About **3 psig (0.02 MPa)** normally.  
-- It **climbs while the PORV or a safety passes** and holds after it shuts (nothing cools the
-  tank). A climb that keeps going means a relief valve is still open, whatever its lamp says.  
+- It **climbs while the PORV or a safety passes** and holds after it shuts, unless the spray is
+  on. A climb that keeps going means a relief valve is still open, whatever its lamp says.  
 - At **100 psig (0.69 MPa)** the rupture disc blows: the reading falls to a few psig
   (about **0.1 psig** on a stuck PORV) and containment pressure rises; relief beyond the disc's rating holds it higher. The disc stays blown.  
 - In a break that pressurizes containment the reading goes **negative** and pegs at **−15 psig (−0.10 MPa)**: the gauge reads the tank against the building, and the sealed tank is below it.  
-- No alarm, no controls. The tank's temperature is not shown. Physics: **12** §7.5.  
+- **SPRAY**, the button left of the reading (lit while on): sprays cool makeup water into the tank
+  and drains the warm water to the drain tank, so the level holds (WTSM §3.2: *"the tank is cooled
+  by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant
+  drain tank"*). It brings a tank that has taken one design discharge from 200 °F (93.3 °C) to
+  120 °F (48.9 °C) in about an hour. It needs AC power, and it cannot keep up with a relief valve
+  that keeps lifting. Off at every start.  
+- **PRT HI TEMP** (06 PWR-A50) comes in when the tank water passes **200 °F (93.3 °C)**. The tank's
+  temperature is on the Indications chart (Relief Tank Temp), not on the schematic. Physics: **12** §7.5.  
 
 ### 6.5 Containment pressure (indication only, 2026-12-14)
 
@@ -1120,6 +1127,7 @@ meter can still cross the 115 % trip.
 | porv_indicator | open/closed | status | — | **May lie** (shows the command) | PORV OPEN |
 | porv_tailpipe_temp | °F (°C) | 32 – 482 (0 – 250) | 10 s | Stuck PORV clue | — |
 | prt_pressure | psig (MPa) | −15 – 150 (−0.10 – 1.03) | 1 s | Relief tank pressure, gauge on containment; disc at 100 psig (0.69 MPa) | — |
+| prt_temp | °F (°C) | 32 – 482 (0 – 250) | 10 s | Relief tank water temperature | PRT HI TEMP > 200 °F (93.3 °C) |
 
 ---
 
@@ -1232,6 +1240,7 @@ Listed for cross-reference — normal operation never requires typing a command.
 | Charging pump On/Off (§7.1) | `set_charging_pump` | `{running}` |
 | Charging flow (§7.2) | `set_charging_flow` | `{normalized}` |
 | Letdown OPEN / SHUT (§7.3) | `set_letdown` | `{open}` |
+| PRT SPRAY on / off (§6.4) | `set_prt_spray` | `{on}` |
 | CVCS inventory AUTO (§7.4) | `set_cvcs_auto` | `{active}` |
 | PZR heaters (§5.2) | `set_heater` | `{power_pct}` |
 | PZR spray (§5.3) | `set_spray` | `{open}` |

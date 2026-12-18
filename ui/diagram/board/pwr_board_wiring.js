@@ -892,6 +892,10 @@
     /* THREE LAMPS, ONE SELECTION (2026-12-09): read the published `adv_mode` where the plant has
      * one, so a manual % lights MAN and not CLOSE (the old CLOSE lamp was "not auto and under
      * 50 %", which a 30 % manual demand lit). The fallbacks are the retired engine's. */
+    /* PRT SPRAY (#953): one toggle beside the relief tank — lit while the operator has the spray ON
+     * (control_state.prt_spray, the selector); a press sends the opposite through ctx.cmd (HR5). */
+    bdPrtSpray: { press: function () { var sn = snapNow(); cmd({ action: 'set_prt_spray', on: !(sn && CS(sn).prt_spray === true) }); },
+                  active: function (s) { return CS(s).prt_spray === true; } },
     bdAdvAuto:  { press: function () { cmd({ action: 'set_adv', mode: 'auto' }); },   active: function (s) { var m = CS(s).adv_mode; return m !== undefined ? m === 'auto' : CS(s).adv_auto; } },
     bdAdvMan:   { press: function () { var sn = snapNow(); cmd({ action: 'set_adv', mode: 'manual', pct: Math.round(sn ? (CS(sn).adv_pct || 0) : 0) }); },
                   active: function (s) { return CS(s).adv_mode === 'manual'; } },
@@ -1175,6 +1179,13 @@
      * under the tank (885-935), in the band the containment readout left (owner note 5). */
     { id: 'bdPrtPress', kind: 'value', name: 'PRESSURIZER RELIEF TANK PRESSURE  ·  sim: in.prt_pressure MPa gauge →psig',
       left: PRT_LEFT + 54, top: 304, value: '3', unit: 'psig', color: '#5aad7c', fontSize: 14 },
+    /* PRT SPRAY (#953, WTSM §3.2.3.3: "the tank is cooled by spraying in cool primary makeup water and
+     * draining the warm mixture to the reactor coolant drain tank"). One toggle, lit while ON — the
+     * letdown/charging-pump idiom of a single lit button. GEOMETRY, measured in board_check at its
+     * pinned viewport: left of the pressure readout, under the PORV tailpipe, x 862-892 between the
+     * pressurizer dome's right shoulder and the readout's left edge (~895), level with the readout. */
+    { id: 'bdPrtSpray', kind: 'button', name: 'PRT SPRAY (relief tank cooling)  ·  sim: set_prt_spray on',
+      left: PRT_LEFT - 31, top: 305, label: 'SPRAY', width: 30, height: 16, color: '#5aad7c', fontSize: 8 },
     /* CONTAINMENT PRESSURE (2026-12-14, inventory row #100). The containment model always ran (spray, fans, six
      * alarms) but its pressure lived only on a strip-chart series, so the LOCA-versus-tube-rupture tell — a leak
      * into containment raises it, a leak into the steam generator does not — was off the board. One number,
@@ -4174,7 +4185,7 @@
     pressurizer: [
       'pressurizer', 'porv', 'imrppb3kuav' /* PORV block */, 'imrsi2svtgn' /* PORV discharge */, 'ims2jf7fv7m', 'imrsgch20pv', 'imsgurhunn9',
       'bdSafetyValve', 'bdSafetyMark', 'bdSafetyLbl', 'bdSafetyStatus' /* the code safeties (owner 2026-12-11) */,
-      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
+      'bdPrtPress' /* relief tank pressure (owner 2026-12-12) */, 'bdPrtSpray' /* PRT SPRAY (#953) */, 'bdCtmtLbl', 'bdCtmtPress' /* containment pressure (#100) */,
       'imsgt7mfbq1' /* spray flow / PZR temp / heater power readouts */, 'ims5gprvl7n', 'imsgt6qmdgx', 'ims5gq44zgr',
       'ims2kt7fu64' /* surge line */, 'ims3yt5oyp8' /* spray take-off */,
       'ims1518jad4' /* PRESSURIZER card: spray, heaters, pressure SP */,
@@ -6017,6 +6028,8 @@
        * a pressure setpoint. Absent = no machinery, as everywhere else on this board. */
       if (item.id === 'imrppquqg16') return CS(s).steam_dump_mode === undefined;
       if (item.id === 'bdAdvMan') return CS(s).adv_mode === undefined;
+      /* PRT SPRAY (#953): the retired engine has no spray and publishes no selector */
+      if (item.id === 'bdPrtSpray') return CS(s).prt_spray === undefined;
       return false;
     },
     // The number-box mirror of buttonDisabled (#506): a setpoint box whose machinery the

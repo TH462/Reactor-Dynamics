@@ -608,7 +608,7 @@
         {
           "id": "prt_pressure",
           "name": "Relief Tank Pressure",
-          "measures": "Pressurizer relief tank pressure, measured above containment. About 3 psig normally; it climbs while the PORV or a code safety valve discharges into the tank and holds after, because nothing cools the tank. The rupture disc blows at 100 psig and the tank then vents to containment, so a sudden drop with containment pressure rising means the disc has gone. A sealed tank in a pressurized building reads negative.",
+          "measures": "Pressurizer relief tank pressure, measured above containment. About 3 psig normally; it climbs while the PORV or a code safety valve discharges into the tank and holds after unless PRT SPRAY is on. The rupture disc blows at 100 psig and the tank then vents to containment, so a sudden drop with containment pressure rising means the disc has gone. A sealed tank in a pressurized building reads negative.",
           "unit": "MPa",
           "range": [
             -0.1034,
@@ -650,6 +650,21 @@
           "boolean": false,
           "alarms": [
             "cst_lvl_lo"
+          ]
+        },
+        {
+          "id": "prt_temp",
+          "name": "Relief Tank Temp",
+          "measures": "Pressurizer relief tank water temperature. 120 °F (48.9 °C) at every start; it rises with every PORV or safety lift. PRT SPRAY brings it back down. PRT HI TEMP comes in at 200 °F (93.3 °C), the end of one design discharge.",
+          "range": [
+            0,
+            250
+          ],
+          "lag_s": 10,
+          "derived": false,
+          "boolean": false,
+          "alarms": [
+            "prt_temp_hi"
           ]
         },
         {

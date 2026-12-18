@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-17-workbench-a (#953 PRT spray, drain and PRT HI TEMP)
+
+- **Defect re-measured (full stack, cold shutdown, heaters 100 %, seed 4242):** 18.1 psig / 186.8 °F at 1 h, 60.0 psig / 249.9 °F at 2 h, disc at 146 min; engine-direct 103 PORV lifts in the first hour, 201 kg (443 lbm) into the tank.
+- **Trap: a spray that only replaces what it drains does not save the disc.** With drain = spray the water levelled at 141 °F but the relief water kept filling the tank: cover gas 3.0 → 22.8 psig in 2.5 h, still climbing. The drain now also carries the step's arrivals up to one spray rate; the tank then levels at 143 °F / 5.4 psig.
+- **Trap: WTSM's 114 °F spray trigger cannot be the alarm here.** The tank IC is WTSM's 120 °F design-analysis initial temperature, so a 114 °F annunciator stands lit from boot. Alarm at 200 °F (design-discharge final temperature), 72 min before the disc on the LTOP ride.
+- **Trap: a new alarm moves the full-stack numbers without touching physics.** A newly firing alarm flips the service's broadcast cadence (`_isActiveTransient`), so a cold-shutdown ride's true_state diverged at 72.25 min — the alarm's arrival. With `_anyAlarmNewlyFiring` held equal in both trees the ride is bit-identical to develop c228906a. Any long cold ride whose tank passes 200 °F now steps on a different cadence.
+- Spray sizing: 1.03 kg/s (16.4 gpm) on 3,365 kg after a design discharge; 200 → 120 °F in 60.0 min. Makeup 80 °F declared (no source). PRT HI PRESS / HI LEVEL not built: no setpoint in the corpus.
+
 ## Session log — 2026-12-17-develop-b (Simplified PWR: strobing; a load cut lowered Tavg; CI shard 2 memory)
 
 - **Strobing (owner: "usually with alarms but sometimes without"):** the REACTOR TRIP flash (`sbdTripFlash`) was off std_pipe's `ALARM_FLASH`, so in paint mode it was stepped from the paint: MEASURED 120/120 samples paused, 7 phases (forced paint lock, CPU ×8). Now an opacity overlay on the list, 0/120. Gauge flash 0.6 → 0.9 s (one rate). Not fixed, next suspect if he still sees it without alarms: the vessel and pressurizer froth bubbles (`bubbleRise*`, `pzrBubbleRise`) animate opacity 0→1 and pop in coarse steps at 4.6 paints/s (Sonnet critic).

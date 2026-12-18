@@ -54,6 +54,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.2-rc1] — 2026-12-17
 
+### Added — the relief tank gets a spray, a drain and an alarm (#953, 2026-12-17)
+
+- **Defect (MEASURED, full stack):** LTOP armed from cold shutdown with the heaters at full power lifted the PORV about 100 times an hour; the relief tank (PRT) kept every joule: 18.1 psig (0.125 MPa) and 186.8 °F (86.0 °C) at 1 h, 60.0 psig (0.414 MPa) and 249.9 °F (121.1 °C) at 2 h, rupture disc blown at 146 min, no alarm.
+- **PRT SPRAY** (`set_prt_spray {on}`, SPRAY button left of the tank's pressure, off at every start): makeup water in, the warm mix drained out so the level holds (WTSM §3.2, ML11223A213: *"the tank is cooled by spraying in cool primary makeup water and draining the warm mixture to the reactor coolant drain tank"*). Rate solved from *"cool the tank from 200°F to 120°F in approximately one hour"* on this tank after a design discharge: 1.03 kg/s (16.4 gpm); measured 60.0 min. Makeup water 80 °F (26.7 °C) is declared (no source). The drain also carries the step's relief arrivals up to one spray rate. Vital-AC gated. Saves migrate (old save: off).
+- **PRT HI TEMP** (06 PWR-A50) at 200 °F (93.3 °C) on the new `prt_temp` instrument (10 s lag), the design-discharge final temperature. Not WTSM's 114 °F spray trigger: the tank starts at 120 °F on every initial condition, so 114 °F would stand lit. PRT HI PRESS / LEVEL not built (no sourced setpoint). Relief Tank Temp added to the Indications chart.
+- **Measured, same ride:** alarm at 72 min (23.6 psig); spray on at the alarm, disc holds (14.5 psig, 165 °F at 2 h; 11.1 psig, 145 °F at 4 h); spray on from the start, the tank levels at 143 °F and 5.4 psig. It never gets back under 114 °F while the PORV keeps lifting: *"This tank is not designed to accept a continuous discharge"*.
+- Spray off is the old tank: a module fixture matches develop c228906a to the last bit, and the full-stack cold-shutdown ride's true_state and instruments are bit-identical once the service's alarm-arrival cadence flip (a new alarm shortens the broadcast interval) is held equal. `run_pwr2_prt_spray` 25/25, 18/18 mutations (new).
+
 ### Changed — strip chart: tighter bands, a Load Setting trace, steady labels (owner reports, build 7c932b7)
 
 - **Bands:** reactivity has a minimum span of 10 pcm and the temperatures 1.8 °F (1 °C), down from a tenth of full scale (100 pcm, 10.8 °F / 6 °C). MEASURED on a 100 -> 80 MWe cut, 300 s window: reactivity fills 47 % of its band (was 9 %), Tavg 67 % (was 20 %). Power and Output unchanged.
