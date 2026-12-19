@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc4</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc5</span>
       <time class="log-date mono" datetime="2026-12-19">19 December 2026</time>
     </summary>
     <ul>
@@ -178,6 +178,7 @@
       <li><span class="log-tag changed">Changed</span><strong>Turbine rpm left the turbine card.</strong> It stays on the strip chart and in the side panel.</li>
       <li><span class="log-tag changed">Changed</span><strong>The relief tank spray is automatic; its SPRAY button is gone.</strong> It starts at 200 °F (93.3 °C) and stops at 120 °F (48.9 °C); a safety injection closes it for the rest of the run.</li>
       <li><span class="log-tag changed">Changed</span><strong>STEAM PRESS is now SG PRESS</strong> on the steam dump card, the chart and the walkthroughs, matching the SG PRESS HI alarm.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min over a minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The steam dump no longer chatters while it modulates.</strong> The valve now lags its command by 3 s instead of following every flicker of the Tavg gauge.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough holds no longer restart on one noisy reading.</strong> A reading outside the band for 2 plant-seconds or less is forgiven; until the reading is in the band the card says "Waiting for the band".</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power step 4 no longer over-corrects a cold plant.</strong> Below the ΔREF band the card leaves the rods while boron dilution warms the water; only INSERT flashes, above +1.0 °F. No ΔREF hold before LOAD, which could trip the reactor under 8 % power.</li>

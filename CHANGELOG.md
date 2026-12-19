@@ -41,7 +41,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc4] — 2026-12-19
+## [Alpha 1.11.3-rc5] — 2026-12-19
 
 ### Tests — a drifted wall-clock timing gate re-runs once alone (2026-12-19)
 

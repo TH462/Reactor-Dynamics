@@ -31,6 +31,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-19-develop-d (lane/warp, #958: WARP drops and refuses over an uncovered core or a fast cladding rise)
 
+- **Open LOW (critic round 2, not fixed):** the 60 s cladding window reads 0 until full, and both windows restart on a load, rewind, reset or tier entry. A WARP press within one plant-minute of a restore, during a fast heat-up with no uncovery (the #947 shape), rides 60 plant-s before the drop — MEASURED about +464 °F (+258 °C) of cladding on a 4.3 °C/s fixture. Fix if it matters: seed the WARP window from the broadcast window on tier entry, or grade a partial window past ~15 s.
+
 **Defect.** `_warpWatch` / `_warpBlocked` read power and pressure rates only, so WARP (600x and up) rode through core uncovery and
 the fuel-damage latch in the owner's playtest bundle mxsyilq2 (peak cladding 3278 °F (1804 °C) on WARP vs 3092 °F (1700 °C) at play speed — INHERITED from the issue).
 
