@@ -181,8 +181,8 @@ var TOOLKIT = function () {
         [].slice.call(document.querySelectorAll('.pwr-board-stage button')).forEach(function (b) {
           var q = b.getBoundingClientRect(); if (q.width < 1 || q.height < 1 || getComputedStyle(b).visibility === 'hidden') return;
           var dx = Math.min(q.right, outer.r) - Math.max(q.left, outer.l), dy = Math.min(q.bottom, outer.b) - Math.max(q.top, outer.t);
-          /* the same 1.5 px vertical kiss the text pass allows (the SG PRESS box edge touches MAN / CLOSE by 0.9-1.2 px) */
-          if (dx > 0.3 && dy > 1.5) { var bi = b.closest('[data-item]'); ctl.push((bi ? bi.getAttribute('data-item') : 'button') + ' "' + (b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 14) + '" ' + dx.toFixed(1) + 'x' + dy.toFixed(1)); }
+          /* tolerance 0 (#964 critic): a button edge is its drawn border, not font slack like a text box; the SG PRESS box had touched CLOSE by 1.2 px */
+          if (dx > 0.3 && dy > 0.05) { var bi = b.closest('[data-item]'); ctl.push((bi ? bi.getAttribute('data-item') : 'button') + ' "' + (b.textContent || '').trim().replace(/\s+/g, ' ').slice(0, 14) + '" ' + dx.toFixed(1) + 'x' + dy.toFixed(1)); }
         });
         return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2), ctl: ctl, hits: hits.filter(function (h, i, a) { return a.indexOf(h) === i; }),
           tagScreen: tg ? +(parseFloat(getComputedStyle(tg).fontSize) * sc).toFixed(2) : 0,
@@ -194,7 +194,7 @@ var TOOLKIT = function () {
     readoutsOnControls: function () {
       RD.PwrBoard.render(window.__r.allClear(window.__r.clone()));
       var out = [], btns = [].slice.call(document.querySelectorAll('.pwr-board-stage button')).filter(function (b) { var q = b.getBoundingClientRect(); return q.width > 1 && q.height > 1; });
-      [].slice.call(document.querySelectorAll('.pwr-board-stage [data-item].bd-value, .pwr-board-stage [data-item] .bd-ro-read')).forEach(function (t) {
+      [].slice.call(document.querySelectorAll('.pwr-board-stage [data-item].bd-value, .pwr-board-stage [data-item] .bd-ro-read, .pwr-board-stage .bd-box-title')).forEach(function (t) {
         if (!(t.textContent || '').trim()) return;
         var g = document.createRange(); g.selectNodeContents(t); var r = g.getBoundingClientRect(); if (r.width < 1) return;
         btns.forEach(function (b) {
@@ -204,6 +204,31 @@ var TOOLKIT = function () {
         });
       });
       return out;
+    },
+    /* #964 critic: every SCRAM / ROD MG caption state, each caption's text box inside the button's border box */
+    scramFit: function () {
+      var states = [['idle', {}], ['scramArmed', { click: 'imrqr8ecji6' }], ['mgArmed', { click: 'bdRodMg' }],
+        ['scrammed', { scr: null }], ['rods', { scr: 'RODS_NOT_INSERTED' }], ['sig', { scr: 'TRIP_SIGNAL_PRESENT' }], ['perm', { scr: 'PERMISSIVE_NOT_MET' }], ['unk', { scr: 'X' }],
+        ['mgOff', { mg: false }], ['mgRestore', { mg: true }]], bad = [];
+      states.forEach(function (st) {
+        var o = st[1], s = window.__r.allClear(window.__r.clone()), I = s.instruments || (s.instruments = {});
+        if ('scr' in o) { I.rps_scrammed = true; s.rps_state = Object.assign({}, s.rps_state || {}, { scrammed: true, reset_block: o.scr ? { reason: o.scr } : null }); }
+        else { I.rps_scrammed = false; s.rps_state = Object.assign({}, s.rps_state || {}, { scrammed: false, reset_block: null }); }
+        if ('mg' in o) { I.rod_mg_tripped = true; I.rods_fully_in = o.mg; } else I.rod_mg_tripped = false;
+        if (s.metadata) s.metadata.sim_time = (s.metadata.sim_time || 0) + 1;
+        RD.PwrBoard.render(s);
+        if (o.click) document.querySelector('[data-item="' + o.click + '"] button').click();
+        ['imrqr8ecji6', 'bdRodMg'].forEach(function (id) {
+          var b = document.querySelector('[data-item="' + id + '"] button'), q = b.getBoundingClientRect(), cs = getComputedStyle(b);
+          var bl = parseFloat(cs.borderLeftWidth), bt = parseFloat(cs.borderTopWidth);
+          [].slice.call(b.children).forEach(function (c) {
+            var g = document.createRange(); g.selectNodeContents(c); var r = g.getBoundingClientRect(); if (!r.width) return;
+            var ov = Math.max(q.left + bl - r.left, r.right - (q.right - bl), q.top + bt - r.top, r.bottom - (q.bottom - bt));
+            if (ov > 0.05) bad.push(st[0] + '/' + id + ' "' + (c.textContent || '').trim() + '" ' + ov.toFixed(1) + ' px');
+          });
+        });
+      });
+      return bad;
     },
     /* one tile: set its instrument, force one alarm in (or none), render, read the number's cue */
     tileCase: function (tile, inst, v, alarm) {
@@ -463,6 +488,8 @@ var TOOLKIT = function () {
       if (hitsLeft.length) bad.push(x.id + ' box overlaps board text: ' + hitsLeft.join(', '));
       if (x.ctl.length) bad.push(x.id + ' box overlaps a control: ' + x.ctl.join(', '));
     });
+    var scFit = await pg.evaluate(function () { var b = window.__r.scramFit(); RD.PwrBoard.render(window.__r.allClear(window.__r.clone())); return b; });
+    ck(label + ': SCRAM / ROD MG captions inside the button border in every state (idle, armed, scrammed + every reset note, MG off/restore)', scFit.length === 0, scFit.slice(0, 3).join(' | ') || '10 states x 2 buttons, 0 px over');
     var onCtl = await pg.evaluate(function () { return window.__r.readoutsOnControls(); });
     ck(label + ': no reading, in band, sits on a button or control (#964: the ΔREF reading was 83 % under ROD MG)', onCtl.length === 0, onCtl.slice(0, 4).join(' | ') || 'every reading clear of every button');
     var clr = await pg.evaluate(function () {
