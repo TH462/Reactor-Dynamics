@@ -136,12 +136,14 @@
   /* ...read over CLAD_WINDOW_S plant-seconds, not one step: a rod pull heats the cladding at up to 0.30 degC/s for
    * 5-10 s (measured on the walkthrough chain, 0.07 degC/s over 60 s), the TMI-2 uncovery at 0.27-0.38 for minutes. */
   var CLAD_WINDOW_S = 60;
-  // Rate of rise over the last CLAD_WINDOW_S of `hist` ([sim s, degC] pairs, pushed here), 0 until a full window exists.
+  // Rate of rise over the last CLAD_WINDOW_S of `hist` ([sim s, degC] pairs, pushed here). A window not yet full (both
+  // restart on a load, rewind, reset or tier entry) is graded as if it were full: its rise over CLAD_WINDOW_S, so it
+  // refuses only a rise already past the whole minute's budget (9 degC) — a fast heat-up is caught in seconds, not after
+  // 60 plant-s (critic LOW, #958: +258 degC rode in that minute on a 4.3 degC/s fixture), and a rod pull (3 degC) is not.
   function cladWindowRate(hist, t, c) {
     hist.push([t, c]);
     while (hist.length > 1 && t - hist[1][0] >= CLAD_WINDOW_S) hist.shift();
-    var age = t - hist[0][0];
-    return age >= CLAD_WINDOW_S ? (c - hist[0][1]) / age : 0;
+    return (c - hist[0][1]) / Math.max(t - hist[0][0], CLAD_WINDOW_S);
   }
   // The loop's Courant report decides whether WARP_DT is even integrable: it sub-steps to
   // NSUB_MAX = 16 (pwr2_loop.js), so a limit below WARP_DT / 8 means the tier would be leaning
@@ -1001,7 +1003,12 @@
     this._warpPrev = { scrammed: scrammed, fails: fails, alarms: alarms, P: P, power: power };
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
     if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered (' + (ts.core_uncovered_frac * 100).toFixed(1) + ' % of the fuel)';
-    if (cladRate > CLAD_HEAT_C_PER_S) return 'cladding heating ' + (cladRate * 108).toFixed(0) + ' \u00b0F/min over the last minute';
+    if (cladRate > CLAD_HEAT_C_PER_S) {
+      // a window still filling grades its rise over the full minute (cladWindowRate), so a rate would understate it: say the rise and the time
+      var h0 = this._warpCladHist[0], age = this._warpCladT - h0[0];
+      if (age < CLAD_WINDOW_S) return 'cladding heating, up ' + ((clad - h0[1]) * 1.8).toFixed(0) + ' \u00b0F in ' + Math.max(age, 0.1).toFixed(age < 10 ? 1 : 0) + ' s';
+      return 'cladding heating ' + (cladRate * 108).toFixed(0) + ' \u00b0F/min over the last minute';
+    }
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this._dt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
     /* FIRST EVALUATION ON THE TIER: the baseline is the last BROADCAST, not this reading (#911).
