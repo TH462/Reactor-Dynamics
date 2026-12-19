@@ -257,6 +257,25 @@ var iT = {};
   ck('inside, rewound from 7:40 to 6:00 (past the peak, back before it): the peaked row waits for the new peak, 7:40-8:30, not at once',
      tick && tick.rew && tick.t >= 460 && tick.t <= 510, tick ? 'ticked at ' + mmss(tick.t) + ' (' + tick.p.toFixed(2) + ' psig), checkpoint ' + mmss(360) + ' at ' + (cpAt || 0).toFixed(2) + ' psig, after rewind ' + tick.rew : 'never', 'rw_keep');
 })();
+/* A FORWARD FILE RESTORE (critic round 2 follow-up): the restore path clears the timed maps too. Service A rides the MSIV-at-5-s
+ * route to 7:00 (its peak map near 57 psig); it then loads a save taken at 7:10 on the MSIV-at-60-s route (about 48.8 psig,
+ * still rising) -- later plant time, so the clock check does not fire. The row must wait for that plant's own peak.
+ * INJECT=rw_keep skips the reset: the stale 57 psig maximum ticks it at once. */
+(function () {
+  if (INJ === 'rw_keep') RD.__startKeepTimed = true;
+  var OV = ix(RI, 'over');
+  function go(msiv, upTo) { var q = boot(42, IN); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;
+    var t0 = q.assembleSnapshot().metadata.start_script.starts_at;
+    for (var t = 0; t <= upTo; t++) { to(q, t0 + t); if (t === msiv) q.handleCommand({ action: 'close_msiv' }); } return { q: q, t0: t0 }; }
+  var B = go(60, 430), save = B.q.saveState(), pB = psig(B.q.assembleSnapshot().true_state.containment_pressure_mpa);
+  var A = go(5, 420), pA = psig(A.q.assembleSnapshot().true_state.containment_pressure_mpa);
+  A.q.loadState(save); var tick = null;
+  for (var k = 0; k <= 120; k++) { var z = to(A.q, B.t0 + 430 + k);
+    if ((z.metadata.start_script.done || []).indexOf(OV) >= 0) { tick = { t: A.q.simTime - B.t0, p: psig(z.true_state.containment_pressure_mpa) }; break; } }
+  delete RD.__startKeepTimed;
+  ck('inside, a save from 7:10 (MSIV at 60 s, ' + pB.toFixed(1) + ' psig) loaded over a 7:00 plant at ' + pA.toFixed(1) + ' psig: the peaked row waits for the loaded plant\'s own peak (after 7:30)',
+     tick && tick.t >= 450 && tick.t <= 520, tick ? 'ticked at ' + mmss(tick.t) + ' (' + tick.p.toFixed(2) + ' psig)' : 'never in 2 min', 'rw_keep');
+})();
 var iH = ride(IN, 42, { end: 240, msiv: null });
 ck('inside, hands off: the MSIV shuts itself at 90-115 s ("near 100 s") and the MSIV row checks with it', iH.msivShut !== null && iH.msivShut >= 90 && iH.msivShut <= 115 && iH.chk[ix(RI, 'msiv')] != null,
    'shut ' + mmss(iH.msivShut) + ', row ' + mmss(iH.chk[ix(RI, 'msiv')]), 'i_sev100');
