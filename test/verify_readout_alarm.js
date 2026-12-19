@@ -57,10 +57,9 @@ if (INJ) {
 }
 var AMBER = 'rgb(255, 209, 102)', RED = 'rgb(255, 106, 77)';
 var SG_READ = 'imrr1gwi93j';
-/* DECLARED, not fixed (critic round 3): the OTdT/OPdT margin box sits in the NIS card's title band, right of
- * the title, and at 1920x1080 its HI/LO tag widens it 11 px over "NUC INSTR (NIS)". It cannot move down:
- * STARTUP RATE is under it (verify_board_check reddens at top 213). The check fails if the overlap goes away. */
-var OVERLAP_DECLARED = { bdDtMargin: { item: 'ims175lciah', at: '1920x1080' } };
+/* Readings whose box may overlap a named neighbour, with the reason. EMPTY since the NIS title was shortened
+ * (critic round 3); an entry fails the check once its overlap goes away. */
+var OVERLAP_DECLARED = {};
 /* HAND-WRITTEN (critic round 1, HR10): the 13 alarm rows that light a board reading, and exactly which.
  * Written from the board, not from either derivation, so a shared mistake in the perturbation algorithm
  * (driver and oracle alike) cannot pass. Adding a reading or an alarm is a deliberate edit here. */

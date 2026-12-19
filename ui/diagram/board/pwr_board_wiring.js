@@ -5552,7 +5552,10 @@
       // characters ('OTΔT -125.4') is the bound — 74.7 px, left edge 859.8. Measured ends:
       // 'NUCLEAR INSTRUMENTATION' 887.1 (still overlaps), 'NUCLEAR INSTR (NIS)' 856.1
       // (3.7 px — one retune of the readout from clearing), 'NUC INSTR (NIS)' 825.1.
-      ims175lciah: { props: { title: 'NUC INSTR (NIS)' } },
+      // 'NUC INSTR (NIS)' -> 'NUC INSTR' (2026-12-18, critic round 3): an alarm's HI/LO tag widens the margin
+      // readout leftward and at 1920x1080 it ran 11 px over the title's "(NIS)". The full name stays in the hover
+      // card (pwr_board_inspect.js: 'Nuclear Instrumentation System (NIS)').
+      ims175lciah: { props: { title: 'NUC INSTR' } },
 
       // ---- 2026-08-05: two alignment nudges RE-DERIVED against the re-exported doc -------
       // Both of these were authored here as ABSOLUTE tops/lefts, and that is what made them
