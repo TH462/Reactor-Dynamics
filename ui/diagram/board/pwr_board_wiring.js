@@ -325,6 +325,9 @@
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
   var _damp = { t: null, vals: {}, snap: null, out: null };
+  /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
+   * tile() is first called while the VALUES table builds, long before its own definition site runs. */
+  var TILE_READ = {};
   function IN(s) {
     var raw = (s && s.instruments) || {};
     if (_damp.snap === s) return _damp.out;      // once per snapshot, not once per reader
@@ -1306,7 +1309,9 @@
      * Tavg program, HR1). */
     { id: 'bdTrefDev', kind: 'value',
       name: 'Tavg minus Tref — indicated average temperature against its program  ·  sim: in.tavg_tref_dev, °C in',
-      left: 520, top: 200, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 11, rAnchor: true },
+      /* top 213, not 200 (2026-12-18, critic round 3): an alarm's HI/LO tag widens the reading leftward, and at the
+       * title-band 200 it ran 10-14 px over the "L" of ROD CONTROL; 213 puts it under the title (verify_readout_alarm §7). */
+      left: 520, top: 213, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 11, rAnchor: true },
     { id: 'bdDtMargin', kind: 'value',
       name: 'Core ΔT margin to the nearer of the OTΔT / OPΔT trip lines  ·  sim: in.otdt_margin / in.opdt_margin, % of rated ΔT',
       // top 234, NOT the 243 copied from bdRodStatus. MEASURED: at 243 the rendered box runs a
@@ -1469,7 +1474,7 @@
     imrpq48hn3t: { set: function (v) { cmd({ action: 'set_charging_flow', normalized: v / GPM_CHARGING }); }, get: function (s) { return (CS(s).charging_flow_normalized || 0) * GPM_CHARGING; } }, // charging, gpm base (clamped to NUM_BOUNDS_BASE)
     imrsg8b7b9o: { set: function (v) { cmd({ action: 'set_pressure_setpoint', mpa: v }); }, get: function (s) { return CS(s).pressure_setpoint || 0; } }, // plant pressure setpoint
     // Steam dump setpoint — the secondary-cooldown handle. Sits directly under the
-    // STEAM PRESS indication on the card so the gap between the two is legible: at power
+    // SG PRESS indication on the card so the gap between the two is legible: at power
     // the SG runs ~819 psi against a 1194 psi setpoint, which is WHY the dump is shut.
     /* In MANUAL both boxes are the valve's position demand, 0-100 % (numPct, 2026-12-09). */
     ims31tq7mgc: { set: function (v) { if (numPct({ id: 'ims31tq7mgc' })) cmd({ action: 'set_steam_dump', mode: 'manual', pct: v }); else cmd({ action: 'set_steam_dump_setpoint', mpa: v }); },
@@ -2632,6 +2637,111 @@
     if (a) for (i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
     return null;
   }
+  /* ---- THE READING THE ANNUNCIATOR IS WATCHING (2026-12-18) -------------------------------------
+   * *(OWNER, 2026-12-18: "We could indicate alarming numbers with a yellow or red box around them or
+   * similar. Thoughts?")* While an alarm is in, every board reading that SHOWS the instrument that
+   * alarm reads takes a cue class (`ro-alarm-caution` amber / `ro-alarm-alarm` red, styled in
+   * pwr_board.css) and a HI/LO tag from the row's direction. Steady: the alarm tile owns the only
+   * flash (2026-12-17 one-flasher ruling). HR1: driven by `s.alarms`, which reads instruments.
+   *
+   * THE READING -> INSTRUMENT MAP IS DERIVED, NOT KEPT. A source scan of `IN(s).x` would miss a
+   * reading that goes through a helper (the OTdT/OPdT margin box reads both margins inside
+   * `dtMarginText`) and would catch a guard that only reads the instrument to pick a word (the
+   * dump status word reads Tavg). So the map is BEHAVIOURAL: perturb the instrument in a copy of
+   * the live snapshot and ask which VALUES formatters print something different. Done lazily, once
+   * per instrument per mount, the first time one of its alarms comes in; the damping filter and the
+   * two hysteresis stores are swapped out for the probe and restored, so the live board is untouched.
+   *
+   * Severity follows the alarm tile's hue (ui/app.js): critical -> red; warning and caution ->
+   * amber; status (an expected, mode-reclassified condition) -> no cue. Colours are the gauge
+   * strip's (.gauge.warn / .gauge.alarm in ui/shell.css), steady. */
+  var ALARM_READOUT_SEV = { critical: 'ro-alarm-alarm', warning: 'ro-alarm-caution', caution: 'ro-alarm-caution' };
+  var ALARM_READOUT_RANK = { 'ro-alarm-caution': 1, 'ro-alarm-alarm': 2 };
+  /* A reading that DEPENDS on the instrument but shows a different quantity. Each pair is gated by test/verify_readout_alarm.js
+   * to still be a measured dependency, so a stale line reddens. */
+  var ALARM_READOUT_EXCLUDE = {
+    imsgt98wjjc: { steam_pressure: 'SG saturation temperature, a temperature computed from SG pressure' },
+    imrr1hecwq7: { steam_pressure: 'steam temperature (saturation), computed from SG pressure' },
+    ims5gq44zgr: { primary_pressure: 'pressurizer saturation temperature, computed from RCS pressure' }
+  };
+  var _almDeps = {};
+  var _almCue = { snap: null, out: {} };
+  function _shallow(o) { var c = {}, k; for (k in o) c[k] = o[k]; return c; }
+  function readoutDeps(inst, s, raw) {
+    var ins0 = (s && s.instruments) || {}, v = ins0[inst], alts;
+    if (typeof v === 'number' && isFinite(v)) alts = [v * 1.3 + 7, v * 0.6 - 3];
+    else if (typeof v === 'boolean') alts = [!v];
+    else alts = [v == null ? 1 : null, 'X'];
+    var saveD = _damp, saveH = _hyst, saveB = _band, out = [];
+    function snap(set, val) {
+      var c = _shallow(s); c.instruments = _shallow(ins0);
+      if (set) c.instruments[inst] = val;
+      return c;
+    }
+    function txt(f, c) {
+      _damp = { t: null, vals: {}, snap: null, out: null }; _hyst = _shallow(saveH); _band = _shallow(saveB);
+      try { var o = f(c); return o == null ? '' : (typeof o === 'object' ? o.text + '|' + o.unit : String(o)); }
+      catch (e) { return '!'; }
+    }
+    try {
+      var fns = {}, k;
+      for (k in VALUES) fns[k] = VALUES[k];
+      for (k in TILE_READ) fns[k] = TILE_READ[k];
+      Object.keys(fns).forEach(function (id) {
+        if (!raw && ALARM_READOUT_EXCLUDE[id] && ALARM_READOUT_EXCLUDE[id][inst]) return;
+        var f = fns[id], base = txt(f, snap(false));
+        for (var i = 0; i < alts.length; i++) if (txt(f, snap(true, alts[i])) !== base) { out.push(id); return; }
+      });
+    } finally { _damp = saveD; _hyst = saveH; _band = saveB; }
+    return out;
+  }
+  /* THE CACHE MAY NOT FREEZE AN EMPTY ANSWER (critic round 1). A reading can be masked when its alarm first
+   * comes in — the OTdT/OPdT box prints nothing in cold shutdown and after a loss of offsite power, and a plant
+   * change (selectPlant) does not re-mount the board — so an empty list is re-derived on a plant-mode change or
+   * after 30 s of sim time, never every snapshot (~13 ms an instrument at 10x CPU throttle). Time going
+   * backwards (rewind, reset) drops the entry, as legSync does. A non-empty list stands for the mount. */
+  var ALM_REDERIVE_S = 30;
+  function depsFor(inst, s) {
+    var t = (s && s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null;
+    var mode = ((s && s.instruments) || {}).plant_mode;
+    var e = _almDeps[inst];
+    if (e && t != null && e.t != null && t < e.t) e = null;
+    if (!e) { e = _almDeps[inst] = { ids: readoutDeps(inst, s), t: t, mode: mode }; return e.ids; }
+    if (!e.ids.length && (mode !== e.mode || (t != null && e.t != null && t - e.t >= ALM_REDERIVE_S))) {
+      e.ids = readoutDeps(inst, s); e.t = t; e.mode = mode;
+    }
+    return e.ids;
+  }
+  function alarmRowAny(id) {
+    var r = liveAlarmRow(id);
+    if (r) return r;
+    var a = _PROT.alarms || [], i;
+    for (i = 0; i < a.length; i++) if (a[i].id === id) return a[i];
+    return null;
+  }
+  /* reading id -> { cls, tag } for this snapshot; computed once per snapshot, not once per reading. */
+  function readoutAlarms(s) {
+    if (_almCue.snap === s) return _almCue.out;
+    var a = (s && s.alarms) || [], out = {}, i;
+    for (i = 0; i < a.length; i++) {
+      var al = a[i], cls = al && al.state !== 'clear' ? ALARM_READOUT_SEV[al.priority] : null;
+      if (!cls) continue;
+      var row = alarmRowAny(al.id);
+      /* NUMBERS ONLY ("alarming numbers"): a limit alarm (high / low / rise) on a reading. A state alarm
+       * (is_true, is_open — the PORV) is shown by a status WORD that already colours itself, and the
+       * alarm's minimum on-time would leave "CLOSED" boxed in amber after the valve reseats. */
+      if (!row || !row.instrument || !(row.direction === 'high' || row.direction === 'low' || row.direction === 'rise')) continue;
+      var ids = depsFor(row.instrument, s);
+      var tag = row.direction === 'low' ? 'LO' : 'HI';
+      ids.forEach(function (id) {
+        var cur = out[id];
+        if (!cur || ALARM_READOUT_RANK[cls] > ALARM_READOUT_RANK[cur.cls]) out[id] = { cls: cls, tag: tag };
+        else if (cur.cls === cls && cur.tag !== tag) cur.tag = '';   /* HI and LO at once: say neither */
+      });
+    }
+    _almCue.snap = s; _almCue.out = out;
+    return out;
+  }
   var P_SET = _PZ.P_setpoint || 15.41;
   // Family + per-mode display resolution for the three tiles that carry a convertible unit.
   // `us` is the AUTHORED unit string on the item, repeated here because tile() is keyed by
@@ -3009,6 +3119,7 @@
     ims2immsvn6: 'pressure', ims2immon9z: 'pzr_level', ims2imn1nny: 'sg_level'
   };
   function tile(id, read) {
+    TILE_READ[id] = read;
     return function (s) {
       var b = bandsFor(id, s);           // already in the active DISPLAY unit
       var sc = displayScale(b);
@@ -3089,7 +3200,8 @@
         tripLo: b.tripLo, tripHi: b.tripHi,
         // '' (not null) so the tile CLEARS a stale note rather than keeping the last one —
         // `undefined` means "leave alone" in the component's tri-state contract.
-        note: b.note || '', noteKind: b.noteKind || 'trip'
+        note: b.note || '', noteKind: b.noteKind || 'trip',
+        cue: readoutAlarms(s)[id] || null   /* the alarm box + HI/LO (comp_indicator_panel applyCue) */
       };
     };
   }
@@ -5183,6 +5295,16 @@
        * entry, which must move WITH this one; the note there has the pairing). */
       imro8xhy2me: { props: { top: 562 } },
       imrppvnburd: { props: { text: 'LOAD' } },
+      /* "STEAM PRESS" -> "SG PRESS" (2026-12-18): the caption over the SG pressure reading (imrr1gwi93j) now
+       * matches the SG PRESS HI annunciator that watches it, so the tile and the reading it cues share a name. */
+      ims3wu2kxnl: { props: { text: 'SG PRESS' } },
+      /* DUMP SETPOINT box (its "29-1350 psi" range line on top) down 3 px, 440 -> 443 (critic round 2, option 2):
+       * the SG PRESS reading above it, boxed while SG PRESS HI is in, reached 1.8 screen px into that line at
+       * 1366x768 (box bottom 253.7, line top 251.9). */
+      ims31tq7mgc: { props: { top: 443 } },
+      /* condenser vacuum on the condenser, 310 -> 318 (critic round 3): its HI/LO tag widened it under the STEAM DUMP %
+       * readout above-left (imsgunuyvon), 2-5 px into it at all three test viewports. */
+      imrqzuhzre3: { props: { top: 318 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against
@@ -5280,8 +5402,8 @@
       // the builder now authors it at 425/30, so the patch was pinning what the diagram
       // already says. Dropped rather than kept: a patch that agrees with the doc is a
       // silent trap the day the doc changes.)
-      // STEAM DUMP card: at ≥1000 psi the right-anchored STEAM PRESS value grew left
-      // into its caption ("STEAM PRESS1194 psi", #235 comment / #237). Move the value
+      // STEAM DUMP card: at ≥1000 psi the right-anchored SG PRESS value grew left
+      // into its caption ("SG PRESS1194 psi", #235 comment / #237). Move the value
       // anchor to the panel edge (matching its 1845-1855 siblings) and the caption
       // 5 px left for ~15 px of clearance at 4 digits.
       // RCP suction/discharge swap, item half (#236): the loop physically enters this
@@ -5419,7 +5541,10 @@
       // characters ('OTΔT -125.4') is the bound — 74.7 px, left edge 859.8. Measured ends:
       // 'NUCLEAR INSTRUMENTATION' 887.1 (still overlaps), 'NUCLEAR INSTR (NIS)' 856.1
       // (3.7 px — one retune of the readout from clearing), 'NUC INSTR (NIS)' 825.1.
-      ims175lciah: { props: { title: 'NUC INSTR (NIS)' } },
+      // 'NUC INSTR (NIS)' -> 'NUC INSTR' (2026-12-18, critic round 3): an alarm's HI/LO tag widens the margin
+      // readout leftward and at 1920x1080 it ran 11 px over the title's "(NIS)". The full name stays in the hover
+      // card (pwr_board_inspect.js: 'Nuclear Instrumentation System (NIS)').
+      ims175lciah: { props: { title: 'NUC INSTR' } },
 
       // ---- 2026-08-05: two alignment nudges RE-DERIVED against the re-exported doc -------
       // Both of these were authored here as ABSOLUTE tops/lefts, and that is what made them
@@ -5671,6 +5796,7 @@
     msivCause: function (s, reg) { return msivCause(s, reg); },
     onMount: function (doc, ctx, r) {
       ctxRef = ctx; refs = r; closePop();
+      _almDeps = {}; _almCue = { snap: null, out: {} };   // a new plant may wire its readings differently
       tbReset();      // a new world — see tbReset (#738 quality pass: 2 false messages on a plant switch)
     },
     onButton: function (item, btn) {
@@ -5990,6 +6116,15 @@
      * an inline write on the same element and NOTHING in CSS could out-rank it: the tint would
      * strand the flash for as long as the bank was moving, which is exactly when a refused press at
      * the stop happens. */
+    /* The alarm cue on a reading (see readoutAlarms): { cls, tag } or null. A second hook rather
+     * than a second answer from valueCue, so the rod tint or the HFAS flash and an alarm cue can be
+     * on one reading together without either renderer slot stranding the other. */
+    valueAlarm: function (item, s) { return readoutAlarms(s)[item.id] || null; },
+    /* For the gates: the reading map for a snapshot, and one instrument's measured dependents
+     * (`raw` = before the declared exclusions). */
+    readoutAlarms: function (s) { return readoutAlarms(s); },
+    readoutDeps: function (inst, s, raw) { return readoutDeps(inst, s, raw); },
+    alarmReadoutExclude: function () { return ALARM_READOUT_EXCLUDE; },
     valueCue: function (item, s) {
       if (item.id === 'ims3wy5oym4') return boronHfasFlash(s) ? 'bd-val-hfas' : null;   /* #904 */
       var g = ROD_MOVING_READOUT[item.id];

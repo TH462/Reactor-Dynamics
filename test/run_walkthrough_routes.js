@@ -514,10 +514,10 @@ var ROUTES = {
     no_lift: true,
     steps: { '#1': { delay_s: 30 }, '#2': { delay_s: 60 } },
     // chained, the dump has been in AUTO / PRESS since the heatup's step 13, so 3a is true on
-    // arrival (layman pass 4). The step is no longer: 3c's STEAM PRESS 1015-1025 psi row
+    // arrival (layman pass 4). The step is no longer: 3c's SG PRESS 1015-1025 psi row
     // (2026-09-25 bring-down) holds it until the pressure comes down from 1043 psi (34 s,
     // measured on this chain), so `chain_entry_met: ['#3']` came out and the hollow check binds.
-    // #880: since the scram comes first STEAM PRESS is already inside 3c's band at step 3's entry on the typical
+    // #880: since the scram comes first SG PRESS is already inside 3c's band at step 3's entry on the typical
     // route (7.059 MPa, about 1024 psia, met 0.00 min in); 3a (AUTO) is what holds the step there.
     mistakes: [
       /* #880: the old card's order, done back to back (LOAD 0 first, the scram at once): the dump is shut until the trip,
@@ -550,7 +550,7 @@ var ROUTES = {
      * the leg still COMPLETES (the "step 15 strands" in the step's own record did not reproduce here) */
     end_psia_max: 400,
     /* step 4's relation row (relations plan, 2026-10-15) must tick on its own grading: it is a `cont` with no relief,
-     * so this pins that the card's own route reaches it (MEASURED own tick 17.6 plant-min in, STEAM PRESS 881 psia) */
+     * so this pins that the card's own route reaches it (MEASURED own tick 17.6 plant-min in, SG PRESS 881 psia) */
     own_row: { step: 4, row: 4 },
     /* LAYMAN PASS 6 (2026-09-26) S-5: a player who reads the board every 4 s of WALL at the
      * card's own speed (the `when` triggers below poll at 4 s x the rung) must catch step 11's

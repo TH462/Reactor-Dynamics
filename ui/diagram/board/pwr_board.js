@@ -1889,6 +1889,26 @@
             rec._cue = cue;
           }
         }
+        /* THE ALARM CUE (2026-12-18, readoutAlarms in the driver): one class and one tag attribute,
+         * written only when they change — no per-paint work beyond the comparison. */
+        if (d.valueAlarm) {
+          var al = d.valueAlarm(rec.item, s), acls = al ? al.cls : '', atag = al ? al.tag : '';
+          if (rec._acls !== acls) {
+            if (rec._acls) rec.el.classList.remove(rec._acls);
+            if (acls) rec.el.classList.add(acls);
+            rec._acls = acls;
+          }
+          /* The HI/LO tag is a real (empty) span, drawn by its own ::before from data-tag: a measurable rect
+           * for the gate (a pseudo-element on the reading has none), and no text added to the reading. */
+          if (rec._atag !== atag) {
+            if (atag && !rec.tagEl) {
+              rec.tagEl = document.createElement('span'); rec.tagEl.className = 'ro-tag';
+              rec.el.insertBefore(rec.tagEl, rec.el.firstChild);
+            }
+            if (rec.tagEl) { if (atag) rec.tagEl.setAttribute('data-tag', atag); else rec.tagEl.removeAttribute('data-tag'); }
+            rec._atag = atag;
+          }
+        }
         var out = d.valueFor ? d.valueFor(rec.item, s) : null;
         if (out == null) return;
         var text = typeof out === 'object' ? out.text : out;
@@ -1898,7 +1918,7 @@
           if (out.color && rec.el.style.color !== out.color) rec.el.style.color = out.color;
         }
         // A reading drawn in an ALARM colour keeps its hue under scope dimming (#811).
-        var hueOn = !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
+        var hueOn = !!rec._acls || !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
         if (rec._hue !== hueOn) { rec.el.classList.toggle('bd-alarm-hue', hueOn); rec._hue = hueOn; }
       });
       // numbers reflect sim state unless being edited

@@ -503,6 +503,61 @@
   .bd-value.bd-val-hfas { animation: none; }
 }
 
+/* THE READING AN ALARM IS WATCHING (2026-12-18; readoutAlarms in pwr_board_wiring.js) — *(OWNER,
+   2026-12-18: "We could indicate alarming numbers with a yellow or red box around them or
+   similar."; OWNER RULING, 2026-12-18: "Les go with your idea")*. One class per reading, set by the renderer only when it changes:
+   `ro-alarm-caution` (warning/caution priority, amber) or `ro-alarm-alarm` (critical, red), plus
+   a `.ro-tag` span carrying HI / LO from the alarm row's direction.
+
+   DEFAULT STYLE: the DIGITS take the gauge strip's colours (ui/shell.css .gauge.warn #ffd166 /
+   .gauge.alarm #ff6a4d) and a small HI/LO tag sits on the LEFT of the number. Left, because these
+   readings are right-anchored: a tag on the right would shove the number sideways the moment the
+   alarm came in. The unit keeps its muted colour. STEADY, no animation and no will-change: the
+   alarm tile owns the only flash (2026-12-17), and a static colour adds no compositor layer.
+   The non-colour channel is the tag, not a line, so it collides with none of the board's outline
+   vocabulary. `!important` because buildValue writes the authored colour INLINE (see the
+   rod-step note above).
+
+   THE BOX IS THE COLOUR-BLIND CHANNEL *(OWNER, 2026-12-18: "My only thought with the colored
+   numbers is color blind players and a box would bring more attention to it. We could still do
+   the hi/low. We could do a dashed amber box and a solid red box and color the numbers too.")*:
+   DASHED = caution, SOLID = alarm, so the line style alone tells them apart. An OUTLINE, not a
+   border: it takes no layout space, so the reading does not move when it comes in. 2px at a 3px
+   offset is a tuple no other board signal carries (protection latch: solid 2px at 2px; the
+   walkthrough's press ring: dashed 3px at 2px) — verify_reduced_motion compares them. */
+.ro-alarm-caution { color: #ffd166 !important; outline: 2px dashed #ffd166; outline-offset: 3px; }
+.ro-alarm-alarm   { color: #ff6a4d !important; outline: 2px solid #ff6a4d;  outline-offset: 3px; }
+/* NEVER THINNER THAN 2 SCREEN PX, NEVER A TAG UNDER 9 SCREEN PX (critic rounds 1-2): the board is scaled by
+   --bd-s (0.605 at 1366x768, where 2px drew 1.2px and the tag 6px). Counter-scaled only when it shrinks. */
+.pwr-board-stage .ro-alarm-caution,
+.pwr-board-stage .ro-alarm-alarm { outline-width: max(2px, calc(2px / var(--bd-s, 1) + 1px)); }
+/* A right-anchored reading's box: inner edge ON the reading's 2px padding edge (offset -2px), so the tag, the
+   digits and the unit (their whole content boxes, measured) sit inside it, and as little as possible sticks out
+   toward the DUMP SETPOINT range line under the SG pressure reading. A wholly inward box (offset -width) cut the
+   tag and the "g" of psig at 1366x768 (critic round 2); a wholly outward one crossed the range line.
+   Width: computed outline widths snap DOWN to whole px, so +1px keeps >= 2 SCREEN px at every --bd-s. */
+.pwr-board-stage .bd-value.ro-alarm-caution,
+.pwr-board-stage .bd-value.ro-alarm-alarm { outline-offset: -2px; }
+/* The tag: an empty span the renderer puts first in the reading, drawn from data-tag. On the BASELINE (a raised
+   tag rose through the inward box); 9 screen px floor, but never above 0.85 of the reading's own digits (the
+   14 px readings draw their digits at 8.5 screen px at 1366x768, and a tag taller than its number crossed the
+   box); line-height 0 so it never grows the line box. */
+.ro-tag { display: none; }
+.ro-alarm-caution > .ro-tag[data-tag],
+.ro-alarm-alarm > .ro-tag[data-tag] {
+  display: inline; font-size: max(0.6em, min(0.85em, calc(9px / var(--bd-s, 1)))); font-weight: 700; letter-spacing: 0.04em;
+  line-height: 0; vertical-align: baseline; margin-right: 0.3em;
+}
+.ro-tag[data-tag]::before { content: attr(data-tag); }
+/* On a vital tile the number holds a fixed width at the tile's left edge (comp_indicator_panel.js,
+   "strobing"), so the tag goes AFTER THE UNIT, in the cue's colour, where the row has free space. */
+.bd-ip-unit[data-ro-dir]::after {
+  content: attr(data-ro-dir); margin-left: 0.4em; font-weight: 700; letter-spacing: 0.04em;
+  font-size: max(1em, calc(9px / var(--bd-s, 1)));
+}
+.bd-ip-unit[data-ro-sev="ro-alarm-caution"]::after { color: #ffd166; }
+.bd-ip-unit[data-ro-sev="ro-alarm-alarm"]::after   { color: #ff6a4d; }
+
 /* ---- readout (caption + reading as one item; see buildReadout) ----
    Left-anchored, unlike .bd-value: a readout carries its own width from the
    diagram, so it is NOT pulled back by translateX(-100%). */

@@ -57,8 +57,8 @@
             { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] },   // due: false: cued on a reading (critic round 2; the cue came at 3:14 on the playtest route)
         { head: 'Feed and hold the sealed-off generator', rows: [
           // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min. Text review 2026-12-15, a
-          // range: MEASURED seeds 42 / 7, STEAM PRESS 805 psi at 1:10, 1,008 at 4:00, ADV open 4:52, the alarm 4:58; MSIV shut at 1:40, ADV 10:28.
-          ['1–5 min', 'STEAM PRESS rises; the ADV (atmospheric dump valve) opens by itself.', 'Steam Generator Pressure High alarms.',
+          // range: MEASURED seeds 42 / 7, SG PRESS 805 psi at 1:10, 1,008 at 4:00, ADV open 4:52, the alarm 4:58; MSIV shut at 1:40, ADV 10:28.
+          ['1–5 min', 'SG PRESS rises; the ADV (atmospheric dump valve) opens by itself.', 'Steam Generator Pressure High alarms.',
             { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
           // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
           ['from 14 min', 'AUX FEED WATER holds STEAM GENERATOR LEVEL near 35 %.', '',
