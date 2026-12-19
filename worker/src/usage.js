@@ -843,7 +843,7 @@ export const GUIDED_STARTS = {
     "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s.",
     "STEAM FLOW drops under 100 gpm.",
     "If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.",
-    "STEAM PRESS rises; the ADV (atmospheric dump valve) opens by itself.",
+    "SG PRESS rises; the ADV (atmospheric dump valve) opens by itself.",
     "AUX FEED WATER holds STEAM GENERATOR LEVEL near 35 %.",
     "PRIMARY PRESSURE is back at 2,200 psi; the plant is stable.",
   ] },

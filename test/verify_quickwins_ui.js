@@ -202,7 +202,12 @@ function ck(name, ok, detail) {
     var lit = function (t, on) { return RD.PwrBoardDriver.buttonActuated({ id: 'bdMfwRestore' }, { metadata: { sim_time: t }, control_state: { fwi_actuated: on } }); };
     return lit(61, true) && lit(80, false) && !lit(1, false) && !lit(61, false) && !lit(75, false);
   }));
-  ck('QW1c phone 390x844: the chart keeps three lanes above the alarms', await ph.page.evaluate(function () { return document.querySelectorAll('#chartFloats .lane-chrome').length; }) >= 3);
+  /* Re-formed 2026-12-18: the claim is that the alarm panel does not eat the phone chart's HEIGHT. "Three lanes" was its
+   * proxy while three channels were pinned; with Reactivity a fourth default, a 112 px plot draws two lanes and two
+   * numeric rows (laneSplit, the 36 px floor and the demote rule, owner 2026-08-10) at the same height. So assert the
+   * height still holds three lanes at the floor, and that every pinned channel is on the chart as a lane or a row. */
+  var phq = await ph.page.evaluate(function () { var c = document.getElementById('chartCanvas'); return { h: c ? c.clientHeight : 0, lanes: document.querySelectorAll('#chartFloats .lane-chrome').length, rows: document.querySelectorAll('#chartFloats .lane-num').length, pinned: RD.__dev.chart().series.length }; });
+  ck('QW1c phone 390x844: the chart keeps room for three lanes above the alarms, and every pinned channel shows', phq.h >= 3 * 36 && phq.lanes >= 2 && phq.lanes + phq.rows === phq.pinned, JSON.stringify(phq));
   await ph.set(14); var qp = await ph.get();
   ck('QW1c phone 390x844: 14 alarms, nothing overflows sideways, every tile reachable', qp.tiles === 14 && qp.side === 0 && qp.hidden.length === 0, wd(qp) + ', sideways ' + qp.side + ', unreachable ' + qp.hidden.join(','));
   await ph.ctx.close();
@@ -735,6 +740,9 @@ function ck(name, ok, detail) {
     await cm.page.locator('#chartOverlay .cs-name', { hasText: bk ? /^Boron Target$/ : /^Boron$/ }).first().evaluate(function (e) { (e.closest('.cs-row') || e.parentElement).querySelector('input,button').click(); });
   }
   await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Output MW$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
+  /* 2026-12-18: Reactivity joined the free-play default set (owner ruling), so it is unpinned too, or Boron Target is
+   * demoted to a numeric row and its lane never draws. */
+  await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Reactivity$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
   await cm.page.keyboard.press('Escape');
   var cbor = cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] input').first();
   await cbor.fill('700'); await cbor.press('Enter');
