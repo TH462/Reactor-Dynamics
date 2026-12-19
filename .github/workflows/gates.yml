@@ -134,7 +134,9 @@ jobs:
         # 7 -> 8 (2026-12-17, CI run 50104653913): shard 6 timed out at 45 min; refreshed CI times put the fleet at
         # ~40,200 s of CI wall, every 7-way shard predicted ~1,900-2,000 s against run_ci_shards' 1,890 s line, and
         # run_pwr2_simplified alone at 2,111 s (now split into two parts).
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        # 8 -> 9 (2026-12-19, CI run 50504619446): shard 6's gate step took 2666 s of the 2700 s budget; refreshed CI
+        # times put the fleet at ~48,650 s, every 8-way shard predicted ~2,020 s against run_ci_shards' 1,890 s line.
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     # 45 -> 35 (#637 Phase E, same day): the tail runner is split — see the step note.
     # 60 -> 45 (#637, 2026-09-05): a shard is a third of the suite, but the un-split tail runner
     # (run_pwr2_engine, 23-35 min depending on the runner class) can still land in one of them,
@@ -215,7 +217,7 @@ jobs:
       # was 7m42s-14m53s measured for ~52 runners with a ~2x runner-class spread; the merged
       # suite measures ~19 min locally at 10-way parallel, so the same 2x slow-end logic gives
       # ~38 — the step must always fail on its OWN name before the job's budget does.
-      - name: Aggregate gate (shard ${{ matrix.shard }} of 8)
+      - name: Aggregate gate (shard ${{ matrix.shard }} of 9)
         # 40 -> 30 (#637 Phase E, 2026-09-05, same day): run_pwr2_engine is now THREE runners
         # (325 / 330 / 835 s solo, local) and the new tail is part C — group I, the failure
         # levers, 9 mutations x 85 s of replay. On CI the old whole file ran at 0.71x (green,
@@ -252,7 +254,7 @@ jobs:
         # 45 -> 70 (#507 wave 8): timed out at 45 on the wave-7 push with every runner green
         # locally — see the job-level note
         timeout-minutes: 45
-        run: node test/run_all.js --shard=${{ matrix.shard }}/8
+        run: node test/run_all.js --shard=${{ matrix.shard }}/9
 
       - name: Upload diagnostic reports
         if: always()
