@@ -29,6 +29,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-19-develop-e (lane/drefbox, #964: ΔREF readout off the ROD MG button)
+
+- **The trap:** `verify_readout_alarm` tested a lit readout's box against board TEXT only, never against buttons, so ΔREF (`bdTrefDev`, top 213) sat 83 % under ROD MG (784 of 945 px² at 1600x1000; 996 px² item overlap at 1920x1080) with the gate green; off band the HI box ran onto SCRAM too (360 / 468 / 170 px² at 1600 / 1920 / 1366). The title band cannot hold it (title ends x 441, alarm box starts x 428; a 10 px title still overlapped 3 px). Moved nothing: the readout stays at (520 right-anchored, 213); the upper stack moved instead (SCRAM / ROD MG 215 h45 -> 232 h38, bank panels 265 h95 -> 275 h85, WITHDRAW / INSERT 30 -> 28 high). Speed row, bottom row, card bottom and the 6/6/7 gaps untouched. Overlap after: 0 px² at all three viewports, in and off band.
+- **Gate:** in-band every reading vs every button, and every lit box vs every button (1.5 px kiss as for text), x3 viewports: 18 -> 21 checks. Injection: the pre-fix layout reddens all six (`bdTrefDev on bdRodMg 54.6x11.5` in band at 1600x1000). Found and tolerated: the SG PRESS box kisses MAN / CLOSE by 0.9-1.2 px.
+
 ## Session log — 2026-12-19-develop-d (lane/warp, #958: WARP drops and refuses over an uncovered core or a fast cladding rise)
 
 - **Open LOW (critic round 2, not fixed):** the 60 s cladding window reads 0 until full, and both windows restart on a load, rewind, reset or tier entry. A WARP press within one plant-minute of a restore, during a fast heat-up with no uncovery (the #947 shape), rides 60 plant-s before the drop — MEASURED about +464 °F (+258 °C) of cladding on a 4.3 °C/s fixture. Fix if it matters: seed the WARP window from the broadcast window on tier entry, or grade a partial window past ~15 s.

@@ -1408,7 +1408,7 @@
      * EOP action when the trip breakers fail to open (Ginna UFSAR ch15 §15.8.3.2). */
     { id: 'bdRodMg', kind: 'scram',
       name: 'rod drive MG set trip  ·  sim: cmd:trip_rod_mg / reset_rod_mg; fired <- in.rod_mg_tripped',
-      left: 456, top: 215, width: 64, height: 45, neutral: true,
+      left: 456, top: 232, width: 64, height: 38, neutral: true,
       label: 'ROD MG', fontSize: 13, labelSpacing: '0.06em', subSpacing: '0',
       subIdle: 'TRIP', armedLabel: 'ARMED', subArmed: 'CONFIRM',
       firedLabel: 'MG OFF', subFired: 'RESTORE' },
@@ -5479,7 +5479,20 @@
       // SCRAM gives up the right of its row to the ROD MG trip (#903, EXTRA_ITEMS `bdRodMg`):
       // 335..451, a 5 px gap, ROD MG 456..520 — the card's own 5 px inset on the right. SCRAM's
       // armed caption is PRESS AGAIN (design review: PRESS AGAIN TO TRIP had zero margin).
-      imrqr8ecji6: { props: { width: 116 } },
+      /* #964 (2026-12-19): THE ROD CARD'S UPPER STACK, RE-SOLVED TO OPEN A READOUT BAND. ΔREF (top 213, 15 px tall, 17 with
+       * its box) sat over the SCRAM row (215..260): 83 % of it under the ROD MG button, and its HI/LO box ran onto SCRAM.
+       * The title band cannot take it (the title ends x 441, the alarm box starts x 428). So the band 213..230 is the
+       * readout's and SCRAM / ROD MG start at 232, giving up 7 px of height (45 -> 38, one line per caption); the bank
+       * panels start at 275 (5 px under the row) and give up header slack (26 -> 20) and 2 px per button (30 -> 28).
+       * INSERT still ends 356, so the speed row (362), the bottom row (388), the card bottom (425) and their 6/6/7 gaps
+       * (the 2026-08-02 equal-spacing ask, pinned by pwr_board_selftest) are untouched. */
+      imrqr8ecji6: { props: { width: 116, top: 232, height: 38 } },
+      imrpk3wvydp: { props: { top: 275, height: 85 } },
+      imrpny66npx: { props: { top: 275, height: 85 } },
+      imrpk6qzjq8: { props: { top: 295, height: 28 } },
+      imrpk79mwng: { props: { top: 328, height: 28 } },
+      imrpnyaxsb3: { props: { top: 295, height: 28 } },
+      imrpnyf37ju: { props: { top: 328, height: 28 } },
       imrpk8169ds: { props: { top: 362 } },
       imrpk8grvcz: { props: { top: 362 } },
       imrpk8kjsjs: { props: { top: 362 } },
