@@ -41,6 +41,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [Alpha 1.11.3-rc2] — 2026-12-18
+
+### Fixed — the instructor chat kept showing nothing new after 300 lines (2026-12-18)
+
+- The chat log is capped at 300 lines; the panel indexed new lines by the log's length, which stops growing at the cap, so every line after the 300th was dropped from view. It now indexes by `chat.total`, a count that keeps rising (saved as `chat_total`; an old save without it starts from the log's length). Checks: `run_m6`, `verify_opener_ui`.
+
 ### Fixed — the steam dump no longer chatters while it modulates (2026-12-18, #960)
 
 - **The steam dump valve positioner now lags its command** (3 s, so a full stroke still finishes inside Ginna's "3 to 20 sec"). Before, the valve copied every flicker of the Tavg gauge's noise. On the owner's 100 → 90 → 80 MWe ride, reversals of 0.5 % or more fell from 435 to 109 and the median move from 1.42 % to 0.22 % per half second; at hot standby in steam-pressure mode reversals fell from 790 to 75. Trip-open is unchanged (3 s).
@@ -72,8 +78,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **drawChart keeps each finished pixel bucket's sum, count and extremes** instead of re-averaging every visible row on every paint, and finds the window start by binary search. Drawn output is bit-identical (pinned old loop, `test/run_chart_buckets.js`; in-browser A/B 0 mismatches in 3,438 series-paints across window changes, series switched on, a rewind).
 - **Measured** (headless, CPU x6, PWR2 at power, minutes 2-6): at 60x drawChart 40.1 -> 9.9 ms p50, render 53.0 -> 22.2 ms p50, 8.5 -> 9.2 fps, warp 23.3x -> 24.3x (now physics-step-bound); at 10x drawChart 23.7 -> 10.1 ms, render 36.7 -> 22.6 ms.
 - The fine chart sampler writes into a reused pair of arrays instead of allocating two per call (the service only folds them).
-## [Alpha 1.11.3-rc1] — 2026-12-18
-
 ### Changed — load walks both ways at a RATE box under LOAD; the card's TURBINE rpm row goes (#959, owner rulings 2026-12-18)
 
 - Owner: "I think the rate limit setting might be beneficial but how would it fit on the board?", "Put the rate box under load box and shift the other elements down.", "Default starting  ramp speed should be 5.", "Do we need Rpm?  We could drop it" (and earlier "Don't make each click worth more than 1, I can type in the larger steps."). The TURBINE-GENERATOR card is now LOAD, **RATE**, LATCH/TRIP/UNLOAD, OUTPUT, GOVERNOR; the rpm row left (DOC_REMOVE; rpm stays on the strip chart and side panel), so the card keeps its 170 px and nothing below moves. RATE is a typed box like LOAD (`set_load_rate {mwe_per_min}`, `control_state.load_rate_mwe_min`): whole MWe/min, arrows 1, clamped 1–200, default 5 (Ginna UFSAR 10.1.2.1, read live from the envelope). Ceiling 200 = the runback's sourced 200 %/min, a lower bound on valve speed; no stroke time in the corpus (UNVERIFIED).
