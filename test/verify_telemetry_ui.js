@@ -1,7 +1,7 @@
 /* verify_telemetry_ui.js — the two analytics events added 2026-12-15, in the page (owner, 2026-12-15: "Add the
  * failures injected table. Are you also going to include a section for the scenarios some can see how far people
  * get in them?"). Wraps RD.Telemetry.event and records every accepted call, then:
- *   1. Main Menu > Scenarios > Steam break outside containment, Start the break, ride 45 plant-s: ONE guided_start
+ *   1. Main Menu > Scenarios > Steam break outside containment, Start the break, ride 55 plant-s (45 until 2026-12-18: the 3 s dump lag moved the tell row 40 -> 49 s, #960): ONE guided_start
  *      (steps 9), ONE guided_row per checked row (rows 0, 1, 2), and NO failure_inject although the start's own
  *      timed event has injected steam_line_break (it goes to the service directly, not through the tab).
  *   2. Inject Failure tab > PORV Stuck Open: exactly ONE failure_inject {stuck_porv_open, start
@@ -75,14 +75,14 @@ function shadowRoot() {
   await p.click('[data-sl-start]');
   await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
   await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
-    var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 45) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
+    var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 55) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
   await p.waitForTimeout(1200);
   var snap = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(); return { done: s.metadata.start_script.done.slice().sort(), act: s.active_failures.map(function (f) { return f.id; }) }; });
   var gs = await evs('guided_start'), gr = await evs('guided_row');
   ck('the press files ONE guided_start, steps 9', gs.length === 1 && gs[0].id === 'steam_break_outside' && gs[0].steps === 9, JSON.stringify(gs));
   var rows = gr.map(function (e) { return e.step; }).sort().join();
   ck('each checked row files ONE guided_row (rows ' + snap.done.join() + ')', snap.done.length >= 3 && rows === snap.done.join()
-    && gr.every(function (e) { return e.id === 'steam_break_outside' && e.sim_seconds >= 0 && e.sim_seconds <= 50; }), rows + ' ' + JSON.stringify(gr));
+    && gr.every(function (e) { return e.id === 'steam_break_outside' && e.sim_seconds >= 0 && e.sim_seconds <= 60; }), rows + ' ' + JSON.stringify(gr));
   ck('no guided_complete with 3 of 9 rows checked', (await evs('guided_complete')).length === 0, JSON.stringify(await evs('guided_complete')));
   ck('the start\'s scripted steam_line_break is active and filed NO failure_inject',
     snap.act.indexOf('steam_line_break') >= 0 && (await evs('failure_inject')).length === 0, snap.act.join() + ' / ' + JSON.stringify(await evs('failure_inject')));
@@ -123,11 +123,13 @@ function shadowRoot() {
   ck('applying an Advanced instrument failure files ONE failure_inject, id instr.stuck.<instrument>',
     !!instr && fiAll.length === 2 && fiAll[1].id === ('instr.stuck.' + instr).slice(0, 48), instr + ' ' + JSON.stringify(fiAll[1]));
   /* COMPLETION ONLY AT THE LAST ROW: every row of the outside break checked (MSIV shut, then
-   * ride to 45 + 300 plant-s), and guided_complete files exactly once. */
+   * ride until all 9 rows are done, cap 1800 plant-s), and guided_complete files exactly once. 1500 -> 1800 s
+   * (2026-12-18, #960): with SHUT at 55 s the 'stable' row ticks at 1619 s (26:59, MEASURED), inside the start's
+   * own 'by 28 min'; 1500 s stopped short of it. */
   await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
     s.handleCommand({ action: 'close_msiv' });
     var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
-    while (s.simTime < at + 1500 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
+    while (s.simTime < at + 1800 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
     s.timeAcceleration = 1; s.start(); });
   await p.waitForTimeout(1200);
   var allDone = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().metadata.start_script.done.length; });

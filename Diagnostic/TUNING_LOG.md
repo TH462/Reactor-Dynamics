@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-18-chatter-b (lane/chatter: #960 content re-measured after the 3 s dump positioner lag)
+## Session log — 2026-12-18-develop-i (lane/chatter: #960 content re-measured after the 3 s dump positioner lag)
 
 - Method: every red adjudicated by A/B on the merged tree (`positioner_tau_s` 3 vs 0, same seeds); all five runners are green at 0, so every red below is the lag.
 - **SLB inside:** containment peak 49.4 → 48.9 psig (0.442 → 0.439 MPa abs) at 7:23, both seeds; the `over` row 49.3 → 48.8 psig, ticks 6:47 / 6:52 (printed 7 min). Rows 6-9 tick again.

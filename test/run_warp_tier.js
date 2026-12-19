@@ -275,8 +275,11 @@ function runMechanics(RD, quiet) {
    * RCS cools ~4 degF (2.2 degC) further (Tavg 549.9 vs 553.8 degF at +60 s, MEASURED) and
    * pressurizer pressure sits 17 psi (0.12 MPa) lower at +300 s (2138 vs 2155 psia), so PZR
    * PRESS LOW still stood there and broke this fixture's "only the trip's tiles" precondition.
-   * Measured clear by +360 s. */
-  runTo(pt, 420);
+   * Measured clear by +360 s.
+   * 420 -> 480 s (2026-12-18, #960): with the 3 s steam dump positioner lag the post-trip dumps close
+   * slower and PZR PRESS LOW clears at +440 s (MEASURED, 10 s probe; at positioner_tau_s 0 it is clear
+   * by +360 s and WT-3j passes at 420 s). Fixture precondition only; the asserted drop is unchanged. */
+  runTo(pt, 480);
   var lit = pt.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && (x.priority === 'critical' || x.priority === 'warning'); })
     .map(function (x) { return x.id; }).sort().join(',');
   pt.handleCommand({ action: 'open_porv_manual' });
