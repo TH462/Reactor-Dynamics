@@ -39,6 +39,8 @@ var OFFER = '#instrCurrent [data-opener-start]';
   var browser = await playwright.chromium.launch({ headless: true });
   var ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   var page = await ctx.newPage();
+  // THROTTLE=<n>: CDP CPU throttling, n x slower — how the pointer checks were proved against a starved CI page.
+  if (process.env.THROTTLE) { var cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); console.log('CPU throttle ' + process.env.THROTTLE + 'x'); }
   page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); });
 
   async function boot() {
@@ -170,7 +172,19 @@ var OFFER = '#instrCurrent [data-opener-start]';
     return page.waitForFunction(function (a) { return (window.__ptr || []).filter(function (p) { return p.id === a[0]; }).length >= a[1]; },
       [id, n], { timeout: ms || 20000 }).then(function () { return true; }).catch(function () { return false; });
   }
-  // (20 s: a line appears on the transcript's READING cadence, up to 7 s behind each line before it)
+  /* (20 s: one line's reading time, 0.3 s a word + 2.5 s, is ~12 s at most.) A dev jump zeroes the
+   * flow's reading hold but NOT the transcript's: the page still reveals the lines already owed, one
+   * reading time each, before the jumped-to beat's first line (and its pointer) can appear. MEASURED
+   * 2026-12-18: at the o6 jump 4 of 9 lines were unrevealed and the spray pointer came 20.1 s after
+   * the jump against this 20 s timeout (o5's line grew 18 -> 23 words in #959, +1.5 s). So a pointer
+   * check first waits out the owed lines (drained), then times only its own beat. While it waits, o5's
+   * own branch may fire o6 (it did unthrottled; the jump is then a no-op): either route, the check is
+   * that o6's first line brings its pointer. */
+  async function drained(ms) {
+    return page.waitForFunction(function () { var I = RD.__dev.service().instructor;
+      return document.querySelectorAll('#chatLog .chat-line').length >= I.chatLog.length; }, null, { timeout: ms || 60000 })
+      .then(function () { return true; }).catch(function () { return false; });
+  }
   async function waitGone(id, n, ms) {
     return page.waitForFunction(function (a) { var l = (window.__ptr || []).filter(function (p) { return p.id === a[0]; }); return l.length >= a[1] && l[a[1] - 1].removed != null; },
       [id, n], { timeout: ms || 8000 }).then(function () { return true; }).catch(function () { return false; });
@@ -291,6 +305,7 @@ var OFFER = '#instrCurrent [data-opener-start]';
       .then(function () { return true; }).catch(function () { return false; });
   }
   var key1 = await scopeKey(), names4;
+  await drained();
   var j4 = await jump('o4_rods', 41);
   var gotRv = await waitPtr('reactorVessel', 1);
   await page.waitForTimeout(700);
@@ -309,14 +324,17 @@ var OFFER = '#instrCurrent [data-opener-start]';
   // (the key's lit list moves with the beat's highlight, which is always lit; the SCOPE must not)
   var names5 = await scopeNames();
   ck('scope: a beat without `scope` (o5_rods_watch) keeps the one standing', j5 && names5 === names4 && JSON.parse(names5)[1] === true, 'o5 ' + j5 + ', ' + names5);
-  var j6 = await jump('o6_spray', 80);
+  var dr6 = await drained();
+  var nat6 = await page.evaluate(function () { return RD.__dev.service().instructor.firedBeats.has('o6_spray'); });
+  var j6 = await jump('o6_spray', 80), tSp = Date.now();
   var gotSp = await waitPtr('imro8ymb0jw', 1);
+  tSp = (Date.now() - tSp) / 1000;
   await page.waitForTimeout(700);
   await shot('scope2_spray.png');
   var oHeat = await op(HEATC), oRod6 = await op(RODC);
   ck('scope: o6_spray scopes to the pressurizer — heaters lit, the rod card dimmed', j6 && oHeat === 1 && oRod6 < 0.5,
      'o6 ' + j6 + ', Heaters ' + oHeat.toFixed(2) + ', Control Bank ' + oRod6.toFixed(2));
-  ck('pointer: the spray line points at the spray card', gotSp, gotSp ? 'appeared' : 'never');
+  ck('pointer: the spray line points at the spray card', gotSp, (gotSp ? (nat6 ? 'appeared; o6 reached by o5\'s own branch' : 'appeared ' + tSp.toFixed(1) + ' s after the jump') : 'never') + (dr6 ? '' : ', transcript never drained before the jump'));
 
   /* ALARM HUE UNDER DIMMING (OWNER RULING 2026-09-28, option (b): "keep dimming, but let a tile in
    * alarm keep its hue (drop the grayscale for alarm/actuated states only; no brightening)"). The
