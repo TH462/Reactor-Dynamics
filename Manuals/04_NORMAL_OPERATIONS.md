@@ -526,7 +526,11 @@ Mode 1: critical, power > 5 %, turbine on line, stable.
   about 5 °F (2.8 °C)); measured, it reaches 10 to 15 °F (5.6 to 8.3 °C) low on a stage before the rods catch up. The band
   is a hold after OUTPUT arrives, not a limit during the climb.
 - **Expect more INSERT than WITHDRAW early.** The boron dilution started before the first stage warms the water too: measured
-  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in.
+  on the typical route, the 30 MWe stage takes about 56 steps out and 82 in. So below the band before the first LOAD move,
+  leave the rods and let the dilution bring the water up: measured from the startup walkthrough,
+  ΔREF reads about −8 °F (−4.4 °C) and reaches the band in about 5 plant-minutes. Withdrawing on top of the dilution left
+  the water still climbing when LOAD went in, the lag after LOAD never showed, and the stage's warm-up raised HEATUP RATE HI
+  on 6 of 10 runs.
 - **A deep sag can isolate letdown, and it stays isolated.** PRESSURIZER LEVEL under **17 %** shuts letdown (LETDOWN reads
   ISOLATED); it stays shut until you press **OPEN**, and OPEN is refused until the level is back above **20 %**. Left shut, the
   water's reheat fills the pressurizer. Measured: a player 5 to 7 plant-minutes late on the rods isolated letdown on
