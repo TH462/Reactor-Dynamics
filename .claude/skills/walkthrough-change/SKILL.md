@@ -54,8 +54,9 @@ as you recommend"; order ruled 2026-09-29: "Adopt 1,2,4 as recommended." — `Bl
 
 ## Gates to keep green
 
-`run_walkthrough_routes.js` (+ parts), `run_checklist.js` / `run_checklist_pwr2.js`,
-`run_campaign.js` + `_b` + `_c` (51/51 together), `run_m6.js`, `run_procedures.js`,
+`run_walkthrough_routes.js` (+ parts), `run_checklist.js` / `run_checklist_pwr2.js` (+ parts),
+`run_campaign.js`, `run_m6.js`, `run_procedures.js`, `run_style.js` (step-text bans: vague
+quantifiers, modals; it caught 'as soon as' after a builder and critic both missed it, 2026-12-19),
 `verify_e2e_ui.js`; then `verify_ckl_relevance` and the board checks if the board changed.
 Record the measured numbers in `Diagnostic/TUNING_LOG.md`; log the owner's reactions verbatim in
 `Blueprint/TASTE_LOG.md`.
