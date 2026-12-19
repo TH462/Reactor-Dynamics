@@ -591,8 +591,10 @@ the single-slot commentary card into a persistent, multi-speaker transcript. It 
 run by the same engine (`layers/instructor_layer.js`) — the authoring boundary (§16) holds.
 
 - **`chat: true`** at scenario level enables it; the snapshot block (§3) then carries
-  `chat: { log, rev, interactions }` (log capped at 300 lines; `rev` is the UI's cheap re-render
-  key). Non-chat scenarios carry `chat: null`.
+  `chat: { log, rev, interactions, total }` (log capped at 300 lines; `rev` is the UI's cheap re-render
+  key; `total` counts every line ever logged, so `log[0]` is line `total - log.length` and the panel
+  keeps pacing past the cap — saved as `chat_total`, an older save loads with `total = log.length`,
+  2026-12-18). Non-chat scenarios carry `chat: null`.
 - **`dialogue` beats** — a beat may carry an array of lines
   `{ speaker, learning, industry }`; lines land in the chat log. Speaker roles: `sup` (shift
   supervisor, scripted), `supx` (supervisor reacting — visually distinct), `aux` (aux operator),
