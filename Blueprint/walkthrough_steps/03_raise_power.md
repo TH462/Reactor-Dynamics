@@ -296,6 +296,10 @@ REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not
 
 ## Notes — agent record, NOT step text
 
+### 2026-12-19 — 9c: one WITHDRAW tap a set above 101 % (#963 round 2, lane/tapsets)
+
+9c's ask ends "Above 101 % REACTOR POWER, tap WITHDRAW once."; its note opens "At 103 % REACTOR POWER the rods stop withdrawing, so near full power go one tap at a time." Why: at full load REACTOR POWER reads 101.4–101.6 % (fission only, no decay heat yet) and a 2-tap set met the 103 % power-range rod stop (#931's complaint) on 2/15 typical seeds and 4/15 chained. MEASURED with the clause, 15 seeds each: 0 cuts, step-9 power peak 102.14–102.34 %, end Tavg 579.6–580.4 °F, no step-9 alarm. Numbers: TUNING_LOG 2026-12-19-develop-f, round 2.
+
 ### 2026-12-19 — a set of taps, capped at 8; letdown "as soon as"; 590 °F in 8c (#963, lane/tapsets)
 
 Every ΔREF rule (4a, 4e, 4g, 4h, 5b, 5c, 6a, 6c, 6d, 7b, 7c, 8c, 9c) now reads "one tap per degree off, up to 8 in one go, then wait a plant-minute" (8c: "per degree short"); 6a's note "Wait a plant-minute between sets of taps." is folded into its ask and cut. 4e, 4h, 5c: "press OPEN as soon as PRESSURIZER LEVEL is above 20 %"; in 5c that sentence now leads the note. 8c's note opens "Keep AVG COOLANT TEMPERATURE under 590 °F. After the taps, wait at 10× …" (4g's ruled caution; no setpoint — the nearest protection is the overtemperature ΔT rod stop and runback, DERIVED near 595–598 °F at 95–100 % power). The 40-word ask cap (run_checklist_pwr2 #741 sweep) cost two cuts: 4a "Below the band, leave the rods while BORON CHEM falls: the dilution warms the water." -> "Below it, leave the rods while BORON CHEM falls." (the note keeps the dilution); 8c "Warm the water ahead of full load:" -> "Warm the water:"; the 590 °F clause had no room in 8c's ask, so it went to the note.

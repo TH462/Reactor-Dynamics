@@ -172,6 +172,8 @@
       <time class="log-date mono" datetime="2026-12-19">19 December 2026</time>
     </summary>
     <ul>
+      <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Raise power's last step no longer runs the rods into the 103 % rod stop.</strong> Above 101 % REACTOR POWER the card asks for one WITHDRAW tap at a time.</li>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> Sets how fast LOAD walks, up and down: 1–200 MW/min, default 5.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
       <li><span class="log-tag changed">Changed</span><strong>Load cuts walk.</strong> At 5 MW/min a cut no longer opens the steam dump; UNLOAD and TRIP still take the load off at once.</li>
@@ -182,7 +184,6 @@
       <li><span class="log-tag fixed">Fixed</span><strong>The steam dump no longer chatters while it modulates.</strong> The valve now lags its command by 3 s instead of following every flicker of the Tavg gauge.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough holds no longer restart on one noisy reading.</strong> A reading outside the band for 2 plant-seconds or less is forgiven; until the reading is in the band the card says "Waiting for the band".</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power step 4 no longer over-corrects a cold plant.</strong> Below the ΔREF band the card leaves the rods while boron dilution warms the water; only INSERT flashes, above +1.0 °F. No ΔREF hold before LOAD, which could trip the reactor under 8 % power.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The instructor chat shows new lines after the 300th.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Readouts no longer blank out on computers without graphics acceleration.</strong> Moving parts step once per redraw there, and pump vanes and flow dashes no longer flash.</li>
       <li><span class="log-tag changed">Changed</span><strong>Faster on slow computers.</strong> The strip chart no longer slows as it fills, and time warp gets more of each frame where drawing is the bottleneck.</li>
