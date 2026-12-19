@@ -296,6 +296,18 @@ REACTOR POWER reads near 101 % because it shows fission only. Decay heat has not
 
 ## Notes — agent record, NOT step text
 
+### 2026-12-19 — 4a no longer held: the 2026-12-18 hold tripped the chain (lane/holdgrace)
+
+4a's ask and label are back to the pre-2026-12-18 text ("Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: …", "ΔREF within ±1.5 °F"), no `hold_s`. Held, the INSERT taps chased the chained plant's warm-up overshoot before LOAD: step-4 power fell to 6.3–7.8 %, under P-10 (8 %), the IR HIGH FLUX block dropped, and the LOAD raise tripped the reactor at 25 % on 6 of 10 seeds (CI run 50477520108 too). MEASURED unheld, heatup -> startup -> raise, seeds 42/7/123/1/2/3/4/5/6/8: 10/10 complete, step-4 power low 9.4–9.5 %, block held throughout. The cost, as before the hold: ΔREF peaks +10.5 to +13.4 °F after LOAD (Tavg up to 569.9 °F), 4d is `overtaken` on 6 seeds, HEATUP RATE HI on 6. Menu start, typical route, 7 seeds: leg 67.8–72.6 plant-min; overpull_60 72.9, late_pull_7 73.3; "About 70" stands.
+
+### 2026-12-19 — the holds forgive readout noise; purpose 75 -> 70 plant-minutes (lane/holdgrace)
+
+A `hold_s` row restarted its count on ONE out-of-band reading. ΔREF's readout noise is white, sigma 0.298 °F a 0.5 plant-s sample at 5× (reviewer, MEASURED), and the card says to tap only past ±1.0 °F, so a plant at +1.0 °F against the 1.55 °F edge restarted a 120 s hold on every try. The hold now forgives a spell of 2 plant-s or less outside the band (`InstructorLayer.HOLD_GRACE_S`); the count starts, and first ticks, only on an in-band reading. No step text changed. Typical route, 7 seeds: leg 69.5–73.3 plant-min (was 77.0–88.7), 4e ticks 11.9–19.3 min into step 4 (was 18–32); overpull_60 73.6, late_pull_7 69.9. The purpose line now says "About 70 plant-minutes". The card's progress line says "Waiting for the band" until the reading is in it.
+
+### 2026-12-18 — 4a held 2 plant-minutes before LOAD (#960, e99d3575), recorded late
+
+4a's ask went from "Check ΔREF on ROD CONTROL reads within ±1.5 °F before LOAD moves: …" to "Bring ΔREF on ROD CONTROL within ±1.5 °F and hold it there for 2 plant-minutes before LOAD moves: below −1.0 tap WITHDRAW, above +1.0 tap INSERT, one tap per degree off, a plant-minute apart.", and its label from "ΔREF within ±1.5 °F" to "ΔREF held within ±1.5 °F for 2 plant-minutes" (`hold_s: 120`). Why: the chain arrives 8 °F cold and a one-step difference in 4a's pull sent ΔREF to +4.56 °F after LOAD (the `overtaken` relief) and Tavg to 570.7 °F; held, the overshoot is tapped back before LOAD. Measurements in the commit. The step body above still shows the pre-2026-12-14 Tavg form of 4a/4e/4h; the live card is `ui/manual_procedures.js`.
+
 ### 2026-12-10 — warm before the last load increase (#931)
 
 *(OWNER RULING, 2026-12-10, #931, on "I'd have it warm the plant before the last load increase and finish mid-band, leaving the 103% limit alone": "Yes")* Step 8 stops at 95 MWe, warms to 586 °F (308 °C), then takes LOAD to 100; step 9 ends on the settled temperature. Boron target 855 (was 860). Numbers: Diagnostic/TUNING_LOG.md, 2026-12-10-develop-a.
