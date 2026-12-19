@@ -168,7 +168,7 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">Alpha 1.11.3-rc7</span>
+      <span class="log-ver mono">Alpha 1.11.3-rc8</span>
       <time class="log-date mono" datetime="2026-12-19">19 December 2026</time>
     </summary>
     <ul>
@@ -182,6 +182,7 @@
       <li><span class="log-tag fixed">Fixed</span><strong>ΔREF on ROD CONTROL is no longer hidden under the ROD MG button.</strong> The SCRAM and rod buttons moved down to make room; SCRAM's captions fit inside the button in every state.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's rod taps go in sets.</strong> "One tap per degree off, up to 8 in one go, then wait a plant-minute": one tap a plant-minute could trip the reactor. Press letdown OPEN as soon as the level allows.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Raise power's last step no longer runs the rods into the 103 % rod stop.</strong> Above 101 % REACTOR POWER the card asks for one WITHDRAW tap at a time.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>WARP now drops within seconds if the cladding heats fast just after a load or Rewind.</strong> It used to ride the first plant-minute.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>After a trip, the walkthrough says which step Rewind returns to.</strong> With no earlier checkpoint it no longer offers Rewind.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The steam dump no longer chatters while it modulates.</strong> The valve now lags its command by 3 s instead of following every flicker of the Tavg gauge.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthrough holds no longer restart on one noisy reading.</strong> A reading outside the band for 2 plant-seconds or less is forgiven; until the reading is in the band the card says "Waiting for the band".</li>
