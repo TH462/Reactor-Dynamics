@@ -41,16 +41,21 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.11.3-rc3] — 2026-12-19
+## [Alpha 1.11.3-rc4] — 2026-12-19
+
+### Tests — a drifted wall-clock timing gate re-runs once alone (2026-12-19)
+
+- `test/run_all.js`: BASELINES flag `rerun_alone`; a drifted flagged runner re-runs once after the pool drains and that run is the verdict, both printed, rescues counted in the summary. `verify_paint_strobe` flagged (CI 50497151648: 9.49x beside routes_c's forks). Push guard (`tools/hook_guard_push_merge.js`) passes a plain develop push. `verify_paint_strobe` samples until each side has 15 paints.
 
 ### Fixed — WARP no longer rides through core uncovery (2026-12-19, #958)
 
-- **WARP drops to 60x, and refuses a re-press, while any of the fuel is uncovered or the cladding heats faster than 0.15 °C/s (16.2 °F/min)** (`SimulationService._warpWatch` / `_warpBlocked`). It watched power and pressure only, so the owner's TMI-2 playtest rode 600x through core uncovery and the fuel-damage latch. The toast names the cause ("core uncovered", "cladding heating N °F/min"). Measured: the worst quiet or ordinary leg heats the cladding at 0.044 °C/s; the TMI-2 uncovery at 0.27. Replay peak cladding on WARP 3094 -> 3271 °F (1701 -> 1799 °C) against 3264 °F (1795 °C) at 60x.
+- **WARP drops to 60x, and refuses a re-press, while any of the fuel is uncovered or the cladding heats faster than 0.15 °C/s (16.2 °F/min) averaged over a minute** (`SimulationService._warpWatch` / `_warpBlocked`). It watched power and pressure only, so the owner's TMI-2 playtest rode 600x through core uncovery and the fuel-damage latch. The toast names the cause ("core uncovered", "cladding heating N °F/min"). Measured over a minute: an ordinary rod pull heats the cladding at up to 0.068 °C/s, the TMI-2 uncovery at 0.27. Replay peak cladding on WARP 3094 -> 3271 °F (1701 -> 1799 °C) against 3264 °F (1795 °C) at 60x.
 
 ### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
 
 - **A held row (`hold_s`) now forgives a spell of 2 plant-seconds or less outside its band** (`InstructorLayer.HOLD_GRACE_S`); it restarts only when the reading stays out past that. Before, ONE reading restarted it: ΔREF's readout noise (sigma 0.17 °C / 0.31 °F on Tavg) made a plant at +1.0 °F, where the raise-power card says to start tapping, against the 1.55 °F edge restart a 120 s hold on every try. The count still starts, and first ticks, only on an in-band reading; a WARP gap and a Rewind still restart it. MEASURED, raise power typical route on 7 seeds: 69.5–73.3 plant-min (was 77.0–88.7); the purpose line now says "About 70 plant-minutes" (was 75).
 - **Raise power 4a no longer holds ΔREF 2 plant-minutes before LOAD** (added 2026-12-18, #960; now "Check ΔREF … reads within ±1.5 °F before LOAD moves" again). On the heatup -> startup -> raise chain the hold's INSERT taps took power to 6.3–7.8 %, under P-10 (8 %); the intermediate-range high-flux block dropped and raising LOAD tripped the reactor at 25 % on 6 of 10 seeds (CI run 50477520108). MEASURED without it, 10 seeds: all complete, power low 9.4–9.5 %; ΔREF peaks +10.5 to +13.4 °F after LOAD and HEATUP RATE HI comes in on 6 (an alarm, not a trip). Leg 67.8–72.6 plant-min on the menu start; "About 70" stands. Routes part C is a tracked red, 168/170: on seed 42 the chain's 4d is relieved at +4.56 °F instead of earned, and a step-9 pull is cut by the rod stop at 101.7 % (pre-existing, seed-dependent).
+- **Raise power 4a: below the band, leave the rods while BORON CHEM falls; the dilution warms the water** (#962). WITHDRAW no longer pulses on that line; INSERT pulses only above +1.0 °F. It used to say tap WITHDRAW one per degree off; from the startup walkthrough (about −8 °F) that stacked 14 steps on top of the dilution, the water was still climbing when LOAD went in, 4d's lag never showed (relieved on 6 of 10 seeds) and HEATUP RATE HI lit on 6 of 10. MEASURED, heatup -> startup -> raise, 10 seeds: 4a ticks 4.8–5.4 plant-min in, power never below 9.4 % (P-10 is 8 %), 4d earned on 10 of 10, no HEATUP RATE HI (rate peak 69–96 °F/hr against 100; 98 over the critic's 17 seeds), no trip. INSERT above +1.0 °F stays. `run_walkthrough_routes_c` 168 -> 169/170; the remaining red is step 9's rod-stop pull, not step 4.
 - **The progress line says "Waiting for the band" until the reading is inside it**, instead of "Holding in the band… 0 of N" while it was still outside (lower power 5a's walk down).
 
 ### Fixed — the instructor chat kept showing nothing new after 300 lines (2026-12-18)
