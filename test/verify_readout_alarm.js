@@ -57,6 +57,10 @@ if (INJ) {
 }
 var AMBER = 'rgb(255, 209, 102)', RED = 'rgb(255, 106, 77)';
 var SG_READ = 'imrr1gwi93j';
+/* DECLARED, not fixed (critic round 3): the OTdT/OPdT margin box sits in the NIS card's title band, right of
+ * the title, and at 1920x1080 its HI/LO tag widens it 11 px over "NUC INSTR (NIS)". It cannot move down:
+ * STARTUP RATE is under it (verify_board_check reddens at top 213). The check fails if the overlap goes away. */
+var OVERLAP_DECLARED = { bdDtMargin: { item: 'ims175lciah', at: '1920x1080' } };
 /* HAND-WRITTEN (critic round 1, HR10): the 13 alarm rows that light a board reading, and exactly which.
  * Written from the board, not from either derivation, so a shared mistake in the perturbation algorithm
  * (driver and oracle alike) cannot pass. Adding a reading or an alarm is a deliberate edit here. */
@@ -150,7 +154,29 @@ var TOOLKIT = function () {
         }
         var bad = parts.filter(function (p) { var q = p[1]; return q.left < inner.l - 0.3 || q.right > inner.r + 0.3 || q.top < inner.t - 0.3 || q.bottom > inner.b + 0.3; })
           .map(function (p) { var q = p[1]; return p[0] + ' [' + [q.left, q.top, q.right, q.bottom].map(function (x) { return x.toFixed(1); }) + ']'; });
-        return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2),
+        /* the box's OUTER edge against every board text item's tight text rects (critic round 3: the
+         * TAVG DEV cue grew over the "L" of ROD CONTROL) */
+        var outer = { l: r.left - (off + w) * sc, t: r.top - (off + w) * sc, r: r.right + (off + w) * sc, b: r.bottom + (off + w) * sc };
+        var hits = [];
+        [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-text, .pwr-board-stage .bd-box-title, .pwr-board-stage .bd-ro-label, .pwr-board-stage .bd-val-caption, .pwr-board-stage .bd-value, .pwr-board-stage .bd-ro-read, .pwr-board-stage [data-item] .bd-num-frame, .pwr-board-stage [data-item] > div:first-child'))
+          .forEach(function (t) {
+            if (t === e || e.contains(t) || t.contains(e) || !(t.textContent || '').trim()) return;
+            /* the reading's OWN caption (same board item) is not a neighbour */
+            if (t.closest('[data-item]') === e.closest('[data-item]')) return;
+            if (getComputedStyle(t).visibility === 'hidden' || !t.offsetParent) return;
+            var rg = document.createRange(); rg.selectNodeContents(t);
+            [].slice.call(rg.getClientRects()).forEach(function (q) {
+              if (q.width < 0.5 || q.height < 0.5) return;
+              /* 1.5 px of VERTICAL kiss is allowed: a text rect is its font's content box (ascent + descent),
+               * which runs past the ink; the captions directly above COND VAC and CHARGING sit there. */
+              if (q.left < outer.r - 0.3 && q.right > outer.l + 0.3 && q.top < outer.b - 1.5 && q.bottom > outer.t + 1.5) {
+                var it = t.closest('[data-item]');
+                var dx = Math.min(q.right, outer.r) - Math.max(q.left, outer.l), dy = Math.min(q.bottom, outer.b) - Math.max(q.top, outer.t);
+                hits.push((it ? it.getAttribute('data-item') : t.className) + ' "' + (t.textContent || '').trim().slice(0, 14) + '" ' + dx.toFixed(1) + 'x' + dy.toFixed(1));
+              }
+            });
+          });
+        return { id: e.closest('[data-item]').getAttribute('data-item'), lineScreen: +(w * sc).toFixed(2), hits: hits.filter(function (h, i, a) { return a.indexOf(h) === i; }),
           tagScreen: tg ? +(parseFloat(getComputedStyle(tg).fontSize) * sc).toFixed(2) : 0,
           digitScreen: +(parseFloat(cs.fontSize) * sc).toFixed(2),
           inner: [inner.l, inner.t, inner.r, inner.b].map(function (x) { return +x.toFixed(1); }), crossed: bad };
@@ -394,7 +420,7 @@ var TOOLKIT = function () {
     cache.hot.length === 1 && cache.hot[0] === 'bdDtMargin', JSON.stringify(cache));
 
   /* ---- 7. GEOMETRY AT TWO SCREEN SIZES -------------------------------------------------------- */
-  console.log('\n' + B + '7. Geometry, all 13 lighting alarms in at once, at 1600x1000 and 1366x768' + X);
+  console.log('\n' + B + '7. Geometry, all 13 lighting alarms in at once, at 1600x1000, 1366x768 and 1920x1080' + X);
   async function geomAt(pg, label) {
     await pg.evaluate(TOOLKIT);
     await pg.evaluate(function () { RD.__dev.service().stop(); return window.__r.grab(); });
@@ -407,6 +433,9 @@ var TOOLKIT = function () {
       var floor = Math.min(9, 0.85 * x.digitScreen);   /* 9 px, or 0.85 of digits that are themselves under ~10.6 px */
       if (x.tagScreen < floor - 0.05) bad.push(x.id + ' tag ' + x.tagScreen + ' px (floor ' + floor.toFixed(2) + ', digits ' + x.digitScreen + ')');
       if (x.crossed.length) bad.push(x.id + ' crossed: ' + x.crossed.join(', ') + ' inner ' + JSON.stringify(x.inner));
+      var hitsLeft = x.hits.filter(function (h) { return !(OVERLAP_DECLARED[x.id] && h.indexOf(OVERLAP_DECLARED[x.id].item) === 0); });
+      if (OVERLAP_DECLARED[x.id] && hitsLeft.length === x.hits.length && label === OVERLAP_DECLARED[x.id].at) bad.push(x.id + ' declared overlap is gone: drop it from OVERLAP_DECLARED');
+      if (hitsLeft.length) bad.push(x.id + ' box overlaps board text: ' + hitsLeft.join(', '));
     });
     var clr = await pg.evaluate(function () {
       var e = document.querySelector('[data-item="imrr1gwi93j"]'), cs = getComputedStyle(e), r = e.getBoundingClientRect();
@@ -416,7 +445,7 @@ var TOOLKIT = function () {
     });
     if (!(clr.lineTop != null && clr.boxBottom <= clr.lineTop + 0.1)) bad.push('SG PRESS box bottom ' + clr.boxBottom.toFixed(1) + ' crosses the DUMP SETPOINT range line top ' + clr.lineTop);
     var lines = g.map(function (x) { return x.lineScreen; }), tags = g.map(function (x) { return x.tagScreen; });
-    ck(label + ': box line >= 2 screen px, tag >= min(9 px, 0.85 x digits), tag/digits/unit inside the box (9 distinct readings), SG box clear of the DUMP SETPOINT range line',
+    ck(label + ': box line >= 2 screen px, tag >= min(9 px, 0.85 x digits), tag/digits/unit inside the box (9 distinct readings), SG box clear of the DUMP SETPOINT range line, no box over neighbouring board text',
       bad.length === 0 && g.length === 9, bad.slice(0, 4).join(' | ') || (g.length + ' readings, line ' + Math.min.apply(null, lines) +
       '-' + Math.max.apply(null, lines) + ' px, tag ' + Math.min.apply(null, tags) + '-' + Math.max.apply(null, tags) + ' px, SG box bottom ' +
       clr.boxBottom.toFixed(1) + ' vs range line ' + clr.lineTop.toFixed(1)));
@@ -431,8 +460,14 @@ var TOOLKIT = function () {
   await big.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
   try { if (await big.isVisible('#missionOverlay')) await big.click('#missionClose'); } catch (e) {}
   await big.waitForTimeout(800);
+  var hd = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+  hd.on('pageerror', function (e) { errs.push(String(e.message)); });
+  await hd.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  try { if (await hd.isVisible('#missionOverlay')) await hd.click('#missionClose'); } catch (e) {}
+  await hd.waitForTimeout(800);
   await geomAt(big, '1600x1000');
   await geomAt(small, '1366x768');
+  await geomAt(hd, '1920x1080');
 
   ck('no page errors', errs.length === 0, errs.slice(0, 3).join(' | '));
   await browser.close(); srv.close();

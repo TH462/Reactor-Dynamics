@@ -1320,7 +1320,9 @@
      * Tavg program, HR1). */
     { id: 'bdTrefDev', kind: 'value',
       name: 'Tavg minus Tref — indicated average temperature against its program  ·  sim: in.tavg_tref_dev, °C in',
-      left: 520, top: 200, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 11, rAnchor: true },
+      /* top 213, not 200 (2026-12-18, critic round 3): an alarm's HI/LO tag widens the reading leftward, and at the
+       * title-band 200 it ran 10-14 px over the "L" of ROD CONTROL; 213 puts it under the title (verify_readout_alarm §7). */
+      left: 520, top: 213, value: '—', unit: '°F', color: '#9fb3c4', fontSize: 11, rAnchor: true },
     { id: 'bdDtMargin', kind: 'value',
       name: 'Core ΔT margin to the nearer of the OTΔT / OPΔT trip lines  ·  sim: in.otdt_margin / in.opdt_margin, % of rated ΔT',
       // top 234, NOT the 243 copied from bdRodStatus. MEASURED: at 243 the rendered box runs a
@@ -5311,6 +5313,9 @@
        * the SG PRESS reading above it, boxed while SG PRESS HI is in, reached 1.8 screen px into that line at
        * 1366x768 (box bottom 253.7, line top 251.9). */
       ims31tq7mgc: { props: { top: 443 } },
+      /* condenser vacuum on the condenser, 310 -> 318 (critic round 3): its HI/LO tag widened it under the STEAM DUMP %
+       * readout above-left (imsgunuyvon), 2-5 px into it at all three test viewports. */
+      imrqzuhzre3: { props: { top: 318 } },
       imrppilyy52: { props: { text: 'OUTPUT' } },
       imrppim9gdg: { props: { text: 'GOVERNOR' } },
       // ROD AUTO active colour: authored #9fb3c4 (pale grey — reads WHITE when lit) against
