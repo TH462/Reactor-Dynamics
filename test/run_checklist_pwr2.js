@@ -5813,6 +5813,57 @@ if (RUN_B) {
        'at 14 s ' + JSON.stringify(mid) + '; at 31 s ' + JSON.stringify(mx.prog));
   })();
 }
+/* 2mp — A HOLD SURVIVES READOUT NOISE, NOT LEAVING THE BAND (2026-12-19-develop-b). `InstructorLayer.applyHold` forgives an
+ * out-of-band spell of HOLD_GRACE_S plant-seconds or less once its count runs, restarts it past the grace, and still
+ * needs an in-band reading to start the count and to tick it. Before this ONE reading restarted a 120 s hold: ΔREF's
+ * readout noise (sigma 0.298 degF a 0.5 plant-s sample at 5x, reviewer MEASURED) made a plant sitting at +1.0 degF of a
+ * 1.55 degF edge serve 0 of 56 windows. Pure, on the shipped 120 s ΔREF row's numbers, at the 5x cadence (0.5 plant-s).
+ * INJECTION-PROVEN (2026-12-19-develop-b): grace removed (`> HOLD_GRACE_S` -> `> 0`) -> 2mp.1 red; never restart
+ * (the restart line dropped) -> 2mp.2 + 2mp.3 red; the count started on an out-of-band reading -> 2mp.2/.3/.6 red; the first tick
+ * allowed on an out-of-band reading (`(inb || bag.ok)` -> `true`) -> 2mp.4 red; a served hold un-ticked by one noisy
+ * sample (`|| !!bag.ok` dropped) -> 2mp.4 red; the WARP-gap restart dropped -> 2mp.5 red. */
+if (RUN_B) {
+  (function () {
+    var IL = RD.InstructorLayer, en = { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 0.861, hold_s: 120 };
+    function snap(t) { return { metadata: { sim_time: t } }; }
+    /* drive a bag through [t, inBand] samples; returns the last g and the first t it ticked */
+    function ride(samples) { var bag = {}, g = null, first = null;
+      samples.forEach(function (s) { g = IL.applyHold({ met: s[1] }, bag, snap(s[0]), en); if (g.met && first == null) first = s[0]; });
+      return { g: g, first: first }; }
+    function seq(t0, t1, fnIn) { var a = []; for (var t = t0; t <= t1 + 1e-9; t += 0.5) a.push([+t.toFixed(3), fnIn(+t.toFixed(3))]); return a; }
+    var r1 = ride(seq(0, 125, function (t) { return !(t >= 60 && t < 61.5); }));   /* out 60.0-61.0: three samples, a 1 s spell */
+    var r1b = ride(seq(0, 125, function (t) { return !(t >= 60 && t <= 62); }));   /* out 60.0-62.0: five samples, exactly the grace */
+    ck('2mp.1 a 120 s hold rides out an out-of-band spell no longer than the grace (' + IL.HOLD_GRACE_S + ' plant-s) and ticks at 120 s',
+       IL.HOLD_GRACE_S === 2 && r1.first === 120 && r1b.first === 120, '1 s spell ticked at ' + r1.first + ' s, 2 s spell at ' + r1b.first + ' s');
+    var r2 = ride(seq(0, 200, function (t) { return !(t >= 60 && t <= 62.5); }));   /* out 60.0-62.5: past the grace */
+    ck('2mp.2 a spell past the grace restarts the count: it ticks 120 s after the reading came back (63 s -> 183 s), not at 120 s',
+       r2.first === 183,
+       'ticked at ' + r2.first + ' s');
+    var r3a = ride(seq(0, 300, function (t) { return t === 10; }));                                   /* in for one sample */
+    var r3b = ride(seq(0, 300, function (t) { return Math.round(t * 2) % 8 === 0; }));               /* in one sample in eight: first to last out 3.0 s */
+    var r3c = ride(seq(0, 300, function () { return false; }));
+    ck('2mp.3 the count starts only on an in-band reading: one in-band sample, or one in eight (out 3 s between), never ticks; all out never counts',
+       r3a.first == null && r3b.first == null && r3c.first == null && r3a.g.counting === false && r3a.g.held === 0 && r3c.g.held === 0,
+       'one sample ' + r3a.first + ' (held ' + r3a.g.held + '), one in six ' + r3b.first + ', all out ' + r3c.first + ' (held ' + r3c.g.held + ')');
+    var bag4 = {}, gA, gB, gC, gD;
+    seq(0, 119.5, function () { return true; }).forEach(function (s) { IL.applyHold({ met: true }, bag4, snap(s[0]), en); });
+    gA = IL.applyHold({ met: false }, bag4, snap(120), en);    /* served, but this reading is out: no first tick */
+    gB = IL.applyHold({ met: true }, bag4, snap(120.5), en);   /* back in: ticks */
+    gC = IL.applyHold({ met: false }, bag4, snap(121), en);    /* one noisy sample after the tick: stays met */
+    gD = IL.applyHold({ met: true }, bag4, snap(121.5), en);
+    ck('2mp.4 the first tick needs an in-band reading; a served hold rides out one out-of-band sample without un-ticking',
+       gA.met === false && gA.held === 120 && gB.met === true && gC.met === true && gD.met === true,
+       'served-but-out ' + gA.met + ', back in ' + gB.met + ', noisy sample after ' + gC.met + ', next ' + gD.met);
+    var r5 = ride(seq(0, 60, function () { return true; }).concat(seq(100, 170, function () { return true; })));   /* a 40 s WARP gap (> 120 / 4) */
+    var r5b = ride(seq(0, 100, function () { return true; }).concat(seq(50, 175, function () { return true; })));  /* a Rewind 100 -> 50 */
+    ck('2mp.5 a WARP gap past hold_s / 4 and a Rewind still restart the count',
+       r5.first === null && r5.g.held === 70 && r5b.first === 170, 'after the gap held ' + r5.g.held + ' s (ticked ' + r5.first + '); after the Rewind ticked at ' + r5b.first + ' s');
+    var ax = {}, gp = IL.applyHold({ met: false }, {}, snap(5), en), pp = IL.holdProgress(ax, en, gp, snap(5));
+    var gq = IL.applyHold({ met: true }, {}, snap(5), en), pq = IL.holdProgress({}, en, gq, snap(5));
+    ck('2mp.6 the card\'s progress reads whether the count is running (`counting`), so an out-of-band reading is not drawn as "holding"',
+       !!pp && pp.k === 'hold' && pp.counting === false && !!pq && pq.counting === true, JSON.stringify(pp) + ' / ' + JSON.stringify(pq));
+  })();
+}
 if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO gate at all
                 * before the split (it ran even under a single `only` proc filter), so RUN_B
                 * alone preserves that and stops it from ALSO running, a second time, in part A */

@@ -43,6 +43,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Alpha 1.11.3-rc2] — 2026-12-18
 
+### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
+
+- **A held row (`hold_s`) now forgives a spell of 2 plant-seconds or less outside its band** (`InstructorLayer.HOLD_GRACE_S`); it restarts only when the reading stays out past that. Before, ONE reading restarted it: ΔREF's readout noise (sigma 0.17 °C / 0.31 °F on Tavg) made a plant at +1.0 °F, where the raise-power card says to start tapping, against the 1.55 °F edge restart a 120 s hold on every try. The count still starts, and first ticks, only on an in-band reading; a WARP gap and a Rewind still restart it. MEASURED, raise power typical route on 7 seeds: 69.5–73.3 plant-min (was 77.0–88.7); the purpose line now says "About 70 plant-minutes" (was 75).
+- **The progress line says "Waiting for the band" until the reading is inside it**, instead of "Holding in the band… 0 of N" while it was still outside (lower power 5a's walk down).
+
 ### Fixed — the instructor chat kept showing nothing new after 300 lines (2026-12-18)
 
 - The chat log is capped at 300 lines; the panel indexed new lines by the log's length, which stops growing at the cap, so every line after the 300th was dropped from view. It now indexes by `chat.total`, a count that keeps rising (saved as `chat_total`; an old save without it starts from the log's length). Checks: `run_m6`, `verify_opener_ui`.
