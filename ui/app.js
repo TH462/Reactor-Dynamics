@@ -6005,6 +6005,17 @@
     learning: 'The reactor has tripped. This walkthrough cannot carry on from here — the step you are on will not check off. Press ⏪ Rewind step to go back to before the trip, or ← All walkthroughs to leave this one.',
     industry: 'REACTOR TRIP — this procedure is not valid post-trip and the active step will not advance. Rewind to a pre-trip checkpoint, or exit the procedure.',
   };
+  /* NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4). "Back to before the trip" was true and
+   * still surprised the player: Rewind goes back ONE STEP, to its start (62.9 plant-min lost from step 5 to
+   * step 4). `ck.rewind_to_step` is M5's own answer, read off the checkpoint the button restores; this only
+   * words it. Null (button not ready, ring unknown) keeps the unnamed wording above. */
+  function cklTripNoticeText(register, toStep) {
+    var base = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
+    if (!(toStep > 0)) return base;
+    return register === 'industry'
+      ? base.replace('Rewind to a pre-trip checkpoint', 'Rewind returns to the start of step ' + toStep + ' (pre-trip checkpoint)')
+      : base.replace('go back to before the trip', 'go back to the start of step ' + toStep + ', before the trip');
+  }
 
   /* IS ANY OF THE STEP HIDDEN BELOW THE FOLD? (#818, the persona review: Continue sat clipped inside
    * this scroller with a 0 px scrollbar and no cue, on 3 of 17 heatup steps at 1600x1000.) The
@@ -6175,7 +6186,7 @@
        * a save does). MEASURED in headless Chromium before this line existed: step 1 with the
        * ring cleared reported rewind_ready false in the snapshot while the button on the board
        * stayed enabled, because nothing in the key had moved. */
-      ck.awaiting_ack ? 1 : 0, ck.rewind_ready ? 1 : 0,
+      ck.awaiting_ack ? 1 : 0, ck.rewind_ready ? 1 : 0, ck.rewind_to_step || 0,
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
@@ -6240,7 +6251,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      h += '<div class="m-caution ckl-trip"><b>' + mesc(CKL_TRIP_NOTICE[ui.register] || CKL_TRIP_NOTICE.learning) + '</b></div>';
+      h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step)) + '</b></div>';
     }
     // Precondition banner (#395) — WARN, NEVER BLOCK: unmet rows are listed with
     // measured-vs-expected and everything below still runs. Row text comes from
