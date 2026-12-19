@@ -6002,19 +6002,22 @@
    * routes out are the card's own buttons, "⏪ Rewind step" and "← All walkthroughs". No units,
    * so the no-SI-in-walkthroughs ruling (2026-09-06) has nothing to bite on. */
   var CKL_TRIP_NOTICE = {
-    learning: 'The reactor has tripped. This walkthrough cannot carry on from here — the step you are on will not check off. Press ⏪ Rewind step to go back to before the trip, or ← All walkthroughs to leave this one.',
-    industry: 'REACTOR TRIP — this procedure is not valid post-trip and the active step will not advance. Rewind to a pre-trip checkpoint, or exit the procedure.',
+    learning: 'The reactor has tripped. This walkthrough cannot carry on from here — the step you are on will not check off. ',
+    industry: 'REACTOR TRIP — this procedure is not valid post-trip and the active step will not advance. ',
   };
   /* NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4). "Back to before the trip" was true and
    * still surprised the player: Rewind goes back ONE STEP, to its start (62.9 plant-min lost from step 5 to
    * step 4). `ck.rewind_to_step` is M5's own answer, read off the checkpoint the button restores; this only
-   * words it. Null (button not ready, ring unknown) keeps the unnamed wording above. */
+   * words it. Null means the button is disabled (step 1, or a loaded save's empty ring): then the notice
+   * offers no Rewind at all, only the way out. */
   function cklTripNoticeText(register, toStep) {
-    var base = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
-    if (!(toStep > 0)) return base;
-    return register === 'industry'
-      ? base.replace('Rewind to a pre-trip checkpoint', 'Rewind returns to the start of step ' + toStep + ' (pre-trip checkpoint)')
-      : base.replace('go back to before the trip', 'go back to the start of step ' + toStep + ', before the trip');
+    var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
+    if (register === 'industry') {
+      return lead + (toStep > 0 ? 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
+                                : 'No pre-trip checkpoint is available; exit the procedure.');
+    }
+    return lead + (toStep > 0 ? 'Press ⏪ Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
+                              : 'Nothing is broken. Press ← All walkthroughs to leave this one and start it again from the beginning.');
   }
 
   /* IS ANY OF THE STEP HIDDEN BELOW THE FOLD? (#818, the persona review: Continue sat clipped inside

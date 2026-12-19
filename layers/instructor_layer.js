@@ -1312,21 +1312,21 @@
    * not exempt gets the same sentence. The panel banner in `ui/app.js` is the shorter twin —
    * this is the instructor's comment, which is the teaching channel and says WHY. No units, so
    * the no-SI-in-walkthroughs ruling (2026-09-06) has nothing to bite on. */
-  var SCRAM_NOTICE_MSG = {
-    learning: 'The reactor has tripped, and this walkthrough was written for a reactor that keeps running. It cannot carry on from here: the step you are on is waiting for a reading the plant will not give again. Nothing is broken and nothing is blocked — press ⏪ Rewind step to go back to before the trip, or ← All walkthroughs to leave this one.',
-    industry: 'REACTOR TRIP — this procedure is not valid post-trip. The active step\'s acceptance cannot be satisfied in the present plant condition. Rewind to a pre-trip checkpoint, or exit the procedure.',
+  var SCRAM_NOTICE_LEAD = {
+    learning: 'The reactor has tripped, and this walkthrough was written for a reactor that keeps running. It cannot carry on from here: the step you are on is waiting for a reading the plant will not give again. Nothing is broken and nothing is blocked — ',
+    industry: 'REACTOR TRIP — this procedure is not valid post-trip. The active step\'s acceptance cannot be satisfied in the present plant condition. ',
   };
-  /* THE SAME TWO NOTICES NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4: "back to before the trip" landed
+  /* THE TWO NOTICES NAME THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4: "back to before the trip" landed
    * at the start of step 4, 62.9 plant-min earlier, and surprised the player). `toStep` is the snapshot's
-   * `rewind_to_step`, read off the checkpoint the button restores; absent, the wording above stands. */
-  var SCRAM_NOTICE_NAMED = {
-    learning: function (n) { return SCRAM_NOTICE_MSG.learning.replace('go back to before the trip', 'go back to the start of step ' + n + ', before the trip'); },
-    industry: function (n) { return SCRAM_NOTICE_MSG.industry.replace('Rewind to a pre-trip checkpoint', 'Rewind returns to the start of step ' + n + ' (pre-trip checkpoint)'); },
-  };
+   * `rewind_to_step`, read off the checkpoint the button restores. Absent (step 1, a loaded save's empty ring)
+   * the button is disabled, so the notice offers only the way out. */
   function scramNoticeMsg(toStep) {
+    var L = SCRAM_NOTICE_LEAD;
     return toStep > 0
-      ? { learning: SCRAM_NOTICE_NAMED.learning(toStep), industry: SCRAM_NOTICE_NAMED.industry(toStep) }
-      : { learning: SCRAM_NOTICE_MSG.learning, industry: SCRAM_NOTICE_MSG.industry };
+      ? { learning: L.learning + 'press ⏪ Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+          industry: L.industry + 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
+      : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
+          industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
   }
   InstructorLayer.scramNoticeMsg = scramNoticeMsg;
 
