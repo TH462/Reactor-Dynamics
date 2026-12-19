@@ -375,12 +375,31 @@ function runMechanics(RD, quiet) {
       fxUncLo = fuelFx(function (t) { t.core_uncovered_frac = 0.0005; }),
       fxHeat = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.3 * dt; }),
       fxHeatLo = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.03 * dt; });
+  /* The first minute on the tier: the heat-up is laid BEFORE the 3600x press, so the window starts empty with it (fuelFx
+   * enters the tier first, and its first broadcast fills the window with flat cladding — that fixture cannot see this). */
+  var fxFast = (function () {
+    var v = mk(RD, 'hot_full_power');
+    settle(v, 10);
+    v.handleCommand({ action: 'set_attention_stops', value: false });
+    var real = v.engine.getTrueState.bind(v.engine), c0 = real().clad_temp_c, acc = 0, realStep = v.engine.step.bind(v.engine);
+    v.engine.step = function (d) { acc += d; return realStep(d); };
+    v.engine.getTrueState = function () { var t = Object.assign({}, real()); t.clad_temp_c = c0 + 4.3 * acc; return t; };
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    var drop = null, dropAt = null, g = 0;
+    while (!drop && acc < 300 && g++ < 200) { var sn = v.advanceCycles(1); if (sn.metadata.speed_snap && sn.metadata.speed_snap.reason === 'transient') { drop = sn.metadata.speed_snap.detail; dropAt = acc; } }
+    return { drop: drop, dropAt: dropAt };
+  })();
   ck2('WT-3r', 'a core uncovered past 0.1 % of the fuel drops WARP in the loop, names it, and the re-press is refused for it; 0.05 % rides',
       /core uncovered/.test(fxUnc.drop || '') && fxUnc.tier === 'play' && fxUnc.note === 'core uncovered' && fxUncLo.drop === null && fxUncLo.rode && fxQuiet.drop === null && fxQuiet.rode,
       'drop "' + fxUnc.drop + '", refusal "' + fxUnc.note + '"; 0.05 % rode ' + fxUncLo.rode + '; quiet rode ' + fxQuiet.rode);
   ck2('WT-3s', 'cladding heating at 0.3 degC/s (32 degF/min) drops WARP, names it, and the re-press is refused for it; 0.03 degC/s rides',
       /cladding heating/.test(fxHeat.drop || '') && fxHeat.tier === 'play' && /cladding heating/.test(fxHeat.note || '') && fxHeatLo.drop === null && fxHeatLo.rode,
       'drop "' + fxHeat.drop + '", refusal "' + fxHeat.note + '"; 0.03 degC/s rode ' + fxHeatLo.rode);
+  /* ...and the first minute on the tier (#958 critic LOW): the window restarts at tier entry, and it read 0 until full,
+   * so a 4.3 degC/s heat-up (the #947 shape) rode 60 plant-s, +258 degC. Graded as if full, it drops at the 9 degC budget. */
+  ck2('WT-3v', 'a fast cladding rise (4.3 degC/s) drops WARP within 10 plant-s of entering the tier, not after the 60 s window fills, and names the rise and its time (a per-minute rate would understate it)',
+      /cladding heating, up \d+ \u00b0F in [\d.]+ s/.test(fxFast.drop || '') && fxFast.dropAt !== null && fxFast.dropAt <= 10,
+      'dropped after ' + (fxFast.dropAt === null ? 'never' : fxFast.dropAt.toFixed(1) + ' plant-s') + ' ("' + fxFast.drop + '")');
   /* ...and the plant itself: a full break under repeated 3600x presses is never ON WARP with the core uncovered, and the
    * guard is what said no (the refusal or the drop names the core or the cladding). */
   var rl = mk(RD, 'hot_full_power');
@@ -628,11 +647,14 @@ MUT.requireCleanRun(rec, '  run_warp_tier: ' +
 
 /* ---- mutations: each must redden a mechanics check ------------------------------------------ */
 var MUTATIONS = [
+  ['the cladding window reads 0 until a full minute exists (#958 critic LOW)',
+   "return (c - hist[0][1]) / Math.max(t - hist[0][0], CLAD_WINDOW_S);",
+   "var age = t - hist[0][0]; return age >= CLAD_WINDOW_S ? (c - hist[0][1]) / age : 0;"],
   /* #958, the four halves of the fuel guard: the in-loop uncovery drop, the in-loop cladding rate, and the two refusals */
   ['WARP rides through an uncovered core in the loop',
    "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered ('", "if (false) return 'core uncovered ('"],
   ['WARP rides through a fast cladding rise in the loop',
-   "if (cladRate > CLAD_HEAT_C_PER_S) return 'cladding heating '", "if (false) return 'cladding heating '"],
+   "if (cladRate > CLAD_HEAT_C_PER_S) {", "if (false) {"],
   ['WARP may be re-entered over an uncovered core',
    "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered';", ""],
   ['the refusal reads the cladding over one broadcast, not a minute',
